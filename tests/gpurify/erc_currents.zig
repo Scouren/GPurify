@@ -14,7 +14,7 @@ const harness = @import("harness.zig");
 const Fixture = harness.Fixture;
 const Layout = harness.Layout;
 
-/// tests/check/erc/closed_form.zig's process (met1 0.125 Ω/sq), poly text
+/// tests/check/erc/closed_form/root.zig's process (met1 0.125 Ω/sq), poly text
 /// naming the loads' far ends, an LVS tolerance, and one EM row that every
 /// loaded met1 segment breaks.
 const deck =

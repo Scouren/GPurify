@@ -300,14 +300,14 @@ test "topology rules agree with a search of the extracted graph" {
             const r = sink.record();
             switch (k) {
                 0 => {
-                    var t: erc.topology_tables.FloatingGateTable = .{ .head = head };
+                    var t: erc.topology.tables.FloatingGateTable = .{ .head = head };
                     defer t.labels_are_ports.deinit(gpa);
                     try t.labels_are_ports.append(gpa, false);
                     var ports: topology.PortTable = .{};
                     try erc.topology.checkFloatingGate(r, design, &facts, &ports, &t);
                 },
                 1 => {
-                    var t: erc.supply_tables.EsdTopologicalTable = .{ .head = head };
+                    var t: erc.supply.tables.EsdTopologicalTable = .{ .head = head };
                     defer t.pad.deinit(gpa);
                     defer t.clamp_start.deinit(gpa);
                     defer t.clamp.deinit(gpa);
@@ -317,7 +317,7 @@ test "topology rules agree with a search of the extracted graph" {
                     try erc.supply.checkEsdTopological(r, design, &intent, &t);
                 },
                 2 => {
-                    var t: erc.topology_tables.MultipleDriversTable = .{ .head = head };
+                    var t: erc.topology.tables.MultipleDriversTable = .{ .head = head };
                     defer t.max_drivers.deinit(gpa);
                     try t.max_drivers.append(gpa, 1);
                     var scratch: erc.scratch.Scratch = .{};
@@ -325,11 +325,11 @@ test "topology rules agree with a search of the extracted graph" {
                     try erc.topology.checkMultipleDrivers(r, design, &intent, &t, &scratch);
                 },
                 3 => {
-                    const t: erc.supply_tables.TieHighLowTable = .{ .head = head };
+                    const t: erc.supply.tables.TieHighLowTable = .{ .head = head };
                     try erc.supply.checkTieHighLow(r, design, &facts, &intent, &t);
                 },
                 else => {
-                    var t: erc.topology_tables.FanoutTable = .{ .head = head };
+                    var t: erc.topology.tables.FanoutTable = .{ .head = head };
                     defer t.max_gates.deinit(gpa);
                     try t.max_gates.append(gpa, 1);
                     try erc.topology.checkFanout(r, design, &t);

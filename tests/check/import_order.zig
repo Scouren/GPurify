@@ -1,7 +1,7 @@
 //! The one-direction rule inside `check`. Rust's check crate has cycles
 //! (deck↔drc↔erc, topology↔drc, lvs→erc); Zig allows them inside one module,
 //! and this forbids them: a file imports only files at or above its own level
-//! in report → rects → proximity → topology/ → drc/ → erc/ → lvs/ → deck/, and
+//! in report → rects → proximity/ → topology/ → drc/ → erc/ → lvs/ → deck/, and
 //! no leaf imports root.zig. Greps every file under src/check.
 
 const std = @import("std");
@@ -11,13 +11,13 @@ const paths = @import("paths");
 const gpa = testing.allocator;
 
 /// Levels in the documented order; a file matching none is unplaced.
-const levels = [_][]const u8{ "report", "rects", "proximity", "topology/", "drc/", "erc/", "lvs/", "deck/" };
+const levels = [_][]const u8{ "report", "rects", "proximity/", "topology/", "drc/", "erc/", "lvs/", "deck/" };
 
 // ---- private ----
 
 /// The level of a path relative to src/check, or null for root.zig or an
-/// unplaced file. A level without `/` is a file prefix (`proximity` takes
-/// proximity_distance.zig); with one, a folder.
+/// unplaced file. A level without `/` is a file prefix (`report` takes
+/// report.zig); with one, a folder (`proximity/` takes proximity/inside.zig).
 fn levelOf(rel: []const u8) ?usize {
     for (levels, 0..) |l, i| {
         if (std.mem.endsWith(u8, l, "/")) {
@@ -83,7 +83,7 @@ test "the grep sees a back edge, a root import and an unplaced file" {
     try testing.expectEqualStrings("rects.zig", backEdge("report.zig", "const r = @import(\"rects.zig\");", &buf).?);
     try testing.expectEqualStrings("drc/spacing.zig", backEdge("topology/net.zig", "@import(\"../drc/spacing.zig\")", &buf).?);
     try testing.expectEqualStrings("root.zig", backEdge("rects.zig", "@import(\"root.zig\")", &buf).?);
-    try testing.expectEqual(null, backEdge("proximity_inside.zig", "@import(\"rects.zig\") @import(\"std\")", &buf));
+    try testing.expectEqual(null, backEdge("proximity/inside.zig", "@import(\"../rects.zig\") @import(\"std\")", &buf));
     try testing.expectEqual(null, backEdge("topology/device.zig", "@import(\"../rects.zig\") @import(\"net.zig\")", &buf));
     try testing.expectEqualStrings("utils.zig", backEdge("utils.zig", "", &buf).?);
 }

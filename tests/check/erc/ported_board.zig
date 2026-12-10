@@ -1,5 +1,5 @@
 //! The topology and voltage kinds against the board oracle
-//! (board_expect.zig): the enumerations over small circuits, the named
+//! (board/expect.zig): the enumerations over small circuits, the named
 //! circuits (an inverter pair, a NAND2, drawing order, hv isolation, the
 //! well-bias cases, power states), and the ESD clamp paths and guard ring.
 //! Ported from crates/check/tests/erc/ported.rs (`three_rails`, `two_rails`,
@@ -19,11 +19,11 @@ const fixture = @import("fixture.zig");
 const Fixture = fixture.Fixture;
 const Expect = fixture.Expect;
 const Finding = fixture.Finding;
-const board = @import("board.zig");
+const board = @import("board/root.zig");
 const Board = board.Board;
 const Dev = board.Dev;
 const dev = board.dev;
-const expect = @import("board_expect.zig");
+const expect = @import("board/root.zig").expect;
 const count = expect.count;
 const length = expect.length;
 const gpa = testing.allocator;

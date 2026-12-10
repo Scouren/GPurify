@@ -14,10 +14,10 @@ const Layout = fixture.Layout;
 const Fixture = fixture.Fixture;
 const Finding = fixture.Finding;
 const Expect = fixture.Expect;
-const board = @import("board.zig");
+const board = @import("board/root.zig");
 const Board = board.Board;
 const Tap = board.Tap;
-const expect = @import("board_expect.zig");
+const expect = @import("board/root.zig").expect;
 const pc = @import("ported_circuit.zig");
 const count = pc.count;
 const length = pc.length;
@@ -45,7 +45,7 @@ const WellCase = struct { pattern: u32, tap: ?TapAt };
 /// Nets 0-3 as VDD (1.8 V, domain a), VSS (ground, a), VDDH (3.3 V, domain
 /// b) and an unlabelled signal.
 // ponytail: copy of ported_board.zig's private `threeRails`; move both to
-// board.zig once ported_board.zig is wired.
+// board/root.zig once ported_board.zig is wired.
 fn threeRails(with_intent: bool) Board {
     return .{
         .labels = .{ "VDD", "VSS", "VDDH", null },

@@ -12,7 +12,7 @@ const Dbu = geom.Dbu;
 const Grid = geom.Grid;
 const Microamps = @import("../report.zig").Microamps;
 const EdgeKind = @import("power_grid.zig").EdgeKind;
-const electrical = @import("electrical_tables.zig");
+const electrical = @import("electrical/root.zig").tables;
 const CurrentDensity = electrical.CurrentDensity;
 const Narrow = electrical.Narrow;
 

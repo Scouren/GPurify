@@ -19,7 +19,7 @@ const StrId = @import("geom").StrId;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
-const law = @import("reduce_law.zig");
+const law = @import("reduce/root.zig").law;
 const Role = std.meta.Tag(@import("../topology/device.zig").TerminalRole);
 
 /// One chain from the start net being walked: its end net and its runs of

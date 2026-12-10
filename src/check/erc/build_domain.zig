@@ -19,7 +19,7 @@ const Error = @import("../drc/params.zig").Error;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
-const domain = @import("domain_tables.zig");
+const domain = @import("domain/root.zig").tables;
 const ModelLimitTable = domain.ModelLimitTable;
 
 pub fn modelLimit(c: Ctx, t: *ModelLimitTable) Error!void {

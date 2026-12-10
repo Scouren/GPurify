@@ -17,9 +17,9 @@ const rows = @import("rows.zig");
 const scratch = @import("scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
-const width = @import("width.zig");
-const spacing = @import("spacing.zig");
-const enc = @import("overlay_enclosure.zig");
+const width = @import("width/root.zig");
+const spacing = @import("spacing/root.zig");
+const enc = @import("overlay/root.zig").enclosure;
 
 pub fn dfmScore(c: *const Ctx, r: rows.DfmScore) Error!Verdict {
     const before = c.out.len();

@@ -20,8 +20,8 @@
 //! - `rule_set`: `RuleSet`, `Slot`, `Csr`
 //! - `params`: `Error`, `Diagnostic`, `Reader`; `compile`: `fromDeck`; `validate`: `validate`
 //! - `rule_layers`: `layersOf`; `scratch`: `Scratch`, `Ctx`; `run_` (run.zig): `run`
-//! - family files: `patterning`, `patterning_color`, `via_cuts`, `via_stack`, `via_connectors`, `dfm`, `overlay`, `overlay_octilinear`, `overlay_enclosure`, `overlay_strips`, `presence`, `edge`, `grid`, `area_critical`, `area_density`, `area`, `density`, `facing_span`, `facing_keep_out`, `facing`, `facing_edges`, `width`, `width_edges`, `width_step`, `pattern`, `runs`, `parts`, `spacing`,
-//!   `spacing_ends`, `spacing_net`, `spacing_table`
+//! - family files: `patterning` (patterning/), `via_cuts`, `via_stack`, `via_connectors`, `dfm`, `overlay` (overlay/), `presence`, `edge`, `grid`, `area` (area/), `density`, `facing` (facing/),
+//!   `width` (width/), `pattern`, `runs`, `parts`, `spacing` (spacing/); each folder's root.zig names the parts other files call
 //! - aliases: `Kind`, `Rule`, `RuleSet`, `Error`, `Diagnostic`, `fromDeck`, `run`
 
 pub const kinds = @import("kinds.zig");
@@ -34,34 +34,20 @@ pub const validate = @import("validate.zig");
 pub const rule_layers = @import("rule_layers.zig");
 pub const scratch = @import("scratch.zig");
 pub const run_ = @import("run.zig");
-pub const width = @import("width.zig");
-pub const width_edges = @import("width_edges.zig");
-pub const width_step = @import("width_step.zig");
+pub const width = @import("width/root.zig");
 pub const pattern = @import("pattern.zig");
 pub const runs = @import("runs.zig");
 pub const parts = @import("parts.zig");
-pub const spacing = @import("spacing.zig");
-pub const spacing_ends = @import("spacing_ends.zig");
-pub const spacing_net = @import("spacing_net.zig");
-pub const spacing_table = @import("spacing_table.zig");
-pub const facing_edges = @import("facing_edges.zig");
-pub const facing = @import("facing.zig");
-pub const facing_keep_out = @import("facing_keep_out.zig");
-pub const facing_span = @import("facing_span.zig");
+pub const spacing = @import("spacing/root.zig");
+pub const facing = @import("facing/root.zig");
 pub const density = @import("density.zig");
-pub const area = @import("area.zig");
-pub const area_density = @import("area_density.zig");
-pub const area_critical = @import("area_critical.zig");
+pub const area = @import("area/root.zig");
 pub const grid = @import("grid.zig");
 pub const edge = @import("edge.zig");
 pub const presence = @import("presence.zig");
-pub const overlay_strips = @import("overlay_strips.zig");
-pub const overlay_enclosure = @import("overlay_enclosure.zig");
-pub const overlay_octilinear = @import("overlay_octilinear.zig");
-pub const overlay = @import("overlay.zig");
+pub const overlay = @import("overlay/root.zig");
 pub const dfm = @import("dfm.zig");
-pub const patterning = @import("patterning.zig");
-pub const patterning_color = @import("patterning_color.zig");
+pub const patterning = @import("patterning/root.zig");
 pub const via_cuts = @import("via_cuts.zig");
 pub const via_stack = @import("via_stack.zig");
 pub const via_connectors = @import("via_connectors.zig");
@@ -86,33 +72,32 @@ test {
     _ = rule_layers;
     _ = run_;
     _ = width;
-    _ = width_edges;
-    _ = width_step;
+    _ = width.edges;
+    _ = width.step;
     _ = pattern;
     _ = runs;
     _ = parts;
     _ = spacing;
-    _ = spacing_ends;
-    _ = spacing_net;
-    _ = spacing_table;
-    _ = facing_edges;
+    _ = spacing.ends;
+    _ = spacing.net;
+    _ = spacing.table;
     _ = facing;
-    _ = facing_keep_out;
-    _ = facing_span;
+    _ = facing.keep_out;
+    _ = facing.span;
     _ = density;
     _ = area;
-    _ = area_density;
-    _ = area_critical;
+    _ = area.density;
+    _ = area.critical;
     _ = grid;
     _ = edge;
     _ = presence;
-    _ = overlay_strips;
-    _ = overlay_enclosure;
-    _ = overlay_octilinear;
+    _ = overlay.strips;
+    _ = overlay.enclosure;
+    _ = overlay.octilinear;
     _ = overlay;
     _ = dfm;
     _ = patterning;
-    _ = patterning_color;
+    _ = patterning.color;
     _ = via_cuts;
     _ = via_stack;
     _ = via_connectors;

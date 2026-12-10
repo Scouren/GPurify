@@ -19,13 +19,13 @@ const LayerId = geom.LayerId;
 const Connectivity = @import("ingest").deck.Connectivity;
 const Kind = @import("kinds.zig").Kind;
 const RuleHead = @import("head.zig").RuleHead;
-const topology = @import("topology_tables.zig");
-const supply = @import("supply_tables.zig");
-const antenna = @import("antenna_tables.zig");
-const electrical = @import("electrical_tables.zig");
-const esd = @import("esd_tables.zig");
-const latchup = @import("latchup_tables.zig");
-const domain = @import("domain_tables.zig");
+const topology = @import("topology/root.zig").tables;
+const supply = @import("supply/root.zig").tables;
+const antenna = @import("antenna/root.zig").tables;
+const electrical = @import("electrical/root.zig").tables;
+const esd = @import("esd/root.zig").tables;
+const latchup = @import("latchup/root.zig").tables;
+const domain = @import("domain/root.zig").tables;
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {

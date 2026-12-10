@@ -2,7 +2,7 @@
 //! check's Gompute kernel root.
 //!
 //! Files import only files above them in this order (a test in
-//! tests/check.zig greps for back edges): report → rects → proximity →
+//! tests/check.zig greps for back edges): report → rects → proximity/ →
 //! topology/ → drc/ → erc/ → lvs/ → deck/.
 //!
 //! # Rule reference
@@ -200,9 +200,8 @@
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...
-//! - `proximity`: `Validated`, `Scratch`, `prepare*`, `crossPairs`, `judgedPairs`, net spacing, `wholeAt`, ...
-//! - `proximity_distance`: `pairDistancesInto`, the `cappedDist2` row kernel
-//! - `proximity_inside`: `insideWhere`, `taggedFigures`, `mergedInto`
+//! - `proximity` (proximity/root.zig): `Validated`, `Scratch`, `prepare*`, `crossPairs`, `judgedPairs`, net spacing, `wholeAt`, ...;
+//!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
 //!   `taps` (`untiedPoints*`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
@@ -217,9 +216,7 @@
 //! - `rects`: `LayerRects`, `SortedRects`, owners, `polyDist2`, `segDist2`, `Holes`, `inMaterial`, ...
 pub const report = @import("report.zig");
 pub const rects = @import("rects.zig");
-pub const proximity = @import("proximity.zig");
-pub const proximity_distance = @import("proximity_distance.zig");
-pub const proximity_inside = @import("proximity_inside.zig");
+pub const proximity = @import("proximity/root.zig");
 pub const drc = @import("drc/root.zig");
 /// Layout versus schematic: graphs, reduction, refinement, verdicts.
 pub const lvs = @import("lvs/root.zig");
@@ -261,7 +258,7 @@ pub const topology = struct {
 // The device compile reads only this root's comptime blocks: name every
 // kernel-owning file here.
 comptime {
-    _ = proximity_distance;
+    _ = proximity.distance;
     _ = drc.density;
 }
 
@@ -288,8 +285,8 @@ test {
     _ = report;
     _ = rects;
     _ = proximity;
-    _ = proximity_distance;
-    _ = proximity_inside;
+    _ = proximity.distance;
+    _ = proximity.inside;
     _ = topology.net;
     _ = topology.device;
     _ = topology.card;
