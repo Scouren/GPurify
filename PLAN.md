@@ -74,6 +74,7 @@ before the rule-by-rule work that would otherwise be written twice:
 | Package | Closes | Owns | Oracle |
 |---|---|---|---|
 | V-BASE | baseline | none (read-only run) | the suite itself: `zig build test -Dgpu=false`, recorded |
+| V-STYLE | the 283 style violations the untouched tree carries (118 misplaced files, 106 missing test separators, 46 test-only helpers, 10 order, 2 separator, 1 size) | `src/`, `tests/`, `tools/` layout only | no behaviour change: the suite and every golden byte unchanged; `check_style.py` exits 0. Lands before any other package touches `src/` |
 | V-LEDGER | F28 | `tests/foundry/`, `tests/xcheck/`, build step | the PDKs' own KLayout decks run by KLayout; the ledger header defines `ours_missing` and `theirs_missing` |
 | V-TOOLS | F29, P06 | `tests/xcheck/`, comparison build steps | Netgen, Magic, FastCap or FasterCap, FastHenry, OpenROAD (OpenRCX, antenna, fill), Yosys; published error statistics for PEX |
 | V-BENCH | S23 | `tools/`, `tests/testgen/` | a synthetic generator with a known shape and violation count; named public designs; KLayout flat, tiled and deep runtimes beside ours |
@@ -238,7 +239,7 @@ awaiting audit, `done` merged and green.
 | Wave | Package | Status |
 |---|---|---|
 | 0 | V-BASE | wip |
-| 0 | V-LEDGER, V-TOOLS, V-BENCH, V-CI | - |
+| 0 | V-STYLE, V-LEDGER, V-TOOLS, V-BENCH, V-CI | - |
 | 1 | all | - |
 | 2 | all | - |
 | 3 | all | - |
