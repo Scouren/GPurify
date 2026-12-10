@@ -1,4 +1,4 @@
-//! The flatten suites' fixture: GDSII bytes from `ingest.gds_fixture` → a
+//! The flatten suites' fixture: GDSII bytes from `ingest.gds.fixture` → a
 //! parsed, flattened and derived store with its labels, read the way a run
 //! reads a layout. Ported from the helpers of crates/ingest/src/layout.rs's
 //! tests (`read`, `three_layer_deck`, `labelling_deck`, `append_array`,
@@ -13,7 +13,7 @@ const testing = std.testing;
 const ingest = @import("ingest");
 const geom = @import("geom");
 const gds = ingest.gds;
-const fixture = ingest.gds_fixture;
+const fixture = ingest.gds.fixture;
 const layout = ingest.layout;
 const LayerTable = ingest.deck.LayerTable;
 const StrTable = geom.StrTable;

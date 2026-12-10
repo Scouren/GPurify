@@ -11,7 +11,7 @@ const geom = @import("geom");
 const testgen = @import("testgen");
 const fx = @import("layout_fixture.zig");
 const gds = ingest.gds;
-const fixture = ingest.gds_fixture;
+const fixture = ingest.gds.fixture;
 const layout = ingest.layout;
 const StrTable = geom.StrTable;
 const PolyId = geom.PolyId;
@@ -515,7 +515,7 @@ test "each layout input exception is refused by name or read as stated" {
     // refusals; the magnified square's box by hand (3 x 100); a spike
     // encloses no area, so the region is the square. Metamorphic: adding the
     // spike leaves the square's store unchanged. The flatten half of
-    // Rust's test (catalog DRC-124); the parse-level refusals are in gds.zig.
+    // Rust's test (catalog DRC-124); the parse-level refusals are in gds/root.zig.
     var t: Setup = try .init();
     defer t.deinit();
     var tripled = try t.read(&.{ .{ .name = "TOP", .refs = &.{.{ .cell = "LEAF", .mag = 3 }} }, .{ .name = "LEAF", .boundaries = &.{fx.square} } }, .reject);

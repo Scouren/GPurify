@@ -14,7 +14,7 @@ const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const StrTable = geom.StrTable;
-const gds = @import("gds.zig");
+const gds = @import("gds/root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
 const Library = gds.Library;
@@ -167,7 +167,7 @@ test "each placement of a boxed cell is listed with its extent and pins placed" 
     // a root is never a black box; no pattern lists nothing.
     const testing = std.testing;
     const tgpa = testing.allocator;
-    const fixture = @import("gds_fixture.zig");
+    const fixture = @import("gds/root.zig").fixture;
     var arena: std.heap.ArenaAllocator = .init(tgpa);
     defer arena.deinit();
     var strings: StrTable = .empty;

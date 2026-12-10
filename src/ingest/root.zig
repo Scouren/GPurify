@@ -8,40 +8,38 @@
 //! same order (layout, deck, netlist, intent) gives the same ids.
 //!
 //! Contents:
-//! - `gds` (gds.zig): `Library`, `Xform`, `readGdsBytes`
+//! - `gds` (gds/root.zig): `Library`, `Xform`, `readGdsBytes`
 //! - `deck` (deck/deck.zig): `parseDeck`, `Deck`, `print`, ...
 //! - `netlist`: the `Netlist` tables with `Error`, `Diagnostic`, `SubcktId`,
 //!   `RefNetId`, `Param`, `Placement`, `max_flat_elements`, `max_cell_pins`,
-//!   `max_hierarchy_depth` (netlist.zig), `readSpice`, `readSpectre`
-//!   (netlist_read.zig), `flattenTop`, `flattenTopWith` (netlist_flatten.zig),
-//!   `readVerilogInto` (verilog.zig)
+//!   `max_hierarchy_depth` (netlist/root.zig), `readSpice`, `readSpectre`
+//!   (netlist/read.zig), `flattenTop`, `flattenTopWith` (netlist/flatten.zig),
+//!   `readVerilogInto` (verilog/root.zig)
 //! - `intent` (intent.zig): `parseIntent`, `readIntent`, `DesignIntent`
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
-//! - `lefdef` (lefdef.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
+//! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig)
 //! - `layout`: `flattenInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `StreamBox` (gds_edit.zig)
-//! - `gds_fixture` (gds_fixture.zig): GDSII bytes for tests, never for a run
+//!   `withBoxes`, `StreamBox` (gds/edit.zig)
 //! - `globMatches` (glob.zig)
 
 const flatten = @import("flatten.zig");
 const counting = @import("flat_count.zig");
-const edit = @import("gds_edit.zig");
+const edit = @import("gds/root.zig").edit;
 
-pub const gds = @import("gds.zig");
+pub const gds = @import("gds/root.zig");
 pub const deck = @import("deck/deck.zig");
 pub const intent = @import("intent.zig");
 pub const currents = @import("currents.zig");
 pub const system = @import("system.zig");
-pub const lefdef = @import("lefdef.zig");
+pub const lefdef = @import("lefdef/root.zig");
 pub const provenance = @import("provenance.zig");
 pub const globMatches = @import("glob.zig").globMatches;
 pub const resolveLabels = @import("label_bind.zig").resolveLabels;
 pub const LabelError = @import("label_bind.zig").Error;
-pub const gds_fixture = @import("gds_fixture.zig");
 
 pub const Provenance = provenance.Provenance;
 
@@ -61,7 +59,7 @@ pub const layout = struct {
 
 /// The reference-netlist readers and their tables.
 pub const netlist = struct {
-    const tables = @import("netlist.zig");
+    const tables = @import("netlist/root.zig");
     pub const Netlist = tables.Netlist;
     pub const Error = tables.Error;
     pub const Diagnostic = tables.Diagnostic;
@@ -72,22 +70,18 @@ pub const netlist = struct {
     pub const max_flat_elements = tables.max_flat_elements;
     pub const max_cell_pins = tables.max_cell_pins;
     pub const max_hierarchy_depth = tables.max_hierarchy_depth;
-    pub const readSpice = @import("netlist_read.zig").readSpice;
-    pub const readSpectre = @import("netlist_read.zig").readSpectre;
-    pub const flattenTop = @import("netlist_flatten.zig").flattenTop;
-    pub const flattenTopWith = @import("netlist_flatten.zig").flattenTopWith;
-    pub const readVerilogInto = @import("verilog.zig").readInto;
+    pub const readSpice = @import("netlist/root.zig").read.readSpice;
+    pub const readSpectre = @import("netlist/root.zig").read.readSpectre;
+    pub const flattenTop = @import("netlist/root.zig").flatten.flattenTop;
+    pub const flattenTopWith = @import("netlist/root.zig").flatten.flattenTopWith;
+    pub const readVerilogInto = @import("verilog/root.zig").readInto;
 };
 
 // ---- tests ----
 
 test {
     _ = @import("glob.zig");
-    _ = @import("gds.zig");
-    _ = @import("gds_records.zig");
-    _ = @import("gds_elements.zig");
-    _ = @import("gds_keyhole.zig");
-    _ = @import("gds_edit.zig");
+    _ = @import("gds/root.zig");
     _ = @import("flat_count.zig");
     _ = @import("flatten.zig");
     _ = @import("derive_layers.zig");
@@ -96,10 +90,9 @@ test {
     _ = @import("intent.zig");
     _ = @import("currents.zig");
     _ = @import("system.zig");
-    _ = @import("lefdef_tests.zig");
+    _ = @import("lefdef/root.zig");
     _ = @import("provenance.zig");
     _ = @import("deck/deck.zig");
-    _ = @import("netlist_lex.zig");
-    _ = @import("verilog_parse.zig");
-    _ = @import("verilog.zig");
+    _ = @import("netlist/root.zig");
+    _ = @import("verilog/root.zig");
 }

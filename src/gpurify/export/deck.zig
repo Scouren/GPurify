@@ -208,7 +208,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
     try close(w, t.len());
 }
 
-/// A derived operation as the deck spells it (print_layers.zig `expr`).
+/// A derived operation as the deck spells it (ingest deck/print/layers.zig `expr`).
 fn opWord(op: ingest_deck.DerivedOp) []const u8 {
     return switch (op) {
         .covering => |keep| if (keep) "covering" else "not_covering",
