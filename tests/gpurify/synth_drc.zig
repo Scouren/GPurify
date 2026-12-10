@@ -70,12 +70,13 @@ fn expectSameNames(expected: []const []const u8, got: []const []const u8) !void 
 test "synthetic layouts: the DRC report is exactly the injected list, by rule and place" {
     // Oracle: construction: the generator drew each defect, and only those
     // break a rule (the background clears every limit with margin), so the
-    // report must name each injected marker once and nothing else.
-    for (seeds) |seed| for ([_]u64{ 2_000, 20_000 }) |shapes| {
+    // report must name each injected marker once and nothing else. The
+    // dense block is drawn both ways (a tile array; one wide square).
+    for (seeds) |seed| for ([_]u64{ 2_000, 20_000 }, [_]bool{ false, true }) |shapes, wide_fill| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const a = arena.allocator();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = shapes });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = shapes, .wide_fill = wide_fill });
         const r = try drc(a, &s);
         try testing.expect(r.all_ran);
         try expectSameNames(try answer.expectedNames(a, s.kind, s.box), try answer.foundNames(a, s.kind, s.box, r.found));

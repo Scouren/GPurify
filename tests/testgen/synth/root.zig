@@ -13,13 +13,16 @@
 //! 0.16 against the deck's 0.08 to 0.5. A defect block replaces one block:
 //! a 4 x 4 tile hole holding one width, spacing, enclosure or area defect
 //! at least 800 nm from every other shape, an empty block (a window under
-//! the minimum density) or one block-filling square (over the maximum).
+//! the minimum density) or a dense block (over the maximum): a tile array
+//! of 800 nm squares 200 nm apart, or, with `Spec.wide_fill`, one square
+//! filling the block, which makes the layer's widest rectangle a block
+//! wide.
 //!
 //! Contents:
 //! - `pub const scripts`: `deckText`, `klayoutScript`, `readLyrdb` (synth/scripts.zig)
 //! - `pub const answer`: `Kind`, the deck's limits, `Found`, `markerOf`, `expectedNames`,
 //!   `foundNames` (synth/answer.zig)
-//! - `pub const Spec = struct { seed, shapes }`, `pub const pitch`
+//! - `pub const Spec = struct { seed, shapes, wide_fill }`, `pub const pitch`
 //! - `pub const Synth = struct`, `pub const Transform = struct`, `Transform.point`, `Transform.box`
 //! - `pub fn generate(arena: Allocator, spec: Spec) Allocator.Error!Synth`
 //! - `pub fn transformed(arena: Allocator, s: *const Synth, t: Transform) Allocator.Error!Synth`
@@ -43,7 +46,12 @@ const limit_area = answer.limit_area;
 /// What to build: one seed fixes every byte; `shapes` is the flat polygon
 /// count aimed at (the result is within a few percent, `Synth.flat_shapes`
 /// exact).
-pub const Spec = struct { seed: u64, shapes: u64 };
+pub const Spec = struct {
+    seed: u64,
+    shapes: u64,
+    /// Draw a dense block as one block-filling square instead of a tile array.
+    wide_fill: bool = false,
+};
 
 /// Tile pitch in nm; the database unit is 1 nm.
 pub const pitch: i32 = 1000;
@@ -133,7 +141,11 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error!Synth {
     var cells: std.ArrayList(gds.Structure) = .empty;
     try cells.append(arena, .{ .name = "TILE", .rects = try arena.dupe(Rect, &.{ .{ m1, 0, square }, .{ v1, 0, via } }) });
     try cells.append(arena, .{ .name = "BLOCK", .refs = try arena.dupe(gds.Placement, &.{tileArray(0, 0, t, t)}) });
-    try cells.append(arena, .{ .name = "DENSE", .rects = try arena.dupe(Rect, &.{.{ m1, 0, .{ 300, 300, side - 300, side - 300 } }}) });
+    try cells.append(arena, .{ .name = "FILL", .rects = try arena.dupe(Rect, &.{.{ m1, 0, .{ 100, 100, pitch - 100, pitch - 100 } }}) });
+    try cells.append(arena, if (spec.wide_fill)
+        .{ .name = "DENSE", .rects = try arena.dupe(Rect, &.{.{ m1, 0, .{ 300, 300, side - 300, side - 300 } }}) }
+    else
+        .{ .name = "DENSE", .refs = try arena.dupe(gds.Placement, &.{.{ .cell = "FILL", .array = .{ .cols = @intCast(t), .rows = @intCast(t), .col_step = .{ pitch, 0 }, .row_step = .{ 0, pitch } } }}) });
     const clean_shapes: u64 = 2 * @as(u64, t) * t;
     var flat: u64 = 1; // the boundary rectangle
 
@@ -153,7 +165,7 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error!Synth {
             .density_high => {
                 cell.* = "DENSE";
                 b.* = .{ .xlo = ox, .ylo = oy, .xhi = ox + side, .yhi = oy + side };
-                flat += 1;
+                flat += if (spec.wide_fill) 1 else @as(u64, t) * t;
             },
             .width, .space, .enclosure, .area => {
                 const hx: i32 = @intCast(h0 * @as(u32, @intCast(pitch)));
