@@ -5,11 +5,11 @@
 //! holes CW, whose rows are a scratch store's, not the operands'. Ported
 //! from crates/geom/src/boolean.rs.
 //!
-//! Rectilinear operands take the slab sweep (`boolean_slab.zig`); operands
+//! Rectilinear operands take the slab sweep (`slab.zig`); operands
 //! with a 45-degree edge the trapezoid sweep at doubled scale
-//! (`boolean_octilinear.zig`), then a snap of any vertex between grid
+//! (`octilinear.zig`), then a snap of any vertex between grid
 //! points; operands at any other angle the snap-rounded sweep
-//! (`boolean_anyangle.zig`).
+//! (`anyangle.zig`).
 //!
 //! Contents:
 //! - `pub const Rings` (flat_rings.zig)
@@ -21,15 +21,15 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const dbu = @import("dbu.zig");
-const flat = @import("flat_rings.zig");
+const dbu = @import("../dbu.zig");
+const flat = @import("../flat_rings.zig");
 const Op = flat.Op;
-const store_mod = @import("store.zig");
-const view = @import("view.zig");
+const store_mod = @import("../store.zig");
+const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
-const slab = @import("boolean_slab.zig");
-const octilinear = @import("boolean_octilinear.zig");
-const anyangle = @import("boolean_anyangle.zig");
+const slab = @import("slab.zig");
+const octilinear = @import("octilinear.zig");
+const anyangle = @import("anyangle.zig");
 
 pub const Rings = flat.Rings;
 
@@ -193,6 +193,12 @@ fn emitRings(gpa: Allocator, rings: *const Rings, out: *ValidatedLayer) Allocato
 
 // ---- tests ----
 
+test {
+    _ = slab;
+    _ = octilinear;
+    _ = anyangle;
+}
+
 fn shoelace(r: *const Rings, k: usize) i128 {
     const lo, const hi = r.range(k);
     var twice: i128 = 0;
@@ -209,7 +215,7 @@ fn layerArea(l: *const ValidatedLayer) i128 {
         const p = l.get(@intCast(i));
         for (0..p.ringCount()) |k| {
             const r = p.ring(@intCast(k));
-            doubled += @import("ops.zig").area2(r.xs, r.ys);
+            doubled += @import("../ops.zig").area2(r.xs, r.ys);
         }
     }
     return @divExact(doubled, 2);

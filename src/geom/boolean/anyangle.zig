@@ -25,10 +25,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const flat = @import("flat_rings.zig");
+const flat = @import("../flat_rings.zig");
 const Rings = flat.Rings;
 const Op = flat.Op;
-const octilinear = @import("boolean_octilinear.zig");
+const octilinear = @import("octilinear.zig");
 const Piece = octilinear.Piece;
 
 const P = [2]i64;

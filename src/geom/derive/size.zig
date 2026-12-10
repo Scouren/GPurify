@@ -20,18 +20,18 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const dbu = @import("dbu.zig");
+const dbu = @import("../dbu.zig");
 const Dbu = dbu.Dbu;
-const Bbox = @import("bbox.zig").Bbox;
-const ops = @import("ops.zig");
+const Bbox = @import("../bbox.zig").Bbox;
+const ops = @import("../ops.zig");
 const Point = ops.Point;
-const store_mod = @import("store.zig");
+const store_mod = @import("../store.zig");
 const GeometryStoreBuilder = store_mod.GeometryStoreBuilder;
-const view = @import("view.zig");
+const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
-const boolean = @import("boolean.zig");
-const rects = @import("rects.zig");
-const width = @import("width.zig");
+const boolean = @import("../boolean/root.zig");
+const rects = @import("../rects.zig");
+const width = @import("../width.zig");
 
 /// Why a derived layer could not be computed.
 pub const Error = error{
@@ -45,7 +45,7 @@ pub const Error = error{
 } || Allocator.Error;
 
 /// The one layer of every scratch store here.
-const only: @import("ids.zig").LayerId = @fromBackingInt(0);
+const only: @import("../ids.zig").LayerId = @fromBackingInt(0);
 
 /// `a` with overlapping and abutting polygons merged (KLayout merged
 /// semantics).

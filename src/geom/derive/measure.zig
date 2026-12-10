@@ -13,19 +13,19 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const dbu = @import("dbu.zig");
+const dbu = @import("../dbu.zig");
 const Dbu = dbu.Dbu;
-const Bbox = @import("bbox.zig").Bbox;
-const ops = @import("ops.zig");
+const Bbox = @import("../bbox.zig").Bbox;
+const ops = @import("../ops.zig");
 const Twice = ops.Twice;
-const view = @import("view.zig");
+const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
-const boolean = @import("boolean.zig");
-const rects = @import("rects.zig");
-const width = @import("width.zig");
-const size = @import("derive_size.zig");
+const boolean = @import("../boolean/root.zig");
+const rects = @import("../rects.zig");
+const width = @import("../width.zig");
+const size = @import("size.zig");
 const Error = size.Error;
-const relate = @import("derive_relate.zig");
+const relate = @import("relate.zig");
 
 /// Which side of a bounding box `withBboxInto` reads.
 pub const Side = enum { longer, shorter };
@@ -170,7 +170,7 @@ fn roomInto(gpa: Allocator, a: *const ValidatedLayer, w: Dbu, h: Dbu, out: *Vali
     var start: std.ArrayList(u32) = .empty;
     defer start.deinit(gpa);
     try rects.decomposeInto(gpa, &outside, &boxes, &start);
-    var builder: @import("store.zig").GeometryStoreBuilder = .empty;
+    var builder: @import("../store.zig").GeometryStoreBuilder = .empty;
     defer builder.deinit(gpa);
     try builder.ensureUnusedCapacity(gpa, boxes.items.len, 4 * boxes.items.len);
     for (boxes.items) |r| {

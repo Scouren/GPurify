@@ -4,17 +4,17 @@
 //! transforms.
 //!
 //! Contents:
-//! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (derive_size.zig)
-//! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withRectInto`, `rectanglesInto` (derive_measure.zig)
+//! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (size.zig)
+//! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withRectInto`, `rectanglesInto` (measure.zig)
 //! - `interactingInto`, `insideInto`, `insideFlags`, `outsideInto`, `overlappingInto`, `overlappingFlags`,
-//!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled` (derive_relate.zig)
+//!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled` (relate.zig)
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
-//!   `extendedInto`, `withLengthInto` (derive_edges.zig)
+//!   `extendedInto`, `withLengthInto` (edges.zig)
 
-const size = @import("derive_size.zig");
-const measure = @import("derive_measure.zig");
-const relate = @import("derive_relate.zig");
-const edges = @import("derive_edges.zig");
+const size = @import("size.zig");
+const measure = @import("measure.zig");
+const relate = @import("relate.zig");
+const edges = @import("edges.zig");
 
 pub const Error = size.Error;
 pub const mergeInto = size.mergeInto;

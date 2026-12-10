@@ -22,17 +22,17 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const Bbox = @import("bbox.zig").Bbox;
-const ops = @import("ops.zig");
+const Bbox = @import("../bbox.zig").Bbox;
+const ops = @import("../ops.zig");
 const Point = ops.Point;
 const Seg = ops.Seg;
-const store_mod = @import("store.zig");
-const view = @import("view.zig");
+const store_mod = @import("../store.zig");
+const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
 const Polygon = view.Polygon;
-const index = @import("index.zig");
-const boolean = @import("boolean.zig");
-const width = @import("width.zig");
+const index = @import("../index.zig");
+const boolean = @import("../boolean/root.zig");
+const width = @import("../width.zig");
 
 /// KLayout `interacting` (`keep`) / `not_interacting`: polygons of `a` that
 /// touch or overlap `b`; a shared corner counts.

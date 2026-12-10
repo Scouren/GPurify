@@ -18,17 +18,17 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const dbu = @import("dbu.zig");
+const dbu = @import("../dbu.zig");
 const Dbu = dbu.Dbu;
-const Bbox = @import("bbox.zig").Bbox;
-const ops = @import("ops.zig");
+const Bbox = @import("../bbox.zig").Bbox;
+const ops = @import("../ops.zig");
 const Point = ops.Point;
 const Seg = ops.Seg;
-const ValidatedLayer = @import("view.zig").ValidatedLayer;
-const width = @import("width.zig");
-const size = @import("derive_size.zig");
+const ValidatedLayer = @import("../view.zig").ValidatedLayer;
+const width = @import("../width.zig");
+const size = @import("size.zig");
 const Error = size.Error;
-const relate = @import("derive_relate.zig");
+const relate = @import("relate.zig");
 
 /// How an edge boolean combines its operands.
 pub const EdgeOp = enum {

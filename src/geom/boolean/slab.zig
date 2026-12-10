@@ -13,7 +13,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const flat = @import("flat_rings.zig");
+const flat = @import("../flat_rings.zig");
 const Rings = flat.Rings;
 const Op = flat.Op;
 

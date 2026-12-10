@@ -22,8 +22,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const ops = @import("ops.zig");
-const flat = @import("flat_rings.zig");
+const ops = @import("../ops.zig");
+const flat = @import("../flat_rings.zig");
 const Rings = flat.Rings;
 const Op = flat.Op;
 
