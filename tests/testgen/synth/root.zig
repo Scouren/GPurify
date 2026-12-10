@@ -141,7 +141,8 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error!Synth {
     var cells: std.ArrayList(gds.Structure) = .empty;
     try cells.append(arena, .{ .name = "TILE", .rects = try arena.dupe(Rect, &.{ .{ m1, 0, square }, .{ v1, 0, via } }) });
     try cells.append(arena, .{ .name = "BLOCK", .refs = try arena.dupe(gds.Placement, &.{tileArray(0, 0, t, t)}) });
-    try cells.append(arena, .{ .name = "FILL", .rects = try arena.dupe(Rect, &.{.{ m1, 0, .{ 100, 100, pitch - 100, pitch - 100 } }}) });
+    // The fill tile only under an array of it: an unplaced cell is a second root.
+    if (!spec.wide_fill) try cells.append(arena, .{ .name = "FILL", .rects = try arena.dupe(Rect, &.{.{ m1, 0, .{ 100, 100, pitch - 100, pitch - 100 } }}) });
     try cells.append(arena, if (spec.wide_fill)
         .{ .name = "DENSE", .rects = try arena.dupe(Rect, &.{.{ m1, 0, .{ 300, 300, side - 300, side - 300 } }}) }
     else

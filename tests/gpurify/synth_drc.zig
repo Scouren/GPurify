@@ -123,16 +123,17 @@ test "synthetic layouts: the flat shape count by construction is the reader's co
     // Oracle: two counts: the generator adds up what it placed, the GDSII
     // reader multiplies its parsed hierarchy out (flat_count.zig); the
     // sweep's sizes are quoted from the first, so they must agree.
-    for (seeds) |seed| for ([_]u64{ 2_000, 1_000_000, 300_000_000 }) |shapes| {
+    for (seeds) |seed| for ([_]u64{ 2_000, 1_000_000, 300_000_000 }) |shapes| for ([_]bool{ false, true }) |wide_fill| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const a = arena.allocator();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = shapes });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = shapes, .wide_fill = wide_fill });
         var bytes: std.ArrayList(u8) = .empty;
         try synth.writeGds(a, &s, &bytes);
         var strings: @import("geom").StrTable = .empty;
         var diag: ingest.gds.Diagnostic = .{};
         const lib = try ingest.gds.Library.parse(a, bytes.items, &strings, &diag);
+        // Every root's polygons are counted: an unplaced cell would show.
         try testing.expectEqual(s.flat_shapes, try ingest.layout.flatPolygons(a, &lib, &diag));
         // From 10^6 shapes the target is met within 15% (below it, the
         // density defects empty or fill a large share of the few blocks),
