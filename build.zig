@@ -25,6 +25,8 @@ pub fn build(b: *Build) void {
     const gpu_tests = b.option(bool, "gpu-tests", "Run the CPU-vs-GPU differentials; fails without a CUDA/HIP driver") orelse false;
     const ngspice_tests = b.option(bool, "ngspice-tests", "Run the Liberty differential against ngspice; fails without ngspice on PATH") orelse false;
     const comparison_tests = b.option(bool, "comparison-tests", "Run the comparisons against KLayout, Netgen, Magic, FastCap, FastHenry, OpenROAD, Yosys and ngspice (nix develop .#comparison); a missing tool fails") orelse false;
+    const foundry_root = b.option([]const u8, "foundry-root", "Where tests/foundry/fetch.sh checked out the foundry repositories tests/foundry/pdks.tsv pins (default $HOME/.cache/gpurify/foundry)") orelse
+        b.pathJoin(&.{ b.graph.environ_map.get("HOME") orelse "/", ".cache/gpurify/foundry" });
     const update_goldens = b.option(bool, "update-goldens", "Write missing or changed tests/golden files, then fail so the change is reviewed") orelse false;
     const test_filters = b.option([]const []const u8, "test-filter", "Run only the suite tests whose names contain this (repeatable)") orelse &.{};
     const slow_tests = b.option(bool, "slow-tests", "Run the field-solve tests too slow for Debug (on by default outside Debug)") orelse (optimize != .debug);
@@ -53,6 +55,7 @@ pub fn build(b: *Build) void {
     paths.addOption(bool, "slow_tests", slow_tests);
     paths.addOption(bool, "ngspice_tests", ngspice_tests or comparison_tests);
     paths.addOption(bool, "comparison_tests", comparison_tests);
+    paths.addOption([]const u8, "foundry_root", foundry_root);
     paths.addOption(bool, "update_goldens", update_goldens);
     const paths_import: Import = .{ .name = "paths", .module = paths.createModule() };
 

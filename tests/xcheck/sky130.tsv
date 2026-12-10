@@ -1,10 +1,21 @@
 # Ledger F2: pdks/sky130.deck against the foundry's KLayout deck, sky130A_mr.drc
 # (release 2025.11.17_01.10, fossi-foundation/sky130_klayout_pdk; pinned in
-# tests/foundry/pdks.tsv). tests/foundry holds every row to it.
+# tests/foundry/pdks.tsv). tests/foundry/decks.zig holds every
+# row to it under -Dcomparison-tests=true.
 #   ours     our rule ids (several: one foundry check our deck splits)
 #   foundry  the SKY130 periphery manual's rule id
 #   check    the foundry deck's report categories for it
-#   status   agrees | differs | ours_missing | theirs_missing | not_comparable
+#   status   one of (tests/foundry/ledger.zig `Status`):
+#     agrees          both sides have the rule, and on every structure compared
+#                     each gives the structure's verdict
+#     differs         both sides have the rule, and on some structure a side
+#                     does not; tests/xcheck/sky130.differences.tsv names each
+#     ours_missing    the foundry deck reports `check`, pdks/sky130.deck has
+#                     no rule for it (ours is -): GPurify is the side missing
+#     theirs_missing  pdks/sky130.deck has the rule, the foundry deck reports
+#                     no category for it (check is -): the foundry is missing
+#     not_comparable  both sides have the rule and the harness does not
+#                     compare it; the note says why
 #   note     how it differs, or why one side has no rule
 # Compared on open_pdks' test_violators.gds (held to the foundry deck's own
 # findings) and on every sky130_fd_sc_hd cell (held clean).

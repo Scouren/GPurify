@@ -1,0 +1,13 @@
+# Each structure on which a `differs` row of tests/xcheck/gf180mcu.tsv shows its
+# difference, as tests/foundry/compare.zig measures it under
+# -Dcomparison-tests=true: a difference not listed here, or one listed that
+# is gone, fails the cross-check until this file follows (rewritten, for
+# review, by -Dupdate-goldens=true). Sorted; one line per difference:
+#   rule     the row's first id of ours
+#   side     gpurify | foundry: the side that does not give the verdict
+#   verdict  flags | misses: what that side does there
+#   layout   the layout's name
+#   kind     the structure: fail (must be flagged), pass or cell (must be
+#            clean), foundry (must be flagged where the foundry deck flags)
+#   labels   the rule ids the structure tests, / separated (- for none)
+#   box      x1 y1 x2 y2, in the layout's database units
