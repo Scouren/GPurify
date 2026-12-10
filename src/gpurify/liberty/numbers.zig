@@ -128,6 +128,8 @@ fn scaledDigitsIn(gpa: std.mem.Allocator, a: f64, k: i32, buf: []u8) ![]const u8
     return buf[0..text.len];
 }
 
+// ---- tests ----
+
 test "numbers print as rustc prints them" {
     // Oracle: rustc 1.95 `format!("{:e}")`, `{:.10}` and `{:.9e}` of each
     // value, hand-checked against the exact binary expansion where the

@@ -96,6 +96,8 @@ const NameAdapter = struct {
     }
 };
 
+// ---- tests ----
+
 test "a failed intern leaves no half row behind" {
     // Oracle: law. A failed `intern` is a no-op: after an allocation failure
     // at each point in turn, the table keeps interning, every success

@@ -233,6 +233,8 @@ fn halfRoot(doubled: i128) ?i64 {
     return signedRoot(@divTrunc(doubled, 2));
 }
 
+// ---- tests ----
+
 test "decimals and roots are exact" {
     // Oracle: hand-derived decimals and roots.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);

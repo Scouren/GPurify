@@ -360,6 +360,8 @@ fn lessEdge(_: void, a: PlacedEdge, b: PlacedEdge) bool {
     return std.mem.order(i64, &ka, &kb) == .lt;
 }
 
+// ---- tests ----
+
 test "containment in an L- and a U-shaped die" {
     // Oracle: hand-derived on an L-shaped die (0,0)-(100,0)-(100,50)-
     // (50,50)-(50,100)-(0,100) and a U-shaped one with a notch from x = 30

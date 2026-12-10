@@ -79,6 +79,8 @@ pub const netlist = struct {
     pub const readVerilogInto = @import("verilog.zig").readInto;
 };
 
+// ---- tests ----
+
 test {
     _ = @import("glob.zig");
     _ = @import("gds.zig");

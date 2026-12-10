@@ -157,6 +157,8 @@ fn inDomain(v: i64, diag: *Diagnostic) Error!i64 {
     return error.CoordinateOutOfRange;
 }
 
+// ---- tests ----
+
 test "each placement of a boxed cell is listed with its extent and pins placed" {
     // Oracle: construct-from-answer. `TOP` places `LEAF` (a 400 square with a
     // pin at (100, 100)) at (1000, 0), then mirrored at (0, 2000): the boxes,

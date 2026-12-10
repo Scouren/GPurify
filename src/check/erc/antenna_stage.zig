@@ -349,6 +349,8 @@ fn attach(gpa: Allocator, design: Design, layer: LayerId, stack: Stack, conducto
     return true;
 }
 
+// ---- tests ----
+
 test "a stage holds the conductors up to its etch and the vias between them" {
     // Oracle: the etch-step model docs/src/reference/erc/antenna.md (ERC-A1)
     // states for `antenna` (each term counts what is connected when that layer

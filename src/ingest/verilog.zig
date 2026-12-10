@@ -241,6 +241,8 @@ fn connect(arena: Allocator, inst: *const Inst, ports: []const []const u8, diag:
     return out;
 }
 
+// ---- tests ----
+
 test "a port bit's base is its name before a numeric index" {
     // Oracle: IEEE 1364-2005 §6.1: `D[12]` is bit 12 of `D`; `D[x]` and `D`
     // are whole names.

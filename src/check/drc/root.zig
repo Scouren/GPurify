@@ -74,6 +74,8 @@ pub const Diagnostic = params.Diagnostic;
 pub const fromDeck = compile.fromDeck;
 pub const run = run_.run;
 
+// ---- tests ----
+
 test {
     _ = kinds;
     _ = rows;

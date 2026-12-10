@@ -74,6 +74,8 @@ pub const Dec = struct {
     }
 };
 
+// ---- tests ----
+
 test "a decimal reads exactly and tests multiples exactly" {
     // Oracle: hand-derived. 0.14 is 14e-2, which 5e0 (a 5 nm grid in nm, so
     // 140 nm) divides once shifted by 3; 1.5e2 is 150; 39 nines overflow i128.

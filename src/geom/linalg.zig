@@ -90,6 +90,8 @@ fn wideProbeBody(a: i64, b: i64, p: WideProbe) i64 {
     return @truncate(@divTrunc(@as(i128, a) * b, p.d));
 }
 
+// ---- tests ----
+
 /// Deterministic values mixing ordinary floats with the edge cases: signed
 /// zero, subnormal, the infinities and NaN. The ordinary ones carry a full
 /// 53-bit mantissa, so a fused multiply-add rounds differently from the

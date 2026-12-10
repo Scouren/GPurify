@@ -316,6 +316,8 @@ fn queueOrder(_: void, a: QueueEntry, b: QueueEntry) std.math.Order {
     return std.math.order(a.v, b.v);
 }
 
+// ---- tests ----
+
 /// Rust's in-file xorshift, a draw in `lo ..= hi`.
 fn draw(state: *u64, lo: i64, hi: i64) i64 {
     state.* ^= state.* << 13;

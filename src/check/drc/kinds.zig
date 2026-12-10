@@ -111,6 +111,8 @@ pub fn byName(name: []const u8) ?Kind {
     return std.meta.stringToEnum(Kind, name);
 }
 
+// ---- tests ----
+
 test "the kind list is Rust's, 83 names in variant order" {
     // Oracle: crates/check/src/deck/rules.rs `DRC_KINDS`, first, last and length.
     try std.testing.expectEqual(@as(u32, 83), count);

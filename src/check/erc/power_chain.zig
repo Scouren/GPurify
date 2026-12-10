@@ -185,6 +185,8 @@ fn dedup(comptime T: type, items: []T) usize {
     return kept;
 }
 
+// ---- tests ----
+
 /// One polygon on layer zero.
 fn shape(xs: []const Dbu, ys: []const Dbu) !GeometryStore {
     var b: geom.GeometryStoreBuilder = .{};

@@ -174,6 +174,8 @@ fn endTerm(a: f64, pz: f64, z_end: f64, o1: f64, o2: f64) f64 {
     return asinh(o2 / b) - asinh(o1 / b);
 }
 
+// ---- tests ----
+
 fn plate(normal: u2, centre: [3]f64, half: [2]f64) Ref {
     return .{ .centre = centre, .half = half, .area = 4.0 * half[0] * half[1], .normal = normal };
 }

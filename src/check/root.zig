@@ -280,6 +280,8 @@ fn refAll(comptime T: type) void {
     }
 }
 
+// ---- tests ----
+
 test {
     // Every pub body analyzed, called by a test yet or not.
     refAll(@This());

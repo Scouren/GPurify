@@ -236,6 +236,8 @@ fn separation(a: Bbox, b: Bbox) Dbu {
     return @max(dx, dy);
 }
 
+// ---- tests ----
+
 fn box(xlo: Dbu, ylo: Dbu, xhi: Dbu, yhi: Dbu) Bbox {
     return .{ .xlo = xlo, .ylo = ylo, .xhi = xhi, .yhi = yhi };
 }

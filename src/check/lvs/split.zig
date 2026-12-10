@@ -195,6 +195,8 @@ fn renumberNets(gpa: Allocator, g: *Graph, parent: []u32) Allocator.Error!void {
     try graph.transposeInto(gpa, g, kept);
 }
 
+// ---- tests ----
+
 /// A graph of MOS cards `(gate, source, drain)` on nets numbered from 0,
 /// every net named, the given nets ports.
 fn testGraph(gpa: Allocator, cards: []const [3]u32, nets: u32, ports: []const u32) Allocator.Error!Graph {

@@ -98,6 +98,8 @@ comptime {
     _ = linalg;
 }
 
+// ---- tests ----
+
 test {
     _ = bulk;
     _ = resident;

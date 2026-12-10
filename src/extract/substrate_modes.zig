@@ -165,6 +165,8 @@ fn tridiagonalEigen(d: []f64, e: []f64, z: []f64) bool {
     return true;
 }
 
+// ---- tests ----
+
 test "an axis's modes diagonalise its stiffness in its dual lengths" {
     // Oracle: law. For any graded axis, `U Uᵀ = D` (the dual lengths, on
     // the diagonal) and `U Λ Uᵀ = K` (the 1D stiffness: `1/Δ` per gap), to

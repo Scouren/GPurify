@@ -184,6 +184,8 @@ fn orderU32(a: u32, b: u32) std.math.Order {
     return std.math.order(a, b);
 }
 
+// ---- tests ----
+
 test "a network sorts ground first then by far node and counts couplings on both nets" {
     // Oracle: the Rust doc example, hand-derived. Net 0 has nodes 0 and 1,
     // net 1 node 2; after sorting, ground comes first, then by far node; a

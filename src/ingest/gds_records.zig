@@ -149,6 +149,8 @@ pub fn skipElement(bytes: []const u8, start: usize, diag: *Diagnostic) Error!usi
     }
 }
 
+// ---- tests ----
+
 test "an eight-byte real reads the GDSII examples" {
     // Oracle: the Stream Format manual's worked reals: 0x41100000_00000000 is
     // 1.0, 0xC1100000_00000000 is -1.0, 0x3E4189374BC6A7EF is 0.001 (1e-3

@@ -99,6 +99,8 @@ pub const Inputs = check_.Inputs;
 pub const check = check_.check;
 pub const fromDeck = compile.fromDeck;
 
+// ---- tests ----
+
 test {
     _ = kinds;
     _ = head;

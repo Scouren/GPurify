@@ -205,6 +205,8 @@ fn windowOwner(owners: []const u32, slot: usize, fallback: u32) PolyId {
     return @fromBackingInt(if (best == std.math.maxInt(u32)) fallback else best);
 }
 
+// ---- tests ----
+
 fn bbox(xlo: i64, ylo: i64, xhi: i64, yhi: i64) Bbox {
     return .{ .xlo = xlo, .ylo = ylo, .xhi = xhi, .yhi = yhi };
 }

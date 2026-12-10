@@ -131,6 +131,8 @@ pub fn writeDeck(macro: *const MacroSpec, corner: *const CornerSpec, subckt: []c
 
 // ---- private ----
 
+// ---- tests ----
+
 test "a subckt writes nodes, scaled parameters and wire elements" {
     // Oracle: construct-from-answer, by spice.rs's card spellings: pins in
     // spec order on their nodes, `Xd0` with a 1 µm length over a 1e-6 scale

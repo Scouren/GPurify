@@ -464,6 +464,8 @@ fn contains(store: *const GeometryStore, outer: PolyId, hole: PolyId) bool {
     return store.polyContainsPoint(outer, store.firstVertex(hole));
 }
 
+// ---- tests ----
+
 /// The per-edge loop the kernel replaced: the oracle of `edgeFlags`.
 fn edgeFlagsScalar(xs: []const Dbu, ys: []const Dbu) EdgeFlags {
     var f: EdgeFlags = .{ .distinct = true, .rectilinear = true, .octilinear = true };

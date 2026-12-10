@@ -595,6 +595,8 @@ fn strs(w: *Writer, list: []const []const u8) Writer.Error!void {
     try w.writeByte(']');
 }
 
+// ---- tests ----
+
 test "a small deck dumps to the bytes worked out by hand from its text" {
     // Oracle: hand-worked from `small_deck` and the language
     // (docs/src/reference/deck/README.md, Units): drawn ids ascend by name

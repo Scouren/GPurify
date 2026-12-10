@@ -531,6 +531,8 @@ fn ringsMeetSweep(gpa: Allocator, a: geom.Ring, b: geom.Ring) Allocator.Error!bo
     return false;
 }
 
+// ---- tests ----
+
 /// A star of `n` vertices centred on `(cx, cy)`, alternating two radii so
 /// edge x-extents overlap heavily.
 fn star(n: usize, cx: i64, cy: i64, near: f64, far: f64, xs: []i64, ys: []i64) void {

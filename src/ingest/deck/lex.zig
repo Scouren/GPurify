@@ -142,6 +142,8 @@ fn digits(s: []const u8, start: usize) usize {
     return at;
 }
 
+// ---- tests ----
+
 test "a number keeps its unit and an exponent needs digits" {
     // Oracle: docs/src/reference/deck/README.md (Values, Units), by hand: `2eV`
     // is two electron-volts, `1e-3um` the number `1e-3` in `um`; a blank-line

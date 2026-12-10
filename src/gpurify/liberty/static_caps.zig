@@ -179,6 +179,8 @@ fn pinned(macro: *const MacroSpec, corner: *const CornerSpec, c: *const Circuit,
     return null;
 }
 
+// ---- tests ----
+
 test "the device deck opens with a title, so its first model line is a card" {
     // Oracle: the ngspice manual, "Circuit description": the first line of
     // an input file is its title and is ignored. Rust wrote the corner's

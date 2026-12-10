@@ -316,6 +316,8 @@ fn isDirection(word: []const u8) bool {
     return std.mem.eql(u8, word, "input") or std.mem.eql(u8, word, "output") or std.mem.eql(u8, word, "inout");
 }
 
+// ---- tests ----
+
 test "a bus lists its bits from the first index declared" {
     // Oracle: IEEE 1364-2005 §6.1 (a vector's bits from its msb to its lsb,
     // either order of indices).

@@ -456,6 +456,8 @@ fn fail(err: *Writer, comptime fmt: []const u8, a: anytype) u8 {
     return 1;
 }
 
+// ---- tests ----
+
 /// A GDSII library on a 1 nm grid holding, in cell `top`, one rectangle
 /// per entry: GDS layer, datatype, and `w` × `h` nm at the origin (sky130's
 /// met1 is `gds(68, 20)`).

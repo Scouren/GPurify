@@ -154,6 +154,8 @@ fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
+// ---- tests ----
+
 test "spice numbers read their scale suffixes" {
     // Oracle: the SPICE suffix table (ngspice manual §2.3.4): `f` 1e-15, `p`
     // 1e-12, `k` 1e3, `meg` 1e6, case-insensitive, unit letters after

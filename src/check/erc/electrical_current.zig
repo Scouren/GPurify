@@ -269,6 +269,8 @@ fn branches(r: Record, solved: Solved, grid: Grid, head: Head, limits: LayerLimi
     return examined;
 }
 
+// ---- tests ----
+
 test "interpolate is piecewise linear and held at the ends" {
     // Oracle: closed form: over points 10, 20, 40 with values 1, 3, -5,
     // the line through (10, 1) and (20, 3) gives 2 at 15 and 1.4 at 12;

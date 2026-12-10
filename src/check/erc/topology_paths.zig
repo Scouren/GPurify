@@ -575,6 +575,8 @@ fn csrStart(arena: Allocator, n: usize, arcs: []const [2]u32) Allocator.Error![]
     return start;
 }
 
+// ---- tests ----
+
 test "kosaraju finds a two-cycle and a self-loop apart from a chain" {
     // Oracle: hand-derived: arcs 0->1, 1->0, 2->3, 3->3 give {0,1} one
     // component, 2 and 3 each their own; the self-loop leaves 3 alone.

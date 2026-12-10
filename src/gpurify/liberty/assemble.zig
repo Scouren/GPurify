@@ -283,6 +283,8 @@ fn levelEql(a: Level, b: Level) bool {
     };
 }
 
+// ---- tests ----
+
 test "an inverter's arc is negative unate and its cases agree" {
     // Oracle: Liberty's `timing_sense` definition: an input rise that makes
     // the output fall in every case is `negative_unate`; one edge per case

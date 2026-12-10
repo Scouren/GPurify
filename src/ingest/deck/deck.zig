@@ -92,6 +92,8 @@ pub const StackSource = source.StackSource;
 pub const CornerSource = source.CornerSource;
 pub const LvsSrc = source.LvsSrc;
 
+// ---- tests ----
+
 test {
     _ = @import("lex.zig");
     _ = @import("layers.zig");

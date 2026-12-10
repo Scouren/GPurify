@@ -317,6 +317,8 @@ fn orderStr(key: []const u8, item: []const u8) std.math.Order {
     return std.mem.order(u8, key, item);
 }
 
+// ---- tests ----
+
 test "a missing leakage names the analysis it came from" {
     // Oracle: `docs/liberty.md` (in git history), Leakage: "A one-vector state
     // is a DC operating point. A sequence is simulated", so each message names

@@ -87,6 +87,8 @@ fn put(gpa: Allocator, out: *std.ArrayList(u8), tag: rec.Tag, payload: []const u
     try out.appendSlice(gpa, payload);
 }
 
+// ---- tests ----
+
 test "boxes land in the first root and read back where they were placed" {
     // Oracle: construct-from-answer. `TOP` places `LEAF`, so `TOP` is the
     // first root; the edited stream parses with one more element there, a

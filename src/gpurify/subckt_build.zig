@@ -339,6 +339,8 @@ fn orderNet(want: topology.NetId, item: topology.NetId) std.math.Order {
     return std.math.order(@backingInt(want), @backingInt(item));
 }
 
+// ---- tests ----
+
 test "a fallback name steps past a label that differs only in case" {
     // Oracle: SPICE node names are case-blind (ngspice folds them to lower
     // case), so net 1's fallback cannot be `n1` beside a net labelled `N1`;

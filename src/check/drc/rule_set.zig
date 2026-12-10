@@ -252,6 +252,8 @@ pub fn Csr(comptime T: type) type {
     };
 }
 
+// ---- tests ----
+
 test "a pushed rule reads back from its kind's table in deck order" {
     // Oracle: round trip. Two kinds interleaved keep their deck order and
     // each row lands in its own kind's table.

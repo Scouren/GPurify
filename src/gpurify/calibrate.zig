@@ -273,6 +273,8 @@ fn unit(seed: *u64) f64 {
     return @as(f64, @floatFromInt(seed.* >> 11)) * 0x1p-53;
 }
 
+// ---- tests ----
+
 test "crossover solves the two cost lines" {
     // Oracle: by hand. CPU 1 + 2W, GPU 101 + 1W meet at W = 100; a GPU
     // cheaper at every size crosses at 0; a GPU whose marginal cost is no

@@ -308,6 +308,8 @@ fn dist2(a: Point, b: Point) i128 {
     return dx * dx + dy * dy;
 }
 
+// ---- tests ----
+
 /// The answer `nearest` has to agree with: every tap, compared exactly,
 /// ties broken by the lower index.
 fn bruteForce(at: []const Point, marker: Point) u32 {

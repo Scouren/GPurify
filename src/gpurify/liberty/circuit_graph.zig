@@ -251,6 +251,8 @@ pub fn joinIn(parent: []u32, x: u32, y: u32) void {
 
 // ---- private ----
 
+// ---- tests ----
+
 test "a union keeps its smallest member as the root whatever the order" {
     // Oracle: construct-from-answer. Joining {3, 1} then {2, 3} roots all
     // three at 1, and 0 stays alone, in either join order.

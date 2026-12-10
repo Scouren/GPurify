@@ -191,6 +191,8 @@ fn emitRings(gpa: Allocator, rings: *const Rings, out: *ValidatedLayer) Allocato
     if (defect) |d| std.debug.panic("a traced boolean result failed validation: {any}", .{d});
 }
 
+// ---- tests ----
+
 fn shoelace(r: *const Rings, k: usize) i128 {
     const lo, const hi = r.range(k);
     var twice: i128 = 0;

@@ -202,6 +202,8 @@ fn isSeparator(c: u8, dialect: Dialect) bool {
     return std.ascii.isWhitespace(c) or (dialect == .spectre and (c == '(' or c == ')'));
 }
 
+// ---- tests ----
+
 test "a SPICE number scales by its suffix, longest match first" {
     // Oracle: the ngspice manual's scale factors: meg 1e6, mil 25.4e-6, m
     // 1e-3; letters after a suffix are ignored; an unknown suffix and a

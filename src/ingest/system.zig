@@ -207,6 +207,8 @@ fn face(dies: []const DieSpec, wire: FaceWire, diag: *Diagnostic) Error!Face {
     return malformed(diag, "a face names die {s}, which the system does not list", .{wire.die});
 }
 
+// ---- tests ----
+
 test "a full description reads back as written" {
     // Oracle: construct-from-answer against the schema in `parseSystem`'s
     // doc: every value reads back as written, paths joined to the base,

@@ -86,6 +86,8 @@ comptime {
     _ = dielectric;
 }
 
+// ---- tests ----
+
 test {
     _ = stack;
     _ = conductor;

@@ -226,6 +226,8 @@ fn areaUm2(loaded: *const Loaded) f64 {
     return @as(f64, @floatFromInt(die.width())) * @as(f64, @floatFromInt(die.height())) / (per_um * per_um);
 }
 
+// ---- tests ----
+
 test "lef pins are read inside the named macro only" {
     // Oracle: construct-from-answer, by LEF's `MACRO` ... `END` scoping: `m`
     // holds `a` and `vdd`, `other`'s `x` is not among them, and a macro the

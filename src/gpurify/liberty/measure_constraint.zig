@@ -148,6 +148,8 @@ fn target(bench: *const Bench, i: usize, edge: Edge) f64 {
     return bench.rails(i)[if (edge == .rise) 1 else 0];
 }
 
+// ---- tests ----
+
 test "sigma is the sample standard deviation" {
     // Oracle: closed form. The sample standard deviation (n - 1) of {1, 3}
     // is sqrt(2), and of {5, 5} is 0.

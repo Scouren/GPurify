@@ -376,6 +376,8 @@ fn midpoint(a: i64, b: i64) i64 {
     return @intCast(@divTrunc(@as(i128, a) + b, 2));
 }
 
+// ---- tests ----
+
 test "wide arithmetic matches i128 and powers of two" {
     // Oracle: closed form against `i128` arithmetic where it fits, and
     // `(2^100)^2 / 2^150 = 2^50` beyond it.

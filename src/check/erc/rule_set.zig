@@ -160,6 +160,8 @@ pub fn deinitTable(gpa: Allocator, t: anytype) void {
     inline for (@typeInfo(@TypeOf(t.*)).@"struct".field_names) |f| @field(t, f).deinit(gpa);
 }
 
+// ---- tests ----
+
 test "every kind has a table, and a filed row reads back in deck order" {
     // Oracle: round trip. Two kinds interleaved keep their deck order and
     // each row lands in its own kind's table.

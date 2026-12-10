@@ -307,6 +307,8 @@ fn gatherLevel(gpa: Allocator, grid: *const Level, distance: Dbu, a: PolyId, a_b
     };
 }
 
+// ---- tests ----
+
 fn mix(v0: u64) u64 {
     var v = v0 +% 0x9E37_79B9_7F4A_7C15;
     v = (v ^ (v >> 30)) *% 0xBF58_476D_1CE4_E5B9;

@@ -142,6 +142,8 @@ fn rowOf(stack: *const ProcessStack, layer: LayerId) ?[2]f64 {
     return if (thickness > 0.0) .{ stack.height_nm[i], thickness } else null;
 }
 
+// ---- tests ----
+
 test "vertical gap is the dielectric between two layers" {
     // Oracle: closed form, by hand. Layers (height, thickness): 0 at
     // (0, 100), 1 at (300, 50), 2 at (50, 100), 3 with no thickness, 4 at

@@ -50,6 +50,8 @@ pub fn solveInPlace(l: []const f64, m: usize, y: []f64) void {
     }
 }
 
+// ---- tests ----
+
 test "a factor reproduces its matrix and solves a system built from its answer" {
     // Oracle: hand-derived and construct-from-answer. `[[4, 2], [2, 5]]` is
     // `L Lᵀ` with `L = [[2, 0], [1, 2]]`, exact; and `x = [1, -2]` gives

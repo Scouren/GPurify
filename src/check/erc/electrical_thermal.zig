@@ -204,6 +204,8 @@ fn erfcOfMagnitude(x: f64) f64 {
     return 0.5 * two_sqrt_pi * gauss / fraction;
 }
 
+// ---- tests ----
+
 test "the normal distribution matches its tables" {
     // Oracle: published values of the standard normal distribution
     // (Abramowitz and Stegun Table 26.1 and its quantiles, to the digits the

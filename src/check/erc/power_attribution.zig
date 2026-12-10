@@ -78,6 +78,8 @@ pub fn dominantLoad(gpa: Allocator, grid: *const PowerGrid, probe: Probe) Alloca
     return if (best) |t| grid.term_name.items[t] else null;
 }
 
+// ---- tests ----
+
 test "the load behind a segment of a chain is the one named" {
     // Oracle: closed form. A chain pad - a - b of 1 ohm segments, 3 uA drawn
     // at `a` and 1 uA at `b`: the segment a-b carries only b's current, so b

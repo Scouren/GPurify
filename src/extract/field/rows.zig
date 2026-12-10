@@ -62,6 +62,8 @@ pub fn forBlocks(threads: u16, rows: u32, work: u64, ctx: anytype, comptime body
     for (pool[0..spawned]) |th| th.join();
 }
 
+// ---- tests ----
+
 test "every row runs once whatever the thread count" {
     // Oracle: construct-from-answer. Each row writes its own index; every
     // thread count from 1 to 9, over row counts crossing block boundaries,

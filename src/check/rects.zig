@@ -458,6 +458,8 @@ fn orderPoly(want: PolyId, item: PolyId) std.math.Order {
     return std.math.order(@backingInt(want), @backingInt(item));
 }
 
+// ---- tests ----
+
 fn seg(ax: i64, ay: i64, bx: i64, by: i64) Seg {
     return .{ .a = .{ .x = ax, .y = ay }, .b = .{ .x = bx, .y = by } };
 }

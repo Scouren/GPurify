@@ -471,6 +471,8 @@ fn dedupU32(items: []u32) usize {
     return kept;
 }
 
+// ---- tests ----
+
 /// Rust's in-file xorshift.
 fn xorshift(state: *u64, m: u64) u64 {
     state.* ^= state.* << 13;

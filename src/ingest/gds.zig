@@ -332,8 +332,6 @@ pub const Library = struct {
 /// The name of a cell whose `STRNAME` has not been read yet.
 const no_name: StrId = @fromBackingInt(std.math.maxInt(u32));
 
-const square: fixture.Boundary = .{ .layer = 68, .datatype = 20, .xs = &.{ 0, 400, 400, 0 }, .ys = &.{ 0, 0, 400, 400 } };
-
 /// A GDSII file's bytes, gunzipped when the file is gzip: every member of a
 /// multi-member gzip, so a concatenated file is never read partially. The
 /// caller owns the result. `Io` when the file cannot be read or
@@ -449,15 +447,19 @@ fn gunzip(gpa: Allocator, compressed: []const u8) Error![]u8 {
     return out.toOwnedSlice() catch error.OutOfMemory;
 }
 
-fn unitsLibrary(metres: ?f64) ![]u8 {
-    return fixture.library(testing.allocator, &.{.{ .name = "TOP" }}, metres);
-}
+// ---- tests ----
 
 /// The error `bytes` parses to, or null when it parses.
 fn refusal(bytes: []const u8, strings: *StrTable, diag: *Diagnostic) ?Error {
     var lib = Library.parse(testing.allocator, bytes, strings, diag) catch |err| return err;
     lib.deinit(testing.allocator);
     return null;
+}
+
+const square: fixture.Boundary = .{ .layer = 68, .datatype = 20, .xs = &.{ 0, 400, 400, 0 }, .ys = &.{ 0, 0, 400, 400 } };
+
+fn unitsLibrary(metres: ?f64) ![]u8 {
+    return fixture.library(testing.allocator, &.{.{ .name = "TOP" }}, metres);
 }
 
 fn expectRefusal(want: ?Error, got: ?Error) !void {
