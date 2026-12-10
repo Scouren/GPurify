@@ -5,7 +5,7 @@
 //! layers, the die's extent. Out: `substrate_resistance` elements between
 //! the port nets' first nodes and from each to ground. Ported from
 //! crates/extract/src/substrate.rs (`add_into`, the model and its limits);
-//! the solve is substrate_solve.zig.
+//! the solve is solve.zig.
 //!
 //! A port is every shape on the port layers, grouped by net: each net's
 //! shapes are one equipotential contact on the silicon's top face. The rest
@@ -17,7 +17,7 @@
 //! to the grid, which at `level` reads a 1 µm contact 1.4 % low.
 //!
 //! Contents:
-//! - `pub const Profile`, `Backside`, `Lines`, `Admittance`, `Error`, `Refusal`, `max_lines`, `no_port`, `linesInto`, `admittanceInto` (substrate_solve.zig)
+//! - `pub const Profile`, `Backside`, `Lines`, `Admittance`, `Error`, `Refusal`, `max_lines`, `no_port`, `linesInto`, `admittanceInto` (solve.zig)
 //! - `pub const level: u32`
 //! - `pub fn addInto(gpa: Allocator, threads: u16, network: *ParasiticNetwork, store: *const GeometryStore, poly_net: []const u32, profile: Profile, port_layers: []const LayerId, domain: Bbox, grid: Grid, refusal: *Refusal) Error!void`
 
@@ -30,11 +30,11 @@ const Grid = geom.Grid;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
-const none = @import("stack.zig").none;
-const network_mod = @import("network.zig");
+const none = @import("../stack.zig").none;
+const network_mod = @import("../network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
-const solve = @import("substrate_solve.zig");
+const solve = @import("solve.zig");
 
 pub const Profile = solve.Profile;
 pub const Backside = solve.Backside;
@@ -132,4 +132,11 @@ pub fn addInto(gpa: Allocator, threads: u16, network: *ParasiticNetwork, store: 
         if (profile.backside == .grounded and g > 0.0) try network.push(gpa, nodes.items[p], .ground, .substrate_resistance, 1.0 / g);
     }
     try network.sortCanonical(gpa);
+}
+
+// ---- tests ----
+
+test {
+    _ = solve;
+    _ = @import("modes.zig");
 }

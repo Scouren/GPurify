@@ -1,13 +1,14 @@
 //! The substrate network solve (catalog PEX-013) against closed forms and
 //! the laws of a linear resistive network. Ported from
 //! crates/extract/tests/pex/substrate.rs; its release-tier test (level 3)
-//! is in substrate_slow.zig.
+//! is in slow.zig.
 //!
 //! Contents: `Rect`, `ohm_cm`, `squareOnSlab`, `errorsTo`; helpers `solve`,
 //! `threePorts`, `epi`; then the tests.
 
 const std = @import("std");
 const testing = std.testing;
+const paths = @import("paths");
 const geom = @import("geom");
 const extract = @import("extract");
 const substrate = extract.substrate;
@@ -223,4 +224,8 @@ test "a net's port shapes become its substrate resistance to ground" {
     try testing.expectEqual(extract.network.Kind.substrate_resistance, n.kind.items[0]);
     try testing.expectEqual(extract.network.NodeId.ground, n.to.items[0]);
     try testing.expectApproxEqRel(52.0, n.value.items[0], 1e-9);
+}
+
+test {
+    if (paths.slow_tests) _ = @import("slow.zig");
 }

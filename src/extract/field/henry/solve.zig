@@ -19,10 +19,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const filament = @import("filament.zig");
+const filament = @import("../filament.zig");
 const Filament = filament.Filament;
 const Vec3 = filament.Vec3;
-const row_threads = @import("rows.zig");
+const row_threads = @import("../rows.zig");
 
 /// `re + i·im`, with num-complex 0.4's arithmetic operation for operation, so
 /// every impedance keeps Rust's bits.

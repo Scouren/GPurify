@@ -31,8 +31,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const modes = @import("substrate_modes.zig");
-const rows = @import("field/rows.zig");
+const modes = @import("modes.zig");
+const rows = @import("../field/rows.zig");
 
 pub const Backside = enum { grounded, floating };
 

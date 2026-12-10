@@ -14,8 +14,9 @@
 
 const std = @import("std");
 const testing = std.testing;
+const paths = @import("paths");
 const extract = @import("extract");
-const fixture = @import("fixture.zig");
+const fixture = @import("../fixture.zig");
 const Box = fixture.Box;
 const Case = fixture.Case;
 const Rows = fixture.Rows;
@@ -294,4 +295,8 @@ test "stratified coupling lies between its two uniform stacks" {
     try testing.expect(low < -c[1] and -c[1] < high);
     try testing.expect(accuracy.asymmetry < capacitance.stratified_reciprocity);
     try testing.expectEqual(@as(u64, @bitCast(c[1])), @as(u64, @bitCast(c[2])));
+}
+
+test {
+    if (paths.slow_tests) _ = @import("slow.zig");
 }

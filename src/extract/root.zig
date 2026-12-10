@@ -35,7 +35,7 @@
 //! - `matvec`, `dielectric`: the row kernels and their host operators; `NearPairs` (field/near.zig)
 //! - `gpu`: `Gpu`, the row kernels' host GPU path (field/gpu.zig)
 //! - `filament`: partial-inductance integrals (field/filament.zig)
-//! - `henry`: `InductMatrix`, `extractInductanceInto` (field/henry.zig)
+//! - `henry`: `InductMatrix`, `extractInductanceInto` (field/henry/root.zig)
 //! - `network`: `ParasiticNetwork`, `NodeId`, `Kind` (network.zig)
 //! - `quasistatic`: `extractInto`, `extractInductanceInto`, `overlay` (quasistatic.zig)
 //! - `compare`: `Comparison`, `Metric`, `Errors`, `errors`, `compareInto` (compare.zig)
@@ -43,7 +43,7 @@
 //! - `fill`: `Treatment`, `Fill`, `treat` (fill.zig)
 //! - `tsv`: `Tsv`, `linerCapacitanceFf`, `addInto` (tsv.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
-//! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate*.zig)
+//! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
 //! - `reduce`: `reduce` (reduce.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
 
@@ -58,7 +58,7 @@ pub const matvec = @import("field/matvec.zig");
 pub const dielectric = @import("field/dielectric.zig");
 pub const gpu = @import("field/gpu.zig");
 pub const filament = @import("field/filament.zig");
-pub const henry = @import("field/henry.zig");
+pub const henry = @import("field/henry/root.zig");
 pub const network = @import("network.zig");
 pub const quasistatic = @import("quasistatic.zig");
 pub const analytical = @import("analytical.zig");
@@ -70,7 +70,7 @@ pub const dspf = @import("dspf.zig");
 pub const fill = @import("fill.zig");
 pub const tsv = @import("tsv.zig");
 pub const device_region = @import("device_region.zig");
-pub const substrate = @import("substrate.zig");
+pub const substrate = @import("substrate/root.zig");
 pub const NetPolys = @import("net_polys.zig").NetPolys;
 pub const NearPairs = @import("field/near.zig").NearPairs;
 
@@ -112,8 +112,6 @@ test {
     _ = tsv;
     _ = device_region;
     _ = substrate;
-    _ = @import("substrate_solve.zig");
-    _ = @import("substrate_modes.zig");
     _ = @import("closed_form.zig");
     _ = @import("joins.zig");
     _ = @import("net_polys.zig");

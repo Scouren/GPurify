@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const substrate_tests = @import("substrate.zig");
+const substrate_tests = @import("root.zig");
 
 test "a square contact converges to a part in two thousand" {
     // Oracle: closed form (Read's square-plate capacitance and the slab's

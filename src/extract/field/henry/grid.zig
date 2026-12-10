@@ -22,8 +22,8 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
-const Vec3 = @import("filament.zig").Vec3;
-const FilamentSet = @import("henry_solve.zig").FilamentSet;
+const Vec3 = @import("../filament.zig").Vec3;
+const FilamentSet = @import("solve.zig").FilamentSet;
 
 /// A filament node: coordinates in doubled database units, so every
 /// rectangle's centre line lands on an integer, plus the layer. Sorted is

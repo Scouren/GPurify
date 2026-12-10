@@ -7,14 +7,14 @@
 //! rectangle is a filament along its long axis (short side × layer
 //! thickness), its current uniform; a region of several, where the wire
 //! turns or changes width and the current crowds, is a grid of cells joined
-//! face to face (`henry_grid.zig`), so a right-angle bend's corner square
+//! face to face (`grid.zig`), so a right-angle bend's corner square
 //! reads close to the 0.559 squares of Hall's conformal map (*Thin Solid
 //! Films* 1(4), 1967). Layers join through vias: each cut sharing a point
 //! with the net's rectangles on both its plates lands on the rectangle it
 //! overlaps most on each (the lowest on a tie) and is a filament between its
 //! landings carrying the layer's resistance per cut. One port per net runs
 //! across its two most distant rectangle ends. Out: `InductMatrix`, the port
-//! impedance matrix at 1 MHz (`henry_solve.zig`): each net's
+//! impedance matrix at 1 MHz (`solve.zig`): each net's
 //! `L = Im(Z_ii)/ω` and `R = Re(Z_ii)`, and `M_ij = Im(Z_ij)/ω`, the
 //! open-circuit mutual inductance (Ruehli 1972; Kamon, Tsuk & White 1994).
 //! Each port's current enters at the lower of its two end points in node
@@ -38,17 +38,17 @@ const Dbu = geom.Dbu;
 const Grid = geom.Grid;
 const LayerId = geom.LayerId;
 const GeometryStore = geom.GeometryStore;
-const stack_mod = @import("../stack.zig");
+const stack_mod = @import("../../stack.zig");
 const Stack = stack_mod.Stack;
 const Vias = stack_mod.Vias;
-const NetPolys = @import("../net_polys.zig").NetPolys;
-const Regions = @import("../conductor.zig").Regions;
-const Vec3 = @import("filament.zig").Vec3;
-const henry_grid = @import("henry_grid.zig");
+const NetPolys = @import("../../net_polys.zig").NetPolys;
+const Regions = @import("../../conductor.zig").Regions;
+const Vec3 = @import("../filament.zig").Vec3;
+const henry_grid = @import("grid.zig");
 const NodeKey = henry_grid.NodeKey;
 const Line = henry_grid.Line;
 const CellGrid = henry_grid.CellGrid;
-const henry_solve = @import("henry_solve.zig");
+const henry_solve = @import("solve.zig");
 const FilamentSet = henry_solve.FilamentSet;
 const Complex = henry_solve.Complex;
 
