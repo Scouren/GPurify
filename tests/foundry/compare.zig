@@ -70,9 +70,9 @@ pub fn crossCheck(gpa: Allocator, arena: Allocator, deck: []const u8, layouts: [
         const prepared = try klayout.prepare(a, &layout, dir);
         const kl = try klayout.foundry(a, &layout, dir);
         for (kl.markers.keys()) |c| try categories.put(arena, try arena.dupe(u8, c), {});
-        const us = theirsCopy: {
+        const us = ran_ours: {
             const manhattan = try std.fmt.allocPrint(a, "{s}/manhattan.gds", .{dir});
-            break :theirsCopy ours(gpa, a, deck_text, &layout, prepared.pairs, dir, manhattan) catch |err| {
+            break :ran_ours ours(gpa, a, deck_text, &layout, prepared.pairs, dir, manhattan) catch |err| {
                 try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: GPurify refused the layout and its copy without odd polygons: {t}", .{ layout.name, err }));
                 continue;
             };

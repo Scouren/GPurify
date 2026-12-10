@@ -11,3 +11,13 @@
 #            clean), foundry (must be flagged where the foundry deck flags)
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2, in the layout's database units
+LBE.b	gpurify	misses	lbe	fail	LBE.b	2202 -334288 1696585 -100043
+LBE.b2	foundry	flags	lbe	pass	LBE.b2	-1550015 -952255 2202 -666228
+MIM.g	gpurify	misses	mim	fail	Mim.g	0 -253655 104550 -178602
+NBL.e	gpurify	flags	nbulay	pass	NBL.e	-44370 -60078 0 -45025
+NBL.f	gpurify	flags	nbulay	pass	NBL.f	-44370 -69470 0 -60078
+pSD.c	gpurify	misses	psd	fail	pSD.c	0 -29908 22200 -15020
+pSD.k	foundry	flags	sg13g2_stdcell	cell	sg13g2_fill_1	477200 178820 478160 183210
+pSD.k	gpurify	flags	sg13g2_stdcell	cell	sg13g2_fill_1	477200 178820 478160 183210
+pSD.m	gpurify	misses	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005
+pSD.n	gpurify	misses	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005
