@@ -238,9 +238,11 @@ awaiting audit, `done` merged and green.
 
 | Wave | Package | Status |
 |---|---|---|
-| 0 | V-BASE | wip |
-| 0 | V-STYLE, V-LEDGER, V-TOOLS, V-BENCH, V-CI | - |
-| 1 | all | - |
+| 0 | V-BASE | done: the full CPU suite is green on the untouched tree (290 s, Debug, 4 cores); the default-flags device compile passes with CUDA compiled out (no GPU here) |
+| 0 | V-STYLE, V-LEDGER, V-BENCH | wip |
+| 0 | V-TOOLS, V-CI | - |
+| 1 | IO-OASIS | wip |
+| 1 | the rest | - |
 | 2 | all | - |
 | 3 | all | - |
 | 4 | all | - |
