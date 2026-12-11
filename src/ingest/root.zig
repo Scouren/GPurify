@@ -26,7 +26,7 @@
 //! - `layout`: `flattenInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `StreamBox` (gds/edit.zig)
+//!   `withBoxes`, `StreamBox` (gds/edit.zig), `hierarchyInto` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 
@@ -61,6 +61,7 @@ pub const layout = struct {
     pub const blackBoxesInto = @import("black_boxes.zig").blackBoxesInto;
     pub const withBoxes = edit.withBoxes;
     pub const StreamBox = edit.StreamBox;
+    pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
 };
 
 /// The reference-netlist readers and their tables.
@@ -99,6 +100,7 @@ test {
     _ = @import("oasis/root.zig");
     _ = @import("flat_count.zig");
     _ = @import("flatten.zig");
+    _ = @import("hierarchy.zig");
     _ = @import("derive_layers.zig");
     _ = @import("label_bind.zig");
     _ = @import("black_boxes.zig");

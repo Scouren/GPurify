@@ -232,15 +232,26 @@ many times. A checker that works on the hierarchy checks a cell once and only it
 placement, which keeps large designs fast.
 
 **How GPurify measures it.** GPurify flattens the layout when it loads it. Every placement of a cell,
-with its rotation, mirroring and array, becomes ordinary shapes in the top cell, and every rule
-checks the flat result. A violation inside a cell is reported once per placement, at that
-placement's position. The results are those of a flat check; only the run time and memory grow with
-the number of placements.
+with its rotation, mirroring and array, becomes ordinary shapes in the top cell, and by default every
+rule checks the flat result. A violation inside a cell is reported once per placement, at that
+placement's position.
+
+With `--hierarchy hierarchical` (on `drc` and `all`), the local rules run per cell instead: width,
+maximum width, cut size, notch, area, spacing, enclosure (plain, opposite, adjacent, noncoincident,
+full width, with an extra cut), extension and overlap. Each such rule reaches a fixed distance, its
+halo: zero for a figure's own shape, the limit for spacing and extension, the extra-cut distance for
+an enclosure. A placement that nothing else comes within the halo of is checked once per cell and
+orientation, and its findings are moved to every such placement. Everything within the halo of
+something else (a shape crossing into its parent, touching siblings, an array's neighbours) is
+checked together, as in the flat run. The report is the flat report, byte for byte: the same
+findings, points, shape numbers and examined counts. The other kinds, a rule on a derived or
+slanted layer, and any rule whose per-cell result cannot be shown equal to the flat one run flat.
 
 ![A cell with two vias 140 nm apart, placed once as drawn and once turned 90°, giving one via.2 violation at each placement](../../diagrams/drc-123.svg)
 
-**In the deck.** Nothing to write in the deck. Every rule reads the flattened layout, here a cell
-`PAIR` with two vias 140 nm apart, placed at (0, 0) and turned a quarter at (5 µm, 0):
+**In the deck.** Nothing to write in the deck: the mode is a command-line option, and either way
+the report is the same. The example is a cell `PAIR` with two vias 140 nm apart, placed at (0, 0)
+and turned a quarter at (5 µm, 0):
 
 ```text
 grid 5nm
@@ -262,9 +273,13 @@ violations: 2
 The one gap inside `PAIR` is reported at both placements: across x at the first, across y at the
 turned one.
 
-**Status and limits.** Partial. GPurify has no hierarchical mode like KLayout's deep mode. This is a
-matter of run time and memory, not of the result: a flat check finds what a hierarchical one finds.
-See [issue 20, hierarchical processing](https://github.com/OpenFAT/GPurify/issues/20).
+**Status and limits.** Partial. The hierarchical mode is not the default, and it saves check time and
+memory only: the layout is still flattened when it loads, so the flat limit of 2^28 polygons and the
+load's memory remain. Array elements within a rule's halo of each other (abutting tiles, for
+spacing) are expanded and checked flat rather than once per array. Rules of every other kind run
+flat. On `zig build bench-e2e -- --hierarchy`'s layout of 949 817 shapes (a tile arrayed into blocks,
+blocks into the top; one CPU thread), the check took 2.2 s instead of 7.2 s and the run peaked at
+1965 MB instead of 4062 MB, the window density rules running flat in both. See [issue 20, hierarchical processing](https://github.com/OpenFAT/GPurify/issues/20).
 
 **Sources.** KLayout's deep (hierarchical) mode
 ([DRC reference](https://www.klayout.de/doc/about/drc_ref_layer.html)).

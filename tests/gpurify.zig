@@ -9,6 +9,8 @@ test {
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
+    _ = @import("gpurify/hier_store.zig");
+    _ = @import("gpurify/hier_drc.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");
