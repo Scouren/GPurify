@@ -100,8 +100,11 @@ pub fn scalar(t: ExprTable, i: u32, row: []const f64) f64 {
 
 // ---- private ----
 
+/// 1 or 0. A select of constants, which vectorises to a mask and an `and`;
+/// `@floatFromInt(@intFromBool(b))` left a widening convert per lane
+/// (probe: RESIDUE against the hand loop, 263 instructions to 167).
 fn flag(b: bool) f64 {
-    return @floatFromInt(@intFromBool(b));
+    return if (b) 1 else 0;
 }
 
 /// One lane of a two-operand node; `tag` comptime, so each loop is one op.
@@ -119,8 +122,9 @@ inline fn binary(comptime tag: expr.Tag, x: f64, y: f64) f64 {
         .ge => flag(x >= y),
         .eq => flag(x == y),
         .ne => flag(x != y),
-        .@"and" => flag((x != 0) and (y != 0)),
-        .@"or" => flag((x != 0) or (y != 0)),
+        // Branch-free: a product and a max of flags, never a short circuit.
+        .@"and" => flag(x != 0) * flag(y != 0),
+        .@"or" => @max(flag(x != 0), flag(y != 0)),
         else => comptime unreachable,
     };
 }
