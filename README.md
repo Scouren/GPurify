@@ -114,7 +114,7 @@ deck compiles to.
 
 Four decks ship in `pdks/`:
 
-| File | Drawn layers | Rules | Devices |
+| File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 75 | 465 | 12 |
 | `gf180mcu` | 56 | 328 | 27 |
