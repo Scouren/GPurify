@@ -38,7 +38,7 @@ pub fn readReferences(gpa: Allocator, netlist: ?Text, verilog: []const []const u
     var out: Netlist = if (netlist) |t| try readReferenceText(gpa, t.text, t.spectre_by_name, devices, strings, diag) else .{};
     errdefer out.deinit(gpa);
     if (verilog.len == 0) return .{ .netlist = out, .top = try out.top(gpa) };
-    const modules = try netlist_.readVerilogInto(gpa, verilog, strings, &out, diag);
+    const modules = try netlist_.readVerilogInto(gpa, verilog, strings, &out, .{}, diag);
     return .{ .netlist = out, .top = try out.topIn(gpa, modules[0], modules[1]) };
 }
 

@@ -1,21 +1,28 @@
 //! Structural Verilog text → modules as written: ports as bits, declared
-//! ranges, `assign` bit pairs, instances with their connections as bits.
-//! The subset is IEEE 1364-2005's netlist subset (crates/ingest/src/netlist/
-//! verilog.rs's module docs); comments and attributes are dropped, escaped
-//! identifiers read without their `\`, and every construct outside the
-//! subset is refused with its line. Ported from crates/ingest/src/netlist/
-//! verilog.rs (`tokens`, `skip_block`, `bit_names`, `Parser`, `out_of_subset`).
+//! ranges, `assign` bit pairs, instances (and instance arrays) with their
+//! connections as bits, a constant's bits as the tie nets the options
+//! name. The subset is IEEE 1364-2005's netlist subset (crates/ingest/src/
+//! netlist/verilog.rs's module docs); comments and attributes are dropped,
+//! escaped identifiers read without their `\`, and every construct outside
+//! the subset is refused with its line. Ported from crates/ingest/src/
+//! netlist/verilog.rs (`tokens`, `skip_block`, `bit_names`, `Parser`,
+//! `out_of_subset`); constants follow §3.5.1, instance arrays §12.1.3.
 //!
 //! Contents:
-//! - `pub const Range`, `pub const Conn`, `pub const Inst`, `pub const Module`, `Module.portBits(m: *const Module, arena: Allocator) Allocator.Error![]const []const u8`
-//! - `pub fn parse(arena: Allocator, source: []const u8, modules: *std.ArrayList(Module), diag: *Diagnostic) Error!void`
-//! - `pub fn bitNames(arena: Allocator, name: []const u8, range: Range) Allocator.Error![]const []const u8`
+//! - `pub const Range`, `pub const Conn`, `pub const Inst`, `pub const Module`,
+//!   `Module.portBits(m: *const Module, arena: Allocator, bus: BusNotation) Allocator.Error![]const []const u8`
+//! - `pub const max_constant_bits`
+//! - `pub fn parse(arena: Allocator, source: []const u8, options: *const Options, modules: *std.ArrayList(Module), diag: *Diagnostic) Error!void`
+//! - `pub fn bitNames(arena: Allocator, name: []const u8, range: Range, bus: BusNotation) Allocator.Error![]const []const u8`
+//! - `pub fn constantBits(arena: Allocator, text: []const u8, low: ?[]const u8, high: ?[]const u8) Allocator.Error!?[]const []const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const netlist = @import("../netlist/root.zig");
 const Error = netlist.Error;
 const Diagnostic = netlist.Diagnostic;
+const Options = netlist.Options;
+const BusNotation = netlist.BusNotation;
 const Tok = @import("lex.zig").Tok;
 const tokens = @import("lex.zig").tokens;
 
@@ -26,8 +33,8 @@ pub const Range = ?[2]u32;
 /// or by position.
 pub const Conn = struct { port: ?[]const u8, bits: []const []const u8, line: u32 };
 
-/// One instance as written.
-pub const Inst = struct { cell: []const u8, name: []const u8, conns: []const Conn, line: u32 };
+/// One instance as written; `array` is an instance array's range.
+pub const Inst = struct { cell: []const u8, name: []const u8, conns: []const Conn, line: u32, array: Range = null };
 
 /// One module as written.
 pub const Module = struct {
@@ -41,12 +48,15 @@ pub const Module = struct {
     insts: std.ArrayList(Inst) = .empty,
 
     /// The module's port bits, in port order.
-    pub fn portBits(m: *const Module, arena: Allocator) Allocator.Error![]const []const u8 {
+    pub fn portBits(m: *const Module, arena: Allocator, bus: BusNotation) Allocator.Error![]const []const u8 {
         var out: std.ArrayList([]const u8) = .empty;
-        for (m.ports.items) |port| try out.appendSlice(arena, try bitNames(arena, port, m.declared.get(port) orelse null));
+        for (m.ports.items) |port| try out.appendSlice(arena, try bitNames(arena, port, m.declared.get(port) orelse null, bus));
         return out.items;
     }
 };
+
+/// The widest constant read: a constant is one net name per bit.
+pub const max_constant_bits: u32 = 1 << 16;
 
 const keywords = [_][]const u8{ "module", "endmodule", "input", "output", "inout", "wire", "supply0", "supply1", "assign" };
 
@@ -55,6 +65,7 @@ const Parser = struct {
     arena: Allocator,
     toks: []const Tok,
     at: usize = 0,
+    options: *const Options,
     diag: *Diagnostic,
 
     fn line(p: *const Parser) u32 {
@@ -199,7 +210,7 @@ const Parser = struct {
             try m.declared.put(p.arena, name, r);
             if (wire and p.eat('=')) {
                 const rhs = try p.expression(m);
-                try p.pair(m, try bitNames(p.arena, name, r), rhs);
+                try p.pair(m, try bitNames(p.arena, name, r, p.options.bus), rhs);
             }
             if (!p.eat(',')) break;
         }
@@ -223,12 +234,17 @@ const Parser = struct {
             }
         }
         if (p.at < p.toks.len and (p.toks[p.at].kind == .constant or p.toks[p.at].kind == .number)) {
-            return p.fail(error.Unsupported, "the constant {s} in a connection", .{p.text()});
+            // A constant's bits are the tie nets; with none named, a
+            // constant names no net and is refused rather than invented.
+            const bits = try constantBits(p.arena, p.text(), p.options.tie_low, p.options.tie_high) orelse
+                return p.fail(error.Unsupported, "the constant {s} in a connection", .{p.text()});
+            p.at += 1;
+            return bits;
         }
         const at_line = p.line();
         const name = try p.ident();
         const declared = m.declared.get(name) orelse null;
-        if (!p.eat('[')) return bitNames(p.arena, name, declared);
+        if (!p.eat('[')) return bitNames(p.arena, name, declared, p.options.bus);
         const r = declared orelse {
             p.diag.set(at_line, "a bit select of the scalar {s}", .{name});
             return error.Unexpected;
@@ -242,7 +258,7 @@ const Parser = struct {
             p.diag.set(at_line, "{s}[{d}:{d}] outside {s}[{d}:{d}]", .{ name, from, to, name, r[0], r[1] });
             return error.Unexpected;
         }
-        return bitNames(p.arena, name, .{ from, to });
+        return bitNames(p.arena, name, .{ from, to }, p.options.bus);
     }
 
     /// `cell name (conns), name (conns);`
@@ -252,7 +268,7 @@ const Parser = struct {
         while (true) {
             const at_line = p.line();
             const name = try p.ident();
-            if (p.isPunct('[')) return p.fail(error.Unsupported, "the instance array {s}", .{name});
+            const array = try p.range();
             try p.expect('(');
             var conns: std.ArrayList(Conn) = .empty;
             if (!p.eat(')')) while (true) {
@@ -270,31 +286,90 @@ const Parser = struct {
                 if (p.eat(')')) break;
                 try p.expect(',');
             };
-            try m.insts.append(p.arena, .{ .cell = cell, .name = name, .conns = conns.items, .line = at_line });
+            try m.insts.append(p.arena, .{ .cell = cell, .name = name, .conns = conns.items, .line = at_line, .array = array });
             if (!p.eat(',')) break;
         }
         try p.expect(';');
     }
 };
 
-/// Appends every module of `source` to `modules`, all in `arena`.
-pub fn parse(arena: Allocator, source: []const u8, modules: *std.ArrayList(Module), diag: *Diagnostic) Error!void {
-    var p: Parser = .{ .arena = arena, .toks = try tokens(arena, source, diag), .diag = diag };
+/// Appends every module of `source` to `modules`, all in `arena`; the
+/// options' macros are defined first, and its tie nets are what a
+/// constant's bits connect to.
+pub fn parse(arena: Allocator, source: []const u8, options: *const Options, modules: *std.ArrayList(Module), diag: *Diagnostic) Error!void {
+    var p: Parser = .{ .arena = arena, .toks = try tokens(arena, source, options.defines, diag), .options = options, .diag = diag };
     while (p.at < p.toks.len) {
         if (!p.isWord("module")) return p.unsupportedOrUnexpected();
         try modules.append(arena, try p.module());
     }
 }
 
-/// The bits of a net of `range`, most significant (first declared) first.
-pub fn bitNames(arena: Allocator, name: []const u8, range: Range) Allocator.Error![]const []const u8 {
+/// The bits of a net of `range`, most significant (first declared) first,
+/// each named `name[i]` or, in angle notation, `name<i>`.
+pub fn bitNames(arena: Allocator, name: []const u8, range: Range, bus: BusNotation) Allocator.Error![]const []const u8 {
     const r = range orelse return arena.dupe([]const u8, &.{name});
     const n = @max(r[0], r[1]) - @min(r[0], r[1]) + 1;
     const out = try arena.alloc([]const u8, n);
     for (out, 0..) |*o, k| {
         const bit = if (r[0] >= r[1]) r[0] - @as(u32, @intCast(k)) else r[0] + @as(u32, @intCast(k));
-        o.* = try std.fmt.allocPrint(arena, "{s}[{d}]", .{ name, bit });
+        o.* = switch (bus) {
+            .square => try std.fmt.allocPrint(arena, "{s}[{d}]", .{ name, bit }),
+            .angle => try std.fmt.allocPrint(arena, "{s}<{d}>", .{ name, bit }),
+        };
     }
+    return out;
+}
+
+/// A sized constant's bits, most significant first, each `low` or `high`:
+/// `<size>'[s]<b|o|d|h><digits>` with `_` separators. Null for an unsized
+/// constant, an `x`, `z` or `?` bit, a digit its base lacks, a size past
+/// `max_constant_bits`, or a bit whose tie net is null.
+pub fn constantBits(arena: Allocator, text: []const u8, low: ?[]const u8, high: ?[]const u8) Allocator.Error!?[]const []const u8 {
+    const tick = std.mem.indexOfScalar(u8, text, '\'') orelse return null;
+    const size = std.fmt.parseInt(u32, text[0..tick], 10) catch return null;
+    if (size == 0 or size > max_constant_bits) return null;
+    var at = tick + 1;
+    if (at < text.len and (text[at] == 's' or text[at] == 'S')) at += 1;
+    if (at >= text.len) return null;
+    const bits_per: u32 = switch (std.ascii.toLower(text[at])) {
+        'b' => 1,
+        'o' => 3,
+        'h' => 4,
+        'd' => 0,
+        else => return null,
+    };
+    var bits = try arena.alloc(bool, size);
+    @memset(bits, false);
+    const digits = text[at + 1 ..];
+    if (digits.len == 0) return null;
+    if (bits_per == 0) {
+        var value: u64 = 0;
+        for (digits) |c| {
+            if (c == '_') continue;
+            if (!std.ascii.isDigit(c)) return null;
+            value = std.math.mul(u64, value, 10) catch return null;
+            value = std.math.add(u64, value, c - '0') catch return null;
+        }
+        for (0..@min(size, 64)) |k| bits[size - 1 - k] = (value >> @intCast(k)) & 1 == 1;
+        if (size < 64 and value >> @intCast(size) != 0) return null;
+    } else {
+        // Digits fill from the least significant end; extra high bits must be zero.
+        var k: u32 = 0;
+        var i = digits.len;
+        while (i > 0) {
+            i -= 1;
+            const c = digits[i];
+            if (c == '_') continue;
+            const v = std.fmt.charToDigit(c, @as(u8, 1) << @intCast(bits_per)) catch return null;
+            for (0..bits_per) |b| {
+                const one = (v >> @intCast(b)) & 1 == 1;
+                if (k < size) bits[size - 1 - k] = one else if (one) return null;
+                k += 1;
+            }
+        }
+    }
+    const out = try arena.alloc([]const u8, size);
+    for (out, bits) |*o, one| o.* = (if (one) high else low) orelse return null;
     return out;
 }
 
@@ -324,10 +399,29 @@ test "a bus lists its bits from the first index declared" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const want = [_][]const []const u8{ &.{ "d[2]", "d[1]", "d[0]" }, &.{ "d[0]", "d[1]" }, &.{"a"} };
-    const got = [_][]const []const u8{ try bitNames(a, "d", .{ 2, 0 }), try bitNames(a, "d", .{ 0, 1 }), try bitNames(a, "a", null) };
+    const want = [_][]const []const u8{ &.{ "d[2]", "d[1]", "d[0]" }, &.{ "d[0]", "d[1]" }, &.{"a"}, &.{ "d<1>", "d<0>" } };
+    const got = [_][]const []const u8{ try bitNames(a, "d", .{ 2, 0 }, .square), try bitNames(a, "d", .{ 0, 1 }, .square), try bitNames(a, "a", null, .square), try bitNames(a, "d", .{ 1, 0 }, .angle) };
     for (want, got) |w, g| {
         try std.testing.expectEqual(w.len, g.len);
         for (w, g) |x, y| try std.testing.expectEqualStrings(x, y);
     }
+}
+
+test "a sized constant's bits are the tie nets, most significant first" {
+    // Oracle: IEEE 1364-2005 §3.5.1 worked by hand: 4'b1010 is 1,0,1,0;
+    // 8'hA5 is 1010 0101; 3'd6 is 110; 2'o1 is 01; x bits, an unsized
+    // constant and a value wider than its size are refused.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cases = [_]struct { []const u8, []const u8 }{ .{ "4'b1010", "1010" }, .{ "8'hA5", "10100101" }, .{ "3'd6", "110" }, .{ "2'o1", "01" }, .{ "1'b0", "0" }, .{ "4'b1_0", "0010" } };
+    for (cases) |c| {
+        const got = (try constantBits(a, c[0], "0", "1")).?;
+        try std.testing.expectEqual(c[1].len, got.len);
+        for (c[1], got) |w, g| try std.testing.expectEqual(w, g[0]);
+    }
+    for ([_][]const u8{ "1'bx", "'b0", "2'b111", "2'd4", "4'b1z10" }) |bad| try std.testing.expectEqual(null, try constantBits(a, bad, "0", "1"));
+    // Only the polarity a constant uses needs its tie net.
+    try std.testing.expect(try constantBits(a, "2'b00", "0", null) != null);
+    try std.testing.expectEqual(null, try constantBits(a, "2'b01", "0", null));
 }
