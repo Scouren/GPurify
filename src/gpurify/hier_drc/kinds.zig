@@ -51,7 +51,9 @@ pub fn route(kind: Kind) Route {
         .corner_to_corner => .flat_unproven,
         .wide_dependent_spacing => .flat_unproven,
         .min_area => .figure,
-        .min_enclosed_area => .flat_unproven,
+        // Holes of one merged figure, at the hole's box centre; `examined`
+        // counts holes, a sum over figures (check/drc/area minEnclosedArea).
+        .min_enclosed_area => .figure,
         .cheesing => .flat_unproven,
         .density => .flat_global,
         .global_density => .flat_global,

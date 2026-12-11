@@ -51,6 +51,7 @@ pub const test_deck =
     \\rule v.b.extra_cut enclosure(v, b; width: 100nm, extra_cut: 70nm, other: a) >= 18nm
     \\rule b.a.extension extension(b, a) >= 20nm
     \\rule a.b.overlap overlap(a, b) >= 15nm
+    \\rule a.hole hole_area(a) >= 20000nm2
     \\rule ab.space space(ab) >= 30nm
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm

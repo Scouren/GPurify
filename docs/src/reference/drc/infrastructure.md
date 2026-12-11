@@ -237,9 +237,9 @@ rule checks the flat result. A violation inside a cell is reported once per plac
 placement's position.
 
 With `--hierarchy hierarchical` (on `drc` and `all`), the local rules run per cell instead: width,
-maximum width, cut size, notch, area, spacing, enclosure (plain, opposite, adjacent, noncoincident,
-full width, with an extra cut), extension and overlap. Each such rule reaches a fixed distance, its
-halo: zero for a figure's own shape, the limit for spacing and extension, the extra-cut distance for
+maximum width, cut size, notch, area, hole area, spacing, enclosure (plain, opposite, adjacent,
+noncoincident, full width, with an extra cut), extension and overlap. Each such rule reaches a fixed
+distance, its halo: zero for a figure's own shape and holes, the limit for spacing and extension, the extra-cut distance for
 an enclosure. A placement that nothing else comes within the halo of is checked once per cell and
 orientation, and its findings are moved to every such placement. Everything within the halo of
 something else (a shape crossing into its parent, touching siblings, an array's neighbours) is
