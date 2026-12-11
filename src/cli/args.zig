@@ -342,6 +342,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (marked and (two or is_lib or sub == .system)) return usage(arena, message, "{s} takes no --rdb, --heatmap or --dump-layers", .{word});
     if (markers.dump_layers != null and def_layout) return usage(arena, message, "--dump-layers adds the derived layers to a GDS layout, not a DEF", .{});
     if (seen.contains(.top) and seen.contains(.cell)) return usage(arena, message, "--top and --cell each name the one cell to check; give one", .{});
+    // A cell other cells may place has no one place in the file for what
+    // is written into it: it would repeat at every placement.
+    if (edit != null and seen.contains(.cell)) return usage(arena, message, "{s} writes its edit into a top cell of the file, and a cell --cell names may be placed many times, each placement taking the edit: name a top cell with --top", .{word});
+    if (markers.dump_layers != null and seen.contains(.cell)) return usage(arena, message, "--dump-layers adds the derived layers to a top cell of the file, and a cell --cell names may be placed many times, each placement taking them: name a top cell with --top", .{});
     for (rules.items) |r| for (skip_rules.items) |s| if (std.mem.eql(u8, r, s))
         return usage(arena, message, "--rule {s} and --skip-rule {s} ask for the same rule both ways", .{ r, s });
     if (sub == .system and deck != null) return usage(arena, message, "system takes no --deck: each die names its deck in the system file", .{});
@@ -359,8 +363,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var cli: Cli = .{
         .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top },
         // Only the results database and an area draw markers: the heat map
-        // counts findings and the dump copies layers.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy orelse .flat, .markers = markers.rdb != null or area_um != null, .recipe = recipe },
+        // counts findings and the dump copies layers, both from the flat
+        // layout.
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -551,7 +556,7 @@ test "a def layout takes its lefs in order" {
 test "the defaults are text, auto and one thread per cpu" {
     // Oracle: docs/src/reference/cli.md (Options): --format defaults to text,
     // --backend to auto, --threads to one per CPU (null here), --hierarchy
-    // to flat.
+    // to the deck's control (null here), flat without one.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -559,11 +564,11 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(Format.text, cli.format);
     try testing.expectEqual(Backend.auto, cli.backend);
     try testing.expectEqual(null, cli.threads);
-    try testing.expectEqual(gpurify.hier_drc.Mode.flat, cli.options.drc_mode);
+    try testing.expectEqual(null, cli.options.drc_mode);
     const picked = try parseLine(a, "drc t --deck d --backend cuda --threads 8 --hierarchy hierarchical");
     try testing.expectEqual(Backend.cuda, picked.backend);
     try testing.expectEqual(8, picked.threads.?);
-    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode);
+    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode.?);
 }
 
 test "an edit writes its second file and reports drc" {

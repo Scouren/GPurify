@@ -29,9 +29,10 @@ const markers = @import("cli/markers.zig");
 const options = @import("cli/options.zig");
 const select = @import("cli/select.zig");
 
-/// Written into every report header; Rust's `CARGO_PKG_VERSION`, which the
-/// goldens carry.
-const tool_version = "0.1.0";
+/// Written into every report header and printed by `--version`: the
+/// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
+/// the goldens carry), embedded by the build.
+const tool_version = @import("build_info").version;
 
 /// What the CLI runs against: everything a run reads besides argv.
 const Env = struct { gpa: Allocator, io: std.Io, dir: std.Io.Dir, environ: *const std.process.Environ.Map };
@@ -304,9 +305,18 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
 fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) Failure!gpurify.Run {
     var diag: gpurify.RunDiagnostic = .{};
     var out: gpurify.Run = undefined;
-    out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, cli_.inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
+    // Load may leave out the flat store when nothing in the run reads it.
+    var inputs = cli_.inputs;
+    inputs.request = gpurify.requestOf(cli_.options);
+    out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
+    };
+    // A hierarchical run that had to build the flat layout says why.
+    if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
+        try err.writeAll("note: hierarchy: the flat layout is built: ");
+        try need.write(err, &out.loaded.deck.drc, &out.loaded.strings);
+        try err.writeAll("\n");
     };
     var why: []const u8 = "";
     const area = cli_.selection.area_um;
@@ -314,7 +324,8 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     var run_options = cli_.options;
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
     select.checkRecipe(arena, &out.loaded, run_options.recipe, cli_.selection.rules, &why) catch |e| return selectRefusal(e, why, err);
-    out.extracted = gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
+    // Without a flat store there is nothing to extract, and nothing reads it.
+    out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
@@ -324,10 +335,11 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     const w = window orelse return out;
-    try select.keepWindow(arena, &out.outputs, w);
+    const outside = try select.keepWindow(arena, &out.outputs, w);
     const s = out.summary;
     out.summary = try gpurify.summarize(arena, &out.outputs, .{ s.drc, s.erc, s.lvs, s.pex });
     out.summary.area_um = area;
+    out.summary.violations_outside_area = outside;
     return out;
 }
 
@@ -574,7 +586,9 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = @import("cli/tests/edit.zig");
     _ = @import("cli/tests/help.zig");
+    _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");

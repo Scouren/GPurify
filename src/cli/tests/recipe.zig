@@ -10,6 +10,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const paths = @import("paths");
+const gds = @import("testgen").gds;
 const main = @import("../../main.zig");
 const runIn = main.runIn;
 
@@ -183,4 +184,57 @@ test "the deck dump refuses a recipe and a pattern, each by name" {
             return error.TestUnexpectedResult;
         }
     }
+}
+
+test "a recipe under --hierarchy hierarchical reports what the flat run does" {
+    // Oracle: equivalence with the flat run (the hierarchy is a way to
+    // run the deck, not a change to its report): for a recipe of the
+    // local rule, of the density rule and of both, on a cell placed twice
+    // (once turned), each with and without a --skip-rule, the
+    // hierarchical run's exit code and stdout are the flat run's, byte for
+    // byte. The flat layout is built for the whole deck, recipe or not
+    // (hier_drc/need.zig reads every rule): its note may differ, so stderr
+    // is compared after it.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cells = [_]gds.Structure{
+        .{ .name = "C", .rects = &.{ .{ 1, 0, .{ 0, 0, 20, 100 } }, .{ 1, 0, .{ 100, 0, 200, 100 } } } },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "C", .at = .{ 0, 0 } }, .{ .cell = "C", .at = .{ 1000, 0 }, .quarter_turns = 1 } } },
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data =
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\rule a.width width(a) >= 40nm
+        \\rule a.space space(a) >= 100nm
+        \\rule a.den density(a; window: 1000nm, step: 1000nm) >= 0.5
+        \\recipe local { a.width a.space }
+        \\recipe den { a.den }
+        \\recipe all { a.* }
+        \\
+    });
+    var found: u32 = 0;
+    for ([_][]const u8{ "local", "den", "all" }) |recipe| {
+        for ([_][]const []const u8{ &.{}, &.{ "--skip-rule", "a.space" } }) |extra| {
+            var got: [2]struct { u8, []const u8, []const u8 } = undefined;
+            for ([_][]const u8{ "flat", "hierarchical" }, &got) |mode, *g| {
+                const argv = try std.mem.concat(arena, []const u8, &.{ &.{ "drc", "t.gds", "--deck", "t.deck", "--recipe", recipe, "--hierarchy", mode }, extra });
+                g.* = try runIn(arena, tmp.dir, argv);
+            }
+            try testing.expectEqual(got[0][0], got[1][0]);
+            try testing.expectEqualStrings(got[0][1], got[1][1]);
+            try testing.expect(std.mem.endsWith(u8, got[1][2], got[0][2]));
+            // `all` with no --skip-rule leaves no rule out.
+            const narrowed = !std.mem.eql(u8, recipe, "all") or extra.len > 0;
+            try testing.expectEqual(narrowed, std.mem.indexOf(u8, got[0][1], "rules not selected") != null);
+            found += @intFromBool(got[0][0] != 0);
+        }
+    }
+    // Not vacuous: some recipe found something.
+    try testing.expect(found > 0);
 }
