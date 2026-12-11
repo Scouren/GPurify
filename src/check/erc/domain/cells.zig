@@ -8,7 +8,7 @@
 //! puts a cell of a switched domain on the virtual net, not the real one).
 //! IEEE 1801-2015 clause 6 (set_retention, set_isolation,
 //! create_power_domain) states the intent these read. In: the design, the
-//! intent keyed by net and its power tables (power_intent.zig), each power
+//! intent keyed by net and its power tables (power/intent.zig), each power
 //! state's reach, the switched nets. Out: violations and one run per row.
 //! A net is "on" in a state when a power supply reaches it there. Every
 //! row skips without usable intent or without the tables it reads.
@@ -34,7 +34,7 @@ const Design = head.Design;
 const terminalNet = head.terminalNet;
 const IntentMap = @import("../facts.zig").IntentMap;
 const NetVoltage = @import("../voltage.zig").NetVoltage;
-const power_intent = @import("../power_intent.zig");
+const power_intent = @import("../power/root.zig").intent;
 const PowerIntent = power_intent.PowerIntent;
 const no_domain = power_intent.no_domain;
 const PowerIntentTable = @import("tables.zig").PowerIntentTable;

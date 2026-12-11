@@ -255,7 +255,11 @@ pub const GeometryStoreBuilder = struct {
         const rows = b.poly_layer.items.len;
         store.deinit(gpa);
         store.* = .empty;
-        errdefer store.deinit(gpa);
+        // Left empty, not freed and stale: the caller still deinits it.
+        errdefer {
+            store.deinit(gpa);
+            store.* = .empty;
+        }
         try store.layer_start.appendNTimes(gpa, 0, @as(usize, layer_count) + 1);
         try store.edge_layer_start.appendNTimes(gpa, 0, @as(usize, layer_count) + 1);
         const starts = store.layer_start.items;

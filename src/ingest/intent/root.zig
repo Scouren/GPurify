@@ -18,8 +18,9 @@
 //!   `DesignIntent.supplyRole(i: *const DesignIntent, net: StrId) ?Supply`,
 //!   `DesignIntent.limits(i: *const DesignIntent, net: StrId) NetLimits`,
 //!   `DesignIntent.domainVoltage(i: *const DesignIntent, domain: DomainId) Millivolts`,
+//!   `DesignIntent.feedsOf(i: *const DesignIntent, net: StrId) [2]u32`,
 //!   `DesignIntent.isEmpty(i: *const DesignIntent) bool`
-//! - `pub const Supply`, `pub const NetType`, `pub const NetTypeBy`, `pub const TypeSet`,
+//! - `pub const Feed`, `pub const Supply`, `pub const NetType`, `pub const NetTypeBy`, `pub const TypeSet`,
 //!   `pub const PowerState`, `pub const NetLimits`, `pub const Switching`
 //! - `pub const PowerDomain`, `pub const PowerSwitch`, `pub const Isolation`, `pub const Retention`,
 //!   `pub const CellRole`, `pub const CellModels`
@@ -49,6 +50,8 @@ pub const Error = error{
     /// more than 64 domains, a domain voltage that is not finite, a supply
     /// naming an undeclared domain, two `limits` entries for one net, a
     /// temperature that is not finite or not above absolute zero, a
+    /// supply's feed with an empty or repeated name, a position or voltage
+    /// that is not finite, or a negative or non-finite resistance, a
     /// `dynamic` entry that cannot be simulated (no `budget_current_ua`
     /// beside it, a toggle rate above 1, a rise longer than the period, a
     /// negative decap), a power state repeating a name, turning off a net no
@@ -119,6 +122,27 @@ pub const Kelvin = geom.Qty(.temperature, .base);
 /// A declared supply's domain and role.
 pub const Supply = struct { domain: DomainId, role: SupplyRole };
 
+/// One pad or bump feeding a supply (catalog ERC-E8): where it lands on the
+/// layout and the source behind it. Its point taps the supply's conducting
+/// shape that contains it, the highest layer first. Only JSON states feeds:
+/// UPF and CPF place nothing on the layout.
+pub const Feed = struct {
+    /// Unique among its supply's feeds.
+    name: StrId,
+    /// Layout coordinates, µm.
+    x_um: f64,
+    y_um: f64,
+    /// The series resistance between the ideal source and the layout (a
+    /// bump, a package lead), Ω, at least 0; 0 is an ideal source on the
+    /// layout.
+    resistance_ohm: f64 = 0.0,
+    /// The source's voltage; null holds it at the supply's own voltage.
+    voltage: ?Millivolts = null,
+    /// The most current the feed may carry, µA, either way; null is not
+    /// checked.
+    max_current_ua: ?f64 = null,
+};
+
 /// The most domains: a domain is one bit of a `u64` in ERC's voltage
 /// propagation. ponytail: widen the mask past 64 when a design needs it.
 pub const max_domains = 64;
@@ -135,6 +159,12 @@ pub const DesignIntent = struct {
     /// Declared supply nets, strictly ascending by id, and each one's supply.
     supply_net: []const StrId = &.{},
     supply: []const Supply = &.{},
+    /// The supplies' feeds (pads or bumps), grouped by supply in
+    /// `supply_net` order, each supply's in file order: `feed_net[k]` is
+    /// the supply `feed[k]` feeds. Empty for a supply fed at its default
+    /// point.
+    feed_net: []const StrId = &.{},
+    feed: []const Feed = &.{},
     /// Nets with limits, strictly ascending, and their limits. Sparse.
     limit_net: []const StrId = &.{},
     limit: []const NetLimits = &.{},
@@ -169,6 +199,16 @@ pub const DesignIntent = struct {
     /// A domain's nominal voltage, as the file states it (any finite value).
     pub fn domainVoltage(i: *const DesignIntent, domain: DomainId) Millivolts {
         return i.domain_voltage[@backingInt(domain)];
+    }
+
+    /// The rows of `feed` that feed supply `net`, `[from, to)`; empty for a
+    /// net with no feeds or no supply.
+    pub fn feedsOf(i: *const DesignIntent, net: StrId) [2]u32 {
+        std.debug.assert(i.feed_net.len == i.feed.len);
+        const from = std.sort.lowerBound(StrId, i.feed_net, net, orderId);
+        const to = std.sort.upperBound(StrId, i.feed_net, net, orderId);
+        std.debug.assert(from <= to);
+        return .{ @intCast(from), @intCast(to) };
     }
 
     /// True when nothing was declared, so every intent-dependent rule reports
@@ -346,11 +386,11 @@ pub fn readIntent(arena: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir,
 
 /// The row of `id` in the strictly ascending `ids`.
 fn find(ids: []const StrId, id: StrId) ?usize {
-    return std.sort.binarySearch(StrId, ids, id, struct {
-        fn order(a: StrId, b: StrId) std.math.Order {
-            return std.math.order(@backingInt(a), @backingInt(b));
-        }
-    }.order);
+    return std.sort.binarySearch(StrId, ids, id, orderId);
+}
+
+fn orderId(a: StrId, b: StrId) std.math.Order {
+    return std.math.order(@backingInt(a), @backingInt(b));
 }
 
 fn noFile(diag: *Diagnostic, sub_path: []const u8) Error {

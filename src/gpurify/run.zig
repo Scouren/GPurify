@@ -26,6 +26,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const check = @import("check");
+const ingest = @import("ingest");
 const report = check.report;
 const Violations = report.Violations;
 const RuleRun = report.RuleRun;
@@ -40,6 +41,7 @@ const extracted_ = @import("extracted.zig");
 const Extracted = extracted_.Extracted;
 const text = @import("export/text.zig");
 const checks_drc = @import("checks_drc.zig");
+const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const checks_pex = @import("checks_pex.zig");
@@ -73,6 +75,9 @@ pub const RunOptions = struct {
     quasistatic_nets: []const []const u8 = &.{},
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
+    /// How the DRC runs the deck: flat, or its local rules per cell
+    /// (`hier_drc`); both give the same report.
+    drc_mode: hier_drc.Mode = .flat,
 };
 
 /// One process corner's network, under the corner's name.
@@ -142,13 +147,20 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
 /// Runs the selected checks into `out` (empty on entry). `loaded` comes
 /// from `load` and `extracted` from `extract` over it.
 pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary {
+    // A `hierarchy` control this build cannot honour refuses every selected
+    // check, with the reason, rather than be ignored (fail closed).
+    if (try ingest.deck.hierarchy.refusal(run_arena, &loaded.deck.deck.hierarchy, &loaded.strings)) |why| {
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    }
     const staged = loaded.deck.deck.stages.name.len != 0;
     // The store's device copy for every DRC kernel call; uploaded by the
     // first call that goes to the GPU, so an all-CPU run uploads nothing.
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, &resident, loaded, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);

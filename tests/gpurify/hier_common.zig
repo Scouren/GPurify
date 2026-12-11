@@ -1,0 +1,143 @@
+//! What the hierarchical suites share: a layout and deck loaded from bytes
+//! through the loader a run uses, the flat and hierarchical DRC run side by
+//! side over it, and their reports compared row by row.
+//!
+//! Contents:
+//! - `pub const test_deck`: every hierarchical kind, a derived layer, a global and an unproven kind
+//! - `pub const test_layers`: the deck's drawn stream pairs
+//! - `pub fn loadCells(arena: Allocator, cells: []const gds.Structure, deck: []const u8) !gpurify.Loaded`
+//! - `pub const Both = struct`, `pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
+//! - `pub fn expectSame(strings: *const StrTable, b: *const Both) !void`
+//! - `pub fn cpu(threads: u16) Device`
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const geom = @import("geom");
+const Device = geom.Device;
+const StrTable = geom.StrTable;
+const check = @import("check");
+const Violations = check.report.Violations;
+const RuleRun = check.report.RuleRun;
+const gpurify = @import("gpurify");
+const Path = gpurify.hier_drc.Path;
+const testgen = @import("testgen");
+const gds = testgen.gds;
+const gpa = testing.allocator;
+const io = testing.io;
+
+/// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
+/// per hierarchical kind (both enclosure halos among them), then rules the
+/// table sends flat: one on a derived layer, a density and an end of line.
+pub const test_deck =
+    \\grid 1nm
+    \\layer a = gds(1, 0)
+    \\layer b = gds(2, 0)
+    \\layer v = gds(3, 0)
+    \\layer ab = a and b
+    \\rule a.width width(a) >= 40nm
+    \\rule a.max_width width(a) <= 300nm
+    \\rule v.size size(v) == 30nm x 30nm
+    \\rule a.notch notch(a) >= 35nm
+    \\rule a.space space(a) >= 50nm
+    \\rule a.b.space space(a, b) >= 25nm
+    \\rule a.area area(a) >= 5000nm2
+    \\rule v.a.enclosure enclosure(v, a) >= 15nm
+    \\rule v.b.noncoincident enclosure(v, b, noncoincident) >= 10nm
+    \\rule v.a.full_width full_width(v, a)
+    \\rule v.b.adjacent enclosure(v, b, adjacent) >= 12nm
+    \\rule v.a.opposite enclosure(v, a, opposite) >= 20nm
+    \\rule v.b.extra_cut enclosure(v, b; width: 100nm, extra_cut: 70nm, other: a) >= 18nm
+    \\rule b.a.extension extension(b, a) >= 20nm
+    \\rule a.b.overlap overlap(a, b) >= 15nm
+    \\rule ab.space space(ab) >= 30nm
+    \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
+    \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
+    \\
+;
+
+/// `test_deck`'s drawn stream pairs.
+pub const test_layers = [_][2]u16{ .{ 1, 0 }, .{ 2, 0 }, .{ 3, 0 } };
+
+/// One layout's DRC both ways, each report sorted canonically, and the path
+/// each rule took. Everything in the caller's arena.
+pub const Both = struct {
+    flat: Violations,
+    flat_runs: []const RuleRun,
+    hier: Violations,
+    hier_runs: []const RuleRun,
+    paths: []const Path,
+    /// Placement elements whose cell result was reused, and expanded.
+    reused: u64,
+    expanded: u64,
+
+    /// How many rules ran per cell.
+    pub fn hierarchical(b: *const Both) u32 {
+        var n: u32 = 0;
+        for (b.paths) |p| n += @intFromBool(p == .hierarchical);
+        return n;
+    }
+};
+
+/// CPU kernels on `threads` workers.
+pub fn cpu(threads: u16) Device {
+    return .{ .backend = .cpu, .min_work = .never, .threads = threads };
+}
+
+/// `cells` written as GDSII and loaded with `deck` from a scratch directory.
+pub fn loadCells(arena: Allocator, cells: []const gds.Structure, deck: []const u8) !gpurify.Loaded {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, cells, &bytes);
+    var diag: gpurify.LoadDiagnostic = .{};
+    return gpurify.loadBytes(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, bytes.items, &.{}, &diag);
+}
+
+/// The deck's DRC rows over `loaded`, flat (`check.drc.run`, the spine a
+/// run calls) and hierarchical; no net column, so a net rule refuses both
+/// ways alike.
+pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both {
+    const rs = &loaded.deck.drc;
+    var b: Both = .{ .flat = .{}, .flat_runs = &.{}, .hier = .{}, .hier_runs = &.{}, .paths = &.{}, .reused = 0, .expanded = 0 };
+    var runs: std.ArrayList(RuleRun) = .empty;
+    try check.drc.run(arena, device, null, rs, &loaded.store, null, &b.flat, &runs);
+    b.flat_runs = runs.items;
+    try b.flat.sortCanonical(arena);
+    var trace: gpurify.hier_drc.Trace = .{ .paths = try arena.alloc(Path, rs.len()) };
+    var hruns: std.ArrayList(RuleRun) = .empty;
+    var hs: geom.hier.HierStore = .empty;
+    defer hs.deinit(gpa);
+    const usable = try gpurify.hier_drc.prepare(gpa, loaded, &hs);
+    // Each rule's evaluation on the testing allocator: a leak fails the test.
+    try gpurify.hier_drc.run(arena, gpa, device, null, rs, loaded, if (usable) &hs else null, null, &b.hier, &hruns, &trace);
+    b.hier_runs = hruns.items;
+    b.paths = trace.paths;
+    b.reused = trace.reused;
+    b.expanded = trace.expanded;
+    try b.hier.sortCanonical(arena);
+    return b;
+}
+
+/// Fails, naming the first rule and row that differ, unless both reports
+/// hold the same rows and the same runs.
+pub fn expectSame(strings: *const StrTable, b: *const Both) !void {
+    try testing.expectEqual(b.flat_runs.len, b.hier_runs.len);
+    for (b.flat_runs, b.hier_runs) |f, h| {
+        if (!std.meta.eql(f, h)) {
+            std.debug.print("rule {s}: flat {any}, hierarchical {any}\n", .{ strings.resolve(f.rule), f, h });
+            return error.TestExpectedEqual;
+        }
+    }
+    try testing.expectEqual(b.flat.len(), b.hier.len());
+    for (0..b.flat.len()) |row| {
+        const f = b.flat.get(@intCast(row));
+        const h = b.hier.get(@intCast(row));
+        if (!std.meta.eql(f, h)) {
+            std.debug.print("row {d} of rule {s}: flat {any}, hierarchical {any}\n", .{ row, strings.resolve(f.rule), f, h });
+            return error.TestExpectedEqual;
+        }
+    }
+    try testing.expectEqual(b.flat.fix_row.items.len, b.hier.fix_row.items.len);
+}

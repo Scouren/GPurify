@@ -18,7 +18,8 @@ pub const Tok = enum(u8) {
     /// A number and its unit; the unit starts at `Token.unit_at`.
     num,
     str,
-    /// One of `( ) [ ] { } , ; : = - . > < >= <= ==`.
+    /// One of `( ) [ ] { } , ; : = - . > < >= <= ==`, or an expression
+    /// operator `+ * / !=` (docs/src/reference/deck/measure.md).
     punct,
     newline,
     eof,
@@ -89,8 +90,13 @@ pub fn lex(arena: Allocator, source: []const u8, errors: *std.ArrayList(Diagnost
                     if (at > id) try push(arena, &out, .rule_id, id, at);
                 }
             },
-            '>', '<', '=', '(', ')', '[', ']', '{', '}', ',', ';', ':', '-', '.' => {
-                if ((c == '>' or c == '<' or c == '=') and at + 1 < source.len and source[at + 1] == '=') {
+            '>', '<', '=', '!', '(', ')', '[', ']', '{', '}', ',', ';', ':', '-', '.', '+', '*', '/' => {
+                if (c == '!' and !(at + 1 < source.len and source[at + 1] == '=')) {
+                    at += 1;
+                    try errors.append(arena, .{ .message = "unexpected character", .start = @intCast(start), .end = @intCast(at) });
+                    continue;
+                }
+                if ((c == '>' or c == '<' or c == '=' or c == '!') and at + 1 < source.len and source[at + 1] == '=') {
                     at += 2;
                 } else {
                     switch (c) {
@@ -143,6 +149,24 @@ fn digits(s: []const u8, start: usize) usize {
 }
 
 // ---- tests ----
+
+test "an expression's operators are punctuation, a lone `!` is not" {
+    // Oracle: docs/src/reference/deck/measure.md (Expressions), by hand:
+    // `a+2*b/c!=d` is seven tokens, the operators punctuation; `!` alone is
+    // an unexpected character, as before the operators existed.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var errors: std.ArrayList(Diagnostic) = .empty;
+    const src = "a + 2 * b / c != d";
+    const toks = try lex(arena.allocator(), src, &errors);
+    try std.testing.expectEqual(0, errors.items.len);
+    const want = [_][]const u8{ "a", "+", "2", "*", "b", "/", "c", "!=", "d" };
+    for (want, toks[0..want.len]) |w, t| try std.testing.expectEqualStrings(w, src[t.start..t.end]);
+    try std.testing.expectEqual(Tok.punct, toks[7].tok);
+    _ = try lex(arena.allocator(), "a ! b", &errors);
+    try std.testing.expectEqual(1, errors.items.len);
+    try std.testing.expectEqual(2, errors.items[0].start);
+}
 
 test "a number keeps its unit and an exponent needs digits" {
     // Oracle: docs/src/reference/deck/README.md (Values, Units), by hand: `2eV`

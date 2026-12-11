@@ -5,7 +5,8 @@
 //! parse.rs (`Diagnostic`, `locate`, `render`)}.
 //!
 //! Contents:
-//! - `pub const Error`, `pub const Diag`, `pub const Diagnostic`
+//! - `pub const Error`, `pub const Diag`, `pub const Diagnostic`, `pub const Code`,
+//!   `Code.title(c: Code) []const u8`
 //! - `pub fn locate(d: *Diagnostic, source: []const u8) void`
 //! - `pub fn render(w: *std.Io.Writer, file: []const u8, diagnostics: []const Diagnostic) std.Io.Writer.Error!void`
 
@@ -28,10 +29,71 @@ pub const Diag = struct {
     malformed: []const u8 = "",
 };
 
+/// The stable code of a deck error in the measure language, `include` or
+/// `hierarchy` (docs/src/reference/deck/measure.md, include.md): never
+/// renumbered or reused; tests pin the code, not the message. The thousands
+/// digit is the deck reader (3), the hundreds the statement family: 1 the
+/// measure language, 2 `include`, 3 `hierarchy`. `none`: a diagnostic from
+/// before the codes, rendered as it always was.
+pub const Code = enum(u16) {
+    none = 0,
+    E3101 = 3101,
+    E3102 = 3102,
+    E3103 = 3103,
+    E3104 = 3104,
+    E3105 = 3105,
+    E3106 = 3106,
+    E3107 = 3107,
+    E3108 = 3108,
+    E3109 = 3109,
+    E3110 = 3110,
+    E3111 = 3111,
+    E3112 = 3112,
+    E3201 = 3201,
+    E3202 = 3202,
+    E3203 = 3203,
+    E3204 = 3204,
+    E3301 = 3301,
+    E3302 = 3302,
+    E3303 = 3303,
+
+    /// What the code means, one line; the message adds the particulars.
+    pub fn title(c: Code) []const u8 {
+        return switch (c) {
+            .none => "",
+            .E3101 => "unknown name in an expression",
+            .E3102 => "the two sides have different dimensions",
+            .E3103 => "a number where a condition is needed",
+            .E3104 => "a condition where a number is needed",
+            .E3105 => "a unit the measure language does not read",
+            .E3106 => "unknown function, or the wrong number of arguments",
+            .E3107 => "`require` is not one comparison",
+            .E3108 => "unknown measure source, or its layers or modifier",
+            .E3109 => "a column the source cannot measure here",
+            .E3110 => "a `measure` rule part is missing or given twice",
+            .E3111 => "a quantity past the dimensions the language carries",
+            .E3112 => "an expression nested or sized past its bound",
+            .E3201 => "an included file that cannot be read",
+            .E3202 => "an include cycle",
+            .E3203 => "includes nested past their bound",
+            .E3204 => "a malformed include statement",
+            .E3301 => "a hierarchy statement naming no rule of the deck",
+            .E3302 => "a hierarchy control stated twice",
+            .E3303 => "a malformed hierarchy statement",
+        };
+    }
+};
+
 /// One error, located in the deck text.
 pub const Diagnostic = struct {
     /// What is wrong, prefixed with the rule id when inside a rule.
     message: []const u8,
+    /// The code, for the errors that carry one.
+    code: Code = .none,
+    /// The file the span is in when it is not the deck file itself (an
+    /// included file), as the `include` statement names it; empty for the
+    /// deck file.
+    file: []const u8 = "",
     /// 1-based line of `start`.
     line: u32 = 0,
     /// 1-based column of `start`, counted in code points, not bytes.
@@ -55,13 +117,20 @@ pub fn locate(d: *Diagnostic, source: []const u8) void {
 }
 
 /// `file:line:col: message`, the line, and a caret under the span, per
-/// diagnostic, without a trailing newline.
+/// diagnostic, without a trailing newline; `file` is the diagnostic's own
+/// file when it is in an included one, and a coded diagnostic's message
+/// follows its code (`E3102: `).
 pub fn render(w: *std.Io.Writer, file: []const u8, diagnostics: []const Diagnostic) std.Io.Writer.Error!void {
     for (diagnostics, 0..) |d, i| {
         const room = @max(d.text.len -| (d.col - 1), 1);
         const width = std.math.clamp(d.end -| d.start, 1, room);
         if (i > 0) try w.writeByte('\n');
-        try w.print("{s}:{d}:{d}: {s}\n{s}\n", .{ file, d.line, d.col, d.message, d.text });
+        const where = if (d.file.len > 0) d.file else file;
+        if (d.code == .none) {
+            try w.print("{s}:{d}:{d}: {s}\n{s}\n", .{ where, d.line, d.col, d.message, d.text });
+        } else {
+            try w.print("{s}:{d}:{d}: {t}: {s}\n{s}\n", .{ where, d.line, d.col, d.code, d.message, d.text });
+        }
         try w.splatByteAll(' ', d.col - 1);
         try w.splatByteAll('^', width);
     }

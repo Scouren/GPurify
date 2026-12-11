@@ -195,8 +195,7 @@ pub fn matching(p: *Parser) PErr!void {
     const at = p.peek();
     const model = try p.model();
     for (p.out.matching.items, p.matching_at.items) |row, first| if (eql(row.model, model)) {
-        const line = std.mem.count(u8, p.src[0..first], "\n") + 1;
-        return p.failTok(at, "matching \"{s}\" is already stated on line {d}", .{ model, line });
+        return p.failTok(at, "matching \"{s}\" is already stated on {f}", .{ model, p.lineOf(first) });
     };
     const word = try p.ident("pair or single");
     const basis = std.meta.stringToEnum(tables.MatchingBasis, word.name) orelse

@@ -2,7 +2,7 @@ name: test
 
 # The merge gate, on every OS a release ships for: every unit suite in
 # ReleaseSafe (LLVM with every safety check on), the CUDA and HIP compile of
-# every kernel root, and `zig fmt`.
+# every kernel root, `zig fmt`, and the code-style checker.
 on:
   push:
     branches: [main]
@@ -16,6 +16,9 @@ concurrency:
   group: test-${{ github.workflow_ref }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   release-safe:
     runs-on: ${{ matrix.os }}
@@ -26,7 +29,7 @@ jobs:
         os: [ubuntu-latest, macos-14]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
@@ -35,6 +38,25 @@ jobs:
           name: omarsiwy
           skipPush: true
       - name: Format
-        run: nix develop -c zig fmt --check build.zig build.zig.zon src tests
+        run: nix develop -c zig fmt --check build.zig build.zig.zon src tests tools
       - name: Every suite
         run: nix develop -c zig build test -Doptimize=ReleaseSafe --summary failures
+
+  # The mechanical rows of the code-style checklist (file order, headers,
+  # separators, at most 500 code lines a file) over src, tests and tools.
+  # check_style.py lives in the skills repository AGENTS.md links; it is
+  # fetched at a pinned commit and refused unless its bytes hash to the
+  # pinned sha256. To move the pin, change both together.
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STYLE_URL: https://raw.githubusercontent.com/OmarSiwy/NixOSConfig/5c64ed72319618150ea57e5f5989a4e8fd51f3a0/skills/engineering/code-style/check_style.py
+      STYLE_SHA256: 8b1894281783ef6be27a2bfbfb2e79b7c25b482970952729b9744ea6a01cab30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Code style
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/check_style.py" "$STYLE_URL"
+          echo "$STYLE_SHA256  $RUNNER_TEMP/check_style.py" | sha256sum --check --strict
+          python3 -I "$RUNNER_TEMP/check_style.py" src tests tools

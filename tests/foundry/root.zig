@@ -20,6 +20,11 @@
 //! cells (compare.zig). ASAP7 has its own ledger and differential,
 //! tests/gpurify/asap7/klayout.zig.
 //!
+//! The PEX bench (pex_bench.zig, also `-Dcomparison-tests=true`) holds the
+//! shipped decks' PEX to JKU's hand-computed bench values through its own
+//! ledger of measured values, `tests/xcheck/pex_bench.tsv` (values.zig);
+//! the default suite holds every such ledger to its contract.
+//!
 //! Contents: tests only.
 
 const std = @import("std");
@@ -27,14 +32,28 @@ const testing = std.testing;
 const paths = @import("paths");
 const ledger = @import("ledger.zig");
 const klayout = @import("klayout.zig");
+const values = @import("values.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
 /// The decks whose ledgers this harness reads.
 const decks = [_][]const u8{ "gf180mcu", "ihp_sg13g2", "sky130" };
 
+/// The ledgers of measured values (values.zig) and the comparisons that
+/// hold them, which define both statuses in their headers.
+const value_ledgers = [_][]const u8{
+    "tests/xcheck/fastcap.tsv",
+    "tests/xcheck/fasthenry.tsv",
+    "tests/xcheck/netgen.tsv",
+    "tests/xcheck/pex_bench.tsv",
+    "tests/xcheck/yosys.tsv",
+};
+
 test {
-    if (paths.comparison_tests) _ = @import("decks.zig");
+    if (paths.comparison_tests) {
+        _ = @import("decks.zig");
+        _ = @import("pex_bench.zig");
+    }
 }
 
 test "foundry ledger: every deck rule has exactly one row and the header defines every status" {
@@ -101,4 +120,91 @@ test "foundry ledger: a compound IHP rule text names each rule" {
         .{ "BasPoly", &.{"BasPoly"} },
     };
     for (cases) |c| try testing.expectEqualDeep(c[1], try klayout.labels(a, c[0]));
+}
+
+test "value ledgers: every row is well formed and each header defines both statuses" {
+    // Oracle: the ledgers' own contract (values.zig `read`): six columns, a
+    // known status, a recorded value and a note on exactly the differs
+    // rows, one row per key; and each header's text.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var problems: ledger.Problems = .empty;
+    for (value_ledgers) |rel| {
+        const text = try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/{s}", .{ paths.root, rel }), a, .unlimited);
+        const rows = try values.read(a, rel, text, &problems);
+        try testing.expect(rows.len != 0);
+        for (std.enums.values(values.Status)) |status| {
+            if (std.mem.indexOf(u8, text, try std.fmt.allocPrint(a, " {t}: ", .{status})) == null)
+                try problems.append(a, try std.fmt.allocPrint(a, "{s}: the header does not define `{t}`", .{ rel, status }));
+        }
+    }
+    for (problems.items) |p| std.debug.print("{s}\n", .{p});
+    try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
+}
+
+test "value ledgers: a malformed row is a named problem" {
+    // Oracle: hand-written rows against the row contract in values.zig.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var problems: ledger.Problems = .empty;
+    const text = "# header\n" ++
+        "pdk\ttable\tkey\tstatus\tours\tnote\n" ++
+        "p\tA\tm1_wire\tagrees\t-\t\n" ++
+        "p\tA\tm1_wire\tagrees\t-\t\n" ++
+        "p\tB\tx\tagrees\tabc\t\n" ++
+        "p\tB\ty\tdiffers\t-\twhy\n" ++
+        "p\tB\tz\tagrees\t1.5\t\n" ++
+        "p\tB\tw\tsideways\t-\t\n" ++
+        "p\tC\tv\tdiffers\t2.5\n";
+    const rows = try values.read(a, "t.tsv", text, &problems);
+    try testing.expectEqual(1, rows.len);
+    try testing.expectEqualDeep(@as([]const []const u8, &.{
+        "t.tsv:4: p A m1_wire again (line 3)",
+        "t.tsv:5: ours abc",
+        "t.tsv:6: differs without a recorded value and a note",
+        "t.tsv:7: agrees with a recorded value or a note",
+        "t.tsv:8: status sideways",
+        "t.tsv:9: 5 columns, not 6",
+    }), problems.items);
+}
+
+test "value ledgers: a measured value its row does not hold fails by name" {
+    // Oracle: hand-worked relative errors against a 0.05 % tolerance: 100.04
+    // is 0.04 % from 100, 100.1 is 0.1 %; a differing 50.0 recorded as 50.01
+    // is 0.02 % from it, 51 is 2 %.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var problems: ledger.Problems = .empty;
+    const text = "pdk\ttable\tkey\tstatus\tours\tnote\n" ++
+        "p\tA\tok\tagrees\t-\t\n" ++
+        "p\tA\toff\tagrees\t-\t\n" ++
+        "p\tB\tkept\tdiffers\t50.01\tclosed form\n" ++
+        "p\tB\tmoved\tdiffers\t50.01\tclosed form\n" ++
+        "p\tB\tsame\tdiffers\t100\tclosed form\n" ++
+        "p\tD\tgone\tagrees\t-\t\n" ++
+        "p\tD\tnot_run\tagrees\t-\t\n";
+    const rows = try values.read(a, "t.tsv", text, &problems);
+    try testing.expectEqual(7, rows.len);
+    const t = 5e-4;
+    const m = [_]values.Measured{
+        .{ .key = "p A ok", .want = 100, .tolerance = t, .got = .{ .value = 100.04 } },
+        .{ .key = "p A off", .want = 100, .tolerance = t, .got = .{ .value = 100.1 } },
+        .{ .key = "p B kept", .want = 40, .tolerance = t, .got = .{ .value = 50.0 } },
+        .{ .key = "p B moved", .want = 40, .tolerance = t, .got = .{ .value = 51.0 } },
+        .{ .key = "p B same", .want = 100, .tolerance = t, .got = .{ .value = 100.0 } },
+        .{ .key = "p D not_run", .want = 1, .tolerance = t, .got = .{ .refused = "no net" } },
+        .{ .key = "p E new", .want = 1, .tolerance = t, .got = .{ .value = 1 } },
+    };
+    try values.judgeInto(a, "t.tsv", rows, &m, &problems);
+    try testing.expectEqualDeep(@as([]const []const u8, &.{
+        "t.tsv:3 p A off: marked agrees, off by 0.100 % (tolerance 0.050 %)",
+        "t.tsv:5 p B moved: differs, ours moved from the recorded 50.01 to 51",
+        "t.tsv:6 p B same: marked differs, but agrees",
+        "t.tsv:8 p D not_run: did not run: no net",
+        "p E new: no ledger row",
+        "t.tsv:7 p D gone: nothing measured it",
+    }), problems.items);
 }

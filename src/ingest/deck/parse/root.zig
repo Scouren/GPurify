@@ -8,6 +8,8 @@
 //! Contents:
 //! - `pub fn parseDeck(arena: Allocator, gpa: Allocator, text: []const u8, layout: Grid, strings: *StrTable, diag: *Diag) Error!Deck`
 //! - `pub fn parseSource(arena: Allocator, gpa: Allocator, text: []const u8, layout: Grid, diag: *Diag) Error!DeckSource`
+//! - `pub fn parseDeckFiles(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: Grid, strings: *StrTable, diag: *Diag) Error!Deck`
+//! - `pub fn parseSourceFiles(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: Grid, diag: *Diag) Error!DeckSource`
 //! - `pub const statements_mod` (statements.zig): the statement readers; print/ reads its `devices`
 
 const std = @import("std");
@@ -21,6 +23,8 @@ const Diag = diagnostic.Diag;
 const Diagnostic = diagnostic.Diagnostic;
 const lex = @import("../lex.zig");
 const Token = lex.Token;
+const include = @import("../include.zig");
+const DeckFile = include.DeckFile;
 const parser = @import("../parser.zig");
 const Parser = parser.Parser;
 const PErr = parser.PErr;
@@ -33,6 +37,7 @@ pub const statements_mod = @import("statements.zig");
 const rules = @import("rules.zig");
 const lvs = @import("lvs.zig");
 const pex = @import("pex.zig");
+const parse_hierarchy = @import("hierarchy.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -42,49 +47,80 @@ const Header = struct { pattern: []const parser.Ident, items: []const Val, open:
 /// and convert to `layout` exactly. The same text and table state give the
 /// same ids. `Invalid` with every syntax, name, unit and grid error, then
 /// `Malformed` for the first contradiction; on error `strings` may have
-/// gained names.
+/// gained names. A deck with `include` lines reads through `parseDeckFiles`;
+/// here every one names a file not read.
 pub fn parseDeck(arena: Allocator, gpa: Allocator, text: []const u8, layout: Grid, strings: *StrTable, diag: *Diag) Error!Deck {
-    var grid_nm: ?f64 = null;
-    const doc = try parseWith(arena, gpa, text, layout, diag, &grid_nm);
-    var deck = try lower(arena, gpa, &doc, strings, diag);
-    deck.grid_nm = grid_nm;
-    return deck;
+    return parseDeckFiles(arena, gpa, &.{.{ .name = "", .text = text }}, layout, strings, diag);
 }
 
 /// Parses deck text to its `DeckSource` in `arena`, every value on
 /// `layout`'s grid and every name still a name; `gpa` backs the parse's
 /// scratch, freed before return. `Invalid`, as `parseDeck` gives it.
 pub fn parseSource(arena: Allocator, gpa: Allocator, text: []const u8, layout: Grid, diag: *Diag) Error!DeckSource {
+    return parseSourceFiles(arena, gpa, &.{.{ .name = "", .text = text }}, layout, diag);
+}
+
+/// `parseDeck` of a deck over several files: `files[0]` the deck file,
+/// the rest what its `include` lines name (include.zig's `Files` gathers
+/// them). The deck records the files it included, in the order first read.
+pub fn parseDeckFiles(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: Grid, strings: *StrTable, diag: *Diag) Error!Deck {
     var grid_nm: ?f64 = null;
-    return parseWith(arena, gpa, text, layout, diag, &grid_nm);
+    var read: []const []const u8 = &.{};
+    const doc = try parseWith(arena, gpa, files, layout, diag, &grid_nm, &read);
+    var deck = try lower(arena, gpa, &doc, strings, diag);
+    deck.grid_nm = grid_nm;
+    deck.includes = read[1..];
+    return deck;
+}
+
+/// `parseSource` of a deck over several files, as `parseDeckFiles` reads them.
+pub fn parseSourceFiles(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: Grid, diag: *Diag) Error!DeckSource {
+    var grid_nm: ?f64 = null;
+    var read: []const []const u8 = &.{};
+    return parseWith(arena, gpa, files, layout, diag, &grid_nm, &read);
 }
 
 // ---- private ----
 
 /// `parseSource`, and the deck's `grid` statement in nm into `grid_nm`: a
 /// `DeckSource` holds lengths on the layout grid alone, so the deck's own
-/// grid reaches only the lowered `Deck`.
-fn parseWith(arena: Allocator, gpa: Allocator, text: []const u8, layout: Grid, diag: *Diag, grid_nm: *?f64) Error!DeckSource {
+/// grid reaches only the lowered `Deck`. `read` gets the files read.
+fn parseWith(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: Grid, diag: *Diag, grid_nm: *?f64, read: *[]const []const u8) Error!DeckSource {
     var scratch_state: std.heap.ArenaAllocator = .init(gpa);
     defer scratch_state.deinit();
     const scratch = scratch_state.allocator();
-    const src = try arena.dupe(u8, text);
-    var lex_errors: std.ArrayList(Diagnostic) = .empty;
-    const toks = try lex.lex(scratch, src, &lex_errors);
     // The diagnostics outlive `scratch`: the parser's list is the arena's.
     var errors: std.ArrayList(Diagnostic) = .empty;
-    try errors.appendSlice(arena, lex_errors.items);
-    var p = try Parser.init(arena, scratch, src, toks, layout, errors);
-    try statements(&p, toks.len - 1);
+    const joined = try include.join(arena, files, gpa, &errors);
+    var p = try Parser.init(arena, scratch, joined.src, joined.toks, layout, errors);
+    p.segments = joined.segments;
+    p.files = files;
+    try statements(&p, joined.toks.len - 1);
     try statements_mod.checkIgnored(&p);
+    try parse_hierarchy.checkRules(&p);
     if (p.errors.items.len > 0) {
         const found = p.errors.items[0..@min(p.errors.items.len, parser.max_errors)];
-        for (found) |*d| diagnostic.locate(d, src);
+        for (found) |*d| locateIn(d, files, joined.segments);
         diag.diagnostics = found;
         return error.Invalid;
     }
     grid_nm.* = if (p.deck_grid) |g| g.toF64() else null;
+    read.* = joined.read;
     return p.out;
+}
+
+/// Moves `d`'s span from the joined text into its own file's, and fills
+/// its line, column and file (empty for the deck file).
+fn locateIn(d: *Diagnostic, files: []const DeckFile, segments: []const include.Segment) void {
+    const from = include.place(segments, d.start);
+    const to = include.place(segments, @max(d.end, d.start));
+    const text = files[from.file].text.?;
+    const len: u32 = @intCast(text.len);
+    d.start = @min(from.at, len);
+    // A span that runs into a spliced file ends where its own text does.
+    d.end = if (to.file == from.file and to.at >= d.start) @min(to.at, len) else d.start;
+    diagnostic.locate(d, text);
+    if (from.file > 0) d.file = files[from.file].name;
 }
 
 /// Statements until token index `end`.
@@ -140,7 +176,8 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "fill")) return statements_mod.fill(p);
     if (eql(w, "widen")) return statements_mod.widen(p);
     if (eql(w, "report")) return statements_mod.report(p);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen or report", .{w});
+    if (eql(w, "hierarchy")) return parse_hierarchy.hierarchy(p, span);
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

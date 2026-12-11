@@ -46,6 +46,7 @@ test {
     _ = @import("check/deck/printer.zig");
     _ = @import("check/deck/query.zig");
     _ = @import("check/deck/custom.zig");
+    _ = @import("check/deck/measure.zig");
     _ = @import("check/deck/builder.zig");
     _ = @import("check/deck/twins.zig");
     _ = @import("check/deck/kinds.zig");
@@ -110,4 +111,7 @@ test {
     _ = @import("check/erc/exhaustive_em.zig");
     _ = @import("check/erc/simulated_currents.zig");
     _ = @import("check/erc/exhaustive_reliability.zig");
+    _ = @import("check/erc/multi_feed_laws.zig");
+    _ = @import("check/erc/multi_feed_rails.zig");
+    if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
 }

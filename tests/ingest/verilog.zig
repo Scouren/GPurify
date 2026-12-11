@@ -74,20 +74,30 @@ fn lessText(_: void, a: []const u8, b: []const u8) bool {
 
 /// `text` read over the library, flattened.
 fn fromVerilog(text: []const u8, diag: *nl.Diagnostic) nl.Error!Flat {
+    return fromVerilogOver(cells, text, .{}, diag);
+}
+
+/// `text` read over `library` with `options`, flattened.
+fn fromVerilogOver(library: []const u8, text: []const u8, options: nl.Options, diag: *nl.Diagnostic) nl.Error!Flat {
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
-    var n = try nl.readSpice(gpa, cells, &strings, &.{}, diag);
+    var n = try nl.readSpice(gpa, library, &strings, &.{}, diag);
     defer n.deinit(gpa);
-    const rows = try nl.readVerilogInto(gpa, &.{text}, &strings, &n, diag);
+    const rows = try nl.readVerilogInto(gpa, &.{text}, &strings, &n, options, diag);
     return flat(&n, try n.topIn(gpa, rows[0], rows[1]), &strings, diag);
 }
 
 /// `top`, SPICE `X` cards over the library, flattened.
 fn fromSpice(top: []const u8) !Flat {
+    return fromSpiceOver(cells, top);
+}
+
+/// `top`, SPICE `X` cards over `library` (two cells), flattened.
+fn fromSpiceOver(library: []const u8, top: []const u8) !Flat {
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
     var diag: nl.Diagnostic = .{};
-    const text = try std.mem.concat(gpa, u8, &.{ cells, top });
+    const text = try std.mem.concat(gpa, u8, &.{ library, top });
     defer gpa.free(text);
     var n = try nl.readSpice(gpa, text, &strings, &.{}, &diag);
     defer n.deinit(gpa);
@@ -166,16 +176,20 @@ test "ports in place, concatenations and open ports read as written" {
 
 test "what the subset leaves out is refused" {
     // Oracle: the module docs' refusals, each stated by construction: a
-    // directive, a constant, a parameter, an instance array, behavioural code,
+    // file include, a constant with no tie nets named, a parameter, an
+    // instance array connection neither one port wide nor the array's
+    // width, an undefined macro, an unclosed `ifdef, behavioural code,
     // a cell defined nowhere, a port the cell lacks, a bus of the wrong width,
     // a port connected twice, too few ordered connections, and a module named
     // as a cell it does not merely declare; an empty stub declaring a library
     // cell is read.
     const cases = [_]struct { []const u8, bool, nl.Error }{
-        .{ "`ifdef USE_POWER_PINS\n`endif", false, error.Unsupported },
+        .{ "`include \"cells.v\"", false, error.Unsupported },
         .{ "INV u1 (.A(1'b0), .Y(y), .VDD(VDD), .VSS(VSS));", true, error.Unsupported },
         .{ "INV #(1) u1 (a, y, VDD, VSS);", true, error.Unsupported },
-        .{ "INV u1 [1:0] (a, y, VDD, VSS);", true, error.Unsupported },
+        .{ "INV u1 [1:0] ({a, a, a}, y, VDD, VSS);", true, error.Unexpected },
+        .{ "INV u1 (`NOPE, y, VDD, VSS);", true, error.Unexpected },
+        .{ "`ifdef USE_POWER_PINS\nINV u1 (a, y, VDD, VSS);", true, error.Unexpected },
         .{ "reg r;", true, error.Unsupported },
         .{ "always @(a) y = a;", true, error.Unsupported },
         .{ "NAND u1 (a, y, VDD, VSS);", true, error.UndefinedSubckt },
@@ -204,4 +218,182 @@ test "what the subset leaves out is refused" {
     var f = try fromVerilog(stub, &diag);
     defer f.deinit();
     try testing.expectEqual(2, f.devices.len);
+}
+
+test "`ifdef USE_POWER_PINS and a macro read as their defines select" {
+    // Oracle: IEEE 1364-2005 §19.4 (`ifdef selects the group whose macro is
+    // defined, `else the other) and §19.3.1 (a macro's text replaces its
+    // use), against SPICE twins written for each selection by hand: with the
+    // define, the power pins connect; without, they are open ports.
+    const text =
+        \\`define WIDTH 1
+        \\module TOP (a, y,
+        \\`ifdef USE_POWER_PINS
+        \\  VDD, VSS,
+        \\`endif
+        \\  d);
+        \\  input [`WIDTH:0] d;
+        \\  INV u1 (.A(a), .Y(y)
+        \\`ifdef USE_POWER_PINS
+        \\    , .VDD(VDD), .VSS(VSS)
+        \\`elsif NEVER
+        \\    , .VDD(NEVER)
+        \\`endif
+        \\  );
+        \\`ifndef USE_POWER_PINS
+        \\  REG r1 (.D(d), .Q(q));
+        \\`else
+        \\  REG r1 (.D(d), .Q(q), .VDD(VDD), .VSS(VSS));
+        \\`endif
+        \\endmodule
+        \\
+    ;
+    var diag: nl.Diagnostic = .{};
+    var powered = try fromVerilogOver(cells, text, .{ .defines = &.{.{ .name = "USE_POWER_PINS" }} }, &diag);
+    defer powered.deinit();
+    var want_powered = try fromSpice(
+        \\.subckt TOP a y VDD VSS d[1] d[0]
+        \\Xu1 a y VDD VSS INV
+        \\Xr1 d[1] d[0] q VDD VSS REG
+        \\.ends
+        \\
+    );
+    defer want_powered.deinit();
+    try powered.expectSame(&want_powered);
+    var bare = try fromVerilogOver(cells, text, .{}, &diag);
+    defer bare.deinit();
+    var want_bare = try fromSpice(
+        \\.subckt TOP a y d[1] d[0]
+        \\Xu1 a y u1.VDD u1.VSS INV
+        \\Xr1 d[1] d[0] q r1.VDD r1.VSS REG
+        \\.ends
+        \\
+    );
+    defer want_bare.deinit();
+    try bare.expectSame(&want_bare);
+}
+
+test "a constant's bits are the tie nets, one global net below the top" {
+    // Oracle: IEEE 1364-2005 §3.5.1 (2'b10 is 1 then 0) with 0 tied to VSS
+    // and 1 to VDD, against a SPICE twin passing VDD and VSS down by port by
+    // hand; a constant of a polarity with no tie net, and an x bit, are
+    // refused.
+    const text =
+        \\module SUB (a, y);
+        \\  INV u1 (.A(a), .Y(y), .VDD(1'b1), .VSS(1'b0));
+        \\endmodule
+        \\module TOP (a, y, q, VDD, VSS);
+        \\  SUB s1 (.a(a), .y(y));
+        \\  REG r1 (.D(2'b10), .Q(q), .VDD(VDD), .VSS(VSS));
+        \\endmodule
+        \\
+    ;
+    var diag: nl.Diagnostic = .{};
+    var got = try fromVerilogOver(cells, text, .{ .tie_low = "VSS", .tie_high = "VDD" }, &diag);
+    defer got.deinit();
+    var want = try fromSpice(
+        \\.subckt SUB a y VDD VSS
+        \\Xu1 a y VDD VSS INV
+        \\.ends
+        \\.subckt TOP a y q VDD VSS
+        \\Xs1 a y VDD VSS SUB
+        \\Xr1 VDD VSS q VDD VSS REG
+        \\.ends
+        \\
+    );
+    defer want.deinit();
+    try got.expectSame(&want);
+    try testing.expectError(error.Unsupported, fromVerilogOver(cells, text, .{ .tie_low = "VSS" }, &diag));
+    try testing.expectEqual(2, diag.line);
+    const x = try wrap("INV u1 (.A(1'bx), .Y(y), .VDD(VDD), .VSS(VSS));");
+    defer gpa.free(x);
+    try testing.expectError(error.Unsupported, fromVerilogOver(cells, x, .{ .tie_low = "VSS", .tie_high = "VDD" }, &diag));
+}
+
+test "an instance array is one instance per index, its wide connections split" {
+    // Oracle: IEEE 1364-2005 §12.1.3.3 worked by hand: `INV u [1:0]` over
+    // 2-bit d and q places u[1] on d[1], q[1] and u[0] on d[0], q[0], a
+    // 1-bit connection going to both; `REG r [0:1]` over 4-bit w gives r[0]
+    // the most significant pair w[3], w[2]. Against the SPICE twin and the
+    // instance names read back.
+    const text =
+        \\module TOP (d, q, w, z, VDD, VSS);
+        \\  input [1:0] d; output [1:0] q, z; input [3:0] w;
+        \\  INV u [1:0] (.A(d), .Y(q), .VDD(VDD), .VSS(VSS));
+        \\  REG r [0:1] (w, z, VDD, VSS);
+        \\endmodule
+        \\
+    ;
+    var diag: nl.Diagnostic = .{};
+    var got = try fromVerilog(text, &diag);
+    defer got.deinit();
+    var want = try fromSpice(
+        \\.subckt TOP d[1] d[0] q[1] q[0] w[3] w[2] w[1] w[0] z[1] z[0] VDD VSS
+        \\Xu1 d[1] q[1] VDD VSS INV
+        \\Xu0 d[0] q[0] VDD VSS INV
+        \\Xr0 w[3] w[2] z[1] VDD VSS REG
+        \\Xr1 w[1] w[0] z[0] VDD VSS REG
+        \\.ends
+        \\
+    );
+    defer want.deinit();
+    try got.expectSame(&want);
+    var strings: StrTable = .empty;
+    defer strings.deinit(gpa);
+    var n = try nl.readSpice(gpa, cells, &strings, &.{}, &diag);
+    defer n.deinit(gpa);
+    _ = try nl.readVerilogInto(gpa, &.{text}, &strings, &n, .{}, &diag);
+    // Each element by name, and the nets on its own ports.
+    const placed = [_]struct { []const u8, []const []const u8 }{
+        .{ "u[1]", &.{ "d[1]", "q[1]", "VDD", "VSS" } },
+        .{ "u[0]", &.{ "d[0]", "q[0]", "VDD", "VSS" } },
+        .{ "r[0]", &.{ "w[3]", "w[2]", "z[1]", "VDD", "VSS" } },
+        .{ "r[1]", &.{ "w[1]", "w[0]", "z[0]", "VDD", "VSS" } },
+    };
+    try testing.expectEqual(placed.len, n.instance_name.items.len);
+    for (placed, n.instance_name.items, 0..) |p, id, row| {
+        try testing.expectEqualStrings(p[0], strings.resolve(id));
+        const nets = n.instance_net.items[n.instance_net_start.items[row]..n.instance_net_start.items[row + 1]];
+        try testing.expectEqual(p[1].len, nets.len);
+        for (p[1], nets) |want_net, net| try testing.expectEqualStrings(want_net, strings.resolve(n.net_name.items[@backingInt(net)]));
+    }
+}
+
+test "angle bus notation meets a library written d<1>" {
+    // Oracle: the stated mapping `a[3]` to `a<3>`: a bus read in angle
+    // notation names its bits d<1>, d<0>, so it meets a SPICE library whose
+    // bus pins are D<1>, D<0>, against a SPICE twin written in angles; in
+    // square notation the same top keeps d[1], d[0].
+    const angle_cells =
+        \\.subckt INV A Y VDD VSS
+        \\M0 Y A VSS VSS nfet
+        \\M1 Y A VDD VDD pfet
+        \\.ends
+        \\.subckt REG D<1> D<0> Q VDD VSS
+        \\M0 Q D<1> VSS VSS nfet
+        \\M1 Q D<0> VDD VDD pfet
+        \\.ends
+        \\
+    ;
+    const text =
+        \\module TOP (d, q, VDD, VSS);
+        \\  input [1:0] d;
+        \\  REG r1 (.D(d), .Q(q), .VDD(VDD), .VSS(VSS));
+        \\endmodule
+        \\
+    ;
+    var diag: nl.Diagnostic = .{};
+    var got = try fromVerilogOver(angle_cells, text, .{ .bus = .angle }, &diag);
+    defer got.deinit();
+    var want = try fromSpiceOver(angle_cells,
+        \\.subckt TOP d<1> d<0> q VDD VSS
+        \\Xr1 d<1> d<0> q VDD VSS REG
+        \\.ends
+        \\
+    );
+    defer want.deinit();
+    try got.expectSame(&want);
+    var square = try fromVerilogOver(angle_cells, text, .{}, &diag);
+    defer square.deinit();
+    try testing.expectEqualStrings("d[1]", square.ports[0]);
 }

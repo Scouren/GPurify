@@ -80,12 +80,17 @@ pub const Cli = struct {
 pub const Error = error{ Usage, OutOfMemory };
 
 /// The flags that take a value.
-const Flag = enum { deck, intent, currents, reference, quasistatic, spec, @"output-dir", lef, format, backend, threads };
+const Flag = enum { deck, intent, currents, reference, quasistatic, spec, @"output-dir", lef, format, backend, threads, hierarchy, define, @"tie-low", @"tie-high", case, bus };
+
+/// How the reference netlist is read (`--define`, `--tie-low`, `--tie-high`,
+/// `--case`, `--bus`), and one `--define`.
+const Reading = @FieldType(gpurify.Inputs, "netlist");
+const Define = @typeInfo(@FieldType(Reading, "defines")).pointer.child;
 
 const Subcommand = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system };
 
 /// What a subcommand checks, and which of the optional inputs it reads.
-const Takes = struct { checks: gpurify.Checks, intent: bool = false, currents: bool = false, reference: bool = false, quasistatic: bool = false };
+const Takes = struct { checks: gpurify.Checks, intent: bool = false, currents: bool = false, reference: bool = false, quasistatic: bool = false, hierarchy: bool = false };
 
 /// A flag the command line no longer takes, and what says it now.
 const moved = std.StaticStringMap([]const u8).initComptime(.{
@@ -112,7 +117,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var format: Format = .text;
     var backend: Backend = .auto;
     var threads: ?u16 = null;
+    var hierarchy: ?gpurify.hier_drc.Mode = null;
     var output: ?[]const u8 = null;
+    var reading: Reading = .{};
+    var defines: std.ArrayList(Define) = .empty;
 
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
@@ -142,6 +150,20 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                     if (n == 0) return usage(arena, message, "--threads wants a count from 1 to 65535, got {s}", .{value});
                     break :blk n;
                 },
+                .hierarchy => hierarchy = std.meta.stringToEnum(gpurify.hier_drc.Mode, value) orelse
+                    return usage(arena, message, "unknown --hierarchy {s}; expected flat or hierarchical", .{value}),
+                // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
+                .define => {
+                    const eq = std.mem.indexOfScalar(u8, value, '=') orelse value.len;
+                    if (eq == 0) return usage(arena, message, "--define wants NAME or NAME=VALUE, got {s}", .{value});
+                    try defines.append(arena, .{ .name = value[0..eq], .value = if (eq < value.len) value[eq + 1 ..] else "" });
+                },
+                .@"tie-low" => reading.tie_low = value,
+                .@"tie-high" => reading.tie_high = value,
+                .case => reading.case = std.meta.stringToEnum(@TypeOf(reading.case), value) orelse
+                    return usage(arena, message, "unknown --case {s}; expected sensitive or insensitive", .{value}),
+                .bus => reading.bus = std.meta.stringToEnum(@TypeOf(reading.bus), value) orelse
+                    return usage(arena, message, "unknown --bus {s}; expected square or angle", .{value}),
             }
         } else if (std.mem.eql(u8, token, "-o")) {
             i += 1;
@@ -161,14 +183,15 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     const takes: Takes = switch (sub) {
         // `xor` reports as the DRC stage; `fill` and `enhance` report DRC
         // on the layout they write.
-        .drc, .xor, .fill, .enhance => .{ .checks = .{ .drc = true } },
+        .drc => .{ .checks = .{ .drc = true }, .hierarchy = true },
+        .xor, .fill, .enhance => .{ .checks = .{ .drc = true } },
         // ERC reads a reference only to place `--currents` through LVS.
         .erc => .{ .checks = .{ .erc = true }, .intent = true, .currents = true, .reference = true },
         .lvs => .{ .checks = .{ .lvs = true }, .reference = true },
         // `pex`'s reference names its netlist (PEX-017), through LVS.
         .pex => .{ .checks = .{ .pex = true }, .quasistatic = true, .reference = true },
         // `all` keeps LVS selected without a reference, so it reports Skipped.
-        .all => .{ .checks = .all, .intent = true, .currents = true, .reference = true },
+        .all => .{ .checks = .all, .intent = true, .currents = true, .reference = true, .hierarchy = true },
         // `lib` cross-checks a reference against its spec's pins; `system`'s
         // reference is the system netlist.
         .lib, .system => .{ .checks = .{}, .reference = true },
@@ -204,7 +227,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (currents != null and reference.items.len == 0) return usage(arena, message, "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device", .{});
     if (sub == .erc and reference.items.len > 0 and currents == null) return usage(arena, message, "erc takes --reference only with --currents, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
+    if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
+    reading.defines = defines.items;
+    const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
+    if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
     if ((format == .spef or format == .dspf or format == .spice) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
     if (output != null and format != .spice) return usage(arena, message, "-o names where --format spice writes each corner's netlist, and the format is {t}", .{format});
@@ -213,8 +240,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents },
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .drc_mode = hierarchy orelse .flat },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -293,6 +320,30 @@ test "a full command line reaches every field" {
     try testing.expectEqualStrings("top.v", two.inputs.reference[1]);
 }
 
+test "the reference reading flags reach the netlist options" {
+    // Oracle: docs/src/reference/lvs/netlists.md (Reading options): each flag
+    // reads back as given, `--define` repeats in order with and without a
+    // value, and the flags are refused where no reference is read.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cli = try parseLine(a, "lvs t --deck d --reference top.v --define USE_POWER_PINS --define W=4 --tie-low VSS --tie-high VDD --case insensitive --bus angle");
+    const r = cli.inputs.netlist;
+    try testing.expectEqual(2, r.defines.len);
+    try testing.expectEqualStrings("USE_POWER_PINS", r.defines[0].name);
+    try testing.expectEqualStrings("", r.defines[0].value);
+    try testing.expectEqualStrings("W", r.defines[1].name);
+    try testing.expectEqualStrings("4", r.defines[1].value);
+    try testing.expectEqualStrings("VSS", r.tie_low.?);
+    try testing.expectEqualStrings("VDD", r.tie_high.?);
+    try testing.expectEqual(.insensitive, r.case);
+    try testing.expectEqual(.angle, r.bus);
+    _ = try refusal(a, "drc t --deck d --define X");
+    _ = try refusal(a, "lvs t --deck d --reference r --define =1");
+    _ = try refusal(a, "lvs t --deck d --reference r --bus round");
+    _ = try refusal(a, "all t --deck d --tie-low VSS");
+}
+
 test "a simulator netlist with a reference also runs LVS for its names" {
     // Oracle: docs/src/reference/cli.md (Formats, Options) and
     // docs/src/reference/pex/output.md (PEX-017): `pex --reference
@@ -362,7 +413,8 @@ test "a def layout takes its lefs in order" {
 
 test "the defaults are text, auto and one thread per cpu" {
     // Oracle: docs/src/reference/cli.md (Options): --format defaults to text,
-    // --backend to auto, --threads to one per CPU (null here).
+    // --backend to auto, --threads to one per CPU (null here), --hierarchy
+    // to flat.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -370,9 +422,11 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(Format.text, cli.format);
     try testing.expectEqual(Backend.auto, cli.backend);
     try testing.expectEqual(null, cli.threads);
-    const picked = try parseLine(a, "drc t --deck d --backend cuda --threads 8");
+    try testing.expectEqual(gpurify.hier_drc.Mode.flat, cli.options.drc_mode);
+    const picked = try parseLine(a, "drc t --deck d --backend cuda --threads 8 --hierarchy hierarchical");
     try testing.expectEqual(Backend.cuda, picked.backend);
     try testing.expectEqual(8, picked.threads.?);
+    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode);
 }
 
 test "an edit writes its second file and reports drc" {
@@ -453,6 +507,9 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --backend metal", "unknown --backend metal; expected auto, cpu, cuda or hip" },
         .{ "drc t --deck d --threads 0", "--threads wants a count from 1 to 65535, got 0" },
         .{ "drc t --deck d --threads many", "--threads wants a count from 1 to 65535, got many" },
+        .{ "drc t --deck d --hierarchy deep", "unknown --hierarchy deep; expected flat or hierarchical" },
+        .{ "erc t --deck d --hierarchy flat", "erc takes no --hierarchy" },
+        .{ "xor t u --deck d --hierarchy hierarchical", "xor takes no --hierarchy" },
     };
     for (cases) |c| testing.expectEqualStrings(c[1], try refusal(a, c[0])) catch |err| {
         std.debug.print("command line: {s}\n", .{c[0]});

@@ -1,6 +1,6 @@
 # Deck language
 
-A deck is one plain-text file that describes your process to GPurify: its layers, how they
+A deck is a plain-text file, or several joined by `include`, that describes your process to GPurify: its layers, how they
 connect, what a device looks like, the metal stack for parasitics, and the rules a layout must
 meet. This page covers the file's structure and its values; the pages under it cover each
 statement.
@@ -89,8 +89,9 @@ exits 1 with nothing on standard output.
 - **Order.** A name is declared before anything uses it: a layer before the rule that reads it,
   and `grid` before the first length. The order of everything else is free, except that `stage`
   lines group the rules written after them (see [Rules and stages](rules.md#stages)).
-- **One file.** A deck has no include statement. To repeat statements, use `let` and `for` in the
-  same file (see [Names, loops and switches](reuse.md)).
+- **Several files.** An `include "file.deck"` line reads another file in its place, the path
+  relative to the including file (see [Includes](include.md)). To repeat statements, use `let` and
+  `for` (see [Names, loops and switches](reuse.md)).
 
 ```text
 grid 5nm   # the manufacturing grid
@@ -220,6 +221,7 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `ignore` | A GDS layer and datatype to drop | [Layers](layers.md#ignored-gds-layers) |
 | `boundary` | The layer that outlines the die | [Layers](layers.md#the-die-boundary) |
 | `rule` | A check, its layers and its limit | [Rules and stages](rules.md) |
+| `rule ... measure(...)` | A check as an expression over measured values | [Measure rules](measure.md) |
 | `stage` | A group of rules checked before the next | [Rules and stages](rules.md#stages) |
 | `waive` | A waiver layer for a rule | [Waivers](waivers.md) |
 | `connect` | Conductors, vias, global nets and labels | [Connectivity](connectivity.md) |
@@ -238,6 +240,8 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `fill` | Metal fill that `gpurify fill` draws | [Fill and enhance](fill-and-enhance.md) |
 | `widen` | Power straps that `gpurify enhance` widens | [Fill and enhance](fill-and-enhance.md#widened-straps) |
 | `report` | Extra measurements in the text report | [Report lines](report-lines.md) |
+| `include` | Another deck file, read in place of the line | [Includes](include.md) |
+| `hierarchy` | How the checks read the cell hierarchy | [Hierarchy controls](hierarchy.md) |
 
 The checks a `rule` can name are listed on the check pages: [DRC checks](../drc/README.md),
 [ERC checks](../erc/README.md), [LVS checks](../lvs/README.md) and

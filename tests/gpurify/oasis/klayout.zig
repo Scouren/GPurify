@@ -20,10 +20,14 @@ const paths = @import("paths");
 const geom = @import("geom");
 const ingest = @import("ingest");
 const flat = @import("../../ingest/oasis/root.zig").flat;
+const oracle = @import("testgen").oracle;
 const gpa = testing.allocator;
 const io = testing.io;
 
 const modes = [_][]const u8{ "plain", "strict", "packed", "props" };
+
+/// Bound on one KLayout run over every fixture, seconds.
+const limit_s = 1800;
 
 /// Writes each `<gds>\t<stem>` of `$list` as `<stem>.<mode>.oas` beside
 /// the list, in the save modes of tests/fixtures/oasis/convert.rb.
@@ -126,16 +130,16 @@ fn gdsFixtures(arena: Allocator) ![][]const u8 {
 }
 
 /// Runs KLayout on `script` (written to `dir`) with `$list` the file
-/// `list` there; its stdout.
+/// `list` there, through the one tool runner (`testgen.oracle.run`: a
+/// missing, failed or overlong run is an error after printing its output);
+/// its stdout.
 fn klayout(arena: Allocator, dir: std.Io.Dir, dir_path: []const u8, script: []const u8, list: []const u8) ![]const u8 {
     try dir.writeFile(io, .{ .sub_path = "script.rb", .data = script });
     const list_arg = try std.fmt.allocPrint(arena, "list={s}/{s}", .{ dir_path, list });
-    const ran = try std.process.run(arena, io, .{ .argv = &.{ "klayout", "-b", "-rd", list_arg, "-r", "script.rb" }, .cwd = .{ .dir = dir } });
-    if (ran.term != .exited or ran.term.exited != 0) {
-        std.debug.print("klayout:\n{s}\n", .{ran.stderr});
-        return error.TestKLayoutFailed;
-    }
-    return ran.stdout;
+    var diag: oracle.Diagnostic = .{};
+    const out = try oracle.run(arena, io, dir, &.{ "klayout", "-b", "-rd", list_arg, "-r", "script.rb" }, limit_s, &diag);
+    std.debug.assert(diag.term != null and diag.term.?.success());
+    return out;
 }
 
 /// What GPurify draws from `bytes` (flat.zig's lines), or its refusal.

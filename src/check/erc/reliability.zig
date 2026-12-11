@@ -28,19 +28,20 @@ const Record = head_.Record;
 const Design = head_.Design;
 const IntentMap = @import("facts.zig").IntentMap;
 const NetVoltage = @import("voltage.zig").NetVoltage;
-const Power = @import("power_grid.zig").Power;
+const Power = @import("power/root.zig").grid.Power;
 const Scratch = @import("scratch.zig").Scratch;
 const clamp_reach = @import("clamp_reach.zig");
 const rings = @import("rings.zig");
 const Kelvin = @import("electrical/root.zig").tables.Kelvin;
 const boltzmann_ev_per_k = @import("electrical/root.zig").tables.boltzmann_ev_per_k;
+const floatingPieces = @import("electrical/root.zig").floatingPieces;
 const tables = @import("esd/root.zig").tables;
 const EsdLatchupTable = tables.EsdLatchupTable;
 const HvDomainTable = tables.HvDomainTable;
 const ReliabilityTable = tables.ReliabilityTable;
 
 /// Every row over the solved grid's node voltages. `examined` counts every
-/// node. A violation sits at the node: `|V|` against `max_abs_voltage`, or
+/// node and every floating supply piece (one finding each). A violation sits at the node: `|V|` against `max_abs_voltage`, or
 /// the predicted lifetime (hours, a ratio) against `required_lifetime`. A
 /// row refuses when its model is unusable. A budget that reached no device
 /// does not refuse: every node then sits at nominal, the largest stress.
@@ -89,7 +90,9 @@ pub fn checkReliability(r: Record, power: Power, intent: *const IntentMap, tempe
             const hours = Measurement.ratio(h);
             if (std.math.isFinite(h) and hours.violates(required_limit, .minimum)) try nodeViolation(r, g, @intCast(node), rule, severity, hours, required_limit);
         }
-        try r.run(rule, before, .ran, volts.len);
+        // A floating piece has no voltage to stress: a finding, not a pass.
+        const floating = try floatingPieces(r, g, .{ .rule = rule, .severity = severity });
+        try r.run(rule, before, .ran, volts.len + floating);
     }
 }
 
@@ -198,7 +201,7 @@ pub fn checkEsdLatchup(r: Record, design: Design, intent: *const IntentMap, t: *
 
 // ---- private ----
 
-fn nodeViolation(r: Record, g: *const @import("power_grid.zig").PowerGrid, node: u32, rule: geom.StrId, severity: report.Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
+fn nodeViolation(r: Record, g: *const @import("power/root.zig").grid.PowerGrid, node: u32, rule: geom.StrId, severity: report.Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
     try r.out.push(r.gpa, .{ .rule = rule, .layer = g.node_layer.items[node], .severity = severity, .at = g.node_at.items[node], .measured = measured, .limit = limit, .shape_a = g.node_poly.items[node], .shape_b = report.no_shape });
 }
 

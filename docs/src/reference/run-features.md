@@ -300,10 +300,13 @@ and repeats dropped. A violation on a layer the rule did not declare, outside th
 value that is not finite refuses the rule and discards its violations. The same program can give
 its runs decks built in code, each named as the shipped decks are.
 
-**In the deck.** Nothing to write in the deck. A custom rule is code, not deck text.
+**In the deck.** A DRC rule over shapes, holes or pairs of shapes is written in the deck itself as a
+`measure` rule, with no code (see [Measure rules](deck/measure.md)). Any other custom rule is
+code, not deck text.
 
-**Status and limits.** Partial. Custom ERC rules are not supported. There is no way to write a
-custom rule in the deck language or in a scripting language. Open issue:
+**Status and limits.** Partial. Custom ERC rules are not supported, in code or in the deck. A
+`measure` rule reads shapes, holes and pairs of shapes only (see
+[DRC-115](drc/dfm.md#drc-115-equation-based-drc)), and there is no scripting language. Open issue:
 [FLOW-006: User-programmable rules](https://github.com/OpenFAT/GPurify/issues/14).
 
 **Sources.** Siemens Calibre TVF; KLayout's Ruby and Python DRC scripts.

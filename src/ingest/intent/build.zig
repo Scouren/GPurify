@@ -12,7 +12,8 @@
 //! - `pub const Builder = struct`, `deinit(b: *Builder, arena: Allocator) void`,
 //!   `supplies(b: *const Builder, arena: Allocator, gpa: Allocator, strings: *StrTable, diag: *Diagnostic, out: *DesignIntent) Error!void`,
 //!   `power(b: *const Builder, arena: Allocator, gpa: Allocator, strings: *StrTable, diag: *Diagnostic, out: *DesignIntent) Error!void`
-//! - `pub const DomainReq`, `pub const SupplyReq`, `pub const StateReq`, `pub const InputReq`, `pub const PowerDomainReq`,
+//! - `pub fn checked(diag: *Diagnostic, value: ?f64, net: []const u8, comptime key: []const u8) Error!?f64`
+//! - `pub const DomainReq`, `pub const SupplyReq`, `pub const FeedReq`, `pub const StateReq`, `pub const InputReq`, `pub const PowerDomainReq`,
 //!   `pub const SwitchReq`, `pub const IsolationReq`, `pub const RetentionReq`, `pub const CellsReq`
 
 const std = @import("std");
@@ -26,6 +27,7 @@ const Error = root.Error;
 const Diagnostic = root.Diagnostic;
 const DesignIntent = root.DesignIntent;
 const Supply = root.Supply;
+const Feed = root.Feed;
 const SupplyRole = root.SupplyRole;
 const Millivolts = root.Millivolts;
 const PowerState = root.PowerState;
@@ -40,8 +42,18 @@ const CellModels = root.CellModels;
 /// A voltage domain and its nominal voltage.
 pub const DomainReq = struct { name: []const u8, voltage_mv: f64 };
 
-/// A supply net, the domain it belongs to and its role.
-pub const SupplyReq = struct { net: []const u8, domain: []const u8, role: SupplyRole };
+/// A supply net, the domain it belongs to, its role and its feeds.
+pub const SupplyReq = struct { net: []const u8, domain: []const u8, role: SupplyRole, feeds: []const FeedReq = &.{} };
+
+/// A pad or bump feeding a supply, as JSON states it (`Feed`'s fields).
+pub const FeedReq = struct {
+    name: []const u8,
+    x_um: f64,
+    y_um: f64,
+    resistance_ohm: f64 = 0,
+    voltage_mv: ?f64 = null,
+    max_current_ua: ?f64 = null,
+};
 
 /// A net held at a voltage in a power state.
 pub const InputReq = struct { net: []const u8, voltage_mv: f64 };
@@ -145,6 +157,15 @@ pub const Builder = struct {
     }
 };
 
+/// A stated limit must be strictly positive and finite: a NaN compares
+/// false against every measurement, so it would check nothing.
+pub fn checked(diag: *Diagnostic, value: ?f64, net: []const u8, comptime key: []const u8) Error!?f64 {
+    const v = value orelse return null;
+    if (std.math.isFinite(v) and v > 0) return v;
+    diag.set("net {s}: " ++ key ++ " is not a positive finite number", .{net});
+    return error.BadLimit;
+}
+
 // ---- private ----
 
 fn malformed(diag: *Diagnostic, comptime fmt: []const u8, args: anytype) Error {
@@ -168,17 +189,18 @@ fn sortDomains(names: [][]const u8, volts: []f64) void {
     }
 }
 
-/// `supplies`, sorted by net; every domain must have one, no net two.
+/// `supplies`, sorted by net, and their feeds; every domain must have
+/// one, no net two.
 fn readSupplies(arena: Allocator, gpa: Allocator, specs: []const SupplyReq, domain_names: []const []const u8, strings: *StrTable, diag: *Diagnostic, out: *DesignIntent) Error!void {
-    const Row = struct { net: StrId, supply: Supply };
+    const Row = struct { net: StrId, supply: Supply, spec: u32 };
     const rows = try arena.alloc(Row, specs.len);
     const has_supply = try arena.alloc(bool, domain_names.len);
     @memset(has_supply, false);
-    for (specs, rows) |spec, *row| {
-        const index = for (domain_names, 0..) |name, k| {
-            if (std.mem.eql(u8, name, spec.domain)) break k;
+    for (specs, rows, 0..) |spec, *row, k| {
+        const index = for (domain_names, 0..) |name, d| {
+            if (std.mem.eql(u8, name, spec.domain)) break d;
         } else return malformed(diag, "supply {s} names domain {s}, which the file does not declare", .{ spec.net, spec.domain });
-        row.* = .{ .net = try strings.intern(gpa, spec.net), .supply = .{ .domain = @fromBackingInt(@as(u32, @intCast(index))), .role = spec.role } };
+        row.* = .{ .net = try strings.intern(gpa, spec.net), .supply = .{ .domain = @fromBackingInt(@as(u32, @intCast(index))), .role = spec.role }, .spec = @intCast(k) };
         has_supply[index] = true;
     }
     if (std.mem.indexOfScalar(bool, has_supply, false)) |index| {
@@ -201,8 +223,49 @@ fn readSupplies(arena: Allocator, gpa: Allocator, specs: []const SupplyReq, doma
         net.* = row.net;
         supply.* = row.supply;
     }
+    // Feeds in supply order, each supply's in file order.
+    var feed_count: usize = 0;
+    for (specs) |spec| feed_count += spec.feeds.len;
+    const feed_net = try arena.alloc(StrId, feed_count);
+    const feeds = try arena.alloc(Feed, feed_count);
+    var at: usize = 0;
+    for (rows) |row| {
+        const spec = specs[row.spec];
+        for (spec.feeds, at..) |f, k| {
+            feed_net[k] = row.net;
+            feeds[k] = try readFeed(gpa, f, spec.net, strings, diag);
+            for (feeds[at..k]) |seen| if (seen.name == feeds[k].name) return malformed(diag, "supply {s}: feed {s} is declared twice", .{ spec.net, f.name });
+        }
+        at += spec.feeds.len;
+    }
+    assert(at == feed_count);
     out.supply_net = nets;
     out.supply = supplies_;
+    out.feed_net = feed_net;
+    out.feed = feeds;
+}
+
+/// One feed, checked: a name, a finite point, a resistance of zero or
+/// more, a finite voltage and a positive finite current limit.
+fn readFeed(gpa: Allocator, spec: FeedReq, net: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Feed {
+    if (spec.name.len == 0) return malformed(diag, "supply {s}: a feed has an empty name", .{net});
+    const why: ?[]const u8 = if (!(std.math.isFinite(spec.x_um) and std.math.isFinite(spec.y_um)))
+        "x_um or y_um is not finite"
+    else if (!(std.math.isFinite(spec.resistance_ohm) and spec.resistance_ohm >= 0))
+        "resistance_ohm is negative or not finite"
+    else if (spec.voltage_mv != null and !std.math.isFinite(spec.voltage_mv.?))
+        "voltage_mv is not finite"
+    else
+        null;
+    if (why) |w| return malformed(diag, "supply {s}: feed {s}: {s}", .{ net, spec.name, w });
+    return .{
+        .name = try strings.intern(gpa, spec.name),
+        .x_um = spec.x_um,
+        .y_um = spec.y_um,
+        .resistance_ohm = spec.resistance_ohm,
+        .voltage = if (spec.voltage_mv) |v| .{ .raw = v } else null,
+        .max_current_ua = try checked(diag, spec.max_current_ua, net, "feeds.max_current_ua"),
+    };
 }
 
 /// `states`, in file order: names unique, `off` only declared supplies,

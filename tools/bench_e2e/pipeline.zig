@@ -12,7 +12,7 @@
 //!
 //! Contents:
 //! - `pub const Phase = enum`, `pub const Timed = struct`, `pub const Error`
-//! - `pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16) Error!Timed`
+//! - `pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16, mode: gpurify.hier_drc.Mode) Error!Timed`
 //! - `pub fn peakRss(io: Io) ?u64`, `pub fn resetPeakRss(io: Io) bool`
 
 const std = @import("std");
@@ -42,8 +42,9 @@ pub const Error = ingest.gds.Error || check.deck.compile.Error || ingest.LabelEr
     gpurify.ExtractError || gpurify.CheckError || Io.Dir.ReadFileAllocError || Io.File.OpenError || Io.Writer.Error;
 
 /// Runs DRC on `dir`'s `synth.gds` with `synth.deck` on `threads` CPU
-/// threads (module doc). The peak is reset first, so it is this run's.
-pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16) Error!Timed {
+/// threads, flat or per cell (`mode`; module doc). The peak is reset
+/// first, so it is this run's.
+pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16, mode: gpurify.hier_drc.Mode) Error!Timed {
     assert(threads > 0);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -74,6 +75,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
         var unplaced: ingest.provenance.PlacedLabel = undefined;
         try ingest.resolveLabels(arena, &loaded.provenance, &loaded.store, &loaded.deck.deck.connectivity, &unplaced);
         try gpurify.internReportIds(arena, &loaded.strings);
+        loaded.library = lib;
     }
     out.ms[@backingInt(Phase.flatten)] = lap(io, &clock);
 
@@ -83,7 +85,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
 
     var outputs: gpurify.Outputs = .{};
     const device: geom.Device = .{ .backend = .cpu, .min_work = .never, .threads = threads };
-    const summary = try gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true }, .device = device }, &outputs);
+    const summary = try gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true }, .device = device, .drc_mode = mode }, &outputs);
     out.ms[@backingInt(Phase.check)] = lap(io, &clock);
 
     {

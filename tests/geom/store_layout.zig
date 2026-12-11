@@ -68,6 +68,20 @@ fn build(store: *GeometryStore, permutation: *std.ArrayList(u32)) !void {
     try builder.finish(gpa, layers, store, permutation);
 }
 
+/// `finish` on `allocator` into a store the caller deinits, as every caller
+/// does; on an error the store must be left empty, not freed and stale.
+fn finishOn(allocator: std.mem.Allocator, builder: *const GeometryStoreBuilder) !void {
+    var store: GeometryStore = .empty;
+    defer store.deinit(allocator);
+    var permutation: std.ArrayList(u32) = .empty;
+    defer permutation.deinit(allocator);
+    builder.finish(allocator, layers, &store, &permutation) catch |err| {
+        try testing.expectEqual(@as(u32, 0), store.polyCount());
+        try testing.expectEqual(@as(usize, 0), store.layer_start.capacity);
+        return err;
+    };
+}
+
 fn expectRing(store: *const GeometryStore, id: PolyId, xs: []const i64, ys: []const i64) !void {
     const r = store.polyVerts(id);
     try testing.expectEqualSlices(i64, xs, r.xs);
@@ -311,4 +325,15 @@ test "appended rings and edges land on their own layer" {
     try store.appendEdges(gpa, layerId(2), &.{edge});
     try testing.expectEqualSlices(geom.Seg, &.{edge}, store.edgesOnLayer(layerId(2)));
     try testing.expectEqual(@as(usize, 0), store.edgesOnLayer(layerId(1)).len);
+}
+
+test "an allocation failure in finish leaves the store empty for its caller to deinit" {
+    // Oracle: the testing allocator's failure sweep: every allocation of
+    // `finish` fails once in turn; each must return `OutOfMemory` with the
+    // store empty and the caller's own deinit freeing nothing twice (a
+    // stale store tripped a double free under hierarchical DRC).
+    var builder: GeometryStoreBuilder = .empty;
+    defer builder.deinit(gpa);
+    for (arrivals) |a| _ = try builder.push(gpa, layerId(a.layer), a.xs, a.ys);
+    try testing.checkAllAllocationFailures(gpa, finishOn, .{&builder});
 }

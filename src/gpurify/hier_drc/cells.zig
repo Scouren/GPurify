@@ -1,0 +1,354 @@
+//! One rule evaluated per cell. In: the hierarchical store, the rule alone
+//! as a one-row set, its layers and halo. Out: a tree of results, one per
+//! (cell, orientation) the layout places, each its own findings in the
+//! cell's frame plus the placements whose results it reuses.
+//!
+//! Within a frame (a cell under one orientation, or the roots), every
+//! placement element whose box comes within the halo of anything else the
+//! frame holds (an own ring, another placement, another element of its own
+//! array) is expanded: its rings join the frame's residue and its
+//! placements are tried in the frame in turn. Every other element is
+//! isolated: nothing outside it comes within the halo, so its findings are
+//! exactly its cell's, evaluated once per orientation and moved. What is
+//! left, the residue, is checked by the flat kernel on a store of its own,
+//! its rows in flat order, so ids map back in order. Two shapes within the
+//! halo of each other are therefore always checked together: a figure that
+//! crosses a cell boundary, a pair across siblings, an array's touching
+//! neighbours. An evaluation that cannot match the flat run (a kernel that
+//! did not run, a coordinate out of the domain) is `error.FallBack`.
+//!
+//! Contents:
+//! - `pub const max_layers`, `pub const Error`
+//! - `pub const Item = struct`, `pub const Inst = struct`, `pub const Block = struct`, `pub const Result = struct`
+//! - `pub const Eval = struct`, `Eval.init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval`,
+//!   `Eval.top(e: *Eval) Error!u32`, `Eval.ownOf(e, cell: CellId, k: usize) Rows`, `Eval.flatOf(e, cell: CellId, k: usize) u32`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const geom = @import("geom");
+const Dbu = geom.Dbu;
+const Bbox = geom.Bbox;
+const LayerId = geom.LayerId;
+const Device = geom.Device;
+const hier = geom.hier;
+const HierStore = hier.HierStore;
+const CellId = hier.CellId;
+const Place = hier.Place;
+const Rows = hier.Rows;
+const check = @import("check");
+const Violation = check.report.Violation;
+const RuleSet = check.drc.RuleSet;
+const lattice = @import("lattice.zig");
+const Lattice = lattice.Lattice;
+const residue = @import("residue.zig");
+
+/// The most layers a rule reads (`layersOf`: three main, four more).
+pub const max_layers = 7;
+
+/// What stops an evaluation: the kernel's own errors, or `FallBack`: this
+/// rule cannot be shown equal to the flat run here and runs flat.
+pub const Error = check.drc.scratch.Error || error{FallBack};
+
+/// An array of one child placed in a frame: element `(r, c)` is `first`
+/// moved by `c·col + r·row`.
+pub const Item = struct {
+    child: CellId,
+    first: Place,
+    col: [2]i64,
+    row: [2]i64,
+    cols: u32,
+    rows: u32,
+    /// Row of `Eval.bases`: per rule layer, the frame id of element
+    /// `(0, 0)`'s first ring on it.
+    base: u32,
+};
+
+/// The isolated elements of one item: every element not in `excluded`
+/// (rows of `Eval.excluded`, ascending element indices `r·cols + c`)
+/// reuses `result`.
+pub const Inst = struct { result: u32, item: Item, excluded: Rows };
+
+/// A cell's own rings in a frame's residue, placed by `place`; its first
+/// ring per rule layer at frame id `bases[base..]`.
+pub const Block = struct { cell: CellId, place: Place, base: u32 };
+
+/// One (cell, orientation)'s, or the roots', findings in its frame.
+pub const Result = struct {
+    /// Rows of `Eval.found`: the residue's own findings.
+    found: Rows,
+    /// Rows of `Eval.insts`.
+    insts: Rows,
+    /// Items examined and findings, the instances' included, saturating.
+    examined: u64,
+    total: u64,
+};
+
+/// One rule's evaluation; everything lives in `arena`, dropped after the rule.
+pub const Eval = struct {
+    arena: Allocator,
+    hs: *const HierStore,
+    device: Device,
+    /// The rule alone, as the kernel takes it.
+    one: *const RuleSet,
+    /// The layer count of the flat store, which a residue store copies.
+    store_layers: u32,
+    /// The rule's layers, ascending, at most `max_layers`.
+    layers: []const LayerId,
+    halo: Dbu,
+    /// Per cell and rule layer `k` (row `cell·layers.len + k`): the cell's
+    /// own rings on it, and its subtree's flat count.
+    own: []Rows,
+    flat: []u32,
+    /// Per cell: its subtree's box over the rule's layers; empty for none.
+    box: []Bbox,
+    memo: std.AutoHashMapUnmanaged(Key, u32) = .empty,
+    results: std.ArrayList(Result) = .empty,
+    insts: std.ArrayList(Inst) = .empty,
+    bases: std.ArrayList(u32) = .empty,
+    excluded: std.ArrayList(u32) = .empty,
+    /// Residue findings in their frames; each shape a frame id, the layer
+    /// of each in `found_layers`.
+    found: std.ArrayList(Violation) = .empty,
+    found_layers: std.ArrayList([2]LayerId) = .empty,
+    scratch: hier.Scratch = .{},
+    /// Placement elements whose cell's result was reused, and elements
+    /// expanded into a residue, over every frame evaluated.
+    reused: u64 = 0,
+    expanded: u64 = 0,
+
+    /// The per-cell tables for `layers` (ascending, 1 to `max_layers`).
+    pub fn init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval {
+        assert(layers.len >= 1 and layers.len <= max_layers);
+        assert(halo >= 0 and one.len() == 1);
+        const n = hs.cellCount();
+        const w = layers.len;
+        var e: Eval = .{ .arena = arena, .hs = hs, .device = device, .one = one, .store_layers = store_layers, .layers = layers, .halo = halo, .own = try arena.alloc(Rows, n * w), .flat = try arena.alloc(u32, n * w), .box = try arena.alloc(Bbox, n) };
+        for (0..n) |c| {
+            const cell: CellId = @fromBackingInt(@intCast(c));
+            const end = hs.rings(cell).end;
+            e.box[c] = Bbox.empty;
+            for (layers, 0..) |layer, k| {
+                const row = hs.layerRow(cell, layer);
+                e.own[c * w + k] = if (row) |r| hs.layer_own.items[r] else .{ .start = end, .end = end };
+                e.flat[c * w + k] = if (row) |r| hs.layer_flat.items[r] else 0;
+                if (row) |r| e.box[c] = e.box[c].merge(hs.layer_box.items[r]);
+            }
+        }
+        return e;
+    }
+
+    /// Evaluates the roots' frame (the flat layout: every root at the
+    /// origin, in cell order) and returns its result.
+    pub fn top(e: *Eval) Error!u32 {
+        var blocks: std.ArrayList(Block) = .empty;
+        var items: std.ArrayList(Item) = .empty;
+        var running: [max_layers]u32 = @splat(0);
+        for (e.hs.roots.items) |root| {
+            const at: u32 = @intCast(e.bases.items.len);
+            try e.bases.appendSlice(e.arena, running[0..e.layers.len]);
+            if (!e.box[@backingInt(root)].isEmpty()) try items.append(e.arena, .{ .child = root, .first = .identity, .col = .{ 0, 0 }, .row = .{ 0, 0 }, .cols = 1, .rows = 1, .base = at });
+            for (running[0..e.layers.len], 0..) |*r, k| r.* += e.flatOf(root, k);
+        }
+        return e.evaluateFrame(&blocks, &items);
+    }
+
+    /// The cell's own rings on rule layer `k`.
+    pub fn ownOf(e: *const Eval, cell: CellId, k: usize) Rows {
+        return e.own[@backingInt(cell) * e.layers.len + k];
+    }
+
+    /// The cell's subtree's flat ring count on rule layer `k`.
+    pub fn flatOf(e: *const Eval, cell: CellId, k: usize) u32 {
+        return e.flat[@backingInt(cell) * e.layers.len + k];
+    }
+
+    // ---- private ----
+
+    /// `cell` under `orient` (no translation), once per pair.
+    fn evaluateCell(e: *Eval, cell: CellId, orient: Place) Error!u32 {
+        assert(orient.dx == 0 and orient.dy == 0);
+        const key: Key = .{ .cell = @backingInt(cell), .mag = orient.mag, .flip = orient.flip, .quadrant = orient.quadrant };
+        if (e.memo.get(key)) |known| return known;
+        var blocks: std.ArrayList(Block) = .empty;
+        var items: std.ArrayList(Item) = .empty;
+        const base: u32 = @intCast(e.bases.items.len);
+        try e.bases.appendNTimes(e.arena, 0, e.layers.len);
+        try blocks.append(e.arena, .{ .cell = cell, .place = orient, .base = base });
+        try e.pushRefs(cell, orient, base, &items);
+        const id = try e.evaluateFrame(&blocks, &items);
+        try e.memo.put(e.arena, key, id);
+        return id;
+    }
+
+    /// The frame holding `blocks` (rings already in its residue) and
+    /// `items` (placements to try): isolate, expand, repeat one level at a
+    /// time, then check the residue. Results of the children it reuses are
+    /// evaluated first, so this frame's rows are appended contiguously.
+    fn evaluateFrame(e: *Eval, blocks: *std.ArrayList(Block), items: *std.ArrayList(Item)) Error!u32 {
+        var insts: std.ArrayList(Inst) = .empty;
+        var excluded: std.ArrayList(u32) = .empty;
+        var levels: u32 = 0;
+        while (items.items.len != 0) : (levels += 1) {
+            // Each round goes one placement level down.
+            assert(levels <= 1024);
+            var marks: std.ArrayList(std.ArrayList(u32)) = .empty;
+            try e.isolate(blocks.items, items.items, &marks);
+            var next: std.ArrayList(Item) = .empty;
+            for (items.items, marks.items) |it, mine| {
+                const count = @as(u64, it.rows) * it.cols;
+                assert(mine.items.len <= count);
+                e.reused += count - mine.items.len;
+                e.expanded += mine.items.len;
+                if (mine.items.len < count) {
+                    const child = try e.evaluateCell(it.child, it.first.orientation());
+                    const from: u32 = @intCast(excluded.items.len);
+                    try excluded.appendSlice(e.arena, mine.items);
+                    try insts.append(e.arena, .{ .result = child, .item = it, .excluded = .{ .start = from, .end = @intCast(excluded.items.len) } });
+                }
+                for (mine.items) |element| try e.expand(it, element, blocks, &next);
+            }
+            items.* = next;
+        }
+        const found = try residue.check(e, blocks.items);
+        var result: Result = .{ .found = found.rows, .insts = undefined, .examined = found.examined, .total = found.rows.end - found.rows.start };
+        const shift: u32 = @intCast(e.excluded.items.len);
+        try e.excluded.appendSlice(e.arena, excluded.items);
+        const first_inst: u32 = @intCast(e.insts.items.len);
+        for (insts.items) |inst| {
+            var moved = inst;
+            moved.excluded = .{ .start = inst.excluded.start + shift, .end = inst.excluded.end + shift };
+            try e.insts.append(e.arena, moved);
+            const copies = @as(u64, inst.item.rows) * inst.item.cols - (inst.excluded.end - inst.excluded.start);
+            const child = e.results.items[inst.result];
+            result.examined +|= copies *| child.examined;
+            result.total +|= copies *| child.total;
+        }
+        result.insts = .{ .start = first_inst, .end = @intCast(e.insts.items.len) };
+        try e.results.append(e.arena, result);
+        return @intCast(e.results.items.len - 1);
+    }
+
+    /// `cell`'s placements as items of a frame where the cell sits at
+    /// `at`, its first ring per layer at frame id `bases[base..]`: each
+    /// array's ids follow the cell's own rings and every earlier array's.
+    fn pushRefs(e: *Eval, cell: CellId, at: Place, base: u32, items: *std.ArrayList(Item)) Error!void {
+        const hs = e.hs;
+        var running: [max_layers]u32 = undefined;
+        for (0..e.layers.len) |k| {
+            const own = e.ownOf(cell, k);
+            running[k] = e.bases.items[base + k] + (own.end - own.start);
+        }
+        const refs = hs.refs(cell);
+        const linear = at.orientation();
+        for (refs.start..refs.end) |ref| {
+            const child = hs.ref_child.items[ref];
+            const copies = hs.ref_rows.items[ref] * hs.ref_cols.items[ref];
+            if (!e.box[@backingInt(child)].isEmpty()) {
+                const first = at.compose(hs.refPlace(@intCast(ref))) orelse return error.FallBack;
+                const cs = hs.ref_col_step.items[ref];
+                const rs = hs.ref_row_step.items[ref];
+                const col = linear.apply(cs[0], cs[1]) orelse return error.FallBack;
+                const row = linear.apply(rs[0], rs[1]) orelse return error.FallBack;
+                const at_base: u32 = @intCast(e.bases.items.len);
+                try e.bases.appendSlice(e.arena, running[0..e.layers.len]);
+                try items.append(e.arena, .{ .child = child, .first = first, .col = col, .row = row, .cols = hs.ref_cols.items[ref], .rows = hs.ref_rows.items[ref], .base = at_base });
+            }
+            for (running[0..e.layers.len], 0..) |*r, k| r.* += copies * e.flatOf(child, k);
+        }
+    }
+
+    /// Per item, into `marks`: the elements, ascending, that come within the
+    /// halo of something else in the frame (every element when the array's
+    /// own elements do). Boxes are filed in one index: the items once as
+    /// queries, and again with every residue ring as what they may meet.
+    /// Everything lives in the rule's arena: no deinit here, which a failed
+    /// `finish` (it frees the store itself) would turn into a double free.
+    fn isolate(e: *Eval, blocks: []const Block, items: []const Item, marks: *std.ArrayList(std.ArrayList(u32))) Error!void {
+        const lats = try e.arena.alloc(Lattice, items.len);
+        var boxes: geom.GeometryStoreBuilder = .empty;
+        for (items, lats) |it, *l| {
+            const placed = it.first.applyBox(e.box[@backingInt(it.child)]) orelse return error.FallBack;
+            l.* = .{ .first = placed, .col = it.col, .row = it.row, .cols = it.cols, .rows = it.rows };
+        }
+        for ([_]u16{ 0, 1 }) |layer| for (lats) |l| try pushBox(e.arena, &boxes, layer, l.box());
+        for (blocks) |b| for (0..e.layers.len) |k| {
+            const own = e.ownOf(b.cell, k);
+            for (own.start..own.end) |ring| {
+                try pushBox(e.arena, &boxes, 1, b.place.applyBox(e.hs.ring_bbox.items[ring]) orelse return error.FallBack);
+            }
+        };
+        var store: geom.GeometryStore = .empty;
+        var perm: std.ArrayList(u32) = .empty;
+        try boxes.finish(e.arena, 2, &store, &perm);
+        var ix: geom.index.SpatialIndex = .empty;
+        try ix.build(e.arena, &store, @fromBackingInt(1));
+        var pairs: std.ArrayList(geom.index.Pair) = .empty;
+        try geom.index.crossLayerPairsInto(e.arena, &store, @fromBackingInt(0), &ix, e.halo, &pairs);
+        const others: u32 = @intCast(items.len);
+        var spans = try e.arena.alloc(std.ArrayList(lattice.Span), items.len);
+        for (spans) |*s| s.* = .empty;
+        const all = try e.arena.alloc(bool, items.len);
+        for (lats, all) |l, *a| a.* = lattice.selfNear(l, e.halo);
+        for (pairs.items) |p| {
+            const i = @backingInt(p.a);
+            const j = @backingInt(p.b) - others;
+            if (j == i or all[i]) continue;
+            const span = lattice.nearSpan(lats[i], store.polyBbox(p.b), e.halo) orelse continue;
+            if (span.count() == lats[i].count()) all[i] = true else try spans[i].append(e.arena, span);
+        }
+        try marks.resize(e.arena, items.len);
+        for (marks.items, lats, all, spans) |*m, l, every, s| {
+            m.* = .empty;
+            if (every) {
+                try m.ensureTotalCapacity(e.arena, @intCast(l.count()));
+                for (0..@as(u32, @intCast(l.count()))) |k| m.appendAssumeCapacity(@intCast(k));
+                continue;
+            }
+            for (s.items) |span| for (span.row[0]..span.row[1] + 1) |r| for (span.col[0]..span.col[1] + 1) |c| {
+                try m.append(e.arena, @intCast(r * l.cols + c));
+            };
+            std.mem.sortUnstable(u32, m.items, {}, std.sort.asc(u32));
+            m.shrinkRetainingCapacity(dedup(m.items));
+        }
+    }
+
+    /// Element `element` of `it` expanded into the frame: its cell's own
+    /// rings join the residue, its placements become items of the next round.
+    fn expand(e: *Eval, it: Item, element: u32, blocks: *std.ArrayList(Block), next: *std.ArrayList(Item)) Error!void {
+        assert(element < @as(u64, it.rows) * it.cols);
+        const r: i64 = element / it.cols;
+        const c: i64 = element % it.cols;
+        var place = it.first;
+        place.dx = std.math.add(i64, place.dx, c * it.col[0] + r * it.row[0]) catch return error.FallBack;
+        place.dy = std.math.add(i64, place.dy, c * it.col[1] + r * it.row[1]) catch return error.FallBack;
+        const base: u32 = @intCast(e.bases.items.len);
+        for (0..e.layers.len) |k| try e.bases.append(e.arena, e.bases.items[it.base + k] + element * e.flatOf(it.child, k));
+        try blocks.append(e.arena, .{ .cell = it.child, .place = place, .base = base });
+        try e.pushRefs(it.child, place, base, next);
+    }
+};
+
+/// A memo key: a cell and an orientation.
+const Key = struct { cell: u32, mag: i64, flip: bool, quadrant: u2 };
+
+// ---- private ----
+
+/// One box as a counter-clockwise ring on `layer`.
+fn pushBox(gpa: Allocator, b: *geom.GeometryStoreBuilder, layer: u16, box: Bbox) Allocator.Error!void {
+    assert(!box.isEmpty());
+    const xs = [_]Dbu{ box.xlo, box.xhi, box.xhi, box.xlo };
+    const ys = [_]Dbu{ box.ylo, box.ylo, box.yhi, box.yhi };
+    _ = try b.push(gpa, @fromBackingInt(layer), &xs, &ys);
+}
+
+/// Drops consecutive repeats of a sorted slice in place; returns the length.
+fn dedup(items: []u32) usize {
+    var kept: usize = 0;
+    for (items) |v| {
+        if (kept > 0 and items[kept - 1] == v) continue;
+        items[kept] = v;
+        kept += 1;
+    }
+    return kept;
+}

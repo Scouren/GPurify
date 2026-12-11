@@ -1,0 +1,18 @@
+// Parameters, a subcircuit's own defaults, and a SPICE block switched in
+// with simulator lang: inv is placed with two widths, so two rows of it.
+parameters wn=1u
+model nch bsim4
+subckt inv (a y vdd vss)
+parameters w=1u
+  M0 (y a vss vss) nch w=w l=0.15u
+  M1 (y a vdd vdd) nch w=w*2 l=0.15u
+ends inv
+simulator lang=spice
+.subckt buf a y vdd vss
+X1 a m vdd vss inv w=2u
+X2 m y vdd vss inv
+.ends
+simulator lang=spectre
+subckt top (in out vdd vss)
+  I1 (in out vdd vss) buf
+ends top

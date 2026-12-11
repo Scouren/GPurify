@@ -86,14 +86,15 @@ before the rule-by-rule work that would otherwise be written twice:
 |---|---|---|---|---|
 | IO-OASIS | F01, S06, L34 | `src/ingest/oasis*.zig`, an OASIS writer in `export/` | round trip GDS to OASIS to GDS equal shape sets; KLayout-converted files read back equal; fuzzing | |
 | IO-STREAM | S05, S15 | `src/ingest/gds*.zig`, `src/gpurify/export/` | whole-file reader and in-memory report as the reference: equal bytes | |
-| IO-NETLIST | L30, F03 | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
+| IO-NETLIST | L30, F03 (the readers; the deck statement that takes a layer map is LANG-DRC's) | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
 | IO-INTENT | E05, F04 | `src/ingest/upf*.zig`, ERC intent binding | IEEE 1801 examples; the JSON intent file that says the same thing gives the same report | |
 | OUT-RDB | F02, F19, F21 | `src/gpurify/export/rdb*.zig` | KLayout loads the file and reports the same marker count and geometry (comparison shell); format spec examples | |
 | LANG-CORE | D50, D55, D57 | `src/ingest/deck/expr*.zig`, `src/check/deck/` | each built-in kind re-expressed in the language gives the same report as the compiled kind | |
-| LANG-DRC | D54, D56 | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
+| LANG-DRC | D54, D56, and F03's deck statement (layers taken from a layer-map file through `ingest.layermap`) | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
 | CLI | S12, F17 (help, option syntax) | `src/cli/`; a `--top` cell option, and a layout with several roots refused unless one is named (V-BENCH found GPurify flattens them all silently where KLayout refuses) | golden help text; area or cell selection equals the full run filtered | |
-| HIER-1 | S01, S03, D58 | `src/geom/` hierarchical store, per-cell evaluation | flat run: same report bytes on every fixture and on generated arrays | |
-| HIER-2 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-1 |
+| HIER-1 | S01, S03 and D58, each in part | `src/geom/` hierarchical store, per-cell evaluation of the local DRC kinds | flat run: same report bytes on every fixture and on generated arrays | |
+| HIER-2 | the rest of S01 and S03: a hierarchical run that never builds the flat store (the 2^28 cap and the load memory go), interacting arrays evaluated by pitch, more kinds and local derived layers on the per-cell route | `src/geom/hier/`, `src/gpurify/hier_drc/` | flat run wherever it fits; past the cap, the generator's injected answer and KLayout deep; memory bounded by a test | HIER-1 |
+| HIER-3 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-2 |
 | PAR | S08 | rule-level and region-level thread pool | 1 job and N jobs give the same bytes | PERF-FLAT |
 | PERF-FLAT | no report id: the memory and time cliffs V-BENCH measured (4.3 KB per shape and a peak that sums over rules; one wide shape slows width, enclosure and area rules about 19 times; time grows faster than the shape count) | `src/check/rects.zig`, the DRC stage's allocator in `src/gpurify/run.zig`, the scratch types | every golden byte-identical; the old lookup as the reference in a randomised differential; `bench-e2e` before and after, reaching 10^7 shapes on this machine | V-BENCH |
 
@@ -211,6 +212,7 @@ PEX.
 | DECKS | F30, L19, E20, P24 | each PDK's own KLayout and Magic decks through V-LEDGER | V-LEDGER, most of wave 2 |
 | SAFETY | F31 | the validation suite itself; the known-defect list generated from named markers | all waves |
 | IMPORT | F32 | a KLayout results file imported and differenced against GPurify's own run | OUT-RDB |
+| V-TOOLS-2 | F29 (the rest) | OpenROAD compared (OpenRCX on pinned LEF/DEF with its rules file, the antenna checker, fill); Netgen on the public designs V-BENCH-2 brings in | V-TOOLS, V-BENCH-2 |
 | V-BENCH-2 | S23 (the rest) | named public designs; LVS and PEX end to end; Magic, Netgen and OpenRCX beside KLayout; sizes from 10^7 shapes up | PERF-FLAT, HIER-1, V-TOOLS |
 | REL | F17 (binaries, packages, releases) | the release job: every target built, the bundle smoked | all waves |
 
@@ -244,17 +246,41 @@ awaiting audit, `done` merged and green.
 | 0 | V-STYLE | done (98ba85f): `check_style.py src tests tools` exits 0; no golden changed; the 1749 declared test names unchanged |
 | 0 | V-BENCH | done for its first part (3b31921): the generator, the default-suite tests, `zig build bench-e2e` beside KLayout flat, tiled and deep, and `docs/src/explanation/scale.md` with the measured numbers. Open, moved to V-BENCH-2: named public designs, LVS and PEX, the other tools, sizes past 10^6 (memory stops the sweep at 3 x 10^6 here) |
 | 0 | V-LEDGER | done (fb15c4f): sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks, no ledger row changed (sky130 107 agree and 2 differ, gf180mcu 197 and 51, ihp_sg13g2 326 and 9); three name-list records added: differences, refusals (157 lines, all gf180mcu: D-A1's work list) and what the rules the open decks lack do on the standard cells |
-| 0 | V-TOOLS, V-CI | wip (started 11 Dec 2026) |
+| 0 | V-CI | done (a56e4ba): nightly jobs for the comparisons, the end-to-end benchmark and the GPU differentials (the last written without a GPU and never run); the comparison run judged by test names against `tests/xcheck/known_failures.tsv` (today the Magic differential, which needs a built sky130A and ESPice); the style checker in the merge gate; the doc statements that contradicted the code corrected. No job has run on a hosted runner yet |
+| 0 | V-TOOLS | done (d681874): Netgen, FastCap, FastHenry, Yosys and the JKU PEX bench held as ledgers under `tests/xcheck/`; the Magic differential runs on pinned inputs in ngspice and passes, so `tests/xcheck/known_failures.tsv` names no test. The ledgers' differs rows are work lists (below). Open, moved to V-TOOLS-2: OpenROAD is not compared; Netgen runs the 16 LVS fixtures only |
 | 1 | IO-OASIS | done (see the merge commit): reader, writer, fill and enhance output, KLayout compared both ways. Open: CIRCLE is refused (the store has no curves: D-A2); shape repetitions expand at read (HIER-1 keeps them); the writer emits no CBLOCK or strict tables |
-| 1 | OUT-RDB, LANG-CORE, HIER-1, PERF-FLAT, IO-NETLIST | wip (started 11 Dec 2026) |
+| 1 | IO-NETLIST | done (ea08707): SPICE, CDL, Spectre and Verilog constructs, includes read from disk, the layer-map readers, held to Netgen and KLayout. A second round is fixing audit findings (a non-finite intermediate in a parameter expression, no total bound on include expansion, fuzz targets for the Verilog and layer-map readers). Open: no deck statement calls the layer-map reader (LANG-DRC) |
+| 1 | HIER-1 | done for its first part (02b8b5e): fourteen local kinds run per cell with the flat run's bytes; at 949,817 flat shapes the check takes 2.2 s against 7.2 s and peaks at 1.97 GB against 4.06 GB. Open, moved to HIER-2: the flat store is still built at load, so the cap and the load memory stay; interacting arrays are expanded. A second round adds an allocator parameter, OASIS and DEF differentials and shorter tests. Second round merged: the hierarchy is built once per run, OASIS and DEF inputs are held to the flat run, and a double free on allocation failure in `GeometryStoreBuilder.finish` (flat runs had it too) is fixed |
+| 1 | OUT-RDB | wip: first report failed audit (marker geometry computed on every run and quadratic per finding; a multi-root layout filed under one root; the layer dump's format ignored its file name), second round running |
+| 1 | LANG-CORE | done (39f998c): `measure` rules as typed expression programs over figures, holes and pairs (seven built-in kinds re-expressed with the built-in kinds' report bytes; the other 76 named with the primitive each lacks), deck `include`, and `hierarchy` controls that are stored and refused unless flat. Open: the 76 kinds (LANG-DRC); a deck's `hierarchy hierarchical` refuses even under `--hierarchy hierarchical` (HIER-2); the deck JSON dump refuses measure rules and hierarchy controls; a deck handed over as bytes cannot include |
+| 1 | PERF-FLAT | wip (started 11 Dec 2026) |
+| 1 | IO-INTENT | audit (reported 11 Dec 2026): UPF and CPF readers into one intent, four cell-role ERC kinds |
 | 1 | PAR | - (after PERF-FLAT) |
-| 1 | CLI, IO-STREAM | - (after IO-OASIS) |
-| 1 | IO-INTENT, LANG-DRC, HIER-2 | - |
-| 2 | P-FRW, E-GRID1 | wip (started 11 Dec 2026) |
+| 1 | CLI | - (after OUT-RDB: both edit the option parser) |
+| 1 | IO-STREAM | - (after OUT-RDB) |
+| 1 | LANG-DRC | wip (started 11 Dec 2026): more measure sources, properties, recipes, the layer-map statement |
+| 1 | HIER-2 | wip (started 11 Dec 2026) |
+| 1 | HIER-3 | - (after HIER-2) |
+| 2 | P-FRW | audit: the solver, `--random-walk` and a fix for overlapping faces counted twice are committed; its FastCap comparison tests, docs and two asserts are written and untested, waiting on a decision about one refused test run |
+| 2 | E-GRID1 | audit (reported 11 Dec 2026): E21 done (several feeds on one supply net); E24 in part (a plain current table); E25 not started |
 | 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |
 | 5 | all | - |
+
+### Work lists the comparison ledgers hold
+
+Each `differs` row under `tests/xcheck/` is a measured difference from
+another tool, held at its recorded value until the package below closes it
+and deletes the row.
+
+| Ledger | Differs | Finding | Package |
+|---|---|---|---|
+| `fastcap.tsv` | 54 of 58 | the field solve reads 1.0 to 3.6 % under FastCap's extrapolated value on every class | P-BEM |
+| `fasthenry.tsv` | 15 of 27 | bars agree to 0.2 %; the spiral is 48 to 62 % off, its port placed at the far outer corner | P-IND |
+| `pex_bench.tsv` | 12, 12 and 33 of 39, 38 and 46 (sky130A, gf180mcuD, ihp-sg13g2) | rule-based values against JKU's hand-computed bench | P-PAT, P-STACK |
+| `yosys.tsv` | 1 of 16 | an open output port is its own net in ours | IO-NETLIST's next round |
+| `netgen.tsv` | 0 of 64 | none on the 16 LVS fixtures | V-TOOLS-2 widens it |
 
 ### What the first packages measured
 

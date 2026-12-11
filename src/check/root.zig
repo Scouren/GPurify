@@ -234,6 +234,8 @@ pub const deck = struct {
     pub const custom = @import("deck/custom.zig");
     pub const rules = @import("deck/rules.zig");
     pub const expr = @import("deck/expr.zig");
+    /// The `measure` rules: their sources, programs and spine.
+    pub const measure = @import("deck/measure/root.zig");
     pub const CompiledDeck = compile.CompiledDeck;
     pub const DeckBuilder = builder.DeckBuilder;
     pub const RuleRow = rules.RuleRow;
@@ -306,5 +308,6 @@ test {
     _ = deck.custom;
     _ = deck.rules;
     _ = deck.expr;
+    _ = deck.measure;
     _ = lvs;
 }

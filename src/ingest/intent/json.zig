@@ -27,6 +27,7 @@ const Switching = root.Switching;
 const Millivolts = root.Millivolts;
 const build = @import("build.zig");
 const Builder = build.Builder;
+const checked = build.checked;
 
 /// The wire shape. std.json refuses unknown and repeated keys by default.
 const IntentFile = struct {
@@ -159,15 +160,6 @@ fn readLimits(arena: Allocator, gpa: Allocator, specs: []const LimitSpec, string
 
 fn mv(value: ?f64) ?Millivolts {
     return if (value) |v| .{ .raw = v } else null;
-}
-
-/// A stated limit must be strictly positive and finite: a NaN compares false
-/// against every measurement, so it would check nothing.
-fn checked(diag: *Diagnostic, value: ?f64, net: []const u8, comptime key: []const u8) Error!?f64 {
-    const v = value orelse return null;
-    if (std.math.isFinite(v) and v > 0) return v;
-    diag.set("net {s}: " ++ key ++ " is not a positive finite number", .{net});
-    return error.BadLimit;
 }
 
 /// A `dynamic` entry: every number positive and finite (`decap_pf` zero or

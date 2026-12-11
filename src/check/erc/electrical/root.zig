@@ -19,6 +19,7 @@
 //! - `pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64) Allocator.Error!void`
 //! - `Unit.of`, `Black.of`: the deratings (pub for current.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
+//! - `pub const floatingPieces` (current.zig): one finding per floating supply piece, for every grid rule
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,16 +33,16 @@ const Record = head_.Record;
 const RuleHead = head_.RuleHead;
 const Design = head_.Design;
 const IntentMap = @import("../facts.zig").IntentMap;
-const grid_ = @import("../power_grid.zig");
+const grid_ = @import("../power/root.zig").grid;
 const NetNetworks = grid_.NetNetworks;
 const PowerGrid = grid_.PowerGrid;
 const Power = grid_.Power;
 const Solved = grid_.Solved;
 const Scratch = @import("../scratch.zig").Scratch;
-const discardedBudget = @import("../power_extract.zig").discardedBudget;
-const probe = @import("../power_probe.zig");
-const attribution = @import("../power_attribution.zig");
-const transient = @import("../power_transient.zig");
+const discardedBudget = @import("../power/root.zig").extract.discardedBudget;
+const probe = @import("../power/root.zig").probe;
+const attribution = @import("../power/root.zig").attribution;
+const transient = @import("../power/root.zig").transient;
 pub const tables = @import("tables.zig");
 const Kelvin = tables.Kelvin;
 const DynamicIrDropTable = tables.DynamicIrDropTable;
@@ -54,6 +55,10 @@ const P2pResistanceTable = tables.P2pResistanceTable;
 const current = @import("current.zig");
 const Head = current.Head;
 const thermal = @import("thermal.zig");
+
+/// One finding per piece of a fed supply that no feed reaches; returns how
+/// many (the other grid families' rows count them as examined).
+pub const floatingPieces = current.floatingPieces;
 
 /// No derating.
 const Unit = struct {
@@ -128,7 +133,10 @@ pub fn checkP2pResistance(r: Record, design: Design, networks: ?*const NetNetwor
 /// at the node and measures the drop (or overvoltage) against the broken
 /// limit, a node possibly breaking several. A net that is no supply (on a
 /// grid loaded with simulated currents) has no domain: its drop to its
-/// port, either way, is held to `max_drop_mv` alone.
+/// port, either way, is held to `max_drop_mv` alone. Each declared feed
+/// with a current limit is examined too, a violation at its node measuring
+/// the current it carries, either way; and each floating piece is a
+/// finding (`current.floatingPieces`).
 pub fn checkIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const IrDropTable) Allocator.Error!void {
     const solved = try solvedOrFill(r, power, intent, &t.head) orelse return;
     const g = solved.grid;
@@ -152,6 +160,24 @@ pub fn checkIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const 
             // Overvoltage is a negative drop.
             if (limits.max_overvoltage) |limit| try reportNode(r, g, @intCast(node), head, drop.neg(), limit);
         }
+        // A pad or bump over its own current limit.
+        for (g.feed_node.items, g.feed_limit.items, solved.solution.feed_current.items) |node, limit, carried| {
+            const l = Measurement.current(limit orelse continue);
+            examined += 1;
+            const m = Measurement.current(.{ .raw = @abs(carried.raw) });
+            if (!m.violates(l, .maximum)) continue;
+            try r.out.push(r.gpa, .{
+                .rule = id,
+                .layer = g.node_layer.items[node],
+                .severity = severity,
+                .at = g.node_at.items[node],
+                .measured = m,
+                .limit = l,
+                .shape_a = g.node_poly.items[node],
+                .shape_b = report.no_shape,
+            });
+        }
+        examined += try current.floatingPieces(r, g, head);
         try r.run(id, before, .ran, examined);
     }
 }
@@ -220,6 +246,7 @@ pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: 
             const drop = signedDrop(supply.role, solved.solution.node_drop.items[node].add(dynamic));
             try reportNode(r, g, @intCast(node), .{ .rule = id, .severity = severity }, drop, switching.max_drop);
         }
+        examined += try current.floatingPieces(r, g, .{ .rule = id, .severity = severity });
         try r.run(id, before, .ran, examined);
     }
 }

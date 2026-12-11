@@ -47,6 +47,8 @@ pub const Inputs = struct {
     lef: []const []const u8 = &.{},
     /// The deck file, or the name of a `NamedDeck` the binary carries.
     deck: []const u8,
+    /// How the reference is read: macros, tie nets, bus notation, case.
+    netlist: ingest.netlist.Options = .{},
     /// At most one SPICE or Spectre netlist and any number of structural
     /// Verilog files (`.v`), read together. Empty: LVS is skipped.
     reference: []const []const u8 = &.{},
@@ -79,6 +81,9 @@ pub const Loaded = struct {
     currents: ?ingest.currents.Currents = null,
     /// The DEF and its LEFs, when the layout is a DEF.
     design: ?lefdef.Design,
+    /// The parsed library `store` was flattened from, hierarchy intact, for
+    /// the hierarchical DRC path; null when the layout came another way.
+    library: ?ingest.gds.Library = null,
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -123,7 +128,7 @@ pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
     error{ Unreadable, SeveralNetlists, BadUnits };
 
 /// The deck to compile: a carried one, or file text named `path`.
-const DeckIn = struct { builtin: ?DeckFn, text: []const u8, path: []const u8 };
+const DeckIn = struct { builtin: ?DeckFn, files: []const ingest.deck.DeckFile, path: []const u8 };
 
 /// Reads every input (module doc), the layout from `inputs.layout`.
 pub fn load(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -152,7 +157,10 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     diag.* = .{ .stage = .layout };
     const lib = try ingest.gds.Library.parse(load_arena, gds, strings, &diag.gds);
     var out: Die = .{ .grid = try lib.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
-    out.deck = try compileDeck(load_arena, .{ .builtin = null, .text = deck, .path = deck_file }, out.grid, strings, diag);
+    // One text: an `include` in it names a file not read (`loadDie` and
+    // its callers hand the deck as bytes).
+    const files = [_]ingest.deck.DeckFile{.{ .name = deck_file, .text = deck }};
+    out.deck = try compileDeck(load_arena, .{ .builtin = null, .files = &files, .path = deck_file }, out.grid, strings, diag);
     diag.* = .{ .stage = .layout };
     var tags: std.ArrayList(u64) = .empty;
     try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
@@ -206,6 +214,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         break :blk lib;
     };
 
+    out.provenance.deck_includes = out.deck.deck.includes;
     // Flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
     const layers = &out.deck.deck.layers;
@@ -213,10 +222,11 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     try ingest.layout.flattenInto(arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
     try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
+    out.library = lib;
     diag.stage = .labels;
     try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
 
-    if (inputs.reference.len != 0) out.reference = try readReference(arena, io, dir, inputs.reference, &out.deck.deck, &out.strings, diag);
+    if (inputs.reference.len != 0) out.reference = try readReference(arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -232,14 +242,21 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
 /// A carried deck named `deck`, else the text of the file `deck`.
 fn deckIn(arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!DeckIn {
     const builtin: ?DeckFn = for (decks) |d| (if (std.mem.eql(u8, d.name, deck)) break d.build) else null;
-    const text: []const u8 = if (builtin == null) try readFile(arena, io, dir, deck, .deck, diag) else "";
-    return .{ .builtin = builtin, .text = text, .path = deck };
+    if (builtin != null) return .{ .builtin = builtin, .files = &.{}, .path = deck };
+    // The deck file, then each file its `include` lines name; one that
+    // cannot be read is the parser's coded error at the line naming it.
+    var files = try ingest.deck.Files.init(arena, deck, try readFile(arena, io, dir, deck, .deck, diag));
+    while (try files.next(arena)) |path| {
+        const text = dir.readFileAlloc(io, path, arena, .unlimited) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else null;
+        try files.provide(arena, path, text);
+    }
+    return .{ .builtin = null, .files = files.list.items, .path = deck };
 }
 
 fn compileDeck(arena: Allocator, d: DeckIn, grid: Grid, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck {
     diag.* = .{ .stage = .deck, .path = d.path };
     if (d.builtin) |build| return build(arena, arena, grid, strings, &diag.deck);
-    return compile.compile(arena, arena, d.text, grid, strings, &diag.deck);
+    return compile.compileFiles(arena, arena, d.files, grid, strings, &diag.deck);
 }
 
 fn readFile(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, stage: Stage, diag: *Diagnostic) Error![]const u8 {
@@ -285,7 +302,7 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
 /// unique top it is kept, and LVS reports that instead of guessing.
-fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
+fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
     var verilog: std.ArrayList([]const u8) = .empty;
@@ -300,11 +317,18 @@ fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const [
             diag.* = .{ .stage = .reference, .path = path };
             return error.SeveralNetlists;
         }
-        netlist = .{ .text = text, .spectre_by_name = std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre") };
+        // The netlist and every file it includes, paths relative to `dir`.
+        const dialect = reference_.dialectOf(text, std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre"));
+        diag.* = .{ .stage = .reference, .path = path };
+        netlist = .{ .files = try ingest.netlist.gather(arena, io, dir, .{ .path = path, .text = text }, dialect, &diag.netlist), .dialect = dialect };
         netlist_path = path;
     }
     diag.* = .{ .stage = .reference, .path = if (netlist != null) netlist_path else paths[0] };
-    const read = try reference_.readReferences(arena, netlist, verilog.items, &d.devices, strings, &diag.netlist);
+    // An error in an included file names that file.
+    errdefer if (diag.netlist.path().len != 0) {
+        diag.path = arena.dupe(u8, diag.netlist.path()) catch diag.path;
+    };
+    const read = try reference_.readReferences(arena, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
 }
