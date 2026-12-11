@@ -46,6 +46,7 @@ const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
+const shorts_ = @import("shorts.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -85,6 +86,8 @@ pub const RunOptions = struct {
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
+    /// What short and open isolation looks at (shorts.zig).
+    shorts: shorts_.Selection = .{},
 };
 
 /// One process corner's network, under the corner's name.
@@ -172,14 +175,16 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
+    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.
+    // A run's temporary labels may make a short of their own.
     const layout_checked = options.checks.lvs and loaded.reference != null;
-    if (!layout_checked and extracted.ports.shortedNet() != null) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, out });
+    const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
+    if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
     try tagRuns(run_arena, out, .lvs);
     try checks_after.applyWaivers(run_arena, loaded, out);
     return summarize(run_arena, out, .{ drc, erc, lvs_status, pex });

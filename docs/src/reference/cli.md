@@ -67,6 +67,12 @@ OASIS, so its output must be named `*.oas`.
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
 | `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
 | `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
+| `--short-net` | label text | every name | `drc`, `erc`, `lvs`, `pex`, `all` | Isolates only the shorts naming this net, and only its opens. Repeat for more. See [Short isolation](#short-isolation). |
+| `--short-ignore` | deck layer name | None | as `--short-net` | Leaves this layer's shapes out of the short analysis. Repeat for more. |
+| `--short-cut` | deck layer name | any layer but a global one | as `--short-net` | The cut may use only shapes on these layers. Repeat for more. |
+| `--short-window` | `X1,Y1,X2,Y2` in um | the whole layout | as `--short-net` | The short analysis looks only at shapes meeting this box. |
+| `--short-order` | `supplies`, `names` | `names` | as `--short-net` | `supplies`: the shorts naming a deck `lvs supply` net first; the others are counted, not analysed. |
+| `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
 
 ### Formats
 
@@ -147,7 +153,35 @@ line per derived layer, KLayout's layer-map syntax. An edge layer has no area, s
 as a `#` comment and nothing is written for it. A derived layer that is not rectilinear is
 refused, because rectangles cannot draw it exactly.
 
-## Output
+### Short isolation
+
+A short is two label names on one net. Every run reports it as `lvs.net_seed_conflict` and
+traces one path along it (`lvs.short_path`). It then lists every route of the short
+(`lvs.short_routes`, `lvs.short_route`, `lvs.short_cut` and the other ids in
+[LVS-005](lvs/extraction.md#lvs-005-short-isolation-and-localisation)). An open is one name on
+several nets. LVS with a reference also reports each piece and the gaps that would join them
+(`lvs.open_piece`, `lvs.open_gap`).
+
+The `--short-*` options narrow this analysis. They never change which nets are shorted, because
+the nets are extracted from the whole layout either way. Instead they limit the graph each short
+is analysed on: the named nets, the shapes meeting the window, and the layers not ignored.
+
+- A route that leaves the window is not seen.
+- A net, layer or window the run cannot honour is refused, and the analysis examines nothing.
+  This covers a name no label carries, a layer the deck does not name, and a box off the
+  layout's range.
+
+`--short-labels FILE` adds labels for this run's short analysis alone. No port, net name, open or
+comparison sees them. Each line is `NAME LAYER X Y`, with the point in um and the layer named as
+the deck names it; `#` starts a comment. A malformed line is refused with its line number. So is
+a point on no shape of its layer.
+
+To find a short, move a temporary label along a suspect route and run again. A label placed on
+one side of the culprit splits the short's routes in two. The analysis keeps no cache between
+runs: it takes about twice as long as the net extraction it reads, which every run repeats.
+Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extracts in 243 ms
+and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates
+in 662 ms, past the route cap.
 
 The report goes to standard output. GPurify builds the whole report before writing its first
 byte, so a run that fails leaves standard output empty.

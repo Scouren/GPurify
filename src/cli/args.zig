@@ -12,6 +12,7 @@
 //! `--threads` pick the `Device` (docs/src/explanation/cpu-and-gpu.md, How
 //! `--backend auto` decides). `--rdb`, `--heatmap` and `--dump-layers` write
 //! a check's markers, heat map and derived layers beside its report.
+//! `--short-*` select what short and open isolation looks at.
 //!
 //! Contents:
 //! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
@@ -103,12 +104,15 @@ pub const Cli = struct {
 pub const Error = error{ Usage, OutOfMemory };
 
 /// The flags that take a value.
-const Flag = enum { deck, intent, currents, reference, quasistatic, @"random-walk", spec, @"output-dir", lef, format, backend, threads, rdb, @"rdb-format", heatmap, @"heatmap-window", @"dump-layers", hierarchy, define, @"tie-low", @"tie-high", case, bus };
+const Flag = enum { deck, intent, currents, reference, quasistatic, @"random-walk", spec, @"output-dir", lef, format, backend, threads, rdb, @"rdb-format", heatmap, @"heatmap-window", @"dump-layers", hierarchy, define, @"tie-low", @"tie-high", case, bus, @"short-net", @"short-ignore", @"short-cut", @"short-window", @"short-order", @"short-labels" };
 
 /// How the reference netlist is read (`--define`, `--tie-low`, `--tie-high`,
 /// `--case`, `--bus`), and one `--define`.
 const Reading = @FieldType(gpurify.Inputs, "netlist");
 const Define = @typeInfo(@FieldType(Reading, "defines")).pointer.child;
+
+/// What short and open isolation looks at (`--short-*`).
+const ShortSelection = @FieldType(gpurify.RunOptions, "shorts");
 
 const Subcommand = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system };
 
@@ -147,6 +151,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var rdb_format: ?RdbFormat = null;
     var reading: Reading = .{};
     var defines: std.ArrayList(Define) = .empty;
+    var short: ShortSelection = .{};
+    var short_nets: std.ArrayList([]const u8) = .empty;
+    var short_ignore: std.ArrayList([]const u8) = .empty;
+    var short_cut: std.ArrayList([]const u8) = .empty;
+    var short_labels: ?[]const u8 = null;
 
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
@@ -205,6 +214,13 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                     return usage(arena, message, "unknown --case {s}; expected sensitive or insensitive", .{value}),
                 .bus => reading.bus = std.meta.stringToEnum(@TypeOf(reading.bus), value) orelse
                     return usage(arena, message, "unknown --bus {s}; expected square or angle", .{value}),
+                .@"short-net" => try short_nets.append(arena, value),
+                .@"short-ignore" => try short_ignore.append(arena, value),
+                .@"short-cut" => try short_cut.append(arena, value),
+                .@"short-window" => short.window = window(value) orelse
+                    return usage(arena, message, "--short-window wants X1,Y1,X2,Y2 in um, a box with area, got {s}", .{value}),
+                .@"short-order" => short.supplies_first = if (std.mem.eql(u8, value, "supplies")) true else if (std.mem.eql(u8, value, "names")) false else return usage(arena, message, "unknown --short-order {s}; expected supplies or names", .{value}),
+                .@"short-labels" => short_labels = value,
             }
         } else if (std.mem.eql(u8, token, "-o")) {
             i += 1;
@@ -284,15 +300,20 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     const marked = markers.rdb != null or markers.heatmap != null or markers.dump_layers != null;
     if (marked and (two or is_lib or sub == .system)) return usage(arena, message, "{s} takes no --rdb, --heatmap or --dump-layers", .{word});
     if (markers.dump_layers != null and def_layout) return usage(arena, message, "--dump-layers adds the derived layers to a GDS layout, not a DEF", .{});
+    short.nets = short_nets.items;
+    short.ignore_layers = short_ignore.items;
+    short.cut_layers = short_cut.items;
+    const isolating = short.nets.len > 0 or short.ignore_layers.len > 0 or short.cut_layers.len > 0 or short.window != null or short.supplies_first or short_labels != null;
+    if (isolating and (two or is_lib or sub == .system)) return usage(arena, message, "{s} takes no --short-net, --short-ignore, --short-cut, --short-window, --short-order or --short-labels", .{word});
     // A netlist in the reference's terms needs the pairing LVS makes.
     var checks = takes.checks;
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .short_labels = short_labels },
         // Only the results database draws markers: the heat map counts
         // findings and the dump copies layers.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy orelse .flat, .markers = markers.rdb != null },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy orelse .flat, .markers = markers.rdb != null, .shorts = short },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -327,6 +348,19 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
 fn usage(arena: Allocator, message: *[]const u8, comptime fmt: []const u8, args: anytype) Error {
     message.* = try std.fmt.allocPrint(arena, fmt, args);
     return error.Usage;
+}
+
+/// `X1,Y1,X2,Y2`, four finite numbers spanning a box with area; null
+/// otherwise.
+fn window(value: []const u8) ?[4]f64 {
+    var out: [4]f64 = undefined;
+    var parts = std.mem.splitScalar(u8, value, ',');
+    for (&out) |*v| {
+        v.* = std.fmt.parseFloat(f64, parts.next() orelse return null) catch return null;
+        if (!std.math.isFinite(v.*)) return null;
+    }
+    if (parts.next() != null or out[0] == out[2] or out[1] == out[3]) return null;
+    return out;
 }
 
 // ---- tests ----
@@ -629,4 +663,31 @@ test "an empty value is refused" {
     try testing.expectEqualStrings("--deck was given an empty value", message);
     try testing.expectError(error.Usage, parse(arena.allocator(), &.{ "drc", "", "--deck", "d" }, &message));
     try testing.expectEqualStrings("the layout file was given as an empty path", message);
+}
+
+test "the short isolation flags read back, and are refused where nothing is checked" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options, Short isolation): each value reads back as given, the
+    // repeatable ones in order; a malformed window or order, or a command
+    // that checks nothing, is refused with its rule.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cli = try parseLine(a, "drc t --deck d --short-net VDD --short-net VSS --short-ignore poly --short-cut via1 --short-window 0,-1.5,20,30 --short-order supplies --short-labels l.txt");
+    const s = cli.options.shorts;
+    try testing.expectEqual(@as(usize, 2), s.nets.len);
+    try testing.expectEqualStrings("VSS", s.nets[1]);
+    try testing.expectEqualStrings("poly", s.ignore_layers[0]);
+    try testing.expectEqualStrings("via1", s.cut_layers[0]);
+    try testing.expectEqual([4]f64{ 0, -1.5, 20, 30 }, s.window.?);
+    try testing.expect(s.supplies_first);
+    try testing.expectEqualStrings("l.txt", cli.inputs.short_labels.?);
+    try testing.expectEqualDeep(ShortSelection{}, (try parseLine(a, "lvs t --deck d --reference r")).options.shorts);
+    const cases = [_][2][]const u8{
+        .{ "drc t --deck d --short-window 0,0,1", "--short-window wants X1,Y1,X2,Y2 in um, a box with area, got 0,0,1" },
+        .{ "drc t --deck d --short-window 0,0,0,5", "--short-window wants X1,Y1,X2,Y2 in um, a box with area, got 0,0,0,5" },
+        .{ "drc t --deck d --short-order power", "unknown --short-order power; expected supplies or names" },
+        .{ "xor t u --deck d --short-net VDD", "xor takes no --short-net, --short-ignore, --short-cut, --short-window, --short-order or --short-labels" },
+    };
+    for (cases) |c| try testing.expectEqualStrings(c[1], try refusal(a, c[0]));
 }

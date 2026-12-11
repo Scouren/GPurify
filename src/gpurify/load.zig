@@ -4,9 +4,9 @@
 //! `load_bytes`, `load_from`, `is_def`, `intern_report_ids`, `LoadError`).
 //!
 //! Order fixes every `StrId`: the layout's names, then the deck's, the
-//! reference's, the intent's, the report rule ids and the current file's
-//! instance and terminal names (last, so a run without one is unchanged
-//! by it). The layout's grid is
+//! reference's, the intent's, the report rule ids, the current file's
+//! instance and terminal names and the temporary labels' names (last, so
+//! a run without them is unchanged by them). The layout's grid is
 //! read before the deck is compiled, because every deck length is converted
 //! onto it. Everything `Loaded` holds lives in the caller's `load_arena`;
 //! file bytes and the parsed GDSII library die in `gpa` before `load` returns.
@@ -37,6 +37,7 @@ const compile = check.deck.compile;
 const CompiledDeck = compile.CompiledDeck;
 const reference_ = @import("reference.zig");
 const integration = @import("integration.zig");
+const short_labels = @import("short_labels.zig");
 
 /// What a run was asked to work on: paths under the caller's `dir`.
 pub const Inputs = struct {
@@ -58,6 +59,9 @@ pub const Inputs = struct {
     /// grid rules then read those currents, placed through LVS, in place of
     /// the intent's budgets. Needs `reference`.
     currents: ?[]const u8 = null,
+    /// Temporary labels (short_labels.zig): seeds for short isolation in
+    /// this run only.
+    short_labels: ?[]const u8 = null,
 };
 
 /// Everything read from disk; every slice lives in the load arena.
@@ -84,6 +88,9 @@ pub const Loaded = struct {
     /// The parsed library `store` was flattened from, hierarchy intact, for
     /// the hierarchical DRC path; null when the layout came another way.
     library: ?ingest.gds.Library = null,
+    /// `Inputs.short_labels` bound to shapes, ascending by shape; seen by
+    /// short isolation alone.
+    short_labels: []const ingest.provenance.Label = &.{},
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -118,13 +125,16 @@ pub const Diagnostic = struct {
     lefdef: lefdef.Diagnostic = .{},
     /// The label that landed on no shape (`Unplaced`).
     label: ingest.provenance.PlacedLabel = undefined,
+    /// The temporary labels' line at fault (`BadShortLabel`), from 1.
+    line: u32 = 0,
 };
 
 /// Every reader's refusals, plus: a file that cannot be read
 /// (`Unreadable`), two non-Verilog reference netlists (`SeveralNetlists`,
-/// `path` the second), and a DEF unit that is not a grid (`BadUnits`).
+/// `path` the second), a DEF unit that is not a grid (`BadUnits`), and a
+/// temporary label malformed (`BadShortLabel`) or on no shape (`Unplaced`).
 pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
-    ingest.intent.Error || ingest.currents.Error || lefdef.Error || ingest.LabelError ||
+    ingest.intent.Error || ingest.currents.Error || lefdef.Error || short_labels.Error ||
     error{ Unreadable, SeveralNetlists, BadUnits };
 
 /// The deck to compile: a carried one, or file text named `path`.
@@ -235,6 +245,12 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     if (inputs.currents) |path| {
         diag.* = .{ .stage = .currents, .path = path };
         out.currents = try ingest.currents.readCurrents(arena, arena, io, dir, path, &out.strings, &diag.currents);
+    }
+    if (inputs.short_labels) |path| {
+        const text = try readFile(arena, io, dir, path, .labels, diag);
+        diag.* = .{ .stage = .labels, .path = path };
+        const d = &out.deck.deck;
+        out.short_labels = try short_labels.bindInto(arena, text, out.grid, &d.layers, &d.connectivity, &out.store, &out.strings, &diag.line, &diag.label);
     }
     return out;
 }
