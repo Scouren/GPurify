@@ -35,6 +35,7 @@ test {
     _ = @import("gpurify/lvs_curated_c.zig");
     _ = @import("gpurify/lvs_controlled/root.zig");
     _ = @import("gpurify/lvs_verilog.zig");
+    _ = @import("gpurify/lvs_constructs.zig");
     _ = @import("gpurify/lvs_lde.zig");
     _ = @import("gpurify/lvs_rows.zig");
     _ = @import("gpurify/lvs_boxes.zig");
