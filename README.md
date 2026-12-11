@@ -159,7 +159,9 @@ The KLayout and Magic comparisons run with `-Dcomparison-tests=true` inside
 `nix develop .#comparison`, and the nightly workflow runs them. The Magic one
 also needs a built sky130A under `$PDK_ROOT` (default `~/.volare`) and ESPice
 (`$ESPICE`, default `espice` on the path), which the shell does not provide;
-without them it fails.
+without them it fails. The nightly passes only when the failed tests are
+exactly those [tests/xcheck/known_failures.tsv](tests/xcheck/known_failures.tsv)
+names, which today is that one.
 
 ## Development
 

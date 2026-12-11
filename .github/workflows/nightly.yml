@@ -14,7 +14,8 @@ name: nightly
 #                the synthetic layouts, the foundry ledgers against each
 #                PDK's own KLayout deck (checkouts by tests/foundry/fetch.sh,
 #                cached on tests/foundry/pdks.tsv's content), Magic, ngspice
-#                and the other tools of that shell; the log uploaded
+#                and the other tools of that shell, judged by test name
+#                against tests/xcheck/known_failures.tsv; the log uploaded
 #   bench-e2e    the end-to-end DRC benchmark beside KLayout up to 10^6
 #                shapes; its table uploaded; a wrong answer exits 1
 #   gpu          the CPU-vs-GPU differentials (-Dgpu-tests=true), only where
@@ -104,10 +105,12 @@ jobs:
   # The foundry repositories are checked out sparse at the commits
   # tests/foundry/pdks.tsv pins, so its content is the whole cache key: a
   # changed pin fetches afresh, never reuses a checkout at another commit.
-  # Known red: the Magic differential (tests/gpurify/pex_magic.zig) also
-  # needs a built sky130A under $PDK_ROOT (default ~/.volare) and ESPice,
-  # which neither the flake nor fetch.sh provides yet; it fails, never
-  # skips, until both are pinned and installed here.
+  # The run is judged by test names, not by its exit code:
+  # tests/xcheck/judge.sh passes it only when the failed tests are exactly
+  # those tests/xcheck/known_failures.tsv lists (today the Magic
+  # differential, for want of a built sky130A under $PDK_ROOT and ESPice).
+  # An unlisted failure, a listed test that passed, a compile error, a
+  # crash or a run with no results fails the job. Nothing is skipped.
   comparisons:
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -129,10 +132,11 @@ jobs:
       - name: Foundry checkouts
         run: tests/foundry/fetch.sh "$HOME/.cache/gpurify/foundry"
 
-      - name: Every comparison suite
+      - name: Every comparison suite, judged by name
         run: |
-          nix develop .#comparison -c zig build test -Dcomparison-tests=true -Dfoundry-root="$HOME/.cache/gpurify/foundry" -Dgpu=false --summary failures 2>&1 | tee comparisons.txt
-          exit "${PIPESTATUS[0]}"
+          nix develop .#comparison -c zig build test -Dcomparison-tests=true -Dfoundry-root="$HOME/.cache/gpurify/foundry" -Dgpu=false --summary all 2>&1 | tee comparisons.txt
+          status="${PIPESTATUS[0]}"
+          tests/xcheck/judge.sh tests/xcheck/known_failures.tsv comparisons.txt "$status"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

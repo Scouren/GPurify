@@ -1,0 +1,8 @@
+# The tests the nightly comparison run (zig build test
+# -Dcomparison-tests=true, .github/workflows/nightly.yml `comparisons`) is
+# known to fail. tests/xcheck/judge.sh passes the run only when the failed
+# test names equal this list: a failure not listed fails it, and so does a
+# listed test that passed (delete its line). A listed test still runs and
+# still fails closed; nothing here skips it.
+# test	reason	removed when
+gpurify.pex_magic.test.the extracted differential pair simulates as Magic's ext2spice netlist does	needs a built sky130A under $PDK_ROOT (default ~/.volare: Magic's tech file and the ngspice models) and ESPice ($ESPICE, default espice on the path); neither the comparison shell nor tests/foundry/fetch.sh provides them	both are pinned and provided to the comparison run
