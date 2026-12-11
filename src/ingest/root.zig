@@ -17,8 +17,10 @@
 //!   `Dialect`, `File` (netlist/root.zig), `readSpice`, `readSpectre`,
 //!   `readFiles` (netlist/read.zig), `gather` (netlist/disk.zig),
 //!   `flattenTop`, `flattenTopWith` (netlist/flatten.zig),
-//!   `readVerilogInto` (verilog/root.zig)
-//! - `intent` (intent.zig): `parseIntent`, `readIntent`, `DesignIntent`
+//!   `readVerilogInto`, `verilogArenaBudget` (verilog/root.zig)
+//! - `intent` (intent/root.zig): `parseIntent`, `readIntent`, `DesignIntent`, `Builder`
+//! - `upf` (upf/root.zig): `parseUpf`, `readUpf`; `cpf` (cpf/root.zig): `parseCpf`, `readCpf`;
+//!   `tcl` (tcl/root.zig): the diagnostic `Code`s both share, `errorOf`
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
@@ -37,7 +39,11 @@ const edit = @import("gds/root.zig").edit;
 pub const gds = @import("gds/root.zig");
 pub const oasis = @import("oasis/root.zig");
 pub const deck = @import("deck/deck.zig");
-pub const intent = @import("intent.zig");
+pub const intent = @import("intent/root.zig");
+pub const upf = @import("upf/root.zig");
+pub const cpf = @import("cpf/root.zig");
+/// The Tcl surface the UPF and CPF readers share: its diagnostic codes.
+pub const tcl = @import("tcl/root.zig");
 pub const currents = @import("currents.zig");
 pub const system = @import("system.zig");
 pub const lefdef = @import("lefdef/root.zig");
@@ -91,6 +97,7 @@ pub const netlist = struct {
     pub const flattenTop = @import("netlist/root.zig").flatten.flattenTop;
     pub const flattenTopWith = @import("netlist/root.zig").flatten.flattenTopWith;
     pub const readVerilogInto = @import("verilog/root.zig").readInto;
+    pub const verilogArenaBudget = @import("verilog/root.zig").arenaBudget;
 };
 
 // ---- tests ----
@@ -105,7 +112,10 @@ test {
     _ = @import("derive_layers.zig");
     _ = @import("label_bind.zig");
     _ = @import("black_boxes.zig");
-    _ = @import("intent.zig");
+    _ = @import("intent/root.zig");
+    _ = @import("tcl/root.zig");
+    _ = @import("upf/root.zig");
+    _ = @import("cpf/root.zig");
     _ = @import("currents.zig");
     _ = @import("system.zig");
     _ = @import("lefdef/root.zig");

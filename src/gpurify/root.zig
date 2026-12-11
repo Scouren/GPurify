@@ -31,6 +31,7 @@
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
 //!   - `network`: the checks and node naming the three share
+//!   - `rdb`: `writeLyrdb`, `writeAscii`, `heatMapInto`, `writeHeatMapJson`, `dump`, `rootCells` (rdb/root.zig)
 //! - `liberty`: Liberty generation (liberty/*.zig): `generate`, `Request`, `Generated`, `spec`
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
@@ -96,7 +97,7 @@ pub const runChecks = run_.runChecks;
 pub const summarize = run_.summarize;
 pub const appendStage = run_.appendStage;
 
-/// The report writers: text, JSON, SPEF, DSPF, SPICE.
+/// The report writers: text, JSON, SPEF, DSPF, SPICE, results databases.
 pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
@@ -108,6 +109,8 @@ pub const @"export" = struct {
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
     pub const deck = @import("export/deck/root.zig");
+    /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
+    pub const rdb = @import("export/rdb/root.zig");
     pub const Header = header.Header;
     pub const Error = header.Error;
     pub const Diagnostic = header.Diagnostic;

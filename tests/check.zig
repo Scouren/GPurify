@@ -80,6 +80,7 @@ test {
     _ = @import("check/erc/supply_rules.zig");
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
+    _ = @import("check/erc/power_cells.zig");
     _ = @import("check/erc/ported_latchup.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");
@@ -110,4 +111,7 @@ test {
     _ = @import("check/erc/exhaustive_em.zig");
     _ = @import("check/erc/simulated_currents.zig");
     _ = @import("check/erc/exhaustive_reliability.zig");
+    _ = @import("check/erc/multi_feed_laws.zig");
+    _ = @import("check/erc/multi_feed_rails.zig");
+    if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
 }

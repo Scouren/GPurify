@@ -269,7 +269,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 
-    if (inputs.reference.len != 0) out.reference = try readReference(arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
+    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -345,7 +345,7 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
 /// unique top it is kept, and LVS reports that instead of guessing.
-fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
+fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
     var verilog: std.ArrayList([]const u8) = .empty;
@@ -363,7 +363,7 @@ fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const [
         // The netlist and every file it includes, paths relative to `dir`.
         const dialect = reference_.dialectOf(text, std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre"));
         diag.* = .{ .stage = .reference, .path = path };
-        netlist = .{ .files = try ingest.netlist.gather(arena, io, dir, .{ .path = path, .text = text }, dialect, &diag.netlist), .dialect = dialect };
+        netlist = .{ .files = try ingest.netlist.gather(arena, gpa, io, dir, .{ .path = path, .text = text }, dialect, &diag.netlist), .dialect = dialect };
         netlist_path = path;
     }
     diag.* = .{ .stage = .reference, .path = if (netlist != null) netlist_path else paths[0] };
@@ -371,7 +371,7 @@ fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const [
     errdefer if (diag.netlist.path().len != 0) {
         diag.path = arena.dupe(u8, diag.netlist.path()) catch diag.path;
     };
-    const read = try reference_.readReferences(arena, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
+    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
 }

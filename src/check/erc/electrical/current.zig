@@ -18,6 +18,7 @@
 //! - `pub fn interpolate(points: []const f64, values: []const f64, at: f64) f64`
 //! - `pub fn tableDensity(gpa: Allocator, frequencies: []const f64, widths: []const f64, density: []const f64, f: f64, w: f64, by_frequency: *std.ArrayList(f64)) Allocator.Error!f64`
 //! - `pub fn edgeViolation(r: Record, power: *const PowerGrid, edge: u32, head: Head, measured: Measurement, limit: Measurement) Allocator.Error!void`
+//! - `pub fn floatingPieces(r: Record, power: *const PowerGrid, head: Head) Allocator.Error!u64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -34,7 +35,7 @@ const head_ = @import("../head.zig");
 const Record = head_.Record;
 const RuleHead = head_.RuleHead;
 const IntentMap = @import("../facts.zig").IntentMap;
-const grid_ = @import("../power_grid.zig");
+const grid_ = @import("../power/root.zig").grid;
 const PowerGrid = grid_.PowerGrid;
 const PowerSolution = grid_.PowerSolution;
 const Solved = grid_.Solved;
@@ -44,7 +45,7 @@ const Kelvin = electrical.Kelvin;
 const Narrow = electrical.Narrow;
 const EmAcTable = electrical.EmAcTable;
 const allowedCurrent = @import("../em_allowed.zig").allowedCurrent;
-const attribution = @import("../power_attribution.zig");
+const attribution = @import("../power/root.zig").attribution;
 
 /// One row's per-layer current limits; `blech` and `narrow` empty when the
 /// kind states none.
@@ -133,7 +134,8 @@ pub fn currentRows(r: Record, solved: Solved, grid: Grid, head: *const RuleHead,
             .narrow = if (all.narrow.len == 0) &.{} else all.narrow[from..to],
         };
         const examined = try branches(r, solved, grid, .{ .rule = id, .severity = severity }, limits, blech.items, factor);
-        try r.run(id, before, .ran, examined);
+        const floating = try floatingPieces(r, solved.grid, .{ .rule = id, .severity = severity });
+        try r.run(id, before, .ran, examined + floating);
     }
 }
 
@@ -181,6 +183,7 @@ pub fn emAcRows(r: Record, solved: Solved, intent: *const IntentMap, grid: Grid,
             if (!measured.violates(limit, .maximum)) continue;
             try edgeViolation(r, net, @intCast(e), .{ .rule = rule, .severity = severity }, measured, limit);
         }
+        examined += try floatingPieces(r, net, .{ .rule = rule, .severity = severity });
         try r.run(rule, before, outcome, examined);
     }
 }
@@ -238,6 +241,28 @@ pub fn edgeViolation(r: Record, power: *const PowerGrid, edge: u32, head: Head, 
         .shape_b = power.node_poly.items[to],
     });
     if (try attribution.dominantLoad(r.gpa, power, .{ .edge = edge })) |load| try r.out.setLoad(r.gpa, r.out.len() - 1, load);
+}
+
+/// One finding per piece of a fed supply that no declared feed reaches
+/// (catalog ERC-E8): left out of the solve, it carries no current a row
+/// could check, so the row flags it at its first conducting polygon,
+/// measuring the 0 feeds that reach it against 1. Returns the pieces.
+pub fn floatingPieces(r: Record, power: *const PowerGrid, head: Head) Allocator.Error!u64 {
+    const n = power.floating_net.items.len;
+    std.debug.assert(power.floating_poly.items.len == n);
+    for (power.floating_poly.items, power.floating_at.items, power.floating_layer.items) |poly, at, layer| {
+        try r.out.push(r.gpa, .{
+            .rule = head.rule,
+            .layer = layer,
+            .severity = head.severity,
+            .at = at,
+            .measured = .count(0),
+            .limit = .count(1),
+            .shape_a = poly,
+            .shape_b = report.no_shape,
+        });
+    }
+    return n;
 }
 
 // ---- private ----

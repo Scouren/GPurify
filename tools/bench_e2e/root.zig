@@ -7,9 +7,10 @@
 //! `--reserve-gb <n>` (memory kept free for other work, default 6), `--klayout`,
 //! `--klayout-max-shapes <n>` (default 1e7), `--wide-fill` (draw each
 //! dense block as one block-wide square), `--hierarchy` (also run the
-//! DRC per cell, `gpurify hier` rows) and `--local` (the four local rules
-//! only, without the density pair, flat and per cell, KLayout deep only).
-//! Out: one table on stdout.
+//! DRC per cell, `gpurify hier` rows), `--local` (the four local rules
+//! only, without the density pair, flat and per cell, KLayout deep only)
+//! and `--markers` (ask the DRC for each finding's marker, as `--rdb`
+//! does). Out: one table on stdout.
 //!
 //! The sweep stops, saying which limit it hit, at the first size past the
 //! tool's flat cap (GPurify is run and must refuse it, `TooManyPolygons`)
@@ -46,6 +47,7 @@ const Options = struct {
     wide_fill: bool = false,
     hierarchy: bool = false,
     local: bool = false,
+    markers: bool = false,
 };
 
 /// The sweep's target flat shape counts.
@@ -67,7 +69,7 @@ pub fn main(init: std.process.Init) !u8 {
     var root = try cwd.openDir(io, options.out, .{});
     defer root.close(io);
 
-    try out.print("gpurify bench-e2e: DRC end to end on synthetic layouts (tests/testgen/synth), seed {d}{s}\n", .{ options.seed, if (options.wide_fill) ", dense blocks as one wide square" else "" });
+    try out.print("gpurify bench-e2e: DRC end to end on synthetic layouts (tests/testgen/synth), seed {d}{s}{s}\n", .{ options.seed, if (options.wide_fill) ", dense blocks as one wide square" else "", if (options.markers) ", markers asked for" else "" });
     try out.print("machine: {d} CPU threads, {d:.1} GB memory available; files in {s}\n", .{ threads, gib(memAvailable(io) orelse 0), options.out });
     try out.print("rules: m1 width, m1 space, v1-in-m1 enclosure, m1 area{s}; every report is checked against the injected list\n\n", .{if (options.local) " (--local)" else ", m1 window density min and max"});
     try out.print("  {s:>8} {s:>12} {s:<13} {s:>3} {s:>8} {s:>8} {s:>8} {s:>8} {s:>8} {s:>9} {s:>8} {s:>12}  {s}\n", .{ "target", "flat shapes", "tool", "thr", "read s", "flat s", "nets s", "check s", "report s", "total s", "peak MB", "shapes/s", "answer" });
@@ -101,8 +103,8 @@ pub fn main(init: std.process.Init) !u8 {
         }
         if (past_cap and !try refusesFlat(gpa, io, dir, &s, out)) return 1;
 
-        const markers: answer.Markers = if (options.local) try answer.localOnly(arena, s.kind, s.box) else .{ .kind = s.kind, .box = s.box };
-        const expected = try answer.expectedNames(arena, markers.kind, markers.box);
+        const wanted: answer.Markers = if (options.local) try answer.localOnly(arena, s.kind, s.box) else .{ .kind = s.kind, .box = s.box };
+        const expected = try answer.expectedNames(arena, wanted.kind, wanted.box);
         const all_modes: []const gpurify.hier_drc.Mode = if (options.hierarchy or options.local) &.{ .flat, .hierarchical } else &.{.flat};
         var ran = false;
         for (all_modes) |mode| {
@@ -119,8 +121,8 @@ pub fn main(init: std.process.Init) !u8 {
             ran = true;
             var peak: u64 = 0;
             for ([_]u16{ 1, threads }) |n| {
-                const t = try pipeline.run(gpa, arena, io, dir, n, mode);
-                const ok = try verdict(arena, out, markers, expected, t.found);
+                const t = try pipeline.run(gpa, arena, io, dir, n, mode, options.markers);
+                const ok = try verdict(arena, out, wanted, expected, t.found);
                 wrong = wrong or !ok;
                 var total: f64 = 0;
                 for (t.ms) |ms| total += ms;
@@ -142,7 +144,7 @@ pub fn main(init: std.process.Init) !u8 {
             const klayout_modes = [_]struct { []const u8, u16 }{ .{ "flat", 1 }, .{ "tiled", threads }, .{ "deep", threads } };
             for (if (options.local) klayout_modes[2..] else &klayout_modes) |m| {
                 const t = try klayout.run(arena, io, dir, m[0], m[1]);
-                const ok = try verdict(arena, out, markers, expected, t.found);
+                const ok = try verdict(arena, out, wanted, expected, t.found);
                 wrong = wrong or !ok;
                 var tool: [16]u8 = undefined;
                 const label = std.fmt.bufPrint(&tool, "klayout {s}", .{m[0]}) catch unreachable;
@@ -165,12 +167,13 @@ fn parseArgs(argv: []const []const u8) ?Options {
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
         const flag = argv[i];
-        if (std.mem.eql(u8, flag, "--klayout") or std.mem.eql(u8, flag, "--wide-fill") or std.mem.eql(u8, flag, "--hierarchy") or std.mem.eql(u8, flag, "--local")) {
+        if (std.mem.eql(u8, flag, "--klayout") or std.mem.eql(u8, flag, "--wide-fill") or std.mem.eql(u8, flag, "--hierarchy") or std.mem.eql(u8, flag, "--local") or std.mem.eql(u8, flag, "--markers")) {
             switch (flag[2]) {
                 'k' => o.klayout = true,
                 'w' => o.wide_fill = true,
+                'h' => o.hierarchy = true,
                 'l' => o.local = true,
-                else => o.hierarchy = true,
+                else => o.markers = true,
             }
             continue;
         }
@@ -194,7 +197,7 @@ fn parseArgs(argv: []const []const u8) ?Options {
 }
 
 fn usage(flag: []const u8, why: []const u8) ?Options {
-    std.debug.print("bench-e2e: {s}: {s}\nusage: bench-e2e --out <dir> [--seed n] [--max-shapes n] [--reserve-gb n] [--klayout] [--klayout-max-shapes n] [--wide-fill] [--hierarchy] [--local]\n", .{ flag, why });
+    std.debug.print("bench-e2e: {s}: {s}\nusage: bench-e2e --out <dir> [--seed n] [--max-shapes n] [--reserve-gb n] [--klayout] [--klayout-max-shapes n] [--wide-fill] [--hierarchy] [--local] [--markers]\n", .{ flag, why });
     return null;
 }
 
@@ -229,7 +232,7 @@ fn refusesFlat(gpa: Allocator, io: Io, dir: Io.Dir, s: *const synth.Synth, out: 
     std.debug.assert(s.flat_shapes > ingest.layout.max_flat_polygons);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
-    if (pipeline.run(gpa, arena_state.allocator(), io, dir, 1, .flat)) |_| {
+    if (pipeline.run(gpa, arena_state.allocator(), io, dir, 1, .flat, false)) |_| {
         try out.print("\nwrong: {d} flat shapes is past the flat cap, yet GPurify ran it\n", .{s.flat_shapes});
         return false;
     } else |e| if (e != error.TooManyPolygons) return e;

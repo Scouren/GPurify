@@ -36,6 +36,7 @@
 //! - `gpu`: `Gpu`, the row kernels' host GPU path (field/gpu.zig)
 //! - `filament`: partial-inductance integrals (field/filament.zig)
 //! - `henry`: `InductMatrix`, `extractInductanceInto` (field/henry/root.zig)
+//! - `frw`: the floating-random-walk capacitance solve, `solveInto`, `extractInto` (field/frw/root.zig)
 //! - `network`: `ParasiticNetwork`, `NodeId`, `Kind` (network.zig)
 //! - `quasistatic`: `extractInto`, `extractInductanceInto`, `overlay` (quasistatic.zig)
 //! - `compare`: `Comparison`, `Metric`, `Errors`, `errors`, `compareInto` (compare.zig)
@@ -59,6 +60,7 @@ pub const dielectric = @import("field/dielectric.zig");
 pub const gpu = @import("field/gpu.zig");
 pub const filament = @import("field/filament.zig");
 pub const henry = @import("field/henry/root.zig");
+pub const frw = @import("field/frw/root.zig");
 pub const network = @import("network.zig");
 pub const quasistatic = @import("quasistatic.zig");
 pub const analytical = @import("analytical.zig");
@@ -100,6 +102,7 @@ test {
     _ = gpu;
     _ = filament;
     _ = henry;
+    _ = frw;
     _ = network;
     _ = quasistatic;
     _ = analytical;

@@ -52,7 +52,7 @@ OASIS, so its output must be named `*.oas`.
 | `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
 | `--bus` | `square`, `angle` | `square` | as `--define` | How a Verilog bus bit is named: `d[3]` or `d<3>`, to meet the cell library's pins. |
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
-| `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`) for the electromigration and IR-drop rules. Requires `--reference`. |
+| `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
 | `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |
@@ -62,6 +62,11 @@ OASIS, so its output must be named `*.oas`.
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
 | `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
+| `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |
+| `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
+| `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
+| `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
+| `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
 
 ### Formats
 
@@ -103,6 +108,45 @@ A few options have moved into the files that state them, and GPurify names where
 The grid is the layout's own (the GDSII `UNITS` record, the OASIS `START` record, or the DEF's `UNITS DISTANCE MICRONS`),
 and the temperature and the extra report lines are in the deck. No option sets them.
 
+### Marker outputs
+
+`--rdb`, `--heatmap` and `--dump-layers` write files beside the report. They never change
+standard output or the exit code. One thread and many write the same bytes, and so do
+`--hierarchy flat` and `--hierarchy hierarchical`. Only `--rdb` makes the run work out the
+markers; without it no marker is computed.
+
+`--rdb` writes one category per rule the run checked, clean rules included. Each category is
+described by the rule's engine kind and layers, such as `min_width(met1)`. Each finding is one item
+in the layout's top cell (a DEF's `DESIGN`), and its value is the finding's marker. A layout with
+more than one top cell, a cell no other cell places, is refused, naming them: an item lies in one
+cell, and a finding of one top cell would be drawn in another.
+
+| Marker | Findings | `lyrdb` value | `ascii` record |
+|---|---|---|---|
+| Edge pair | spacing, enclosure, extension and width-like gaps | `edge-pair: (x,y;x,y)/(x,y;x,y)` | `e <n> 2` with two edges |
+| Polygon | a figure: area, a too-wide shape, a hole, a cut | `polygon: (x,y;...)` | `p <n> <vertices>` |
+| Box | a density window, the die for a count or total | `box: (x,y;x,y)` | `p <n> 4` |
+| Point | any other finding, at its location, and every finding of a `measure` or custom rule | `edge: (x,y;x,y)`, zero length | `e <n> 1`, zero length |
+
+A pair is kept only when its gap equals the reported measurement. `lyrdb` coordinates are in um,
+exact on a power-of-ten grid. `ascii` coordinates are grid units, with the grid's units per um on
+the first line after the top cell's name. Each `lyrdb` item also carries
+`text: 'measured <value>, limit <value>'`. Waived findings are not written.
+
+`--heatmap` writes `{"unit":"nm","window","origin","columns","rows","violations","cells","rules"}`.
+Each cell is `{"column","row","violations"}`, counted from `origin`, the lower-left corner of the
+die and every finding. Only windows with findings are listed. Each rule's cells follow its
+`{"rule","violations"}`. With `--rdb` in `lyrdb` format, the database also gets a
+`gpurify.heatmap` category, one box per window with findings.
+
+`--dump-layers` copies the layout and adds each derived layer to its top cell as disjoint
+rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
+or `.oasis` (any case), GDSII otherwise, and an OASIS layout's dump must be named `*.oas`. Derived layer `k` goes on layer `first + k`, datatype 0, where `first` is one
+above every layer number the layout or the deck uses. The map lists one `layer/datatype : name`
+line per derived layer, KLayout's layer-map syntax. An edge layer has no area, so the map lists it
+as a `#` comment and nothing is written for it. A derived layer that is not rectilinear is
+refused, because rectangles cannot draw it exactly.
+
 ## Output
 
 The report goes to standard output. GPurify builds the whole report before writing its first
@@ -113,7 +157,8 @@ Standard error carries:
 - errors, each starting `error: `, followed by indented lines that locate the problem,
 - warnings, each starting `warning: `,
 - what `fill` and `enhance` added, as `wrote <file>: ...`,
-- each corner file `-o` wrote, as `wrote <file>: corner <name>`.
+- each corner file `-o` wrote, as `wrote <file>: corner <name>`,
+- each marker file written, as `wrote <file>`.
 
 `lib` writes one line per file it wrote to standard output, as `<accuracy>: wrote <path>`.
 

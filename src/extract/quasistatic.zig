@@ -10,6 +10,7 @@
 //!
 //! Contents:
 //! - `pub fn extractInto(gpa: Allocator, device: Device, problem: capacitance.Problem, selected: []const u32, matrix: *CapMatrix, out: *ParasiticNetwork, diag: *capacitance.Diagnostic) capacitance.Error!capacitance.Accuracy`
+//! - `pub fn extractRandomWalkInto(gpa: Allocator, problem: capacitance.Problem, selected: []const u32, options: frw.Options, matrix: *CapMatrix, result: *frw.Result, out: *ParasiticNetwork, diag: *frw.ExtractDiagnostic) frw.ExtractError!frw.Report`
 //! - `pub fn extractInductanceInto(gpa: Allocator, threads: u16, problem: henry.Problem, selected: []const u32, matrix: *InductMatrix, out: *ParasiticNetwork, refusal: *henry.Refusal) henry.Error!void`
 //! - `pub fn overlay(gpa: Allocator, network: *ParasiticNetwork, solved: *const ParasiticNetwork) Allocator.Error!void`
 
@@ -29,6 +30,7 @@ const capacitance = @import("field/capacitance.zig");
 const CapMatrix = capacitance.CapMatrix;
 const henry = @import("field/henry/root.zig");
 const InductMatrix = henry.InductMatrix;
+const frw = @import("field/frw/root.zig");
 
 const femtofarads_per_farad: f64 = 1e15;
 const picohenries_per_henry: f64 = 1e12;
@@ -43,21 +45,21 @@ const picohenries_per_henry: f64 = 1e12;
 pub fn extractInto(gpa: Allocator, device: Device, problem: capacitance.Problem, selected: []const u32, matrix: *CapMatrix, out: *ParasiticNetwork, diag: *capacitance.Diagnostic) capacitance.Error!capacitance.Accuracy {
     out.clear();
     const accuracy = try capacitance.extractInto(gpa, device, problem, selected, matrix, diag);
-    const n = matrix.dim();
-    try pushAnchors(gpa, problem.store, problem.nets, problem.global, matrix.net.items, out);
-    const v = matrix.value.items;
-    for (0..n) |row| {
-        // Strict left fold in ascending index order: a reported capacitance.
-        var ground: f64 = 0.0;
-        for (v[row * n ..][0..n]) |c| ground += c;
-        try out.push(gpa, .at(row), .ground, .ground_cap, ground * femtofarads_per_farad);
-        for (row + 1..n) |other| {
-            // `0 − x`, not `−x`: a pair with no field between them (a net of
-            // junctions only has no panels) reads +0, never −0 (F80).
-            try out.push(gpa, .at(row), .at(other), .coupling_cap, 0.0 - v[row * n + other] * femtofarads_per_farad);
-        }
-    }
+    try networkInto(gpa, problem, matrix, out);
     return accuracy;
+}
+
+/// `extractInto` with the capacitance solved by floating random walk
+/// (field/frw) to `options.target` instead: the same network, from the
+/// walk's matrix with each pair's two estimates averaged; `result` keeps
+/// every term with its one-sigma error and state. `selected` ascending,
+/// each net once. Errors are `frw.extractInto`'s; `out` is left cleared
+/// then.
+pub fn extractRandomWalkInto(gpa: Allocator, problem: capacitance.Problem, selected: []const u32, options: frw.Options, matrix: *CapMatrix, result: *frw.Result, out: *ParasiticNetwork, diag: *frw.ExtractDiagnostic) frw.ExtractError!frw.Report {
+    out.clear();
+    const report = try frw.extractInto(gpa, problem, selected, options, matrix, result, diag);
+    try networkInto(gpa, problem, matrix, out);
+    return report;
 }
 
 /// Solves per-net inductance and resistance for `selected` and appends them
@@ -178,6 +180,27 @@ pub fn overlay(gpa: Allocator, network: *ParasiticNetwork, solved: *const Parasi
 /// One node per net, anchored on the net's lowest layer that is not global
 /// (a global layer carries nothing of the network); `maxInt(u16)` for a net
 /// with no such layer.
+/// `matrix` read out into `out` (empty): one anchor per net, its row sum
+/// to ground and its couplings to every later net.
+fn networkInto(gpa: Allocator, problem: capacitance.Problem, matrix: *const CapMatrix, out: *ParasiticNetwork) Allocator.Error!void {
+    assert(out.elementCount() == 0 and out.nodeCount() == 0);
+    const n = matrix.dim();
+    try pushAnchors(gpa, problem.store, problem.nets, problem.global, matrix.net.items, out);
+    const v = matrix.value.items;
+    assert(v.len == n * n);
+    for (0..n) |row| {
+        // Strict left fold in ascending index order: a reported capacitance.
+        var ground: f64 = 0.0;
+        for (v[row * n ..][0..n]) |c| ground += c;
+        try out.push(gpa, .at(row), .ground, .ground_cap, ground * femtofarads_per_farad);
+        for (row + 1..n) |other| {
+            // `0 − x`, not `−x`: a pair with no field between them (a net of
+            // junctions only has no panels) reads +0, never −0 (F80).
+            try out.push(gpa, .at(row), .at(other), .coupling_cap, 0.0 - v[row * n + other] * femtofarads_per_farad);
+        }
+    }
+}
+
 fn pushAnchors(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, order: []const u32, out: *ParasiticNetwork) Allocator.Error!void {
     try out.node_net.appendSlice(gpa, order);
     for (order) |net| {

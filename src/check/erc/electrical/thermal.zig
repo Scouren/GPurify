@@ -21,7 +21,7 @@ const report = @import("../../report.zig");
 const Measurement = report.Measurement;
 const Microamps = report.Microamps;
 const Record = @import("../head.zig").Record;
-const grid_ = @import("../power_grid.zig");
+const grid_ = @import("../power/root.zig").grid;
 const Solved = grid_.Solved;
 const electrical = @import("tables.zig");
 const CurrentDensity = electrical.CurrentDensity;
@@ -91,7 +91,8 @@ pub fn thermalRows(r: Record, solved: Solved, grid: Grid, operating: Kelvin, t: 
         };
         try edgeTemperatures(gpa, solved, grid, height_nm, conductivity, spreading, operating.raw, temperature);
         const examined = try branches(r, solved, grid, &thermal, blech.items, temperature);
-        try r.run(id, before, .ran, examined);
+        const floating = try current.floatingPieces(r, solved.grid, thermal.head);
+        try r.run(id, before, .ran, examined + floating);
     }
 }
 

@@ -27,9 +27,11 @@ const PortTable = @import("../topology/port.zig").PortTable;
 const Design = @import("head.zig").Design;
 const facts = @import("facts.zig");
 const IntentMap = facts.IntentMap;
+const power_intent_ = @import("power/root.zig").intent;
+const PowerIntent = power_intent_.PowerIntent;
 const voltage = @import("voltage.zig");
 const NetVoltage = voltage.NetVoltage;
-const grid_ = @import("power_grid.zig");
+const grid_ = @import("power/root.zig").grid;
 const PowerGrid = grid_.PowerGrid;
 const PowerSolution = grid_.PowerSolution;
 const PowerDiag = grid_.PowerDiag;
@@ -38,9 +40,9 @@ const Process = grid_.Process;
 const NetNetworks = grid_.NetNetworks;
 const TerminalCurrents = grid_.TerminalCurrents;
 const Loads = grid_.Loads;
-const power_extract = @import("power_extract.zig");
-const power_nets = @import("power_nets.zig");
-const power_solve = @import("power_solve.zig");
+const power_extract = @import("power/root.zig").extract;
+const power_nets = @import("power/root.zig").nets;
+const power_solve = @import("power/root.zig").solve;
 const Kelvin = @import("electrical/root.zig").tables.Kelvin;
 const MacroPinAntenna = @import("antenna/root.zig").tables.MacroPinAntenna;
 const RuleSet = @import("rule_set.zig").RuleSet;
@@ -106,9 +108,13 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         states.deinit(gpa);
     }
     try facts.resolveStatesInto(gpa, in.intent, in.ports, d.nets, &states);
+    var power_intent: PowerIntent = .{};
+    defer power_intent.deinit(gpa);
+    try power_intent_.resolvePowerIntentInto(gpa, in.intent, in.ports, d.nets, d.devices, in.strings, &power_intent);
     var switched: std.ArrayList(NetId) = .empty;
     defer switched.deinit(gpa);
     for (states.items) |s| try switched.appendSlice(gpa, s.off.items);
+    try switched.appendSlice(gpa, power_intent.switch_output.items);
     std.mem.sortUnstable(NetId, switched.items, {}, lessNet);
     switched.shrinkRetainingCapacity(dedup(switched.items));
     const state_reach = try gpa.alloc(NetVoltage, states.items.len);
@@ -178,6 +184,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .voltage = &reach,
         .states = state_reach,
         .switched = switched.items,
+        .power_intent = &power_intent,
         .networks = if (built) &networks else null,
         .power = power,
         .ir = if (simulated) more[2] else null,
@@ -225,7 +232,12 @@ fn buildAndSolve(gpa: Allocator, d: Design, intent: *const IntentMap, loads: Loa
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },
     };
-    if (grid.isEmpty()) return .no_supply;
+    // Every piece floating still has findings to report; nothing at all
+    // has none.
+    if (grid.isEmpty()) {
+        solution.feed_current.clearRetainingCapacity();
+        return if (grid.floating_net.items.len == 0) .no_supply else .{ .solved = .{ .grid = grid, .solution = solution } };
+    }
     power_solve.solveInto(gpa, grid, &scratch.solve, solution, &diag) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },

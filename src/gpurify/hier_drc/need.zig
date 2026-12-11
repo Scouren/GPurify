@@ -10,6 +10,8 @@
 //! read from the code that would otherwise read the flat store:
 //! - the run is hierarchical (`root.modeOf`) and checks DRC alone: ERC, LVS
 //!   and PEX read the flat store;
+//! - the caller reads no flat layout after the run: a heat map takes the
+//!   die from it (`designExtent`), a derived-layer dump copies it;
 //! - the layout is GDSII or OASIS: a DEF's reader flattens it into one
 //!   cell, and its integration checks read the design;
 //! - the deck has no custom or `measure` rule (both read the flat store),
@@ -25,7 +27,7 @@
 //!   (`kinds.route`), reading only drawn layers free of slanted edges.
 //!
 //! Contents:
-//! - `pub const Request = struct { others, mode }`, `pub const Why = enum`, `pub const Need = struct`,
+//! - `pub const Request = struct { others, mode, layout_out }`, `pub const Why = enum`, `pub const Need = struct`,
 //!   `Need.write(n: Need, w: *Writer, rs: *const RuleSet, strings: *const StrTable) Writer.Error!void`
 //! - `pub const RuleLayers = struct`, `RuleLayers.slice(l: *const RuleLayers) []const LayerId`
 //! - `pub fn flatNeed(request: Request, deck: *const CompiledDeck, def: bool, hs: ?*const HierStore, root_labelled: bool) ?Need`
@@ -56,12 +58,16 @@ pub const Request = struct {
     others: bool,
     /// The command line's DRC mode; null leaves it to the deck (`root.modeOf`).
     mode: ?Mode,
+    /// The caller reads the flat layout after the run (a heat map's die,
+    /// a derived-layer dump).
+    layout_out: bool = false,
 };
 
 /// Why a run builds the flat store; each names what reads it.
 pub const Why = enum(u8) {
     flat_mode,
     other_checks,
+    layout_output,
     def_layout,
     custom_rule,
     measure_rule,
@@ -80,6 +86,7 @@ pub const Why = enum(u8) {
         return switch (why) {
             .flat_mode => "the run is flat",
             .other_checks => "ERC, LVS or PEX is selected, and each reads the flat layout",
+            .layout_output => "a heat map or a derived-layer dump is asked for, and each reads the flat layout",
             .def_layout => "the layout is a DEF, which its reader flattens",
             .custom_rule => "the deck has a custom rule, which reads the flat layout",
             .measure_rule => "the deck has a measure rule, which reads the flat layout",
@@ -145,6 +152,7 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
     const d = &deck.deck;
     if (root.modeOf(request.mode, &d.hierarchy) == .flat) return .{ .why = .flat_mode };
     if (request.others) return .{ .why = .other_checks };
+    if (request.layout_out) return .{ .why = .layout_output };
     if (def) return .{ .why = .def_layout };
     if (deck.custom.items.len != 0) return .{ .why = .custom_rule };
     if (deck.measures.items.len != 0) return .{ .why = .measure_rule };

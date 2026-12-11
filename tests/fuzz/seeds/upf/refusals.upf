@@ -1,0 +1,6 @@
+upf_version 2.1
+create_supply_net VDD -domain {PD
+set x [get_cells *]
+proc p {} {}
+create_bias_net VB
+load_upf other.upf

@@ -10,13 +10,15 @@
 //! extra reports and temperature in the deck, `lib`'s accuracy in its spec;
 //! a flag that moved there is refused with where it went. `--backend` and
 //! `--threads` pick the `Device` (docs/src/explanation/cpu-and-gpu.md, How
-//! `--backend auto` decides).
+//! `--backend auto` decides). `--rdb`, `--heatmap` and `--dump-layers` write
+//! a check's markers, heat map and derived layers beside its report.
 //!
 //! Contents:
 //! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
 //! - `pub const Lib = struct { spec, output_dir, lef }`
 //! - `pub const Command = union(enum) { check, xor, edit, lib, system }`
 //! - `pub const Backend = enum { auto, cpu, cuda, hip }`
+//! - `pub const RdbFormat = enum { lyrdb, ascii }`, `pub const Markers = struct`
 //! - `pub const Cli = struct`, `pub const Error = error{ Usage, OutOfMemory }`
 //! - `pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) Error!Cli`
 
@@ -61,6 +63,26 @@ pub const Command = union(enum) {
 /// GPU backend takes every kernel call.
 pub const Backend = enum { auto, cpu, cuda, hip };
 
+/// `--rdb-format`: KLayout's XML report database or the ASCII results
+/// format.
+pub const RdbFormat = enum { lyrdb, ascii };
+
+/// The files a check writes beside its report (gap report F02, F19, F21);
+/// each null when not asked for.
+pub const Markers = struct {
+    /// `--rdb FILE`: every finding with its marker, in `rdb_format`.
+    rdb: ?[]const u8 = null,
+    rdb_format: RdbFormat = .lyrdb,
+    /// `--heatmap FILE`: violations per window as JSON, also a category of
+    /// the `.lyrdb`.
+    heatmap: ?[]const u8 = null,
+    /// `--heatmap-window <um>`, positive; null: the die over 32.
+    heatmap_window: ?f64 = null,
+    /// `--dump-layers FILE`: the layout with every derived layer added,
+    /// and its layer map at `FILE.map`.
+    dump_layers: ?[]const u8 = null,
+};
+
 /// A parsed command line; every slice is `argv`'s or the arena's.
 pub const Cli = struct {
     inputs: gpurify.Inputs,
@@ -74,13 +96,14 @@ pub const Cli = struct {
     /// `-o FILE`, `--format spice` only: each process corner's netlist goes
     /// to `FILE.<corner>`; the nominal one is on stdout either way.
     output: ?[]const u8 = null,
+    markers: Markers = .{},
 };
 
 /// `Usage`: the command line is malformed; `message` says how.
 pub const Error = error{ Usage, OutOfMemory };
 
 /// The flags that take a value.
-const Flag = enum { deck, intent, currents, reference, quasistatic, spec, @"output-dir", lef, format, backend, threads, hierarchy, define, @"tie-low", @"tie-high", case, bus };
+const Flag = enum { deck, intent, currents, reference, quasistatic, @"random-walk", spec, @"output-dir", lef, format, backend, threads, rdb, @"rdb-format", heatmap, @"heatmap-window", @"dump-layers", hierarchy, define, @"tie-low", @"tie-high", case, bus };
 
 /// How the reference netlist is read (`--define`, `--tie-low`, `--tie-high`,
 /// `--case`, `--bus`), and one `--define`.
@@ -118,7 +141,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var backend: Backend = .auto;
     var threads: ?u16 = null;
     var hierarchy: ?gpurify.hier_drc.Mode = null;
+    var random_walk: ?f64 = null;
     var output: ?[]const u8 = null;
+    var markers: Markers = .{};
+    var rdb_format: ?RdbFormat = null;
     var reading: Reading = .{};
     var defines: std.ArrayList(Define) = .empty;
 
@@ -138,6 +164,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 .currents => currents = value,
                 .reference => try reference.append(arena, value),
                 .quasistatic => try quasistatic.append(arena, value),
+                .@"random-walk" => random_walk = blk: {
+                    const target = std.fmt.parseFloat(f64, value) catch 0.0;
+                    if (!(target >= 1e-4 and target <= 0.5)) return usage(arena, message, "--random-walk wants the target relative error, from 0.0001 to 0.5, got {s}", .{value});
+                    break :blk target;
+                },
                 .spec => spec = value,
                 .@"output-dir" => output_dir = value,
                 .lef => try lef.append(arena, value),
@@ -150,6 +181,16 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                     if (n == 0) return usage(arena, message, "--threads wants a count from 1 to 65535, got {s}", .{value});
                     break :blk n;
                 },
+                .rdb => markers.rdb = value,
+                .@"rdb-format" => rdb_format = std.meta.stringToEnum(RdbFormat, value) orelse
+                    return usage(arena, message, "unknown --rdb-format {s}; expected lyrdb or ascii", .{value}),
+                .heatmap => markers.heatmap = value,
+                .@"heatmap-window" => markers.heatmap_window = blk: {
+                    const um = std.fmt.parseFloat(f64, value) catch 0;
+                    if (!(um > 0 and std.math.isFinite(um))) return usage(arena, message, "--heatmap-window wants a positive length in um, got {s}", .{value});
+                    break :blk um;
+                },
+                .@"dump-layers" => markers.dump_layers = value,
                 .hierarchy => hierarchy = std.meta.stringToEnum(gpurify.hier_drc.Mode, value) orelse
                     return usage(arena, message, "unknown --hierarchy {s}; expected flat or hierarchical", .{value}),
                 // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
@@ -228,6 +269,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (sub == .erc and reference.items.len > 0 and currents == null) return usage(arena, message, "erc takes --reference only with --currents, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
+    if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
+    if (random_walk != null and quasistatic.items.len == 0) return usage(arena, message, "--random-walk solves the --quasistatic nets, and none was named", .{});
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
     reading.defines = defines.items;
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
@@ -235,18 +278,27 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     // A check with no parasitic network would write an empty file that reads as clean.
     if ((format == .spef or format == .dspf or format == .spice) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
     if (output != null and format != .spice) return usage(arena, message, "-o names where --format spice writes each corner's netlist, and the format is {t}", .{format});
+    if (rdb_format != null and markers.rdb == null) return usage(arena, message, "--rdb-format names the format of --rdb FILE, which was not given", .{});
+    markers.rdb_format = rdb_format orelse .lyrdb;
+    if (markers.heatmap_window != null and markers.heatmap == null) return usage(arena, message, "--heatmap-window sizes the windows of --heatmap FILE, which was not given", .{});
+    const marked = markers.rdb != null or markers.heatmap != null or markers.dump_layers != null;
+    if (marked and (two or is_lib or sub == .system)) return usage(arena, message, "{s} takes no --rdb, --heatmap or --dump-layers", .{word});
+    if (markers.dump_layers != null and def_layout) return usage(arena, message, "--dump-layers adds the derived layers to a GDS layout, not a DEF", .{});
     // A netlist in the reference's terms needs the pairing LVS makes.
     var checks = takes.checks;
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
 
     var cli: Cli = .{
         .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .drc_mode = hierarchy },
+        // Only the results database draws markers: the heat map counts
+        // findings and the dump copies layers, both from the flat layout.
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null },
         .format = format,
         .command = .check,
         .backend = backend,
         .threads = threads,
         .output = output,
+        .markers = markers,
     };
     if (sub == .system) {
         if (deck != null) return usage(arena, message, "system takes no --deck: each die names its deck in the system file", .{});
@@ -310,6 +362,9 @@ test "a full command line reaches every field" {
     try testing.expectEqual(2, cli.options.quasistatic_nets.len);
     try testing.expectEqualStrings("vdd", cli.options.quasistatic_nets[0]);
     try testing.expectEqualStrings("clk", cli.options.quasistatic_nets[1]);
+    try testing.expectEqual(null, cli.options.random_walk);
+    const walk = try parseLine(a, "pex top.gds --deck d.deck --quasistatic clk --random-walk 0.005");
+    try testing.expectEqual(0.005, walk.options.random_walk.?);
     const all = try parseLine(a, "all t --deck d --reference r --intent i");
     try testing.expectEqual(gpurify.Checks.all, all.options.checks);
     try testing.expect(all.inputs.reference.len == 1 and all.inputs.intent != null);
@@ -449,6 +504,27 @@ test "an edit writes its second file and reports drc" {
     }
 }
 
+test "the marker outputs read back as given" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options, Marker outputs): every path and the window read back, and
+    // the format defaults to lyrdb.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cli = try parseLine(a, "drc t.gds --deck d --rdb t.lyrdb --heatmap h.json --heatmap-window 2.5 --dump-layers d.gds");
+    try testing.expectEqualStrings("t.lyrdb", cli.markers.rdb.?);
+    try testing.expectEqual(RdbFormat.lyrdb, cli.markers.rdb_format);
+    try testing.expectEqualStrings("h.json", cli.markers.heatmap.?);
+    try testing.expectEqual(2.5, cli.markers.heatmap_window.?);
+    try testing.expectEqualStrings("d.gds", cli.markers.dump_layers.?);
+    try testing.expectEqual(RdbFormat.ascii, (try parseLine(a, "all t --deck d --rdb t.db --rdb-format ascii")).markers.rdb_format);
+    try testing.expectEqual(Markers{}, (try parseLine(a, "drc t --deck d")).markers);
+    // Only --rdb asks the run for markers.
+    try testing.expect(cli.options.markers);
+    try testing.expect(!(try parseLine(a, "drc t --deck d --heatmap h --dump-layers d.gds")).options.markers);
+    try testing.expect(!(try parseLine(a, "drc t --deck d")).options.markers);
+}
+
 test "every malformed command line is refused with its message" {
     // Oracle: the command line docs/src/reference/cli.md documents (Rust's
     // args.rs table, plus --backend and --threads): each line breaks one rule,
@@ -500,6 +576,11 @@ test "every malformed command line is refused with its message" {
         .{ "erc t --deck d --currents c", "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device" },
         .{ "lvs t --deck d --reference r --currents c", "lvs takes no --currents" },
         .{ "all t --deck d --quasistatic n", "all takes no --quasistatic" },
+        .{ "drc t --deck d --random-walk 0.01", "drc takes no --random-walk" },
+        .{ "pex t --deck d --random-walk 0.01", "--random-walk solves the --quasistatic nets, and none was named" },
+        .{ "pex t --deck d --quasistatic n --random-walk 0", "--random-walk wants the target relative error, from 0.0001 to 0.5, got 0" },
+        .{ "pex t --deck d --quasistatic n --random-walk nan", "--random-walk wants the target relative error, from 0.0001 to 0.5, got nan" },
+        .{ "pex t --deck d --quasistatic n --random-walk 1%", "--random-walk wants the target relative error, from 0.0001 to 0.5, got 1%" },
         .{ "pex t --deck d --quasistatic-inductance", "unknown option --quasistatic-inductance" },
         .{ "lib t --deck d --spec s --output-dir o --format json", "lib writes its files under --output-dir and takes no --format" },
         .{ "lvs t --deck d", "lvs requires a reference netlist (--reference)" },
@@ -507,6 +588,15 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --backend metal", "unknown --backend metal; expected auto, cpu, cuda or hip" },
         .{ "drc t --deck d --threads 0", "--threads wants a count from 1 to 65535, got 0" },
         .{ "drc t --deck d --threads many", "--threads wants a count from 1 to 65535, got many" },
+        .{ "drc t --deck d --rdb r --rdb-format xml", "unknown --rdb-format xml; expected lyrdb or ascii" },
+        .{ "drc t --deck d --rdb-format ascii", "--rdb-format names the format of --rdb FILE, which was not given" },
+        .{ "drc t --deck d --heatmap-window 5", "--heatmap-window sizes the windows of --heatmap FILE, which was not given" },
+        .{ "drc t --deck d --heatmap h --heatmap-window -1", "--heatmap-window wants a positive length in um, got -1" },
+        .{ "drc t --deck d --heatmap h --heatmap-window inf", "--heatmap-window wants a positive length in um, got inf" },
+        .{ "xor t u --deck d --rdb r", "xor takes no --rdb, --heatmap or --dump-layers" },
+        .{ "fill t u --deck d --heatmap h", "fill takes no --rdb, --heatmap or --dump-layers" },
+        .{ "lib t --deck d --spec s --output-dir o --rdb r", "lib takes no --rdb, --heatmap or --dump-layers" },
+        .{ "drc t.def --deck d --dump-layers x.gds", "--dump-layers adds the derived layers to a GDS layout, not a DEF" },
         .{ "drc t --deck d --hierarchy deep", "unknown --hierarchy deep; expected flat or hierarchical" },
         .{ "erc t --deck d --hierarchy flat", "erc takes no --hierarchy" },
         .{ "xor t u --deck d --hierarchy hierarchical", "xor takes no --hierarchy" },

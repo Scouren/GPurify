@@ -1,0 +1,5 @@
+# name purpose layer datatype
+met1 drawing 68 20
+met1 pin 68 16
+poly drawing 66 20  # gate
+via drawing 70 0

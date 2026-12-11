@@ -143,8 +143,8 @@ ERC.
 | E-ESD | E13, E14*, E15 | ngspice transient on the same network with the same device model | E-GRID1 |
 | E-3D | E17, E18 | dense nodal solve on small assemblies | E-ESD |
 | E-LATCH | E19 | hand-built guard-ring fixtures per ESDA check | |
-| E-GRID1 | E21, E24, E25 | dense nodal solve; superposition of single-feed solves | |
-| E-GRID2 | E22, E23 | ngspice transient on a small RLC grid | E-GRID1 |
+| E-GRID1 | E21 (E24 and E25 moved to E-GRID2) | dense nodal solve; superposition of single-feed solves | |
+| E-GRID2 | E22, E23, E24, E25 | ngspice transient on a small RLC grid | E-GRID1 |
 | E-THERMAL | E26*, E27, E28 | closed-form 1D and 2D heat conduction | E-GRID1 |
 | E-NOISE | E29, E30, P31 | dense solve of the substrate network | P-SUB |
 | E-EMFILE | E31*, E32*, E33* | synthetic rule files; fail-closed with no values | |
@@ -234,6 +234,11 @@ PEX.
   without your go-ahead.
 - **GPU verification.** Wave 4's GPU packages need a machine with a CUDA or
   HIP driver for the differentials and the benchmark.
+- **P-FRW's FastCap comparison.** The package's agent reported that the
+  permission check refused one test run (`test-extract` with the comparison
+  tools and the filters `FastCap` and `splitting`), at a time the disk was
+  nearly full. Its FastCap tests, docs and two asserts are written and have
+  never run; they stay out of the branch until you say whether to run them.
 
 ## Status
 
@@ -249,20 +254,24 @@ awaiting audit, `done` merged and green.
 | 0 | V-CI | done (a56e4ba): nightly jobs for the comparisons, the end-to-end benchmark and the GPU differentials (the last written without a GPU and never run); the comparison run judged by test names against `tests/xcheck/known_failures.tsv` (today the Magic differential, which needs a built sky130A and ESPice); the style checker in the merge gate; the doc statements that contradicted the code corrected. No job has run on a hosted runner yet |
 | 0 | V-TOOLS | done (d681874): Netgen, FastCap, FastHenry, Yosys and the JKU PEX bench held as ledgers under `tests/xcheck/`; the Magic differential runs on pinned inputs in ngspice and passes, so `tests/xcheck/known_failures.tsv` names no test. The ledgers' differs rows are work lists (below). Open, moved to V-TOOLS-2: OpenROAD is not compared; Netgen runs the 16 LVS fixtures only |
 | 1 | IO-OASIS | done (see the merge commit): reader, writer, fill and enhance output, KLayout compared both ways. Open: CIRCLE is refused (the store has no curves: D-A2); shape repetitions expand at read (HIER-1 keeps them); the writer emits no CBLOCK or strict tables |
-| 1 | IO-NETLIST | done (ea08707): SPICE, CDL, Spectre and Verilog constructs, includes read from disk, the layer-map readers, held to Netgen and KLayout. A second round is fixing audit findings (a non-finite intermediate in a parameter expression, no total bound on include expansion, fuzz targets for the Verilog and layer-map readers). Open: no deck statement calls the layer-map reader (LANG-DRC) |
+| 1 | IO-NETLIST | done (ea08707, second round 939b5a7): SPICE, CDL, Spectre and Verilog constructs, includes read from disk, the layer-map readers, held to Netgen and KLayout. The second round refuses a non-finite intermediate where it arises, bounds include expansion in total, and adds fuzz targets for the Verilog and layer-map readers. Open: no deck statement calls the layer-map reader (LANG-DRC); an open output port is its own net in ours and not in Yosys (the one `differs` row of `yosys.tsv`) |
 | 1 | HIER-1 | done for its first part (02b8b5e): fourteen local kinds run per cell with the flat run's bytes; at 949,817 flat shapes the check takes 2.2 s against 7.2 s and peaks at 1.97 GB against 4.06 GB. Open, moved to HIER-2: the flat store is still built at load, so the cap and the load memory stay; interacting arrays are expanded. A second round adds an allocator parameter, OASIS and DEF differentials and shorter tests. Second round merged: the hierarchy is built once per run, OASIS and DEF inputs are held to the flat run, and a double free on allocation failure in `GeometryStoreBuilder.finish` (flat runs had it too) is fixed |
-| 1 | OUT-RDB | wip: first report failed audit (marker geometry computed on every run and quadratic per finding; a multi-root layout filed under one root; the layer dump's format ignored its file name), second round running |
+| 1 | OUT-RDB | done (bcffb89, third round): each DRC finding can carry the geometry it measured, on request only; a KLayout `.lyrdb` and an ASCII results database that KLayout reads back as written; a violation heat map; a derived-layer dump in the input's format. The audit's own fault found a test hole (a corner-to-corner marker at a non-square distance) and the merge closes it. Open: 39 kinds, measure and custom rules and a 45-degree width keep a point as their marker; `--rdb` refuses several top cells until CLI adds `--top` |
 | 1 | LANG-CORE | done (39f998c): `measure` rules as typed expression programs over figures, holes and pairs (seven built-in kinds re-expressed with the built-in kinds' report bytes; the other 76 named with the primitive each lacks), deck `include`, and `hierarchy` controls that are stored and refused unless flat. Open: the 76 kinds (LANG-DRC); a deck's `hierarchy hierarchical` refuses even under `--hierarchy hierarchical` (HIER-2); the deck JSON dump refuses measure rules and hierarchy controls; a deck handed over as bytes cannot include |
 | 1 | PERF-FLAT | wip (started 11 Dec 2026) |
-| 1 | IO-INTENT | audit (reported 11 Dec 2026): UPF and CPF readers into one intent, four cell-role ERC kinds |
+| 1 | IO-INTENT | done (18ca178): UPF (31 commands) and CPF read through the one intent builder, so UPF, CPF and JSON spellings of one intent give one report; four cell-role ERC kinds (retention, isolation, always-on and domain supply). Open: includes bounded in depth and not in total; cell roles are model globs; a retention register's own supply pin and an isolation clamp value are not checked; UPF semantics come from public material, not the standard's text; no second tool reads the same UPF here |
 | 1 | PAR | - (after PERF-FLAT) |
-| 1 | CLI | - (after OUT-RDB: both edit the option parser) |
-| 1 | IO-STREAM | - (after OUT-RDB) |
+| 1 | CLI | wip (started 11 Dec 2026) |
+| 1 | IO-STREAM | - (after PERF-FLAT: it measures the memory PERF-FLAT is changing) |
 | 1 | LANG-DRC | wip (started 11 Dec 2026): more measure sources, properties, recipes, the layer-map statement |
 | 1 | HIER-2 | wip (started 11 Dec 2026) |
 | 1 | HIER-3 | - (after HIER-2) |
-| 2 | P-FRW | audit: the solver, `--random-walk` and a fix for overlapping faces counted twice are committed; its FastCap comparison tests, docs and two asserts are written and untested, waiting on a decision about one refused test run |
-| 2 | E-GRID1 | audit (reported 11 Dec 2026): E21 done (several feeds on one supply net); E24 in part (a plain current table); E25 not started |
+| 2 | P-FRW | done for its committed part (2055ac5): a floating-random-walk capacitance solve with a standard error per term, `pex --random-walk`, and a fix for overlapping faces counted twice; held to closed forms and to the boundary-element solve. Open: its FastCap comparison tests, docs and two asserts are written in the agent's worktree and have never run (one test run was refused by the permission check; your decision, below); the per-term errors are not written to reports or netlists |
+| 2 | E-GRID1 | done for E21 (4436a86): several feeds on one supply net, held to a dense nodal solve, to superposition and to ngspice. Open, moved to E-GRID2: the rest of E24 (current sources from a switching-activity file; today a plain current table) and E25 |
+| 2 | P-IND | wip (started 11 Dec 2026): the FastHenry ledger's 15 differing rows first, then loop inductance, frequency dependence and S-parameters |
+| 2 | P-BEM | wip (started 11 Dec 2026): the 1.0 to 3.6 % under FastCap first, then dielectrics beside a wire and the panel cap |
+| 2 | E-TOPO | wip (started 11 Dec 2026): clamp recognition by circuit pattern, wider path checks, finger and ballast rules |
+| 2 | L-SHORT | wip (started 11 Dec 2026): every shorting route, opens, targeted isolation |
 | 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |

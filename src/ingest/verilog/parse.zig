@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const Range`, `pub const Conn`, `pub const Inst`, `pub const Module`,
 //!   `Module.portBits(m: *const Module, arena: Allocator, bus: BusNotation) Allocator.Error![]const []const u8`
-//! - `pub const max_constant_bits`
+//! - `pub const max_bits`
 //! - `pub fn parse(arena: Allocator, source: []const u8, options: *const Options, modules: *std.ArrayList(Module), diag: *Diagnostic) Error!void`
 //! - `pub fn bitNames(arena: Allocator, name: []const u8, range: Range, bus: BusNotation) Allocator.Error![]const []const u8`
 //! - `pub fn constantBits(arena: Allocator, text: []const u8, low: ?[]const u8, high: ?[]const u8) Allocator.Error!?[]const []const u8`
@@ -55,8 +55,9 @@ pub const Module = struct {
     }
 };
 
-/// The widest constant read: a constant is one net name per bit.
-pub const max_constant_bits: u32 = 1 << 16;
+/// The widest constant, range or instance array read: each is one net
+/// name, or one instance, per bit.
+pub const max_bits: u32 = 1 << 16;
 
 const keywords = [_][]const u8{ "module", "endmodule", "input", "output", "inout", "wire", "supply0", "supply1", "assign" };
 
@@ -131,13 +132,14 @@ const Parser = struct {
         return p.unexpected();
     }
 
-    /// `[msb:lsb]`, when one follows.
+    /// `[msb:lsb]`, when one follows; at most `max_bits` wide.
     fn range(p: *Parser) Error!Range {
         if (!p.eat('[')) return null;
         const from = try p.number();
         try p.expect(':');
         const to = try p.number();
         try p.expect(']');
+        if (@max(from, to) - @min(from, to) >= max_bits) return p.fail(error.TooLarge, "the range [{d}:{d}], wider than {d} bits", .{ from, to, max_bits });
         return .{ from, to };
     }
 
@@ -323,11 +325,11 @@ pub fn bitNames(arena: Allocator, name: []const u8, range: Range, bus: BusNotati
 /// A sized constant's bits, most significant first, each `low` or `high`:
 /// `<size>'[s]<b|o|d|h><digits>` with `_` separators. Null for an unsized
 /// constant, an `x`, `z` or `?` bit, a digit its base lacks, a size past
-/// `max_constant_bits`, or a bit whose tie net is null.
+/// `max_bits`, or a bit whose tie net is null.
 pub fn constantBits(arena: Allocator, text: []const u8, low: ?[]const u8, high: ?[]const u8) Allocator.Error!?[]const []const u8 {
     const tick = std.mem.indexOfScalar(u8, text, '\'') orelse return null;
     const size = std.fmt.parseInt(u32, text[0..tick], 10) catch return null;
-    if (size == 0 or size > max_constant_bits) return null;
+    if (size == 0 or size > max_bits) return null;
     var at = tick + 1;
     if (at < text.len and (text[at] == 's' or text[at] == 'S')) at += 1;
     if (at >= text.len) return null;
@@ -424,4 +426,33 @@ test "a sized constant's bits are the tie nets, most significant first" {
     // Only the polarity a constant uses needs its tie net.
     try std.testing.expect(try constantBits(a, "2'b00", "0", null) != null);
     try std.testing.expectEqual(null, try constantBits(a, "2'b01", "0", null));
+}
+
+test "a range wider than max_bits is refused, the widest one reads, never an overflow" {
+    // Oracle: construct-from-answer: [65535:0] is 2^16 bits and reads;
+    // [65536:0] is one more; [4294967295:0] is 2^32 bits, one past what a
+    // u32 bit count holds, and is refused like any too wide; an instance
+    // array is a range too.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const options: Options = .{};
+    const cases = [_]struct { []const u8, bool }{
+        .{ "module t (d);\ninput [65535:0] d;\nendmodule\n", true },
+        .{ "module t (d);\ninput [65536:0] d;\nendmodule\n", false },
+        .{ "module t (d);\ninput [0:4294967295] d;\nendmodule\n", false },
+        .{ "module t (input [4294967295:0] d);\nendmodule\n", false },
+        .{ "module t (a);\ninput a;\nC u[4294967295:0] (a);\nendmodule\n", false },
+    };
+    for (cases) |c| {
+        var modules: std.ArrayList(Module) = .empty;
+        var diag: Diagnostic = .{};
+        const got = parse(a, c[0], &options, &modules, &diag);
+        if (c[1]) {
+            try got;
+            try std.testing.expectEqual(max_bits, (try modules.items[0].portBits(a, .square)).len);
+        } else {
+            try std.testing.expectError(error.TooLarge, got);
+        }
+    }
 }

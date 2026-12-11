@@ -73,12 +73,23 @@ pub const RunOptions = struct {
     /// over the closed forms. A name on no net, or on several (an open),
     /// refuses PEX; a name given twice is solved once.
     quasistatic_nets: []const []const u8 = &.{},
+    /// Solve those nets' capacitance by floating random walk, to this
+    /// relative standard error on every term, instead of by boundary
+    /// elements; null for boundary elements.
+    random_walk: ?f64 = null,
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
     /// (`hier_drc`); both give the same report. Null leaves it to the
     /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
     drc_mode: ?hier_drc.Mode = null,
+    /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
+    /// results database; off, none is computed and the table stays empty.
+    markers: bool = false,
+    /// The caller reads the flat layout after the run (`designExtent`,
+    /// `loaded.store`): a hierarchical run then builds it
+    /// (`hier_drc.need.Why.layout_output`).
+    reads_layout: bool = false,
 };
 
 /// One process corner's network, under the corner's name.
@@ -141,7 +152,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     // Load may leave out the flat store when this run never reads it.
     var asked = inputs;
     const c = options.checks;
-    asked.request = .{ .others = c.erc or c.lvs or c.pex, .mode = options.drc_mode };
+    asked.request = .{ .others = c.erc or c.lvs or c.pex, .mode = options.drc_mode, .layout_out = options.reads_layout };
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
     // Without a flat store there is nothing to extract, and nothing reads it.
     out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
@@ -167,14 +178,14 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, drc_mode, &resident, loaded, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, out }) else .not_selected;
+    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.

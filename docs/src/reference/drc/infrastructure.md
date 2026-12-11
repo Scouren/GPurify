@@ -248,10 +248,10 @@ findings, points, shape numbers and examined counts. The other kinds, a rule on 
 slanted layer, and any rule whose per-cell result cannot be shown equal to the flat one run flat.
 
 A hierarchical run leaves out the flat layout altogether when nothing in it reads the flat layout:
-DRC only (no ERC, LVS or PEX), a GDS or OASIS layout (not DEF), no custom or measure rule, no
-waiver, no LVS black box, no text in a top cell on a label layer, no MOS device whose source or
-drain could conduct through a drawn shape, and every rule of the deck on the per-cell route above
-(on a drawn, rectilinear layer). Shape numbers then come from the hierarchy: a layer's first number
+DRC only (no ERC, LVS or PEX), no `--heatmap` or `--dump-layers` (both read the flat layout), a
+GDS or OASIS layout (not DEF), no custom or measure rule, no waiver, no LVS black box, no text in a
+top cell on a label layer, no MOS device whose source or drain could conduct through a drawn shape,
+and every rule of the deck on the per-cell route above (on a drawn, rectilinear layer). Shape numbers then come from the hierarchy: a layer's first number
 is the count of shapes the top cells place on lower layers, and a placement's shapes follow its
 cell's own shapes in the order the flat run walks them. Such a run is bounded by 2³² − 1 shapes
 over all layers instead of the flat layout's 2²⁸, and its memory by the hierarchy, not the flat

@@ -35,6 +35,7 @@
 //! - `pub fn extractColumnsInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, driven: []const []const u32, meshing: MeshOptions, options: solve.Options, matrix: *CapMatrix, diag: *Diagnostic) Error!u32`
 //! - private `Operator.apply`: the operator interface `solve.zig` calls
 //! - `pub fn meshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allocator.Error!MeshOptions`
+//! - `pub fn junctionsFarad(gpa: Allocator, problem: Problem, order: []const u32, out: []f64, refused: *LayerId) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -264,6 +265,50 @@ pub fn meshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allo
     return .{ .max_edge = edge, .proximity_refine = edge, .max_panels = max_panels };
 }
 
+/// Each conductor's junction capacitance in farads into `out`: the closed
+/// form `Ca·A + Cf·P` of its regions on layers the stack puts on the
+/// substrate, which the mesh leaves out. A global layer carries no
+/// parasitics, so none of its shapes is a junction. The random-walk solve
+/// (frw/root.zig) adds the same closed form. Errors: `InvalidGeometry` and
+/// `MissingThickness` (a junction layer no row describes), `refused` naming
+/// the layer.
+pub fn junctionsFarad(gpa: Allocator, problem: Problem, order: []const u32, out: []f64, refused: *LayerId) Error!void {
+    const layers = problem.store.layerCount();
+    const keep = try gpa.alloc(bool, layers);
+    defer gpa.free(keep);
+    for (keep, 0..) |*k, l| {
+        const layer: LayerId = @fromBackingInt(@intCast(l));
+        k.* = mesh.onSubstrate(problem.stack, layer) and !@import("../stack.zig").isGlobal(problem.global, layer);
+    }
+    var regions: Regions = .empty;
+    defer regions.deinit(gpa);
+    const per_um: f64 = @floatFromInt(problem.grid.dbu_per_um);
+    for (order, out) |net, *farads| {
+        const first = regions.len();
+        if (try regions.pushNet(gpa, problem.store, problem.nets.polysOf(net), net, keep)) |bad| {
+            refused.* = bad;
+            return error.InvalidGeometry;
+        }
+        var femtofarads: f64 = 0.0;
+        for (first..regions.len()) |region| {
+            // A junction layer no row describes has unknown parasitics, not
+            // none: an unstated row reads height 0, so lands here (F30).
+            if (!@import("../stack.zig").described(problem.stack, regions.layer.items[region])) {
+                refused.* = regions.layer.items[region];
+                return error.MissingThickness;
+            }
+            const row = @backingInt(regions.layer.items[region]);
+            const area_af_um2 = if (row < problem.stack.area_cap_af_um2.len) problem.stack.area_cap_af_um2[row] else 0.0;
+            const fringe_af_um = if (row < problem.stack.fringe_cap_af_um.len) problem.stack.fringe_cap_af_um[row] else 0.0;
+            const area_um2 = @as(f64, @floatFromInt(regions.area.items[region])) / (per_um * per_um);
+            const perimeter_um = @as(f64, @floatFromInt(regions.perimeter.items[region])) / per_um;
+            // Two separate products, so the area and fringe terms superpose exactly.
+            femtofarads += (area_af_um2 * area_um2 + fringe_af_um * perimeter_um) / 1_000.0;
+        }
+        farads.* = femtofarads * 1e-15;
+    }
+}
+
 // ---- private ----
 
 fn columnsMeshedInto(gpa: Allocator, device: Device, problem: Problem, order: []const u32, columns: []const []const u32, meshing: MeshOptions, options: solve.Options, matrix: *CapMatrix, diag: *Diagnostic) Error!Accuracy {
@@ -377,47 +422,6 @@ fn columnsInto(gpa: Allocator, op: *Operator, m: *const mesh.Mesh, options: solv
         }
     }
     return iterations;
-}
-
-/// Each conductor's junction capacitance in farads into `out`: the closed
-/// form `Ca·A + Cf·P` of its regions on layers the stack puts on the
-/// substrate, which the mesh leaves out. A global layer carries no
-/// parasitics, so none of its shapes is a junction.
-fn junctionsFarad(gpa: Allocator, problem: Problem, order: []const u32, out: []f64, refused: *LayerId) Error!void {
-    const layers = problem.store.layerCount();
-    const keep = try gpa.alloc(bool, layers);
-    defer gpa.free(keep);
-    for (keep, 0..) |*k, l| {
-        const layer: LayerId = @fromBackingInt(@intCast(l));
-        k.* = mesh.onSubstrate(problem.stack, layer) and !@import("../stack.zig").isGlobal(problem.global, layer);
-    }
-    var regions: Regions = .empty;
-    defer regions.deinit(gpa);
-    const per_um: f64 = @floatFromInt(problem.grid.dbu_per_um);
-    for (order, out) |net, *farads| {
-        const first = regions.len();
-        if (try regions.pushNet(gpa, problem.store, problem.nets.polysOf(net), net, keep)) |bad| {
-            refused.* = bad;
-            return error.InvalidGeometry;
-        }
-        var femtofarads: f64 = 0.0;
-        for (first..regions.len()) |region| {
-            // A junction layer no row describes has unknown parasitics, not
-            // none: an unstated row reads height 0, so lands here (F30).
-            if (!@import("../stack.zig").described(problem.stack, regions.layer.items[region])) {
-                refused.* = regions.layer.items[region];
-                return error.MissingThickness;
-            }
-            const row = @backingInt(regions.layer.items[region]);
-            const area_af_um2 = if (row < problem.stack.area_cap_af_um2.len) problem.stack.area_cap_af_um2[row] else 0.0;
-            const fringe_af_um = if (row < problem.stack.fringe_cap_af_um.len) problem.stack.fringe_cap_af_um[row] else 0.0;
-            const area_um2 = @as(f64, @floatFromInt(regions.area.items[region])) / (per_um * per_um);
-            const perimeter_um = @as(f64, @floatFromInt(regions.perimeter.items[region])) / per_um;
-            // Two separate products, so the area and fringe terms superpose exactly.
-            femtofarads += (area_af_um2 * area_um2 + fringe_af_um * perimeter_um) / 1_000.0;
-        }
-        farads.* = femtofarads * 1e-15;
-    }
 }
 
 /// The smallest length the stack states, in database units: every layer's
