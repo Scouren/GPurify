@@ -74,10 +74,10 @@ const Counting = struct {
 
 // ---- private ----
 
-/// The bytes `store`'s columns hold, spare capacity included.
+/// The bytes `store`'s rows need: its columns' lengths, not capacities.
 fn storeBytes(store: *const geom.GeometryStore) usize {
     var sum: usize = 0;
-    inline for (@typeInfo(geom.GeometryStore).@"struct".field_names) |name| sum += @field(store, name).capacity * @sizeOf(@TypeOf(@field(store, name).items[0]));
+    inline for (@typeInfo(geom.GeometryStore).@"struct".field_names) |name| sum += @field(store, name).items.len * @sizeOf(@TypeOf(@field(store, name).items[0]));
     return sum;
 }
 
@@ -121,14 +121,17 @@ test "a second rule's run does not raise the DRC stage's peak memory" {
     try testing.expect(mixed <= two_kinds + two_kinds / 10);
 }
 
-test "loading keeps the flat store in its arena, not the rows it was sorted from" {
+test "loading keeps the flat store in its arena and nothing it was built from" {
     // Oracle: a count of the bytes requested from the load arena, which an
-    // arena keeps, against the bytes the loaded store's columns hold. The
-    // store is sorted by layer from unsorted rows of about its size: rows
-    // grown in the arena leave about one and a half stores behind, which
-    // this bound refuses; the library, the deck, the strings and the sort's
-    // permutation of this layout are under a tenth of the store, so the
-    // store plus a quarter covers them.
+    // arena keeps, against the bytes the loaded store's rows need (lengths,
+    // not capacities). Left in the arena, the unsorted rows cost about one
+    // store, a column's spare capacity up to half of one, the sort's
+    // permutation 4 bytes a row (about a twenty-fifth), and a derived layer
+    // appended past a full column a second copy of it; the deck derives one
+    // layer, as large as the drawn ones, so that path is on the count. The
+    // library, the deck, the strings and the labels of this layout are
+    // about 21 kB, under a hundredth of the store; the bound allows a
+    // fiftieth, under the permutation alone.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     var counted: Counting = .{ .child = arena_state.allocator() };
@@ -140,12 +143,12 @@ test "loading keeps the flat store in its arena, not the rows it was sorted from
     try synth.writeGds(gen_state.allocator(), &s, &bytes);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    try tmp.dir.writeFile(io, .{ .sub_path = "synth.deck", .data = head });
+    try tmp.dir.writeFile(io, .{ .sub_path = "synth.deck", .data = head ++ "layer m1v1 = m1 or v1\n" });
     var diag: gpurify.LoadDiagnostic = .{};
     const loaded = try gpurify.loadBytes(testing.allocator, arena, io, tmp.dir, .{ .layout = "synth.gds", .deck = "synth.deck" }, bytes.items, &.{}, &diag);
     const store = storeBytes(&loaded.store);
     try testing.expect(loaded.store.polyCount() >= 10_000);
-    try testing.expect(counted.asked <= store + store / 4);
+    try testing.expect(counted.asked <= store + store / 50);
 }
 
 test "the DRC stage's peak is its largest rule's: no rule's working memory outlives it" {
