@@ -8,6 +8,7 @@
 //! - `parseDeck`, `parseSource`, `parseDeckFiles`, `parseSourceFiles` (parse/root.zig); `include`, `DeckFile`, `Files` (include.zig); `lower` (lower/root.zig); `print`, `PrintError` (print/)
 //! - `fromTables`, `fromControls` (decompile.zig); `kinds` (kinds.zig)
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
+//! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
 //! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `max_cell_selections`
@@ -35,6 +36,9 @@ pub const kinds = @import("kinds.zig");
 pub const expr = @import("expr.zig");
 /// The measure language's sources, columns and per-deck program table.
 pub const measure = @import("measure.zig");
+/// The `hierarchy` controls' table and the run-time refusal of what this
+/// build cannot honour.
+pub const hierarchy = @import("hierarchy.zig");
 pub const Measures = measure.Measures;
 pub const MeasureRule = measure.MeasureRule;
 pub const DeckFile = include.DeckFile;
@@ -113,6 +117,7 @@ test {
     _ = @import("expr.zig");
     _ = @import("measure.zig");
     _ = @import("include.zig");
+    _ = @import("hierarchy.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
     _ = @import("print/root.zig").print_layers;

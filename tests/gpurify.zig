@@ -9,6 +9,7 @@ test {
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/include.zig");
+    _ = @import("gpurify/hierarchy.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");

@@ -24,6 +24,7 @@ const Ctx = @import("root.zig").Ctx;
 const lower_lvs = @import("lvs.zig");
 const expr = @import("../expr.zig");
 const measure = @import("../measure.zig");
+const hierarchy = @import("../hierarchy.zig");
 
 /// Lowers what follows the devices and assembles the deck, in Rust's order.
 pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.RuleTable, connectivity: tables.Connectivity, devices: tables.DeviceRecognition) Error!Deck {
@@ -57,6 +58,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     }
     const matching = try buildMatching(c, doc);
     try checkMeasures(c, doc);
+    try checkHierarchy(c, doc);
     return .{
         .layers = layers,
         .rules = rules,
@@ -76,10 +78,28 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .edits = doc.edits,
         .reports = doc.reports,
         .measures = doc.measures,
+        .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
     };
 }
 
 // ---- private ----
+
+/// A source the parser did not read (a builder's, a decompiled one) holds
+/// what the parser refuses with a code: a control for no rule, or twice.
+fn checkHierarchy(c: Ctx, doc: *const DeckSource) Error!void {
+    const src = &doc.hierarchy;
+    if (src.rule.items.len != src.rule_mode.items.len or src.cell.items.len != src.cell_treatment.items.len) return c.malformed("hierarchy: a control without its mode", .{});
+    for (src.rule.items, 0..) |id, at| {
+        const known = for (doc.rules.items) |r| {
+            if (std.mem.eql(u8, r.id, id)) break true;
+        } else false;
+        if (!known) return c.malformed("hierarchy rule {s}: no rule of the deck has that id", .{id});
+        for (src.rule.items[0..at]) |e| if (std.mem.eql(u8, e, id)) return c.malformed("hierarchy rule {s}: stated twice", .{id});
+    }
+    for (src.cell.items, 0..) |pattern, at| {
+        for (src.cell.items[0..at]) |e| if (std.mem.eql(u8, e, pattern)) return c.malformed("hierarchy cell \"{s}\": stated twice", .{pattern});
+    }
+}
 
 /// A waiver for a rule the deck does not have would waive nothing, silently.
 fn buildWaivers(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error![]const tables.Waiver {

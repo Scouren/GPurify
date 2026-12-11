@@ -384,3 +384,49 @@ test "laws: sums and products commute, min is at most each side" {
         for (vals[row.require - row.first]) |holds| try testing.expectEqual(@as(f64, 1), holds);
     }
 }
+
+test "measure rules and hierarchy controls decompile to a deck that reads back the same" {
+    // Oracle: law (round trip) through the decompiler: a compiled deck
+    // printed from its tables compiles to the same typed rules and prints
+    // to the same text (common.assertRoundTrip), and the measure programs
+    // and hierarchy table it carries are the original's, node by node.
+    const deck_common = @import("common.zig");
+    const text =
+        \\grid 5nm
+        \\layer met1 = gds(68, 20)
+        \\layer met2 = gds(69, 20)
+        \\rule m.area measure(figures(met1), require: area >= 0.04um2, message: "too small")
+        \\rule m.prl warning measure(pairs(met1, manhattan; within: 200nm), where: run >= 500nm, require: space >= 200nm)
+        \\rule m1.w width(met1) >= 140nm
+        \\hierarchy hierarchical
+        \\hierarchy rule m.prl flat
+        \\hierarchy cell "sram_*" black_box
+        \\
+    ;
+    var c = try deck_common.compileText(text, 1000);
+    defer c.deinit();
+    try deck_common.assertRoundTrip("measure and hierarchy", &c);
+    const arena = c.arena.allocator();
+    var why: []const u8 = "";
+    const printed = try check.deck.source.print(arena, &c.cd, &c.strings, &why);
+    var diag: check.deck.compile.Diag = .{};
+    var again = try check.deck.compile.compile(gpa, arena, printed, c.cd.grid, &c.strings, &diag);
+    defer again.deinit(gpa);
+    try testing.expectEqualSlices(ingest.deck.expr.Tag, c.cd.deck.measures.exprs.tag.items, again.deck.measures.exprs.tag.items);
+    try testing.expectEqualSlices(f64, c.cd.deck.measures.exprs.numbers.items, again.deck.measures.exprs.numbers.items);
+    try testing.expectEqual(c.cd.deck.measures.rules.items.len, again.deck.measures.rules.items.len);
+    for (c.cd.deck.measures.rules.items, again.deck.measures.rules.items) |x, y| {
+        try testing.expectEqualStrings(x.rule, y.rule);
+        try testing.expectEqualStrings(x.message, y.message);
+        try testing.expectEqual(x.require, y.require);
+        try testing.expectEqual(x.where, y.where);
+    }
+    const h1 = c.cd.deck.hierarchy;
+    const h2 = again.deck.hierarchy;
+    try testing.expectEqual(h1.mode, h2.mode);
+    try testing.expectEqualSlices(geom.StrId, h1.rule, h2.rule);
+    try testing.expectEqualSlices(ingest.deck.hierarchy.Mode, h1.rule_mode, h2.rule_mode);
+    try testing.expectEqual(1, h2.cell.len);
+    try testing.expectEqualStrings(h1.cell[0], h2.cell[0]);
+    try testing.expectEqualSlices(ingest.deck.hierarchy.Treatment, h1.cell_treatment, h2.cell_treatment);
+}

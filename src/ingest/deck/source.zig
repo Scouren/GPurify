@@ -24,6 +24,7 @@ const DerivedOp = @import("layers.zig").DerivedOp;
 const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
 const Measures = @import("measure.zig").Measures;
+const HierarchySource = @import("hierarchy.zig").HierarchySource;
 
 /// A whole deck by name, in statement order.
 pub const DeckSource = struct {
@@ -63,6 +64,8 @@ pub const DeckSource = struct {
     reports: tables.Reports = .{},
     /// The `measure` rules' programs (D50, D55); each rule's row is in `rules`.
     measures: Measures = .{},
+    /// The `hierarchy` statements, as written.
+    hierarchy: HierarchySource = .{},
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
