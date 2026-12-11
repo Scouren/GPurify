@@ -22,6 +22,7 @@ const testgen = @import("testgen");
 const gds = testgen.gds;
 const synth = testgen.synth;
 const common = @import("hier_common.zig");
+const hier_inputs = @import("hier_inputs.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -82,7 +83,56 @@ const base_cells = [_]gds.Structure{
     } },
 };
 
+/// `base_cells` and a text on `a` in the top: a root label.
+const labelled_cells = blk: {
+    var cells = base_cells;
+    cells[1].texts = &.{.{ 1, 0, 50, 50, "n1" }};
+    break :blk cells;
+};
+
+/// `base_cells` and, placed once beside them, a cell whose only shape on
+/// `a` has a 45-degree edge: layer `a` is slanted, and the narrow
+/// rectangle in the top and every other cell's shape on it are not.
+const slanted_cells = blk: {
+    var top = base_cells[1];
+    top.refs = top.refs ++ &[_]gds.Placement{.{ .cell = "SLANT", .at = .{ 6000, 0 } }};
+    break :blk [_]gds.Structure{ base_cells[0], .{ .name = "SLANT", .polys = &.{.{ 1, 0, &.{ .{ 0, 0 }, .{ 100, 0 }, .{ 100, 60 }, .{ 60, 100 }, .{ 0, 100 } } }} }, top };
+};
+
+/// A cell whose box leaves the coordinate domain in its parent's frame
+/// (2^40 dbu): a 1 nm square at 1,099,512 nm magnified a million times,
+/// which the top shifts back inside by 2 mm. The hierarchical reader
+/// checks each cell's box in its own frame and refuses it; the flattener
+/// checks the placed coordinates and accepts them.
+const far_cells = [_]gds.Structure{
+    .{ .name = "DOT", .rects = &.{.{ 1, 0, .{ 1_099_512, 0, 1_099_513, 1 } }} },
+    .{ .name = "BIG", .refs = &.{.{ .cell = "DOT", .mag = 1_000_000 }} },
+    .{ .name = "TOP", .refs = &.{.{ .cell = "BIG", .at = .{ -2_000_000_000, 0 } }} },
+};
+
+/// What one run reads besides `t.deck`: the checks, whether the caller
+/// reads the flat layout after it, the layout and its LEFs, and the decks
+/// the binary carries (one named `t.deck` replaces the file).
+const Setup = struct {
+    checks: gpurify.Checks = .{ .drc = true },
+    reads_layout: bool = false,
+    layout: []const u8 = "t.gds",
+    lef: []const []const u8 = &.{},
+    decks: []const gpurify.NamedDeck = &gpurify.pdks.decks,
+};
+
 // ---- private ----
+
+/// The local deck with one custom rule over `a`, which flags nothing: a
+/// deck the binary carries, as `DeckBuilder.custom` builds it.
+fn customDeck(g: Allocator, arena: Allocator, grid: geom.Grid, strings: *geom.StrTable, diag: *check.deck.compile.Diag) check.deck.compile.Error!check.deck.CompiledDeck {
+    const base = try check.deck.compile.compile(g, arena, common.local_deck, grid, strings, diag);
+    var b = try check.deck.DeckBuilder.fromDeck(arena, &base, strings);
+    try b.custom("a.custom", &.{"a"}, .@"error", flagsNothing);
+    return b.finish(g, diag);
+}
+
+fn flagsNothing(_: *const check.deck.custom.CustomCtx, _: *check.deck.custom.Findings) Allocator.Error!void {}
 
 /// `cells` and `deck` written under `dir` as `t.gds` and `t.deck`.
 fn writeCase(a: Allocator, dir: std.Io.Dir, cells: []const gds.Structure, deck: []const u8) !void {
@@ -92,13 +142,13 @@ fn writeCase(a: Allocator, dir: std.Io.Dir, cells: []const gds.Structure, deck: 
     try dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
 }
 
-/// A run of `t.gds` and `t.deck` under `dir`, as the CLI runs it.
-fn runCase(a: Allocator, dir: std.Io.Dir, checks: gpurify.Checks, mode: ?hier_drc.Mode, reads_layout: bool) !Ran {
+/// A run of `setup` and `t.deck` under `dir`, as the CLI runs it.
+fn runCase(a: Allocator, dir: std.Io.Dir, setup: Setup, mode: ?hier_drc.Mode) !Ran {
     var run_arena: std.heap.ArenaAllocator = .init(gpa);
     defer run_arena.deinit();
     var diag: gpurify.RunDiagnostic = .{};
-    const inputs: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck" };
-    const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = checks, .drc_mode = mode, .reads_layout = reads_layout }, &gpurify.pdks.decks, &diag);
+    const inputs: gpurify.Inputs = .{ .layout = setup.layout, .lef = setup.lef, .deck = "t.deck" };
+    const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = setup.checks, .drc_mode = mode, .reads_layout = setup.reads_layout }, setup.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
@@ -108,13 +158,14 @@ fn runCase(a: Allocator, dir: std.Io.Dir, checks: gpurify.Checks, mode: ?hier_dr
     return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null, .need = r.loaded.flat_need, .need_text = why.written(), .extent = gpurify.designExtent(&r.loaded), .read = r.loaded.read_hierarchy != null };
 }
 
-/// The run flat and hierarchical on the case under `dir`: equal JSON
-/// bytes, the flat one built for `.flat_mode`; the hierarchical run.
-fn expectBothWays(a: Allocator, dir: std.Io.Dir, checks: gpurify.Checks, reads_layout: bool) !Ran {
-    const flat = try runCase(a, dir, checks, .flat, reads_layout);
+/// The run flat and in `mode` (null: the deck's) on the case under
+/// `dir`: equal JSON bytes, the flat one built for `.flat_mode`; the
+/// second run.
+fn expectBothWays(a: Allocator, dir: std.Io.Dir, setup: Setup, mode: ?hier_drc.Mode) !Ran {
+    const flat = try runCase(a, dir, setup, .flat);
     try testing.expect(!flat.flatless);
     try testing.expectEqual(Why.flat_mode, flat.need.?.why);
-    const hier = try runCase(a, dir, checks, .hierarchical, reads_layout);
+    const hier = try runCase(a, dir, setup, mode);
     try testing.expectEqualStrings(flat.json, hier.json);
     if (!hier.flatless) try testing.expectEqual(flat.extent, hier.extent);
     return hier;
@@ -149,11 +200,14 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
     };
 }
 
-/// Whether `why` is decided before the layout is read (`need.deckNeed`).
-fn deckLevel(why: Why) bool {
+/// Whether a run built the flat store for `why` after reading the
+/// hierarchy, so it keeps it for DRC: not for a reason the deck decides
+/// before the layout is read (`need.deckNeed`), nor when the hierarchical
+/// reader refused the layout.
+fn keepsRead(why: Why) bool {
     return switch (why) {
-        .flat_mode, .other_checks, .layout_output, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box => true,
-        .conducting_channel, .root_label, .hierarchy_refused, .flat_kind, .derived_layer, .slanted_layer, .no_layer => false,
+        .flat_mode, .other_checks, .layout_output, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .hierarchy_refused => false,
+        .conducting_channel, .root_label, .flat_kind, .derived_layer, .slanted_layer => true,
     };
 }
 
@@ -222,7 +276,7 @@ test "a DRC-only hierarchical run of local rules builds no flat store and report
         const spread: i32 = if (seed % 2 == 0) 4 else 20;
         const cells = try testgen.hier.generate(a, .{ .seed = 7000 + seed, .cells = 7, .layers = &common.test_layers, .spread = spread });
         try writeCase(a, tmp.dir, cells, common.local_deck);
-        const hier = expectBothWays(a, tmp.dir, .{ .drc = true }, false) catch |err| {
+        const hier = expectBothWays(a, tmp.dir, .{}, .hierarchical) catch |err| {
             std.debug.print("seed {d}\n", .{7000 + seed});
             return err;
         };
@@ -239,7 +293,7 @@ test "a DRC-only hierarchical run of local rules builds no flat store and report
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.localDeckText(&deck.writer);
         try writeCase(a, tmp.dir, s.cells, deck.written());
-        const hier = try expectBothWays(a, tmp.dir, .{ .drc = true }, false);
+        const hier = try expectBothWays(a, tmp.dir, .{}, .hierarchical);
         try testing.expect(hier.flatless);
     }
 }
@@ -251,42 +305,67 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
     // back with its reason, the rule named for a rule's reason; every case
     // reports the flat run's JSON bytes. A reason found after load read the
     // hierarchy keeps it for DRC (read once per run), one found before
-    // does not.
+    // does not. Every `Why` has a case (checked at compile time).
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const Case = struct { extra: []const u8, checks: gpurify.Checks = .{ .drc = true }, reads_layout: bool = false, labelled: bool = false, why: ?Why, text: []const u8 = "" };
+    const Case = struct {
+        extra: []const u8 = "",
+        /// The whole deck in place of the local deck and `extra`.
+        deck: ?[]const u8 = null,
+        cells: []const gds.Structure = &base_cells,
+        /// The DEF, its LEF and its deck in place of `t.gds`.
+        def: bool = false,
+        setup: Setup = .{},
+        /// The second run's mode; the first is flat.
+        mode: ?hier_drc.Mode = .hierarchical,
+        why: ?Why,
+        text: []const u8 = "",
+    };
+    const def_setup: Setup = .{ .layout = "top.def", .lef = &.{"tech.lef"} };
     const cases = [_]Case{
-        .{ .extra = "", .why = null },
-        .{ .extra = "", .checks = .{ .drc = true, .erc = true }, .why = .other_checks },
+        .{ .why = null },
+        // The deck's own `hierarchy flat`, no mode on the command line.
+        .{ .extra = "hierarchy flat\n", .mode = null, .why = .flat_mode },
+        .{ .setup = .{ .checks = .{ .drc = true, .erc = true } }, .why = .other_checks },
         // A heat map or a layer dump (`--heatmap`, `--dump-layers`): the
         // die and the layers come from the flat layout, the flat run's.
-        .{ .extra = "", .reads_layout = true, .why = .layout_output },
-        .{ .extra = "rule a.eol eol_space(a; eol_width: 45nm) >= 40nm\n", .why = .flat_kind, .text = "rule a.eol: its kind runs on the flat layout" },
-        .{ .extra = "layer ab = a and b\nrule ab.space space(ab) >= 30nm\n", .why = .derived_layer, .text = "rule ab.space: it reads a derived layer" },
+        .{ .setup = .{ .reads_layout = true }, .why = .layout_output },
+        .{ .deck = hier_inputs.def_deck, .def = true, .setup = def_setup, .why = .def_layout },
+        // A custom rule comes from a deck the binary carries.
+        .{ .setup = .{ .decks = &.{.{ .name = "t.deck", .build = customDeck }} }, .why = .custom_rule },
         .{ .extra = "rule m.area measure(figures(a), require: area >= 0.04um2, message: \"small\")\n", .why = .measure_rule },
         .{ .extra = "waive a.width a\n", .why = .waiver },
         .{ .extra = "lvs blackbox \"CELL\"\n", .why = .black_box },
         .{ .extra = "connect conductors [a, b]\ndevice mos v model \"n\" terminals [b, a, a]\n", .why = .conducting_channel },
-        .{ .extra = "connect conductors [a]\nconnect label a names a\n", .labelled = true, .why = .root_label },
+        .{ .extra = "connect conductors [a]\nconnect label a names a\n", .cells = &labelled_cells, .why = .root_label },
         // The same label layers, no label in the top: nothing binds.
         .{ .extra = "connect conductors [a]\nconnect label a names a\n", .why = null },
+        .{ .cells = &far_cells, .why = .hierarchy_refused },
+        .{ .extra = "rule a.eol eol_space(a; eol_width: 45nm) >= 40nm\n", .why = .flat_kind, .text = "rule a.eol: its kind runs on the flat layout" },
+        .{ .extra = "layer ab = a and b\nrule ab.space space(ab) >= 30nm\n", .why = .derived_layer, .text = "rule ab.space: it reads a derived layer" },
+        .{ .cells = &slanted_cells, .why = .slanted_layer, .text = "rule a.width: it reads a layer with a slanted edge" },
+    };
+    comptime for (std.enums.values(Why)) |w| {
+        for (cases) |case| (if (case.why == w) break) else @compileError("no case for reason " ++ @tagName(w));
     };
     for (cases) |case| {
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        var cells = base_cells;
-        if (case.labelled) cells[1].texts = &.{.{ 1, 0, 50, 50, "n1" }};
-        try writeCase(a, tmp.dir, &cells, try std.mem.concat(a, u8, &.{ common.local_deck, case.extra }));
-        const hier = expectBothWays(a, tmp.dir, case.checks, case.reads_layout) catch |err| {
-            std.debug.print("case {s}\n", .{case.extra});
+        try writeCase(a, tmp.dir, case.cells, case.deck orelse try std.mem.concat(a, u8, &.{ common.local_deck, case.extra }));
+        if (case.def) {
+            try tmp.dir.writeFile(io, .{ .sub_path = "top.def", .data = hier_inputs.def_text });
+            try tmp.dir.writeFile(io, .{ .sub_path = "tech.lef", .data = hier_inputs.def_lef });
+        }
+        const hier = expectBothWays(a, tmp.dir, case.setup, case.mode) catch |err| {
+            std.debug.print("case {any} {s}\n", .{ case.why, case.extra });
             return err;
         };
         try testing.expectEqual(case.why == null, hier.flatless);
         if (case.why) |why| try testing.expectEqual(why, hier.need.?.why) else try testing.expect(hier.need == null);
         if (case.text.len != 0) try testing.expectEqualStrings(case.text, hier.need_text);
         // A reason found after the hierarchy was read hands it to DRC.
-        try testing.expectEqual(case.why != null and !deckLevel(case.why.?), hier.read);
+        try testing.expectEqual(case.why != null and keepsRead(case.why.?), hier.read);
     }
 }
 
@@ -311,7 +390,7 @@ test "the deck's whole-run hierarchy control selects the hierarchical run, and t
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
         try writeCase(a, tmp.dir, &base_cells, try std.mem.concat(a, u8, &.{ common.local_deck, case.deck }));
-        const r = try runCase(a, tmp.dir, .{ .drc = true }, case.option, false);
+        const r = try runCase(a, tmp.dir, .{}, case.option);
         try testing.expectEqual(case.flatless, r.flatless);
         if (!case.flatless) try testing.expectEqual(Why.flat_mode, r.need.?.why);
         if (first) |f| try testing.expectEqualStrings(f, r.json) else first = r.json;
@@ -346,7 +425,7 @@ test "past the flat cap a hierarchical run reports the synthetic layout's inject
     var deck: std.Io.Writer.Allocating = .init(a);
     try synth.scripts.localDeckText(&deck.writer);
     try writeCase(a, tmp.dir, s.cells, deck.written());
-    try testing.expectError(error.TooManyPolygons, runCase(a, tmp.dir, .{ .drc = true }, .flat, false));
+    try testing.expectError(error.TooManyPolygons, runCase(a, tmp.dir, .{}, .flat));
 }
 
 test "a hierarchical run's memory does not grow with an isolated array's element count" {
@@ -395,4 +474,31 @@ test "the hierarchy's first flat id per layer is the flat store's" {
         }
         try testing.expectEqual(loaded.store.polyCount(), hs.idCount());
     }
+}
+
+test "a hierarchy agrees with the flat store it was read beside, and not with another layout's" {
+    // Oracle: hand-built. `agrees` is asserted, never branched on (the
+    // reader and the flattener share one count), so its comparison is
+    // pinned here: the base cells' hierarchy counts to their own flat
+    // store, and one more rectangle on `a` in the top, read the same way,
+    // does not count to it.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const more = comptime blk: {
+        var cells = base_cells;
+        cells[1].rects = cells[1].rects ++ &[_]@TypeOf(cells[1].rects[0]){.{ 1, 0, .{ 5000, 0, 5100, 100 } }};
+        break :blk cells;
+    };
+    const loaded = try common.loadCells(a, &base_cells, common.local_deck);
+    const other = try common.loadCells(a, &more, common.local_deck);
+    var own: geom.hier.HierStore = .empty;
+    defer own.deinit(gpa);
+    var grown: geom.hier.HierStore = .empty;
+    defer grown.deinit(gpa);
+    try testing.expect(try hier_drc.prepare(gpa, &loaded, &own));
+    try testing.expect(try hier_drc.prepare(gpa, &other, &grown));
+    try testing.expect(hier_drc.agrees(&loaded, &own) and hier_drc.agrees(&other, &grown));
+    try testing.expect(!hier_drc.agrees(&loaded, &grown));
+    try testing.expect(!hier_drc.agrees(&other, &own));
 }

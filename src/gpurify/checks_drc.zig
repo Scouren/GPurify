@@ -14,6 +14,7 @@
 //! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Device = geom.Device;
@@ -50,9 +51,9 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
     // left out the flat store or read it to decide so, else read here.
     var store: geom.hier.HierStore = .empty;
     defer store.deinit(scratch);
-    const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .flat) null else if (loaded.read_hierarchy) |*h|
-        (if (hier_drc.agrees(loaded, h)) h else null)
-    else if (try hier_drc.prepare(scratch, loaded, &store)) &store else null;
+    const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .flat) null else if (loaded.read_hierarchy) |*h| h else if (try hier_drc.prepare(scratch, loaded, &store)) &store else null;
+    // Read from the library the flat store was flattened from.
+    if (hierarchy) |h| if (loaded.hierarchy == null) assert(hier_drc.agrees(loaded, h));
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
         try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);

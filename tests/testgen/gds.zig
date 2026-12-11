@@ -45,12 +45,15 @@ pub const Error = error{
 /// stream pair, at a point in database units, stating `text` (ASCII).
 pub const Label = struct { layer: LayerId, x: i64, y: i64, text: []const u8 };
 
-/// One structure for `writeLibrary`: its rectangles, its placements, then
-/// its texts. Every string ASCII.
+/// One structure for `writeLibrary`: its rectangles and polygons, its
+/// placements, then its texts. Every string ASCII.
 pub const Structure = struct {
     name: []const u8,
     /// `(layer, datatype, [xlo, ylo, xhi, yhi])`, each a counter-clockwise `BOUNDARY`.
     rects: []const struct { u16, u16, [4]i32 } = &.{},
+    /// `(layer, datatype, vertices)`, each a `BOUNDARY` after the
+    /// rectangles, its vertices as given (at least three, not closed).
+    polys: []const struct { u16, u16, []const [2]i32 } = &.{},
     /// Each an `SREF`, or an `AREF` when it is an array.
     refs: []const Placement = &.{},
     /// `(layer, texttype, x, y, text)`, each a `TEXT` after the placements.
@@ -177,6 +180,7 @@ pub fn writeLibrary(gpa: Allocator, cells: []const Structure, out: *std.ArrayLis
             try putRecord(gpa, out, xy, &(be(i32, b[0]) ++ be(i32, b[1]) ++ be(i32, b[2]) ++ be(i32, b[1]) ++ be(i32, b[2]) ++ be(i32, b[3]) ++ be(i32, b[0]) ++ be(i32, b[3]) ++ be(i32, b[0]) ++ be(i32, b[1])));
             try putRecord(gpa, out, endel, &.{});
         }
+        for (cell.polys) |p| try putPolygon(gpa, out, .{ p[0], p[1] }, p[2]);
         for (cell.refs) |p| try putPlacement(gpa, out, p);
         for (cell.texts) |t| try putText(gpa, out, .{ t[0], t[1] }, .{ t[2], t[3] }, t[4]);
         try putRecord(gpa, out, endstr, &.{});
@@ -273,6 +277,22 @@ fn putBoundary(gpa: Allocator, out: *std.ArrayList(u8), pair: [2]u16, xs: []cons
     for (0..xs.len + 1) |k| {
         const i = if (k == xs.len) 0 else k;
         try out.appendSlice(gpa, &(be(i32, try coord(xs[i])) ++ be(i32, try coord(ys[i]))));
+    }
+    try putRecord(gpa, out, endel, &.{});
+}
+
+/// One `BOUNDARY` from `i32` vertices, closed as `putBoundary` closes it.
+fn putPolygon(gpa: Allocator, out: *std.ArrayList(u8), pair: [2]u16, vs: []const [2]i32) Error!void {
+    if (vs.len < 3) return error.TooFewVertices;
+    const len = (vs.len + 1) * 8;
+    if (len + 4 > std.math.maxInt(u16)) return error.RecordTooLong;
+    try putRecord(gpa, out, boundary, &.{});
+    try putRecord(gpa, out, layer_tag, &be(u16, pair[0]));
+    try putRecord(gpa, out, datatype_tag, &be(u16, pair[1]));
+    try out.appendSlice(gpa, &(be(u16, @intCast(len + 4)) ++ be(u16, xy)));
+    for (0..vs.len + 1) |k| {
+        const v = vs[if (k == vs.len) 0 else k];
+        try out.appendSlice(gpa, &(be(i32, v[0]) ++ be(i32, v[1])));
     }
     try putRecord(gpa, out, endel, &.{});
 }
