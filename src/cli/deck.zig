@@ -1,6 +1,6 @@
 //! `gpurify deck <deck file | shipped deck name> [--format json]`: one deck
 //! compiled with no layout and written as the deck dump
-//! (gpurify/export/deck.zig) on stdout. In: the arguments after `deck`.
+//! (gpurify/export/deck/root.zig) on stdout. In: the arguments after `deck`.
 //! Out: the dump and exit 0, or on stderr the refusal `drc` gives for the
 //! same deck and exit 1, stdout empty.
 //!

@@ -317,6 +317,8 @@ fn assertCsr(start: []const u32, rows: u32, len: usize) void {
     for (start[0 .. start.len - 1], start[1..]) |a, b| assert(a <= b);
 }
 
+// ---- tests ----
+
 test "the transpose lists each net's terminals ascending by device" {
     // Oracle: construct-from-answer. Two devices share net 1; a terminal on
     // no net is filed nowhere.

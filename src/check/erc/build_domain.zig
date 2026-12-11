@@ -19,7 +19,7 @@ const Error = @import("../drc/params.zig").Error;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
-const domain = @import("domain_tables.zig");
+const domain = @import("domain/root.zig").tables;
 const ModelLimitTable = domain.ModelLimitTable;
 
 pub fn modelLimit(c: Ctx, t: *ModelLimitTable) Error!void {
@@ -141,6 +141,8 @@ fn rowOf(stack: *const ProcessStack, layer: LayerId) ?[2]f64 {
     const thickness = stack.thickness_nm[i];
     return if (thickness > 0.0) .{ stack.height_nm[i], thickness } else null;
 }
+
+// ---- tests ----
 
 test "vertical gap is the dielectric between two layers" {
     // Oracle: closed form, by hand. Layers (height, thickness): 0 at

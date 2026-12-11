@@ -380,7 +380,7 @@ test "the electrical queries read what the deck states" {
     try testing.expectEqual(c.strings.get("ar.met1.1").?, a.rule);
     try testing.expectEqual(layer(&c, "gate"), a.gate);
     try testing.expectEqual(@as(u64, @bitCast(@as(f64, 400.0))), @as(u64, @bitCast(a.max_ratio)));
-    try testing.expectEqual(check.erc.antenna_tables.AntennaMeasure{ .sidewall = 350 }, a.measure);
+    try testing.expectEqual(check.erc.antenna.tables.AntennaMeasure{ .sidewall = 350 }, a.measure);
     try testing.expectEqual(@as(?LayerId, layer(&c, "antenna_diode")), a.diode);
     // rule EM.met1_mcon em_current_density(met1, mcon; max_density:
     //     2.8mA/um, max_current_per_cut: 0.36mA, narrow: none)

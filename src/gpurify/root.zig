@@ -16,21 +16,21 @@
 //!   `xor`: `Xor`, `run` (xor.zig)
 //! - `fill`: `fillInto`, `fillGds` (fill.zig); `enhance`: `enhanceGds` (enhance.zig);
 //!   `incremental`: `DrcState`, `check`, `recheck`, `reach` (incremental.zig)
-//! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels` (system.zig); `system_checks`: bumps,
-//!   bonds, alignment, `assemble`, pins, ESD rails (system_checks.zig)
+//! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels`; `system.checks`: bumps, bonds,
+//!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
 //!   - `json`: `writeReport`, `writeString`
-//!   - `deck`: `writeDeck`, `format`; `deck_answers`: `writeAnswers`, `spacingQueries`
+//!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
 //!   - `network`: the checks and node naming the three share
 //! - `liberty`: Liberty generation (liberty/*.zig): `generate`, `Request`, `Generated`, `spec`
-//!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure`, `measure_static`, `measure_constraint`,
+//!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
 //! - `Device`, `float` (geom); `foreign`: `Read`, `Error`, `Diagnostic`, `readSpefInto`, `readDspfInto`,
 //!   `ParasiticNetwork`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
@@ -49,8 +49,7 @@ pub const xor = @import("xor.zig");
 pub const fill = @import("fill.zig");
 pub const enhance = @import("enhance.zig");
 pub const incremental = @import("incremental.zig");
-pub const system = @import("system.zig");
-pub const system_checks = @import("system_checks.zig");
+pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 const run_ = @import("run.zig");
 pub const designExtent = @import("checks_erc.zig").designExtent;
@@ -103,8 +102,7 @@ pub const @"export" = struct {
     pub const dspf = @import("export/dspf.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
-    pub const deck = @import("export/deck.zig");
-    pub const deck_answers = @import("export/deck_answers.zig");
+    pub const deck = @import("export/deck/root.zig");
     pub const Header = header.Header;
     pub const Error = header.Error;
     pub const Diagnostic = header.Diagnostic;
@@ -117,12 +115,10 @@ pub const liberty = struct {
     pub const spec = @import("liberty/spec.zig");
     pub const numbers = @import("liberty/numbers.zig");
     pub const write = @import("liberty/write.zig");
-    pub const circuit = @import("liberty/circuit.zig");
+    pub const circuit = @import("liberty/circuit/root.zig");
     pub const spice = @import("liberty/spice.zig");
     pub const session = @import("liberty/session.zig");
-    pub const measure = @import("liberty/measure.zig");
-    pub const measure_static = @import("liberty/measure_static.zig");
-    pub const measure_constraint = @import("liberty/measure_constraint.zig");
+    pub const measure = @import("liberty/measure/root.zig");
     pub const assemble = @import("liberty/assemble.zig");
     pub const field = @import("liberty/field.zig");
     pub const prepare = @import("liberty/prepare.zig");
@@ -172,6 +168,8 @@ fn refAll(comptime T: type) void {
         } else _ = &@field(T, name);
     }
 }
+
+// ---- tests ----
 
 test {
     refAll(@This());

@@ -424,6 +424,8 @@ fn pinName(role: TerminalRole) []const u8 {
     };
 }
 
+// ---- tests ----
+
 test "a glob's ? matches any run, the rest whole" {
     // Oracle: hand-derived from US20100306720A1 [0201]: `?` is zero or more
     // characters, everything else literal and anchored at both ends.

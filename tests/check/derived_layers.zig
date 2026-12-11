@@ -15,7 +15,7 @@ const check = @import("check");
 const topology = check.topology;
 const testgen = @import("testgen");
 const paths = @import("paths");
-const fx = @import("../ingest/layout_fixture.zig");
+const fx = @import("../ingest/store_fixture.zig");
 const gpa = testing.allocator;
 
 /// A parsed deck, its strings and its arena.

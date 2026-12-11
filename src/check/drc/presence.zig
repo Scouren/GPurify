@@ -4,7 +4,7 @@
 //! offending shape, figure or edge. Ported from
 //! crates/check/src/drc/rules/presence.rs (`forbidden`, `must_contain`,
 //! `must_be_inside`, `hosts`, `inside_point`, `count_broken`); the
-//! containment kernel itself is `proximity_inside.zig`'s.
+//! containment kernel itself is `../proximity/inside.zig`'s.
 //!
 //! Contents:
 //! - `pub fn forbidden(c: *const Ctx, r: LayerOnly) Error!Verdict`
@@ -26,7 +26,7 @@ const ValidatedLayer = geom.ValidatedLayer;
 const report = @import("../report.zig");
 const Verdict = report.Verdict;
 const rects = @import("../rects.zig");
-const proximity_inside = @import("../proximity_inside.zig");
+const proximity_inside = @import("../proximity/root.zig").inside;
 const rows = @import("rows.zig");
 const scratch = @import("scratch.zig");
 const Ctx = scratch.Ctx;

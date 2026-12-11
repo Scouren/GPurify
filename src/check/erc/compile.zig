@@ -1,5 +1,5 @@
 //! A parsed deck's ERC rows → a `RuleSet`: each row typed by its kind's
-//! builder (`build_*.zig`), held to `validate.zig` as it is filed, and
+//! builder (`build_*.zig`), held to `validate/root.zig` as it is filed, and
 //! slotted in deck order; then the deck views the stage kinds read (the
 //! connectivity, the layer heights, the MOS gate layers). In: the `Deck`
 //! and the string table it was interned into. Out: a `RuleSet` the caller
@@ -25,7 +25,7 @@ const kinds = @import("kinds.zig");
 const Kind = kinds.Kind;
 const RuleSet = @import("rule_set.zig").RuleSet;
 const Row = @import("build_row.zig").Row;
-const validate = @import("validate.zig");
+const validate = @import("validate/root.zig");
 const stage = @import("build_stage.zig");
 const esd = @import("build_esd.zig");
 const layout = @import("build_layout.zig");

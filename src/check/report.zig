@@ -571,6 +571,8 @@ fn permute(gpa: Allocator, perm: []const u32, column: anytype) Allocator.Error!v
     gpa.free(next);
 }
 
+// ---- tests ----
+
 test "a ratio, a voltage and a current round-trip their bits" {
     // Oracle: law. A measurement built from a value reads back that value
     // bit for bit, negative zero and subnormals included.

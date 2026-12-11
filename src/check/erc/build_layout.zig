@@ -18,7 +18,7 @@ const Error = @import("../drc/params.zig").Error;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
-const latchup = @import("latchup_tables.zig");
+const latchup = @import("latchup/root.zig").tables;
 
 pub fn conditionalTie(c: Ctx) Error!void {
     const row = c.row;

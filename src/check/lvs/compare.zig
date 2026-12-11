@@ -29,10 +29,10 @@ const prepare = @import("prepare.zig");
 const retain = @import("retain.zig");
 const controls_mod = @import("controls.zig");
 const split = @import("split.zig");
-const reduce = @import("reduce.zig");
+const reduce = @import("reduce/root.zig");
 const ParamNames = reduce.ParamNames;
 const Merges = reduce.Merges;
-const refine = @import("refine.zig");
+const refine = @import("refine/root.zig");
 const Partition = refine.Partition;
 const interpretInto = @import("interpret.zig").interpretInto;
 

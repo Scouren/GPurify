@@ -24,7 +24,7 @@ const spec = @import("spec.zig");
 const MacroSpec = spec.MacroSpec;
 const CornerSpec = spec.CornerSpec;
 const Simulator = spec.Simulator;
-const circuit = @import("circuit.zig");
+const circuit = @import("circuit/root.zig");
 const Circuit = circuit.Circuit;
 const Param = circuit.Param;
 const numbers = @import("numbers.zig");
@@ -130,6 +130,8 @@ pub fn writeDeck(macro: *const MacroSpec, corner: *const CornerSpec, subckt: []c
 }
 
 // ---- private ----
+
+// ---- tests ----
 
 test "a subckt writes nodes, scaled parameters and wire elements" {
     // Oracle: construct-from-answer, by spice.rs's card spellings: pins in

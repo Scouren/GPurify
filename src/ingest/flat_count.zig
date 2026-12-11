@@ -13,7 +13,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const gds = @import("gds.zig");
+const gds = @import("gds/root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
 const Library = gds.Library;

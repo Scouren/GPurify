@@ -29,26 +29,21 @@
 //! - project.zig: `Design`, `fromLayoutInto`, `fromReferenceInto`, `spiceParamName`
 //! - verdict.zig: `Verdict`, `Inconclusive`, `Side`, `Discrepancy`
 //! - split.zig: `joinSplitGates`
-//! - reduce.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes `reduce_law`, `reduce_plan`, `reduce_emit`
-//! - refine.zig: `refineInto`, `Partition`; `refine_partition`, `refine_trial`; `interpret` (`interpretInto`)
+//! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
+//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
 //! - checks.zig `checkNetSeedConflicts`; records.zig `rule_ids`, `UnpairedInstance`
 //! - controls.zig, retain.zig, prepare.zig, lde.zig, blackbox.zig, checks.zig, records.zig, gates.zig
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
 pub const verdict = @import("verdict.zig");
-pub const reduce_law = @import("reduce_law.zig");
-pub const reduce_plan = @import("reduce_plan.zig");
-pub const reduce_emit = @import("reduce_emit.zig");
 pub const split = @import("split.zig");
-pub const reduce = @import("reduce.zig");
+pub const reduce = @import("reduce/root.zig");
 pub const gates = @import("gates.zig");
 pub const controls = @import("controls.zig");
 pub const retain = @import("retain.zig");
 pub const prepare = @import("prepare.zig");
-pub const refine_partition = @import("refine_partition.zig");
-pub const refine_trial = @import("refine_trial.zig");
-pub const refine = @import("refine.zig");
+pub const refine = @import("refine/root.zig");
 pub const interpret = @import("interpret.zig");
 pub const compare = @import("compare.zig");
 pub const lde = @import("lde.zig");

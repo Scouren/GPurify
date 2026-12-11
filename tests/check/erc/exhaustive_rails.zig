@@ -1,5 +1,5 @@
 //! The power-grid helpers of the exhaustive electrical groups: met1 rails
-//! loaded by resistor markers (closed_form.zig's process and `loadAt`), the
+//! loaded by resistor markers (closed_form/root.zig's process and `loadAt`), the
 //! series ladder's closed-form drops and edge currents, the limits between
 //! a set of values, and the sign-off intent. Ported from
 //! tests/exhaustive/erc.rs (`rail_deck`, `rail`, `ladder`, `between`,
@@ -23,7 +23,7 @@ const Layout = fixture.Layout;
 const Finding = fixture.Finding;
 const Expect = fixture.Expect;
 const Fixture = fixture.Fixture;
-const cf = @import("closed_form.zig");
+const cf = @import("closed_form/root.zig");
 
 /// met1 sheet resistance, Ω per square.
 pub const met1_sheet: f64 = 0.125;
@@ -42,7 +42,7 @@ pub const Edge = struct { a: i64, b: i64, current: f64 };
 
 pub const Ladder = struct { nodes: []const Node, edges: []const Edge };
 
-/// closed_form.zig's process, its poly row included, then `rules`.
+/// closed_form/root.zig's process, its poly row included, then `rules`.
 pub fn railDeck(arena: Allocator, rule_text: []const u8) ![]const u8 {
     return std.mem.concat(arena, u8, &.{ cf.process, rule_text, "\n" });
 }

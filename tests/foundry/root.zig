@@ -18,7 +18,7 @@
 //! KLayout, no checkout). `-Dcomparison-tests=true` adds decks.zig: KLayout
 //! running the foundry decks and GPurify on the foundry's structures and
 //! cells (compare.zig). ASAP7 has its own ledger and differential,
-//! tests/gpurify/asap7_klayout.zig.
+//! tests/gpurify/asap7/klayout.zig.
 //!
 //! Contents: tests only.
 

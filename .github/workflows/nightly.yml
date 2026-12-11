@@ -3,7 +3,7 @@ name: nightly
 # The slow tier: evidence the merge gate cannot afford.
 #
 #   slow         every suite in ReleaseSafe with the slow field solves on
-#   fuzz         the ten std.testing.fuzz targets (tests/gpurify/fuzz.zig),
+#   fuzz         the ten std.testing.fuzz targets (tests/gpurify/fuzz/root.zig),
 #                bounded by iterations; a crash is saved under .zig-cache/f
 #                and uploaded, to be minimised into tests/fuzz/regressions
 #   determinism  every corpus case through the CLI at 1 thread and 8,

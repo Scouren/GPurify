@@ -41,14 +41,14 @@ const Loads = grid_.Loads;
 const power_extract = @import("power_extract.zig");
 const power_nets = @import("power_nets.zig");
 const power_solve = @import("power_solve.zig");
-const Kelvin = @import("electrical_tables.zig").Kelvin;
-const MacroPinAntenna = @import("antenna_tables.zig").MacroPinAntenna;
+const Kelvin = @import("electrical/root.zig").tables.Kelvin;
+const MacroPinAntenna = @import("antenna/root.zig").tables.MacroPinAntenna;
 const RuleSet = @import("rule_set.zig").RuleSet;
 const Scratch = @import("scratch.zig").Scratch;
 const run_ = @import("run.zig");
 
 /// Boltzmann's constant in eV/K: activation energies are stated in eV.
-pub const boltzmann_ev_per_k = @import("electrical_tables.zig").boltzmann_ev_per_k;
+pub const boltzmann_ev_per_k = @import("electrical/root.zig").tables.boltzmann_ev_per_k;
 
 /// The warning row of a net whose budget simulated currents replaced
 /// (catalog ERC-E14); a caller passing `Inputs.currents` interns it.

@@ -384,6 +384,8 @@ fn lessFirst(_: void, a: [2]f64, b: [2]f64) bool {
     return a[0] < b[0];
 }
 
+// ---- tests ----
+
 test "the integrals reproduce the note's worked example" {
     // Oracle: the standard's worked example, Silvaco's application note
     // "Well Proximity and STI Stress Effect Parameters Extraction in

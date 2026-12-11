@@ -9,9 +9,9 @@
 const std = @import("std");
 const testing = std.testing;
 const Rng = @import("testgen").Rng;
-const oracle = @import("oracle.zig");
+const oracle = @import("oracle/root.zig");
 const Circuit = oracle.Circuit;
-const oracle_enum = @import("oracle_enum.zig");
+const oracle_enum = @import("oracle/root.zig").@"enum";
 const harness = @import("harness.zig");
 const gpa = testing.allocator;
 
@@ -67,7 +67,7 @@ fn expect(c: *const Circuit, label: []const u8, text: []const u8, spectre: bool,
 }
 
 test "every sampled circuit and fault gets the oracle's verdict" {
-    // Oracle: brute force (oracle.zig `equivalent`), the documented
+    // Oracle: brute force (oracle/root.zig `equivalent`), the documented
     // semantics decided over every net bijection, never from the tool:
     // each drawn circuit against its own reference, the same reversed and
     // in Spectre (all match) and each single fault of its reference.

@@ -54,6 +54,8 @@ fn charLen(bytes: []const u8, at: usize) usize {
     return if (at + len <= bytes.len) len else 1;
 }
 
+// ---- tests ----
+
 test "a glob matches the whole text" {
     // Oracle: the glob docs/src/reference/deck/layers.md (Operations on polygon
     // layers, Patterns) documents for `with_text`: `*` any run, `?` one

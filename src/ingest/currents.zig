@@ -108,27 +108,6 @@ const Terminal = struct {
 
 const Source = struct { instance: []const u8, net: []const u8 = "", avg: ?f64, em_avg: ?f64, rms: ?f64, peak: ?f64 };
 
-/// ESPice#237's example, verbatim.
-const example =
-    \\{
-    \\  "format": "espice-emir/1",
-    \\  "deck": "hot.sp",
-    \\  "analysis": "tran",
-    \\  "temp": 125,
-    \\  "window": [1e-06, 3e-06],
-    \\  "em_recovery": 1,
-    \\  "terminals": [
-    \\    {"instance": "x1.mn1", "model": "sky130_fd_pr__nfet_01v8", "terminal": "d", "net": "x1.out",
-    \\     "avg": 1.21e-04, "em_avg": 1.21e-04, "rms": 1.53e-04, "peak": 4.10e-04},
-    \\    {"instance": "x1.mn1", "model": "sky130_fd_pr__nfet_01v8", "terminal": "s", "net": "x1.tail",
-    \\     "avg": -1.21e-04, "em_avg": 1.21e-04, "rms": 1.53e-04, "peak": 4.10e-04}
-    \\  ],
-    \\  "sources": [
-    \\    {"instance": "vdd", "net": "vdd", "avg": -5.49e-04, "em_avg": 5.49e-04, "rms": 6.27e-04, "peak": 1.14e-03}
-    \\  ]
-    \\}
-;
-
 /// Parses and validates a current file. Output and scratch go to `arena`;
 /// names are interned into `strings` with `gpa`. On error nothing is
 /// returned, `diag` says why, and `strings` may have gained names.
@@ -193,6 +172,29 @@ fn malformed(diag: *Diagnostic, comptime fmt: []const u8, args: anytype) Error {
     diag.set("malformed current file: " ++ fmt, args);
     return error.Malformed;
 }
+
+// ---- tests ----
+
+/// ESPice#237's example, verbatim.
+const example =
+    \\{
+    \\  "format": "espice-emir/1",
+    \\  "deck": "hot.sp",
+    \\  "analysis": "tran",
+    \\  "temp": 125,
+    \\  "window": [1e-06, 3e-06],
+    \\  "em_recovery": 1,
+    \\  "terminals": [
+    \\    {"instance": "x1.mn1", "model": "sky130_fd_pr__nfet_01v8", "terminal": "d", "net": "x1.out",
+    \\     "avg": 1.21e-04, "em_avg": 1.21e-04, "rms": 1.53e-04, "peak": 4.10e-04},
+    \\    {"instance": "x1.mn1", "model": "sky130_fd_pr__nfet_01v8", "terminal": "s", "net": "x1.tail",
+    \\     "avg": -1.21e-04, "em_avg": 1.21e-04, "rms": 1.53e-04, "peak": 4.10e-04}
+    \\  ],
+    \\  "sources": [
+    \\    {"instance": "vdd", "net": "vdd", "avg": -5.49e-04, "em_avg": 5.49e-04, "rms": 6.27e-04, "peak": 1.14e-03}
+    \\  ]
+    \\}
+;
 
 test "the format's own example reads as two terminals in microamps" {
     // Oracle: OpenFAT/EGSpice#237's example file and its units: amperes,

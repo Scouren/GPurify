@@ -1,7 +1,7 @@
 # Ledger: pdks/asap7.deck against OpenROAD-flow-scripts' KLayout deck,
 # flow/platforms/asap7/drc/asap7.lydrc (BSD-2, copied to
 # tests/fixtures/asap7/asap7.lydrc from commit 64939f3717ad7c694199ba04cb98924b98022868),
-# DRC and ERC on the fixture cells of tests/fixtures/asap7. tests/gpurify/asap7_klayout.zig
+# DRC and ERC on the fixture cells of tests/fixtures/asap7. tests/gpurify/asap7/klayout.zig
 # holds every row to it under -Dcomparison-tests.
 #   ours     our rule ids (several: one check our deck splits); - for none
 #   theirs   KLayout's report categories (its doubled or described names cut

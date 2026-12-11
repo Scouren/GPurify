@@ -402,6 +402,8 @@ fn precondition(s: *const SolveScratch, r: []const f64, z: []f64) void {
     }
 }
 
+// ---- tests ----
+
 test "an incomplete factor reproduces the matrix wherever the matrix is nonzero" {
     // Oracle: the defining property of IC(0): `L D L^T` equals the matrix on
     // its sparsity pattern, checked entry by entry on a four-node cycle with

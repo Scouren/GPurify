@@ -172,7 +172,7 @@ test "a figure half outside its host reports the area left outside" {
     defer s.deinit(gpa);
     var out: Violations = .{};
     defer out.deinit(gpa);
-    const verdict = try check.proximity_inside.insideWhere(gpa, &store, rule, @fromBackingInt(0), @fromBackingInt(1), &s, &out, Everyone{});
+    const verdict = try check.proximity.inside.insideWhere(gpa, &store, rule, @fromBackingInt(0), @fromBackingInt(1), &s, &out, Everyone{});
     try testing.expectEqual(report.Verdict{ .outcome = .ran, .examined = 2 }, verdict);
     try testgen.assertOnlyViolation(&out, .{
         .rule = rule,
@@ -197,7 +197,7 @@ test "a figure is tagged when it shares area with the tag layer, not an edge" {
     defer owner.deinit(gpa);
     var shares: std.ArrayList(bool) = .empty;
     defer shares.deinit(gpa);
-    try testing.expect(try check.proximity_inside.taggedFigures(gpa, &p.store, @fromBackingInt(0), @fromBackingInt(1), &s, &owner, &shares));
+    try testing.expect(try check.proximity.inside.taggedFigures(gpa, &p.store, @fromBackingInt(0), @fromBackingInt(1), &s, &owner, &shares));
     try testing.expectEqualSlices(PolyId, &.{ p.row(0), p.row(1) }, owner.items);
     try testing.expectEqualSlices(bool, &.{ true, false }, shares.items);
 }
@@ -245,7 +245,7 @@ test "the GPU pair-distance kernel gives the CPU's bits (-Dgpu-tests)" {
     for (&pairs, 0..) |*q, i| q.* = .{ .a = @fromBackingInt(@intCast(i % 40)), .b = @fromBackingInt(@intCast((i * 13 + 5) % 40)) };
     var cpu: [pairs.len]i64 = undefined;
     var gpu: [pairs.len]i64 = undefined;
-    const dist = check.proximity_distance;
+    const dist = check.proximity.distance;
     for ([_]usize{ 0, 1, 255, 256, 3 * 256 + 1 }) |n| {
         try dist.cappedDistancesCpu(&store, pairs[0..n], 1, cpu[0..n]);
         dist.cappedDistancesGpu(gpa, .cuda, null, &store, pairs[0..n], gpu[0..n]) catch |err| switch (err) {
@@ -276,7 +276,7 @@ test "the resident store serves every call with the CPU's bits (-Dgpu-tests)" {
     for (&pairs, 0..) |*q, i| q.* = .{ .a = @fromBackingInt(@intCast(i % 40)), .b = @fromBackingInt(@intCast((i * 17 + 3) % 40)) };
     var cpu: [pairs.len]i64 = undefined;
     var gpu: [pairs.len]i64 = undefined;
-    const dist = check.proximity_distance;
+    const dist = check.proximity.distance;
     // CUDA where it runs, else HIP; neither fails the calls below.
     const backend: geom.Device.Backend = if (geom.Device.available(.cuda)) .cuda else .hip;
     var resident: geom.ResidentStore = .empty;

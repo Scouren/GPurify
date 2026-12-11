@@ -17,7 +17,7 @@ const PowerGrid = erc.power_grid.PowerGrid;
 const PowerSolution = erc.power_grid.PowerSolution;
 const Stimulus = erc.power_transient.Stimulus;
 const steps_per_rise = erc.power_transient.steps_per_rise;
-const el = erc.electrical_tables;
+const el = erc.electrical.tables;
 
 /// Boltzmann's constant in eV/K (CODATA 2018).
 const k_ev: f64 = 8.617_333_262e-5;

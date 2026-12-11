@@ -250,6 +250,8 @@ fn usage(arena: Allocator, message: *[]const u8, comptime fmt: []const u8, args:
     return error.Usage;
 }
 
+// ---- tests ----
+
 fn parseLine(arena: Allocator, line: []const u8) Error!Cli {
     var argv: std.ArrayList([]const u8) = .empty;
     var words = std.mem.tokenizeScalar(u8, line, ' ');
