@@ -123,7 +123,7 @@ test "drc --hierarchy hierarchical with temporary labels builds the flat layout,
     var bytes: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(arena, &cells, &bytes);
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
-    const deck = "grid 1nm\nlayer a = gds(1, 0)\nlayer lbl = gds(2, 0)\nconnect conductors [a]\nconnect label lbl names a\nrule a.width width(a) >= 40nm\n";
+    const deck = "grid 1nm\nlayer a = gds(1, 0)\nlayer lbl = gds(2, 0)\nconnect conductors [a]\nconnect touch_within_layer\nconnect label lbl names a\nrule a.width width(a) >= 40nm\n";
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = deck });
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "l.txt", .data = "VDD a 0.05 0.05\nVSS a 1.05 0.05\n" });
     var got: [2]struct { u8, []const u8, []const u8 } = undefined;

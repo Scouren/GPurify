@@ -3,7 +3,7 @@
 //! the certificate on random layouts, by a flood fill over rectangles that
 //! never reads the extraction; and the selection (by net, window, layer,
 //! supplies first, the caps). The shape graph's own oracle, exhaustive on
-//! small graphs, is shorts_graph.zig.
+//! small graphs, is shorts/graph.zig.
 
 const std = @import("std");
 const testing = std.testing;

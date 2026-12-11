@@ -19,9 +19,12 @@
 //! byte, a start and its points. Its rows ascend strictly, so a lookup is a
 //! binary search and every table operation keeps the order without a sort.
 //!
+//! The canonical order's key lives in canonical.zig; `sortCanonical`
+//! applies the permutation it gives to every column and side table.
+//!
 //! Contents:
 //! - `pub const Severity = enum(u8) { warning, @"error" }`
-//! - `pub const Kind = enum(u8)`, `pub const LimitSense = enum(u8) { minimum, maximum }`
+//! - `pub const Kind = enum(u8)`, `Kind.isFloat(k: Kind) bool`, `pub const LimitSense = enum(u8) { minimum, maximum }`
 //! - `pub const Measurement = struct`, `Measurement.length(v: Dbu) Measurement`,
 //!   `area(v: DbuArea)`, `ratio(v: f64)`, `count(v: u32)`, `voltage(v: Millivolts)`,
 //!   `current(v: Microamps)`, `resistance(v: Ohms)`,
@@ -48,7 +51,7 @@
 //!   `setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void`,
 //!   `placeOf(v: *const Violations, row: u32) Place`,
 //!   `setPlace(v: *Violations, row: u32, place: Place) void`,
-//!   `markerOf(v: *const Violations, row: u32) ?Marker`,
+//!   `markerOf(v: *const Violations, row: u32) ?Marker`, `markerAt(v: *const Violations, k: usize) Marker`,
 //!   `setMarker(v: *Violations, gpa: Allocator, row: u32, marker: Marker) Allocator.Error!void`,
 //!   `pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void`,
 //!   `extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void`,
@@ -69,6 +72,7 @@ const PolyId = geom.PolyId;
 const Point = geom.Point;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const canonical = @import("canonical.zig");
 
 /// How bad a finding is. Ordered, `warning < error`, so the max over a run
 /// is its worst.
@@ -98,7 +102,8 @@ pub const Kind = enum(u8) {
     /// Ohms, `f64`.
     resistance,
 
-    fn isFloat(k: Kind) bool {
+    /// Whether the payload is an `f64`'s bits rather than an exact value.
+    pub fn isFloat(k: Kind) bool {
         return switch (k) {
             .length, .area, .count => false,
             .ratio, .voltage, .current, .resistance => true,
@@ -475,6 +480,16 @@ pub const Violations = struct {
         return v.markerAt(k);
     }
 
+    /// Marker `k` of the side table, `k` counted in row order (the marker
+    /// of row `marker_row[k]`). `O(1)`.
+    pub fn markerAt(v: *const Violations, k: usize) Marker {
+        assert(k < v.marker_row.items.len);
+        const start = v.marker_start.items[k];
+        const end = if (k + 1 < v.marker_start.items.len) v.marker_start.items[k + 1] else v.marker_points.items.len;
+        assert(start < end);
+        return .{ .shape = v.marker_shape.items[k], .points = v.marker_points.items[start..end] };
+    }
+
     /// Attaches row `row`'s marker; the points are copied. Asserts the row
     /// exists, is past every row already marked (a kind marks the row it
     /// just pushed), and the points fit the shape (a box's low corner not
@@ -600,25 +615,14 @@ pub const Violations = struct {
         const n = v.len();
         const perm = try gpa.alloc(u32, n);
         defer gpa.free(perm);
-        for (perm, 0..) |*p, i| p.* = @intCast(i);
         const pairs = try gpa.alloc(LabelPair, v.label_row.items.len);
         defer gpa.free(pairs);
         // Row to marker, dense, only when some row has one.
         const marker_of = try gpa.alloc(u32, if (v.marker_row.items.len > 0) n else 0);
         defer gpa.free(marker_of);
-        @memset(marker_of, no_marker);
+        @memset(marker_of, canonical.no_marker);
         for (v.marker_row.items, 0..) |r, k| marker_of[r] = @intCast(k);
-        // Row to its label pair, dense, only when some row has a place.
-        const placed = for (v.label_place.items) |p| {
-            if (p != .none) break true;
-        } else false;
-        const label_of = try gpa.alloc(u32, if (placed) n else 0);
-        defer gpa.free(label_of);
-        @memset(label_of, no_marker);
-        if (placed) for (v.label_row.items, 0..) |r, k| {
-            label_of[r] = @intCast(k);
-        };
-        std.mem.sortUnstable(u32, perm, SortCtx{ .v = v, .marker_of = marker_of, .label_of = label_of }, SortCtx.less);
+        try canonical.order(gpa, v, marker_of, perm);
         inline for (row_columns) |name| try permute(gpa, perm, &@field(v, name));
         // A hint follows its row: new row of old row r is inverse[r].
         const inverse = try gpa.alloc(u32, n);
@@ -656,75 +660,6 @@ pub const Violations = struct {
         }
     };
 
-    /// `marker_of`'s entry for a row with no marker.
-    const no_marker = std.math.maxInt(u32);
-
-    /// The sort's context: the table, each row's marker (`no_marker` for
-    /// none; empty when no row has one), and each row's label pair
-    /// (`no_marker` for none; empty when no row has a place).
-    const SortCtx = struct {
-        v: *const Violations,
-        marker_of: []const u32,
-        label_of: []const u32,
-
-        /// Strict weak order on rows by the rule, the place, the rest of the
-        /// canonical key, then the marker, then the row index, so equal rows
-        /// keep arrival order and the unstable sort is stable.
-        fn less(ctx: SortCtx, a: u32, b: u32) bool {
-            const ka = rowKey(ctx.v, a);
-            const kb = rowKey(ctx.v, b);
-            if (ka[0] != kb[0]) return ka[0] < kb[0];
-            const pa = ctx.placeKey(a);
-            const pb = ctx.placeKey(b);
-            inline for (pa, pb) |x, y| if (x != y) return x < y;
-            inline for (ka[1..], kb[1..]) |x, y| if (x != y) return x < y;
-            if (ctx.marker_of.len > 0) switch (ctx.markerOrder(ctx.marker_of[a], ctx.marker_of[b])) {
-                .lt => return true,
-                .gt => return false,
-                .eq => {},
-            };
-            return a < b;
-        }
-
-        /// A placed row's short, route and step (or cut place); zeros for a
-        /// row with none, which so keeps its order among the rest.
-        fn placeKey(ctx: SortCtx, row: u32) [5]i128 {
-            if (ctx.label_of.len == 0 or ctx.label_of[row] == no_marker) return @splat(0);
-            const k = ctx.label_of[row];
-            const names = ctx.v.labels.items[k];
-            const step = ctx.v.measured.items[row];
-            return switch (ctx.v.label_place.items[k]) {
-                .none => @splat(0),
-                .step => |s| .{ 1, @backingInt(names[0]), @backingInt(names[1]), s.route, step },
-                .cut => .{ 1, @backingInt(names[0]), @backingInt(names[1]), 0, step },
-            };
-        }
-
-        fn markerOrder(ctx: SortCtx, ma: u32, mb: u32) std.math.Order {
-            if (ma == mb) return .eq;
-            if (ma == no_marker) return .lt;
-            if (mb == no_marker) return .gt;
-            const a = ctx.v.markerAt(ma);
-            const b = ctx.v.markerAt(mb);
-            if (a.shape != b.shape) return std.math.order(@backingInt(a.shape), @backingInt(b.shape));
-            if (a.points.len != b.points.len) return std.math.order(a.points.len, b.points.len);
-            for (a.points, b.points) |p, q| {
-                if (p.x != q.x) return std.math.order(p.x, q.x);
-                if (p.y != q.y) return std.math.order(p.y, q.y);
-            }
-            return .eq;
-        }
-    };
-
-    /// Marker `k` of the side table.
-    fn markerAt(v: *const Violations, k: usize) Marker {
-        assert(k < v.marker_row.items.len);
-        const start = v.marker_start.items[k];
-        const end = if (k + 1 < v.marker_start.items.len) v.marker_start.items[k + 1] else v.marker_points.items.len;
-        assert(start < end);
-        return .{ .shape = v.marker_shape.items[k], .points = v.marker_points.items[start..end] };
-    }
-
     fn markerIndex(v: *const Violations, row: u32) ?usize {
         return std.sort.binarySearch(u32, v.marker_row.items, row, orderU32);
     }
@@ -741,7 +676,7 @@ pub const Violations = struct {
         try next.marker_points.ensureTotalCapacityPrecise(gpa, v.marker_points.items.len);
         for (perm, 0..) |old, new| {
             const k = marker_of[old];
-            if (k == no_marker) continue;
+            if (k == canonical.no_marker) continue;
             const m = v.markerAt(k);
             next.marker_row.appendAssumeCapacity(@intCast(new));
             next.marker_shape.appendAssumeCapacity(m.shape);
@@ -751,23 +686,6 @@ pub const Violations = struct {
         assert(next.marker_row.items.len == v.marker_row.items.len);
         assert(next.marker_points.items.len == v.marker_points.items.len);
         inline for (marker_columns) |name| std.mem.swap(@TypeOf(@field(v, name)), &@field(v, name), &@field(next, name));
-    }
-
-    fn rowKey(v: *const Violations, row: u32) [11]i128 {
-        const kind = v.kind.items[row];
-        return .{
-            @backingInt(v.rule.items[row]),
-            @backingInt(v.layer.items[row]),
-            v.at.items[row].y,
-            v.at.items[row].x,
-            @backingInt(v.shape_a.items[row]),
-            shapeKey(v.shape_b.items[row]),
-            @backingInt(v.severity.items[row]),
-            @backingInt(kind),
-            valueKey(kind, v.measured.items[row]),
-            @backingInt(kind),
-            valueKey(kind, v.limit.items[row]),
-        };
     }
 };
 
@@ -839,20 +757,6 @@ pub fn recordRun(gpa: Allocator, runs: *std.ArrayList(RuleRun), out: *const Viol
 
 fn orderU32(key: u32, item: u32) std.math.Order {
     return std.math.order(key, item);
-}
-
-/// No shape before every shape, as Rust's `Option::None < Some`.
-fn shapeKey(p: PolyId) i128 {
-    return if (p == no_shape) -1 else @backingInt(p);
-}
-
-/// A total order over a payload: the exact value, or an `f64`'s bits mapped
-/// to IEEE-754 total order.
-fn valueKey(kind: Kind, raw: i128) i128 {
-    if (!kind.isFloat()) return raw;
-    const bits: u64 = @intCast(raw);
-    const smear = 0 -% (bits >> 63);
-    return bits ^ (smear | (1 << 63));
 }
 
 /// `column[i] = old[perm[i]]`.
