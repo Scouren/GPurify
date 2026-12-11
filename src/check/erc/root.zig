@@ -13,6 +13,7 @@
 //! - `head`: `Design`, `RuleHead`, `Record`
 //! - `facts`: `RoleMask`, `NetFacts`, `IntentMap`, `StateMap`, `NetTypes`, `classifyNetsInto`, `resolveIntentInto`, `resolveStatesInto`, `resolveNetTypesInto`
 //! - `voltage`: `NetVoltage`, `isChannel`, `propagateInto`
+//! - `power_intent`: `PowerIntent`, `Role`, `no_domain`, `resolvePowerIntentInto`
 //! - `power_grid`: `PowerGrid`, `NetNetworks`, `PowerSolution`, `Solved`, `Power`, `PowerError`, `PowerDiag`, `Process`, `EdgeKind`,
 //!   `TerminalCurrents`, `Loads`, `Pick`; `power_attribution`: `Probe`, `dominantLoad`
 //! - `power_chain`, `power_taps`, `power_links`: the chain model, taps, conductors and edges
@@ -33,6 +34,7 @@ pub const kinds = @import("kinds.zig");
 pub const head = @import("head.zig");
 pub const facts = @import("facts.zig");
 pub const voltage = @import("voltage.zig");
+pub const power_intent = @import("power_intent.zig");
 pub const power_grid = @import("power_grid.zig");
 pub const power_chain = @import("power_chain.zig");
 pub const power_taps = @import("power_taps.zig");
@@ -82,6 +84,7 @@ test {
     _ = head;
     _ = facts;
     _ = voltage;
+    _ = power_intent;
     _ = power_grid;
     _ = power_chain;
     _ = power_taps;

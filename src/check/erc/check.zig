@@ -27,6 +27,8 @@ const PortTable = @import("../topology/port.zig").PortTable;
 const Design = @import("head.zig").Design;
 const facts = @import("facts.zig");
 const IntentMap = facts.IntentMap;
+const power_intent_ = @import("power_intent.zig");
+const PowerIntent = power_intent_.PowerIntent;
 const voltage = @import("voltage.zig");
 const NetVoltage = voltage.NetVoltage;
 const grid_ = @import("power_grid.zig");
@@ -106,9 +108,13 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         states.deinit(gpa);
     }
     try facts.resolveStatesInto(gpa, in.intent, in.ports, d.nets, &states);
+    var power_intent: PowerIntent = .{};
+    defer power_intent.deinit(gpa);
+    try power_intent_.resolvePowerIntentInto(gpa, in.intent, in.ports, d.nets, d.devices, in.strings, &power_intent);
     var switched: std.ArrayList(NetId) = .empty;
     defer switched.deinit(gpa);
     for (states.items) |s| try switched.appendSlice(gpa, s.off.items);
+    try switched.appendSlice(gpa, power_intent.switch_output.items);
     std.mem.sortUnstable(NetId, switched.items, {}, lessNet);
     switched.shrinkRetainingCapacity(dedup(switched.items));
     const state_reach = try gpa.alloc(NetVoltage, states.items.len);
@@ -178,6 +184,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .voltage = &reach,
         .states = state_reach,
         .switched = switched.items,
+        .power_intent = &power_intent,
         .networks = if (built) &networks else null,
         .power = power,
         .ir = if (simulated) more[2] else null,

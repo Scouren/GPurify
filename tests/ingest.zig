@@ -12,4 +12,5 @@ test {
     _ = @import("ingest/netlist.zig");
     _ = @import("ingest/verilog.zig");
     _ = @import("ingest/intent.zig");
+    _ = @import("ingest/power/root.zig");
 }

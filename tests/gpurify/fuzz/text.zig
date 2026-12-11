@@ -12,6 +12,7 @@
 //! - `pub fn netlistSpice(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn netlistSpectre(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn intent(gpa: Allocator, data: []const u8) !void`
+//! - `pub fn upf(gpa: Allocator, data: []const u8) !void`, `pub fn cpf(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn libertySpec(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn spef(gpa: Allocator, data: []const u8) !void`
 
@@ -36,6 +37,8 @@ const deck_common = @import("../../check/deck/common.zig");
 /// more than a fuzz run has memory for: inputs between the two are not
 /// expanded.
 const flat_elements: u128 = 1 << 20;
+
+const ParsePower = fn (Allocator, Allocator, []const u8, *StrTable, *ingest.intent.Diagnostic) ingest.intent.Error!ingest.intent.DesignIntent;
 
 /// `parseDeck` on arbitrary text, then DRC and ERC over one square on
 /// every drawn layer.
@@ -167,6 +170,16 @@ pub fn intent(gpa: Allocator, data: []const u8) !void {
     defer strings.deinit(gpa);
     var diag: ingest.intent.Diagnostic = .{};
     _ = ingest.intent.parseIntent(state.allocator(), gpa, data, &strings, &diag) catch {};
+}
+
+/// `parseUpf` on arbitrary text; see `powerIntent` for the oracle.
+pub fn upf(gpa: Allocator, data: []const u8) !void {
+    try powerIntent(gpa, data, ingest.upf.parseUpf, "<upf>");
+}
+
+/// `parseCpf` on arbitrary text; see `powerIntent` for the oracle.
+pub fn cpf(gpa: Allocator, data: []const u8) !void {
+    try powerIntent(gpa, data, ingest.cpf.parseCpf, "<cpf>");
 }
 
 /// `liberty.spec.parse` on arbitrary text. Oracle: a typed error, never a
@@ -383,4 +396,39 @@ fn wellFormed(gpa: Allocator, read: *const extract.foreign.Read) !void {
     var cmp: extract.compare.Comparison = .empty;
     defer cmp.deinit(gpa);
     try extract.compare.compareInto(gpa, n, n, &cmp);
+}
+
+/// A power-intent reader on arbitrary text. Oracle: a typed error, never a
+/// crash or a leak; a refusal reads `<name>:<line>: E<code> ` with a line
+/// inside the input (0 for one the lowering finds), a code of `tcl.Code`
+/// equal to `diag.code`, and the error that code maps to; an include (from
+/// bytes) is an `io:` error; an accepted text reads the same twice.
+fn powerIntent(gpa: Allocator, data: []const u8, parse: ParsePower, name: []const u8) !void {
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    var strings: StrTable = .empty;
+    defer strings.deinit(gpa);
+    var diag: ingest.intent.Diagnostic = .{};
+    const got = parse(state.allocator(), gpa, data, &strings, &diag) catch |err| {
+        if (err == error.OutOfMemory) return err;
+        const t = diag.text();
+        if (err == error.Io) return ensure(std.mem.startsWith(u8, t, "io: "), "{s} without an io: diagnostic: {s}", .{ @errorName(err), t });
+        try ensure(t.len > name.len + 1 and std.mem.startsWith(u8, t, name) and t[name.len] == ':', "diagnostic does not name {s}: {s}", .{ name, t });
+        var fields = std.mem.splitScalar(u8, t[name.len + 1 ..], ':');
+        const line = std.fmt.parseInt(u32, fields.first(), 10) catch return ensure(false, "no line in {s}", .{t});
+        const lines = std.mem.count(u8, data, "\n") + 1;
+        try ensure(line <= lines, "line {d} past the input's {d} lines: {s}", .{ line, lines, t });
+        const rest = fields.rest();
+        try ensure(std.mem.startsWith(u8, rest, " E") and rest.len >= 6 and rest[5] == ' ', "no code in {s}", .{t});
+        const number = std.fmt.parseInt(u16, rest[2..5], 10) catch return ensure(false, "no code in {s}", .{t});
+        const code = std.enums.fromInt(ingest.tcl.Code, number) orelse return ensure(false, "E{d} is no tcl.Code: {s}", .{ number, t });
+        try ensure(diag.code == number, "diag.code {d} against E{d}", .{ diag.code, number });
+        return ensure(ingest.tcl.errorOf(code) == err, "E{d} maps to {s}, returned {s}", .{ number, @errorName(ingest.tcl.errorOf(code)), @errorName(err) });
+    };
+    var again_state: std.heap.ArenaAllocator = .init(gpa);
+    defer again_state.deinit();
+    var again_strings: StrTable = .empty;
+    defer again_strings.deinit(gpa);
+    const again = try parse(again_state.allocator(), gpa, data, &again_strings, &diag);
+    try std.testing.expectEqualDeep(got, again);
 }

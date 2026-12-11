@@ -11,15 +11,16 @@
 //! - `pub fn checkGateOxide(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const ModelLimitTable) Allocator.Error!void`
 //! - `pub fn checkDrainSource(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const ModelLimitTable) Allocator.Error!void`
 //! - `pub fn checkWellBias(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const WellBiasTable) Allocator.Error!void`
-//! - `pub fn checkMissingLevelShifter(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const MissingLevelShifterTable) Allocator.Error!void`
+//! - `pub fn checkMissingLevelShifter(r: Record, design: Design, intent: *const IntentMap, power: *const PowerIntent, voltage: *const NetVoltage, t: *const MissingLevelShifterTable) Allocator.Error!void`
 //! - `pub fn checkDomainCrossing(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const DomainCrossingTable) Allocator.Error!void`
 //! - `pub fn checkVoltageSpacing(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const VoltageSpacingTable) Allocator.Error!void`
 //! - `pub fn checkHvTag(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const HvTagTable) Allocator.Error!void`
 //! - `pub fn checkDielectricField(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, grid: Grid, t: *const DielectricFieldTable) Allocator.Error!void`
 //! - `pub fn checkUndrivenGate(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, states: []const NetVoltage, t: *const UndrivenGateTable) Allocator.Error!void`
-//! - `pub fn checkMissingIsolation(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, states: []const NetVoltage, t: *const MissingIsolationTable) Allocator.Error!void`
+//! - `pub fn checkMissingIsolation(r: Record, design: Design, intent: *const IntentMap, power: *const PowerIntent, voltage: *const NetVoltage, states: []const NetVoltage, t: *const MissingIsolationTable) Allocator.Error!void`
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
 //! - `pub const checkPowerSwitch`, `checkHotCarrier`, `checkWellSharing` (devices.zig): the device-list kinds
+//! - `pub const checkRetentionSupply`, `checkIsolationSupply`, `checkAlwaysOnSupply`, `checkDomainSupply` (cells.zig): the power-intent cell-role kinds
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -35,6 +36,7 @@ const Record = head_.Record;
 const Design = head_.Design;
 const terminalNet = head_.terminalNet;
 const IntentMap = @import("../facts.zig").IntentMap;
+const PowerIntent = @import("../power_intent.zig").PowerIntent;
 const voltage_ = @import("../voltage.zig");
 const NetVoltage = voltage_.NetVoltage;
 const spacing = @import("spacing.zig");
@@ -51,6 +53,10 @@ const WellBiasTable = tables.WellBiasTable;
 pub const checkPowerSwitch = @import("devices.zig").checkPowerSwitch;
 pub const checkHotCarrier = @import("devices.zig").checkHotCarrier;
 pub const checkWellSharing = @import("devices.zig").checkWellSharing;
+pub const checkRetentionSupply = @import("cells.zig").checkRetentionSupply;
+pub const checkIsolationSupply = @import("cells.zig").checkIsolationSupply;
+pub const checkAlwaysOnSupply = @import("cells.zig").checkAlwaysOnSupply;
+pub const checkDomainSupply = @import("cells.zig").checkDomainSupply;
 
 /// One device's stress, mV, or null for a device not examined.
 const Stress = *const fn (voltage: *const NetVoltage, nets: []const NetId, roles: []const TerminalRole) ?f64;
@@ -108,10 +114,11 @@ pub fn checkWellBias(r: Record, design: Design, intent: *const IntentMap, voltag
     }
 }
 
-/// A transistor, not of a shifter model, whose gate a power domain reaches
-/// that reaches neither channel end: the count of such domains against 0.
-/// `examined` counts transistors whose gate and channel some power reaches.
-pub fn checkMissingLevelShifter(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const MissingLevelShifterTable) Allocator.Error!void {
+/// A transistor, not of a shifter model (the row's, or the intent's
+/// level-shifter cells), whose gate a power domain reaches that reaches
+/// neither channel end: the count of such domains against 0. `examined`
+/// counts transistors whose gate and channel some power reaches.
+pub fn checkMissingLevelShifter(r: Record, design: Design, intent: *const IntentMap, power: *const PowerIntent, voltage: *const NetVoltage, t: *const MissingLevelShifterTable) Allocator.Error!void {
     if (!intent.isUsable()) return r.skipRows(&t.head);
     const devices = design.devices;
     const limit = Measurement.count(0);
@@ -120,7 +127,7 @@ pub fn checkMissingLevelShifter(r: Record, design: Design, intent: *const Intent
         const shifters = span(t.shifter.items, t.shifter_start.items, row);
         var examined: u64 = 0;
         for (0..devices.len()) |d| {
-            if (devices.kind.items[d] != .mos or has(shifters, devices.model.items[d])) continue;
+            if (devices.kind.items[d] != .mos or has(shifters, devices.model.items[d]) or power.roleOf(d) == .level_shifter) continue;
             const term = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
             const gate = voltage.powerOf(terminalNet(term.nets, term.roles, .gate));
             const channel = voltage.powerOf(terminalNet(term.nets, term.roles, .source)) | voltage.powerOf(terminalNet(term.nets, term.roles, .drain));
@@ -209,11 +216,12 @@ pub fn checkUndrivenGate(r: Record, design: Design, intent: *const IntentMap, vo
     }
 }
 
-/// A transistor, not of an isolation model, whose gate floats in a power
-/// state while its channel is powered: the count of such states against 0.
+/// A transistor, not of an isolation model (the row's, or the intent's
+/// isolation cells), whose gate floats in a power state while its channel
+/// is powered: the count of such states against 0.
 /// `examined` counts the transistors whose gate some supply reaches with
 /// every supply on. Skips also when the intent declares no power state.
-pub fn checkMissingIsolation(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, states: []const NetVoltage, t: *const MissingIsolationTable) Allocator.Error!void {
+pub fn checkMissingIsolation(r: Record, design: Design, intent: *const IntentMap, power: *const PowerIntent, voltage: *const NetVoltage, states: []const NetVoltage, t: *const MissingIsolationTable) Allocator.Error!void {
     if (!intent.isUsable() or states.len == 0) return r.skipRows(&t.head);
     const devices = design.devices;
     var gates: std.ArrayList(NetId) = .empty;
@@ -225,7 +233,7 @@ pub fn checkMissingIsolation(r: Record, design: Design, intent: *const IntentMap
         const exempt = span(t.isolation.items, t.isolation_start.items, row);
         var examined: u64 = 0;
         for (gates.items, 0..) |gate, d| {
-            if (!voltage.known(gate) or has(exempt, devices.model.items[d])) continue;
+            if (!voltage.known(gate) or has(exempt, devices.model.items[d]) or power.roleOf(d) == .isolation) continue;
             examined += 1;
             const term = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
             const channel = [2]NetId{ terminalNet(term.nets, term.roles, .source), terminalNet(term.nets, term.roles, .drain) };

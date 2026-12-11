@@ -141,8 +141,9 @@ pub const Fixture = struct {
     /// The whole deck.
     deck: []const u8,
     layout: Layout = .{},
-    /// Design-intent JSON for the intent-gated rules.
+    /// Design intent for the intent-gated rules, spelled `intent_format`.
     intent: ?[]const u8 = null,
+    intent_format: ingest.intent.Format = .json,
     /// Simulated terminal currents in place of the intent's budgets.
     currents: []const SimLoad = &.{},
     expect: []const Expect = &.{},
@@ -256,7 +257,11 @@ pub fn build(arena: Allocator, f: *const Fixture, out: *Built) !void {
         return e;
     };
     var intent_diag: ingest.intent.Diagnostic = .{};
-    out.intent = if (f.intent) |text| ingest.intent.parseIntent(arena, gpa, text, strings, &intent_diag) catch |e| {
+    out.intent = if (f.intent) |text| (switch (f.intent_format) {
+        .json => ingest.intent.parseIntent(arena, gpa, text, strings, &intent_diag),
+        .upf => ingest.upf.parseUpf(arena, gpa, text, strings, &intent_diag),
+        .cpf => ingest.cpf.parseCpf(arena, gpa, text, strings, &intent_diag),
+    }) catch |e| {
         std.debug.print("{s}: intent: {t} {s}\n", .{ f.name, e, intent_diag.text() });
         return e;
     } else null;

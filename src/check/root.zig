@@ -147,6 +147,10 @@
 //! | `fanout(; max)` | `fanout` | `erc.RuleSet.tables.fanout` | a net driving more than `max` transistor gates | ERC-H4 |
 //! | `supply_path(; both, labels_are_ports)` | `supply_path` | `erc.RuleSet.tables.supply_path` | a net whose path through MOS channels and resistors reaches no supply, or with `both` misses power or ground; with `labels_are_ports` a path stops at a labelled net | ERC-G9 |
 //! | `power_switch(; models)` | `power_switch` | `erc.RuleSet.tables.power_switch` | a power switch not joining an always-on supply to a switched one, or whose control floats in a power state | ERC-F14 |
+//! | `retention_supply()` | `retention_supply` | `erc.RuleSet.tables.retention_supply` | a retention strategy's supply, save or restore off while its power domain is off | ERC-F14 |
+//! | `isolation_supply()` | `isolation_supply` | `erc.RuleSet.tables.isolation_supply` | an isolation strategy's supply or enable off while its power domain is off | ERC-F14 |
+//! | `always_on_supply()` | `always_on_supply` | `erc.RuleSet.tables.always_on_supply` | an always-on cell on a switched supply | ERC-F14 |
+//! | `domain_supply()` | `domain_supply` | `erc.RuleSet.tables.domain_supply` | a cell of a power domain on a supply other than the domain's primary ones | ERC-F14 |
 //! | `matching(group; tolerance)` | `matching` | `erc.RuleSet.tables.matching` | a matched group's unit of another model or size, a channel across the others, or a device off the group's common centroid | ERC-H2 |
 //! | `floating_supply()` | `floating_supply` | `erc.RuleSet.tables.floating_supply` | a piece of a declared supply cut off from the piece its grid is fed through | ERC-E9 |
 //! | `combinational_loop()` | `combinational_loop` | `erc.RuleSet.tables.combinational_loop` | a cycle of channel-connected components, each driving the next through a gate | ERC-G8 |
