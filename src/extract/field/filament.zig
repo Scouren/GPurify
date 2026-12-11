@@ -460,6 +460,20 @@ test "the brick and the series agree where the self term changes formula" {
     }
 }
 
+test "a long bar's self term holds an independent integral's digits" {
+    // Oracle: independent reference: the Neumann integral reduced to 2-D
+    // over the cross-section difference, filament mutual in closed form,
+    // Gauss-Legendre at 80, 160 and 320 points, converged to the nine
+    // decimals shown (pH, w = 1 um, t = 0.1 um); to 1e-10, the reference's
+    // rounding and the series' measured 4e-13 under it, the brick form's
+    // measured loss (2e-9 at 40 um, 5e-8 at 100 um, 3e-4 at 1000 um) over it.
+    const cases = [_][2]f64{ .{ 40, 38.344434167 }, .{ 100, 114.085782631 }, .{ 1000, 1600.766322458 }, .{ 10000, 20612.224138191 } };
+    for (cases) |c| {
+        const got = selfInductanceExact(c[0] * 1e-6, 1e-6, 0.1e-6) * 1e12;
+        try std.testing.expect(@abs(got - c[1]) / c[1] < 1e-10);
+    }
+}
+
 test "a square's mean distances are the published constants" {
     // Oracle: published values: a square's geometric mean distance from
     // itself is 0.44705 a (Grover 1946, table 1) and its mean distance
