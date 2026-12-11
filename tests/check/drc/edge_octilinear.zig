@@ -218,6 +218,24 @@ test "edge spacing pairs every two edges whose lines are not perpendicular" {
     try testing.expectEqualSlices(Found, &.{ .{ .m = 10, .x = 0, .y = -5 }, .{ .m = 10, .x = 50, .y = -5 } }, legal.found.items);
 }
 
+test "edge spacing skips 45-degree edges whose nearest ends turn away from each other" {
+    // Oracle: KLayout 0.30's edge space at ignore angle 90 on the same two
+    // edges, both directions (run by hand): it pairs (-10, -10)-(0, 0) with
+    // (5, 20)-(40, 20) through the part (5, 20)-(20, 20) and not with
+    // (25, 20)-(40, 20). The lines cross at (20, 20); (5, 20)-(20, 20) runs
+    // from there towards -x, the rising edge towards (-1, -1): 45 degrees
+    // apart, facing. (25, 20)-(40, 20) runs towards +x: 135 degrees, turned
+    // away, though its end is `√1025 ≈ 32.02` from (0, 0). The facing pair
+    // is `√425 ≈ 20.6` apart, (0, 0) to (5, 20): 20 at (2, 10).
+    var away = try runOne(&.{ seg(-10, -10, 0, 0), seg(25, 20, 40, 20) }, &.{}, &.{}, .{ .edge_spacing = .{ .a = E, .b = null, .limit = 36 } });
+    defer away.deinit();
+    try testing.expectEqual(@as(usize, 0), away.found.items.len);
+    try testing.expectEqual(@as(u64, 1), away.row.examined);
+    var facing = try runOne(&.{ seg(-10, -10, 0, 0), seg(5, 20, 40, 20) }, &.{}, &.{}, .{ .edge_spacing = .{ .a = E, .b = null, .limit = 36 } });
+    defer facing.deinit();
+    try testing.expectEqualSlices(Found, &.{.{ .m = 20, .x = 2, .y = 10 }}, facing.found.items);
+}
+
 test "edge width across a 45 degree bar is exact on a half unit square" {
     // Oracle: hand-derived (`bar`): the sides are `99/√2 ≈ 70.004` apart,
     // twice-squared 9801: a width under 71 (10082) reported floored, 70, at

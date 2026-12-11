@@ -680,7 +680,7 @@ finding names no shape.
 **Status and limits.** Partial. The edge `enclosure` measures straight out from each edge, so it
 misses a gap that opens only diagonally past an edge's end, and can pass a layout a sign-off
 deck would flag. 45° edges are measured: `length` is Euclidean, `space` pairs every two edges
-whose lines are not perpendicular, and `enclosure` reads the strip square to a 45° edge; each value is compared exactly and
+whose lines are not perpendicular (two 45° apart where they face each other), and `enclosure` reads the strip square to a 45° edge; each value is compared exactly and
 reported rounded down. Edges at any other angle are refused.
 
 **Sources.** SkyWater SKY130 rules difftap.4 to difftap.7 and licon.5b

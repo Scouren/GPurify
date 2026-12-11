@@ -13,6 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Class = enum { x, y, rise, fall }`, `pub fn classOf(e: Seg) ?Class`, `pub fn perpendicular(a: Class, b: Class) bool`
+//! - `pub fn facingNear(e: Seg, f: Seg) ?SegNear`
 //! - `pub const Angles = enum { axis, octilinear, other }`, `pub fn anglesOf(edges: []const Seg) Angles`
 //! - `pub fn length2(e: Seg) DbuArea`
 //! - `pub fn runsPast(e: Seg, f: Seg, prl: Dbu) bool`
@@ -26,6 +27,7 @@ const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
 const Point = geom.Point;
 const Seg = geom.Seg;
+const SegNear = geom.ops.SegNear;
 const Polygon = geom.Polygon;
 const ValidatedLayer = geom.ValidatedLayer;
 const rects = @import("../../rects.zig");
@@ -42,6 +44,10 @@ pub const Angles = enum { axis, octilinear, other };
 /// its square, and the middle of the gap over the run they share (floored
 /// to the grid).
 pub const Facing = struct { twice: i128, at: Point };
+
+/// The part of an edge on one side of a point of its line, and which way
+/// the ray from that point runs along it: +1 with the class's unit step.
+const Half = struct { seg: Seg, sign: i2 };
 
 /// A point with every coordinate doubled (a half-grid point).
 const Point2 = struct { x: i128, y: i128 };
@@ -134,6 +140,38 @@ pub fn perpendicular(a: Class, b: Class) bool {
         .rise => b == .fall,
         .fall => b == .rise,
     };
+}
+
+/// The nearest points of two edges whose lines meet at 45 degrees, over
+/// the parts that face each other across that angle; null when none do.
+/// Each edge is cut where the lines cross (a grid point: one line is
+/// horizontal or vertical), and a half of one pairs with a half of the
+/// other when their rays from there run within 90 degrees of each other.
+/// Two edges whose nearest ends turn away from each other, across the
+/// 135-degree angle, have no such parts: KLayout's edge `space` does not
+/// pair them either.
+pub fn facingNear(e: Seg, f: Seg) ?SegNear {
+    const ce = classOf(e).?;
+    const cf = classOf(f).?;
+    assert(ce != cf);
+    assert(!perpendicular(ce, cf));
+    const x = crossing(e, ce, f, cf);
+    const ue = unit(ce);
+    const uf = unit(cf);
+    // The unit steps of an axis class and a diagonal one are 45 degrees
+    // apart (+1) or 135 (-1).
+    const same: i2 = @intCast(ue[0] * uf[0] + ue[1] * uf[1]);
+    var best: ?SegNear = null;
+    for (halves(e, ue, x)) |half_e| {
+        const he = half_e orelse continue;
+        for (halves(f, uf, x)) |half_f| {
+            const hf = half_f orelse continue;
+            if (@as(i8, he.sign) * hf.sign * same < 0) continue;
+            const near = geom.ops.segSegNear2(he.seg, hf.seg);
+            if (best == null or near.d2 < best.?.d2) best = near;
+        }
+    }
+    return best;
 }
 
 /// `.axis` when every edge is horizontal or vertical, `.octilinear` when
@@ -245,6 +283,36 @@ fn unit(c: Class) [2]i64 {
         .rise => .{ 1, 1 },
         .fall => .{ 1, -1 },
     };
+}
+
+/// Where the lines of an axis edge and a diagonal edge cross, either way
+/// round: a grid point.
+fn crossing(e: Seg, ce: Class, f: Seg, cf: Class) Point {
+    const axis_first = ce == .x or ce == .y;
+    const a = if (axis_first) e else f;
+    const ca = if (axis_first) ce else cf;
+    const d = if (axis_first) f else e;
+    const cd = if (axis_first) cf else ce;
+    assert(cd == .rise or cd == .fall);
+    // The diagonal is `x - y = c` rising, `x + y = c` falling.
+    const c = if (cd == .rise) d.a.x - d.a.y else d.a.x + d.a.y;
+    return switch (ca) {
+        .x => .{ .x = if (cd == .rise) c + a.a.y else c - a.a.y, .y = a.a.y },
+        .y => .{ .x = a.a.x, .y = if (cd == .rise) a.a.x - c else c - a.a.x },
+        .rise, .fall => unreachable,
+    };
+}
+
+/// The parts of `s` on each side of `x`, a point of its line: the one
+/// ahead along `u` first, either null when `s` has no length there.
+fn halves(s: Seg, u: [2]i64, x: Point) [2]?Half {
+    const ta = along(u, s.a) - along(u, x);
+    const tb = along(u, s.b) - along(u, x);
+    assert(ta != tb);
+    var out: [2]?Half = .{ null, null };
+    if (@max(ta, tb) > 0) out[0] = .{ .sign = 1, .seg = .{ .a = if (ta > 0) s.a else x, .b = if (tb > 0) s.b else x } };
+    if (@min(ta, tb) < 0) out[1] = .{ .sign = -1, .seg = .{ .a = if (ta < 0) s.a else x, .b = if (tb < 0) s.b else x } };
+    return out;
 }
 
 /// How far `e` and `f` overlap along `s` (scaled by `|s|`); negative when

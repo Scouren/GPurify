@@ -65,6 +65,7 @@ test {
     _ = @import("check/drc/octilinear.zig");
     _ = @import("check/drc/drc_octilinear.zig");
     _ = @import("check/drc/shape_octilinear.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
     _ = @import("check/drc/drc_kinds/root.zig");
     _ = @import("check/drc/sky130_rules.zig");
     _ = @import("check/drc/pdk_decks.zig");

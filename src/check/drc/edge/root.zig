@@ -56,9 +56,10 @@ pub fn minLength(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
 /// spacing, and perpendicular ones are not measured: KLayout's edge `space`
 /// checks every pair whose lines meet at under 90 degrees (sky130
 /// difftap.5 and .7), so two parallel edges and two 45 degrees apart are
-/// both measured. A distance to a 45-degree edge is exact, reported floored
-/// at the middle of the two nearest points. `examined` counts the pairs
-/// measured.
+/// both measured, the latter over the parts that face each other across
+/// the 45-degree angle (`octilinear.facingNear`). A distance to a 45-degree
+/// edge is exact, reported floored at the middle of the two nearest points.
+/// `examined` counts the pairs within reach that are not perpendicular.
 pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
     const first = c.store.edgesOnLayer(r.a);
     const second = if (r.b) |b| c.store.edgesOnLayer(b) else first;
@@ -75,7 +76,7 @@ pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
         const other = octilinear.classOf(f).?;
         if (octilinear.perpendicular(class, other)) continue;
         examined += 1;
-        const near = geom.ops.segSegNear2(e, f);
+        const near = if (class == other) geom.ops.segSegNear2(e, f) else octilinear.facingNear(e, f) orelse continue;
         if (near.d2 == 0 or near.d2 >= limit2) continue;
         // Two axis edges of one class keep the rectilinear path's point.
         const axis = class == other and (class == .x or class == .y);
