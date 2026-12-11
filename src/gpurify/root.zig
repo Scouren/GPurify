@@ -3,7 +3,7 @@
 //!
 //! Contents:
 //! - `Inputs`, `Loaded`, `DeckFn`, `NamedDeck`, `LoadError`, `LoadDiagnostic`, `load`, `loadBytes`,
-//!   `isDef`, `internReportIds` (load.zig)
+//!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
 //! - `Checks`, `RunOptions`, `Outputs`, `Corner`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
@@ -73,6 +73,7 @@ pub const loadDie = load_.loadDie;
 pub const readDie = load_.readDie;
 pub const loadDeck = load_.loadDeck;
 pub const internReportIds = load_.internReportIds;
+pub const loadHierarchy = load_.loadHierarchy;
 
 pub const Extracted = extracted.Extracted;
 pub const ExtractError = extracted.Error;

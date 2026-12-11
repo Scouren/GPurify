@@ -6,9 +6,10 @@
 //! run, and every finding (rule id and point), copied out of the run.
 //!
 //! Phases: `read` is the file read, the GDSII parse and the deck compile;
-//! `flatten` the flattening, derived layers and labels; `nets` connectivity
-//! extraction (every check reads it); `check` the DRC rules; `report` the
-//! text report written to `report.txt`.
+//! `flatten` the flattening, derived layers and labels, or, for a
+//! hierarchical run that reads no flat store, the hierarchy alone;
+//! `nets` connectivity extraction (every flat check reads it); `check` the
+//! DRC rules; `report` the text report written to `report.txt`.
 //!
 //! Contents:
 //! - `pub const Phase = enum`, `pub const Timed = struct`, `pub const Error`
@@ -30,12 +31,16 @@ pub const Phase = enum(u8) { read, flatten, nets, check, report };
 
 /// One run: ms per phase, the resident set after each phase and the peak
 /// over the run (null where the kernel does not say), the flat store's
-/// column bytes, and what it found, in `found_arena`.
+/// column bytes, why the flat store was built, and what it found, in
+/// `found_arena`.
 pub const Timed = struct {
     ms: [std.enums.values(Phase).len]f64,
     rss: [std.enums.values(Phase).len]?u64 = @splat(null),
     peak_rss: ?u64,
     store_bytes: u64 = 0,
+    /// Why a hierarchical run built the flat store; null when it did not
+    /// (or the run is flat: `.flat_mode`).
+    flat_need: ?gpurify.hier_drc.need.Need = null,
     found: answer.Found,
 };
 
@@ -71,22 +76,26 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
     out.ms[@backingInt(Phase.read)] = lap(io, &clock);
     out.rss[@backingInt(Phase.read)] = rssNow(io);
 
-    {
+    // A hierarchical run leaves out the flat store when nothing reads it,
+    // as `gpurify.load` decides it.
+    if (mode == .hierarchical) try gpurify.loadHierarchy(arena, &lib, .{ .others = false, .mode = mode }, &loaded);
+    out.flat_need = loaded.flat_need;
+    if (loaded.hierarchy == null) {
         const layers = &loaded.deck.deck.layers;
         var tags: std.ArrayList(u64) = .empty;
         try ingest.layout.flattenInto(arena, &lib, layers, &loaded.strings, .reject, .top, &loaded.store, &loaded.provenance, &tags, &gds_diag);
         try ingest.layout.deriveLayersInto(arena, &loaded.store, layers, &loaded.provenance, &loaded.strings, tags.items);
         var unplaced: ingest.provenance.PlacedLabel = undefined;
         try ingest.resolveLabels(arena, &loaded.provenance, &loaded.store, &loaded.deck.deck.connectivity, &unplaced);
-        try gpurify.internReportIds(arena, &loaded.strings);
-        loaded.library = lib;
     }
+    try gpurify.internReportIds(arena, &loaded.strings);
+    loaded.library = lib;
     out.ms[@backingInt(Phase.flatten)] = lap(io, &clock);
     out.rss[@backingInt(Phase.flatten)] = rssNow(io);
     out.store_bytes = storeBytes(&loaded.store);
 
     var extract_diag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, &loaded, &extract_diag);
+    const extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(arena, &loaded, &extract_diag);
     out.ms[@backingInt(Phase.nets)] = lap(io, &clock);
     out.rss[@backingInt(Phase.nets)] = rssNow(io);
 

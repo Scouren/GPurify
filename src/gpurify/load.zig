@@ -23,9 +23,11 @@
 //! - `pub fn loadDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, grid: Grid, decks: []const NamedDeck, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck`
 //! - `pub fn isDef(layout: []const u8) bool`
 //! - `pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
+//! - `pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Grid = geom.Grid;
 const StrTable = geom.StrTable;
@@ -203,6 +205,34 @@ pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void 
     _ = try strings.intern(gpa, check.erc.check_.budget_unused_id);
 }
 
+/// `out.hierarchy` from `lib` when `request`'s run reads no flat store
+/// (`hier_drc.need.flatNeed`), else the reason in `out.flat_need`. A
+/// layout the hierarchical reader refuses, or a root label it would, is
+/// left to the flattener, which reports its own error if it has one.
+/// `out.deck` is compiled and `out.design` set; `load` calls it before
+/// flattening, and a caller timing the phases apart calls it the same way.
+pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void {
+    assert(out.hierarchy == null);
+    const need = hier_drc.need;
+    const def = out.design != null;
+    out.flat_need = need.deckNeed(request, &out.deck, def);
+    if (out.flat_need != null) return;
+    var hs: geom.hier.HierStore = .empty;
+    var diag: ingest.gds.Diagnostic = .{};
+    const layers = &out.deck.deck.layers;
+    const read = if (ingest.layout.hierarchyInto(arena, lib, layers, .reject, &hs, &diag)) |_| true else |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => false,
+    };
+    const labelled = ingest.layout.rootLabelsOn(arena, lib, layers, .reject, out.deck.deck.connectivity.label_layer, &diag) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => true,
+    };
+    out.flat_need = need.flatNeed(request, &out.deck, def, if (read) &hs else null, labelled);
+    if (out.flat_need == null) out.hierarchy = hs else hs.deinit(arena);
+    assert((out.hierarchy == null) != (out.flat_need == null));
+}
+
 // ---- private ----
 
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -225,7 +255,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     };
 
     out.provenance.deck_includes = out.deck.deck.includes;
-    if (inputs.request) |request| try hierarchyOnly(arena, &lib, request, &out);
+    if (inputs.request) |request| try loadHierarchy(arena, &lib, request, &out);
     out.library = lib;
     if (out.hierarchy == null) {
         // Flatten, derive, black boxes, labels.
@@ -250,30 +280,6 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         out.currents = try ingest.currents.readCurrents(arena, arena, io, dir, path, &out.strings, &diag.currents);
     }
     return out;
-}
-
-/// `out.hierarchy` from `lib` when `request`'s run reads no flat store
-/// (`hier_drc.need.flatNeed`), else the reason in `out.flat_need`. A
-/// layout the hierarchical reader refuses, or a root label it would, is
-/// left to the flattener, which reports its own error if it has one.
-fn hierarchyOnly(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void {
-    const need = hier_drc.need;
-    const def = out.design != null;
-    out.flat_need = need.deckNeed(request, &out.deck, def);
-    if (out.flat_need != null) return;
-    var hs: geom.hier.HierStore = .empty;
-    var diag: ingest.gds.Diagnostic = .{};
-    const layers = &out.deck.deck.layers;
-    const read = if (ingest.layout.hierarchyInto(arena, lib, layers, .reject, &hs, &diag)) |_| true else |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => false,
-    };
-    const labelled = ingest.layout.rootLabelsOn(arena, lib, layers, .reject, out.deck.deck.connectivity.label_layer, &diag) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => true,
-    };
-    out.flat_need = need.flatNeed(request, &out.deck, def, if (read) &hs else null, labelled);
-    if (out.flat_need == null) out.hierarchy = hs else hs.deinit(arena);
 }
 
 /// A carried deck named `deck`, else the text of the file `deck`.
