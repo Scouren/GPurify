@@ -1,0 +1,151 @@
+//! Which DRC kinds run per cell, and how far each reaches. In: a kind (or
+//! a rule row). Out: its route, one line per kind, and for a per-cell kind
+//! its halo: how close two shapes must come before one can change the
+//! other's verdict. A kind runs per cell only when its verdict reads
+//! geometry within its halo alone, its `examined` count sums over groups of
+//! shapes farther apart than the halo, and the hierarchical-against-flat
+//! differential (tests/gpurify/hier_drc.zig) covers it. Every other kind
+//! runs on the flat store, as without this path.
+//!
+//! Contents:
+//! - `pub const Route = enum`, `pub fn route(kind: Kind) Route`
+//! - `pub fn haloOf(rule: Rule) ?Dbu`
+//! - `pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const geom = @import("geom");
+const Dbu = geom.Dbu;
+const drc = @import("check").drc;
+const Kind = drc.Kind;
+const Rule = drc.Rule;
+
+/// How a kind is checked.
+pub const Route = enum {
+    /// Per cell; the verdict reads one merged figure and what overlaps it
+    /// (shapes that touch are always checked together): halo 0.
+    figure,
+    /// Per cell; the verdict reaches the rule's own length: halo from the row.
+    reach,
+    /// Flat: windows or a count over the whole die.
+    flat_global,
+    /// Flat: reads nets or the extraction.
+    flat_nets,
+    /// Flat: a local kind not yet held to the flat run by the differential.
+    flat_unproven,
+};
+
+/// The route of every kind, one line each.
+pub fn route(kind: Kind) Route {
+    return switch (kind) {
+        .min_width => .figure,
+        .max_width => .figure,
+        .cut_size => .figure,
+        .min_edge_length => .flat_unproven,
+        .notch => .figure,
+        .min_spacing => .reach,
+        .min_spacing_diff => .reach,
+        .projection_spacing => .flat_unproven,
+        .eol_spacing => .flat_unproven,
+        .prl_spacing => .flat_unproven,
+        .corner_to_corner => .flat_unproven,
+        .wide_dependent_spacing => .flat_unproven,
+        .min_area => .figure,
+        .min_enclosed_area => .flat_unproven,
+        .cheesing => .flat_unproven,
+        .density => .flat_global,
+        .global_density => .flat_global,
+        .critical_area => .flat_unproven,
+        .mean_critical_area => .flat_unproven,
+        .density_balance => .flat_global,
+        .via_redundancy => .flat_unproven,
+        .dfm_score => .flat_unproven,
+        .pattern_match => .flat_unproven,
+        .cut_area_change => .flat_unproven,
+        .cover_density => .flat_global,
+        .min_enclosure => .reach,
+        .noncoincident_enclosure => .figure,
+        .full_width => .figure,
+        .asymmetric_enclosure => .reach,
+        .max_enclosure => .flat_unproven,
+        .adjacent_enclosure => .figure,
+        .min_extension => .reach,
+        .gate_corner => .flat_unproven,
+        .overlap => .figure,
+        .max_distance_to_tap => .flat_nets,
+        .off_grid => .flat_unproven,
+        .angle => .flat_unproven,
+        .redundant_via => .flat_unproven,
+        .minimum_cut => .flat_unproven,
+        .via_stack => .flat_unproven,
+        .metal_width_via => .flat_unproven,
+        .stack_spacing => .flat_nets,
+        .max_cut_spacing => .flat_unproven,
+        .via_array_spacing => .flat_unproven,
+        .cut_spacing => .flat_unproven,
+        .cut_class_spacing => .flat_unproven,
+        .multi_patterning => .flat_global,
+        .anchored_patterning => .flat_global,
+        .sadp => .flat_unproven,
+        .sadp_line_end => .flat_unproven,
+        .forbidden => .flat_unproven,
+        .must_contain => .flat_unproven,
+        .must_be_inside => .flat_unproven,
+        .net_spacing => .flat_nets,
+        .spacing_table => .flat_unproven,
+        .attached_wide_spacing => .flat_unproven,
+        .edge_min_length => .flat_unproven,
+        .edge_spacing => .flat_unproven,
+        .edge_enclosure => .flat_unproven,
+        .count => .flat_global,
+        .aspect_ratio => .flat_unproven,
+        .total_area => .flat_global,
+        .cut_class => .flat_unproven,
+        .edge_width => .flat_unproven,
+        .edge_facing_space => .flat_unproven,
+        .region_density => .flat_global,
+        .allowed_width => .flat_unproven,
+        .min_interior_angle => .flat_unproven,
+        .polygon_validity => .flat_unproven,
+        .min_step => .flat_unproven,
+        .min_step_adjacent => .flat_unproven,
+        .tip_spacing_table => .flat_unproven,
+        .forbidden_spacing => .flat_unproven,
+        .eol_within_spacing => .flat_unproven,
+        .eol_keep_out => .flat_unproven,
+        .eol_extension_spacing => .flat_unproven,
+        .origin => .flat_global,
+        .protrusion_width => .flat_unproven,
+        .keep_out_zone => .flat_unproven,
+        .two_width_spacing_table => .flat_unproven,
+        .span_length => .flat_unproven,
+        .convex_corner_spacing => .flat_unproven,
+        .exact_pitch => .flat_unproven,
+    };
+}
+
+/// The rule's halo, or null for a flat kind. `.figure` kinds reach no
+/// farther than their figure (0); `.reach` kinds their row's lengths:
+/// spacing its limit (the candidate pairs it counts are the boxes within
+/// it), enclosure the `EXCEPTEXTRACUT` reach of a neighbouring cut, an
+/// extension its limit.
+pub fn haloOf(rule: Rule) ?Dbu {
+    const h: Dbu = switch (route(std.meta.activeTag(rule))) {
+        .figure => 0,
+        .reach => switch (rule) {
+            .min_spacing => |r| r.limit,
+            .min_spacing_diff => |r| r.limit,
+            .min_enclosure, .asymmetric_enclosure => |r| if (r.wire.extra_cut) |e| e.within else 0,
+            .min_extension => |r| r.limit,
+            else => unreachable,
+        },
+        .flat_global, .flat_nets, .flat_unproven => return null,
+    };
+    assert(h >= 0);
+    return h;
+}
+
+/// The table, one line per kind in kind order: `name route`.
+pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void {
+    for (std.enums.values(Kind)) |k| try w.print("{s} {s}\n", .{ k.name(), @tagName(route(k)) });
+}

@@ -79,6 +79,9 @@ pub const Loaded = struct {
     currents: ?ingest.currents.Currents = null,
     /// The DEF and its LEFs, when the layout is a DEF.
     design: ?lefdef.Design,
+    /// The parsed library `store` was flattened from, hierarchy intact, for
+    /// the hierarchical DRC path; null when the layout came another way.
+    library: ?ingest.gds.Library = null,
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -213,6 +216,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     try ingest.layout.flattenInto(arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
     try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
+    out.library = lib;
     diag.stage = .labels;
     try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
 
