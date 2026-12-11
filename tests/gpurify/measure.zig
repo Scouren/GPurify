@@ -1,0 +1,205 @@
+//! Built-in DRC kinds re-expressed as `measure` rules (D55): for each kind
+//! the language claims, the rule written in the language gives the same
+//! JSON report bytes as the compiled kind, on every DRC fixture. Every
+//! other DRC kind is named with the primitive the language lacks for it.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const paths = @import("paths");
+const gpurify = @import("gpurify");
+const check = @import("check");
+const geom = @import("geom");
+const gpa = testing.allocator;
+const io = testing.io;
+
+const params_deck = @embedFile("../fixtures/params.deck");
+
+/// params.deck up to its first rule: the layers and derived layers.
+const layers = params_deck[0 .. std.mem.indexOf(u8, params_deck, "\nrule ").? + 1];
+
+/// A built-in rule and the same rule in the language, under one id.
+const Pair = struct { kind: []const u8, builtin: []const u8, language: []const u8 };
+
+/// The kinds the language expresses, each over params.deck's met1 limits.
+const expressed = [_]Pair{
+    .{ .kind = "min_area", .builtin = "rule r area(met1) >= 40000nm2", .language = "rule r measure(figures(met1), require: area >= 40000nm2)" },
+    .{ .kind = "min_enclosed_area", .builtin = "rule r hole_area(met1) >= 40000nm2", .language = "rule r measure(holes(met1), require: area >= 40000nm2)" },
+    .{ .kind = "cheesing", .builtin = "rule r cheesing(met1) <= 2250000nm2", .language = "rule r measure(figures(met1, manhattan), require: (if holes == 0 then area else 0nm2) <= 2250000nm2)" },
+    .{ .kind = "aspect_ratio", .builtin = "rule r aspect_ratio(met1) <= 3", .language = "rule r measure(figures(met1, manhattan), require: max(width, height) / min(width, height) <= 3)" },
+    .{ .kind = "min_spacing", .builtin = "rule r space(met1) >= 100nm", .language = "rule r measure(pairs(met1; within: 100nm), require: space >= 100nm)" },
+    .{ .kind = "min_spacing_diff", .builtin = "rule r space(met1, met2) >= 100nm", .language = "rule r measure(pairs(met1, met2; within: 100nm), require: space >= 100nm)" },
+    .{ .kind = "prl_spacing", .builtin = "rule r prl_space(met1; prl: 500nm) >= 200nm", .language = "rule r measure(pairs(met1, manhattan; within: 200nm), where: run >= 500nm, require: space >= 200nm)" },
+};
+
+/// Every other DRC kind and what the language would need to state it.
+const not_expressed = [_]struct { []const u8, []const u8 }{
+    .{ "min_width", "a widths source; min_width and notch also count drawn polygons where a figure source counts merged figures" },
+    .{ "notch", "a widths source over one figure's own facing edges" },
+    .{ "max_width", "a widths source" },
+    .{ "cut_size", "a widths source over cuts" },
+    .{ "protrusion_width", "a widths source over protrusions" },
+    .{ "allowed_width", "a widths source and a value-in-list test" },
+    .{ "cut_class", "a widths source over cuts and a value-in-list test" },
+    .{ "metal_width_via", "a widths source joined to the cuts under it" },
+    .{ "min_edge_length", "an edges source (straight runs)" },
+    .{ "min_step", "an edges source with each edge's neighbours" },
+    .{ "min_step_adjacent", "an edges source with each edge's neighbours" },
+    .{ "span_length", "an edges source of facing spans" },
+    .{ "exact_pitch", "an edges source of facing spans" },
+    .{ "convex_corner_spacing", "a corners source" },
+    .{ "projection_spacing", "a projection-gap column of pairs" },
+    .{ "eol_spacing", "an end-of-line classification of a pair's edges" },
+    .{ "corner_to_corner", "a corner classification of a pair's nearest points" },
+    .{ "wide_dependent_spacing", "a wide-part width column of pairs" },
+    .{ "attached_wide_spacing", "a wide-part width column of pairs" },
+    .{ "spacing_table", "a table lookup over width and run" },
+    .{ "two_width_spacing_table", "a table lookup over two widths" },
+    .{ "tip_spacing_table", "an end-of-line classification and a table lookup" },
+    .{ "forbidden_spacing", "a facing-gap column of pairs and a value-in-range test" },
+    .{ "eol_within_spacing", "an end-of-line classification of a pair's edges" },
+    .{ "eol_keep_out", "an end-of-line keep-out region source" },
+    .{ "eol_extension_spacing", "an end-of-line classification and a table lookup" },
+    .{ "stack_spacing", "net columns of pairs" },
+    .{ "net_spacing", "net columns of pairs" },
+    .{ "density", "a window source and a sum over rows" },
+    .{ "global_density", "a sum over rows (the die)" },
+    .{ "density_balance", "a window source and a sum over rows" },
+    .{ "cover_density", "a window source and a sum over rows" },
+    .{ "region_density", "a sum over the rows inside each region figure" },
+    .{ "count", "a count over rows (the die)" },
+    .{ "total_area", "a sum over rows (the die)" },
+    .{ "critical_area", "a critical-area source" },
+    .{ "mean_critical_area", "a critical-area source" },
+    .{ "dfm_score", "a sum over rows and per-check scoring" },
+    .{ "min_enclosure", "a two-layer containment source (enclosure per side)" },
+    .{ "noncoincident_enclosure", "a two-layer containment source" },
+    .{ "full_width", "a two-layer containment source" },
+    .{ "asymmetric_enclosure", "a two-layer containment source (enclosure per side)" },
+    .{ "max_enclosure", "a two-layer containment source" },
+    .{ "adjacent_enclosure", "a two-layer containment source" },
+    .{ "min_extension", "a two-layer extension source" },
+    .{ "gate_corner", "a two-layer corner source" },
+    .{ "overlap", "a two-layer overlap source" },
+    .{ "max_distance_to_tap", "a nearest-of-another-layer distance column" },
+    .{ "edge_enclosure", "an edge-layer source" },
+    .{ "edge_min_length", "an edge-layer source" },
+    .{ "edge_spacing", "an edge-layer source" },
+    .{ "edge_width", "an edge-layer source" },
+    .{ "edge_facing_space", "an edge-layer source" },
+    .{ "off_grid", "a vertices source" },
+    .{ "angle", "an edges source with each edge's angle" },
+    .{ "min_interior_angle", "a corners source with each corner's angle" },
+    .{ "polygon_validity", "a drawn-polygon validity source" },
+    .{ "origin", "a cell-origin source" },
+    .{ "redundant_via", "a cuts-per-connection source" },
+    .{ "via_redundancy", "a cuts-per-connection source" },
+    .{ "minimum_cut", "a cuts-per-connection source" },
+    .{ "via_stack", "a stacked-cut source" },
+    .{ "max_cut_spacing", "a cut-array source" },
+    .{ "via_array_spacing", "a cut-array source" },
+    .{ "cut_spacing", "a cut-centre distance column" },
+    .{ "cut_class_spacing", "a cut-class column of pairs" },
+    .{ "cut_area_change", "a cut-area source across layers" },
+    .{ "keep_out_zone", "a keep-out region source" },
+    .{ "multi_patterning", "a graph colouring over the pair graph" },
+    .{ "anchored_patterning", "a graph colouring over the pair graph" },
+    .{ "sadp", "a graph colouring over the pair graph" },
+    .{ "sadp_line_end", "a graph colouring and an end-of-line classification" },
+    .{ "forbidden", "a presence source" },
+    .{ "must_contain", "a two-layer containment source" },
+    .{ "must_be_inside", "a two-layer containment source" },
+    .{ "pattern_match", "a pattern source" },
+};
+
+// ---- private ----
+
+/// A deck built from `text`, for `NamedDeck`.
+fn Deck(comptime text: []const u8) type {
+    return struct {
+        fn build(g: Allocator, arena: Allocator, grid: geom.Grid, strings: *geom.StrTable, diag: *check.deck.compile.Diag) check.deck.compile.Error!check.deck.CompiledDeck {
+            return check.deck.compile.compile(g, arena, text, grid, strings, diag);
+        }
+    };
+}
+
+/// The DRC fixtures, by name.
+fn fixtureNames(a: Allocator, root: std.Io.Dir) ![]const []const u8 {
+    var dir = try root.openDir(io, "tests/fixtures/drc", .{ .iterate = true });
+    defer dir.close(io);
+    var names: std.ArrayList([]const u8) = .empty;
+    var it = dir.iterate();
+    while (try it.next(io)) |e| if (std.mem.endsWith(u8, e.name, ".gds")) try names.append(a, try a.dupe(u8, e.name));
+    std.mem.sortUnstable([]const u8, names.items, {}, lessText);
+    return names.items;
+}
+
+fn lessText(_: void, x: []const u8, y: []const u8) bool {
+    return std.mem.order(u8, x, y) == .lt;
+}
+
+/// The JSON report of a DRC-only run of `layout` under the named deck.
+fn reportOf(a: Allocator, root: std.Io.Dir, decks: []const gpurify.NamedDeck, deck: []const u8, layout: []const u8) ![]const u8 {
+    var diag: gpurify.RunDiagnostic = .{};
+    const r = try gpurify.run(gpa, a, io, root, .{ .layout = layout, .deck = deck }, .{ .checks = .{ .drc = true } }, decks, &diag);
+    const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "deck", .layout_path = layout };
+    var out: std.Io.Writer.Allocating = .init(a);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    return out.written();
+}
+
+test "each claimed kind in the language reports the same bytes as the kind" {
+    // Oracle: a differential against the compiled kinds (src/check/drc),
+    // whose own suites and the Rust goldens are their oracle: the two decks
+    // differ only in the one rule's line, so equal JSON reports (findings,
+    // points, shapes, measured and limit, examined counts) on every DRC
+    // fixture mean the language rule is the kind.
+    var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
+    defer root.close(io);
+    var names_arena: std.heap.ArenaAllocator = .init(gpa);
+    defer names_arena.deinit();
+    const names = try fixtureNames(names_arena.allocator(), root);
+    try testing.expect(names.len >= 90);
+    var findings: usize = 0;
+    inline for (expressed) |pair| {
+        const decks = [_]gpurify.NamedDeck{
+            .{ .name = "builtin", .build = Deck(layers ++ pair.builtin ++ "\n").build },
+            .{ .name = "language", .build = Deck(layers ++ pair.language ++ "\n").build },
+        };
+        for (names) |name| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const a = arena.allocator();
+            const layout = try std.fmt.allocPrint(a, "tests/fixtures/drc/{s}", .{name});
+            const want = try reportOf(a, root, &decks, "builtin", layout);
+            const got = try reportOf(a, root, &decks, "language", layout);
+            if (!std.mem.eql(u8, want, got)) {
+                std.debug.print("{s} on {s}:\n--- built-in\n{s}\n--- language\n{s}\n", .{ pair.kind, name, want, got });
+                return error.TestUnexpectedResult;
+            }
+            findings += std.mem.count(u8, want, "\"measured\"");
+        }
+    }
+    // The fixtures exercise the claimed kinds: some report findings.
+    try testing.expect(findings > 0);
+}
+
+test "every DRC kind is either expressed or names the primitive it lacks" {
+    // Oracle: the kind table (src/check/drc/kinds.zig), compared by name:
+    // the two lists together are every kind once, so a new kind fails here
+    // until it is classified.
+    var names: std.ArrayList([]const u8) = .empty;
+    defer names.deinit(gpa);
+    for (expressed) |p| try names.append(gpa, p.kind);
+    for (not_expressed) |p| {
+        try testing.expect(p[1].len > 0);
+        try names.append(gpa, p[0]);
+    }
+    std.mem.sortUnstable([]const u8, names.items, {}, lessText);
+    var all: std.ArrayList([]const u8) = .empty;
+    defer all.deinit(gpa);
+    for (std.enums.values(check.drc.kinds.Kind)) |k| try all.append(gpa, k.name());
+    std.mem.sortUnstable([]const u8, all.items, {}, lessText);
+    try testing.expectEqual(all.items.len, names.items.len);
+    for (all.items, names.items) |x, y| try testing.expectEqualStrings(x, y);
+}
