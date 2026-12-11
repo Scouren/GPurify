@@ -842,8 +842,12 @@ Circuits 1995; Black 1969; JEDEC JEP122; JEDEC JESD63; Ansys RedHawk-SC and Tote
 device's own simulated current in place of an even share of the budget. In an analog block one branch
 of a mirror carries ten times another, and an even share hides the hot wire.
 
-**How GPurify measures it.** `--currents` reads a simulator's per-terminal current file
-(`espice-emir/1`, written by ESPice's `--emir`). LVS runs first. Each schematic terminal's current goes
+**How GPurify measures it.** `--currents` reads a simulator's per-terminal current file:
+`espice-emir/1`, written by ESPice's `--emir`, or a plain table of any simulator's measurements. The
+table's first line names its columns, in any order, split by spaces, tabs or commas: `instance`,
+`terminal`, `avg`, `rms`, `peak` and optionally `em_avg`, in amperes positive into the terminal; `#`
+starts a comment. Without `em_avg` the electromigration average is taken as the RMS, which bounds it
+from above. LVS runs first. Each schematic terminal's current goes
 onto the layout device LVS pairs with its instance, at that device's tap on the paired net. GPurify then
 solves each net with those loads: `ir_drop` reads the average currents; `em_current_density`,
 `electromigration` and `em_thermal` the electromigration average; `em_rms` and `em_peak` the RMS and
@@ -915,7 +919,10 @@ replaced by its simulated 3000 µA.
 
 **Status and limits.** Partial ([issue 23](https://github.com/OpenFAT/GPurify/issues/23)). A
 terminal's current is drawn at its device's tap, not spread over its terminal shapes, and each net is
-fed at one point unless it is a supply listing [`feeds`](../design-intent.md#feeds). A parallel or series group LVS reduced to one device shares the current evenly. A
+fed at one point unless it is a supply listing [`feeds`](../design-intent.md#feeds). A parallel or
+series group LVS reduced to one device shares the current evenly. A black-boxed cell cannot be given
+currents at its pins, signal nets carry no current without a simulation (no switched-capacitance
+estimate), and SPICE `.print` output is not read. A
 device the deck's `lvs ignore` leaves out, and a net LVS reduction removes, carry no current.
 `dynamic_ir_drop` and `reliability` still read the budget. The run is refused, naming the cause, for:
 
