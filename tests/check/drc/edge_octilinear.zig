@@ -118,6 +118,62 @@ fn movedRing(s: common.Symmetry, ring: []const [2]i64, out: [][2]i64) []const [2
     return out[0..ring.len];
 }
 
+/// How far straight out (to the edge's right) from the point `t` along
+/// `e` the outer shapes hold without a break, by floats: every crossing of
+/// the ray with a boundary, then the first stretch whose middle no shape
+/// holds.
+fn rayDepth(e: Seg, t: f64, rings: []const []const [2]i64) f64 {
+    const ax: f64 = @floatFromInt(e.a.x);
+    const ay: f64 = @floatFromInt(e.a.y);
+    const dx = @as(f64, @floatFromInt(e.b.x)) - ax;
+    const dy = @as(f64, @floatFromInt(e.b.y)) - ay;
+    const l = @sqrt(dx * dx + dy * dy);
+    const p = [2]f64{ ax + t * dx, ay + t * dy };
+    const n = [2]f64{ dy / l, -dx / l };
+    var cuts: [64]f64 = undefined;
+    var count: usize = 1;
+    cuts[0] = 0;
+    for (rings) |ring| for (ring, 0..) |q0i, i| {
+        const q1i = ring[(i + 1) % ring.len];
+        const q0 = [2]f64{ @floatFromInt(q0i[0]), @floatFromInt(q0i[1]) };
+        const u = [2]f64{ @as(f64, @floatFromInt(q1i[0])) - q0[0], @as(f64, @floatFromInt(q1i[1])) - q0[1] };
+        // p + s·n = q0 + v·u
+        const det = n[0] * -u[1] + u[0] * n[1];
+        if (det == 0) continue;
+        const r0 = q0[0] - p[0];
+        const r1 = q0[1] - p[1];
+        const s = (r0 * -u[1] + u[0] * r1) / det;
+        const v = (n[0] * r1 - n[1] * r0) / det;
+        if (s > 0 and v >= 0 and v <= 1) {
+            cuts[count] = s;
+            count += 1;
+        }
+    };
+    std.mem.sortUnstable(f64, cuts[0..count], {}, std.sort.asc(f64));
+    for (0..count) |i| {
+        const mid = if (i + 1 < count) (cuts[i] + cuts[i + 1]) / 2 else cuts[i] + 1;
+        if (!heldByAny(.{ p[0] + mid * n[0], p[1] + mid * n[1] }, rings)) return cuts[i];
+    }
+    unreachable;
+}
+
+/// Even-odd point in polygon, by floats, over every ring.
+fn heldByAny(pt: [2]f64, rings: []const []const [2]i64) bool {
+    for (rings) |ring| {
+        var inside = false;
+        for (ring, 0..) |q0i, i| {
+            const q1i = ring[(i + 1) % ring.len];
+            const x0: f64 = @floatFromInt(q0i[0]);
+            const y0: f64 = @floatFromInt(q0i[1]);
+            const x1: f64 = @floatFromInt(q1i[0]);
+            const y1: f64 = @floatFromInt(q1i[1]);
+            if ((y0 > pt[1]) != (y1 > pt[1]) and pt[0] < x0 + (pt[1] - y0) / (y1 - y0) * (x1 - x0)) inside = !inside;
+        }
+        if (inside) return true;
+    }
+    return false;
+}
+
 test "a diagonal edge's length is Euclidean and exact at the limit" {
     // Oracle: hand-derived. (0, 0)-(30, 30) is `30√2 ≈ 42.43` long: squared
     // 1800, under 43² = 1849 (reported floored, 42, at its middle (15, 15))
@@ -297,5 +353,55 @@ test "a far 45 degree edge leaves every axis edge's finding as it was" {
             for (with.found.items) |f| if (f.x < 5_000) try kept.append(gpa, f);
             try testing.expectEqualSlices(Found, plain.found.items, kept.items);
         }
+    }
+}
+
+test "edge enclosure on random 45 degree layouts agrees with rays cast from the edge" {
+    // Oracle: a sampled reference that never cuts the strip. From 1024
+    // points along each random 45-degree edge it casts a ray straight out
+    // (floats), crosses every outer boundary, and takes the first stretch
+    // no outer shape holds (point-in-polygon at its middle): the least
+    // such depth over the samples. Samples sit inside the strip, so the
+    // exact value is at most the oracle's; between samples the depth
+    // changes at slope at most 1 along the edge, and a bare slot is at
+    // least `1/√2` wide along it, so the oracle exceeds it by at most the
+    // sample spacing. The engine's report is that value floored.
+    var rng = Rng.init(0xD01E);
+    for (0..120) |_| {
+        const k = rng.range(10, 100);
+        const sx: i64 = if (rng.below(2) == 0) 1 else -1;
+        const sy: i64 = if (rng.below(2) == 0) 1 else -1;
+        const ax = rng.range(-50, 50);
+        const ay = rng.range(-50, 50);
+        const edge = seg(ax, ay, ax + sx * k, ay + sy * k);
+        var rings: [4][8][2]i64 = undefined;
+        var outer: [4][]const [2]i64 = undefined;
+        const n_shapes: usize = @intCast(rng.range(1, 4));
+        for (rings[0..n_shapes], outer[0..n_shapes]) |*ring, *o| {
+            const x0 = rng.range(-200, 100);
+            const y0 = rng.range(-200, 100);
+            const c = rng.range(1, 60);
+            const x1 = x0 + 2 * c + rng.range(1, 200);
+            const y1 = y0 + 2 * c + rng.range(1, 200);
+            ring.* = .{ .{ x0 + c, y0 }, .{ x1 - c, y0 }, .{ x1, y0 + c }, .{ x1, y1 - c }, .{ x1 - c, y1 }, .{ x0 + c, y1 }, .{ x0, y1 - c }, .{ x0, y0 + c } };
+            o.* = ring;
+        }
+        var r = try runOne(&.{edge}, &.{}, outer[0..n_shapes], .{ .edge_enclosure = .{ .edges = E, .outer = outer_layer, .limit = 10_000 } });
+        defer r.deinit();
+        try testing.expectEqual(check.report.Outcome.ran, r.row.outcome);
+        try testing.expectEqual(@as(usize, 1), r.found.items.len);
+        const samples = 1024;
+        const length = @sqrt(2.0) * @as(f64, @floatFromInt(k));
+        const spacing = length / samples;
+        var least = std.math.inf(f64);
+        for (0..samples) |i| {
+            const t = (@as(f64, @floatFromInt(i)) + 0.5) / samples;
+            least = @min(least, rayDepth(edge, t, outer[0..n_shapes]));
+        }
+        const m: f64 = @floatFromInt(r.found.items[0].m);
+        testing.expect(m <= least + 1e-6 and least < m + 1 + spacing + 1e-6) catch |err| {
+            std.debug.print("edge {any} shapes {any}: engine {d}, rays {d}\n", .{ edge, outer[0..n_shapes], m, least });
+            return err;
+        };
     }
 }

@@ -1492,6 +1492,7 @@ DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 284215 -760940 325855
 DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 344225 -760940 385865
 DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 404235 -760940 445875
 DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 464245 -760940 505885
+ESD.4a	gpurify	misses	esd	fail	ESD.4a	-40424 172378 -39052 173584
 HRES.1	gpurify	misses	hres	fail	HRES.1	-181729 20980 -177729 24980
 HRES.1	gpurify	misses	hres	fail	HRES.1	-236022 21005 -230022 26005
 HRES.3	gpurify	misses	hres	fail	HRES.3	-191575 142293 -187575 146293
@@ -1521,6 +1522,10 @@ NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501
 NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511
 NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786
 NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796
+PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2684603 283062 -2680289 286028
+PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2684603 335072 -2680289 338038
+PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2689417 283062 -2685103 286028
+PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2689417 335072 -2685103 338038
 PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2695905 282945 -2693092 286145
 PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2695905 334955 -2693092 338155
 PL.2_5V_n	gpurify	misses	poly2	fail	PL.2_MV	-2661194 543122 -2657249 546067
