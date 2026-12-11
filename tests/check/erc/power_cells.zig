@@ -6,7 +6,8 @@
 //! comment. Then the same intent in UPF, CPF and JSON gives the same
 //! report, row for row and finding for finding.
 //!
-//! The nets: VDD (always on), VDDV (off in SLEEP), VSS, VDDL (1.2 V), and
+//! The nets: VDD (always on), VDDV (off in SLEEP), VSS, VDDL (1.2 V),
+//! VSSA (a ground only `second_ground` declares), and
 //! the signals SAVE, ISO_EN, EN, X, OUT and IN (IN never driven, so the
 //! devices it gates are examined by no gate rule).
 
@@ -33,7 +34,8 @@ const en = 6;
 const x = 7;
 const out_net = 8;
 const in = 9;
-const labels = [_][]const u8{ "VDD", "VDDV", "VSS", "VDDL", "SAVE", "ISO_EN", "EN", "X", "OUT", "IN" };
+const vssa = 10;
+const labels = [_][]const u8{ "VDD", "VDDV", "VSS", "VDDL", "SAVE", "ISO_EN", "EN", "X", "OUT", "IN", "VSSA" };
 
 /// The JSON intent the cases vary: one 1.8 V and one 1.2 V voltage domain;
 /// PD_TOP on VDD/VSS, PD_SW on VDDV/VSS with member models `elements`;
@@ -47,6 +49,8 @@ const Spec = struct {
     switch_: bool = false,
     cells: []const u8 = "",
     strategy_domain: []const u8 = "PD_SW",
+    /// VSSA declared a second ground (in the 1800mV domain).
+    second_ground: bool = false,
 };
 
 const Case = struct { name: []const u8, devs: []const Dev, spec: Spec, findings: []const Finding = &.{}, outcome: fixture.Want = .ran, examined: ?u64 = null };
@@ -113,8 +117,9 @@ fn intentJson(arena: Allocator, s: Spec) ![]const u8 {
     try o.appendSlice(arena,
         \\{"domains":{"1800mV":{"voltage_mv":1800},"1200mV":{"voltage_mv":1200}},
         \\"supplies":[{"net":"VDD","domain":"1800mV","role":"power"},{"net":"VDDV","domain":"1800mV","role":"power"},
-        \\{"net":"VSS","domain":"1800mV","role":"ground"},{"net":"VDDL","domain":"1200mV","role":"power"}],
+        \\{"net":"VSS","domain":"1800mV","role":"ground"},{"net":"VDDL","domain":"1200mV","role":"power"}
     );
+    try o.appendSlice(arena, if (s.second_ground) ",{\"net\":\"VSSA\",\"domain\":\"1800mV\",\"role\":\"ground\"}]," else "],");
     if (s.states) try o.appendSlice(arena, "\"states\":[{\"name\":\"ON\"},{\"name\":\"SLEEP\",\"off\":[\"VDDV\"]}],");
     try o.print(arena, "\"power_domains\":[{{\"name\":\"PD_TOP\",\"power\":\"VDD\",\"ground\":\"VSS\"}},{{\"name\":\"PD_SW\",\"power\":\"VDDV\",\"ground\":\"VSS\",\"elements\":[{s}]}}],", .{s.elements});
     if (s.switch_) try o.appendSlice(arena, "\"switches\":[{\"name\":\"sw\",\"input\":\"VDD\",\"output\":\"VDDV\",\"control\":[\"EN\"]}],");
@@ -192,16 +197,19 @@ fn alwaysOn(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
 
 /// `domain_supply`, PD_SW holding the `pfet` and `nfet` models. An
 /// inverter on VDDV/VSS: clean, 2 examined. Its pfet on VDD (the real
-/// net): 1 against 0. With every model in PD_SW, a `clamp` isolation cell
+/// net): 1 against 0. Its nfet on VSSA, a declared ground that is not
+/// PD_SW's primary VSS: 1 against 0. With every model in PD_SW, a `clamp` isolation cell
 /// on VDD is exempt: 2 examined, clean. No member glob: skipped.
 fn domainSupply(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     const inv_virtual = [_]Dev{ dev(.pfet, in, vddv, out_net), dev(.nfet, in, vss, out_net) };
     const inv_real = [_]Dev{ dev(.pfet, in, vdd, out_net), dev(.nfet, in, vss, out_net) };
+    const other_ground = [_]Dev{ dev(.pfet, in, vddv, out_net), dev(.nfet, in, vssa, out_net) };
     const with_iso = [_]Dev{ dev(.pfet, in, vddv, out_net), dev(.nfet, in, vss, out_net), dev(.clamp, in, vdd, x) };
     const members = "\"pfet\",\"nfet\"";
     try add(arena, out, "domain_supply", "domain_supply()", &.{
         .{ .name = "virtual", .devs = &inv_virtual, .spec = .{ .elements = members }, .examined = 2 },
         .{ .name = "real", .devs = &inv_real, .spec = .{ .elements = members }, .findings = &.{count(1)} },
+        .{ .name = "other_ground", .devs = &other_ground, .spec = .{ .elements = members, .second_ground = true }, .findings = &.{count(1)} },
         .{ .name = "isolation_exempt", .devs = &with_iso, .spec = .{ .elements = "\"*\"", .cells = "\"isolation\":[\"clamp\"]" }, .examined = 2 },
         .{ .name = "no_members", .devs = &inv_real, .spec = .{}, .outcome = .skipped },
     });
