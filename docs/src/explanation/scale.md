@@ -2,7 +2,7 @@
 
 GPurify flattens a layout when it reads it and checks the flat shapes in memory on one machine.
 This page shows how long that takes and how much memory it needs as a layout grows from ten
-thousand shapes to a million, beside KLayout running the same rules on the same files, and where
+thousand shapes to ten million, beside KLayout running the same rules on the same files, and where
 the growth stops on one small machine.
 
 ## What is measured
@@ -58,10 +58,42 @@ past the polygon limit in any case, and must refuse it before using any memory.
 
 ## Measured on one machine
 
-The machine has 4 CPU cores, 15 GB of memory and no GPU. The numbers below are from two runs of
-the benchmark on 10 and 11 December 2026, at commit `6cb9761`, with seed 1 and KLayout 0.30.12.
-Other work was running on the machine at the same time (load average 2.6 to 5), so the times carry
-noise; where the two runs differ, both are given.
+The machine has 4 CPU cores, 15 GB of memory and no GPU. Other work was running on it during
+every run below (the load average is given with each table), so the times carry noise; where two
+runs differ, both are given. Seed 1, KLayout 0.30.12.
+
+### Now
+
+Two runs on 11 December 2026 at commit `15c12b2`, load average 5.0 to 7.0, with `--reserve-gb 8`.
+KLayout ran in one of them; its times at 10⁶ and 3·10⁶ shapes also cover an earlier run that day
+(at commit `b8ba882`, load average 7.4 to 8.1), since its side did not change.
+
+| Flat shapes | GPurify, 1 thread | GPurify, 4 threads | GPurify peak memory | KLayout flat, 1 thread | KLayout tiled, 4 threads | KLayout deep, 4 threads | KLayout peak memory |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9,213 | 0.04 s | 0.04 s | 12 to 13 MB | 1.7 to 2.0 s | 1.4 to 1.7 s | 1.4 to 1.9 s | 401 to 407 MB |
+| 90,761 | 0.44 to 0.47 s | 0.43 to 0.47 s | 54 to 55 MB | 2.0 to 2.8 s | 2.2 to 3.1 s | 1.5 to 2.1 s | 409 to 457 MB |
+| 949,817 | 5.5 to 6.1 s | 5.8 to 6.1 s | 477 MB | 11.7 to 12.0 s | 11.9 to 15.3 s | 3.5 to 4.6 s | 422 to 918 MB |
+| 2,849,817 | 18.3 to 19.1 s | 18.0 to 19.3 s | 1,408 MB | 29.0 to 32.0 s | 20.4 to 37.8 s | 5.9 to 10.2 s | 421 to 1,544 MB |
+| 9,649,817 | 69.1 to 74.7 s | 72.5 to 79.7 s | 4,738 MB | 105.2 s | 55.4 s | 14.9 s | 422 to 4,325 MB |
+
+Every run of both tools at every size reported exactly the injected list: eight violations. The
+report is the same bytes on one thread and on four, and the same bytes as before the changes
+below, at a million shapes on both layouts.
+
+At 949,817 shapes GPurify spent 5.3 to 6.0 s in the checks, 0.09 to 0.13 s flattening, 0.02 s
+tracing nets, and under 5 ms reading the file and writing the report.
+
+The sweep stopped at 3·10⁷ shapes (30,389,817), on memory: ten million shapes peaked at 4.6 GB,
+so this size would need about 16.8 GB, and 6.3 to 6.8 GB was available beyond the 8 GB reserve.
+A run that starts with less than about 13.4 GB available stops one size earlier, at 10⁷: one
+wide-fill run below did, with 12.4 GB available. Both runs then confirmed the polygon limit:
+GPurify refused the 3·10⁸ layout (297,649,817 shapes) before allocating.
+
+### Before: the baseline
+
+Two runs on 10 and 11 December 2026 at commit `6cb9761`, load average 2.6 to 5, with the default
+6 GB reserve. A run at commit `86074cb`, just before the changes, gave the same picture at a million
+shapes: 7.2 s on one thread and 4,062 MB.
 
 | Flat shapes | GPurify, 1 thread | GPurify, 4 threads | GPurify peak memory | KLayout flat, 1 thread | KLayout tiled, 4 threads | KLayout deep, 4 threads | KLayout peak memory |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -69,50 +101,51 @@ noise; where the two runs differ, both are given.
 | 90,761 | 0.53 s | 0.52 to 0.53 s | 405 MB | 2.2 to 2.4 s | 1.9 to 2.1 s | 1.4 to 1.7 s | 417 to 470 MB |
 | 949,817 | 6.4 to 6.5 s | 6.4 to 6.5 s | 4,061 MB | 9.9 to 10.1 s | 9.5 to 10.5 s | 2.1 to 2.5 s | 431 to 942 MB |
 
-Every run of both tools at every size reported exactly the injected list: eight violations.
-
-At 949,817 shapes GPurify spent 6.2 to 6.3 s in the checks, 0.15 s flattening, 0.02 s tracing nets,
-and under a millisecond reading the file and writing the report. The checks are the whole cost.
-
-The sweep stopped at 3·10⁶ shapes (2,849,817), on memory: a million shapes peaked at 4.0 GB, so
-this size would need about 13.7 GB, and 8.5 to 8.8 GB was available beyond the 6 GB reserve. Both
-runs then confirmed the polygon limit: GPurify refused the 3·10⁸ layout (297,649,817 shapes)
-before allocating. On this machine and this deck the memory limit comes two orders of magnitude
-before the polygon limit.
+The sweep stopped at 3·10⁶ shapes: a million shapes peaked at 4.0 GB, about 4.3 KB per shape, so
+this size would have needed about 13.7 GB.
 
 ## What the numbers say
 
 Where GPurify is faster: up to about a hundred thousand shapes it finishes before KLayout has
-started, since KLayout spends over a second starting up. At a million shapes it is 1.5 times as fast
-as KLayout's flat and tiled modes.
+started, since KLayout spends over a second starting up. At a million shapes it is about twice as
+fast as KLayout's flat and tiled modes, and at ten million 1.3 to 1.5 times as fast as flat.
 
 Where GPurify is slower or worse:
 
-- **KLayout's deep mode is 2.6 to 3.1 times as fast** at a million shapes (2.1 to 2.5 s against 6.4
-  s). Deep mode checks each repeated cell once instead of every placement, and these layouts repeat
-  one tile a million times. GPurify checks every flat shape.
-- **GPurify needs five to nine times the memory.** At a million shapes it peaked at 4.1 GB, about 4.3 KB per
-  shape, against 0.43 GB for KLayout deep and at most 0.94 GB for KLayout flat or tiled. That is
-  what stops the sweep at 3·10⁶ shapes on a 15 GB machine. The peak grows with the number of rules:
-  each rule's working memory is kept until the last rule finishes, so a deck with more rules
-  reaches the limit sooner.
+- **KLayout's deep mode is faster, and the gap grows with size:** 1.2 to 1.7 times as fast at a
+  million shapes, 4.6 to 5.4 times at ten million (14.9 s against 69 to 80 s). Deep mode checks
+  each repeated cell once instead of every placement, and these layouts repeat one tile ten million
+  times. GPurify checks every flat shape. KLayout's tiled mode, on four threads, is also faster at
+  ten million shapes (55 s).
+- **Memory per shape is now under KLayout flat's at a million shapes, not at ten million.** GPurify
+  needs about 500 bytes per shape at every size from 10⁶ up: 477 MB at a million shapes against
+  783 to 918 MB for KLayout flat and tiled, but 4.7 GB at ten million against 4.3 GB for KLayout
+  flat, 2.4 GB tiled and 0.42 GB deep. The peak is the flat store plus the largest rule's working
+  memory: each rule frees its own before the next starts, so a deck with more rules does not raise
+  it. Before, every rule's working memory was kept until the stage ended, the flatten step's
+  unsorted rows stayed beside the sorted store, and the peak was 4.3 KB per shape.
 - **More threads do not help.** Four threads ran no faster than one at any size. GPurify
   spreads only a few steps over threads, such as the distances between candidate shape pairs, and
   on this deck the time goes to steps that run on one thread.
-- **The time grows faster than the shape count.** Ten times the shapes took 10 times as long from
-  10⁴ to 10⁵ shapes, and 12 times as long from 10⁵ to 10⁶.
+- **The time still grows a little faster than the shape count.** Ten times the shapes took 12 to 13
+  times as long from 10⁵ to 10⁶, then 3.1 to 3.3 times as long for three times the shapes, and 3.8
+  to 4.1 times as long for 3.4 times. Counted in instructions (callgrind, 9·10⁴ to 2.7·10⁵ shapes),
+  the work grows as n log n: 3.12 times the instructions for 3.00 times the shapes, and no function
+  more than 3.64 times (the overlap lookup, whose depth grows with log n). The rest of the wall-time
+  growth was not traced; cache misses on the larger tables are the likely cause, unmeasured.
+  Before, the overlap lookup scanned a vertical band of the layer for every query, which on this
+  layout grows as the square root of the shape count per query.
 
-### A cliff: one wide shape
+### A cliff, removed: one wide shape
 
 With `--wide-fill` each dense block is one square nearly as wide as the block, instead of an array
-of squares. The answer stays the same, and both tools still report exactly the injected list, but
-GPurify's time changes. Width, enclosure and area rules look up which drawn shapes lie under each
-merged shape by scanning every rectangle in a vertical band as wide as the query plus the widest
-rectangle on the layer. One block-wide square widens that band for every query, so the work grows
-with the square of the shape count.
+of squares. The answer stays the same, and both tools still report exactly the injected list.
 
-Two runs on 11 December 2026 at commit `a4c3f2d`, seed 1, on the same machine, under heavier
-load from other work (load average 2.5 to 7.6):
+Before, GPurify's width, enclosure and area rules looked up which drawn shapes lie under each merged
+shape by scanning every rectangle in a vertical band as wide as the query plus the widest rectangle
+on the layer. One block-wide square widened that band for every query, so the work grew with the
+square of the shape count. Two runs on 11 December 2026 at commit `a4c3f2d` (load average 2.5 to
+7.6):
 
 | Flat shapes | GPurify, 1 thread | GPurify, 4 threads | GPurify peak memory | KLayout flat, 1 thread | KLayout tiled, 4 threads | KLayout deep, 4 threads |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -120,20 +153,32 @@ load from other work (load average 2.5 to 7.6):
 | 87,626 | 1.7 to 2.0 s | 1.7 to 1.9 s | 388 MB | 2.6 to 2.7 s | 2.6 to 2.8 s | 1.7 to 2.0 s |
 | 939,818 | 119 to 120 s | 108 to 123 s | 4,091 MB | 12.3 to 13.9 s | 11.1 to 13.3 s | 2.4 to 3.1 s |
 
-At a million shapes GPurify takes about 19 times as long as on the layout drawn with arrays of
-squares (6.4 s), and 8 to 11 times as long as KLayout's flat and tiled modes. KLayout's own times
-grow by at most 40%, under heavier load. GPurify's checks take all of it: 108 to 123 s of the run.
+Now the lookup walks a tree of bounding boxes over the rectangles sorted by left edge, and skips a
+whole subtree whose box misses the query. A wide rectangle widens the boxes of its own ancestors
+only, so it adds a few boxes to each query and not a band. Two runs at commit `15c12b2` (load
+average 4.0 to 7.4; KLayout ran in one, up to a million shapes):
 
-The layouts differ only in how the dense blocks are drawn. A layout with one large shape on a
-layer, such as a pad, a plate or a power strap, is checked this slowly by these three rules.
+| Flat shapes | GPurify, 1 thread | GPurify, 4 threads | GPurify peak memory | KLayout flat, 1 thread | KLayout tiled, 4 threads | KLayout deep, 4 threads |
+|---:|---:|---:|---:|---:|---:|---:|
+| 8,890 | 0.06 to 0.11 s | 0.05 s | 12 to 14 MB | 1.8 s | 1.9 s | 1.7 s |
+| 87,626 | 0.42 to 0.56 s | 0.41 to 0.50 s | 54 to 55 MB | 2.6 s | 2.5 s | 1.7 s |
+| 939,818 | 5.4 to 6.0 s | 5.6 to 5.9 s | 474 to 477 MB | 12.3 s | 12.8 s | 4.4 s |
+| 2,839,818 | 19.3 to 20.3 s | 17.9 to 20.2 s | 1,409 to 1,410 MB | | | |
+| 9,639,818 | 71.5 s | 65.6 s | 4,740 MB | | | |
+
+The second run stopped before ten million shapes, with 12.4 GB available at its start. The wide
+layout now takes the same time as the array layout, within the noise, at every size. A test in the
+default suite holds this: on the lookup's own count of boxes and rectangles tested, an array of
+squares with one wide rectangle added must cost at most three times the array alone.
 
 ## What these numbers do not show
 
 - No GPU: the machine has none, so every number here is CPU time.
 - One synthetic deck of six rules, on layouts that repeat one tile. Real designs repeat less, and
-  real decks hold hundreds of rules, which raises GPurify's peak memory further.
+  real decks hold hundreds of rules; the peak is the largest rule's, so it depends on which rule is
+  largest, not on how many there are.
 - No public design was measured.
-- Sizes past three million shapes were not run, so nothing here says how GPurify behaves at 10⁷
+- Sizes past ten million shapes were not run, so nothing here says how GPurify behaves at 3·10⁷
   shapes or more.
 
 ## Related

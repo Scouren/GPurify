@@ -111,6 +111,10 @@ pub const Eval = struct {
     /// of each in `found_layers`.
     found: std.ArrayList(Violation) = .empty,
     found_layers: std.ArrayList([2]LayerId) = .empty,
+    /// Whether the run asked for markers (`check.drc.Request`); each
+    /// `found` row's marker in its frame, null when it has none.
+    markers: bool = false,
+    found_markers: std.ArrayList(?check.report.Marker) = .empty,
     scratch: hier.Scratch = .{},
     /// Placement elements whose cell's result was reused, and elements
     /// expanded into a residue, over every frame evaluated.

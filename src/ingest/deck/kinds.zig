@@ -602,6 +602,12 @@ pub const kinds: []const Kind = &.{
     // powered transistor with a floating gate, not an isolation cell (ERC-F7).
     erc("undriven_gate", &.{}, false, &.{}),
     erc("missing_isolation", &.{}, false, &.{opt("isolation", "isolation", .models)}),
+    // The power intent's cells and strategies on the right supplies
+    // (ERC-F14): the intent states every parameter.
+    erc("retention_supply", &.{}, false, &.{}),
+    erc("isolation_supply", &.{}, false, &.{}),
+    erc("always_on_supply", &.{}, false, &.{}),
+    erc("domain_supply", &.{}, false, &.{}),
     // The field across the dielectric between two nets' shapes (JEP159A,
     // IC Validator): lateral on one layer, through the stack between two.
     erc("dielectric_field", &.{0}, false, &.{p("max_field", "max_field", .field)}),

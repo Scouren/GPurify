@@ -55,8 +55,9 @@ pub const max_nesting: u32 = 64;
 /// Why an expression has no value; `where` in `eval`'s report names the
 /// offending text.
 pub const EvalError = error{
-    /// Text that is not an expression, a value that is not finite
-    /// (division by zero, the root of a negative), an unknown function or
+    /// Text that is not an expression, a value that is not finite at any
+    /// step (division by zero, the root of a negative, an overflow inside
+    /// `min` or a denominator), an unknown function or
     /// nesting past `max_nesting`.
     BadExpression,
     /// A name no parameter in scope has.
@@ -92,10 +93,10 @@ const Parser = struct {
         while (true) {
             if (p.eat('+')) {
                 const right = try p.product(depth);
-                left = join(left, right, left.value + right.value);
+                left = try join(left, right, left.value + right.value);
             } else if (p.eat('-')) {
                 const right = try p.product(depth);
-                left = join(left, right, left.value - right.value);
+                left = try join(left, right, left.value - right.value);
             } else return left;
         }
     }
@@ -108,11 +109,11 @@ const Parser = struct {
             const two_stars = p.at + 1 < p.text.len and p.text[p.at] == '*' and p.text[p.at + 1] == '*';
             if (!two_stars and p.eat('*')) {
                 const right = try p.unary(depth);
-                left = join(left, right, left.value * right.value);
+                left = try join(left, right, left.value * right.value);
             } else if (p.eat('/')) {
                 const right = try p.unary(depth);
                 if (right.value == 0) return error.BadExpression;
-                left = join(left, right, left.value / right.value);
+                left = try join(left, right, left.value / right.value);
             } else return left;
         }
     }
@@ -267,8 +268,11 @@ fn functionOf(name: []const u8) ?struct { op: Op, arity: usize } {
     return null;
 }
 
-/// A binary result: bare only when both operands were.
-fn join(a: Value, b: Value, value: f64) Value {
+/// A binary result: bare only when both operands were. A result that is
+/// not finite is refused here, where it arises: a later `min`, `max`,
+/// division or function could turn it into a finite wrong number.
+fn join(a: Value, b: Value, value: f64) EvalError!Value {
+    if (!std.math.isFinite(value)) return error.BadExpression;
     return .{ .value = value, .bare = a.bare and b.bare };
 }
 
@@ -357,6 +361,30 @@ test "an expression evaluates by the usual precedence, its parameters looked up"
     try std.testing.expectError(error.BadExpression, eval("sqrt(-1)", .spice, true, &env, &strings));
     try std.testing.expectError(error.BadExpression, eval("2*(3", .spice, true, &env, &strings));
     try std.testing.expectError(error.BadExpression, eval("frob(1)", .spice, true, &env, &strings));
+}
+
+test "a non-finite intermediate value is refused where it arises, never folded into a finite one" {
+    // Oracle: IEEE 754 by hand. 1e200*1e200 overflows to +inf, 0*inf is
+    // NaN; min/max drop a NaN operand, 1/inf is 0, atan(inf) is pi/2,
+    // exp(-inf) is 0 and inf**0 is 1, so each of these would come out
+    // finite and wrong unless refused at the operation that overflowed.
+    var strings: StrTable = .empty;
+    defer strings.deinit(std.testing.allocator);
+    const env: Env = .{ .names = &.{}, .values = &.{} };
+    const refused = [_][]const u8{
+        "min(1, 0*(1e200*1e200))", "max(0, 0*(1e200*1e200))", "1/(1e200*1e200)",
+        "atan(1e200*1e200)",       "exp(-(1e200*1e200))",     "(1e200*1e200)**0",
+        "pow(1e200*1e200, 0)",     "1/(10**400)",             "(1e308+1e308)-(1e308+1e308)",
+        "atan(2**2000)",
+    };
+    for (refused) |text| {
+        std.testing.expectError(error.BadExpression, eval(text, .spice, true, &env, &strings)) catch |err| {
+            std.debug.print("expression {s} was not refused\n", .{text});
+            return err;
+        };
+    }
+    // A large finite product still reads.
+    try std.testing.expectApproxEqRel(1e300, (try eval("1e150*1e150", .spice, true, &env, &strings)).value, 1e-15);
 }
 
 test "scale suffixes follow the dialect: SPICE case-blind, CDL mega, Spectre case-sensitive" {

@@ -111,7 +111,7 @@ pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) 
     defer hs.deinit(gpa);
     const usable = try gpurify.hier_drc.prepare(gpa, loaded, &hs);
     // Each rule's evaluation on the testing allocator: a leak fails the test.
-    try gpurify.hier_drc.run(arena, gpa, device, null, rs, loaded, if (usable) &hs else null, null, &b.hier, &hruns, &trace);
+    try gpurify.hier_drc.run(arena, gpa, device, null, rs, loaded, if (usable) &hs else null, null, .{}, &b.hier, &hruns, &trace);
     b.hier_runs = hruns.items;
     b.paths = trace.paths;
     b.reused = trace.reused;

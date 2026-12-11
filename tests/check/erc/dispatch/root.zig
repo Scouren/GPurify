@@ -39,7 +39,8 @@ const intent_gated = [_][]const u8{
     "hv_tag",             "ir_drop",          "missing_isolation",  "missing_level_shifter",
     "multiple_drivers",   "net_type",         "power_switch",       "reliability",
     "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
-    "well_bias",
+    "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
+    "domain_supply",
 };
 
 /// The kinds that read the solved supply grid.
@@ -113,6 +114,10 @@ const every_kind_deck =
     \\rule tie_high_low tie_high_low()
     \\rule unconnected_pin unconnected_pin(a)
     \\rule undriven_gate undriven_gate()
+    \\rule retention_supply retention_supply()
+    \\rule isolation_supply isolation_supply()
+    \\rule always_on_supply always_on_supply()
+    \\rule domain_supply domain_supply()
     \\rule voltage_spacing voltage_space(a; voltage: [0V, 3.3V, 5V], space: [140nm, 300nm, 600nm])
     \\rule well_bias well_bias(; pmos: ["nfet"], nmos: ["nfet"])
     \\rule well_sharing well_sharing(; models: ["nfet"], resistors: true)

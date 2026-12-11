@@ -16,7 +16,7 @@
 //! Contents:
 //! - `pub fn readSpice(gpa: Allocator, source: []const u8, strings: *StrTable, devices: *const DeviceRecognition, diag: *Diagnostic) Error!Netlist`
 //! - `pub fn readSpectre(gpa: Allocator, source: []const u8, strings: *StrTable, devices: *const DeviceRecognition, diag: *Diagnostic) Error!Netlist`
-//! - `pub fn readFiles(gpa: Allocator, files: []const File, dialect: Dialect, strings: *StrTable, devices: *const DeviceRecognition, options: Options, diag: *Diagnostic) Error!Netlist`
+//! - `pub fn readFiles(gpa: Allocator, scratch: Allocator, files: []const File, dialect: Dialect, strings: *StrTable, devices: *const DeviceRecognition, options: Options, diag: *Diagnostic) Error!Netlist`
 //! - `pub fn bind(b: *Build, callee: u32, overrides: []const Pair, caller: *const Env, d: Dialect) Error![]const Value`
 //! - `pub fn evalAll(b: *Build, decls: []const Decl, scope: *Scope, protect_from: usize) Error!void`
 //! - `pub const Scope`, `Scope.env(s: *const Scope) Env`, `Scope.push(s: *Scope, arena: Allocator, name: StrId, v: Value) Allocator.Error!void`,
@@ -80,20 +80,23 @@ const Word = enum { subckt, ends, param, global, model, option, cdl, other };
 /// a device; on such a card a bare `W`/`L` is in the deck's
 /// `netlist_scale`. The first error found, with its line; nothing partial.
 pub fn readSpice(gpa: Allocator, text: []const u8, strings: *StrTable, devices: *const DeviceRecognition, diag: *Diagnostic) Error!Netlist {
-    return readFiles(gpa, &.{.{ .path = "", .text = text }}, .spice, strings, devices, .{}, diag);
+    return readFiles(gpa, gpa, &.{.{ .path = "", .text = text }}, .spice, strings, devices, .{}, diag);
 }
 
 /// Reads a Spectre netlist: `subckt`/`ends`, `model` cards, `parameters`,
 /// instances of a subcircuit, a model or a built-in primitive master.
 pub fn readSpectre(gpa: Allocator, text: []const u8, strings: *StrTable, devices: *const DeviceRecognition, diag: *Diagnostic) Error!Netlist {
-    return readFiles(gpa, &.{.{ .path = "", .text = text }}, .spectre, strings, devices, .{}, diag);
+    return readFiles(gpa, gpa, &.{.{ .path = "", .text = text }}, .spectre, strings, devices, .{}, diag);
 }
 
 /// Reads `files[0]` in `dialect`, the other files the ones its includes
 /// name (`source.expand`). On error `diag` names the file the line is in.
-pub fn readFiles(gpa: Allocator, files: []const File, dialect: Dialect, strings: *StrTable, devices: *const DeviceRecognition, options: Options, diag: *Diagnostic) Error!Netlist {
+/// The netlist and the names interned into `strings` are in `gpa`; the
+/// expanded cards and the definitions are in an arena on `scratch`, freed
+/// before return.
+pub fn readFiles(gpa: Allocator, scratch: Allocator, files: []const File, dialect: Dialect, strings: *StrTable, devices: *const DeviceRecognition, options: Options, diag: *Diagnostic) Error!Netlist {
     assert(files.len > 0);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(scratch);
     defer arena_state.deinit();
     var b: Build = .{ .gpa = gpa, .arena = arena_state.allocator(), .strings = strings, .diag = diag, .options = options };
     errdefer b.deinit();
@@ -188,7 +191,7 @@ fn read(b: *Build, files: []const File, dialect: Dialect, devices: *const Device
     std.mem.sort(build.Named, b.deck.items, {}, build.lessNamed);
     dedup(&b.deck);
     b.scale = if (devices.netlist_scale_nm) |nm| nm / 1e9 else null;
-    var cards = try source.expand(b.arena, files, dialect, null, b.diag);
+    var cards = try source.expand(b.arena, files, dialect, source.max_expanded_tokens, null, b.diag);
     b.cards = &cards;
     var globals: std.ArrayList(Decl) = .empty;
     var global_nets: std.ArrayList(StrId) = .empty;
@@ -242,7 +245,11 @@ fn scan(b: *Build, cards: *const Cards, globals: *std.ArrayList(Decl), global_ne
                 const into = if (open != null) &b.decls else globals;
                 for (split.pairs) |p| try into.append(b.arena, .{ .key = try b.paramKey(p.key.text, d), .value = p.value, .dialect = d });
             },
-            .global => for (card[1..]) |t| try global_nets.append(b.arena, try b.strings.intern(b.gpa, t.text)),
+            .global => for (card[1..]) |t| {
+                const got = try b.global_spelling.getOrPut(b.arena, try b.key(t.text));
+                if (!got.found_existing) got.value_ptr.* = try b.strings.intern(b.gpa, t.text);
+                try global_nets.append(b.arena, got.value_ptr.*);
+            },
             .model => try model(b, card, d),
             .option => {
                 const split = try lexer.splitParams(b.arena, card, b.diag);

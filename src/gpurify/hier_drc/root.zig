@@ -17,7 +17,7 @@
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
-//! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
+//! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
 //! - `kinds`: the route table; `cells`, `residue`, `lattice`: the evaluation
 
 const std = @import("std");
@@ -78,13 +78,19 @@ const Emitter = struct {
         assert(depth <= std.math.maxInt(u16));
         const e = m.e;
         const r = e.results.items[id];
-        for (e.found.items[r.found.start..r.found.end], e.found_layers.items[r.found.start..r.found.end]) |v0, layers| {
+        for (e.found.items[r.found.start..r.found.end], e.found_layers.items[r.found.start..r.found.end], e.found_markers.items[r.found.start..r.found.end]) |v0, layers, marker| {
             var v = v0;
             v.at.x += shift[0];
             v.at.y += shift[1];
             v.shape_a = m.flatId(v.shape_a, layers[0], offsets);
             v.shape_b = m.flatId(v.shape_b, layers[1], offsets);
             try m.out.push(m.gpa, v);
+            // The marker moves as the point does: copied, then shifted.
+            if (marker) |mk| {
+                try m.out.setMarker(m.gpa, m.out.len() - 1, mk);
+                const points = m.out.marker_points.items;
+                for (points[points.len - mk.points.len ..]) |*p| p.* = .{ .x = p.x + shift[0], .y = p.y + shift[1] };
+            }
         }
         for (e.insts.items[r.insts.start..r.insts.end]) |inst| {
             const child = e.results.items[inst.result];
@@ -150,8 +156,9 @@ pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.
 /// flat). `out` and `runs` are cleared first; on an error both are left
 /// empty. `trace`, when given, is filled (`Trace`). One rule's evaluation
 /// lives in an arena over `eval_backing`, freed before the next rule:
-/// the caller chooses what bounds and counts it.
-pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void {
+/// the caller chooses what bounds and counts it. Asked for markers, each
+/// finding carries the one the flat run gives it, moved with its point.
+pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void {
     const n = rs.len();
     if (trace) |t| assert(t.paths.len == n);
     errdefer {
@@ -168,7 +175,7 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     defer found.deinit(gpa);
     if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, eval_backing, device, rs, @intCast(at), h, store, drawn, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, @intCast(at), h, store, drawn, request, &found, trace);
         assert(local[at] != null or found.len() == before);
     };
     // The rest flat, together, as a set of their own.
@@ -186,7 +193,7 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     };
     var flat_runs: std.ArrayList(RuleRun) = .empty;
     defer flat_runs.deinit(gpa);
-    try check.drc.run(gpa, device, resident, &flat_rs, store, poly_net, out, &flat_runs);
+    try check.drc.runWith(gpa, device, resident, &flat_rs, store, poly_net, request, out, &flat_runs);
     assert(flat_runs.items.len == flat_rs.len());
     try out.extend(gpa, &found);
     runs.clearRetainingCapacity();
@@ -208,7 +215,7 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
 
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
 /// run, or null (`found` unchanged) when it must run flat.
-fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: *const geom.GeometryStore, drawn: u32, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: *const geom.GeometryStore, drawn: u32, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
     const halo = kinds.haloOf(rule) orelse return null;
     var layers_buf: [max_layers]LayerId = undefined;
@@ -232,6 +239,7 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     one.id = .fromOwnedSlice(rs.id.items[at..][0..1]);
     one.severity = .fromOwnedSlice(rs.severity.items[at..][0..1]);
     var e = try Eval.init(arena, hs, device, &one, store.layerCount(), layers, halo);
+    e.markers = request.markers;
     const top = e.top() catch |err| switch (err) {
         error.FallBack => return null,
         else => |other| return other,

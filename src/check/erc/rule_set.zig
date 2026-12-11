@@ -149,6 +149,7 @@ pub fn TableOf(comptime k: Kind) type {
         .tie_high_low => supply.TieHighLowTable,
         .unconnected_pin => topology.UnconnectedPinTable,
         .undriven_gate => domain.UndrivenGateTable,
+        .retention_supply, .isolation_supply, .always_on_supply, .domain_supply => domain.PowerIntentTable,
         .voltage_spacing => domain.VoltageSpacingTable,
         .well_bias => domain.WellBiasTable,
         .well_sharing => domain.WellSharingTable,

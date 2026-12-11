@@ -8,7 +8,9 @@
 //! labels, a short between named nets, gets the `lvs.net_seed_conflict`
 //! row whatever was selected, so it fails every run. Each domain computes
 //! in its own scratch arena over `gpa`, freed before the next domain; what
-//! it reports is copied into `Outputs`, in the caller's `run_arena`.
+//! it reports is copied into `Outputs`, in the caller's `run_arena`. DRC's
+//! rules allocate on `gpa` itself, freeing each rule's working memory
+//! before the next: in the arena it would add up over the deck.
 //!
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
@@ -73,11 +75,18 @@ pub const RunOptions = struct {
     /// over the closed forms. A name on no net, or on several (an open),
     /// refuses PEX; a name given twice is solved once.
     quasistatic_nets: []const []const u8 = &.{},
+    /// Solve those nets' capacitance by floating random walk, to this
+    /// relative standard error on every term, instead of by boundary
+    /// elements; null for boundary elements.
+    random_walk: ?f64 = null,
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
     /// (`hier_drc`); both give the same report.
     drc_mode: hier_drc.Mode = .flat,
+    /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
+    /// results database; off, none is computed and the table stays empty.
+    markers: bool = false,
     /// The deck recipe (D56) whose rules alone the DRC and ERC run; every
     /// other deck rule is recorded `not_selected`. Null: every rule. A name
     /// the deck does not state refuses the selected checks (E3404).
@@ -172,7 +181,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
         const refused: StageStatus = .{ .refused = why };
         return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
     } else null;
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, selected, &resident, loaded, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, selected, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);
@@ -180,7 +189,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, out }) else .not_selected;
+    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.

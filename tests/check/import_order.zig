@@ -1,7 +1,7 @@
 //! The one-direction rule inside `check`. Rust's check crate has cycles
 //! (deck↔drc↔erc, topology↔drc, lvs→erc); Zig allows them inside one module,
 //! and this forbids them: a file imports only files at or above its own level
-//! in report → rects → proximity/ → topology/ → drc/ → erc/ → lvs/ → deck/, and
+//! in report → marker → rects → proximity/ → topology/ → drc/ → erc/ → lvs/ → deck/, and
 //! no leaf imports root.zig. Greps every file under src/check.
 
 const std = @import("std");
@@ -11,7 +11,7 @@ const paths = @import("paths");
 const gpa = testing.allocator;
 
 /// Levels in the documented order; a file matching none is unplaced.
-const levels = [_][]const u8{ "report", "rects", "proximity/", "topology/", "drc/", "erc/", "lvs/", "deck/" };
+const levels = [_][]const u8{ "report", "marker", "rects", "proximity/", "topology/", "drc/", "erc/", "lvs/", "deck/" };
 
 // ---- private ----
 

@@ -9,7 +9,7 @@
 //! from crates/check/src/erc/rules/domain.rs.
 //!
 //! Contents:
-//! - `pub fn checkPowerSwitch(r: Record, design: Design, intent: *const IntentMap, switched: []const NetId, states: []const NetVoltage, t: *const PowerSwitchTable) Allocator.Error!void`
+//! - `pub fn checkPowerSwitch(r: Record, design: Design, intent: *const IntentMap, power: *const PowerIntent, switched: []const NetId, states: []const NetVoltage, t: *const PowerSwitchTable) Allocator.Error!void`
 //! - `pub fn checkHotCarrier(r: Record, design: Design, intent: *const IntentMap, t: *const HotCarrierTable) Allocator.Error!void`
 //! - `pub fn checkWellSharing(r: Record, design: Design, t: *const WellSharingTable) Allocator.Error!void`
 
@@ -26,6 +26,7 @@ const Record = head.Record;
 const Design = head.Design;
 const terminalNet = head.terminalNet;
 const IntentMap = @import("../facts.zig").IntentMap;
+const PowerIntent = @import("../power/root.zig").intent.PowerIntent;
 const NetVoltage = @import("../voltage.zig").NetVoltage;
 const tables = @import("tables.zig");
 const HotCarrierTable = tables.HotCarrierTable;
@@ -110,11 +111,12 @@ const Walker = struct {
     }
 };
 
-/// Every MOS of a row's models. `examined` counts the switches. A wiring
+/// Every MOS of a row's models or of the intent's power-switch cells.
+/// `examined` counts the switches. A wiring
 /// finding (no joined always-on and switched pair of one role) measures 0
 /// against 1; a control finding the states its gate floats in against 0.
 /// Skipped without usable intent or without a declared power state.
-pub fn checkPowerSwitch(r: Record, design: Design, intent: *const IntentMap, switched: []const NetId, states: []const NetVoltage, t: *const PowerSwitchTable) Allocator.Error!void {
+pub fn checkPowerSwitch(r: Record, design: Design, intent: *const IntentMap, power: *const PowerIntent, switched: []const NetId, states: []const NetVoltage, t: *const PowerSwitchTable) Allocator.Error!void {
     if (!intent.isUsable() or states.len == 0) return r.skipRows(&t.head);
     const devices = design.devices;
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
@@ -122,7 +124,7 @@ pub fn checkPowerSwitch(r: Record, design: Design, intent: *const IntentMap, swi
         const models = t.model.items[t.model_start.items[row]..t.model_start.items[row + 1]];
         var examined: u64 = 0;
         for (0..devices.len()) |d| {
-            if (devices.kind.items[d] != .mos or !has(models, devices.model.items[d])) continue;
+            if (devices.kind.items[d] != .mos or !(has(models, devices.model.items[d]) or power.roleOf(d) == .power_switch)) continue;
             examined += 1;
             const term = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
             const s = terminalNet(term.nets, term.roles, .source);

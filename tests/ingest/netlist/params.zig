@@ -48,7 +48,7 @@ fn expectLines(want: []const []const u8, got: []const []const u8) !void {
 fn flatOf(files: []const nl.File, dialect: nl.Dialect, devices: *const DeviceRecognition, options: nl.Options, diag: *nl.Diagnostic) !Flat {
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
-    var n = try nl.readFiles(gpa, files, dialect, &strings, devices, options, diag);
+    var n = try nl.readFiles(gpa, gpa, files, dialect, &strings, devices, options, diag);
     defer n.deinit(gpa);
     return flatText(&n, &strings, diag);
 }
@@ -191,6 +191,41 @@ test ".global nets are one net through the hierarchy" {
     try expectLines(&.{ "r resistor x gnd r=1.00000e3", "r resistor y gnd r=1.00000e3" }, g.devices);
 }
 
+test "read case-blind, a .global net used in another case is the same global" {
+    // Oracle: metamorphic relation (SPICE is case-blind): `.global VDD`
+    // used as `vdd` in the top and `Vdd` in a cell the top does not wire
+    // it to flattens, read with `case = .insensitive`, to the netlist
+    // spelled `VDD` throughout read as written: one net, the declared
+    // spelling, never `X1.Vdd`.
+    const same =
+        \\.global VDD
+        \\.subckt inv a y
+        \\M1 y a VDD VDD pfet
+        \\.ends
+        \\.subckt top a y VDD
+        \\X1 a y inv
+        \\.ends
+        \\
+    ;
+    const mixed =
+        \\.global VDD
+        \\.subckt inv a y
+        \\M1 y a Vdd vdd pfet
+        \\.ends
+        \\.subckt top a y vdd
+        \\X1 a y inv
+        \\.ends
+        \\
+    ;
+    var want = try spice(same);
+    defer want.deinit();
+    try expectLines(&.{"pfet mos y a VDD VDD"}, want.devices);
+    var diag: nl.Diagnostic = .{};
+    var got = try flatOf(&.{.{ .path = "m.sp", .text = mixed }}, .spice, &.{}, .{ .case = .insensitive }, &diag);
+    defer got.deinit();
+    try want.expectSame(&got);
+}
+
 test "a netlist split across .include and .lib reads the same as the one file" {
     // Oracle: equivalence law: the same cards in one file and spread over
     // three, one of them a library section, a path relative to the
@@ -226,13 +261,45 @@ test "an include cycle and a missing include are refused with their file and lin
     defer strings.deinit(gpa);
     var diag: nl.Diagnostic = .{};
     const cycle = [_]nl.File{ .{ .path = "a.sp", .text = "* a\n.include b.sp\n" }, .{ .path = "b.sp", .text = ".subckt x a\n.ends\n.include a.sp\n" } };
-    try testing.expectError(error.CyclicInclude, nl.readFiles(gpa, &cycle, .spice, &strings, &.{}, .{}, &diag));
+    try testing.expectError(error.CyclicInclude, nl.readFiles(gpa, gpa, &cycle, .spice, &strings, &.{}, .{}, &diag));
     try testing.expectEqualStrings("b.sp", diag.path());
     try testing.expectEqual(3, diag.line);
     const missing = [_]nl.File{.{ .path = "a.sp", .text = "* a\n\n.include gone.sp\n" }};
-    try testing.expectError(error.MissingInclude, nl.readFiles(gpa, &missing, .spice, &strings, &.{}, .{}, &diag));
+    try testing.expectError(error.MissingInclude, nl.readFiles(gpa, gpa, &missing, .spice, &strings, &.{}, .{}, &diag));
     try testing.expectEqual(3, diag.line);
     try testing.expectEqualStrings("a.sp", diag.path());
+}
+
+test "gathering includes from disk keeps only the files in the arena, each round's expansion freed" {
+    // Oracle: a bound worked from the files: top.sp includes a.sp, which
+    // includes b.sp, which includes c.sp, so the gather takes four rounds.
+    // The arena is a fixed buffer of the paths and texts plus 4 KiB for
+    // the file table; one round's cards (24 B a token, ~13 KB a file here)
+    // kept in it would overflow it. The scratch is the leak-checking
+    // allocator, so a round not freed fails too.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = testing.io;
+    var texts: [4]std.ArrayList(u8) = @splat(.empty);
+    defer for (&texts) |*t| t.deinit(gpa);
+    const names = [_][]const u8{ "top.sp", "a.sp", "b.sp", "c.sp" };
+    var need: usize = 4096;
+    for (names, &texts, 0..) |name, *t, k| {
+        if (k + 1 < names.len) try t.print(gpa, ".include {s}\n", .{names[k + 1]});
+        for (0..120) |r| try t.print(gpa, "R{d} n{d} n{d} 1k\n", .{ r, r, r + 1 });
+        try tmp.dir.writeFile(io, .{ .sub_path = name, .data = t.items });
+        need += name.len + t.items.len;
+    }
+    const buf = try gpa.alloc(u8, need);
+    defer gpa.free(buf);
+    var fixed: std.heap.FixedBufferAllocator = .init(buf);
+    var diag: nl.Diagnostic = .{};
+    const files = try nl.gather(fixed.allocator(), gpa, io, tmp.dir, .{ .path = "top.sp", .text = texts[0].items }, .spice, &diag);
+    try testing.expectEqual(names.len, files.len);
+    for (names, files, &texts) |name, f, t| {
+        try testing.expectEqualStrings(name, f.path);
+        try testing.expectEqualStrings(t.items, f.text);
+    }
 }
 
 test ".model names a device family an X card may call" {

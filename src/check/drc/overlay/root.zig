@@ -251,7 +251,10 @@ pub fn overlap(c: *const Ctx, r: rows.TwoLayers) Error!Verdict {
         if (try geom.width.narrowestNeck(gpa, poly, r.limit)) |neck| if (neck.gap < best.gap) {
             best = neck;
         };
-        if (best.gap < r.limit) try c.push(.{ .rule = c.rule, .layer = r.a, .severity = .@"error", .at = best.at, .measured = .length(best.gap), .limit = .length(r.limit), .shape_a = a_row, .shape_b = b_row });
+        if (best.gap >= r.limit) continue;
+        try c.push(.{ .rule = c.rule, .layer = r.a, .severity = .@"error", .at = best.at, .measured = .length(best.gap), .limit = .length(r.limit), .shape_a = a_row, .shape_b = b_row });
+        // The marker is the shared figure that is too narrow.
+        try c.markRing(poly.outer());
     }
     return scratch.ran(shared.len());
 }

@@ -142,6 +142,26 @@ const Widths = struct { coupling: f64, widths: []const Width };
 
 // ---- private ----
 
+/// PEX_COUPLING_C's two nets' coupling in fF, field-solved by boundary
+/// elements or by random walk to `random_walk`.
+fn fieldCoupling(random_walk: ?f64) !f64 {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
+    defer root.close(io);
+    var diag: gpurify.RunDiagnostic = .{};
+    const device: geom.Device = .{ .backend = .cpu, .min_work = .never, .threads = 8 };
+    const options: gpurify.RunOptions = .{ .checks = .{ .pex = true }, .quasistatic_nets = &.{ "PEX_CC_n0", "PEX_CC_n1" }, .random_walk = random_walk, .device = device };
+    const r = try gpurify.run(gpa, arena.allocator(), io, root, .{ .layout = fixtures ++ "/pex/PEX_COUPLING_C.gds", .deck = fixtures ++ "/params.deck" }, options, &.{}, &diag);
+    try testing.expect(r.summary.pex == .ran);
+    const net = r.outputs.parasitics.?;
+    var coupling: f64 = 0.0;
+    for (net.kind.items, net.value.items) |k, v| if (k == .coupling_cap) {
+        coupling += v;
+    };
+    return coupling;
+}
+
 /// PEX_COUPLING_C's (inductance, capacitive) element counts, analytical or
 /// with both its nets field-solved.
 fn countKinds(quasistatic: bool) ![2]usize {
@@ -479,6 +499,19 @@ test "a quasistatic net is solved for inductance too" {
     try testing.expectEqual(0, none[0]);
     try testing.expect(solved[0] >= 1);
     try testing.expect(solved[1] >= none[1]);
+}
+
+test "--random-walk field-solves the named nets' capacitance by random walk" {
+    // Oracle: the boundary-element run of the same nets (an independent
+    // method): the coupling agrees within 10 %, twice the walk's 5σ at its
+    // 1 % target plus the boundary elements' discretisation; the numbers
+    // themselves are checked in tests/extract/frw. A different method
+    // cannot give the same bits: equal values mean the option was dropped.
+    const elements = try fieldCoupling(null);
+    const walk = try fieldCoupling(0.01);
+    try testing.expect(elements > 0.0);
+    try testing.expect(walk != elements);
+    try testing.expect(@abs(walk - elements) <= 0.1 * elements);
 }
 
 test "the pass criterion table" {

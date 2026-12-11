@@ -24,6 +24,7 @@ const args = @import("cli/args.zig");
 const compare = @import("cli/compare.zig");
 const deck_cli = @import("cli/deck.zig");
 const errors = @import("cli/errors.zig");
+const markers = @import("cli/markers.zig");
 
 /// Written into every report header; Rust's `CARGO_PKG_VERSION`, which the
 /// goldens carry.
@@ -288,6 +289,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
             } else try writeNetlist(env, arena, cli_, ran, network, text, err);
         },
     }
+    if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     return ran.summary;
 }
 
@@ -523,6 +525,115 @@ test {
     _ = compare;
     _ = deck_cli;
     _ = errors;
+    _ = markers;
+}
+
+test "the marker files add to the report and never change it" {
+    // Oracle: three independent ones. The stdout report with every marker
+    // option equals the report without (the files are additions). The
+    // strip's width marker is hand-worked: its right side (100, 0) to
+    // (100, 1000) and its left side (1000 down to 0 at x = 0), 100 apart.
+    // The dumped `met1 and met2` (the strip itself), read back through the
+    // real reader on the pair the map names, fails the same width rule with
+    // the same 100 nm. One thread and eight write the same bytes.
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = try rectsGds(arena, &.{ .{ 68, 20, 100, 1000 }, .{ 69, 20, 1000, 1000 } }) });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nlayer both = met1 and met2\nrule m1.w width(met1) >= 140nm\n" });
+    const plain = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck" });
+    try testing.expectEqual(1, plain[0]);
+    var files: [2][4][]const u8 = undefined;
+    for ([_][]const u8{ "1", "8" }, &files) |threads, *got| {
+        const marked = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--threads", threads, "--rdb", "t.db", "--rdb-format", "ascii", "--heatmap", "h.json", "--dump-layers", "d.gds" });
+        try testing.expectEqual(plain[0], marked[0]);
+        try testing.expectEqualStrings(plain[1], marked[1]);
+        for (got, [_][]const u8{ "t.db", "h.json", "d.gds", "d.gds.map" }) |*bytes, name| bytes.* = try tmp.dir.readFileAlloc(testing.io, name, arena, .unlimited);
+    }
+    for (files[0], files[1]) |one, eight| try testing.expectEqualSlices(u8, one, eight);
+    try testing.expect(std.mem.startsWith(u8, files[0][0], "top 1000\nm1.w\n1 1 1\n"));
+    // The two sides in either order: which leads is the store's ring order.
+    const pair = files[0][0];
+    try testing.expect(std.mem.endsWith(u8, pair, "\ne 1 2\n100 0 100 1000\n0 1000 0 0\n") or std.mem.endsWith(u8, pair, "\ne 1 2\n0 1000 0 0\n100 0 100 1000\n"));
+    try testing.expect(std.mem.indexOf(u8, files[0][1], "\"violations\":1,") != null);
+    try testing.expectEqualStrings("70/0 : both\n", files[0][3]);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "d.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nlayer both = gds(70, 0)\nrule b.w width(both) >= 140nm\n" });
+    const back = try runIn(arena, tmp.dir, &.{ "drc", "d.gds", "--deck", "d.deck" });
+    try testing.expect(std.mem.indexOf(u8, back[1], "b.w error layer both at (50 nm, 500 nm) measured 100 nm against limit 140 nm") != null);
+}
+
+test "--rdb refuses a layout with several top cells, naming at most eight" {
+    // Oracle: docs/src/reference/cli.md (Marker outputs): a results
+    // database names one cell for every finding, so a layout with more than
+    // one top cell is refused, naming them; the heat map, which names no
+    // cell, is not. Hand-built: the strip in `top`, then ten empty cells no
+    // cell places, `c0` to `c9`, eleven tops in file order.
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const one = try rectsGds(arena, &.{.{ 68, 20, 100, 1000 }});
+    // Drop ENDLIB, add the ten cells, close the library again.
+    var many: std.ArrayList(u8) = .empty;
+    try many.appendSlice(arena, one[0 .. one.len - 4]);
+    for (0..10) |k| {
+        const name = [2]u8{ 'c', '0' + @as(u8, @intCast(k)) };
+        try many.appendSlice(arena, &([_]u8{ 0, 28, 0x05, 0x02 } ++ @as([24]u8, @splat(0))));
+        try many.appendSlice(arena, &([_]u8{ 0, 6, 0x06, 0x06 } ++ name));
+        try many.appendSlice(arena, &.{ 0, 4, 0x07, 0x00 });
+    }
+    try many.appendSlice(arena, &.{ 0, 4, 0x04, 0x00 });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = many.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nrule m1.w width(met1) >= 140nm\n" });
+    const refused = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--rdb", "t.lyrdb" });
+    try testing.expectEqual(1, refused[0]);
+    try testing.expectEqualStrings("error: --rdb: t.gds has 11 top cells (top, c0, c1, c2, c3, c4, c5, c6 and 3 more); a results database puts every finding in one cell\n", refused[2]);
+    try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "t.lyrdb", .{}));
+    const heat = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--heatmap", "h.json" });
+    try testing.expectEqualStrings("wrote h.json\n", heat[2]);
+}
+
+test "--dump-layers writes the format its file's name asks for, as fill does" {
+    // Oracle: docs/src/reference/cli.md (Marker outputs, and `fill`'s
+    // rule): an OASIS layout dumped to `d.oas` opens with the OASIS magic
+    // and, read back on the layer the map names, fails the width rule as
+    // the derived strip does (100 nm); a GDSII layout dumped to `g.oas` is
+    // OASIS too and reads back the same; an OASIS layout dumped to a `.gds`
+    // name is one error line and no file. `--rdb` on the OASIS layout
+    // writes the bytes it writes on the GDSII one.
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const gds = try rectsGds(arena, &.{ .{ 68, 20, 100, 1000 }, .{ 69, 20, 1000, 1000 } });
+    var diag: gpurify.@"export".rdb.GdsDiagnostic = .{};
+    const oas = try gpurify.layout_file.encode(arena, gds, "t.oas", &diag);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = gds });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.oas", .data = oas });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nlayer both = met1 and met2\nrule m1.w width(met1) >= 140nm\n" });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "d.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nlayer both = gds(70, 0)\nrule b.w width(both) >= 140nm\n" });
+    var rdbs: [2][]const u8 = undefined;
+    for ([_][]const u8{ "t.oas", "t.gds" }, [_][]const u8{ "d.oas", "g.oas" }, &rdbs) |layout, dumped, *db| {
+        const ran = try runIn(arena, tmp.dir, &.{ "drc", layout, "--deck", "t.deck", "--dump-layers", dumped, "--rdb", "r.db", "--rdb-format", "ascii" });
+        try testing.expectEqual(1, ran[0]);
+        db.* = try tmp.dir.readFileAlloc(testing.io, "r.db", arena, .unlimited);
+        try testing.expect(std.mem.startsWith(u8, try tmp.dir.readFileAlloc(testing.io, dumped, arena, .unlimited), "%SEMI-OASIS\r\n"));
+        try testing.expectEqualStrings("70/0 : both\n", try tmp.dir.readFileAlloc(testing.io, try std.fmt.allocPrint(arena, "{s}.map", .{dumped}), arena, .unlimited));
+        const back = try runIn(arena, tmp.dir, &.{ "drc", dumped, "--deck", "d.deck" });
+        try testing.expect(std.mem.indexOf(u8, back[1], "b.w error layer both at (50 nm, 500 nm) measured 100 nm against limit 140 nm") != null);
+    }
+    try testing.expectEqualStrings(rdbs[1], rdbs[0]);
+    const refused = try runIn(arena, tmp.dir, &.{ "drc", "t.oas", "--deck", "t.deck", "--dump-layers", "d.gds" });
+    try testing.expectEqual(1, refused[0]);
+    try testing.expectEqualStrings("error: d.gds: the layout is OASIS, so the dump is written as OASIS: name it *.oas\n", refused[2]);
+    try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "d.gds", .{}));
 }
 
 test "a named gpu takes every call; auto on the cpu calibrates nothing" {

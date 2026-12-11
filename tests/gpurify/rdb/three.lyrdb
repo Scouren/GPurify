@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<report-database>
+ <description>gpurify</description>
+ <original-file/>
+ <generator>gpurify</generator>
+ <top-cell>TOP</top-cell>
+ <tags>
+ </tags>
+ <categories>
+  <category>
+   <name>m1.w</name>
+   <description>min_width(met1)</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>m1.s</name>
+   <description>min_spacing(met1)</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>m1.a</name>
+   <description>min_area(met1)</description>
+   <categories>
+   </categories>
+  </category>
+ </categories>
+ <cells>
+  <cell>
+   <name>TOP</name>
+   <variant/>
+   <layout-name/>
+   <references>
+   </references>
+  </cell>
+ </cells>
+ <items>
+  <item>
+   <tags/>
+   <category>'m1.w'</category>
+   <cell>TOP</cell>
+   <visited>false</visited>
+   <multiplicity>1</multiplicity>
+   <values>
+    <value>edge-pair: (0,1;0,0)/(0.1,0;0.1,1)</value>
+    <value>text: 'measured 100 dbu, limit 140 dbu'</value>
+   </values>
+  </item>
+  <item>
+   <tags/>
+   <category>'m1.s'</category>
+   <cell>TOP</cell>
+   <visited>false</visited>
+   <multiplicity>1</multiplicity>
+   <values>
+    <value>edge-pair: (0.1,0;0.1,1)/(0.3,1;0.3,0)</value>
+    <value>text: 'measured 200 dbu, limit 250 dbu'</value>
+   </values>
+  </item>
+  <item>
+   <tags/>
+   <category>'m1.a'</category>
+   <cell>TOP</cell>
+   <visited>false</visited>
+   <multiplicity>1</multiplicity>
+   <values>
+    <value>polygon: (5,0.15;5,0;5.15,0;5.15,0.15)</value>
+    <value>text: 'measured 22500 dbu^2, limit 30000 dbu^2'</value>
+   </values>
+  </item>
+ </items>
+</report-database>

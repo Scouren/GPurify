@@ -9,7 +9,8 @@
 
 const std = @import("std");
 
-/// One ERC kind, in Rust's `ERC_KINDS` order. Disjoint from `drc/kinds.zig`'s.
+/// One ERC kind, in Rust's `ERC_KINDS` order, then this port's own.
+/// Disjoint from `drc/kinds.zig`'s.
 pub const Kind = enum(u8) {
     antenna,
     antenna_electrical,
@@ -68,6 +69,11 @@ pub const Kind = enum(u8) {
     voltage_spacing,
     well_bias,
     well_sharing,
+    // New in this port (catalog ERC-F14), after Rust's 57.
+    retention_supply,
+    isolation_supply,
+    always_on_supply,
+    domain_supply,
 };
 
 /// Every ERC kind's name, in `Kind` order.
@@ -92,9 +98,11 @@ pub fn isKind(name: []const u8) bool {
 
 // ---- tests ----
 
-test "the ERC name table is Rust's 57 kinds" {
-    // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length.
-    try std.testing.expectEqual(@as(usize, 57), names.len);
-    try std.testing.expect(isKind("antenna") and isKind("well_sharing"));
+test "the ERC name table is Rust's 57 kinds and the four power-intent kinds" {
+    // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length;
+    // then the four ERC-F14 kinds this port adds, last.
+    try std.testing.expectEqual(@as(usize, 57 + 4), names.len);
+    try std.testing.expectEqualStrings("well_sharing", names[56]);
+    try std.testing.expect(isKind("antenna") and isKind("well_sharing") and isKind("domain_supply"));
     try std.testing.expect(!isKind("min_width"));
 }

@@ -268,3 +268,54 @@ test "an unknown key and a repeated key are refused" {
         \\{"domains":{"core":{"voltage_mv":1},"core":{"voltage_mv":2}}}
     ));
 }
+
+test "supply feeds read back grouped by supply in file order, and a malformed feed is refused" {
+    // Oracle: construct-from-answer. Each feed's fields are the file's,
+    // defaults where it states none (ideal, at the domain's voltage,
+    // unlimited); `feedsOf` returns each supply's own rows in the order
+    // written, whatever order the supplies are listed in. Each malformed
+    // feed is refused naming its supply, feed and field.
+    var r: Run = .{};
+    defer r.deinit();
+    const head =
+        \\{"domains":{"core":{"voltage_mv":1800}},
+        \\ "supplies":[{"net":"VSS","domain":"core","role":"ground","feeds":[{"name":"g","x_um":1,"y_um":2}]},
+        \\             {"net":"VDD","domain":"core","role":"power","feeds":[
+    ;
+    const got = try r.parse(head ++
+        \\{"name":"north","x_um":10.5,"y_um":-3,"resistance_ohm":0.25,"voltage_mv":1790,"max_current_ua":2000},
+        \\{"name":"south","x_um":0,"y_um":0}]}]}
+    );
+    const vdd = try r.strings.intern(gpa, "VDD");
+    const vss = try r.strings.intern(gpa, "VSS");
+    const rows = got.feedsOf(vdd);
+    try testing.expectEqual(@as(u32, 2), rows[1] - rows[0]);
+    const north = got.feed[rows[0]];
+    const south = got.feed[rows[0] + 1];
+    try testing.expectEqualStrings("north", r.strings.resolve(north.name));
+    try testing.expectEqual(@as(f64, 10.5), north.x_um);
+    try testing.expectEqual(@as(f64, -3.0), north.y_um);
+    try testing.expectEqual(@as(f64, 0.25), north.resistance_ohm);
+    try testing.expectEqual(@as(f64, 1790.0), north.voltage.?.raw);
+    try testing.expectEqual(@as(f64, 2000.0), north.max_current_ua.?);
+    try testing.expectEqualStrings("south", r.strings.resolve(south.name));
+    try testing.expectEqual(@as(f64, 0.0), south.resistance_ohm);
+    try testing.expectEqual(null, south.voltage);
+    try testing.expectEqual(null, south.max_current_ua);
+    const ground = got.feedsOf(vss);
+    try testing.expectEqual(@as(u32, 1), ground[1] - ground[0]);
+    try testing.expectEqualStrings("g", r.strings.resolve(got.feed[ground[0]].name));
+    const undeclared = got.feedsOf(try r.strings.intern(gpa, "VPP"));
+    try testing.expectEqual(undeclared[0], undeclared[1]);
+
+    const Case = struct { []const u8, intent.Error, []const u8 };
+    for ([_]Case{
+        .{ "{\"name\":\"\",\"x_um\":0,\"y_um\":0}]}]}", error.Malformed, "malformed intent file: supply VDD: a feed has an empty name" },
+        .{ "{\"name\":\"a\",\"x_um\":0,\"y_um\":0,\"resistance_ohm\":-1}]}]}", error.Malformed, "malformed intent file: supply VDD: feed a: resistance_ohm is negative or not finite" },
+        .{ "{\"name\":\"a\",\"x_um\":0,\"y_um\":0,\"max_current_ua\":0}]}]}", error.BadLimit, "net VDD: feeds.max_current_ua is not a positive finite number" },
+        .{ "{\"name\":\"a\",\"x_um\":0,\"y_um\":0},{\"name\":\"a\",\"x_um\":1,\"y_um\":0}]}]}", error.Malformed, "malformed intent file: supply VDD: feed a is declared twice" },
+    }) |case| try r.expectRefused(try r.fmt("{s}{s}", .{ head, case[0] }), case[1], case[2]);
+    // A feed without its point is refused, never placed at the origin.
+    try testing.expectError(error.Malformed, r.parse(head ++ "{\"name\":\"a\",\"y_um\":0}]}]}"));
+    try testing.expect(std.mem.startsWith(u8, r.diag.text(), "malformed intent file: MissingField"));
+}

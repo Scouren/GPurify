@@ -14,8 +14,8 @@ const Bbox = geom.Bbox;
 const DbuArea = geom.DbuArea;
 const ValidatedLayer = geom.ValidatedLayer;
 const NetTable = @import("../topology/net.zig").NetTable;
-const SolveScratch = @import("power_solve.zig").SolveScratch;
-const probe_ = @import("power_probe.zig");
+const SolveScratch = @import("power/root.zig").solve.SolveScratch;
+const probe_ = @import("power/root.zig").probe;
 
 /// Run-scoped scratch; every field is cleared by the transform that uses it.
 pub const Scratch = struct {

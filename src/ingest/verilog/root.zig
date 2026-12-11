@@ -16,6 +16,7 @@
 //!
 //! Contents:
 //! - `pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, options: Options, diag: *Diagnostic) Error![2]u32`
+//! - `pub fn arenaBudget(bytes: usize) usize`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -33,6 +34,7 @@ const RefNetId = netlist.RefNetId;
 const parse = @import("parse.zig");
 const Module = parse.Module;
 const Inst = parse.Inst;
+const Budget = @import("budget.zig").Budget;
 
 /// One placed instance (each element of an array its own): its name, its
 /// callee and the net on each of its ports, null where open.
@@ -81,13 +83,22 @@ const Nets = struct {
 /// (`Netlist.topIn`). `n` is unchanged on error: every check runs before
 /// any row is written. `options`: the macros defined before reading, the
 /// tie nets a constant's bits connect to, and the bus notation.
+/// Past `arena_budget(source bytes)` bytes of working memory, which a
+/// macro or range naming far more than the text holds would take, the read
+/// is `TooLarge`.
 pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, options: Options, diag: *Diagnostic) Error![2]u32 {
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var bytes: usize = 0;
+    for (sources) |source| bytes += source.len;
+    var budget: Budget = .{ .child = gpa, .left = arenaBudget(bytes) };
+    var arena_state: std.heap.ArenaAllocator = .init(budget.allocator());
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var modules: std.ArrayList(Module) = .empty;
-    for (sources) |source| try parse.parse(arena, source, &options, &modules, diag);
-    const rows = try append(gpa, arena, modules.items, strings, n, options.bus, diag);
+    const rows = build(gpa, arena, sources, strings, n, options, &modules, diag) catch |err| {
+        if (err != error.OutOfMemory or !budget.exceeded) return err;
+        diag.set(0, "{d} bytes of Verilog need more than {d} bytes to read", .{ bytes, arenaBudget(bytes) });
+        return error.TooLarge;
+    };
     // The tie nets are global: one net of the top's wherever a constant is.
     for ([_]?[]const u8{ options.tie_low, options.tie_high }) |tie| if (tie) |name| {
         const id = try strings.intern(gpa, name);
@@ -98,7 +109,23 @@ pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable,
     return rows;
 }
 
+/// The working memory a read of `bytes` source bytes may take: 64 MiB,
+/// enough for 2.5 M bus bit names (a 16 B slice and ~10 B of text each)
+/// whatever the file's size, so a short file may declare wide buses; and
+/// 512 B a byte more, a 32 B token for every byte (a token is at least one
+/// byte) and ~15 bit names. A `define doubling 16 levels deep names 2^16
+/// tokens (2 MiB) in a few bytes, and is refused past it.
+pub fn arenaBudget(bytes: usize) usize {
+    return (64 << 20) +| 512 *| bytes;
+}
+
 // ---- private ----
+
+/// The modules of `sources` parsed into `arena`, then appended to `n`.
+fn build(gpa: Allocator, arena: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, options: Options, modules: *std.ArrayList(Module), diag: *Diagnostic) Error![2]u32 {
+    for (sources) |source| try parse.parse(arena, source, &options, modules, diag);
+    return append(gpa, arena, modules.items, strings, n, options.bus, diag);
+}
 
 /// Resolves every module and appends it; nothing is written before the
 /// last check passes.
@@ -182,10 +209,8 @@ fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *S
 fn place(arena: Allocator, inst: *const Inst, callee: u32, ports: []const []const u8, bus: BusNotation, out: *std.ArrayList(Resolved), diag: *Diagnostic) Error!void {
     const r = inst.array orelse return out.append(arena, .{ .name = inst.name, .callee = callee, .bits = try connect(arena, inst, ports, diag) });
     const count = @max(r[0], r[1]) - @min(r[0], r[1]) + 1;
-    if (count > parse.max_constant_bits) {
-        diag.set(inst.line, "{s}: an array of {d} instances", .{ inst.name, count });
-        return error.TooLarge;
-    }
+    // The parser refuses a range wider than this.
+    std.debug.assert(count <= parse.max_bits);
     const width = try widths(arena, inst, ports, diag);
     std.debug.assert(width.len == inst.conns.len);
     const names = try parse.bitNames(arena, inst.name, r, bus);
@@ -346,6 +371,7 @@ fn connect(arena: Allocator, inst: *const Inst, ports: []const []const u8, diag:
 
 test {
     _ = parse;
+    _ = @import("budget.zig");
 }
 
 test "a port bit's base is its name before a numeric index" {

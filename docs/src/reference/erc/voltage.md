@@ -498,7 +498,7 @@ Both transistors of the io inverter at x = 7400 nm have one domain, `core`, at t
 |---|---|---|
 | `shifters` | list of models, or `none` | Transistor models that are level shifters by design, and are not flagged. |
 
-**Status and limits.** Implemented. Only power supplies count: a domain's ground does not mark a net as belonging to the domain.
+**Status and limits.** Implemented. Only power supplies count: a domain's ground does not mark a net as belonging to the domain. A transistor whose model the intent's `cells.level_shifter` globs match is a shifter too ([ERC-F14](#erc-f14-power-intent-supply-connectivity)).
 
 **Sources.** Siemens white paper 81822 (Calibre PERC); IEEE 1801 (UPF), level-shifter strategy.
 
@@ -578,7 +578,7 @@ In state `disable` the switch is off and X floats, while VDD and VSS still power
 |---|---|---|
 | `isolation` | list of models, or `none` | Transistor models of isolation cells, which are built to take a floating input. |
 
-**Status and limits.** Implemented. Only the power states the intent declares are examined, never every input vector. Without `states` in the intent, the rule reports `skipped`.
+**Status and limits.** Implemented. Only the power states the intent declares are examined, never every input vector. A transistor whose model the intent's `cells.isolation` globs match is an isolation cell too ([ERC-F14](#erc-f14-power-intent-supply-connectivity)). Without `states` in the intent, the rule reports `skipped`.
 
 **Sources.** IEEE 1801 (UPF), isolation strategy; Si2 Common Power Format 2.1.
 
@@ -1035,6 +1035,17 @@ The header joins VDD to VDD_SW as it should, but its gate EN is reached by no su
 |---|---|---|
 | `models` | list of models | The transistor models that are power switches. |
 
-**Status and limits.** Partial. The power intent is the design intent, not a UPF file, which GPurify does not read. GPurify does not check retention cells (save and restore from always-on logic, the retention supply), always-on cells in a switched domain, or standard cells tied to the real rather than the virtual supply: the intent does not say which cells are which. Without `states` in the intent, the rule reports `skipped`.
+**The cell-role rules.** Four more rules read the power domains, strategies and cell roles of the intent (see [Design intent](../design-intent.md), `power_domains`, `isolation and retention`, `cells`), written in JSON or read from UPF or CPF. Each takes no parameter; a deck names them `rule <id> retention_supply()`, `isolation_supply()`, `always_on_supply()` and `domain_supply()`. A net is on in a state when a power supply reaches it there; a domain is off in a state when its primary power is.
+
+| Rule | Flags | Measured against |
+|---|---|---|
+| `retention_supply` | A retention strategy's supply, or its save or restore net, off in a state in which its domain is off: the saved state is lost, or the save and restore come from logic that is off. Found at that net. | the count of such states against 0 |
+| `isolation_supply` | An isolation strategy's supply, or its enable, off in a state in which its domain is off: the clamp is not driven when it is needed. Found at that net. | the count of such states against 0 |
+| `always_on_supply` | A transistor of an always-on cell (`cells.always_on`) whose channel ends on a switched net: one some state turns off, or a power switch's output. | the switched channel ends against 0 |
+| `domain_supply` | A transistor of a power domain's elements, of no cell role, whose channel ends on a declared supply other than the domain's primary power or ground. In a switched domain this is the cell tied to the real supply instead of the virtual one. | the wrong channel ends against 0 |
+
+A transistor of a level-shifter cell (`cells.level_shifter`) is also exempt from `missing_level_shifter` (ERC-F6), one of an isolation cell from `missing_isolation` (ERC-F7), and a `power_switch` cell glob adds its transistors to the switches `power_switch` examines. Without usable intent, power states (the first two), an always-on glob, or a domain with elements and a primary power, a rule reports `skipped`, never clean.
+
+**Status and limits.** Partial. The layout has no cell instances, so a cell role, a domain's elements and a strategy's cells are globs over transistor models, not instance paths. A switch transistor with no gate condition (`on_gate_min` or `on_gate_max`) conducts in every state, so its output is not turned off by the state that turns the switch off; declare the switched net off in the state instead. `retention_supply` does not check that the retention register itself is on the retention supply, and `isolation_supply` does not check the clamp value. The UPF and CPF readers read a subset and refuse the rest by name (see [Design intent](../design-intent.md), `UPF and CPF`). Without `states` in the intent, `power_switch` reports `skipped`.
 
 **Sources.** IEEE 1801 (UPF), power-switch strategy; Liu et al., ["Low Power Verification with UPF: Principle and Practice"](https://dvcon-proceedings.org/wp-content/uploads/low-power-verification-with-upf-principle-and-practice.pdf), DVCon, power-switch rule 3; ["Failing to Fail" UPF tutorial](https://islped.org/2014/files/Failing%20to%20fail%20UPF%20tutorial%20.pdf), ISLPED 2014, `create_power_switch`.

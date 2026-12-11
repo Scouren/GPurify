@@ -10,9 +10,10 @@
 //! `not_selected`, the integration checks still run. The
 //! pair-distance kernel reads the store from the run's `resident` copy.
 //! Under `.hierarchical` the deck's local rules run per cell (`hier_drc`).
+//! `request` says whether the findings carry their markers.
 //!
 //! Contents:
-//! - `pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, selected: ?[]const StrId, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
+//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, selected: ?[]const StrId, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -26,6 +27,7 @@ const report = check.report;
 const Violations = report.Violations;
 const RuleRun = report.RuleRun;
 const RuleSet = check.drc.RuleSet;
+const Request = check.drc.Request;
 const CustomRule = check.deck.custom.CustomRule;
 const Measure = check.deck.measure.Measure;
 const Loaded = @import("load.zig").Loaded;
@@ -38,7 +40,9 @@ const integration = @import("integration.zig");
 const hier_drc = @import("hier_drc/root.zig");
 
 /// The DRC rules `selected` holds (every rule when null) into `out`.
-pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, selected: ?[]const StrId, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
+/// The flat rules run on `gpa`, which frees each rule's working memory
+/// before the next rule allocates; the stage's own lists live in `scratch`.
+pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, selected: ?[]const StrId, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
     const deck = &loaded.deck;
     var violations: Violations = .{};
     var runs: std.ArrayList(RuleRun) = .empty;
@@ -60,7 +64,7 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
         assert(out.runs.items.len - runs_before <= deck.drc.id.items.len + deck.custom.items.len + deck.measures.items.len);
     }
     if (stages == 0 and selected == null) {
-        try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
@@ -90,7 +94,7 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
             for (measures.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
@@ -101,15 +105,28 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
 
 /// `rules`, then `customs`, then `measures`, into `violations` and `runs`
 /// (cleared first); the local rules per cell of `hierarchy` when there is
-/// one. Custom and measure rules always read the flat store.
-fn rulesInto(scratch: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+/// one. Custom and measure rules always read the flat store. `request`
+/// reaches the deck's rows, flat or per cell; custom and measure rules
+/// draw no markers (their findings keep their points). Flat rules compute
+/// on `gpa` and their findings are copied into `scratch`.
+fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     const nets = extracted.nets.netColumn();
     if (hierarchy) |hs| {
         // The page allocator, not `scratch`: the stage's scratch is an
         // arena, which frees nothing until the stage ends, so a per-rule
         // arena over it would hold every rule's evaluation at once.
-        try hier_drc.run(scratch, std.heap.page_allocator, device, resident, rules, loaded, hs, nets, violations, runs, null);
-    } else try check.drc.run(scratch, device, resident, rules, &loaded.store, nets, violations, runs);
+        try hier_drc.run(scratch, std.heap.page_allocator, device, resident, rules, loaded, hs, nets, request, violations, runs, null);
+    } else {
+        var found: Violations = .{};
+        defer found.deinit(gpa);
+        var ran: std.ArrayList(RuleRun) = .empty;
+        defer ran.deinit(gpa);
+        try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found, &ran);
+        violations.truncate(0);
+        runs.clearRetainingCapacity();
+        try violations.extend(scratch, &found);
+        try runs.appendSlice(scratch, ran.items);
+    }
     try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
     try check.deck.measure.run(scratch, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
 }

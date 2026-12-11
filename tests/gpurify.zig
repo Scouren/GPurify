@@ -3,6 +3,9 @@
 test {
     _ = @import("gpurify");
     _ = @import("gpurify/export.zig");
+    _ = @import("gpurify/rdb.zig");
+    _ = @import("gpurify/rdb/hier.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/rdb/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
@@ -15,6 +18,7 @@ test {
     _ = @import("gpurify/recipe.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
+    _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
