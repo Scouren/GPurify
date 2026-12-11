@@ -42,10 +42,11 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
         try integration.check(scratch, design, &loaded.strings, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
-    // The hierarchy once per run, read by every stage.
+    // The hierarchy once per run, read by every stage: load's, when it
+    // left out the flat store.
     var store: geom.hier.HierStore = .empty;
     defer store.deinit(scratch);
-    const hierarchy: ?*const geom.hier.HierStore = if (mode == .hierarchical and try hier_drc.prepare(scratch, loaded, &store)) &store else null;
+    const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .hierarchical and try hier_drc.prepare(scratch, loaded, &store)) &store else null;
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
         try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);

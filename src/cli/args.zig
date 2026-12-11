@@ -241,7 +241,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
 
     var cli: Cli = .{
         .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .drc_mode = hierarchy orelse .flat },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .drc_mode = hierarchy },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -414,7 +414,7 @@ test "a def layout takes its lefs in order" {
 test "the defaults are text, auto and one thread per cpu" {
     // Oracle: docs/src/reference/cli.md (Options): --format defaults to text,
     // --backend to auto, --threads to one per CPU (null here), --hierarchy
-    // to flat.
+    // to the deck's control (null here), flat without one.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -422,11 +422,11 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(Format.text, cli.format);
     try testing.expectEqual(Backend.auto, cli.backend);
     try testing.expectEqual(null, cli.threads);
-    try testing.expectEqual(gpurify.hier_drc.Mode.flat, cli.options.drc_mode);
+    try testing.expectEqual(null, cli.options.drc_mode);
     const picked = try parseLine(a, "drc t --deck d --backend cuda --threads 8 --hierarchy hierarchical");
     try testing.expectEqual(Backend.cuda, picked.backend);
     try testing.expectEqual(8, picked.threads.?);
-    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode);
+    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode.?);
 }
 
 test "an edit writes its second file and reports drc" {

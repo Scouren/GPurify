@@ -76,8 +76,9 @@ pub const RunOptions = struct {
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
-    /// (`hier_drc`); both give the same report.
-    drc_mode: hier_drc.Mode = .flat,
+    /// (`hier_drc`); both give the same report. Null leaves it to the
+    /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
+    drc_mode: ?hier_drc.Mode = null,
 };
 
 /// One process corner's network, under the corner's name.
@@ -137,8 +138,13 @@ const Tagged = struct { run: RuleRun, domain: Domain };
 /// `decks` builds it instead of reading a file.
 pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run {
     var out: Run = undefined;
-    out.loaded = try load_.load(gpa, run_arena, io, dir, inputs, decks, &diag.load);
-    out.extracted = try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+    // Load may leave out the flat store when this run never reads it.
+    var asked = inputs;
+    const c = options.checks;
+    asked.request = .{ .others = c.erc or c.lvs or c.pex, .mode = options.drc_mode };
+    out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
+    // Without a flat store there is nothing to extract, and nothing reads it.
+    out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
     out.outputs = .{};
     out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
     return out;
@@ -160,7 +166,8 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, &resident, loaded, extracted, out }) else .not_selected;
+    const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, drc_mode, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);

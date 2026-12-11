@@ -7,6 +7,7 @@
 //!
 //! Contents:
 //! - `pub fn deckText(w: *std.Io.Writer, window: i64) std.Io.Writer.Error!void`
+//! - `pub fn localDeckText(w: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub fn klayoutScript(w: *std.Io.Writer, die: Bbox, window: i64, blocks: u32) std.Io.Writer.Error!void`
 //! - `pub fn readLyrdb(arena: Allocator, text: []const u8) error{ BadLyrdb, OutOfMemory }!answer.Found`
 
@@ -21,6 +22,18 @@ const answer = @import("answer.zig");
 /// (3, 0), the six rules, density windows of side and step `window` nm.
 pub fn deckText(w: *Writer, window: i64) Writer.Error!void {
     assert(window > 0);
+    try localDeckText(w);
+    try w.print(
+        \\rule m1.density.min density(m1, boundary; window: {d}nm, step: {d}nm) >= {d}
+        \\rule m1.density.max density(m1, boundary; window: {d}nm, step: {d}nm) <= {d}
+        \\
+    , .{ window, window, answer.density_min, window, window, answer.density_max });
+}
+
+/// `deckText` without its two density rules: the four whose findings are
+/// local, which a hierarchical run checks without the flat layout (a
+/// density window reads the whole die).
+pub fn localDeckText(w: *Writer) Writer.Error!void {
     try w.print(
         \\# Synthetic benchmark deck (tests/testgen/synth): every rule the
         \\# generator injects a defect for, with the limits it clears.
@@ -32,10 +45,8 @@ pub fn deckText(w: *Writer, window: i64) Writer.Error!void {
         \\rule m1.space space(m1) >= {d}nm
         \\rule v1.m1.enclosure enclosure(v1, m1) >= {d}nm
         \\rule m1.area area(m1) >= {d}nm2
-        \\rule m1.density.min density(m1, boundary; window: {d}nm, step: {d}nm) >= {d}
-        \\rule m1.density.max density(m1, boundary; window: {d}nm, step: {d}nm) <= {d}
         \\
-    , .{ answer.limit_width, answer.limit_space, answer.limit_enclosure, answer.limit_area, window, window, answer.density_min, window, window, answer.density_max });
+    , .{ answer.limit_width, answer.limit_space, answer.limit_enclosure, answer.limit_area });
 }
 
 /// The same rules as a KLayout DRC script. Run as

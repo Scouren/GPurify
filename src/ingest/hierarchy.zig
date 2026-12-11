@@ -4,10 +4,14 @@
 //! before placing; each `SREF` or `AREF` one placement row, its array kept
 //! whole. Reads the same library the flattener reads (from GDSII or any
 //! reader that fills a `Library`), and refuses what the flattener refuses
-//! before it expands anything: the same count runs first.
+//! before it expands anything: the same count runs first, its cap the
+//! hierarchical store's (`geom.hier.max_ids`, 2^32 - 1), not the
+//! flattener's 2^28, since nothing here is flattened. And whether the
+//! roots' labels would land on given layers, which the flattener places.
 //!
 //! Contents:
 //! - `pub fn hierarchyInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, unknown: UnknownLayers, out: *HierStore, diag: *Diagnostic) Error!void`
+//! - `pub fn rootLabelsOn(gpa: Allocator, lib: *const Library, layers: *const LayerTable, unknown: UnknownLayers, on: []const LayerId, diag: *Diagnostic) Error!bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -26,7 +30,8 @@ const UnknownLayers = @import("flatten.zig").UnknownLayers;
 const counting = @import("flat_count.zig");
 
 /// Fills `out` (replaced; left empty on an error) from `lib` on `layers`' ids. From the count, as
-/// the flattener: `CyclicHierarchy`, `HierarchyTooDeep`, `TooManyPolygons`.
+/// the flattener: `CyclicHierarchy`, `HierarchyTooDeep`, `TooManyPolygons`
+/// (past `geom.hier.max_ids` here).
 /// Then `UnknownLayer` (under `.reject`, a shape on an undeclared pair),
 /// `UnsupportedTransform` (a magnification past `u32`) and
 /// `CoordinateOutOfRange` (a cell's placed box outside the domain in some
@@ -36,7 +41,7 @@ pub fn hierarchyInto(gpa: Allocator, lib: *const Library, layers: *const LayerTa
         var counts: std.ArrayList([2]u64) = .empty;
         defer counts.deinit(gpa);
         const total = try counting.flatCountsInto(gpa, lib, &counts, diag);
-        if (total[0] > counting.max_flat_polygons) {
+        if (total[0] > hier.max_ids) {
             diag.count = total[0];
             return error.TooManyPolygons;
         }
@@ -97,6 +102,31 @@ pub fn hierarchyInto(gpa: Allocator, lib: *const Library, layers: *const LayerTa
         };
     };
     assert(out.cellCount() == n);
+}
+
+/// Whether a root cell's `TEXT` lies on one of `on`: the labels the
+/// flattener places (`LabelDepth.top`: the roots' own), read without
+/// placing them. A text the flattener would refuse is refused alike:
+/// `UnknownLayer` under `.reject`, `CoordinateOutOfRange` off the domain.
+pub fn rootLabelsOn(gpa: Allocator, lib: *const Library, layers: *const LayerTable, unknown: UnknownLayers, on: []const LayerId, diag: *Diagnostic) Error!bool {
+    var roots: std.ArrayList(u32) = .empty;
+    defer roots.deinit(gpa);
+    try counting.rootsInto(gpa, lib, &roots);
+    assert(roots.items.len <= lib.cells.len);
+    var found = false;
+    for (roots.items) |root| {
+        const cell = lib.cells.get(root);
+        for (cell.text_start..cell.text_end) |t| {
+            const text = lib.texts.get(t);
+            const id = try layerOf(layers, unknown, text.layer, text.texttype, diag) orelse continue;
+            for ([_]i64{ text.x, text.y }) |v| if (!geom.inDomain(v)) {
+                diag.coordinate = v;
+                return error.CoordinateOutOfRange;
+            };
+            found = found or std.mem.findScalar(LayerId, on, id) != null;
+        }
+    }
+    return found;
 }
 
 // ---- private ----

@@ -246,6 +246,12 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
                 try errors.writeRun(err, e, &diag);
                 return error.Reported;
             };
+            // A hierarchical run that had to build the flat layout says why.
+            if (run.loaded.flat_need) |need| if (need.why != .flat_mode) {
+                try err.writeAll("note: hierarchy: the flat layout is built: ");
+                try need.write(err, &run.loaded.deck.drc, &run.loaded.strings);
+                try err.writeAll("\n");
+            };
             break :blk .{ .loaded = &run.loaded, .extracted = &run.extracted, .outputs = &run.outputs, .summary = run.summary };
         },
         .lib, .system => unreachable, // dispatched before a run
