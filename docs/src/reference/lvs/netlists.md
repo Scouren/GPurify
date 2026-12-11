@@ -1,14 +1,28 @@
 # Reference netlists
 
-LVS reads the reference netlist you give with `--reference` as SPICE or CDL, as Spectre, or as a structural Verilog top level over a SPICE or Spectre cell library. A netlist outside the subset each reader accepts is refused with its file, line and token, and the run stops before any check.
+LVS reads the reference netlist you give with `--reference` as SPICE or CDL, as Spectre, or as a structural Verilog top level over a SPICE or Spectre cell library. A netlist outside the subset each reader accepts is refused with its file, line and token, and the run stops before any check. An error in an included file names that file.
 
 ## SPICE, CDL and Spectre
 
 ### LVS-070: SPICE and CDL reader
 
-**What it catches.** A reference that GPurify cannot read exactly. The reader accepts `.subckt` and `.ends` (`.end` closes too), the `M`, `Q`, `R`, `C`, `D`, `L` and `X` cards, `+` continuation lines, `*` comment lines and `$` or `;` trailing comments, so CDL's `*.PININFO` lines read as comments. Anything else is refused rather than guessed: `.include`, `.param`, `.global`, `.model` and every other dot card, sources and other element letters, parameters on a `.subckt` line or an `X` card, a card outside every subcircuit, and a device with the wrong number of terminals.
+**What it catches.** A reference that GPurify cannot read exactly. The reader accepts:
 
-**How GPurify measures it.** The first subcircuit opener names the dialect: `.subckt` is SPICE, `subckt` is Spectre. Only a file with neither is read as Spectre by its `.scs` or `.spectre` name. Card letters and dot keywords are case-blind, parameter names are read lower case, and net and cell names keep their case. A number takes the SPICE scale suffixes, `meg` and `mil` before `m`; an unknown suffix is refused. An `X` card that calls a model a `device` line names is that device, not a subcircuit. An `R`, `C` or `L` card may state its value between its nets and its model (`R1 a b 1k rpoly`). An `R`, `C`, `D` or `L` card that names no model is the deck's one recogniser of its kind, and it is refused when the deck has none of that kind or several.
+- `.subckt` and `.ends` (`.end` closes too), with parameters and their defaults on the `.subckt` line (after `params:` or not);
+- the `M`, `Q`, `R`, `C`, `D`, `L` and `X` cards, an `X` card with parameter overrides (`X1 a b inv w=2u`);
+- `.param` at the top level and inside a subcircuit, with expressions: `+ - * / ** ^`, parentheses, `'...'` and `{...}` quoting, and the functions `sqrt abs exp ln log log10 pow pwr min max floor ceil int sin cos tan atan`;
+- `.global` nets, `.include` (`.inc`) and `.lib <file> <section>` with its `.lib <section>` ... `.endl` blocks, paths relative to the including file;
+- `.model <name> <type>` with the types `nmos pmos npn pnp r res c cap d l ind`, and `.option scale=<factor>`;
+- `+` continuation lines, `*` comment lines, `;` comments, and `$` comments that begin a word;
+- CDL: `$[model]` on an `R`, `C`, `D` or `L` card, `$SUB=<net>` on a three-terminal `Q` card, `$<name>=<value>` parameters, `$X`, `$Y` and `$T` placement (dropped), `/ <cell>` and `$PINS <pin>=<net>` on an `X` card, and the directives `*.PININFO`, `*.CONNECT`, `*.EQUIV`, `*.RESI`, `*.MEGA`, `*.SCALE METER`, with `*.BIPOLAR`, `*.CAPA`, `*.DIODE`, `*.RESVAL`, `*.CAPVAL`, `*.DIOPERI`, `*.DIOAREA` and `*.EQUATION` accepted and changing nothing.
+
+Anything else is refused rather than guessed: other dot cards, `.option` keys other than `scale`, `.lib <section>` outside a file `.lib` includes, sources and other element letters, a card outside every subcircuit, a parameter that names no value in scope, an `X` card override the callee does not declare, an include cycle or a chain deeper than 32 files, a file that is missing, `$SUB=` on a two-terminal device or a MOS card, `*.SCALE` with a unit other than `METER`, and a device with the wrong number of terminals.
+
+**How GPurify measures it.** The first subcircuit opener names the dialect: `.subckt` is SPICE, `subckt` is Spectre. Only a file with neither is read as Spectre by its `.scs` or `.spectre` name. A `simulator lang=spice` or `simulator lang=spectre` line switches the dialect of the lines after it. Card letters and dot keywords are case-blind, parameter names are read lower case, and net and cell names keep their case; with `--case insensitive` cell, net and model names are compared without case too, each keeping its first spelling. A number takes the SPICE scale suffixes, `meg` and `mil` before `m` (under `*.MEGA`, `m` is mega); an unknown suffix is refused.
+
+Parameters resolve in any order within a scope: a subcircuit's `.param` lines over its `.subckt` defaults and the caller's overrides, over the top-level `.param`s. A subcircuit placed with values that differ from its defaults is read once per distinct set of values, each copy named as the definition. A `.global` net is one net with the top's net of that name wherever it appears. An `X` card that calls a model a `device` line names, or a `.model` names, is that device, not a subcircuit. An `R`, `C` or `L` card may state its value between its nets and its model (`R1 a b 1k rpoly`). An `R`, `C`, `D` or `L` card that names no model is the deck's one recogniser of its kind, and it is refused when the deck has none of that kind or several. `.option scale=<factor>` multiplies every length parameter (`w`, `l`, `ps`, `pd`) by the factor and every area (`as`, `ad`) by its square; `nf`, `m` and other counts are left as written.
+
+CDL's `*.CONNECT a b` and `*.EQUIV a=b` make two nets of a subcircuit one, and `*.RESI = <value>` makes every `R` card below that value a short between its nets instead of a device. `*.PININFO` directions must name the subcircuit's ports.
 
 ![CDL inverter text beside the circuit it reads to, MN1 nfet 1 µm and MP1 pfet 2 µm; an .include line below it is boxed as refused](../../diagrams/lvs-070.svg)
 
@@ -45,31 +59,47 @@ violations: 0
 lvs: Match
 ```
 
-The same reference with `.include "models.lib"` on its first line is refused:
+The same inverter written with a parameterised pull-down cell in an included file reads to the same two devices and matches too:
 
-```sh
-gpurify lvs inv.gds --deck example.deck --reference inv_include.spice
+```text
+* inv_param.spice
+.param wn=1u
+.include "cells/pd.spice"
+.SUBCKT inv A Y VDD VSS
+X1 Y A VSS pd w='wn'
+MP1 Y A VDD VDD pfet W='2*wn' L=0.15u
+.ENDS
 ```
 
 ```text
-error: reference inv_include.spice: Unsupported
-  line 1: .include
+* cells/pd.spice
+.subckt pd D G S w=2u
+MN1 D G S S nfet W=w L=0.15u
+.ends
 ```
 
-The reader names the card it does not read and its line, and the run exits 1 without comparing.
+The same reference with `.option gmin=1e-12` on its first line is refused:
 
-**Status and limits.** Implemented. There is no open, authoritative CDL specification, so the reader follows the SPICE syntax ngspice documents, plus the CDL comment conventions. Included files, `.param` expressions and `.global` nets are not read: write the netlist out flat in one file, its subcircuits and cards with numeric values.
+```sh
+gpurify lvs inv.gds --deck example.deck --reference inv_option.spice
+```
 
-> [!WARNING]
-> CDL's `$` extensions are not read. A `$` starts a comment, as in SPICE, so `R1 A B 3k $[rpoly] $W=7u` is a 3 kΩ resistor of the deck's one resistor model with no width, and it matches a 0.5 µm `rpoly` resistor of 3 kΩ. Write the model and sizes in SPICE form: `R1 A B 3k rpoly w=7u`.
+```text
+error: reference inv_option.spice: Unsupported
+  line 1: gmin
+```
 
-**Sources.** ngspice manual, circuit description and scale factors ([ngspice manual](https://ngspice.sourceforge.io/docs/ngspice-manual.pdf)); KLayout `NetlistSpiceReader` ([KLayout reference](https://www.klayout.de/doc/code/class_NetlistSpiceReader.html)).
+The reader names the token it does not read and its line, and the run exits 1 without comparing.
+
+**Status and limits.** Implemented. There is no open, authoritative CDL specification, so the reader follows the SPICE syntax ngspice documents, plus the CDL conventions of Calibre and Dracula netlists as PDKs ship them; the `*.RESI` threshold follows those conventions, as no manual states it publicly. Simulation cards (sources, analyses, `.option` keys other than `scale`) are refused, not ignored: remove them before you compare. A `.global` name is case-sensitive even under `--case insensitive`. Netgen reading the same SPICE netlists counts the same devices and nets per cell (`-Dcomparison-tests=true`).
+
+**Sources.** ngspice manual, circuit description, `.param`, `.include`, `.lib` and scale factors ([ngspice manual](https://ngspice.sourceforge.io/docs/ngspice-manual.pdf)); KLayout `NetlistSpiceReader` ([KLayout reference](https://www.klayout.de/doc/code/class_NetlistSpiceReader.html)); Netgen `readnet spice` ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)); Calibre and Dracula CDL conventions (manuals not public).
 
 ### LVS-071: Spectre reader
 
-**What it catches.** A Spectre reference GPurify cannot read exactly. The reader accepts `subckt` and `ends` (or `endsubckt`), `model <name> <master>` cards, and instances `name (nets) master params` of a subcircuit, a model or a built-in primitive master, with `\` continuations and `//` comments. Other statements are refused, `simulator lang=spectre`, `include` and `parameters` among them. So is an instance of a primitive master that no `model` card names when the deck has no one recogniser of its kind.
+**What it catches.** A Spectre reference GPurify cannot read exactly. The reader accepts `subckt` and `ends` (or `endsubckt`), `parameters` at the top level and inside a subcircuit (a subcircuit's own `parameters` line declares its defaults, overridden by an instance's `name=value`), `global` nets, `include "<file>"`, `simulator lang=spectre` and `simulator lang=spice` (the lines after it are SPICE), `model <name> <master>` cards, and instances `name (nets) master params` of a subcircuit, a model or a built-in primitive master, with `\` continuations and `//` comments. Other statements are refused, `ahdl_include`, analyses and options among them. So is an instance of a primitive master that no `model` card names when the deck has no one recogniser of its kind.
 
-**How GPurify measures it.** Spectre is case-sensitive, and so is the reader: a parameter is compared under the name written. A `model` card's name is the model the instances carry, and its master gives the device kind: `nmos`, `pmos`, `bsim4` and the other MOS masters, `npn`, `pnp` and the bipolar masters, `resistor`, `capacitor`, `diode` and `inductor`. An instance whose master is a primitive itself names no model, so it is the deck's one recogniser of that kind, as a SPICE card with no model is.
+**How GPurify measures it.** Spectre is case-sensitive, and so is the reader: a parameter is compared under the name written. A number takes Spectre's scale factors, one letter each: `T G M K k _ % c m u n p f a`, so `2M` is 2·10⁶ and `3m` is 3·10⁻³; `1meg` and `1uF` are refused. Parameter values are expressions, as in SPICE. A `model` card's name is the model the instances carry, and its master gives the device kind: `nmos`, `pmos`, `bsim4` and the other MOS masters, `npn`, `pnp` and the bipolar masters, `resistor`, `capacitor`, `diode` and `inductor`. An instance whose master is a primitive itself names no model, so it is the deck's one recogniser of that kind, as a SPICE card with no model is.
 
 ![Spectre inverter text beside the circuit it reads to, MN1 nfet and MP1 pfet; an instance of the bsim4 master with no model card is boxed as refused](../../diagrams/lvs-071.svg)
 
@@ -118,7 +148,7 @@ error: reference inv_primitive.scs: NoModel
 
 `MN1` names no model, and the deck recognises two MOS models, so the reader refuses to choose one.
 
-**Status and limits.** Implemented. Spectre's control statements are not read: remove `simulator lang=spectre`, `include`, `parameters`, analyses and options before you compare. Write parameter names as the deck's `device` lines measure them, `w` and `l` in lower case. A card written `W=1u` states a parameter `W` that the layout does not measure, reported as `lvs.undeclared_param`.
+**Status and limits.** Implemented. Spectre's analyses, options and `ahdl_include` are refused: remove them before you compare. Write parameter names as the deck's `device` lines measure them, `w` and `l` in lower case. A card written `W=1u` states a parameter `W` that the layout does not measure, reported as `lvs.undeclared_param`.
 
 **Sources.** Cadence Spectre Circuit Simulator reference, netlist syntax (manual not public).
 
@@ -284,9 +314,9 @@ violations: 22
 
 ### LVS-075: Structural Verilog reference netlist
 
-**What it catches.** A digital top level written in Verilog over a cell library in SPICE or Spectre, as a synthesis or place-and-route flow writes it. GPurify reads the IEEE 1364-2005 structural subset: module ports in either style; `input`, `output`, `inout`, `wire`, `supply0` and `supply1` with constant ranges; `assign` between nets; instances by name or in order; bits, part selects and concatenations; escaped identifiers. It refuses anything else with its line: compiler directives such as `` `ifdef ``, constants such as `1'b0`, parameters, instance arrays and behavioural code.
+**What it catches.** A digital top level written in Verilog over a cell library in SPICE or Spectre, as a synthesis or place-and-route flow writes it. GPurify reads the IEEE 1364-2005 structural subset: module ports in either style; `input`, `output`, `inout`, `wire`, `supply0` and `supply1` with constant ranges; `assign` between nets; instances by name or in order; bits, part selects and concatenations; escaped identifiers. It also reads `` `define `` (without arguments), `` `undef ``, `` `ifdef ``, `` `ifndef ``, `` `elsif ``, `` `else `` and `` `endif ``, with macros defined from the command line by `--define`; sized constants such as `1'b0` and `4'hA`, each bit tied to the net `--tie-low` or `--tie-high` names; and instance arrays (`INV u [3:0] (...)`). It refuses anything else with its line: `` `include `` and other directives, a macro with arguments, a constant with `x` or `z` bits or with no tie net for one of its bits, parameters, and behavioural code.
 
-**How GPurify measures it.** Give `--reference` once for the cell library and once for each `.v` file; a file ending `.v` is Verilog, and at most one file is SPICE or Spectre. Each module becomes a subcircuit of instances, each instance placing a library cell or another module. An `assign` makes its two nets one, a bus is its bits (`d[3]`, most significant first), and an unconnected port is a net of its own, named `<instance>.<port>`. A module with no instance and no `assign`, named as a library cell with as many ports, declares that cell and adds nothing. The top is the one module no other module places; it is then flattened like any hierarchy.
+**How GPurify measures it.** Give `--reference` once for the cell library and once for each `.v` file; a file ending `.v` is Verilog, and at most one file is SPICE or Spectre. Each module becomes a subcircuit of instances, each instance placing a library cell or another module. An `assign` makes its two nets one, a bus is its bits (`d[3]`, most significant first, or `d<3>` with `--bus angle`), and an unconnected port is a net of its own, named `<instance>.<port>`. A library cell's bit pins may be written `D[1]` or `D<1>`; either takes a bus connected by its base name bit for bit. An instance array is one instance per index, named `u[3]` (or `u<3>`), in the order of its range: a connection as wide as the port goes to every instance, and one as wide as all of them is split, its most significant bits to the first (IEEE 1364-2005 §12.1.3.3). A tie net is a global net: one net with the top's net of that name in every module. A module with no instance and no `assign`, named as a library cell with as many ports, declares that cell and adds nothing. The top is the one module no other module places; it is then flattened like any hierarchy.
 
 ![Verilog module top placing the SPICE cell inv as X1, read to X1.M1 nfet and X1.M2 pfet; a connection to the constant 1'b0 is boxed as refused](../../diagrams/lvs-075.svg)
 
@@ -320,7 +350,7 @@ violations: 0
 lvs: Match
 ```
 
-The same top over the Spectre library `inv.scs` matches too. Tied to a constant instead, `.VSS(1'b0)` on line 5 of `top_const.v`, it is refused:
+The same top over the Spectre library `inv.scs` matches too. Tied to a constant instead, `.VSS(1'b0)` on line 5 of `top_const.v`, it is refused when no tie net is named:
 
 ```sh
 gpurify lvs inv.gds --deck example.deck --reference inv.spice --reference top_const.v
@@ -331,8 +361,25 @@ error: reference top_const.v: Unsupported
   line 5: the constant 1'b0 in a connection
 ```
 
-A constant names no net, so the reader refuses it rather than invent one. Connect the pin to a supply net of the module.
+A constant names no net, so the reader refuses it rather than invent one. Name the supply nets the constants tie to, and it matches:
 
-**Status and limits.** Implemented. Power pins must be written as ordinary ports: a netlist that guards them with `` `ifdef USE_POWER_PINS `` is refused at the directive. An instance that leaves its power ports unconnected (`inv X1 (.A(A), .Y(Y));`) still matches the example inverter: each open port is a net of its own, such as `X1.VDD`, and pairs by its connections.
+```sh
+gpurify lvs inv.gds --deck example.deck --reference inv.spice --reference top_const.v --tie-low VSS --tie-high VDD
+```
+
+A netlist whose power pins sit under `` `ifdef USE_POWER_PINS ``, as OpenLane writes it, reads with `--define USE_POWER_PINS`.
+
+**Status and limits.** Implemented. An instance that leaves its power ports unconnected (`inv X1 (.A(A), .Y(Y));`) still matches the example inverter: each open port is a net of its own, such as `X1.VDD`, and pairs by its connections. Netgen reading the same Verilog over the same cells counts the same devices and nets per cell (`-Dcomparison-tests=true`); Netgen applies a declaration's range to its first name only, so the comparison declares each bus on its own.
 
 **Sources.** Netgen `readnet verilog` ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)); Siemens Calibre `v2lvs`; IEEE 1364-2005, Verilog Hardware Description Language.
+
+## Reading options
+
+These options shape how every reference file is read; see [Command line](../cli.md#options).
+
+| Option | Meaning |
+|---|---|
+| `--define NAME[=VALUE]` | Defines a Verilog macro before any file is read. Repeat for more. |
+| `--tie-low NET`, `--tie-high NET` | The net a Verilog constant's 0 or 1 bits connect to; the net is global. |
+| `--case insensitive` | Compares SPICE and CDL cell, net and model names without case, as SPICE reads them. Default `sensitive`. |
+| `--bus angle` | Names a Verilog bus bit `d<3>` instead of `d[3]`, so it meets a library whose pins are written in angles. Default `square`. |

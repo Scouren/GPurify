@@ -44,6 +44,10 @@ take GDS only.
 |---|---|---|---|---|
 | `--deck` | file or shipped name | None, required | every command but `system`, `compare` and `deck` | The deck: a path, or `sky130`, `gf180mcu`, `ihp_sg13g2` or `asap7` (also `generic_finfet`). A shipped name wins over a file of that name. |
 | `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (only with `--currents`) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
+| `--define` | `NAME` or `NAME=VALUE` | None | any command given `--reference`, but `system` | Defines a Verilog macro before the reference is read, so `` `ifdef USE_POWER_PINS `` selects the powered ports. Repeat for more. See [Netlists](lvs/netlists.md#reading-options). |
+| `--tie-low`, `--tie-high` | net name | None | as `--define` | The supply net a Verilog constant's 0 bits (`1'b0`) or 1 bits connect to. A constant whose bit has no tie net is refused. |
+| `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
+| `--bus` | `square`, `angle` | `square` | as `--define` | How a Verilog bus bit is named: `d[3]` or `d<3>`, to meet the cell library's pins. |
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
 | `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |

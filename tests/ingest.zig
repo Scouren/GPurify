@@ -12,5 +12,7 @@ test {
     _ = @import("ingest/netlist_params.zig");
     _ = @import("ingest/netlist_dialects.zig");
     _ = @import("ingest/verilog.zig");
+    _ = @import("ingest/layermap.zig");
+    if (@import("paths").comparison_tests) _ = @import("ingest/netlist_tools.zig");
     _ = @import("ingest/intent.zig");
 }

@@ -37,6 +37,28 @@ const deck_common = @import("../../check/deck/common.zig");
 /// expanded.
 const flat_elements: u128 = 1 << 20;
 
+/// What `countCards` finds in a netlist's text, without the reader.
+const Counted = struct {
+    /// SPICE `M`/`Q`/`R`/`C`/`D`/`L` cards.
+    devices: usize = 0,
+    /// SPICE `X` cards.
+    x_cards: usize = 0,
+    /// Spectre statements that are no `subckt`, `ends`, `endsubckt`,
+    /// `model`, `parameters` or `global`.
+    statements: usize = 0,
+    /// SPICE `R` cards, which a CDL `*.RESI` may make shorts.
+    r_cards: usize = 0,
+    /// Whether a `.model` card or a Spectre statement is present, either of
+    /// which can make an `X` card a device.
+    models: bool = false,
+    /// Whether a CDL `*.RESI` directive is present.
+    resi: bool = false,
+};
+
+/// The CDL directives the reader takes as cards of their own (a `+` line
+/// after one continues it).
+const cdl_directives = [_][]const u8{ "PININFO", "CONNECT", "EQUIV", "BIPOLAR", "RESI", "CAPA", "DIODE", "SCALE", "MEGA", "RESVAL", "CAPVAL", "DIOPERI", "DIOAREA", "EQUATION" };
+
 /// `parseDeck` on arbitrary text, then DRC and ERC over one square on
 /// every drawn layer.
 ///
@@ -119,9 +141,8 @@ pub fn deck(gpa: Allocator, data: []const u8) !void {
 /// `readSpice` on arbitrary text, with no deck device models, then the
 /// flattening below the top LVS does.
 ///
-/// Oracle: a typed error, never a crash or a leak; an accepted netlist has
-/// one device per `M`/`Q`/`R`/`C`/`D`/`L` card and one instance per `X`
-/// card, counted from the text by `spiceCards`; and `flattenChecked`.
+/// Oracle: a typed error, never a crash or a leak; `cardLaw` over the
+/// cards `countCards` counts from the text; and `flattenChecked`.
 pub fn netlistSpice(gpa: Allocator, data: []const u8) !void {
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
@@ -131,18 +152,15 @@ pub fn netlistSpice(gpa: Allocator, data: []const u8) !void {
         else => return,
     };
     defer n.deinit(gpa);
-    const cards = spiceCards(data);
-    try ensure(n.device_model.items.len == cards[0], "{d} devices, {d} device cards", .{ n.device_model.items.len, cards[0] });
-    try ensure(n.instance_of.items.len == cards[1], "{d} instances, {d} X cards", .{ n.instance_of.items.len, cards[1] });
+    try cardLaw(gpa, &n, countCards(data, .spice));
     try flattenChecked(gpa, &n, &strings);
 }
 
 /// `readSpectre` on arbitrary text, then the flattening below the top LVS
 /// does.
 ///
-/// Oracle: a typed error, never a crash or a leak; an accepted netlist's
-/// devices and instances together number its statements, counted from the
-/// text by `spectreStatements`; and `flattenChecked`.
+/// Oracle: a typed error, never a crash or a leak; `cardLaw` over the
+/// statements `countCards` counts from the text; and `flattenChecked`.
 pub fn netlistSpectre(gpa: Allocator, data: []const u8) !void {
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
@@ -152,9 +170,7 @@ pub fn netlistSpectre(gpa: Allocator, data: []const u8) !void {
         else => return,
     };
     defer n.deinit(gpa);
-    const got = n.device_model.items.len + n.instance_of.items.len;
-    const want = spectreStatements(data);
-    try ensure(got == want, "{d} devices and instances, {d} statements", .{ got, want });
+    try cardLaw(gpa, &n, countCards(data, .spectre));
     try flattenChecked(gpa, &n, &strings);
 }
 
@@ -220,60 +236,161 @@ fn nextLine(lines: *std.mem.SplitIterator(u8, .scalar)) ?[]const u8 {
     return std.mem.trimEnd(u8, raw, "\r");
 }
 
-/// SPICE cards counted without the reader: `(device cards, X cards)`. A
-/// card is a line's first token after `*` comment lines and `$`/`;` tails
-/// are dropped, unless the line continues the last card with `+`.
-/// Whitespace is ASCII's, the reader's.
-fn spiceCards(text: []const u8) [2]usize {
+/// The laws an accepted netlist keeps against its text's `c`: per
+/// subcircuit name, the first row holds one device or instance per element
+/// card of its definition, and every further row of that name (the same
+/// definition read with other parameter values) holds as many of each; an
+/// `X` card is an instance unless it names a model, so with no `.model`
+/// and no Spectre statement the devices and instances split exactly; under
+/// `*.RESI` an `R` card may be a short instead.
+fn cardLaw(gpa: Allocator, n: *const Netlist, c: Counted) !void {
+    const count = n.subcktCount();
+    const instances = try gpa.alloc(usize, count);
+    defer gpa.free(instances);
+    @memset(instances, 0);
+    for (n.instance_subckt.items) |s| instances[@backingInt(s)] += 1;
+    var first: std.AutoHashMapUnmanaged(geom.StrId, u32) = .empty;
+    defer first.deinit(gpa);
     var devices: usize = 0;
-    var instances: usize = 0;
-    var cards: usize = 0;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (nextLine(&lines)) |raw| {
-        const comment = std.mem.startsWith(u8, std.mem.trimStart(u8, raw, &ascii.whitespace), "*");
-        const code = if (comment) "" else raw[0 .. std.mem.indexOfAny(u8, raw, "$;") orelse raw.len];
-        const lead = std.mem.trimStart(u8, code, &ascii.whitespace);
-        const continues = std.mem.startsWith(u8, lead, "+");
-        const line = if (continues) lead[1..] else code;
-        var tokens = std.mem.tokenizeAny(u8, line, &ascii.whitespace);
-        const head = tokens.next() orelse continue;
-        if (continues and cards > 0) continue;
-        cards += 1;
-        switch (ascii.toUpper(head[0])) {
-            'M', 'Q', 'R', 'C', 'D', 'L' => devices += 1,
-            'X' => instances += 1,
-            else => {},
+    var placed: usize = 0;
+    for (0..count) |row| {
+        const rows = n.devicesOf(@fromBackingInt(@as(u32, @intCast(row))));
+        const d = rows[1] - rows[0];
+        const got = try first.getOrPut(gpa, n.subckt_name.items[row]);
+        if (!got.found_existing) {
+            got.value_ptr.* = @intCast(row);
+            devices += d;
+            placed += instances[row];
+            continue;
         }
+        const f = got.value_ptr.*;
+        const fd = n.devicesOf(@fromBackingInt(f));
+        try ensure(d == fd[1] - fd[0] and instances[row] == instances[f], "row {d} of a definition: {d} devices, {d} instances; its first row {d}, {d}", .{ row, d, instances[row], fd[1] - fd[0], instances[f] });
     }
-    return .{ devices, instances };
+    const cards = c.devices + c.x_cards + c.statements;
+    const read = devices + placed;
+    if (c.resi) return ensure(read <= cards and read + c.r_cards >= cards, "{d} devices and instances, {d} cards of which {d} R", .{ read, cards, c.r_cards });
+    try ensure(read == cards, "{d} devices and instances, {d} cards", .{ read, cards });
+    if (!c.models) try ensure(devices == c.devices and placed == c.x_cards, "{d} devices, {d} instances; {d} device cards, {d} X cards", .{ devices, placed, c.devices, c.x_cards });
+    try ensure(placed <= c.x_cards + c.statements, "{d} instances, {d} X cards", .{ placed, c.x_cards });
 }
 
-/// Spectre statements counted without the reader: every statement but
-/// `subckt`, `ends`, `endsubckt` and `model` is a device or an instance. A
-/// statement starts a line once `//` comments and `*` comment lines are
-/// dropped, unless the line before ended in `\`.
-fn spectreStatements(text: []const u8) usize {
-    var statements: usize = 0;
+/// Cards counted without the reader, starting in `dialect`. A
+/// `simulator lang=` line switches the dialect. SPICE: a card is a line's
+/// first token after `*` comment lines (but for a CDL directive), `;`
+/// tails and tails from a `$` that begins a word and is no CDL extension
+/// (`$[`, `$PINS`, `$name=`), quoted runs aside, are dropped, unless the
+/// line continues the last card with `+`. Spectre: `//` comments and `*`
+/// comment lines dropped, a line continues the last when the one before
+/// ended in `\`. Whitespace is ASCII's, the reader's.
+fn countCards(text: []const u8, dialect: ingest.netlist.Dialect) Counted {
+    var c: Counted = .{};
+    var d = dialect;
     var cards: usize = 0;
     var folded = false;
     var lines = std.mem.splitScalar(u8, text, '\n');
     while (nextLine(&lines)) |raw| {
+        var words = std.mem.tokenizeAny(u8, raw, &ascii.whitespace);
+        if (words.next()) |w| if (std.mem.eql(u8, w, "simulator")) {
+            while (words.next()) |v| {
+                if (std.mem.eql(u8, v, "lang=spice")) d = .spice;
+                if (std.mem.eql(u8, v, "lang=spectre")) d = .spectre;
+            }
+            folded = false;
+            continue;
+        };
         const lead = std.mem.trimStart(u8, raw, &ascii.whitespace);
-        const comment = std.mem.startsWith(u8, lead, "*") or std.mem.startsWith(u8, lead, "//");
-        const code = if (comment) "" else raw[0 .. std.mem.indexOf(u8, raw, "//") orelse raw.len];
-        const trimmed = std.mem.trimEnd(u8, code, &ascii.whitespace);
-        const folds = std.mem.endsWith(u8, trimmed, "\\");
-        const line = if (folds) trimmed[0 .. trimmed.len - 1] else trimmed;
-        const continues = folded;
-        folded = folds;
-        var tokens = std.mem.tokenizeAny(u8, line, ascii.whitespace ++ "()");
+        const directive = isDirective(lead);
+        const comment = !directive and (std.mem.startsWith(u8, lead, "*") or (d == .spectre and std.mem.startsWith(u8, lead, "//")));
+        var line: []const u8 = if (comment) "" else switch (d) {
+            .spice => raw[0..spiceComment(raw)],
+            .spectre => raw[0 .. std.mem.indexOf(u8, raw, "//") orelse raw.len],
+        };
+        var continues = folded;
+        folded = false;
+        switch (d) {
+            .spice => {
+                const l = std.mem.trimStart(u8, line, &ascii.whitespace);
+                if (std.mem.startsWith(u8, l, "+")) {
+                    line = l[1..];
+                    continues = true;
+                }
+            },
+            .spectre => {
+                const trimmed = std.mem.trimEnd(u8, line, &ascii.whitespace);
+                folded = std.mem.endsWith(u8, trimmed, "\\");
+                line = if (folded) trimmed[0 .. trimmed.len - 1] else trimmed;
+            },
+        }
+        const seps = if (d == .spectre) ascii.whitespace ++ "()" else ascii.whitespace;
+        var tokens = std.mem.tokenizeAny(u8, line, seps);
         const head = tokens.next() orelse continue;
         if (continues and cards > 0) continue;
         cards += 1;
-        const structural = for ([_][]const u8{ "subckt", "ends", "endsubckt", "model" }) |k| (if (std.mem.eql(u8, head, k)) break true) else false;
-        statements += @intFromBool(!structural);
+        if (directive) {
+            c.resi = c.resi or ascii.startsWithIgnoreCase(lead[2..], "RESI");
+            continue;
+        }
+        switch (d) {
+            .spice => {
+                c.models = c.models or ascii.eqlIgnoreCase(head, ".model");
+                switch (ascii.toUpper(head[0])) {
+                    'M', 'Q', 'C', 'D', 'L' => c.devices += 1,
+                    'R' => {
+                        c.devices += 1;
+                        c.r_cards += 1;
+                    },
+                    'X' => c.x_cards += 1,
+                    else => {},
+                }
+            },
+            .spectre => {
+                c.models = true;
+                const structural = for ([_][]const u8{ "subckt", "ends", "endsubckt", "model", "parameters", "global" }) |k| (if (std.mem.eql(u8, head, k)) break true) else false;
+                c.statements += @intFromBool(!structural);
+            },
+        }
     }
-    return statements;
+    return c;
+}
+
+/// Whether a line's text from its first non-blank is a CDL directive the
+/// reader takes.
+fn isDirective(lead: []const u8) bool {
+    if (!std.mem.startsWith(u8, lead, "*.")) return false;
+    var at: usize = 2;
+    while (at < lead.len and ascii.isAlphabetic(lead[at])) at += 1;
+    for (cdl_directives) |name| if (ascii.eqlIgnoreCase(lead[2..at], name)) return true;
+    return false;
+}
+
+/// Where a SPICE line's comment starts: a `;`, or a `$` beginning a word
+/// that is no CDL extension, outside `'...'` and `{...}`.
+fn spiceComment(raw: []const u8) usize {
+    var close: u8 = 0;
+    for (raw, 0..) |ch, at| {
+        if (close != 0) {
+            if (ch == close) close = 0;
+            continue;
+        }
+        switch (ch) {
+            '\'' => close = '\'',
+            '{' => close = '}',
+            ';' => return at,
+            '$' => {
+                if (at > 0 and !ascii.isWhitespace(raw[at - 1])) continue;
+                const rest = raw[at + 1 ..];
+                if (rest.len > 0 and rest[0] == '[') continue;
+                var end: usize = 0;
+                while (end < rest.len and (ascii.isAlphanumeric(rest[end]) or rest[end] == '_')) end += 1;
+                if (end > 0 and ascii.eqlIgnoreCase(rest[0..end], "PINS") and (end == rest.len or ascii.isWhitespace(rest[end]))) continue;
+                if (end > 0 and end < rest.len and rest[end] == '=') continue;
+                return at;
+            },
+            else => {},
+        }
+    }
+    return raw.len;
 }
 
 /// Flattens `n` below its top, as LVS loads a reference, when it has one

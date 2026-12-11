@@ -80,7 +80,12 @@ pub const Cli = struct {
 pub const Error = error{ Usage, OutOfMemory };
 
 /// The flags that take a value.
-const Flag = enum { deck, intent, currents, reference, quasistatic, spec, @"output-dir", lef, format, backend, threads };
+const Flag = enum { deck, intent, currents, reference, quasistatic, spec, @"output-dir", lef, format, backend, threads, define, @"tie-low", @"tie-high", case, bus };
+
+/// How the reference netlist is read (`--define`, `--tie-low`, `--tie-high`,
+/// `--case`, `--bus`), and one `--define`.
+const Reading = @FieldType(gpurify.Inputs, "netlist");
+const Define = @typeInfo(@FieldType(Reading, "defines")).pointer.child;
 
 const Subcommand = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system };
 
@@ -113,6 +118,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var backend: Backend = .auto;
     var threads: ?u16 = null;
     var output: ?[]const u8 = null;
+    var reading: Reading = .{};
+    var defines: std.ArrayList(Define) = .empty;
 
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
@@ -142,6 +149,18 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                     if (n == 0) return usage(arena, message, "--threads wants a count from 1 to 65535, got {s}", .{value});
                     break :blk n;
                 },
+                // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
+                .define => {
+                    const eq = std.mem.indexOfScalar(u8, value, '=') orelse value.len;
+                    if (eq == 0) return usage(arena, message, "--define wants NAME or NAME=VALUE, got {s}", .{value});
+                    try defines.append(arena, .{ .name = value[0..eq], .value = if (eq < value.len) value[eq + 1 ..] else "" });
+                },
+                .@"tie-low" => reading.tie_low = value,
+                .@"tie-high" => reading.tie_high = value,
+                .case => reading.case = std.meta.stringToEnum(@TypeOf(reading.case), value) orelse
+                    return usage(arena, message, "unknown --case {s}; expected sensitive or insensitive", .{value}),
+                .bus => reading.bus = std.meta.stringToEnum(@TypeOf(reading.bus), value) orelse
+                    return usage(arena, message, "unknown --bus {s}; expected square or angle", .{value}),
             }
         } else if (std.mem.eql(u8, token, "-o")) {
             i += 1;
@@ -205,6 +224,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (sub == .erc and reference.items.len > 0 and currents == null) return usage(arena, message, "erc takes --reference only with --currents, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
+    reading.defines = defines.items;
+    const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
+    if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
     if ((format == .spef or format == .dspf or format == .spice) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
     if (output != null and format != .spice) return usage(arena, message, "-o names where --format spice writes each corner's netlist, and the format is {t}", .{format});
@@ -213,7 +235,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
         .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items },
         .format = format,
         .command = .check,
@@ -291,6 +313,30 @@ test "a full command line reaches every field" {
     const two = try parseLine(a, "lvs t --deck d --reference cells.spice --reference top.v");
     try testing.expectEqualStrings("cells.spice", two.inputs.reference[0]);
     try testing.expectEqualStrings("top.v", two.inputs.reference[1]);
+}
+
+test "the reference reading flags reach the netlist options" {
+    // Oracle: docs/src/reference/lvs/netlists.md (Reading options): each flag
+    // reads back as given, `--define` repeats in order with and without a
+    // value, and the flags are refused where no reference is read.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cli = try parseLine(a, "lvs t --deck d --reference top.v --define USE_POWER_PINS --define W=4 --tie-low VSS --tie-high VDD --case insensitive --bus angle");
+    const r = cli.inputs.netlist;
+    try testing.expectEqual(2, r.defines.len);
+    try testing.expectEqualStrings("USE_POWER_PINS", r.defines[0].name);
+    try testing.expectEqualStrings("", r.defines[0].value);
+    try testing.expectEqualStrings("W", r.defines[1].name);
+    try testing.expectEqualStrings("4", r.defines[1].value);
+    try testing.expectEqualStrings("VSS", r.tie_low.?);
+    try testing.expectEqualStrings("VDD", r.tie_high.?);
+    try testing.expectEqual(.insensitive, r.case);
+    try testing.expectEqual(.angle, r.bus);
+    _ = try refusal(a, "drc t --deck d --define X");
+    _ = try refusal(a, "lvs t --deck d --reference r --define =1");
+    _ = try refusal(a, "lvs t --deck d --reference r --bus round");
+    _ = try refusal(a, "all t --deck d --tie-low VSS");
 }
 
 test "a simulator netlist with a reference also runs LVS for its names" {

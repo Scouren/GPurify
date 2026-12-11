@@ -26,6 +26,7 @@
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
 //!   `withBoxes`, `StreamBox` (gds/edit.zig)
+//! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 
 const flatten = @import("flatten.zig");
@@ -38,6 +39,7 @@ pub const intent = @import("intent.zig");
 pub const currents = @import("currents.zig");
 pub const system = @import("system.zig");
 pub const lefdef = @import("lefdef/root.zig");
+pub const layermap = @import("layermap.zig");
 pub const provenance = @import("provenance.zig");
 pub const globMatches = @import("glob.zig").globMatches;
 pub const resolveLabels = @import("label_bind.zig").resolveLabels;
@@ -105,4 +107,5 @@ test {
     _ = @import("deck/deck.zig");
     _ = @import("netlist/root.zig");
     _ = @import("verilog/root.zig");
+    _ = @import("layermap.zig");
 }

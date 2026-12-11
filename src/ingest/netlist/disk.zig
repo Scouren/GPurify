@@ -4,7 +4,7 @@
 //! read, so a `.lib` section nobody selects names no file that must exist.
 //!
 //! Contents:
-//! - `pub fn gather(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, dialect: Dialect, diag: *Diagnostic) Error![]const File`
+//! - `pub fn gather(arena: Allocator, io: std.Io, dir: std.Io.Dir, first: File, dialect: Dialect, diag: *Diagnostic) Error![]const File`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -16,12 +16,13 @@ const Dialect = @import("lex.zig").Dialect;
 const source = @import("source.zig");
 const File = source.File;
 
-/// Reads `path` from `dir` and every file its expansion includes, all in
-/// `arena`. A file that cannot be read is `MissingInclude`, the diagnostic
-/// naming it and the include's line.
-pub fn gather(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, dialect: Dialect, diag: *Diagnostic) Error![]const File {
+/// `first`, a netlist already read (its path under `dir`), then every file
+/// its expansion includes read from `dir`, all in `arena`. A file that
+/// cannot be read is `MissingInclude`, the diagnostic naming it.
+pub fn gather(arena: Allocator, io: std.Io, dir: std.Io.Dir, first: File, dialect: Dialect, diag: *Diagnostic) Error![]const File {
+    const path = first.path;
     var files: std.ArrayList(File) = .empty;
-    try files.append(arena, .{ .path = path, .text = try readText(arena, io, dir, path, diag) });
+    try files.append(arena, first);
     // Each round reads the files one level deeper, so the depth cap bounds them.
     for (0..source.max_include_depth + 1) |_| {
         var missing: std.ArrayList([]const u8) = .empty;

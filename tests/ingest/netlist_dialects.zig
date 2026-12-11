@@ -210,3 +210,51 @@ test "a Spectre M is mega, as Spectre's scale factors say" {
     defer f.deinit();
     try expectLines(&.{ "rp resistor a b r=2.00000e6", "rp resistor a b r=3.00000e-3" }, f.devices);
 }
+
+test "the fuzz seeds for the new constructs read, as worked by hand" {
+    // Oracle: each seed counted by hand, rows in the order they are made
+    // (every definition's defaults in file order, then each new value set
+    // where it is placed). params_cdl.sp: inv read twice (the default
+    // w=1u, then X2's w=3u), two devices and the nets a, y, vss, vdd each;
+    // top holds R1, C1 and the instances X1, X2, X3 on in, out (out2 joined
+    // by *.CONNECT), m, n2, vss. resi.cdl: R2 (1 ohm under *.RESI = 10) is
+    // a short, so top holds R1 and R3 on a, n2 (= n3), b. params_lang.scs:
+    // inv twice (w=1u, then X1's w=2u), buf with two instances on a, y,
+    // vdd, vss, m, top with one.
+    // The fuzz oracle's card law replays these, so each must be accepted.
+    const paths = @import("paths");
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var root = try std.Io.Dir.cwd().openDir(testing.io, paths.root, .{});
+    defer root.close(testing.io);
+    const Want = struct { []const u8, nl.Dialect, []const u8 };
+    const seeds = [_]Want{
+        .{ "tests/fuzz/seeds/netlist_spice/params_cdl.sp", .spice, "inv 2 0 4\ntop 2 3 5\ninv 2 0 4\n" },
+        .{ "tests/fuzz/seeds/netlist_spice/resi.cdl", .spice, "top 2 0 3\n" },
+        .{ "tests/fuzz/seeds/netlist_spectre/params_lang.scs", .spectre, "inv 2 0 4\nbuf 0 2 5\ntop 0 1 4\ninv 2 0 4\n" },
+    };
+    for (seeds) |s| {
+        const text = try root.readFileAlloc(testing.io, s[0], a, .unlimited);
+        var strings: StrTable = .empty;
+        defer strings.deinit(gpa);
+        var diag: nl.Diagnostic = .{};
+        var n = nl.readFiles(gpa, &.{.{ .path = s[0], .text = text }}, s[1], &strings, &.{}, .{}, &diag) catch |err| {
+            std.debug.print("{s}: {t} line {d}: {s}\n", .{ s[0], err, diag.line, diag.token() });
+            return err;
+        };
+        defer n.deinit(gpa);
+        // Per row: name, devices, instances, nets.
+        var got: std.ArrayList(u8) = .empty;
+        for (0..n.subcktCount()) |row| {
+            const id: nl.SubcktId = @fromBackingInt(@as(u32, @intCast(row)));
+            const d = n.devicesOf(id);
+            var inst: u32 = 0;
+            for (n.instance_subckt.items) |c| inst += @intFromBool(c == id);
+            var nets: u32 = 0;
+            for (n.net_subckt.items) |c| nets += @intFromBool(c == id);
+            try got.print(a, "{s} {d} {d} {d}\n", .{ strings.resolve(n.subckt_name.items[row]), d[1] - d[0], inst, nets });
+        }
+        try testing.expectEqualStrings(s[2], got.items);
+    }
+}
