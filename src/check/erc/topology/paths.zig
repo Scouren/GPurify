@@ -1,5 +1,6 @@
-//! The path kinds of the topological family: nets joined through MOS
-//! source/drain and resistor pins. `supply_path` (ERC-G9, US20100306720A1
+//! The path kinds of the topological family: nets joined through the
+//! devices a row lets conduct (conduct.zig; by default MOS source/drain and
+//! resistor pins). `supply_path` (ERC-G9, US20100306720A1
 //! paths and breaks, Calibre `ERC PATHCHK`), `gate_path` (ERC-H3, shortest
 //! device count to a rail), `net_type` (the patent's net checks over the
 //! intent's net types) and `combinational_loop` (ERC-G8, cycles among
@@ -30,6 +31,7 @@ const NetFacts = facts_.NetFacts;
 const IntentMap = facts_.IntentMap;
 const NetTypes = facts_.NetTypes;
 const tables = @import("tables.zig");
+const conduct = @import("conduct.zig");
 const Condition = tables.Condition;
 const SupplyPathTable = tables.SupplyPathTable;
 const GatePathTable = tables.GatePathTable;
@@ -42,8 +44,8 @@ const none: u32 = std.math.maxInt(u32);
 /// A condition as masks; unsatisfiable when it requires an undeclared type.
 const Masks = struct { present: u64 = 0, absent: u64 = 0, possible: bool = true };
 
-/// Nets with no path to the supplies: paths join through MOS source/drain
-/// and resistor pins, a declared supply breaks a path and gives it its role,
+/// Nets with no path to the supplies: paths join through the row's
+/// conducting devices (`conduct`), a declared supply breaks a path and gives it its role,
 /// and with `labels_are_ports` a labelled net stops a path too. `both`
 /// needs power and ground. `examined` counts device-connected non-supply
 /// nets; a finding measures the roles reached against those needed.
@@ -53,7 +55,6 @@ pub fn checkSupplyPath(r: Record, design: Design, facts: *const NetFacts, ports:
     const count: u32 = @intCast(facts.role.items.len);
     var edges: std.ArrayList([2]u32) = .empty;
     defer edges.deinit(gpa);
-    try pathEdgesInto(gpa, design, count, &edges);
     var examined: std.ArrayList(u32) = .empty;
     defer examined.deinit(gpa);
     for (0..count) |n| {
@@ -68,7 +69,8 @@ pub fn checkSupplyPath(r: Record, design: Design, facts: *const NetFacts, ports:
     defer flagged.deinit(gpa);
     const reach = try gpa.alloc(u8, count);
     defer gpa.free(reach);
-    for (t.head.rule.items, t.head.severity.items, t.both.items, t.labels_are_ports.items) |rule, severity, both, stops| {
+    for (t.head.rule.items, t.head.severity.items, t.both.items, t.labels_are_ports.items, 0..) |rule, severity, both, stops, row| {
+        try conduct.edgesInto(gpa, design, count, t.conduct.of(row), &edges);
         // Paths joined away from the supplies (and, with ports, away from
         // them); each edge onto a supply marks its path with that role.
         inner.clearRetainingCapacity();
@@ -120,32 +122,34 @@ pub fn checkGatePath(r: Record, design: Design, intent: *const IntentMap, t: *co
     }
     var edges: std.ArrayList([2]u32) = .empty;
     defer edges.deinit(gpa);
-    try pathEdgesInto(gpa, design, count, &edges);
-    // Undirected adjacency, CSR by net.
     const start = try gpa.alloc(u32, count + 1);
     defer gpa.free(start);
-    @memset(start, 0);
-    for (edges.items) |e| {
-        start[e[0] + 1] += 1;
-        start[e[1] + 1] += 1;
-    }
-    for (0..count) |i| start[i + 1] += start[i];
-    const fill = try gpa.dupe(u32, start);
+    const fill = try gpa.alloc(u32, count + 1);
     defer gpa.free(fill);
-    const adjacent = try gpa.alloc(u32, start[count]);
-    defer gpa.free(adjacent);
-    for (edges.items) |e| for ([2][2]u32{ e, .{ e[1], e[0] } }) |ft| {
-        adjacent[fill[ft[0]]] = ft[1];
-        fill[ft[0]] += 1;
-    };
+    var adjacent: std.ArrayList(u32) = .empty;
+    defer adjacent.deinit(gpa);
     const dist = try gpa.alloc(u32, count);
     defer gpa.free(dist);
     const queue = try gpa.alloc(u32, count);
     defer gpa.free(queue);
     var gates: u64 = 0;
     for (gate_net) |g| gates += @intFromBool(g);
-    for (t.head.rule.items, t.head.severity.items, t.ground.items, t.max_devices.items) |rule, severity, ground, max| {
+    for (t.head.rule.items, t.head.severity.items, t.ground.items, t.max_devices.items, 0..) |rule, severity, ground, max, row| {
         const before = r.out.len();
+        try conduct.edgesInto(gpa, design, count, t.conduct.of(row), &edges);
+        // Undirected adjacency, CSR by net.
+        @memset(start, 0);
+        for (edges.items) |e| {
+            start[e[0] + 1] += 1;
+            start[e[1] + 1] += 1;
+        }
+        for (0..count) |i| start[i + 1] += start[i];
+        @memcpy(fill, start);
+        try adjacent.resize(gpa, start[count]);
+        for (edges.items) |e| for ([2][2]u32{ e, .{ e[1], e[0] } }) |ft| {
+            adjacent.items[fill[ft[0]]] = ft[1];
+            fill[ft[0]] += 1;
+        };
         // Breadth first from every supply of the asked role: devices passed.
         @memset(dist, none);
         var tail: usize = 0;
@@ -158,7 +162,7 @@ pub fn checkGatePath(r: Record, design: Design, intent: *const IntentMap, t: *co
         var at_q: usize = 0;
         while (at_q < tail) : (at_q += 1) {
             const at = queue[at_q];
-            for (adjacent[start[at]..start[at + 1]]) |to| if (dist[to] == none) {
+            for (adjacent.items[start[at]..start[at + 1]]) |to| if (dist[to] == none) {
                 dist[to] = dist[at] + 1;
                 queue[tail] = to;
                 tail += 1;
@@ -183,7 +187,6 @@ pub fn checkNetType(r: Record, design: Design, facts: *const NetFacts, types: *c
     const count: u32 = @intCast(facts.role.items.len);
     var edges: std.ArrayList([2]u32) = .empty;
     defer edges.deinit(gpa);
-    try pathEdgesInto(gpa, design, count, &edges);
     var examined: std.ArrayList(u32) = .empty;
     defer examined.deinit(gpa);
     for (0..count) |n| if (facts.isDeviceConnected(@fromBackingInt(@as(u32, @intCast(n))))) try examined.append(gpa, @intCast(n));
@@ -197,6 +200,7 @@ pub fn checkNetType(r: Record, design: Design, facts: *const NetFacts, types: *c
     defer gpa.free(path_mask);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
+        try conduct.edgesInto(gpa, design, count, t.conduct.of(row), &edges);
         const break_list = t.breaks.items[t.break_start.items[row]..t.break_start.items[row + 1]];
         const breaks = masksOf(types, break_list);
         const B = struct {
@@ -433,31 +437,6 @@ fn isRail(intent: *const IntentMap, net: u32) bool {
 /// A labelled net that is no supply: a top-cell port.
 fn isPort(intent: *const IntentMap, ports: *const PortTable, net: u32) bool {
     return intent.supply(@fromBackingInt(net)) == null and ports.nameOf(@fromBackingInt(net)) != null;
-}
-
-/// Every two-net pair a path may cross, into `out`: a MOS's source and
-/// drain, a resistor's two pins, both ends on nets below `count`.
-fn pathEdgesInto(gpa: Allocator, design: Design, count: u32, out: *std.ArrayList([2]u32)) Allocator.Error!void {
-    out.clearRetainingCapacity();
-    const devices = design.devices;
-    for (0..devices.len()) |d| {
-        const kind = devices.kind.items[d];
-        const term = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
-        var found: [3]u32 = undefined;
-        var n: usize = 0;
-        for (term.nets, term.roles) |net, role| {
-            const conducts = switch (kind) {
-                .mos => role == .source or role == .drain,
-                .resistor => role == .pin,
-                .bjt, .capacitor, .diode, .inductor, .cell => false,
-            };
-            if (!conducts) continue;
-            if (n < 3) found[n] = @backingInt(net);
-            n += 1;
-        }
-        if (n != 2 or found[0] == none or found[1] == none) continue;
-        if (found[0] < count and found[1] < count) try out.append(gpa, .{ found[0], found[1] });
-    }
 }
 
 fn masksOf(types: *const NetTypes, condition: []const Condition) Masks {

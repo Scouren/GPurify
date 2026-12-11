@@ -38,6 +38,7 @@ const CompiledDeck = compile.CompiledDeck;
 const reference_ = @import("reference.zig");
 const integration = @import("integration.zig");
 const short_labels = @import("short_labels.zig");
+const top_cell = @import("top_cell.zig");
 
 /// What a run was asked to work on: paths under the caller's `dir`.
 pub const Inputs = struct {
@@ -62,6 +63,10 @@ pub const Inputs = struct {
     /// Temporary labels (short_labels.zig): seeds for short isolation in
     /// this run only.
     short_labels: ?[]const u8 = null,
+    /// The cell whose subtree is checked (top_cell.zig): by default every
+    /// root, flattened together; the command line asks for `.only`, which
+    /// refuses a layout with several.
+    top: top_cell.Top = .every,
 };
 
 /// Everything read from disk; every slice lives in the load arena.
@@ -123,6 +128,8 @@ pub const Diagnostic = struct {
     intent: ingest.intent.Diagnostic = .{},
     currents: ingest.currents.Diagnostic = .{},
     lefdef: lefdef.Diagnostic = .{},
+    /// The cell selection's refusal (`SeveralRoots`, `UnknownCell`, `NotARoot`).
+    top: top_cell.Diagnostic = .{},
     /// The label that landed on no shape (`Unplaced`).
     label: ingest.provenance.PlacedLabel = undefined,
     /// The temporary labels' line at fault (`BadShortLabel`), from 1.
@@ -131,11 +138,12 @@ pub const Diagnostic = struct {
 
 /// Every reader's refusals, plus: a file that cannot be read
 /// (`Unreadable`), two non-Verilog reference netlists (`SeveralNetlists`,
-/// `path` the second), a DEF unit that is not a grid (`BadUnits`), and a
-/// temporary label malformed (`BadShortLabel`) or on no shape (`Unplaced`).
+/// `path` the second), a DEF unit that is not a grid (`BadUnits`), the
+/// top cell's selection (`top_cell.Error`), and a temporary label
+/// malformed (`BadShortLabel`) or on no shape (`Unplaced`).
 pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
     ingest.intent.Error || ingest.currents.Error || lefdef.Error || short_labels.Error ||
-    error{ Unreadable, SeveralNetlists, BadUnits };
+    top_cell.Error || error{ Unreadable, SeveralNetlists, BadUnits };
 
 /// The deck to compile: a carried one, or file text named `path`.
 const DeckIn = struct { builtin: ?DeckFn, files: []const ingest.deck.DeckFile, path: []const u8 };
@@ -211,7 +219,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     var out: Loaded = .{ .strings = .empty, .grid = undefined, .deck = undefined, .store = .empty, .provenance = .{}, .reference = null, .intent = null, .design = null };
     // ponytail: the parsed library interns into `strings`, so it shares the
     // load arena and outlives its last read; a second table if that matters.
-    const lib = if (gds == null and isDef(inputs.layout))
+    const parsed = if (gds == null and isDef(inputs.layout))
         try readDefLayout(gpa, arena, io, dir, inputs, deck_in, &out, diag)
     else blk: {
         const owned = if (gds == null) try readGds(gpa, io, dir, inputs.layout, diag) else null;
@@ -225,11 +233,12 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     };
 
     out.provenance.deck_includes = out.deck.deck.includes;
-    // Flatten, derive, black boxes, labels.
+    // The checked cell's subtree, then flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
+    const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
     const layers = &out.deck.deck.layers;
     var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenInto(arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
+    try ingest.layout.flattenScratchInto(gpa, arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
     try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
     out.library = lib;

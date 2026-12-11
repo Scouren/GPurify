@@ -9,6 +9,7 @@
 //! - `fromTables`, `fromControls` (decompile.zig); `kinds` (kinds.zig)
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
 //! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
+//! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
 //! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `max_cell_selections`
@@ -39,6 +40,8 @@ pub const measure = @import("measure.zig");
 /// The `hierarchy` controls' table and the run-time refusal of what this
 /// build cannot honour.
 pub const hierarchy = @import("hierarchy.zig");
+/// The `pattern` statements' table: circuits the ERC pattern kinds match.
+pub const pattern = @import("pattern.zig");
 pub const Measures = measure.Measures;
 pub const MeasureRule = measure.MeasureRule;
 pub const DeckFile = include.DeckFile;
@@ -118,6 +121,7 @@ test {
     _ = @import("measure.zig");
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
+    _ = @import("pattern.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
     _ = @import("print/root.zig").print_layers;

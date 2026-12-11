@@ -7,7 +7,7 @@
 //! (`merged_owners`, `wide_rects_into`, `rects_layer`).
 //!
 //! Contents:
-//! - `pub const Scratch = struct`, `Scratch.deinit`
+//! - `pub const Scratch = struct`, `Scratch.deinit`, `Scratch.release(s: *Scratch, gpa: Allocator) void`
 //! - `pub const Ctx = struct`, `Ctx.push(c: *const Ctx, row: Violation) Allocator.Error!void`,
 //!   `Ctx.finding(c, layer: LayerId, at: Point, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`,
 //!   `Ctx.findingBox(c, layer: LayerId, box: Bbox, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`,
@@ -47,7 +47,10 @@ const RuleSet = @import("rule_set.zig").RuleSet;
 pub const Error = proximity.Error || geom.derive.Error;
 
 /// The buffers every kind refills; one `*Scratch` means rules run
-/// sequentially.
+/// sequentially, so a scheduler running rules at once gives each worker its
+/// own. Between rules the spine calls `release`, so what a worker holds
+/// past a rule is its validated layers (`p.validated`) and nothing of the
+/// rule's working memory: a worker's peak is its largest rule's.
 pub const Scratch = struct {
     p: proximity.Scratch = .{},
     /// A rectilinear decomposition, CSR by figure.
@@ -74,6 +77,17 @@ pub const Scratch = struct {
         s.points.deinit(gpa);
         s.rings.deinit(gpa);
         s.search.deinit(gpa);
+    }
+
+    /// Frees every buffer but the validated layers, which later rules
+    /// read: the spine's call after each rule.
+    pub fn release(s: *Scratch, gpa: Allocator) void {
+        const kept: proximity.Scratch = .{ .device = s.p.device, .resident = s.p.resident, .validated = s.p.validated };
+        s.p.validated = .{};
+        s.deinit(gpa);
+        s.* = .{ .p = kept };
+        assert(s.p.pairs.capacity == 0);
+        assert(s.owners.capacity == 0);
     }
 };
 

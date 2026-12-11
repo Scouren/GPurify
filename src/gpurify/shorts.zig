@@ -44,7 +44,7 @@ pub const Selection = struct {
     ignore_layers: []const []const u8 = &.{},
     /// Deck layer names the cut may use; empty: any layer but a global one.
     cut_layers: []const []const u8 = &.{},
-    /// Only shapes meeting this box, micrometres `x1, y1, x2, y2`.
+    /// Only shapes meeting this box, micrometres `x0, y0, x1, y1`.
     window: ?[4]f64 = null,
     /// Shorts naming a deck `lvs supply` first, holding the rest back.
     supplies_first: bool = false,

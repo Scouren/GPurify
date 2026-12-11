@@ -16,13 +16,14 @@
 //! - `power` (power/): the supply grid, its extraction and its solves, and the power intent over the devices;
 //!   `power_grid`, `power_extract`, `power_nets`, `power_solve`, `power_transient`, `power_probe`, `power_intent`:
 //!   aliases of its parts, as the suites name them
-//! - the kind tables, each its family's `tables`: `topology.tables`, `supply.tables`, `antenna.tables`, `electrical.tables`, `esd.tables`, `latchup.tables`, `domain.tables`
+//! - the kind tables, each its family's `tables`: `topology.tables`, `supply.tables`, `antenna.tables`, `electrical.tables`, `esd.tables`, `latchup.tables`, `domain.tables`, `pattern.tables`
 //! - `rule_set`: `RuleSet`, `Tables`, `TableOf`, `Slot`, `deinitTable`; `scratch`: `Scratch`
 //! - the helpers families share: `clamp_reach` (`clampRails`, `clampReachInto`, `reverseBiased`), `rings`
 //!   (`narrowRingsInto`, `encloses`, `regionDist2`, `padNetsInto`), `em_allowed` (`allowedCurrent`)
-//! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`: the kind builders; `validate` (validate/)
+//! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`, `build_pattern`: the kind builders; `validate` (validate/)
 //! - the families: `topology` (topology/), `matching`, `domain` (domain/, with `domain.devices`), `supply` (supply/), `antenna` (antenna/),
-//!   `electrical` (electrical/), `reliability`, `esd` (esd/), `latchup` (latchup/); each folder holds its family's parts
+//!   `electrical` (electrical/), `reliability`, `esd` (esd/), `latchup` (latchup/), `pattern` (pattern/: the circuit-pattern
+//!   kinds, their library, device graph and matcher); each folder holds its family's parts
 //! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
 //! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `check`, `fromDeck`, `TerminalCurrents`
 
@@ -41,6 +42,7 @@ pub const build_stage = @import("build_stage.zig");
 pub const build_esd = @import("build_esd.zig");
 pub const build_layout = @import("build_layout.zig");
 pub const build_domain = @import("build_domain.zig");
+pub const build_pattern = @import("build_pattern.zig");
 pub const validate = @import("validate/root.zig");
 pub const compile = @import("compile.zig");
 pub const topology = @import("topology/root.zig");
@@ -52,6 +54,7 @@ pub const electrical = @import("electrical/root.zig");
 pub const reliability = @import("reliability.zig");
 pub const esd = @import("esd/root.zig");
 pub const latchup = @import("latchup/root.zig");
+pub const pattern = @import("pattern/root.zig");
 pub const run_ = @import("run.zig");
 pub const check_ = @import("check.zig");
 
@@ -90,4 +93,5 @@ test {
     _ = reliability;
     _ = domain;
     _ = esd;
+    _ = pattern;
 }

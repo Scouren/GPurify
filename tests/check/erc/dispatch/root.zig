@@ -40,7 +40,7 @@ const intent_gated = [_][]const u8{
     "multiple_drivers",   "net_type",         "power_switch",       "reliability",
     "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
     "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
-    "domain_supply",
+    "domain_supply",      "esd_stage",        "rail_clamp",         "pattern_bounds",
 };
 
 /// The kinds that read the solved supply grid.
@@ -121,6 +121,11 @@ const every_kind_deck =
     \\rule voltage_spacing voltage_space(a; voltage: [0V, 3.3V, 5V], space: [140nm, 300nm, 600nm])
     \\rule well_bias well_bias(; pmos: ["nfet"], nmos: ["nfet"])
     \\rule well_sharing well_sharing(; models: ["nfet"], resistors: true)
+    \\pattern gg(pad, ground) [mos "nfet" (ground, ground, pad)]
+    \\pattern clamp(power, ground) [mos "nfet" (ground, ground, power)]
+    \\rule esd_stage esd_stage(a; patterns: ["gg"])
+    \\rule rail_clamp rail_clamp(; patterns: ["clamp"])
+    \\rule pattern_bounds pattern_bounds(; patterns: ["gg"])
     \\
 ;
 

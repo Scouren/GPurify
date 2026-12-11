@@ -18,6 +18,7 @@ test {
     _ = @import("gpurify/hierarchy.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
+    _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
@@ -35,6 +36,7 @@ test {
     _ = @import("gpurify/asap7/root.zig");
     _ = @import("foundry/root.zig");
     _ = @import("gpurify/sky130_rules.zig");
+    _ = @import("gpurify/ihp_diode_wells.zig");
     _ = @import("gpurify/flow.zig");
     _ = @import("gpurify/metamorphic.zig");
     _ = @import("gpurify/bitmap.zig");

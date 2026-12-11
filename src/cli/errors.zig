@@ -13,9 +13,13 @@ const std = @import("std");
 const Writer = std.Io.Writer;
 const gpurify = @import("gpurify");
 
+/// The most root cells a refusal names; the rest are counted.
+const max_named_roots = 8;
+
 /// A load failure: the input at fault, then its reader's detail.
 pub fn writeLoad(w: *Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) Writer.Error!void {
     if (err == error.OutOfMemory) return w.writeAll("error: out of memory\n");
+    if (inSet(gpurify.top_cell.Error, err)) return writeTop(w, err, d);
     try w.print("error: {t} {s}: {t}\n", .{ d.stage, d.path, err });
     if (err == error.Unreadable) return;
     switch (d.stage) {
@@ -68,6 +72,25 @@ pub fn writeSystem(w: *Writer, err: anyerror, d: *const gpurify.system.Diagnosti
 }
 
 // ---- private ----
+
+/// A layout whose checked cell is not one cell: the roots it has (at most
+/// `max_named_roots` named), or the name that is no cell or no root.
+fn writeTop(w: *Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) Writer.Error!void {
+    const t = &d.top;
+    switch (err) {
+        error.SeveralRoots => {
+            std.debug.assert(t.roots.len > 1);
+            const shown = t.roots[0..@min(t.roots.len, max_named_roots)];
+            try w.print("error: layout {s} has {d} top cells (", .{ d.path, t.roots.len });
+            for (shown, 0..) |name, k| try w.print("{s}{s}", .{ if (k == 0) "" else ", ", name });
+            if (t.roots.len > shown.len) try w.print(" and {d} more", .{t.roots.len - shown.len});
+            try w.writeAll("); name the one to check with --top <cell>\n");
+        },
+        error.UnknownCell => try w.print("error: layout {s} has no cell named {s}\n", .{ d.path, t.cell }),
+        error.NotARoot => try w.print("error: layout {s}: --top {s}: {s} places it, so it is no top cell; --cell {s} checks it alone\n", .{ d.path, t.cell, t.placed_by, t.cell }),
+        else => unreachable, // writeLoad sends only top_cell.Error here, OutOfMemory before
+    }
+}
 
 fn inSet(comptime E: type, err: anyerror) bool {
     inline for (@typeInfo(E).error_set.error_names.?) |name| if (err == @field(anyerror, name)) return true;
