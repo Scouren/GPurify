@@ -1,4 +1,4 @@
-//! The ten fuzz targets: every committed crasher and seed replayed through
+//! The eleven fuzz targets: every committed crasher and seed replayed through
 //! its target's oracle at merge, and the same oracle under
 //! `std.testing.fuzz` when built with `zig build test --fuzz=<N>` (nightly).
 //! Ported from tests/fuzz_regressions.rs and fuzz/fuzz_targets/*.rs; the
@@ -55,6 +55,7 @@ const Target = struct { name: []const u8, oracle: Oracle, seeds: []const []const
 const targets = [_]Target{
     .{ .name = "gds", .oracle = layout.gds, .seeds = &.{"tests/fixtures/_source"} },
     .{ .name = "gds_structured", .oracle = layout.gdsStructured, .seeds = &.{} },
+    .{ .name = "oasis", .oracle = layout.oasis, .seeds = &.{"tests/fixtures/oasis"} },
     .{ .name = "deck", .oracle = text.deck, .seeds = &.{ "pdks", "tests/fuzz/seeds/deck" } },
     .{ .name = "netlist_spice", .oracle = text.netlistSpice, .seeds = &.{ "tests/fixtures/lvs_refs", "tests/fuzz/seeds/netlist_spice" } },
     .{ .name = "netlist_spectre", .oracle = text.netlistSpectre, .seeds = &.{"tests/fuzz/seeds/netlist_spectre"} },
@@ -165,6 +166,15 @@ test "fuzz gds" {
     // budget; a layout that can be written back reads back to the same
     // store, holes and derived layers included (round trip).
     try replayAndFuzz("gds");
+}
+
+test "fuzz oasis" {
+    // Oracle: `layout.oasis`: a typed error, never a crash; repetitions
+    // expanded within budget; a layout that can be written back reads back
+    // to the same store through the GDSII and OASIS writers (round trip).
+    // Seeded with every vendored OASIS file: the record probes, the refused
+    // probes and KLayout's conversions.
+    try replayAndFuzz("oasis");
 }
 
 test "fuzz gds_structured" {

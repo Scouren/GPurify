@@ -4,7 +4,7 @@
 
 ## Before you start
 
-- Your layout is a GDS file. `fill` does not edit a DEF layout.
+- Your layout is a GDSII or OASIS file. `fill` does not edit a DEF layout. It writes OASIS when the output name ends in `.oas` or `.oasis`, and must for an OASIS layout.
 - You have your own copy of the deck. The shipped decks carry no `fill` lines and no minimum-density rule for fill to meet, so copy the deck file from the repository (`pdks/sky130.deck` for `--deck sky130`) and add them. A copy of `pdks/sky130.deck` with no lines added gives the same report as `--deck sky130`.
 - You know the foundry's density window, step and limits for the layer, and the GDS layer and datatype its fill goes on. The numbers below are for illustration, not SkyWater's.
 - The layer you fill is rectilinear: `fill` refuses a layer with a diagonal edge.

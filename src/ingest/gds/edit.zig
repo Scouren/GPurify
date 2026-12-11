@@ -3,7 +3,7 @@
 //! record left byte for byte: a layout edit (density fill, a redundant cut)
 //! in the coordinates `flatten` reads. Flattening places every root at the
 //! origin, so any root would do. Ported from crates/ingest/src/layout.rs
-//! (`gds::with_boxes`).
+//! (`gds::with_boxes`). An OASIS file is edited by `oasis/edit.zig`.
 //!
 //! Contents:
 //! - `pub const StreamBox = struct { stream: [2]u16, box: Bbox }`
@@ -17,6 +17,7 @@ const gds = @import("root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
 const rec = @import("records.zig");
+const oasis = @import("../oasis/root.zig");
 
 /// One box to add, on its GDS layer/datatype pair.
 pub const StreamBox = struct { stream: [2]u16, box: Bbox };
@@ -24,8 +25,10 @@ pub const StreamBox = struct { stream: [2]u16, box: Bbox };
 /// `bytes` with `boxes` added to the first structure (in file order) that no
 /// reference places; the caller owns the result. `Truncated` for a stream
 /// that does not read to `ENDLIB` or has no root structure;
-/// `CoordinateOutOfRange` for a box past GDSII's 32-bit coordinates.
+/// `CoordinateOutOfRange` for a box past GDSII's 32-bit coordinates. OASIS
+/// bytes, told by their magic, are edited as `oasis.withBoxes` says.
 pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8 {
+    if (oasis.isOasis(bytes)) return oasis.withBoxes(gpa, bytes, boxes, diag);
     var ends: std.ArrayList(struct { name: []const u8, at: usize }) = .empty;
     defer ends.deinit(gpa);
     var placed: std.ArrayList([]const u8) = .empty;

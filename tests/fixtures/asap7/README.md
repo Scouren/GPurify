@@ -1,7 +1,7 @@
 # ASAP7 standard cells
 
 Nine cells of the ASAP7 7.5-track library and their schematics, for
-`tests/gpurify/asap7.zig` (LVS) and `tests/gpurify/asap7_klayout.zig`
+`tests/gpurify/asap7.zig` (LVS) and `tests/gpurify/asap7/klayout.zig`
 (the KLayout DRC differential).
 
 - `*.gds`: one cell each, written by KLayout from

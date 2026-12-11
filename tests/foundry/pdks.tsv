@@ -1,8 +1,8 @@
 # The foundry repositories tests/foundry reads, each pinned to a commit.
-# Checked out at ~/.cache/gpurify/foundry/<name>-<commit> with
-#   git sparse-checkout set --no-cone <paths>
-# as the `oracles` job of .github/workflows/nightly.yml does; nothing of
-# them is vendored. All are Apache-2.0 but sky130_klayout_pdk's deck, which
+# `tests/foundry/fetch.sh <root>` checks each out sparse at
+# <root>/<name>-<commit> (git sparse-checkout set --no-cone <paths>), the
+# root the build's -Dfoundry-root names (default ~/.cache/gpurify/foundry);
+# nothing of them is vendored. All are Apache-2.0 but sky130_klayout_pdk's deck, which
 # is GPL-3.0 and is only run, never copied.
 # name	repository	commit	paths
 gf180mcu_fd_pv	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv	b390a163ab86205006038a4a7eff73b17d54b814	/klayout/drc/ !/klayout/drc/testing/unit/*.lyrdb

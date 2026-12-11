@@ -25,6 +25,8 @@ pub fn build(b: *Build) void {
     const gpu_tests = b.option(bool, "gpu-tests", "Run the CPU-vs-GPU differentials; fails without a CUDA/HIP driver") orelse false;
     const ngspice_tests = b.option(bool, "ngspice-tests", "Run the Liberty differential against ngspice; fails without ngspice on PATH") orelse false;
     const comparison_tests = b.option(bool, "comparison-tests", "Run the comparisons against KLayout, Netgen, Magic, FastCap, FastHenry, OpenROAD, Yosys and ngspice (nix develop .#comparison); a missing tool fails") orelse false;
+    const foundry_root = b.option([]const u8, "foundry-root", "Where tests/foundry/fetch.sh checked out the foundry repositories tests/foundry/pdks.tsv pins (default $HOME/.cache/gpurify/foundry)") orelse
+        b.pathJoin(&.{ b.graph.environ_map.get("HOME") orelse "/", ".cache/gpurify/foundry" });
     const update_goldens = b.option(bool, "update-goldens", "Write missing or changed tests/golden files, then fail so the change is reviewed") orelse false;
     const test_filters = b.option([]const []const u8, "test-filter", "Run only the suite tests whose names contain this (repeatable)") orelse &.{};
     const slow_tests = b.option(bool, "slow-tests", "Run the field-solve tests too slow for Debug (on by default outside Debug)") orelse (optimize != .debug);
@@ -53,6 +55,7 @@ pub fn build(b: *Build) void {
     paths.addOption(bool, "slow_tests", slow_tests);
     paths.addOption(bool, "ngspice_tests", ngspice_tests or comparison_tests);
     paths.addOption(bool, "comparison_tests", comparison_tests);
+    paths.addOption([]const u8, "foundry_root", foundry_root);
     paths.addOption(bool, "update_goldens", update_goldens);
     const paths_import: Import = .{ .name = "paths", .module = paths.createModule() };
 
@@ -122,6 +125,7 @@ pub fn build(b: *Build) void {
         },
     }) });
     b.step("bench", "Time every GPU-capable kernel on the CPU and the GPU").dependOn(&b.addRunArtifact(bench).step);
+    addEndToEnd(b, target, gpu, comparison_tests, &mods, testgen);
 
     // `test-<owner>` runs the owner's unit tests and its tests/<owner>.zig
     // suite; `test` runs every one of them, the CLI's and testgen's.
@@ -196,4 +200,40 @@ fn gpuArch(arch: []const u8) gompute_build.CudaOptions {
     if (std.mem.eql(u8, arch, "none")) return .{ .enabled = false };
     if (std.mem.eql(u8, arch, "auto")) return .{};
     return .{ .gpu = .{ .name = arch } };
+}
+
+/// `synth` writes one synthetic layout with its deck, KLayout script and
+/// injected list (tools/synth.zig); `bench-e2e` times the whole DRC over a
+/// size sweep of them and checks every report (tools/bench_e2e/root.zig),
+/// ReleaseFast whatever -Doptimize says. Both take arguments after `--`;
+/// `-Dcomparison-tests=true` adds KLayout's runs to `bench-e2e`.
+fn addEndToEnd(b: *Build, target: Build.ResolvedTarget, gpu: bool, comparison_tests: bool, mods: *const std.StringArrayHashMapUnmanaged(*Build.Module), testgen: *Build.Module) void {
+    const tools = [_]struct { name: []const u8, root: []const u8, about: []const u8 }{
+        .{ .name = "synth", .root = "tools/synth.zig", .about = "Write one synthetic layout, its deck and its injected violations (-- --seed n --shapes n --out dir)" },
+        .{ .name = "bench-e2e", .root = "tools/bench_e2e/root.zig", .about = "Time end-to-end DRC over synthetic layouts of 10^4 shapes and up, checking every report" },
+    };
+    for (tools) |tool| {
+        const exe = b.addExecutable(.{ .name = tool.name, .root_module = b.createModule(.{
+            .root_source_file = b.path(tool.root),
+            .target = target,
+            .optimize = .fast,
+            .link_libc = gpu,
+            .imports = &.{
+                .{ .name = "geom", .module = mods.get("geom").? },
+                .{ .name = "ingest", .module = mods.get("ingest").? },
+                .{ .name = "check", .module = mods.get("check").? },
+                .{ .name = "gpurify", .module = mods.get("gpurify").? },
+                .{ .name = "testgen", .module = testgen },
+            },
+        }) });
+        const run = b.addRunArtifact(exe);
+        if (std.mem.eql(u8, tool.name, "bench-e2e")) {
+            run.addArg("--out");
+            _ = run.addOutputDirectoryArg("bench-e2e");
+            if (comparison_tests) run.addArg("--klayout");
+        }
+        run.addPassthruArgs();
+        run.has_side_effects = true;
+        b.step(tool.name, tool.about).dependOn(&run.step);
+    }
 }
