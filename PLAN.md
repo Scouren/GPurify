@@ -91,10 +91,11 @@ before the rule-by-rule work that would otherwise be written twice:
 | OUT-RDB | F02, F19, F21 | `src/gpurify/export/rdb*.zig` | KLayout loads the file and reports the same marker count and geometry (comparison shell); format spec examples | |
 | LANG-CORE | D50, D55, D57 | `src/ingest/deck/expr*.zig`, `src/check/deck/` | each built-in kind re-expressed in the language gives the same report as the compiled kind | |
 | LANG-DRC | D54, D56 | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
-| CLI | S12, F17 (help, option syntax) | `src/cli/` | golden help text; area or cell selection equals the full run filtered | |
+| CLI | S12, F17 (help, option syntax) | `src/cli/`; a `--top` cell option, and a layout with several roots refused unless one is named (V-BENCH found GPurify flattens them all silently where KLayout refuses) | golden help text; area or cell selection equals the full run filtered | |
 | HIER-1 | S01, S03, D58 | `src/geom/` hierarchical store, per-cell evaluation | flat run: same report bytes on every fixture and on generated arrays | |
 | HIER-2 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-1 |
-| PAR | S08 | rule-level and region-level thread pool | 1 job and N jobs give the same bytes | |
+| PAR | S08 | rule-level and region-level thread pool | 1 job and N jobs give the same bytes | PERF-FLAT |
+| PERF-FLAT | no report id: the memory and time cliffs V-BENCH measured (4.3 KB per shape and a peak that sums over rules; one wide shape slows width, enclosure and area rules about 19 times; time grows faster than the shape count) | `src/check/rects.zig`, the DRC stage's allocator in `src/gpurify/run.zig`, the scratch types | every golden byte-identical; the old lookup as the reference in a randomised differential; `bench-e2e` before and after, reaching 10^7 shapes on this machine | V-BENCH |
 
 ## Wave 2: rows and models (parallel by family)
 
@@ -210,6 +211,7 @@ PEX.
 | DECKS | F30, L19, E20, P24 | each PDK's own KLayout and Magic decks through V-LEDGER | V-LEDGER, most of wave 2 |
 | SAFETY | F31 | the validation suite itself; the known-defect list generated from named markers | all waves |
 | IMPORT | F32 | a KLayout results file imported and differenced against GPurify's own run | OUT-RDB |
+| V-BENCH-2 | S23 (the rest) | named public designs; LVS and PEX end to end; Magic, Netgen and OpenRCX beside KLayout; sizes from 10^7 shapes up | PERF-FLAT, HIER-1, V-TOOLS |
 | REL | F17 (binaries, packages, releases) | the release job: every target built, the bundle smoked | all waves |
 
 ## Declared-open register
@@ -239,11 +241,32 @@ awaiting audit, `done` merged and green.
 | Wave | Package | Status |
 |---|---|---|
 | 0 | V-BASE | done: the full CPU suite is green on the untouched tree (290 s, Debug, 4 cores); the default-flags device compile passes with CUDA compiled out (no GPU here) |
-| 0 | V-STYLE, V-LEDGER, V-BENCH | wip |
-| 0 | V-TOOLS, V-CI | - |
+| 0 | V-STYLE | done (98ba85f): `check_style.py src tests tools` exits 0; no golden changed; the 1749 declared test names unchanged |
+| 0 | V-BENCH | done for its first part (3b31921): the generator, the default-suite tests, `zig build bench-e2e` beside KLayout flat, tiled and deep, and `docs/src/explanation/scale.md` with the measured numbers. Open, moved to V-BENCH-2: named public designs, LVS and PEX, the other tools, sizes past 10^6 (memory stops the sweep at 3 x 10^6 here) |
+| 0 | V-LEDGER | audit: sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks with no ledger row changed; sent back with six findings (a silent fallback on any error, refusals not recorded by name, rules the open decks lack never measured on the standard cells, three wording and path fixes) |
+| 0 | V-TOOLS, V-CI | - (after V-LEDGER) |
 | 1 | IO-OASIS | wip |
-| 1 | the rest | - |
+| 1 | OUT-RDB, LANG-CORE, HIER-1, PERF-FLAT, IO-NETLIST | wip (started 11 Dec 2026) |
+| 1 | PAR | - (after PERF-FLAT) |
+| 1 | CLI, IO-STREAM | - (after IO-OASIS) |
+| 1 | IO-INTENT, LANG-DRC, HIER-2 | - |
 | 2 | all | - |
 | 3 | all | - |
 | 4 | all | - |
 | 5 | all | - |
+
+### What the first packages measured
+
+Numbers from the merged benchmark (4 cores, 15 GB, no GPU, one million flat
+shapes, six rules; `docs/src/explanation/scale.md` has the tables):
+
+- KLayout's deep mode is 2.6 to 3.1 times as fast as GPurify (2.1 to 2.5 s
+  against 6.4 s); GPurify is 1.5 times as fast as KLayout flat and tiled.
+- GPurify peaks at 4.1 GB against 0.43 to 0.94 GB, and the peak adds up
+  over rules. Memory, not the 2^28 polygon cap, stops it at 3 x 10^6 shapes.
+- Four threads run no faster than one.
+- One block-wide shape on a layer makes three rules about 19 times slower.
+
+HIER-1 answers the first, PERF-FLAT the second and fourth, PAR the third.
+Until they merge, the flat path is not "equal or superior" on scale, and
+the plan does not claim it.
