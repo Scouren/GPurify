@@ -63,51 +63,87 @@ fn contains(names: []const []const u8, name: []const u8) bool {
     return false;
 }
 
-/// `drc layout --deck deck` with `--rule R` and with `--skip-rule R`, for
-/// each rule R that found something and the first that ran clean, checked
-/// against the whole run: R's rows byte for byte, every other deck rule
-/// `not selected` (or, skipped, the whole run's row). Returns how many
-/// rules it checked.
-fn expectSelectionIsFilter(arena: Allocator, dir: std.Io.Dir, layout: []const u8, deck: []const u8, drc_rules: []const []const u8) !u32 {
-    const full = try runIn(arena, dir, &.{ "drc", layout, "--deck", deck });
-    try testing.expectEqualStrings("", full[2]);
-    const full_runs = try block(arena, full[1], "rules:");
-    const full_found = try block(arena, full[1], "violations:");
+/// The run `base` (the command line) with `flag` (`--rule` or
+/// `--skip-rule`) naming each of `names`, checked against `whole`, the run
+/// of `base` alone: a row of a deselected rule (one of `selectable` the
+/// flag leaves out) reads `not selected` and its findings are gone; every
+/// other row and finding is the whole run's, byte for byte, in order.
+fn expectFiltered(arena: Allocator, dir: std.Io.Dir, base: []const []const u8, whole: []const u8, selectable: []const []const u8, flag: []const u8, names: []const []const u8) !void {
+    const picked = std.mem.eql(u8, flag, "--rule");
+    var argv: std.ArrayList([]const u8) = .empty;
+    try argv.appendSlice(arena, base);
+    for (names) |n| try argv.appendSlice(arena, &.{ flag, n });
+    const sel = try runIn(arena, dir, argv.items);
+    try testing.expectEqualStrings("", sel[2]);
+    const whole_runs = try block(arena, whole, "rules:");
+    const runs = try block(arena, sel[1], "rules:");
+    try testing.expectEqual(whole_runs.len, runs.len);
+    var not_selected: u32 = 0;
+    for (whole_runs, runs) |want, got| {
+        const r = runRule(want);
+        try testing.expectEqualStrings(r, runRule(got));
+        if (contains(selectable, r) and contains(names, r) != picked) {
+            try testing.expectEqualStrings(try std.fmt.allocPrint(arena, "  {s}: not selected, examined 0 shapes, found 0 violations", .{r}), got);
+            not_selected += 1;
+        } else try testing.expectEqualStrings(want, got);
+    }
+    var want_found: std.ArrayList([]const u8) = .empty;
+    for (try block(arena, whole, "violations:")) |line| {
+        const r = violationRule(line);
+        if (!(contains(selectable, r) and contains(names, r) != picked)) try want_found.append(arena, line);
+    }
+    const got_found = try block(arena, sel[1], "violations:");
+    try testing.expectEqual(want_found.items.len, got_found.len);
+    for (want_found.items, got_found) |w, g| try testing.expectEqualStrings(w, g);
+    try testing.expect(std.mem.indexOf(u8, sel[1], try std.fmt.allocPrint(arena, "  {d} rules not selected\n", .{not_selected})) != null);
+}
+
+/// `command layout --deck deck` with `--rule R` and with `--skip-rule R`
+/// (`expectFiltered`), for each rule R of `selectable` that found
+/// something and the first that ran clean. Returns how many rules it
+/// checked.
+fn expectSelectionIsFilter(arena: Allocator, dir: std.Io.Dir, command: []const u8, layout: []const u8, deck: []const u8, selectable: []const []const u8) !u32 {
+    const base = try arena.dupe([]const u8, &.{ command, layout, "--deck", deck });
+    const whole = try runIn(arena, dir, base);
+    try testing.expectEqualStrings("", whole[2]);
     var checked: u32 = 0;
     var clean_seen = false;
-    for (full_runs) |run_line| {
+    for (try block(arena, whole[1], "rules:")) |run_line| {
         const rule = runRule(run_line);
-        if (!contains(drc_rules, rule)) continue;
+        if (!contains(selectable, rule)) continue;
         const found = std.mem.indexOf(u8, run_line, "found 0 violations") == null;
         const clean = !found and std.mem.indexOf(u8, run_line, ": ran,") != null;
         if (!found and !(clean and !clean_seen)) continue;
         clean_seen = clean_seen or clean;
         checked += 1;
-        for ([_][]const u8{ "--rule", "--skip-rule" }) |flag| {
-            const picked = flag[2] == 'r';
-            const sel = try runIn(arena, dir, &.{ "drc", layout, "--deck", deck, flag, rule });
-            try testing.expectEqualStrings("", sel[2]);
-            const runs = try block(arena, sel[1], "rules:");
-            try testing.expectEqual(full_runs.len, runs.len);
-            var not_selected: u32 = 0;
-            for (full_runs, runs) |want, got| {
-                const r = runRule(want);
-                try testing.expectEqualStrings(r, runRule(got));
-                const deselected = contains(drc_rules, r) and (std.mem.eql(u8, r, rule) != picked);
-                if (deselected) {
-                    try testing.expectEqualStrings(try std.fmt.allocPrint(arena, "  {s}: not selected, examined 0 shapes, found 0 violations", .{r}), got);
-                    not_selected += 1;
-                } else try testing.expectEqualStrings(want, got);
-            }
-            var want_found: std.ArrayList([]const u8) = .empty;
-            for (full_found) |line| if (std.mem.eql(u8, violationRule(line), rule) == picked) try want_found.append(arena, line);
-            const got_found = try block(arena, sel[1], "violations:");
-            try testing.expectEqual(want_found.items.len, got_found.len);
-            for (want_found.items, got_found) |w, g| try testing.expectEqualStrings(w, g);
-            try testing.expect(std.mem.indexOf(u8, sel[1], try std.fmt.allocPrint(arena, "  {d} rules not selected\n", .{not_selected})) != null);
-        }
+        for ([_][]const u8{ "--rule", "--skip-rule" }) |flag| try expectFiltered(arena, dir, base, whole[1], selectable, flag, &.{rule});
     }
     return checked;
+}
+
+/// The `.gds` files under `sub`, sorted, as paths from the root.
+fn layoutsIn(arena: Allocator, root: std.Io.Dir, sub: []const u8) ![]const []const u8 {
+    var dir = try root.openDir(testing.io, sub, .{ .iterate = true });
+    defer dir.close(testing.io);
+    var names: std.ArrayList([]const u8) = .empty;
+    var it = dir.iterate();
+    while (try it.next(testing.io)) |entry| if (std.mem.endsWith(u8, entry.name, ".gds")) try names.append(arena, try std.fmt.allocPrint(arena, "{s}/{s}", .{ sub, entry.name }));
+    std.mem.sort([]const u8, names.items, {}, lessString);
+    try testing.expect(names.items.len > 0);
+    return names.items;
+}
+
+/// The first rule of `rules` in `whole`'s records that found something,
+/// else the first that is there at all.
+fn firstFinding(whole: []const []const u8, rules: []const []const u8) ?[]const u8 {
+    var any: ?[]const u8 = null;
+    for (whole) |line| {
+        const r = runRule(line);
+        if (!contains(rules, r)) continue;
+        if (std.mem.indexOf(u8, line, "found 0 violations") == null) return r;
+        any = any orelse r;
+    }
+    return any;
 }
 
 fn lessString(_: void, a: []const u8, b: []const u8) bool {
@@ -145,35 +181,91 @@ fn um(arena: Allocator, nm: i64) ![]const u8 {
 
 test "--rule and --skip-rule report the whole run's rows for their rules, and the rest as not selected" {
     // Oracle: the whole run, filtered (metamorphic): for each corpus DRC
-    // fixture on its deck and each asap7 cell on the shipped asap7 deck,
-    // `--rule R` reports R's rule row and findings byte for byte as the
-    // whole run does and every other DRC rule of the deck (from `deck
-    // --format json`) as not selected; `--skip-rule R` reports every row
-    // but R's as the whole run does. A rule not asked for never reads as
-    // clean, and a misspelled name is refused before any work.
+    // fixture on its deck, each asap7 cell on the shipped asap7 deck (drc)
+    // and each corpus ERC fixture on its deck (erc), `--rule R` reports R's
+    // rule row and findings byte for byte as the whole run does and every
+    // other rule of the command's check (from `deck --format json`) as not
+    // selected; `--skip-rule R` reports every row but R's as the whole run
+    // does. A rule not asked for never reads as clean, and a misspelled
+    // name is refused before any work.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var root = try std.Io.Dir.cwd().openDir(testing.io, paths.root, .{});
     defer root.close(testing.io);
-    var total: u32 = 0;
-    for ([_][]const u8{ "tests/fixtures/drc", "tests/fixtures/asap7" }, [_][]const u8{ "tests/fixtures/params.deck", "asap7" }) |sub, deck| {
-        const drc_rules = try deckRules(arena, root, deck, "drc");
-        try testing.expect(drc_rules.len > 0);
-        var dir = try root.openDir(testing.io, sub, .{ .iterate = true });
-        defer dir.close(testing.io);
-        var names: std.ArrayList([]const u8) = .empty;
-        var it = dir.iterate();
-        while (try it.next(testing.io)) |entry| if (std.mem.endsWith(u8, entry.name, ".gds")) try names.append(arena, try std.fmt.allocPrint(arena, "{s}/{s}", .{ sub, entry.name }));
-        std.mem.sort([]const u8, names.items, {}, lessString);
-        try testing.expect(names.items.len > 0);
-        for (names.items) |layout| total += try expectSelectionIsFilter(arena, root, layout, deck, drc_rules);
+    const sets = [_]struct { []const u8, []const u8, []const u8 }{
+        .{ "drc", "tests/fixtures/drc", "tests/fixtures/params.deck" },
+        .{ "drc", "tests/fixtures/asap7", "asap7" },
+        .{ "erc", "tests/fixtures/erc", "tests/fixtures/params.deck" },
+    };
+    var totals: [sets.len]u32 = @splat(0);
+    for (sets, &totals) |set, *total| {
+        const command, const sub, const deck = set;
+        const rules = try deckRules(arena, root, deck, command);
+        try testing.expect(rules.len > 0);
+        for (try layoutsIn(arena, root, sub)) |layout| total.* += try expectSelectionIsFilter(arena, root, command, layout, deck, rules);
     }
-    try testing.expect(total > 100);
+    try testing.expect(totals[0] + totals[1] > 100);
+    try testing.expect(totals[2] > 20);
     const typo = try runIn(arena, root, &.{ "drc", "tests/fixtures/asap7/INVx1_ASAP7_75t_R.gds", "--deck", "asap7", "--rule", "no.such.rule" });
     try testing.expectEqual(1, typo[0]);
     try testing.expectEqualStrings("", typo[1]);
     try testing.expectEqualStrings("error: --rule no.such.rule: the deck has no rule of that name\n", typo[2]);
+}
+
+test "all with a DRC and an ERC rule selected or skipped in one run reports the whole run's rows" {
+    // Oracle: the whole `all` run, filtered (metamorphic): one DRC and one
+    // ERC rule of the corpus deck named together, on DRC and ERC fixtures;
+    // the deselected rules of both checks read not selected and lose their
+    // findings, every other row (LVS's and PEX's included) is the whole
+    // run's.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var root = try std.Io.Dir.cwd().openDir(testing.io, paths.root, .{});
+    defer root.close(testing.io);
+    const deck = "tests/fixtures/params.deck";
+    const drc_rules = try deckRules(arena, root, deck, "drc");
+    const erc_rules = try deckRules(arena, root, deck, "erc");
+    const selectable = try std.mem.concat(arena, []const u8, &.{ drc_rules, erc_rules });
+    var checked: u32 = 0;
+    for ([_][]const u8{ "tests/fixtures/drc", "tests/fixtures/erc" }) |sub| for ((try layoutsIn(arena, root, sub))[0..4]) |layout| {
+        const base = try arena.dupe([]const u8, &.{ "all", layout, "--deck", deck });
+        const whole = try runIn(arena, root, base);
+        try testing.expectEqualStrings("", whole[2]);
+        const records = try block(arena, whole[1], "rules:");
+        const names = [_][]const u8{ firstFinding(records, drc_rules).?, firstFinding(records, erc_rules).? };
+        for ([_][]const u8{ "--rule", "--skip-rule" }) |flag| try expectFiltered(arena, root, base, whole[1], selectable, flag, &names);
+        checked += 1;
+    };
+    try testing.expectEqual(8, checked);
+}
+
+test "a staged deck holds back what the whole run holds back, and its deselected rules read not selected" {
+    // Oracle: the whole run, filtered, on a two-stage deck: a 100 nm strip
+    // fails stage one's width rule, so the whole run holds stage two back
+    // and a selection must too (selecting only a stage-two rule does not
+    // make stage one clean); a 150 nm square passes stage one and fails
+    // stage two's area rule, so stage two runs, selected or not.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "s.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nstage first\nrule s1.w width(met1) >= 140nm\nstage second\nrule s2.a area(met1) >= 100000nm2\nrule s2.w width(met1) >= 120nm\n" });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "strip.gds", .data = try main.rectsGds(arena, &.{.{ 68, 20, 100, 1000 }}) });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "square.gds", .data = try main.rectsGds(arena, &.{.{ 68, 20, 150, 150 }}) });
+    const rules = [_][]const u8{ "s1.w", "s2.a", "s2.w" };
+    for ([_][]const u8{ "strip.gds", "square.gds" }, [_][]const u8{ "  s2.a: skipped, an earlier stage of the deck found errors; fix those first", "  s2.a: ran, examined 1 shapes, found 1 violations" }) |layout, s2a| {
+        const base = try arena.dupe([]const u8, &.{ "drc", layout, "--deck", "s.deck" });
+        const whole = try runIn(arena, tmp.dir, base);
+        try testing.expectEqual(1, whole[0]);
+        try testing.expect(std.mem.indexOf(u8, whole[1], s2a) != null);
+        for ([_][]const u8{ "--rule", "--skip-rule" }) |flag| for (rules) |r| {
+            try expectFiltered(arena, tmp.dir, base, whole[1], &rules, flag, &.{r});
+        };
+        for ([_][]const u8{ "--rule", "--skip-rule" }) |flag| try expectFiltered(arena, tmp.dir, base, whole[1], &rules, flag, &.{ "s1.w", "s2.a" });
+    }
 }
 
 test "--top and --cell check what a file of that subtree alone checks, in GDSII and OASIS" {
@@ -258,7 +350,10 @@ test "--area reports the whole run's findings that touch the window, on, across 
     // finding's own reported point (across, the boundary counting), and a
     // window inside a clean block (away), `--area` reports the whole run's
     // finding lines whose injected box touches the window, in order, and
-    // no other; the exit code follows the errors it keeps.
+    // no other; the exit code follows the errors it keeps. Every rule ran
+    // whole, so the `rules:` lines and the clean count are the whole run's,
+    // and the summary counts the injected defects outside the window, in
+    // text and in JSON.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -276,6 +371,9 @@ test "--area reports the whole run's findings that touch the window, on, across 
         try testing.expectEqualStrings("", full[2]);
         const found = try block(arena, full[1], "violations:");
         try testing.expectEqual(s.box.len, found.len);
+        const whole_runs = try block(arena, full[1], "rules:");
+        const clean_at = std.mem.indexOf(u8, full[1], " rules clean\n").?;
+        const clean_line = full[1][std.mem.lastIndexOfScalar(u8, full[1][0..clean_at], '\n').? + 1 .. clean_at];
         var windows: std.ArrayList(geom.Bbox) = .empty;
         for (s.box) |b| try windows.append(arena, .{ .xlo = @divFloor(b.xlo, 500) * 500, .ylo = @divFloor(b.ylo, 500) * 500, .xhi = -@divFloor(-b.xhi, 500) * 500, .yhi = -@divFloor(-b.yhi, 500) * 500 });
         for (found) |line| {
@@ -303,10 +401,59 @@ test "--area reports the whole run's findings that touch the window, on, across 
             for (want) |line| errors += @intFromBool(std.mem.indexOf(u8, line, " error ") != null);
             try testing.expectEqual(@intFromBool(errors > 0), ran[0]);
             try testing.expect(std.mem.indexOf(u8, ran[1], "  area: findings that touch (") != null);
+            const runs = try block(arena, ran[1], "rules:");
+            try testing.expectEqual(whole_runs.len, runs.len);
+            for (whole_runs, runs) |x, y| try testing.expectEqualStrings(x, y);
+            try testing.expect(std.mem.indexOf(u8, ran[1], try std.fmt.allocPrint(arena, "\n{s} rules clean\n", .{clean_line})) != null);
+            const outside = s.box.len - want.len;
+            try testing.expect(std.mem.indexOf(u8, ran[1], try std.fmt.allocPrint(arena, "\n  {d} violations outside the area, not listed; every rule ran on the whole layout\n", .{outside})) != null);
+            const json = try runIn(arena, tmp.dir, &.{ "drc", "s.gds", "--deck", "s.deck", "--area", area, "--format", "json" });
+            const parsed = try std.json.parseFromSliceLeaky(std.json.Value, arena, json[1], .{});
+            const summary = parsed.object.get("summary").?.object;
+            try testing.expectEqual(@as(i64, @intCast(outside)), summary.get("violations_outside_area").?.integer);
+            try testing.expectEqual(@as(i64, @intCast(want.len)), summary.get("violations").?.integer);
             empty_windows += @intFromBool(want.len == 0);
         }
         try testing.expectEqual(1, empty_windows);
     }
+}
+
+test "--area withdraws a waived finding outside the window as it does any other" {
+    // Oracle: construction. Three 100 nm strips fail a 140 nm width rule,
+    // at x = 0, 5 and 10 um; a waiver shape covers the first two. The whole
+    // run lists one violation and two waived; a window around the first
+    // strip keeps that strip's waived line, byte for byte, and no other
+    // line: the second strip's waiver is as far outside as the third
+    // strip's violation, which the summary counts.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const top: gds.Structure = .{ .name = "top", .rects = &.{
+        .{ 68, 20, .{ 0, 0, 100, 1000 } },
+        .{ 68, 20, .{ 5000, 0, 5100, 1000 } },
+        .{ 68, 20, .{ 10000, 0, 10100, 1000 } },
+        .{ 255, 1, .{ 0, 0, 100, 1000 } },
+        .{ 255, 1, .{ 5000, 0, 5100, 1000 } },
+    } };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &.{top}, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "w.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "w.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer waive_m1 = gds(255, 1)\nrule m1.w width(met1) >= 140nm\nwaive m1.w waive_m1\n" });
+    const full = try runIn(arena, tmp.dir, &.{ "drc", "w.gds", "--deck", "w.deck" });
+    try testing.expectEqualStrings("", full[2]);
+    try testing.expectEqual(1, (try block(arena, full[1], "violations:")).len);
+    const waived = try block(arena, full[1], "waived:");
+    try testing.expectEqual(2, waived.len);
+    const ran = try runIn(arena, tmp.dir, &.{ "drc", "w.gds", "--deck", "w.deck", "--area", "0,0,1,1" });
+    try testing.expectEqualStrings("", ran[2]);
+    try testing.expectEqual(0, ran[0]);
+    try testing.expectEqual(0, (try block(arena, ran[1], "violations:")).len);
+    const kept = try block(arena, ran[1], "waived:");
+    try testing.expectEqual(1, kept.len);
+    try testing.expectEqualStrings(waived[0], kept[0]);
+    try testing.expect(std.mem.indexOf(u8, ran[1], "\n  1 violations outside the area, not listed; every rule ran on the whole layout\n") != null);
 }
 
 test "--area corners are read onto the grid as typed, and a corner between grid points is refused" {

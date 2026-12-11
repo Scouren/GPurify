@@ -340,6 +340,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (marked and (two or is_lib or sub == .system)) return usage(arena, message, "{s} takes no --rdb, --heatmap or --dump-layers", .{word});
     if (markers.dump_layers != null and def_layout) return usage(arena, message, "--dump-layers adds the derived layers to a GDS layout, not a DEF", .{});
     if (seen.contains(.top) and seen.contains(.cell)) return usage(arena, message, "--top and --cell each name the one cell to check; give one", .{});
+    // A cell other cells may place has no one place in the file for what
+    // is written into it: it would repeat at every placement.
+    if (edit != null and seen.contains(.cell)) return usage(arena, message, "{s} writes its edit into a top cell of the file, and a cell --cell names may be placed many times, each placement taking the edit: name a top cell with --top", .{word});
+    if (markers.dump_layers != null and seen.contains(.cell)) return usage(arena, message, "--dump-layers adds the derived layers to a top cell of the file, and a cell --cell names may be placed many times, each placement taking them: name a top cell with --top", .{});
     for (rules.items) |r| for (skip_rules.items) |s| if (std.mem.eql(u8, r, s))
         return usage(arena, message, "--rule {s} and --skip-rule {s} ask for the same rule both ways", .{ r, s });
     if (sub == .system and deck != null) return usage(arena, message, "system takes no --deck: each die names its deck in the system file", .{});

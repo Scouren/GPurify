@@ -69,7 +69,9 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
     if (m.dump_layers) |path| {
         var diag: rdb.dump.Diagnostic = .{};
         const first = rdb.dump.firstFreeLayer(arena, gds, layers, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
-        const dumped = rdb.dump.dumpLayers(arena, gds, &loaded.store, layers, first, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
+        // Into the checked top cell; the parser refuses `--cell` here.
+        assert(cli_.inputs.top != .cell);
+        const dumped = rdb.dump.dumpLayersIn(arena, gds, cli_.inputs.top.name(), &loaded.store, layers, first, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
         // The file's name picks GDSII or OASIS, as for `fill` and `enhance`.
         const data = gpurify.layout_file.encode(arena, dumped, path, &diag.gds) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,

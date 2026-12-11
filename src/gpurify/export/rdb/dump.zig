@@ -16,6 +16,7 @@
 //! - `pub const Error`, `pub const Diagnostic = struct`, `pub const max_layer: u16`
 //! - `pub fn firstFreeLayer(gpa: Allocator, gds: []const u8, layers: *const LayerTable, diag: *Diagnostic) Error!u16`
 //! - `pub fn dumpLayers(gpa: Allocator, gds: []const u8, store: *const GeometryStore, layers: *const LayerTable, first: u16, diag: *Diagnostic) Error![]u8`
+//! - `pub fn dumpLayersIn(gpa: Allocator, gds: []const u8, root: ?[]const u8, store: *const GeometryStore, layers: *const LayerTable, first: u16, diag: *Diagnostic) Error![]u8`
 //! - `pub fn writeLayerMap(w: *Writer, layers: *const LayerTable, strings: *const StrTable, first: u16) Writer.Error!void`
 
 const std = @import("std");
@@ -70,6 +71,12 @@ pub fn firstFreeLayer(gpa: Allocator, gds: []const u8, layers: *const LayerTable
 /// rectangles on `(first + k, 0)` in its first root cell; the caller owns
 /// the bytes. Asserts `first` leaves room for every derived layer.
 pub fn dumpLayers(gpa: Allocator, gds: []const u8, store: *const GeometryStore, layers: *const LayerTable, first: u16, diag: *Diagnostic) Error![]u8 {
+    return dumpLayersIn(gpa, gds, null, store, layers, first, diag);
+}
+
+/// `dumpLayers` into the root cell named `root` (null: the first), the
+/// top cell a run checked of a layout with several (`--top`).
+pub fn dumpLayersIn(gpa: Allocator, gds: []const u8, root: ?[]const u8, store: *const GeometryStore, layers: *const LayerTable, first: u16, diag: *Diagnostic) Error![]u8 {
     assert(@as(u32, first) + layers.len() - layers.derived_start <= max_layer + 1);
     assert(store.layerCount() == layers.len());
     var boxes: std.ArrayList(StreamBox) = .empty;
@@ -95,7 +102,7 @@ pub fn dumpLayers(gpa: Allocator, gds: []const u8, store: *const GeometryStore, 
         try boxes.ensureUnusedCapacity(gpa, rects.items.len);
         for (rects.items) |box| boxes.appendAssumeCapacity(.{ .stream = stream, .box = box });
     }
-    return gds_.edit.withBoxes(gpa, gds, boxes.items, &diag.gds);
+    return gds_.edit.withBoxesIn(gpa, gds, root, boxes.items, &diag.gds);
 }
 
 /// The map: per derived layer in id order, `L/D : name`, or
