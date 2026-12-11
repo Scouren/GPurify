@@ -12,6 +12,7 @@ test {
     _ = @import("geom/boolean_random.zig");
     _ = @import("geom/boolean_octilinear.zig");
     _ = @import("geom/boolean_anyangle.zig");
+    _ = @import("geom/boolean_memory.zig");
     _ = @import("geom/corner_model.zig");
     _ = @import("geom/width_pairs.zig");
     _ = @import("geom/derive_ops.zig");

@@ -50,7 +50,8 @@ pub const Error = proximity.Error || geom.derive.Error;
 /// sequentially, so a scheduler running rules at once gives each worker its
 /// own. Between rules the spine calls `release`, so what a worker holds
 /// past a rule is its validated layers (`p.validated`) and nothing of the
-/// rule's working memory: a worker's peak is its largest rule's.
+/// rule's working memory: a worker's peak is its largest rule's
+/// (tests/gpurify/drc_memory.zig holds it).
 pub const Scratch = struct {
     p: proximity.Scratch = .{},
     /// A rectilinear decomposition, CSR by figure.

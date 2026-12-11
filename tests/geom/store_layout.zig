@@ -82,6 +82,12 @@ fn finishOn(allocator: std.mem.Allocator, builder: *const GeometryStoreBuilder) 
     };
 }
 
+/// `cloneExact` of `store` on `allocator`, freed; for the failure sweep.
+fn cloneOn(allocator: std.mem.Allocator, store: *const GeometryStore) !void {
+    var copy = try store.cloneExact(allocator);
+    copy.deinit(allocator);
+}
+
 fn expectRing(store: *const GeometryStore, id: PolyId, xs: []const i64, ys: []const i64) !void {
     const r = store.polyVerts(id);
     try testing.expectEqualSlices(i64, xs, r.xs);
@@ -336,4 +342,48 @@ test "an allocation failure in finish leaves the store empty for its caller to d
     defer builder.deinit(gpa);
     for (arrivals) |a| _ = try builder.push(gpa, layerId(a.layer), a.xs, a.ys);
     try testing.checkAllAllocationFailures(gpa, finishOn, .{&builder});
+}
+
+test "an exact clone holds every row, layer, edge and mark, with no spare capacity" {
+    // Oracle: the source store, read back through the public accessors, row
+    // by row against the copy; capacities against lengths column by column.
+    // The source has a derived layer, edges and an uncomputed mark appended
+    // after `finish`, so its columns hold spare capacity to drop. Then the
+    // failure sweep: every allocation fails once and nothing leaks.
+    var builder: GeometryStoreBuilder = .empty;
+    defer builder.deinit(gpa);
+    for (arrivals) |a| _ = try builder.push(gpa, layerId(a.layer), a.xs, a.ys);
+    var store: GeometryStore = .empty;
+    defer store.deinit(gpa);
+    var permutation: std.ArrayList(u32) = .empty;
+    defer permutation.deinit(gpa);
+    // Two layers past the drawn ones: one derived, one marked uncomputed.
+    try builder.finish(gpa, layers + 2, &store, &permutation);
+    const xs = [_]i64{ 20, 30, 30, 20 };
+    const ys = [_]i64{ 0, 0, 5, 5 };
+    try store.appendLayer(gpa, layerId(layers), &xs, &ys, &.{0}, &.{4});
+    const edge: geom.Seg = .{ .a = shapes.point(0, 0), .b = shapes.point(10, 0) };
+    try store.appendEdges(gpa, layerId(layers), &.{edge});
+    try store.markUncomputed(gpa, layerId(layers + 1));
+    var spare = false;
+    inline for (@typeInfo(GeometryStore).@"struct".field_names) |name| spare = spare or @field(store, name).capacity > @field(store, name).items.len;
+    try testing.expect(spare);
+
+    var copy = try store.cloneExact(gpa);
+    defer copy.deinit(gpa);
+    inline for (@typeInfo(GeometryStore).@"struct".field_names) |name| try testing.expectEqual(@field(copy, name).items.len, @field(copy, name).capacity);
+    try testing.expectEqual(store.polyCount(), copy.polyCount());
+    try testing.expectEqual(store.layerCount(), copy.layerCount());
+    for (0..store.polyCount()) |r| {
+        const ring = store.polyVerts(polyId(r));
+        try expectRing(&copy, polyId(r), ring.xs, ring.ys);
+        try testing.expectEqual(store.polyLayer(polyId(r)), copy.polyLayer(polyId(r)));
+        try testing.expectEqual(store.polyBbox(polyId(r)), copy.polyBbox(polyId(r)));
+    }
+    for (0..layers + 2) |l| {
+        try testing.expectEqual(store.polysOnLayer(layerId(@intCast(l))), copy.polysOnLayer(layerId(@intCast(l))));
+        try testing.expectEqualSlices(geom.Seg, store.edgesOnLayer(layerId(@intCast(l))), copy.edgesOnLayer(layerId(@intCast(l))));
+        try testing.expectEqual(store.isUncomputed(layerId(@intCast(l))), copy.isUncomputed(layerId(@intCast(l))));
+    }
+    try testing.checkAllAllocationFailures(gpa, cloneOn, .{&store});
 }

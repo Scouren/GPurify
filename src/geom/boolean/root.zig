@@ -116,24 +116,29 @@ pub fn canonicalRingsInto(gpa: Allocator, xs: []const i64, ys: []const i64, out:
 
 // ---- private ----
 
-/// The set operation over the cheapest sweep both operands allow.
+/// The set operation over the cheapest sweep both operands allow. The
+/// operands' rings are freed before the result is stored, and the result's
+/// rings once it is (`emitRings`): a merge holds at most a store and the
+/// layer validated from it, not every copy at once.
 fn combineInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, op: Op, out: *ValidatedLayer) Allocator.Error!void {
-    var ra: Rings = .{};
-    defer ra.deinit(gpa);
-    var rb: Rings = .{};
-    defer rb.deinit(gpa);
     var result: Rings = .{};
     defer result.deinit(gpa);
-    try collectRings(gpa, a, &ra);
-    try collectRings(gpa, b, &rb);
-    if (!(a.isOctilinear() and b.isOctilinear())) {
-        try anyangle.combineInto(gpa, &ra, &rb, op, &result);
-    } else if (!(a.isRectilinear() and b.isRectilinear())) {
-        ra.scale(2);
-        rb.scale(2);
-        try octilinearRings(gpa, &ra, &rb, op, &result);
-    } else {
-        try slab.combineInto(gpa, &ra, &rb, op, &result);
+    {
+        var ra: Rings = .{};
+        defer ra.deinit(gpa);
+        var rb: Rings = .{};
+        defer rb.deinit(gpa);
+        try collectRings(gpa, a, &ra);
+        try collectRings(gpa, b, &rb);
+        if (!(a.isOctilinear() and b.isOctilinear())) {
+            try anyangle.combineInto(gpa, &ra, &rb, op, &result);
+        } else if (!(a.isRectilinear() and b.isRectilinear())) {
+            ra.scale(2);
+            rb.scale(2);
+            try octilinearRings(gpa, &ra, &rb, op, &result);
+        } else {
+            try slab.combineInto(gpa, &ra, &rb, op, &result);
+        }
     }
     try emitRings(gpa, &result, out);
 }
@@ -171,20 +176,29 @@ fn octilinearRings(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out
 }
 
 /// Validates flat rings into `out` through a one-layer store, so hole
-/// binding has one implementation (`view`).
-fn emitRings(gpa: Allocator, rings: *const Rings, out: *ValidatedLayer) Allocator.Error!void {
-    var builder: store_mod.GeometryStoreBuilder = .empty;
-    defer builder.deinit(gpa);
-    try builder.ensureUnusedCapacity(gpa, rings.count(), rings.xs.items.len);
-    for (0..rings.count()) |k| {
-        const lo, const hi = rings.range(k);
-        _ = try builder.push(gpa, @fromBackingInt(result_layer), rings.xs.items[lo..hi], rings.ys.items[lo..hi]);
-    }
+/// binding has one implementation (`view`). The rings are copied into the
+/// store once, in order, and freed (left empty) before validation.
+fn emitRings(gpa: Allocator, rings: *Rings, out: *ValidatedLayer) Allocator.Error!void {
     var store: store_mod.GeometryStore = .empty;
     defer store.deinit(gpa);
-    var permutation: std.ArrayList(u32) = .empty;
-    defer permutation.deinit(gpa);
-    try builder.finish(gpa, 1, &store, &permutation);
+    {
+        // An empty one-layer store, then the rings appended as its layer.
+        var none: store_mod.GeometryStoreBuilder = .empty;
+        var permutation: std.ArrayList(u32) = .empty;
+        defer permutation.deinit(gpa);
+        try none.finish(gpa, 1, &store, &permutation);
+        const n = rings.count();
+        const len = try gpa.alloc(u32, n);
+        defer gpa.free(len);
+        for (len, 0..) |*l, k| {
+            const lo, const hi = rings.range(k);
+            l.* = @intCast(hi - lo);
+        }
+        try store.appendLayer(gpa, @fromBackingInt(result_layer), rings.xs.items, rings.ys.items, rings.start.items[0..n], len);
+    }
+    assert(store.polyCount() == rings.count());
+    rings.deinit(gpa);
+    rings.* = .{};
     const defect = try view.validateLayer(gpa, &store, @fromBackingInt(result_layer), .any, out);
     // An invalid traced result is an internal fault: crash where a fuzzer
     // sees it rather than refuse a rule.

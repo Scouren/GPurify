@@ -83,9 +83,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
     out.flat_need = loaded.flat_need;
     if (loaded.hierarchy == null) {
         const layers = &loaded.deck.deck.layers;
-        var tags: std.ArrayList(u64) = .empty;
-        try ingest.layout.flattenScratchInto(gpa, arena, &lib, layers, &loaded.strings, .reject, .top, &loaded.store, &loaded.provenance, &tags, &gds_diag);
-        try ingest.layout.deriveLayersInto(arena, &loaded.store, layers, &loaded.provenance, &loaded.strings, tags.items);
+        try ingest.layout.layoutInto(gpa, arena, &lib, layers, &loaded.strings, .reject, .top, &loaded.store, &loaded.provenance, &gds_diag);
         var unplaced: ingest.provenance.PlacedLabel = undefined;
         try ingest.resolveLabels(arena, &loaded.provenance, &loaded.store, &loaded.deck.deck.connectivity, &unplaced);
     }
