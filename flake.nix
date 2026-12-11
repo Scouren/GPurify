@@ -114,6 +114,9 @@
             tools.fasthenry
             tools.yosys
             tools.openroad
+            # open_pdks's preproc.py, which builds Magic's sky130A tech file
+            # from the pinned template (tests/gpurify/pex_magic.zig).
+            tools.python3
           ];
         };
       }

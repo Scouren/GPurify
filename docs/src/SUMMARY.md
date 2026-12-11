@@ -91,3 +91,4 @@
 - [How parasitics are modelled](explanation/parasitics.md)
 - [CPU and GPU](explanation/cpu-and-gpu.md)
 - [How GPurify scales](explanation/scale.md)
+- [How GPurify compares with other tools](explanation/against-other-tools.md)

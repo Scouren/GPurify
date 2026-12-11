@@ -1,0 +1,44 @@
+# Ledger: GPurify's inductance solve against FastHenry 3.0 (report P06),
+# on the wires tests/extract/fasthenry.zig generates at sizes 1, 2 and 4:
+# a straight wire, a parallel pair, a five-leg square spiral, each 1 µm wide
+# on a 100 nm layer at 0.1 Ω/□, at 1 MHz. Each port's partial self
+# inductance and resistance and the pair's mutual inductance, held by
+# tests/foundry/values.zig, keyed class size entry.
+#   class   bar | pair | spiral
+#   size    s1, s2, s4: the structure's lengths per unit of s
+#   entry   L<i><j>, the inductance between ports i and j in pH (i <= j);
+#           R<i>, port i's resistance in Ohm
+#   status  agrees: ours is within the class's bound of FastHenry's value,
+#             the bound FastHenry's own largest discretisation uncertainty
+#             in the class (Richardson over 1, 3 and 9 filaments a side)
+#           differs: ours is not; ours stays within that bound of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+class	size	entry	status	ours	note
+bar	s1	L00	differs	6.85001	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+bar	s1	R0	agrees	-	
+bar	s2	L00	differs	16.42345	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+bar	s2	R0	agrees	-	
+bar	s4	L00	differs	38.34290	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+bar	s4	R0	agrees	-	
+pair	s1	L00	differs	16.42345	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+pair	s1	L01	agrees	-	
+pair	s1	L11	differs	16.42345	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+pair	s1	R0	agrees	-	
+pair	s1	R1	agrees	-	
+pair	s2	L00	differs	38.34290	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+pair	s2	L01	agrees	-	
+pair	s2	L11	differs	38.34290	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+pair	s2	R0	agrees	-	
+pair	s2	R1	agrees	-	
+pair	s4	L00	differs	87.72699	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+pair	s4	L01	agrees	-	
+pair	s4	L11	differs	87.72699	GPurify's self inductance is Grover and Rosa's closed form for a bar (filament.selfInductanceBar); FastHenry's direct solve integrates the bar's partial inductance, converged over 1, 3 and 9 filaments a side
+pair	s4	R0	agrees	-	
+pair	s4	R1	agrees	-	
+spiral	s1	L00	differs	14.47571	GPurify's port runs between the net's two most distant rectangle ends, here the wire's start and the spiral's far outer corner, not its two ends: ours is about half the centre line (R 2.05 Ohm, 20.5 squares, at s1); FastHenry's ports are the wire's ends
+spiral	s1	R0	differs	2.04958	GPurify's port runs between the net's two most distant rectangle ends, here the wire's start and the spiral's far outer corner, not its two ends: ours is about half the centre line (R 2.05 Ohm, 20.5 squares, at s1); FastHenry's ports are the wire's ends
+spiral	s2	L00	differs	33.74721	GPurify's port runs between the net's two most distant rectangle ends, here the wire's start and the spiral's far outer corner, not its two ends: ours is about half the centre line (R 2.05 Ohm, 20.5 squares, at s1); FastHenry's ports are the wire's ends
+spiral	s2	R0	differs	4.04958	GPurify's port runs between the net's two most distant rectangle ends, here the wire's start and the spiral's far outer corner, not its two ends: ours is about half the centre line (R 2.05 Ohm, 20.5 squares, at s1); FastHenry's ports are the wire's ends
+spiral	s4	L00	differs	77.70506	GPurify's port runs between the net's two most distant rectangle ends, here the wire's start and the spiral's far outer corner, not its two ends: ours is about half the centre line (R 2.05 Ohm, 20.5 squares, at s1); FastHenry's ports are the wire's ends
+spiral	s4	R0	differs	8.04958	GPurify's port runs between the net's two most distant rectangle ends, here the wire's start and the spiral's far outer corner, not its two ends: ours is about half the centre line (R 2.05 Ohm, 20.5 squares, at s1); FastHenry's ports are the wire's ends

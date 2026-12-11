@@ -107,8 +107,7 @@ jobs:
   # changed pin fetches afresh, never reuses a checkout at another commit.
   # The run is judged by test names, not by its exit code:
   # tests/xcheck/judge.sh passes it only when the failed tests are exactly
-  # those tests/xcheck/known_failures.tsv lists (today the Magic
-  # differential, for want of a built sky130A under $PDK_ROOT and ESPice).
+  # those tests/xcheck/known_failures.tsv lists (today none).
   # An unlisted failure, a listed test that passed, a compile error, a
   # crash or a run with no results fails the job. Nothing is skipped.
   comparisons:
