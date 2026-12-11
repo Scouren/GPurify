@@ -12,7 +12,7 @@
 //! enclosure ("straight out from the edge across its length").
 //!
 //! Contents:
-//! - `pub const Class = enum { x, y, rise, fall }`, `pub fn classOf(e: Seg) ?Class`
+//! - `pub const Class = enum { x, y, rise, fall }`, `pub fn classOf(e: Seg) ?Class`, `pub fn perpendicular(a: Class, b: Class) bool`
 //! - `pub const Angles = enum { axis, octilinear, other }`, `pub fn anglesOf(edges: []const Seg) Angles`
 //! - `pub fn length2(e: Seg) DbuArea`
 //! - `pub fn runsPast(e: Seg, f: Seg, prl: Dbu) bool`
@@ -123,6 +123,17 @@ pub fn classOf(e: Seg) ?Class {
     if (dx == dy) return .rise;
     if (dx == -dy) return .fall;
     return null;
+}
+
+/// Whether two classes' lines meet at 90 degrees: horizontal and vertical,
+/// or rising and falling.
+pub fn perpendicular(a: Class, b: Class) bool {
+    return switch (a) {
+        .x => b == .y,
+        .y => b == .x,
+        .rise => b == .fall,
+        .fall => b == .rise,
+    };
 }
 
 /// `.axis` when every edge is horizontal or vertical, `.octilinear` when

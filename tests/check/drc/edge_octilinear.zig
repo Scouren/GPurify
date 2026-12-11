@@ -46,6 +46,11 @@ const bar = [_]Seg{ seg(0, 0, 1000, 1000), seg(1000, 1099, 0, 99) };
 /// it covers the strip below the edge (0, 0)-(100, 100) to `99/√2` deep.
 const sliver = [_][2]i64{ .{ -50, -50 }, .{ 49, -50 }, .{ 249, 150 }, .{ 150, 150 } };
 
+/// `sliver` only `41/√2 ≈ 28.991` deep (twice-squared `41² = 1681`), just
+/// under `29` (`2·29² = 1682`): the Pell pair that leaves one unit between
+/// the twice-squared depth and the limit's.
+const sliver41 = [_][2]i64{ .{ -50, -50 }, .{ -9, -50 }, .{ 191, 150 }, .{ 150, 150 } };
+
 // ---- private ----
 
 fn seg(ax: i64, ay: i64, bx: i64, by: i64) Seg {
@@ -193,22 +198,24 @@ test "a diagonal edge's length is Euclidean and exact at the limit" {
     try testing.expectEqual(check.report.Outcome.refused, skew.row.outcome);
 }
 
-test "edge spacing pairs only edges that rise or fall together" {
+test "edge spacing pairs every two edges whose lines are not perpendicular" {
     // Oracle: hand-derived. (50, 0)-(150, 100) runs `50/√2 ≈ 35.36` below
     // (0, 0)-(100, 100) (twice-squared 2500): under 36 (2592), floored to 35,
     // at the middle of the first nearest pair found (the first's end
     // (100, 100) and its foot (125, 75) on the second: (112.5, 87.5),
-    // floored); over 35 (2450). The falling edge (300, 100)-(400, 0) and the
-    // horizontal one at y -10 are not parallel to them and not measured;
-    // one pair examined.
-    const edges = [_]Seg{ seg(0, 0, 100, 100), seg(50, 0, 150, 100), seg(300, 100, 400, 0), seg(0, -10, 100, -10) };
+    // floored); over 35 (2450), clean. The horizontal edge at y -10 is 45
+    // degrees from both and 10 below their starts (0, 0) and (50, 0): 10 at
+    // (0, -5) and (50, -5), whatever the limit. The rising (330, 90)-(340,
+    // 100) is `20/√2 ≈ 14.1` from the falling (300, 100)-(400, 0) but
+    // perpendicular to it: not measured. Three pairs examined.
+    const edges = [_]Seg{ seg(0, 0, 100, 100), seg(50, 0, 150, 100), seg(300, 100, 400, 0), seg(0, -10, 100, -10), seg(330, 90, 340, 100) };
     var r = try runOne(&edges, &.{}, &.{}, .{ .edge_spacing = .{ .a = E, .b = null, .limit = 36 } });
     defer r.deinit();
-    try testing.expectEqualSlices(Found, &.{.{ .m = 35, .x = 112, .y = 87 }}, r.found.items);
-    try testing.expectEqual(@as(u64, 1), r.row.examined);
+    try testing.expectEqualSlices(Found, &.{ .{ .m = 10, .x = 0, .y = -5 }, .{ .m = 10, .x = 50, .y = -5 }, .{ .m = 35, .x = 112, .y = 87 } }, r.found.items);
+    try testing.expectEqual(@as(u64, 3), r.row.examined);
     var legal = try runOne(&edges, &.{}, &.{}, .{ .edge_spacing = .{ .a = E, .b = null, .limit = 35 } });
     defer legal.deinit();
-    try testing.expectEqual(@as(usize, 0), legal.found.items.len);
+    try testing.expectEqualSlices(Found, &.{ .{ .m = 10, .x = 0, .y = -5 }, .{ .m = 10, .x = 50, .y = -5 } }, legal.found.items);
 }
 
 test "edge width across a 45 degree bar is exact on a half unit square" {
@@ -259,7 +266,9 @@ test "edge enclosure measures a 45 degree strip straight out from the edge" {
     // Oracle: hand-derived. The edge (0, 0)-(100, 100) has its shape above,
     // so its strip runs down and right between `x + y = 0` and `x + y =
     // 200`. `sliver` covers it to `99/√2 ≈ 70.004` (twice-squared 9801):
-    // under 71, reported 70 at the edge's middle (50, 50); legal at 70. The
+    // under 71, reported 70 at the edge's middle (50, 50); legal at 70.
+    // `sliver41` covers it `41/√2 ≈ 28.991` deep (1681): under 29 (1682),
+    // reported 28; legal at 28 (1568). The
     // axis box [0, 200] x [-100, 100] covers it to `100√2 ≈ 141.42` (the
     // box's corner (100, -100) and right side are that deep; 40000 against
     // 2·141² = 39762 and 2·142² = 40328). A box left of the edge's start
@@ -268,6 +277,8 @@ test "edge enclosure measures a 45 degree strip straight out from the edge" {
     const cases = [_]struct { []const []const [2]i64, i64, ?i64 }{
         .{ &.{&sliver}, 71, 70 },
         .{ &.{&sliver}, 70, null },
+        .{ &.{&sliver41}, 29, 28 },
+        .{ &.{&sliver41}, 28, null },
         .{ &.{&.{ .{ 0, -100 }, .{ 200, -100 }, .{ 200, 100 }, .{ 0, 100 } }}, 142, 141 },
         .{ &.{&.{ .{ 0, -100 }, .{ 200, -100 }, .{ 200, 100 }, .{ 0, 100 } }}, 141, null },
         .{ &.{&.{ .{ -300, -300 }, .{ -200, -300 }, .{ -200, -200 }, .{ -300, -200 } }}, 10, 0 },

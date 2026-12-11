@@ -51,12 +51,13 @@ pub fn minLength(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
     return scratch.ran(edges.len);
 }
 
-/// Two parallel edges closer than the limit, edge to edge (Euclidean, so
-/// also end to end), whatever side their shapes are on; touching edges are
-/// no spacing, perpendicular ones are not measured (KLayout's default,
-/// sky130 difftap.5 and .7). Two 45-degree edges are parallel when they
-/// rise (or fall) together; their distance is exact, reported floored at
-/// the middle of their nearest points. `examined` counts the parallel pairs
+/// Two edges closer than the limit, edge to edge (Euclidean, so also end
+/// to end), whatever side their shapes are on; touching edges are no
+/// spacing, and perpendicular ones are not measured: KLayout's edge `space`
+/// checks every pair whose lines meet at under 90 degrees (sky130
+/// difftap.5 and .7), so two parallel edges and two 45 degrees apart are
+/// both measured. A distance to a 45-degree edge is exact, reported floored
+/// at the middle of the two nearest points. `examined` counts the pairs
 /// measured.
 pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
     const first = c.store.edgesOnLayer(r.a);
@@ -71,14 +72,14 @@ pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
         const e = first[p[0]];
         const f = second[p[1]];
         const class = octilinear.classOf(e).?;
-        if (class != octilinear.classOf(f).?) continue;
+        const other = octilinear.classOf(f).?;
+        if (octilinear.perpendicular(class, other)) continue;
         examined += 1;
         const near = geom.ops.segSegNear2(e, f);
         if (near.d2 == 0 or near.d2 >= limit2) continue;
-        const at = switch (class) {
-            .x, .y => rects.gapMidpoint(segBbox(e), segBbox(f)),
-            .rise, .fall => geom.Point{ .x = @divFloor(near.on_p2.x + near.on_q2.x, 4), .y = @divFloor(near.on_p2.y + near.on_q2.y, 4) },
-        };
+        // Two axis edges of one class keep the rectilinear path's point.
+        const axis = class == other and (class == .x or class == .y);
+        const at = if (axis) rects.gapMidpoint(segBbox(e), segBbox(f)) else geom.Point{ .x = @divFloor(near.on_p2.x + near.on_q2.x, 4), .y = @divFloor(near.on_p2.y + near.on_q2.y, 4) };
         try c.finding(r.a, at, .length(geom.ops.isqrt(@divTrunc(near.d2, 2))), .length(r.limit), report.no_shape);
     }
     return scratch.ran(examined);
