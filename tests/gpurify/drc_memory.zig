@@ -1,6 +1,6 @@
 //! The memory of loading and of the DRC stage. A rule's working memory is
-//! released, or kept for reuse, before the next rule runs, so the stage's
-//! peak is its largest rule's and not the sum over the deck; loading leaves
+//! released before the next rule runs, so the stage's peak is its largest
+//! rule's and not the sum over the deck; loading leaves
 //! the flat store in its arena and not the rows it was sorted from.
 //! Measured with an allocator that counts bytes, on the synthetic benchmark
 //! layout.
@@ -146,4 +146,41 @@ test "loading keeps the flat store in its arena, not the rows it was sorted from
     const store = storeBytes(&loaded.store);
     try testing.expect(loaded.store.polyCount() >= 10_000);
     try testing.expect(counted.asked <= store + store / 4);
+}
+
+test "the DRC stage's peak is its largest rule's: no rule's working memory outlives it" {
+    // Oracle: a count of live bytes, not RSS. Each rule of the benchmark
+    // deck alone, then the whole deck in one run: the run may hold only
+    // the largest rule's working memory plus every rule's findings and run
+    // rows, a few kilobytes, so its peak is at most the largest alone plus
+    // a hundredth. A rule's buffers kept past it (released at the stage's
+    // end, or kept for reuse by its kind) sit under the next kind's peak
+    // and raise the run's by 4 to 14% on this layout.
+    const rules = [_][]const u8{
+        "rule m1.width width(m1) >= 100nm\n",
+        "rule m1.space space(m1) >= 100nm\n",
+        "rule v1.m1.enclosure enclosure(v1, m1) >= 20nm\n",
+        "rule m1.area area(m1) >= 40000nm2\n",
+        "rule m1.density.min density(m1, boundary; window: 100000nm, step: 100000nm) >= 0.08\n",
+        "rule m1.density.max density(m1, boundary; window: 100000nm, step: 100000nm) <= 0.5\n",
+    };
+    var largest: usize = 0;
+    var deck: std.ArrayList(u8) = .empty;
+    defer deck.deinit(testing.allocator);
+    try deck.appendSlice(testing.allocator, head);
+    // The deck's order puts a smaller rule after a larger one's buffers,
+    // and the enclosure, the largest, in the middle.
+    for (rules) |rule| {
+        var one: std.ArrayList(u8) = .empty;
+        defer one.deinit(testing.allocator);
+        try one.print(testing.allocator, "{s}{s}", .{ head, rule });
+        largest = @max(largest, try drcPeak(one.items));
+        try deck.appendSlice(testing.allocator, rule);
+    }
+    // The same rules again after the largest, area first: its buffers under
+    // the width rule's peak.
+    try deck.appendSlice(testing.allocator, "rule again.area area(m1) >= 40000nm2\nrule again.width width(m1) >= 100nm\n");
+    const all = try drcPeak(deck.items);
+    try testing.expect(largest > 0);
+    try testing.expect(all <= largest + largest / 100);
 }
