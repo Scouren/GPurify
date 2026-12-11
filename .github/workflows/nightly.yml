@@ -2,15 +2,26 @@ name: nightly
 
 # The slow tier: evidence the merge gate cannot afford.
 #
-#   slow         every suite in ReleaseSafe with the slow field solves on
-#   fuzz         the ten std.testing.fuzz targets (tests/gpurify/fuzz/root.zig),
-#                bounded by iterations; a crash is saved under .zig-cache/f
-#                and uploaded, to be minimised into tests/fuzz/regressions
-#   determinism  every corpus case through the CLI at 1 thread and 8,
+#   nightly      every suite in ReleaseSafe with the slow field solves on;
+#                the ten std.testing.fuzz targets (tests/gpurify/fuzz/root.zig),
+#                bounded by iterations, a crash saved under .zig-cache/f
+#                and uploaded, to be minimised into tests/fuzz/regressions;
+#                every corpus case through the CLI at 1 thread and 8,
 #                byte-compared (the golden suite already runs each twice
 #                and re-runs every field solve on one thread)
+#   comparisons  every suite with -Dcomparison-tests=true inside
+#                `nix develop .#comparison`: KLayout on the ASAP7 cells and
+#                the synthetic layouts, the foundry ledgers against each
+#                PDK's own KLayout deck (checkouts by tests/foundry/fetch.sh,
+#                cached on tests/foundry/pdks.tsv's content), Magic, ngspice
+#                and the other tools of that shell; the log uploaded
+#   bench-e2e    the end-to-end DRC benchmark beside KLayout up to 10^6
+#                shapes; its table uploaded; a wrong answer exits 1
+#   gpu          the CPU-vs-GPU differentials (-Dgpu-tests=true), only where
+#                a self-hosted runner with a CUDA or HIP driver exists
 #
-# One job, so the steps share one compile. Every step runs even when an
+# Each job gates on its own exit codes (`${PIPESTATUS[0]}` behind every
+# `| tee`, never the pipe's). In `nightly` every step runs even when an
 # earlier one fails, so one red check does not hide the others.
 # GitHub disables a schedule after 60 days without repository activity:
 # run it by hand before then, or accept that it stops.
@@ -23,6 +34,9 @@ concurrency:
   group: nightly
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   nightly:
     runs-on: ubuntu-latest
@@ -31,7 +45,7 @@ jobs:
       FLAGS: -Doptimize=ReleaseSafe -Dgpu=false -Dcuda-arch=none -Dhip-arch=none --summary failures
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
@@ -40,8 +54,11 @@ jobs:
           name: omarsiwy
           skipPush: true
 
+      # FLAGS is a word list: unquoted on purpose (SC2086) in every step.
       - name: Every suite, slow tests on
-        run: nix develop -c zig build test -Dslow-tests=true $FLAGS
+        run: |
+          # shellcheck disable=SC2086
+          nix develop -c zig build test -Dslow-tests=true $FLAGS
 
       # Coverage-guided fuzzing, bounded by iterations. `--fuzz=N` runs the
       # suite first, then fuzzes (20K took 11 min locally in ReleaseSafe);
@@ -50,19 +67,25 @@ jobs:
       - name: Fuzz
         if: ${{ !cancelled() }}
         run: |
+          # shellcheck disable=SC2086
           nix develop -c zig build test-gpurify --fuzz=100K -Dtest-filter=fuzz $FLAGS 2>&1 | tee fuzz.txt
           status="${PIPESTATUS[0]}"
           if [ -e .zig-cache/f/crash ]; then echo "fuzz crash: .zig-cache/f/crash"; exit 1; fi
           exit "$status"
 
+      # A case exits 1 when it finds violations, so each exit code is
+      # caught and compared with the bytes, never left to `bash -e`.
       - name: Determinism, 1 thread against 8
         if: ${{ !cancelled() }}
         run: |
+          # shellcheck disable=SC2086
           nix develop -c zig build $FLAGS --prefix out
           status=0
           for gds in tests/fixtures/{drc,erc,pex}/*.gds; do
             for t in 1 8; do
-              out/bin/gpurify all "$gds" --deck tests/fixtures/params.deck --format json --threads $t > "t$t.txt" 2>&1; echo "exit $?" >> "t$t.txt"
+              code=0
+              out/bin/gpurify all "$gds" --deck tests/fixtures/params.deck --format json --threads "$t" > "t$t.txt" 2>&1 || code=$?
+              echo "exit $code" >> "t$t.txt"
             done
             cmp -s t1.txt t8.txt || { echo "differs at 1 and 8 threads: $gds"; status=1; }
           done
@@ -76,3 +99,106 @@ jobs:
             fuzz.txt
             .zig-cache/f/crash
           if-no-files-found: ignore
+
+  # Debug, slow tests off: the `nightly` job runs those in ReleaseSafe.
+  # The foundry repositories are checked out sparse at the commits
+  # tests/foundry/pdks.tsv pins, so its content is the whole cache key: a
+  # changed pin fetches afresh, never reuses a checkout at another commit.
+  comparisons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: omarsiwy
+          skipPush: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gpurify/foundry
+          key: foundry-${{ hashFiles('tests/foundry/pdks.tsv') }}
+
+      - name: Foundry checkouts
+        run: tests/foundry/fetch.sh "$HOME/.cache/gpurify/foundry"
+
+      - name: Every comparison suite
+        run: |
+          nix develop .#comparison -c zig build test -Dcomparison-tests=true -Dfoundry-root="$HOME/.cache/gpurify/foundry" -Dgpu=false --summary failures 2>&1 | tee comparisons.txt
+          exit "${PIPESTATUS[0]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: nightly-comparisons
+          path: comparisons.txt
+          if-no-files-found: error
+
+  # Bounded at 10^6 shapes: a million peaked at 4 GB on the machine
+  # docs/src/explanation/scale.md measured, inside a hosted runner's 16 GB.
+  bench-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: omarsiwy
+          skipPush: true
+
+      - name: End-to-end DRC beside KLayout, to 10^6 shapes
+        run: |
+          nix develop .#comparison -c zig build bench-e2e -Dcomparison-tests=true -Dgpu=false --summary failures -- --max-shapes 1e6 2>&1 | tee bench-e2e.txt
+          exit "${PIPESTATUS[0]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: nightly-bench-e2e
+          path: bench-e2e.txt
+          if-no-files-found: error
+
+  # Runs only when the repository variable GPU_RUNNER names the label of a
+  # self-hosted runner with a CUDA or HIP driver (and Nix, or the rights
+  # its installer needs). Once enabled it fails, never skips, without a
+  # driver: the first step checks for one, and -Dgpu-tests=true fails the
+  # differentials without one too. A HIP card other than gfx1100 needs its
+  # -Dhip-arch. Written without a GPU and never run by its author.
+  gpu:
+    if: ${{ vars.GPU_RUNNER != '' }}
+    runs-on: [self-hosted, "${{ vars.GPU_RUNNER }}"]
+    timeout-minutes: 120
+    steps:
+      - name: A CUDA or HIP driver is loaded
+        run: |
+          if [ -e /dev/nvidiactl ] || [ -e /dev/kfd ]; then exit 0; fi
+          echo "GPU_RUNNER is set, but this runner has no CUDA (/dev/nvidiactl) or HIP (/dev/kfd) driver"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: omarsiwy
+          skipPush: true
+
+      - name: CPU against GPU, bit for bit
+        run: |
+          nix develop -c zig build test -Doptimize=ReleaseSafe -Dgpu-tests=true --summary failures 2>&1 | tee gpu.txt
+          exit "${PIPESTATUS[0]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: nightly-gpu
+          path: gpu.txt
+          if-no-files-found: error
