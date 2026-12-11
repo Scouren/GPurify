@@ -116,7 +116,8 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rules: []c
     const runs_before = runs.items.len;
     for (rules) |m| {
         const before = out.len();
-        const c: Ctx = .{ .gpa = gpa, .store = store, .rule = m.id, .s = &s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net };
+        // A measure finding is a point: it draws no marker (gap report F02).
+        const c: Ctx = .{ .gpa = gpa, .store = store, .rule = m.id, .s = &s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net, .markers = false };
         const verdict = try runOne(&c, m, t, &rows, cols, &vals);
         if (verdict.outcome != .ran) out.truncate(before);
         if (m.severity == .warning) @memset(out.severity.items[before..], .warning);

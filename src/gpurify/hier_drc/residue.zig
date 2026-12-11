@@ -1,7 +1,8 @@
 //! A frame's residue checked by the flat kernel. In: the evaluation (its
 //! rule, layers and tables) and the frame's blocks, each a cell's own rings
 //! placed. Out: the kernel's findings appended to `Eval.found`, every shape
-//! renamed to its frame id, and the count of items it examined.
+//! renamed to its frame id, their markers (when asked for) to
+//! `Eval.found_markers`, and the count of items it examined.
 //!
 //! The residue store holds, per rule layer, the blocks' rings in ascending
 //! frame id, so the kernel sees the rings in the order the flat store holds
@@ -75,14 +76,18 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
     try builder.finish(e.arena, @intCast(e.store_layers), &store, &perm);
     var out: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
-    try check_.drc.run(e.arena, e.device, null, e.one, &store, null, &out, &runs);
+    try check_.drc.runWith(e.arena, e.device, null, e.one, &store, null, .{ .markers = e.markers }, &out, &runs);
     assert(runs.items.len == 1);
     if (runs.items[0].outcome != .ran) return error.FallBack;
     assert(out.fix_row.items.len == 0 and out.load_row.items.len == 0);
     try e.found.ensureUnusedCapacity(e.arena, out.len());
     try e.found_layers.ensureUnusedCapacity(e.arena, out.len());
+    try e.found_markers.ensureUnusedCapacity(e.arena, out.len());
     for (0..out.len()) |row| {
         var v = out.get(@intCast(row));
+        // The residue store's frame is the cell's under its orientation, so
+        // a marker moves with the finding's point, by translation alone.
+        const marker: ?report.Marker = if (out.markerOf(@intCast(row))) |m| .{ .shape = m.shape, .points = try e.arena.dupe(geom.Point, m.points) } else null;
         var layers: [2]LayerId = .{ v.layer, v.layer };
         inline for (.{ "shape_a", "shape_b" }, 0..) |name, side| {
             const shape = @field(v, name);
@@ -96,7 +101,9 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
         }
         e.found.appendAssumeCapacity(v);
         e.found_layers.appendAssumeCapacity(layers);
+        e.found_markers.appendAssumeCapacity(marker);
     }
+    assert(e.found_markers.items.len == e.found.items.len);
     return .{ .rows = .{ .start = first, .end = @intCast(e.found.items.len) }, .examined = runs.items[0].examined };
 }
 

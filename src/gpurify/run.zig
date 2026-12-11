@@ -82,6 +82,9 @@ pub const RunOptions = struct {
     /// How the DRC runs the deck: flat, or its local rules per cell
     /// (`hier_drc`); both give the same report.
     drc_mode: hier_drc.Mode = .flat,
+    /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
+    /// results database; off, none is computed and the table stays empty.
+    markers: bool = false,
 };
 
 /// One process corner's network, under the corner's name.
@@ -164,7 +167,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, &resident, loaded, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);

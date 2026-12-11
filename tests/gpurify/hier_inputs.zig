@@ -129,7 +129,7 @@ fn runOn(allocator: Allocator, loaded: *const gpurify.Loaded) !void {
     defer out.deinit(allocator);
     var runs: std.ArrayList(RuleRun) = .empty;
     defer runs.deinit(allocator);
-    hier_drc.run(allocator, allocator, common.cpu(1), null, &loaded.deck.drc, loaded, &hs, null, &out, &runs, null) catch |err| {
+    hier_drc.run(allocator, allocator, common.cpu(1), null, &loaded.deck.drc, loaded, &hs, null, .{}, &out, &runs, null) catch |err| {
         try testing.expectEqual(@as(u32, 0), out.len());
         try testing.expectEqual(@as(usize, 0), runs.items.len);
         return err;
