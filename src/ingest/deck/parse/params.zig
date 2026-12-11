@@ -145,6 +145,10 @@ pub fn param(p: *Parser, v: Val, prm: Param, out: *std.ArrayList(NamedSource)) P
             }
             return;
         },
+        .scalar_list => {
+            for (try list(p, v, "a list of numbers", "number", label)) |item| try pushValue(p, out, engine, .{ .ratio = try convert.physical(p, item, .scalar, label) });
+            return;
+        },
         .fraction_list => {
             for (try list(p, v, "a list of fractions", "fraction", label)) |item| {
                 const f = (try convert.quantity(p, item, .fraction, label)).toF64();

@@ -24,6 +24,7 @@ pub const print_layers = @import("layers.zig");
 const Printer = print_layers.Printer;
 const PrintError = print_layers.PrintError;
 const print_rules = @import("rules.zig");
+const print_pattern = @import("pattern.zig");
 const devices = @import("../parse/root.zig").statements_mod.devices;
 
 /// Writes `doc`, read for the layout grid `grid`, as deck text in `arena`:
@@ -90,6 +91,7 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
     for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
     for (hier.cell.items, hier.cell_treatment.items) |pattern, t| try out.print(arena, "hierarchy cell {s} {t}\n", .{ try p.quoted(pattern), t });
+    try print_pattern.patterns(&p, &doc.patterns, &out);
     try models(&p, &out);
     return out.items;
 }

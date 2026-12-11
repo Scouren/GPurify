@@ -11,6 +11,8 @@
 //! - `pub const limit_width`, `pub const limit_space`, `pub const limit_enclosure`, `pub const limit_area`,
 //!   `pub const density_min`, `pub const density_max`
 //! - `pub const Found = struct { rule, at }`
+//! - `pub const Markers = struct { kind, box }`
+//! - `pub fn localOnly(arena: Allocator, kind: []const Kind, box: []const Bbox) Allocator.Error!Markers`
 //! - `pub fn markerOf(kind: []const Kind, box: []const Bbox, rule: []const u8, x: i64, y: i64) ?u32`
 //! - `pub fn expectedNames(arena: Allocator, kind: []const Kind, box: []const Bbox) Allocator.Error![]const []const u8`
 //! - `pub fn foundNames(arena: Allocator, kind: []const Kind, box: []const Bbox, found: Found) Allocator.Error![]const []const u8`
@@ -54,7 +56,24 @@ pub const density_max: f64 = 0.5;
 /// in nm. Both slices have one length.
 pub const Found = struct { rule: []const []const u8, at: []const [2]i64 };
 
+/// A list of markers: one kind and one box each.
+pub const Markers = struct { kind: []const Kind, box: []const Bbox };
+
 const rule_ids = [_][]const u8{ "m1.width", "m1.space", "v1.m1.enclosure", "m1.area", "m1.density.min", "m1.density.max" };
+
+/// The markers of the four local rules (`scripts.localDeckText`'s): the
+/// density markers dropped, the rest in order.
+pub fn localOnly(arena: Allocator, kind: []const Kind, box: []const Bbox) Allocator.Error!Markers {
+    assert(kind.len == box.len);
+    var k: std.ArrayList(Kind) = .empty;
+    var b: std.ArrayList(Bbox) = .empty;
+    for (kind, box) |mk, mb| if (mk != .density_low and mk != .density_high) {
+        try k.append(arena, mk);
+        try b.append(arena, mb);
+    };
+    assert(k.items.len <= kind.len);
+    return .{ .kind = k.items, .box = b.items };
+}
 
 /// The first marker of rule `rule` whose box holds `(x, y)`, bounds
 /// included; null when none does.

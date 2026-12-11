@@ -3,7 +3,7 @@
 //!
 //! Contents:
 //! - `HierStore`, `CellId`, `Place`, `Rows`, `Scratch` (store.zig)
-//! - `finish`, `FinishError`, `max_flat_rings` (finish.zig)
+//! - `finish`, `FinishError`, `max_ids` (finish.zig)
 
 const store = @import("store.zig");
 const finish_ = @import("finish.zig");
@@ -15,7 +15,7 @@ pub const Rows = store.Rows;
 pub const Scratch = store.Scratch;
 pub const finish = finish_.finish;
 pub const FinishError = finish_.Error;
-pub const max_flat_rings = finish_.max_flat_rings;
+pub const max_ids = finish_.max_ids;
 
 // ---- tests ----
 

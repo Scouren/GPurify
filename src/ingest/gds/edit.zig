@@ -8,6 +8,7 @@
 //! Contents:
 //! - `pub const StreamBox = struct { stream: [2]u16, box: Bbox }`
 //! - `pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8`
+//! - `pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -28,7 +29,14 @@ pub const StreamBox = struct { stream: [2]u16, box: Bbox };
 /// `CoordinateOutOfRange` for a box past GDSII's 32-bit coordinates. OASIS
 /// bytes, told by their magic, are edited as `oasis.withBoxes` says.
 pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8 {
-    if (oasis.isOasis(bytes)) return oasis.withBoxes(gpa, bytes, boxes, diag);
+    return withBoxesIn(gpa, bytes, null, boxes, diag);
+}
+
+/// `withBoxes` into the root structure named `root` (null: the first), for
+/// a layout of several roots checked as one of them (`--top`). `Truncated`
+/// also when no root has that name.
+pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8 {
+    if (oasis.isOasis(bytes)) return oasis.withBoxesIn(gpa, bytes, root_name, boxes, diag);
     var ends: std.ArrayList(struct { name: []const u8, at: usize }) = .empty;
     defer ends.deinit(gpa);
     var placed: std.ArrayList([]const u8) = .empty;
@@ -54,7 +62,8 @@ pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, di
         const is_placed = for (placed.items) |p| {
             if (std.mem.eql(u8, p, e.name)) break true;
         } else false;
-        if (!is_placed) break e.at;
+        const named = if (root_name) |want| std.mem.eql(u8, want, e.name) else true;
+        if (!is_placed and named) break e.at;
     } else return rec.truncated(diag, at);
 
     var out: std.ArrayList(u8) = .empty;
@@ -120,4 +129,29 @@ test "boxes land in the first root and read back where they were placed" {
     try testing.expectEqual(1, leaf.elem_end - leaf.elem_start);
     try testing.expectError(error.CoordinateOutOfRange, withBoxes(tgpa, bytes, &.{.{ .stream = .{ 1, 2 }, .box = .{ .xlo = 0, .ylo = 0, .xhi = 1 << 31, .yhi = 1 } }}, &diag));
     try testing.expectEqual(1 << 31, diag.coordinate);
+}
+
+test "boxes land in the named root, and a name no root has is refused" {
+    // Oracle: construct-from-answer. `A` and `B` are both roots; boxes for
+    // `B` add one element to `B` and none to `A`; `LEAF`, placed by `B`,
+    // is no root to name.
+    const fixture = @import("fixture.zig");
+    const testing = std.testing;
+    const tgpa = testing.allocator;
+    const sq: fixture.Boundary = .{ .layer = 68, .datatype = 20, .xs = &.{ 0, 400, 400, 0 }, .ys = &.{ 0, 0, 400, 400 } };
+    const bytes = try fixture.library(tgpa, &.{ .{ .name = "A", .boundaries = &.{sq} }, .{ .name = "LEAF", .boundaries = &.{sq} }, .{ .name = "B", .refs = &.{.{ .cell = "LEAF" }} } }, 1e-9);
+    defer tgpa.free(bytes);
+    var diag: Diagnostic = .{};
+    const box: StreamBox = .{ .stream = .{ 1, 2 }, .box = .{ .xlo = 0, .ylo = 0, .xhi = 10, .yhi = 10 } };
+    const edited = try withBoxesIn(tgpa, bytes, "B", &.{box}, &diag);
+    defer tgpa.free(edited);
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(tgpa);
+    var lib = try gds.Library.parse(tgpa, edited, &strings, &diag);
+    defer lib.deinit(tgpa);
+    for ([_]u32{ 1, 1, 1 }, 0..) |want, c| {
+        const cell = lib.cells.get(c);
+        try testing.expectEqual(want, cell.elem_end - cell.elem_start);
+    }
+    try testing.expectError(error.Truncated, withBoxesIn(tgpa, bytes, "LEAF", &.{box}, &diag));
 }

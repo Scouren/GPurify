@@ -1,6 +1,6 @@
 .{
     .name = .GPurify,
-    .version = "0.0.0",
+    .version = "0.1.0",
     .fingerprint = 0xbd326ec00ee7fde5, // Changing this has security and trust implications.
     .minimum_zig_version = "0.18.0-dev.349+d924f83bf",
     .dependencies = .{

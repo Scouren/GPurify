@@ -58,6 +58,11 @@ pub fn build(b: *Build) void {
     paths.addOption([]const u8, "foundry_root", foundry_root);
     paths.addOption(bool, "update_goldens", update_goldens);
     const paths_import: Import = .{ .name = "paths", .module = paths.createModule() };
+    // The one version: build.zig.zon's, embedded in the binary for
+    // `--version` and every report header.
+    const build_info = b.addOptions();
+    build_info.addOption([]const u8, "version", @import("build.zig.zon").version);
+    const build_info_import: Import = .{ .name = "build_info", .module = build_info.createModule() };
 
     var mods: std.StringArrayHashMapUnmanaged(*Build.Module) = .empty;
     kernels.gompute.optimize = null;
@@ -98,7 +103,7 @@ pub fn build(b: *Build) void {
             .target = target,
             .optimize = optimize,
             .link_libc = gpu,
-            .imports = &.{.{ .name = "gpurify", .module = mods.get("gpurify").? }},
+            .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, build_info_import },
         }),
     });
     b.installArtifact(exe);
@@ -134,7 +139,17 @@ pub fn build(b: *Build) void {
     // one corpus case against Rust's golden bytes (tests/golden.rs's job:
     // exit code, stdout, stderr).
     const test_cli = b.step("test-cli", "Run the CLI's tests and the binary against a golden");
-    test_cli.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "cli", .root_module = exe.root_module })).step);
+    // The CLI's tests also read goldens and the reference page under the
+    // root (`paths`) and draw synthetic layouts (`testgen`).
+    const cli_tests = b.addRunArtifact(b.addTest(.{ .name = "cli", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = gpu,
+        .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "testgen", .module = testgen }, paths_import, build_info_import },
+    }) }));
+    cli_tests.has_side_effects = true; // reads tests/ and docs/ files the cache cannot see
+    test_cli.dependOn(&cli_tests.step);
     const golden_path = b.pathResolve(&.{ b.root.root_dir.path orelse ".", b.root.sub_path, "tests/golden/drc/DRC_VALID_ZERO.all" });
     const golden = std.Io.Dir.cwd().readFileAlloc(b.graph.io, golden_path, b.allocator, .unlimited) catch @panic(golden_path);
     const stdout_at = (std.mem.indexOf(u8, golden, "--- stdout\n") orelse @panic("golden without stdout")) + "--- stdout\n".len;

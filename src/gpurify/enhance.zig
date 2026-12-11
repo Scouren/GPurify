@@ -82,20 +82,21 @@ pub fn enhanceGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir,
     diag.load = .{ .stage = .layout, .path = inputs.layout };
     const bytes = try ingest.gds.readGdsBytes(gpa, io, dir, inputs.layout);
     defer gpa.free(bytes);
-    var first: std.heap.ArenaAllocator = .init(gpa);
-    defer first.deinit();
-    const base = try checked(gpa, first.allocator(), io, dir, inputs, bytes, decks, diag);
-    const before = try findings(first.allocator(), &base.loaded, &base.outputs);
+    // The input's check lives in the caller's arena, where its diagnostic's
+    // names (a refused top cell's roots, a deck's message) must outlive
+    // this call; each round's check is freed before the next.
+    const base = try checked(gpa, arena, io, dir, inputs, bytes, decks, diag);
+    const before = try findings(arena, &base.loaded, &base.outputs);
     const nets = base.extracted.nets.netCount();
-    const reach = try incremental.reach(first.allocator(), &base.loaded.deck, &base.loaded.strings);
-    const all = try candidates(first.allocator(), &base.loaded, &base.extracted);
-    const kept = try first.allocator().alloc(bool, all.len);
+    const reach = try incremental.reach(arena, &base.loaded.deck, &base.loaded.strings);
+    const all = try candidates(arena, &base.loaded, &base.extracted);
+    const kept = try arena.alloc(bool, all.len);
     @memset(kept, true);
     while (true) {
         var boxes: std.ArrayList(StreamBox) = .empty;
         defer boxes.deinit(gpa);
         for (all, kept) |c, k| if (k) try boxes.appendSlice(gpa, c.boxes);
-        const edited = try ingest.layout.withBoxes(arena, bytes, boxes.items, &diag.load.gds);
+        const edited = try ingest.layout.withBoxesIn(arena, bytes, inputs.top.name(), boxes.items, &diag.load.gds);
         var round: std.heap.ArenaAllocator = .init(gpa);
         defer round.deinit();
         const r = round.allocator();

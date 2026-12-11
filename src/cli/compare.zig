@@ -15,6 +15,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const foreign = @import("gpurify").foreign;
+const options = @import("options.zig");
 
 /// `Refused`: the arguments, the spec or a netlist; `why` says which.
 pub const Error = error{Refused} || Allocator.Error || Writer.Error;
@@ -25,13 +26,19 @@ const floor = 0.01;
 
 /// Writes the report to `out` and returns whether every metric's every
 /// compared row is within the tolerance and both files hold the same nets.
-pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv: []const []const u8, out: *Writer, why: *[]const u8) Error!bool {
+pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []const u8, out: *Writer, why: *[]const u8) Error!bool {
     var files: std.ArrayList([]const u8) = .empty;
     var spec: ?[]const u8 = null;
+    const argv = options.conventional(arena, argv_given, why) catch |e| return if (e == error.Usage) error.Refused else error.OutOfMemory;
     var i: usize = 0;
+    var ended = false;
     while (i < argv.len) : (i += 1) {
         const arg = argv[i];
-        if (std.mem.eql(u8, arg, "--spec")) {
+        if (!ended and std.mem.eql(u8, arg, "--")) {
+            ended = true;
+        } else if (ended) {
+            try files.append(arena, arg);
+        } else if (std.mem.eql(u8, arg, "--spec")) {
             i += 1;
             if (i == argv.len) return refuse(arena, why, "--spec wants a value", .{});
             spec = argv[i];

@@ -168,4 +168,5 @@ test {
     _ = @import("measure.zig");
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
+    _ = @import("pattern.zig");
 }

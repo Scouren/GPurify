@@ -1,12 +1,13 @@
 //! Finishing a hierarchical store: the reader's cell, ring and placement
 //! columns → each cell's rings sorted by layer, the topological order, the
-//! roots, the per (cell, layer) flat counts and boxes, the instance counts
-//! and the slanted layers. Counted without expanding a placement: an array
-//! multiplies its child's counts and spans its corner elements' boxes.
+//! roots, the per (cell, layer) flat counts and boxes, the instance counts,
+//! the flat id each layer starts at and the slanted layers. Counted without
+//! expanding a placement: an array multiplies its child's counts and spans
+//! its corner elements' boxes.
 //!
 //! Contents:
 //! - `pub const Error = error{ CyclicHierarchy, TooManyPolygons, CoordinateOutOfRange, OutOfMemory }`
-//! - `pub const max_flat_rings: u64`
+//! - `pub const max_ids: u64`
 //! - `pub fn finish(gpa: Allocator, hs: *HierStore, diag: *CellId) Error!void`
 
 const std = @import("std");
@@ -24,17 +25,20 @@ const Rows = store.Rows;
 pub const Error = error{
     /// A cell reaches itself through its placements.
     CyclicHierarchy,
-    /// A cell's subtree holds more than `max_flat_rings` rings on one layer.
+    /// The roots flatten to more than `max_ids` rings over every layer.
     TooManyPolygons,
     /// A placed box leaves ±`max_abs_dbu` in some cell's frame.
     CoordinateOutOfRange,
     OutOfMemory,
 };
 
-/// The most rings one layer of one cell's subtree may flatten to: the
-/// flattener's cap (`ingest`'s `max_flat_polygons`), so a flat count fits
-/// `u32` with room to sum layers.
-pub const max_flat_rings: u64 = 1 << 28;
+/// The most rings the whole layout may flatten to, every layer summed: the
+/// flat ids `0 .. max_ids - 1` are `PolyId`'s `u32` rows, `maxInt(u32)`
+/// staying the report's `no_shape`. A hierarchical run names a finding's
+/// shapes by these ids without building the flat store, so this, not the
+/// flattener's 2^28, is its cap; the ids stay `u32`, and no flat column
+/// widens for it.
+pub const max_ids: u64 = std.math.maxInt(u32);
 
 /// Layer rows as `layerRowsInto` computes them, before the layout by cell.
 const Table = struct {
@@ -69,10 +73,12 @@ pub fn finish(gpa: Allocator, hs: *HierStore, diag: *CellId) Error!void {
     try sortRings(gpa, hs);
     try topoInto(gpa, hs, diag);
     try layerRowsInto(gpa, hs, diag);
+    try layerStartsInto(gpa, hs, diag);
     try instancesInto(gpa, hs);
     try slantedInto(gpa, hs);
     assert(hs.topo.items.len == n and hs.instances.items.len == n);
     assert(hs.cell_layer_start.items.len == n + 1);
+    assert(hs.layer_start.items.len == @as(usize, hs.layer_count) + 1);
 }
 
 // ---- private ----
@@ -197,8 +203,8 @@ fn layerRowsInto(gpa: Allocator, hs: *HierStore, diag: *CellId) Error!void {
                     box[l] = Bbox.empty;
                     own[l] = .{ .start = rr.end, .end = rr.end };
                 }
-                count[l] += copies * rows.flat.items[k];
-                if (count[l] > max_flat_rings) {
+                count[l] +|= copies *| rows.flat.items[k];
+                if (count[l] > max_ids) {
                     diag.* = cell;
                     return error.TooManyPolygons;
                 }
@@ -252,6 +258,33 @@ fn arrayBox(hs: *const HierStore, ref: u32, child_box: Bbox) ?Bbox {
 
 fn lessLayer(_: void, a: LayerId, b: LayerId) bool {
     return @backingInt(a) < @backingInt(b);
+}
+
+/// `hs.layer_start`: the flat id of each layer's first ring, the flat
+/// store's order (layer, then the roots in cell order, then the walk), so
+/// layer `l` starts after every ring of every layer below it: the sum of
+/// the roots' flat counts on those layers. The last entry is the total,
+/// at most `max_ids`.
+fn layerStartsInto(gpa: Allocator, hs: *HierStore, diag: *CellId) Error!void {
+    const layers: usize = hs.layer_count;
+    try hs.layer_start.resize(gpa, layers + 1);
+    const per = hs.layer_start.items[1..];
+    @memset(per, 0);
+    var total: u64 = 0;
+    for (hs.roots.items) |root| {
+        const r = hs.layerRows(root);
+        for (hs.layer_id.items[r.start..r.end], hs.layer_flat.items[r.start..r.end]) |id, flat| {
+            per[@backingInt(id)] += flat;
+            total += flat;
+            if (total > max_ids) {
+                diag.* = root;
+                return error.TooManyPolygons;
+            }
+        }
+    }
+    hs.layer_start.items[0] = 0;
+    for (1..layers + 1) |l| hs.layer_start.items[l] += hs.layer_start.items[l - 1];
+    assert(hs.layer_start.items[layers] == total);
 }
 
 /// Each cell's flat placements: a root once, a child its parents' counts

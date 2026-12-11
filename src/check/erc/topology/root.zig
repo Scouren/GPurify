@@ -13,11 +13,13 @@
 //! - `pub fn checkMultipleDrivers(r: Record, design: Design, intent: *const IntentMap, t: *const MultipleDriversTable, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkUnconnectedPin(r: Record, design: Design, facts: *const NetFacts, t: *const UnconnectedPinTable) Allocator.Error!void`
 //! - `pub fn checkFanout(r: Record, design: Design, t: *const FanoutTable) Allocator.Error!void`
+//! - `pub const conduct` (conduct.zig): which devices a path kind's row crosses
 //! - `pub fn checkSupplyPath`, `checkGatePath`, `checkNetType`, `checkCombinationalLoop` (re-exported from paths.zig)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const DbuArea = geom.DbuArea;
@@ -35,6 +37,8 @@ const NetFacts = facts_.NetFacts;
 const IntentMap = facts_.IntentMap;
 const Scratch = @import("../scratch.zig").Scratch;
 const paths = @import("paths.zig");
+pub const conduct = @import("conduct.zig");
+const DeviceId = @import("../../topology/device.zig").DeviceId;
 pub const tables = @import("tables.zig");
 const FanoutTable = tables.FanoutTable;
 const FloatingGateTable = tables.FloatingGateTable;
@@ -69,27 +73,76 @@ pub fn checkFloatingGate(r: Record, design: Design, facts: *const NetFacts, port
     }
 }
 
-/// A net driving more than `max_gates` MOS gates. `examined` counts nets
-/// with a gate; a finding measures the gate count against `max`.
+/// A net whose MOS gate load passes the row's limit: the gates counted
+/// (`gates`), their summed width times length (`gate_area`), or their
+/// summed per-model weights, a model not listed weighing 1 (`load`).
+/// `examined` counts nets with a gate; a finding measures the load against
+/// the limit. A `gate_area` row is refused when a gate has no `w` or `l`.
 pub fn checkFanout(r: Record, design: Design, t: *const FanoutTable) Allocator.Error!void {
+    const gpa = r.gpa;
     const devices = design.devices;
-    const gates = try r.gpa.alloc(u32, design.nets.netCount());
-    defer r.gpa.free(gates);
+    const count = design.nets.netCount();
+    const gates = try gpa.alloc(u32, count);
+    defer gpa.free(gates);
+    const area = try gpa.alloc(DbuArea, count);
+    defer gpa.free(area);
+    const load = try gpa.alloc(f64, count);
+    defer gpa.free(load);
     @memset(gates, 0);
+    @memset(area, 0);
+    var sized = true;
     for (0..devices.len()) |d| {
         if (devices.kind.items[d] != .mos) continue;
-        const term = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
+        const id: DeviceId = @fromBackingInt(@as(u32, @intCast(d)));
+        const term = devices.terminalsOf(id);
+        const params = devices.paramsOf(id);
+        const w = conduct.lengthOf(params, .width);
+        const l = conduct.lengthOf(params, .length);
         for (term.nets, term.roles) |net, role| {
-            if (role == .gate and net != .none and @backingInt(net) < gates.len) gates[@backingInt(net)] += 1;
+            if (role != .gate or net == .none or @backingInt(net) >= count) continue;
+            gates[@backingInt(net)] += 1;
+            if (w == null or l == null) sized = false else area[@backingInt(net)] +|= @as(DbuArea, w.?) * l.?;
         }
     }
     var examined: u64 = 0;
-    for (gates) |count| examined += @intFromBool(count > 0);
-    for (t.head.rule.items, t.head.severity.items, t.max_gates.items) |rule, severity, limit| {
+    for (gates) |g| examined += @intFromBool(g > 0);
+    const rows = t.head.len();
+    assert(t.measure.items.len == rows and t.max_gates.items.len == rows and t.max_area.items.len == rows and t.max_load.items.len == rows);
+    assert(t.weight_start.items.len == rows + 1 or (rows == 0 and t.weight_start.items.len == 0));
+    assert(t.weight.items.len == t.weight_model.items.len);
+    for (t.head.rule.items, t.head.severity.items, t.measure.items, 0..) |rule, severity, measure, row| {
         const before = r.out.len();
-        for (gates, 0..) |count, n| {
-            if (count <= limit) continue;
-            try r.netViolations(design, &.{@intCast(n)}, rule, severity, .count(count), .count(limit));
+        switch (measure) {
+            .gates => {
+                const limit = t.max_gates.items[row];
+                for (gates, 0..) |g, n| if (g > limit) try r.netViolations(design, &.{@intCast(n)}, rule, severity, .count(g), .count(limit));
+            },
+            .gate_area => {
+                if (!sized) {
+                    try r.run(rule, before, .refused, examined);
+                    continue;
+                }
+                const limit = t.max_area.items[row];
+                for (area, 0..) |a, n| if (a > limit) try r.netViolations(design, &.{@intCast(n)}, rule, severity, .area(a), .area(limit));
+            },
+            .load => {
+                const from = t.weight_start.items[row];
+                const to = t.weight_start.items[row + 1];
+                @memset(load, 0);
+                for (0..devices.len()) |d| {
+                    if (devices.kind.items[d] != .mos) continue;
+                    const model = devices.model.items[d];
+                    const weight = for (t.weight_model.items[from..to], t.weight.items[from..to]) |m, wt| {
+                        if (m == model) break wt;
+                    } else 1.0;
+                    const term = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
+                    for (term.nets, term.roles) |net, role| {
+                        if (role == .gate and net != .none and @backingInt(net) < count) load[@backingInt(net)] += weight;
+                    }
+                }
+                const limit = t.max_load.items[row];
+                for (load, 0..) |v, n| if (v > limit) try r.netViolations(design, &.{@intCast(n)}, rule, severity, .ratio(v), .ratio(limit));
+            },
         }
         try r.run(rule, before, .ran, examined);
     }
@@ -205,4 +258,5 @@ pub fn checkUnconnectedPin(r: Record, design: Design, facts: *const NetFacts, t:
 
 test {
     _ = paths;
+    _ = conduct;
 }

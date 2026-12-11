@@ -24,11 +24,15 @@ const args = @import("cli/args.zig");
 const compare = @import("cli/compare.zig");
 const deck_cli = @import("cli/deck.zig");
 const errors = @import("cli/errors.zig");
+const help = @import("cli/help.zig");
 const markers = @import("cli/markers.zig");
+const options = @import("cli/options.zig");
+const select = @import("cli/select.zig");
 
-/// Written into every report header; Rust's `CARGO_PKG_VERSION`, which the
-/// goldens carry.
-const tool_version = "0.1.0";
+/// Written into every report header and printed by `--version`: the
+/// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
+/// the goldens carry), embedded by the build.
+const tool_version = @import("build_info").version;
 
 /// What the CLI runs against: everything a run reads besides argv.
 const Env = struct { gpa: Allocator, io: std.Io, dir: std.Io.Dir, environ: *const std.process.Environ.Map };
@@ -70,6 +74,11 @@ fn cli(env: Env, argv: []const []const u8, out: *Writer, err: *Writer) u8 {
 }
 
 fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, err: *Writer) Failure!u8 {
+    // `--help`, `-h` or `--version`: the answer on stdout, and nothing run.
+    if (help.requestOf(argv)) |request| {
+        try help.write(out, request, tool_version);
+        return 0;
+    }
     // Two netlists and no layout or deck: its own command line.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "compare")) {
         var why: []const u8 = "";
@@ -242,11 +251,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
             break :blk .{ .loaded = &xor.loaded, .extracted = null, .outputs = &xor.outputs, .summary = xor.summary };
         },
         .check, .edit => blk: {
-            var diag: gpurify.RunDiagnostic = .{};
-            run = gpurify.run(env.gpa, arena, env.io, env.dir, inputs, cli_.options, decks, &diag) catch |e| {
-                try errors.writeRun(err, e, &diag);
-                return error.Reported;
-            };
+            run = try selectedRun(env, arena, cli_, err);
             break :blk .{ .loaded = &run.loaded, .extracted = &run.extracted, .outputs = &run.outputs, .summary = run.summary };
         },
         .lib, .system => unreachable, // dispatched before a run
@@ -291,6 +296,56 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     return ran.summary;
+}
+
+/// `gpurify.run` with the command line's selection (cli/select.zig) between
+/// its steps: the rules not selected and the `--area` window are refused or
+/// resolved after the load and before any check, and the findings outside
+/// the window are withdrawn after every check, before the report.
+fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) Failure!gpurify.Run {
+    var diag: gpurify.RunDiagnostic = .{};
+    var out: gpurify.Run = undefined;
+    // Load may leave out the flat store when nothing in the run reads it.
+    var inputs = cli_.inputs;
+    inputs.request = gpurify.requestOf(cli_.options);
+    out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
+        try errors.writeRun(err, e, &diag);
+        return error.Reported;
+    };
+    // A hierarchical run that had to build the flat layout says why.
+    if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
+        try err.writeAll("note: hierarchy: the flat layout is built: ");
+        try need.write(err, &out.loaded.deck.drc, &out.loaded.strings);
+        try err.writeAll("\n");
+    };
+    var why: []const u8 = "";
+    const area = cli_.selection.area_um;
+    const window = if (area) |a| select.windowOf(arena, out.loaded.grid, a, &why) catch |e| return selectRefusal(e, why, err) else null;
+    var run_options = cli_.options;
+    run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
+    // Without a flat store there is nothing to extract, and nothing reads it.
+    out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
+        try errors.writeRun(err, e, &diag);
+        return error.Reported;
+    };
+    out.outputs = .{};
+    out.summary = gpurify.runChecks(env.gpa, arena, &out.loaded, &out.extracted, run_options, &out.outputs) catch |e| {
+        try errors.writeRun(err, e, &diag);
+        return error.Reported;
+    };
+    const w = window orelse return out;
+    const outside = try select.keepWindow(arena, &out.outputs, w);
+    const s = out.summary;
+    out.summary = try gpurify.summarize(arena, &out.outputs, .{ s.drc, s.erc, s.lvs, s.pex });
+    out.summary.area_um = area;
+    out.summary.violations_outside_area = outside;
+    return out;
+}
+
+fn selectRefusal(e: select.Error, why: []const u8, err: *Writer) Failure {
+    if (e == error.OutOfMemory) return error.OutOfMemory;
+    _ = fail(err, "{s}", .{why});
+    return error.Reported;
 }
 
 /// `--format dspf` or `spice`: the network with its devices, named in the
@@ -475,8 +530,8 @@ fn fail(err: *Writer, comptime fmt: []const u8, a: anytype) u8 {
 
 /// A GDSII library on a 1 nm grid holding, in cell `top`, one rectangle
 /// per entry: GDS layer, datatype, and `w` × `h` nm at the origin (sky130's
-/// met1 is `gds(68, 20)`).
-fn rectsGds(arena: Allocator, rects: []const struct { u16, u16, i32, i32 }) ![]const u8 {
+/// met1 is `gds(68, 20)`). For the CLI's test files too.
+pub fn rectsGds(arena: Allocator, rects: []const struct { u16, u16, i32, i32 }) ![]const u8 {
     var b: std.ArrayList(u8) = .empty;
     const Rec = struct {
         fn put(list: *std.ArrayList(u8), a: Allocator, kind: u16, data: []const u8) !void {
@@ -512,7 +567,8 @@ fn rectsGds(arena: Allocator, rects: []const struct { u16, u16, i32, i32 }) ![]c
 }
 
 /// Runs `argv` through `cli` in `dir`; the exit code, stdout and stderr.
-fn runIn(arena: Allocator, dir: std.Io.Dir, argv: []const []const u8) !struct { u8, []const u8, []const u8 } {
+/// For the CLI's test files too.
+pub fn runIn(arena: Allocator, dir: std.Io.Dir, argv: []const []const u8) !struct { u8, []const u8, []const u8 } {
     var environ: std.process.Environ.Map = .init(arena);
     var out: Writer.Allocating = .init(arena);
     var err: Writer.Allocating = .init(arena);
@@ -525,7 +581,15 @@ test {
     _ = compare;
     _ = deck_cli;
     _ = errors;
+    _ = help;
     _ = markers;
+    _ = options;
+    _ = select;
+    _ = @import("cli/tests/edit.zig");
+    _ = @import("cli/tests/help.zig");
+    _ = @import("cli/tests/hierarchy.zig");
+    _ = @import("cli/tests/select.zig");
+    _ = @import("cli/tests/syntax.zig");
 }
 
 test "the marker files add to the report and never change it" {
@@ -565,12 +629,13 @@ test "the marker files add to the report and never change it" {
     try testing.expect(std.mem.indexOf(u8, back[1], "b.w error layer both at (50 nm, 500 nm) measured 100 nm against limit 140 nm") != null);
 }
 
-test "--rdb refuses a layout with several top cells, naming at most eight" {
-    // Oracle: docs/src/reference/cli.md (Marker outputs): a results
-    // database names one cell for every finding, so a layout with more than
-    // one top cell is refused, naming them; the heat map, which names no
-    // cell, is not. Hand-built: the strip in `top`, then ten empty cells no
-    // cell places, `c0` to `c9`, eleven tops in file order.
+test "a layout with several top cells is refused, naming at most eight, until --top names one" {
+    // Oracle: docs/src/reference/cli.md (Top cell): a layout with more than
+    // one top cell names no one design, so every check of it is refused,
+    // naming the tops, before any marker file is written; `--top top`
+    // checks the strip, and the results database names `top`. Hand-built:
+    // the strip in `top`, then ten empty cells no cell places, `c0` to
+    // `c9`, eleven tops in file order.
     const testing = std.testing;
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
@@ -590,12 +655,17 @@ test "--rdb refuses a layout with several top cells, naming at most eight" {
     try many.appendSlice(arena, &.{ 0, 4, 0x04, 0x00 });
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = many.items });
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nrule m1.w width(met1) >= 140nm\n" });
-    const refused = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--rdb", "t.lyrdb" });
-    try testing.expectEqual(1, refused[0]);
-    try testing.expectEqualStrings("error: --rdb: t.gds has 11 top cells (top, c0, c1, c2, c3, c4, c5, c6 and 3 more); a results database puts every finding in one cell\n", refused[2]);
-    try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "t.lyrdb", .{}));
-    const heat = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--heatmap", "h.json" });
-    try testing.expectEqualStrings("wrote h.json\n", heat[2]);
+    for ([_][]const u8{ "--rdb", "--heatmap" }) |flag| {
+        const refused = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", flag, "t.out" });
+        try testing.expectEqual(1, refused[0]);
+        try testing.expectEqualStrings("", refused[1]);
+        try testing.expectEqualStrings("error: layout t.gds has 11 top cells (top, c0, c1, c2, c3, c4, c5, c6 and 3 more); name the one to check with --top <cell>\n", refused[2]);
+        try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "t.out", .{}));
+    }
+    const named = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--top", "top", "--rdb", "t.db", "--rdb-format", "ascii" });
+    try testing.expectEqual(1, named[0]);
+    try testing.expectEqualStrings("wrote t.db\n", named[2]);
+    try testing.expect(std.mem.startsWith(u8, try tmp.dir.readFileAlloc(testing.io, "t.db", arena, .unlimited), "top 1000\nm1.w\n"));
 }
 
 test "--dump-layers writes the format its file's name asks for, as fill does" {

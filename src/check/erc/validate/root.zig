@@ -168,10 +168,18 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
         .reliability => try more.reliability(c, &t.reliability, r),
         .hv_tag => try c.positive("voltage", t.hv_tag.voltage.items[r].raw),
         .dielectric_field => try c.positive("max_field", t.dielectric_field.max_field.items[r]),
-        // Zero permitted gates flags every gate net.
-        .fanout => if (t.fanout.max_gates.items[r] == 0) return c.nonPositive("max_gates"),
+        .fanout => {
+            const f = &t.fanout;
+            switch (f.measure.items[r]) {
+                // Zero permitted gates flags every gate net.
+                .gates => if (f.max_gates.items[r] == 0) return c.nonPositive("max_gates"),
+                .gate_area => if (f.max_area.items[r] <= 0) return c.nonPositive("max_area"),
+                .load => try c.positive("max_load", f.max_load.items[r]),
+            }
+            for (more.span(f.weight.items, f.weight_start.items, r)) |w| try c.notNegative("weights", w);
+        },
         .voltage_spacing => try more.voltageSpacing(c, &t.voltage_spacing, r),
         // Nothing beyond the layers and models each row names.
-        .domain_crossing, .dynamic_ir_drop, .floating_gate, .floating_well, .matching, .floating_supply, .combinational_loop, .gate_path, .guard_ring_bias, .ir_drop, .missing_isolation, .missing_level_shifter, .mixed_tag, .net_type, .soft_connection, .supply_short, .supply_path, .tie_high_low, .unconnected_pin, .undriven_gate, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply => {},
+        .domain_crossing, .dynamic_ir_drop, .floating_gate, .floating_well, .matching, .floating_supply, .combinational_loop, .gate_path, .guard_ring_bias, .ir_drop, .missing_isolation, .missing_level_shifter, .mixed_tag, .net_type, .soft_connection, .supply_short, .supply_path, .tie_high_low, .unconnected_pin, .undriven_gate, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply, .esd_stage, .rail_clamp, .pattern_bounds => {},
     }
 }

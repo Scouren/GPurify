@@ -74,6 +74,10 @@ pub const Kind = enum(u8) {
     isolation_supply,
     always_on_supply,
     domain_supply,
+    // New in this port (catalog ERC-C1): circuit patterns.
+    esd_stage,
+    rail_clamp,
+    pattern_bounds,
 };
 
 /// Every ERC kind's name, in `Kind` order.
@@ -98,10 +102,12 @@ pub fn isKind(name: []const u8) bool {
 
 // ---- tests ----
 
-test "the ERC name table is Rust's 57 kinds and the four power-intent kinds" {
+test "the ERC name table is Rust's 57 kinds, the four power-intent kinds and the three pattern kinds" {
     // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length;
-    // then the four ERC-F14 kinds this port adds, last.
-    try std.testing.expectEqual(@as(usize, 57 + 4), names.len);
+    // then the four ERC-F14 kinds and the three ERC-C1 pattern kinds this
+    // port adds, last.
+    try std.testing.expectEqual(@as(usize, 57 + 4 + 3), names.len);
+    try std.testing.expect(isKind("esd_stage") and isKind("rail_clamp") and isKind("pattern_bounds"));
     try std.testing.expectEqualStrings("well_sharing", names[56]);
     try std.testing.expect(isKind("antenna") and isKind("well_sharing") and isKind("domain_supply"));
     try std.testing.expect(!isKind("min_width"));

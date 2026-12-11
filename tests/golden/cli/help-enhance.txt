@@ -1,0 +1,14 @@
+# gpurify --help output, written from the option table (src/cli/options.zig) and reviewed against docs/src/reference/cli.md.
+usage: gpurify enhance <layout> <output.gds|output.oas> --deck <deck> [options]
+
+Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote.
+
+options:
+  --deck <file|name>                   The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet).
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
+  --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
+  --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
+  --help                               Prints this help and exits. Also -h.
+
+An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

@@ -4,14 +4,19 @@
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
 //! `gpurify xor <layout> <other> --deck <deck>`,
 //! `gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck>`, or
-//! `gpurify system <system.json> --reference <netlist>`. An option a
-//! subcommand has no use for is refused, never dropped. Everything else
-//! lives where it is already stated: the grid in the layout's `UNITS`, the
-//! extra reports and temperature in the deck, `lib`'s accuracy in its spec;
-//! a flag that moved there is refused with where it went. `--backend` and
-//! `--threads` pick the `Device` (docs/src/explanation/cpu-and-gpu.md, How
-//! `--backend auto` decides). `--rdb`, `--heatmap` and `--dump-layers` write
-//! a check's markers, heat map and derived layers beside its report.
+//! `gpurify system <system.json> --reference <netlist>`. Which options a
+//! command takes, how each is spelled, and whether it repeats is the option
+//! table's (options.zig); an option a command has no use for is refused,
+//! never dropped. A value follows its option as the next argument or after
+//! `=` (`--deck=sky130`); `--` ends the options; a single-valued option
+//! given twice is refused. Everything else lives where it is already
+//! stated: the grid in the layout's `UNITS`, the extra reports and
+//! temperature in the deck, `lib`'s accuracy in its spec; a flag that moved
+//! there is refused with where it went. `--backend` and `--threads` pick the
+//! `Device` (docs/src/explanation/cpu-and-gpu.md, How `--backend auto`
+//! decides). `--rdb`, `--heatmap` and `--dump-layers` write a check's
+//! markers, heat map and derived layers beside its report. `--top`,
+//! `--cell`, `--rule`, `--skip-rule` and `--area` select what is checked.
 //!
 //! Contents:
 //! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
@@ -19,12 +24,17 @@
 //! - `pub const Command = union(enum) { check, xor, edit, lib, system }`
 //! - `pub const Backend = enum { auto, cpu, cuda, hip }`
 //! - `pub const RdbFormat = enum { lyrdb, ascii }`, `pub const Markers = struct`
+//! - `pub const Selection = struct { rules, skip_rules, area_um }`
 //! - `pub const Cli = struct`, `pub const Error = error{ Usage, OutOfMemory }`
 //! - `pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) Error!Cli`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const gpurify = @import("gpurify");
+const options = @import("options.zig");
+const Flag = options.Flag;
+const spelling = options.spelling;
 const testing = std.testing;
 
 /// How to render the result.
@@ -83,10 +93,24 @@ pub const Markers = struct {
     dump_layers: ?[]const u8 = null,
 };
 
+/// The rules and the window the run reports (gap report S12); the deck
+/// resolves the names, the layout's grid the window (cli/select.zig).
+pub const Selection = struct {
+    /// `--rule`: run only these deck rules; empty for every rule.
+    rules: []const []const u8 = &.{},
+    /// `--skip-rule`: never run these; none is also in `rules`.
+    skip_rules: []const []const u8 = &.{},
+    /// `--area x0,y0,x1,y1` in um, `x0 < x1` and `y0 < y1`: report only the
+    /// findings that touch it.
+    area_um: ?[4]f64 = null,
+};
+
 /// A parsed command line; every slice is `argv`'s or the arena's.
 pub const Cli = struct {
     inputs: gpurify.Inputs,
-    /// `device` is left `.cpu`: the caller builds it from `backend` and `threads`.
+    /// `device` is left `.cpu`: the caller builds it from `backend` and
+    /// `threads`; `deselected` is left empty: the caller resolves
+    /// `selection` against the deck.
     options: gpurify.RunOptions,
     format: Format,
     command: Command,
@@ -97,19 +121,18 @@ pub const Cli = struct {
     /// to `FILE.<corner>`; the nominal one is on stdout either way.
     output: ?[]const u8 = null,
     markers: Markers = .{},
+    selection: Selection = .{},
 };
 
 /// `Usage`: the command line is malformed; `message` says how.
 pub const Error = error{ Usage, OutOfMemory };
-
-/// The flags that take a value.
-const Flag = enum { deck, intent, currents, reference, quasistatic, @"random-walk", spec, @"output-dir", lef, format, backend, threads, rdb, @"rdb-format", heatmap, @"heatmap-window", @"dump-layers", hierarchy, define, @"tie-low", @"tie-high", case, bus };
 
 /// How the reference netlist is read (`--define`, `--tie-low`, `--tie-high`,
 /// `--case`, `--bus`), and one `--define`.
 const Reading = @FieldType(gpurify.Inputs, "netlist");
 const Define = @typeInfo(@FieldType(Reading, "defines")).pointer.child;
 
+/// The commands `parse` reads; `compare` and `deck` have their own lines.
 const Subcommand = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system };
 
 /// What a subcommand checks, and which of the optional inputs it reads.
@@ -124,7 +147,8 @@ const moved = std.StaticStringMap([]const u8).initComptime(.{
 });
 
 /// Parses `argv` (without the program name and never `compare` or `deck`,
-/// which have their own command lines).
+/// which have their own command lines). `--help`, `-h` and `--version` are
+/// the caller's to answer first (help.zig): here they are refused.
 pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) Error!Cli {
     if (argv.len == 0) return usage(arena, message, "expected a subcommand: drc, erc, lvs, pex, all, lib, xor, fill, enhance, system, compare or deck", .{});
     const word = argv[0];
@@ -132,6 +156,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var reference: std.ArrayList([]const u8) = .empty;
     var quasistatic: std.ArrayList([]const u8) = .empty;
     var lef: std.ArrayList([]const u8) = .empty;
+    var rules: std.ArrayList([]const u8) = .empty;
+    var skip_rules: std.ArrayList([]const u8) = .empty;
     var deck: ?[]const u8 = null;
     var intent: ?[]const u8 = null;
     var currents: ?[]const u8 = null;
@@ -147,76 +173,105 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var rdb_format: ?RdbFormat = null;
     var reading: Reading = .{};
     var defines: std.ArrayList(Define) = .empty;
+    // A layout with several top cells names no one design: the command
+    // line refuses it unless --top or --cell names one.
+    var top: @FieldType(gpurify.Inputs, "top") = .only;
+    var area_um: ?[4]f64 = null;
+    var seen: std.EnumSet(Flag) = .empty;
+    var options_end = false;
 
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
         const token = argv[i];
-        const flag = if (std.mem.startsWith(u8, token, "--")) std.meta.stringToEnum(Flag, token[2..]) else null;
-        if (flag) |f| {
-            // Every valued option names a path, a net or a number: none is empty.
+        if (!options_end and std.mem.eql(u8, token, "--")) {
+            options_end = true;
+            continue;
+        }
+        if (options_end or !std.mem.startsWith(u8, token, "-")) {
+            if (token.len == 0) return usage(arena, message, "the layout file was given as an empty path", .{});
+            try layouts.append(arena, token);
+            continue;
+        }
+        // `--name=value` carries its value; a short option never does.
+        const eq = if (std.mem.startsWith(u8, token, "--")) std.mem.indexOfScalar(u8, token, '=') else null;
+        const name = token[0 .. eq orelse token.len];
+        const f = options.flagOf(name) orelse {
+            if (moved.get(name)) |to| return usage(arena, message, "{s} is no longer an option: {s} says it now", .{ name, to });
+            return usage(arena, message, "unknown option {s}", .{name});
+        };
+        const row = options.rows.get(f);
+        if (row.value == null) {
+            if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
+            return usage(arena, message, "{s} is answered alone: gpurify {s}, or gpurify <command> --help", .{ name, name });
+        }
+        if (row.repeat == .once and seen.contains(f)) return usage(arena, message, "{s} was given twice; it takes one value", .{name});
+        seen.insert(f);
+        const value = if (eq) |e| token[e + 1 ..] else blk: {
             i += 1;
-            if (i == argv.len) return usage(arena, message, "{s} wants a value", .{token});
-            const value = argv[i];
-            if (value.len == 0) return usage(arena, message, "{s} was given an empty value", .{token});
-            switch (f) {
-                .deck => deck = value,
-                .intent => intent = value,
-                .currents => currents = value,
-                .reference => try reference.append(arena, value),
-                .quasistatic => try quasistatic.append(arena, value),
-                .@"random-walk" => random_walk = blk: {
-                    const target = std.fmt.parseFloat(f64, value) catch 0.0;
-                    if (!(target >= 1e-4 and target <= 0.5)) return usage(arena, message, "--random-walk wants the target relative error, from 0.0001 to 0.5, got {s}", .{value});
-                    break :blk target;
-                },
-                .spec => spec = value,
-                .@"output-dir" => output_dir = value,
-                .lef => try lef.append(arena, value),
-                .format => format = std.meta.stringToEnum(Format, value) orelse
-                    return usage(arena, message, "unknown --format {s}; expected text, json, spef, dspf or spice", .{value}),
-                .backend => backend = std.meta.stringToEnum(Backend, value) orelse
-                    return usage(arena, message, "unknown --backend {s}; expected auto, cpu, cuda or hip", .{value}),
-                .threads => threads = blk: {
-                    const n = std.fmt.parseInt(u16, value, 10) catch 0;
-                    if (n == 0) return usage(arena, message, "--threads wants a count from 1 to 65535, got {s}", .{value});
-                    break :blk n;
-                },
-                .rdb => markers.rdb = value,
-                .@"rdb-format" => rdb_format = std.meta.stringToEnum(RdbFormat, value) orelse
-                    return usage(arena, message, "unknown --rdb-format {s}; expected lyrdb or ascii", .{value}),
-                .heatmap => markers.heatmap = value,
-                .@"heatmap-window" => markers.heatmap_window = blk: {
-                    const um = std.fmt.parseFloat(f64, value) catch 0;
-                    if (!(um > 0 and std.math.isFinite(um))) return usage(arena, message, "--heatmap-window wants a positive length in um, got {s}", .{value});
-                    break :blk um;
-                },
-                .@"dump-layers" => markers.dump_layers = value,
-                .hierarchy => hierarchy = std.meta.stringToEnum(gpurify.hier_drc.Mode, value) orelse
-                    return usage(arena, message, "unknown --hierarchy {s}; expected flat or hierarchical", .{value}),
-                // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
-                .define => {
-                    const eq = std.mem.indexOfScalar(u8, value, '=') orelse value.len;
-                    if (eq == 0) return usage(arena, message, "--define wants NAME or NAME=VALUE, got {s}", .{value});
-                    try defines.append(arena, .{ .name = value[0..eq], .value = if (eq < value.len) value[eq + 1 ..] else "" });
-                },
-                .@"tie-low" => reading.tie_low = value,
-                .@"tie-high" => reading.tie_high = value,
-                .case => reading.case = std.meta.stringToEnum(@TypeOf(reading.case), value) orelse
-                    return usage(arena, message, "unknown --case {s}; expected sensitive or insensitive", .{value}),
-                .bus => reading.bus = std.meta.stringToEnum(@TypeOf(reading.bus), value) orelse
-                    return usage(arena, message, "unknown --bus {s}; expected square or angle", .{value}),
-            }
-        } else if (std.mem.eql(u8, token, "-o")) {
-            i += 1;
-            if (i == argv.len or argv[i].len == 0) return usage(arena, message, "-o wants a file name", .{});
-            output = argv[i];
-        } else if (moved.get(token)) |to| {
-            return usage(arena, message, "{s} is no longer an option: {s} says it now", .{ token, to });
-        } else if (std.mem.startsWith(u8, token, "-")) {
-            return usage(arena, message, "unknown option {s}", .{token});
-        } else if (token.len == 0) {
-            return usage(arena, message, "the layout file was given as an empty path", .{});
-        } else try layouts.append(arena, token);
+            if (i == argv.len) break :blk null;
+            break :blk argv[i];
+        };
+        // Every valued option names a path, a net or a number: none is empty.
+        if (f == .o and (value == null or value.?.len == 0)) return usage(arena, message, "-o wants a file name", .{});
+        const v = value orelse return usage(arena, message, "{s} wants a value", .{name});
+        if (v.len == 0) return usage(arena, message, "{s} was given an empty value", .{name});
+        switch (f) {
+            .deck => deck = v,
+            .intent => intent = v,
+            .currents => currents = v,
+            .reference => try reference.append(arena, v),
+            .quasistatic => try quasistatic.append(arena, v),
+            .@"random-walk" => random_walk = blk: {
+                const target = std.fmt.parseFloat(f64, v) catch 0.0;
+                if (!(target >= 1e-4 and target <= 0.5)) return usage(arena, message, "--random-walk wants the target relative error, from 0.0001 to 0.5, got {s}", .{v});
+                break :blk target;
+            },
+            .spec => spec = v,
+            .@"output-dir" => output_dir = v,
+            .lef => try lef.append(arena, v),
+            .format => format = std.meta.stringToEnum(Format, v) orelse
+                return usage(arena, message, "unknown --format {s}; expected text, json, spef, dspf or spice", .{v}),
+            .o => output = v,
+            .backend => backend = std.meta.stringToEnum(Backend, v) orelse
+                return usage(arena, message, "unknown --backend {s}; expected auto, cpu, cuda or hip", .{v}),
+            .threads => threads = blk: {
+                const n = std.fmt.parseInt(u16, v, 10) catch 0;
+                if (n == 0) return usage(arena, message, "--threads wants a count from 1 to 65535, got {s}", .{v});
+                break :blk n;
+            },
+            .rdb => markers.rdb = v,
+            .@"rdb-format" => rdb_format = std.meta.stringToEnum(RdbFormat, v) orelse
+                return usage(arena, message, "unknown --rdb-format {s}; expected lyrdb or ascii", .{v}),
+            .heatmap => markers.heatmap = v,
+            .@"heatmap-window" => markers.heatmap_window = blk: {
+                const um = std.fmt.parseFloat(f64, v) catch 0;
+                if (!(um > 0 and std.math.isFinite(um))) return usage(arena, message, "--heatmap-window wants a positive length in um, got {s}", .{v});
+                break :blk um;
+            },
+            .@"dump-layers" => markers.dump_layers = v,
+            .hierarchy => hierarchy = std.meta.stringToEnum(gpurify.hier_drc.Mode, v) orelse
+                return usage(arena, message, "unknown --hierarchy {s}; expected flat or hierarchical", .{v}),
+            // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
+            .define => {
+                const at = std.mem.indexOfScalar(u8, v, '=') orelse v.len;
+                if (at == 0) return usage(arena, message, "--define wants NAME or NAME=VALUE, got {s}", .{v});
+                try defines.append(arena, .{ .name = v[0..at], .value = if (at < v.len) v[at + 1 ..] else "" });
+            },
+            .@"tie-low" => reading.tie_low = v,
+            .@"tie-high" => reading.tie_high = v,
+            .case => reading.case = std.meta.stringToEnum(@TypeOf(reading.case), v) orelse
+                return usage(arena, message, "unknown --case {s}; expected sensitive or insensitive", .{v}),
+            .bus => reading.bus = std.meta.stringToEnum(@TypeOf(reading.bus), v) orelse
+                return usage(arena, message, "unknown --bus {s}; expected square or angle", .{v}),
+            .top => top = .{ .root = v },
+            .cell => top = .{ .cell = v },
+            .rule => try rules.append(arena, v),
+            .@"skip-rule" => try skip_rules.append(arena, v),
+            .area => area_um = areaOf(v) orelse
+                return usage(arena, message, "--area wants x0,y0,x1,y1 in um with x0 < x1 and y0 < y1, got {s}", .{v}),
+            // A switch returned above: it takes no value.
+            .help, .version => unreachable,
+        }
     }
 
     const sub = std.meta.stringToEnum(Subcommand, word) orelse
@@ -284,24 +339,40 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     const marked = markers.rdb != null or markers.heatmap != null or markers.dump_layers != null;
     if (marked and (two or is_lib or sub == .system)) return usage(arena, message, "{s} takes no --rdb, --heatmap or --dump-layers", .{word});
     if (markers.dump_layers != null and def_layout) return usage(arena, message, "--dump-layers adds the derived layers to a GDS layout, not a DEF", .{});
+    if (seen.contains(.top) and seen.contains(.cell)) return usage(arena, message, "--top and --cell each name the one cell to check; give one", .{});
+    // A cell other cells may place has no one place in the file for what
+    // is written into it: it would repeat at every placement.
+    if (edit != null and seen.contains(.cell)) return usage(arena, message, "{s} writes its edit into a top cell of the file, and a cell --cell names may be placed many times, each placement taking the edit: name a top cell with --top", .{word});
+    if (markers.dump_layers != null and seen.contains(.cell)) return usage(arena, message, "--dump-layers adds the derived layers to a top cell of the file, and a cell --cell names may be placed many times, each placement taking them: name a top cell with --top", .{});
+    for (rules.items) |r| for (skip_rules.items) |s| if (std.mem.eql(u8, r, s))
+        return usage(arena, message, "--rule {s} and --skip-rule {s} ask for the same rule both ways", .{ r, s });
+    if (sub == .system and deck != null) return usage(arena, message, "system takes no --deck: each die names its deck in the system file", .{});
+    // Every option the table does not give this command, after the
+    // messages above that say more.
+    const command = std.meta.stringToEnum(options.Command, word).?; // a Subcommand is a Command
+    var given = seen.iterator();
+    while (given.next()) |f| if (!options.rows.get(f).takes.contains(command))
+        return usage(arena, message, "{s} takes no {s}", .{ word, spelling(f) });
     // A netlist in the reference's terms needs the pairing LVS makes.
     var checks = takes.checks;
+    assert(!(seen.contains(.top) and seen.contains(.cell)));
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
-        // Only the results database draws markers: the heat map counts
-        // findings and the dump copies layers.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy orelse .flat, .markers = markers.rdb != null },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top },
+        // Only the results database and an area draw markers: the heat map
+        // counts findings and the dump copies layers, both from the flat
+        // layout.
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null },
         .format = format,
         .command = .check,
         .backend = backend,
         .threads = threads,
         .output = output,
         .markers = markers,
+        .selection = .{ .rules = rules.items, .skip_rules = skip_rules.items, .area_um = area_um },
     };
     if (sub == .system) {
-        if (deck != null) return usage(arena, message, "system takes no --deck: each die names its deck in the system file", .{});
         if (n == 0) return usage(arena, message, "system needs a system description: system <system.json> --reference <netlist>", .{});
         if (reference.items.len != 1) return usage(arena, message, "system requires one system netlist (--reference)", .{});
         cli.command = .{ .system = layouts.items[0] };
@@ -319,6 +390,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .{ .xor = layouts.items[1] }
     else
         .check;
+    assert(cli.inputs.layout.len > 0 and cli.inputs.deck.len > 0);
     return cli;
 }
 
@@ -327,6 +399,19 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
 fn usage(arena: Allocator, message: *[]const u8, comptime fmt: []const u8, args: anytype) Error {
     message.* = try std.fmt.allocPrint(arena, fmt, args);
     return error.Usage;
+}
+
+/// `x0,y0,x1,y1`, four finite numbers with `x0 < x1` and `y0 < y1`, or null.
+fn areaOf(text: []const u8) ?[4]f64 {
+    var out: [4]f64 = undefined;
+    var parts = std.mem.splitScalar(u8, text, ',');
+    for (&out) |*v| {
+        v.* = std.fmt.parseFloat(f64, parts.next() orelse return null) catch return null;
+        if (!std.math.isFinite(v.*)) return null;
+    }
+    if (parts.next() != null) return null;
+    if (!(out[0] < out[2] and out[1] < out[3])) return null;
+    return out;
 }
 
 // ---- tests ----
@@ -469,7 +554,7 @@ test "a def layout takes its lefs in order" {
 test "the defaults are text, auto and one thread per cpu" {
     // Oracle: docs/src/reference/cli.md (Options): --format defaults to text,
     // --backend to auto, --threads to one per CPU (null here), --hierarchy
-    // to flat.
+    // to the deck's control (null here), flat without one.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -477,11 +562,11 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(Format.text, cli.format);
     try testing.expectEqual(Backend.auto, cli.backend);
     try testing.expectEqual(null, cli.threads);
-    try testing.expectEqual(gpurify.hier_drc.Mode.flat, cli.options.drc_mode);
+    try testing.expectEqual(null, cli.options.drc_mode);
     const picked = try parseLine(a, "drc t --deck d --backend cuda --threads 8 --hierarchy hierarchical");
     try testing.expectEqual(Backend.cuda, picked.backend);
     try testing.expectEqual(8, picked.threads.?);
-    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode);
+    try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode.?);
 }
 
 test "an edit writes its second file and reports drc" {

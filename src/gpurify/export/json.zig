@@ -12,8 +12,9 @@
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
 //! `examined`, `violations`); `summary`, the text report's `summary:`
 //! block: `drc`, `erc`, `lvs`, `pex` each `{"status": ...}` with `"why"`
-//! when skipped or refused, then `rules_skipped`, `rules_clean`,
-//! `violations`, `errors`, `warnings`. Units: `nm`, `nm^2`,
+//! when skipped or refused, then `area_um` and `violations_outside_area`
+//! (only for a run filtered to a window), `rules_skipped`, `rules_not_selected` (only when some rule was
+//! not selected), `rules_clean`, `violations`, `errors`, `warnings`. Units: `nm`, `nm^2`,
 //! `mV`, `uA`, `ohm`; a ratio or count has none. Floats are `{:.6}`
 //! (geom.float). Keys are fixed, never a map's, so the bytes are
 //! deterministic. A string escapes as serde_json does (RFC 8259 §7).
@@ -88,6 +89,7 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
                 .not_in_deck => "skipped:not_in_deck",
                 .empty_layer => "skipped:empty_layer",
                 .earlier_stage => "skipped:earlier_stage",
+                .not_selected => "not_selected",
             },
         });
         try w.print("\",\"examined\":{d},\"violations\":{d}}}", .{ run.examined, run.violations });
@@ -105,7 +107,17 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
         }
         try w.writeAll("},");
     }
-    try w.print("\"rules_skipped\":{d},\"rules_clean\":{d},\"violations\":{d},\"errors\":{d},\"warnings\":{d}}}}}", .{ summary.rules_skipped, summary.rules_clean, summary.violations, summary.errors, summary.warnings });
+    if (summary.area_um) |a| {
+        try w.writeAll("\"area_um\":[");
+        for (a, 0..) |v, k| {
+            if (k > 0) try w.writeByte(',');
+            try float.display(w, v);
+        }
+        try w.print("],\"violations_outside_area\":{d},", .{summary.violations_outside_area});
+    }
+    try w.print("\"rules_skipped\":{d},", .{summary.rules_skipped});
+    if (summary.rules_not_selected > 0) try w.print("\"rules_not_selected\":{d},", .{summary.rules_not_selected});
+    try w.print("\"rules_clean\":{d},\"violations\":{d},\"errors\":{d},\"warnings\":{d}}}}}", .{ summary.rules_clean, summary.violations, summary.errors, summary.warnings });
 }
 
 /// `text` as a JSON string: `"` and `\` escaped, `\b \f \n \r \t`, any

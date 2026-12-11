@@ -107,7 +107,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 83 design-rule kinds and 61 electrical-rule kinds.
+There are 83 design-rule kinds and 64 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
@@ -116,7 +116,7 @@ Four decks ship in `pdks/`:
 
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
-| `ihp_sg13g2` | 75 | 465 | 12 |
+| `ihp_sg13g2` | 75 | 467 | 12 |
 | `gf180mcu` | 56 | 328 | 27 |
 | `sky130` | 74 | 302 | 30 |
 | `asap7` (also `generic_finfet`) | 54 | 242 | 8 |
