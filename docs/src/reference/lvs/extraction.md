@@ -208,12 +208,14 @@ Then every route is isolated, per pair of names on the net, in name order. In th
 | `lvs.short_routes` | pair of names | the routes found against the cap (16). `17` means the search stopped at the cap with another route left: at least 17. `0` means no route lies inside the selection. |
 | `lvs.short_articulation` | shape on every route (only when one route is all there is): removing it alone parts the names | 1 against 1 |
 | `lvs.short_bridge` | join on every route: parting its two shapes alone parts the names | 1 against 1 |
-| `lvs.short_cut` | shape of the fewest that break every route, when there are two or more routes and they are within the cap. Among the smallest such sets, the one with the most vias, nearest the first name. | its place against the cut's size |
-| `lvs.short_route` | step of each route, when there are two or more | the step against the route's step count |
-| `lvs.short_uncuttable` | step of a route no allowed cut breaks: the labelled shapes touch, or every shape between them is fixed | the step against the step count; both names on one shape is one row, 1 against 1 |
+| `lvs.short_cut` | shape of the fewest that break every route, when there are two or more routes and they are within the cap. Among the smallest such sets, the one with the most vias, nearest the first name. | its place against the cut's size: `shape 1 of a 2-shape cut` |
+| `lvs.short_route` | step of each route, when there are two or more | the route and the step: `route 2 of 3, step 4 of 5` |
+| `lvs.short_uncuttable` | step of a route no allowed cut breaks: the labelled shapes touch, or every shape between them is fixed | the step against the step count, as `route 1 of 1, step 2 of 3`; both names on one shape is one row, 1 against 1 |
 | `lvs.short_deferred` | net with pairs held back: past 16 pairs on a net, or behind the supplies with `--short-order supplies` | the pairs held against the pairs selected |
 | `lvs.open_piece` | piece of a split label (LVS with a reference), on its lowest labelled shape | its place against the piece count |
 | `lvs.open_gap` | least-gap link joining two pieces | the gap, whole grid units, against the reach (10 um) |
+
+The text report writes a placed row's place in the words shown in the table, where other rows say `measured X against limit Y`. The JSON report adds a `place` key: `{"route":2,"routes":3,"step":4,"steps":5}` for a step, `{"cut_shape":1,"cut_size":2}` for a cut shape. A short's rows are listed together, pair by pair of names, then route by route and step by step, so a route reads from one label to the other. The run table's `examined` count for these ids counts pairs of names, though the line says shapes: the run table has one unit for every id.
 
 A shape on a global layer (such as the substrate) is never cut. An `lvs.open_gap` link joins two shapes on layers the deck can connect: one conductor where shapes touch, or the two layers of a via. A gap of 0 across layers is a missing via. The links chosen are the least-gap set that joins every piece (a minimum spanning tree). A group of pieces with nothing else within the reach gets a row naming no second shape, measured the reach. Open rows are warnings when the deck makes the name must-connect, as `lvs.label_conflict` rows are. With `--rdb`, the rows carry markers: a cut or single-fix shape is its outline, a bridge is the box where the two shapes meet, a route step is an edge between the two shapes' box centres, a gap is its two nearest edges, and a piece is the box over its labelled shapes.
 
@@ -243,8 +245,9 @@ rules:
 
 `VSS` (shape 30) and `A` (shape 31) are one net. The path runs in four steps: from the VSS strap to its extension (shape 36), to the bridge (shape 34), to the A extension (shape 35), to the A strap. Step 3 starts at the bridge at x = −1000 nm. The isolation's rows, left out above, follow. The path is the only route. Its three middle shapes are each a single fix (`lvs.short_articulation`), and its four joins are each a single fix (`lvs.short_bridge`).
 
-**Status and limits.** Implemented. Some limits:
+**Status and limits.** Partial. The selection (`--short-net`, `--short-ignore`, `--short-cut`, `--short-window`, `--short-order`) limits the analysis, not the extraction: every run still extracts the whole layout's nets before it isolates anything, and keeps nothing between runs, so a locator loop with temporary labels pays the full extraction each time. Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extracts in 243 ms and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates in 662 ms. Extracting only the connectivity the selection needs is not done. Other limits:
 
+- A hierarchical DRC run given `--short-labels` builds the flat layout, because the labels bind to its shapes; it says so on standard error.
 - The routes are counted by the shapes they share. Two routes through one wide shape count as one, and the cut takes that shape whole.
 - Opens are isolated only when LVS runs with a reference, as `lvs.label_conflict` is.
 - Opens are found only through labels. A reference net split over unlabelled layout nets is a comparison mismatch, not an open row.
