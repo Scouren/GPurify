@@ -397,3 +397,24 @@ test "angle bus notation meets a library written d<1>" {
     defer square.deinit();
     try testing.expectEqualStrings("d[1]", square.ports[0]);
 }
+
+test "a macro that names far more than the text holds is TooLarge, not memory" {
+    // Oracle: construct-from-answer, the bytes counted by hand: `a0` is 2
+    // tokens and each `a<k>` twice `a<k-1>`, so `a15` is 2^16 tokens of
+    // 32 B, 2 MiB; forty uses are 80 MiB of tokens from under 1 KiB of
+    // text, past `verilogArenaBudget` (64 MiB and 512 B a byte). One use
+    // (2 MiB) is within it, and reads to the subset's own refusal of `x`.
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    try text.appendSlice(gpa, "`define a0 x x\n");
+    for (1..16) |k| try text.print(gpa, "`define a{d} `a{d} `a{d}\n", .{ k, k - 1, k - 1 });
+    const defines = text.items.len;
+    try text.appendSlice(gpa, "module TOP (a);\ninput a;\nendmodule\n");
+    for (0..40) |_| try text.appendSlice(gpa, "`a15 ");
+    try testing.expect(nl.verilogArenaBudget(text.items.len) < 40 * (1 << 16) * 32);
+    var diag: nl.Diagnostic = .{};
+    try testing.expectError(error.TooLarge, fromVerilogOver(cells, text.items, .{}, &diag));
+    const once = try std.mem.concat(gpa, u8, &.{ text.items[0..defines], "module TOP (a);\ninput a;\nendmodule\n`a15\n" });
+    defer gpa.free(once);
+    try testing.expectError(error.Unexpected, fromVerilogOver(cells, once, .{}, &diag));
+}

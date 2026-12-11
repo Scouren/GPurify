@@ -17,7 +17,7 @@
 //!   `Dialect`, `File` (netlist/root.zig), `readSpice`, `readSpectre`,
 //!   `readFiles` (netlist/read.zig), `gather` (netlist/disk.zig),
 //!   `flattenTop`, `flattenTopWith` (netlist/flatten.zig),
-//!   `readVerilogInto` (verilog/root.zig)
+//!   `readVerilogInto`, `verilogArenaBudget` (verilog/root.zig)
 //! - `intent` (intent.zig): `parseIntent`, `readIntent`, `DesignIntent`
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
@@ -90,6 +90,7 @@ pub const netlist = struct {
     pub const flattenTop = @import("netlist/root.zig").flatten.flattenTop;
     pub const flattenTopWith = @import("netlist/root.zig").flatten.flattenTopWith;
     pub const readVerilogInto = @import("verilog/root.zig").readInto;
+    pub const verilogArenaBudget = @import("verilog/root.zig").arenaBudget;
 };
 
 // ---- tests ----

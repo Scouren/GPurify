@@ -1,0 +1,3 @@
+module t (d);
+input [4294967295:0] d;
+endmodule

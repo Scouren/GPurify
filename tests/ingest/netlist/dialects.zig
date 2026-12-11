@@ -41,7 +41,7 @@ fn expectLines(want: []const []const u8, got: []const []const u8) !void {
 fn read(files: []const nl.File, dialect: nl.Dialect, diag: *nl.Diagnostic) !Flat {
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
-    var n = try nl.readFiles(gpa, files, dialect, &strings, &.{}, .{}, diag);
+    var n = try nl.readFiles(gpa, gpa, files, dialect, &strings, &.{}, .{}, diag);
     defer n.deinit(gpa);
     var f: Flat = .{ .arena = .init(gpa) };
     errdefer f.arena.deinit();
@@ -239,7 +239,7 @@ test "the fuzz seeds for the new constructs read, as worked by hand" {
         var strings: StrTable = .empty;
         defer strings.deinit(gpa);
         var diag: nl.Diagnostic = .{};
-        var n = nl.readFiles(gpa, &.{.{ .path = s[0], .text = text }}, s[1], &strings, &.{}, .{}, &diag) catch |err| {
+        var n = nl.readFiles(gpa, gpa, &.{.{ .path = s[0], .text = text }}, s[1], &strings, &.{}, .{}, &diag) catch |err| {
             std.debug.print("{s}: {t} line {d}: {s}\n", .{ s[0], err, diag.line, diag.token() });
             return err;
         };
