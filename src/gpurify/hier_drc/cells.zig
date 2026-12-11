@@ -266,10 +266,11 @@ pub const Eval = struct {
     /// halo of something else in the frame (every element when the array's
     /// own elements do). Boxes are filed in one index: the items once as
     /// queries, and again with every residue ring as what they may meet.
+    /// Everything lives in the rule's arena: no deinit here, which a failed
+    /// `finish` (it frees the store itself) would turn into a double free.
     fn isolate(e: *Eval, blocks: []const Block, items: []const Item, marks: *std.ArrayList(std.ArrayList(u32))) Error!void {
         const lats = try e.arena.alloc(Lattice, items.len);
         var boxes: geom.GeometryStoreBuilder = .empty;
-        defer boxes.deinit(e.arena);
         for (items, lats) |it, *l| {
             const placed = it.first.applyBox(e.box[@backingInt(it.child)]) orelse return error.FallBack;
             l.* = .{ .first = placed, .col = it.col, .row = it.row, .cols = it.cols, .rows = it.rows };
@@ -282,15 +283,11 @@ pub const Eval = struct {
             }
         };
         var store: geom.GeometryStore = .empty;
-        defer store.deinit(e.arena);
         var perm: std.ArrayList(u32) = .empty;
-        defer perm.deinit(e.arena);
         try boxes.finish(e.arena, 2, &store, &perm);
         var ix: geom.index.SpatialIndex = .empty;
-        defer ix.deinit(e.arena);
         try ix.build(e.arena, &store, @fromBackingInt(1));
         var pairs: std.ArrayList(geom.index.Pair) = .empty;
-        defer pairs.deinit(e.arena);
         try geom.index.crossLayerPairsInto(e.arena, &store, @fromBackingInt(0), &ix, e.halo, &pairs);
         const others: u32 = @intCast(items.len);
         var spans = try e.arena.alloc(std.ArrayList(lattice.Span), items.len);

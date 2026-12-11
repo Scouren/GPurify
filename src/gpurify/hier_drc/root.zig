@@ -8,14 +8,16 @@
 //! hierarchically when its kind is local (`.figure` or `.reach`), every
 //! layer it reads is drawn and free of slanted edges, and the evaluation
 //! proves the flat answer (`cells`); otherwise it runs flat, with every
-//! other flat rule, in one `check.drc.run` over the flat store. A layout
-//! with no library, or one whose cells do not count to the flat store,
-//! runs wholly flat. The flat store is still built: extraction, labels and
-//! the flat rules read it.
+//! other flat rule, in one `check.drc.run` over the flat store. The
+//! hierarchy is built once per run (`prepare`) and read by every stage's
+//! `run`; a layout `prepare` finds no usable hierarchy in runs wholly
+//! flat. The flat store is still built: extraction, labels and the flat
+//! rules read it.
 //!
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
-//! - `pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
+//! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
+//! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
 //! - `kinds`: the route table; `cells`, `residue`, `lattice`: the evaluation
 
 const std = @import("std");
@@ -120,29 +122,60 @@ const Emitter = struct {
     }
 };
 
+/// Fills `hs` (replaced; the caller deinits it with `gpa`) with
+/// `loaded`'s hierarchy, once per run. False when there is none to use,
+/// and every rule then runs flat: no library; a DEF, which its reader
+/// flattens into one cell before the library is made, so there is nothing
+/// to reuse; a library the hierarchical load refuses; or cells that do not
+/// count to the flat store on some drawn layer.
+pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool {
+    const lib = if (loaded.library) |*l| l else return false;
+    if (loaded.design != null) return false;
+    var diag: ingest.gds.Diagnostic = .{};
+    ingest.layout.hierarchyInto(gpa, lib, &loaded.deck.deck.layers, .reject, hs, &diag) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return false,
+    };
+    const store = &loaded.store;
+    if (hs.layer_count != store.layerCount()) return false;
+    const rs = &loaded.deck.drc;
+    const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
+    for (0..drawn) |l| {
+        const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
+        var total: u64 = 0;
+        for (hs.roots.items) |root| {
+            if (hs.layerRow(root, layer)) |row| total += hs.layer_flat.items[row];
+        }
+        if (total != store.polysOnLayer(layer).len()) return false;
+    }
+    return true;
+}
+
 /// Runs every rule of `rs` as `check.drc.run` would over `loaded.store`,
-/// the local ones per cell. `out` and `runs` are cleared first. `trace`,
-/// when given, is filled (`Trace`). Asked for markers, each finding carries
-/// the one the flat run gives it, moved with its point. Memory
-/// for one rule's evaluation is taken from the page allocator and returned
-/// before the next rule.
-pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void {
+/// the local ones per cell of `hs` (`prepare`'s; null runs every rule
+/// flat). `out` and `runs` are cleared first; on an error both are left
+/// empty. `trace`, when given, is filled (`Trace`). One rule's evaluation
+/// lives in an arena over `eval_backing`, freed before the next rule:
+/// the caller chooses what bounds and counts it. Asked for markers, each
+/// finding carries the one the flat run gives it, moved with its point.
+pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void {
     const n = rs.len();
     if (trace) |t| assert(t.paths.len == n);
+    errdefer {
+        out.truncate(0);
+        runs.clearRetainingCapacity();
+    }
     const store = &loaded.store;
-    var hs: HierStore = .empty;
-    defer hs.deinit(gpa);
     const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
-    const usable = try hierarchyOf(gpa, loaded, drawn, &hs);
     // Per rule: its run when evaluated per cell, null to run it flat.
     const local = try gpa.alloc(?RuleRun, n);
     defer gpa.free(local);
     @memset(local, null);
     var found: Violations = .{};
     defer found.deinit(gpa);
-    if (usable) for (0..n) |at| {
+    if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, device, rs, @intCast(at), &hs, store, drawn, request, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, @intCast(at), h, store, drawn, request, &found, trace);
         assert(local[at] != null or found.len() == before);
     };
     // The rest flat, together, as a set of their own.
@@ -180,31 +213,9 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const
 
 // ---- private ----
 
-/// The layout's hierarchy into `hs`; false when it has none to use: no
-/// library, a load the hierarchy refuses, or cells that do not count to the
-/// flat store on some drawn layer (the flat answer is then the only one).
-fn hierarchyOf(gpa: Allocator, loaded: *const Loaded, drawn: u32, hs: *HierStore) Allocator.Error!bool {
-    const lib = if (loaded.library) |*l| l else return false;
-    var diag: ingest.gds.Diagnostic = .{};
-    ingest.layout.hierarchyInto(gpa, lib, &loaded.deck.deck.layers, .reject, hs, &diag) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return false,
-    };
-    if (hs.layer_count != loaded.store.layerCount()) return false;
-    for (0..drawn) |l| {
-        const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
-        var total: u64 = 0;
-        for (hs.roots.items) |root| {
-            if (hs.layerRow(root, layer)) |row| total += hs.layer_flat.items[row];
-        }
-        if (total != loaded.store.polysOnLayer(layer).len()) return false;
-    }
-    return true;
-}
-
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
 /// run, or null (`found` unchanged) when it must run flat.
-fn evaluate(gpa: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: *const geom.GeometryStore, drawn: u32, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: *const geom.GeometryStore, drawn: u32, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
     const halo = kinds.haloOf(rule) orelse return null;
     var layers_buf: [max_layers]LayerId = undefined;
@@ -219,7 +230,7 @@ fn evaluate(gpa: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *co
     if (w == 0) return null;
     const layers = layers_buf[0..w];
     std.mem.sortUnstable(LayerId, layers, {}, layerLess);
-    var arena_state: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(eval_backing);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     // The rule alone: views into `rs`'s columns, never grown or freed.

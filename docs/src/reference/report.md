@@ -199,8 +199,19 @@ indented for reading and cut to one violation and one rule:
     }
   ],
   "runs": [
-    { "rule": "licon.15", "outcome": "ran", "examined": 2, "violations": 2 }
-  ]
+    { "rule": "licon.15", "domain": "drc", "outcome": "ran", "examined": 2, "violations": 2 }
+  ],
+  "summary": {
+    "drc": { "status": "ran" },
+    "erc": { "status": "not_selected" },
+    "lvs": { "status": "not_selected" },
+    "pex": { "status": "not_selected" },
+    "rules_skipped": 0,
+    "rules_clean": 263,
+    "violations": 4,
+    "errors": 4,
+    "warnings": 0
+  }
 }
 ```
 
@@ -210,6 +221,7 @@ indented for reading and cut to one violation and one rule:
 | `violations` | One object per violation, in the text report's order. |
 | `waived` | The waived violations, in the same form. Present only when there are any. |
 | `runs` | One object per rule, in the text report's order. |
+| `summary` | The text report's summary: each check's status, then the rule and violation counts. |
 
 A violation object:
 
@@ -222,16 +234,24 @@ A violation object:
 | `at` | `{"unit": "nm", "x": ..., "y": ...}`, the point, as in the text report. |
 | `measured`, `limit` | `{"kind": ..., "unit": ..., "value": ...}`. `kind` is `length`, `area`, `count`, `ratio`, `voltage`, `current` or `resistance`; `unit` is `nm`, `nm^2`, `mV`, `uA`, `ohm`, or `""` for a count or ratio. |
 | `shapes` | `[a, b]`, the two shape numbers; `b` is `null` for a rule that measures one shape. |
+| `labels` | `[a, b]`, the two labels a short joins. Present only on a row about such a short (`lvs.net_seed_conflict`, `lvs.short_path`). |
 | `fix` | The fix hint, in the form of `measured`. Present only when the rule gives one. |
 | `load` | `{"instance": ..., "terminal": ...}`, the terminal that loads the place most. Present only with `--currents`. |
 
-A run object has `rule`, `outcome`, `examined` and `violations`. `outcome` is `"ran"`,
-`"refused"`, or `"skipped:<reason>"`, where the reason is `no_design_intent`, `not_in_deck`,
-`empty_layer` or `earlier_stage`.
+A run object has `rule`, `domain`, `outcome`, `examined` and `violations`. `domain` is the check
+the rule belongs to: `"drc"`, `"erc"`, `"lvs"` or `"pex"`. `outcome` is `"ran"`, `"refused"`, or
+`"skipped:<reason>"`, where the reason is `no_design_intent`, `not_in_deck`, `empty_layer` or
+`earlier_stage`.
+
+The summary object has `drc`, `erc`, `lvs` and `pex`, each `{"status": ...}` with `status` one of
+`"ran"`, `"not_selected"`, `"skipped"` or `"refused"`; a skipped or refused check adds `"why"`, the
+reason the text report prints after the comma. Then come `rules_skipped`, `rules_clean`,
+`violations`, `errors` and `warnings`, the text summary's counts.
 
 Numbers with a fraction have six decimals. A value JSON cannot hold (not a number, or infinite) is
 refused before anything is written.
 
 > [!WARNING]
-> The JSON report has no summary. It does not say that a whole check was skipped or refused, as LVS
-> is under `all` without a reference. Read the exit code for the verdict.
+> A whole check skipped or refused, as LVS is under `all` without a reference, has no run object:
+> only its `summary` status says so. An empty `violations` list is not a pass. Read the exit code,
+> or `summary`, for the verdict.

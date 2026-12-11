@@ -9,11 +9,17 @@ test {
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     _ = @import("gpurify/engine.zig");
+    _ = @import("gpurify/measure.zig");
+    _ = @import("gpurify/include.zig");
+    _ = @import("gpurify/hierarchy.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
+    _ = @import("gpurify/hier_inputs.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");

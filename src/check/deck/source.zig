@@ -62,6 +62,14 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.pex_models = d.pex_models;
     doc.edits = d.edits;
     doc.reports = d.reports;
+    doc.measures = d.measures;
+    doc.hierarchy.mode = d.hierarchy.mode;
+    for (d.hierarchy.rule, d.hierarchy.rule_mode) |id, m| {
+        try doc.hierarchy.rule.append(arena, strings.resolve(id));
+        try doc.hierarchy.rule_mode.append(arena, m);
+    }
+    try doc.hierarchy.cell.appendSlice(arena, d.hierarchy.cell);
+    try doc.hierarchy.cell_treatment.appendSlice(arena, d.hierarchy.cell_treatment);
     // The sheets as written, at the nominal temperature, with their
     // coefficients, rather than at the operating one with none.
     if (d.temperature_law) |law| {

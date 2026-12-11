@@ -73,6 +73,9 @@ pub const Provenance = struct {
     box_pins_placed: std.ArrayList(PlacedLabel) = .empty,
     /// The pins label resolution bound, ascending by box.
     box_pins: std.ArrayList(BoxPin) = .empty,
+    /// The files the deck's `include` lines read, in the order first read;
+    /// borrowed from the deck, which owns them.
+    deck_includes: []const []const u8 = &.{},
 
     pub fn deinit(p: *Provenance, gpa: Allocator) void {
         p.labelled.deinit(gpa);

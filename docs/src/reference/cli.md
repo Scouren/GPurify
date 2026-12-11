@@ -126,7 +126,7 @@ cell, and a finding of one top cell would be drawn in another.
 | Edge pair | spacing, enclosure, extension and width-like gaps | `edge-pair: (x,y;x,y)/(x,y;x,y)` | `e <n> 2` with two edges |
 | Polygon | a figure: area, a too-wide shape, a hole, a cut | `polygon: (x,y;...)` | `p <n> <vertices>` |
 | Box | a density window, the die for a count or total | `box: (x,y;x,y)` | `p <n> 4` |
-| Point | any other finding, at its location | `edge: (x,y;x,y)`, zero length | `e <n> 1`, zero length |
+| Point | any other finding, at its location, and every finding of a `measure` or custom rule | `edge: (x,y;x,y)`, zero length | `e <n> 1`, zero length |
 
 A pair is kept only when its gap equals the reported measurement. `lyrdb` coordinates are in um,
 exact on a power-of-ten grid. `ascii` coordinates are grid units, with the grid's units per um on

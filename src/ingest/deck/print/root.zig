@@ -86,6 +86,10 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     for (doc.waivers.items) |w| try out.print(arena, "waive {s} {s}\n", .{ w.rule, w.layer });
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
     if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm\n", .{try p.number(nm)});
+    const hier = &doc.hierarchy;
+    if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
+    for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
+    for (hier.cell.items, hier.cell_treatment.items) |pattern, t| try out.print(arena, "hierarchy cell {s} {t}\n", .{ try p.quoted(pattern), t });
     try models(&p, &out);
     return out.items;
 }

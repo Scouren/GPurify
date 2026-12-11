@@ -25,7 +25,7 @@ const LayerTable = @import("deck/layers.zig").LayerTable;
 const UnknownLayers = @import("flatten.zig").UnknownLayers;
 const counting = @import("flat_count.zig");
 
-/// Fills `out` (replaced) from `lib` on `layers`' ids. From the count, as
+/// Fills `out` (replaced; left empty on an error) from `lib` on `layers`' ids. From the count, as
 /// the flattener: `CyclicHierarchy`, `HierarchyTooDeep`, `TooManyPolygons`.
 /// Then `UnknownLayer` (under `.reject`, a shape on an undeclared pair),
 /// `UnsupportedTransform` (a magnification past `u32`) and
@@ -43,7 +43,10 @@ pub fn hierarchyInto(gpa: Allocator, lib: *const Library, layers: *const LayerTa
     }
     out.deinit(gpa);
     out.* = .empty;
-    errdefer out.deinit(gpa);
+    errdefer {
+        out.deinit(gpa);
+        out.* = .empty;
+    }
     out.layer_count = @intCast(layers.len());
     const n = lib.cells.len;
     try out.cell_ring_start.ensureTotalCapacity(gpa, n + 1);
