@@ -28,7 +28,7 @@ const Record = head_.Record;
 const Design = head_.Design;
 const IntentMap = @import("facts.zig").IntentMap;
 const NetVoltage = @import("voltage.zig").NetVoltage;
-const Power = @import("power_grid.zig").Power;
+const Power = @import("power/root.zig").grid.Power;
 const Scratch = @import("scratch.zig").Scratch;
 const clamp_reach = @import("clamp_reach.zig");
 const rings = @import("rings.zig");
@@ -198,7 +198,7 @@ pub fn checkEsdLatchup(r: Record, design: Design, intent: *const IntentMap, t: *
 
 // ---- private ----
 
-fn nodeViolation(r: Record, g: *const @import("power_grid.zig").PowerGrid, node: u32, rule: geom.StrId, severity: report.Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
+fn nodeViolation(r: Record, g: *const @import("power/root.zig").grid.PowerGrid, node: u32, rule: geom.StrId, severity: report.Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
     try r.out.push(r.gpa, .{ .rule = rule, .layer = g.node_layer.items[node], .severity = severity, .at = g.node_at.items[node], .measured = measured, .limit = limit, .shape_a = g.node_poly.items[node], .shape_b = report.no_shape });
 }
 

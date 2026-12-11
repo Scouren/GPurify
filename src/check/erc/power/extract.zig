@@ -23,28 +23,28 @@ const Point = geom.Point;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
-const report = @import("../report.zig");
+const report = @import("../../report.zig");
 const Microamps = report.Microamps;
 const Ohms = report.Ohms;
-const net_ = @import("../topology/net.zig");
+const net_ = @import("../../topology/net.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
-const device_ = @import("../topology/device.zig");
+const device_ = @import("../../topology/device.zig");
 const DeviceTable = device_.DeviceTable;
 const DeviceId = device_.DeviceId;
-const IntentMap = @import("facts.zig").IntentMap;
-const grid_ = @import("power_grid.zig");
+const IntentMap = @import("../facts.zig").IntentMap;
+const grid_ = @import("grid.zig");
 const Process = grid_.Process;
 const PowerGrid = grid_.PowerGrid;
 const Loads = grid_.Loads;
 const PowerError = grid_.PowerError;
 const PowerDiag = grid_.PowerDiag;
 const not_a_node = grid_.not_a_node;
-const chain = @import("power_chain.zig");
-const taps_ = @import("power_taps.zig");
+const chain = @import("chain.zig");
+const taps_ = @import("taps.zig");
 const TapIndex = taps_.TapIndex;
 const TapTable = taps_.TapTable;
-const links_ = @import("power_links.zig");
+const links_ = @import("links.zig");
 
 /// One forced-current stress: the nets a discharge path spans, where the
 /// current enters and leaves, and the devices that carry it net to net.
@@ -70,7 +70,7 @@ pub const Stress = struct {
     device_resistance: Ohms,
 };
 
-/// A stress network solved by `power_solve.solveInto`: every node's voltage
+/// A stress network solved by `solve.solveInto`: every node's voltage
 /// is its rise above the held pins. Its last `device.len` edges are
 /// `.device` edges, in `device` order.
 pub const StressGrid = struct {

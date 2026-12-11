@@ -3,8 +3,8 @@
 //! per-net networks (`NetNetworks`, CSR by net row), what one run's rules
 //! read of the solve (`Power`), and a simulator's terminal currents placed
 //! on layout devices (`TerminalCurrents`). In: nothing (types only; the builders
-//! are power_extract.zig and power_nets.zig, the solvers power_solve.zig,
-//! power_transient.zig and power_probe.zig). Ported from
+//! are extract.zig and nets.zig, the solvers solve.zig,
+//! transient.zig and probe.zig). Ported from
 //! crates/check/src/erc/power.rs (`PowerError`, `Process`, `EdgeKind`,
 //! `PowerGrid`, `NetNetworks`, `PowerSolution`, `Solved`, `Power`).
 //!
@@ -36,12 +36,12 @@ const PolyId = geom.PolyId;
 const ingest_deck = @import("ingest").deck;
 const ProcessStack = ingest_deck.ProcessStack;
 const Connectivity = ingest_deck.Connectivity;
-const report = @import("../report.zig");
+const report = @import("../../report.zig");
 const Millivolts = report.Millivolts;
 const Microamps = report.Microamps;
 const Ohms = report.Ohms;
-const NetId = @import("../topology/net.zig").NetId;
-const DeviceId = @import("../topology/device.zig").DeviceId;
+const NetId = @import("../../topology/net.zig").NetId;
+const DeviceId = @import("../../topology/device.zig").DeviceId;
 const Load = report.Load;
 
 /// Microamps per millivolt per ohm: the grid is mV, µA and Ω, so a

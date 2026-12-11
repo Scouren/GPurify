@@ -24,8 +24,8 @@ const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
-const not_a_node = @import("power_grid.zig").not_a_node;
-const tapOn = @import("power_chain.zig").tapOn;
+const not_a_node = @import("grid.zig").not_a_node;
+const tapOn = @import("chain.zig").tapOn;
 const testing = std.testing;
 
 /// Two connected polygons, the layer joining them, and the cut polygon

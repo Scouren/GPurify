@@ -18,14 +18,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const report = @import("../report.zig");
+const report = @import("../../report.zig");
 const Millivolts = report.Millivolts;
 const Microamps = report.Microamps;
-const grid_ = @import("power_grid.zig");
+const grid_ = @import("grid.zig");
 const PowerGrid = grid_.PowerGrid;
 const PowerError = grid_.PowerError;
 const PowerDiag = grid_.PowerDiag;
-const solve = @import("power_solve.zig");
+const solve = @import("solve.zig");
 const SolveScratch = solve.SolveScratch;
 
 /// Backward-Euler steps per rise of the fastest switching node. Even, so

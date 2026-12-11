@@ -26,7 +26,7 @@ const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
-const Process = @import("power_grid.zig").Process;
+const Process = @import("grid.zig").Process;
 const testing = std.testing;
 
 /// A shape's exact cross-section along its chain: piecewise-constant

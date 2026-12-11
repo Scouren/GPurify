@@ -14,14 +14,14 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const report = @import("../report.zig");
+const report = @import("../../report.zig");
 const Load = report.Load;
 const Millivolts = report.Millivolts;
 const Microamps = report.Microamps;
-const grid_ = @import("power_grid.zig");
+const grid_ = @import("grid.zig");
 const PowerGrid = grid_.PowerGrid;
 const PowerSolution = grid_.PowerSolution;
-const power_solve = @import("power_solve.zig");
+const power_solve = @import("solve.zig");
 
 /// What a finding sits on: an edge (its branch current) or a node (its drop).
 pub const Probe = union(enum) { edge: u32, node: u32 };

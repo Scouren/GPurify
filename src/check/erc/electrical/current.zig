@@ -34,7 +34,7 @@ const head_ = @import("../head.zig");
 const Record = head_.Record;
 const RuleHead = head_.RuleHead;
 const IntentMap = @import("../facts.zig").IntentMap;
-const grid_ = @import("../power_grid.zig");
+const grid_ = @import("../power/root.zig").grid;
 const PowerGrid = grid_.PowerGrid;
 const PowerSolution = grid_.PowerSolution;
 const Solved = grid_.Solved;
@@ -44,7 +44,7 @@ const Kelvin = electrical.Kelvin;
 const Narrow = electrical.Narrow;
 const EmAcTable = electrical.EmAcTable;
 const allowedCurrent = @import("../em_allowed.zig").allowedCurrent;
-const attribution = @import("../power_attribution.zig");
+const attribution = @import("../power/root.zig").attribution;
 
 /// One row's per-layer current limits; `blech` and `narrow` empty when the
 /// kind states none.

@@ -18,13 +18,13 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
-const Ohms = @import("../report.zig").Ohms;
-const grid_ = @import("power_grid.zig");
+const Ohms = @import("../../report.zig").Ohms;
+const grid_ = @import("grid.zig");
 const NetNetworks = grid_.NetNetworks;
 const PowerError = grid_.PowerError;
 const PowerDiag = grid_.PowerDiag;
 const none = grid_.not_a_node;
-const badResistance = @import("power_solve.zig").badResistance;
+const badResistance = @import("solve.zig").badResistance;
 
 /// One terminal pair's effective resistance, row-local node indices.
 pub const Probe = struct { a: u32, b: u32, ohms: Ohms };
