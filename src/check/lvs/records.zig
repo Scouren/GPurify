@@ -255,8 +255,8 @@ fn measuredValue(strings: *const StrTable, devices: *const device_mod.DeviceTabl
 
 /// Whether `measure` breaks `limit` (the least legal value when `least`),
 /// with the `(measured, limit)` pair reported; `incomparable` when the two
-/// are of different kinds. A share of `ways` is compared exactly, its bound
-/// scaled by `ways`.
+/// are of different kinds. A share of `ways` (a ratio over `den`) is
+/// compared exactly, its bound scaled by `ways` (`den`).
 fn outOfBounds(measure: DeviceMeasure, limit: LvsLimit, least: bool) Judged {
     const v: i128, const l: i128, const scale: u32 = switch (measure) {
         .length => |m| switch (limit) {
@@ -279,6 +279,10 @@ fn outOfBounds(measure: DeviceMeasure, limit: LvsLimit, least: bool) Judged {
             .area => |b| .{ m.area, b, m.ways },
             .length, .count => return .incomparable,
         },
+        .length_ratio => |m| switch (limit) {
+            .length => |b| .{ m.num, b, m.den },
+            .area, .count => return .incomparable,
+        },
     };
     const bound = if (scale == 0) l else l * scale;
     if (!(if (least) v < bound else v > bound)) return .inside;
@@ -288,7 +292,7 @@ fn outOfBounds(measure: DeviceMeasure, limit: LvsLimit, least: bool) Judged {
             .length => .{ .length(@intCast(v)), .length(@intCast(l)) },
             .area => .{ .area(v), .area(l) },
             .count => .{ .count(@intCast(v)), .count(@intCast(l)) },
-            .length_share, .area_share => unreachable, // else: shares returned above
+            .length_share, .area_share, .length_ratio => unreachable, // else: shares and ratios returned above
         },
     };
 }

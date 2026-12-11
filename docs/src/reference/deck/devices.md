@@ -75,6 +75,7 @@ once, and only on its own kind:
 | `on_gate_min` | `mos` | voltage | An n-channel switch: on while its gate can reach this voltage or more |
 | `on_gate_max` | `mos` | voltage | A p-channel switch: on while its gate can fall to this voltage or less |
 | `fins` | `mos` | a layer | The fin layer: the transistor is sized by its fin count, `nfin` |
+| `measure` | `mos` | `edges` | Measure `w` and `l` from the gate's edges and each diffusion as one connected region ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
 
 ### Gate conditions
 
@@ -110,7 +111,7 @@ under the card's name for it, within the [`lvs tolerance`](lvs-controls.md#toler
 
 | Name | Devices | Measured |
 |---|---|---|
-| `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs toward the first source or drain (a resistor's first end). Exact for a straight rectangle; a bent resistor body reads its bounding box. |
+| `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs toward the first source or drain (a resistor's first end). Exact for a straight rectangle; a bent resistor body reads its bounding box. A `mos` with `measure edges` reads `w` as the mean of the edges its gate shares with source and drain, and `l` as the gate's area over `w`. |
 | `nf` | `mos` | 1: a marker is one channel, and fingers in parallel add up. |
 | `nfin` | `mos` with `fins` | The fin shapes under the marker, touching pieces counted once. Fingers in parallel add up, `m` multiplies it, and it is compared exactly. |
 | `area`, `perim` | every kind | The marker's area, less any hole in it, and its perimeter, a hole's edge included. A resistor, capacitor or diode card may also write them `A` and `P`, or the perimeter `pj`. |
@@ -121,7 +122,8 @@ under the card's name for it, within the [`lvs tolerance`](lvs-controls.md#toler
 | `ind` | `inductor` with `inductance` | The inductance the deck states. A reference `L` card's value is compared as `ind`, never as a length. |
 
 A source, drain or emitter is measured only where it is one shape that no other shape of its
-layer touches; drawn in pieces, it is not measured. A value the deck does not give is not
+layer touches; drawn in pieces, it is not measured, except a `mos` source or drain under
+`measure edges`, which is the whole connected diffusion. A value the deck does not give is not
 computed, and never taken as zero: a reference card that states it is reported as
 `lvs.undeclared_param`. Nothing measures a capacitor's `w` and `l`.
 

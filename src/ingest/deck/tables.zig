@@ -19,7 +19,7 @@
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
 //!   `RuleTable.findParam(t: RuleTable, rule: RuleSpec, name: StrId) ?ParamValue`
 //! - `pub const Connectivity`, `pub const Waiver`
-//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`
+//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
 //! - `pub const LvsControls`, `ModelParam`, `Permute`, `SameNets`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
@@ -353,6 +353,9 @@ pub const DeviceRecognition = struct {
     /// shapes under the marker (`nfin`), never a width. One row per
     /// recogniser, null for none; a table built by hand may leave it short.
     fins: []const ?LayerId = &.{},
+    /// How each row measures its devices (`measure`); a table built by
+    /// hand may leave it short, and a missing row is `box`.
+    measure: []const DeviceGeometry = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
 };
@@ -365,6 +368,19 @@ pub const DeviceValue = struct {
     inductance_nh: ?f64 = null,
     on_gate_min_mv: ?f64 = null,
     on_gate_max_mv: ?f64 = null,
+};
+
+/// How a recogniser measures its devices, the `device` statement's
+/// `measure` word (catalog LVS-060).
+pub const DeviceGeometry = enum(u8) {
+    /// No word: `w` and `l` from the marker's box, a terminal measured only
+    /// where it is one polygon no other of its layer touches.
+    box,
+    /// `measure edges`, a `mos` only: `w` the mean of the edge lengths the
+    /// gate shares with its source and with its drain, `l` the gate's area
+    /// over `w`, and each diffusion the whole region its touching pieces
+    /// make (KLayout's `DeviceExtractorMOS3Transistor`).
+    edges,
 };
 
 /// The device families, in the deck as `mos`, `bjt`, `resistor`,

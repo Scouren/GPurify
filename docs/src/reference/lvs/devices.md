@@ -21,12 +21,24 @@ included, as BSIM4 counts them with `perMod=1`. A diffusion shared by two finger
 between them. `area` and `perim` are the marker's own. GPurify compares only the parameters the
 reference card states.
 
+With `measure edges` on the `device` line, the gate is measured by its edges instead, as KLayout's
+MOS3 and MOS4 extractors do. `w` is the mean of the edge length the gate shares with its source
+and the edge length it shares with its drain, and `l` is the gate's area over `w`:
+\\[ w = \frac{w_s + w_d}{2}, \qquad l = \frac{A_\mathit{gate}}{w} \\]
+A straight gate 1 µm across and 0.15 µm long reads `w` 1 µm and `l` 0.15 µm, as from its box. An
+L-shaped gate 0.15 µm thick whose source side runs 2.1 µm and drain side 1.8 µm reads `w`
+1.95 µm and `l` 0.15 µm, where its box would read 1.1 µm by 1 µm. The source and the drain are
+each the whole connected diffusion on their terminal layer, however many touching pieces draw
+it, so `as`, `ad`, `ps` and `pd` measure a diffusion drawn as abutting rectangles as one shape.
+A diffusion shared by two fingers is still split evenly. The source and drain must abut the gate,
+as they do when the deck derives them as diffusion not poly.
+
 ![Reference card W 1 µm, L 0.18 µm beside the drawn nfet, W 1 µm across the gate and L 0.15 µm along it; L is marked as the mismatch](../../diagrams/lvs-060.svg)
 
 **In the deck.**
 
 ```text
-device mos <marker> model "<model>" terminals [<gate>, <source/drain>, <source/drain>, [<bulk>]]
+device mos <marker> model "<model>" terminals [<gate>, <source/drain>, <source/drain>, [<bulk>]] [measure edges]
 ```
 
 ```text
@@ -59,9 +71,14 @@ lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "l", 
 The drawn length, 0.15 µm, is 17% short of the card's 0.18 µm. The drain's 0.7 µm² and
 3.4 µm agree, so they are not reported.
 
-**Status and limits.** Partial. `w` and `l` come from the marker's bounding box, so a bent or
-L-shaped gate reads its box. A source or drain drawn in more than one touching piece is not
-measured. `nf` counts drawn channels only: a card's `nf` agrees with the number of fingers merged
+**Status and limits.** Partial. Without `measure edges`, `w` and `l` come from the marker's
+bounding box, so a bent or L-shaped gate reads its box, and a source or drain drawn in more than
+one touching piece is not measured. With it, a gate that shares no edge with its source or its
+drain has no `w` or `l`, so a card that states them is reported as `lvs.undeclared_param`, and a
+gate whose source and drain are one diffusion has no `as`, `ad`, `ps` or `pd`. Magic sizes a gate
+that is not a rectangle its own way and disagrees on a notched gate's `w` and `l`
+(`tests/xcheck/mos_measure.tsv`). Fingers merged in series are refused, not combined. `nf` counts
+drawn channels only: a card's `nf` agrees with the number of fingers merged
 into the device. When the deck lists no bulk terminal, the reference card's bulk is dropped.
 
 **Sources.** KLayout LVS MOS3 and MOS4 device extractors

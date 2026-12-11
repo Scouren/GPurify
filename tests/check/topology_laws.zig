@@ -300,6 +300,8 @@ fn expectDeviceColumnsAgree(base: *const DeviceTable, other: *const DeviceTable,
             .area_share => |s| .{ .area_share = .{ .area = s.area * area_scale, .ways = s.ways } },
             .length_share => |s| .{ .length_share = .{ .length = 2 * (110 * wl[1] + 100 * wl[0]), .ways = s.ways } },
             .count => m,
+            // The box rule measures whole lengths only.
+            .length_ratio => return error.TestUnexpectedRatio,
         };
         try testing.expect(std.meta.eql(want, got));
     }

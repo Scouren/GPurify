@@ -99,6 +99,7 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
                 .area => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v)) * s * s else continue,
                 .length_share => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v.length)) * s / @as(f64, @floatFromInt(v.ways)) else continue,
                 .area_share => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v.area)) * s * s / @as(f64, @floatFromInt(v.ways)) else continue,
+                .length_ratio => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v.num)) * s / @as(f64, @floatFromInt(v.den)) else continue,
             };
             switch (name) {
                 .width => w = value,

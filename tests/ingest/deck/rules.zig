@@ -328,6 +328,25 @@ test "an inductor states its inductance" {
     try oneError("device inductor met2 model \"l\" terminals [met2, met2] inductance 1fF\n", "inductance");
 }
 
+test "a mos measures by its edges only where its row says measure edges" {
+    // Oracle: the device grammar of docs/src/reference/deck/devices.md
+    // (Values a device states): `measure edges` is a mos's, given once; a
+    // row without it measures by its box.
+    var o = try ok(
+        \\device mos diff model "nfet" terminals [poly, diff, diff] measure edges
+        \\device mos li model "pfet" terminals [poly, li, li]
+        \\
+    );
+    defer o.deinit();
+    try testing.expectEqualSlices(ingest.deck.DeviceGeometry, &.{ .edges, .box }, o.d().devices.measure);
+    const wrong = [_][2][]const u8{
+        .{ "device resistor poly model \"r\" terminals [li, li] measure edges\n", "`measure` is a mos's value, not a resistor's" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure edges measure edges\n", "`measure` is given twice" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure box\n", "unknown measure `box`; expected edges" },
+    };
+    for (wrong) |w| try oneError(w[0], w[1]);
+}
+
 test "a mos gate condition lowers in millivolts and takes one polarity" {
     // Oracle: the device grammar of docs/src/reference/deck/devices.md (Values
     // a device states) and the units by hand: 1 V is 1000 mV, -0.5 V is

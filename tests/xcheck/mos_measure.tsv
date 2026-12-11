@@ -1,0 +1,90 @@
+# Ledger: a MOS's w, l, as, ad, ps, pd measured by its edges (`measure
+# edges`, catalog LVS-060, report L12) against KLayout 0.30's
+# DeviceExtractorMOS3Transistor and Magic 8.3's extract and ext2spice, on the
+# cells tests/gpurify/mos_measure.zig draws: a straight gate, an L-shaped
+# gate, a gate notched on its drain side, the straight cell's diffusion in
+# four abutting pieces, and two fingers sharing their middle diffusion.
+# Held by tests/foundry/values.zig, keyed transistor tool param.
+#   transistor  <cell>/<k>: the cell's k-th transistor by w, l, then its
+#                 smaller diffusion area
+#   tool        klayout (relative tolerance 1e-9: it writes the exact
+#                 value) | magic (1e-5: six significant digits)
+#   param       w, l (um); as, ad (um2); ps, pd (um); as and ps the
+#                 diffusion of smaller area, as a tool's source is arbitrary
+#   status  agrees: ours is within the tool's tolerance of its value
+#           differs: ours is not; ours stays within that tolerance of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+transistor	tool	param	status	ours	note
+straight/0	klayout	w	agrees	-	
+straight/0	klayout	l	agrees	-	
+straight/0	klayout	as	agrees	-	
+straight/0	klayout	ad	agrees	-	
+straight/0	klayout	ps	agrees	-	
+straight/0	klayout	pd	agrees	-	
+straight/0	magic	w	agrees	-	
+straight/0	magic	l	agrees	-	
+straight/0	magic	as	agrees	-	
+straight/0	magic	ad	agrees	-	
+straight/0	magic	ps	agrees	-	
+straight/0	magic	pd	agrees	-	
+bent/0	klayout	w	agrees	-	
+bent/0	klayout	l	agrees	-	
+bent/0	klayout	as	agrees	-	
+bent/0	klayout	ad	agrees	-	
+bent/0	klayout	ps	agrees	-	
+bent/0	klayout	pd	agrees	-	
+bent/0	magic	w	agrees	-	
+bent/0	magic	l	agrees	-	
+bent/0	magic	as	agrees	-	
+bent/0	magic	ad	agrees	-	
+bent/0	magic	ps	agrees	-	
+bent/0	magic	pd	agrees	-	
+notched/0	klayout	w	agrees	-	
+notched/0	klayout	l	agrees	-	
+notched/0	klayout	as	agrees	-	
+notched/0	klayout	ad	agrees	-	
+notched/0	klayout	ps	agrees	-	
+notched/0	klayout	pd	agrees	-	
+notched/0	magic	w	differs	1.05	Magic sizes a gate that is not a rectangle its own way: it reports w 0.933 um, the gate area over the 150 nm most of the channel spans, where ours (and KLayout) take the mean of the edges the gate shares with source (1000 nm) and drain (1100 nm)
+notched/0	magic	l	differs	0.1333333	Magic sizes a gate that is not a rectangle its own way: it reports l 100 nm, the shortest source-to-drain distance (through the notch), where ours (and KLayout) take the gate area over w
+notched/0	magic	as	agrees	-	
+notched/0	magic	ad	agrees	-	
+notched/0	magic	ps	agrees	-	
+notched/0	magic	pd	agrees	-	
+pieced/0	klayout	w	agrees	-	
+pieced/0	klayout	l	agrees	-	
+pieced/0	klayout	as	agrees	-	
+pieced/0	klayout	ad	agrees	-	
+pieced/0	klayout	ps	agrees	-	
+pieced/0	klayout	pd	agrees	-	
+pieced/0	magic	w	agrees	-	
+pieced/0	magic	l	agrees	-	
+pieced/0	magic	as	agrees	-	
+pieced/0	magic	ad	agrees	-	
+pieced/0	magic	ps	agrees	-	
+pieced/0	magic	pd	agrees	-	
+fingers/0	klayout	w	agrees	-	
+fingers/0	klayout	l	agrees	-	
+fingers/0	klayout	as	agrees	-	
+fingers/0	klayout	ad	agrees	-	
+fingers/0	klayout	ps	agrees	-	
+fingers/0	klayout	pd	agrees	-	
+fingers/0	magic	w	agrees	-	
+fingers/0	magic	l	agrees	-	
+fingers/0	magic	as	agrees	-	
+fingers/0	magic	ad	agrees	-	
+fingers/0	magic	ps	agrees	-	
+fingers/0	magic	pd	agrees	-	
+fingers/1	klayout	w	agrees	-	
+fingers/1	klayout	l	agrees	-	
+fingers/1	klayout	as	agrees	-	
+fingers/1	klayout	ad	agrees	-	
+fingers/1	klayout	ps	agrees	-	
+fingers/1	klayout	pd	agrees	-	
+fingers/1	magic	w	agrees	-	
+fingers/1	magic	l	agrees	-	
+fingers/1	magic	as	agrees	-	
+fingers/1	magic	ad	agrees	-	
+fingers/1	magic	ps	agrees	-	
+fingers/1	magic	pd	agrees	-	

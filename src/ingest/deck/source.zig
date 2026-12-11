@@ -136,6 +136,8 @@ pub const DeviceSource = struct {
     value: tables.DeviceValue = .{},
     /// `fins <layer>`: a `mos` sized by the fins under its channel.
     fins: ?[]const u8 = null,
+    /// `measure edges`.
+    measure: tables.DeviceGeometry = .box,
 };
 
 /// One `matching` statement: `matching "<model>" pair|single <key> <value> ..`.
