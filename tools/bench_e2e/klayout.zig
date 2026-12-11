@@ -46,7 +46,7 @@ pub fn run(found_arena: Allocator, io: Io, dir: Io.Dir, mode: []const u8, thread
         .request_resource_usage_statistics = true,
     }) catch |e| switch (e) {
         error.FileNotFound => {
-            std.debug.print("klayout is not on PATH: run under /home/user/bin/toolsenv or `nix develop .#comparison`\n", .{});
+            std.debug.print("klayout is not on PATH: run inside `nix develop .#comparison`\n", .{});
             return error.Missing;
         },
         else => |other| return other,
