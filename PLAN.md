@@ -258,12 +258,12 @@ awaiting audit, `done` merged and green.
 | 1 | HIER-1 | done for its first part (02b8b5e): fourteen local kinds run per cell with the flat run's bytes; at 949,817 flat shapes the check takes 2.2 s against 7.2 s and peaks at 1.97 GB against 4.06 GB. Open, moved to HIER-2: the flat store is still built at load, so the cap and the load memory stay; interacting arrays are expanded. A second round adds an allocator parameter, OASIS and DEF differentials and shorter tests. Second round merged: the hierarchy is built once per run, OASIS and DEF inputs are held to the flat run, and a double free on allocation failure in `GeometryStoreBuilder.finish` (flat runs had it too) is fixed |
 | 1 | OUT-RDB | done (bcffb89, third round): each DRC finding can carry the geometry it measured, on request only; a KLayout `.lyrdb` and an ASCII results database that KLayout reads back as written; a violation heat map; a derived-layer dump in the input's format. The audit's own fault found a test hole (a corner-to-corner marker at a non-square distance) and the merge closes it. Open: 39 kinds, measure and custom rules and a 45-degree width keep a point as their marker; `--rdb` refuses several top cells until CLI adds `--top` |
 | 1 | LANG-CORE | done (39f998c): `measure` rules as typed expression programs over figures, holes and pairs (seven built-in kinds re-expressed with the built-in kinds' report bytes; the other 76 named with the primitive each lacks), deck `include`, and `hierarchy` controls that are stored and refused unless flat. Open: the 76 kinds (LANG-DRC); a deck's `hierarchy hierarchical` refuses even under `--hierarchy hierarchical` (HIER-2); the deck JSON dump refuses measure rules and hierarchy controls; a deck handed over as bytes cannot include |
-| 1 | PERF-FLAT | wip (started 11 Dec 2026) |
+| 1 | PERF-FLAT | done (bcc78d6): at 949,817 flat shapes the DRC peak is 477 MB (was 4,061 MB; re-measured in the audit), against KLayout flat's 783 MB as the package measured it; overlap lookup through a box tree (one wide shape no longer slows a run about 19 times); the sweep reaches ten million shapes. Open: at ten million the peak is 4.7 GB against KLayout flat's 4.3 GB; no test fails when the release between rules is removed (the bench peak then rises 8 %); custom, measure, integration and hierarchical paths still compute in arenas. A second round is on the first two |
 | 1 | IO-INTENT | done (18ca178): UPF (31 commands) and CPF read through the one intent builder, so UPF, CPF and JSON spellings of one intent give one report; four cell-role ERC kinds (retention, isolation, always-on and domain supply). Open: includes bounded in depth and not in total; cell roles are model globs; a retention register's own supply pin and an isolation clamp value are not checked; UPF semantics come from public material, not the standard's text; no second tool reads the same UPF here |
-| 1 | PAR | - (after PERF-FLAT) |
+| 1 | PAR | - (PERF-FLAT merged; waits for a free slot on the machine) |
 | 1 | CLI | wip (started 11 Dec 2026) |
-| 1 | IO-STREAM | - (after PERF-FLAT: it measures the memory PERF-FLAT is changing) |
-| 1 | LANG-DRC | wip (started 11 Dec 2026): more measure sources, properties, recipes, the layer-map statement |
+| 1 | IO-STREAM | - (PERF-FLAT merged; waits for a free slot on the machine) |
+| 1 | LANG-DRC | audit (reported 11 Dec 2026): three measure sources (edges, windows, layer), properties on findings, recipes, the layer-map statement; 73 kinds still not expressed |
 | 1 | HIER-2 | wip (started 11 Dec 2026) |
 | 1 | HIER-3 | - (after HIER-2) |
 | 2 | P-FRW | done for its committed part (2055ac5): a floating-random-walk capacitance solve with a standard error per term, `pex --random-walk`, and a fix for overlapping faces counted twice; held to closed forms and to the boundary-element solve. Open: its FastCap comparison tests, docs and two asserts are written in the agent's worktree and have never run (one test run was refused by the permission check; your decision, below); the per-term errors are not written to reports or netlists |
@@ -272,6 +272,7 @@ awaiting audit, `done` merged and green.
 | 2 | P-BEM | wip (started 11 Dec 2026): the 1.0 to 3.6 % under FastCap first, then dielectrics beside a wire and the panel cap |
 | 2 | E-TOPO | wip (started 11 Dec 2026): clamp recognition by circuit pattern, wider path checks, finger and ballast rules |
 | 2 | L-SHORT | wip (started 11 Dec 2026): every shorting route, opens, targeted isolation |
+| 2 | D-A1 | wip (started 11 Dec 2026): 45-degree edges in every remaining DRC kind |
 | 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |
