@@ -9,7 +9,7 @@
 //! pair-distance kernel reads the store from the run's `resident` copy.
 //!
 //! Contents:
-//! - `pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
+//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -31,7 +31,9 @@ const StageStatus = run_.StageStatus;
 const Error = run_.Error;
 const integration = @import("integration.zig");
 
-pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
+/// The DRC rules run on `gpa`, which frees each rule's working memory
+/// before the next rule allocates; the stage's own lists live in `scratch`.
+pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
     const deck = &loaded.deck;
     var violations: Violations = .{};
     var runs: std.ArrayList(RuleRun) = .empty;
@@ -41,7 +43,7 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident
     }
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
-        try rulesInto(scratch, device, resident, loaded, extracted, &deck.drc, deck.custom.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, resident, loaded, extracted, &deck.drc, deck.custom.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
@@ -66,7 +68,7 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident
             for (customs.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, device, resident, loaded, extracted, &staged, customs.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, resident, loaded, extracted, &staged, customs.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
@@ -76,8 +78,17 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident
 // ---- private ----
 
 /// `rules`, then `customs`, into `violations` and `runs` (cleared first).
-fn rulesInto(scratch: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
-    try check.drc.run(scratch, device, resident, rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
+/// The rules compute on `gpa` and their findings are copied into `scratch`.
+fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    var found: Violations = .{};
+    defer found.deinit(gpa);
+    var ran: std.ArrayList(RuleRun) = .empty;
+    defer ran.deinit(gpa);
+    try check.drc.run(gpa, device, resident, rules, &loaded.store, extracted.nets.netColumn(), &found, &ran);
+    violations.truncate(0);
+    runs.clearRetainingCapacity();
+    try violations.extend(scratch, &found);
+    try runs.appendSlice(scratch, ran.items);
     try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
 }
 

@@ -3,8 +3,9 @@
 //! `out` refilled with the rules' violations in rule order (not yet
 //! canonical; see `Violations.sortCanonical`) and `runs` with exactly one
 //! `RuleRun` per rule. A rule on an uncomputed derived layer is refused, a
-//! warning rule's findings are warnings, and each layer's validation is
-//! dropped after the last rule that reads it. Ported from
+//! warning rule's findings are warnings, each layer's validation is
+//! dropped after the last rule that reads it, and every other buffer of
+//! the scratch after each rule (`Scratch.release`). Ported from
 //! crates/check/src/drc/ruleset.rs (`RuleSet::run_with_nets`, `dfm_scored`).
 //!
 //! Contents:
@@ -103,6 +104,7 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const
         for (read.main ++ read.more) |maybe| if (maybe) |l| {
             if (last_use.items[@backingInt(l)] == at) s.p.validated.forget(gpa, l);
         };
+        s.release(gpa);
     }
 }
 

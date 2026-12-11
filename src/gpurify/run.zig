@@ -8,7 +8,9 @@
 //! labels, a short between named nets, gets the `lvs.net_seed_conflict`
 //! row whatever was selected, so it fails every run. Each domain computes
 //! in its own scratch arena over `gpa`, freed before the next domain; what
-//! it reports is copied into `Outputs`, in the caller's `run_arena`.
+//! it reports is copied into `Outputs`, in the caller's `run_arena`. DRC's
+//! rules allocate on `gpa` itself, freeing each rule's working memory
+//! before the next: in the arena it would add up over the deck.
 //!
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
@@ -148,7 +150,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, &resident, loaded, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);
