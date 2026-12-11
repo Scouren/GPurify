@@ -1,7 +1,9 @@
 //! A run under `hierarchy` controls (D57): what this build cannot honour
-//! refuses every selected check with the reason, never runs flat as if the
-//! control were not there; `flat` controls state what it does and change
-//! nothing in the report.
+//! (a rule's or a cell's control) refuses every selected check with the
+//! reason, never runs flat as if the control were not there; `flat`
+//! controls, and the whole-run mode either way (tests/gpurify/
+//! hier_flatless.zig), state what it does and change nothing in the
+//! report.
 
 const std = @import("std");
 const testing = std.testing;
@@ -49,7 +51,6 @@ test "a control the flat engine cannot honour refuses every selected check" {
     defer arena.deinit();
     const a = arena.allocator();
     const forms = [_][]const u8{
-        "hierarchy hierarchical",
         "hierarchy rule " ++ first_rule ++ " hierarchical",
         "hierarchy cell \"*\" black_box",
         "hierarchy cell \"TOP\" gray_box",
@@ -71,8 +72,9 @@ test "a control the flat engine cannot honour refuses every selected check" {
 }
 
 test "flat controls state what the engine does and change nothing" {
-    // Oracle: metamorphic relation: `flat` controls (deck, rule and cell)
-    // appended to a deck give the deck's own report bytes.
+    // Oracle: metamorphic relation: `flat` controls (deck, rule and cell),
+    // and the deck's `hierarchy hierarchical` alone, appended to a deck
+    // give the deck's own report bytes.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -80,4 +82,6 @@ test "flat controls state what the engine does and change nothing" {
     const flat = try runWith(a, "hierarchy flat\nhierarchy rule " ++ first_rule ++ " flat\nhierarchy cell \"*\" flat\n");
     try testing.expect(plain.summary.drc == .ran);
     try testing.expectEqualStrings(try report(a, &plain), try report(a, &flat));
+    const hierarchical = try runWith(a, "hierarchy hierarchical\n");
+    try testing.expectEqualStrings(try report(a, &plain), try report(a, &hierarchical));
 }

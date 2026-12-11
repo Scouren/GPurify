@@ -100,6 +100,8 @@ pub const Dim = union(enum) {
     fraction_list,
     /// `[a, b, ..]`, bare whole numbers; one engine param per element.
     count_list,
+    /// `[a, b, ..]`, bare numbers; one engine param per element.
+    scalar_list,
     /// `[a, b, ..]`, areas, in square grid units.
     area_list,
     /// `[[a, b, ..], ..]`, rows of lengths; one engine param per cell, row by row.
@@ -556,12 +558,20 @@ pub const kinds: []const Kind = &.{
     // injection stress (JESD78).
     erc("esd_path", &.{ 0, 1 }, false, esd_path),
     erc("esd_topological", &.{0}, false, &.{p("clamps", "clamp", .models)}),
+    erc("esd_stage", &.{0}, false, &.{p("patterns", "pattern", .names)}),
+    erc("rail_clamp", &.{}, false, &.{p("patterns", "pattern", .names)}),
+    erc("pattern_bounds", &.{}, false, &.{p("patterns", "pattern", .names)}),
     erc("floating_gate", &.{}, false, &.{p("labels_are_ports", "labels_are_ports", .bool)}),
     erc("floating_well", &.{ 0, 1 }, false, &.{}),
     erc("fanout", &.{}, false, &.{p("max", "max_gates", .count)}),
+    erc("fanout", &.{}, false, &.{p("max_area", "max_area", .area)}),
+    erc("fanout", &.{}, false, &.{ p("max_load", "max_load", .scalar), opt("weight_models", "weight_model", .models), opt("weights", "weight", .scalar_list) }),
     erc("net_type", &.{}, false, &.{ opt("net", "net", .names), opt("path", "path", .names), opt("break", "break", .names), opt("exclude", "exclude", .names) }),
     erc("gate_path", &.{}, false, &.{ p("ground", "ground", .bool), p("max_devices", "max_devices", .count) }),
     erc("supply_path", &.{}, false, &.{ p("both", "both", .bool), p("labels_are_ports", "labels_are_ports", .bool) }),
+    erc("net_type", &.{}, false, &.{ opt("net", "net", .names), opt("path", "path", .names), opt("break", "break", .names), opt("exclude", "exclude", .names), p("through", "through", .names), opt("min_width", "min_width", .length), opt("pin_models", "pin_model", .models), opt("pin_pairs", "pin_pair", .count_list) }),
+    erc("gate_path", &.{}, false, &.{ p("ground", "ground", .bool), p("max_devices", "max_devices", .count), p("through", "through", .names), opt("min_width", "min_width", .length), opt("pin_models", "pin_model", .models), opt("pin_pairs", "pin_pair", .count_list) }),
+    erc("supply_path", &.{}, false, &.{ p("both", "both", .bool), p("labels_are_ports", "labels_are_ports", .bool), p("through", "through", .names), opt("min_width", "min_width", .length), opt("pin_models", "pin_model", .models), opt("pin_pairs", "pin_pair", .count_list) }),
     erc("combinational_loop", &.{}, false, &.{}),
     erc("floating_supply", &.{}, false, &.{}),
     erc("power_switch", &.{}, false, &.{p("models", "model", .models)}),
@@ -760,6 +770,7 @@ pub fn dimName(dim: Dim) []const u8 {
         .voltage_list => "a list of voltages",
         .fraction_list => "a list of fractions",
         .count_list => "a list of counts",
+        .scalar_list => "a list of numbers",
         .area_list => "a list of areas",
         .area_table => "a list of (area, number) points",
         .opt_length_list => "a list of lengths or none",

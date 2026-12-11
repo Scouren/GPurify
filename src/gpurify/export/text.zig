@@ -66,6 +66,12 @@ pub const Summary = struct {
     warnings: u32,
     rules_clean: u32,
     rules_skipped: u32,
+    /// Rules the command line did not select (`skipped: not_selected`):
+    /// neither clean nor skipped, and printed only when there are any.
+    rules_not_selected: u32 = 0,
+    /// The window, `x0, y0, x1, y1` in um, outside which findings are not
+    /// reported (`gpurify --area`); null for the whole layout.
+    area_um: ?[4]f64 = null,
 
     /// The pass criterion: no errors, no skipped rule, and no selected stage
     /// skipped or refused; warnings and stages not selected do not fail it.
@@ -89,11 +95,12 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Wr
         switch (run.outcome) {
             .ran => try w.writeAll("ran"),
             .refused => try w.writeAll("refused"),
-            .skipped => |why| try w.print("skipped, {s}", .{switch (why) {
-                .no_design_intent => "no design intent was supplied",
-                .not_in_deck => "the deck does not configure this rule",
-                .empty_layer => "the layer it names holds no geometry",
-                .earlier_stage => "an earlier stage of the deck found errors; fix those first",
+            .skipped => |why| try w.print("{s}", .{switch (why) {
+                .no_design_intent => "skipped, no design intent was supplied",
+                .not_in_deck => "skipped, the deck does not configure this rule",
+                .empty_layer => "skipped, the layer it names holds no geometry",
+                .earlier_stage => "skipped, an earlier stage of the deck found errors; fix those first",
+                .not_selected => "not selected",
             }}),
         }
         try w.print(", examined {d} shapes, found {d} violations\n", .{ run.examined, run.violations });
@@ -161,7 +168,8 @@ pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, fou
     }
 }
 
-/// The stage lines, then skipped before clean before the count.
+/// The stage lines, the area when there is one, then skipped (and not
+/// selected, when any) before clean before the count.
 pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
     try w.writeAll("summary:\n");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
@@ -174,7 +182,20 @@ pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
             .refused => |why| try w.print("refused, {s}\n", .{why}),
         }
     }
-    try w.print("  {d} rules skipped\n  {d} rules clean\n", .{ summary.rules_skipped, summary.rules_clean });
+    if (summary.area_um) |a| {
+        try w.writeAll("  area: findings that touch (");
+        try float.display(w, a[0]);
+        try w.writeAll(", ");
+        try float.display(w, a[1]);
+        try w.writeAll(")-(");
+        try float.display(w, a[2]);
+        try w.writeAll(", ");
+        try float.display(w, a[3]);
+        try w.writeAll(") um\n");
+    }
+    try w.print("  {d} rules skipped\n", .{summary.rules_skipped});
+    if (summary.rules_not_selected > 0) try w.print("  {d} rules not selected\n", .{summary.rules_not_selected});
+    try w.print("  {d} rules clean\n", .{summary.rules_clean});
     try w.print("  {d} violations: {d} errors, {d} warnings\n", .{ summary.violations, summary.errors, summary.warnings });
 }
 

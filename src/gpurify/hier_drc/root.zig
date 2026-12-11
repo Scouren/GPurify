@@ -1,24 +1,37 @@
 //! Hierarchical DRC: the deck's rules over the layout's cells, each cell's
 //! findings found once per orientation and placed, with the same report the
-//! flat run gives. In: a rule set, the loaded design (its flat store and
-//! the library it was flattened from) and the net column. Out: `out` and
+//! flat run gives. In: a rule set, the loaded design (its library, and its
+//! flat store unless load left it out) and the net column. Out: `out` and
 //! `runs` as `check.drc.run` fills them, one run per rule in deck order.
 //!
-//! Which rule takes which path is `kinds.route`'s table. A rule runs
-//! hierarchically when its kind is local (`.figure` or `.reach`), every
-//! layer it reads is drawn and free of slanted edges, and the evaluation
-//! proves the flat answer (`cells`); otherwise it runs flat, with every
-//! other flat rule, in one `check.drc.run` over the flat store. The
-//! hierarchy is built once per run (`prepare`) and read by every stage's
-//! `run`; a layout `prepare` finds no usable hierarchy in runs wholly
-//! flat. The flat store is still built: extraction, labels and the flat
-//! rules read it.
+//! Which rule takes which path is `need.ruleNeed`'s: its kind local
+//! (`kinds.route`), every layer it reads drawn and free of slanted edges;
+//! the evaluation must also prove the flat answer (`cells`). Otherwise it
+//! runs flat, with every other flat rule, in one `check.drc.run` over the
+//! flat store. The hierarchy is built once per run (`prepare`, or by load
+//! when it leaves out the flat store: `need.flatNeed` is the condition).
+//! Without a flat store every rule is per cell by that condition, and an
+//! evaluation that cannot prove the flat answer refuses its rule (fail
+//! closed: `refused`, nothing examined, which is also what the flat kernel
+//! reports for the polygon a residue's kernel refused).
+//!
+//! Ids without the flat store: the flat store numbers rings by layer, then
+//! roots in cell order, then the walk (own rings in file order, then each
+//! placement's elements row by row). So a ring's flat id is its layer's
+//! first id (`HierStore.firstId`: the roots' counts on every lower layer),
+//! plus the rings before its placement path in each frame on the way down:
+//! in a frame, a cell's own rings on the layer, then for each earlier
+//! placement its rows × cols × its child's flat count on the layer, then
+//! `element × flat count` for the element itself (`element = row·cols +
+//! col`). `cells` keeps these sums per frame (`Eval.bases`).
 //!
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
+//! - `pub fn modeOf(option: ?Mode, deck: *const ingest.deck.hierarchy.Hierarchy) Mode`
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
+//! - `pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool`
 //! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
-//! - `kinds`: the route table; `cells`, `residue`, `lattice`: the evaluation
+//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`: the evaluation
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,9 +49,9 @@ const Violations = report.Violations;
 const RuleRun = report.RuleRun;
 const no_shape = report.no_shape;
 const RuleSet = check.drc.RuleSet;
-const layersOf = check.drc.rule_layers.layersOf;
 const Loaded = @import("../load.zig").Loaded;
 pub const kinds = @import("kinds.zig");
+pub const need = @import("need.zig");
 pub const cells = @import("cells.zig");
 pub const residue = @import("residue.zig");
 pub const lattice = @import("lattice.zig");
@@ -57,12 +70,14 @@ pub const Path = enum { flat, hierarchical };
 
 /// What a run did, for tests and benchmarks: each rule's path, and over
 /// the hierarchical rules the placement elements whose cell result was
-/// reused and those expanded into a residue.
+/// reused and those expanded into a residue, and the rules refused for
+/// want of a flat store.
 pub const Trace = struct {
     /// `rs.len()` long, filled by `run`.
     paths: []Path,
     reused: u64 = 0,
     expanded: u64 = 0,
+    refused: u32 = 0,
 };
 
 /// Places a result tree's findings in the flat layout.
@@ -122,6 +137,18 @@ const Emitter = struct {
     }
 };
 
+/// How a run's DRC goes: the command line's choice when it makes one,
+/// else the deck's whole-run `hierarchy` control, else flat. The two give
+/// the same report, so the command line, which names this run, wins.
+pub fn modeOf(option: ?Mode, deck: *const ingest.deck.hierarchy.Hierarchy) Mode {
+    if (option) |m| return m;
+    const stated = deck.mode orelse return .flat;
+    return switch (stated) {
+        .flat => .flat,
+        .hierarchical => .hierarchical,
+    };
+}
+
 /// Fills `hs` (replaced; the caller deinits it with `gpa`) with
 /// `loaded`'s hierarchy, once per run. False when there is none to use,
 /// and every rule then runs flat: no library; a DEF, which its reader
@@ -136,6 +163,14 @@ pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.
         error.OutOfMemory => return error.OutOfMemory,
         else => return false,
     };
+    return agrees(loaded, hs);
+}
+
+/// Whether finished `hs` counts to `loaded.store` on every drawn layer
+/// and has its layer count: `prepare`'s last test, and the one a
+/// hierarchy read at load (`Loaded.read_hierarchy`) passes before use.
+pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool {
+    assert(hs.layer_start.items.len == @as(usize, hs.layer_count) + 1);
     const store = &loaded.store;
     if (hs.layer_count != store.layerCount()) return false;
     const rs = &loaded.deck.drc;
@@ -152,21 +187,26 @@ pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.
 }
 
 /// Runs every rule of `rs` as `check.drc.run` would over `loaded.store`,
-/// the local ones per cell of `hs` (`prepare`'s; null runs every rule
-/// flat). `out` and `runs` are cleared first; on an error both are left
-/// empty. `trace`, when given, is filled (`Trace`). One rule's evaluation
-/// lives in an arena over `eval_backing`, freed before the next rule:
-/// the caller chooses what bounds and counts it. Asked for markers, each
+/// the local ones per cell of `hs` (`prepare`'s, or `loaded.hierarchy`;
+/// null runs every rule flat). Without a flat store (`loaded.hierarchy`
+/// set) every rule must pass `need.ruleNeed`, which load's condition
+/// asserted, and one whose evaluation falls back is refused. `out` and
+/// `runs` are cleared first; on an error both are left empty. `trace`,
+/// when given, is filled (`Trace`). One rule's evaluation lives in an
+/// arena over `eval_backing`, freed before the next rule: the caller
+/// chooses what bounds and counts it. Asked for markers, each
 /// finding carries the one the flat run gives it, moved with its point.
 pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void {
     const n = rs.len();
     if (trace) |t| assert(t.paths.len == n);
+    const no_flat = loaded.hierarchy != null;
+    if (no_flat) assert(hs != null);
+    if (no_flat) assert(loaded.store.layerCount() == 0);
     errdefer {
         out.truncate(0);
         runs.clearRetainingCapacity();
     }
-    const store = &loaded.store;
-    const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
+    const store: ?*const geom.GeometryStore = if (no_flat) null else &loaded.store;
     // Per rule: its run when evaluated per cell, null to run it flat.
     const local = try gpa.alloc(?RuleRun, n);
     defer gpa.free(local);
@@ -175,8 +215,13 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     defer found.deinit(gpa);
     if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, eval_backing, device, rs, @intCast(at), h, store, drawn, request, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, @intCast(at), h, store, request, &found, trace);
         assert(local[at] != null or found.len() == before);
+        if (local[at] == null and no_flat) {
+            // Fail closed: nothing to fall back to.
+            local[at] = .{ .rule = rs.id.items[at], .outcome = .refused, .examined = 0, .violations = 0 };
+            if (trace) |t| t.refused += 1;
+        }
     };
     // The rest flat, together, as a set of their own.
     var flat_rs = rs.*;
@@ -193,7 +238,9 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     };
     var flat_runs: std.ArrayList(RuleRun) = .empty;
     defer flat_runs.deinit(gpa);
-    try check.drc.runWith(gpa, device, resident, &flat_rs, store, poly_net, request, out, &flat_runs);
+    if (flat_rs.len() != 0) {
+        try check.drc.runWith(gpa, device, resident, &flat_rs, store.?, poly_net, request, out, &flat_runs);
+    } else out.truncate(0);
     assert(flat_runs.items.len == flat_rs.len());
     try out.extend(gpa, &found);
     runs.clearRetainingCapacity();
@@ -214,22 +261,14 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
 // ---- private ----
 
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
-/// run, or null (`found` unchanged) when it must run flat.
-fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: *const geom.GeometryStore, drawn: u32, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+/// run, or null (`found` unchanged) when it must run flat. `store`, when
+/// there is one, holds the same flat ids the hierarchy computes.
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: ?*const geom.GeometryStore, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
-    const halo = kinds.haloOf(rule) orelse return null;
-    var layers_buf: [max_layers]LayerId = undefined;
-    var w: usize = 0;
-    const read = layersOf(rule);
-    for (read.main ++ read.more) |maybe| if (maybe) |l| {
-        if (std.mem.findScalar(LayerId, layers_buf[0..w], l) != null) continue;
-        if (@backingInt(l) >= drawn or hs.isSlanted(l)) return null;
-        layers_buf[w] = l;
-        w += 1;
-    };
-    if (w == 0) return null;
-    const layers = layers_buf[0..w];
-    std.mem.sortUnstable(LayerId, layers, {}, layerLess);
+    var read: need.RuleLayers = .{};
+    if (need.ruleNeed(rs, at, hs, &read) != null) return null;
+    const halo = kinds.haloOf(rule).?;
+    const layers = read.slice();
     var arena_state: std.heap.ArenaAllocator = .init(eval_backing);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -238,7 +277,7 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     one.order = .fromOwnedSlice(rs.order.items[at..][0..1]);
     one.id = .fromOwnedSlice(rs.id.items[at..][0..1]);
     one.severity = .fromOwnedSlice(rs.severity.items[at..][0..1]);
-    var e = try Eval.init(arena, hs, device, &one, store.layerCount(), layers, halo);
+    var e = try Eval.init(arena, hs, device, &one, hs.layer_count, layers, halo);
     e.markers = request.markers;
     const top = e.top() catch |err| switch (err) {
         error.FallBack => return null,
@@ -246,7 +285,11 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     };
     const before = found.len();
     var offsets: [max_layers]u32 = @splat(0);
-    for (layers, 0..) |l, k| offsets[k] = store.polysOnLayer(l).start;
+    for (layers, 0..) |l, k| {
+        offsets[k] = hs.firstId(l);
+        // The two numberings agree: the hierarchy's sums and the store's rows.
+        if (store) |s| assert(offsets[k] == s.polysOnLayer(l).start);
+    }
     var emitter: Emitter = .{ .gpa = gpa, .e = &e, .out = found };
     try emitter.emit(top, .{ 0, 0 }, offsets, 0);
     const result = e.results.items[top];
@@ -261,14 +304,11 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     return r.items[0];
 }
 
-fn layerLess(_: void, a: LayerId, b: LayerId) bool {
-    return @backingInt(a) < @backingInt(b);
-}
-
 // ---- tests ----
 
 test {
     _ = kinds;
+    _ = need;
     _ = cells;
     _ = residue;
     _ = lattice;

@@ -202,5 +202,7 @@ fn sameColumn(a: anytype, b: @TypeOf(a)) !void {
         try testing.expectEqualSlices(check.report.Severity, a.severity.items, b.severity.items);
         return;
     }
+    // A nested set of columns (a path row's conducting devices).
+    if (!@hasField(@TypeOf(a), "items")) return same(a, b);
     try same(a.items, b.items);
 }

@@ -874,6 +874,18 @@ layer nmoscl_4 = recog_esd.with_text(text, "nmoscl_4")
 device diode nmoscl_2 model "nmoscl_2" terminals [ntap, ptap]
 device diode nmoscl_4 model "nmoscl_4" terminals [ntap, ptap]
 
+# 7.1 Ant.h and Ant.i: a protection diode's well, as [DRC] antenna.drc writes
+# them. Ant.h: an n+ diode Activ under recog_diode (not recog_esd) in NWell,
+# unless in an isolation box (NBuLay or recog_diode over the diode and over
+# n+ Activ in NWell or PWell:block, no n+ Schottky on NBuLay in it, and
+# labelled "isolbox"; antenna.drc matches the label in any case, this deck
+# in lower case only). Ant.i: a p+ diode Activ under recog_diode (not
+# recog_esd) outside NWell and PWell:block.
+layer ant_nact_nw = (nact not gatpoly) and (nwell or pwell_block)
+layer ant_isolbox = ((nbulay.overlapping(recog_diode).overlapping(ant_nact_nw) or recog_diode.overlapping(nbulay).overlapping(ant_nact_nw)).not_interacting(((nbulay and recog_diode) and nwell) and nsd_block)).with_text(text, "isolbox")
+rule Ant.h forbidden(((((nact not gatpoly) and recog_diode) not recog_esd).not_interacting(ant_isolbox)) and nwell)
+rule Ant.i forbidden((((pact not gatpoly) and recog_diode) not recog_esd) not (nwell or pwell_block))
+
 # ======================= Rules waiting on a check kind =======================
 # Net spacing takes one conductor layer; NWell and NBuLay are not conductors
 # here (no well-tap connection), and NBL.d is two layers:

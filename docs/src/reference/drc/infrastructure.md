@@ -237,9 +237,9 @@ rule checks the flat result. A violation inside a cell is reported once per plac
 placement's position.
 
 With `--hierarchy hierarchical` (on `drc` and `all`), the local rules run per cell instead: width,
-maximum width, cut size, notch, area, spacing, enclosure (plain, opposite, adjacent, noncoincident,
-full width, with an extra cut), extension and overlap. Each such rule reaches a fixed distance, its
-halo: zero for a figure's own shape, the limit for spacing and extension, the extra-cut distance for
+maximum width, cut size, notch, area, hole area, spacing, enclosure (plain, opposite, adjacent,
+noncoincident, full width, with an extra cut), extension and overlap. Each such rule reaches a fixed
+distance, its halo: zero for a figure's own shape and holes, the limit for spacing and extension, the extra-cut distance for
 an enclosure. A placement that nothing else comes within the halo of is checked once per cell and
 orientation, and its findings are moved to every such placement. Everything within the halo of
 something else (a shape crossing into its parent, touching siblings, an array's neighbours) is
@@ -247,10 +247,29 @@ checked together, as in the flat run. The report is the flat report, byte for by
 findings, points, shape numbers and examined counts. The other kinds, a rule on a derived or
 slanted layer, and any rule whose per-cell result cannot be shown equal to the flat one run flat.
 
+A hierarchical run leaves out the flat layout altogether when nothing in it reads the flat layout:
+DRC only (no ERC, LVS or PEX), no `--heatmap` or `--dump-layers` (both read the flat layout), a
+GDS or OASIS layout (not DEF), no custom or measure rule, no waiver, no LVS black box, no text in a
+top cell on a label layer, no MOS device whose source or drain could conduct through a drawn shape,
+and every rule of the deck on the per-cell route above (on a drawn, rectilinear layer). Shape numbers then come from the hierarchy: a layer's first number
+is the count of shapes the top cells place on lower layers, and a placement's shapes follow its
+cell's own shapes in the order the flat run walks them. Such a run is bounded by 2³² − 1 shapes
+over all layers instead of the flat layout's 2²⁸, and its memory by the hierarchy, not the flat
+shape count. When one of these conditions fails, the run flattens as before and prints why on the
+error stream, for example:
+
+```text
+note: hierarchy: the flat layout is built: rule m1.den: its kind runs on the flat layout
+```
+
+The shipped decks all keep the flat layout today: each has density, forbidden-layer or other rules
+of the flat kinds and rules on derived layers.
+
 ![A cell with two vias 140 nm apart, placed once as drawn and once turned 90°, giving one via.2 violation at each placement](../../diagrams/drc-123.svg)
 
-**In the deck.** Nothing to write in the deck: the mode is a command-line option, and either way
-the report is the same. The example is a cell `PAIR` with two vias 140 nm apart, placed at (0, 0)
+**In the deck.** `hierarchy hierarchical` selects the mode for the whole run, as the command-line
+option does; the option wins when both are given ([hierarchy controls](../deck/hierarchy.md)).
+Either way the report is the same. The example is a cell `PAIR` with two vias 140 nm apart, placed at (0, 0)
 and turned a quarter at (5 µm, 0):
 
 ```text

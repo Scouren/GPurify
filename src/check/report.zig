@@ -661,7 +661,7 @@ pub const Violations = struct {
 pub const RuleRun = struct {
     /// The deck's id for the rule, or the LVS report id, interned.
     rule: StrId,
-    /// Anything but `.ran` fails the run.
+    /// Anything but `.ran` fails the run, but `skipped: not_selected`.
     outcome: Outcome,
     /// Items examined: polygons, figures, pairs, edges, windows...; zero with
     /// `.ran` means there was nothing to measure, not "did not run".
@@ -670,7 +670,8 @@ pub const RuleRun = struct {
     violations: u32,
 };
 
-/// Whether a rule executed; anything but `.ran` fails the run.
+/// Whether a rule executed; anything but `.ran` fails the run, but
+/// `skipped: not_selected`.
 pub const Outcome = union(enum) {
     /// Executed to completion.
     ran,
@@ -687,7 +688,7 @@ pub const Verdict = struct { outcome: Outcome, examined: u64 };
 /// The verdict of input a rule cannot represent exactly.
 pub const refused: Verdict = .{ .outcome = .refused, .examined = 0 };
 
-/// Why a rule did not run; each fails the run.
+/// Why a rule did not run; each but `not_selected` fails the run.
 pub const SkipReason = enum(u8) {
     /// The rule needs design intent and none was supplied.
     no_design_intent,
@@ -697,6 +698,10 @@ pub const SkipReason = enum(u8) {
     empty_layer,
     /// The deck is staged and an earlier stage found an error.
     earlier_stage,
+    /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`).
+    /// The one reason that does not fail the run: the rule was never asked
+    /// for, and it never counts as clean.
+    not_selected,
 };
 
 /// The interned id of rule `name`, or `maxInt(u32)` when its engine missed

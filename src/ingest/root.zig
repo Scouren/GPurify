@@ -28,7 +28,7 @@
 //! - `layout`: `flattenInto`, `flattenScratchInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `StreamBox` (gds/edit.zig), `hierarchyInto` (hierarchy.zig): the same library kept as cells
+//!   `withBoxes`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 
@@ -69,6 +69,7 @@ pub const layout = struct {
     pub const withBoxes = edit.withBoxes;
     pub const StreamBox = edit.StreamBox;
     pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
+    pub const rootLabelsOn = @import("hierarchy.zig").rootLabelsOn;
 };
 
 /// The reference-netlist readers and their tables.

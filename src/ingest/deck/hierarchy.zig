@@ -1,10 +1,10 @@
 //! Hierarchy controls (D57): how the deck asks rules and cells to be
 //! processed, flat or by hierarchy, and which cells are black or gray
-//! boxes. The deck states them and the compiled deck stores them; this
-//! build's checks run flat, so a run refuses a deck whose controls ask for
-//! more (`refusal`), never ignoring one. The engine that honours them is
-//! another package's; this table is all the two share. The language:
-//! docs/src/reference/deck/hierarchy.md.
+//! boxes. The deck states them and the compiled deck stores them; the run
+//! honours the whole-run mode (its DRC per cell, `gpurify.hier_drc`), and
+//! refuses a deck whose rule or cell controls ask for more (`refusal`),
+//! never ignoring one. This table is all the deck and the engine share.
+//! The language: docs/src/reference/deck/hierarchy.md.
 //!
 //! Contents:
 //! - `pub const Mode`, `pub const Treatment`, `pub const max_controls`
@@ -80,12 +80,12 @@ pub fn lower(arena: Allocator, src: *const HierarchySource, strings: *StrTable, 
 }
 
 /// Why a run of a deck with `h` must refuse its checks, or null when the
-/// flat engine does what `h` asks (no control, or only `flat` ones). The
-/// message names the first control that needs the hierarchy engine.
+/// engine does what `h` asks (no control, the whole-run mode, or rule and
+/// cell controls that are all `flat`). The message names the first
+/// control the engine cannot honour.
 pub fn refusal(arena: Allocator, h: *const Hierarchy, strings: *const StrTable) Allocator.Error!?[]const u8 {
     assert(h.rule.len == h.rule_mode.len and h.cell.len == h.cell_treatment.len);
-    const why = "; this build checks flat only, so it refuses the deck's checks rather than ignore the control";
-    if (h.mode == .hierarchical) return try std.fmt.allocPrint(arena, "the deck states `hierarchy hierarchical`{s}", .{why});
+    const why = "; this build chooses flat or hierarchical for the whole run only, so it refuses the deck's checks rather than ignore the control";
     for (h.rule, h.rule_mode) |id, mode| if (mode == .hierarchical) {
         return try std.fmt.allocPrint(arena, "the deck states `hierarchy rule {s} hierarchical`{s}", .{ strings.resolve(id), why });
     };
@@ -97,10 +97,11 @@ pub fn refusal(arena: Allocator, h: *const Hierarchy, strings: *const StrTable) 
 
 // ---- tests ----
 
-test "only flat controls leave the flat engine nothing to refuse" {
+test "only the whole-run mode and flat controls leave nothing to refuse" {
     // Oracle: hand-worked cases of the rule stated in the doc comment: no
-    // control, or only `flat` ones, is null; each non-flat kind is a
-    // message naming that statement.
+    // control, the whole-run mode either way, or only `flat` rule and cell
+    // controls, is null; each non-flat rule or cell control is a message
+    // naming that statement.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -109,6 +110,7 @@ test "only flat controls leave the flat engine nothing to refuse" {
     const r1 = try strings.intern(std.testing.allocator, "m1.s");
     try std.testing.expect(try refusal(a, &.{}, &strings) == null);
     try std.testing.expect(try refusal(a, &.{ .mode = .flat, .rule = &.{r1}, .rule_mode = &.{.flat}, .cell = &.{"pad*"}, .cell_treatment = &.{.flat} }, &strings) == null);
+    try std.testing.expect(try refusal(a, &.{ .mode = .hierarchical, .rule = &.{r1}, .rule_mode = &.{.flat} }, &strings) == null);
     const by_rule = (try refusal(a, &.{ .rule = &.{r1}, .rule_mode = &.{.hierarchical} }, &strings)).?;
     try std.testing.expect(std.mem.startsWith(u8, by_rule, "the deck states `hierarchy rule m1.s hierarchical`"));
     const by_cell = (try refusal(a, &.{ .cell = &.{"pad*"}, .cell_treatment = &.{.gray_box} }, &strings)).?;

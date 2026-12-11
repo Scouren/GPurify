@@ -242,6 +242,7 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `report` | Extra measurements in the text report | [Report lines](report-lines.md) |
 | `include` | Another deck file, read in place of the line | [Includes](include.md) |
 | `hierarchy` | How the checks read the cell hierarchy | [Hierarchy controls](hierarchy.md) |
+| `pattern` | A small circuit the ESD rules look for | [Circuit patterns](pattern.md) |
 
 The checks a `rule` can name are listed on the check pages: [DRC checks](../drc/README.md),
 [ERC checks](../erc/README.md), [LVS checks](../lvs/README.md) and

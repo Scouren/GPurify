@@ -330,8 +330,15 @@ test "topology rules agree with a search of the extracted graph" {
                 },
                 else => {
                     var t: erc.topology.tables.FanoutTable = .{ .head = head };
-                    defer t.max_gates.deinit(gpa);
+                    defer {
+                        t.head = .{}; // the loop's, freed with it
+                        erc.rule_set.deinitTable(gpa, &t);
+                    }
+                    try t.measure.append(gpa, .gates);
                     try t.max_gates.append(gpa, 1);
+                    try t.max_area.append(gpa, 0);
+                    try t.max_load.append(gpa, 0);
+                    try t.weight_start.appendSlice(gpa, &.{ 0, 0 });
                     try erc.topology.checkFanout(r, design, &t);
                 },
             }
