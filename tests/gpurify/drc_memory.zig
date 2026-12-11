@@ -140,3 +140,30 @@ test "the DRC stage's peak is its largest rule's: no rule's working memory outli
     try testing.expect(largest > 0);
     try testing.expect(all <= largest + largest / 100);
 }
+
+test "a measure rule's working memory does not outlive it" {
+    // Oracle: a count of live bytes, not RSS, as for the deck's built-in
+    // rules: two measure rules over m1, each alone, then both in one run;
+    // the run may hold only the larger's working memory plus both rules'
+    // findings, so its peak is at most the larger alone plus a hundredth.
+    // Computed in the stage's arena, the first rule's tables stay under
+    // the second's.
+    const rules = [_][]const u8{
+        "rule m.area measure(figures(m1), require: area >= 40000nm2)\n",
+        "rule m.space measure(pairs(m1; within: 100nm), require: space >= 100nm)\n",
+    };
+    var largest: usize = 0;
+    for (rules) |rule| {
+        var one: std.ArrayList(u8) = .empty;
+        defer one.deinit(testing.allocator);
+        try one.print(testing.allocator, "{s}{s}", .{ head, rule });
+        largest = @max(largest, try drcPeak(one.items));
+    }
+    // In both orders: the larger rule's tables over the smaller's, and the
+    // smaller's over the larger's.
+    const both = try drcPeak(head ++ rules[0] ++ rules[1]);
+    const swapped = try drcPeak(head ++ rules[1] ++ rules[0]);
+    try testing.expect(largest > 0);
+    try testing.expect(both <= largest + largest / 100);
+    try testing.expect(swapped <= largest + largest / 100);
+}

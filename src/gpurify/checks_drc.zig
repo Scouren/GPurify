@@ -36,14 +36,39 @@ const Error = run_.Error;
 const integration = @import("integration.zig");
 const hier_drc = @import("hier_drc/root.zig");
 
-/// The flat DRC rules run on `gpa`, which frees each rule's working memory
-/// before the next rule allocates; the stage's own lists live in `scratch`.
+/// Findings and run rows computed on `gpa`, appended to the stage's lists
+/// on `scratch` once the check that made them is done.
+const Found = struct {
+    violations: Violations = .{},
+    runs: std.ArrayList(RuleRun) = .empty,
+
+    fn deinit(f: *Found, gpa: Allocator) void {
+        f.violations.deinit(gpa);
+        f.runs.deinit(gpa);
+    }
+
+    fn appendTo(f: *const Found, scratch: Allocator, violations: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+        try violations.extend(scratch, &f.violations);
+        try runs.appendSlice(scratch, f.runs.items);
+    }
+};
+
+/// Every check computes on `gpa`, which frees each rule's working memory
+/// before the next rule allocates; the stage's own lists, and the findings
+/// copied into them, live in `scratch`. The per-cell path keeps its own
+/// allocators (`hier_drc`).
 pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
     const deck = &loaded.deck;
     var violations: Violations = .{};
     var runs: std.ArrayList(RuleRun) = .empty;
     if (loaded.design) |*design| {
-        try integration.check(scratch, design, &loaded.strings, &violations, &runs);
+        // The integration checks free nothing themselves: an arena of
+        // their own, gone before the first rule runs.
+        var own: std.heap.ArenaAllocator = .init(gpa);
+        defer own.deinit();
+        var found: Found = .{};
+        try integration.check(own.allocator(), design, &loaded.strings, &found.violations, &found.runs);
+        try found.appendTo(scratch, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
     // The hierarchy once per run, read by every stage.
@@ -94,8 +119,9 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
 /// (cleared first); the local rules per cell of `hierarchy` when there is
 /// one. Custom and measure rules always read the flat store. `request`
 /// reaches the deck's rows, flat or per cell; custom and measure rules
-/// draw no markers (their findings keep their points). Flat rules compute
-/// on `gpa` and their findings are copied into `scratch`.
+/// draw no markers (their findings keep their points). Flat, custom and
+/// measure rules compute on `gpa` and their findings are copied into
+/// `scratch`.
 fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     const nets = extracted.nets.netColumn();
     if (hierarchy) |hs| {
@@ -104,18 +130,23 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*co
         // arena over it would hold every rule's evaluation at once.
         try hier_drc.run(scratch, std.heap.page_allocator, device, resident, rules, loaded, hs, nets, request, violations, runs, null);
     } else {
-        var found: Violations = .{};
+        var found: Found = .{};
         defer found.deinit(gpa);
-        var ran: std.ArrayList(RuleRun) = .empty;
-        defer ran.deinit(gpa);
-        try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found, &ran);
+        try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found.violations, &found.runs);
         violations.truncate(0);
         runs.clearRetainingCapacity();
-        try violations.extend(scratch, &found);
-        try runs.appendSlice(scratch, ran.items);
+        try found.appendTo(scratch, violations, runs);
     }
-    try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
-    try check.deck.measure.run(scratch, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
+    {
+        var found: Found = .{};
+        defer found.deinit(gpa);
+        try check.deck.custom.runCustom(gpa, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, &found.violations, &found.runs);
+        try found.appendTo(scratch, violations, runs);
+    }
+    var found: Found = .{};
+    defer found.deinit(gpa);
+    try check.deck.measure.run(gpa, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, nets, &found.violations, &found.runs);
+    try found.appendTo(scratch, violations, runs);
 }
 
 fn stageOf(loaded: *const Loaded, rule: StrId) ?u16 {
