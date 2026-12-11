@@ -2,7 +2,7 @@
 //! figure), max width, exact cut size, cut classes, allowed widths and
 //! protrusion width. In: one layer of the store. Out: one violation per
 //! offending merged figure, on the lowest drawn row under it. Exact on the
-//! whole input domain. Each finding is marked (catalog F02): min width
+//! whole input domain. Each finding is marked (gap report F02): min width
 //! and notch by the two sides measured across (a rectilinear layer's
 //! facing pair; a diagonal neck and a slanted layer keep their point), the
 //! rest by the offending figure's outer boundary. Ported from crates/check/src/drc/rules/width.rs

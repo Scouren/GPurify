@@ -1,4 +1,4 @@
-//! What the two results-database writers share (catalog F02). In: a run's
+//! What the two results-database writers share (gap report F02). In: a run's
 //! rule records and its findings in canonical order. Out: one category per
 //! rule (its rows, a contiguous run of the table, and a description from
 //! the deck), and coordinates in micrometres at the grid's precision.

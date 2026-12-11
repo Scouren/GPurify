@@ -67,7 +67,7 @@ pub const Backend = enum { auto, cpu, cuda, hip };
 /// format.
 pub const RdbFormat = enum { lyrdb, ascii };
 
-/// The files a check writes beside its report (catalog F02, F19, F21);
+/// The files a check writes beside its report (gap report F02, F19, F21);
 /// each null when not asked for.
 pub const Markers = struct {
     /// `--rdb FILE`: every finding with its marker, in `rdb_format`.
@@ -255,7 +255,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
 
     var cli: Cli = .{
         .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents },
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items },
+        // Only the results database draws markers: the heat map counts
+        // findings and the dump copies layers.
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .markers = markers.rdb != null },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -452,6 +454,10 @@ test "the marker outputs read back as given" {
     try testing.expectEqualStrings("d.gds", cli.markers.dump_layers.?);
     try testing.expectEqual(RdbFormat.ascii, (try parseLine(a, "all t --deck d --rdb t.db --rdb-format ascii")).markers.rdb_format);
     try testing.expectEqual(Markers{}, (try parseLine(a, "drc t --deck d")).markers);
+    // Only --rdb asks the run for markers.
+    try testing.expect(cli.options.markers);
+    try testing.expect(!(try parseLine(a, "drc t --deck d --heatmap h --dump-layers d.gds")).options.markers);
+    try testing.expect(!(try parseLine(a, "drc t --deck d")).options.markers);
 }
 
 test "every malformed command line is refused with its message" {

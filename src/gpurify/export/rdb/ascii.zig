@@ -1,4 +1,4 @@
-//! The ASCII results database (catalog F02), the plain-text marker format
+//! The ASCII results database (gap report F02), the plain-text marker format
 //! layout viewers read beside `.lyrdb`. In: a run's report. Out: a header
 //! line `<top> <precision>` (grid units per micrometre), then per rule its
 //! name, a `<count> <count> <lines>` line, that many description lines,

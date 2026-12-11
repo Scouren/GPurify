@@ -1,4 +1,4 @@
-//! The results-database writers read by KLayout (catalog F02, F19):
+//! The results-database writers read by KLayout (gap report F02, F19):
 //! `RBA::ReportDatabase#load` on the `.lyrdb` (with its heat map) and on
 //! the ASCII file of the three-finding layout lists the same categories,
 //! item counts and geometry. Built only with `-Dcomparison-tests=true`,

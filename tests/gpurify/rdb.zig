@@ -1,4 +1,4 @@
-//! Marker geometry and the results-database writers (catalog F02, F19,
+//! Marker geometry and the results-database writers (gap report F02, F19,
 //! F21) on hand-drawn layouts: each DRC kind's marker against the gap or
 //! the figure it was measured on, the `.lyrdb` and ASCII writers against
 //! hand-written files, the derived-layer dump read back through the real
@@ -69,7 +69,7 @@ fn layout(arena: Allocator, extra: bool) !Layout {
     return l;
 }
 
-fn runAt(arena: Allocator, text: []const u8, drawn: Layout, threads: u16, checks: gpurify.Checks) !Ran {
+fn runAt(arena: Allocator, text: []const u8, drawn: Layout, threads: u16, checks: gpurify.Checks, markers: bool) !Ran {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const gds = try harness.written(arena, text, &drawn);
@@ -77,7 +77,7 @@ fn runAt(arena: Allocator, text: []const u8, drawn: Layout, threads: u16, checks
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds });
     var diag: gpurify.RunDiagnostic = .{};
     const device: gpurify.Device = .{ .backend = .cpu, .min_work = .never, .threads = threads };
-    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = checks, .device = device }, &.{}, &diag);
+    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = checks, .device = device, .markers = markers }, &.{}, &diag);
     return .{ .run = r, .gds = gds };
 }
 
@@ -165,7 +165,7 @@ test "each kind's marker is the gap or figure it measured" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .drc = true });
+    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .drc = true }, true);
     const v = &ran.run.outputs.violations;
     const strings = &ran.run.loaded.strings;
     var seen: [6]u32 = @splat(0);
@@ -208,6 +208,27 @@ test "each kind's marker is the gap or figure it measured" {
     try testing.expect(seen[4] > 0);
 }
 
+test "a run that did not ask for markers computes and stores none" {
+    // Oracle: the request's contract (run.zig `RunOptions.markers`): the
+    // same layout and deck run with and without it give the same findings,
+    // row for row, and only the run that asked has a marker table; the
+    // asking run marks every kind here (each draws a marker).
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const drawn = try layout(arena, true);
+    const without = try runAt(arena, deck, drawn, 1, .{ .drc = true }, false);
+    const with = try runAt(arena, deck, drawn, 1, .{ .drc = true }, true);
+    const a = &without.run.outputs.violations;
+    const b = &with.run.outputs.violations;
+    try testing.expectEqual(b.len(), a.len());
+    try testing.expect(a.len() > 0);
+    for (0..a.len()) |i| try testing.expectEqualDeep(b.get(@intCast(i)), a.get(@intCast(i)));
+    try testing.expectEqual(0, a.marker_row.items.len);
+    try testing.expectEqual(0, a.marker_points.items.len);
+    try testing.expectEqual(b.len(), b.marker_row.items.len);
+}
+
 test "the lyrdb and ascii writers write the hand-written files" {
     // Oracle: two hand-written files for the three-finding layout: the
     // strip's width pair, the strip-to-block gap and the square, in
@@ -219,7 +240,7 @@ test "the lyrdb and ascii writers write the hand-written files" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runAt(arena, three_deck, try layout(arena, false), 1, .{ .drc = true });
+    const ran = try runAt(arena, three_deck, try layout(arena, false), 1, .{ .drc = true }, true);
     const rep = reportOf(&ran.run, "TOP");
     var lyrdb: std.Io.Writer.Allocating = .init(arena);
     try rdb.writeLyrdb(arena, &lyrdb.writer, &rep, null);
@@ -239,7 +260,7 @@ test "the heat map sums to the findings and the dump reads back as the derived l
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .drc = true });
+    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .drc = true }, true);
     const v = &ran.run.outputs.violations;
     var heat: rdb.HeatMap = .{};
     try rdb.heatMapInto(arena, v, gpurify.designExtent(&ran.run.loaded), null, &heat);
@@ -290,7 +311,7 @@ test "every marker output is the same on one thread and on eight" {
     const drawn = try layout(arena, true);
     var outs: [2][4][]const u8 = undefined;
     for ([_]u16{ 1, 8 }, &outs) |threads, *got| {
-        const ran = try runAt(arena, deck, drawn, threads, .{ .drc = true });
+        const ran = try runAt(arena, deck, drawn, threads, .{ .drc = true }, true);
         const rep = reportOf(&ran.run, "TOP");
         var heat: rdb.HeatMap = .{};
         try rdb.heatMapInto(arena, &ran.run.outputs.violations, gpurify.designExtent(&ran.run.loaded), 500, &heat);

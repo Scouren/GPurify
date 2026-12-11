@@ -178,11 +178,13 @@ pub fn regionDensity(c: *const Ctx, r: rows.RegionDensity) Error!Verdict {
         }
         const fraction = toF64(covered) / toF64(geom.rects.coveredArea(mine));
         if (!Measurement.ratio(fraction).violates(.ratio(r.limit), r.sense)) continue;
-        var extent = Bbox.empty;
-        for (mine) |box| extent = extent.merge(box);
         try c.finding(r.region, rects.centre(mine[0]), .ratio(fraction), .ratio(r.limit), owner);
         // The region figure's extent: its rings were merged over by `layer`.
-        try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .box, .points = &.{ .{ .x = extent.xlo, .y = extent.ylo }, .{ .x = extent.xhi, .y = extent.yhi } } });
+        if (c.markers) {
+            var extent = Bbox.empty;
+            for (mine) |box| extent = extent.merge(box);
+            try c.markBox(extent);
+        }
     }
     return scratch.ran(owners.len);
 }

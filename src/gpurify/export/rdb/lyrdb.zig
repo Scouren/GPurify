@@ -1,4 +1,4 @@
-//! KLayout's report database, `.lyrdb` XML (catalog F02). In: a run's
+//! KLayout's report database, `.lyrdb` XML (gap report F02). In: a run's
 //! report and, optionally, its heat map. Out: one XML document: one
 //! category per rule (with the deck's statement of it), the top cell, and
 //! one item per finding holding its marker (`edge-pair:`, `edge:`, `box:`

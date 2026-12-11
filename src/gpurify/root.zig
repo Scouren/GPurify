@@ -30,7 +30,7 @@
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
 //!   - `network`: the checks and node naming the three share
-//!   - `rdb`: `writeLyrdb`, `writeAscii`, `heatMapInto`, `writeHeatMapJson`, `dump`, `topCell` (rdb/root.zig)
+//!   - `rdb`: `writeLyrdb`, `writeAscii`, `heatMapInto`, `writeHeatMapJson`, `dump`, `rootCells` (rdb/root.zig)
 //! - `liberty`: Liberty generation (liberty/*.zig): `generate`, `Request`, `Generated`, `spec`
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)

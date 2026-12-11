@@ -1,4 +1,4 @@
-//! The files a check writes beside its report (catalog F02, F19, F21): its
+//! The files a check writes beside its report (gap report F02, F19, F21): its
 //! findings as a results database (`--rdb`, `--rdb-format`), its heat map
 //! (`--heatmap`, `--heatmap-window`) and its derived layers (`--dump-layers`,
 //! with the layer map at `FILE.map`). In: the run's loaded layout and its
@@ -21,6 +21,9 @@ pub const Error = error{ Reported, OutOfMemory, WriteFailed };
 
 const rdb = gpurify.@"export".rdb;
 
+/// The most root names a refusal lists.
+const max_named_roots = 8;
+
 /// Writes every file `cli_.markers` names; nothing when it names none.
 /// Asserts the command checked one layout (the parser refuses the rest).
 pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
@@ -31,7 +34,6 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
     const def = gpurify.isDef(layout);
     assert(!(def and m.dump_layers != null));
     const gds: []const u8 = if (def) "" else rdb.readGdsBytes(arena, io, dir, layout) catch |e| return refuse(err, "{s}: {t}", .{ layout, e });
-    var gds_diag: rdb.GdsDiagnostic = .{};
     const layers = &loaded.deck.deck.layers;
     var heat: rdb.HeatMap = .{};
     if (m.heatmap) |path| {
@@ -46,10 +48,7 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
         try save(io, dir, path, bytes.written(), err);
     }
     if (m.rdb) |path| {
-        const top = if (def) loaded.design.?.def.design else rdb.topCell(arena, arena, gds, &gds_diag) catch |e| switch (e) {
-            error.OutOfMemory => return error.OutOfMemory,
-            else => return refuse(err, "{s}: {t}", .{ layout, e }),
-        };
+        const top = if (def) loaded.design.?.def.design else try oneRoot(arena, gds, err, layout);
         if (top.len == 0 or std.mem.findAny(u8, top, " \t\r\n") != null) return refuse(err, "--rdb: the layout's top cell \"{s}\" is not one word, which a results database names its cell by", .{top});
         const report: rdb.Report = .{ .top = top, .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = layers, .runs = outputs.runs.items, .violations = &outputs.violations };
         var bytes: Writer.Allocating = .init(arena);
@@ -63,7 +62,13 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
         var diag: rdb.dump.Diagnostic = .{};
         const first = rdb.dump.firstFreeLayer(arena, gds, layers, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
         const dumped = rdb.dump.dumpLayers(arena, gds, &loaded.store, layers, first, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
-        try save(io, dir, path, dumped, err);
+        // The file's name picks GDSII or OASIS, as for `fill` and `enhance`.
+        const data = gpurify.layout_file.encode(arena, dumped, path, &diag.gds) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.OasisAsGds => return refuse(err, "{s}: the layout is OASIS, so the dump is written as OASIS: name it *.oas", .{path}),
+            else => return refuse(err, "--dump-layers {s}: {t}", .{ path, e }),
+        };
+        try save(io, dir, path, data, err);
         var map: Writer.Allocating = .init(arena);
         try rdb.dump.writeLayerMap(&map.writer, layers, &loaded.strings, first);
         try save(io, dir, try std.fmt.allocPrint(arena, "{s}.map", .{path}), map.written(), err);
@@ -71,6 +76,24 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
 }
 
 // ---- private ----
+
+/// The layout's one root cell, every item's cell; refused, naming them,
+/// when it has several: a database item lies in one cell, and naming one
+/// root for another's findings would draw them where that cell has nothing.
+fn oneRoot(arena: Allocator, gds: []const u8, err: *Writer, layout: []const u8) Error![]const u8 {
+    var diag: rdb.GdsDiagnostic = .{};
+    const roots = rdb.rootCells(arena, arena, gds, &diag) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return refuse(err, "{s}: {t}", .{ layout, e }),
+    };
+    assert(roots.len > 0);
+    if (roots.len == 1) return roots[0];
+    const shown = @min(roots.len, max_named_roots);
+    var names: Writer.Allocating = .init(arena);
+    for (roots[0..shown], 0..) |name, i| try names.writer.print("{s}{s}", .{ if (i > 0) ", " else "", name });
+    if (roots.len > shown) try names.writer.print(" and {d} more", .{roots.len - shown});
+    return refuse(err, "--rdb: {s} has {d} top cells ({s}); a results database puts every finding in one cell", .{ layout, roots.len, names.written() });
+}
 
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
     assert(path.len > 0);

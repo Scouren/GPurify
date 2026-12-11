@@ -19,11 +19,11 @@
 //! - `tables`: `SpacingTable`, `CutClassTable`, `ClassTable`, `SpanTable`, `CoverBands`, `CutAreaBands`, `DefectSizes`
 //! - `rule_set`: `RuleSet`, `Slot`, `Csr`
 //! - `params`: `Error`, `Diagnostic`, `Reader`; `compile`: `fromDeck`; `validate`: `validate`
-//! - `rule_layers`: `layersOf`; `scratch`: `Scratch`, `Ctx`; `run_` (run.zig): `run`
-//! - `markers`: `Source`, `sourceOf`, `markPairs`, what each kind's findings draw (catalog F02)
+//! - `rule_layers`: `layersOf`; `scratch`: `Scratch`, `Ctx`; `run_` (run.zig): `run`, `runWith`, `Request`
+//! - `markers`: `Source`, `sourceOf`, `markPairs`, what each kind's findings draw (gap report F02)
 //! - family files: `patterning` (patterning/), `via_cuts`, `via_stack`, `via_connectors`, `dfm`, `overlay` (overlay/), `presence`, `edge`, `grid`, `area` (area/), `density`, `facing` (facing/),
 //!   `width` (width/), `pattern`, `runs`, `parts`, `spacing` (spacing/); each folder's root.zig names the parts other files call
-//! - aliases: `Kind`, `Rule`, `RuleSet`, `Error`, `Diagnostic`, `fromDeck`, `run`
+//! - aliases: `Kind`, `Rule`, `RuleSet`, `Error`, `Diagnostic`, `fromDeck`, `run`, `runWith`, `Request`
 
 pub const kinds = @import("kinds.zig");
 pub const rows = @import("rows.zig");
@@ -61,6 +61,8 @@ pub const Error = params.Error;
 pub const Diagnostic = params.Diagnostic;
 pub const fromDeck = compile.fromDeck;
 pub const run = run_.run;
+pub const runWith = run_.runWith;
+pub const Request = run_.Request;
 
 // ---- tests ----
 

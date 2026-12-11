@@ -4,12 +4,15 @@
 //! canonical; see `Violations.sortCanonical`) and `runs` with exactly one
 //! `RuleRun` per rule. A rule on an uncomputed derived layer is refused, a
 //! warning rule's findings are warnings, and each layer's validation is
-//! dropped after the last rule that reads it. Each finding carries the
-//! marker its kind draws (markers.zig). Ported from
+//! dropped after the last rule that reads it. Asked for markers
+//! (`runWith`), each finding carries the one its kind draws (markers.zig);
+//! `run` computes and stores none. Ported from
 //! crates/check/src/drc/ruleset.rs (`RuleSet::run_with_nets`, `dfm_scored`).
 //!
 //! Contents:
 //! - `pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
+//! - `pub const Request = struct { markers: bool }`
+//! - `pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -60,12 +63,24 @@ const via_stack = @import("via_stack.zig");
 const via_connectors = @import("via_connectors.zig");
 const patterning = @import("patterning/root.zig");
 
+/// What a run computes beyond its findings, decided once per run.
+pub const Request = struct {
+    /// Each finding's marker geometry (`Violations.markerOf`); off, the
+    /// marker table stays empty and no marker search runs.
+    markers: bool = false,
+};
+
+/// `runWith` without markers: findings and rule records only.
+pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    return runWith(gpa, device, resident, rs, store, poly_net, .{}, out, runs);
+}
+
 /// Runs every rule of `rs` over `store`. `out` and `runs` are cleared
 /// first. `poly_net` is the extraction's net column (`NetTable.netColumn`)
 /// or null, which a net rule records as refused. Each layer is validated at
 /// most once per call. `resident` is the run's device copy of `store` for
 /// the pair-distance kernel (null: per-call uploads).
-pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     out.truncate(0);
     runs.clearRetainingCapacity();
     if (poly_net) |nets| assert(nets.len == store.polyCount());
@@ -87,7 +102,7 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const
     for (0..rs.len()) |at| {
         const rule = rs.get(@intCast(at));
         const before = out.len();
-        const c: Ctx = .{ .gpa = gpa, .store = store, .rule = rs.id.items[at], .s = &s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net };
+        const c: Ctx = .{ .gpa = gpa, .store = store, .rule = rs.id.items[at], .s = &s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net, .markers = request.markers };
         const read = layersOf(rule);
         // A rule on a derived layer that could not be computed refuses; the
         // rest run (N-H12-1).
@@ -96,12 +111,14 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const
         } else false;
         const marked = out.marker_row.items.len;
         const verdict = if (uncomputed) report.refused else try dispatch(&c, rule);
-        // Each finding's marker (catalog F02), by what its kind draws.
+        // Each finding's marker (gap report F02), by what its kind draws.
         switch (markers.sourceOf(std.meta.activeTag(rule))) {
-            .pair => |want| try markers.markPairs(gpa, store, out, before, want),
+            .pair => |want| if (request.markers) try markers.markPairs(gpa, store, out, before, want),
             .own => {},
             .point => assert(out.marker_row.items.len == marked),
         }
+        // Unasked, no kind marks anything.
+        if (!request.markers) assert(out.marker_row.items.len == marked);
         if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
         try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
         // A rule over every layer (`angle` with none, `off_grid`,

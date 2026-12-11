@@ -213,10 +213,10 @@
 //!   (`CustomRule`, `CustomCtx`, `Findings`, `runCustom`), `rules` (`row`, `specs`, `RuleRow`), `expr`
 //!   (`Expr`, `layer`, `Bound`); aliases `CompiledDeck`, `DeckBuilder`, `RuleRow`
 //! - `lvs`: layout versus schematic (lvs/root.zig: `Graph`, `compareTraced`, `checkLayout`, ...)
-//! - `marker`: `Want`, `Found`, `edgePair`, `ringInto` (marker.zig)
+//! - `marker`: `Want`, `Found`, `Search`, `edgePair`, `edgePairNear`, `ringInto` (marker.zig)
 //! - `rects`: `LayerRects`, `SortedRects`, owners, `polyDist2`, `segDist2`, `Holes`, `inMaterial`, ...
 pub const report = @import("report.zig");
-/// The edge pair a finding's distance was measured across (catalog F02).
+/// The edge pair a finding's distance was measured across (gap report F02).
 pub const marker = @import("marker.zig");
 pub const rects = @import("rects.zig");
 pub const proximity = @import("proximity/root.zig");

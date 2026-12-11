@@ -1,4 +1,4 @@
-//! Which marker each DRC kind records (catalog F02), and the one pass that
+//! Which marker each DRC kind records (gap report F02), and the one pass that
 //! marks the pair kinds. In: a rule's kind and the rows it just pushed.
 //! Out: each pair finding marked by the edge pair it was measured across,
 //! when the two shapes it names have one exactly that far apart. Cites:
@@ -134,18 +134,25 @@ pub fn sourceOf(kind: Kind) Source {
 /// non-negative length: by the `want` edge pair of the two shapes' rings,
 /// when its squared distance floors to the measured length (the kinds
 /// report `isqrt` of a squared distance). Asserts no row from `first` on is
-/// marked yet. `O(edges(a) * edges(b))` per finding.
+/// marked yet. Per finding, a sort of the two shapes' edges plus the edge
+/// pairs within the measured length plus one (`marker.edgePairNear`).
 pub fn markPairs(gpa: Allocator, store: *const GeometryStore, out: *Violations, first: u32, want: marker.Want) Allocator.Error!void {
     assert(first <= out.len());
     if (out.marker_row.items.len > 0) assert(out.marker_row.items[out.marker_row.items.len - 1] < first);
+    var search: marker.Search = .{};
+    defer search.deinit(gpa);
     for (first..out.len()) |i| {
         const row: u32 = @intCast(i);
         const a = out.shape_a.items[row];
         const b = out.shape_b.items[row];
         if (a == report.no_shape or b == report.no_shape) continue;
         if (out.kind.items[row] != .length or out.measured.items[row] < 0) continue;
-        const found = marker.edgePair(&.{store.polyVerts(a)}, &.{store.polyVerts(b)}, want) orelse continue;
-        if (geom.ops.isqrt(found.d2) != out.measured.items[row]) continue;
+        // A pair whose squared distance floors to `measured` is less than
+        // `measured + 1` apart, so that reach drops no pair this keeps.
+        const measured = out.measured.items[row];
+        const reach = std.math.cast(geom.Dbu, measured + 1) orelse continue;
+        const found = try marker.edgePairNear(&search, gpa, &.{store.polyVerts(a)}, &.{store.polyVerts(b)}, want, reach) orelse continue;
+        if (geom.ops.isqrt(found.d2) != measured) continue;
         try out.setMarker(gpa, row, .{ .shape = .edge_pair, .points = &found.points });
     }
 }

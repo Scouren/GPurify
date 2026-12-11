@@ -13,7 +13,7 @@
 //! and a row whose measured and limit differ in dimension is unrepresentable
 //! (Rust only documented it). The rare fix hint lives in a sparse side table.
 //!
-//! Marker geometry (catalog F02: what a viewer draws for a finding, an edge
+//! Marker geometry (gap report F02: what a viewer draws for a finding, an edge
 //! pair, an edge, a box or a ring) is another sparse side table: a row
 //! without one costs nothing, a row with one costs a row index, a shape
 //! byte, a start and its points. Its rows ascend strictly, so a lookup is a
@@ -241,7 +241,7 @@ pub const Violation = struct {
 pub const Load = struct { instance: StrId, terminal: StrId };
 
 /// What a finding's marker draws, in grid units, as KLayout's report
-/// database and the ASCII results format carry it (catalog F02).
+/// database and the ASCII results format carry it (gap report F02).
 pub const MarkerShape = enum(u8) {
     /// Two directed edges, points 0 to 1 and 2 to 3: the two sides a width,
     /// spacing or enclosure measured between.
@@ -296,7 +296,7 @@ pub const Violations = struct {
     /// catalog LVS-005).
     label_row: std.ArrayList(u32) = .empty,
     labels: std.ArrayList([2]StrId) = .empty,
-    /// Sparse markers (catalog F02): row `marker_row[k]`, strictly ascending,
+    /// Sparse markers (gap report F02): row `marker_row[k]`, strictly ascending,
     /// draws `marker_shape[k]` through `marker_points` from
     /// `marker_start[k]` to the next marker's start (the last to the end).
     marker_row: std.ArrayList(u32) = .empty,

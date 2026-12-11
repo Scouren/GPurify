@@ -1,4 +1,4 @@
-//! Violation density per window over the die (catalog F19). In: a run's
+//! Violation density per window over the die (gap report F19). In: a run's
 //! findings in canonical order, the layout's extent, and a window side.
 //! Out: a grid of square windows from the extent's lower-left corner
 //! holding every finding's point, the non-empty windows with their counts,

@@ -1,13 +1,13 @@
-//! Results databases and layout dumps (catalog F02, F19, F21): a run's
+//! Results databases and layout dumps (gap report F02, F19, F21): a run's
 //! findings with their marker geometry as KLayout's `.lyrdb` or the ASCII
 //! results format, the violation heat map, and the derived layers as
-//! GDSII. Only re-exports, and the top-cell lookup the writers share.
+//! GDSII. Only re-exports, and the root-cell lookup the writers share.
 //!
 //! Contents:
 //! - `categories`, `lyrdb`, `ascii`, `heatmap`, `dump`
 //! - `Report`, `writeLyrdb`, `writeAscii`, `HeatMap`, `windowOf`, `heatMapInto`, `writeHeatMapJson`
 //! - `readGdsBytes`, `GdsError`, `GdsDiagnostic` (ingest.gds), for a caller that imports only gpurify
-//! - `pub fn topCell(gpa: Allocator, arena: Allocator, gds: []const u8, diag: *ingest.gds.Diagnostic) ingest.gds.Error![]const u8`
+//! - `pub fn rootCells(gpa: Allocator, arena: Allocator, gds: []const u8, diag: *ingest.gds.Diagnostic) ingest.gds.Error![]const []const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,11 +32,11 @@ pub const readGdsBytes = ingest.gds.readGdsBytes;
 pub const GdsError = ingest.gds.Error;
 pub const GdsDiagnostic = ingest.gds.Diagnostic;
 
-/// The name of `gds`'s first structure (in file order) that no reference
-/// places: the cell a flattened run's findings are in, the same root the
-/// layout editor writes to. Copied into `arena`. `Truncated` for a stream
-/// with no root structure.
-pub fn topCell(gpa: Allocator, arena: Allocator, gds: []const u8, diag: *ingest.gds.Diagnostic) ingest.gds.Error![]const u8 {
+/// Every structure of `gds` (GDSII or OASIS) that no reference places, in
+/// file order, names copied into `arena`: the cells a flattened run's
+/// findings may lie in. A results database names one cell per item, so
+/// its caller wants exactly one. `Truncated` for a stream with none.
+pub fn rootCells(gpa: Allocator, arena: Allocator, gds: []const u8, diag: *ingest.gds.Diagnostic) ingest.gds.Error![]const []const u8 {
     var strings: geom.StrTable = .empty;
     defer strings.deinit(gpa);
     var lib = try ingest.gds.Library.parse(gpa, gds, &strings, diag);
@@ -45,11 +45,13 @@ pub fn topCell(gpa: Allocator, arena: Allocator, gds: []const u8, diag: *ingest.
     defer gpa.free(placed);
     @memset(placed, false);
     for (lib.refs.items(.child)) |child| placed[child] = true;
-    const root = std.mem.findScalar(bool, placed, false) orelse return error.Truncated;
-    const name = try arena.dupe(u8, strings.resolve(lib.cells.items(.name)[root]));
-    assert(name.len > 0);
-    assert(!placed[root]);
-    return name;
+    var roots: std.ArrayList([]const u8) = .empty;
+    for (placed, lib.cells.items(.name)) |is_placed, name| {
+        if (!is_placed) try roots.append(arena, try arena.dupe(u8, strings.resolve(name)));
+    }
+    if (roots.items.len == 0) return error.Truncated;
+    assert(roots.items.len <= lib.cells.len);
+    return roots.items;
 }
 
 // ---- tests ----

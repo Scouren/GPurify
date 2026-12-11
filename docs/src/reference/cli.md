@@ -61,7 +61,7 @@ OASIS, so its output must be named `*.oas`.
 | `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
 | `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
-| `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
+| `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
 
 ### Formats
 
@@ -106,11 +106,14 @@ and the temperature and the extra report lines are in the deck. No option sets t
 ### Marker outputs
 
 `--rdb`, `--heatmap` and `--dump-layers` write files beside the report. They never change
-standard output or the exit code. One thread and many write the same bytes.
+standard output or the exit code. One thread and many write the same bytes. Only `--rdb` makes
+the run work out the markers; without it no marker is computed.
 
 `--rdb` writes one category per rule the run checked, clean rules included. Each category is
 described by the rule's engine kind and layers, such as `min_width(met1)`. Each finding is one item
-in the layout's top cell, and its value is the finding's marker:
+in the layout's top cell (a DEF's `DESIGN`), and its value is the finding's marker. A layout with
+more than one top cell, a cell no other cell places, is refused, naming them: an item lies in one
+cell, and a finding of one top cell would be drawn in another.
 
 | Marker | Findings | `lyrdb` value | `ascii` record |
 |---|---|---|---|
@@ -130,8 +133,9 @@ die and every finding. Only windows with findings are listed. Each rule's cells 
 `{"rule","violations"}`. With `--rdb` in `lyrdb` format, the database also gets a
 `gpurify.heatmap` category, one box per window with findings.
 
-`--dump-layers` copies the GDS layout and adds each derived layer to its top cell as disjoint
-rectangles. Derived layer `k` goes on GDS layer `first + k`, datatype 0, where `first` is one
+`--dump-layers` copies the layout and adds each derived layer to its top cell as disjoint
+rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
+or `.oasis` (any case), GDSII otherwise, and an OASIS layout's dump must be named `*.oas`. Derived layer `k` goes on layer `first + k`, datatype 0, where `first` is one
 above every layer number the layout or the deck uses. The map lists one `layer/datatype : name`
 line per derived layer, KLayout's layer-map syntax. An edge layer has no area, so the map lists it
 as a `#` comment and nothing is written for it. A derived layer that is not rectilinear is

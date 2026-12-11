@@ -11,7 +11,7 @@
 //! - `pub const Ctx = struct`, `Ctx.push(c: *const Ctx, row: Violation) Allocator.Error!void`,
 //!   `Ctx.finding(c, layer: LayerId, at: Point, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`,
 //!   `Ctx.findingBox(c, layer: LayerId, box: Bbox, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`,
-//!   `Ctx.markRing(c, ring: Ring) Allocator.Error!void`, `Ctx.markPair(c, poly: Polygon, want: marker.Want, d2: DbuArea) Allocator.Error!void`
+//!   `Ctx.markBox(c, box: Bbox) Allocator.Error!void`, `Ctx.markRing(c, ring: Ring) Allocator.Error!void`, `Ctx.markPair(c, poly: Polygon, want: marker.Want, d2: DbuArea) Allocator.Error!void`
 //! - `pub const Error`, `pub const ran`
 //! - `pub fn mergedOwners(c: *const Ctx, layer: LayerId) Error!bool`
 //! - `pub fn wideRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, out: *std.ArrayList(Bbox)) Error!void`
@@ -61,6 +61,8 @@ pub const Scratch = struct {
     points: std.ArrayList(Point) = .empty,
     /// One polygon's rings, refilled per finding.
     rings: std.ArrayList(Ring) = .empty,
+    /// The edge-pair search's tables, refilled per finding.
+    search: marker.Search = .{},
 
     pub fn deinit(s: *Scratch, gpa: Allocator) void {
         s.p.deinit(gpa);
@@ -71,6 +73,7 @@ pub const Scratch = struct {
         s.rects_b.deinit(gpa);
         s.points.deinit(gpa);
         s.rings.deinit(gpa);
+        s.search.deinit(gpa);
     }
 };
 
@@ -89,6 +92,9 @@ pub const Ctx = struct {
     /// One net per store row (`proximity.no_net` for none); null without
     /// extraction, which a net rule refuses.
     poly_net: ?[]const u32,
+    /// The run's request (`run.Request.markers`): off, every `mark*` is a
+    /// no-op and `findingBox` is `finding`.
+    markers: bool,
 
     pub fn push(c: *const Ctx, row: Violation) Allocator.Error!void {
         return c.out.push(c.gpa, row);
@@ -99,11 +105,20 @@ pub const Ctx = struct {
         return c.push(.{ .rule = c.rule, .layer = layer, .severity = .@"error", .at = at, .measured = measured, .limit = limit, .shape_a = shape, .shape_b = report.no_shape });
     }
 
-    /// `finding` at `box`'s centre, marked by the box (catalog F02): a
+    /// `finding` at `box`'s centre, marked by the box (gap report F02): a
     /// density window, a die, a cut's extent.
     pub fn findingBox(c: *const Ctx, layer: LayerId, box: Bbox, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void {
         assert(!box.isEmpty());
         try c.finding(layer, rects.centre(box), measured, limit, shape);
+        try c.markBox(box);
+    }
+
+    /// Marks the row just pushed by `box`. Asserts a row was pushed and
+    /// the box is not empty.
+    pub fn markBox(c: *const Ctx, box: Bbox) Allocator.Error!void {
+        if (!c.markers) return;
+        assert(c.out.len() > 0);
+        assert(!box.isEmpty());
         try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .box, .points = &.{ .{ .x = box.xlo, .y = box.ylo }, .{ .x = box.xhi, .y = box.yhi } } });
     }
 
@@ -111,6 +126,7 @@ pub const Ctx = struct {
     /// hole), as a polygon. Asserts a row was pushed and the ring has three
     /// or more vertices.
     pub fn markRing(c: *const Ctx, ring: Ring) Allocator.Error!void {
+        if (!c.markers) return;
         assert(c.out.len() > 0);
         assert(ring.xs.len >= 3);
         c.s.points.clearRetainingCapacity();
@@ -123,12 +139,14 @@ pub const Ctx = struct {
     /// the edges the kind measured across. Otherwise the row keeps its
     /// point alone.
     pub fn markPair(c: *const Ctx, poly: Polygon, want: marker.Want, d2: DbuArea) Allocator.Error!void {
+        if (!c.markers) return;
         assert(c.out.len() > 0);
         assert(want == .width or want == .notch);
         const rings = &c.s.rings;
         rings.clearRetainingCapacity();
         for (0..poly.ringCount()) |k| try rings.append(c.gpa, poly.ring(@intCast(k)));
-        const found = marker.edgePair(rings.items, rings.items, want) orelse return;
+        // `isqrt(d2) + 1` is beyond `d2`'s distance: the pair is in reach.
+        const found = try marker.edgePairNear(&c.s.search, c.gpa, rings.items, rings.items, want, geom.ops.isqrt(d2) + 1) orelse return;
         if (found.d2 != d2) return;
         try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .edge_pair, .points = &found.points });
     }

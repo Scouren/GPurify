@@ -1,11 +1,12 @@
-//! The derived-layer dump (catalog F21). In: the input GDSII stream, the
-//! flattened store with every derived layer computed, and the deck's layer
-//! table. Out: the input stream with each derived layer added to its top
+//! The derived-layer dump (gap report F21). In: the input layout's bytes
+//! (GDSII or OASIS), the flattened store with every derived layer
+//! computed, and the deck's layer table. Out: the input layout with each derived layer added to its top
 //! cell on a fresh stream pair `(first + k, 0)`, `first` one above every
-//! layer number the stream or the deck uses, as disjoint rectangles; and
+//! layer number the layout or the deck uses, as disjoint rectangles; and
 //! the name-to-pair map, one `L/D : name` line per layer (KLayout's
 //! layer-map syntax). Cites: no Rust counterpart; the boxes go through the
-//! layout editor's writer (`ingest.gds.edit.withBoxes`).
+//! layout editor's writer (`ingest.gds.edit.withBoxes`), in the input's
+//! format; the caller picks the file's format (`gpurify.layout_file`).
 //!
 //! A derived layer that is not rectilinear is refused, naming it: its
 //! rectangles would be a wrong shape, not an approximate one. A derived
