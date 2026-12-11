@@ -16,6 +16,8 @@
 //! - `scale`: `scaleCorpus`, `ScaleSpec`, `ScaleCorpus` (testgen/scale.zig)
 //! - `violation`: `layoutWithViolation`, `Amount`, `ShapeKind`, `ViolationShape`, `ViolationCase` (testgen/violation.zig)
 //! - `oracle`: `run`, `Error`, `Diagnostic`: the comparison tools (testgen/oracle.zig)
+//! - `synth`: `generate`, `transformed`, `writeGds`, `Spec`, `Synth`, `Transform`, `scripts`, `answer`:
+//!   synthetic layouts with a known DRC report, for `bench-e2e` (testgen/synth/root.zig)
 
 pub const Rng = @import("testgen/rng.zig").Rng;
 pub const prop = @import("testgen/prop.zig");
@@ -27,6 +29,7 @@ pub const netlist = @import("testgen/netlist.zig");
 pub const scale = @import("testgen/scale.zig");
 pub const violation = @import("testgen/violation.zig");
 pub const oracle = @import("testgen/oracle.zig");
+pub const synth = @import("testgen/synth/root.zig");
 pub const assertClose = assertions.assertClose;
 pub const assertCloseRelative = assertions.assertCloseRelative;
 pub const assertRuleRan = assertions.assertRuleRan;
@@ -46,4 +49,5 @@ test {
     _ = scale;
     _ = violation;
     _ = oracle;
+    _ = synth;
 }

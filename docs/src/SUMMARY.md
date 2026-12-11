@@ -90,3 +90,4 @@
 - [How IR drop and electromigration are computed](explanation/ir-drop-and-em.md)
 - [How parasitics are modelled](explanation/parasitics.md)
 - [CPU and GPU](explanation/cpu-and-gpu.md)
+- [How GPurify scales](explanation/scale.md)
