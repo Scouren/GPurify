@@ -7,6 +7,7 @@
 //!   `TerminalCurrents`, `Loads`, `Pick`, `ua_per_mv_ohm`, `not_a_node`
 //! - `links`: conductors, sheet resistances, connections, `feedShape`, `edgesInto`
 //! - `extract`: `extractInto`, `Stress`, `StressGrid`, `extractStressInto`, `discardedBudget`
+//! - `feeds`: `Placement`, `placeInto`, `pointOf`, `currentsInto`: declared feeds on the layout and their currents
 //! - `nets`: `extractNetsInto`, `extractPointsInto`
 //! - `solve`: `SolveScratch`, `solveInto` and its steps; `transient`: `Stimulus`, `transientInto`
 //! - `probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`; `attribution`: `dominantLoad`
@@ -14,6 +15,7 @@
 pub const grid = @import("grid.zig");
 pub const links = @import("links.zig");
 pub const extract = @import("extract.zig");
+pub const feeds = @import("feeds.zig");
 pub const nets = @import("nets.zig");
 pub const solve = @import("solve.zig");
 pub const transient = @import("transient.zig");
@@ -28,6 +30,7 @@ test {
     _ = @import("taps.zig");
     _ = links;
     _ = extract;
+    _ = feeds;
     _ = nets;
     _ = solve;
     _ = transient;

@@ -225,7 +225,12 @@ fn buildAndSolve(gpa: Allocator, d: Design, intent: *const IntentMap, loads: Loa
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },
     };
-    if (grid.isEmpty()) return .no_supply;
+    // Every piece floating still has findings to report; nothing at all
+    // has none.
+    if (grid.isEmpty()) {
+        solution.feed_current.clearRetainingCapacity();
+        return if (grid.floating_net.items.len == 0) .no_supply else .{ .solved = .{ .grid = grid, .solution = solution } };
+    }
     power_solve.solveInto(gpa, grid, &scratch.solve, solution, &diag) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },

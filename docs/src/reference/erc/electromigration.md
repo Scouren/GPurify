@@ -95,8 +95,10 @@ Each load draws half of the 6000 µA budget, so both segments from the feed carr
 | `max_current_per_cut` | current | The allowed current through one cut on a cut layer the row lists. |
 | `narrow` | `(width: <length>, current: <current>)` or `none` | An absolute current for wires at most `width` wide, in place of `max_density` times the width. |
 
-**Status and limits.** Implemented. Each supply net is fed from one point, the centre of its highest,
-then widest, shape, so a rail fed from several pads reads more current near that point than it has.
+**Status and limits.** Implemented. A supply net is fed from the [`feeds`](../design-intent.md#feeds)
+its intent lists, all at once; without them, from one point, the centre of its highest, then widest,
+shape, so a rail fed from several pads reads more current near that point than it has. A floating
+piece, which no feed reaches, is one finding, 0 feeds against 1.
 A net's budget is shared equally among the device terminals on it; simulated currents
 ([ERC-E14](#erc-e14-simulation-driven-em-and-ir-drop)) replace that share. Signal nets carry no
 current unless simulated currents load them.
@@ -472,11 +474,16 @@ that rises further above 0 V, than your design intent allows. Lost supply voltag
 analog bias points and eats noise margin.
 
 **How GPurify measures it.** GPurify solves the supply grid with each net's `budget_current_ua` shared
-among its device terminals and the feed point held at the supply voltage. A node's drop is how far it
-sits below the supply on a power net, or above 0 V on a ground net. A node is flagged when its drop
-is over `max_drop_mv`, over `max_drop_fraction` times its domain's voltage, or when it rises over the
-supply by more than `max_overvoltage_mv`. `examined` counts the nodes whose net states one of those
-limits.
+among its device terminals and the feed point held at the supply voltage. A supply that lists
+[`feeds`](../design-intent.md#feeds) is fed at every one of them at once, in one network: an ideal
+feed holds its tap at its voltage, a feed with a `resistance_ohm` joins its tap to its source through
+that resistance. A node's drop is how far it sits below the supply on a power net, or above 0 V on a
+ground net. A node is flagged when its drop is over `max_drop_mv`, over `max_drop_fraction` times its
+domain's voltage, or when it rises over the supply by more than `max_overvoltage_mv`. A feed is
+flagged, at its tap, when the current through it is over its `max_current_ua`. A piece of a supply
+with feeds that no feed reaches is flagged once, at its first vertex, as 0 feeds against 1.
+`examined` counts the nodes whose net states one of those limits, the feeds with a current limit and
+the floating pieces.
 
 ![A met2 strap feeding two met1 rails through via1 cuts; node drops from 0.59 mV to 19.06 mV, four over the 10 mV limit](../../diagrams/erc-e8.svg)
 
@@ -519,8 +526,11 @@ The far load on the bottom rail at (48 µm, 0.5 µm) sits 19.06 mV below the fee
 **Options.** None in the rule. The limits are the intent's `max_drop_mv`, `max_drop_fraction`
 and `max_overvoltage_mv` per net (see [Design intent](../design-intent.md)).
 
-**Status and limits.** Implemented. Each supply is fed at one point, the centre of its highest, then
-widest, shape, so a rail fed from several pads reads more drop than it has. A limit left out on a net
+**Status and limits.** Implemented. A supply without `feeds` is fed at one point, the centre of its
+highest, then widest, shape, so a rail fed from several pads reads more drop than it has; list its
+pads as `feeds` to solve them together. A feed point is rounded to the layout grid. A feed point off
+every shape of its supply, or two ideal feeds on one tap, refuses the grid rules; so does a piece
+joined to the fed network only through a `connect global` layer. A limit left out on a net
 is not checked for that net. A `budget_current_ua` on a net no device terminal reaches refuses every
 current and drop rule, since zero current would pass every limit.
 
@@ -620,8 +630,8 @@ The six other segments and cuts carry 1000 µA or are 2 µm wide, and pass.
 
 **Options.** As for [ERC-E1](#erc-e1-dc-current-per-width).
 
-**Status and limits.** Implemented. As for ERC-E1: one feed point per supply and the budget shared
-equally among the terminals.
+**Status and limits.** Implemented. As for ERC-E1: one feed point per supply unless its intent lists
+`feeds`, and the budget shared equally among the terminals.
 
 **Sources.** OpenROAD `psm` `analyze_power_grid -enable_em`.
 
@@ -682,7 +692,7 @@ against 90 mV.
 
 **Status and limits.** Partial. The analysis is vectorless: every load switches in phase once, with no
 timing windows, which errs high. The grid is resistors and decap only, with no package, bump or wire
-inductance, and one feed point per supply. Only the worst cycle is followed from the static drop. The
+inductance, and the feeds of ERC-E8 (one point per supply unless it lists `feeds`). Only the worst cycle is followed from the static drop. The
 time step reads a pulse's peak up to 0.61% low on an RC node. An intent file with a `toggle_rate`
 above 1, or a rise longer than the clock period, is refused. Simulated currents do not feed this
 rule; it reads the budget.
@@ -905,7 +915,7 @@ replaced by its simulated 3000 µA.
 
 **Status and limits.** Partial ([issue 23](https://github.com/OpenFAT/GPurify/issues/23)). A
 terminal's current is drawn at its device's tap, not spread over its terminal shapes, and each net is
-fed at one point. A parallel or series group LVS reduced to one device shares the current evenly. A
+fed at one point unless it is a supply listing [`feeds`](../design-intent.md#feeds). A parallel or series group LVS reduced to one device shares the current evenly. A
 device the deck's `lvs ignore` leaves out, and a net LVS reduction removes, carry no current.
 `dynamic_ir_drop` and `reliability` still read the budget. The run is refused, naming the cause, for:
 

@@ -34,7 +34,7 @@ pub const Probe = union(enum) { edge: u32, node: u32 };
 pub fn dominantLoad(gpa: Allocator, grid: *const PowerGrid, probe: Probe) Allocator.Error!?Load {
     if (grid.term_node.items.len == 0) return null;
     const nodes = grid.nodeCount();
-    // The adjoint grid: the same network, every pad at 0 mV, nothing drawn
+    // The adjoint grid: the same network, every pad and tie at 0 mV, nothing drawn
     // but the unit probe (the solve's right-hand side is minus the load).
     const load = try gpa.alloc(Microamps, nodes);
     defer gpa.free(load);
@@ -52,11 +52,15 @@ pub fn dominantLoad(gpa: Allocator, grid: *const PowerGrid, probe: Probe) Alloca
     const zero_pads = try gpa.alloc(Millivolts, grid.source_node.items.len);
     defer gpa.free(zero_pads);
     @memset(zero_pads, .{ .raw = 0.0 });
-    // A view: the grid's own columns but these three, never written.
+    const zero_ties = try gpa.alloc(Millivolts, grid.tie_node.items.len);
+    defer gpa.free(zero_ties);
+    @memset(zero_ties, .{ .raw = 0.0 });
+    // A view: the grid's own columns but these four, never written.
     var adjoint = grid.*;
     adjoint.node_load = .fromOwnedSlice(load);
     adjoint.node_nominal = .fromOwnedSlice(zero_nodes);
     adjoint.source_voltage = .fromOwnedSlice(zero_pads);
+    adjoint.tie_voltage = .fromOwnedSlice(zero_ties);
     var scratch: power_solve.SolveScratch = .{};
     defer scratch.deinit(gpa);
     var solution: PowerSolution = .{};

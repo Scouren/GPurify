@@ -13,8 +13,9 @@
 //!   `DesignIntent.supplyRole(i: *const DesignIntent, net: StrId) ?Supply`,
 //!   `DesignIntent.limits(i: *const DesignIntent, net: StrId) NetLimits`,
 //!   `DesignIntent.domainVoltage(i: *const DesignIntent, domain: DomainId) Millivolts`,
+//!   `DesignIntent.feedsOf(i: *const DesignIntent, net: StrId) [2]u32`,
 //!   `DesignIntent.isEmpty(i: *const DesignIntent) bool`
-//! - `pub const Supply`, `pub const NetType`, `pub const NetTypeBy`, `pub const TypeSet`,
+//! - `pub const Feed`, `pub const Supply`, `pub const NetType`, `pub const NetTypeBy`, `pub const TypeSet`,
 //!   `pub const PowerState`, `pub const NetLimits`, `pub const Switching`
 //! - `pub const max_net_types`, `pub const max_domains`
 //! - `pub fn parseIntent(arena: Allocator, gpa: Allocator, source: []const u8, strings: *StrTable, diag: *Diagnostic) Error!DesignIntent`
@@ -32,6 +33,8 @@ pub const Error = error{
     /// more than 64 domains, a domain voltage that is not finite, a supply
     /// naming an undeclared domain, two `limits` entries for one net, a
     /// temperature that is not finite or not above absolute zero, a
+    /// supply's feed with an empty or repeated name, a position or voltage
+    /// that is not finite, or a negative or non-finite resistance, a
     /// `dynamic` entry that cannot be simulated (no `budget_current_ua`
     /// beside it, a toggle rate above 1, a rise longer than the period, a
     /// negative decap), a power state repeating a name, turning off a net no
@@ -83,6 +86,26 @@ pub const Kelvin = geom.Qty(.temperature, .base);
 /// A declared supply's domain and role.
 pub const Supply = struct { domain: DomainId, role: SupplyRole };
 
+/// One pad or bump feeding a supply (catalog ERC-E8): where it lands on the
+/// layout and the source behind it. Its point taps the supply's conducting
+/// shape that contains it, the highest layer first.
+pub const Feed = struct {
+    /// Unique among its supply's feeds.
+    name: StrId,
+    /// Layout coordinates, µm.
+    x_um: f64,
+    y_um: f64,
+    /// The series resistance between the ideal source and the layout (a
+    /// bump, a package lead), Ω, at least 0; 0 is an ideal source on the
+    /// layout.
+    resistance_ohm: f64 = 0.0,
+    /// The source's voltage; null holds it at the supply's own voltage.
+    voltage: ?Millivolts = null,
+    /// The most current the feed may carry, µA, either way; null is not
+    /// checked.
+    max_current_ua: ?f64 = null,
+};
+
 /// The most domains: a domain is one bit of a `u64` in ERC's voltage
 /// propagation. ponytail: widen the mask past 64 when a design needs it.
 pub const max_domains = 64;
@@ -99,6 +122,12 @@ pub const DesignIntent = struct {
     /// Declared supply nets, strictly ascending by id, and each one's supply.
     supply_net: []const StrId = &.{},
     supply: []const Supply = &.{},
+    /// The supplies' feeds (pads or bumps), grouped by supply in
+    /// `supply_net` order, each supply's in file order: `feed_net[k]` is
+    /// the supply `feed[k]` feeds. Empty for a supply fed at its default
+    /// point.
+    feed_net: []const StrId = &.{},
+    feed: []const Feed = &.{},
     /// Nets with limits, strictly ascending, and their limits. Sparse.
     limit_net: []const StrId = &.{},
     limit: []const NetLimits = &.{},
@@ -124,6 +153,16 @@ pub const DesignIntent = struct {
     /// A domain's nominal voltage, as the file states it (any finite value).
     pub fn domainVoltage(i: *const DesignIntent, domain: DomainId) Millivolts {
         return i.domain_voltage[@backingInt(domain)];
+    }
+
+    /// The rows of `feed` that feed supply `net`, `[from, to)`; empty for a
+    /// net with no feeds or no supply.
+    pub fn feedsOf(i: *const DesignIntent, net: StrId) [2]u32 {
+        std.debug.assert(i.feed_net.len == i.feed.len);
+        const from = std.sort.lowerBound(StrId, i.feed_net, net, orderId);
+        const to = std.sort.upperBound(StrId, i.feed_net, net, orderId);
+        std.debug.assert(from <= to);
+        return .{ @intCast(from), @intCast(to) };
     }
 
     /// True when nothing was declared, so every intent-dependent rule reports
@@ -199,7 +238,7 @@ pub const Switching = struct {
 /// The wire shape. std.json refuses unknown and repeated keys by default.
 const IntentFile = struct {
     domains: std.json.ArrayHashMap(DomainSpec) = .{},
-    supplies: []const struct { net: []const u8, domain: []const u8, role: SupplyRole } = &.{},
+    supplies: []const struct { net: []const u8, domain: []const u8, role: SupplyRole, feeds: []const FeedSpec = &.{} } = &.{},
     limits: []const LimitSpec = &.{},
     temperature_c: ?f64 = null,
     states: []const StateSpec = &.{},
@@ -213,6 +252,15 @@ const IntentFile = struct {
 };
 
 const DomainSpec = struct { voltage_mv: f64 };
+
+const FeedSpec = struct {
+    name: []const u8,
+    x_um: f64,
+    y_um: f64,
+    resistance_ohm: f64 = 0,
+    voltage_mv: ?f64 = null,
+    max_current_ua: ?f64 = null,
+};
 
 const StateSpec = struct {
     name: []const u8,
@@ -322,17 +370,18 @@ fn sortDomains(names: [][]const u8, specs: []DomainSpec) void {
     }
 }
 
-/// `supplies`, sorted by net; every domain must have one, no net two.
+/// `supplies`, sorted by net, and their feeds; every domain must have
+/// one, no net two.
 fn readSupplies(arena: Allocator, gpa: Allocator, file: IntentFile, domain_names: []const []const u8, strings: *StrTable, diag: *Diagnostic, out: *DesignIntent) Error!void {
-    const Row = struct { net: StrId, supply: Supply };
+    const Row = struct { net: StrId, supply: Supply, spec: u32 };
     const rows = try arena.alloc(Row, file.supplies.len);
     const has_supply = try arena.alloc(bool, domain_names.len);
     @memset(has_supply, false);
-    for (file.supplies, rows) |spec, *row| {
-        const index = for (domain_names, 0..) |name, k| {
-            if (std.mem.eql(u8, name, spec.domain)) break k;
+    for (file.supplies, rows, 0..) |spec, *row, k| {
+        const index = for (domain_names, 0..) |name, d| {
+            if (std.mem.eql(u8, name, spec.domain)) break d;
         } else return malformed(diag, "supply {s} names domain {s}, which the file does not declare", .{ spec.net, spec.domain });
-        row.* = .{ .net = try strings.intern(gpa, spec.net), .supply = .{ .domain = @fromBackingInt(@as(u32, @intCast(index))), .role = spec.role } };
+        row.* = .{ .net = try strings.intern(gpa, spec.net), .supply = .{ .domain = @fromBackingInt(@as(u32, @intCast(index))), .role = spec.role }, .spec = @intCast(k) };
         has_supply[index] = true;
     }
     if (std.mem.indexOfScalar(bool, has_supply, false)) |index| {
@@ -357,6 +406,47 @@ fn readSupplies(arena: Allocator, gpa: Allocator, file: IntentFile, domain_names
     }
     out.supply_net = nets;
     out.supply = supplies;
+    // Feeds in supply order, each supply's in file order.
+    var feed_count: usize = 0;
+    for (file.supplies) |spec| feed_count += spec.feeds.len;
+    const feed_net = try arena.alloc(StrId, feed_count);
+    const feeds = try arena.alloc(Feed, feed_count);
+    var at: usize = 0;
+    for (rows) |row| {
+        const spec = file.supplies[row.spec];
+        for (spec.feeds, at..) |f, k| {
+            feed_net[k] = row.net;
+            feeds[k] = try readFeed(gpa, f, spec.net, strings, diag);
+            for (feeds[at..k]) |seen| if (seen.name == feeds[k].name) return malformed(diag, "supply {s}: feed {s} is declared twice", .{ spec.net, f.name });
+        }
+        at += spec.feeds.len;
+    }
+    std.debug.assert(at == feed_count);
+    out.feed_net = feed_net;
+    out.feed = feeds;
+}
+
+/// One feed, checked: a name, a finite point, a resistance of zero or
+/// more, a finite voltage and a positive finite current limit.
+fn readFeed(gpa: Allocator, spec: FeedSpec, net: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Feed {
+    if (spec.name.len == 0) return malformed(diag, "supply {s}: a feed has an empty name", .{net});
+    const why: ?[]const u8 = if (!(std.math.isFinite(spec.x_um) and std.math.isFinite(spec.y_um)))
+        "x_um or y_um is not finite"
+    else if (!(std.math.isFinite(spec.resistance_ohm) and spec.resistance_ohm >= 0))
+        "resistance_ohm is negative or not finite"
+    else if (spec.voltage_mv != null and !std.math.isFinite(spec.voltage_mv.?))
+        "voltage_mv is not finite"
+    else
+        null;
+    if (why) |w| return malformed(diag, "supply {s}: feed {s}: {s}", .{ net, spec.name, w });
+    return .{
+        .name = try strings.intern(gpa, spec.name),
+        .x_um = spec.x_um,
+        .y_um = spec.y_um,
+        .resistance_ohm = spec.resistance_ohm,
+        .voltage = mv(spec.voltage_mv),
+        .max_current_ua = try checked(diag, spec.max_current_ua, net, "feeds.max_current_ua"),
+    };
 }
 
 /// `limits`, each value checked in field order, sorted by net.
