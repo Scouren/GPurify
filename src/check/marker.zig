@@ -367,7 +367,7 @@ test "the bounded search finds the exhaustive pair, or none past its reach" {
                 const got = try edgePairNear(&search, gpa, set[0], set[1], want, @max(reach, 0));
                 const want_found = if (ref) |r| r.d2 <= @as(DbuArea, @max(reach, 0)) * @max(reach, 0) else false;
                 if (want_found) {
-                    try std.testing.expectEqual(ref.?, got.?);
+                    try std.testing.expectEqual(ref, got);
                     compared += 1;
                 } else try std.testing.expectEqual(null, got);
             }
