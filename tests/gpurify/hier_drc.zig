@@ -119,9 +119,9 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
     }
     // 15 local rules per deck; most seeds fall back on none. Both paths of
     // the evaluation, reuse and expansion, are taken often.
-    std.debug.print("random hierarchies: {d} rules per cell, {d} elements reused, {d} expanded\n", .{ hierarchical, reused, expanded });
     try testing.expect(hierarchical >= seeds * 15 / 2);
-    try testing.expect(reused >= seeds and expanded >= seeds);
+    // Measured: 57 872 reused and 431 521 expanded over the 300 seeds.
+    try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
 }
 
 test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layouts" {
