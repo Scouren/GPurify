@@ -104,6 +104,10 @@ jobs:
   # The foundry repositories are checked out sparse at the commits
   # tests/foundry/pdks.tsv pins, so its content is the whole cache key: a
   # changed pin fetches afresh, never reuses a checkout at another commit.
+  # Known red: the Magic differential (tests/gpurify/pex_magic.zig) also
+  # needs a built sky130A under $PDK_ROOT (default ~/.volare) and ESPice,
+  # which neither the flake nor fetch.sh provides yet; it fails, never
+  # skips, until both are pinned and installed here.
   comparisons:
     runs-on: ubuntu-latest
     timeout-minutes: 240
