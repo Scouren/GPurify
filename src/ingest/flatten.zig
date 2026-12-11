@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub const UnknownLayers = enum { reject, drop }`, `pub const LabelDepth = enum { top, all }`
 //! - `pub fn flattenInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, unknown: UnknownLayers, depth: LabelDepth, store: *GeometryStore, provenance: *Provenance, cell_tags: *std.ArrayList(u64), diag: *Diagnostic) Error!void`
+//! - `pub fn flattenScratchInto(scratch: Allocator, gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, unknown: UnknownLayers, depth: LabelDepth, store: *GeometryStore, provenance: *Provenance, cell_tags: *std.ArrayList(u64), diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -51,7 +52,10 @@ pub const LabelDepth = enum {
 
 /// The hierarchy walk and the tables it fills.
 const Walk = struct {
+    /// The walk's own tables: freed on return.
     gpa: Allocator,
+    /// What the walk returns: the placed labels.
+    out: Allocator,
     lib: *const Library,
     layers: *const LayerTable,
     unknown: UnknownLayers,
@@ -130,7 +134,7 @@ const Walk = struct {
         const text = w.lib.texts.get(t);
         const id = try w.layer(text.layer, text.texttype) orelse return;
         const p = at.apply(text.x, text.y) orelse return error.UnsupportedTransform;
-        try w.provenance.placeLabel(w.gpa, .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string });
+        try w.provenance.placeLabel(w.out, .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string });
     }
 
     /// One placement's elements `first..past` at once: their vertex runs are
@@ -236,9 +240,30 @@ pub fn flattenInto(
     cell_tags: *std.ArrayList(u64),
     diag: *Diagnostic,
 ) Error!void {
+    return flattenScratchInto(gpa, gpa, lib, layers, strings, unknown, depth, store, provenance, cell_tags, diag);
+}
+
+/// `flattenInto` with the walk's working tables (the unsorted rows, the
+/// placed vertices, the tags) on `scratch`, freed before it returns; only
+/// `store`, `provenance` and `cell_tags` grow on `gpa`. A caller whose `gpa`
+/// is an arena passes a freeing `scratch`, so the arena keeps the result
+/// and not the rows it was sorted from.
+pub fn flattenScratchInto(
+    scratch: Allocator,
+    gpa: Allocator,
+    lib: *const Library,
+    layers: *const LayerTable,
+    strings: *const StrTable,
+    unknown: UnknownLayers,
+    depth: LabelDepth,
+    store: *GeometryStore,
+    provenance: *Provenance,
+    cell_tags: *std.ArrayList(u64),
+    diag: *Diagnostic,
+) Error!void {
     var counts: std.ArrayList([2]u64) = .empty;
-    defer counts.deinit(gpa);
-    const total = try counting.flatCountsInto(gpa, lib, &counts, diag);
+    defer counts.deinit(scratch);
+    const total = try counting.flatCountsInto(scratch, lib, &counts, diag);
     if (total[0] > counting.max_flat_polygons) {
         diag.count = total[0];
         return error.TooManyPolygons;
@@ -248,16 +273,16 @@ pub fn flattenInto(
         return error.TooManyLabels;
     }
 
-    var w: Walk = .{ .gpa = gpa, .lib = lib, .layers = layers, .unknown = unknown, .depth = depth, .provenance = provenance, .counts = counts.items, .diag = diag };
+    var w: Walk = .{ .gpa = scratch, .out = gpa, .lib = lib, .layers = layers, .unknown = unknown, .depth = depth, .provenance = provenance, .counts = counts.items, .diag = diag };
     defer w.deinit();
-    try ownTags(gpa, lib, layers, strings, &w.own);
-    try maxCoords(gpa, lib, &w.max_coord);
-    try w.builder.ensureUnusedCapacity(gpa, lib.elems.len, lib.xs.items.len);
+    try ownTags(scratch, lib, layers, strings, &w.own);
+    try maxCoords(scratch, lib, &w.max_coord);
+    try w.builder.ensureUnusedCapacity(scratch, lib.elems.len, lib.xs.items.len);
     provenance.placed.clearRetainingCapacity();
 
     var roots: std.ArrayList(u32) = .empty;
-    defer roots.deinit(gpa);
-    try counting.rootsInto(gpa, lib, &roots);
+    defer roots.deinit(scratch);
+    try counting.rootsInto(scratch, lib, &roots);
     for (roots.items) |root| try w.visit(root, .identity, true, 1);
 
     var order: std.ArrayList(u32) = .empty;
