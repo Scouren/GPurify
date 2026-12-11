@@ -2,11 +2,16 @@
 //! scene and a conductor. Out: `Surface`, the faces of the conductor's boxes
 //! each grown by one offset `g`, and those grown boxes. The surface is the
 //! boundary of their union: a point drawn uniformly on all the faces counts
-//! only if no other grown box of the conductor holds it strictly, and only
-//! inside the window (beyond a reflecting wall the surface closes on the
-//! wall, where no flux crosses). A rejected point is still a walk, of weight
-//! zero, so the estimate stays unbiased with the faces' summed area as its
-//! normalisation (no union area is ever computed).
+//! only if it lies on that boundary once, and only inside the window
+//! (beyond a reflecting wall the surface closes on the wall, where no flux
+//! crosses). It is off the boundary when the point just outside its face
+//! lies in another grown box (inside the union, or between two abutting
+//! boxes), and a duplicate when an earlier box has a face in the same plane
+//! facing the same way over it (two boxes with a common side grow coplanar
+//! faces that overlap: counted twice, that area's flux doubles). A
+//! rejected point is still a walk, of weight zero, so the estimate stays
+//! unbiased with the faces' summed area as its normalisation (no union area
+//! is ever computed).
 //!
 //! `g` is half the L∞ gap to the nearest other conductor, half the distance
 //! to a grounded wall or plane, and at most half the conductor's smallest
@@ -129,7 +134,7 @@ pub fn sample(f: *const Surface, s: *const Scene, words: [4]u32) Point {
     at[axis] = if (outward > 0.0) f.hi[axis].items[box] else f.lo[axis].items[box];
     at[u] = f.lo[u].items[box] + philox.unit(words[2]) * (f.hi[u].items[box] - f.lo[u].items[box]);
     at[v] = f.lo[v].items[box] + philox.unit(words[3]) * (f.hi[v].items[box] - f.lo[v].items[box]);
-    const accepted = !insideOther(f, box, at) and inWindow(s, at);
+    const accepted = !covered(f, box, axis, outward, at) and inWindow(s, at);
     assert(face < ends.len);
     return .{ .at = at, .axis = axis, .outward = outward, .accepted = accepted };
 }
@@ -163,13 +168,27 @@ fn offsetOf(s: *const Scene, d: *const Derived, conductor: u32) f64 {
     return g / 2.0;
 }
 
-/// Whether `p` lies strictly inside a grown box other than `box`.
-fn insideOther(f: *const Surface, box: u32, p: [3]f64) bool {
+/// Whether `p`, on `box`'s face normal to `axis` facing `outward`, is off
+/// the union's boundary or a duplicate there (the file header's rule): for
+/// another grown box over `p` across the face, the point an infinitesimal
+/// step outward lies in it, or it is earlier with its face in the same
+/// plane facing the same way.
+fn covered(f: *const Surface, box: u32, axis: u2, outward: f64, p: [3]f64) bool {
+    assert(outward == 1.0 or outward == -1.0);
+    assert(box < f.lo[0].items.len);
+    const x = p[axis];
     for (0..f.lo[0].items.len) |b| {
         if (b == box) continue;
-        var inside = true;
-        for (0..3) |a| inside = inside and p[a] > f.lo[a].items[b] and p[a] < f.hi[a].items[b];
-        if (inside) return true;
+        var over = true;
+        for (0..3) |a| {
+            if (a != axis) over = over and p[a] >= f.lo[a].items[b] and p[a] <= f.hi[a].items[b];
+        }
+        if (!over) continue;
+        const lo = f.lo[axis].items[b];
+        const hi = f.hi[axis].items[b];
+        const beyond = if (outward > 0.0) lo <= x and x < hi else lo < x and x <= hi;
+        const same = if (outward > 0.0) x == hi else x == lo;
+        if (beyond or (same and b < box)) return true;
     }
     return false;
 }
@@ -188,18 +207,18 @@ fn inWindow(s: *const Scene, p: [3]f64) bool {
 
 // ---- tests ----
 
-test "an L of two boxes: the offset, the faces, and the points inside the union rejected" {
-    // Oracle: hand-worked geometry. Boxes [0,2]×[0,1]×[0,1] and
-    // [0,1]×[1,3]×[0,1] of one conductor, alone in open space: the smallest
-    // side is 1, so g = 0.5. The grown boxes are [−0.5,2.5]×[−0.5,1.5]×
-    // [−0.5,1.5] and [−0.5,1.5]×[0.5,3.5]×[−0.5,1.5]; their 12 faces sum to
-    // 2(3·2 + 3·2 + 2·2) + 2(2·3 + 2·2 + 3·2) = 64. A point drawn on the
-    // first box's +y face at x < 1.5 lies inside the second box and is
-    // rejected; at x > 1.5 it is kept. Over 4000 draws the rejected share
-    // of all area is the share of faces strictly inside the other box: the
-    // first's +y face over x in (−0.5, 1.5) (2·2), the second's −y face
-    // (2·2) and its +x face below y = 1.5 (1·2), 10/64, within 6 standard
-    // deviations.
+test "an L of two boxes: the offset, the faces, and the accepted points covering the union's surface once" {
+    // Oracle: hand-worked geometry and a voxel count. Boxes [0,2]×[0,1]×[0,1]
+    // and [0,1]×[1,3]×[0,1] of one conductor, alone in open space: the
+    // smallest side is 1, so g = 0.5. The grown boxes are [−0.5,2.5]×
+    // [−0.5,1.5]×[−0.5,1.5] and [−0.5,1.5]×[0.5,3.5]×[−0.5,1.5]; their 12
+    // faces sum to 2(3·2 + 3·2 + 2·2) + 2(2·3 + 2·2 + 3·2) = 64. The union's
+    // surface area, counted here as the faces between filled and empty
+    // half-unit voxels, is what the accepted points cover, so over 4000
+    // draws the accepted share is that area over 64, within 6 standard
+    // deviations. (A hand count of only the faces inside the other box,
+    // 10/64 rejected, missed the coplanar overlaps of the −x and ±z faces:
+    // that solve read an L of cubes 30 % high against FastCap.)
     const gpa = std.testing.allocator;
     var s: Scene = .empty;
     defer s.deinit(gpa);
@@ -214,14 +233,32 @@ test "an L of two boxes: the offset, the faces, and the points inside the union 
     try std.testing.expectEqual(0.5, f.offset);
     try std.testing.expectEqual(12, f.area_end.items.len);
     try std.testing.expectApproxEqAbs(64.0, f.area, 1e-12);
-    var rejected: f64 = 0.0;
+    // Voxels of side ½ over [−1, 5]³: filled when their centre is in a box.
+    const Voxel = struct {
+        fn filled(i: i32, j: i32, k: i32) bool {
+            const c: [3]f64 = .{ -1.0 + (@as(f64, @floatFromInt(i)) + 0.5) * 0.5, -1.0 + (@as(f64, @floatFromInt(j)) + 0.5) * 0.5, -1.0 + (@as(f64, @floatFromInt(k)) + 0.5) * 0.5 };
+            const in_first = c[0] > -0.5 and c[0] < 2.5 and c[1] > -0.5 and c[1] < 1.5 and c[2] > -0.5 and c[2] < 1.5;
+            const in_second = c[0] > -0.5 and c[0] < 1.5 and c[1] > 0.5 and c[1] < 3.5 and c[2] > -0.5 and c[2] < 1.5;
+            return in_first or in_second;
+        }
+    };
+    var union_area: f64 = 0.0;
+    for (0..12) |i| for (0..12) |j| for (0..12) |k| {
+        const v: [3]i32 = .{ @intCast(i), @intCast(j), @intCast(k) };
+        if (!Voxel.filled(v[0], v[1], v[2])) continue;
+        const steps = [6][3]i32{ .{ 1, 0, 0 }, .{ -1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, -1, 0 }, .{ 0, 0, 1 }, .{ 0, 0, -1 } };
+        for (steps) |step| {
+            if (!Voxel.filled(v[0] + step[0], v[1] + step[1], v[2] + step[2])) union_area += 0.25;
+        }
+    };
+    var accepted: f64 = 0.0;
     const n: f64 = 4000;
     const key = philox.keyOf(3, 0);
     for (0..4000) |i| {
         const p = sample(&f, &s, philox.block(.{ @intCast(i), 0, 2, 0 }, key));
-        if (!p.accepted) rejected += 1.0;
-        if (p.accepted) try std.testing.expect(!insideOther(&f, 0, p.at) and !insideOther(&f, 1, p.at));
+        if (p.accepted) accepted += 1.0;
     }
-    const share = 10.0 / 64.0;
-    try std.testing.expect(@abs(rejected / n - share) < 6.0 * @sqrt(share * (1.0 - share) / n));
+    const share = union_area / 64.0;
+    try std.testing.expectEqual(48.0, union_area);
+    try std.testing.expect(@abs(accepted / n - share) < 6.0 * @sqrt(share * (1.0 - share) / n));
 }
