@@ -83,6 +83,7 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
         try w.writeAll(switch (run.outcome) {
             .ran => "ran",
             .refused => "refused",
+            .not_selected => "not_selected",
             .skipped => |why| switch (why) {
                 .no_design_intent => "skipped:no_design_intent",
                 .not_in_deck => "skipped:not_in_deck",

@@ -39,6 +39,7 @@ pub fn report(arena: Allocator, layout: Layout, reference: []const u8) ![]const 
     for (r.outputs.runs.items) |row| try lines.append(arena, switch (row.outcome) {
         .ran => try std.fmt.allocPrint(arena, "{s} ran", .{strings.resolve(row.rule)}),
         .refused => try std.fmt.allocPrint(arena, "{s} refused", .{strings.resolve(row.rule)}),
+        .not_selected => try std.fmt.allocPrint(arena, "{s} not_selected", .{strings.resolve(row.rule)}),
         .skipped => |why| try std.fmt.allocPrint(arena, "{s} skipped({t})", .{ strings.resolve(row.rule), why }),
     });
     const v = &r.outputs.violations;

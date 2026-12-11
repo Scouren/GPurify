@@ -25,6 +25,7 @@ const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
 const Measures = @import("measure.zig").Measures;
 const HierarchySource = @import("hierarchy.zig").HierarchySource;
+const RecipeSource = @import("recipe.zig").RecipeSource;
 
 /// A whole deck by name, in statement order.
 pub const DeckSource = struct {
@@ -66,6 +67,8 @@ pub const DeckSource = struct {
     measures: Measures = .{},
     /// The `hierarchy` statements, as written.
     hierarchy: HierarchySource = .{},
+    /// The `recipe` statements, as written (D56).
+    recipes: std.ArrayList(RecipeSource) = .empty,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };

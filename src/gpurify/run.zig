@@ -78,6 +78,10 @@ pub const RunOptions = struct {
     /// How the DRC runs the deck: flat, or its local rules per cell
     /// (`hier_drc`); both give the same report.
     drc_mode: hier_drc.Mode = .flat,
+    /// The deck recipe (D56) whose rules alone the DRC and ERC run; every
+    /// other deck rule is recorded `not_selected`. Null: every rule. A name
+    /// the deck does not state refuses the selected checks (E3404).
+    recipe: ?[]const u8 = null,
 };
 
 /// One process corner's network, under the corner's name.
@@ -160,10 +164,19 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, &resident, loaded, extracted, out }) else .not_selected;
+    // A recipe selects deck rules by name; one the deck lacks refuses
+    // rather than run every rule or none (fail closed).
+    const selected: ?[]const geom.StrId = if (options.recipe) |name| loaded.deck.deck.recipes.find(&loaded.strings, name) orelse {
+        const why = try std.fmt.allocPrint(run_arena, "E3404: the deck states no recipe `{s}`", .{name});
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    } else null;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, selected, &resident, loaded, extracted, out }) else .not_selected;
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .erc);
+    if (selected) |rules| try checks_after.withdrawUnselected(run_arena, loaded, rules, out);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
@@ -201,7 +214,7 @@ pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Al
     for (out.runs.items) |r| {
         const ran = r.outcome == .ran;
         clean += @intFromBool(ran and r.violations == 0);
-        skipped += @intFromBool(!ran);
+        skipped += @intFromBool(!ran and r.outcome != .not_selected);
     }
     return .{ .drc = stages[0], .erc = stages[1], .lvs = stages[2], .pex = stages[3], .violations = violations, .errors = errors, .warnings = violations - errors, .rules_clean = clean, .rules_skipped = skipped };
 }

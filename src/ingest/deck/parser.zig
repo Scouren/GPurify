@@ -158,6 +158,8 @@ pub const Parser = struct {
     matching_at: std.ArrayList(u32) = .empty,
     /// Where each `hierarchy rule` id is written, by `out.hierarchy.rule` row.
     hierarchy_at: std.ArrayList(Span) = .empty,
+    /// Where each `recipe` entry is written, every recipe's in turn.
+    recipe_at: std.ArrayList(Span) = .empty,
     out: DeckSource = .{},
     /// The deck's files and where each run of `src` comes from (include.zig);
     /// one file and one segment for a deck without `include`.

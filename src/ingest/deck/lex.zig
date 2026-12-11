@@ -13,7 +13,8 @@ const Diagnostic = @import("diagnostic.zig").Diagnostic;
 
 pub const Tok = enum(u8) {
     ident,
-    /// The word after `rule` or `waive`, `{name}` interpolation left in.
+    /// The word after `rule` or `waive`, `{name}` interpolation left in;
+    /// each blank-separated word between a `recipe` line's braces.
     rule_id,
     /// A number and its unit; the unit starts at `Token.unit_at`.
     num,
@@ -89,6 +90,7 @@ pub fn lex(arena: Allocator, source: []const u8, errors: *std.ArrayList(Diagnost
                     while (at < source.len and (isIdent(source[at]) or source[at] == '{' or source[at] == '}')) at += 1;
                     if (at > id) try push(arena, &out, .rule_id, id, at);
                 }
+                if (std.mem.eql(u8, word, "recipe")) at = try recipeLine(arena, source, at, &out);
             },
             '>', '<', '=', '!', '(', ')', '[', ']', '{', '}', ',', ';', ':', '-', '.', '+', '*', '/' => {
                 if (c == '!' and !(at + 1 < source.len and source[at + 1] == '=')) {
@@ -124,6 +126,34 @@ pub fn lex(arena: Allocator, source: []const u8, errors: *std.ArrayList(Diagnost
 
 fn isIdent(c: u8) bool {
     return std.ascii.isAlphanumeric(c) or c == '_' or c == '.';
+}
+
+/// After `recipe`: its name, then within `{` and `}` on the same line
+/// each blank-separated word as a rule id (a glob may hold `*` and `?`).
+/// Returns where lexing goes on; a line without its braces is left to the
+/// parser's error.
+fn recipeLine(arena: Allocator, source: []const u8, from: usize, out: *std.ArrayList(Token)) Allocator.Error!usize {
+    var at = from;
+    while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
+    const name = at;
+    while (at < source.len and isIdent(source[at])) at += 1;
+    if (at > name) try push(arena, out, .ident, name, at);
+    while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
+    if (at >= source.len or source[at] != '{') return at;
+    try push(arena, out, .punct, at, at + 1);
+    at += 1;
+    while (at < source.len) {
+        while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
+        if (at >= source.len or source[at] == '\n' or source[at] == '#') return at;
+        if (source[at] == '}') {
+            try push(arena, out, .punct, at, at + 1);
+            return at + 1;
+        }
+        const word = at;
+        while (at < source.len and std.mem.indexOfScalar(u8, " \t\r\n#}", source[at]) == null) at += 1;
+        try push(arena, out, .rule_id, word, at);
+    }
+    return at;
 }
 
 fn push(arena: Allocator, out: *std.ArrayList(Token), tok: Tok, start: usize, end: usize) Allocator.Error!void {

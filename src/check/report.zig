@@ -527,7 +527,7 @@ pub const Violations = struct {
 pub const RuleRun = struct {
     /// The deck's id for the rule, or the LVS report id, interned.
     rule: StrId,
-    /// Anything but `.ran` fails the run.
+    /// Anything but `.ran` or `.not_selected` fails the run.
     outcome: Outcome,
     /// Items examined: polygons, figures, pairs, edges, windows...; zero with
     /// `.ran` means there was nothing to measure, not "did not run".
@@ -536,7 +536,8 @@ pub const RuleRun = struct {
     violations: u32,
 };
 
-/// Whether a rule executed; anything but `.ran` fails the run.
+/// Whether a rule executed; anything but `.ran` or `.not_selected` fails
+/// the run.
 pub const Outcome = union(enum) {
     /// Executed to completion.
     ran,
@@ -544,6 +545,9 @@ pub const Outcome = union(enum) {
     skipped: SkipReason,
     /// The input was outside what the tool represents exactly: fail closed.
     refused,
+    /// The run selected a recipe that does not hold the rule (D56): not
+    /// run, by request, so it neither passes nor fails the run.
+    not_selected,
 };
 
 /// How one rule row ended, and how many of its items it examined: a

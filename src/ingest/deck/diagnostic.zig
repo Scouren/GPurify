@@ -56,6 +56,10 @@ pub const Code = enum(u16) {
     E3301 = 3301,
     E3302 = 3302,
     E3303 = 3303,
+    E3401 = 3401,
+    E3402 = 3402,
+    E3403 = 3403,
+    E3404 = 3404,
 
     /// What the code means, one line; the message adds the particulars.
     pub fn title(c: Code) []const u8 {
@@ -80,6 +84,10 @@ pub const Code = enum(u16) {
             .E3301 => "a hierarchy statement naming no rule of the deck",
             .E3302 => "a hierarchy control stated twice",
             .E3303 => "a malformed hierarchy statement",
+            .E3401 => "a recipe entry naming no rule of the deck",
+            .E3402 => "a recipe, or a recipe entry, stated twice",
+            .E3403 => "a malformed recipe statement",
+            .E3404 => "a run selecting a recipe the deck does not state",
         };
     }
 };

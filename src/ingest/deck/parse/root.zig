@@ -38,6 +38,7 @@ const rules = @import("rules.zig");
 const lvs = @import("lvs.zig");
 const pex = @import("pex.zig");
 const parse_hierarchy = @import("hierarchy.zig");
+const parse_recipe = @import("recipe.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -98,6 +99,7 @@ fn parseWith(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: 
     try statements(&p, joined.toks.len - 1);
     try statements_mod.checkIgnored(&p);
     try parse_hierarchy.checkRules(&p);
+    try parse_recipe.checkRules(&p);
     if (p.errors.items.len > 0) {
         const found = p.errors.items[0..@min(p.errors.items.len, parser.max_errors)];
         for (found) |*d| locateIn(d, files, joined.segments);
@@ -177,7 +179,8 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "widen")) return statements_mod.widen(p);
     if (eql(w, "report")) return statements_mod.report(p);
     if (eql(w, "hierarchy")) return parse_hierarchy.hierarchy(p, span);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy or include", .{w});
+    if (eql(w, "recipe")) return parse_recipe.recipe(p, span);
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

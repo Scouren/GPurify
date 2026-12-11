@@ -89,6 +89,7 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Wr
         switch (run.outcome) {
             .ran => try w.writeAll("ran"),
             .refused => try w.writeAll("refused"),
+            .not_selected => try w.writeAll("not selected, the run's recipe does not hold it"),
             .skipped => |why| try w.print("skipped, {s}", .{switch (why) {
                 .no_design_intent => "no design intent was supplied",
                 .not_in_deck => "the deck does not configure this rule",

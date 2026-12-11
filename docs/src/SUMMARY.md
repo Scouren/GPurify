@@ -46,6 +46,7 @@
   - [Report lines](reference/deck/report-lines.md)
   - [Includes](reference/deck/include.md)
   - [Hierarchy controls](reference/deck/hierarchy.md)
+  - [Recipes](reference/deck/recipes.md)
 - [Design intent file](reference/design-intent.md)
 - [DRC checks](reference/drc/README.md)
   - [Spacing checks](reference/drc/spacing.md)

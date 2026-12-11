@@ -78,6 +78,11 @@ error, every rule of every later stage reports `skipped`, with nothing examined 
 A warning does not stop the run. DRC stops at its first stage with an error. ERC runs every stage,
 and GPurify withdraws the results of the stages after the first one with an error.
 
+A deck can also name subsets of its rules with [`recipe`](deck/recipes.md) lines; a run that
+selects one checks only its rules, stages applying among them, and reports every other rule
+`not selected`. The library selects one with `RunOptions.recipe`; the command line has no option
+for it yet.
+
 **In the deck.**
 
 ```text

@@ -133,14 +133,14 @@ pub const Error = answers.Error;
 /// the answers' query lists until return. Asserts `cd.grid` is 1 nm and
 /// `name` is not empty.
 /// `Unrepresentable`: a non-finite value, a rule parameter whose unit
-/// the kind table does not state, a `measure` rule, or a `hierarchy`
-/// control (the format has no place for either); the output so far is
-/// partial.
+/// the kind table does not state, a `measure` rule, a `hierarchy`
+/// control or a `recipe` (the format has no place for them); the output
+/// so far is partial.
 pub fn writeDeck(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void {
     assert(cd.grid.dbu_per_um == 1000);
     assert(name.len > 0);
     const d = &cd.deck;
-    if (d.hierarchy.count() > 0) return error.Unrepresentable;
+    if (d.hierarchy.count() > 0 or d.recipes.len() > 0) return error.Unrepresentable;
     try w.print("{{\"format\":\"{s}\",\"deck\":", .{format});
     try writeString(w, name);
     try w.writeAll(",\"grid_nm\":");

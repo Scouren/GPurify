@@ -25,6 +25,7 @@ const lower_lvs = @import("lvs.zig");
 const expr = @import("../expr.zig");
 const measure = @import("../measure.zig");
 const hierarchy = @import("../hierarchy.zig");
+const recipe = @import("../recipe.zig");
 
 /// Lowers what follows the devices and assembles the deck, in Rust's order.
 pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.RuleTable, connectivity: tables.Connectivity, devices: tables.DeviceRecognition) Error!Deck {
@@ -60,6 +61,13 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     try checkMeasures(c, doc);
     // Property names are report strings: interned here, found by name at run time.
     for (doc.measures.properties.items) |prop| _ = try c.strings.intern(c.gpa, prop.name);
+    const ids = try c.arena.alloc(geom.StrId, rules.spec.len);
+    for (rules.spec, ids) |r, *id| id.* = r.id;
+    const recipes = recipe.expand(c.arena, c.gpa, doc.recipes.items, ids, c.strings) catch |e| return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.RecipeTwice => c.malformed("recipe: a name stated twice", .{}),
+        error.NoRule => c.malformed("recipe: an entry that matches no rule of the deck", .{}),
+    };
     try checkHierarchy(c, doc);
     return .{
         .layers = layers,
@@ -81,6 +89,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .reports = doc.reports,
         .measures = doc.measures,
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
+        .recipes = recipes,
     };
 }
 

@@ -590,6 +590,8 @@ fn ruleBrokenInto(arena: Allocator, ran: *const gpurify.Run, want: RuleClaim, ou
         .ran => want.outcome == .ran,
         .skipped => want.outcome == .skipped,
         .refused => want.outcome == .refused,
+        // The harness selects no recipe: a rule left out is a wrong row.
+        .not_selected => false,
     };
     if (!ok) try out.append(arena, try std.fmt.allocPrint(arena, "{s}: outcome {t}, want {t}", .{ want.id, row.outcome, want.outcome }));
     if (want.examined) |n| if (n != row.examined) try out.append(arena, try std.fmt.allocPrint(arena, "{s}: examined {d}, want {d}", .{ want.id, row.examined, n }));
