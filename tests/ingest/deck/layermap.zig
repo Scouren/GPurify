@@ -232,3 +232,51 @@ test "each layermap diagnostic carries its code, file, line, column and span" {
     // No quotes.
     try coded(.{ .name = "top.deck", .text = head ++ "layermap tech.lyp\n" }, &.{}, .E3504, "", 2, 1, 9, 17, "one file name in quotes");
 }
+
+test "a deck with a pattern, a recipe and a layermap prints and reads back to the same tables" {
+    // Oracle: law (round trip): the deck read from its files (the map
+    // beside it) prints to a text that compiles to the same tables, the
+    // list of map files aside (the printed deck writes the map's layers
+    // inline), and that text prints to itself. The deck is on the layout's
+    // 1 nm grid, the grid the printer writes.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const statements =
+        \\recipe metal { m1.* }
+        \\pattern ggnmos(pad, ground) [mos "*nfet*" (ground, ground, pad) w >= 20um]
+        \\recipe rest { p.w v.? }
+        \\
+    ;
+    const top: DeckFile = .{ .name = "top.deck", .text = "grid 1nm\nlayermap \"maps/tech.lyp\"\n" ++ rules ++ statements };
+    const files = try gather(a, top, &.{});
+    var diag: deck.Diag = .{};
+    var why: []const u8 = "";
+    const src = try deck.parseSourceFiles(a, gpa, files, try .init(1000), &diag);
+    const printed = try deck.print(a, &src, try .init(1000), &why);
+    for ([_][]const u8{ "recipe metal { m1.* }\n", "pattern ggnmos(pad, ground) [", "layer via = gds(70, 0)\n" }) |line| {
+        if (std.mem.indexOf(u8, printed, line) == null) {
+            std.debug.print("`{s}` not in:\n{s}\n", .{ line, printed });
+            return error.TestUnexpectedResult;
+        }
+    }
+    try testing.expectEqualStrings(printed, try deck.print(a, &try deck.parseSource(a, gpa, printed, try .init(1000), &diag), try .init(1000), &why));
+    var s1: geom.StrTable = .empty;
+    defer s1.deinit(gpa);
+    var s2: geom.StrTable = .empty;
+    defer s2.deinit(gpa);
+    var read = try deck.parseDeckFiles(a, gpa, files, try .init(1000), &s1, &diag);
+    const again = try deck.parseDeck(a, gpa, printed, try .init(1000), &s2, &diag);
+    // Not vacuous: both recipes, the pattern and the map's layers are there.
+    try testing.expectEqual(2, read.recipes.len());
+    try testing.expectEqual(1, read.patterns.count());
+    try @import("fixture.zig").expectStrings(&.{"maps/tech.lyp"}, read.layermaps);
+    try testing.expectEqual(0, again.layermaps.len);
+    read.layermaps = &.{};
+    inline for (@typeInfo(deck.Deck).@"struct".field_names) |name| if (!same(@field(read, name), @field(again, name))) {
+        std.debug.print("the table `{s}` differs after the round trip:\n{s}\n", .{ name, printed });
+        return error.TestUnexpectedResult;
+    };
+    try testing.expectEqualStrings(s1.bytes.items, s2.bytes.items);
+    try testing.expectEqualSlices(u32, s1.ends.items, s2.ends.items);
+}

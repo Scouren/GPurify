@@ -26,6 +26,7 @@ const expr = @import("../expr.zig");
 const measure = @import("../measure.zig");
 const hierarchy = @import("../hierarchy.zig");
 const recipe = @import("../recipe.zig");
+const patterns = @import("../pattern.zig");
 
 /// Lowers what follows the devices and assembles the deck, in Rust's order.
 pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.RuleTable, connectivity: tables.Connectivity, devices: tables.DeviceRecognition) Error!Deck {
@@ -69,6 +70,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         error.NoRule => c.malformed("recipe: an entry that matches no rule of the deck", .{}),
     };
     try checkHierarchy(c, doc);
+    if (try patterns.problem(&doc.patterns, c.arena)) |why| return c.malformed("{s}", .{why});
     return .{
         .layers = layers,
         .rules = rules,
@@ -91,6 +93,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
         .recipes = recipes,
         .layermaps = doc.layermaps.items,
+        .patterns = doc.patterns,
     };
 }
 

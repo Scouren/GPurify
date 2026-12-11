@@ -1,0 +1,46 @@
+# ESD circuit patterns for the `esd_stage`, `rail_clamp` and
+# `pattern_bounds` rules (catalog ERC-C1). This file holds only `pattern`
+# statements: `include` it into a deck, or copy a pattern into one, and
+# narrow each quoted model glob to the PDK's ESD devices ("*" admits every
+# model of the part's kind the deck recognises). See
+# docs/src/reference/deck/pattern.md for the statement.
+#
+# A pattern's own nets (those not in its parentheses) must carry exactly
+# the pattern's terminals; its outer nets may carry anything. An outer net
+# named `power` binds only a declared power supply, `ground` only a
+# declared ground.
+
+# An RC-triggered rail clamp: a resistor and a capacitor set the trigger
+# node t, one to three inverters drive the gate g of a shunt NMOS from
+# power to ground. The inverters' polarity is not checked.
+pattern rc_clamp(power, ground) [
+    resistor "*" (power, t),
+    capacitor "*" (t, ground),
+    chain 1 to 3 (t, g) [
+        mos "*" (in, power, out),
+        mos "*" (in, ground, out),
+    ],
+    mos "*" (g, ground, power),
+]
+
+# A string of one to eight forward diodes from power down to ground.
+pattern diode_string(power, ground) [
+    chain 1 to 8 (power, ground) [
+        diode "*" (in, out),
+    ],
+]
+
+# A grounded-gate NMOS: drain on the pad, gate and source on ground.
+pattern ggnmos(pad, ground) [
+    mos "*" (ground, ground, pad),
+]
+
+# A primary stage (a diode from the pad up to power and one from ground up
+# to the pad), a series resistor to the core side, and a grounded-gate
+# NMOS secondary stage there. `core` is outer: the protected gates sit on it.
+pattern two_stage(pad, core, power, ground) [
+    diode "*" (pad, power),
+    diode "*" (ground, pad),
+    resistor "*" (pad, core),
+    mos "*" (ground, ground, core),
+]

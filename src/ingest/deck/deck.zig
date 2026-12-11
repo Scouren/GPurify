@@ -11,6 +11,7 @@
 //! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
 //! - `recipe` (recipe.zig): the `recipe` statements' table
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
+//! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
 //! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `max_cell_selections`
@@ -43,6 +44,8 @@ pub const measure = @import("measure.zig");
 pub const hierarchy = @import("hierarchy.zig");
 /// The `recipe` statements' table: each named recipe's rules (D56).
 pub const recipe = @import("recipe.zig");
+/// The `pattern` statements' table: circuits the ERC pattern kinds match.
+pub const pattern = @import("pattern.zig");
 pub const Measures = measure.Measures;
 pub const MeasureRule = measure.MeasureRule;
 pub const DeckFile = include.DeckFile;
@@ -123,6 +126,7 @@ test {
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
     _ = @import("recipe.zig");
+    _ = @import("pattern.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
     _ = @import("print/root.zig").print_layers;

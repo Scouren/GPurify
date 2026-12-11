@@ -64,6 +64,8 @@ pub const Code = enum(u16) {
     E3502 = 3502,
     E3503 = 3503,
     E3504 = 3504,
+    E3701 = 3701,
+    E3702 = 3702,
 
     /// What the code means, one line; the message adds the particulars.
     pub fn title(c: Code) []const u8 {
@@ -96,6 +98,8 @@ pub const Code = enum(u16) {
             .E3502 => "a layer name or GDS pair given two different ways",
             .E3503 => "a layer neither declared nor in the deck's layer maps",
             .E3504 => "a malformed layermap statement",
+            .E3701 => "a malformed pattern statement",
+            .E3702 => "a pattern named twice",
         };
     }
 };

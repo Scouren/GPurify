@@ -1,7 +1,8 @@
 //! `--recipe` (D56) through the command line: a recipe is the selection
 //! `--rule` names its rules with, `--rule` and `--skip-rule` narrow it,
 //! and a `--rule` outside it or a recipe the deck does not state is
-//! refused before any check runs.
+//! refused before any check runs; `gpurify deck` refuses a recipe and a
+//! pattern by name.
 //!
 //! Contents: tests only.
 
@@ -155,4 +156,31 @@ test "--recipe refuses a --rule outside it, a recipe the deck lacks, and a comma
     }
     // A --skip-rule outside the recipe changes nothing.
     try expectSameRun(try ran(arena, tmp.dir, "drc", &.{ "--recipe", "metal", "--skip-rule", "angle" }), try ran(arena, tmp.dir, "drc", &.{ "--recipe", "metal" }));
+}
+
+test "the deck dump refuses a recipe and a pattern, each by name" {
+    // Oracle: spec example (docs/src/reference/deck/recipes.md, and
+    // `writeDeck`'s contract for a pattern: the dump has no place for
+    // either): `gpurify deck` exits 1 with nothing on standard output and
+    // names the statement.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const deck, _ = try fixtures(arena);
+    const cases = [_]struct { []const u8, []const u8 }{
+        .{ recipes, "deck d.deck: the dump has no place for a `recipe` statement" },
+        .{ "pattern ggnmos(pad, ground) [mos \"*\" (ground, ground, pad)]\n", "deck d.deck: the dump has no place for a `pattern` statement" },
+    };
+    for (cases) |c| {
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "d.deck", .data = try std.mem.concat(arena, u8, &.{ deck, c[0] }) });
+        const got = try runIn(arena, tmp.dir, &.{ "deck", "d.deck", "--format", "json" });
+        try testing.expectEqual(1, got[0]);
+        try testing.expectEqualStrings("", got[1]);
+        if (std.mem.indexOf(u8, got[2], c[1]) == null) {
+            std.debug.print("wanted `{s}`, got: {s}\n", .{ c[1], got[2] });
+            return error.TestUnexpectedResult;
+        }
+    }
 }
