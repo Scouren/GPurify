@@ -86,14 +86,15 @@ before the rule-by-rule work that would otherwise be written twice:
 |---|---|---|---|---|
 | IO-OASIS | F01, S06, L34 | `src/ingest/oasis*.zig`, an OASIS writer in `export/` | round trip GDS to OASIS to GDS equal shape sets; KLayout-converted files read back equal; fuzzing | |
 | IO-STREAM | S05, S15 | `src/ingest/gds*.zig`, `src/gpurify/export/` | whole-file reader and in-memory report as the reference: equal bytes | |
-| IO-NETLIST | L30, F03 | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
+| IO-NETLIST | L30, F03 (the readers; the deck statement that takes a layer map is LANG-DRC's) | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
 | IO-INTENT | E05, F04 | `src/ingest/upf*.zig`, ERC intent binding | IEEE 1801 examples; the JSON intent file that says the same thing gives the same report | |
 | OUT-RDB | F02, F19, F21 | `src/gpurify/export/rdb*.zig` | KLayout loads the file and reports the same marker count and geometry (comparison shell); format spec examples | |
 | LANG-CORE | D50, D55, D57 | `src/ingest/deck/expr*.zig`, `src/check/deck/` | each built-in kind re-expressed in the language gives the same report as the compiled kind | |
-| LANG-DRC | D54, D56 | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
+| LANG-DRC | D54, D56, and F03's deck statement (layers taken from a layer-map file through `ingest.layermap`) | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
 | CLI | S12, F17 (help, option syntax) | `src/cli/`; a `--top` cell option, and a layout with several roots refused unless one is named (V-BENCH found GPurify flattens them all silently where KLayout refuses) | golden help text; area or cell selection equals the full run filtered | |
-| HIER-1 | S01, S03, D58 | `src/geom/` hierarchical store, per-cell evaluation | flat run: same report bytes on every fixture and on generated arrays | |
-| HIER-2 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-1 |
+| HIER-1 | S01, S03 and D58, each in part | `src/geom/` hierarchical store, per-cell evaluation of the local DRC kinds | flat run: same report bytes on every fixture and on generated arrays | |
+| HIER-2 | the rest of S01 and S03: a hierarchical run that never builds the flat store (the 2^28 cap and the load memory go), interacting arrays evaluated by pitch, more kinds and local derived layers on the per-cell route | `src/geom/hier/`, `src/gpurify/hier_drc/` | flat run wherever it fits; past the cap, the generator's injected answer and KLayout deep; memory bounded by a test | HIER-1 |
+| HIER-3 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-2 |
 | PAR | S08 | rule-level and region-level thread pool | 1 job and N jobs give the same bytes | PERF-FLAT |
 | PERF-FLAT | no report id: the memory and time cliffs V-BENCH measured (4.3 KB per shape and a peak that sums over rules; one wide shape slows width, enclosure and area rules about 19 times; time grows faster than the shape count) | `src/check/rects.zig`, the DRC stage's allocator in `src/gpurify/run.zig`, the scratch types | every golden byte-identical; the old lookup as the reference in a randomised differential; `bench-e2e` before and after, reaching 10^7 shapes on this machine | V-BENCH |
 
@@ -244,12 +245,18 @@ awaiting audit, `done` merged and green.
 | 0 | V-STYLE | done (98ba85f): `check_style.py src tests tools` exits 0; no golden changed; the 1749 declared test names unchanged |
 | 0 | V-BENCH | done for its first part (3b31921): the generator, the default-suite tests, `zig build bench-e2e` beside KLayout flat, tiled and deep, and `docs/src/explanation/scale.md` with the measured numbers. Open, moved to V-BENCH-2: named public designs, LVS and PEX, the other tools, sizes past 10^6 (memory stops the sweep at 3 x 10^6 here) |
 | 0 | V-LEDGER | done (fb15c4f): sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks, no ledger row changed (sky130 107 agree and 2 differ, gf180mcu 197 and 51, ihp_sg13g2 326 and 9); three name-list records added: differences, refusals (157 lines, all gf180mcu: D-A1's work list) and what the rules the open decks lack do on the standard cells |
-| 0 | V-TOOLS, V-CI | wip (started 11 Dec 2026) |
+| 0 | V-CI | done (a56e4ba): nightly jobs for the comparisons, the end-to-end benchmark and the GPU differentials (the last written without a GPU and never run); the comparison run judged by test names against `tests/xcheck/known_failures.tsv` (today the Magic differential, which needs a built sky130A and ESPice); the style checker in the merge gate; the doc statements that contradicted the code corrected. No job has run on a hosted runner yet |
+| 0 | V-TOOLS | wip (started 11 Dec 2026); also asked to make the Magic differential run on pinned inputs (ngspice, a pinned sky130A) so its known-failure line can go |
 | 1 | IO-OASIS | done (see the merge commit): reader, writer, fill and enhance output, KLayout compared both ways. Open: CIRCLE is refused (the store has no curves: D-A2); shape repetitions expand at read (HIER-1 keeps them); the writer emits no CBLOCK or strict tables |
-| 1 | OUT-RDB, LANG-CORE, HIER-1, PERF-FLAT, IO-NETLIST | wip (started 11 Dec 2026) |
+| 1 | IO-NETLIST | done (ea08707): SPICE, CDL, Spectre and Verilog constructs, includes read from disk, the layer-map readers, held to Netgen and KLayout. A second round is fixing audit findings (a non-finite intermediate in a parameter expression, no total bound on include expansion, fuzz targets for the Verilog and layer-map readers). Open: no deck statement calls the layer-map reader (LANG-DRC) |
+| 1 | HIER-1 | done for its first part (02b8b5e): fourteen local kinds run per cell with the flat run's bytes; at 949,817 flat shapes the check takes 2.2 s against 7.2 s and peaks at 1.97 GB against 4.06 GB. Open, moved to HIER-2: the flat store is still built at load, so the cap and the load memory stay; interacting arrays are expanded. A second round adds an allocator parameter, OASIS and DEF differentials and shorter tests |
+| 1 | OUT-RDB | wip: first report failed audit (marker geometry computed on every run and quadratic per finding; a multi-root layout filed under one root; the layer dump's format ignored its file name), second round running |
+| 1 | LANG-CORE, PERF-FLAT, IO-INTENT | wip (started 11 Dec 2026) |
 | 1 | PAR | - (after PERF-FLAT) |
-| 1 | CLI, IO-STREAM | - (after IO-OASIS) |
-| 1 | IO-INTENT, LANG-DRC, HIER-2 | - |
+| 1 | CLI | - (after OUT-RDB: both edit the option parser) |
+| 1 | IO-STREAM | - (after OUT-RDB) |
+| 1 | LANG-DRC | - (after LANG-CORE) |
+| 1 | HIER-2, HIER-3 | - (after HIER-1's second round, in that order) |
 | 2 | P-FRW, E-GRID1 | wip (started 11 Dec 2026) |
 | 2 | the rest | - |
 | 3 | all | - |
