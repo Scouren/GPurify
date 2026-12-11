@@ -12,6 +12,7 @@ test {
     _ = @import("extract/mesh.zig");
     _ = @import("extract/capacitance/root.zig");
     _ = @import("extract/henry.zig");
+    _ = @import("extract/loops.zig");
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");

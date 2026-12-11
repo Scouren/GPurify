@@ -30,6 +30,7 @@
 //!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
+//!   - `touchstone`: `write`, `Model`, `Error`: S-parameters, Touchstone v1
 //!   - `network`: the checks and node naming the three share
 //! - `liberty`: Liberty generation (liberty/*.zig): `generate`, `Request`, `Generated`, `spec`
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
@@ -95,7 +96,7 @@ pub const runChecks = run_.runChecks;
 pub const summarize = run_.summarize;
 pub const appendStage = run_.appendStage;
 
-/// The report writers: text, JSON, SPEF, DSPF, SPICE.
+/// The report writers: text, JSON, SPEF, DSPF, SPICE, Touchstone.
 pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
@@ -106,6 +107,7 @@ pub const @"export" = struct {
     pub const dspf = @import("export/dspf.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
+    pub const touchstone = @import("export/touchstone.zig");
     pub const deck = @import("export/deck/root.zig");
     pub const Header = header.Header;
     pub const Error = header.Error;
