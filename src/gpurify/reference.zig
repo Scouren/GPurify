@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Text = struct { files, dialect }`, `pub const Read = struct { netlist, top }`
-//! - `pub fn readReferences(gpa: Allocator, netlist: ?Text, verilog: []const []const u8, devices: *const DeviceRecognition, options: Options, strings: *StrTable, diag: *Diagnostic) Error!Read`
+//! - `pub fn readReferences(gpa: Allocator, scratch: Allocator, netlist: ?Text, verilog: []const []const u8, devices: *const DeviceRecognition, options: Options, strings: *StrTable, diag: *Diagnostic) Error!Read`
 //! - `pub fn readReferenceText(gpa: Allocator, source: []const u8, spectre_by_name: bool, devices: *const DeviceRecognition, strings: *StrTable, diag: *Diagnostic) Error!Netlist`
 //! - `pub fn dialectOf(source: []const u8, spectre_by_name: bool) Dialect`
 
@@ -36,9 +36,10 @@ pub const Text = struct { files: []const netlist_.File, dialect: Dialect };
 /// places. Null when that is not unique.
 pub const Read = struct { netlist: Netlist, top: ?SubcktId };
 
-/// Reads `netlist` (if any), then `verilog` over it, both with `options`.
-pub fn readReferences(gpa: Allocator, netlist: ?Text, verilog: []const []const u8, devices: *const DeviceRecognition, options: Options, strings: *StrTable, diag: *Diagnostic) Error!Read {
-    var out: Netlist = if (netlist) |t| try netlist_.readFiles(gpa, t.files, t.dialect, strings, devices, options, diag) else .{};
+/// Reads `netlist` (if any), then `verilog` over it, both with `options`:
+/// the result in `gpa`, the read's working tables in `scratch`.
+pub fn readReferences(gpa: Allocator, scratch: Allocator, netlist: ?Text, verilog: []const []const u8, devices: *const DeviceRecognition, options: Options, strings: *StrTable, diag: *Diagnostic) Error!Read {
+    var out: Netlist = if (netlist) |t| try netlist_.readFiles(gpa, scratch, t.files, t.dialect, strings, devices, options, diag) else .{};
     errdefer out.deinit(gpa);
     if (verilog.len == 0) return .{ .netlist = out, .top = try out.top(gpa) };
     const modules = try netlist_.readVerilogInto(gpa, verilog, strings, &out, options, diag);

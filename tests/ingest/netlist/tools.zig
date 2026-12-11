@@ -177,8 +177,8 @@ test "Netgen counts the devices and nets of each SPICE cell as read" {
     var strings: geom.StrTable = .empty;
     defer strings.deinit(gpa);
     var diag: nl.Diagnostic = .{};
-    const files = try nl.gather(a, io, tmp.dir, .{ .path = "top.sp", .text = spice_top }, .spice, &diag);
-    var n = nl.readFiles(gpa, files, .spice, &strings, &.{}, .{}, &diag) catch |err| {
+    const files = try nl.gather(a, gpa, io, tmp.dir, .{ .path = "top.sp", .text = spice_top }, .spice, &diag);
+    var n = nl.readFiles(gpa, gpa, files, .spice, &strings, &.{}, .{}, &diag) catch |err| {
         std.debug.print("{t}: {s} line {d}: {s}\n", .{ err, diag.path(), diag.line, diag.token() });
         return err;
     };

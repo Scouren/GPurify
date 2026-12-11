@@ -103,6 +103,10 @@ pub const Build = struct {
     /// CDL `*.CONNECT` and `*.EQUIV` in the open variant: a name's key and
     /// the key of the name it joins.
     alias: std.AutoHashMapUnmanaged(StrId, StrId) = .empty,
+    /// Each `.global` net's key and the spelling it is declared with: a
+    /// net of that key is stored under that spelling, so a global written
+    /// in another case is the same global when names are case-blind.
+    global_spelling: std.AutoHashMapUnmanaged(StrId, StrId) = .empty,
     open: ?SubcktId = null,
 
     pub fn deinit(b: *Build) void {
@@ -196,14 +200,17 @@ pub const Build = struct {
     }
 
     /// The net `name` denotes in the open variant, created on first
-    /// mention under the name it is first written with.
+    /// mention under the name it is first written with (a global's under
+    /// its declared spelling).
     pub fn net(b: *Build, name: Tok) Error!RefNetId {
         const subckt = b.open.?;
-        const k = try b.root(try b.key(name.text));
+        const plain = try b.key(name.text);
+        const k = try b.root(plain);
         const got = try b.net_of.getOrPut(b.arena, k);
         if (got.found_existing) return got.value_ptr.*;
         const row: RefNetId = @fromBackingInt(@as(u32, @intCast(b.out.net_name.items.len)));
-        try b.out.net_name.append(b.gpa, try b.strings.intern(b.gpa, name.text));
+        const spelled = b.global_spelling.get(plain) orelse try b.strings.intern(b.gpa, name.text);
+        try b.out.net_name.append(b.gpa, spelled);
         try b.out.net_subckt.append(b.gpa, subckt);
         got.value_ptr.* = row;
         return row;
