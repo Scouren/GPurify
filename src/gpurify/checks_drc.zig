@@ -47,10 +47,12 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
     // The hierarchy once per run, read by every stage: load's, when it
-    // left out the flat store.
+    // left out the flat store or read it to decide so, else read here.
     var store: geom.hier.HierStore = .empty;
     defer store.deinit(scratch);
-    const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .hierarchical and try hier_drc.prepare(scratch, loaded, &store)) &store else null;
+    const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .flat) null else if (loaded.read_hierarchy) |*h|
+        (if (hier_drc.agrees(loaded, h)) h else null)
+    else if (try hier_drc.prepare(scratch, loaded, &store)) &store else null;
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
         try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
@@ -99,23 +101,21 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
 /// on `gpa` and their findings are copied into `scratch`.
 fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     const nets = extracted.nets.netColumn();
+    // Flat or per cell, the rules compute on `gpa`, which frees each
+    // rule's working memory (and each per-cell evaluation's arena) as it
+    // ends; the stage's `scratch` is an arena that frees nothing until the
+    // stage ends. Their findings are copied into `scratch`.
+    var found: Violations = .{};
+    defer found.deinit(gpa);
+    var ran: std.ArrayList(RuleRun) = .empty;
+    defer ran.deinit(gpa);
     if (hierarchy) |hs| {
-        // Each rule's evaluation arena over `gpa`, not `scratch`: the
-        // stage's scratch is an arena, which frees nothing until the stage
-        // ends, so a per-rule arena over it would hold every rule's
-        // evaluation at once; `gpa` frees it as the flat rules' memory is.
-        try hier_drc.run(scratch, gpa, device, resident, rules, loaded, hs, nets, request, violations, runs, null);
-    } else {
-        var found: Violations = .{};
-        defer found.deinit(gpa);
-        var ran: std.ArrayList(RuleRun) = .empty;
-        defer ran.deinit(gpa);
-        try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found, &ran);
-        violations.truncate(0);
-        runs.clearRetainingCapacity();
-        try violations.extend(scratch, &found);
-        try runs.appendSlice(scratch, ran.items);
-    }
+        try hier_drc.run(gpa, gpa, device, resident, rules, loaded, hs, nets, request, &found, &ran, null);
+    } else try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found, &ran);
+    violations.truncate(0);
+    runs.clearRetainingCapacity();
+    try violations.extend(scratch, &found);
+    try runs.appendSlice(scratch, ran.items);
     try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
     try check.deck.measure.run(scratch, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
 }

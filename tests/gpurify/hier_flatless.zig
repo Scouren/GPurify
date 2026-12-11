@@ -26,7 +26,7 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// One run's JSON report, whether it built the flat store, and why.
-const Ran = struct { json: []const u8, flatless: bool, need: ?hier_drc.need.Need, need_text: []const u8, extent: geom.Bbox };
+const Ran = struct { json: []const u8, flatless: bool, need: ?hier_drc.need.Need, need_text: []const u8, extent: geom.Bbox, read: bool };
 
 /// Counts the bytes live through it and their peak.
 const Peak = struct {
@@ -105,7 +105,7 @@ fn runCase(a: Allocator, dir: std.Io.Dir, checks: gpurify.Checks, mode: ?hier_dr
     var why: std.Io.Writer.Allocating = .init(a);
     if (r.loaded.flat_need) |n| try n.write(&why.writer, &r.loaded.deck.drc, &r.loaded.strings);
     if (r.loaded.hierarchy != null) try testing.expectEqual(@as(u32, 0), r.loaded.store.polyCount());
-    return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null, .need = r.loaded.flat_need, .need_text = why.written(), .extent = gpurify.designExtent(&r.loaded) };
+    return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null, .need = r.loaded.flat_need, .need_text = why.written(), .extent = gpurify.designExtent(&r.loaded), .read = r.loaded.read_hierarchy != null };
 }
 
 /// The run flat and hierarchical on the case under `dir`: equal JSON
@@ -146,6 +146,14 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
         .flatless = r.loaded.hierarchy != null,
         .expected = try synth.answer.expectedNames(a, local.kind, local.box),
         .got = try synth.answer.foundNames(a, local.kind, local.box, .{ .rule = rules, .at = at }),
+    };
+}
+
+/// Whether `why` is decided before the layout is read (`need.deckNeed`).
+fn deckLevel(why: Why) bool {
+    return switch (why) {
+        .flat_mode, .other_checks, .layout_output, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box => true,
+        .conducting_channel, .root_label, .hierarchy_refused, .flat_kind, .derived_layer, .slanted_layer, .no_layer => false,
     };
 }
 
@@ -241,7 +249,9 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
     // reason read from the code that reads the flat store: the base case
     // (local rules only) leaves it out, and each addition below brings it
     // back with its reason, the rule named for a rule's reason; every case
-    // reports the flat run's JSON bytes.
+    // reports the flat run's JSON bytes. A reason found after load read the
+    // hierarchy keeps it for DRC (read once per run), one found before
+    // does not.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -275,6 +285,8 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         try testing.expectEqual(case.why == null, hier.flatless);
         if (case.why) |why| try testing.expectEqual(why, hier.need.?.why) else try testing.expect(hier.need == null);
         if (case.text.len != 0) try testing.expectEqualStrings(case.text, hier.need_text);
+        // A reason found after the hierarchy was read hands it to DRC.
+        try testing.expectEqual(case.why != null and !deckLevel(case.why.?), hier.read);
     }
 }
 

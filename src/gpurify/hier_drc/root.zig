@@ -29,6 +29,7 @@
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
 //! - `pub fn modeOf(option: ?Mode, deck: *const ingest.deck.hierarchy.Hierarchy) Mode`
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
+//! - `pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool`
 //! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
 //! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`: the evaluation
 
@@ -162,6 +163,14 @@ pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.
         error.OutOfMemory => return error.OutOfMemory,
         else => return false,
     };
+    return agrees(loaded, hs);
+}
+
+/// Whether finished `hs` counts to `loaded.store` on every drawn layer
+/// and has its layer count: `prepare`'s last test, and the one a
+/// hierarchy read at load (`Loaded.read_hierarchy`) passes before use.
+pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool {
+    assert(hs.layer_start.items.len == @as(usize, hs.layer_count) + 1);
     const store = &loaded.store;
     if (hs.layer_count != store.layerCount()) return false;
     const rs = &loaded.deck.drc;

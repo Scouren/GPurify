@@ -250,11 +250,8 @@ fn writeFiles(arena: Allocator, io: Io, dir: Io.Dir, s: *const synth.Synth, loca
     if (local) try synth.scripts.localDeckText(&text.writer) else try synth.scripts.deckText(&text.writer, s.window);
     try dir.writeFile(io, .{ .sub_path = "synth.deck", .data = text.written() });
     text.clearRetainingCapacity();
-    try synth.scripts.klayoutScript(&text.writer, s.die, s.window, s.blocks);
-    // The local script is the full one without its density lines.
-    var script = text.written();
-    if (local) script = script[0 .. std.mem.indexOf(u8, script, "out.call(m1.with_density") orelse script.len];
-    try dir.writeFile(io, .{ .sub_path = "synth.drc", .data = script });
+    if (local) try synth.scripts.klayoutLocalScript(&text.writer, s.window) else try synth.scripts.klayoutScript(&text.writer, s.die, s.window, s.blocks);
+    try dir.writeFile(io, .{ .sub_path = "synth.drc", .data = text.written() });
 }
 
 /// A row's tool column for `mode`.

@@ -96,6 +96,10 @@ pub const Loaded = struct {
     /// Why load built the flat store although `Inputs.request` asked;
     /// null when it did not, or was not asked.
     flat_need: ?hier_drc.need.Need = null,
+    /// The hierarchy load read to decide `flat_need`, kept when it built
+    /// the flat store all the same, so a hierarchical DRC reads it instead
+    /// of reading it again (`hier_drc.agrees` checks it against `store`).
+    read_hierarchy: ?geom.hier.HierStore = null,
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -229,7 +233,9 @@ pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: 
         else => true,
     };
     out.flat_need = need.flatNeed(request, &out.deck, def, if (read) &hs else null, labelled);
-    if (out.flat_need == null) out.hierarchy = hs else hs.deinit(arena);
+    if (out.flat_need == null) {
+        out.hierarchy = hs;
+    } else if (read) out.read_hierarchy = hs else hs.deinit(arena);
     assert((out.hierarchy == null) != (out.flat_need == null));
 }
 
