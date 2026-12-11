@@ -41,7 +41,13 @@ const decks = [_][]const u8{ "gf180mcu", "ihp_sg13g2", "sky130" };
 
 /// The ledgers of measured values (values.zig) and the comparisons that
 /// hold them, which define both statuses in their headers.
-const value_ledgers = [_][]const u8{"tests/xcheck/pex_bench.tsv"};
+const value_ledgers = [_][]const u8{
+    "tests/xcheck/fastcap.tsv",
+    "tests/xcheck/fasthenry.tsv",
+    "tests/xcheck/netgen.tsv",
+    "tests/xcheck/pex_bench.tsv",
+    "tests/xcheck/yosys.tsv",
+};
 
 test {
     if (paths.comparison_tests) {

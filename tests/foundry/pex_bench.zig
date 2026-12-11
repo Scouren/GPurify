@@ -227,6 +227,8 @@ test "pex bench: the shipped decks' PEX holds to JKU's bench row by row" {
     const text = try std.Io.Dir.cwd().readFileAlloc(io, try a.print("{s}/{s}", .{ paths.root, rel }), a, .unlimited);
     const rows = try values.read(a, rel, text, &problems);
     var measured: std.ArrayList(Measured) = .empty;
+    var report: std.Io.Writer.Allocating = .init(a);
+    const log = &report.writer;
     for (pdks) |pdk| {
         const dir = try a.print("{s}/{s}/pex_bench", .{ bench, pdk[0] });
         const json = try std.Io.Dir.cwd().readFileAlloc(io, try pins.need(a, dir, "expected/results.json"), a, .unlimited);
@@ -243,7 +245,7 @@ test "pex bench: the shipped decks' PEX holds to JKU's bench row by row" {
         const deck = try std.Io.Dir.cwd().readFileAlloc(io, try a.print("{s}/pdks/{s}.deck", .{ paths.root, pdk[1] }), a, .unlimited);
         try tmp.dir.writeFile(io, .{ .sub_path = "bench.deck", .data = try a.print("{s}\n{s}", .{ deck, pdk[2] }) });
         var cells: Cells = .{ .a = a, .dir = tmp.dir, .layout = try pins.need(a, dir, "layout") };
-        std.debug.print("{s}:\n", .{pdk[0]});
+        try log.print("{s}:\n", .{pdk[0]});
         for (want.items) |w| {
             if (w.table[0] == 'E' and std.mem.endsWith(u8, w.key, "_n1")) continue;
             const rvia = if (w.table[0] == 'E') one: {
@@ -253,13 +255,14 @@ test "pex bench: the shipped decks' PEX holds to JKU's bench row by row" {
             } else 0;
             const got = try ours(&cells, w.table[0], w.key, rvia);
             switch (got) {
-                .value => |g| std.debug.print("  {s} {s:<16} want {d:>12.4} ours {d:>12.6} {d:>8.2}%\n", .{ w.table, w.key, w.value, g, (g - w.value) / w.value * 100 }),
-                .refused => |why| std.debug.print("  {s} {s:<16} want {d:>12.4} ours -- {s}\n", .{ w.table, w.key, w.value, why }),
+                .value => |g| try log.print("  {s} {s:<16} want {d:>12.4} ours {d:>12.6} {d:>8.2}%\n", .{ w.table, w.key, w.value, g, (g - w.value) / w.value * 100 }),
+                .refused => |why| try log.print("  {s} {s:<16} want {d:>12.4} ours -- {s}\n", .{ w.table, w.key, w.value, why }),
             }
             try measured.append(a, .{ .key = try a.print("{s} {s} {s}", .{ pdk[0], w.table, w.key }), .want = w.value, .tolerance = tolerance, .got = got });
         }
     }
     try values.judgeInto(a, rel, rows, measured.items, &problems);
+    if (problems.items.len != 0) std.debug.print("{s}", .{report.written()});
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
 }

@@ -6,6 +6,8 @@ test {
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");

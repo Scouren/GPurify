@@ -1,0 +1,82 @@
+# Ledger: GPurify's LVS against Netgen 1.5 (report F29) on every LVS
+# fixture, tests/fixtures/lvs/<id>.gds against tests/fixtures/lvs_refs/
+# <id>.spice under tests/fixtures/params.deck. Netgen compares GPurify's
+# extracted netlist (tests/gpurify/netgen.zig writes it) with the schematic;
+# held by tests/foundry/values.zig, keyed case what -.
+#   case    the fixture id
+#   what    verdict: 1 match, 2 mismatch (Netgen: its top cell's netlists
+#             match, without a property error; w and l at the deck's 2 %,
+#             only where the schematic states them; bulks tied to one net;
+#             pin names not compared, as params.deck pairs by structure)
+#           ref_devices, ref_nets: the schematic's counts as read
+#           lay_devices: the extracted devices, as Netgen read them back
+#   -       no third key
+#   status  agrees: ours equals Netgen's
+#           differs: ours does not; ours stays `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+case	what	-	status	ours	note
+LVS_CLEAN_MATCH	verdict	-	agrees	-	
+LVS_CLEAN_MATCH	ref_devices	-	agrees	-	
+LVS_CLEAN_MATCH	ref_nets	-	agrees	-	
+LVS_CLEAN_MATCH	lay_devices	-	agrees	-	
+LVS_DEVICE_MISMATCH	verdict	-	agrees	-	
+LVS_DEVICE_MISMATCH	ref_devices	-	agrees	-	
+LVS_DEVICE_MISMATCH	ref_nets	-	agrees	-	
+LVS_DEVICE_MISMATCH	lay_devices	-	agrees	-	
+LVS_FINGERS_MATCH	verdict	-	agrees	-	
+LVS_FINGERS_MATCH	ref_devices	-	agrees	-	
+LVS_FINGERS_MATCH	ref_nets	-	agrees	-	
+LVS_FINGERS_MATCH	lay_devices	-	agrees	-	
+LVS_FINGERS_MISMATCH	verdict	-	agrees	-	
+LVS_FINGERS_MISMATCH	ref_devices	-	agrees	-	
+LVS_FINGERS_MISMATCH	ref_nets	-	agrees	-	
+LVS_FINGERS_MISMATCH	lay_devices	-	agrees	-	
+LVS_HVT_MATCH	verdict	-	agrees	-	
+LVS_HVT_MATCH	ref_devices	-	agrees	-	
+LVS_HVT_MATCH	ref_nets	-	agrees	-	
+LVS_HVT_MATCH	lay_devices	-	agrees	-	
+LVS_HVT_MISMATCH	verdict	-	agrees	-	
+LVS_HVT_MISMATCH	ref_devices	-	agrees	-	
+LVS_HVT_MISMATCH	ref_nets	-	agrees	-	
+LVS_HVT_MISMATCH	lay_devices	-	agrees	-	
+LVS_INTENTIONAL_OPEN	verdict	-	agrees	-	
+LVS_INTENTIONAL_OPEN	ref_devices	-	agrees	-	
+LVS_INTENTIONAL_OPEN	ref_nets	-	agrees	-	
+LVS_INTENTIONAL_OPEN	lay_devices	-	agrees	-	
+LVS_INTENTIONAL_SHORT	verdict	-	agrees	-	
+LVS_INTENTIONAL_SHORT	ref_devices	-	agrees	-	
+LVS_INTENTIONAL_SHORT	ref_nets	-	agrees	-	
+LVS_INTENTIONAL_SHORT	lay_devices	-	agrees	-	
+LVS_ISOMORPHIC	verdict	-	agrees	-	
+LVS_ISOMORPHIC	ref_devices	-	agrees	-	
+LVS_ISOMORPHIC	ref_nets	-	agrees	-	
+LVS_ISOMORPHIC	lay_devices	-	agrees	-	
+LVS_LVT_MATCH	verdict	-	agrees	-	
+LVS_LVT_MATCH	ref_devices	-	agrees	-	
+LVS_LVT_MATCH	ref_nets	-	agrees	-	
+LVS_LVT_MATCH	lay_devices	-	agrees	-	
+LVS_PARALLEL_MERGE	verdict	-	agrees	-	
+LVS_PARALLEL_MERGE	ref_devices	-	agrees	-	
+LVS_PARALLEL_MERGE	ref_nets	-	agrees	-	
+LVS_PARALLEL_MERGE	lay_devices	-	agrees	-	
+LVS_PARAM_MATCH	verdict	-	agrees	-	
+LVS_PARAM_MATCH	ref_devices	-	agrees	-	
+LVS_PARAM_MATCH	ref_nets	-	agrees	-	
+LVS_PARAM_MATCH	lay_devices	-	agrees	-	
+LVS_PARAM_MISMATCH	verdict	-	agrees	-	
+LVS_PARAM_MISMATCH	ref_devices	-	agrees	-	
+LVS_PARAM_MISMATCH	ref_nets	-	agrees	-	
+LVS_PARAM_MISMATCH	lay_devices	-	agrees	-	
+LVS_SD_PERMUTE	verdict	-	agrees	-	
+LVS_SD_PERMUTE	ref_devices	-	agrees	-	
+LVS_SD_PERMUTE	ref_nets	-	agrees	-	
+LVS_SD_PERMUTE	lay_devices	-	agrees	-	
+LVS_SERIES_MERGE	verdict	-	agrees	-	
+LVS_SERIES_MERGE	ref_devices	-	agrees	-	
+LVS_SERIES_MERGE	ref_nets	-	agrees	-	
+LVS_SERIES_MERGE	lay_devices	-	agrees	-	
+LVS_TOPO_MISMATCH	verdict	-	agrees	-	
+LVS_TOPO_MISMATCH	ref_devices	-	agrees	-	
+LVS_TOPO_MISMATCH	ref_nets	-	agrees	-	
+LVS_TOPO_MISMATCH	lay_devices	-	agrees	-	
