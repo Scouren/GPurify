@@ -148,6 +148,7 @@ summary:
   lvs: <status>
   pex: <status>
   area: findings that touch (<x0>, <y0>)-(<x1>, <y1>) um
+  <n> violations outside the area, not listed; every rule ran on the whole layout
   <n> rules skipped
   <n> rules not selected
   <n> rules clean
@@ -158,10 +159,11 @@ summary:
 |---|---|
 | `<status>` | `ran`; `not selected`; `skipped, <reason>` when the check's input is missing; `refused, <reason>` when its input is outside what it decides exactly. |
 | `area` | Only with `--area`: the window the findings were filtered to ([Selecting an area](cli.md#selecting-an-area)). |
+| `violations outside the area` | Only with `--area`: the violations the rules found outside the window. The rules ran on the whole layout, and their `rules:` lines count these too, so a rule with findings only outside the window is not clean. |
 | `rules skipped` | Rules that did not run, skipped and refused together. |
 | `rules not selected` | Only when `--rule` or `--skip-rule` left some out: the deck rules the run was not asked to check. They are neither skipped nor clean, and do not fail the run. |
 | `rules clean` | Rules that ran and found no violation. |
-| `violations` | Every violation not waived, split into errors and warnings. |
+| `violations` | Every violation not waived (with `--area`, those in the window), split into errors and warnings. |
 
 The run passes, and exits 0, only when no selected check is skipped or refused, `rules skipped`
 is 0, and `errors` is 0.
@@ -250,8 +252,8 @@ report, `not selected`).
 
 The summary object has `drc`, `erc`, `lvs` and `pex`, each `{"status": ...}` with `status` one of
 `"ran"`, `"not_selected"`, `"skipped"` or `"refused"`; a skipped or refused check adds `"why"`, the
-reason the text report prints after the comma. Then come `area_um` (`[x0, y0, x1, y1]`, only with
-`--area`), `rules_skipped`, `rules_not_selected` (only when it is not 0), `rules_clean`,
+reason the text report prints after the comma. Then come `area_um` (`[x0, y0, x1, y1]`) and
+`violations_outside_area`, both only with `--area`, then `rules_skipped`, `rules_not_selected` (only when it is not 0), `rules_clean`,
 `violations`, `errors` and `warnings`, the text summary's counts.
 
 Numbers with a fraction have six decimals. A value JSON cannot hold (not a number, or infinite) is

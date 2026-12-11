@@ -59,6 +59,12 @@ pub fn writeExtract(w: *Writer, err: anyerror, d: *const gpurify.ExtractDiagnost
 pub fn writeSystem(w: *Writer, err: anyerror, d: *const gpurify.system.Diagnostic) Writer.Error!void {
     if (err == error.OutOfMemory) return w.writeAll("error: out of memory\n");
     if (d.system.len > 0) return w.print("error: system: {t}\n  {s}\n", .{ err, d.system.text() });
+    if (err == error.SeveralRoots) {
+        // A die names its layout, not a cell of it: --top has no place here.
+        try w.print("error: system: {s}: its layout has {d} top cells (", .{ d.what, d.load.top.roots.len });
+        try writeNames(w, d.load.top.roots);
+        return w.writeAll("); a die is one design and the system file names no cell, so give the die a layout file with one top cell\n");
+    }
     if (inSet(gpurify.LoadError, err)) {
         try w.print("error: system: {s}\n", .{d.what});
         return writeLoad(w, err, &d.load);
@@ -80,16 +86,22 @@ fn writeTop(w: *Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) Writer.
     switch (err) {
         error.SeveralRoots => {
             std.debug.assert(t.roots.len > 1);
-            const shown = t.roots[0..@min(t.roots.len, max_named_roots)];
             try w.print("error: layout {s} has {d} top cells (", .{ d.path, t.roots.len });
-            for (shown, 0..) |name, k| try w.print("{s}{s}", .{ if (k == 0) "" else ", ", name });
-            if (t.roots.len > shown.len) try w.print(" and {d} more", .{t.roots.len - shown.len});
+            try writeNames(w, t.roots);
             try w.writeAll("); name the one to check with --top <cell>\n");
         },
         error.UnknownCell => try w.print("error: layout {s} has no cell named {s}\n", .{ d.path, t.cell }),
         error.NotARoot => try w.print("error: layout {s}: --top {s}: {s} places it, so it is no top cell; --cell {s} checks it alone\n", .{ d.path, t.cell, t.placed_by, t.cell }),
         else => unreachable, // writeLoad sends only top_cell.Error here, OutOfMemory before
     }
+}
+
+/// At most `max_named_roots` names, then how many more.
+fn writeNames(w: *Writer, names: []const []const u8) Writer.Error!void {
+    std.debug.assert(names.len > 1);
+    const shown = names[0..@min(names.len, max_named_roots)];
+    for (shown, 0..) |name, k| try w.print("{s}{s}", .{ if (k == 0) "" else ", ", name });
+    if (names.len > shown.len) try w.print(" and {d} more", .{names.len - shown.len});
 }
 
 fn inSet(comptime E: type, err: anyerror) bool {
