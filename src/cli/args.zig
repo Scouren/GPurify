@@ -3,7 +3,7 @@
 //!
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
 //! `gpurify xor <layout> <other> --deck <deck>`,
-//! `gpurify <fill|enhance> <layout> <output.gds> --deck <deck>`, or
+//! `gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck>`, or
 //! `gpurify system <system.json> --reference <netlist>`. An option a
 //! subcommand has no use for is refused, never dropped. Everything else
 //! lives where it is already stated: the grid in the layout's `UNITS`, the
@@ -183,7 +183,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (!two and n > 1) return usage(arena, message, "one layout file, but a second was given: {s}", .{layouts.items[1]});
     if (two and n > 2) return usage(arena, message, "two layout files, but a third was given: {s}", .{layouts.items[2]});
     if (two and n < 2) {
-        if (edit != null) return usage(arena, message, "{s} writes the edited layout to a new file: {s} <layout> <output.gds> --deck <deck>", .{ word, word });
+        if (edit != null) return usage(arena, message, "{s} writes the edited layout to a new file: {s} <layout> <output.gds|output.oas> --deck <deck>", .{ word, word });
         return usage(arena, message, "xor compares two layout files: xor <layout> <other> --deck <deck>", .{});
     }
     const is_lib = sub == .lib;

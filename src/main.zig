@@ -4,7 +4,7 @@
 //! `render`, `write_checks`, `header`, `reports`, `liberty`, `fail`).
 //!
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
-//! `xor <layout> <other>`, `<fill|enhance> <layout> <output.gds>`,
+//! `xor <layout> <other>`, `<fill|enhance> <layout> <output.gds|output.oas>`,
 //! `system <system.json> --reference <netlist>`, `compare <reference>
 //! <candidate>` or `deck <deck> --format json` (cli/args.zig,
 //! cli/compare.zig, cli/deck.zig). `--deck` names a deck file
@@ -173,7 +173,20 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
             break :blk bytes;
         },
     };
-    env.dir.writeFile(env.io, .{ .sub_path = output, .data = bytes }) catch |e| {
+    // The output's name picks GDSII or OASIS; the edit is in its input's.
+    var diag: gpurify.LoadDiagnostic = .{ .stage = .layout, .path = output };
+    const data = gpurify.layout_file.encode(arena, bytes, output, &diag.gds) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.OasisAsGds => {
+            _ = fail(err, "{s}: the layout is OASIS, so the edit is written as OASIS: name the output *.oas", .{output});
+            return error.Reported;
+        },
+        else => {
+            try errors.writeLoad(err, e, &diag);
+            return error.Reported;
+        },
+    };
+    env.dir.writeFile(env.io, .{ .sub_path = output, .data = data }) catch |e| {
         _ = fail(err, "{s}: {t}", .{ output, e });
         return error.Reported;
     };
@@ -653,4 +666,32 @@ test "all on asap7 in json carries the text summary and each run's domain" {
     const runs = report.object.get("runs").?.array.items;
     try testing.expectEqual(domain_of.count(), runs.len);
     for (runs) |run| try testing.expectEqualStrings(domain_of.get(run.object.get("rule").?.string).?, run.object.get("domain").?.string);
+}
+
+test "fill writes OASIS for an .oas output, checks it as the .gds one, and keeps OASIS OASIS" {
+    // Oracle: docs/src/reference/cli.md (the layout paragraph), with the
+    // GDSII output as the reference: `out.oas` opens with the OASIS magic
+    // and its DRC run reports from `violations:` on what `out.gds` reports;
+    // filling the OASIS file into a `.gds` name is one error line, exit 1,
+    // and no file. A 10 um die (3/0) and a 2 um met1 strip (1/0).
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "in.gds", .data = try rectsGds(arena, &.{ .{ 3, 0, 10_000, 10_000 }, .{ 1, 0, 2_000, 10_000 } }) });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "f.deck", .data = "grid 1nm\nlayer met1 = gds(1, 0)\nlayer fill1 = gds(1, 1)\nlayer die = gds(3, 0)\nlayer m1all = met1 or fill1\nrule pd.min density(m1all, die; window: 10um, step: 10um) >= 0.3\nfill fill1 for m1all size 1um space 1um keep 1um avoid [met1]\n" });
+    const gds = try runIn(arena, tmp.dir, &.{ "fill", "in.gds", "out.gds", "--deck", "f.deck" });
+    const oas = try runIn(arena, tmp.dir, &.{ "fill", "in.gds", "out.oas", "--deck", "f.deck" });
+    try testing.expect(std.mem.startsWith(u8, oas[2], "wrote out.oas: "));
+    try testing.expectEqual(gds[0], oas[0]);
+    const tail = std.mem.indexOf(u8, gds[1], "violations:").?;
+    try testing.expectEqualStrings(gds[1][tail..], oas[1][std.mem.indexOf(u8, oas[1], "violations:").?..]);
+    const written = try tmp.dir.readFileAlloc(testing.io, "out.oas", arena, .unlimited);
+    try testing.expect(std.mem.startsWith(u8, written, "%SEMI-OASIS\r\n"));
+    const refused = try runIn(arena, tmp.dir, &.{ "fill", "out.oas", "again.gds", "--deck", "f.deck" });
+    try testing.expectEqual(1, refused[0]);
+    try testing.expectEqualStrings("error: again.gds: the layout is OASIS, so the edit is written as OASIS: name the output *.oas\n", refused[2]);
+    try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "again.gds", .{}));
 }

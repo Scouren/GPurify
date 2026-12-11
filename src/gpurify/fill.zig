@@ -2,7 +2,8 @@
 //! on the deck's fill layer until the density rules hold, as the deck's
 //! `fill` lines state them. In: a loaded layout and its deck. Out: per
 //! `fill` line, the fill layer and its new squares (`fillInto`), which
-//! `fillGds` writes into the layout's GDSII. Ported from src/engine/fill.rs.
+//! `fillGds` writes into the layout's GDSII or OASIS, whichever it is.
+//! Ported from src/engine/fill.rs.
 //!
 //! Sites are a grid of `size` squares at a pitch of `size + space` from the
 //! die's lower-left corner, inside the die, each at least `keep` from every
@@ -146,7 +147,7 @@ pub fn fillInto(scratch: Allocator, arena: Allocator, loaded: *const Loaded, out
     for (loaded.deck.deck.edits.fill.items) |spec| try out.append(arena, try fillOne(scratch, arena, loaded, spec, diag));
 }
 
-/// `inputs.layout`'s GDSII with every `fill` line's squares added on its
+/// `inputs.layout`'s GDSII or OASIS bytes with every `fill` line's squares added on its
 /// layer's stream pair, as `gpurify fill` writes it (in `arena`), and how
 /// many squares each line drew into `counts`.
 pub fn fillGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, counts: *std.ArrayList(u32), diag: *Diagnostic) (Error || load_.Error)![]u8 {

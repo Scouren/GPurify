@@ -2,7 +2,7 @@
 //! enhance` adds a second cut beside each single-cut via that has room for
 //! one, and widens power straps, as the deck configures them, and keeps
 //! only the edits that add no DRC finding. In: a GDSII layout and its deck.
-//! Out: the layout's GDSII with the kept edits added (`enhanceGds`).
+//! Out: the layout's GDSII or OASIS with the kept edits added (`enhanceGds`).
 //! Ported from src/engine/enhance.rs.
 //!
 //! Candidates: for each `via_redundancy` rule on drawn layers, the cut its
@@ -73,7 +73,7 @@ const Key = struct { rule: StrId, x: i64, y: i64 };
 
 const Checked = struct { loaded: Loaded, extracted: Extracted, outputs: Outputs };
 
-/// `inputs.layout`'s GDSII (in `arena`) with the deck's enhancements that
+/// `inputs.layout`'s GDSII or OASIS (in `arena`) with the deck's enhancements that
 /// add no DRC finding, and how many of each it kept.
 ///
 /// ponytail: each round reloads and rechecks the whole layout; check rounds

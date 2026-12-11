@@ -16,6 +16,8 @@ test {
     _ = @import("gpurify/test_all.zig");
     _ = @import("gpurify/triage.zig");
     _ = @import("gpurify/edits.zig");
+    _ = @import("gpurify/oasis_report.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/oasis_klayout.zig");
     _ = @import("gpurify/incremental.zig");
     _ = @import("gpurify/def.zig");
     _ = @import("gpurify/system_checks.zig");

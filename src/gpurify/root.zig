@@ -15,6 +15,7 @@
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
 //! - `fill`: `fillInto`, `fillGds` (fill.zig); `enhance`: `enhanceGds` (enhance.zig);
+//!   `layout_file`: an edit's bytes in its output file's format, `encode`, `isOasisPath` (layout_file.zig);
 //!   `incremental`: `DrcState`, `check`, `recheck`, `reach` (incremental.zig)
 //! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels` (system.zig); `system_checks`: bumps,
 //!   bonds, alignment, `assemble`, pins, ESD rails (system_checks.zig)
@@ -48,6 +49,7 @@ pub const p2p = @import("p2p.zig");
 pub const xor = @import("xor.zig");
 pub const fill = @import("fill.zig");
 pub const enhance = @import("enhance.zig");
+pub const layout_file = @import("layout_file.zig");
 pub const incremental = @import("incremental.zig");
 pub const system = @import("system.zig");
 pub const system_checks = @import("system_checks.zig");
