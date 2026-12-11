@@ -7,9 +7,10 @@
 //! run, and every finding (rule id and point), copied out of the run.
 //!
 //! Phases: `read` is the file read, the GDSII parse and the deck compile;
-//! `flatten` the flattening, derived layers and labels; `nets` connectivity
-//! extraction (every check reads it); `check` the DRC rules; `report` the
-//! text report written to `report.txt`.
+//! `flatten` the flattening, derived layers and labels, or, for a
+//! hierarchical run that reads no flat store, the hierarchy alone;
+//! `nets` connectivity extraction (every flat check reads it); `check` the
+//! DRC rules; `report` the text report written to `report.txt`.
 //!
 //! Contents:
 //! - `pub const Phase = enum`, `pub const Timed = struct`, `pub const Error`
@@ -29,11 +30,18 @@ const answer = @import("testgen").synth.answer;
 /// The timed phases, in run order.
 pub const Phase = enum(u8) { read, flatten, nets, check, report };
 
-/// One run: ms per phase, the peak resident set over it (null where the
-/// kernel does not say), and what it found, in `found_arena`.
+/// One run: ms per phase, the resident set after each phase and the peak
+/// over the run (null where the kernel does not say), the flat store's
+/// column bytes, why the flat store was built, and what it found, in
+/// `found_arena`.
 pub const Timed = struct {
     ms: [std.enums.values(Phase).len]f64,
+    rss: [std.enums.values(Phase).len]?u64 = @splat(null),
     peak_rss: ?u64,
+    store_bytes: u64 = 0,
+    /// Why a hierarchical run built the flat store; null when it did not
+    /// (or the run is flat: `.flat_mode`).
+    flat_need: ?gpurify.hier_drc.need.Need = null,
     found: answer.Found,
 };
 
@@ -67,27 +75,36 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
         break :blk lib;
     };
     out.ms[@backingInt(Phase.read)] = lap(io, &clock);
+    out.rss[@backingInt(Phase.read)] = rssNow(io);
 
-    {
+    // A hierarchical run leaves out the flat store when nothing reads it,
+    // as `gpurify.load` decides it.
+    if (mode == .hierarchical) try gpurify.loadHierarchy(arena, &lib, .{ .others = false, .mode = mode }, &loaded);
+    out.flat_need = loaded.flat_need;
+    if (loaded.hierarchy == null) {
         const layers = &loaded.deck.deck.layers;
         var tags: std.ArrayList(u64) = .empty;
         try ingest.layout.flattenScratchInto(gpa, arena, &lib, layers, &loaded.strings, .reject, .top, &loaded.store, &loaded.provenance, &tags, &gds_diag);
         try ingest.layout.deriveLayersInto(arena, &loaded.store, layers, &loaded.provenance, &loaded.strings, tags.items);
         var unplaced: ingest.provenance.PlacedLabel = undefined;
         try ingest.resolveLabels(arena, &loaded.provenance, &loaded.store, &loaded.deck.deck.connectivity, &unplaced);
-        try gpurify.internReportIds(arena, &loaded.strings);
-        loaded.library = lib;
     }
+    try gpurify.internReportIds(arena, &loaded.strings);
+    loaded.library = lib;
     out.ms[@backingInt(Phase.flatten)] = lap(io, &clock);
+    out.rss[@backingInt(Phase.flatten)] = rssNow(io);
+    out.store_bytes = storeBytes(&loaded.store);
 
     var extract_diag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, &loaded, &extract_diag);
+    const extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(arena, &loaded, &extract_diag);
     out.ms[@backingInt(Phase.nets)] = lap(io, &clock);
+    out.rss[@backingInt(Phase.nets)] = rssNow(io);
 
     var outputs: gpurify.Outputs = .{};
     const device: geom.Device = .{ .backend = .cpu, .min_work = .never, .threads = threads };
     const summary = try gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true }, .device = device, .drc_mode = mode, .markers = markers }, &outputs);
     out.ms[@backingInt(Phase.check)] = lap(io, &clock);
+    out.rss[@backingInt(Phase.check)] = rssNow(io);
 
     {
         const text = gpurify.@"export".text;
@@ -123,12 +140,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
 /// This process's peak resident set in bytes (`VmHWM`), or null when
 /// `/proc` does not say.
 pub fn peakRss(io: Io) ?u64 {
-    var buf: [4096]u8 = undefined;
-    const status = Io.Dir.cwd().readFile(io, "/proc/self/status", &buf) catch return null;
-    const at = std.mem.indexOf(u8, status, "VmHWM:") orelse return null;
-    var fields = std.mem.tokenizeAny(u8, status[at + "VmHWM:".len ..], " \t\n");
-    const kb = std.fmt.parseInt(u64, fields.next() orelse return null, 10) catch return null;
-    return kb * 1024;
+    return statusKb(io, "VmHWM:");
 }
 
 /// Resets the peak to the current resident set (Linux `clear_refs` 5);
@@ -139,6 +151,31 @@ pub fn resetPeakRss(io: Io) bool {
 }
 
 // ---- private ----
+
+/// This process's resident set now, in bytes (`VmRSS`).
+fn rssNow(io: Io) ?u64 {
+    return statusKb(io, "VmRSS:");
+}
+
+/// A `/proc/self/status` field given in kB, in bytes.
+fn statusKb(io: Io, field: []const u8) ?u64 {
+    var buf: [4096]u8 = undefined;
+    const status = Io.Dir.cwd().readFile(io, "/proc/self/status", &buf) catch return null;
+    const at = std.mem.indexOf(u8, status, field) orelse return null;
+    var fields = std.mem.tokenizeAny(u8, status[at + field.len ..], " \t\n");
+    const kb = std.fmt.parseInt(u64, fields.next() orelse return null, 10) catch return null;
+    return kb * 1024;
+}
+
+/// The bytes the flat store's columns hold.
+fn storeBytes(store: *const geom.GeometryStore) u64 {
+    var bytes: u64 = 0;
+    inline for (@typeInfo(geom.GeometryStore).@"struct".field_names) |name| {
+        const col = @field(store, name);
+        bytes += col.capacity * @sizeOf(@TypeOf(col.items[0]));
+    }
+    return bytes;
+}
 
 /// Milliseconds since `clock`, which moves to now.
 fn lap(io: Io, clock: *Io.Timestamp) f64 {

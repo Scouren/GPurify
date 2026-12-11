@@ -4,6 +4,7 @@
 //!
 //! Contents:
 //! - `pub const test_deck`: every hierarchical kind, a derived layer, a global and an unproven kind
+//! - `pub const local_deck`: its local rules alone
 //! - `pub const test_layers`: the deck's drawn stream pairs
 //! - `pub fn loadCells(arena: Allocator, cells: []const gds.Structure, deck: []const u8) !gpurify.Loaded`
 //! - `pub const Both = struct`, `pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
@@ -50,11 +51,21 @@ pub const test_deck =
     \\rule v.b.extra_cut enclosure(v, b; width: 100nm, extra_cut: 70nm, other: a) >= 18nm
     \\rule b.a.extension extension(b, a) >= 20nm
     \\rule a.b.overlap overlap(a, b) >= 15nm
+    \\rule a.hole hole_area(a) >= 20000nm2
     \\rule ab.space space(ab) >= 30nm
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
     \\
 ;
+
+/// `test_deck`'s local rules alone, on its drawn layers: every rule runs
+/// per cell, so a hierarchical DRC-only run needs no flat store.
+pub const local_deck = blk: {
+    @setEvalBranchQuota(100_000);
+    const head = test_deck[0..std.mem.indexOf(u8, test_deck, "layer ab").?];
+    const rules = test_deck[std.mem.indexOf(u8, test_deck, "rule a.width").?..std.mem.indexOf(u8, test_deck, "rule ab.space").?];
+    break :blk head ++ rules;
+};
 
 /// `test_deck`'s drawn stream pairs.
 pub const test_layers = [_][2]u16{ .{ 1, 0 }, .{ 2, 0 }, .{ 3, 0 } };

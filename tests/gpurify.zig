@@ -21,6 +21,9 @@ test {
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
+    _ = @import("gpurify/hier_flatless.zig");
+    _ = @import("gpurify/hier_metamorphic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");

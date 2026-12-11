@@ -23,9 +23,11 @@
 //! - `pub fn loadDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, grid: Grid, decks: []const NamedDeck, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck`
 //! - `pub fn isDef(layout: []const u8) bool`
 //! - `pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
+//! - `pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Grid = geom.Grid;
 const StrTable = geom.StrTable;
@@ -37,6 +39,7 @@ const compile = check.deck.compile;
 const CompiledDeck = compile.CompiledDeck;
 const reference_ = @import("reference.zig");
 const integration = @import("integration.zig");
+const hier_drc = @import("hier_drc/root.zig");
 const top_cell = @import("top_cell.zig");
 
 /// What a run was asked to work on: paths under the caller's `dir`.
@@ -59,6 +62,9 @@ pub const Inputs = struct {
     /// grid rules then read those currents, placed through LVS, in place of
     /// the intent's budgets. Needs `reference`.
     currents: ?[]const u8 = null,
+    /// What the run will check, so load may leave out the flat store when
+    /// nothing reads it (`hier_drc.need.flatNeed`); null always builds it.
+    request: ?hier_drc.need.Request = null,
     /// The cell whose subtree is checked (top_cell.zig): by default every
     /// root, flattened together; the command line asks for `.only`, which
     /// refuses a layout with several.
@@ -89,6 +95,16 @@ pub const Loaded = struct {
     /// The parsed library `store` was flattened from, hierarchy intact, for
     /// the hierarchical DRC path; null when the layout came another way.
     library: ?ingest.gds.Library = null,
+    /// The layout as cells, when load left out the flat store: non-null
+    /// exactly then, and `store` and `provenance` are empty.
+    hierarchy: ?geom.hier.HierStore = null,
+    /// Why load built the flat store although `Inputs.request` asked;
+    /// null when it did not, or was not asked.
+    flat_need: ?hier_drc.need.Need = null,
+    /// The hierarchy load read to decide `flat_need`, kept when it built
+    /// the flat store all the same, so a hierarchical DRC reads it instead
+    /// of reading it again (`hier_drc.agrees` checks it against `store`).
+    read_hierarchy: ?geom.hier.HierStore = null,
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -201,6 +217,36 @@ pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void 
     _ = try strings.intern(gpa, check.erc.check_.budget_unused_id);
 }
 
+/// `out.hierarchy` from `lib` when `request`'s run reads no flat store
+/// (`hier_drc.need.flatNeed`), else the reason in `out.flat_need`. A
+/// layout the hierarchical reader refuses, or a root label it would, is
+/// left to the flattener, which reports its own error if it has one.
+/// `out.deck` is compiled and `out.design` set; `load` calls it before
+/// flattening, and a caller timing the phases apart calls it the same way.
+pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void {
+    assert(out.hierarchy == null);
+    const need = hier_drc.need;
+    const def = out.design != null;
+    out.flat_need = need.deckNeed(request, &out.deck, def);
+    if (out.flat_need != null) return;
+    var hs: geom.hier.HierStore = .empty;
+    var diag: ingest.gds.Diagnostic = .{};
+    const layers = &out.deck.deck.layers;
+    const read = if (ingest.layout.hierarchyInto(arena, lib, layers, .reject, &hs, &diag)) |_| true else |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => false,
+    };
+    const labelled = ingest.layout.rootLabelsOn(arena, lib, layers, .reject, out.deck.deck.connectivity.label_layer, &diag) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => true,
+    };
+    out.flat_need = need.flatNeed(request, &out.deck, def, if (read) &hs else null, labelled);
+    if (out.flat_need == null) {
+        out.hierarchy = hs;
+    } else if (read) out.read_hierarchy = hs else hs.deinit(arena);
+    assert((out.hierarchy == null) != (out.flat_need == null));
+}
+
 // ---- private ----
 
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -223,17 +269,23 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     };
 
     out.provenance.deck_includes = out.deck.deck.includes;
-    // The checked cell's subtree, then flatten, derive, black boxes, labels.
+    // The checked cell's subtree; the hierarchy alone when nothing reads
+    // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
     const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
-    const layers = &out.deck.deck.layers;
-    var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenScratchInto(gpa, arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
-    try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
-    try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
+    if (inputs.request) |request| try loadHierarchy(arena, &lib, request, &out);
     out.library = lib;
-    diag.stage = .labels;
-    try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
+    if (out.hierarchy == null) {
+        // Flatten, derive, black boxes, labels.
+        diag.* = .{ .stage = .layout, .path = inputs.layout };
+        const layers = &out.deck.deck.layers;
+        var tags: std.ArrayList(u64) = .empty;
+        try ingest.layout.flattenScratchInto(gpa, arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
+        try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
+        try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
+        diag.stage = .labels;
+        try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
+    }
 
     if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
     if (inputs.intent) |path| {

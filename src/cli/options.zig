@@ -109,7 +109,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .area = .{ .value = "<x0,y0,x1,y1>", .takes = on(&.{.drc}), .help = "Reports only the findings that touch this window, corners in um on the layout's grid." },
     .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
     .threads = .{ .value = "<count>", .takes = but(&.{ .compare, .deck }), .help = "CPU worker threads, 1 to 65535. Default one per CPU." },
-    .hierarchy = .{ .value = "<flat|hierarchical>", .takes = on(&.{ .drc, .all }), .help = "How DRC runs the deck. Default flat; the report is the same." },
+    .hierarchy = .{ .value = "<flat|hierarchical>", .takes = on(&.{ .drc, .all }), .help = "How DRC runs the deck. Default: the deck's hierarchy line, else flat. The report is the same." },
     .rdb = .{ .value = "<file>", .takes = checking, .help = "Also writes every finding with its marker shape as a results database." },
     .@"rdb-format" = .{ .value = "<lyrdb|ascii>", .takes = checking, .help = "The --rdb file's format. Default lyrdb." },
     .heatmap = .{ .value = "<file>", .takes = checking, .help = "Also writes the number of violations per window over the die, as JSON." },

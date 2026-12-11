@@ -304,16 +304,26 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
 fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) Failure!gpurify.Run {
     var diag: gpurify.RunDiagnostic = .{};
     var out: gpurify.Run = undefined;
-    out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, cli_.inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
+    // Load may leave out the flat store when nothing in the run reads it.
+    var inputs = cli_.inputs;
+    inputs.request = gpurify.requestOf(cli_.options);
+    out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
+    };
+    // A hierarchical run that had to build the flat layout says why.
+    if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
+        try err.writeAll("note: hierarchy: the flat layout is built: ");
+        try need.write(err, &out.loaded.deck.drc, &out.loaded.strings);
+        try err.writeAll("\n");
     };
     var why: []const u8 = "";
     const area = cli_.selection.area_um;
     const window = if (area) |a| select.windowOf(arena, out.loaded.grid, a, &why) catch |e| return selectRefusal(e, why, err) else null;
     var run_options = cli_.options;
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
-    out.extracted = gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
+    // Without a flat store there is nothing to extract, and nothing reads it.
+    out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
@@ -574,6 +584,7 @@ test {
     _ = options;
     _ = select;
     _ = @import("cli/tests/help.zig");
+    _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/syntax.zig");
 }

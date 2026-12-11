@@ -179,8 +179,9 @@ test "hierarchical DRC reports what flat DRC reports on OASIS layouts" {
 
 test "a DEF layout runs flat under the hierarchical mode and reports the same bytes" {
     // Oracle: differential, and the fallback named: a DEF is flattened into
-    // one cell by its reader, so `prepare` declines it, every rule takes the
-    // flat path, and the JSON report equals the flat run's byte for byte.
+    // one cell by its reader, so `prepare` declines it, load keeps the flat
+    // store (`def_layout`), every rule takes the flat path, and the JSON
+    // report equals the flat run's byte for byte.
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "top.def", .data = def_text });
@@ -195,6 +196,9 @@ test "a DEF layout runs flat under the hierarchical mode and reports the same by
     var hs: HierStore = .empty;
     defer hs.deinit(gpa);
     try testing.expect(!try hier_drc.prepare(gpa, &loaded, &hs));
+    // Asked to leave out the flat store, load builds it and says why.
+    const asked = try gpurify.load(gpa, a, io, tmp.dir, .{ .layout = "top.def", .deck = "top.deck", .lef = &.{"tech.lef"}, .request = .{ .others = false, .mode = .hierarchical } }, &.{}, &diag);
+    try testing.expect(asked.hierarchy == null and asked.flat_need.?.why == .def_layout);
     const both = try common.runBoth(a, &loaded, .cpu);
     try common.expectSame(&loaded.strings, &both);
     try testing.expectEqual(@as(u32, 0), both.hierarchical());

@@ -18,6 +18,7 @@
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
+//! - `pub fn requestOf(options: RunOptions) hier_drc.need.Request`
 //! - `pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary`
 //! - `pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Allocator.Error!Summary`
 //! - `pub fn appendStage(run_arena: Allocator, out: *Outputs, violations: *const Violations, runs: []const RuleRun) Allocator.Error!void`
@@ -83,11 +84,16 @@ pub const RunOptions = struct {
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
-    /// (`hier_drc`); both give the same report.
-    drc_mode: hier_drc.Mode = .flat,
+    /// (`hier_drc`); both give the same report. Null leaves it to the
+    /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
+    drc_mode: ?hier_drc.Mode = null,
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
+    /// The caller reads the flat layout after the run (`designExtent`,
+    /// `loaded.store`): a hierarchical run then builds it
+    /// (`hier_drc.need.Why.layout_output`).
+    reads_layout: bool = false,
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
@@ -150,11 +156,25 @@ const Tagged = struct { run: RuleRun, domain: Domain };
 /// `decks` builds it instead of reading a file.
 pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run {
     var out: Run = undefined;
-    out.loaded = try load_.load(gpa, run_arena, io, dir, inputs, decks, &diag.load);
-    out.extracted = try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+    // Load may leave out the flat store when this run never reads it.
+    var asked = inputs;
+    asked.request = requestOf(options);
+    out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
+    // Without a flat store there is nothing to extract, and nothing reads it.
+    out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
     out.outputs = .{};
     out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
     return out;
+}
+
+/// What a run with `options` asks of load (`Inputs.request`): load may
+/// then leave out the flat store when nothing in the run reads it, and a
+/// caller that loads and checks in steps (the CLI) asks the same.
+pub fn requestOf(options: RunOptions) hier_drc.need.Request {
+    const c = options.checks;
+    const r: hier_drc.need.Request = .{ .others = c.erc or c.lvs or c.pex, .mode = options.drc_mode, .layout_out = options.reads_layout };
+    assert(r.others or !(c.erc or c.lvs or c.pex));
+    return r;
 }
 
 /// Runs the selected checks into `out` (empty on entry). `loaded` comes
@@ -178,7 +198,8 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // sees, and withdraws them after it.
     const prefilter = options.deselected.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, options.deselected) else loaded;
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, options.deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;

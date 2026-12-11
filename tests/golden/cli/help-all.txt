@@ -22,7 +22,7 @@ options:
   --skip-rule <name>                   Does not run this deck rule. Repeat for more.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
-  --hierarchy <flat|hierarchical>      How DRC runs the deck. Default flat; the report is the same.
+  --hierarchy <flat|hierarchical>      How DRC runs the deck. Default: the deck's hierarchy line, else flat. The report is the same.
   --rdb <file>                         Also writes every finding with its marker shape as a results database.
   --rdb-format <lyrdb|ascii>           The --rdb file's format. Default lyrdb.
   --heatmap <file>                     Also writes the number of violations per window over the die, as JSON.
