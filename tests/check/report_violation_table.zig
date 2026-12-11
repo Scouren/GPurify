@@ -352,3 +352,36 @@ test "a short's labels follow their row through the sort, extend and truncate" {
     table.truncate(rows.len);
     try testing.expectEqual(@as(usize, 1), table.label_row.items.len);
 }
+
+test "every row's labels, set in any order and some replaced, survive the sort, extend and truncate" {
+    // Oracle: model. A dense array keyed by each row's own `measured` (its
+    // place in the corpus) holds the last pair set on it; the sparse column
+    // must answer the same for every row, and keep its rows ascending.
+    const rows = orderedCorpus();
+    var rng = Rng.init(0x1abe15);
+    for (0..8) |_| {
+        var shuffled = rows;
+        rng.shuffle(Violation, &shuffled);
+        var table = try tableOf(&shuffled);
+        defer table.deinit(gpa);
+        var model: [rows.len]?[2]geom.StrId = @splat(null);
+        for (0..3 * rows.len / 2) |_| {
+            const row: u32 = @intCast(rng.below(rows.len));
+            const first: u32 = @intCast(rng.below(100));
+            const names: [2]geom.StrId = .{ @fromBackingInt(first), @fromBackingInt(first + 1) };
+            try table.setLabels(gpa, row, names);
+            model[@intCast(table.get(row).measured.exact())] = names;
+        }
+        try table.sortCanonical(gpa);
+        var twice: Violations = .{};
+        defer twice.deinit(gpa);
+        try twice.extend(gpa, &table);
+        try twice.extend(gpa, &table);
+        for ([_]*const Violations{ &table, &twice }) |t| {
+            for (t.label_row.items[1..], t.label_row.items[0 .. t.label_row.items.len - 1]) |r, before| try testing.expect(before < r);
+            for (0..t.len()) |r| try testing.expectEqual(model[@intCast(t.get(@intCast(r)).measured.exact())], t.labelsOf(@intCast(r)));
+        }
+        twice.truncate(rows.len);
+        try testing.expectEqualSlices(u32, table.label_row.items, twice.label_row.items);
+    }
+}

@@ -268,9 +268,9 @@ pub const MarkerShape = enum(u8) {
 pub const Marker = struct { shape: MarkerShape, points: []const Point };
 
 /// Every violation from a run, SoA. Invariant: every row column holds `len()`
-/// rows; `fix_row`, `load_row` and `label_row` ascend only until the next
-/// `setFix`, `setLoad` or `setLabels`, and name rows below `len()`. Read the columns directly; write
-/// through the methods.
+/// rows; `fix_row` and `load_row` ascend only until the next `setFix` or
+/// `setLoad`, `label_row` ascends strictly, and all name rows below
+/// `len()`. Read the columns directly; write through the methods.
 pub const Violations = struct {
     rule: std.ArrayList(StrId) = .empty,
     layer: std.ArrayList(LayerId) = .empty,
@@ -291,9 +291,10 @@ pub const Violations = struct {
     /// ERC-E14).
     load_row: std.ArrayList(u32) = .empty,
     load: std.ArrayList(Load) = .empty,
-    /// Sparse label pairs: row `label_row[i]` is about a short between the
-    /// two labels `labels[i]` (`lvs.net_seed_conflict`, `lvs.short_path`;
-    /// catalog LVS-005).
+    /// Label pairs: row `label_row[i]`, strictly ascending, is about a
+    /// short between the two labels `labels[i]` (`lvs.net_seed_conflict`,
+    /// `lvs.short_path` and the short isolation rows; catalog LVS-005).
+    /// Every row of a long route carries one, so both ways are logarithmic.
     label_row: std.ArrayList(u32) = .empty,
     labels: std.ArrayList([2]StrId) = .empty,
     /// Sparse markers (gap report F02): row `marker_row[k]`, strictly ascending,
@@ -389,24 +390,28 @@ pub const Violations = struct {
     }
 
     /// Row `row`'s two shorted labels, or null for most rows.
-    /// ponytail: a linear scan, as `fixOf`.
+    /// `O(log labels)`.
     pub fn labelsOf(v: *const Violations, row: u32) ?[2]StrId {
-        for (v.label_row.items, v.labels.items) |r, l| if (r == row) return l;
-        return null;
+        const k = std.sort.binarySearch(u32, v.label_row.items, row, orderU32) orelse return null;
+        return v.labels.items[k];
     }
 
     /// Attaches (or replaces) row `row`'s two shorted labels. Asserts the
-    /// row exists and the labels differ.
+    /// row exists and the labels differ. `O(log labels)` for a row past
+    /// every labelled one (the row just pushed), a shift otherwise.
     pub fn setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void {
         assert(row < v.len());
         assert(names[0] != names[1]);
-        for (v.label_row.items, v.labels.items) |r, *l| if (r == row) {
-            l.* = names;
+        const at = std.sort.lowerBound(u32, v.label_row.items, row, orderU32);
+        if (at < v.label_row.items.len and v.label_row.items[at] == row) {
+            v.labels.items[at] = names;
             return;
-        };
+        }
         try v.label_row.ensureUnusedCapacity(gpa, 1);
-        try v.labels.append(gpa, names);
-        v.label_row.appendAssumeCapacity(row);
+        try v.labels.ensureUnusedCapacity(gpa, 1);
+        v.label_row.insertAssumeCapacity(at, row);
+        v.labels.insertAssumeCapacity(at, names);
+        assert(v.label_row.items.len == v.labels.items.len);
     }
 
     /// Row `row`'s marker, or null for a row that records only its point.
@@ -535,6 +540,8 @@ pub const Violations = struct {
         const perm = try gpa.alloc(u32, n);
         defer gpa.free(perm);
         for (perm, 0..) |*p, i| p.* = @intCast(i);
+        const pairs = try gpa.alloc(LabelPair, v.label_row.items.len);
+        defer gpa.free(pairs);
         // Row to marker, dense, only when some row has one.
         const marker_of = try gpa.alloc(u32, if (v.marker_row.items.len > 0) n else 0);
         defer gpa.free(marker_of);
@@ -548,7 +555,12 @@ pub const Violations = struct {
         for (perm, 0..) |old, new| inverse[old] = @intCast(new);
         for (v.fix_row.items) |*r| r.* = inverse[r.*];
         for (v.load_row.items) |*r| r.* = inverse[r.*];
-        for (v.label_row.items) |*r| r.* = inverse[r.*];
+        for (pairs, v.label_row.items, v.labels.items) |*p, r, l| p.* = .{ .row = inverse[r], .names = l };
+        std.mem.sortUnstable(LabelPair, pairs, {}, LabelPair.before);
+        for (pairs, v.label_row.items, v.labels.items) |p, *r, *l| {
+            r.* = p.row;
+            l.* = p.names;
+        }
         if (marker_of.len > 0) try v.permuteMarkers(gpa, perm, marker_of);
     }
 
@@ -560,6 +572,16 @@ pub const Violations = struct {
     fn ensureUnusedCapacity(v: *Violations, gpa: Allocator, n: usize) Allocator.Error!void {
         inline for (row_columns) |name| try @field(v, name).ensureUnusedCapacity(gpa, n);
     }
+
+    /// A label pair with its row, sorted by the (distinct) rows.
+    const LabelPair = struct {
+        row: u32,
+        names: [2]StrId,
+
+        fn before(_: void, a: LabelPair, b: LabelPair) bool {
+            return a.row < b.row;
+        }
+    };
 
     /// `marker_of`'s entry for a row with no marker.
     const no_marker = std.math.maxInt(u32);
