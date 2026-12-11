@@ -88,6 +88,9 @@ pub const Deck = struct {
     /// The `measure` rules' programs, as written: each names its rule by id,
     /// whose `rules` row (kind `measure`) holds its layers and parameters.
     measures: Measures = .{},
+    /// The files the deck's `include` lines read, by path, in the order
+    /// first included; empty for a one-file deck.
+    includes: []const []const u8 = &.{},
 };
 
 /// The `report` statements: measurements printed after the findings, none

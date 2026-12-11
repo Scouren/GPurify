@@ -5,7 +5,7 @@
 //! crates/ingest/src/deck.
 //!
 //! Contents:
-//! - `parseDeck`, `parseSource` (parse/root.zig); `lower` (lower/root.zig); `print`, `PrintError` (print/)
+//! - `parseDeck`, `parseSource`, `parseDeckFiles`, `parseSourceFiles` (parse/root.zig); `include`, `DeckFile`, `Files` (include.zig); `lower` (lower/root.zig); `print`, `PrintError` (print/)
 //! - `fromTables`, `fromControls` (decompile.zig); `kinds` (kinds.zig)
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
@@ -20,6 +20,10 @@ const diagnostic = @import("diagnostic.zig");
 
 pub const parseDeck = @import("parse/root.zig").parseDeck;
 pub const parseSource = @import("parse/root.zig").parseSource;
+pub const parseDeckFiles = @import("parse/root.zig").parseDeckFiles;
+pub const parseSourceFiles = @import("parse/root.zig").parseSourceFiles;
+/// `include`: a deck over several files, and the request loop that reads them.
+pub const include = @import("include.zig");
 pub const lower = @import("lower/root.zig").lower;
 pub const print = @import("print/root.zig").print;
 pub const PrintError = @import("print/root.zig").print_layers.PrintError;
@@ -33,6 +37,8 @@ pub const expr = @import("expr.zig");
 pub const measure = @import("measure.zig");
 pub const Measures = measure.Measures;
 pub const MeasureRule = measure.MeasureRule;
+pub const DeckFile = include.DeckFile;
+pub const Files = include.Files;
 
 pub const Error = diagnostic.Error;
 pub const Diag = diagnostic.Diag;
@@ -106,6 +112,7 @@ test {
     _ = @import("lex.zig");
     _ = @import("expr.zig");
     _ = @import("measure.zig");
+    _ = @import("include.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
     _ = @import("print/root.zig").print_layers;

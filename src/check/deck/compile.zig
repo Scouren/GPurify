@@ -12,6 +12,7 @@
 //! - `pub const Origin = enum { base, added, replaced }`, `pub const Provenance`
 //! - `pub const Error`, `pub const Diag`
 //! - `pub fn compile(gpa: Allocator, arena: Allocator, text: []const u8, grid: Grid, strings: *StrTable, diag: *Diag) Error!CompiledDeck`
+//! - `pub fn compileFiles(gpa: Allocator, arena: Allocator, files: []const ingest_deck.DeckFile, grid: Grid, strings: *StrTable, diag: *Diag) Error!CompiledDeck`
 //! - `pub fn fromDeck(gpa: Allocator, d: Deck, grid: Grid, strings: *const StrTable, diag: *Diag) Error!CompiledDeck`
 
 const std = @import("std");
@@ -97,6 +98,13 @@ pub const CompiledDeck = struct {
 /// name into `strings` (through `gpa`), and types every rule.
 pub fn compile(gpa: Allocator, arena: Allocator, text: []const u8, grid: Grid, strings: *StrTable, diag: *Diag) Error!CompiledDeck {
     const d = try ingest_deck.parseDeck(arena, gpa, text, grid, strings, &diag.deck);
+    return fromDeck(gpa, d, grid, strings, diag);
+}
+
+/// `compile` of a deck over several files: `files[0]` the deck file, the
+/// rest what its `include` lines read (ingest's `Files` gathers them).
+pub fn compileFiles(gpa: Allocator, arena: Allocator, files: []const ingest_deck.DeckFile, grid: Grid, strings: *StrTable, diag: *Diag) Error!CompiledDeck {
+    const d = try ingest_deck.parseDeckFiles(arena, gpa, files, grid, strings, &diag.deck);
     return fromDeck(gpa, d, grid, strings, diag);
 }
 

@@ -123,7 +123,7 @@ pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
     error{ Unreadable, SeveralNetlists, BadUnits };
 
 /// The deck to compile: a carried one, or file text named `path`.
-const DeckIn = struct { builtin: ?DeckFn, text: []const u8, path: []const u8 };
+const DeckIn = struct { builtin: ?DeckFn, files: []const ingest.deck.DeckFile, path: []const u8 };
 
 /// Reads every input (module doc), the layout from `inputs.layout`.
 pub fn load(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -152,7 +152,10 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     diag.* = .{ .stage = .layout };
     const lib = try ingest.gds.Library.parse(load_arena, gds, strings, &diag.gds);
     var out: Die = .{ .grid = try lib.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
-    out.deck = try compileDeck(load_arena, .{ .builtin = null, .text = deck, .path = deck_file }, out.grid, strings, diag);
+    // One text: an `include` in it names a file not read (`loadDie` and
+    // its callers hand the deck as bytes).
+    const files = [_]ingest.deck.DeckFile{.{ .name = deck_file, .text = deck }};
+    out.deck = try compileDeck(load_arena, .{ .builtin = null, .files = &files, .path = deck_file }, out.grid, strings, diag);
     diag.* = .{ .stage = .layout };
     var tags: std.ArrayList(u64) = .empty;
     try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
@@ -206,6 +209,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         break :blk lib;
     };
 
+    out.provenance.deck_includes = out.deck.deck.includes;
     // Flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
     const layers = &out.deck.deck.layers;
@@ -232,14 +236,21 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
 /// A carried deck named `deck`, else the text of the file `deck`.
 fn deckIn(arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!DeckIn {
     const builtin: ?DeckFn = for (decks) |d| (if (std.mem.eql(u8, d.name, deck)) break d.build) else null;
-    const text: []const u8 = if (builtin == null) try readFile(arena, io, dir, deck, .deck, diag) else "";
-    return .{ .builtin = builtin, .text = text, .path = deck };
+    if (builtin != null) return .{ .builtin = builtin, .files = &.{}, .path = deck };
+    // The deck file, then each file its `include` lines name; one that
+    // cannot be read is the parser's coded error at the line naming it.
+    var files = try ingest.deck.Files.init(arena, deck, try readFile(arena, io, dir, deck, .deck, diag));
+    while (try files.next(arena)) |path| {
+        const text = dir.readFileAlloc(io, path, arena, .unlimited) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else null;
+        try files.provide(arena, path, text);
+    }
+    return .{ .builtin = null, .files = files.list.items, .path = deck };
 }
 
 fn compileDeck(arena: Allocator, d: DeckIn, grid: Grid, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck {
     diag.* = .{ .stage = .deck, .path = d.path };
     if (d.builtin) |build| return build(arena, arena, grid, strings, &diag.deck);
-    return compile.compile(arena, arena, d.text, grid, strings, &diag.deck);
+    return compile.compileFiles(arena, arena, d.files, grid, strings, &diag.deck);
 }
 
 fn readFile(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, stage: Stage, diag: *Diagnostic) Error![]const u8 {
