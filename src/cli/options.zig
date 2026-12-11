@@ -1,0 +1,201 @@
+//! The command line's one table: every command and every option GPurify
+//! takes, which commands take each option, and the line of help that says
+//! it. The parser (args.zig) reads it for the spelling, the value and
+//! whether an option repeats, and refuses an option for a command the table
+//! does not give it to; the help (help.zig) prints it; a test holds
+//! docs/src/reference/cli.md's option list to it, name for name.
+//!
+//! Contents:
+//! - `pub const Command = enum`, `pub const Commands = std.EnumSet(Command)`
+//! - `pub const About = struct { usage, about }`, `pub const commands: std.enums.EnumArray(Command, About)`
+//! - `pub const Flag = enum`, `pub const Repeat = enum { once, many }`
+//! - `pub const Row = struct { value, repeat, takes, help }`, `pub const rows: std.enums.EnumArray(Flag, Row)`
+//! - `pub fn spelling(flag: Flag) []const u8`
+//! - `pub fn flagOf(name: []const u8) ?Flag`
+//! - `pub fn conventional(arena: Allocator, argv: []const []const u8, message: *[]const u8) error{ Usage, OutOfMemory }![]const []const u8`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+
+/// Every command, in the order help lists them.
+pub const Command = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system, compare, deck };
+
+/// A set of commands: the ones an option is given to.
+pub const Commands = std.EnumSet(Command);
+
+/// A command's synopsis (after `gpurify `) and one sentence of what it does.
+pub const About = struct { usage: []const u8, about: []const u8 };
+
+pub const commands: std.enums.EnumArray(Command, About) = .init(.{
+    .drc = .{ .usage = "drc <layout> --deck <deck> [options]", .about = "Checks the deck's design rules." },
+    .erc = .{ .usage = "erc <layout> --deck <deck> [options]", .about = "Checks the deck's electrical rules." },
+    .lvs = .{ .usage = "lvs <layout> --deck <deck> --reference <netlist> [options]", .about = "Checks the layout's connectivity and compares it with the reference netlist." },
+    .pex = .{ .usage = "pex <layout> --deck <deck> [options]", .about = "Extracts parasitic resistance, capacitance and, for field-solved nets, inductance." },
+    .all = .{ .usage = "all <layout> --deck <deck> [options]", .about = "Runs DRC, ERC, LVS and PEX. A check whose input is missing is skipped, which fails the run." },
+    .lib = .{ .usage = "lib <layout> --deck <deck> --spec <spec.json> --output-dir <dir> [options]", .about = "Writes a macro's Liberty files under --output-dir, as its spec asks. Runs no check." },
+    .xor = .{ .usage = "xor <layout> <other> --deck <deck> [options]", .about = "Reports every region where a drawn layer of the two layouts differs." },
+    .fill = .{ .usage = "fill <layout> <output.gds|output.oas> --deck <deck> [options]", .about = "Writes the layout with density fill from the deck's fill lines, then runs DRC on the file it wrote." },
+    .enhance = .{ .usage = "enhance <layout> <output.gds|output.oas> --deck <deck> [options]", .about = "Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote." },
+    .system = .{ .usage = "system <system.json> --reference <netlist> [options]", .about = "Checks several dies, placed and bonded as the system file says, against one system netlist." },
+    .compare = .{ .usage = "compare <reference> <candidate> [--spec <compare.json>]", .about = "Compares two parasitic netlists (SPEF or DSPF) net by net." },
+    .deck = .{ .usage = "deck <deck> [--format json]", .about = "Compiles a deck without a layout and writes it as JSON." },
+});
+
+/// Every option, in the order help lists them. `o` is spelled `-o`.
+pub const Flag = enum {
+    deck,
+    reference,
+    define,
+    @"tie-low",
+    @"tie-high",
+    case,
+    bus,
+    intent,
+    currents,
+    quasistatic,
+    @"random-walk",
+    format,
+    o,
+    lef,
+    spec,
+    @"output-dir",
+    top,
+    cell,
+    rule,
+    @"skip-rule",
+    area,
+    backend,
+    threads,
+    hierarchy,
+    rdb,
+    @"rdb-format",
+    heatmap,
+    @"heatmap-window",
+    @"dump-layers",
+    help,
+    version,
+};
+
+/// Whether an option may be given more than once. A `once` option given
+/// twice is refused, never last-wins.
+pub const Repeat = enum { once, many };
+
+/// One option. `value` is the placeholder help prints for its value, null
+/// for a switch, which takes none.
+pub const Row = struct { value: ?[]const u8, repeat: Repeat = .once, takes: Commands, help: []const u8 };
+
+pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
+    .deck = .{ .value = "<file|name>", .takes = but(&.{ .system, .compare, .deck }), .help = "The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet)." },
+    .reference = .{ .value = "<netlist>", .repeat = .many, .takes = on(&.{ .erc, .lvs, .pex, .all, .lib, .system }), .help = "The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents." },
+    .define = .{ .value = "<NAME[=VALUE]>", .repeat = .many, .takes = reading, .help = "Defines a Verilog macro before the reference is read. Repeat for more." },
+    .@"tie-low" = .{ .value = "<net>", .takes = reading, .help = "The supply net a Verilog constant's 0 bits connect to." },
+    .@"tie-high" = .{ .value = "<net>", .takes = reading, .help = "The supply net a Verilog constant's 1 bits connect to." },
+    .case = .{ .value = "<sensitive|insensitive>", .takes = reading, .help = "Whether SPICE and CDL names compare without case. Default sensitive." },
+    .bus = .{ .value = "<square|angle>", .takes = reading, .help = "How a Verilog bus bit is named: d[3] or d<3>. Default square." },
+    .intent = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "The design intent file: supply voltages and per-net limits." },
+    .currents = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "Simulated per-terminal currents for the electromigration and IR-drop rules. Needs --reference." },
+    .quasistatic = .{ .value = "<net>", .repeat = .many, .takes = on(&.{.pex}), .help = "Field-solves this net's capacitance and inductance. Repeat for more nets." },
+    .@"random-walk" = .{ .value = "<error>", .takes = on(&.{.pex}), .help = "Solves the --quasistatic nets' capacitance by random walk to this relative error, 0.0001 to 0.5." },
+    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only." },
+    .o = .{ .value = "<file>", .takes = on(&.{ .pex, .all }), .help = "With --format spice, also writes each process corner's netlist to <file>.<corner>." },
+    .lef = .{ .value = "<file>", .repeat = .many, .takes = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor }), .help = "A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one)." },
+    .spec = .{ .value = "<file>", .takes = on(&.{ .lib, .compare }), .help = "lib: the macro spec. compare: the tolerance, {\"tolerance\": 5} in percent." },
+    .@"output-dir" = .{ .value = "<dir>", .takes = on(&.{.lib}), .help = "Where lib writes its Liberty files." },
+    .top = .{ .value = "<cell>", .takes = selecting, .help = "The top cell to check, one no other cell places. Needed when the layout has several." },
+    .cell = .{ .value = "<cell>", .takes = selecting, .help = "Checks this cell, top or not, and what it places, as its own top." },
+    .rule = .{ .value = "<name>", .repeat = .many, .takes = on(&.{ .drc, .erc, .all }), .help = "Runs this deck rule and no other one not named. Repeat for more." },
+    .@"skip-rule" = .{ .value = "<name>", .repeat = .many, .takes = on(&.{ .drc, .erc, .all }), .help = "Does not run this deck rule. Repeat for more." },
+    .area = .{ .value = "<x0,y0,x1,y1>", .takes = on(&.{.drc}), .help = "Reports only the findings that touch this window, corners in um on the layout's grid." },
+    .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
+    .threads = .{ .value = "<count>", .takes = but(&.{ .compare, .deck }), .help = "CPU worker threads, 1 to 65535. Default one per CPU." },
+    .hierarchy = .{ .value = "<flat|hierarchical>", .takes = on(&.{ .drc, .all }), .help = "How DRC runs the deck. Default flat; the report is the same." },
+    .rdb = .{ .value = "<file>", .takes = checking, .help = "Also writes every finding with its marker shape as a results database." },
+    .@"rdb-format" = .{ .value = "<lyrdb|ascii>", .takes = checking, .help = "The --rdb file's format. Default lyrdb." },
+    .heatmap = .{ .value = "<file>", .takes = checking, .help = "Also writes the number of violations per window over the die, as JSON." },
+    .@"heatmap-window" = .{ .value = "<um>", .takes = checking, .help = "The --heatmap window's side in um. Default the die's longer side over 32." },
+    .@"dump-layers" = .{ .value = "<file>", .takes = checking, .help = "Also writes the layout with every derived layer added, and its layer map at <file>.map." },
+    .help = .{ .value = null, .takes = .full, .help = "Prints this help and exits. Also -h." },
+    .version = .{ .value = null, .takes = .empty, .help = "Prints the version and exits." },
+});
+
+/// The commands that check one layout and so write marker files.
+const checking = on(&.{ .drc, .erc, .lvs, .pex, .all });
+
+/// The commands that load one layout's cell (`--top`, `--cell`).
+const selecting = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor });
+
+/// The commands that read a reference netlist as a design (`--define` and
+/// the other reading options).
+const reading = on(&.{ .erc, .lvs, .pex, .all, .lib });
+
+/// How `flag` is written on the command line.
+pub fn spelling(flag: Flag) []const u8 {
+    return switch (flag) {
+        .o => "-o",
+        inline else => |f| "--" ++ @tagName(f),
+    };
+}
+
+/// The option `name` spells (`--deck`, `-o`, `-h` for `--help`), or null.
+pub fn flagOf(name: []const u8) ?Flag {
+    if (std.mem.eql(u8, name, "-h")) return .help;
+    if (!std.mem.startsWith(u8, name, "-")) return null;
+    const flag = std.meta.stringToEnum(Flag, std.mem.trimStart(u8, name, "-")) orelse return null;
+    return if (std.mem.eql(u8, spelling(flag), name)) flag else null;
+}
+
+/// `argv` with each `--name=value` of a valued option split into `--name`
+/// and `value`, for the commands that read their own few options
+/// (`compare`, `deck`); nothing after `--` is touched. A single-valued
+/// option given twice is refused (`message` names it), never last-wins.
+pub fn conventional(arena: Allocator, argv: []const []const u8, message: *[]const u8) error{ Usage, OutOfMemory }![]const []const u8 {
+    var out: std.ArrayList([]const u8) = try .initCapacity(arena, 2 * argv.len);
+    var seen: std.EnumSet(Flag) = .empty;
+    for (argv, 0..) |token, k| {
+        if (std.mem.eql(u8, token, "--")) {
+            out.appendSliceAssumeCapacity(argv[k..]);
+            break;
+        }
+        const eq = if (std.mem.startsWith(u8, token, "--")) std.mem.indexOfScalar(u8, token, '=') else null;
+        const name = token[0 .. eq orelse token.len];
+        const flag = flagOf(name) orelse {
+            out.appendAssumeCapacity(token);
+            continue;
+        };
+        if (rows.get(flag).repeat == .once and seen.contains(flag)) {
+            message.* = try std.fmt.allocPrint(arena, "{s} was given twice; it takes one value", .{name});
+            return error.Usage;
+        }
+        seen.insert(flag);
+        out.appendAssumeCapacity(name);
+        if (eq) |e| out.appendAssumeCapacity(token[e + 1 ..]);
+    }
+    assert(out.items.len >= argv.len and out.items.len <= 2 * argv.len);
+    return out.items;
+}
+
+// ---- private ----
+
+fn on(comptime list: []const Command) Commands {
+    var set: Commands = .empty;
+    for (list) |c| set.insert(c);
+    return set;
+}
+
+fn but(comptime list: []const Command) Commands {
+    var set: Commands = .full;
+    for (list) |c| set.remove(c);
+    return set;
+}
+
+// ---- tests ----
+
+test "every spelling reads back as its option, and no other spelling does" {
+    // Oracle: law (round trip): flagOf(spelling(f)) == f for every option;
+    // the near misses a reader could type (`--o`, `-deck`, `---deck`,
+    // `--h`) name none.
+    for (std.enums.values(Flag)) |f| try std.testing.expectEqual(f, flagOf(spelling(f)).?);
+    try std.testing.expectEqual(Flag.help, flagOf("-h").?);
+    for ([_][]const u8{ "--o", "-deck", "---deck", "--h", "deck", "-", "--" }) |name| try std.testing.expectEqual(null, flagOf(name));
+}

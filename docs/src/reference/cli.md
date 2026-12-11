@@ -12,11 +12,11 @@ gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck> [options]
 gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
 gpurify deck <deck> [--format json]
+gpurify --help | gpurify <command> --help | gpurify --version
 ```
 
-The command comes first. Options and file arguments follow in any order. Every option that takes
-a value takes it as the next argument (`--deck sky130`, not `--deck=sky130`), and an empty value
-is refused. GPurify has no `--help`; run it with no arguments to list the commands.
+The command comes first. Options and file arguments follow in any order. [Option
+syntax](#option-syntax) says how an option takes its value.
 
 ## Commands
 
@@ -54,11 +54,17 @@ OASIS, so its output must be named `*.oas`.
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
 | `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
+| `--random-walk` | relative error, 0.0001 to 0.5 | None | `pex` with `--quasistatic` | Solve the `--quasistatic` nets' capacitance by floating random walk to this relative standard error, instead of by boundary elements. |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
 | `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
 | `--spec` | file | None | `lib` (required), `compare` | `lib`: the macro spec. `compare`: a JSON file stating the tolerance, `{"tolerance": 5}` in percent. |
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
+| `--top` | cell name | the layout's one top cell | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | The top cell to check, one no other cell places. Required when the layout has several. See [Top cell](#top-cell). |
+| `--cell` | cell name | None | as `--top` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`. |
+| `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
+| `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
+| `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
 | `--hierarchy` | `flat`, `hierarchical` | `flat` | `drc`, `all` | How DRC runs the deck. `hierarchical` checks the local rules once per cell and orientation and places the findings; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
@@ -67,6 +73,75 @@ OASIS, so its output must be named `*.oas`.
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
 | `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
 | `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
+| `--help`, `-h` | none | | every command | Prints the commands, or with a command its options, to standard output and exits 0. See [Help and version](#help-and-version). |
+| `--version` | none | | alone | Prints `gpurify <version>` and exits 0. |
+
+### Option syntax
+
+An option's value is the next argument (`--deck sky130`) or follows an `=` in the same argument
+(`--deck=sky130`). `-o` is the one short option with a value, and takes it only as the next
+argument. An empty value is refused. An option that takes one value is refused when it is given
+twice, in either spelling; it never keeps the last one. `--reference`, `--define`,
+`--quasistatic`, `--lef`, `--rule` and `--skip-rule` repeat. `--` ends the options: every argument
+after it is a file, even one that starts with `-`. `compare` and `deck` read their options the same
+way.
+
+### Help and version
+
+`gpurify --help` (or `-h`) lists the commands. `gpurify <command> --help` lists the options that
+command takes, from the same table the parser reads, so it never names an option the command
+refuses. Help may come anywhere after the command, before `--`, and wins over everything else on
+the line. `gpurify --version` prints the version the build carries, the one every report header
+names. Help and the version go to standard output and exit 0; a command line that is refused
+still prints its error on standard error and exits 1.
+
+### Top cell
+
+A layout's top cells are the cells no other cell places. A layout with one is checked from it.
+A layout with several names no one design, so every check of it is refused, naming the first eight
+top cells and counting the rest, until `--top` names the one to check:
+
+```text
+error: layout chip.gds has 3 top cells (core, pads, test_a); name the one to check with --top <cell>
+```
+
+Only `--top`'s cell and what it places, at any depth, are read: the other top cells' shapes are
+not checked, as a file holding that subtree alone would be checked. `--cell` checks any cell
+that way, one other cells place included, in its own coordinates. `--top` refuses a cell another
+cell places, and both refuse a name no cell has. `--rdb` names the selected cell as the
+database's top cell. `xor` selects the same cell in both layouts. Before this option existed a
+layout with several top cells was checked with every top cell flattened together; such a run is
+now refused.
+
+### Selecting rules
+
+`--rule` and `--skip-rule` take rule ids as the deck states them (`gpurify deck <deck>` lists
+them). A name the deck has no rule of, or a rule of a check the command does not run (an ERC rule
+under `drc`), is refused after the layout is read and before any check runs. A DRC rule not selected is not
+run; an ERC rule not selected runs with its table and its findings are withdrawn; in a deck with
+`stage`s every rule runs, so a later stage is held back exactly when a whole run holds it back,
+and the rules not selected are then withdrawn. Every rule not selected is reported as `not
+selected` in the rule records and counted on its own summary line (`N rules not selected`). It
+does not fail the run, and it is never counted clean. `lvs` and `pex` have no deck rules to select.
+The deck language has no rule groups yet, so there is no group form.
+
+### Selecting an area
+
+`--area x0,y0,x1,y1` takes the window's corners in um, `x0 < x1` and `y0 < y1`. A corner must lie
+on the layout's grid; it is read as typed, so `1.001` is 1001 units of a 1 nm grid. Every rule runs
+on the whole layout, then the report keeps the findings that touch the window: a finding whose
+marker (its edge pair, polygon or box, as `--rdb` writes it) shares a point with the closed window,
+or, for a finding with no marker, whose location lies in it. A finding at the window's edge is the
+finding the whole run reports, measured on the whole layout. Rules whose findings all lie outside
+the window count as clean, and the summary names the window: `area: findings that touch (x0,
+y0)-(x1, y1) um`. Waived findings are filtered the same way.
+
+| Check | Kinds | `--area` |
+|---|---|---|
+| DRC | width, spacing, enclosure, area and every other local rule | Runs whole, findings filtered by marker. |
+| DRC | density, antenna, connectivity-dependent rules, `measure` and custom rules | Runs whole, findings filtered by marker or location. The numbers are the whole run's: a density window or an antenna ratio is never recomputed on the clipped layout. |
+| ERC | every rule | Refused: an ERC finding about a net or a missing input has no place in the layout to filter by. |
+| LVS, PEX | the comparison, the extraction | Refused: neither is a list of findings at places. |
 
 ### Formats
 
@@ -115,11 +190,10 @@ standard output or the exit code. One thread and many write the same bytes, and 
 `--hierarchy flat` and `--hierarchy hierarchical`. Only `--rdb` makes the run work out the
 markers; without it no marker is computed.
 
-`--rdb` writes one category per rule the run checked, clean rules included. Each category is
-described by the rule's engine kind and layers, such as `min_width(met1)`. Each finding is one item
-in the layout's top cell (a DEF's `DESIGN`), and its value is the finding's marker. A layout with
-more than one top cell, a cell no other cell places, is refused, naming them: an item lies in one
-cell, and a finding of one top cell would be drawn in another.
+`--rdb` writes one category per rule the run checked, clean rules included; a rule not selected
+is not one. Each category is described by the rule's engine kind and layers, such as
+`min_width(met1)`. Each finding is one item in the checked top cell (`--top` or `--cell`'s, else
+the layout's one top cell, or a DEF's `DESIGN`), and its value is the finding's marker.
 
 | Marker | Findings | `lyrdb` value | `ascii` record |
 |---|---|---|---|
