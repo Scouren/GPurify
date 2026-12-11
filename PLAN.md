@@ -264,8 +264,9 @@ awaiting audit, `done` merged and green.
 | 1 | CLI | wip (started 11 Dec 2026) |
 | 1 | IO-STREAM | - (PERF-FLAT merged; waits for a free slot on the machine) |
 | 1 | LANG-DRC | audit (reported 11 Dec 2026): three measure sources (edges, windows, layer), properties on findings, recipes, the layer-map statement; 73 kinds still not expressed |
-| 1 | HIER-2 | wip (started 11 Dec 2026) |
-| 1 | HIER-3 | - (after HIER-2) |
+| 1 | HIER-2 | audit pending (reported 11 Dec 2026; re-merging onto PERF-FLAT and re-measuring): a hierarchical run that never builds the flat store when every rule routes per cell (the four local rules matched the injected answer to 10^9 flat shapes in 6 to 8 MB, as the package measured it), the deck's whole-run `hierarchy` control, hole area per cell. Not done, moved to HIER-2B: arrays by pitch (S03), the other flat-routed kinds, derived layers per cell; every shipped deck still flattens |
+| 1 | HIER-2B | - (after HIER-2 merges): arrays by pitch (S03), the flat-routed kinds by the work list HIER-2 counted (forbidden 92 rules, edge_width 28, global_density 25, wide_dependent_spacing 20, ...), derived layers per cell (79 to 123 rules a deck) |
+| 1 | HIER-3 | - (after HIER-2B) |
 | 2 | P-FRW | done for its committed part (2055ac5): a floating-random-walk capacitance solve with a standard error per term, `pex --random-walk`, and a fix for overlapping faces counted twice; held to closed forms and to the boundary-element solve. Open: its FastCap comparison tests, docs and two asserts are written in the agent's worktree and have never run (one test run was refused by the permission check; your decision, below); the per-term errors are not written to reports or netlists |
 | 2 | E-GRID1 | done for E21 (4436a86): several feeds on one supply net, held to a dense nodal solve, to superposition and to ngspice. Open, moved to E-GRID2: the rest of E24 (current sources from a switching-activity file; today a plain current table) and E25 |
 | 2 | P-IND | wip (started 11 Dec 2026): the FastHenry ledger's 15 differing rows first, then loop inductance, frequency dependence and S-parameters |
