@@ -72,7 +72,7 @@ test "KLayout reads both results databases as written" {
     try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = try harness.written(arena, deck, &drawn) });
     var diag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = .{ .drc = true } }, &.{}, &diag);
+    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = .{ .drc = true }, .markers = true }, &.{}, &diag);
     const rep: rdb.Report = .{ .top = "TOP", .grid = r.loaded.grid, .strings = &r.loaded.strings, .rules = &r.loaded.deck.deck.rules, .layers = &r.loaded.deck.deck.layers, .runs = r.outputs.runs.items, .violations = &r.outputs.violations };
     var heat: rdb.HeatMap = .{};
     try rdb.heatMapInto(arena, &r.outputs.violations, gpurify.designExtent(&r.loaded), 10_000, &heat);
