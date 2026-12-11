@@ -9,7 +9,9 @@
 //! Contents:
 //! - `pub const Scratch = struct`, `Scratch.deinit`
 //! - `pub const Ctx = struct`, `Ctx.push(c: *const Ctx, row: Violation) Allocator.Error!void`,
-//!   `Ctx.finding(c, layer: LayerId, at: Point, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`
+//!   `Ctx.finding(c, layer: LayerId, at: Point, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`,
+//!   `Ctx.findingBox(c, layer: LayerId, box: Bbox, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void`,
+//!   `Ctx.markRing(c, ring: Ring) Allocator.Error!void`, `Ctx.markPair(c, poly: Polygon, want: marker.Want, d2: DbuArea) Allocator.Error!void`
 //! - `pub const Error`, `pub const ran`
 //! - `pub fn mergedOwners(c: *const Ctx, layer: LayerId) Error!bool`
 //! - `pub fn wideRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, out: *std.ArrayList(Bbox)) Error!void`
@@ -17,6 +19,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const Bbox = geom.Bbox;
@@ -26,10 +29,14 @@ const PolyId = geom.PolyId;
 const StrId = geom.StrId;
 const GeometryStore = geom.GeometryStore;
 const ValidatedLayer = geom.ValidatedLayer;
+const DbuArea = geom.DbuArea;
+const Ring = geom.ops.Ring;
+const Polygon = geom.Polygon;
 const report = @import("../report.zig");
 const Violation = report.Violation;
 const Violations = report.Violations;
 const Measurement = report.Measurement;
+const marker = @import("../marker.zig");
 const rects = @import("../rects.zig");
 const LayerRects = rects.LayerRects;
 const proximity = @import("../proximity/root.zig");
@@ -50,6 +57,10 @@ pub const Scratch = struct {
     owners: std.ArrayList(PolyId) = .empty,
     facing: geom.width.FacingScratch = .{},
     rects_b: LayerRects = .{},
+    /// A marker's points, refilled per finding.
+    points: std.ArrayList(Point) = .empty,
+    /// One polygon's rings, refilled per finding.
+    rings: std.ArrayList(Ring) = .empty,
 
     pub fn deinit(s: *Scratch, gpa: Allocator) void {
         s.p.deinit(gpa);
@@ -58,6 +69,8 @@ pub const Scratch = struct {
         s.owners.deinit(gpa);
         s.facing.deinit(gpa);
         s.rects_b.deinit(gpa);
+        s.points.deinit(gpa);
+        s.rings.deinit(gpa);
     }
 };
 
@@ -84,6 +97,40 @@ pub const Ctx = struct {
     /// One error finding of this rule naming one shape.
     pub fn finding(c: *const Ctx, layer: LayerId, at: Point, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void {
         return c.push(.{ .rule = c.rule, .layer = layer, .severity = .@"error", .at = at, .measured = measured, .limit = limit, .shape_a = shape, .shape_b = report.no_shape });
+    }
+
+    /// `finding` at `box`'s centre, marked by the box (catalog F02): a
+    /// density window, a die, a cut's extent.
+    pub fn findingBox(c: *const Ctx, layer: LayerId, box: Bbox, measured: Measurement, limit: Measurement, shape: PolyId) Allocator.Error!void {
+        assert(!box.isEmpty());
+        try c.finding(layer, rects.centre(box), measured, limit, shape);
+        try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .box, .points = &.{ .{ .x = box.xlo, .y = box.ylo }, .{ .x = box.xhi, .y = box.yhi } } });
+    }
+
+    /// Marks the row just pushed by `ring` (a figure's outer boundary, a
+    /// hole), as a polygon. Asserts a row was pushed and the ring has three
+    /// or more vertices.
+    pub fn markRing(c: *const Ctx, ring: Ring) Allocator.Error!void {
+        assert(c.out.len() > 0);
+        assert(ring.xs.len >= 3);
+        c.s.points.clearRetainingCapacity();
+        try marker.ringInto(c.gpa, ring, &c.s.points);
+        try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .polygon, .points = c.s.points.items });
+    }
+
+    /// Marks the row just pushed by the edge pair of `poly`'s rings that
+    /// `want` (`width` or `notch`) finds, when it lies exactly `d2` apart:
+    /// the edges the kind measured across. Otherwise the row keeps its
+    /// point alone.
+    pub fn markPair(c: *const Ctx, poly: Polygon, want: marker.Want, d2: DbuArea) Allocator.Error!void {
+        assert(c.out.len() > 0);
+        assert(want == .width or want == .notch);
+        const rings = &c.s.rings;
+        rings.clearRetainingCapacity();
+        for (0..poly.ringCount()) |k| try rings.append(c.gpa, poly.ring(@intCast(k)));
+        const found = marker.edgePair(rings.items, rings.items, want) orelse return;
+        if (found.d2 != d2) return;
+        try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .edge_pair, .points = &found.points });
     }
 };
 

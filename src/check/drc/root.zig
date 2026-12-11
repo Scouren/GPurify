@@ -20,6 +20,7 @@
 //! - `rule_set`: `RuleSet`, `Slot`, `Csr`
 //! - `params`: `Error`, `Diagnostic`, `Reader`; `compile`: `fromDeck`; `validate`: `validate`
 //! - `rule_layers`: `layersOf`; `scratch`: `Scratch`, `Ctx`; `run_` (run.zig): `run`
+//! - `markers`: `Source`, `sourceOf`, `markPairs`, what each kind's findings draw (catalog F02)
 //! - family files: `patterning` (patterning/), `via_cuts`, `via_stack`, `via_connectors`, `dfm`, `overlay` (overlay/), `presence`, `edge`, `grid`, `area` (area/), `density`, `facing` (facing/),
 //!   `width` (width/), `pattern`, `runs`, `parts`, `spacing` (spacing/); each folder's root.zig names the parts other files call
 //! - aliases: `Kind`, `Rule`, `RuleSet`, `Error`, `Diagnostic`, `fromDeck`, `run`
@@ -33,6 +34,7 @@ pub const compile = @import("compile.zig");
 pub const validate = @import("validate.zig");
 pub const rule_layers = @import("rule_layers.zig");
 pub const scratch = @import("scratch.zig");
+pub const markers = @import("markers.zig");
 pub const run_ = @import("run.zig");
 pub const width = @import("width/root.zig");
 pub const pattern = @import("pattern.zig");

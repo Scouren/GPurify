@@ -123,6 +123,7 @@ pub fn minEnclosedArea(c: *const Ctx, r: rows.LayerArea) Error!Verdict {
             const area = @divTrunc(-geom.ops.area2(hole.xs, hole.ys), 2);
             if (!Measurement.area(area).violates(.area(r.limit), .minimum)) continue;
             try c.finding(r.layer, rects.centre(Bbox.ofPoints(hole.xs, hole.ys)), .area(area), .area(r.limit), owner);
+            try c.markRing(hole);
         }
     }
     return scratch.ran(examined);
@@ -136,10 +137,12 @@ pub fn aspectRatio(c: *const Ctx, r: rows.AspectRatio) Error!Verdict {
     try figureOwners(c, r.layer);
     const s = c.s;
     for (s.owners.items, 0..) |owner, idx| {
-        const b = s.p.layer_out.get(@intCast(idx)).bbox();
+        const figure = s.p.layer_out.get(@intCast(idx));
+        const b = figure.bbox();
         const ratio = toF64(@max(b.width(), b.height())) / toF64(@min(b.width(), b.height()));
         if (!Measurement.ratio(ratio).violates(.ratio(r.limit), .maximum)) continue;
         try c.finding(r.layer, rects.centre(s.rects.items[s.rect_start.items[idx]]), .ratio(ratio), .ratio(r.limit), owner);
+        try c.markRing(figure.outer());
     }
     return scratch.ran(s.p.layer_out.len());
 }
@@ -175,7 +178,11 @@ pub fn regionDensity(c: *const Ctx, r: rows.RegionDensity) Error!Verdict {
         }
         const fraction = toF64(covered) / toF64(geom.rects.coveredArea(mine));
         if (!Measurement.ratio(fraction).violates(.ratio(r.limit), r.sense)) continue;
+        var extent = Bbox.empty;
+        for (mine) |box| extent = extent.merge(box);
         try c.finding(r.region, rects.centre(mine[0]), .ratio(fraction), .ratio(r.limit), owner);
+        // The region figure's extent: its rings were merged over by `layer`.
+        try c.out.setMarker(c.gpa, c.out.len() - 1, .{ .shape = .box, .points = &.{ .{ .x = extent.xlo, .y = extent.ylo }, .{ .x = extent.xhi, .y = extent.yhi } } });
     }
     return scratch.ran(owners.len);
 }
@@ -188,7 +195,7 @@ pub fn count(c: *const Ctx, r: rows.Count) Error!Verdict {
     if (die.isEmpty()) return .{ .outcome = .{ .skipped = .empty_layer }, .examined = 0 };
     if (!try mergeLayer(c, r.layer, false)) return report.refused;
     const figures = c.s.p.layer_out.len();
-    if (Measurement.count(figures).violates(.count(r.limit), r.sense)) try c.finding(r.layer, rects.centre(die), .count(figures), .count(r.limit), firstRowOrNone(c.store, r.layer));
+    if (Measurement.count(figures).violates(.count(r.limit), r.sense)) try c.findingBox(r.layer, die, .count(figures), .count(r.limit), firstRowOrNone(c.store, r.layer));
     return scratch.ran(@max(figures, 1));
 }
 
@@ -200,7 +207,7 @@ pub fn totalArea(c: *const Ctx, r: rows.LayerArea) Error!Verdict {
     if (die.isEmpty()) return .{ .outcome = .{ .skipped = .empty_layer }, .examined = 0 };
     if (!try mergeLayer(c, r.layer, false)) return report.refused;
     const area = geom.rects.coveredArea(c.s.rects.items);
-    if (Measurement.area(area).violates(.area(r.limit), .maximum)) try c.finding(r.layer, rects.centre(die), .area(area), .area(r.limit), firstRowOrNone(c.store, r.layer));
+    if (Measurement.area(area).violates(.area(r.limit), .maximum)) try c.findingBox(r.layer, die, .area(area), .area(r.limit), firstRowOrNone(c.store, r.layer));
     return scratch.ran(c.s.p.layer_out.len());
 }
 
@@ -212,7 +219,7 @@ pub fn globalDensity(c: *const Ctx, r: rows.GlobalDensity) Error!Verdict {
     if (die.isEmpty()) return .{ .outcome = .{ .skipped = .empty_layer }, .examined = 0 };
     if (!try mergeWithin(c, r.layer, die)) return report.refused;
     const fraction = toF64(geom.rects.coveredArea(c.s.rects.items)) / toF64(die.area());
-    if (Measurement.ratio(fraction).violates(.ratio(r.limit), r.sense)) try c.finding(r.layer, rects.centre(die), .ratio(fraction), .ratio(r.limit), firstRowOrNone(c.store, r.layer));
+    if (Measurement.ratio(fraction).violates(.ratio(r.limit), r.sense)) try c.findingBox(r.layer, die, .ratio(fraction), .ratio(r.limit), firstRowOrNone(c.store, r.layer));
     return scratch.ran(1);
 }
 
@@ -249,7 +256,9 @@ fn reportFigures(c: *const Ctx, layer: LayerId, limit: DbuArea, judge: Judge) Er
             .min_area => Measurement.area(area).violates(.area(limit), .minimum),
             .cheesing => Measurement.area(area).violates(.area(limit), .maximum) and poly.ringCount() == 1,
         };
-        if (violates) try c.finding(layer, at, .area(area), .area(limit), owner);
+        if (!violates) continue;
+        try c.finding(layer, at, .area(area), .area(limit), owner);
+        try c.markRing(poly.outer());
     }
     return s.p.layer_out.len();
 }

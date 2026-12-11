@@ -4,7 +4,8 @@
 //! canonical; see `Violations.sortCanonical`) and `runs` with exactly one
 //! `RuleRun` per rule. A rule on an uncomputed derived layer is refused, a
 //! warning rule's findings are warnings, and each layer's validation is
-//! dropped after the last rule that reads it. Ported from
+//! dropped after the last rule that reads it. Each finding carries the
+//! marker its kind draws (markers.zig). Ported from
 //! crates/check/src/drc/ruleset.rs (`RuleSet::run_with_nets`, `dfm_scored`).
 //!
 //! Contents:
@@ -26,6 +27,7 @@ const RuleSet = @import("rule_set.zig").RuleSet;
 const Rule = @import("rows.zig").Rule;
 const Kind = @import("kinds.zig").Kind;
 const layersOf = @import("rule_layers.zig").layersOf;
+const markers = @import("markers.zig");
 const scratch = @import("scratch.zig");
 const Scratch = scratch.Scratch;
 const Ctx = scratch.Ctx;
@@ -92,7 +94,14 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const
         const uncomputed = for (read.main) |maybe| {
             if (maybe) |l| if (store.isUncomputed(l)) break true;
         } else false;
+        const marked = out.marker_row.items.len;
         const verdict = if (uncomputed) report.refused else try dispatch(&c, rule);
+        // Each finding's marker (catalog F02), by what its kind draws.
+        switch (markers.sourceOf(std.meta.activeTag(rule))) {
+            .pair => |want| try markers.markPairs(gpa, store, out, before, want),
+            .own => {},
+            .point => assert(out.marker_row.items.len == marked),
+        }
         if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
         try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
         // A rule over every layer (`angle` with none, `off_grid`,
