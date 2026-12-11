@@ -271,7 +271,7 @@ awaiting audit, `done` merged and green.
 | 2 | E-GRID1 | done for E21 (4436a86): several feeds on one supply net, held to a dense nodal solve, to superposition and to ngspice. Open, moved to E-GRID2: the rest of E24 (current sources from a switching-activity file; today a plain current table) and E25 |
 | 2 | P-IND | wip (started 11 Dec 2026): the FastHenry ledger's 15 differing rows first, then loop inductance, frequency dependence and S-parameters |
 | 2 | P-BEM | wip (started 11 Dec 2026): the 1.0 to 3.6 % under FastCap first, then dielectrics beside a wire and the panel cap |
-| 2 | E-TOPO | wip (started 11 Dec 2026): clamp recognition by circuit pattern, wider path checks, finger and ballast rules |
+| 2 | E-TOPO | done for E03, E06, E16 (af52536): a `pattern` deck statement and a bounded matcher over the device graph, three kinds that read the matches (pad protection stage, rail clamp per supply pair, part bounds), four ESD patterns shipped as deck text, path checks through the device kinds a row lists, fanout by gate area and per-model load, finger and ballast rules, IHP Ant.h and Ant.i. Open, in a second round: no test bounds the length of fingers that differ (a swapped least and greatest length passes); the shipped patterns match any model; a clamp with an extra device on its trigger node does not match; Ant.h case and the IHP antenna ledger rows; the gf180mcu double guard ring (the rest of E39). Open, not planned: gf180mcu LVESD rows (the PDK deck has none to translate) |
 | 2 | L-SHORT | wip (started 11 Dec 2026): every shorting route, opens, targeted isolation |
 | 2 | D-A1 | wip (started 11 Dec 2026): 45-degree edges in every remaining DRC kind |
 | 2 | the rest | - |
