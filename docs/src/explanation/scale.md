@@ -96,9 +96,9 @@ Where GPurify is slower or worse:
   what stops the sweep at 3·10⁶ shapes on a 15 GB machine. The peak grows with the number of rules:
   each rule's working memory is kept until the last rule finishes, so a deck with more rules
   reaches the limit sooner.
-- **More threads do not help.** Four threads ran no faster than one at any size. Only the
-  pair-distance step of spacing rules runs on several threads, and it is a small part of these
-  rules' cost.
+- **More threads do not help.** Four threads ran no faster than one at any size. GPurify
+  spreads only a few steps over threads, such as the distances between candidate shape pairs, and
+  on this deck the time goes to steps that run on one thread.
 - **The time grows faster than the shape count.** Ten times the shapes took 10 times as long from
   10⁴ to 10⁵ shapes, and 12 times as long from 10⁵ to 10⁶.
 
