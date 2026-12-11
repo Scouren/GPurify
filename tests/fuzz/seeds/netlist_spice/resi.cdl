@@ -1,0 +1,8 @@
+* CDL *.RESI: R2, below 10 ohm, is a short between n2 and n3.
+*.RESI = 10 R
+.model rmod r
+.subckt top a b
+R1 a n2 1k rmod
+R2 n2 n3 1 rmod
+R3 n3 b 2k rmod
+.ends

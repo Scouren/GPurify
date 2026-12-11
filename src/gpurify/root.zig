@@ -20,6 +20,7 @@
 //! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels`; `system.checks`: bumps, bonds,
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
+//! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
@@ -54,6 +55,7 @@ pub const layout_file = @import("layout_file.zig");
 pub const incremental = @import("incremental.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
+pub const hier_drc = @import("hier_drc/root.zig");
 const run_ = @import("run.zig");
 pub const designExtent = @import("checks_erc.zig").designExtent;
 pub const paramNames = @import("checks_lvs.zig").paramNames;

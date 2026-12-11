@@ -1,0 +1,127 @@
+//! Random cell hierarchies for the hierarchical DRC's differentials. In: a
+//! `Spec` (seed, cell count, the stream pairs to draw on). Out: GDSII
+//! structures, children before parents, every placement naming an earlier
+//! cell: random rectangles (odd and negative coordinates, sizes around the
+//! test deck's limits), and placements with every reflection and quarter
+//! turn, magnification 1 or 2, and arrays whose steps abut, overlap, gap or
+//! skew. Placements land near the parent's own shapes, so shapes cross cell
+//! boundaries, siblings touch and arrays' neighbours interact. Several
+//! cells may be left unplaced: each is a root. Bounded: at most `cells`
+//! cells of at most `max_rects` rectangles and `max_refs` placements, arrays
+//! at most 4 x 4, so the flat count stays small.
+//!
+//! Contents:
+//! - `pub const Spec = struct`
+//! - `pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Structure`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const gds = @import("gds.zig");
+const Rng = @import("rng.zig").Rng;
+
+/// What to draw. One seed fixes every byte.
+pub const Spec = struct {
+    seed: u64,
+    /// Cells in the library, 1 to 64.
+    cells: u32 = 6,
+    max_rects: u32 = 6,
+    max_refs: u32 = 3,
+    /// The `(layer, datatype)` pairs rectangles are drawn on; non-empty.
+    layers: []const [2]u16,
+    /// Typical rectangle side, in database units.
+    feature: i32 = 60,
+    /// How far from the parent's origin a placement lands, in features:
+    /// 4 crowds siblings together, 20 leaves most of them apart.
+    spread: i32 = 4,
+};
+
+/// The library for `spec`, in `arena`. Cell `i` is named `C<i>` and places
+/// only cells below `i`.
+pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Structure {
+    assert(spec.cells >= 1 and spec.cells <= 64);
+    assert(spec.layers.len >= 1 and spec.feature >= 4 and spec.spread >= 1);
+    var rng: Rng = .init(spec.seed);
+    const cells = try arena.alloc(gds.Structure, spec.cells);
+    // Each cell's rough extent, for placing near it: the box of its rects.
+    const extent = try arena.alloc([4]i32, spec.cells);
+    const f = spec.feature;
+    const reach = spec.spread * f;
+    for (cells, extent, 0..) |*cell, *ext, i| {
+        const rect_count = rng.below(spec.max_rects + 1);
+        const rects = try arena.alloc(struct { u16, u16, [4]i32 }, rect_count);
+        ext.* = .{ 0, 0, f, f };
+        for (rects) |*r| {
+            const layer = spec.layers[@intCast(rng.below(spec.layers.len))];
+            const x: i32 = @intCast(rng.range(-3 * f, 3 * f));
+            const y: i32 = @intCast(rng.range(-3 * f, 3 * f));
+            const w: i32 = @intCast(rng.range(@divTrunc(f, 4), 2 * f));
+            const h: i32 = @intCast(rng.range(@divTrunc(f, 4), 2 * f));
+            r.* = .{ layer[0], layer[1], .{ x, y, x + w, y + h } };
+            ext.* = .{ @min(ext[0], x), @min(ext[1], y), @max(ext[2], x + w), @max(ext[3], y + h) };
+        }
+        const ref_count: u64 = if (i == 0) 0 else rng.below(spec.max_refs + 1);
+        const refs = try arena.alloc(gds.Placement, ref_count);
+        for (refs) |*p| {
+            const child: usize = @intCast(rng.below(i));
+            const ce = extent[child];
+            const span_x = ce[2] - ce[0];
+            const span_y = ce[3] - ce[1];
+            p.* = .{
+                .cell = try std.fmt.allocPrint(arena, "C{d}", .{child}),
+                .reflect = rng.below(2) == 1,
+                .quarter_turns = @intCast(rng.below(4)),
+                .mag = if (rng.below(6) == 0) 2 else 1,
+                .at = .{ @intCast(rng.range(-reach, reach)), @intCast(rng.range(-reach, reach)) },
+            };
+            if (rng.below(3) == 0) {
+                const step_x = stepNear(&rng, span_x, f);
+                const step_y = stepNear(&rng, span_y, f);
+                // Mostly an axis-aligned lattice; sometimes skewed.
+                const skew: i32 = if (rng.below(5) == 0) @intCast(rng.range(-f, f)) else 0;
+                p.array = .{ .cols = @intCast(rng.range(1, 5)), .rows = @intCast(rng.range(1, 5)), .col_step = .{ step_x, skew }, .row_step = .{ skew, step_y } };
+            }
+            ext.* = .{ @min(ext[0], p.at[0] - reach), @min(ext[1], p.at[1] - reach), @max(ext[2], p.at[0] + reach), @max(ext[3], p.at[1] + reach) };
+        }
+        cell.* = .{ .name = try std.fmt.allocPrint(arena, "C{d}", .{i}), .rects = rects, .refs = refs };
+    }
+    return cells;
+}
+
+// ---- private ----
+
+/// An array step for a child `span` wide: abutting, overlapping, a small
+/// gap, a wide gap, or zero (every element on one spot).
+fn stepNear(rng: *Rng, span: i32, f: i32) i32 {
+    assert(span >= 0 and f > 0);
+    return switch (rng.below(6)) {
+        0 => span,
+        1 => @max(1, span - @as(i32, @intCast(rng.range(1, f)))),
+        2 => span + @as(i32, @intCast(rng.range(1, f))),
+        3 => span + 3 * f,
+        4 => 0,
+        else => -span - @as(i32, @intCast(rng.range(0, f))),
+    };
+}
+
+// ---- tests ----
+
+test "every placement names an earlier cell" {
+    // Oracle: property. The library is acyclic by construction (children
+    // first), every name resolves, and a seed gives the same library twice.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const layers = [_][2]u16{ .{ 1, 0 }, .{ 2, 0 } };
+    for (0..20) |seed| {
+        const a = try generate(arena.allocator(), .{ .seed = seed, .cells = 8, .layers = &layers });
+        const b = try generate(arena.allocator(), .{ .seed = seed, .cells = 8, .layers = &layers });
+        for (a, b, 0..) |ca, cb, i| {
+            try std.testing.expectEqualStrings(ca.name, cb.name);
+            try std.testing.expectEqual(ca.rects.len, cb.rects.len);
+            for (ca.refs) |p| {
+                const child = try std.fmt.parseInt(usize, p.cell[1..], 10);
+                try std.testing.expect(child < i);
+            }
+        }
+    }
+}

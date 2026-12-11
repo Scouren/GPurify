@@ -2,15 +2,20 @@
 //! subcircuit per module appended, each holding instances only: how Netgen
 //! reads a digital top level (`readnet verilog` into the netlist the cells
 //! were read into) and what Calibre's `v2lvs` converts (catalog LVS-075).
-//! A bus is its bits, `d[3]`, most significant first; a library cell's bit
-//! ports take a bus connected by its base name bit for bit; an open port is
-//! a net of its own, `instance.port`; a module with no instance and no
-//! `assign`, named as a library cell with as many ports, declares that cell
-//! and adds nothing. Ported from crates/ingest/src/netlist/verilog.rs
-//! (`read_into`, `append`, `connect`, `Nets`, `base`).
+//! A bus is its bits, `d[3]` (`d<3>` in angle notation), most significant
+//! first; a library cell's bit ports, `D[1]` or `D<1>`, take a bus
+//! connected by its base name bit for bit; an open port is a net of its
+//! own, `instance.port`; an instance array is one instance per index,
+//! `u[3]`, a connection as wide as one port given to each and one as wide
+//! as all of them split, most significant bits to the first (IEEE
+//! 1364-2005 §12.1.3.3); a constant's bits are the options' tie nets,
+//! global nets of the netlist; a module with no instance and no `assign`,
+//! named as a library cell with as many ports, declares that cell and adds
+//! nothing. Ported from crates/ingest/src/netlist/verilog.rs (`read_into`,
+//! `append`, `connect`, `Nets`, `base`).
 //!
 //! Contents:
-//! - `pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, diag: *Diagnostic) Error![2]u32`
+//! - `pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, options: Options, diag: *Diagnostic) Error![2]u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -20,14 +25,18 @@ const netlist = @import("../netlist/root.zig");
 const Netlist = netlist.Netlist;
 const Error = netlist.Error;
 const Diagnostic = netlist.Diagnostic;
+const Options = netlist.Options;
+const BusNotation = netlist.BusNotation;
+const StrId = geom.StrId;
 const SubcktId = netlist.SubcktId;
 const RefNetId = netlist.RefNetId;
 const parse = @import("parse.zig");
 const Module = parse.Module;
 const Inst = parse.Inst;
 
-/// An instance's callee and the net on each of its ports, null where open.
-const Resolved = struct { callee: u32, bits: []const ?[]const u8 };
+/// One placed instance (each element of an array its own): its name, its
+/// callee and the net on each of its ports, null where open.
+const Resolved = struct { name: []const u8, callee: u32, bits: []const ?[]const u8 };
 
 /// A module's nets: bits `assign` made one, as a union-find over names, and
 /// the row each class became.
@@ -70,21 +79,30 @@ const Nets = struct {
 /// `n`'s lists do). Returns the subcircuit rows `[first, end)` the modules
 /// became, in file order: the top is the one no other instantiates
 /// (`Netlist.topIn`). `n` is unchanged on error: every check runs before
-/// any row is written.
-pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, diag: *Diagnostic) Error![2]u32 {
+/// any row is written. `options`: the macros defined before reading, the
+/// tie nets a constant's bits connect to, and the bus notation.
+pub fn readInto(gpa: Allocator, sources: []const []const u8, strings: *StrTable, n: *Netlist, options: Options, diag: *Diagnostic) Error![2]u32 {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var modules: std.ArrayList(Module) = .empty;
-    for (sources) |source| try parse.parse(arena, source, &modules, diag);
-    return append(gpa, arena, modules.items, strings, n, diag);
+    for (sources) |source| try parse.parse(arena, source, &options, &modules, diag);
+    const rows = try append(gpa, arena, modules.items, strings, n, options.bus, diag);
+    // The tie nets are global: one net of the top's wherever a constant is.
+    for ([_]?[]const u8{ options.tie_low, options.tie_high }) |tie| if (tie) |name| {
+        const id = try strings.intern(gpa, name);
+        const at = std.sort.lowerBound(StrId, n.global_net.items, id, orderId);
+        if (at == n.global_net.items.len or n.global_net.items[at] != id) try n.global_net.insert(gpa, at, id);
+    };
+    std.debug.assert(rows[0] <= rows[1]);
+    return rows;
 }
 
 // ---- private ----
 
 /// Resolves every module and appends it; nothing is written before the
 /// last check passes.
-fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *StrTable, out: *Netlist, diag: *Diagnostic) Error![2]u32 {
+fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *StrTable, out: *Netlist, bus: BusNotation, diag: *Diagnostic) Error![2]u32 {
     // Every cell by name and each one's port names: the library's, then the modules'.
     var by_name: std.StringHashMapUnmanaged(u32) = .empty;
     var ports: std.ArrayList([]const []const u8) = .empty;
@@ -94,12 +112,14 @@ fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *S
         const names = try arena.alloc([]const u8, out.portsOf(id).len);
         for (out.portsOf(id), names) |net, *name| name.* = try arena.dupe(u8, strings.resolve(out.net_name.items[@backingInt(net)]));
         try ports.append(arena, names);
-        try by_name.put(arena, try arena.dupe(u8, strings.resolve(out.subckt_name.items[cell])), @intCast(cell));
+        // A parameterised cell's first row holds its defaults (netlist/read.zig).
+        const got = try by_name.getOrPut(arena, try arena.dupe(u8, strings.resolve(out.subckt_name.items[cell])));
+        if (!got.found_existing) got.value_ptr.* = @intCast(cell);
     }
     // Modules that become subcircuits, and the stubs that declare a cell.
     var kept: std.ArrayList(*const Module) = .empty;
     for (modules) |*m| {
-        const bits = try m.portBits(arena);
+        const bits = try m.portBits(arena, bus);
         if (by_name.get(m.name)) |cell| {
             const stub = m.insts.items.len == 0 and m.assigns.items.len == 0;
             if (stub and cell < first and ports.items[cell].len == bits.len) continue;
@@ -113,15 +133,15 @@ fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *S
     // Resolve every instance before writing anything.
     var resolved: std.ArrayList([]const Resolved) = .empty;
     for (kept.items) |m| {
-        const insts = try arena.alloc(Resolved, m.insts.items.len);
-        for (m.insts.items, insts) |inst, *r| {
+        var insts: std.ArrayList(Resolved) = .empty;
+        for (m.insts.items) |*inst| {
             const callee = by_name.get(inst.cell) orelse {
                 diag.set(inst.line, "{s}", .{inst.cell});
                 return error.UndefinedSubckt;
             };
-            r.* = .{ .callee = callee, .bits = try connect(arena, &inst, ports.items[callee], diag) };
+            try place(arena, inst, callee, ports.items[callee], bus, &insts, diag);
         }
-        try resolved.append(arena, insts);
+        try resolved.append(arena, insts.items);
     }
     // Append: per module its nets (bits joined by `assign`), ports, then instances.
     if (out.subckt_port_start.items.len == 0) {
@@ -139,14 +159,14 @@ fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *S
         for (ports.items[@backingInt(id)]) |bit| try out.port_net.append(gpa, try nets.net(gpa, bit, id, strings, out));
         try out.subckt_port_start.append(gpa, @intCast(out.port_net.items.len));
         try out.subckt_device_start.append(gpa, devices);
-        for (m.insts.items, insts) |inst, r| {
+        for (insts) |r| {
             if (out.instance_net_start.items.len == 0) try out.instance_net_start.append(gpa, 0);
             try out.instance_of.append(gpa, @fromBackingInt(r.callee));
             try out.instance_subckt.append(gpa, id);
-            try out.instance_name.append(gpa, try strings.intern(gpa, inst.name));
+            try out.instance_name.append(gpa, try strings.intern(gpa, r.name));
             for (ports.items[r.callee], r.bits) |port, bit| {
                 // An open port is a net of its own, `instance.port`.
-                const name = bit orelse try std.fmt.allocPrint(arena, "{s}.{s}", .{ inst.name, port });
+                const name = bit orelse try std.fmt.allocPrint(arena, "{s}.{s}", .{ r.name, port });
                 try out.instance_net.append(gpa, try nets.net(gpa, name, id, strings, out));
             }
             try out.instance_net_start.append(gpa, @intCast(out.instance_net.items.len));
@@ -155,10 +175,91 @@ fn append(gpa: Allocator, arena: Allocator, modules: []const Module, strings: *S
     return .{ first, out.subcktCount() };
 }
 
-/// The base of a port bit's name, `D` for `D[3]`, and whether it is a bit.
+/// Appends one instance, or each element of an instance array in its
+/// range's order: a connection as wide as its port goes to every element,
+/// one `count` times as wide is split, the most significant slice to the
+/// first element (IEEE 1364-2005 §12.1.3.3); any other width is refused.
+fn place(arena: Allocator, inst: *const Inst, callee: u32, ports: []const []const u8, bus: BusNotation, out: *std.ArrayList(Resolved), diag: *Diagnostic) Error!void {
+    const r = inst.array orelse return out.append(arena, .{ .name = inst.name, .callee = callee, .bits = try connect(arena, inst, ports, diag) });
+    const count = @max(r[0], r[1]) - @min(r[0], r[1]) + 1;
+    if (count > parse.max_constant_bits) {
+        diag.set(inst.line, "{s}: an array of {d} instances", .{ inst.name, count });
+        return error.TooLarge;
+    }
+    const width = try widths(arena, inst, ports, diag);
+    std.debug.assert(width.len == inst.conns.len);
+    const names = try parse.bitNames(arena, inst.name, r, bus);
+    std.debug.assert(names.len == count);
+    for (names, 0..) |name, k| {
+        const conns = try arena.alloc(parse.Conn, inst.conns.len);
+        for (inst.conns, width, conns) |c, w, *e| {
+            e.* = c;
+            if (c.bits.len == 0 or c.bits.len == w) continue;
+            if (c.bits.len != w * count) {
+                diag.set(c.line, "{s}: {d} bits for an array of {d} on a {d}-bit port", .{ inst.name, c.bits.len, count, w });
+                return error.Unexpected;
+            }
+            e.bits = c.bits[k * w .. (k + 1) * w];
+        }
+        var element = inst.*;
+        element.name = name;
+        element.conns = conns;
+        try out.append(arena, .{ .name = name, .callee = callee, .bits = try connect(arena, &element, ports, diag) });
+    }
+}
+
+/// The width of the port each connection lands on: a named port's bits, or
+/// in order the k-th run of one base's bits. Errors as `connect` does.
+fn widths(arena: Allocator, inst: *const Inst, ports: []const []const u8, diag: *Diagnostic) Error![]const usize {
+    const out = try arena.alloc(usize, inst.conns.len);
+    const named = for (inst.conns) |c| {
+        if (c.port != null) break true;
+    } else false;
+    if (named) {
+        for (inst.conns, out) |c, *w| {
+            const port = c.port orelse {
+                diag.set(inst.line, "{s}: ordered and named connections mixed", .{inst.name});
+                return error.Unexpected;
+            };
+            w.* = 0;
+            for (ports) |p| {
+                if (std.mem.eql(u8, p, port)) break;
+            } else {
+                for (ports) |p| w.* += @intFromBool(isBitOf(p, port));
+                continue;
+            }
+            w.* = 1;
+        }
+        return out;
+    }
+    var k: usize = 0;
+    var at: usize = 0;
+    while (at < ports.len) : (k += 1) {
+        const head = base(ports[at]);
+        var end = at + 1;
+        while (head[1] and end < ports.len and isBitOf(ports[end], head[0])) end += 1;
+        if (k < out.len) out[k] = end - at;
+        at = end;
+    }
+    if (k != out.len) {
+        diag.set(inst.line, "{s}", .{inst.name});
+        diag.got = @intCast(inst.conns.len);
+        diag.want = @intCast(k);
+        return error.TerminalCount;
+    }
+    return out;
+}
+
+fn orderId(want: StrId, item: StrId) std.math.Order {
+    return std.math.order(@backingInt(want), @backingInt(item));
+}
+
+/// The base of a port bit's name, `D` for `D[3]` or `D<3>`, and whether it
+/// is a bit.
 fn base(port: []const u8) struct { []const u8, bool } {
-    if (port.len > 0 and port[port.len - 1] == ']') {
-        if (std.mem.lastIndexOfScalar(u8, port[0 .. port.len - 1], '[')) |open| {
+    const close: u8 = if (port.len > 0) port[port.len - 1] else 0;
+    if (close == ']' or close == '>') {
+        if (std.mem.lastIndexOfScalar(u8, port[0 .. port.len - 1], if (close == ']') '[' else '<')) |open| {
             const index = port[open + 1 .. port.len - 1];
             const digits = for (index) |c| {
                 if (!std.ascii.isDigit(c)) break false;
@@ -255,4 +356,6 @@ test "a port bit's base is its name before a numeric index" {
     try std.testing.expectEqualStrings("D[x]", base("D[x]")[0]);
     try std.testing.expect(!base("D[x]")[1]);
     try std.testing.expect(!base("D")[1]);
+    try std.testing.expectEqualStrings("D", base("D<12>")[0]);
+    try std.testing.expect(base("D<12>")[1]);
 }

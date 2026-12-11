@@ -1,7 +1,8 @@
 //! One end-to-end GPurify DRC run on a file, timed phase by phase, as
 //! `gpurify drc <layout> --deck <deck>` runs it (gpurify/load.zig's
 //! `loadFrom`, then `extract`, `runChecks` and the text report). In: a
-//! directory holding `synth.gds` and `synth.deck`, a thread count. Out: the
+//! directory holding `synth.gds` and `synth.deck`, a thread count, the DRC
+//! mode, whether the findings' markers are asked for (as `--rdb` asks). Out: the
 //! wall time of each phase, the process's peak resident memory over the
 //! run, and every finding (rule id and point), copied out of the run.
 //!
@@ -12,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Phase = enum`, `pub const Timed = struct`, `pub const Error`
-//! - `pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16) Error!Timed`
+//! - `pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16, mode: gpurify.hier_drc.Mode, markers: bool) Error!Timed`
 //! - `pub fn peakRss(io: Io) ?u64`, `pub fn resetPeakRss(io: Io) bool`
 
 const std = @import("std");
@@ -42,8 +43,9 @@ pub const Error = ingest.gds.Error || check.deck.compile.Error || ingest.LabelEr
     gpurify.ExtractError || gpurify.CheckError || Io.Dir.ReadFileAllocError || Io.File.OpenError || Io.Writer.Error;
 
 /// Runs DRC on `dir`'s `synth.gds` with `synth.deck` on `threads` CPU
-/// threads (module doc). The peak is reset first, so it is this run's.
-pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16) Error!Timed {
+/// threads, flat or per cell (`mode`; module doc). The peak is reset
+/// first, so it is this run's.
+pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads: u16, mode: gpurify.hier_drc.Mode, markers: bool) Error!Timed {
     assert(threads > 0);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -74,6 +76,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
         var unplaced: ingest.provenance.PlacedLabel = undefined;
         try ingest.resolveLabels(arena, &loaded.provenance, &loaded.store, &loaded.deck.deck.connectivity, &unplaced);
         try gpurify.internReportIds(arena, &loaded.strings);
+        loaded.library = lib;
     }
     out.ms[@backingInt(Phase.flatten)] = lap(io, &clock);
 
@@ -83,7 +86,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
 
     var outputs: gpurify.Outputs = .{};
     const device: geom.Device = .{ .backend = .cpu, .min_work = .never, .threads = threads };
-    const summary = try gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true }, .device = device }, &outputs);
+    const summary = try gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true }, .device = device, .drc_mode = mode, .markers = markers }, &outputs);
     out.ms[@backingInt(Phase.check)] = lap(io, &clock);
 
     {

@@ -47,6 +47,8 @@ pub const Inputs = struct {
     lef: []const []const u8 = &.{},
     /// The deck file, or the name of a `NamedDeck` the binary carries.
     deck: []const u8,
+    /// How the reference is read: macros, tie nets, bus notation, case.
+    netlist: ingest.netlist.Options = .{},
     /// At most one SPICE or Spectre netlist and any number of structural
     /// Verilog files (`.v`), read together. Empty: LVS is skipped.
     reference: []const []const u8 = &.{},
@@ -79,6 +81,9 @@ pub const Loaded = struct {
     currents: ?ingest.currents.Currents = null,
     /// The DEF and its LEFs, when the layout is a DEF.
     design: ?lefdef.Design,
+    /// The parsed library `store` was flattened from, hierarchy intact, for
+    /// the hierarchical DRC path; null when the layout came another way.
+    library: ?ingest.gds.Library = null,
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -213,10 +218,11 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     try ingest.layout.flattenInto(arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
     try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
+    out.library = lib;
     diag.stage = .labels;
     try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
 
-    if (inputs.reference.len != 0) out.reference = try readReference(arena, io, dir, inputs.reference, &out.deck.deck, &out.strings, diag);
+    if (inputs.reference.len != 0) out.reference = try readReference(arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -285,7 +291,7 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
 /// unique top it is kept, and LVS reports that instead of guessing.
-fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
+fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
     var verilog: std.ArrayList([]const u8) = .empty;
@@ -300,11 +306,18 @@ fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const [
             diag.* = .{ .stage = .reference, .path = path };
             return error.SeveralNetlists;
         }
-        netlist = .{ .text = text, .spectre_by_name = std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre") };
+        // The netlist and every file it includes, paths relative to `dir`.
+        const dialect = reference_.dialectOf(text, std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre"));
+        diag.* = .{ .stage = .reference, .path = path };
+        netlist = .{ .files = try ingest.netlist.gather(arena, io, dir, .{ .path = path, .text = text }, dialect, &diag.netlist), .dialect = dialect };
         netlist_path = path;
     }
     diag.* = .{ .stage = .reference, .path = if (netlist != null) netlist_path else paths[0] };
-    const read = try reference_.readReferences(arena, netlist, verilog.items, &d.devices, strings, &diag.netlist);
+    // An error in an included file names that file.
+    errdefer if (diag.netlist.path().len != 0) {
+        diag.path = arena.dupe(u8, diag.netlist.path()) catch diag.path;
+    };
+    const read = try reference_.readReferences(arena, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
 }

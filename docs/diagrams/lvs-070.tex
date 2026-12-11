@@ -28,8 +28,8 @@
   \draw (p.G) -- ++(-0.6,0) coordinate (a) -- (a |- n.G) -- (n.G);
   \draw (a |- p.G) node[left] {A};
 
-  \nl{r0}{-0.6}{.include "models.lib"}
+  \nl{r0}{-0.6}{.option gmin=1e-12}
   \draw[violation] (-0.15,-0.95) rectangle (3.6,-0.25);
-  \node[violation label,anchor=west] at (3.8,-0.6) {refused: a dot card outside the subset (line 1)};
+  \node[violation label,anchor=west] at (3.8,-0.6) {refused: an option other than scale (line 1)};
 \end{circuitikz}
 \end{document}
