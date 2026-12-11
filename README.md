@@ -114,7 +114,7 @@ deck compiles to.
 
 Four decks ship in `pdks/`:
 
-| File | Drawn layers | Rules | Devices |
+| File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 75 | 465 | 12 |
 | `gf180mcu` | 56 | 328 | 27 |
@@ -156,7 +156,12 @@ Against other tools:
 | Netgen, FastCap, FastHenry, OpenROAD, Yosys | Provided by `nix develop .#comparison`, not yet compared against this build |
 
 The KLayout and Magic comparisons run with `-Dcomparison-tests=true` inside
-`nix develop .#comparison`.
+`nix develop .#comparison`, and the nightly workflow runs them. The Magic one
+also needs a built sky130A under `$PDK_ROOT` (default `~/.volare`) and ESPice
+(`$ESPICE`, default `espice` on the path), which the shell does not provide;
+without them it fails. The nightly passes only when the failed tests are
+exactly those [tests/xcheck/known_failures.tsv](tests/xcheck/known_failures.tsv)
+names, which today is that one.
 
 ## Development
 
