@@ -107,7 +107,11 @@ pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) 
     try b.flat.sortCanonical(arena);
     var trace: gpurify.hier_drc.Trace = .{ .paths = try arena.alloc(Path, rs.len()) };
     var hruns: std.ArrayList(RuleRun) = .empty;
-    try gpurify.hier_drc.run(arena, device, null, rs, loaded, null, &b.hier, &hruns, &trace);
+    var hs: geom.hier.HierStore = .empty;
+    defer hs.deinit(gpa);
+    const usable = try gpurify.hier_drc.prepare(gpa, loaded, &hs);
+    // Each rule's evaluation on the testing allocator: a leak fails the test.
+    try gpurify.hier_drc.run(arena, gpa, device, null, rs, loaded, if (usable) &hs else null, null, &b.hier, &hruns, &trace);
     b.hier_runs = hruns.items;
     b.paths = trace.paths;
     b.reused = trace.reused;

@@ -41,9 +41,13 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
         try integration.check(scratch, design, &loaded.strings, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
+    // The hierarchy once per run, read by every stage.
+    var store: geom.hier.HierStore = .empty;
+    defer store.deinit(scratch);
+    const hierarchy: ?*const geom.hier.HierStore = if (mode == .hierarchical and try hier_drc.prepare(scratch, loaded, &store)) &store else null;
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
-        try rulesInto(scratch, device, mode, resident, loaded, extracted, &deck.drc, deck.custom.items, &violations, &runs);
+        try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &deck.drc, deck.custom.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
@@ -68,7 +72,7 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
             for (customs.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, device, mode, resident, loaded, extracted, &staged, customs.items, &violations, &runs);
+        try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &staged, customs.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
@@ -77,12 +81,16 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
 
 // ---- private ----
 
-/// `rules`, then `customs`, into `violations` and `runs` (cleared first).
-fn rulesInto(scratch: Allocator, device: Device, mode: hier_drc.Mode, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
-    switch (mode) {
-        .flat => try check.drc.run(scratch, device, resident, rules, &loaded.store, extracted.nets.netColumn(), violations, runs),
-        .hierarchical => try hier_drc.run(scratch, device, resident, rules, loaded, extracted.nets.netColumn(), violations, runs, null),
-    }
+/// `rules`, then `customs`, into `violations` and `runs` (cleared first);
+/// the local rules per cell of `hierarchy` when there is one.
+fn rulesInto(scratch: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    const nets = extracted.nets.netColumn();
+    if (hierarchy) |hs| {
+        // The page allocator, not `scratch`: the stage's scratch is an
+        // arena, which frees nothing until the stage ends, so a per-rule
+        // arena over it would hold every rule's evaluation at once.
+        try hier_drc.run(scratch, std.heap.page_allocator, device, resident, rules, loaded, hs, nets, violations, runs, null);
+    } else try check.drc.run(scratch, device, resident, rules, &loaded.store, nets, violations, runs);
     try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
 }
 
