@@ -112,6 +112,7 @@ pub fn main(init: std.process.Init) !u8 {
             try out.print("  {d:>8} {d:>12} {s:<13} {d:>3}", .{ target, s.flat_shapes, if (mode == .flat) "gpurify" else "gpurify hier", n });
             for (t.ms) |ms| try out.print(" {d:>8.3}", .{ms / 1000});
             try row(out, total, t.peak_rss, s.flat_shapes, ok, expected.len);
+            try memoryLine(out, &t);
             peak = @max(peak, t.peak_rss orelse 0);
             if (!ok) return 1;
         };
@@ -237,6 +238,20 @@ fn row(out: *Io.Writer, total_ms: f64, peak: ?u64, shapes: u64, ok: bool, n: usi
     if (peak) |p| try out.print(" {d:>8.0}", .{@as(f64, @floatFromInt(p)) / (1 << 20)}) else try out.print(" {s:>8}", .{"-"});
     try out.print(" {d:>12.0}  {s} {d}\n", .{ @as(f64, @floatFromInt(shapes)) / (total_ms / 1000), if (ok) "ok" else "WRONG", n });
     try out.flush();
+}
+
+/// Where a run's memory sat: resident MB after each phase, the flat
+/// store's own columns, and the peak.
+fn memoryLine(out: *Io.Writer, t: *const pipeline.Timed) !void {
+    try out.print("  {s:>8} {s:>12} resident MB after", .{ "", "" });
+    for (t.rss, std.enums.values(pipeline.Phase)) |r, phase| {
+        if (r) |bytes| try out.print(" {s} {d:.0},", .{ @tagName(phase), mb(bytes) }) else try out.print(" {s} -,", .{@tagName(phase)});
+    }
+    try out.print(" flat store {d:.0}, peak {d:.0}\n", .{ mb(t.store_bytes), mb(t.peak_rss orelse 0) });
+}
+
+fn mb(bytes: u64) f64 {
+    return @as(f64, @floatFromInt(bytes)) / (1 << 20);
 }
 
 /// `MemAvailable` from `/proc/meminfo`, in bytes; null where it is absent.
