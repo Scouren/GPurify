@@ -31,6 +31,7 @@
 //!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
+//!   - `touchstone`: `write`, `Model`, `Error`: S-parameters, Touchstone v1
 //!   - `network`: the checks and node naming the three share
 //!   - `rdb`: `writeLyrdb`, `writeAscii`, `heatMapInto`, `writeHeatMapJson`, `dump`, `rootCells` (rdb/root.zig)
 //! - `liberty`: Liberty generation (liberty/*.zig): `generate`, `Request`, `Generated`, `spec`
@@ -100,7 +101,7 @@ pub const runChecks = run_.runChecks;
 pub const summarize = run_.summarize;
 pub const appendStage = run_.appendStage;
 
-/// The report writers: text, JSON, SPEF, DSPF, SPICE, results databases.
+/// The report writers: text, JSON, SPEF, DSPF, SPICE, Touchstone, results databases.
 pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
@@ -111,6 +112,7 @@ pub const @"export" = struct {
     pub const dspf = @import("export/dspf.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
+    pub const touchstone = @import("export/touchstone.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");

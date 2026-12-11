@@ -24,7 +24,7 @@ exit 0
 *RES
 1 PEX_R_n0:0 PEX_R_n0:1 1.000000
 *INDUC
-1 PEX_R_n0:0 PEX_R_n0:1 0.985668
+1 PEX_R_n0:0 PEX_R_n0:1 0.989364
 *END
 
 --- stderr

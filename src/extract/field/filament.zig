@@ -5,7 +5,11 @@
 //!
 //! `M = (µ₀/4π)(û₁·û₂) ∬ ds dt / |r₁(s) − r₂(t)|`: exact Hoer–Love brick for
 //! close parallel pairs, centreline closed form for far parallel pairs,
-//! Gauss–Legendre cubature otherwise; Grover/Rosa closed form for self terms.
+//! Gauss–Legendre cubature otherwise. A self term is exact for uniform
+//! current: the Hoer–Love brick formula for a bar against itself, the
+//! series in its cross-section's mean distances for a long one (Grover
+//! 1946, ch. 3; Gray's and Ghosh's rectangle means), as FastHenry's one
+//! filament is; Grover and Rosa's closed form stays as the textbook check.
 //!
 //! Contents:
 //! - `pub const Vec3 = @Vector(3, f64)`, `pub fn dot(a: Vec3, b: Vec3) f64`, `pub fn cross(a: Vec3, b: Vec3) Vec3`,
@@ -18,9 +22,11 @@
 //! - `pub fn mutualQuadrature(f1: Filament, f2: Filament) f64`
 //! - `pub fn mutualBrick(fj: Filament, fm: Filament) ?f64`
 //! - `pub fn selfInductanceBar(l: f64, w: f64, t: f64) f64`
+//! - `pub fn selfInductanceExact(l: f64, w: f64, t: f64) f64`
 //! - `pub fn selfInductance(f: Filament) f64`
 
 const std = @import("std");
+const assert = std.debug.assert;
 
 /// A 3-D point or vector, metres: `x` and `y` the layout plane, `z` height.
 pub const Vec3 = @Vector(3, f64);
@@ -71,6 +77,12 @@ const brick_eps: f64 = 1e-13;
 /// joelself.c `DEG_TOL`: cross-section dimension / length ratio below which
 /// the filament is degenerate and the brick formula is skipped.
 const deg_tol: f64 = 1.1e-4;
+
+/// Bar lengths, in units of `w + t`, past which the self term is the series
+/// rather than the brick formula: at 10 the two agree to 1e-9 over cross
+/// sections from 1 : 1 to 100 : 1, the series' truncation `O((ρ/l)⁶)` and
+/// the brick's cancellation both under it.
+const series_lengths: f64 = 10.0;
 
 /// x, y, z summed in that order.
 pub fn dot(a: Vec3, b: Vec3) f64 {
@@ -191,18 +203,79 @@ pub fn mutualBrick(fj: Filament, fm: Filament) ?f64 {
 /// Self partial inductance, in henries, of a straight rectangular bar of
 /// length `l`, width `w`, thickness `t`, metres — the Grover/Rosa closed form
 /// `L = (µ₀/2π) l [ln(2l/(w+t)) + 1/2 + 0.2235 (w+t)/l]`. Valid for
-/// `l ≳ w + t`, to a fraction of a percent at wire-like aspect ratios. A
-/// zero `l` or `w + t` gives a non-finite result.
+/// `l ≳ w + t`, to a fraction of a percent at wire-like aspect ratios (0.2 %
+/// under the exact value for a 10 × 1 × 0.1 bar). A zero `l` or `w + t`
+/// gives a non-finite result.
 pub fn selfInductanceBar(l: f64, w: f64, t: f64) f64 {
     const wt = w + t;
     return 2.0 * mu0_over_4pi * l * (@log(2.0 * l / wt) + 0.5 + 0.223_5 * wt / l);
 }
 
+/// The exact self partial inductance, in henries, of a straight bar `l`
+/// long with a `w × t` cross-section carrying uniform current, metres:
+/// `(µ₀/4π)` times the mean over pairs of cross-section points `ρ` apart of
+/// the Neumann integral of two coincident filaments, `2[l asinh(l/ρ) −
+/// √(l² + ρ²) + ρ]`, which is what FastHenry computes for one filament.
+/// Up to `l = series_lengths · (w + t)` it is the Hoer–Love brick formula
+/// applied to the bar and itself; beyond, where that formula's 64 terms of
+/// size `l⁵` cancel to a result of size `l w² t²`, it is the series in
+/// `ρ/l` through `ρ⁴/l³` with the rectangle's exact geometric and
+/// arithmetic mean distances, whose truncation is below 1e-9 there. A
+/// degenerate cross-section (`deg_tol`) falls back to Grover and Rosa.
+/// Asserts that `l`, `w` and `t` are positive.
+pub fn selfInductanceExact(l: f64, w: f64, t: f64) f64 {
+    assert(l > 0.0);
+    assert(w > 0.0);
+    assert(t > 0.0);
+    if (l > series_lengths * (w + t)) return selfInductanceSeries(l, w, t);
+    if (w / @max(l, t) < deg_tol or t / @max(l, w) < deg_tol) return selfInductanceBar(l, w, t);
+    const exact = mu0_over_4pi * brickToBrick(0.0, w, w, 0.0, t, t, 0.0, l, l) / ((w * t) * (w * t));
+    assert(exact > 0.0);
+    return exact;
+}
+
+/// The filament's exact self partial inductance (`selfInductanceExact`).
 pub fn selfInductance(f: Filament) f64 {
-    return selfInductanceBar(f.length(), f.w, f.t);
+    return selfInductanceExact(f.length(), f.w, f.t);
 }
 
 // ---- private ----
+
+/// `selfInductanceExact` for a long bar: `(µ₀/4π) 2[l ln(2l) − l ln g − l +
+/// A − ⟨ρ²⟩/(4l) + ⟨ρ⁴⟩/(32 l³)]`, the coincident-filament integral expanded
+/// in `ρ/l` and averaged over the cross-section: `g` its geometric mean
+/// distance, `A` its arithmetic one, `⟨ρ²⟩ = (w² + t²)/6` and
+/// `⟨ρ⁴⟩ = (w⁴ + t⁴)/15 + w²t²/18` (two uniform points per side).
+fn selfInductanceSeries(l: f64, w: f64, t: f64) f64 {
+    assert(l > w + t);
+    const r2 = (w * w + t * t) / 6.0;
+    const r4 = (w * w * w * w + t * t * t * t) / 15.0 + (w * w) * (t * t) / 18.0;
+    const sum = l * @log(2.0 * l) - l * rectLnGmd(w, t) - l + rectAmd(w, t) - r2 / (4.0 * l) + r4 / (32.0 * l * l * l);
+    const out = 2.0 * mu0_over_4pi * sum;
+    assert(out > 0.0);
+    return out;
+}
+
+/// `ln g`, the log of a `a × b` rectangle's geometric mean distance from
+/// itself (Gray 1893; Grover 1946, table 1): `½ ln(a² + b²) −
+/// (a²/12b²) ln(1 + b²/a²) − (b²/12a²) ln(1 + a²/b²) + (2a/3b) atan(b/a) +
+/// (2b/3a) atan(a/b) − 25/12`; a square's `g` is `0.44705 a`.
+fn rectLnGmd(a: f64, b: f64) f64 {
+    const ab = a / b;
+    const ba = b / a;
+    return 0.5 * @log(a * a + b * b) - (ab * ab / 12.0) * std.math.log1p(ba * ba) - (ba * ba / 12.0) * std.math.log1p(ab * ab) +
+        (2.0 * ab / 3.0) * std.math.atan(ba) + (2.0 * ba / 3.0) * std.math.atan(ab) - 25.0 / 12.0;
+}
+
+/// The mean distance between two uniform points of a `a × b` rectangle
+/// (Ghosh 1951): `(1/15)[a³/b² + b³/a² + d(3 − a²/b² − b²/a²)] +
+/// (1/6)[(b²/a) ln((a + d)/b) + (a²/b) ln((b + d)/a)]`, `d` the diagonal; a
+/// unit square's is 0.521405.
+fn rectAmd(a: f64, b: f64) f64 {
+    const d = @sqrt(a * a + b * b);
+    return (a * a * a / (b * b) + b * b * b / (a * a) + d * (3.0 - a * a / (b * b) - b * b / (a * a))) / 15.0 +
+        ((b * b / a) * @log((a + d) / b) + (a * a / b) * @log((b + d) / a)) / 6.0;
+}
 
 /// `P(u) = u·asinh(u/ρ) − √(u²+ρ²)`, the parallel closed form's antiderivative.
 fn parallelPrimitive(u: f64, rho: f64) f64 {
@@ -357,4 +430,57 @@ test "a 100 µm wire is about 0.11 nH" {
     // Oracle: the Rust doc example: a 100 µm wire, 1 µm wide and 0.5 µm
     // thick, reads 1.08e-10 H to 1e-12.
     try std.testing.expect(@abs(selfInductanceBar(100e-6, 1e-6, 0.5e-6) - 1.08e-10) < 0.01e-10);
+}
+
+test "a 10 x 1 x 0.1 um bar's exact self term is FastHenry's" {
+    // Oracle: FastHenry 3.0.1, recorded: one 10 um segment, w=1 h=0.1,
+    // sigma=100 S/um, `-s ludecomp -m direct` at 1 MHz with 1, 3 and 9
+    // filaments a side, printed Im Z = 4.31247e-05 Ohm at all three, so
+    // 6.86350 pH to its six digits; Grover and Rosa's closed form reads
+    // 0.2 % under it.
+    const want = 4.31247e-5 / (2.0 * std.math.pi * 1e6);
+    const got = selfInductance(.init(.{ 0, 0, 0 }, .{ 10e-6, 0, 0 }, 1e-6, 0.1e-6));
+    try std.testing.expect(@abs(got - want) / want < 1e-5);
+    try std.testing.expect(@abs(selfInductanceBar(10e-6, 1e-6, 0.1e-6) - want) / want > 1e-3);
+}
+
+test "the brick and the series agree where the self term changes formula" {
+    // Oracle: differential between two derivations of one integral: the
+    // Hoer-Love brick sum (six-fold antiderivative) and the expansion in
+    // rho/l with the rectangle's mean distances (no antiderivative), at the
+    // switch length and a quarter either side, for cross-sections from
+    // 1 : 1 to 100 : 1, to 1e-8.
+    for ([_][2]f64{ .{ 1e-6, 1e-6 }, .{ 1e-6, 0.1e-6 }, .{ 0.14e-6, 0.36e-6 }, .{ 10e-6, 0.1e-6 } }) |s| {
+        for ([_]f64{ 0.75, 1.0, 1.25 }) |k| {
+            const l = k * series_lengths * (s[0] + s[1]);
+            const brick = mu0_over_4pi * brickToBrick(0.0, s[0], s[0], 0.0, s[1], s[1], 0.0, l, l) / ((s[0] * s[1]) * (s[0] * s[1]));
+            const series = selfInductanceSeries(l, s[0], s[1]);
+            try std.testing.expect(@abs(series - brick) / brick < 1e-8);
+        }
+    }
+}
+
+test "a square's mean distances are the published constants" {
+    // Oracle: published values: a square's geometric mean distance from
+    // itself is 0.44705 a (Grover 1946, table 1) and its mean distance
+    // 0.521405 a (Ghosh 1951), to their printed digits.
+    try std.testing.expect(@abs(@exp(rectLnGmd(2.0, 2.0)) - 2.0 * 0.44705) < 2e-5);
+    try std.testing.expect(@abs(rectAmd(2.0, 2.0) - 2.0 * 0.521405) < 2e-6);
+}
+
+test "a bar's self term is two halves and their mutual, long or short" {
+    // Oracle: law: uniform current is bilinear, so a bar of length 2l is
+    // `2 L(l) + 2 M` with M the exact brick mutual of its two collinear
+    // halves; at l = 6 (w + t) the halves are bricks and the whole a series
+    // term, at l = 2 (w + t) all bricks; to 1e-9.
+    const w = 1e-6;
+    const t = 0.1e-6;
+    for ([_]f64{ 2.0, 6.0 }) |k| {
+        const l = k * (w + t);
+        const half = Filament.init(.{ 0, 0, 0 }, .{ l, 0, 0 }, w, t);
+        const next = Filament.init(.{ l, 0, 0 }, .{ 2 * l, 0, 0 }, w, t);
+        const whole = selfInductanceExact(2 * l, w, t);
+        const parts = 2.0 * selfInductance(half) + 2.0 * mutualBrick(half, next).?;
+        try std.testing.expect(@abs(whole - parts) / whole < 1e-9);
+    }
 }
