@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - `pub const Found = struct`, `pub const Ours`: per rule id, its outcome and flagged points.
-//! - `pub fn ours(gpa: Allocator, arena: Allocator, deck: []const u8, gds: []const u8, pairs: []const [2]u16, dir: []const u8) gpurify.RunError!Ours`
+//! - `pub fn ours(gpa: Allocator, arena: Allocator, deck: []const u8, gds: []const u8, pairs: []const [2]u16, dir: []const u8) !Ours`: a load or run error is returned as is.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -17,8 +17,10 @@ const check = @import("check");
 const gpurify = @import("gpurify");
 const io = testing.io;
 
-/// One rule's run: `refused` marks a rule whose flags come from the copy
-/// without odd polygons (the harness sets it; see `crossCheck`).
+/// One rule's run: its outcome and every point it flagged. compare.zig's
+/// fallback sets `outcome` to `.refused` on a rule GPurify refused on the
+/// layout as drawn, whose points it then takes from the copy without odd
+/// polygons, and on every rule of a layout read only from that copy.
 pub const Found = struct { outcome: check.report.Outcome, at: std.ArrayList([2]i64) = .empty };
 
 /// Rule id → what it did; ids and points live in the caller's arena.
@@ -26,7 +28,8 @@ pub const Ours = std.StringArrayHashMapUnmanaged(Found);
 
 /// Runs the DRC rules of `deck` on `gds` (absolute), the deck extended by
 /// `ignore gds(L, D)` for each pair of `pairs` it neither declares nor
-/// ignores, written to `<dir>/ours.deck`. A refused load is the error.
+/// ignores, written to `<dir>/ours.deck`. A refused load or extraction is
+/// `gpurify.run`'s error, returned unchanged.
 pub fn ours(gpa: Allocator, arena: Allocator, deck: []const u8, gds: []const u8, pairs: []const [2]u16, dir: []const u8) !Ours {
     assert(std.fs.path.isAbsolute(gds));
     const text = extended: {

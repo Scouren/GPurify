@@ -1,0 +1,35 @@
+# What each theirs_missing rule of tests/xcheck/ihp_sg13g2.tsv (a rule of
+# pdks/ihp_sg13g2.deck with no foundry check to pair with) does on the library
+# cells, which are signed-off layouts and so must stay clean, as
+# tests/foundry/compare.zig measures it under -Dcomparison-tests=true. An
+# unrecorded line, or a recorded one that is gone, fails the cross-check
+# until this file follows (rewritten, for review, by -Dupdate-goldens=true).
+# A flag is a context effect (a cell legal only abutted in a row, tapped by
+# a neighbour, or not a die) or a false positive of GPurify's; no row's
+# status depends on it. Sorted; columns:
+#   rule     the rule id of ours
+#   verdict  flags: it flags the cell; not_run: GPurify's DRC run has no
+#            such rule (an ERC rule), so nothing is measured; skipped: the
+#            run skipped it (a missing input)
+#   layout   the sheet of library cells
+#   cell     the cell it flags (- for not_run and skipped)
+#   box      x1 y1 x2 y2 of the cell on the sheet, in database units (-)
+EM.Metal1	not_run	sg13g2_stdcell	-	-
+EM.Metal2	not_run	sg13g2_stdcell	-	-
+EM.Metal3	not_run	sg13g2_stdcell	-	-
+EM.Metal4	not_run	sg13g2_stdcell	-	-
+EM.Metal5	not_run	sg13g2_stdcell	-	-
+EM.TopMetal1	not_run	sg13g2_stdcell	-	-
+EM.TopMetal2	not_run	sg13g2_stdcell	-	-
+ESD.pad	not_run	sg13g2_stdcell	-	-
+GOX.hv	not_run	sg13g2_stdcell	-	-
+GOX.lv	not_run	sg13g2_stdcell	-	-
+VDS.hv	not_run	sg13g2_stdcell	-	-
+VDS.lv	not_run	sg13g2_stdcell	-	-
+floating_gate	not_run	sg13g2_stdcell	-	-
+floating_nwell	not_run	sg13g2_stdcell	-	-
+ir_drop	not_run	sg13g2_stdcell	-	-
+multiple_drivers	not_run	sg13g2_stdcell	-	-
+supply_short	not_run	sg13g2_stdcell	-	-
+tie_high_low	not_run	sg13g2_stdcell	-	-
+unconnected_conductor	not_run	sg13g2_stdcell	-	-

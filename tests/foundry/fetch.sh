@@ -2,7 +2,7 @@
 # Checks out every repository tests/foundry/pdks.tsv pins (or only those
 # named after the root) at its pinned commit, sparse, one at a time, as
 # <root>/<name>-<commit>: the layout the foundry-ledger harness
-# (tests/gpurify/foundry.zig) reads under -Dcomparison-tests=true with
+# (tests/foundry/decks.zig) reads under -Dcomparison-tests=true with
 # -Dfoundry-root=<root>. Nothing of them enters the repository.
 #
 #   tests/foundry/fetch.sh <root> [name ...]

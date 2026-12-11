@@ -1,0 +1,20 @@
+# Each comparison of tests/xcheck/ihp_sg13g2.tsv that tests/foundry/compare.zig
+# does not make because GPurify refused, under -Dcomparison-tests=true: an
+# unrecorded refusal, or a recorded one that is gone, fails the cross-check
+# until this file follows (rewritten, for review, by -Dupdate-goldens=true).
+# It is the by-name work list of the all-angle package (D01): each line is
+# one rule on one structure that GPurify does not measure today.
+# Granularity: one line per (rule, layout, structure), since the three
+# decks measure 157 such lines in all (gf180mcu 157, the others none); a
+# layout GPurify refuses to load at all (error.Geometry on a device's
+# channel layers) adds one `*` line, and its structures holding an odd
+# polygon a line per rule. Sorted; columns:
+#   rule     the rule GPurify refused on the layout (outcome refused), on a
+#            structure holding a polygon tests/foundry/xcheck.rb calls odd
+#            (an edge off the axes, no area, or a self-crossing boundary),
+#            or * for the whole layout
+#   layout   the layout's name
+#   kind     the structure (fail, pass, cell, foundry), or layout for *
+#   labels   the rule ids the structure tests, / separated (- for none)
+#   box      x1 y1 x2 y2 of the structure, in the layout's database units
+#            (- for *)

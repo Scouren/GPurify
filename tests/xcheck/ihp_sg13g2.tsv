@@ -15,9 +15,13 @@
 #                     no rule for it (ours is -): GPurify is the side missing
 #     theirs_missing  pdks/ihp_sg13g2.deck has the rule, the foundry deck reports
 #                     no category for it (check is -): the foundry is missing
+#                     (what it does on the library cells:
+#                     tests/xcheck/ihp_sg13g2.theirs_missing.tsv)
 #     not_comparable  both sides have the rule and the harness does not
 #                     compare it; the note says why
 #   note     how it differs, or why one side has no rule
+# A structure not compared because GPurify refused a rule there is a line
+# of tests/xcheck/ihp_sg13g2.refused.tsv.
 # Compared on the unit cells (testing/testcases/unit: each rule's row, its
 # PASS half must stay clean and its FAIL half must be flagged) and on every
 # sg13g2_stdcell cell (held clean).

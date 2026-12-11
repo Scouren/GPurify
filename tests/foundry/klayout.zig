@@ -216,7 +216,7 @@ fn klayout(arena: Allocator, script: []const u8, args: []const []const u8, dir: 
         .cwd = .{ .dir = cwd },
         .timeout = .{ .duration = .{ .raw = .fromSeconds(limit_s), .clock = .awake } },
     }) catch |err| {
-        std.debug.print("klayout {s}: {t} (is klayout on PATH? run under /home/user/bin/toolsenv or nix develop .#comparison)\n", .{ script, err });
+        std.debug.print("klayout {s}: {t} (is klayout on PATH? run inside nix develop .#comparison)\n", .{ script, err });
         return err;
     };
     if (ran.term != .exited or ran.term.exited != 0) {

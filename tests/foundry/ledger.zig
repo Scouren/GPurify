@@ -40,7 +40,8 @@ pub const Status = enum(u8) {
     /// for it (`ours` is `-`): ours is the side missing.
     ours_missing,
     /// GPurify's shipped deck has the rule; the foundry deck reports no
-    /// category for it (`check` is `-`): theirs is the side missing.
+    /// category for it (`check` is `-`): theirs is the side missing. Its
+    /// flags on the library cells are held to their own record.
     theirs_missing,
     /// Both sides have the rule but the harness does not compare them (an
     /// ERC rule, while it runs GPurify's DRC only; a structure the foundry

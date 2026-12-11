@@ -1,0 +1,61 @@
+# What each theirs_missing rule of tests/xcheck/sky130.tsv (a rule of
+# pdks/sky130.deck with no foundry check to pair with) does on the library
+# cells, which are signed-off layouts and so must stay clean, as
+# tests/foundry/compare.zig measures it under -Dcomparison-tests=true. An
+# unrecorded line, or a recorded one that is gone, fails the cross-check
+# until this file follows (rewritten, for review, by -Dupdate-goldens=true).
+# A flag is a context effect (a cell legal only abutted in a row, tapped by
+# a neighbour, or not a die) or a false positive of GPurify's; no row's
+# status depends on it. Sorted; columns:
+#   rule     the rule id of ours
+#   verdict  flags: it flags the cell; not_run: GPurify's DRC run has no
+#            such rule (an ERC rule), so nothing is measured; skipped: the
+#            run skipped it (a missing input)
+#   layout   the sheet of library cells
+#   cell     the cell it flags (- for not_run and skipped)
+#   box      x1 y1 x2 y2 of the cell on the sheet, in database units (-)
+EM.met1_mcon	not_run	sky130_fd_sc_hd	-	-
+EM.met2_via1	not_run	sky130_fd_sc_hd	-	-
+EM.met3_via2	not_run	sky130_fd_sc_hd	-	-
+EM.met4_via3	not_run	sky130_fd_sc_hd	-	-
+EM.met5_via4	not_run	sky130_fd_sc_hd	-	-
+ar.li.1	not_run	sky130_fd_sc_hd	-	-
+ar.licon.1	not_run	sky130_fd_sc_hd	-	-
+ar.mcon.1	not_run	sky130_fd_sc_hd	-	-
+ar.met1.1	not_run	sky130_fd_sc_hd	-	-
+ar.met2.1	not_run	sky130_fd_sc_hd	-	-
+ar.met3.1	not_run	sky130_fd_sc_hd	-	-
+ar.met4.1	not_run	sky130_fd_sc_hd	-	-
+ar.met5.1	not_run	sky130_fd_sc_hd	-	-
+ar.poly.1	not_run	sky130_fd_sc_hd	-	-
+ar.via.1	not_run	sky130_fd_sc_hd	-	-
+ar.via2.1	not_run	sky130_fd_sc_hd	-	-
+ar.via3.1	not_run	sky130_fd_sc_hd	-	-
+ar.via4.1	not_run	sky130_fd_sc_hd	-	-
+esd.pad	not_run	sky130_fd_sc_hd	-	-
+floating_gate	not_run	sky130_fd_sc_hd	-	-
+ir_drop	not_run	sky130_fd_sc_hd	-	-
+m1.density	not_run	sky130_fd_sc_hd	-	-
+m2.density	not_run	sky130_fd_sc_hd	-	-
+m3.density	not_run	sky130_fd_sc_hd	-	-
+m4.density	not_run	sky130_fd_sc_hd	-	-
+multiple_drivers	not_run	sky130_fd_sc_hd	-	-
+nsd.10a	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tap_1	-190 1138560 650 1141760
+nsd.10a	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tapvgnd2_1	113690 1138560 114530 1141760
+nsd.10a	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tapvgnd_1	170630 1138560 171470 1141760
+nsd.10a	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tapvpwrvgnd_1	227570 1138560 228410 1141760
+nwell.4	not_run	sky130_fd_sc_hd	-	-
+psd.10b	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tap_1	-190 1138560 650 1141760
+psd.10b	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tapvgnd2_1	113690 1138560 114530 1141760
+psd.10b	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tapvgnd_1	170630 1138560 171470 1141760
+psd.10b	flags	sky130_fd_sc_hd	sky130_fd_sc_hd__tapvpwrvgnd_1	227570 1138560 228410 1141760
+soft_connection	not_run	sky130_fd_sc_hd	-	-
+supply_short	not_run	sky130_fd_sc_hd	-	-
+tie_high_low	not_run	sky130_fd_sc_hd	-	-
+vds.01v8	not_run	sky130_fd_sc_hd	-	-
+vds.d10v5	not_run	sky130_fd_sc_hd	-	-
+vgs.01v8	not_run	sky130_fd_sc_hd	-	-
+vgs.esd_nfet	not_run	sky130_fd_sc_hd	-	-
+vgs.g5v0	not_run	sky130_fd_sc_hd	-	-
+well_bias	not_run	sky130_fd_sc_hd	-	-
+x.22	not_run	sky130_fd_sc_hd	-	-

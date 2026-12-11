@@ -14,9 +14,13 @@
 #                     no rule for it (ours is -): GPurify is the side missing
 #     theirs_missing  pdks/sky130.deck has the rule, the foundry deck reports
 #                     no category for it (check is -): the foundry is missing
+#                     (what it does on the library cells:
+#                     tests/xcheck/sky130.theirs_missing.tsv)
 #     not_comparable  both sides have the rule and the harness does not
 #                     compare it; the note says why
 #   note     how it differs, or why one side has no rule
+# A structure not compared because GPurify refused a rule there is a line
+# of tests/xcheck/sky130.refused.tsv.
 # Compared on open_pdks' test_violators.gds (held to the foundry deck's own
 # findings) and on every sky130_fd_sc_hd cell (held clean).
 ours	foundry	check	status	note

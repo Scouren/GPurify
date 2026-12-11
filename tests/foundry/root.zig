@@ -8,8 +8,11 @@
 //! the difference `tests/xcheck/<deck>.differences.tsv` records;
 //! `ours_missing`, the foundry deck reports the check and GPurify's deck
 //! has no rule for it; `theirs_missing`, GPurify's deck has the rule and the
-//! foundry deck reports no category for it; `not_comparable`, both have it
-//! and the harness does not compare it (the note says why).
+//! foundry deck reports no category for it, and what it does on the
+//! library cells is `tests/xcheck/<deck>.theirs_missing.tsv`;
+//! `not_comparable`, both have it and the harness does not compare it (the
+//! note says why). Every comparison skipped because GPurify refused is a
+//! line of `tests/xcheck/<deck>.refused.tsv`.
 //!
 //! The default suite holds each ledger to its deck and its header (no
 //! KLayout, no checkout). `-Dcomparison-tests=true` adds decks.zig: KLayout
