@@ -1,7 +1,8 @@
 //! The short isolation options (catalog LVS-005; gap report L03): each
 //! `--short-*` value reaches its field of the run's selection or inputs,
 //! a malformed value is refused with its rule, and a command that checks
-//! no layout's nets refuses them all.
+//! no layout's nets refuses them all. A hierarchical DRC run given
+//! temporary labels builds the flat layout and says why.
 //!
 //! Contents: tests only.
 
@@ -11,6 +12,8 @@ const Allocator = std.mem.Allocator;
 const gpurify = @import("gpurify");
 const args = @import("../args.zig");
 const options = @import("../options.zig");
+const gds = @import("testgen").gds;
+const main = @import("../../main.zig");
 
 // ---- tests ----
 
@@ -99,4 +102,38 @@ test "every short option is refused by a command that checks no layout's nets" {
         const command = std.meta.stringToEnum(options.Command, word).?;
         for (flags) |f| try testing.expect(options.rows.get(f).takes.contains(command));
     }
+}
+
+test "drc --hierarchy hierarchical with temporary labels builds the flat layout, says why, and reports what flat does" {
+    // Oracle: the condition in hier_drc/need.zig (temporary labels bind to
+    // the flat layout's shapes) and the flat run as the reference: the
+    // hierarchical run's exit code and stdout are the flat run's, its
+    // stderr the flat run's after the one note naming the labels.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    // Two overlapping placements of one strap: one net, two shapes, no
+    // text in the layout, so only the temporary labels name it.
+    const cells = [_]gds.Structure{
+        .{ .name = "C", .rects = &.{.{ 1, 0, .{ 0, 0, 600, 100 } }} },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "C", .at = .{ 0, 0 } }, .{ .cell = "C", .at = .{ 500, 0 } } } },
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    const deck = "grid 1nm\nlayer a = gds(1, 0)\nlayer lbl = gds(2, 0)\nconnect conductors [a]\nconnect label lbl names a\nrule a.width width(a) >= 40nm\n";
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = deck });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "l.txt", .data = "VDD a 0.05 0.05\nVSS a 1.05 0.05\n" });
+    var got: [2]struct { u8, []const u8, []const u8 } = undefined;
+    for ([_][]const u8{ "flat", "hierarchical" }, &got) |mode, *g| {
+        g.* = try main.runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--hierarchy", mode, "--short-labels", "l.txt" });
+    }
+    try testing.expect(std.mem.indexOf(u8, got[0][1], "lvs.short_routes") != null);
+    try testing.expectEqual(got[0][0], got[1][0]);
+    try testing.expectEqualStrings(got[0][1], got[1][1]);
+    try testing.expect(std.mem.indexOf(u8, got[0][2], "note:") == null);
+    const note = "note: hierarchy: the flat layout is built: temporary short labels are given, and they bind to the flat layout's shapes\n";
+    try testing.expectEqualStrings(try std.mem.concat(arena, u8, &.{ note, got[0][2] }), got[1][2]);
 }

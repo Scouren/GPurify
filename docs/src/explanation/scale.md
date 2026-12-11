@@ -3,7 +3,8 @@
 GPurify flattens a layout when it reads it and checks the flat shapes in memory on one machine.
 This page shows how long that takes and how much memory it needs as a layout grows from ten
 thousand shapes to ten million, beside KLayout running the same rules on the same files, and where
-the growth stops on one small machine.
+the growth stops on one small machine. It then shows the hierarchical run, which checks each cell
+once and, for a deck of local rules only, never builds the flat layout, up to a billion shapes.
 
 ## What is measured
 
@@ -47,8 +48,10 @@ nix develop .#comparison -c zig build bench-e2e -Dcomparison-tests=true
 Options go after `--`: `--seed n`, `--max-shapes n` to stop the sweep early, `--reserve-gb n` (the
 memory left free for other work, 6 GB by default), `--klayout-max-shapes n` (KLayout runs up to
 10 million shapes by default) and `--wide-fill` (draw each dense block as one wide square, see
-below). `zig build synth -- --seed n --shapes n --out dir` writes one layout, its deck, the KLayout
-script and the expected list, to check by hand.
+below), `--hierarchy` (also run the DRC cell by cell) and `--local` (only the four local rules, flat
+and cell by cell, KLayout in deep mode only; see [Checking cell by cell](#checking-cell-by-cell)).
+`zig build synth -- --seed n --shapes n --out dir` writes one layout, its deck, the KLayout script
+and the expected list, to check by hand.
 
 The sweep aims at 10⁴, 10⁵, 10⁶, 3·10⁶, 10⁷, 3·10⁷, 10⁸, 3·10⁸ and 10⁹ shapes. Before each size it
 stops if the size would not fit: when the last size's peak memory, scaled by the shape count,
@@ -171,6 +174,72 @@ layout now takes the same time as the array layout, within the noise, at every s
 default suite holds this: on the lookup's own count of boxes and rectangles tested, an array of
 squares with one wide rectangle added must cost at most three times the array alone.
 
+## Checking cell by cell
+
+With `--hierarchy hierarchical` the local rules run once per cell and orientation
+([DRC-123](../reference/drc/infrastructure.md#drc-123-hierarchical-processing)). Whether the flat
+layout is built depends on the deck. The six-rule deck above holds two density rules, which run on
+the flat layout, so the hierarchical run still flattens and keeps the flat layout's memory. With
+`--local` the deck has only the four local rules, so the hierarchical run builds no flat layout and
+reads the hierarchy alone.
+
+Runs on 11 December 2026 at commit `aea3453`, seed 1, on the same machine with other work running.
+The load average is given beside each table; the small times are noise. Every run reported exactly
+the injected list (eight violations with the density rules, six without).
+
+The six-rule deck, `--hierarchy` (load average 5.1 to 5.2):
+
+| Flat shapes | Flat, checks / total, 1 thread | Flat peak | Cell by cell, checks / total, 1 thread | Cell by cell peak |
+|---:|---:|---:|---:|---:|
+| 9,213 | 0.05 / 0.06 s | 11 to 13 MB | 0.02 / 0.02 s | 12 to 13 MB |
+| 90,761 | 0.60 / 0.61 s | 55 to 56 MB | 0.20 / 0.21 s | 47 MB |
+| 949,817 | 6.0 to 6.6 / 6.2 to 6.8 s | 479 MB | 2.1 / 2.2 s | 386 MB |
+
+At 949,817 shapes both runs hold 111 MB after flattening and 130 MB after tracing nets, of which
+the flat layout's own columns are 144 MB of capacity. The hierarchical run's peak is the flat
+layout plus the two density rules' working memory, freed rule by rule as in the flat run; the four
+local rules add almost nothing.
+
+The four local rules, `--local` (load average 5.1 to 9.6):
+
+| Flat shapes | GPurify flat, 1 / 4 threads | GPurify flat peak | GPurify cell by cell, 1 / 4 threads | Cell by cell peak | KLayout deep, 4 threads | KLayout deep peak |
+|---:|---:|---:|---:|---:|---:|---:|
+| 9,213 | 0.04 s | 10 to 12 MB | under 0.01 s | 9 MB | 1.7 s | 402 MB |
+| 90,761 | 0.37 to 0.40 s | 54 MB | under 0.01 s | 9 MB | 1.7 s | 406 MB |
+| 949,817 | 4.9 to 5.0 s | 476 MB | under 0.01 s | 9 MB | 1.9 s | 420 MB |
+| 2,849,817 | 13.3 to 15.3 s | 1,407 MB | under 0.01 s | 9 MB | 1.8 s | 419 MB |
+| 9,649,817 | 52.5 to 55.4 s | 4,737 MB | under 0.01 s | 9 MB | 2.1 s | 419 MB |
+| 30,389,817 | not run: memory | | under 0.01 s | 9 MB | 1.6 s | 420 MB |
+| 100,789,817 | not run: memory | | under 0.01 s | 9 MB | 1.9 s | 421 MB |
+| 297,649,817 | refused: past 2²⁸ | | under 0.01 s | 10 MB | 1.8 s | 425 MB |
+| 1,003,489,817 | refused: past 2²⁸ | | under 0.01 s | 8 MB | not run | |
+
+The last row is from the earlier run at commit `9aed318` (load average 9.6 to 15.5), whose rows
+for the other sizes gave the same cell-by-cell answers and the same times to within the noise.
+
+Past the flat limit there is no flat run to compare with: the flat run refused each of those sizes
+before allocating, and the cell-by-cell report was held to the generator's injected list, as every
+other run is. KLayout deep, an independent checker, found the same list at every size it ran; the
+comparison build checks this at ten million shapes and on an array whose tiles interact
+(`tests/gpurify/hier_klayout.zig`).
+
+What this shows and what it does not:
+
+- **These layouts are the best case.** The tiles do not touch each other, so every cell is checked
+  once and each finding is moved to its placements; the work and the memory follow the number of
+  distinct cells, not the shape count. A layout whose arrays touch under a rule (abutting cells
+  under a spacing rule) has those elements expanded and checked together, and then the time and
+  memory grow with the expanded part.
+- **The numbers here include no file of real size.** These layouts are arrays of a few cells, so
+  their GDSII is small and reading it costs nothing. A real layout of that size has far more
+  distinct geometry.
+- **A real deck still builds the flat layout.** Each shipped deck (asap7, gf180mcu, ihp_sg13g2,
+  sky130) holds density, forbidden-layer and other rules that run on the flat layout, and rules on
+  derived layers. Any one of them makes the run flatten, and the run then has the flat limits above.
+  The run says which rule made it flatten.
+- **The bound without the flat layout is 2³² − 1 shapes,** the shape numbers being 32 bits. The
+  10⁹ layout is under it.
+
 ## What these numbers do not show
 
 - No GPU: the machine has none, so every number here is CPU time.
@@ -178,8 +247,9 @@ squares with one wide rectangle added must cost at most three times the array al
   real decks hold hundreds of rules; the peak is the largest rule's, so it depends on which rule is
   largest, not on how many there are.
 - No public design was measured.
-- Sizes past ten million shapes were not run, so nothing here says how GPurify behaves at 3·10⁷
-  shapes or more.
+- Flat sizes past ten million shapes were not run, so nothing here says how the flat run behaves
+  at 3·10⁷ shapes or more. The hierarchical run past that was measured only on the synthetic layouts
+  above, whose tiles do not interact.
 
 ## Related
 

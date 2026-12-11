@@ -14,7 +14,9 @@
 //!    up to 10^6 rows; layer rows only where a subtree holds a layer.
 //! 3. How wide: `CellId` u32 (the reader numbers cells in u32), `LayerId`
 //!    u16, ring and vertex offsets u32 (as `GeometryStore`), a flat count
-//!    per (cell, layer) u32 (the flattener's cap is 2^28), instance counts
+//!    per (cell, layer) and a layer's first flat id u32 (the whole layout
+//!    flattens to at most `max_ids` rings, so every flat id is a `PolyId`
+//!    without a flat store), instance counts
 //!    u64 saturating (an empty cell arrayed 32767² twice passes 2^32), a
 //!    magnification u32 (the reader takes 1 to 10^6), array counts u32,
 //!    steps and origins i64 as the reader states them.
@@ -36,6 +38,7 @@
 //!   `refs(hs, cell) Rows`, `layerRows(hs, cell) Rows`, `layerRow(hs, cell, layer) ?u32`,
 //!   `refPlace(hs, ref: u32) Place`, `elementPlace(hs, ref: u32, row: u32, col: u32) Place`,
 //!   `ringVerts(hs, ring: u32) [2][]const Dbu`, `isSlanted(hs, layer: LayerId) bool`,
+//!   `firstId(hs, layer: LayerId) u32`, `idCount(hs) u32`,
 //!   `pushPlaced(hs, gpa: Allocator, ring: u32, p: Place, scratch: *Scratch, builder: *GeometryStoreBuilder) Allocator.Error!bool`
 //! - `pub const Scratch = struct { xs, ys }`, `Scratch.deinit`
 
@@ -185,6 +188,9 @@ pub const HierStore = struct {
     /// Filled by `finish`: the layers holding a ring with an edge neither
     /// horizontal nor vertical, ascending.
     slanted: std.ArrayList(LayerId) = .empty,
+    /// Filled by `finish`, `layer_count + 1` long: the flat id of each
+    /// layer's first ring, as the flat store numbers it (`firstId`).
+    layer_start: std.ArrayList(u32) = .empty,
 
     pub const empty: HierStore = .{};
 
@@ -277,6 +283,21 @@ pub const HierStore = struct {
         }
         _ = try builder.push(gpa, hs.ring_layer.items[ring], scratch.xs.items, scratch.ys.items);
         return true;
+    }
+
+    /// The flat id of `layer`'s first ring: the rings of every lower
+    /// layer, all roots' subtrees, come first. Asserts `finish` ran.
+    pub fn firstId(hs: *const HierStore, layer: LayerId) u32 {
+        assert(hs.layer_start.items.len == @as(usize, hs.layer_count) + 1);
+        assert(@backingInt(layer) < hs.layer_count);
+        return hs.layer_start.items[@backingInt(layer)];
+    }
+
+    /// How many rings the layout flattens to, every layer: one past the
+    /// last flat id.
+    pub fn idCount(hs: *const HierStore) u32 {
+        assert(hs.layer_start.items.len == @as(usize, hs.layer_count) + 1);
+        return hs.layer_start.items[hs.layer_count];
     }
 
     /// Whether `layer` holds a ring with a slanted edge anywhere.
