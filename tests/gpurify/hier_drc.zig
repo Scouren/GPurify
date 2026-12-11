@@ -90,16 +90,16 @@ test "hierarchical DRC reports what flat DRC reports on the shipped-deck fixture
 }
 
 test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
-    // Oracle: differential on 300 seeded hierarchies under the test deck
-    // (every hierarchical kind), half crowded and half spread out: every
-    // orientation, magnification 2,
-    // arrays abutting, overlapping, gapped and skewed, shapes crossing
-    // cell boundaries. Every local rule of the deck must take the
+    // Oracle: differential on seeded hierarchies under the test deck (every
+    // hierarchical kind), half crowded and half spread out: every
+    // orientation, magnification 2, arrays abutting, overlapping, gapped
+    // and skewed, shapes crossing cell boundaries. 100 seeds by default,
+    // 300 under -Dslow-tests. Every local rule of the deck must take the
     // hierarchical path on most of them.
     var hierarchical: u32 = 0;
     var reused: u64 = 0;
     var expanded: u64 = 0;
-    const seeds = 300;
+    const seeds: u32 = if (paths.slow_tests) 300 else 100;
     for (0..seeds) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
@@ -120,7 +120,6 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
     // 15 local rules per deck; most seeds fall back on none. Both paths of
     // the evaluation, reuse and expansion, are taken often.
     try testing.expect(hierarchical >= seeds * 15 / 2);
-    // Measured: 57 872 reused and 431 521 expanded over the 300 seeds.
     try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
 }
 

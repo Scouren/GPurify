@@ -8,7 +8,9 @@
 //! boundaries, siblings touch and arrays' neighbours interact. Several
 //! cells may be left unplaced: each is a root. Bounded: at most `cells`
 //! cells of at most `max_rects` rectangles and `max_refs` placements, arrays
-//! at most 4 x 4, so the flat count stays small.
+//! at most 4 x 4, and no cell flattening to more than `max_flat` +
+//! `max_rects` rectangles (a placement that would pass `max_flat` loses its
+//! array, then places `C0` instead), so nested arrays cannot multiply out.
 //!
 //! Contents:
 //! - `pub const Spec = struct`
@@ -34,6 +36,8 @@ pub const Spec = struct {
     /// How far from the parent's origin a placement lands, in features:
     /// 4 crowds siblings together, 20 leaves most of them apart.
     spread: i32 = 4,
+    /// The most rectangles any one cell may flatten to.
+    max_flat: u64 = 400,
 };
 
 /// The library for `spec`, in `arena`. Cell `i` is named `C<i>` and places
@@ -45,10 +49,13 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Struct
     const cells = try arena.alloc(gds.Structure, spec.cells);
     // Each cell's rough extent, for placing near it: the box of its rects.
     const extent = try arena.alloc([4]i32, spec.cells);
+    // Each cell's flat rectangle count.
+    const flat = try arena.alloc(u64, spec.cells);
     const f = spec.feature;
     const reach = spec.spread * f;
-    for (cells, extent, 0..) |*cell, *ext, i| {
+    for (cells, extent, flat, 0..) |*cell, *ext, *count, i| {
         const rect_count = rng.below(spec.max_rects + 1);
+        count.* = rect_count;
         const rects = try arena.alloc(struct { u16, u16, [4]i32 }, rect_count);
         ext.* = .{ 0, 0, f, f };
         for (rects) |*r| {
@@ -81,6 +88,12 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Struct
                 const skew: i32 = if (rng.below(5) == 0) @intCast(rng.range(-f, f)) else 0;
                 p.array = .{ .cols = @intCast(rng.range(1, 5)), .rows = @intCast(rng.range(1, 5)), .col_step = .{ step_x, skew }, .row_step = .{ skew, step_y } };
             }
+            // The budget: drop the array, then fall back to `C0`.
+            const copies: u64 = if (p.array) |a| @as(u64, a.cols) * a.rows else 1;
+            if (count.* + copies * flat[child] > spec.max_flat) p.array = null;
+            if (count.* + flat[child] > spec.max_flat) p.cell = "C0";
+            const placed: usize = if (p.cell.len == 2 and p.cell[1] == '0') 0 else child;
+            count.* += (if (p.array) |a| @as(u64, a.cols) * a.rows else 1) * flat[placed];
             ext.* = .{ @min(ext[0], p.at[0] - reach), @min(ext[1], p.at[1] - reach), @max(ext[2], p.at[0] + reach), @max(ext[3], p.at[1] + reach) };
         }
         cell.* = .{ .name = try std.fmt.allocPrint(arena, "C{d}", .{i}), .rects = rects, .refs = refs };
@@ -108,14 +121,22 @@ fn stepNear(rng: *Rng, span: i32, f: i32) i32 {
 
 test "every placement names an earlier cell" {
     // Oracle: property. The library is acyclic by construction (children
-    // first), every name resolves, and a seed gives the same library twice.
+    // first), every name resolves, no cell flattens past the budget (counted
+    // here from the placements), and a seed gives the same library twice.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const layers = [_][2]u16{ .{ 1, 0 }, .{ 2, 0 } };
     for (0..20) |seed| {
         const a = try generate(arena.allocator(), .{ .seed = seed, .cells = 8, .layers = &layers });
         const b = try generate(arena.allocator(), .{ .seed = seed, .cells = 8, .layers = &layers });
+        var flat: [8]u64 = undefined;
         for (a, b, 0..) |ca, cb, i| {
+            flat[i] = ca.rects.len;
+            for (ca.refs) |p| {
+                const child = try std.fmt.parseInt(usize, p.cell[1..], 10);
+                flat[i] += (if (p.array) |arr| @as(u64, arr.cols) * arr.rows else 1) * flat[child];
+            }
+            try std.testing.expect(flat[i] <= 400 + 6);
             try std.testing.expectEqualStrings(ca.name, cb.name);
             try std.testing.expectEqual(ca.rects.len, cb.rects.len);
             for (ca.refs) |p| {
