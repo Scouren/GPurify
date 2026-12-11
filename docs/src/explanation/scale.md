@@ -183,37 +183,45 @@ the flat layout, so the hierarchical run still flattens and keeps the flat layou
 `--local` the deck has only the four local rules, so the hierarchical run builds no flat layout and
 reads the hierarchy alone.
 
-Runs on 11 December 2026 at commit `9aed318`, seed 1, on the same machine under heavy load from
-other work (load average 9.6 to 15.5), so the small times are noise. Every run reported exactly the
-injected list (eight violations with the density rules, six without).
+Runs on 11 December 2026 at commit `aea3453`, seed 1, on the same machine with other work running.
+The load average is given beside each table; the small times are noise. Every run reported exactly
+the injected list (eight violations with the density rules, six without).
 
-The six-rule deck, `--hierarchy`, at 949,817 shapes:
+The six-rule deck, `--hierarchy` (load average 5.1 to 5.2):
 
-| Run | Checks, 1 thread | Total, 1 thread | Memory after flattening | Flat layout's own columns | Peak memory |
-|---|---:|---:|---:|---:|---:|
-| Flat | 8.7 s | 8.9 s | 345 MB | 144 MB | 4,060 MB |
-| Cell by cell | 2.1 s | 2.3 s | 345 MB | 144 MB | 1,965 MB |
+| Flat shapes | Flat, checks / total, 1 thread | Flat peak | Cell by cell, checks / total, 1 thread | Cell by cell peak |
+|---:|---:|---:|---:|---:|
+| 9,213 | 0.05 / 0.06 s | 11 to 13 MB | 0.02 / 0.02 s | 12 to 13 MB |
+| 90,761 | 0.60 / 0.61 s | 55 to 56 MB | 0.20 / 0.21 s | 47 MB |
+| 949,817 | 6.0 to 6.6 / 6.2 to 6.8 s | 479 MB | 2.1 / 2.2 s | 386 MB |
 
-The hierarchical run halves the peak, and the rest of it is the flat layout (345 MB with its
-provenance and labels) and the two density rules' working memory on it.
+At 949,817 shapes both runs hold 111 MB after flattening and 130 MB after tracing nets, of which
+the flat layout's own columns are 144 MB of capacity. The hierarchical run's peak is the flat
+layout plus the two density rules' working memory, freed rule by rule as in the flat run; the four
+local rules add almost nothing.
 
-The four local rules, `--local`:
+The four local rules, `--local` (load average 5.1 to 9.6):
 
-| Flat shapes | GPurify flat, 1 thread | GPurify flat peak | GPurify cell by cell, 1 / 4 threads | Cell by cell peak | KLayout deep, 4 threads | KLayout deep peak |
+| Flat shapes | GPurify flat, 1 / 4 threads | GPurify flat peak | GPurify cell by cell, 1 / 4 threads | Cell by cell peak | KLayout deep, 4 threads | KLayout deep peak |
 |---:|---:|---:|---:|---:|---:|---:|
-| 9,213 | 0.04 s | 36 MB | under 0.01 s | 6 MB | 1.4 s | 402 MB |
-| 90,761 | 0.45 s | 291 MB | under 0.01 s | 6 MB | 1.6 s | 407 MB |
-| 949,817 | 5.7 to 5.9 s | 2,938 MB | under 0.01 s | 6 MB | 1.7 s | 421 MB |
-| 2,849,817 | not run: memory | | under 0.01 s | 6 MB | 1.4 s | 422 MB |
-| 9,649,817 | not run: memory | | under 0.01 s | 6 MB | 1.8 s | 421 MB |
-| 30,389,817 | not run: memory | | under 0.01 s | 6 MB | 1.8 s | 418 MB |
-| 100,789,817 | not run: memory | | under 0.01 s | 6 MB | 1.7 s | 422 MB |
-| 297,649,817 | refused: past 2²⁸ | | under 0.01 s | 7 MB | 1.7 s | 427 MB |
+| 9,213 | 0.04 s | 10 to 12 MB | under 0.01 s | 9 MB | 1.7 s | 402 MB |
+| 90,761 | 0.37 to 0.40 s | 54 MB | under 0.01 s | 9 MB | 1.7 s | 406 MB |
+| 949,817 | 4.9 to 5.0 s | 476 MB | under 0.01 s | 9 MB | 1.9 s | 420 MB |
+| 2,849,817 | 13.3 to 15.3 s | 1,407 MB | under 0.01 s | 9 MB | 1.8 s | 419 MB |
+| 9,649,817 | 52.5 to 55.4 s | 4,737 MB | under 0.01 s | 9 MB | 2.1 s | 419 MB |
+| 30,389,817 | not run: memory | | under 0.01 s | 9 MB | 1.6 s | 420 MB |
+| 100,789,817 | not run: memory | | under 0.01 s | 9 MB | 1.9 s | 421 MB |
+| 297,649,817 | refused: past 2²⁸ | | under 0.01 s | 10 MB | 1.8 s | 425 MB |
 | 1,003,489,817 | refused: past 2²⁸ | | under 0.01 s | 8 MB | not run | |
+
+The last row is from the earlier run at commit `9aed318` (load average 9.6 to 15.5), whose rows
+for the other sizes gave the same cell-by-cell answers and the same times to within the noise.
 
 Past the flat limit there is no flat run to compare with: the flat run refused each of those sizes
 before allocating, and the cell-by-cell report was held to the generator's injected list, as every
-other run is. KLayout was not run at 10⁹ shapes, past the benchmark's `--klayout-max-shapes 1e9`.
+other run is. KLayout deep, an independent checker, found the same list at every size it ran; the
+comparison build checks this at ten million shapes and on an array whose tiles interact
+(`tests/gpurify/hier_klayout.zig`).
 
 What this shows and what it does not:
 
