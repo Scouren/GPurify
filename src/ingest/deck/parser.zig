@@ -42,6 +42,7 @@ const Diagnostic = @import("diagnostic.zig").Diagnostic;
 const Code = @import("diagnostic.zig").Code;
 const DeckSource = @import("source.zig").DeckSource;
 const include = @import("include.zig");
+const layermap = @import("../layermap.zig");
 const assert = std.debug.assert;
 const units = @import("units.zig");
 const Dec = units.Dec;
@@ -160,6 +161,8 @@ pub const Parser = struct {
     hierarchy_at: std.ArrayList(Span) = .empty,
     /// Where each `recipe` entry is written, every recipe's in turn.
     recipe_at: std.ArrayList(Span) = .empty,
+    /// Every row the deck's `layermap` lines read, in reading order.
+    map: layermap.Map = .{},
     out: DeckSource = .{},
     /// The deck's files and where each run of `src` comes from (include.zig);
     /// one file and one segment for a deck without `include`.
@@ -375,6 +378,8 @@ pub const Parser = struct {
             .word => |w| {
                 if (p.layers.contains(w.name)) return w.name;
                 if (try p.forward(w.name, w.span.start)) |message| return p.fail(w.span, "{s}", .{message});
+                const maps = p.out.layermaps.items;
+                if (maps.len > 0) return p.failCode(w.span, .E3503, "`{s}` is neither declared nor in the layer map {s}", .{ w.name, try std.mem.join(p.scratch, ", ", maps) });
                 return p.fail(w.span, "unknown layer `{s}`", .{w.name});
             },
             else => return p.fail(v.span(), "expected a layer, got {s}", .{try v.shown(p.scratch)}),

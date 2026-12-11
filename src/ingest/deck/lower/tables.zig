@@ -90,6 +90,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .measures = doc.measures,
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
         .recipes = recipes,
+        .layermaps = doc.layermaps.items,
     };
 }
 

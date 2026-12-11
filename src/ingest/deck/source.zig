@@ -69,6 +69,9 @@ pub const DeckSource = struct {
     hierarchy: HierarchySource = .{},
     /// The `recipe` statements, as written (D56).
     recipes: std.ArrayList(RecipeSource) = .empty,
+    /// The layer-map files the `layermap` lines read, in reading order;
+    /// their rows are already in `layers`.
+    layermaps: std.ArrayList([]const u8) = .empty,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };

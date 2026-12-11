@@ -169,4 +169,5 @@ test {
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
     _ = @import("recipe.zig");
+    _ = @import("layermap.zig");
 }

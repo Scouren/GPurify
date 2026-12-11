@@ -39,6 +39,7 @@ const lvs = @import("lvs.zig");
 const pex = @import("pex.zig");
 const parse_hierarchy = @import("hierarchy.zig");
 const parse_recipe = @import("recipe.zig");
+const parse_layermap = @import("layermap.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -180,7 +181,8 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "report")) return statements_mod.report(p);
     if (eql(w, "hierarchy")) return parse_hierarchy.hierarchy(p, span);
     if (eql(w, "recipe")) return parse_recipe.recipe(p, span);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe or include", .{w});
+    if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe, layermap or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

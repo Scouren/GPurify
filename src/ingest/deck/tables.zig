@@ -95,6 +95,10 @@ pub const Deck = struct {
     hierarchy: Hierarchy = .{},
     /// The `recipe` statements, each expanded to its rules (D56).
     recipes: Recipes = .{},
+    /// The layer-map files the `layermap` lines read, by path, in reading
+    /// order (a `.lyt` then the `.lyp` it names); their rows are drawn
+    /// layers in `layers`.
+    layermaps: []const []const u8 = &.{},
     /// The files the deck's `include` lines read, by path, in the order
     /// first included; empty for a one-file deck.
     includes: []const []const u8 = &.{},

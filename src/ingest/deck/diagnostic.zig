@@ -60,6 +60,10 @@ pub const Code = enum(u16) {
     E3402 = 3402,
     E3403 = 3403,
     E3404 = 3404,
+    E3501 = 3501,
+    E3502 = 3502,
+    E3503 = 3503,
+    E3504 = 3504,
 
     /// What the code means, one line; the message adds the particulars.
     pub fn title(c: Code) []const u8 {
@@ -88,6 +92,10 @@ pub const Code = enum(u16) {
             .E3402 => "a recipe, or a recipe entry, stated twice",
             .E3403 => "a malformed recipe statement",
             .E3404 => "a run selecting a recipe the deck does not state",
+            .E3501 => "a layer map that cannot be read, or is not one",
+            .E3502 => "a layer name or GDS pair given two different ways",
+            .E3503 => "a layer neither declared nor in the deck's layer maps",
+            .E3504 => "a malformed layermap statement",
         };
     }
 };
