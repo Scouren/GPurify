@@ -11,6 +11,8 @@
 //! in series. The isolated unit cube's capacitance is Hwang and Mascagni's
 //! (J. Appl. Phys. 95, 2004) 0.66067813·4πε₀, to 1e-8.
 //!
+//! The layout path is checked against the boundary-element solve.
+//!
 //! Contents: helpers `plates`, `solve`, `near`; then the tests.
 
 const std = @import("std");
@@ -18,6 +20,7 @@ const testing = std.testing;
 const paths = @import("paths");
 const extract = @import("extract");
 const frw = extract.frw;
+const fixture = @import("../fixture.zig");
 const gpa = testing.allocator;
 
 /// ε₀ in F/m (CODATA 2018), written out so no solver constant is reused.
@@ -209,9 +212,51 @@ test "the isolated unit cube in open space: 0.66067813·4πε₀" {
     try s.addBox(gpa, 0, .{ 0, 0, 0 }, .{ 1, 1, 1 });
     var result: frw.Result = .empty;
     defer result.deinit(gpa);
-    const target: f64 = if (paths.slow_tests) 0.002 else 0.03;
+    const target: f64 = if (paths.slow_tests) 0.002 else 0.01;
     const report = try solve(&s, .{ .target = target, .max_walks = 1 << 24 }, &result);
     try testing.expect(!report.stopped_early);
     const exact = 0.66067813 * 4.0 * std.math.pi * epsilon0;
     try testing.expect(near(result.value(0, 0), result.sigma(0, 0), exact));
+}
+
+test "two wires over the substrate by random walk agree with the boundary-element solve" {
+    // Oracle: the boundary-element solve (capacitance.zig) of the same
+    // problem, a uniform dielectric over a grounded plane, an independent
+    // method; its discretisation error bounded by its change from a
+    // 250 nm to a 125 nm panel edge (it converges monotonically, F77).
+    var c = try fixture.Case.init(&.{
+        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 3_000, 500 } },
+        .{ .layer = 0, .net = 1, .r = .{ 0, 1_000, 3_000, 1_500 } },
+    }, &.{}, 3);
+    defer c.deinit();
+    const problem = c.problem(&fixture.coarse);
+    const selected = [_]u32{ 0, 1 };
+    var bem: [2][4]f64 = undefined;
+    for (&bem, [_]i64{ 250, 125 }) |*out, edge| {
+        var matrix: extract.capacitance.CapMatrix = .empty;
+        defer matrix.deinit(gpa);
+        var meshing = try extract.capacitance.meshOptions(gpa, problem, &selected);
+        meshing.max_edge = edge;
+        meshing.proximity_refine = edge;
+        var diag: extract.capacitance.Diagnostic = .{};
+        _ = try extract.capacitance.extractMeshedInto(gpa, fixture.device, problem, &selected, meshing, &matrix, &diag);
+        @memcpy(out, matrix.value.items);
+    }
+    var matrix: extract.capacitance.CapMatrix = .empty;
+    defer matrix.deinit(gpa);
+    var result: frw.Result = .empty;
+    defer result.deinit(gpa);
+    var network: extract.network.ParasiticNetwork = .empty;
+    defer network.deinit(gpa);
+    var diag: frw.ExtractDiagnostic = .{};
+    const report = try extract.quasistatic.extractRandomWalkInto(gpa, problem, &selected, .{ .target = 0.01, .threads = 4 }, &matrix, &result, &network, &diag);
+    try testing.expect(!report.stopped_early);
+    for (0..2) |i| for (0..2) |j| {
+        // The matrix entry is the mean of two independent estimates.
+        const sigma = if (i == j) result.sigma(i, i) else @sqrt(result.sigma(i, j) * result.sigma(i, j) + result.sigma(j, i) * result.sigma(j, i)) / 2.0;
+        const discretisation = @abs(bem[1][i * 2 + j] - bem[0][i * 2 + j]);
+        try testing.expect(@abs(matrix.value.items[i * 2 + j] - bem[1][i * 2 + j]) <= z * sigma + discretisation);
+    };
+    // The network: each net's row sum to ground, the pair's coupling.
+    try testing.expectEqual(@as(usize, 3), network.elementCount());
 }

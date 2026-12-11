@@ -43,7 +43,7 @@
 //!
 //! Contents:
 //! - `pub const scene`, `pub const green`, `pub const layout` (the sub-files callers use)
-//! - `pub const Scene`, `Tables`, `Wall`, `Window`, `Enclosure`
+//! - `pub const Scene`, `Tables`, `Wall`, `Window`, `Enclosure`, `max_steps` (a walk's step limit)
 //! - `pub const LaneCount = enum { scalar, host }`, `pub const Options = struct`
 //! - `pub const Term = enum { resolved, below_resolution, unresolved, enclosure }`
 //! - `pub const Result = struct`, `Result.empty`, `deinit`, `columns`, `value`, `sigma`, `bound`, `term`
@@ -76,6 +76,7 @@ pub const Tables = green.Tables;
 pub const Wall = scene.Wall;
 pub const Window = scene.Window;
 pub const Enclosure = scene.Enclosure;
+pub const max_steps = walk.max_steps;
 
 /// Walks per lane batch: one (the scalar oracle) or the host's vector width.
 pub const LaneCount = enum { scalar, host };
@@ -178,9 +179,9 @@ pub const Error = scene.Error || walk.Error;
 
 pub const Diagnostic = struct { scene: scene.Diagnostic = .{}, row: u32 = 0, walk: u32 = 0 };
 
-/// `layout.Error` building the scene (`diag.layer`), a junction layer the
-/// closed form refuses (`diag.layer`), or `Error` from the solve.
-pub const ExtractError = layout.Error || capacitance.Error || Error;
+/// `layout.Error` building the scene or adding a junction layer's closed
+/// form (`diag.layer`), or `Error` from the solve (`diag.solve`).
+pub const ExtractError = layout.Error || Error;
 
 pub const ExtractDiagnostic = struct { layer: LayerId = @fromBackingInt(0), solve: Diagnostic = .{} };
 
@@ -336,7 +337,13 @@ pub fn extractInto(gpa: Allocator, problem: Problem, selected: []const u32, opti
     const n: u32 = @intCast(selected.len);
     const junction = try gpa.alloc(f64, n);
     defer gpa.free(junction);
-    try capacitance.junctionsFarad(gpa, problem, selected, junction, &diag.layer);
+    capacitance.junctionsFarad(gpa, problem, selected, junction, &diag.layer) catch |err| switch (err) {
+        error.InvalidGeometry => return error.InvalidGeometry,
+        error.MissingThickness => return error.MissingThickness,
+        error.OutOfMemory => return error.OutOfMemory,
+        // The closed form meshes nothing and solves nothing.
+        else => unreachable,
+    };
     var tables = try Tables.init(gpa, green.default_cells);
     defer tables.deinit(gpa);
     const rows = try gpa.alloc(u32, n);
