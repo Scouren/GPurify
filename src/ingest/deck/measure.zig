@@ -1,0 +1,137 @@
+//! The measure language's facts: what a `measure` rule can select (its
+//! sources), what each source measures per row (its columns, with their
+//! types), and the as-written table of every `measure` rule a deck holds.
+//! In: nothing (tables). Out: the facts the parser types names against,
+//! the printer writes back and the check module evaluates. One row per
+//! fact, so a new column is one line. The language:
+//! docs/src/reference/deck/measure.md.
+//!
+//! Contents:
+//! - `pub const Source = enum(u8)`, `Source.layers(s: Source) [2]u8`
+//! - `pub const Column = struct`, `pub const columns: []const Column`,
+//!   `pub fn column(source: Source, name: []const u8) ?u8`
+//! - `pub const Shape = struct`, `Shape.fits(s: Shape, c: Column) bool`
+//! - `pub const no_node`, `pub const max_rules`
+//! - `pub const Measures = struct`, `pub const MeasureRule = struct`, `Measures.find(m: *const Measures, rule: []const u8) ?u32`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const expr = @import("expr.zig");
+const Ty = expr.Ty;
+
+/// What a `measure` rule selects, one row of measurements each.
+pub const Source = enum(u8) {
+    /// Each merged figure of one layer.
+    figures,
+    /// Each hole of one layer's merged figures.
+    holes,
+    /// Each pair of shapes within `within` of each other: on one layer, in
+    /// two different merged figures; across two, every pair (overlap included).
+    pairs,
+
+    /// The least and most layers the source takes.
+    pub fn layers(s: Source) [2]u8 {
+        return switch (s) {
+            .figures, .holes => .{ 1, 1 },
+            .pairs => .{ 1, 2 },
+        };
+    }
+};
+
+/// One measurement a source gives per row.
+pub const Column = struct {
+    source: Source,
+    name: []const u8,
+    ty: Ty,
+    /// Only on a `manhattan` source (rectilinear layers; others refused).
+    manhattan: bool = false,
+    /// Only on a source over one layer.
+    one_layer: bool = false,
+    /// What the column is, for the reference and for an error.
+    doc: []const u8,
+};
+
+/// Every column, grouped by source; a column's index here is what a
+/// `column` node stores.
+pub const columns: []const Column = &.{
+    .{ .source = .figures, .name = "area", .ty = .number(2), .doc = "the figure's area, holes excluded" },
+    .{ .source = .figures, .name = "holes", .ty = .{ .count = true }, .doc = "how many holes the figure has" },
+    .{ .source = .figures, .name = "width", .ty = .number(1), .doc = "the figure's bounding box along x" },
+    .{ .source = .figures, .name = "height", .ty = .number(1), .doc = "the figure's bounding box along y" },
+    .{ .source = .holes, .name = "area", .ty = .number(2), .doc = "the hole's area" },
+    .{ .source = .pairs, .name = "space", .ty = .number(1), .doc = "the least distance between the two shapes, 0 where they touch or overlap" },
+    .{ .source = .pairs, .name = "run", .ty = .number(1), .manhattan = true, .one_layer = true, .doc = "the longest parallel run of the two figures' facing edges at most `within` apart" },
+};
+
+/// What a rule's source line states: which source, over how many layers,
+/// with or without `manhattan`.
+pub const Shape = struct {
+    source: Source,
+    layer_count: u8,
+    manhattan: bool,
+
+    /// Whether `c` can be measured on this source as stated.
+    pub fn fits(s: Shape, c: Column) bool {
+        assert(c.source == s.source);
+        assert(s.layer_count >= 1);
+        return (!c.manhattan or s.manhattan) and (!c.one_layer or s.layer_count == 1);
+    }
+};
+
+/// An absent node (no `where`).
+pub const no_node: u32 = std.math.maxInt(u32);
+
+/// `measure` rules one deck holds.
+pub const max_rules = 1 << 12;
+
+/// One `measure` rule's program, as written: the rule it belongs to (its
+/// `RuleSource` row holds the layers, `within`, `manhattan` and `warning`),
+/// its source, and its two expressions' root nodes in `Measures.exprs`.
+pub const MeasureRule = struct {
+    /// The rule's id.
+    rule: []const u8,
+    source: Source,
+    /// The `where:` condition's root, or `no_node`: every row is examined.
+    where: u32 = no_node,
+    /// The `require:` comparison's root: a `ge`, `le`, `gt`, `lt`, `eq` or
+    /// `ne` node, whose left side is what the report calls measured and
+    /// whose right side its limit.
+    require: u32,
+    /// The rule's text for a reader of the report; empty when none.
+    message: []const u8 = "",
+    /// The first node of this rule's expressions; every node from here to
+    /// `require` is the rule's, in evaluation order.
+    first: u32,
+};
+
+/// Every `measure` rule of a deck and their expression nodes. Shared by
+/// `DeckSource` and `Deck` (as written: rules by id), so its lists grow in
+/// the deck's arena.
+pub const Measures = struct {
+    rules: std.ArrayList(MeasureRule) = .empty,
+    exprs: expr.Exprs = .{},
+
+    /// The row of the rule with id `rule`.
+    pub fn find(m: *const Measures, rule: []const u8) ?u32 {
+        for (m.rules.items, 0..) |r, i| if (std.mem.eql(u8, r.rule, rule)) return @intCast(i);
+        return null;
+    }
+};
+
+/// The index of `source`'s column `name`, or null when it has none.
+pub fn column(source: Source, name: []const u8) ?u8 {
+    for (columns, 0..) |c, i| if (c.source == source and std.mem.eql(u8, c.name, name)) return @intCast(i);
+    return null;
+}
+
+// ---- tests ----
+
+test "every source's columns are grouped and named once" {
+    // Oracle: the table's own invariant, checked by brute force: a column
+    // name appears once per source, and a source's columns are contiguous.
+    for (columns, 0..) |a, i| {
+        for (columns[i + 1 ..]) |b| try std.testing.expect(!(a.source == b.source and std.mem.eql(u8, a.name, b.name)));
+        try std.testing.expectEqual(@as(?u8, @intCast(i)), column(a.source, a.name));
+    }
+    try std.testing.expectEqual(@as(?u8, null), column(.holes, "run"));
+}

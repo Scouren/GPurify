@@ -26,6 +26,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const check = @import("check");
+const ingest = @import("ingest");
 const report = check.report;
 const Violations = report.Violations;
 const RuleRun = report.RuleRun;
@@ -146,6 +147,13 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
 /// Runs the selected checks into `out` (empty on entry). `loaded` comes
 /// from `load` and `extracted` from `extract` over it.
 pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary {
+    // A `hierarchy` control this build cannot honour refuses every selected
+    // check, with the reason, rather than be ignored (fail closed).
+    if (try ingest.deck.hierarchy.refusal(run_arena, &loaded.deck.deck.hierarchy, &loaded.strings)) |why| {
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    }
     const staged = loaded.deck.deck.stages.name.len != 0;
     // The store's device copy for every DRC kernel call; uploaded by the
     // first call that goes to the GPU, so an all-CPU run uploads nothing.

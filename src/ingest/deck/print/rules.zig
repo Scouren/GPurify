@@ -18,10 +18,15 @@ const ParamSource = source.ParamSource;
 const print_layers = @import("layers.zig");
 const Printer = print_layers.Printer;
 const PrintError = print_layers.PrintError;
+const print_measure = @import("measure.zig");
 
 /// One rule statement.
 pub fn rule(p: *const Printer, r: RuleSource) PrintError![]const u8 {
     if (!isRuleId(r.id)) return p.unprintable("rule id `{s}` holds a character no rule statement can write", .{r.id});
+    const warning = for (r.params) |prm| {
+        if (eql(prm.name, "warning") and prm.value == .value and prm.value.value == .flag and prm.value.value.flag) break true;
+    } else false;
+    if (eql(r.kind, "measure")) return print_measure.measureRule(p, r, warning);
     const kind = try kindOf(p, r);
     const fixed = kind.layers.len;
     // Deck argument `slot` is the engine's layer `at` where `layers[at] == slot`.
@@ -33,9 +38,6 @@ pub fn rule(p: *const Printer, r: RuleSource) PrintError![]const u8 {
     if (kind.modifier) |m| try positional.append(p.arena, m);
     var named: std.ArrayList([]const u8) = .empty;
     for (kind.params) |prm| try named.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try value(p, r, prm) }));
-    const warning = for (r.params) |prm| {
-        if (eql(prm.name, "warning") and prm.value == .value and prm.value.value == .flag and prm.value.value.flag) break true;
-    } else false;
     var text: std.ArrayList(u8) = .empty;
     try text.print(p.arena, "rule {s}{s} {s}({s}", .{ r.id, if (warning) " warning" else "", kind.name, try std.mem.join(p.arena, ", ", positional.items) });
     if (named.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", named.items)});

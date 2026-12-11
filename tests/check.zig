@@ -46,6 +46,7 @@ test {
     _ = @import("check/deck/printer.zig");
     _ = @import("check/deck/query.zig");
     _ = @import("check/deck/custom.zig");
+    _ = @import("check/deck/measure.zig");
     _ = @import("check/deck/builder.zig");
     _ = @import("check/deck/twins.zig");
     _ = @import("check/deck/kinds.zig");

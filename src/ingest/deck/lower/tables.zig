@@ -22,6 +22,9 @@ const DeckSource = source.DeckSource;
 const Error = @import("../diagnostic.zig").Error;
 const Ctx = @import("root.zig").Ctx;
 const lower_lvs = @import("lvs.zig");
+const expr = @import("../expr.zig");
+const measure = @import("../measure.zig");
+const hierarchy = @import("../hierarchy.zig");
 
 /// Lowers what follows the devices and assembles the deck, in Rust's order.
 pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.RuleTable, connectivity: tables.Connectivity, devices: tables.DeviceRecognition) Error!Deck {
@@ -54,6 +57,8 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         for (doc.pex_models.device.items[0..at]) |d| if (std.mem.eql(u8, d.model, device.model)) return c.malformed("pex_device \"{s}\": stated twice", .{device.model});
     }
     const matching = try buildMatching(c, doc);
+    try checkMeasures(c, doc);
+    try checkHierarchy(c, doc);
     return .{
         .layers = layers,
         .rules = rules,
@@ -72,10 +77,29 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .pex_models = doc.pex_models,
         .edits = doc.edits,
         .reports = doc.reports,
+        .measures = doc.measures,
+        .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
     };
 }
 
 // ---- private ----
+
+/// A source the parser did not read (a builder's, a decompiled one) holds
+/// what the parser refuses with a code: a control for no rule, or twice.
+fn checkHierarchy(c: Ctx, doc: *const DeckSource) Error!void {
+    const src = &doc.hierarchy;
+    if (src.rule.items.len != src.rule_mode.items.len or src.cell.items.len != src.cell_treatment.items.len) return c.malformed("hierarchy: a control without its mode", .{});
+    for (src.rule.items, 0..) |id, at| {
+        const known = for (doc.rules.items) |r| {
+            if (std.mem.eql(u8, r.id, id)) break true;
+        } else false;
+        if (!known) return c.malformed("hierarchy rule {s}: no rule of the deck has that id", .{id});
+        for (src.rule.items[0..at]) |e| if (std.mem.eql(u8, e, id)) return c.malformed("hierarchy rule {s}: stated twice", .{id});
+    }
+    for (src.cell.items, 0..) |pattern, at| {
+        for (src.cell.items[0..at]) |e| if (std.mem.eql(u8, e, pattern)) return c.malformed("hierarchy cell \"{s}\": stated twice", .{pattern});
+    }
+}
 
 /// A waiver for a rule the deck does not have would waive nothing, silently.
 fn buildWaivers(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error![]const tables.Waiver {
@@ -114,6 +138,61 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("pex_fill {s}: not a `connect conductors` layer, so it holds no net", .{fill.layer});
         for (models.fill.items[0..at]) |e| if (std.mem.eql(u8, e.layer, fill.layer)) return c.malformed("pex_fill {s}: stated twice", .{fill.layer});
     }
+}
+
+/// The `measure` rules, checked as a trust boundary for a source built in
+/// code: each `measure` rule has one program and each program one rule, and
+/// every node reads earlier nodes of its rule with the types it states.
+fn checkMeasures(c: Ctx, doc: *const DeckSource) Error!void {
+    const m = &doc.measures;
+    const e = m.exprs.slice();
+    for (doc.rules.items) |r| {
+        const is_measure = std.mem.eql(u8, r.kind, "measure");
+        const found = m.find(r.id);
+        if (is_measure != (found != null)) return c.malformed("rule {s}: a `measure` rule and its program come together", .{r.id});
+    }
+    for (m.rules.items, 0..) |row, at| {
+        if (m.find(row.rule).? != at) return c.malformed("rule {s}: two measure programs", .{row.rule});
+        const ok_roots = row.require < e.tag.len and row.first <= row.require and (row.where == measure.no_node or (row.where >= row.first and row.where < row.require));
+        if (!ok_roots) return c.malformed("rule {s}: the measure program's nodes are out of order", .{row.rule});
+        switch (e.tag[row.require]) {
+            .lt, .le, .gt, .ge, .eq, .ne => {},
+            else => return c.malformed("rule {s}: `require` is not a comparison", .{row.rule}),
+        }
+        for (row.first..row.require + 1) |i| if (!nodeFits(e, row, @intCast(i))) return c.malformed("rule {s}: measure node {d} is malformed", .{ row.rule, i });
+    }
+}
+
+/// Whether node `i` reads only earlier nodes of its rule, names a column
+/// of the rule's source, and has the type its operands give it.
+fn nodeFits(e: expr.ExprTable, row: measure.MeasureRule, i: u32) bool {
+    const n = e.node(i);
+    const earlier = struct {
+        fn f(r: measure.MeasureRule, at: u32, k: u32) bool {
+            return k >= r.first and k < at;
+        }
+    }.f;
+    switch (n.tag) {
+        .number => return n.lhs < e.numbers.len and std.math.isFinite(e.numbers[n.lhs]),
+        .column => return n.lhs < measure.columns.len and measure.columns[n.lhs].source == row.source and std.meta.eql(measure.columns[n.lhs].ty, n.ty),
+        .select => {
+            if (n.rhs + 1 >= e.extra.len) return false;
+            const a = e.extra[n.rhs];
+            const b = e.extra[n.rhs + 1];
+            if (!(earlier(row, i, n.lhs) and earlier(row, i, a) and earlier(row, i, b) and e.ty[n.lhs].condition)) return false;
+            return typeIs(expr.resultOf(.select, e.ty[a], e.ty[b]), n.ty);
+        },
+        else => {
+            if (!earlier(row, i, n.lhs)) return false;
+            if (n.tag.arity() == 1) return typeIs(expr.resultOf(n.tag, e.ty[n.lhs], e.ty[n.lhs]), n.ty);
+            if (!earlier(row, i, n.rhs)) return false;
+            return typeIs(expr.resultOf(n.tag, e.ty[n.lhs], e.ty[n.rhs]), n.ty);
+        },
+    }
+}
+
+fn typeIs(t: expr.Typing, ty: expr.Ty) bool {
+    return t == .ok and std.meta.eql(t.ok, ty);
 }
 
 /// The edits, checked: every layer named is the deck's, and the layers an

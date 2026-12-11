@@ -9,6 +9,9 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     _ = @import("gpurify/engine.zig");
+    _ = @import("gpurify/measure.zig");
+    _ = @import("gpurify/include.zig");
+    _ = @import("gpurify/hierarchy.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/hier_store.zig");
