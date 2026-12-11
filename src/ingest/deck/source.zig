@@ -23,6 +23,7 @@ const tables = @import("tables.zig");
 const DerivedOp = @import("layers.zig").DerivedOp;
 const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
+const Measures = @import("measure.zig").Measures;
 
 /// A whole deck by name, in statement order.
 pub const DeckSource = struct {
@@ -60,6 +61,8 @@ pub const DeckSource = struct {
     pex_models: tables.PexModels = .{},
     edits: tables.Edits = .{},
     reports: tables.Reports = .{},
+    /// The `measure` rules' programs (D50, D55); each rule's row is in `rules`.
+    measures: Measures = .{},
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };

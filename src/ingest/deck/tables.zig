@@ -38,6 +38,7 @@ const StrId = geom.StrId;
 const Qty = geom.Qty;
 const LayerTable = @import("layers.zig").LayerTable;
 const Dim = @import("kinds.zig").Dim;
+const Measures = @import("measure.zig").Measures;
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
 /// `lower` from a `DeckSource`. Only meaningful with a layout on the grid it
@@ -84,6 +85,9 @@ pub const Deck = struct {
     edits: Edits = .{},
     /// What the text report adds after the findings (`report`), as written.
     reports: Reports = .{},
+    /// The `measure` rules' programs, as written: each names its rule by id,
+    /// whose `rules` row (kind `measure`) holds its layers and parameters.
+    measures: Measures = .{},
 };
 
 /// The `report` statements: measurements printed after the findings, none

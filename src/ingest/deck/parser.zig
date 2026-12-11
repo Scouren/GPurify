@@ -15,6 +15,7 @@
 //!   `Parser.expect(p: *Parser, word: []const u8) PErr!Token`, `Parser.found(p: *Parser, t: Token) Allocator.Error![]const u8`,
 //!   `Parser.ident(p: *Parser, what: []const u8) PErr!Ident`, `pub const Ident`,
 //!   `Parser.fail(p: *Parser, span: Span, comptime fmt: []const u8, args: anytype) PErr`,
+//!   `Parser.failCode(p: *Parser, span: Span, code: Code, comptime fmt: []const u8, args: anytype) PErr`,
 //!   `Parser.failTok(p: *Parser, t: Token, comptime fmt: []const u8, args: anytype) PErr`,
 //!   `Parser.recover(p: *Parser) void`, `Parser.lineEnd(p: *const Parser) bool`,
 //!   `Parser.keyed(p: *Parser, statement: []const u8, keys: []const []const u8, what: []const u8, expected: []const u8, reader: anytype) PErr!void`,
@@ -37,6 +38,7 @@ const Grid = geom.Grid;
 const lex = @import("lex.zig");
 const Token = lex.Token;
 const Diagnostic = @import("diagnostic.zig").Diagnostic;
+const Code = @import("diagnostic.zig").Code;
 const DeckSource = @import("source.zig").DeckSource;
 const units = @import("units.zig");
 const Dec = units.Dec;
@@ -212,9 +214,14 @@ pub const Parser = struct {
     /// Records an error at `span`, prefixed with the rule being parsed, once:
     /// a `for` body reports an error once, not once per element.
     pub fn fail(p: *Parser, span: Span, comptime fmt: []const u8, args: anytype) PErr {
+        return p.failCode(span, .none, fmt, args);
+    }
+
+    /// `fail`, with the error's stable code (diagnostic.zig's `Code`).
+    pub fn failCode(p: *Parser, span: Span, code: Code, comptime fmt: []const u8, args: anytype) PErr {
         const body = try std.fmt.allocPrint(p.arena, fmt, args);
         const message = if (p.context.len == 0) body else try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ p.context, body });
-        const d: Diagnostic = .{ .message = message, .start = span.start, .end = span.end };
+        const d: Diagnostic = .{ .message = message, .code = code, .start = span.start, .end = span.end };
         const seen = for (p.errors.items) |e| {
             if (e.start == d.start and e.end == d.end and std.mem.eql(u8, e.message, d.message)) break true;
         } else false;

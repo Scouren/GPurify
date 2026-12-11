@@ -10,6 +10,7 @@
 //! - `pub fn rule(p: *Parser) PErr!void`
 //! - `pub fn stage(p: *Parser, span: Span) PErr!void`
 //! - `pub fn ruleId(p: *Parser, t: Token) PErr![]const u8`
+//! - `pub fn args(p: *Parser, positional: *std.ArrayList(Val), named: *std.ArrayList(Named)) PErr!void`
 
 const std = @import("std");
 const parser = @import("../parser.zig");
@@ -25,6 +26,7 @@ const Cmp = kinds.Cmp;
 const source = @import("../source.zig");
 const parse_layers = @import("layers.zig");
 const params_mod = @import("params.zig");
+const parse_measure = @import("measure.zig");
 
 /// One rule statement.
 pub fn rule(p: *Parser) PErr!void {
@@ -37,6 +39,7 @@ pub fn rule(p: *Parser) PErr!void {
     p.inline_count = 0;
     const warning = p.eat("warning");
     const name = try p.ident("a check kind");
+    if (std.mem.eql(u8, name.name, "measure")) return append(p, try parse_measure.measureRule(p, id, warning));
     _ = try p.expect("(");
     var positional: std.ArrayList(Val) = .empty;
     var named: std.ArrayList(Named) = .empty;
@@ -75,9 +78,7 @@ pub fn rule(p: *Parser) PErr!void {
     };
     for (kind.fixed) |f| try out.append(p.arena, .{ .name = f[0], .value = .{ .value = .{ .flag = f[1] } } });
     if (warning) try out.append(p.arena, .{ .name = "warning", .value = .{ .value = .{ .flag = true } } });
-    try p.out.rules.append(p.arena, .{ .id = id, .kind = kind.engine, .layers = layers.items, .params = out.items });
-    // The last `stage` line's; a rule before the first one is refused there.
-    if (p.out.stages.items.len > 0) try p.out.stages.items[p.out.stages.items.len - 1].rules.append(p.arena, id);
+    try append(p, .{ .id = id, .kind = kind.engine, .layers = layers.items, .params = out.items });
 }
 
 /// `stage <name>`: the rules after it, up to the next `stage`, are one stage.
@@ -117,16 +118,12 @@ pub fn ruleId(p: *Parser, t: Token) PErr![]const u8 {
     return out.items;
 }
 
-// ---- private ----
-
-fn isCmp(word: []const u8) bool {
-    return std.mem.eql(u8, word, ">=") or std.mem.eql(u8, word, "<=") or std.mem.eql(u8, word, "==");
-}
-
 /// Arguments up to `)`: positional layers then `name: value`, separated by
 /// `,` or `;`.
-fn args(p: *Parser, positional: *std.ArrayList(Val), named: *std.ArrayList(Named)) PErr!void {
-    while (true) {
+pub fn args(p: *Parser, positional: *std.ArrayList(Val), named: *std.ArrayList(Named)) PErr!void {
+    var steps: usize = 0;
+    while (true) : (steps += 1) {
+        std.debug.assert(steps <= p.toks.len);
         while (p.eat(",") or p.eat(";")) {}
         if (p.eat(")")) return;
         const t = p.peek();
@@ -143,6 +140,19 @@ fn args(p: *Parser, positional: *std.ArrayList(Val), named: *std.ArrayList(Named
         const after = p.peek();
         if (!(p.is(",") or p.is(";") or p.is(")"))) return p.failTok(after, "expected `,` or `)`, found {s}", .{try p.found(after)});
     }
+}
+
+// ---- private ----
+
+/// Appends `row` to the deck and to the last `stage` line's rules; a rule
+/// before the first one is refused there.
+fn append(p: *Parser, row: source.RuleSource) PErr!void {
+    try p.out.rules.append(p.arena, row);
+    if (p.out.stages.items.len > 0) try p.out.stages.items[p.out.stages.items.len - 1].rules.append(p.arena, row.id);
+}
+
+fn isCmp(word: []const u8) bool {
+    return std.mem.eql(u8, word, ">=") or std.mem.eql(u8, word, "<=") or std.mem.eql(u8, word, "==");
 }
 
 /// A rule's layer argument: a value, or a layer expression lowered to a

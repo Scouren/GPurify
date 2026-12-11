@@ -165,4 +165,5 @@ test {
     _ = @import("lvs.zig");
     _ = @import("errors.zig");
     _ = @import("matching.zig");
+    _ = @import("measure.zig");
 }

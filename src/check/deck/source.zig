@@ -62,6 +62,7 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.pex_models = d.pex_models;
     doc.edits = d.edits;
     doc.reports = d.reports;
+    doc.measures = d.measures;
     // The sheets as written, at the nominal temperature, with their
     // coefficients, rather than at the operating one with none.
     if (d.temperature_law) |law| {
