@@ -213,8 +213,9 @@ test "every finding lands in exactly one window, per rule and in total" {
     var v: Violations = .{};
     defer v.deinit(gpa);
     const rules = [_]StrId{ @fromBackingInt(@intCast(1)), @fromBackingInt(@intCast(2)) };
-    const xs = [_]Dbu{ 0, 99, 100, 250, 999, -40, 500, 500 };
-    for (xs, 0..) |x, i| try v.push(gpa, testRow(rules[i / 4], .{ .x = x, .y = @intCast(i * 37) }));
+    // 59 and 60 sit either side of the first window edge (origin -40).
+    const xs = [_]Dbu{ 0, 59, 60, 99, 100, 250, 999, -40, 500, 500 };
+    for (xs, 0..) |x, i| try v.push(gpa, testRow(rules[i / 5], .{ .x = x, .y = @intCast(i * 29) }));
     var h: HeatMap = .{};
     defer h.deinit(gpa);
     try heatMapInto(gpa, &v, .{ .xlo = 0, .ylo = 0, .xhi = 1000, .yhi = 300 }, 100, &h);
@@ -227,7 +228,7 @@ test "every finding lands in exactly one window, per rule and in total" {
         try testing.expectEqual(held, n);
     }
     try testing.expectEqualSlices(StrId, &rules, h.rule.items);
-    for (0..rules.len) |k| try testing.expectEqual(@as(u64, 4), sumOf(h.rule_count.items[h.rule_start.items[k]..h.rule_start.items[k + 1]]));
+    for (0..rules.len) |k| try testing.expectEqual(@as(u64, 5), sumOf(h.rule_count.items[h.rule_start.items[k]..h.rule_start.items[k + 1]]));
 }
 
 test "findings in one window make one hot cell" {
