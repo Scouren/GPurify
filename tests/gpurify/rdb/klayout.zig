@@ -9,7 +9,7 @@
 
 const std = @import("std");
 const gpurify = @import("gpurify");
-const harness = @import("harness.zig");
+const harness = @import("../harness.zig");
 const testing = std.testing;
 const gpa = testing.allocator;
 const io = testing.io;
