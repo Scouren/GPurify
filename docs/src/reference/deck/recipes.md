@@ -18,7 +18,8 @@ recipe esd { esd_* floating_gate }
 Each entry between the braces is a rule id, or a glob over rule ids: `*` matches any run of
 characters and `?` one, case included. A recipe holds every rule an entry matches, each once,
 in the order the rules are written in the deck, whatever order the entries are in. Entries are
-separated by blanks, and the whole statement is on one line.
+separated by blanks, and the whole statement is on one line, `recipe` first on it: elsewhere
+`recipe` is a name like any other, a layer or a switch.
 
 The rules a recipe can hold are the deck's own `rule` statements, DRC, ERC, custom and `measure`
 alike. A recipe may come before the rules it names, and a deck may state any number of recipes,

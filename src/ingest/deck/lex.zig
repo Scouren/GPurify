@@ -90,7 +90,10 @@ pub fn lex(arena: Allocator, source: []const u8, errors: *std.ArrayList(Diagnost
                     while (at < source.len and (isIdent(source[at]) or source[at] == '{' or source[at] == '}')) at += 1;
                     if (at > id) try push(arena, &out, .rule_id, id, at);
                 }
-                if (std.mem.eql(u8, word, "recipe")) at = try recipeLine(arena, source, at, &out);
+                // A recipe statement only: `recipe` first on its line, not a
+                // name of that spelling inside another statement.
+                const first = out.items.len == 1 or out.items[out.items.len - 2].tok == .newline;
+                if (first and std.mem.eql(u8, word, "recipe")) at = try recipeLine(arena, source, at, &out);
             },
             '>', '<', '=', '!', '(', ')', '[', ']', '{', '}', ',', ';', ':', '-', '.', '+', '*', '/' => {
                 if (c == '!' and !(at + 1 < source.len and source[at + 1] == '=')) {
@@ -128,7 +131,7 @@ fn isIdent(c: u8) bool {
     return std.ascii.isAlphanumeric(c) or c == '_' or c == '.';
 }
 
-/// After `recipe`: its name, then within `{` and `}` on the same line
+/// After `recipe` first on a line: its name, then within `{` and `}` on the same line
 /// each blank-separated word as a rule id (a glob may hold `*` and `?`).
 /// Returns where lexing goes on; a line without its braces is left to the
 /// parser's error.

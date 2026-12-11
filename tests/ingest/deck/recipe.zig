@@ -162,3 +162,32 @@ test "each recipe diagnostic carries its code at its span" {
     try coded(r ++ "recipe a { m1.w\n", .E3403, "recipe a { m1.w", 0);
     try coded(r ++ "recipe a { }\n", .E3403, "recipe a { }", 0);
 }
+
+test "the word recipe off a line's start is a name like any other" {
+    // Oracle: spec example (docs/src/reference/deck/recipes.md): only a
+    // line starting with `recipe` is a recipe statement. A switch named
+    // `recipe` in a one-line `if`, and a layer named `recipe`, read as they
+    // would under any other name, and a recipe statement after them still
+    // lowers.
+    var switched = try fx.ok(
+        \\let recipe = true
+        \\if recipe { rule r.w width(met1) >= 140nm }
+        \\if not recipe { rule r.s space(met1) >= 140nm }
+        \\recipe quick { r.* }
+        \\
+    );
+    defer switched.deinit();
+    try testing.expectEqual(1, switched.d().rules.spec.len);
+    const got = try rulesOf(&switched, "quick");
+    defer gpa.free(got);
+    try fx.expectStrings(&.{"r.w"}, got);
+    var layered = try fx.ok(
+        \\layer recipe = gds(1, 0)
+        \\rule r.w width(recipe) >= 140nm
+        \\recipe quick { r.w }
+        \\
+    );
+    defer layered.deinit();
+    try testing.expectEqual(1, layered.d().rules.spec.len);
+    try testing.expectEqual(1, layered.d().recipes.len());
+}
