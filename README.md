@@ -151,6 +151,7 @@ Against other tools:
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
 | KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 193 paired rules, two that differ |
+| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 107 rules agree and 2 differ, gf180mcu 197 and 51, ihp_sg13g2 326 and 9 |
 | Magic | A sky130 differential pair extracted by both, simulated in the same bench: equal gain, bandwidth within 5.2 % (Magic extracts no wire resistance) |
 | Netgen, FastCap, FastHenry, OpenROAD, Yosys | Provided by `nix develop .#comparison`, not yet compared against this build |
 

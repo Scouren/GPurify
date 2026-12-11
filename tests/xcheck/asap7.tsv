@@ -6,8 +6,16 @@
 #   ours     our rule ids (several: one check our deck splits); - for none
 #   theirs   KLayout's report categories (its doubled or described names cut
 #            to the id); - for none
-#   status   agrees (same verdict on every cell) | differs (another verdict on
-#            some cell) | ours_only | theirs_only
+#   status   one of:
+#     agrees       both sides have the rule and give the same verdict
+#                  (flagged or clean) on every cell
+#     differs      both sides have the rule and give another verdict on some
+#                  cell; the note says how
+#     ours_only    pdks/asap7.deck has the rule, the KLayout deck has no
+#                  category for it (theirs is -): the foundry ledgers'
+#                  theirs_missing
+#     theirs_only  the KLayout deck has the category, pdks/asap7.deck has no
+#                  rule for it (ours is -): the foundry ledgers' ours_missing
 #   note     how it differs, or why one side has no rule
 ours	theirs	status	note
 FIN.W.1 FIN.W.1.max	FIN.W.1 FIN.W.1a	agrees	

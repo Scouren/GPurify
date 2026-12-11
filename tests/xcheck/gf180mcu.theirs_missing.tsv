@@ -1,0 +1,46 @@
+# What each theirs_missing rule of tests/xcheck/gf180mcu.tsv (a rule of
+# pdks/gf180mcu.deck with no foundry check to pair with) does on the library
+# cells, which are signed-off layouts and so must stay clean, as
+# tests/foundry/compare.zig measures it under -Dcomparison-tests=true. An
+# unrecorded line, or a recorded one that is gone, fails the cross-check
+# until this file follows (rewritten, for review, by -Dupdate-goldens=true).
+# A flag is a context effect (a cell legal only abutted in a row, tapped by
+# a neighbour, or not a die) or a false positive of GPurify's; no row's
+# status depends on it. Sorted; columns:
+#   rule     the rule id of ours
+#   verdict  flags: it flags the cell; not_run: GPurify's DRC run has no
+#            such rule (an ERC rule), so nothing is measured; skipped: the
+#            run skipped it (a missing input)
+#   layout   the sheet of library cells
+#   cell     the cell it flags (- for not_run and skipped)
+#   box      x1 y1 x2 y2 of the cell on the sheet, in database units (-)
+DS.3v3	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+DS.6v0	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+EM.14.3_MT	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+EM.14.3_Mn	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+EM.14.4_CO	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+EM.14.4_Vn	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+ESD.clamp_path	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+IO.1	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+IO.1b	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+IO.2	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+IO.3	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+IO.3b	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+IO.4	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.1	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.1_MV	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.2	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.2_MV	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.3	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.4	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.5	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+LU.9_10	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+OX.3v3	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+OX.6v0	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+floating_gate	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+floating_lvpwell	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+floating_nwell	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+ir_drop	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+multiple_drivers	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+tie_high_low	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
+unconnected_metaltop	not_run	gf180mcu_fd_sc_mcu7t5v0	-	-
