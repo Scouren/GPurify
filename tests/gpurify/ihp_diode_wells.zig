@@ -88,6 +88,7 @@ test "Ant.i flags a p+ diode outside NWell unless it is ESD" {
     try testing.expectEqual(1, try violations(a, "Ant.i", &(diode ++ p_plus), &.{}));
     try testing.expectEqual(0, try violations(a, "Ant.i", &(diode ++ p_plus ++ in_nwell), &.{}));
     try testing.expectEqual(0, try violations(a, "Ant.i", &(diode ++ p_plus ++ esd), &.{}));
+    try testing.expectEqual(0, try violations(a, "Ant.i", &(diode ++ p_plus ++ [_]Rect{.{ "pwell_block", -500, -500, 1500, 1500 }}), &.{}));
     try testing.expectEqual(0, try violations(a, "Ant.i", &diode, &.{}));
 }
 
