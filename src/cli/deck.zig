@@ -16,22 +16,31 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const gpurify = @import("gpurify");
 const errors = @import("errors.zig");
+const options = @import("options.zig");
 
 const usage_line = "deck <deck file | shipped deck name> [--format json]";
 
 /// Compiles the deck `argv` names and writes its dump to `out`, or the
 /// refusal to `err`; returns the exit code. Nothing reaches `out` unless
 /// the whole dump was written.
-pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv: []const []const u8, out: *Writer, err: *Writer) Writer.Error!u8 {
+pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []const u8, out: *Writer, err: *Writer) Writer.Error!u8 {
     var deck: ?[]const u8 = null;
+    var message: []const u8 = "";
+    const argv = options.conventional(arena, argv_given, &message) catch |e| switch (e) {
+        error.Usage => return fail(err, "{s}", .{message}),
+        error.OutOfMemory => return fail(err, "out of memory", .{}),
+    };
     var i: usize = 0;
+    var ended = false;
     while (i < argv.len) : (i += 1) {
         const arg = argv[i];
-        if (std.mem.eql(u8, arg, "--format")) {
+        if (!ended and std.mem.eql(u8, arg, "--")) {
+            ended = true;
+        } else if (!ended and std.mem.eql(u8, arg, "--format")) {
             i += 1;
             if (i == argv.len) return fail(err, "--format wants a value", .{});
             if (!std.mem.eql(u8, argv[i], "json")) return fail(err, "unknown --format {s}; deck writes json", .{argv[i]});
-        } else if (std.mem.startsWith(u8, arg, "-")) {
+        } else if (!ended and std.mem.startsWith(u8, arg, "-")) {
             return fail(err, "unknown option {s}", .{arg});
         } else if (deck != null or arg.len == 0) {
             return fail(err, "deck takes one deck: " ++ usage_line, .{});

@@ -1,0 +1,13 @@
+# gpurify --help output, written from the option table (src/cli/options.zig) and reviewed against docs/src/reference/cli.md.
+usage: gpurify system <system.json> --reference <netlist> [options]
+
+Checks several dies, placed and bonded as the system file says, against one system netlist.
+
+options:
+  --reference <netlist>                The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
+  --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
+  --help                               Prints this help and exits. Also -h.
+
+An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

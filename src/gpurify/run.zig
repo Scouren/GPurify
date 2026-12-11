@@ -46,6 +46,7 @@ const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
+const selection = @import("selection.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -85,6 +86,9 @@ pub const RunOptions = struct {
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
+    /// Deck rule ids not to run, ascending (selection.zig): each is
+    /// recorded `skipped: not_selected`, which does not fail the run.
+    deselected: []const geom.StrId = &.{},
 };
 
 /// One process corner's network, under the corner's name.
@@ -167,11 +171,19 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, &resident, loaded, extracted, out }) else .not_selected;
+    // Deselected rules: DRC never runs them, ERC's are withdrawn after it;
+    // a staged deck runs every rule, so its hold-back sees what a whole run
+    // sees, and withdraws them after it.
+    const prefilter = options.deselected.len != 0 and !staged;
+    const kept = if (prefilter) try selection.without(run_arena, loaded, options.deselected) else loaded;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, options.deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
+    if (!staged) try selection.withhold(run_arena, options.deselected, out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
+    if (staged) try selection.withhold(run_arena, options.deselected, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
@@ -205,12 +217,15 @@ pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Al
     for (out.violations.severity.items) |s| errors += @intFromBool(s == .@"error");
     var clean: u32 = 0;
     var skipped: u32 = 0;
+    var unselected: u32 = 0;
     for (out.runs.items) |r| {
         const ran = r.outcome == .ran;
+        const asked = !(r.outcome == .skipped and r.outcome.skipped == .not_selected);
         clean += @intFromBool(ran and r.violations == 0);
-        skipped += @intFromBool(!ran);
+        skipped += @intFromBool(!ran and asked);
+        unselected += @intFromBool(!asked);
     }
-    return .{ .drc = stages[0], .erc = stages[1], .lvs = stages[2], .pex = stages[3], .violations = violations, .errors = errors, .warnings = violations - errors, .rules_clean = clean, .rules_skipped = skipped };
+    return .{ .drc = stages[0], .erc = stages[1], .lvs = stages[2], .pex = stages[3], .violations = violations, .errors = errors, .warnings = violations - errors, .rules_clean = clean, .rules_skipped = skipped, .rules_not_selected = unselected };
 }
 
 /// Appends one rule set's fresh findings and runs to `out`.

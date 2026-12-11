@@ -19,6 +19,10 @@ rule:
 Only `ran` means the rule looked at your layout. A skipped or refused rule reports zero
 violations because it reported nothing at all, and that zero proves nothing.
 
+A rule you left out with `--rule` or `--skip-rule` is reported `not selected`. It did not look at
+the layout either, so it is never counted clean; but you asked for that, so it does not fail the
+run, and the summary counts it on its own line.
+
 ## The same three outcomes for each check
 
 The summary gives each of DRC, ERC, LVS and PEX a status of its own: `ran`, `not selected`,
