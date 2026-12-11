@@ -58,6 +58,8 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     }
     const matching = try buildMatching(c, doc);
     try checkMeasures(c, doc);
+    // Property names are report strings: interned here, found by name at run time.
+    for (doc.measures.properties.items) |prop| _ = try c.strings.intern(c.gpa, prop.name);
     try checkHierarchy(c, doc);
     return .{
         .layers = layers,
@@ -159,7 +161,13 @@ fn checkMeasures(c: Ctx, doc: *const DeckSource) Error!void {
             .lt, .le, .gt, .ge, .eq, .ne => {},
             else => return c.malformed("rule {s}: `require` is not a comparison", .{row.rule}),
         }
-        for (row.first..row.require + 1) |i| if (!nodeFits(e, row, @intCast(i))) return c.malformed("rule {s}: measure node {d} is malformed", .{ row.rule, i });
+        if (!(row.last >= row.require and row.last < e.tag.len)) return c.malformed("rule {s}: the measure program's nodes are out of order", .{row.rule});
+        for (row.first..row.last + 1) |i| if (!nodeFits(e, row, @intCast(i))) return c.malformed("rule {s}: measure node {d} is malformed", .{ row.rule, i });
+        if (row.props_len > measure.max_properties or row.props + row.props_len > m.properties.items.len) return c.malformed("rule {s}: its properties are out of range", .{row.rule});
+        for (m.propertiesOf(row)) |prop| {
+            const fits = prop.node >= row.first and prop.node <= row.last and !e.ty[prop.node].condition and e.ty[prop.node].length >= 0 and e.ty[prop.node].length <= 2;
+            if (!fits) return c.malformed("rule {s}: property {s} is not a number of the rule", .{ row.rule, prop.name });
+        }
     }
 }
 

@@ -26,6 +26,7 @@ const every_form =
     \\rule m.edge measure(edges(met1), require: length >= 100nm)
     \\rule m.dense measure(windows(met1; step: 50um, window: 100um), where: area > 0nm2, require: density >= 0.2)
     \\rule m.total measure(layer(met2, manhattan), where: figures <= 40, require: area + perimeter * 10nm <= 2um2)
+    \\rule m.props measure(figures(met1), require: area >= 1um2, message: "small", property: w = width, ratio = width / height, n = holes + 1)
     \\
 ;
 
@@ -115,7 +116,8 @@ test "every form prints and reads back to the same source and the same deck" {
     defer arena.deinit();
     const a = arena.allocator();
     const src = try parsed(a, fx.head ++ every_form);
-    try testing.expectEqual(12, src.measures.rules.items.len);
+    try testing.expectEqual(13, src.measures.rules.items.len);
+    try testing.expectEqual(3, src.measures.properties.items.len);
     var why: []const u8 = "";
     const printed = deck.print(a, &src, try .init(1000), &why) catch |err| {
         std.debug.print("{s}\n", .{why});
@@ -165,6 +167,10 @@ test "each measure diagnostic carries its code at its span" {
     try coded("rule a measure(pairs(met1), require: space >= 1um)\n", .E3110, "pairs(met1)", 0);
     try coded("rule a measure(figures(met1), require: area >= 1um2, require: area >= 1um2)\n", .E3110, "require", 1);
     try coded("rule a measure(figures(met1), require: area * area * area >= 1um2)\n", .E3111, "area * area * area", 0);
+    try coded("rule a measure(figures(met1), require: area >= 1um2, property: big = area > 1um2)\n", .E3104, "area > 1um2", 0);
+    try coded("rule a measure(figures(met1), require: area >= 1um2, property: wq = width, wq = height)\n", .E3110, "wq", 1);
+    try coded("rule a measure(figures(met1), require: area >= 1um2, property: v = area * width)\n", .E3111, "area * width", 0);
+    try coded("rule a measure(figures(met1), require: area >= 1um2, property: w = width, property: h = height)\n", .E3110, "property", 1);
     try coded("rule a measure(figures(met1), require: sqrt(width) >= 1um)\n", .E3111, "sqrt(width)", 0);
     // Each parenthesis is two levels (its operand and its prefix): the
     // prefix after the 32nd of 40 is at level 65, past the 64 allowed, and

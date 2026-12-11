@@ -10,6 +10,8 @@ const paths = @import("paths");
 const gpurify = @import("gpurify");
 const check = @import("check");
 const geom = @import("geom");
+const ingest = @import("ingest");
+const testgen = @import("testgen");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -203,4 +205,51 @@ test "every DRC kind is either expressed or names the primitive it lacks" {
     std.mem.sortUnstable([]const u8, all.items, {}, lessText);
     try testing.expectEqual(all.items.len, names.items.len);
     for (all.items, names.items) |x, y| try testing.expectEqualStrings(x, y);
+}
+
+test "a measure rule's properties reach the JSON report as the test recomputes them" {
+    // Oracle: hand-placed, isolated met1 rectangles under 1 um2: each is
+    // one finding, and its properties recomputed here from the rectangle
+    // the finding's point lies in: its sides in nm, their ratio (printed
+    // to six places, so held to 5e-7) and its hole count plus one. The
+    // report is read back with std.json, not with the writer's code.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text = "grid 1nm\nlayer met1 = gds(7, 0)\nrule p measure(figures(met1), require: area >= 1um2, property: w = width, h = height, ratio = width / height, n = holes + 1)\n";
+    const rects = [_][4]i64{ .{ 0, 0, 300, 100 }, .{ 1000, 0, 1200, 700 }, .{ 2000, 0, 2050, 50 } };
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(gpa);
+    var diag: ingest.deck.Diag = .{};
+    const parsed = try ingest.deck.parseDeck(a, gpa, text, try .init(1000), &strings, &diag);
+    var builder: geom.GeometryStoreBuilder = .{};
+    for (rects) |r| _ = try builder.push(a, parsed.layers.id(&strings, "met1").?, &.{ r[0], r[2], r[2], r[0] }, &.{ r[1], r[1], r[3], r[3] });
+    var store: geom.GeometryStore = .empty;
+    var order: std.ArrayList(u32) = .empty;
+    try builder.finish(a, @intCast(parsed.layers.len()), &store, &order);
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeStore(a, &store, &parsed.layers, "top", &bytes);
+    try tmp.dir.writeFile(io, .{ .sub_path = "in.gds", .data = bytes.items });
+    const decks = [_]gpurify.NamedDeck{.{ .name = "p", .build = Deck(text).build }};
+    const json = try reportOf(a, tmp.dir, &decks, "p", "in.gds");
+    const root = try std.json.parseFromSliceLeaky(std.json.Value, a, json, .{});
+    const found = root.object.get("violations").?.array.items;
+    try testing.expectEqual(rects.len, found.len);
+    for (found) |f| {
+        const x = f.object.get("at").?.object.get("x").?.float;
+        const r = for (rects) |r| {
+            if (x > @as(f64, @floatFromInt(r[0])) and x < @as(f64, @floatFromInt(r[2]))) break r;
+        } else return error.TestUnexpectedResult;
+        const props = (f.object.get("properties") orelse return error.TestUnexpectedResult).object;
+        const w: f64 = @floatFromInt(r[2] - r[0]);
+        const h: f64 = @floatFromInt(r[3] - r[1]);
+        try testing.expectEqualStrings("length", props.get("w").?.object.get("kind").?.string);
+        try testing.expectEqual(w, props.get("w").?.object.get("value").?.float);
+        try testing.expectEqual(h, props.get("h").?.object.get("value").?.float);
+        try testing.expectApproxEqAbs(w / h, props.get("ratio").?.object.get("value").?.float, 5e-7);
+        try testing.expectEqual(@as(i64, 1), props.get("n").?.object.get("value").?.integer);
+        try testing.expectEqualSlices(u8, "w", props.keys()[0]);
+    }
 }

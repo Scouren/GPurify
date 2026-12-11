@@ -7,7 +7,8 @@ formula rather than one number, or when no built-in check states the rule.
 
 ```text
 rule <id> [warning] measure(<source>(<layers>[, manhattan][; <parameter>: <length>, ...]),
-    [where: <condition>,] require: <comparison>[, message: "<text>"])
+    [where: <condition>,] require: <comparison>[, message: "<text>"]
+    [, property: <name> = <expression>, ...])
 ```
 
 ```text
@@ -76,12 +77,32 @@ beyond an area, are refused. `holes` is a count: compare it with a whole number.
   rounds up for `>=` and `>`.
 - **`message`** (optional) is text kept with the rule.
 - **`warning`** after the id makes each violation a warning, as for any rule.
+- **`property`** (optional) names values to carry with each violation: `property: w = width,
+  ratio = width / height`. Each is a number (a length, an area or a bare number), each name once,
+  at most eight. See [Properties](#properties).
 
 A violation is reported at the shape's centre for `figures` (a point inside it), at the centre of
 the hole's bounding box for `holes`, at the closest point between the two shapes for `pairs`, at
 the run's midpoint for `edges`, at the window's centre for `windows`, and at the die's centre for
 `layer`. It names the lowest drawn shape under the figure, the window (or else the layer's lowest
 shape) or, for `layer`, the layer's first shape.
+
+## Properties
+
+A rule's properties are worked out for every item it checks and kept with each violation it
+reports. The JSON report writes them under the violation's `properties` key, by name, each as a
+measured value is written: a length or an area in nm and nm^2 (rounded down to the grid), a whole
+count as a count, anything else as a ratio.
+
+```text
+rule M1.SMALL measure(figures(met1), require: area >= 0.04um2,
+    property: w = width, h = height, ratio = width / height)
+```
+
+A property belongs to a violation, not to a shape: a later rule cannot read the properties an
+earlier rule found. A property that is not finite, or reaches 2^53, on any item refuses the rule,
+as a compared value does. The text report and the KLayout results database do not carry
+properties yet.
 
 ## Exact or refused
 
@@ -101,14 +122,14 @@ Each error in a `measure` rule names its code, line and column:
 | E3101 | A name that is no column of the source and no `let` binding |
 | E3102 | The two sides have different dimensions |
 | E3103 | A number where a condition is needed (`where`, `not`, `and`, `or`, `if`) |
-| E3104 | A condition where a number is needed |
+| E3104 | A condition where a number is needed, a property among them |
 | E3105 | A unit the language does not read (only lengths, areas, bare numbers and `%`) |
 | E3106 | An unknown function, or the wrong number of arguments |
 | E3107 | `require` is not one comparison |
 | E3108 | An unknown source, the wrong number of layers, or an unknown modifier or parameter |
 | E3109 | A column the source cannot measure as stated (`run` without `manhattan` or over two layers, `area` or `perimeter` of `layer` without `manhattan`) |
-| E3110 | A part missing (`require`, `within` on `pairs`, `window` or `step` on `windows`), given twice, or unknown |
-| E3111 | A quantity past what the language carries: a number of 2^53 or more, more than four lengths multiplied, `sqrt` of an odd power, or a `require` side beyond an area |
+| E3110 | A part missing (`require`, `within` on `pairs`, `window` or `step` on `windows`), given twice, or unknown; a property named twice, or more than eight |
+| E3111 | A quantity past what the language carries: a number of 2^53 or more, more than four lengths multiplied, `sqrt` of an odd power, or a `require` side or a property beyond an area |
 | E3112 | Expressions nested more than 64 deep, or more than 65536 nodes in a deck |
 
 ## Built-in checks in the language

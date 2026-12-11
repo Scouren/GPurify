@@ -13,8 +13,9 @@
 //! - `pub const Param = struct`, `pub const params: []const Param`,
 //!   `pub fn param(source: Source, name: []const u8) ?u8`
 //! - `pub const Shape = struct`, `Shape.fits(s: Shape, c: Column) bool`
-//! - `pub const no_node`, `pub const max_rules`
-//! - `pub const Measures = struct`, `pub const MeasureRule = struct`, `Measures.find(m: *const Measures, rule: []const u8) ?u32`
+//! - `pub const no_node`, `pub const max_rules`, `pub const max_properties`
+//! - `pub const Measures = struct`, `pub const MeasureRule = struct`, `pub const Property = struct`,
+//!   `Measures.find(m: *const Measures, rule: []const u8) ?u32`, `Measures.propertiesOf(m: *const Measures, row: MeasureRule) []const Property`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -115,6 +116,13 @@ pub const no_node: u32 = std.math.maxInt(u32);
 /// `measure` rules one deck holds.
 pub const max_rules = 1 << 12;
 
+/// Properties one `measure` rule attaches to each finding.
+pub const max_properties = 8;
+
+/// A named number a rule attaches to each of its findings (D54): `name =
+/// expr` after `property:`, the expression's root in `Measures.exprs`.
+pub const Property = struct { name: []const u8, node: u32 };
+
 /// One `measure` rule's program, as written: the rule it belongs to (its
 /// `RuleSource` row holds the layers, `within`, `manhattan` and `warning`),
 /// its source, and its two expressions' root nodes in `Measures.exprs`.
@@ -131,8 +139,13 @@ pub const MeasureRule = struct {
     /// The rule's text for a reader of the report; empty when none.
     message: []const u8 = "",
     /// The first node of this rule's expressions; every node from here to
-    /// `require` is the rule's, in evaluation order.
+    /// `last` is the rule's, in evaluation order.
     first: u32,
+    /// The rule's last node: `require`, or its last property's.
+    last: u32,
+    /// The rule's properties: `Measures.properties[props..][0..props_len]`.
+    props: u32 = 0,
+    props_len: u8 = 0,
 };
 
 /// Every `measure` rule of a deck and their expression nodes. Shared by
@@ -141,6 +154,15 @@ pub const MeasureRule = struct {
 pub const Measures = struct {
     rules: std.ArrayList(MeasureRule) = .empty,
     exprs: expr.Exprs = .{},
+    /// Every rule's properties, by `MeasureRule.props`.
+    properties: std.ArrayList(Property) = .empty,
+
+    /// The properties of `row`, in the order the deck names them.
+    pub fn propertiesOf(m: *const Measures, row: MeasureRule) []const Property {
+        assert(row.props_len <= max_properties);
+        assert(row.props + row.props_len <= m.properties.items.len);
+        return m.properties.items[row.props..][0..row.props_len];
+    }
 
     /// The row of the rule with id `rule`.
     pub fn find(m: *const Measures, rule: []const u8) ?u32 {

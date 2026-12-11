@@ -321,3 +321,40 @@ test "a window or a slanted edge past where f64 is exact is refused; an empty di
     , &empty);
     for (none) |r| try testing.expect(r.run.outcome == .skipped);
 }
+
+test "properties: each finding carries its rule's named values" {
+    // Oracle: hand-worked. A 300 x 100 nm bar and a 200 x 50 nm bar, both
+    // under 1 um2: each a finding whose `w` is its width, `ratio` its
+    // width over its height (3 and 4), and `n` its hole count plus one (a
+    // count, 1). The 2000 x 1000 plate passes and carries nothing.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var l = try drc_common.met1(&.{ .{ 0, 0, 300, 100 }, .{ 1000, 0, 1200, 50 }, .{ 3000, 0, 5000, 1000 } });
+    defer l.deinit();
+    const ran = try runMeasures(arena.allocator(), "rule p measure(figures(met1), require: area >= 1um2, property: w = width, ratio = width / height, n = holes + 1)", &l);
+    try testing.expectEqual(2, ran[0].found.len);
+    const want = [_]struct { i64, f64 }{ .{ 300, 3 }, .{ 200, 4 } };
+    for (want) |w| {
+        const k = for (ran[0].found, 0..) |f, i| {
+            if ((f.at.x < 1000) == (w[0] == 300)) break i;
+        } else return error.TestUnexpectedResult;
+        const props = ran[0].props[k];
+        try testing.expectEqual(3, props.len);
+        try testing.expectEqual(Measurement.length(w[0]), props[0].value);
+        try testing.expectEqual(Measurement.ratio(w[1]), props[1].value);
+        try testing.expectEqual(Measurement.count(1), props[2].value);
+    }
+}
+
+test "a property that is not finite refuses its rule" {
+    // Oracle: the fail-closed rule: a property dividing by a zero height
+    // difference is not finite on every row, so the rule is refused with
+    // no findings, as a compared value would be.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var l = try drc_common.met1(&.{.{ 0, 0, 100, 100 }});
+    defer l.deinit();
+    const ran = try runMeasures(arena.allocator(), "rule p measure(figures(met1), require: area >= 1um2, property: q = width / (height - height))", &l);
+    try testing.expect(ran[0].run.outcome == .refused);
+    try testing.expectEqual(0, ran[0].found.len);
+}

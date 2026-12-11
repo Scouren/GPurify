@@ -30,6 +30,8 @@ const report = check.report;
 pub const Ran = struct {
     run: report.RuleRun,
     found: []const report.Violation,
+    /// Each finding's properties, in the order its rule added them.
+    props: []const []const report.Property,
 };
 
 /// A compiled deck and the arena and strings it lives in.
@@ -203,8 +205,14 @@ pub fn runMeasures(arena: Allocator, rules: []const u8, layout: *const Layout) !
     const result = try arena.alloc(Ran, runs.items.len);
     for (result, runs.items) |*r, rr| {
         var found: std.ArrayList(report.Violation) = .empty;
-        for (0..out.len()) |k| if (out.rule.items[k] == rr.rule) try found.append(arena, out.get(@intCast(k)));
-        r.* = .{ .run = rr, .found = found.items };
+        var props: std.ArrayList([]const report.Property) = .empty;
+        for (0..out.len()) |k| if (out.rule.items[k] == rr.rule) {
+            try found.append(arena, out.get(@intCast(k)));
+            var mine: std.ArrayList(report.Property) = .empty;
+            for (out.prop_row.items, out.props.items) |row, p| if (row == k) try mine.append(arena, p);
+            try props.append(arena, mine.items);
+        };
+        r.* = .{ .run = rr, .found = found.items, .props = props.items };
     }
     return result;
 }

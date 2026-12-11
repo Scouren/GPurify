@@ -237,6 +237,7 @@ A violation object:
 | `labels` | `[a, b]`, the two labels a short joins. Present only on a row about such a short (`lvs.net_seed_conflict`, `lvs.short_path`). |
 | `fix` | The fix hint, in the form of `measured`. Present only when the rule gives one. |
 | `load` | `{"instance": ..., "terminal": ...}`, the terminal that loads the place most. Present only with `--currents`. |
+| `properties` | `{"<name>": {"kind": ..., "unit": ..., "value": ...}, ...}`, the named values a `measure` rule attaches to its finding (see [Measure rules](deck/measure.md#properties)), in the order the rule names them, each in the form of `measured`. Present only on a finding of a rule that names properties. The text report does not print them yet. |
 
 A run object has `rule`, `domain`, `outcome`, `examined` and `violations`. `domain` is the check
 the rule belongs to: `"drc"`, `"erc"`, `"lvs"` or `"pex"`. `outcome` is `"ran"`, `"refused"`, or

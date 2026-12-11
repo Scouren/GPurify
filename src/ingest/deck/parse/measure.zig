@@ -1,6 +1,6 @@
 //! A `measure` rule's body: `measure(<source>(<layers>[, manhattan][;
 //! <param>: <length>, ...]), [where: <condition>,] require: <comparison>[,
-//! message: "<text>"])` → its `RuleSource` row (kind `measure`: the layers,
+//! message: "<text>"][, property: <name> = <expr>, ...])` → its `RuleSource` row (kind `measure`: the layers,
 //! the source's parameters, `manhattan`) and its `MeasureRule` row, the expressions typed
 //! against the source's columns. The language:
 //! docs/src/reference/deck/measure.md.
@@ -35,7 +35,9 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
     const first = m.exprs.len();
     const numbers = m.exprs.numbers.items.len;
     const extra = m.exprs.extra.items.len;
+    const properties = m.properties.items.len;
     errdefer {
+        m.properties.shrinkRetainingCapacity(properties);
         m.exprs.tag.shrinkRetainingCapacity(first);
         m.exprs.ty.shrinkRetainingCapacity(first);
         m.exprs.lhs.shrinkRetainingCapacity(first);
@@ -67,20 +69,26 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
     try lengths(p, src, named.items, source_span, &params);
     if (warning) try params.append(p.arena, .{ .name = "warning", .value = .{ .value = .{ .flag = true } } });
     const shape: Shape = .{ .source = src, .layer_count = @intCast(n), .manhattan = manhattan };
-    var row: measure.MeasureRule = .{ .rule = id, .source = src, .require = measure.no_node, .first = first };
+    var row: measure.MeasureRule = .{ .rule = id, .source = src, .require = measure.no_node, .first = first, .last = measure.no_node };
     var given_message = false;
+    var given_property = false;
     var steps: u32 = 0;
     while (true) : (steps += 1) {
-        assert(steps < 4);
+        assert(steps < 5);
         if (p.eat(")")) break;
         _ = try p.expect(",");
         if (p.eat(")")) break;
-        const part = try p.ident("where:, require: or message:");
+        const part = try p.ident("where:, require:, message: or property:");
         _ = try p.expect(":");
         if (std.mem.eql(u8, part.name, "message")) {
             if (given_message) return p.failCode(part.span, .E3110, "`message` is given twice", .{});
             given_message = true;
             row.message = try p.quoted("the rule's message in quotes");
+        } else if (std.mem.eql(u8, part.name, "property")) {
+            if (given_property) return p.failCode(part.span, .E3110, "`property` is given twice; name each property after one `property:`", .{});
+            given_property = true;
+            row.props = @intCast(m.properties.items.len);
+            row.props_len = try propertyList(p, shape, @intCast(m.properties.items.len));
         } else if (std.mem.eql(u8, part.name, "where")) {
             if (row.where != measure.no_node) return p.failCode(part.span, .E3110, "`where` is given twice", .{});
             if (row.require != measure.no_node) return p.failCode(part.span, .E3110, "`where` comes before `require`", .{});
@@ -97,8 +105,8 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
             const power = m.exprs.ty.items[m.exprs.lhs.items[r.node]].length;
             if (power < 0 or power > 2) return p.failCode(r.span, .E3111, "`require` compares a power of length {d}; a report shows a length, an area or a bare number", .{power});
             row.require = r.node;
-        } else return p.failCode(part.span, .E3110, "unknown part `{s}` of a measure; expected where:, require: or message:", .{part.name});
-        if (steps == 3) {
+        } else return p.failCode(part.span, .E3110, "unknown part `{s}` of a measure; expected where:, require:, message: or property:", .{part.name});
+        if (steps == 4) {
             _ = try p.expect(")");
             break;
         }
@@ -106,11 +114,35 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
     const end = p.toks[p.pos - 1];
     if (row.require == measure.no_node) return p.failCode(.{ .start = head.span.start, .end = end.end }, .E3110, "a measure needs `require: <comparison>`", .{});
     if (!p.lineEnd()) return p.failTok(p.peek(), "expected the end of the rule, found {s}", .{try p.found(p.peek())});
+    row.last = m.exprs.len() - 1;
+    assert(row.last >= row.require);
     try m.rules.append(p.arena, row);
     return .{ .id = id, .kind = "measure", .layers = layers, .params = params.items };
 }
 
 // ---- private ----
+
+/// `name = expr[, name = expr ...]` after `property:`, each a number of at
+/// most an area, each name once; appended from `at`. Returns how many.
+fn propertyList(p: *Parser, shape: Shape, at: u32) PErr!u8 {
+    const m = &p.out.measures;
+    var count: u8 = 0;
+    while (true) {
+        const name = try p.ident("a property name");
+        if (count == measure.max_properties) return p.failCode(name.span, .E3110, "a measure attaches at most {d} properties", .{measure.max_properties});
+        for (m.properties.items[at..]) |prev| if (std.mem.eql(u8, prev.name, name.name)) return p.failCode(name.span, .E3110, "property `{s}` is given twice", .{name.name});
+        _ = try p.expect("=");
+        const v = try parse_expr.expression(p, shape);
+        if (v.ty.condition) return p.failCode(v.span, .E3104, "a property is a number, got a condition", .{});
+        if (v.ty.length < 0 or v.ty.length > 2) return p.failCode(v.span, .E3111, "a property is a power of length {d}; a report shows a length, an area or a bare number", .{v.ty.length});
+        try m.properties.append(p.arena, .{ .name = name.name, .node = v.node });
+        count += 1;
+        // Another `name =` after a comma continues the list; any other part ends it.
+        const more = p.is(",") and p.pos + 2 < p.toks.len and p.toks[p.pos + 1].tok == .ident and std.mem.eql(u8, p.text(p.toks[p.pos + 2]), "=");
+        if (!more) return count;
+        _ = p.bump();
+    }
+}
 
 /// The source's named lengths (`within:` on `pairs`, `window:` and
 /// `step:` on `windows`), each positive, each required, in the table's

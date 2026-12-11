@@ -46,6 +46,7 @@ pub fn measureRule(p: *const Printer, r: RuleSource, warning: bool) PrintError![
     if (row.where != measure.no_node) try text.print(p.arena, ", where: {s}", .{try node(p, e, row.where, 0, 0)});
     try text.print(p.arena, ", require: {s}", .{try node(p, e, row.require, 0, 0)});
     if (row.message.len > 0) try text.print(p.arena, ", message: {s}", .{try p.quoted(row.message)});
+    for (m.propertiesOf(row), 0..) |prop, k| try text.print(p.arena, "{s}{s} = {s}", .{ if (k == 0) ", property: " else ", ", prop.name, try node(p, e, prop.node, 0, 0) });
     try text.append(p.arena, ')');
     return text.items;
 }

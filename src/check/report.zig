@@ -26,7 +26,8 @@
 //! - `pub const Millivolts`, `pub const Microamps`, `pub const Ohms`
 //! - `pub const nowhere: Point`, `pub const no_layer: LayerId`, `pub const no_shape: PolyId`
 //! - `pub fn ruleId(strings: *const StrTable, name: []const u8) StrId`
-//! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`
+//! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`,
+//!   `pub const Property = struct { name: StrId, value: Measurement }`
 //! - `pub const Violations = struct`, `deinit`, `len(v: *const Violations) u32`,
 //!   `push(v: *Violations, gpa: Allocator, row: Violation) Allocator.Error!void`,
 //!   `get(v: *const Violations, row: u32) Violation`,
@@ -36,6 +37,7 @@
 //!   `setLoad(v: *Violations, gpa: Allocator, row: u32, load: Load) Allocator.Error!void`,
 //!   `labelsOf(v: *const Violations, row: u32) ?[2]StrId`,
 //!   `setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void`,
+//!   `addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void`,
 //!   `pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void`,
 //!   `extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void`,
 //!   `truncate(v: *Violations, new_len: u32) void`,
@@ -230,6 +232,10 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
+/// A named value a `measure` rule attaches to its finding (catalog
+/// DRC-115, D54): a length, an area, a count or a ratio.
+pub const Property = struct { name: StrId, value: Measurement };
+
 /// Every violation from a run, SoA. Invariant: every row column holds `len()`
 /// rows; `fix_row`, `load_row` and `label_row` ascend only until the next
 /// `setFix`, `setLoad` or `setLabels`, and name rows below `len()`. Read the columns directly; write
@@ -259,6 +265,10 @@ pub const Violations = struct {
     /// catalog LVS-005).
     label_row: std.ArrayList(u32) = .empty,
     labels: std.ArrayList([2]StrId) = .empty,
+    /// Sparse properties: row `prop_row[i]` carries `props[i]`; a row may
+    /// carry several, kept in the order they were added.
+    prop_row: std.ArrayList(u32) = .empty,
+    props: std.ArrayList(Property) = .empty,
 
     pub fn deinit(v: *Violations, gpa: Allocator) void {
         inline for (@typeInfo(Violations).@"struct".field_names) |name| @field(v, name).deinit(gpa);
@@ -365,13 +375,24 @@ pub const Violations = struct {
         v.label_row.appendAssumeCapacity(row);
     }
 
-    /// Appends row `row` of `other`, its fix hint, attribution and labels
-    /// included.
+    /// Adds property `p` to row `row`, after the row's earlier ones.
+    pub fn addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void {
+        assert(row < v.len());
+        assert(p.value.isFinite());
+        try v.prop_row.ensureUnusedCapacity(gpa, 1);
+        try v.props.ensureUnusedCapacity(gpa, 1);
+        v.prop_row.appendAssumeCapacity(row);
+        v.props.appendAssumeCapacity(p);
+    }
+
+    /// Appends row `row` of `other`, its fix hint, attribution, labels and
+    /// properties included.
     pub fn pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void {
         try v.push(gpa, other.get(row));
         if (other.fixOf(row)) |fix| try v.setFix(gpa, v.len() - 1, fix);
         if (other.loadOf(row)) |load| try v.setLoad(gpa, v.len() - 1, load);
         if (other.labelsOf(row)) |names| try v.setLabels(gpa, v.len() - 1, names);
+        for (other.prop_row.items, other.props.items) |r, p| if (r == row) try v.addProperty(gpa, v.len() - 1, p);
     }
 
     /// Appends `other`'s rows after this table's, in their order. The result
@@ -387,6 +408,8 @@ pub const Violations = struct {
         try v.load.ensureUnusedCapacity(gpa, other.load.items.len);
         try v.label_row.ensureUnusedCapacity(gpa, other.label_row.items.len);
         try v.labels.ensureUnusedCapacity(gpa, other.labels.items.len);
+        try v.prop_row.ensureUnusedCapacity(gpa, other.prop_row.items.len);
+        try v.props.ensureUnusedCapacity(gpa, other.props.items.len);
         inline for (row_columns) |name| @field(v, name).appendSliceAssumeCapacity(@field(other, name).items);
         for (other.fix_row.items) |r| v.fix_row.appendAssumeCapacity(base + r);
         v.fix_value.appendSliceAssumeCapacity(other.fix_value.items);
@@ -394,10 +417,12 @@ pub const Violations = struct {
         v.load.appendSliceAssumeCapacity(other.load.items);
         for (other.label_row.items) |r| v.label_row.appendAssumeCapacity(base + r);
         v.labels.appendSliceAssumeCapacity(other.labels.items);
+        for (other.prop_row.items) |r| v.prop_row.appendAssumeCapacity(base + r);
+        v.props.appendSliceAssumeCapacity(other.props.items);
     }
 
     /// Drops every row from `new_len` on, with their fix hints,
-    /// attributions and labels.
+    /// attributions, labels and properties.
     pub fn truncate(v: *Violations, new_len: u32) void {
         assert(new_len <= v.len());
         inline for (row_columns) |name| @field(v, name).shrinkRetainingCapacity(new_len);
@@ -428,6 +453,15 @@ pub const Violations = struct {
         }
         v.label_row.shrinkRetainingCapacity(pairs);
         v.labels.shrinkRetainingCapacity(pairs);
+        var props: usize = 0;
+        for (v.prop_row.items, v.props.items) |r, p| {
+            if (r >= new_len) continue;
+            v.prop_row.items[props] = r;
+            v.props.items[props] = p;
+            props += 1;
+        }
+        v.prop_row.shrinkRetainingCapacity(props);
+        v.props.shrinkRetainingCapacity(props);
     }
 
     /// Establishes the canonical order: rule id, layer, `at.y`, `at.x`,
@@ -450,6 +484,7 @@ pub const Violations = struct {
         for (v.fix_row.items) |*r| r.* = inverse[r.*];
         for (v.load_row.items) |*r| r.* = inverse[r.*];
         for (v.label_row.items) |*r| r.* = inverse[r.*];
+        for (v.prop_row.items) |*r| r.* = inverse[r.*];
     }
 
     // ---- private ----

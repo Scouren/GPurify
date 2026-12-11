@@ -182,8 +182,27 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try writeString(w, strings.resolve(load.terminal));
             try w.writeByte('}');
         }
+        try writeProperties(w, strings, grid, v, row);
         try w.writeByte('}');
     }
+}
+
+/// Row `row`'s properties as `,"properties":{"name":<measurement>,...}`,
+/// in the order the rule added them; nothing when it has none.
+/// ponytail: a scan of every property per row, as `fixOf` scans; index
+/// by row if a report with many properties makes this slow.
+fn writeProperties(w: *Writer, strings: *const StrTable, grid: Grid, v: *const Violations, row: u32) Writer.Error!void {
+    assert(v.prop_row.items.len == v.props.items.len);
+    var first = true;
+    for (v.prop_row.items, v.props.items) |r, p| {
+        if (r != row) continue;
+        try w.writeAll(if (first) ",\"properties\":{" else ",");
+        first = false;
+        try writeString(w, strings.resolve(p.name));
+        try w.writeByte(':');
+        try writeMeasurement(w, grid, p.value);
+    }
+    if (!first) try w.writeByte('}');
 }
 
 /// A shape id, or `null` for `report.no_shape`.
