@@ -133,14 +133,14 @@ pub const Error = answers.Error;
 /// the answers' query lists until return. Asserts `cd.grid` is 1 nm and
 /// `name` is not empty.
 /// `Unrepresentable`: a non-finite value, a rule parameter whose unit
-/// the kind table does not state, a `measure` rule, or a `hierarchy`
-/// control (the format has no place for either); the output so far is
-/// partial.
+/// the kind table does not state, a `measure` rule, a `pattern`, or a
+/// `hierarchy` control (the format has no place for any of them); the
+/// output so far is partial.
 pub fn writeDeck(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void {
     assert(cd.grid.dbu_per_um == 1000);
     assert(name.len > 0);
     const d = &cd.deck;
-    if (d.hierarchy.count() > 0) return error.Unrepresentable;
+    if (d.hierarchy.count() > 0 or d.patterns.count() > 0) return error.Unrepresentable;
     try w.print("{{\"format\":\"{s}\",\"deck\":", .{format});
     try writeString(w, name);
     try w.writeAll(",\"grid_nm\":");
@@ -353,7 +353,7 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .voltage_per_length => "V/m",
         .frequency, .frequency_list => "MHz",
         .angle, .angle_list => "deg",
-        .fraction, .fraction_list, .scalar, .count, .count_list, .area_table => "1",
+        .fraction, .fraction_list, .scalar, .scalar_list, .count, .count_list, .area_table => "1",
         .length, .area, .bool, .layer, .length_pair, .models, .names, .group, .nets, .length_list, .area_list, .length_rows, .length_pair_list, .word, .opt_length_list => null,
     };
 }

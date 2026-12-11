@@ -162,7 +162,7 @@ fn value(p: *const Printer, r: RuleSource, prm: Param) PrintError![]const u8 {
             if (other.len == 0) return p.unprintable("rule {s}: {s} has no {s}", .{ r.id, r.kind, prm.engine });
             return std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try one(p, r, prm, values[0]), try one(p, r, prm, other[0]) });
         },
-        .angle_list, .length_list, .voltage_list, .fraction_list, .opt_length_list, .frequency_list, .count_list, .area_list => return listOf(p, r, prm, values),
+        .angle_list, .length_list, .voltage_list, .fraction_list, .opt_length_list, .frequency_list, .count_list, .area_list, .scalar_list => return listOf(p, r, prm, values),
         .length_pair_list, .area_table => |second| {
             const others = try stated(p, r, second);
             if (values.len != others.len) return p.unprintable("rule {s}: {s} has no {s}", .{ r.id, r.kind, prm.engine });
@@ -249,7 +249,7 @@ fn one(p: *const Printer, r: RuleSource, prm: Param, v: ParamSource) PrintError!
         .cap_per_area => "aF/um2",
         .cap_per_length => "aF/um",
         .angle => "deg",
-        .fraction, .fraction_list, .scalar => "",
+        .fraction, .fraction_list, .scalar, .scalar_list => "",
         else => return wrong(p, r, prm), // else: no other dimension holds a ratio
     };
     return std.fmt.allocPrint(p.arena, "{s}{s}", .{ try p.number(val.ratio), unit });

@@ -30,6 +30,7 @@ const stage = @import("build_stage.zig");
 const esd = @import("build_esd.zig");
 const layout = @import("build_layout.zig");
 const domain = @import("build_domain.zig");
+const build_pattern = @import("build_pattern.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -155,6 +156,9 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .power_switch => domain.powerSwitch(c),
         .hot_carrier => domain.hotCarrier(c),
         .well_sharing => domain.wellSharing(c),
+        .esd_stage => build_pattern.esdStage(c),
+        .rail_clamp => build_pattern.railClamp(c),
+        .pattern_bounds => build_pattern.patternBounds(c),
     };
 }
 

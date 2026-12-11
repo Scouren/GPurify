@@ -63,6 +63,7 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.edits = d.edits;
     doc.reports = d.reports;
     doc.measures = d.measures;
+    doc.patterns = d.patterns;
     doc.hierarchy.mode = d.hierarchy.mode;
     for (d.hierarchy.rule, d.hierarchy.rule_mode) |id, m| {
         try doc.hierarchy.rule.append(arena, strings.resolve(id));

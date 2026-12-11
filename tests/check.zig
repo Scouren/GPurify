@@ -81,6 +81,10 @@ test {
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
     _ = @import("check/erc/power_cells.zig");
+    _ = @import("check/erc/path_devices.zig");
+    _ = @import("check/erc/pattern_match.zig");
+    _ = @import("check/erc/pattern_kinds.zig");
+    _ = @import("check/erc/esd_fingers.zig");
     _ = @import("check/erc/ported_latchup.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");

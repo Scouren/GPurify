@@ -25,6 +25,7 @@ const lower_lvs = @import("lvs.zig");
 const expr = @import("../expr.zig");
 const measure = @import("../measure.zig");
 const hierarchy = @import("../hierarchy.zig");
+const patterns = @import("../pattern.zig");
 
 /// Lowers what follows the devices and assembles the deck, in Rust's order.
 pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.RuleTable, connectivity: tables.Connectivity, devices: tables.DeviceRecognition) Error!Deck {
@@ -59,6 +60,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     const matching = try buildMatching(c, doc);
     try checkMeasures(c, doc);
     try checkHierarchy(c, doc);
+    if (try patterns.problem(&doc.patterns, c.arena)) |why| return c.malformed("{s}", .{why});
     return .{
         .layers = layers,
         .rules = rules,
@@ -79,6 +81,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .reports = doc.reports,
         .measures = doc.measures,
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
+        .patterns = doc.patterns,
     };
 }
 

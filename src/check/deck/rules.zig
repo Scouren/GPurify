@@ -216,6 +216,9 @@ pub const specs = .{
     .isolation_supply = spec(struct {}, struct {}),
     .always_on_supply = spec(struct {}, struct {}),
     .domain_supply = spec(struct {}, struct {}),
+    .esd_stage = spec(struct { pad: Expr }, struct { pattern: []const []const u8 }),
+    .rail_clamp = spec(struct {}, struct { pattern: []const []const u8 }),
+    .pattern_bounds = spec(struct {}, struct { pattern: []const []const u8 }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

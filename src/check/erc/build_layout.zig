@@ -19,6 +19,11 @@ const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
 const latchup = @import("latchup/root.zig").tables;
+const topology = @import("topology/root.zig").tables;
+const FanoutMeasure = topology.FanoutMeasure;
+const conduct = @import("topology/conduct.zig");
+const DeviceKind = @import("ingest").deck.DeviceKind;
+const assert = std.debug.assert;
 
 pub fn conditionalTie(c: Ctx) Error!void {
     const row = c.row;
@@ -193,31 +198,49 @@ pub fn floatingWell(c: Ctx) Error!void {
 }
 
 pub fn fanout(c: Ctx) Error!void {
-    _ = try c.row.layers(0);
-    const max_gates = try c.row.count("max_gates");
+    const row = c.row;
+    _ = try row.layers(0);
     const t = &c.rs.tables.fanout;
-    try c.row.head(c.gpa, &t.head);
-    try t.max_gates.append(c.gpa, max_gates);
+    const gpa = c.gpa;
+    const area = try row.optArea("max_area");
+    const load = try row.optNumber("max_load");
+    const measure: FanoutMeasure = if (area != null) .gate_area else if (load != null) .load else .gates;
+    const max_gates = if (measure == .gates) try row.count("max_gates") else 0;
+    const models = try row.models("weight_model");
+    const weights = try row.numbers("weight");
+    if (models.len != weights.len) return row.badTable("fanout: `weight_models` and `weights` differ in length");
+    try row.head(gpa, &t.head);
+    try t.measure.append(gpa, measure);
+    try t.max_gates.append(gpa, max_gates);
+    try t.max_area.append(gpa, area orelse 0);
+    try t.max_load.append(gpa, load orelse 0);
+    try pushCsr(gpa, &t.weight_start, &t.weight_model, models);
+    try t.weight.appendSlice(gpa, weights);
+    assert(t.weight.items.len == t.weight_model.items.len);
 }
 
 pub fn supplyPath(c: Ctx) Error!void {
     _ = try c.row.layers(0);
     const both = try c.row.flagOr("both", false);
     const labels = try c.row.flagOr("labels_are_ports", false);
+    const through = try conductOf(c);
     const t = &c.rs.tables.supply_path;
     try c.row.head(c.gpa, &t.head);
     try t.both.append(c.gpa, both);
     try t.labels_are_ports.append(c.gpa, labels);
+    try t.conduct.push(c.gpa, through);
 }
 
 pub fn gatePath(c: Ctx) Error!void {
     _ = try c.row.layers(0);
     const ground = try c.row.flagOr("ground", true);
     const max_devices = try c.row.count("max_devices");
+    const through = try conductOf(c);
     const t = &c.rs.tables.gate_path;
     try c.row.head(c.gpa, &t.head);
     try t.ground.append(c.gpa, ground);
     try t.max_devices.append(c.gpa, max_devices);
+    try t.conduct.push(c.gpa, through);
 }
 
 pub fn netType(c: Ctx) Error!void {
@@ -227,6 +250,7 @@ pub fn netType(c: Ctx) Error!void {
     const path = try row.condition("path");
     const breaks = try row.condition("break");
     const exclude = try row.models("exclude");
+    const through = try conductOf(c);
     const t = &c.rs.tables.net_type;
     const gpa = c.gpa;
     try row.head(gpa, &t.head);
@@ -234,4 +258,41 @@ pub fn netType(c: Ctx) Error!void {
     try pushCsr(gpa, &t.path_start, &t.path, path);
     try pushCsr(gpa, &t.break_start, &t.breaks, breaks);
     try pushCsr(gpa, &t.exclude_start, &t.exclude, exclude);
+    try t.conduct.push(gpa, through);
+}
+
+// ---- private ----
+
+/// A path row's conducting devices: `default` with no `through`, else the
+/// kinds it names, its `min_width`, and its `pin_models` with their
+/// `pin_pairs` taken two by two (in the reader's scratch). A name that is
+/// no device kind, or pairs not two per model, is a wrong table.
+fn conductOf(c: Ctx) Error!conduct.Conduct {
+    const row = c.row;
+    const named = try row.r.list(.model, "through");
+    const pin_model = try row.models("pin_model");
+    const pins = try row.r.list(.count, "pin_pair");
+    const min_width = try row.optLength("min_width");
+    if (named.len == 0) {
+        if (pin_model.len > 0 or pins.len > 0 or min_width != null) return row.missing("through");
+        return conduct.default;
+    }
+    var kinds: conduct.KindSet = .empty;
+    for (named) |id| {
+        const kind = inline for (comptime std.enums.values(DeviceKind)) |k| {
+            if (k != .cell and row.r.strings.get(@tagName(k)) == id) break k;
+        } else return row.badTable("`through` names a device kind: mos, bjt, resistor, capacitor, diode or inductor");
+        kinds.insert(kind);
+    }
+    if (pins.len != 2 * pin_model.len) return row.badTable("`pin_pairs` holds two pin positions per `pin_models` entry");
+    const pairs = row.r.scratch.alloc([2]u8, pin_model.len) catch return error.OutOfMemory;
+    for (pairs, 0..) |*pair, i| {
+        const a = pins[2 * i];
+        const b = pins[2 * i + 1];
+        if (a == b or a > std.math.maxInt(u8) or b > std.math.maxInt(u8)) return row.badTable("a pin pair is two different pin positions below 256");
+        pair.* = .{ @intCast(a), @intCast(b) };
+    }
+    if (min_width) |w| if (w <= 0) return row.wrong("min_width");
+    assert(pairs.len == pin_model.len);
+    return .{ .kinds = kinds, .pin_model = pin_model, .pin_pair = pairs, .min_width = min_width };
 }

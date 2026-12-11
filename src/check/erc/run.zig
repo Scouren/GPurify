@@ -47,6 +47,7 @@ const electrical = @import("electrical/root.zig");
 const reliability = @import("reliability.zig");
 const esd = @import("esd/root.zig");
 const latchup = @import("latchup/root.zig");
+const pattern = @import("pattern/root.zig");
 
 /// Everything one run reads.
 pub const RunInputs = struct {
@@ -182,6 +183,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try domain.checkIsolationSupply(r, d, in.intent, in.power_intent, in.states, &t.isolation_supply);
     try domain.checkAlwaysOnSupply(r, d, in.intent, in.power_intent, in.switched, &t.always_on_supply);
     try domain.checkDomainSupply(r, d, in.intent, in.power_intent, &t.domain_supply);
+    try pattern.checkPatterns(r, d, in.intent, in.power_intent, &rs.patterns, &t.esd_stage, &t.rail_clamp, &t.pattern_bounds);
 }
 
 // ---- private ----

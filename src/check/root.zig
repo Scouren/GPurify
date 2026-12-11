@@ -73,7 +73,7 @@
 //! | `inside(inner, outer)` | `must_be_inside` | `drc.Rule.must_be_inside` | an inner shape not entirely inside outer | DRC-007, DRC-048 |
 //! | `length(E) >= len` | `edge_min_length` | `drc.Rule.edge_min_length` | an edge on an edge layer shorter than the limit | DRC-021, DRC-051 |
 //! | `space(E[, F]) >= len` | `edge_spacing` | `drc.Rule.edge_spacing` | parallel edges on edge layers too close | DRC-051 |
-//! | `enclosure(E, L) >= len` | `edge_enclosure` | `drc.Rule.edge_enclosure` | an edge whose outside is not covered by L for the limit | DRC-051 |
+//! | `enclosure(E, L) >= len` | `edge_enclosure` | `drc.Rule.edge_enclosure` | an edge whose outside is not covered by L for the limit | DRC-051, ERC-C11 |
 //! | `count(L) >= n`, `count(L) <= n` | `count` | `drc.Rule.count` | too few or too many shapes on `L` in the whole layout | DRC-091, DRC-095 |
 //! | `size(L; allowed: [w x h, ..])` | `cut_class` | `drc.Rule.cut_class` | a cut whose size is none of the listed classes | DRC-014 |
 //! | `min_step(L; max_edges: n \| corner: .., length_sum: ..) >= len` | `min_step` | `drc.Rule.min_step` | a run of short edges LEF `MINSTEP` rejects: too many in a row, or at a corner or step | DRC-020 |
@@ -151,6 +151,9 @@
 //! | `isolation_supply()` | `isolation_supply` | `erc.RuleSet.tables.isolation_supply` | an isolation strategy's supply or enable off while its power domain is off | ERC-F14 |
 //! | `always_on_supply()` | `always_on_supply` | `erc.RuleSet.tables.always_on_supply` | an always-on cell on a switched supply | ERC-F14 |
 //! | `domain_supply()` | `domain_supply` | `erc.RuleSet.tables.domain_supply` | a cell of a power domain on a supply other than the domain's primary ones | ERC-F14 |
+//! | `esd_stage(pad; patterns)` | `esd_stage` | `erc.RuleSet.tables.esd_stage` | a pad net that is no listed pattern's `pad` net | ERC-C1 |
+//! | `rail_clamp(; patterns)` | `rail_clamp` | `erc.RuleSet.tables.rail_clamp` | a supply pair with no listed clamp pattern between its power and ground | ERC-C1 |
+//! | `pattern_bounds(; patterns)` | `pattern_bounds` | `erc.RuleSet.tables.pattern_bounds` | a matched part outside its pattern's `w`, `l`, `nf` or `area` bound | ERC-C1, ERC-C11 |
 //! | `matching(group; tolerance)` | `matching` | `erc.RuleSet.tables.matching` | a matched group's unit of another model or size, a channel across the others, or a device off the group's common centroid | ERC-H2 |
 //! | `floating_supply()` | `floating_supply` | `erc.RuleSet.tables.floating_supply` | a piece of a declared supply cut off from the piece its grid is fed through | ERC-E9 |
 //! | `combinational_loop()` | `combinational_loop` | `erc.RuleSet.tables.combinational_loop` | a cycle of channel-connected components, each driving the next through a gate | ERC-G8 |

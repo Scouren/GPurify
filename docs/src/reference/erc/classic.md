@@ -615,7 +615,9 @@ ground stays high once charged, and one that cannot reach power never rises: eit
 floating node.
 
 **How GPurify measures it.** A path runs from net to net through transistor sources and drains
-and through resistor pins; gates, capacitors, diodes and bipolar transistors stop it. A declared
+and through resistor pins; gates, capacitors, diodes and bipolar transistors stop it. A row may
+name the devices a path crosses instead, with `through`, `min_width`, `pin_models` and
+`pin_pairs`, as [`gate_path`](perc.md#erc-h3-netlist-path-checks) does. A declared
 supply in the [design intent](../design-intent.md) ends a path and gives it a role, power or
 ground. With `both: false`, a net is flagged when its path reaches no supply. With `both: true`, it
 is flagged when its path misses power or misses ground. With `labels_are_ports: true`, a labelled
@@ -629,6 +631,7 @@ channel whatever its gate, unlike
 
 ```text
 rule <id> supply_path(; both: <true|false>, labels_are_ports: <true|false>)
+rule <id> supply_path(; both: <true|false>, labels_are_ports: <true|false>, through: ["mos", "resistor", ..], min_width: <length> | none, pin_models: ["model", ..] | none, pin_pairs: [<position>, ..] | none)
 ```
 
 ```text
