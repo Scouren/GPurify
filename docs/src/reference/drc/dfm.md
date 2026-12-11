@@ -359,22 +359,39 @@ patterns are yours to supply. A layer with an edge that is not horizontal or ver
 such as a space that grows with the run length and the widths of both wires. Calibre's eqDRC
 states such rules as expressions.
 
-**How GPurify measures it.** A custom rule is a function written against GPurify's library
-interface. It reads the layout's shapes and nets, measures what it needs, and reports findings
-under its rule id. GPurify runs and accounts it as any other rule: it is skipped when its layers
-are empty, and refused if it reports a finding on a layer it did not declare, outside the layout,
-or with a value that is not finite.
+**How GPurify measures it.** A `measure` rule in the deck picks items from a source (each shape,
+each hole, or each pair of shapes within a distance), computes an expression over their measured
+values, and reports each item whose `require` comparison is false. The deck is typed when it
+loads: a length compared with an area is an error at its line, not a wrong answer. The rule is
+evaluated 128 items at a time in double precision, and is refused, never clean, when a compared
+value is not finite or reaches 2^53. For what the language cannot state, a custom rule is a
+function written against GPurify's library interface; GPurify runs and accounts it as any other
+rule, and refuses it if it reports a finding on a layer it did not declare, outside the layout, or
+with a value that is not finite.
 
 ![A custom rule reading two met1 shapes and computing their limit from their widths, compared with the measured gap](../../diagrams/drc-115.svg)
 
-**In the deck.** Nothing to write in the text deck: it has no expression language. A custom rule is
-added to the deck through the library interface.
+**In the deck.** A `measure` rule (see [Measure rules](../deck/measure.md)):
 
-**Example violation.** A custom rule reports its findings in the same lines as any rule, under its
-id. The text deck cannot state one, so this page has no run to show.
+```text
+rule M1.SLOT measure(figures(met1, manhattan),
+    require: (if holes == 0 then area else 0nm2) <= 2.25um2,
+    message: "slot a wide plate")
+rule M1.PRL measure(pairs(met1, manhattan; within: 200nm),
+    where: run >= 500nm, require: space >= 200nm)
+```
 
-**Status and limits.** Partial. Equation-based rules are written as code, not in the text deck.
-Many table-driven cases need no code: see the spacing tables on the spacing checks page.
+**Example violation.** A measure rule reports in the same lines as any rule, under its id, with
+its `require` comparison's left side as the measured value and its right side as the limit. The
+seven built-in checks the language restates (minimum area, minimum hole area, cheesing, aspect
+ratio, spacing on one and two layers, and run-length spacing) give the built-in rule's report byte
+for byte on every DRC fixture.
+
+**Status and limits.** Partial. The language measures shapes, holes and pairs of shapes. It has
+no source yet for the widths of one shape, edges and end-of-line runs, corners, enclosure or
+extension between layers, density windows or nets, so most eqDRC forms still need a custom rule in
+code. `gpurify deck` cannot dump a deck holding a `measure` rule. Many table-driven cases need
+neither: see the spacing tables on the spacing checks page.
 
 **Sources.** Siemens Calibre eqDRC (fact sheet 82854-F).
 
