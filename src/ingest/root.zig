@@ -25,7 +25,7 @@
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig)
-//! - `layout`: `flattenInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
+//! - `layout`: `flattenInto`, `flattenScratchInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
 //!   `withBoxes`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
@@ -58,6 +58,7 @@ pub const Provenance = provenance.Provenance;
 /// Flattening a parsed `gds.Library` into a `GeometryStore`, and its edits.
 pub const layout = struct {
     pub const flattenInto = flatten.flattenInto;
+    pub const flattenScratchInto = flatten.flattenScratchInto;
     pub const UnknownLayers = flatten.UnknownLayers;
     pub const LabelDepth = flatten.LabelDepth;
     pub const flatPolygons = counting.flatPolygons;
