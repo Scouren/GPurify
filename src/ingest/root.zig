@@ -12,8 +12,10 @@
 //! - `deck` (deck/deck.zig): `parseDeck`, `Deck`, `print`, ...
 //! - `netlist`: the `Netlist` tables with `Error`, `Diagnostic`, `SubcktId`,
 //!   `RefNetId`, `Param`, `Placement`, `max_flat_elements`, `max_cell_pins`,
-//!   `max_hierarchy_depth` (netlist/root.zig), `readSpice`, `readSpectre`
-//!   (netlist/read.zig), `flattenTop`, `flattenTopWith` (netlist/flatten.zig),
+//!   `max_hierarchy_depth`, `Options`, `Case`, `BusNotation`, `Define`,
+//!   `Dialect`, `File` (netlist/root.zig), `readSpice`, `readSpectre`,
+//!   `readFiles` (netlist/read.zig), `gather` (netlist/disk.zig),
+//!   `flattenTop`, `flattenTopWith` (netlist/flatten.zig),
 //!   `readVerilogInto` (verilog/root.zig)
 //! - `intent` (intent.zig): `parseIntent`, `readIntent`, `DesignIntent`
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
@@ -70,8 +72,16 @@ pub const netlist = struct {
     pub const max_flat_elements = tables.max_flat_elements;
     pub const max_cell_pins = tables.max_cell_pins;
     pub const max_hierarchy_depth = tables.max_hierarchy_depth;
+    pub const Options = tables.Options;
+    pub const Case = tables.Case;
+    pub const BusNotation = tables.BusNotation;
+    pub const Define = tables.Define;
+    pub const Dialect = tables.Dialect;
+    pub const File = tables.source.File;
     pub const readSpice = @import("netlist/root.zig").read.readSpice;
     pub const readSpectre = @import("netlist/root.zig").read.readSpectre;
+    pub const readFiles = @import("netlist/root.zig").read.readFiles;
+    pub const gather = tables.disk.gather;
     pub const flattenTop = @import("netlist/root.zig").flatten.flattenTop;
     pub const flattenTopWith = @import("netlist/root.zig").flatten.flattenTopWith;
     pub const readVerilogInto = @import("verilog/root.zig").readInto;

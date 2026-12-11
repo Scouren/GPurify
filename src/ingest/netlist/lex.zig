@@ -1,42 +1,57 @@
-//! Netlist text → tokens grouped into cards: comments dropped, `+` (SPICE)
-//! and trailing `\` (Spectre) continuations folded into the card they
-//! continue, Spectre's parentheses read as separators. Also the token-level
-//! readers every card shares: SPICE numbers with scale suffixes, the split
-//! of a card into positional and `k=v` tokens, and terminal counts per
-//! device family. Ported from crates/ingest/src/netlist.rs (`lex`,
-//! `strip_comment`, `spice_number`, `split_params`, `split_terminals`,
-//! `spectre_primitive`).
+//! Netlist text → tokens grouped into cards, each card tagged with the
+//! dialect it is written in: comments dropped, `+` (SPICE) and trailing `\`
+//! (Spectre) continuations folded into the card they continue, Spectre's
+//! net-list parentheses read as separators, a quoted or braced expression
+//! (`'a + b'`, `{a + b}`) one token, CDL's `$` extensions (`$[model]`,
+//! `$SUB=net`, `$W=7u`, `$PINS`) kept as tokens where any other `$` starts
+//! a comment, a CDL `*.` directive a card of its own, and `simulator
+//! lang=spice|spectre` switching the dialect of the lines after it. Also
+//! the token-level readers every card shares: the split of a card into
+//! positional tokens and `name=value` pairs, terminal counts per device
+//! family and Spectre's primitive masters. Ported from
+//! crates/ingest/src/netlist.rs (`lex`, `strip_comment`, `split_params`,
+//! `split_terminals`, `spectre_primitive`); the CDL directives follow
+//! Calibre's and Dracula's CDL conventions (manuals not public), the `$`
+//! comment ngspice's (manual §2.1: a `$` comment follows white space).
 //!
 //! Contents:
-//! - `pub const Dialect`, `pub const Tok`, `pub const Cards`
-//! - `pub fn lex(gpa: Allocator, source: []const u8, dialect: Dialect) Allocator.Error!Cards`, `Cards.deinit(c: *Cards, gpa: Allocator) void`,
-//!   `Cards.card(c: *const Cards, k: usize) []const Tok`
-//! - `pub fn spiceNumber(text: []const u8) ?f64`
-//! - `pub const Split`, `pub fn splitParams(card: []const Tok, diag: *Diagnostic) Error!Split`
-//! - `pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error!Split`
+//! - `pub const Dialect`, `pub const Tok`, `pub const Cards`, `Cards.deinit(c: *Cards, gpa: Allocator) void`,
+//!   `Cards.count(c: *const Cards) usize`, `Cards.card(c: *const Cards, k: usize) []const Tok`
+//! - `pub const cdl_directives`
+//! - `pub fn lex(gpa: Allocator, source: []const u8, file: u16, dialect: Dialect, diag: *Diagnostic) Error!Cards`
+//! - `pub const Pair`, `pub const Split`, `pub fn splitParams(gpa: Allocator, card: []const Tok, diag: *Diagnostic) Error!Split`
+//! - `pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error![2][]const Tok`
 //! - `pub fn spectrePrimitive(master: []const u8) ?DeviceKind`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const DeviceKind = @import("../deck/tables.zig").DeviceKind;
 const netlist = @import("root.zig");
 const Error = netlist.Error;
 const Diagnostic = netlist.Diagnostic;
 
 /// Which surface syntax a card is written in.
-pub const Dialect = enum { spice, spectre };
+pub const Dialect = enum(u1) { spice, spectre };
 
-/// One token and its 1-based line.
-pub const Tok = struct { text: []const u8, line: u32 };
+/// One token, its 1-based line and the row of the file it is in.
+pub const Tok = struct { text: []const u8, line: u32, file: u16 };
 
-/// Tokens and a CSR column of card starts.
+/// Tokens, a CSR column of card starts, and each card's dialect.
 pub const Cards = struct {
     toks: std.ArrayList(Tok) = .empty,
     start: std.ArrayList(u32) = .empty,
+    dialect: std.ArrayList(Dialect) = .empty,
 
     pub fn deinit(c: *Cards, gpa: Allocator) void {
         c.toks.deinit(gpa);
         c.start.deinit(gpa);
+        c.dialect.deinit(gpa);
+    }
+
+    pub fn count(c: *const Cards) usize {
+        assert(c.start.items.len == c.dialect.items.len + 1);
+        return c.dialect.items.len;
     }
 
     pub fn card(c: *const Cards, k: usize) []const Tok {
@@ -44,14 +59,22 @@ pub const Cards = struct {
     }
 };
 
-/// A card's tokens split in two: positional then `k=v` (`splitParams`), or
-/// terminals then the model (`splitTerminals`, `rest` one token).
-pub const Split = struct { head: []const Tok, rest: []const Tok };
+/// The CDL `*.` lines read as cards; any other `*` line is a comment.
+pub const cdl_directives = [_][]const u8{ "PININFO", "CONNECT", "EQUIV", "BIPOLAR", "RESI", "CAPA", "DIODE", "SCALE", "MEGA", "RESVAL", "CAPVAL", "DIOPERI", "DIOAREA", "EQUATION" };
 
-/// Lexes `source` into cards; tokens slice into `source`.
-pub fn lex(gpa: Allocator, source: []const u8, dialect: Dialect) Allocator.Error!Cards {
+/// One `name=value` of a card: `w=1u`, `w = 1u` and `w= 1u` alike.
+pub const Pair = struct { key: Tok, value: Tok };
+
+/// A card's tail as positional tokens then `name=value` pairs.
+pub const Split = struct { head: []const Tok, pairs: []const Pair };
+
+/// Lexes `source`, file row `file`, starting in `dialect`; tokens slice
+/// into `source`. Refuses a `simulator` line naming anything but `lang`
+/// and a quote or brace left open at the end of its line.
+pub fn lex(gpa: Allocator, source: []const u8, file: u16, dialect: Dialect, diag: *Diagnostic) Error!Cards {
     var c: Cards = .{};
     errdefer c.deinit(gpa);
+    var d = dialect;
     var fold_next = false;
     var lines = std.mem.splitScalar(u8, source, '\n');
     var line: u32 = 0;
@@ -60,10 +83,15 @@ pub fn lex(gpa: Allocator, source: []const u8, dialect: Dialect) Allocator.Error
         // `str::lines` drops a final empty line and a trailing `\r`.
         if (lines.index == null and raw_line.len == 0) break;
         const raw = std.mem.trimEnd(u8, raw_line, "\r");
-        var rest = stripComment(raw, dialect);
+        if (try simulatorLang(raw, line, diag)) |next| {
+            d = next;
+            fold_next = false;
+            continue;
+        }
+        var rest = stripComment(raw, d);
         var continues = fold_next;
         fold_next = false;
-        switch (dialect) {
+        switch (d) {
             .spice => {
                 const lead = std.mem.trimStart(u8, rest, &std.ascii.whitespace);
                 if (lead.len > 0 and lead[0] == '+') {
@@ -82,70 +110,65 @@ pub fn lex(gpa: Allocator, source: []const u8, dialect: Dialect) Allocator.Error
         var first = true;
         var at: usize = 0;
         while (at < rest.len) {
-            while (at < rest.len and isSeparator(rest[at], dialect)) at += 1;
+            while (at < rest.len and isSeparator(rest[at], d)) at += 1;
             const begin = at;
-            while (at < rest.len and !isSeparator(rest[at], dialect)) at += 1;
+            at = try tokenEnd(rest, at, d, line, diag);
             if (at == begin) continue;
-            if (first and (!continues or c.start.items.len == 0)) try c.start.append(gpa, @intCast(c.toks.items.len));
+            if (first and (!continues or c.start.items.len == 0)) {
+                try c.start.append(gpa, @intCast(c.toks.items.len));
+                try c.dialect.append(gpa, d);
+            }
             first = false;
-            try c.toks.append(gpa, .{ .text = rest[begin..at], .line = line });
+            try c.toks.append(gpa, .{ .text = rest[begin..at], .line = line, .file = file });
         }
     }
     try c.start.append(gpa, @intCast(c.toks.items.len));
+    assert(c.start.items.len == c.dialect.items.len + 1);
     return c;
 }
 
-/// A SPICE numeric literal in SI base units, its scale suffix expanded;
-/// letters after the suffix are ignored (`1uF` is 1e-6). An unrecognised
-/// suffix is null, never a silent factor of one.
-pub fn spiceNumber(text: []const u8) ?f64 {
-    var at: usize = @intFromBool(text.len > 0 and (text[0] == '+' or text[0] == '-'));
-    const digits = at;
-    at = digitsEnd(text, at);
-    if (at < text.len and text[at] == '.') at = digitsEnd(text, at + 1);
-    if (at == digits) return null;
-    // An `e` is an exponent only when a digit follows, with or without a sign.
-    if (at < text.len and (text[at] == 'e' or text[at] == 'E')) {
-        var exponent = at + 1;
-        exponent += @intFromBool(exponent < text.len and (text[exponent] == '+' or text[exponent] == '-'));
-        if (exponent < text.len and std.ascii.isDigit(text[exponent])) at = digitsEnd(text, exponent);
-    }
-    const suffix = text[at..];
-    const head = suffix[0..@min(suffix.len, 3)];
-    // `meg` and `mil` before `m`: a megohm read as a milliohm is out by 1e9.
-    const scale: f64 = if (std.ascii.eqlIgnoreCase(head, "meg")) 1e6 else if (std.ascii.eqlIgnoreCase(head, "mil")) 25.4e-6 else if (suffix.len == 0) 1.0 else switch (std.ascii.toLower(suffix[0])) {
-        't' => 1e12,
-        'g' => 1e9,
-        'x' => 1e6,
-        'k' => 1e3,
-        'm' => 1e-3,
-        'u' => 1e-6,
-        'n' => 1e-9,
-        'p' => 1e-12,
-        'f' => 1e-15,
-        'a' => 1e-18,
-        else => return null,
-    };
-    const value = (std.fmt.parseFloat(f64, text[0..at]) catch return null) * scale;
-    return if (std.math.isFinite(value)) value else null;
-}
-
-/// A card's tail as positional tokens then `k=v` tokens; a positional
-/// token after a parameter is refused, never read as a terminal.
-pub fn splitParams(card: []const Tok, diag: *Diagnostic) Error!Split {
+/// Splits a card's tail; a positional token after a parameter is refused,
+/// never read as a terminal. `pairs` is allocated with `gpa` (an arena).
+pub fn splitParams(gpa: Allocator, card: []const Tok, diag: *Diagnostic) Error!Split {
     const tail = card[1..];
     var at: usize = 0;
-    while (at < tail.len and std.mem.indexOfScalar(u8, tail[at].text, '=') == null) at += 1;
-    for (tail[at..]) |t| if (std.mem.indexOfScalar(u8, t.text, '=') == null) {
-        diag.set(t.line, "{s}", .{t.text});
-        return error.Unexpected;
-    };
-    return .{ .head = tail[0..at], .rest = tail[at..] };
+    while (at < tail.len and !startsPair(tail, at)) at += 1;
+    var pairs: std.ArrayList(Pair) = .empty;
+    var k = at;
+    while (k < tail.len) {
+        const t = tail[k];
+        const eq = std.mem.indexOfScalar(u8, t.text, '=');
+        if (eq) |e| {
+            const key = t.text[0..e];
+            if (key.len == 0) return failTok(diag, t, error.Unexpected);
+            if (e + 1 < t.text.len) {
+                try pairs.append(gpa, .{ .key = sub(t, key), .value = sub(t, t.text[e + 1 ..]) });
+                k += 1;
+            } else {
+                // `w= 1u`
+                if (k + 1 >= tail.len) return failTok(diag, t, error.Unexpected);
+                try pairs.append(gpa, .{ .key = sub(t, key), .value = tail[k + 1] });
+                k += 2;
+            }
+        } else if (k + 1 < tail.len and tail[k + 1].text.len > 0 and tail[k + 1].text[0] == '=') {
+            // `w =1u` or `w = 1u`
+            const eq_tok = tail[k + 1];
+            if (eq_tok.text.len > 1) {
+                try pairs.append(gpa, .{ .key = t, .value = sub(eq_tok, eq_tok.text[1..]) });
+                k += 2;
+            } else {
+                if (k + 2 >= tail.len) return failTok(diag, eq_tok, error.Unexpected);
+                try pairs.append(gpa, .{ .key = t, .value = tail[k + 2] });
+                k += 3;
+            }
+        } else return failTok(diag, t, error.Unexpected);
+    }
+    return .{ .head = tail[0..at], .pairs = pairs.items };
 }
 
 /// A device card's positional tokens as its terminals and its model,
 /// refusing a terminal count its family does not have.
-pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error!Split {
+pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error![2][]const Tok {
     const want: u32 = switch (kind) {
         .mos => 4,
         .bjt => 3,
@@ -157,11 +180,12 @@ pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag
     // A `Q` card's substrate terminal is optional; nothing else is.
     if (!(got == want or (kind == .bjt and got == 4))) {
         diag.set(head.line, "{s}", .{head.text});
+        diag.file = head.file;
         diag.got = got;
         diag.want = want;
         return error.TerminalCount;
     }
-    return .{ .head = positional[0 .. positional.len - 1], .rest = positional[positional.len - 1 ..] };
+    return .{ positional[0 .. positional.len - 1], positional[positional.len - 1 ..] };
 }
 
 /// The Spectre primitive masters this subset reads, case-sensitive.
@@ -180,21 +204,127 @@ pub fn spectrePrimitive(master: []const u8) ?DeviceKind {
 
 // ---- private ----
 
-fn digitsEnd(text: []const u8, from: usize) usize {
-    var at = from;
-    while (at < text.len and std.ascii.isDigit(text[at])) at += 1;
-    return at;
+fn failTok(diag: *Diagnostic, t: Tok, err: Error) Error {
+    diag.set(t.line, "{s}", .{t.text});
+    diag.file = t.file;
+    return err;
+}
+
+/// `t` narrowed to `text`, a slice of it.
+fn sub(t: Tok, text: []const u8) Tok {
+    return .{ .text = text, .line = t.line, .file = t.file };
+}
+
+/// Whether a `name=value` pair starts at `tail[at]`.
+fn startsPair(tail: []const Tok, at: usize) bool {
+    if (std.mem.indexOfScalar(u8, tail[at].text, '=') != null) return true;
+    return at + 1 < tail.len and tail[at + 1].text.len > 0 and tail[at + 1].text[0] == '=';
+}
+
+/// The new dialect a `simulator lang=...` line sets, or null for any
+/// other line.
+fn simulatorLang(raw: []const u8, line: u32, diag: *Diagnostic) Error!?Dialect {
+    var words = std.mem.tokenizeAny(u8, raw, &std.ascii.whitespace);
+    const head = words.next() orelse return null;
+    if (!std.mem.eql(u8, head, "simulator")) return null;
+    var lang: ?Dialect = null;
+    while (words.next()) |w| {
+        if (std.mem.startsWith(u8, w, "//")) break;
+        if (std.mem.eql(u8, w, "lang=spice")) lang = .spice else if (std.mem.eql(u8, w, "lang=spectre")) lang = .spectre else {
+            diag.set(line, "simulator {s}", .{w});
+            return error.Unsupported;
+        }
+    }
+    return lang orelse {
+        diag.set(line, "simulator", .{});
+        return error.Unexpected;
+    };
 }
 
 /// A card's comment dropped; the text left to lex, maybe empty.
 fn stripComment(raw: []const u8, dialect: Dialect) []const u8 {
     const lead = std.mem.trimStart(u8, raw, &std.ascii.whitespace);
-    if (std.mem.startsWith(u8, lead, "*") or (dialect == .spectre and std.mem.startsWith(u8, lead, "//"))) return "";
-    const cut = switch (dialect) {
-        .spice => std.mem.indexOfAny(u8, raw, "$;"),
-        .spectre => std.mem.indexOf(u8, raw, "//"),
+    if (std.mem.startsWith(u8, lead, "*")) return if (directive(lead) != null) lead else "";
+    if (dialect == .spectre and std.mem.startsWith(u8, lead, "//")) return "";
+    return switch (dialect) {
+        .spice => raw[0..spiceCommentAt(raw)],
+        .spectre => if (std.mem.indexOf(u8, raw, "//")) |at| raw[0..at] else raw,
     };
-    return if (cut) |at| raw[0..at] else raw;
+}
+
+/// Where a SPICE line's trailing comment starts: a `;` anywhere, or a `$`
+/// that begins a word and is no CDL extension.
+fn spiceCommentAt(raw: []const u8) usize {
+    var quote: u8 = 0;
+    for (raw, 0..) |ch, at| {
+        if (quote != 0) {
+            if (ch == quote) quote = 0;
+            continue;
+        }
+        switch (ch) {
+            '\'' => quote = '\'',
+            '{' => quote = '}',
+            ';' => return at,
+            '$' => if ((at == 0 or std.ascii.isWhitespace(raw[at - 1])) and !cdlExtension(raw[at..])) return at,
+            else => {},
+        }
+    }
+    return raw.len;
+}
+
+/// `$[model]`, `$PINS`, or `$name=`: a CDL extension, not a comment.
+fn cdlExtension(text: []const u8) bool {
+    assert(text.len > 0 and text[0] == '$');
+    if (text.len > 1 and text[1] == '[') return true;
+    var at: usize = 1;
+    while (at < text.len and (std.ascii.isAlphanumeric(text[at]) or text[at] == '_')) at += 1;
+    if (at == 1) return false;
+    if (std.ascii.eqlIgnoreCase(text[1..at], "PINS") and (at == text.len or std.ascii.isWhitespace(text[at]))) return true;
+    return at < text.len and text[at] == '=';
+}
+
+/// The directive a `*.` line names, when it is one this reader reads.
+fn directive(lead: []const u8) ?[]const u8 {
+    if (!std.mem.startsWith(u8, lead, "*.")) return null;
+    var at: usize = 2;
+    while (at < lead.len and std.ascii.isAlphabetic(lead[at])) at += 1;
+    const word = lead[2..at];
+    for (cdl_directives) |d| if (std.ascii.eqlIgnoreCase(word, d)) return d;
+    return null;
+}
+
+/// The end of the token starting at `at`: a quoted or braced run is kept
+/// whole, and in Spectre a parenthesised value after `=`.
+fn tokenEnd(rest: []const u8, from: usize, d: Dialect, line: u32, diag: *Diagnostic) Error!usize {
+    var at = from;
+    var close: u8 = 0;
+    var depth: u32 = 0;
+    while (at < rest.len) : (at += 1) {
+        const ch = rest[at];
+        if (close != 0) {
+            if (close == ')' and ch == '(') depth += 1;
+            if (ch == close) {
+                if (close == ')' and depth > 0) {
+                    depth -= 1;
+                    continue;
+                }
+                close = 0;
+            }
+            continue;
+        }
+        if (ch == '\'' or ch == '"') {
+            close = ch;
+        } else if (ch == '{') {
+            close = '}';
+        } else if (d == .spectre and ch == '(' and at > from and rest[at - 1] == '=') {
+            close = ')';
+        } else if (isSeparator(ch, d)) break;
+    }
+    if (close != 0) {
+        diag.set(line, "{s}", .{rest[from..]});
+        return error.Unexpected;
+    }
+    return at;
 }
 
 /// Spectre's parentheses carry no information past the lexer.
@@ -204,15 +334,33 @@ fn isSeparator(c: u8, dialect: Dialect) bool {
 
 // ---- tests ----
 
-test "a SPICE number scales by its suffix, longest match first" {
-    // Oracle: the ngspice manual's scale factors: meg 1e6, mil 25.4e-6, m
-    // 1e-3; letters after a suffix are ignored; an unknown suffix and a
-    // bare `e` are refused.
-    try std.testing.expectEqual(1e6 * 2, spiceNumber("2meg").?);
-    try std.testing.expectEqual(2e-3, spiceNumber("2m").?);
-    try std.testing.expectEqual(1e-6, spiceNumber("1uF").?);
-    try std.testing.expectEqual(25.4e-6, spiceNumber("1mil").?);
-    try std.testing.expectEqual(1.5e3, spiceNumber("1.5e3").?);
-    try std.testing.expectEqual(null, spiceNumber("1z"));
-    try std.testing.expectEqual(null, spiceNumber("abc"));
+test "a quoted expression is one token, a CDL extension no comment, a plain $ one" {
+    // Oracle: hand-split cards. ngspice's `$ ` comment, HSPICE's quoted
+    // expressions, CDL's `$[model]`, `$W=`, and a `*.` directive card.
+    const gpa = std.testing.allocator;
+    var diag: Diagnostic = .{};
+    var c = try lex(gpa, "*.PININFO A:I\nR1 A B 'r0 * 2' $[rpoly] $W=7u $ a comment\n+ l = 2u\n* plain comment\n", 3, .spice, &diag);
+    defer c.deinit(gpa);
+    try std.testing.expectEqual(2, c.count());
+    const want = [_][]const []const u8{ &.{ "*.PININFO", "A:I" }, &.{ "R1", "A", "B", "'r0 * 2'", "$[rpoly]", "$W=7u", "l", "=", "2u" } };
+    for (want, 0..) |w, k| {
+        const got = c.card(k);
+        try std.testing.expectEqual(w.len, got.len);
+        for (w, got) |a, b| try std.testing.expectEqualStrings(a, b.text);
+        for (got) |t| try std.testing.expectEqual(3, t.file);
+    }
+}
+
+test "simulator lang switches the dialect of the lines after it" {
+    // Oracle: Spectre's `simulator lang=` statement: the SPICE line after
+    // it lexes with SPICE rules (no parentheses split, `$` comment), the
+    // Spectre line after the switch back with Spectre's.
+    const gpa = std.testing.allocator;
+    var diag: Diagnostic = .{};
+    var c = try lex(gpa, "simulator lang=spice\nM1 d g s b nch $ c\nsimulator lang=spectre\nM2 (d g s b) nch\n", 0, .spectre, &diag);
+    defer c.deinit(gpa);
+    try std.testing.expectEqualSlices(Dialect, &.{ .spice, .spectre }, c.dialect.items);
+    try std.testing.expectEqual(6, c.card(0).len);
+    try std.testing.expectEqual(6, c.card(1).len);
+    try std.testing.expectError(error.Unsupported, lex(gpa, "simulator lang=spice insensitive=yes\n", 0, .spectre, &diag));
 }

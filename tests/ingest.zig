@@ -9,6 +9,7 @@ test {
     _ = @import("ingest/provenance.zig");
     _ = @import("ingest/deck/root.zig");
     _ = @import("ingest/netlist.zig");
+    _ = @import("ingest/netlist_params.zig");
     _ = @import("ingest/verilog.zig");
     _ = @import("ingest/intent.zig");
 }
