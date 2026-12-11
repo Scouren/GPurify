@@ -1,5 +1,5 @@
-//! A `measure` rule back to text: its `RuleSource` row (layers, `within`,
-//! `manhattan`, `warning`) and its program, each expression written with
+//! A `measure` rule back to text: its `RuleSource` row (layers, the
+//! source's parameters, `manhattan`, `warning`) and its program, each expression written with
 //! the fewest parentheses that read back to the same nodes. A literal is
 //! written in its dimension's deck unit (`nm`, `nm2`, a bare number, `%`
 //! for a fraction that is no count), so it reads back to the same value and
@@ -29,19 +29,19 @@ pub fn measureRule(p: *const Printer, r: RuleSource, warning: bool) PrintError![
     if (row.require >= e.tag.len) return p.unprintable("rule {s}: its program has no `require`", .{r.id});
     var layers: std.ArrayList([]const u8) = .empty;
     for (r.layers) |layer| try layers.append(p.arena, if (print_layers.hidden(layer)) try p.expr(try p.row(layer)) else layer);
-    var within: ?[]const u8 = null;
+    var lengths: std.ArrayList([]const u8) = .empty;
     for (r.params) |prm| {
         if (prm.value != .value) return p.unprintable("rule {s}: parameter {s} is no value", .{ r.id, prm.name });
         const v = prm.value.value;
         if (std.mem.eql(u8, prm.name, "manhattan") and v == .flag and v.flag) {
             try layers.append(p.arena, "manhattan");
-        } else if (std.mem.eql(u8, prm.name, "within") and v == .length) {
-            within = try p.dbu(v.length);
+        } else if (measure.param(row.source, prm.name) != null and v == .length) {
+            try lengths.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try p.dbu(v.length) }));
         } else if (!(std.mem.eql(u8, prm.name, "warning") and v == .flag)) return p.unprintable("rule {s}: a measure takes no parameter {s}", .{ r.id, prm.name });
     }
     var text: std.ArrayList(u8) = .empty;
     try text.print(p.arena, "rule {s}{s} measure({s}({s}", .{ r.id, if (warning) " warning" else "", @tagName(row.source), try std.mem.join(p.arena, ", ", layers.items) });
-    if (within) |w| try text.print(p.arena, "; within: {s}", .{w});
+    if (lengths.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", lengths.items)});
     try text.appendSlice(p.arena, ")");
     if (row.where != measure.no_node) try text.print(p.arena, ", where: {s}", .{try node(p, e, row.where, 0, 0)});
     try text.print(p.arena, ", require: {s}", .{try node(p, e, row.require, 0, 0)});

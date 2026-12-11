@@ -30,6 +30,9 @@ const expressed = [_]Pair{
     .{ .kind = "min_spacing", .builtin = "rule r space(met1) >= 100nm", .language = "rule r measure(pairs(met1; within: 100nm), require: space >= 100nm)" },
     .{ .kind = "min_spacing_diff", .builtin = "rule r space(met1, met2) >= 100nm", .language = "rule r measure(pairs(met1, met2; within: 100nm), require: space >= 100nm)" },
     .{ .kind = "prl_spacing", .builtin = "rule r prl_space(met1; prl: 500nm) >= 200nm", .language = "rule r measure(pairs(met1, manhattan; within: 200nm), where: run >= 500nm, require: space >= 200nm)" },
+    .{ .kind = "min_edge_length", .builtin = "rule r edge_length(met1) >= 100nm\nrule s edge_length(poly) >= 300nm", .language = "rule r measure(edges(met1), require: length >= 100nm)\nrule s measure(edges(poly), require: length >= 300nm)" },
+    .{ .kind = "density", .builtin = "rule r density(met1; window: 2000nm, step: 2000nm) >= 0.3\nrule s density(met1; window: 2000nm, step: 1000nm) <= 0.8", .language = "rule r measure(windows(met1; window: 2000nm, step: 2000nm), require: density >= 0.3)\nrule s measure(windows(met1; window: 2000nm, step: 1000nm), require: density <= 0.8)" },
+    .{ .kind = "total_area", .builtin = "rule r total_area(met1) <= 1000000nm2", .language = "rule r measure(layer(met1, manhattan), require: area <= 1000000nm2)" },
 };
 
 /// Every other DRC kind and what the language would need to state it.
@@ -42,11 +45,10 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "allowed_width", "a widths source and a value-in-list test" },
     .{ "cut_class", "a widths source over cuts and a value-in-list test" },
     .{ "metal_width_via", "a widths source joined to the cuts under it" },
-    .{ "min_edge_length", "an edges source (straight runs)" },
-    .{ "min_step", "an edges source with each edge's neighbours" },
-    .{ "min_step_adjacent", "an edges source with each edge's neighbours" },
-    .{ "span_length", "an edges source of facing spans" },
-    .{ "exact_pitch", "an edges source of facing spans" },
+    .{ "min_step", "edges has no column for a run's neighbouring runs" },
+    .{ "min_step_adjacent", "edges has no column for a run's neighbouring runs" },
+    .{ "span_length", "a source of facing edge pairs (spans across a figure)" },
+    .{ "exact_pitch", "a source of facing edge pairs (spans across a figure)" },
     .{ "convex_corner_spacing", "a corners source" },
     .{ "projection_spacing", "a projection-gap column of pairs" },
     .{ "eol_spacing", "an end-of-line classification of a pair's edges" },
@@ -62,13 +64,11 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "eol_extension_spacing", "an end-of-line classification and a table lookup" },
     .{ "stack_spacing", "net columns of pairs" },
     .{ "net_spacing", "net columns of pairs" },
-    .{ "density", "a window source and a sum over rows" },
-    .{ "global_density", "a sum over rows (the die)" },
-    .{ "density_balance", "a window source and a sum over rows" },
-    .{ "cover_density", "a window source and a sum over rows" },
+    .{ "global_density", "layer counts its figures as examined where global_density counts one, and cannot clip to a boundary layer" },
+    .{ "density_balance", "windows over two layers; a window neither covers is examined but not judged" },
+    .{ "cover_density", "windows over two layers and a limit looked up in a band table" },
     .{ "region_density", "a sum over the rows inside each region figure" },
-    .{ "count", "a count over rows (the die)" },
-    .{ "total_area", "a sum over rows (the die)" },
+    .{ "count", "layer counts its figures as examined where count counts at least one" },
     .{ "critical_area", "a critical-area source" },
     .{ "mean_critical_area", "a critical-area source" },
     .{ "dfm_score", "a sum over rows and per-check scoring" },
@@ -88,7 +88,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "edge_width", "an edge-layer source" },
     .{ "edge_facing_space", "an edge-layer source" },
     .{ "off_grid", "a vertices source" },
-    .{ "angle", "an edges source with each edge's angle" },
+    .{ "angle", "edges has no angle column, and angle reads drawn polygons, not merged figures" },
     .{ "min_interior_angle", "a corners source with each corner's angle" },
     .{ "polygon_validity", "a drawn-polygon validity source" },
     .{ "origin", "a cell-origin source" },
@@ -160,8 +160,8 @@ test "each claimed kind in the language reports the same bytes as the kind" {
     defer names_arena.deinit();
     const names = try fixtureNames(names_arena.allocator(), root);
     try testing.expect(names.len >= 90);
-    var findings: usize = 0;
     inline for (expressed) |pair| {
+        var findings: usize = 0;
         const decks = [_]gpurify.NamedDeck{
             .{ .name = "builtin", .build = Deck(layers ++ pair.builtin ++ "\n").build },
             .{ .name = "language", .build = Deck(layers ++ pair.language ++ "\n").build },
@@ -179,9 +179,10 @@ test "each claimed kind in the language reports the same bytes as the kind" {
             }
             findings += std.mem.count(u8, want, "\"measured\"");
         }
+        // The fixtures exercise each claimed kind: it reports findings.
+        if (findings == 0) std.debug.print("{s}: no fixture reports a finding\n", .{pair.kind});
+        try testing.expect(findings > 0);
     }
-    // The fixtures exercise the claimed kinds: some report findings.
-    try testing.expect(findings > 0);
 }
 
 test "every DRC kind is either expressed or names the primitive it lacks" {

@@ -10,6 +10,8 @@
 //! - `pub const Source = enum(u8)`, `Source.layers(s: Source) [2]u8`
 //! - `pub const Column = struct`, `pub const columns: []const Column`,
 //!   `pub fn column(source: Source, name: []const u8) ?u8`
+//! - `pub const Param = struct`, `pub const params: []const Param`,
+//!   `pub fn param(source: Source, name: []const u8) ?u8`
 //! - `pub const Shape = struct`, `Shape.fits(s: Shape, c: Column) bool`
 //! - `pub const no_node`, `pub const max_rules`
 //! - `pub const Measures = struct`, `pub const MeasureRule = struct`, `Measures.find(m: *const Measures, rule: []const u8) ?u32`
@@ -28,11 +30,18 @@ pub const Source = enum(u8) {
     /// Each pair of shapes within `within` of each other: on one layer, in
     /// two different merged figures; across two, every pair (overlap included).
     pairs,
+    /// Each straight run of one layer's merged figures' boundaries, holes
+    /// included.
+    edges,
+    /// Each window of a square swept over the die in steps.
+    windows,
+    /// The whole layer, one row.
+    layer,
 
     /// The least and most layers the source takes.
     pub fn layers(s: Source) [2]u8 {
         return switch (s) {
-            .figures, .holes => .{ 1, 1 },
+            .figures, .holes, .edges, .windows, .layer => .{ 1, 1 },
             .pairs => .{ 1, 2 },
         };
     }
@@ -61,6 +70,28 @@ pub const columns: []const Column = &.{
     .{ .source = .holes, .name = "area", .ty = .number(2), .doc = "the hole's area" },
     .{ .source = .pairs, .name = "space", .ty = .number(1), .doc = "the least distance between the two shapes, 0 where they touch or overlap" },
     .{ .source = .pairs, .name = "run", .ty = .number(1), .manhattan = true, .one_layer = true, .doc = "the longest parallel run of the two figures' facing edges at most `within` apart" },
+    .{ .source = .edges, .name = "length", .ty = .number(1), .doc = "the run's length: exact along an axis, the square root of its squared length at any other angle" },
+    .{ .source = .windows, .name = "density", .ty = .number(0), .doc = "the layer's area inside the window and the die over the whole window's" },
+    .{ .source = .windows, .name = "area", .ty = .number(2), .doc = "the layer's area inside the window and the die" },
+    .{ .source = .layer, .name = "area", .ty = .number(2), .manhattan = true, .doc = "the area the merged layer covers, holes excluded" },
+    .{ .source = .layer, .name = "perimeter", .ty = .number(1), .manhattan = true, .doc = "the merged layer's boundary length, holes included" },
+    .{ .source = .layer, .name = "figures", .ty = .{ .count = true }, .doc = "how many merged figures the layer has" },
+};
+
+/// A named parameter of a source's line: a positive length, after the
+/// layers and a `;`.
+pub const Param = struct {
+    source: Source,
+    name: []const u8,
+    /// What it sets, for the reference and for an error.
+    doc: []const u8,
+};
+
+/// Every parameter, grouped by source; each is required where it exists.
+pub const params: []const Param = &.{
+    .{ .source = .pairs, .name = "within", .doc = "how far apart a pair may be" },
+    .{ .source = .windows, .name = "window", .doc = "the window's side" },
+    .{ .source = .windows, .name = "step", .doc = "how far the window moves each step" },
 };
 
 /// What a rule's source line states: which source, over how many layers,
@@ -124,6 +155,12 @@ pub fn column(source: Source, name: []const u8) ?u8 {
     return null;
 }
 
+/// The index of `source`'s parameter `name`, or null when it has none.
+pub fn param(source: Source, name: []const u8) ?u8 {
+    for (params, 0..) |p, i| if (p.source == source and std.mem.eql(u8, p.name, name)) return @intCast(i);
+    return null;
+}
+
 // ---- tests ----
 
 test "every source's columns are grouped and named once" {
@@ -134,4 +171,8 @@ test "every source's columns are grouped and named once" {
         try std.testing.expectEqual(@as(?u8, @intCast(i)), column(a.source, a.name));
     }
     try std.testing.expectEqual(@as(?u8, null), column(.holes, "run"));
+    for (params, 0..) |a, i| {
+        for (params[i + 1 ..]) |b| try std.testing.expect(!(a.source == b.source and std.mem.eql(u8, a.name, b.name)));
+        try std.testing.expectEqual(@as(?u8, @intCast(i)), param(a.source, a.name));
+    }
 }

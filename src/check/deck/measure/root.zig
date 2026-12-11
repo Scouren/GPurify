@@ -11,7 +11,7 @@
 //! - `pub const Measure = struct`, `pub const max_within`
 //! - `pub fn compileInto(gpa: Allocator, d: *const Deck, strings: *const StrTable, out: *std.ArrayList(Measure)) Allocator.Error!void`
 //! - `pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rules: []const Measure, t: ExprTable, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
-//! - `pub const program` (program.zig), `pub const sources` (sources.zig)
+//! - `pub const program` (program.zig), `pub const sources` (sources.zig), `pub const areas` (areas.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -42,6 +42,7 @@ const Scratch = scratch.Scratch;
 const Error = scratch.Error;
 pub const program = @import("program.zig");
 pub const sources = @import("sources.zig");
+pub const areas = @import("areas.zig");
 
 /// One `measure` rule, compiled: its source over its layers, and its
 /// program's node range in the deck's table.
@@ -50,6 +51,9 @@ pub const Measure = struct {
     layers: [2]LayerId,
     /// `pairs`' reach; 0 for the rest.
     within: Dbu,
+    /// `windows`' side and step; 0 for the rest.
+    window: Dbu,
+    step: Dbu,
     /// The program's first node; `require` is its last.
     first: u32,
     require: u32,
@@ -83,6 +87,8 @@ pub fn compileInto(gpa: Allocator, d: *const Deck, strings: *const StrTable, out
             .id = spec.id,
             .layers = .{ layers[0], layers[layers.len - 1] },
             .within = 0,
+            .window = 0,
+            .step = 0,
             .first = row.first,
             .require = row.require,
             .where = row.where,
@@ -94,6 +100,8 @@ pub fn compileInto(gpa: Allocator, d: *const Deck, strings: *const StrTable, out
         for (t.paramsOf(spec)) |p| {
             const name = strings.resolve(p.name);
             if (std.mem.eql(u8, name, "within")) m.within = p.value.length;
+            if (std.mem.eql(u8, name, "window")) m.window = p.value.length;
+            if (std.mem.eql(u8, name, "step")) m.step = p.value.length;
             if (std.mem.eql(u8, name, "manhattan")) m.manhattan = p.value.flag;
             if (std.mem.eql(u8, name, "warning") and p.value.flag) m.severity = .warning;
         }
@@ -135,7 +143,11 @@ fn runOne(c: *const Ctx, m: Measure, t: ExprTable, rows: *sources.Rows, cols: *p
     for (m.first..m.require + 1) |i| if (t.tag[i] == .column) {
         needed[t.lhs[i]] = true;
     };
-    if (!try sources.gather(c, m, needed, rows)) return report.refused;
+    switch (try sources.gather(c, m, needed, rows)) {
+        .ok => {},
+        .refused => return report.refused,
+        .skipped => return .{ .outcome = .{ .skipped = .empty_layer }, .examined = 0 },
+    }
     try vals.resize(c.gpa, m.require - m.first + 1);
     const v = vals.items;
     const req = t.node(m.require);
@@ -152,19 +164,20 @@ fn runOne(c: *const Ctx, m: Measure, t: ExprTable, rows: *sources.Rows, cols: *p
         for (0..n) |lane| {
             const row: u32 = start + @as(u32, @intCast(lane));
             if (m.where != measure.no_node and v[m.where - m.first][lane] == 0) continue;
-            examined += 1;
+            examined += rows.weightOf(row);
             if (v[m.require - m.first][lane] != 0) continue;
             if (rows.exempt.items.len > 0 and rows.exempt.items[row]) continue;
             const measured, const limit = measurements(t, req, v[req.lhs - m.first][lane], v[req.rhs - m.first][lane]);
+            const mark = try sources.markOf(c, m, rows, row);
             try c.push(.{
                 .rule = c.rule,
                 .layer = m.layers[0],
                 .severity = .@"error",
-                .at = try sources.pointOf(c, m, rows, row),
+                .at = mark.at,
                 .measured = measured,
                 .limit = limit,
-                .shape_a = rows.shape_a.items[row],
-                .shape_b = rows.shape_b.items[row],
+                .shape_a = mark.shape_a,
+                .shape_b = mark.shape_b,
             });
         }
     }

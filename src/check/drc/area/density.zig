@@ -12,6 +12,7 @@
 //! - `pub fn density(c: *const Ctx, r: Density) Error!Verdict`
 //! - `pub fn densityBalance(c: *const Ctx, r: DensityBalance) Error!Verdict`
 //! - `pub fn coverDensity(c: *const Ctx, r: CoverDensity) Error!Verdict`
+//! - `pub const Owners = struct`, `Owners.deinit`, `Owners.owner(o: *Owners, gpa: Allocator, region: Bbox) Allocator.Error!PolyId`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,18 +37,18 @@ const Grid = density_kernel.Grid;
 
 /// The boxes of a layer's outer rows, gathered on first use:
 /// the owner of a density window.
-const Owners = struct {
+pub const Owners = struct {
     store: *const GeometryStore,
     layer: *const ValidatedLayer,
     by_xlo: std.ArrayList(struct { box: Bbox, row: u32 }) = .empty,
 
-    fn deinit(o: *Owners, gpa: Allocator) void {
+    pub fn deinit(o: *Owners, gpa: Allocator) void {
         o.by_xlo.deinit(gpa);
     }
 
     /// The lowest outer row whose box `region` contains, else the lowest
     /// outer row, else no shape for an empty layer.
-    fn owner(o: *Owners, gpa: Allocator, region: Bbox) Allocator.Error!PolyId {
+    pub fn owner(o: *Owners, gpa: Allocator, region: Bbox) Allocator.Error!PolyId {
         if (o.by_xlo.items.len == 0) {
             for (0..o.layer.len()) |p| {
                 const row = o.layer.get(@intCast(p)).provenance();

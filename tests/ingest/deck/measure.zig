@@ -23,6 +23,9 @@ const every_form =
     \\rule m.prl measure(pairs(met1, manhattan; within: 200nm), where: run >= 500nm and not (space == 0nm), require: space >= 200nm)
     \\rule m.arith measure(figures(met1), where: holes != 0 or -width < -1um or width / height > 50%, require: sqrt(area) * 2 - abs(width - height) / 2 + min(width, height, 5um) > 50nm)
     \\rule m.expr measure(figures(met1 and met2), require: area >= 0.04um2)
+    \\rule m.edge measure(edges(met1), require: length >= 100nm)
+    \\rule m.dense measure(windows(met1; step: 50um, window: 100um), where: area > 0nm2, require: density >= 0.2)
+    \\rule m.total measure(layer(met2, manhattan), where: figures <= 40, require: area + perimeter * 10nm <= 2um2)
     \\
 ;
 
@@ -112,7 +115,7 @@ test "every form prints and reads back to the same source and the same deck" {
     defer arena.deinit();
     const a = arena.allocator();
     const src = try parsed(a, fx.head ++ every_form);
-    try testing.expectEqual(9, src.measures.rules.items.len);
+    try testing.expectEqual(12, src.measures.rules.items.len);
     var why: []const u8 = "";
     const printed = deck.print(a, &src, try .init(1000), &why) catch |err| {
         std.debug.print("{s}\n", .{why});
@@ -154,7 +157,11 @@ test "each measure diagnostic carries its code at its span" {
     try coded("rule a measure(figures(met1, met2), require: area >= 1um2)\n", .E3108, "figures(met1, met2)", 0);
     try coded("rule a measure(pairs(met1, met2; within: 100nm), require: run >= 1um)\n", .E3109, "run", 0);
     try coded("rule a measure(pairs(met1; within: 100nm), require: run >= 1um)\n", .E3109, "run", 0);
+    try coded("rule a measure(layer(met1), require: area >= 1um2)\n", .E3109, "area", 0);
+    try coded("rule a measure(edges(met1; within: 1um), require: length >= 1um)\n", .E3108, "within", 0);
     try coded("rule a measure(figures(met1))\n", .E3110, "figures(met1))", 0);
+    try coded("rule a measure(windows(met1; window: 1um), require: density >= 0.3)\n", .E3110, "windows(met1; window: 1um)", 0);
+    try coded("rule a measure(windows(met1; window: 1um, step: 1um, window: 2um), require: density >= 0.3)\n", .E3110, "window", 2);
     try coded("rule a measure(pairs(met1), require: space >= 1um)\n", .E3110, "pairs(met1)", 0);
     try coded("rule a measure(figures(met1), require: area >= 1um2, require: area >= 1um2)\n", .E3110, "require", 1);
     try coded("rule a measure(figures(met1), require: area * area * area >= 1um2)\n", .E3111, "area * area * area", 0);

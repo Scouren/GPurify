@@ -1,7 +1,7 @@
 //! A `measure` rule's body: `measure(<source>(<layers>[, manhattan][;
-//! within: <length>]), [where: <condition>,] require: <comparison>[,
+//! <param>: <length>, ...]), [where: <condition>,] require: <comparison>[,
 //! message: "<text>"])` → its `RuleSource` row (kind `measure`: the layers,
-//! `within`, `manhattan`) and its `MeasureRule` row, the expressions typed
+//! the source's parameters, `manhattan`) and its `MeasureRule` row, the expressions typed
 //! against the source's columns. The language:
 //! docs/src/reference/deck/measure.md.
 //!
@@ -20,6 +20,7 @@ const source = @import("../source.zig");
 const RuleSource = source.RuleSource;
 const NamedSource = source.NamedSource;
 const convert = @import("../convert.zig");
+const Dbu = @import("geom").Dbu;
 const measure = @import("../measure.zig");
 const Source = measure.Source;
 const Shape = measure.Shape;
@@ -44,8 +45,8 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
     }
     if (m.rules.items.len >= measure.max_rules) return p.failTok(p.peek(), "a deck holds at most {d} `measure` rules", .{measure.max_rules});
     _ = try p.expect("(");
-    const head = try p.ident("a measure source (figures, holes or pairs)");
-    const src = std.meta.stringToEnum(Source, head.name) orelse return p.failCode(head.span, .E3108, "unknown measure source `{s}`; expected figures, holes or pairs", .{head.name});
+    const head = try p.ident("a measure source (figures, holes, pairs, edges, windows or layer)");
+    const src = std.meta.stringToEnum(Source, head.name) orelse return p.failCode(head.span, .E3108, "unknown measure source `{s}`; expected figures, holes, pairs, edges, windows or layer", .{head.name});
     _ = try p.expect("(");
     var positional: std.ArrayList(Val) = .empty;
     var named: std.ArrayList(Named) = .empty;
@@ -63,7 +64,7 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
     if (n < range[0] or n > range[1]) return p.failCode(source_span, .E3108, "{s} takes {d}{s} layer{s}, got {d}", .{ head.name, range[0], if (range[1] > range[0]) " or 2" else "", if (range[1] > 1) "s" else "", n });
     const layers = try p.arena.alloc([]const u8, n);
     for (positional.items, layers) |v, *l| l.* = try p.layerName(v);
-    try within(p, src, named.items, source_span, &params);
+    try lengths(p, src, named.items, source_span, &params);
     if (warning) try params.append(p.arena, .{ .name = "warning", .value = .{ .value = .{ .flag = true } } });
     const shape: Shape = .{ .source = src, .layer_count = @intCast(n), .manhattan = manhattan };
     var row: measure.MeasureRule = .{ .rule = id, .source = src, .require = measure.no_node, .first = first };
@@ -111,16 +112,30 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
 
 // ---- private ----
 
-/// `within: <length>`: required by `pairs`, refused by the rest.
-fn within(p: *Parser, src: Source, named: []const Named, span: Span, params: *std.ArrayList(NamedSource)) PErr!void {
-    var seen = false;
+/// The source's named lengths (`within:` on `pairs`, `window:` and
+/// `step:` on `windows`), each positive, each required, in the table's
+/// order whatever order they are written in.
+fn lengths(p: *Parser, src: Source, named: []const Named, span: Span, params: *std.ArrayList(NamedSource)) PErr!void {
+    var given: [measure.params.len]?Dbu = @splat(null);
     for (named) |arg| {
-        if (!std.mem.eql(u8, arg.name, "within") or src != .pairs) return p.failCode(arg.span, .E3108, "unknown parameter `{s}` of {s}; {s}", .{ arg.name, @tagName(src), if (src == .pairs) "it takes within" else "it takes none" });
-        if (seen) return p.failCode(arg.span, .E3110, "`within` is given twice", .{});
-        seen = true;
-        const d = try convert.length(p, arg.value, "within");
-        if (d <= 0) return p.fail(arg.value.span(), "within needs a positive length", .{});
-        try params.append(p.arena, .{ .name = "within", .value = .{ .value = .{ .length = d } } });
+        const at = measure.param(src, arg.name) orelse return p.failCode(arg.span, .E3108, "unknown parameter `{s}` of {s}; it takes {s}", .{ arg.name, @tagName(src), try takes(p, src) });
+        if (given[at] != null) return p.failCode(arg.span, .E3110, "`{s}` is given twice", .{arg.name});
+        const d = try convert.length(p, arg.value, arg.name);
+        if (d <= 0) return p.fail(arg.value.span(), "{s} needs a positive length", .{arg.name});
+        given[at] = d;
     }
-    if (src == .pairs and !seen) return p.failCode(span, .E3110, "pairs needs `within: <length>`, how far apart a pair may be", .{});
+    for (measure.params, given) |prm, d| {
+        if (prm.source != src) continue;
+        const length = d orelse return p.failCode(span, .E3110, "{s} needs `{s}: <length>`, {s}", .{ @tagName(src), prm.name, prm.doc });
+        try params.append(p.arena, .{ .name = prm.name, .value = .{ .value = .{ .length = length } } });
+    }
+    assert(params.items.len <= measure.params.len + 1);
+}
+
+/// The parameters `src` takes, for an error: "within", "window and step", "none".
+fn takes(p: *Parser, src: Source) PErr![]const u8 {
+    var names: std.ArrayList([]const u8) = .empty;
+    for (measure.params) |prm| if (prm.source == src) try names.append(p.scratch, prm.name);
+    if (names.items.len == 0) return "none";
+    return std.mem.join(p.scratch, " and ", names.items);
 }
