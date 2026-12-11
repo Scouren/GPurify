@@ -29,9 +29,13 @@
 //! Maxwell row defines it (a walk that ends on the enclosure over an imaged
 //! ground plane carries a sign that is the image's, not the enclosure's).
 //! A term is resolved when `σ ≤ target·|C_ij|`. A coupling is below
-//! resolution when `|C_ij| + 3σ + 7·ω_max/N ≤ floor·C_ii` (`7·ω_max/N` is
-//! the most a term no walk has hit yet could be, at 1e-3 confidence); it is
-//! reported with that bound and never as a zero. A row stops when every
+//! resolution when `|C_ij| + 5σ + 15·ω_max/N ≤ floor·C_ii`; it is
+//! reported with that bound and never as a zero. The bound fails with
+//! probability under 1e-6: 5σ is the normal tail's 3e-7, and `15·ω_max/N`
+//! the most a term no walk has hit could be at `e^-15 = 3e-7` (N walks
+//! all missing an end of probability p happens with `(1−p)^N ≤ e^{−pN}`),
+//! with `ω_max` the largest weight seen, standing in for the largest
+//! possible. A row stops when every
 //! conductor column is one of the two, or its walk budget is spent; the
 //! next round's size is what the worst term's σ ∝ 1/√N needs, at most four
 //! times what ran. Stopping on the observed σ is a sequential test: its
@@ -481,7 +485,7 @@ fn nextPlan(result: *Result, i: usize, sums: []const f64, largest: f64, walks: u
         const resolved = mean != 0.0 and sigma <= options.target * @abs(mean);
         result.terms.items[at] = if (resolved) .resolved else .unresolved;
         if (!resolved and j != own) {
-            const bound = @abs(mean) + 3.0 * sigma + 7.0 * largest / nf;
+            const bound = @abs(mean) + 5.0 * sigma + 15.0 * largest / nf;
             if (bound <= options.floor * self) {
                 result.terms.items[at] = .below_resolution;
                 result.bounds.items[at] = bound;
