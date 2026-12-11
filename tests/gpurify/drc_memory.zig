@@ -9,11 +9,11 @@
 
 const std = @import("std");
 const testing = std.testing;
-const Allocator = std.mem.Allocator;
-const Alignment = std.mem.Alignment;
 const geom = @import("geom");
 const gpurify = @import("gpurify");
-const synth = @import("testgen").synth;
+const testgen = @import("testgen");
+const synth = testgen.synth;
+const Counting = testgen.Counting;
 const io = testing.io;
 
 /// The benchmark deck's layers, with no rules.
@@ -24,53 +24,6 @@ const head =
     \\layer boundary = gds(3, 0)
     \\
 ;
-
-/// Live, peak and ever-requested bytes of every allocation made through
-/// it, over a child.
-const Counting = struct {
-    child: Allocator,
-    live: usize = 0,
-    peak: usize = 0,
-    /// Every byte requested, frees not subtracted: what an arena child keeps.
-    asked: usize = 0,
-
-    fn allocator(c: *Counting) Allocator {
-        return .{ .ptr = c, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
-    }
-
-    fn grew(c: *Counting, old: usize, new: usize) void {
-        c.live = c.live - old + new;
-        c.peak = @max(c.peak, c.live);
-        c.asked += new -| old;
-    }
-
-    fn alloc(ctx: *anyopaque, len: usize, alignment: Alignment, ret: usize) ?[*]u8 {
-        const c: *Counting = @ptrCast(@alignCast(ctx));
-        const p = c.child.rawAlloc(len, alignment, ret) orelse return null;
-        c.grew(0, len);
-        return p;
-    }
-
-    fn resize(ctx: *anyopaque, memory: []u8, alignment: Alignment, new_len: usize, ret: usize) bool {
-        const c: *Counting = @ptrCast(@alignCast(ctx));
-        if (!c.child.rawResize(memory, alignment, new_len, ret)) return false;
-        c.grew(memory.len, new_len);
-        return true;
-    }
-
-    fn remap(ctx: *anyopaque, memory: []u8, alignment: Alignment, new_len: usize, ret: usize) ?[*]u8 {
-        const c: *Counting = @ptrCast(@alignCast(ctx));
-        const p = c.child.rawRemap(memory, alignment, new_len, ret) orelse return null;
-        c.grew(memory.len, new_len);
-        return p;
-    }
-
-    fn free(ctx: *anyopaque, memory: []u8, alignment: Alignment, ret: usize) void {
-        const c: *Counting = @ptrCast(@alignCast(ctx));
-        c.child.rawFree(memory, alignment, ret);
-        c.grew(memory.len, 0);
-    }
-};
 
 // ---- private ----
 

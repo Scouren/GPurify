@@ -310,6 +310,18 @@ pub fn validateLayer(gpa: Allocator, store: *const GeometryStore, layer: LayerId
     std.mem.sortUnstable(Owned, owned, {}, Owned.lessThan);
 
     // Pass three: emit one contiguous ring span per polygon, outer first.
+    // Every row is one ring, so the columns are sized once, exactly: no
+    // growth copies and no spare capacity.
+    var verts: usize = 0;
+    for (store.poly_vert_len.items[rows.start..rows.end]) |n| verts += n;
+    try out.verts_x.ensureTotalCapacityPrecise(gpa, verts);
+    try out.verts_y.ensureTotalCapacityPrecise(gpa, verts);
+    try out.ring_vert_start.ensureTotalCapacityPrecise(gpa, rows.len());
+    try out.ring_vert_len.ensureTotalCapacityPrecise(gpa, rows.len());
+    try out.ring_poly.ensureTotalCapacityPrecise(gpa, rows.len());
+    try out.poly_ring_start.ensureTotalCapacityPrecise(gpa, outers.items.len);
+    try out.poly_ring_len.ensureTotalCapacityPrecise(gpa, outers.items.len);
+    try out.poly_bbox.ensureTotalCapacityPrecise(gpa, outers.items.len);
     var cursor: usize = 0;
     for (outers.items, 0..) |outer, slot| {
         const span_start: u32 = @intCast(out.ring_vert_start.items.len);
@@ -322,6 +334,7 @@ pub fn validateLayer(gpa: Allocator, store: *const GeometryStore, layer: LayerId
         try out.pushPolygon(gpa, span_start, store.polyBbox(outer));
     }
     assert(cursor == owned.len);
+    assert(out.verts_x.items.len == verts and out.ring_poly.items.len == rows.len());
     return null;
 }
 
