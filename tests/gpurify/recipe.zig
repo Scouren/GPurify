@@ -1,7 +1,7 @@
 //! A run under a deck recipe (D56): the report holds exactly the full
 //! run's rows for the recipe's rules, every other deck rule recorded
-//! `not_selected`, which neither passes nor fails the run; a recipe the
-//! deck does not state refuses the selected checks (E3404).
+//! `skipped: not_selected`, which neither passes nor fails the run; a
+//! recipe the deck does not state refuses the selected checks (E3404).
 
 const std = @import("std");
 const testing = std.testing;
@@ -97,11 +97,15 @@ fn lessThan(_: void, x: []const u8, y: []const u8) bool {
     return std.mem.lessThan(u8, x, y);
 }
 
+fn notSelected(o: check.report.Outcome) bool {
+    return o == .skipped and o.skipped == .not_selected;
+}
+
 test "a recipe's report is the full report's rows for its rules" {
     // Oracle: metamorphic relation over every DRC and ERC fixture: the
     // report under a recipe equals, byte for byte, the full run's report
     // with the rows of rules outside the recipe dropped and their runs
-    // `not_selected` (examined 0, violations 0); the recipe's rules are
+    // `skipped: not_selected` (examined 0, violations 0); the recipe's rules are
     // picked by a predicate written by hand from its patterns. Summary
     // counts are checked against the kept rows.
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -129,9 +133,11 @@ test "a recipe's report is the full report's rows for its rules" {
             const runs = try a.dupe(check.report.RuleRun, full.outputs.runs.items);
             var clean: u32 = 0;
             var skipped: u32 = 0;
+            var unselected: u32 = 0;
             for (runs) |*run| {
                 if (deckRule(&full, run.rule) and !p.picks(s.resolve(run.rule))) {
-                    run.* = .{ .rule = run.rule, .outcome = .not_selected, .examined = 0, .violations = 0 };
+                    run.* = .{ .rule = run.rule, .outcome = .{ .skipped = .not_selected }, .examined = 0, .violations = 0 };
+                    unselected += 1;
                     continue;
                 }
                 clean += @intFromBool(run.outcome == .ran and run.violations == 0);
@@ -146,6 +152,7 @@ test "a recipe's report is the full report's rows for its rules" {
             try testing.expectEqual(kept.len(), under.summary.violations);
             try testing.expectEqual(clean, under.summary.rules_clean);
             try testing.expectEqual(skipped, under.summary.rules_skipped);
+            try testing.expectEqual(unselected, under.summary.rules_not_selected);
             try testing.expect(under.summary.drc == .ran and under.summary.erc == .ran);
         }
     }
@@ -156,7 +163,7 @@ test "a recipe's report is the full report's rows for its rules" {
 test "not selected neither fails nor passes a run" {
     // Oracle: hand-worked from params.deck on DRC_ANG_FAIL: the full run
     // fails on its `angle` finding; under `metal` that rule is
-    // `not_selected`, so the run's verdict is met1's rules' alone.
+    // `skipped: not_selected`, so the run's verdict is met1's rules' alone.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -178,12 +185,13 @@ test "not selected neither fails nor passes a run" {
     var not_selected: u32 = 0;
     for (under.outputs.runs.items) |r| {
         const id = under.loaded.strings.resolve(r.rule);
-        if (std.mem.eql(u8, id, "angle")) try testing.expect(r.outcome == .not_selected);
-        if (metal(id)) try testing.expect(r.outcome != .not_selected);
-        not_selected += @intFromBool(r.outcome == .not_selected);
+        if (std.mem.eql(u8, id, "angle")) try testing.expect(notSelected(r.outcome));
+        if (metal(id)) try testing.expect(!notSelected(r.outcome));
+        not_selected += @intFromBool(notSelected(r.outcome));
     }
     // params.deck states 45 rules, 22 of them `met1.*`.
     try testing.expectEqual(45 - 22, not_selected);
+    try testing.expectEqual(45 - 22, under.summary.rules_not_selected);
     try testing.expectEqual(met1_skipped, under.summary.rules_skipped);
     var met1_errors: u32 = 0;
     for (under.outputs.violations.severity.items) |sev| met1_errors += @intFromBool(sev == .@"error");
@@ -210,12 +218,13 @@ test "a recipe the deck does not state refuses the selected checks" {
     try testing.expect(!r.summary.passed());
 }
 
-test "a staged deck under a recipe stages the recipe's rules alone" {
+test "a staged deck under a recipe holds back what the whole deck's run holds back" {
     // Oracle: hand-worked: params.deck split into two stages, `angle`
     // opening the second. On DRC_ANG_FAIL the full run's first stage
-    // finds an error, so `angle` is held back; under a recipe of `angle`
-    // alone the first stage holds no selected rule, and `angle` runs and
-    // reports its finding.
+    // finds an error, so `angle` is held back. A recipe is the selection
+    // `--rule` makes (docs/src/reference/deck/recipes.md): every stage
+    // runs, so under a recipe of `angle` alone `angle` is held back as in
+    // the full run, and every other rule is not selected.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -224,21 +233,20 @@ test "a staged deck under a recipe stages the recipe's rules alone" {
     const deck = try std.mem.concat(a, u8, &.{ params_deck[0..first], "stage s1\n", params_deck[first..second], "stage s2\n", params_deck[second..], "recipe late { angle }\n" });
     const full = try runDeck(a, "drc/DRC_ANG_FAIL.gds", deck, null);
     const under = try runDeck(a, "drc/DRC_ANG_FAIL.gds", deck, "late");
-    const angle_full = full.loaded.strings.get("angle").?;
-    var held: u32 = 0;
-    for (full.outputs.runs.items) |r| if (r.rule == angle_full) {
-        try testing.expect(r.outcome == .skipped and r.outcome.skipped == .earlier_stage);
-        held += 1;
-    };
-    try testing.expectEqual(1, held);
-    var ran: u32 = 0;
-    for (under.outputs.runs.items) |r| {
-        const id = under.loaded.strings.resolve(r.rule);
-        if (std.mem.eql(u8, id, "angle")) {
-            try testing.expect(r.outcome == .ran and r.violations > 0);
-            ran += 1;
-        } else try testing.expect(r.outcome == .not_selected);
+    for ([_]*const gpurify.Run{ &full, &under }) |r| {
+        var held: u32 = 0;
+        for (r.outputs.runs.items) |run| if (std.mem.eql(u8, r.loaded.strings.resolve(run.rule), "angle")) {
+            try testing.expect(run.outcome == .skipped and run.outcome.skipped == .earlier_stage);
+            try testing.expectEqual(0, run.violations);
+            held += 1;
+        };
+        try testing.expectEqual(1, held);
     }
-    try testing.expectEqual(1, ran);
+    for (under.outputs.runs.items) |r| {
+        if (!std.mem.eql(u8, under.loaded.strings.resolve(r.rule), "angle")) try testing.expect(notSelected(r.outcome));
+    }
     try testing.expectEqual(45, under.outputs.runs.items.len);
+    try testing.expectEqual(44, under.summary.rules_not_selected);
+    try testing.expectEqual(0, under.outputs.violations.len());
+    try testing.expect(!under.summary.passed());
 }

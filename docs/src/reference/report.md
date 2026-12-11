@@ -58,7 +58,7 @@ One line per rule the run selected, in the order the rule ids first appear in th
 | Field | Meaning |
 |---|---|
 | `<rule>` | The rule id from the deck. |
-| `<outcome>` | `ran`, `refused`, `skipped, <reason>`, or `not selected, the run's recipe does not hold it` (see [Recipes](deck/recipes.md)), which does not fail the run. |
+| `<outcome>` | `ran`, `refused`, `skipped, <reason>`, or `not selected` for a rule `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left out, which does not fail the run. |
 | `examined <n>` | How many items the rule looked at: shapes for a width or area rule, pairs of shapes within reach for a spacing rule, edges or density windows for others. 0 means the rule found nothing of its kind in the layout. |
 | `found <m>` | How many violations it reported, waived ones not included. |
 
@@ -147,7 +147,9 @@ summary:
   erc: <status>
   lvs: <status>
   pex: <status>
+  area: findings that touch (<x0>, <y0>)-(<x1>, <y1>) um
   <n> rules skipped
+  <n> rules not selected
   <n> rules clean
   <n> violations: <e> errors, <w> warnings
 ```
@@ -155,7 +157,9 @@ summary:
 | Field | Meaning |
 |---|---|
 | `<status>` | `ran`; `not selected`; `skipped, <reason>` when the check's input is missing; `refused, <reason>` when its input is outside what it decides exactly. |
-| `rules skipped` | Rules that did not run, skipped and refused together; a rule a recipe did not select is not counted. |
+| `area` | Only with `--area`: the window the findings were filtered to ([Selecting an area](cli.md#selecting-an-area)). |
+| `rules skipped` | Rules that did not run, skipped and refused together. |
+| `rules not selected` | Only when `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left some out: the deck rules the run was not asked to check. They are neither skipped nor clean, and do not fail the run. |
 | `rules clean` | Rules that ran and found no violation. |
 | `violations` | Every violation not waived, split into errors and warnings. |
 
@@ -242,11 +246,13 @@ A violation object:
 A run object has `rule`, `domain`, `outcome`, `examined` and `violations`. `domain` is the check
 the rule belongs to: `"drc"`, `"erc"`, `"lvs"` or `"pex"`. `outcome` is `"ran"`, `"refused"`, or
 `"skipped:<reason>"`, where the reason is `no_design_intent`, `not_in_deck`, `empty_layer` or
-`earlier_stage`, or `"not_selected"` for a deck rule outside the run's [recipe](deck/recipes.md).
+`earlier_stage`, or `"not_selected"` for a rule `--rule`, `--skip-rule` or a
+[recipe](deck/recipes.md) left out (in the text report, `not selected`).
 
 The summary object has `drc`, `erc`, `lvs` and `pex`, each `{"status": ...}` with `status` one of
 `"ran"`, `"not_selected"`, `"skipped"` or `"refused"`; a skipped or refused check adds `"why"`, the
-reason the text report prints after the comma. Then come `rules_skipped`, `rules_clean`,
+reason the text report prints after the comma. Then come `area_um` (`[x0, y0, x1, y1]`, only with
+`--area`), `rules_skipped`, `rules_not_selected` (only when it is not 0), `rules_clean`,
 `violations`, `errors` and `warnings`, the text summary's counts.
 
 Numbers with a fraction have six decimals. A value JSON cannot hold (not a number, or infinite) is

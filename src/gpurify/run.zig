@@ -48,6 +48,7 @@ const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
+const selection = @import("selection.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -87,9 +88,13 @@ pub const RunOptions = struct {
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
-    /// The deck recipe (D56) whose rules alone the DRC and ERC run; every
-    /// other deck rule is recorded `not_selected`. Null: every rule. A name
-    /// the deck does not state refuses the selected checks (E3404).
+    /// Deck rule ids not to run, ascending (selection.zig): each is
+    /// recorded `skipped: not_selected`, which does not fail the run.
+    deselected: []const geom.StrId = &.{},
+    /// The deck recipe (D56) to run: its rules, less `deselected`; every
+    /// other deck rule is recorded `skipped: not_selected`. Null: every
+    /// rule. A name the deck does not state refuses the selected checks
+    /// (E3404).
     recipe: ?[]const u8 = null,
 };
 
@@ -167,26 +172,34 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
         const refused: StageStatus = .{ .refused = why };
         return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
     }
+    // A recipe is a named selection: the deck rules it does not hold join
+    // the deselected ones. One the deck lacks refuses rather than run
+    // every rule or none (fail closed).
+    const deselected = if (options.recipe) |name| try selection.outsideRecipe(run_arena, loaded, loaded.deck.deck.recipes.find(&loaded.strings, name) orelse {
+        const why = try std.fmt.allocPrint(run_arena, "E3404: the deck states no recipe `{s}`", .{name});
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    }, options.deselected) else options.deselected;
     const staged = loaded.deck.deck.stages.name.len != 0;
     // The store's device copy for every DRC kernel call; uploaded by the
     // first call that goes to the GPU, so an all-CPU run uploads nothing.
     // Load derived every layer already, so the copy covers what DRC reads.
     var resident: geom.ResidentStore = .empty;
     defer resident.deinit();
-    // A recipe selects deck rules by name; one the deck lacks refuses
-    // rather than run every rule or none (fail closed).
-    const selected: ?[]const geom.StrId = if (options.recipe) |name| loaded.deck.deck.recipes.find(&loaded.strings, name) orelse {
-        const why = try std.fmt.allocPrint(run_arena, "E3404: the deck states no recipe `{s}`", .{name});
-        const c = options.checks;
-        const refused: StageStatus = .{ .refused = why };
-        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
-    } else null;
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, selected, &resident, loaded, extracted, out }) else .not_selected;
+    // Deselected rules: DRC never runs them, ERC's are withdrawn after it;
+    // a staged deck runs every rule, so its hold-back sees what a whole run
+    // sees, and withdraws them after it.
+    const prefilter = deselected.len != 0 and !staged;
+    const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
+    if (!staged) try selection.withhold(run_arena, deselected, out);
     try tagRuns(run_arena, out, .erc);
-    if (selected) |rules| try checks_after.withdrawUnselected(run_arena, loaded, rules, out);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
+    if (staged) try selection.withhold(run_arena, deselected, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
@@ -220,12 +233,15 @@ pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Al
     for (out.violations.severity.items) |s| errors += @intFromBool(s == .@"error");
     var clean: u32 = 0;
     var skipped: u32 = 0;
+    var unselected: u32 = 0;
     for (out.runs.items) |r| {
         const ran = r.outcome == .ran;
+        const asked = !(r.outcome == .skipped and r.outcome.skipped == .not_selected);
         clean += @intFromBool(ran and r.violations == 0);
-        skipped += @intFromBool(!ran and r.outcome != .not_selected);
+        skipped += @intFromBool(!ran and asked);
+        unselected += @intFromBool(!asked);
     }
-    return .{ .drc = stages[0], .erc = stages[1], .lvs = stages[2], .pex = stages[3], .violations = violations, .errors = errors, .warnings = violations - errors, .rules_clean = clean, .rules_skipped = skipped };
+    return .{ .drc = stages[0], .erc = stages[1], .lvs = stages[2], .pex = stages[3], .violations = violations, .errors = errors, .warnings = violations - errors, .rules_clean = clean, .rules_skipped = skipped, .rules_not_selected = unselected };
 }
 
 /// Appends one rule set's fresh findings and runs to `out`.

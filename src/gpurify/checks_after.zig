@@ -5,14 +5,12 @@
 //! `run_checks`).
 //!
 //! Contents:
-//! - `pub fn withdrawUnselected(run_arena: Allocator, loaded: *const Loaded, selected: []const StrId, out: *Outputs) Allocator.Error!void`
 //! - `pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
 //! - `pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!void`
 //! - `pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const Point = geom.Point;
@@ -20,32 +18,10 @@ const StrId = geom.StrId;
 const check = @import("check");
 const report = check.report;
 const Violations = report.Violations;
-const RuleSpec = @import("ingest").deck.RuleSpec;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
-
-/// A recipe (D56): every run of a deck rule `selected` does not hold
-/// becomes `not_selected`, its findings withdrawn. DRC never ran its
-/// unselected rules; this covers the ERC rules, which run whole. Rows of
-/// no deck rule (an integration or LVS check) stay.
-///
-/// ponytail: ERC runs whole and its unselected rules are withdrawn, so they
-/// cost their runtime; filter the ERC tables if that runtime matters.
-pub fn withdrawUnselected(run_arena: Allocator, loaded: *const Loaded, selected: []const StrId, out: *Outputs) Allocator.Error!void {
-    const rules = loaded.deck.deck.rules.spec;
-    const before = out.violations.len();
-    var kept: Violations = .{};
-    for (out.violations.rule.items, 0..) |rule, row| {
-        if (!dropped(rules, selected, rule)) try kept.pushRow(run_arena, &out.violations, @intCast(row));
-    }
-    out.violations = kept;
-    for (out.runs.items) |*r| if (r.outcome != .not_selected and dropped(rules, selected, r.rule)) {
-        r.* = .{ .rule = r.rule, .outcome = .not_selected, .examined = 0, .violations = 0 };
-    };
-    assert(out.violations.len() <= before);
-}
 
 /// A staged deck: the first stage (deck order) whose DRC or ERC rules
 /// report an error is the last one reported. Every rule of a later stage
@@ -69,8 +45,7 @@ pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Ou
         if (!held(loaded, rule, first)) try kept.pushRow(run_arena, &out.violations, @intCast(row));
     }
     out.violations = kept;
-    // A rule the recipe left out stays `not_selected`: it was never run.
-    for (out.runs.items) |*r| if (r.outcome != .not_selected and held(loaded, r.rule, first)) {
+    for (out.runs.items) |*r| if (held(loaded, r.rule, first)) {
         r.outcome = .{ .skipped = .earlier_stage };
         r.examined = 0;
         r.violations = 0;
@@ -117,14 +92,6 @@ pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) 
 }
 
 // ---- private ----
-
-/// Whether `rule` is a deck rule `selected` does not hold.
-fn dropped(rules: []const RuleSpec, selected: []const StrId, rule: StrId) bool {
-    if (std.mem.indexOfScalar(StrId, selected, rule) != null) return false;
-    return for (rules) |spec| {
-        if (spec.id == rule) break true;
-    } else false;
-}
 
 fn held(loaded: *const Loaded, rule: StrId, dirty: u16) bool {
     const stage = loaded.deck.deck.stages.of(rule) orelse return false;

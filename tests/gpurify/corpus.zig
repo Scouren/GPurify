@@ -386,12 +386,12 @@ fn outcomeName(o: report_.Outcome) []const u8 {
     return switch (o) {
         .ran => "Ran",
         .refused => "Refused",
-        .not_selected => "NotSelected",
         .skipped => |why| switch (why) {
             .no_design_intent => "Skipped(NoDesignIntent)",
             .not_in_deck => "Skipped(NotInDeck)",
             .empty_layer => "Skipped(EmptyLayer)",
             .earlier_stage => "Skipped(EarlierStage)",
+            .not_selected => "Skipped(NotSelected)",
         },
     };
 }

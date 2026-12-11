@@ -16,12 +16,13 @@ rule:
 - **`refused`**: the layout holds something the rule cannot measure exactly, such as a 45° edge
   on a check that measures only horizontal and vertical edges. GPurify does not guess an answer.
 
-A run that selects a [recipe](../reference/deck/recipes.md) adds a fourth, **`not selected`**, for
-each deck rule outside the recipe: you asked for it not to run, so it neither passes nor fails
-the run.
-
 Only `ran` means the rule looked at your layout. A skipped or refused rule reports zero
 violations because it reported nothing at all, and that zero proves nothing.
+
+A rule you left out with `--rule`, `--skip-rule` or a [recipe](../reference/deck/recipes.md)
+(`--recipe`) is reported `not selected`. It did not look at the layout either, so it is never
+counted clean; but you asked for that, so it does not fail the run, and the summary counts it on
+its own line.
 
 ## The same three outcomes for each check
 

@@ -28,14 +28,16 @@ each name once.
 ## What a run does with one
 
 A run that selects a recipe checks only its rules. Every other rule of the deck is recorded with
-the outcome `not selected` (`"not_selected"` in the JSON report), examined 0, found 0. A rule
-that is not selected does not fail the run and is not counted as skipped: the run passes or fails
-on the recipe's rules alone. The rows a recipe's rules report are the rows they report in a run of
+the outcome `not selected` (`"not_selected"` in the JSON report), examined 0, found 0, the outcome
+`--rule` and `--skip-rule` give a rule they leave out. A rule that is not selected does not fail
+the run, is not counted as skipped, and is counted on the summary's `rules not selected` line: the
+run passes or fails on the recipe's rules alone. The rows a recipe's rules report are the rows they report in a run of
 the whole deck.
 
 Checks that are not deck rules (the DEF integration checks, LVS and PEX) run as selected,
-whatever the recipe. In a staged deck the stages still apply, among the recipe's rules: a later
-stage is held back when an earlier stage's selected rules find an error.
+whatever the recipe. In a staged deck every rule runs and the stages apply as in a run of the
+whole deck; the rules outside the recipe are then withdrawn. A recipe's rule of a later stage is
+held back exactly when a run of the whole deck holds it back.
 
 A run that names a recipe the deck does not state refuses every check it selects, with error
 E3404, rather than check every rule or none:
@@ -44,8 +46,10 @@ E3404, rather than check every rule or none:
   drc: refused, E3404: the deck states no recipe `nightly`
 ```
 
-The library selects a recipe with `RunOptions.recipe`. The `gpurify` command line has no option
-for it yet. `gpurify deck` refuses a deck that states a recipe, since the JSON dump has no place
+`gpurify drc`, `erc` and `all` select one with `--recipe <name>`; `--rule` and `--skip-rule`
+narrow its rules, and a `--rule` the recipe does not hold is refused (see
+[Selecting rules](../cli.md#selecting-rules)). The library selects one with `RunOptions.recipe`,
+which joins the rules outside it to `RunOptions.deselected`. `gpurify deck` refuses a deck that states a recipe, since the JSON dump has no place
 for one yet.
 
 ## Errors

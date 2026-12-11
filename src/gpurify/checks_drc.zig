@@ -5,19 +5,16 @@
 //! On a DEF layout the integration checks run first. Then every DRC rule,
 //! the deck's custom rules and `measure` rules after them; in a staged
 //! deck, stage by stage (a custom rule in the last), and once a stage finds an error the later
-//! stages' rules are not run but recorded `skipped: earlier_stage`. Under
-//! a recipe (D56) only its rules run; every other deck rule is recorded
-//! `not_selected`, the integration checks still run. The
+//! stages' rules are not run but recorded `skipped: earlier_stage`. The
 //! pair-distance kernel reads the store from the run's `resident` copy.
 //! Under `.hierarchical` the deck's local rules run per cell (`hier_drc`).
 //! `request` says whether the findings carry their markers.
 //!
 //! Contents:
-//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, selected: ?[]const StrId, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
+//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const assert = std.debug.assert;
 const geom = @import("geom");
 const Device = geom.Device;
 const ResidentStore = geom.ResidentStore;
@@ -39,10 +36,9 @@ const Error = run_.Error;
 const integration = @import("integration.zig");
 const hier_drc = @import("hier_drc/root.zig");
 
-/// The DRC rules `selected` holds (every rule when null) into `out`.
-/// The flat rules run on `gpa`, which frees each rule's working memory
+/// The flat DRC rules run on `gpa`, which frees each rule's working memory
 /// before the next rule allocates; the stage's own lists live in `scratch`.
-pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, selected: ?[]const StrId, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
+pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
     const deck = &loaded.deck;
     var violations: Violations = .{};
     var runs: std.ArrayList(RuleRun) = .empty;
@@ -55,15 +51,7 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
     defer store.deinit(scratch);
     const hierarchy: ?*const geom.hier.HierStore = if (mode == .hierarchical and try hier_drc.prepare(scratch, loaded, &store)) &store else null;
     const stages = deck.deck.stages.name.len;
-    if (selected) |rules| {
-        // Recorded once here: the stage loop below never sees these rules.
-        const runs_before = out.runs.items.len;
-        for (deck.drc.id.items) |id| if (!picked(rules, id)) try out.runs.append(run_arena, unselected(id));
-        for (deck.custom.items) |rule| if (!picked(rules, rule.id)) try out.runs.append(run_arena, unselected(rule.id));
-        for (deck.measures.items) |rule| if (!picked(rules, rule.id)) try out.runs.append(run_arena, unselected(rule.id));
-        assert(out.runs.items.len - runs_before <= deck.drc.id.items.len + deck.custom.items.len + deck.measures.items.len);
-    }
-    if (stages == 0 and selected == null) {
+    if (stages == 0) {
         try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
@@ -72,22 +60,21 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
     var customs: std.ArrayList(CustomRule) = .empty;
     var measures: std.ArrayList(Measure) = .empty;
     var dirty = false;
-    // An unstaged deck under a recipe is one stage: every rule's is null.
-    for (0..@max(stages, 1)) |s| {
-        const stage: ?u16 = if (stages == 0) null else @intCast(s);
+    for (0..stages) |s| {
+        const stage: u16 = @intCast(s);
         staged.order = .empty;
         staged.id = .empty;
         staged.severity = .empty;
         for (deck.drc.order.items, deck.drc.id.items, deck.drc.severity.items) |slot, id, severity| {
-            if (!runsIn(loaded, selected, id, stage)) continue;
+            if (stageOf(loaded, id) != stage) continue;
             try staged.order.append(scratch, slot);
             try staged.id.append(scratch, id);
             try staged.severity.append(scratch, severity);
         }
         customs.clearRetainingCapacity();
-        for (deck.custom.items) |rule| if (runsIn(loaded, selected, rule.id, stage)) try customs.append(scratch, rule);
+        for (deck.custom.items) |rule| if (stageOf(loaded, rule.id) == stage) try customs.append(scratch, rule);
         measures.clearRetainingCapacity();
-        for (deck.measures.items) |rule| if (runsIn(loaded, selected, rule.id, stage)) try measures.append(scratch, rule);
+        for (deck.measures.items) |rule| if (stageOf(loaded, rule.id) == stage) try measures.append(scratch, rule);
         if (dirty) {
             for (staged.id.items) |id| try out.runs.append(run_arena, held(id));
             for (customs.items) |rule| try out.runs.append(run_arena, held(rule.id));
@@ -131,18 +118,8 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*co
     try check.deck.measure.run(scratch, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
 }
 
-/// Whether `rule` runs in `stage`: its stage, and `selected` holds it.
-fn runsIn(loaded: *const Loaded, selected: ?[]const StrId, rule: StrId, stage: ?u16) bool {
-    if (loaded.deck.deck.stages.of(rule) != stage) return false;
-    return if (selected) |rules| picked(rules, rule) else true;
-}
-
-fn picked(rules: []const StrId, rule: StrId) bool {
-    return std.mem.indexOfScalar(StrId, rules, rule) != null;
-}
-
-fn unselected(rule: StrId) RuleRun {
-    return .{ .rule = rule, .outcome = .not_selected, .examined = 0, .violations = 0 };
+fn stageOf(loaded: *const Loaded, rule: StrId) ?u16 {
+    return loaded.deck.deck.stages.of(rule);
 }
 
 fn held(rule: StrId) RuleRun {

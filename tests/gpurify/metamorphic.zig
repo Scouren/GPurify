@@ -145,8 +145,6 @@ fn claimsOf(arena: Allocator, ran: *const gpurify.Run, layout: *const Layout) ![
             .ran => .ran,
             .skipped => .skipped,
             .refused => .refused,
-            // The run selects no recipe, so no rule is left out.
-            .not_selected => return error.TestUnexpectedResult,
         };
         const kind = for (specs) |spec| (if (spec.id == row.rule) break strings.resolve(spec.kind)) else strings.resolve(row.rule);
         // The examined count is not carried over: the corpus case states its

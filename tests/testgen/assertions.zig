@@ -67,7 +67,7 @@ pub fn assertRuleRan(runs: []const RuleRun, rule: StrId) Error!RuleRun {
     if (matches != 1) return fail("rule {d} has {d} RuleRun rows; a run row must be attributable to one rule", .{ @backingInt(rule), matches });
     switch (run.outcome) {
         .ran => {},
-        .skipped, .refused, .not_selected => return fail("rule {d} did not run: {any}", .{ @backingInt(rule), run.outcome }),
+        .skipped, .refused => return fail("rule {d} did not run: {any}", .{ @backingInt(rule), run.outcome }),
     }
     if (run.examined == 0) return fail("rule {d} ran but examined nothing", .{@backingInt(rule)});
     return run;

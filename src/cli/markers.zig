@@ -21,6 +21,9 @@ pub const Error = error{ Reported, OutOfMemory, WriteFailed };
 
 const rdb = gpurify.@"export".rdb;
 
+/// A run's rule records, as a database reads them.
+const Runs = @FieldType(rdb.Report, "runs");
+
 /// The most root names a refusal lists.
 const max_named_roots = 8;
 
@@ -48,9 +51,14 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
         try save(io, dir, path, bytes.written(), err);
     }
     if (m.rdb) |path| {
-        const top = if (def) loaded.design.?.def.design else try oneRoot(arena, gds, err, layout);
+        // The checked cell is the database's top: `--top` or `--cell`'s
+        // name, else the layout's one root (the load refused several).
+        const top = switch (cli_.inputs.top) {
+            .root, .cell => |name| name,
+            .every, .only => if (def) loaded.design.?.def.design else try oneRoot(arena, gds, err, layout),
+        };
         if (top.len == 0 or std.mem.findAny(u8, top, " \t\r\n") != null) return refuse(err, "--rdb: the layout's top cell \"{s}\" is not one word, which a results database names its cell by", .{top});
-        const report: rdb.Report = .{ .top = top, .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = layers, .runs = outputs.runs.items, .violations = &outputs.violations };
+        const report: rdb.Report = .{ .top = top, .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = layers, .runs = try selected(arena, outputs.runs.items), .violations = &outputs.violations };
         var bytes: Writer.Allocating = .init(arena);
         switch (m.rdb_format) {
             .lyrdb => rdb.writeLyrdb(arena, &bytes.writer, &report, if (m.heatmap != null) &heat else null) catch return error.OutOfMemory,
@@ -93,6 +101,15 @@ fn oneRoot(arena: Allocator, gds: []const u8, err: *Writer, layout: []const u8) 
     for (roots[0..shown], 0..) |name, i| try names.writer.print("{s}{s}", .{ if (i > 0) ", " else "", name });
     if (roots.len > shown) try names.writer.print(" and {d} more", .{roots.len - shown});
     return refuse(err, "--rdb: {s} has {d} top cells ({s}); a results database puts every finding in one cell", .{ layout, roots.len, names.written() });
+}
+
+/// The runs the command line selected: a database lists a rule it checked,
+/// and a rule not asked for is not one.
+fn selected(arena: Allocator, runs: Runs) Allocator.Error!Runs {
+    var kept: std.ArrayList(std.meta.Elem(Runs)) = try .initCapacity(arena, runs.len);
+    for (runs) |r| if (!(r.outcome == .skipped and r.outcome.skipped == .not_selected)) kept.appendAssumeCapacity(r);
+    assert(kept.items.len <= runs.len);
+    return kept.items;
 }
 
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {

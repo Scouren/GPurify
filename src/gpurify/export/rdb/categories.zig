@@ -61,8 +61,8 @@ pub const Categories = struct {
     }
 };
 
-/// Refills `out`: the records' rules in their order (a `not_selected` one
-/// left out), then any rule with a finding but no record, in row order. Asserts each rule's rows are
+/// Refills `out`: the records' rules in their order, then any rule with a
+/// finding but no record, in row order. Asserts each rule's rows are
 /// contiguous (canonical order guarantees it) and every row lands in
 /// exactly one category.
 pub fn categoriesInto(gpa: Allocator, report: *const Report, out: *Categories) Allocator.Error!void {
@@ -71,15 +71,12 @@ pub fn categoriesInto(gpa: Allocator, report: *const Report, out: *Categories) A
     out.count.clearRetainingCapacity();
     var index: std.AutoArrayHashMapUnmanaged(StrId, u32) = .empty;
     defer index.deinit(gpa);
-    // A rule the run's recipe left out was not checked: it gets no
-    // category, so it never reads as a clean one, and it has no findings.
-    for (report.runs) |run| if (run.outcome != .not_selected) try add(gpa, out, &index, run.rule);
+    for (report.runs) |run| try add(gpa, out, &index, run.rule);
     const v = report.violations;
     var row: u32 = 0;
     while (row < v.len()) {
         const rule = v.rule.items[row];
         const end = std.mem.findNonePos(StrId, v.rule.items, row, &.{rule}) orelse v.len();
-        for (report.runs) |run| if (run.rule == rule) assert(run.outcome != .not_selected);
         try add(gpa, out, &index, rule);
         const k = index.get(rule).?;
         assert(out.count.items[k] == 0); // a rule's rows are one run
