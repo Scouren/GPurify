@@ -363,3 +363,79 @@ fn orient(c: [3]f64, axis: u2, outward: f64) [3]f64 {
     v[(ax + 2) % 3] = c[1];
     return v;
 }
+
+// ---- tests ----
+
+test "one face's flux under a plate in a grounded box matches the box's Fourier series" {
+    // Oracle: separation of variables in the box [0,1]²×[0,c] under the
+    // plate, φ = Σ A_mn sin(mπx) sin(nπy) sinh(γz)/sinh(γc) with the plate's
+    // bottom at 1 and the δ-wide rim between it and the walls at 0 or at 1
+    // (the true rim lies between; the two sums bracket the answer to 6e-6),
+    // integrated in closed form over the face; nothing the walk computes.
+    const gpa = std.testing.allocator;
+    const c = 0.5;
+    const delta = 1e-3;
+    const w = 0.2;
+    const z0 = 0.25;
+    var s: Scene = .empty;
+    defer s.deinit(gpa);
+    try s.addBox(gpa, 0, .{ delta, delta, c }, .{ 1.0 - delta, 1.0 - delta, c + 0.25 });
+    s.enclosure = .{ .box = .{ .lo = .{ 0, 0, 0 }, .hi = .{ 1, 1, 1 }, .wall = @splat(.{ .ground, .ground }) } };
+    var diag: scene_mod.Diagnostic = .{};
+    var d = try scene_mod.derive(gpa, &s, 1e-5, &diag);
+    defer d.deinit(gpa);
+    var tables = try Tables.init(gpa, green.default_cells);
+    defer tables.deinit(gpa);
+    // The face z = z0 over [w, 1 − w]², outward −z (away from the plate).
+    var f: Surface = .empty;
+    defer f.deinit(gpa);
+    for (0..3) |a| {
+        try f.lo[a].append(gpa, if (a == 2) z0 else w);
+        try f.hi[a].append(gpa, if (a == 2) c else 1.0 - w);
+    }
+    f.area = (1.0 - 2.0 * w) * (1.0 - 2.0 * w);
+    try f.face_box.append(gpa, 0);
+    try f.face_axis.append(gpa, 2);
+    try f.face_outward.append(gpa, -1.0);
+    try f.area_end.append(gpa, f.area);
+    const ctx: Ctx = .{ .scene = &s, .derived = &d, .tables = &tables, .surface = &f, .key = philox.keyOf(7, 0) };
+
+    const n = 1 << 15;
+    const column = try gpa.alloc(u32, n);
+    defer gpa.free(column);
+    const weight = try gpa.alloc(f64, n);
+    defer gpa.free(weight);
+    const first = try gpa.alloc(f64, n);
+    defer gpa.free(first);
+    var failed: u32 = 0;
+    try runChunk(lanes.host_lanes, &ctx, 0, .{ .column = column, .weight = weight, .first = first }, &failed);
+    var sum: f64 = 0.0;
+    var sum2: f64 = 0.0;
+    for (column, weight) |col, wt| {
+        const x: f64 = if (col == 0) wt else 0.0;
+        sum += x;
+        sum2 += x * x;
+    }
+    const nf: f64 = n;
+    const mean = sum / nf;
+    const sigma = @sqrt((sum2 / nf - mean * mean) / (nf - 1.0));
+
+    var rim_ground: f64 = 0.0;
+    var rim_held: f64 = 0.0;
+    var m: f64 = 1.0;
+    while (m < 200.0) : (m += 2.0) {
+        var q: f64 = 1.0;
+        while (q < 200.0) : (q += 2.0) {
+            const pi = std.math.pi;
+            const gamma = pi * @sqrt(m * m + q * q);
+            const face = (2.0 / (m * pi)) * @cos(m * pi * w) * (2.0 / (q * pi)) * @cos(q * pi * w);
+            const t = 16.0 / (pi * pi * m * q) * face * gamma * std.math.cosh(gamma * z0) / std.math.sinh(gamma * c);
+            rim_held += t;
+            rim_ground += t * @cos(m * pi * delta) * @cos(q * pi * delta);
+        }
+    }
+    const expected = vacuum_permittivity * (rim_ground + rim_held) / 2.0;
+    const bracket = vacuum_permittivity * @abs(rim_held - rim_ground) / 2.0;
+    try std.testing.expect(sigma < 0.03 * expected);
+    try std.testing.expect(@abs(mean - expected) <= 5.0 * sigma + bracket);
+}
