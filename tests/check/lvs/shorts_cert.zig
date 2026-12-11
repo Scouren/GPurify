@@ -45,8 +45,9 @@ const shapes_max = 40;
 const Rect = [5]i64;
 const Set = std.StaticBitSet(shapes_max);
 
-/// Rows of `rule` in order, as rectangle pairs, with their counts.
-const Step = struct { a: usize, b: ?usize, measured: i128, limit: i128 };
+/// Rows of `rule` in order, as rectangle pairs, with their counts and
+/// place.
+const Step = struct { a: usize, b: ?usize, measured: i128, limit: i128, place: report.Place };
 
 // ---- private ----
 
@@ -119,13 +120,14 @@ fn stepsOf(out: *const Violations, rule: StrId, polys: []const PolyId, buf: *std
         const v = out.get(@intCast(row));
         if (v.rule != rule) continue;
         const b: ?usize = if (v.shape_b == report.no_shape) null else rectOf(polys, v.shape_b);
-        try buf.append(gpa, .{ .a = rectOf(polys, v.shape_a), .b = b, .measured = v.measured.exact(), .limit = v.limit.exact() });
+        try buf.append(gpa, .{ .a = rectOf(polys, v.shape_a), .b = b, .measured = v.measured.exact(), .limit = v.limit.exact(), .place = out.placeOf(@intCast(row)) });
     }
 }
 
 /// Splits route rows into routes, checking each is a chain of joined
-/// shapes from `from` to `to`; returns the routes' inner shapes, each
-/// asserted on no other route.
+/// shapes from `from` to `to`, listed in canonical order route by route
+/// and step by step, each row placed as its route's number and step;
+/// returns the routes' inner shapes, each asserted on no other route.
 fn checkRoutes(steps: []const Step, adj: []const Set, from: Set, to: Set) !struct { routes: u32, inner: Set } {
     var inner: Set = .empty;
     var routes: u32 = 0;
@@ -134,6 +136,11 @@ fn checkRoutes(steps: []const Step, adj: []const Set, from: Set, to: Set) !struc
         const len: usize = @intCast(steps[at].limit);
         try testing.expect(len >= 1 and at + len <= steps.len);
         const route = steps[at .. at + len];
+        for (route) |s| {
+            const place = s.place.step;
+            try testing.expectEqual(routes + 1, place.route);
+            try testing.expectEqual(steps[0].place.step.routes, place.routes);
+        }
         try testing.expect(from.isSet(route[0].a));
         try testing.expect(to.isSet(route[len - 1].b.?));
         for (route, 1..) |s, i| {
@@ -147,6 +154,7 @@ fn checkRoutes(steps: []const Step, adj: []const Set, from: Set, to: Set) !struc
         }
         at += len;
     }
+    if (steps.len > 0) try testing.expectEqual(routes, steps[0].place.step.routes);
     return .{ .routes = routes, .inner = inner };
 }
 
@@ -208,6 +216,8 @@ fn certify(rects: []const Rect, adj: []const Set, vdd: Set, vss: Set, steps: *st
     defer runs.deinit(gpa);
     const design: lvs.Design = .{ .store = &store, .nets = &nets, .devices = &devices };
     try lvs.isolateShorts(gpa, design, .{ .connectivity = &connectivity, .labels = labels.items, .supplies = &.{} }, &strings, .{}, &out, &runs);
+    // Read in the order the report lists them.
+    try out.sortCanonical(gpa);
     const p = polys[0..rects.len];
 
     var direct = false;

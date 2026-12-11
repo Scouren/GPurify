@@ -7,6 +7,9 @@
 //! `layout_path`, `timestamp` or `null`); `violations`, one object per row
 //! (`rule`, `layer`, `layer_name`, `severity`, `at`, `measured`, `limit`,
 //! `shapes`, `labels`, a short's two label names, where the row has them,
+//! `place`, where a short's row sits among its rows (`{"route", "routes",
+//! "step", "steps"}` for a route's step, `{"cut_shape", "cut_size"}` for a
+//! shape of its cut), where the row has one,
 //! `fix` where the row has a hint, and `load`, the simulated
 //! `instance` and `terminal` loading it most, where the row has one);
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
@@ -182,6 +185,11 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try w.writeByte(',');
             try writeString(w, strings.resolve(names[1]));
             try w.writeByte(']');
+        }
+        switch (v.placeOf(row)) {
+            .none => {},
+            .step => |s| try w.print(",\"place\":{{\"route\":{d},\"routes\":{d},\"step\":{d},\"steps\":{d}}}", .{ s.route, s.routes, r.measured.exact(), r.limit.exact() }),
+            .cut => try w.print(",\"place\":{{\"cut_shape\":{d},\"cut_size\":{d}}}", .{ r.measured.exact(), r.limit.exact() }),
         }
         if (v.fixOf(row)) |fix| {
             try w.writeAll(",\"fix\":");

@@ -23,9 +23,10 @@
 //!   against 1.
 //! - `lvs.short_cut`: with two or more routes and within the cap, the
 //!   fewest shapes breaking them all, vias preferred, measured each
-//!   shape's place against the cut's size.
+//!   shape's place against the cut's size, placed `.cut`.
 //! - `lvs.short_route`: with two or more routes, each route's steps,
-//!   measured the step against the route's steps.
+//!   measured the step against the route's steps, placed `.step` with
+//!   the route's number among those listed.
 //! - `lvs.short_uncuttable`: a route crossing no cuttable shape (the two
 //!   names' shapes touch, or every shape between is off the cut layers or
 //!   on a global layer), its steps; both names on one shape is one row
@@ -294,7 +295,7 @@ fn analysePair(gpa: Allocator, design: Design, layout: Layout, sg: *const ShapeG
         .exact => |k| k,
         .capped => routes_max + 1,
         .uncuttable => {
-            try stepRows(gpa, w, .short_uncuttable, sg, work.routes.route(0), p.names);
+            try stepRows(gpa, w, .short_uncuttable, sg, work.routes.route(0), .{ .route = 1, .routes = 1 }, p.names);
             return;
         },
     };
@@ -308,18 +309,21 @@ fn analysePair(gpa: Allocator, design: Design, layout: Layout, sg: *const ShapeG
     if (k < 2) return;
     for (work.routes.cut.items, 1..) |v, i| {
         const poly = sg.poly.items[v];
-        try w.push(gpa, .{ .kind = .short_cut, .a = poly, .measured = .count(@intCast(i)), .limit = .count(k), .names = p.names, .mark = .{ .shape = poly } });
+        try w.push(gpa, .{ .kind = .short_cut, .a = poly, .measured = .count(@intCast(i)), .limit = .count(k), .names = p.names, .place = .cut, .mark = .{ .shape = poly } });
     }
-    for (0..work.routes.count()) |r| try stepRows(gpa, w, .short_route, sg, work.routes.route(@intCast(r)), p.names);
+    const listed: u16 = @intCast(work.routes.count());
+    for (0..listed) |r| try stepRows(gpa, w, .short_route, sg, work.routes.route(@intCast(r)), .{ .route = @intCast(r + 1), .routes = listed }, p.names);
 }
 
-/// One row per step of `route`, measured the step against the steps.
-fn stepRows(gpa: Allocator, w: *Writer, kind: Kind, sg: *const ShapeGraph, route: []const u32, names: [2]StrId) Allocator.Error!void {
+/// One row per step of `route`, measured the step against the steps,
+/// placed as step `place`'s route.
+fn stepRows(gpa: Allocator, w: *Writer, kind: Kind, sg: *const ShapeGraph, route: []const u32, place: @FieldType(report.Place, "step"), names: [2]StrId) Allocator.Error!void {
     assert(route.len >= 2);
+    assert(place.route >= 1 and place.route <= place.routes);
     const steps: u32 = @intCast(route.len - 1);
     for (route[0..steps], route[1..], 1..) |a, b, step| {
         const pair = [2]PolyId{ sg.poly.items[a], sg.poly.items[b] };
-        try w.push(gpa, .{ .kind = kind, .a = pair[0], .b = pair[1], .measured = .count(@intCast(step)), .limit = .count(steps), .names = names, .mark = .{ .step = pair } });
+        try w.push(gpa, .{ .kind = kind, .a = pair[0], .b = pair[1], .measured = .count(@intCast(step)), .limit = .count(steps), .names = names, .place = .{ .step = place }, .mark = .{ .step = pair } });
     }
 }
 

@@ -1,7 +1,8 @@
 //! Short and open isolation through the real reader and run spine
 //! (catalog LVS-005, DRC-086; gap report L02, L03): a DRC run's routes and
 //! cut, drawn in the results database, the same bytes on one thread and
-//! on four; temporary labels seeding the analysis alone, and refused when
+//! on four; the text and json saying which route and step each route row
+//! is; temporary labels seeding the analysis alone, and refused when
 //! malformed or on no shape; a selection the run cannot honour refused;
 //! and an open isolated by LVS with a reference.
 //!
@@ -132,12 +133,54 @@ test "a drc run isolates the routes and draws the cut and the steps in the resul
     try testing.expectEqualStrings(written, try lyrdbOf(arena, &four));
 }
 
-test "temporary labels seed the short analysis alone, and a bad one is refused" {
+test "the text report lists each route step by step and each cut shape in place, and the json says so" {
+    // Oracle: construct-from-answer (the drawing's two routes, 2 steps over
+    // the top and 5 along the bottom; a cut of 2), as the reference page
+    // words a place: the route rows are consecutive, route 1's steps then
+    // route 2's, each in order; the json carries the same numbers.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const r = try runOn(arena, try twoRoutes(arena, true), .{}, .{ .checks = .{ .drc = true } }, 1);
+    var text: std.Io.Writer.Allocating = .init(arena);
+    try gpurify.@"export".text.writeViolations(&text.writer, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived);
+    var places: std.ArrayList([]const u8) = .empty;
+    var cuts: std.ArrayList([]const u8) = .empty;
+    var lines = std.mem.splitScalar(u8, text.written(), '\n');
+    while (lines.next()) |line| {
+        const at = std.mem.indexOf(u8, line, " nm) ") orelse continue;
+        const rest = line[at + 5 ..];
+        const end = std.mem.indexOf(u8, rest, " on shape").?;
+        if (std.mem.startsWith(u8, line, "  lvs.short_route ")) try places.append(arena, rest[0..end]);
+        if (std.mem.startsWith(u8, line, "  lvs.short_cut ")) try cuts.append(arena, rest[0..end]);
+    }
+    // Which route the flow numbers first is its choice: the 2-step one or
+    // the 5-step one; the listing is route 1's steps in order, then route 2's.
+    try testing.expectEqual(@as(usize, 7), places.items.len);
+    const first: u32 = if (std.mem.endsWith(u8, places.items[0], "of 2")) 2 else 5;
+    for (places.items, 0..) |got, i| {
+        const route: u32 = if (i < first) 1 else 2;
+        const steps: u32 = if (route == 1) first else 7 - first;
+        const step = if (route == 1) i + 1 else i + 1 - first;
+        try testing.expectEqualStrings(try std.fmt.allocPrint(arena, "route {d} of 2, step {d} of {d}", .{ route, step, steps }), got);
+    }
+    try testing.expectEqual(@as(usize, 2), cuts.items.len);
+    try testing.expectEqualStrings("shape 1 of a 2-shape cut", cuts.items[0]);
+    try testing.expectEqualStrings("shape 2 of a 2-shape cut", cuts.items[1]);
+    var json: std.Io.Writer.Allocating = .init(arena);
+    const header: gpurify.@"export".Header = .{ .tool_version = "t", .deck_path = "t.deck", .layout_path = "t.gds" };
+    const o = &r.outputs;
+    try gpurify.@"export".json.writeReport(&json.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, r.summary);
+    const step = try std.fmt.allocPrint(arena, "\"place\":{{\"route\":{d},\"routes\":2,\"step\":5,\"steps\":5}}", .{@as(u32, if (first == 2) 2 else 1)});
+    try testing.expect(std.mem.indexOf(u8, json.written(), step) != null);
+    try testing.expect(std.mem.indexOf(u8, json.written(), "\"place\":{\"cut_shape\":2,\"cut_size\":2}") != null);
+}
+
+test "temporary labels seed the short analysis alone" {
     // Oracle: construct-from-answer. The layout names VDD only; a temporary
     // VSS on the right pad makes the same two-route short for the
     // isolation, while ports (one) and `lvs.net_seed_conflict` (no row)
-    // never see it. A line of three fields, an unknown layer and a point on
-    // no shape are refused with the line or the label.
+    // never see it.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -149,7 +192,16 @@ test "temporary labels seed the short analysis alone, and a bad one is refused" 
     const routes = try rowsOf(arena, &r, "lvs.short_routes");
     try testing.expectEqual(@as(usize, 1), routes.len);
     try testing.expect(r.outputs.violations.get(routes[0]).measured.eql(.count(2)));
+}
 
+test "a malformed temporary label, or one on no shape, is refused" {
+    // Oracle: spec example (docs/src/reference/cli.md, Short isolation): a
+    // line of three fields, a layer the deck does not name, a layer that is
+    // no conductor, and a point on no shape of its layer are each refused.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const drawn = try twoRoutes(arena, false);
     const bad = [_]struct { []const u8, anyerror }{
         .{ "# ok\nVSS met1 0.55\n", error.BadShortLabel },
         .{ "VSS poly 0.55 0.15\n", error.BadShortLabel },
@@ -159,21 +211,38 @@ test "temporary labels seed the short analysis alone, and a bad one is refused" 
     for (bad) |b| try testing.expectError(b[1], runOn(arena, drawn, .{ .labels = b[0] }, .{ .checks = .{ .drc = true } }, 1));
 }
 
-test "a selection the run cannot honour refuses the analysis" {
-    // Oracle: the module doc of src/gpurify/shorts.zig: a net no label
-    // carries, or a layer the deck does not name, refuses every short id,
-    // never a clean run that looked at nothing; a good selection runs.
+test "a net no label carries refuses the analysis" {
+    // Oracle: the module doc of src/gpurify/shorts.zig: a name never
+    // interned, and a name the run knows (a layer's) that no label
+    // carries, each refuse every short id, never a clean run that looked
+    // at nothing; a net a label carries runs.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const drawn = try twoRoutes(arena, true);
-    const selections = [_]@FieldType(gpurify.RunOptions, "shorts"){ .{ .nets = &.{"NOPE"} }, .{ .ignore_layers = &.{"poly"} }, .{ .cut_layers = &.{"poly"} } };
+    for ([_][]const u8{ "NOPE", "met1" }) |name| {
+        const r = try runOn(arena, drawn, .{}, .{ .checks = .{ .drc = true }, .shorts = .{ .nets = &.{name} } }, 1);
+        try testing.expectEqual(report.Outcome.refused, outcomeOf(&r, "lvs.short_routes").?);
+        try testing.expectEqual(report.Outcome.refused, outcomeOf(&r, "lvs.short_cut").?);
+    }
+    const ok = try runOn(arena, drawn, .{}, .{ .checks = .{ .drc = true }, .shorts = .{ .nets = &.{"VSS"} } }, 1);
+    try testing.expectEqual(report.Outcome.ran, outcomeOf(&ok, "lvs.short_routes").?);
+}
+
+test "a layer the deck does not name refuses the analysis" {
+    // Oracle: the module doc of src/gpurify/shorts.zig: an ignored or cut
+    // layer the deck does not name refuses every short id; deck layers run.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const drawn = try twoRoutes(arena, true);
+    const selections = [_]@FieldType(gpurify.RunOptions, "shorts"){ .{ .ignore_layers = &.{"poly"} }, .{ .cut_layers = &.{"poly"} } };
     for (selections) |s| {
         const r = try runOn(arena, drawn, .{}, .{ .checks = .{ .drc = true }, .shorts = s }, 1);
         try testing.expectEqual(report.Outcome.refused, outcomeOf(&r, "lvs.short_routes").?);
         try testing.expectEqual(report.Outcome.refused, outcomeOf(&r, "lvs.short_cut").?);
     }
-    const ok = try runOn(arena, drawn, .{}, .{ .checks = .{ .drc = true }, .shorts = .{ .nets = &.{"VSS"}, .cut_layers = &.{"via1"} } }, 1);
+    const ok = try runOn(arena, drawn, .{}, .{ .checks = .{ .drc = true }, .shorts = .{ .ignore_layers = &.{"lbl"}, .cut_layers = &.{"via1"} } }, 1);
     try testing.expectEqual(report.Outcome.ran, outcomeOf(&ok, "lvs.short_routes").?);
 }
 

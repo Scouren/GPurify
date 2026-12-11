@@ -82,6 +82,9 @@ pub const Row = struct {
     /// The pair of names a short row is about; an open row names one label,
     /// which its shape carries.
     names: ?[2]StrId,
+    /// Where a short row sits among its short's rows (`report.Place`);
+    /// needs `names`.
+    place: report.Place = .none,
     mark: Mark = .point,
     severity: report.Severity = .@"error",
 };
@@ -117,7 +120,11 @@ pub const Writer = struct {
             .shape_b = row.b,
         });
         const at = table.len() - 1;
-        if (row.names) |names| try table.setLabels(gpa, at, names);
+        assert(row.place == .none or row.names != null);
+        if (row.names) |names| {
+            try table.setLabels(gpa, at, names);
+            table.setPlace(at, row.place);
+        }
         if (w.markers) try w.draw(gpa, table, at, row.mark);
     }
 

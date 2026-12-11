@@ -353,10 +353,11 @@ test "a short's labels follow their row through the sort, extend and truncate" {
     try testing.expectEqual(@as(usize, 1), table.label_row.items.len);
 }
 
-test "every row's labels, set in any order and some replaced, survive the sort, extend and truncate" {
+test "every row's labels and place, set in any order and some replaced, survive the sort, extend and truncate" {
     // Oracle: model. A dense array keyed by each row's own `measured` (its
-    // place in the corpus) holds the last pair set on it; the sparse column
-    // must answer the same for every row, and keep its rows ascending.
+    // place in the corpus) holds the last pair and place set on it; the
+    // sparse columns must answer the same for every row, and keep their
+    // rows ascending.
     const rows = orderedCorpus();
     var rng = Rng.init(0x1abe15);
     for (0..8) |_| {
@@ -365,12 +366,19 @@ test "every row's labels, set in any order and some replaced, survive the sort, 
         var table = try tableOf(&shuffled);
         defer table.deinit(gpa);
         var model: [rows.len]?[2]geom.StrId = @splat(null);
+        var placed: [rows.len]report.Place = @splat(.none);
         for (0..3 * rows.len / 2) |_| {
             const row: u32 = @intCast(rng.below(rows.len));
             const first: u32 = @intCast(rng.below(100));
             const names: [2]geom.StrId = .{ @fromBackingInt(first), @fromBackingInt(first + 1) };
             try table.setLabels(gpa, row, names);
-            model[@intCast(table.get(row).measured.exact())] = names;
+            const id: usize = @intCast(table.get(row).measured.exact());
+            model[id] = names;
+            if (rng.below(2) == 0) {
+                const place: report.Place = if (rng.below(2) == 0) .cut else .{ .step = .{ .route = 1, .routes = 2 } };
+                table.setPlace(row, place);
+                placed[id] = place;
+            }
         }
         try table.sortCanonical(gpa);
         var twice: Violations = .{};
@@ -379,9 +387,51 @@ test "every row's labels, set in any order and some replaced, survive the sort, 
         try twice.extend(gpa, &table);
         for ([_]*const Violations{ &table, &twice }) |t| {
             for (t.label_row.items[1..], t.label_row.items[0 .. t.label_row.items.len - 1]) |r, before| try testing.expect(before < r);
-            for (0..t.len()) |r| try testing.expectEqual(model[@intCast(t.get(@intCast(r)).measured.exact())], t.labelsOf(@intCast(r)));
+            for (0..t.len()) |r| {
+                const id: usize = @intCast(t.get(@intCast(r)).measured.exact());
+                try testing.expectEqual(model[id], t.labelsOf(@intCast(r)));
+                try testing.expectEqual(placed[id], t.placeOf(@intCast(r)));
+            }
         }
         twice.truncate(rows.len);
         try testing.expectEqualSlices(u32, table.label_row.items, twice.label_row.items);
+    }
+}
+
+test "placed rows of one rule list short by short, route by route, step by step" {
+    // Oracle: model. Steps of two shorts' routes pushed shuffled, each at a
+    // random point, sort to the order a nested loop over (short, route,
+    // step) writes them, whatever their points; an unplaced row of the
+    // same rule sorts first, and a row of an earlier rule before all.
+    const rule: geom.StrId = @fromBackingInt(9);
+    const shorts = [2][2]geom.StrId{ .{ @fromBackingInt(3), @fromBackingInt(4) }, .{ @fromBackingInt(5), @fromBackingInt(6) } };
+    const lengths = [3]u32{ 3, 1, 4 };
+    var rng = Rng.init(0x9ace5);
+    for (0..8) |_| {
+        var expected: std.ArrayList([4]u32) = .empty;
+        defer expected.deinit(gpa);
+        for (0..2) |s| for (lengths, 1..) |n, route| for (1..n + 1) |step| try expected.append(gpa, .{ @intCast(s), @intCast(route), @intCast(step), n });
+        const order = try gpa.dupe([4]u32, expected.items);
+        defer gpa.free(order);
+        rng.shuffle([4]u32, order);
+        var table: Violations = .{};
+        defer table.deinit(gpa);
+        for (order) |e| {
+            const x: i64 = @intCast(rng.below(1000));
+            try table.push(gpa, .{ .rule = rule, .layer = @fromBackingInt(1), .severity = .@"error", .at = point(x, -x), .measured = .count(e[2]), .limit = .count(e[3]), .shape_a = @fromBackingInt(@as(u32, @intCast(x))), .shape_b = report.no_shape });
+            try table.setLabels(gpa, table.len() - 1, shorts[e[0]]);
+            table.setPlace(table.len() - 1, .{ .step = .{ .route = @intCast(e[1]), .routes = 3 } });
+        }
+        try table.push(gpa, .{ .rule = rule, .layer = @fromBackingInt(1), .severity = .@"error", .at = point(5000, 5000), .measured = .count(1), .limit = .count(1), .shape_a = report.no_shape, .shape_b = report.no_shape });
+        try table.push(gpa, .{ .rule = @fromBackingInt(2), .layer = @fromBackingInt(1), .severity = .@"error", .at = point(9000, 9000), .measured = .count(1), .limit = .count(1), .shape_a = report.no_shape, .shape_b = report.no_shape });
+        try table.sortCanonical(gpa);
+        try testing.expectEqual(@as(geom.StrId, @fromBackingInt(2)), table.get(0).rule);
+        try testing.expectEqual(report.Place.none, table.placeOf(1));
+        for (expected.items, 2..) |e, r| {
+            const row: u32 = @intCast(r);
+            try testing.expectEqual(shorts[e[0]], table.labelsOf(row).?);
+            try testing.expectEqual(e[1], table.placeOf(row).step.route);
+            try testing.expectEqual(@as(i128, e[2]), table.get(row).measured.exact());
+        }
     }
 }
