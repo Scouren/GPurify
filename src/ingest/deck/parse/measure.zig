@@ -93,6 +93,8 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
                 .lt, .le, .gt, .ge, .eq, .ne => {},
                 else => return p.failCode(r.span, .E3107, "`require` is one comparison (`measured >= limit`); its two sides are what the report shows", .{}),
             }
+            const power = m.exprs.ty.items[m.exprs.lhs.items[r.node]].length;
+            if (power < 0 or power > 2) return p.failCode(r.span, .E3111, "`require` compares a power of length {d}; a report shows a length, an area or a bare number", .{power});
             row.require = r.node;
         } else return p.failCode(part.span, .E3110, "unknown part `{s}` of a measure; expected where:, require: or message:", .{part.name});
         if (steps == 3) {

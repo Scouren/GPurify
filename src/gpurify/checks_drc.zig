@@ -3,8 +3,8 @@
 //! and the integration call `run_checks` makes before it).
 //!
 //! On a DEF layout the integration checks run first. Then every DRC rule,
-//! the deck's custom rules after them; in a staged deck, stage by stage (a
-//! custom rule in the last), and once a stage finds an error the later
+//! the deck's custom rules and `measure` rules after them; in a staged
+//! deck, stage by stage (a custom rule in the last), and once a stage finds an error the later
 //! stages' rules are not run but recorded `skipped: earlier_stage`. The
 //! pair-distance kernel reads the store from the run's `resident` copy.
 //!
@@ -23,6 +23,7 @@ const Violations = report.Violations;
 const RuleRun = report.RuleRun;
 const RuleSet = check.drc.RuleSet;
 const CustomRule = check.deck.custom.CustomRule;
+const Measure = check.deck.measure.Measure;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
@@ -41,12 +42,13 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident
     }
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
-        try rulesInto(scratch, device, resident, loaded, extracted, &deck.drc, deck.custom.items, &violations, &runs);
+        try rulesInto(scratch, device, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
     var staged = deck.drc;
     var customs: std.ArrayList(CustomRule) = .empty;
+    var measures: std.ArrayList(Measure) = .empty;
     var dirty = false;
     for (0..stages) |s| {
         const stage: u16 = @intCast(s);
@@ -61,12 +63,15 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident
         }
         customs.clearRetainingCapacity();
         for (deck.custom.items) |rule| if (stageOf(loaded, rule.id) == stage) try customs.append(scratch, rule);
+        measures.clearRetainingCapacity();
+        for (deck.measures.items) |rule| if (stageOf(loaded, rule.id) == stage) try measures.append(scratch, rule);
         if (dirty) {
             for (staged.id.items) |id| try out.runs.append(run_arena, held(id));
             for (customs.items) |rule| try out.runs.append(run_arena, held(rule.id));
+            for (measures.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, device, resident, loaded, extracted, &staged, customs.items, &violations, &runs);
+        try rulesInto(scratch, device, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
@@ -75,10 +80,12 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, resident
 
 // ---- private ----
 
-/// `rules`, then `customs`, into `violations` and `runs` (cleared first).
-fn rulesInto(scratch: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+/// `rules`, then `customs`, then `measures`, into `violations` and `runs`
+/// (cleared first).
+fn rulesInto(scratch: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     try check.drc.run(scratch, device, resident, rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
     try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
+    try check.deck.measure.run(scratch, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
 }
 
 fn stageOf(loaded: *const Loaded, rule: StrId) ?u16 {

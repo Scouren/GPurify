@@ -30,6 +30,7 @@ const erc_kinds = @import("../erc/kinds.zig");
 const erc_compile = @import("../erc/compile.zig");
 const ErcRules = @import("../erc/rule_set.zig").RuleSet;
 const CustomRule = @import("custom.zig").CustomRule;
+const measure_rules = @import("measure/root.zig");
 
 /// Why a deck did not compile: the parser's errors, then the rule typer's.
 pub const Error = ingest_deck.Error || params.Error;
@@ -70,6 +71,9 @@ pub const CompiledDeck = struct {
     /// Rule kinds written in code, run after the DRC rules; empty for a
     /// deck compiled from text. Each one's `inputs` is owned.
     custom: std.ArrayList(CustomRule) = .empty,
+    /// The `measure` rules, in deck order, run after the DRC rules; their
+    /// programs are `deck.measures`.
+    measures: std.ArrayList(measure_rules.Measure) = .empty,
     /// Every rule's id in deck order (custom rules last), with where it came
     /// from: what a report says a consumer changed in a shipped deck.
     provenance: std.ArrayList(Provenance) = .empty,
@@ -79,6 +83,7 @@ pub const CompiledDeck = struct {
         cd.erc.deinit(gpa);
         for (cd.custom.items) |rule| gpa.free(rule.inputs);
         cd.custom.deinit(gpa);
+        cd.measures.deinit(gpa);
         cd.provenance.deinit(gpa);
     }
 
@@ -96,12 +101,12 @@ pub fn compile(gpa: Allocator, arena: Allocator, text: []const u8, grid: Grid, s
 }
 
 /// Types every rule of a parsed deck. The first problem, in this order: a
-/// row whose kind is in neither kind list (`UnknownKind`); what the DRC
+/// row whose kind is in neither kind list nor `measure` (`UnknownKind`); what the DRC
 /// typer refuses; then what the ERC typer refuses.
 pub fn fromDeck(gpa: Allocator, d: Deck, grid: Grid, strings: *const StrTable, diag: *Diag) Error!CompiledDeck {
     for (d.rules.spec) |spec| {
         const kind = strings.resolve(spec.kind);
-        if (drc_kinds.byName(kind) == null and !erc_kinds.isKind(kind)) {
+        if (drc_kinds.byName(kind) == null and !erc_kinds.isKind(kind) and !std.mem.eql(u8, kind, "measure")) {
             diag.rule = .{ .rule = spec.id, .kind = spec.kind };
             return error.UnknownKind;
         }
@@ -111,6 +116,8 @@ pub fn fromDeck(gpa: Allocator, d: Deck, grid: Grid, strings: *const StrTable, d
     var erc = try erc_compile.fromDeck(gpa, &d, strings, &diag.rule);
     errdefer erc.deinit(gpa);
     var cd: CompiledDeck = .{ .grid = grid, .deck = d, .drc = drc, .erc = erc };
+    errdefer cd.measures.deinit(gpa);
+    try measure_rules.compileInto(gpa, &cd.deck, strings, &cd.measures);
     try cd.provenance.ensureTotalCapacityPrecise(gpa, d.rules.spec.len);
     for (d.rules.spec) |spec| cd.provenance.appendAssumeCapacity(.{ .id = spec.id, .origin = .base });
     return cd;
