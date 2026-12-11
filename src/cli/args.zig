@@ -80,7 +80,7 @@ pub const Cli = struct {
 pub const Error = error{ Usage, OutOfMemory };
 
 /// The flags that take a value.
-const Flag = enum { deck, intent, currents, reference, quasistatic, spec, @"output-dir", lef, format, backend, threads, hierarchy, define, @"tie-low", @"tie-high", case, bus };
+const Flag = enum { deck, intent, currents, reference, quasistatic, @"random-walk", spec, @"output-dir", lef, format, backend, threads, hierarchy, define, @"tie-low", @"tie-high", case, bus };
 
 /// How the reference netlist is read (`--define`, `--tie-low`, `--tie-high`,
 /// `--case`, `--bus`), and one `--define`.
@@ -118,6 +118,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var backend: Backend = .auto;
     var threads: ?u16 = null;
     var hierarchy: ?gpurify.hier_drc.Mode = null;
+    var random_walk: ?f64 = null;
     var output: ?[]const u8 = null;
     var reading: Reading = .{};
     var defines: std.ArrayList(Define) = .empty;
@@ -138,6 +139,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 .currents => currents = value,
                 .reference => try reference.append(arena, value),
                 .quasistatic => try quasistatic.append(arena, value),
+                .@"random-walk" => random_walk = blk: {
+                    const target = std.fmt.parseFloat(f64, value) catch 0.0;
+                    if (!(target >= 1e-4 and target <= 0.5)) return usage(arena, message, "--random-walk wants the target relative error, from 0.0001 to 0.5, got {s}", .{value});
+                    break :blk target;
+                },
                 .spec => spec = value,
                 .@"output-dir" => output_dir = value,
                 .lef => try lef.append(arena, value),
@@ -228,6 +234,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (sub == .erc and reference.items.len > 0 and currents == null) return usage(arena, message, "erc takes --reference only with --currents, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
+    if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
+    if (random_walk != null and quasistatic.items.len == 0) return usage(arena, message, "--random-walk solves the --quasistatic nets, and none was named", .{});
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
     reading.defines = defines.items;
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
@@ -241,7 +249,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
 
     var cli: Cli = .{
         .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading },
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .drc_mode = hierarchy orelse .flat },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy orelse .flat },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -310,6 +318,9 @@ test "a full command line reaches every field" {
     try testing.expectEqual(2, cli.options.quasistatic_nets.len);
     try testing.expectEqualStrings("vdd", cli.options.quasistatic_nets[0]);
     try testing.expectEqualStrings("clk", cli.options.quasistatic_nets[1]);
+    try testing.expectEqual(null, cli.options.random_walk);
+    const walk = try parseLine(a, "pex top.gds --deck d.deck --quasistatic clk --random-walk 0.005");
+    try testing.expectEqual(0.005, walk.options.random_walk.?);
     const all = try parseLine(a, "all t --deck d --reference r --intent i");
     try testing.expectEqual(gpurify.Checks.all, all.options.checks);
     try testing.expect(all.inputs.reference.len == 1 and all.inputs.intent != null);
@@ -500,6 +511,11 @@ test "every malformed command line is refused with its message" {
         .{ "erc t --deck d --currents c", "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device" },
         .{ "lvs t --deck d --reference r --currents c", "lvs takes no --currents" },
         .{ "all t --deck d --quasistatic n", "all takes no --quasistatic" },
+        .{ "drc t --deck d --random-walk 0.01", "drc takes no --random-walk" },
+        .{ "pex t --deck d --random-walk 0.01", "--random-walk solves the --quasistatic nets, and none was named" },
+        .{ "pex t --deck d --quasistatic n --random-walk 0", "--random-walk wants the target relative error, from 0.0001 to 0.5, got 0" },
+        .{ "pex t --deck d --quasistatic n --random-walk nan", "--random-walk wants the target relative error, from 0.0001 to 0.5, got nan" },
+        .{ "pex t --deck d --quasistatic n --random-walk 1%", "--random-walk wants the target relative error, from 0.0001 to 0.5, got 1%" },
         .{ "pex t --deck d --quasistatic-inductance", "unknown option --quasistatic-inductance" },
         .{ "lib t --deck d --spec s --output-dir o --format json", "lib writes its files under --output-dir and takes no --format" },
         .{ "lvs t --deck d", "lvs requires a reference netlist (--reference)" },

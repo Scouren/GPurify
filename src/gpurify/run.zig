@@ -73,6 +73,10 @@ pub const RunOptions = struct {
     /// over the closed forms. A name on no net, or on several (an open),
     /// refuses PEX; a name given twice is solved once.
     quasistatic_nets: []const []const u8 = &.{},
+    /// Solve those nets' capacitance by floating random walk, to this
+    /// relative standard error on every term, instead of by boundary
+    /// elements; null for boundary elements.
+    random_walk: ?f64 = null,
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
@@ -167,7 +171,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, out }) else .not_selected;
+    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.

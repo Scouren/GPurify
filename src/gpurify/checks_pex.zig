@@ -12,8 +12,9 @@
 //! The adapters here map check's tables to extract's plain columns.
 //!
 //! Contents:
-//! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn reciprocityRefusal(arena: Allocator, accuracy: Accuracy) Allocator.Error!?[]const u8`
+//! - `pub const walk_reciprocity: f64`, `pub fn walkAccuracyRefusal(arena: Allocator, report: extract.frw.Report, target: f64) Allocator.Error!?[]const u8`
 //! - `pub const no_halo`, `pub fn couplingHalo(extraction: ingest.deck.Extraction) ?f64`
 //! - `pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytical.Error, layer: LayerId) Allocator.Error![]const u8`
 //! - `pub fn solveRefusal(arena: Allocator, loaded: *const Loaded, err: extract.capacitance.Error, diag: extract.capacitance.Diagnostic) Allocator.Error![]const u8`
@@ -42,6 +43,11 @@ const designExtent = @import("checks_erc.zig").designExtent;
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
 
+/// How far apart, in their own standard errors, a random-walk solve's two
+/// estimates of one coupling may be: a correct solve's pair exceeds 6 once
+/// in 5e8 (the normal two-sided tail).
+pub const walk_reciprocity: f64 = 6.0;
+
 /// What one stack's network reads.
 const Pex = struct {
     scratch: Allocator,
@@ -51,6 +57,9 @@ const Pex = struct {
     extracted: *const Extracted,
     nets: *const extract.NetPolys,
     selected: []const u32,
+    /// The capacitance's target relative error by random walk; null for
+    /// the boundary-element solve.
+    random_walk: ?f64,
 
     /// One stack's network in the run arena, or null with `why` set.
     fn network(p: Pex, stack_in: *const ProcessStack, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
@@ -120,13 +129,17 @@ const Pex = struct {
         var solved: ParasiticNetwork = .empty;
         var diag: extract.capacitance.Diagnostic = .{};
         const problem: extract.capacitance.Problem = .{ .store = &loaded.store, .nets = p.nets, .global = conn.global, .stack = stack, .grid = loaded.grid };
-        const accuracy = extract.quasistatic.extractInto(scratch, p.device, problem, p.selected, &matrix, &solved, &diag) catch |err| {
-            why.* = try solveRefusal(p.run_arena, loaded, err, diag);
-            return null;
-        };
-        if (try reciprocityRefusal(p.run_arena, accuracy)) |r| {
-            why.* = r;
-            return null;
+        if (p.random_walk) |target| {
+            if (try p.walkSolve(problem, target, &matrix, &solved, why) == null) return null;
+        } else {
+            const accuracy = extract.quasistatic.extractInto(scratch, p.device, problem, p.selected, &matrix, &solved, &diag) catch |err| {
+                why.* = try solveRefusal(p.run_arena, loaded, err, diag);
+                return null;
+            };
+            if (try reciprocityRefusal(p.run_arena, accuracy)) |r| {
+                why.* = r;
+                return null;
+            }
         }
         var inductance: extract.henry.InductMatrix = .{};
         var refusal: extract.henry.Refusal = .{};
@@ -144,6 +157,24 @@ const Pex = struct {
             return null;
         };
         try extract.quasistatic.overlay(scratch, net, &solved);
+    }
+
+    /// The selected nets' capacitance by floating random walk to `target`
+    /// into `solved`; null with `why` set when the solve refuses, stops on
+    /// its walk budget, or is not reciprocal within its errors.
+    fn walkSolve(p: Pex, problem: extract.capacitance.Problem, target: f64, matrix: *extract.capacitance.CapMatrix, solved: *ParasiticNetwork, why: *[]const u8) Allocator.Error!?void {
+        var result: extract.frw.Result = .empty;
+        defer result.deinit(p.scratch);
+        var diag: extract.frw.ExtractDiagnostic = .{};
+        const options: extract.frw.Options = .{ .target = target, .threads = p.device.threads };
+        const report = extract.quasistatic.extractRandomWalkInto(p.scratch, problem, p.selected, options, matrix, &result, solved, &diag) catch |err| {
+            why.* = try walkRefusal(p.run_arena, p.loaded, err, diag);
+            return null;
+        };
+        if (try walkAccuracyRefusal(p.run_arena, report, target)) |r| {
+            why.* = r;
+            return null;
+        }
     }
 
     /// The MOS devices whose model a `pex_device` line names and whose
@@ -209,7 +240,7 @@ const Pex = struct {
     }
 };
 
-pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, out: *Outputs) Allocator.Error!StageStatus {
     // The names are the user's input, refused before any extraction.
     var selected: std.ArrayList(u32) = .empty;
     for (names) |name| {
@@ -228,7 +259,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
 
     var nets: extract.NetPolys = .empty;
     try nets.buildInto(scratch, extracted.nets.netColumn(), extracted.nets.netCount());
-    const pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .nets = &nets, .selected = unique };
+    const pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .nets = &nets, .selected = unique, .random_walk = random_walk };
     var why: []const u8 = "";
     const nominal = try pex.network(&loaded.deck.deck.stack, &why) orelse return .{ .refused = why };
     var corners: std.ArrayList(run_.Corner) = .empty;
@@ -250,6 +281,15 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
 pub fn reciprocityRefusal(arena: Allocator, accuracy: Accuracy) Allocator.Error!?[]const u8 {
     if (std.math.isFinite(accuracy.asymmetry) and accuracy.asymmetry <= accuracy.reciprocity) return null;
     return try std.fmt.allocPrint(arena, "the capacitance matrix is not reciprocal: asymmetry {e} against the {e} its solve allows, after {d} iterations", .{ accuracy.asymmetry, accuracy.reciprocity, accuracy.iterations });
+}
+
+/// The refusal when a random-walk solve stopped on its walk budget short
+/// of `target`, or its two estimates of a coupling differ by more than
+/// `walk_reciprocity` of their errors. Null when neither.
+pub fn walkAccuracyRefusal(arena: Allocator, report: extract.frw.Report, target: f64) Allocator.Error!?[]const u8 {
+    if (report.stopped_early) return try std.fmt.allocPrint(arena, "the random walk stopped at its walk budget after {d} walks, a relative error of {e} against the target {e}", .{ report.walks, report.worst, target });
+    if (!(report.asymmetry <= walk_reciprocity)) return try std.fmt.allocPrint(arena, "the random-walk capacitance matrix is not reciprocal: a pair's two estimates differ by {d:.1} standard errors, over the {d:.0} a correct solve reaches once in 5e8", .{ report.asymmetry, walk_reciprocity });
+    return null;
 }
 
 /// The deck's lateral coupling reach: 0 for an `r` extraction, which keeps
@@ -287,6 +327,24 @@ pub fn solveRefusal(arena: Allocator, loaded: *const Loaded, err: extract.capaci
 }
 
 // ---- private ----
+
+/// Why a random-walk solve produced no capacitance, naming the deck layer
+/// where one applies.
+fn walkRefusal(arena: Allocator, loaded: *const Loaded, err: extract.frw.ExtractError, diag: extract.frw.ExtractDiagnostic) Allocator.Error![]const u8 {
+    const layer: []const u8 = switch (err) {
+        error.EmptyConductor, error.Empty => return "random walk: a selected net has no shape in the field, only junctions or global shapes",
+        error.MissingThickness => "no pex row gives this layer a positive thickness and permittivity, so it cannot be extruded",
+        error.InvalidGeometry => "not valid rectilinear geometry, so it cannot be cut into boxes exactly",
+        error.DielectricConflict => "its dielectric differs from another layer's at the same height, so the stack's permittivity there is not defined",
+        error.Invalid => return "random walk: a coordinate, height or permittivity is not finite, or a permittivity not positive",
+        error.Short => return std.fmt.allocPrint(arena, "random walk: two selected nets' shapes touch (boxes {d} and {d}), a short with no capacitance between them", .{ diag.solve.scene.box, diag.solve.scene.other }),
+        error.OnEnclosure => return std.fmt.allocPrint(arena, "random walk: box {d} of a selected net touches the grounded substrate", .{diag.solve.scene.box}),
+        error.OpenLayered => return "random walk: a layered dielectric in open space, which the walk cannot model",
+        error.WalkTooLong => return std.fmt.allocPrint(arena, "random walk: walk {d} of selected net {d} passed {d} steps without ending", .{ diag.solve.walk, diag.solve.row, extract.frw.max_steps }),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    return std.fmt.allocPrint(arena, "layer {s}: {s}", .{ try layerName(arena, loaded, diag.layer), layer });
+}
 
 fn stackOf(s: *const ProcessStack) extract.Stack {
     return .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k };
@@ -341,4 +399,22 @@ test "a matrix that is not reciprocal is refused, and a non-finite one too" {
     try std.testing.expect(try reciprocityRefusal(a, at(1e-9)) != null);
     try std.testing.expect(try reciprocityRefusal(a, at(std.math.inf(f64))) != null);
     try std.testing.expect(try reciprocityRefusal(a, at(std.math.nan(f64))) != null);
+}
+
+test "a random walk stopped on its budget, or not reciprocal within its errors, is refused" {
+    // Oracle: `walkAccuracyRefusal`'s doc: refused when the budget stopped
+    // a row or a pair differs by more than 6 standard errors (NaN too).
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const ok: extract.frw.Report = .{ .walks = 1000, .stopped_early = false, .worst = 0.009, .asymmetry = 2.0 };
+    try std.testing.expect(try walkAccuracyRefusal(a, ok, 0.01) == null);
+    var early = ok;
+    early.stopped_early = true;
+    try std.testing.expect(try walkAccuracyRefusal(a, early, 0.01) != null);
+    var apart = ok;
+    apart.asymmetry = 6.5;
+    try std.testing.expect(try walkAccuracyRefusal(a, apart, 0.01) != null);
+    apart.asymmetry = std.math.nan(f64);
+    try std.testing.expect(try walkAccuracyRefusal(a, apart, 0.01) != null);
 }
