@@ -48,7 +48,7 @@ test "an edit is written in the format its file's name asks for" {
     var state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer state.deinit();
     const arena = state.allocator();
-    const fixture = ingest.gds_fixture;
+    const fixture = ingest.gds.fixture;
     const sq: fixture.Boundary = .{ .layer = 1, .datatype = 0, .xs = &.{ 0, 10, 10, 0 }, .ys = &.{ 0, 0, 10, 10 } };
     const stream = try fixture.library(arena, &.{.{ .name = "TOP", .boundaries = &.{sq} }}, 1e-9);
     var diag: ingest.gds.Diagnostic = .{};

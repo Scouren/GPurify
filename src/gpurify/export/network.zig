@@ -285,6 +285,8 @@ fn orderU32(a: u32, b: u32) std.math.Order {
     return std.math.order(a, b);
 }
 
+// ---- tests ----
+
 test "a network with no element is canonical" {
     // Oracle: the law the check states: an empty sequence is in every
     // order. A layout with nothing to extract still writes its header and

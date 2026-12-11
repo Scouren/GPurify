@@ -90,6 +90,8 @@ pub fn isKind(name: []const u8) bool {
     return byName(name) != null;
 }
 
+// ---- tests ----
+
 test "the ERC name table is Rust's 57 kinds" {
     // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length.
     try std.testing.expectEqual(@as(usize, 57), names.len);

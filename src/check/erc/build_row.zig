@@ -2,7 +2,7 @@
 //! builder calls, over drc's `Reader` (the same errors and diagnostic).
 //! Physical parameters arrive as ratios already in their column's unit;
 //! each lookup checks the value's type only, what values a row may hold is
-//! `validate.zig`'s. In: the parsed rule table, one row. Out: typed values,
+//! `validate/root.zig`'s. In: the parsed rule table, one row. Out: typed values,
 //! lists (in the reader's scratch), or the named error with the row and
 //! parameter in the `Diagnostic`. Ported from crates/check/src/erc/
 //! ruleset.rs (`Row`).
@@ -27,8 +27,8 @@ const params = @import("../drc/params.zig");
 const Error = params.Error;
 const Reader = params.Reader;
 const RuleHead = @import("head.zig").RuleHead;
-const Condition = @import("topology_tables.zig").Condition;
-const antenna = @import("antenna_tables.zig");
+const Condition = @import("topology/root.zig").tables.Condition;
+const antenna = @import("antenna/root.zig").tables;
 const AntennaMeasure = antenna.AntennaMeasure;
 const AreaPoint = antenna.AreaPoint;
 

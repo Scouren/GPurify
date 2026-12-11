@@ -21,8 +21,8 @@ const DeviceTable = topology.DeviceTable;
 const IntentMap = erc.facts.IntentMap;
 const NetVoltage = erc.voltage.NetVoltage;
 const Power = erc.power_grid.Power;
-const el = erc.electrical_tables;
-const esd = erc.esd_tables;
+const el = erc.electrical.tables;
+const esd = erc.esd.tables;
 const nl = testgen.netlist;
 
 /// A supply grid and its solution, so the four solve-reading rules have

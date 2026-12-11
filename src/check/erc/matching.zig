@@ -22,7 +22,7 @@ const pointInRegion = @import("../topology/taps.zig").pointInRegion;
 const head = @import("head.zig");
 const Record = head.Record;
 const Design = head.Design;
-const MatchingTable = @import("latchup_tables.zig").MatchingTable;
+const MatchingTable = @import("latchup/root.zig").tables.MatchingTable;
 
 /// One unit's identity and geometry.
 const Unit = struct {

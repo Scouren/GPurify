@@ -25,8 +25,6 @@ pub const nm_per_um: f64 = 1000.0;
 /// Divided by, never multiplied by `1e-3`, which is not exact in `f64`.
 const af_per_ff: f64 = 1000.0;
 
-const grid_1nm: Grid = .{ .dbu_per_um = 1000 };
-
 /// `|v| <= 2^41`, exact in `f64`.
 pub fn micrometres(v: Dbu, grid: Grid) f64 {
     return @as(f64, @floatFromInt(v)) / @as(f64, @floatFromInt(grid.dbu_per_um));
@@ -62,6 +60,10 @@ pub fn couplingCapacitance(coefficient_af_um: f64, facing: Dbu, separation: Dbu,
 }
 
 // ---- private ----
+
+// ---- tests ----
+
+const grid_1nm: Grid = .{ .dbu_per_um = 1000 };
 
 fn expectRelative(got: f64, want: f64, tolerance: f64) !void {
     try std.testing.expectApproxEqRel(want, got, tolerance);

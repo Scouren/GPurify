@@ -222,6 +222,8 @@ fn nodeAt(store: *const GeometryStore, shape: []const PolyId, taps: *const TapTa
     return chain.tapPoint(host, taps.node_along.items[n]);
 }
 
+// ---- tests ----
+
 test "sheet resistances refuse a carrying layer without one" {
     // Oracle: the documented contract, construct-from-answer: conductors 0
     // and 2 at 0.1 and 0.2 Ω/sq and cut 1 at 5 Ω read back by layer; each

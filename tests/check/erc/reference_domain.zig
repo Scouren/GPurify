@@ -220,7 +220,7 @@ test "voltage rules agree with a search from each net" {
         var bias_sink: common.Sink = .{};
         defer bias_sink.deinit();
         {
-            var t: erc.domain_tables.WellBiasTable = .{ .head = try common.head(id) };
+            var t: erc.domain.tables.WellBiasTable = .{ .head = try common.head(id) };
             defer erc.rule_set.deinitTable(gpa, &t);
             try t.pmos_start.appendSlice(gpa, &.{ 0, 1 });
             try t.pmos.append(gpa, m.pmos);
@@ -231,7 +231,7 @@ test "voltage rules agree with a search from each net" {
         var shift_sink: common.Sink = .{};
         defer shift_sink.deinit();
         {
-            var t: erc.domain_tables.MissingLevelShifterTable = .{ .head = try common.head(id) };
+            var t: erc.domain.tables.MissingLevelShifterTable = .{ .head = try common.head(id) };
             defer erc.rule_set.deinitTable(gpa, &t);
             try t.shifter_start.appendSlice(gpa, &.{ 0, 1 });
             try t.shifter.append(gpa, m.shifter);

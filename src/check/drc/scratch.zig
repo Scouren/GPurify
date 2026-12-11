@@ -32,7 +32,7 @@ const Violations = report.Violations;
 const Measurement = report.Measurement;
 const rects = @import("../rects.zig");
 const LayerRects = rects.LayerRects;
-const proximity = @import("../proximity.zig");
+const proximity = @import("../proximity/root.zig");
 const RuleSet = @import("rule_set.zig").RuleSet;
 
 /// What a DRC kind can fail on: allocation, a worker thread of the

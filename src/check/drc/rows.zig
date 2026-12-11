@@ -280,6 +280,8 @@ pub fn Row(comptime k: Kind) type {
     return @FieldType(Rule, @tagName(k));
 }
 
+// ---- tests ----
+
 test "every kind has a row" {
     // Oracle: law. `Rule` is tagged by `Kind`, so each kind names one field.
     try std.testing.expectEqual(LayerLimit, Row(.min_width));

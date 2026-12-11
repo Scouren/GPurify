@@ -145,6 +145,8 @@ fn lessThan(_: void, x: []const u8, y: []const u8) bool {
     return std.mem.lessThan(u8, x, y);
 }
 
+// ---- tests ----
+
 test "a ground cap ten percent off fails at five and passes at twenty" {
     // Oracle: hand-derived: the candidate's ground cap on `b` is 10 % over the
     // reference's (0.33 against 0.3 fF), so at the default 5 % one row of two

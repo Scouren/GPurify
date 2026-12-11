@@ -32,7 +32,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use ledger::{compare, ledger, ledger_gaps, Tally};
 
+mod ledger;
 mod pex_bench;
 
 /// The `KLayout` helper: reads structures, sheets cells, reads reports.
@@ -41,6 +43,67 @@ const HELPER: &str = include_str!("xcheck.rb");
 const PINS: &str = include_str!("pdks.tsv");
 /// One foundry deck run on one layout; the largest sheet takes minutes.
 const LIMIT: Duration = Duration::from_secs(3600);
+
+/// One foundry `KLayout` deck run: the script and its `-rd` switches; the
+/// harness adds `input` (the layout) and `report`, which every deck reads.
+#[derive(Clone)]
+struct Run {
+    script: PathBuf,
+    switches: Vec<(String, String)>,
+}
+
+/// One layout both tools check.
+struct Layout {
+    /// For messages: the file the structures came from, or the library.
+    name: String,
+    /// The layout, or (`cells`) the sheet the helper writes.
+    gds: PathBuf,
+    /// How the helper finds its structures (`gf`, `ihp`, `pass`, `fail`,
+    /// `whole`), or `cells` for a sheet of standard cells.
+    style: &'static str,
+    /// The structure's rule, for the `pass` and `fail` styles.
+    label: String,
+    /// The standard-cell GDS files, for `cells`.
+    cells: Vec<PathBuf>,
+    runs: Vec<Run>,
+}
+
+/// A rectangle in database units, closed.
+#[derive(Clone, Copy, Debug)]
+struct Rect([i64; 4]);
+
+/// A structure: `pass`, `fail`, `cell` (clean under every rule) or
+/// `foundry` (whatever the foundry deck finds there).
+struct Region {
+    kind: String,
+    /// The rule ids the structure tests, as its text names them.
+    labels: Vec<String>,
+    at: Rect,
+    /// It holds a polygon `GPurify` refuses (see `xcheck.rb`).
+    odd: bool,
+}
+
+/// What the helper found in a layout.
+#[derive(Default)]
+struct Prepared {
+    pairs: Vec<(u16, u16)>,
+    regions: Vec<Region>,
+}
+
+/// What the foundry deck reported: every category it ran, and the boxes it
+/// marked under each.
+#[derive(Default)]
+struct Foundry {
+    categories: BTreeSet<String>,
+    markers: BTreeMap<String, Vec<Rect>>,
+}
+
+/// What `GPurify` reported per rule: whether it ran, and where it flagged.
+/// `Refused` marks a rule refused on the layout as drawn, whose flags come
+/// from the copy without odd polygons.
+type Ours = BTreeMap<String, (Outcome, Vec<(i64, i64)>)>;
+
+// ---- private ----
 
 fn repo() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -104,34 +167,6 @@ fn files(dir: &Path, ext: &str) -> Vec<PathBuf> {
     out
 }
 
-/// One foundry `KLayout` deck run: the script and its `-rd` switches; the
-/// harness adds `input` (the layout) and `report`, which every deck reads.
-#[derive(Clone)]
-struct Run {
-    script: PathBuf,
-    switches: Vec<(String, String)>,
-}
-
-/// One layout both tools check.
-struct Layout {
-    /// For messages: the file the structures came from, or the library.
-    name: String,
-    /// The layout, or (`cells`) the sheet the helper writes.
-    gds: PathBuf,
-    /// How the helper finds its structures (`gf`, `ihp`, `pass`, `fail`,
-    /// `whole`), or `cells` for a sheet of standard cells.
-    style: &'static str,
-    /// The structure's rule, for the `pass` and `fail` styles.
-    label: String,
-    /// The standard-cell GDS files, for `cells`.
-    cells: Vec<PathBuf>,
-    runs: Vec<Run>,
-}
-
-/// A rectangle in database units, closed.
-#[derive(Clone, Copy, Debug)]
-struct Rect([i64; 4]);
-
 impl Rect {
     fn touches(&self, o: &Rect) -> bool {
         self.0[0] <= o.0[2] && o.0[0] <= self.0[2] && self.0[1] <= o.0[3] && o.0[1] <= self.0[3]
@@ -145,24 +180,6 @@ fn rect(f: &[&str]) -> Rect {
     Rect(std::array::from_fn(|i| {
         f[i].parse().expect("an integer coordinate")
     }))
-}
-
-/// A structure: `pass`, `fail`, `cell` (clean under every rule) or
-/// `foundry` (whatever the foundry deck finds there).
-struct Region {
-    kind: String,
-    /// The rule ids the structure tests, as its text names them.
-    labels: Vec<String>,
-    at: Rect,
-    /// It holds a polygon `GPurify` refuses (see `xcheck.rb`).
-    odd: bool,
-}
-
-/// What the helper found in a layout.
-#[derive(Default)]
-struct Prepared {
-    pairs: Vec<(u16, u16)>,
-    regions: Vec<Region>,
 }
 
 /// A text naming several rules, as IHP writes them: `Act.a/b` is `Act.a`
@@ -256,14 +273,6 @@ fn prepare(layout: &Layout, dir: &Path) -> Prepared {
     prepared
 }
 
-/// What the foundry deck reported: every category it ran, and the boxes it
-/// marked under each.
-#[derive(Default)]
-struct Foundry {
-    categories: BTreeSet<String>,
-    markers: BTreeMap<String, Vec<Rect>>,
-}
-
 fn foundry(layout: &Layout, gds: &Path, dir: &Path) -> Foundry {
     let mut reports = Vec::new();
     for (i, run) in layout.runs.iter().enumerate() {
@@ -308,11 +317,6 @@ fn foundry(layout: &Layout, gds: &Path, dir: &Path) -> Foundry {
     found
 }
 
-/// What `GPurify` reported per rule: whether it ran, and where it flagged.
-/// `Refused` marks a rule refused on the layout as drawn, whose flags come
-/// from the copy without odd polygons.
-type Ours = BTreeMap<String, (Outcome, Vec<(i64, i64)>)>;
-
 /// The shipped deck on `gds`, every stream pair it does not declare
 /// ignored, DRC rules only.
 fn ours(deck: &str, gds: &Path, pairs: &[(u16, u16)], dir: &Path) -> Result<Ours, String> {
@@ -349,174 +353,6 @@ fn ours(deck: &str, gds: &Path, pairs: &[(u16, u16)], dir: &Path) -> Result<Ours
         }
     }
     Ok(found)
-}
-
-/// One row of a deck's ledger.
-struct Row {
-    ours: Vec<String>,
-    foundry: Vec<String>,
-    checks: Vec<String>,
-    status: String,
-    line: usize,
-}
-
-const STATUSES: &[&str] = &[
-    "agrees",
-    "differs",
-    "ours_missing",
-    "theirs_missing",
-    "not_comparable",
-];
-
-fn ledger(path: &str) -> Vec<Row> {
-    let text = std::fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
-    let list = |s: &str| -> Vec<String> {
-        if s == "-" {
-            Vec::new()
-        } else {
-            s.split_whitespace().map(str::to_owned).collect()
-        }
-    };
-    let rows: Vec<Row> = text
-        .lines()
-        .enumerate()
-        .filter(|(_, l)| !l.starts_with('#') && !l.trim().is_empty())
-        .skip(1)
-        .map(|(i, l)| {
-            let f: Vec<&str> = l.split('\t').collect();
-            assert!(f.len() == 5, "{path}:{}: five columns", i + 1);
-            assert!(
-                STATUSES.contains(&f[3]),
-                "{path}:{}: status {}",
-                i + 1,
-                f[3]
-            );
-            Row {
-                ours: list(f[0]),
-                foundry: list(f[1]),
-                checks: list(f[2]),
-                status: f[3].to_owned(),
-                line: i + 1,
-            }
-        })
-        .collect();
-    for r in &rows {
-        let at = format!("{path}:{}", r.line);
-        match r.status.as_str() {
-            "ours_missing" => assert!(r.ours.is_empty() && !r.checks.is_empty(), "{at}"),
-            "theirs_missing" => assert!(!r.ours.is_empty() && r.checks.is_empty(), "{at}"),
-            _ => assert!(!r.ours.is_empty() && !r.checks.is_empty(), "{at}"),
-        }
-    }
-    rows
-}
-
-/// Per ledger row: regions compared, and each disagreement.
-#[derive(Default)]
-struct Tally {
-    compared: usize,
-    flagged: usize,
-    differences: Vec<String>,
-}
-
-fn compare(
-    rows: &[Row],
-    layout: &Layout,
-    prepared: &Prepared,
-    kl: &Foundry,
-    us: &Ours,
-    tallies: &mut [Tally],
-) {
-    for region in &prepared.regions {
-        let labelled = matches!(region.kind.as_str(), "pass" | "fail");
-        for (row, tally) in rows.iter().zip(tallies.iter_mut()) {
-            if !matches!(row.status.as_str(), "agrees" | "differs") {
-                continue;
-            }
-            if labelled && !row.foundry.iter().any(|f| region.labels.contains(f)) {
-                continue;
-            }
-            // Only where the foundry deck ran the check (a unit run holds one
-            // table; a sheet of cells is no die for density).
-            if !row.checks.iter().any(|c| kl.categories.contains(c)) {
-                continue;
-            }
-            let refused = row
-                .ours
-                .iter()
-                .filter_map(|id| us.get(id))
-                .any(|(o, _)| *o == Outcome::Refused);
-            if refused && region.odd {
-                continue;
-            }
-            // Where each side flagged inside the region, for the message.
-            let theirs: Option<String> = row.checks.iter().find_map(|c| {
-                let m = kl.markers.get(c)?.iter().find(|b| b.touches(&region.at))?;
-                Some(format!("{c} {:?}", m.0))
-            });
-            let mine: Option<String> = row.ours.iter().find_map(|id| {
-                let p = us.get(id)?.1.iter().find(|&&p| region.at.holds(p))?;
-                Some(format!("{id} at {p:?}"))
-            });
-            let expected = match region.kind.as_str() {
-                "fail" => true,
-                "pass" | "cell" => false,
-                _ => theirs.is_some(),
-            };
-            tally.compared += 1;
-            tally.flagged += usize::from(mine.is_some() || theirs.is_some());
-            let what = |flag: Option<&String>| match flag {
-                Some(at) => format!("flags ({at})"),
-                None => "misses".to_owned(),
-            };
-            let at = format!(
-                "{} {} {} {:?}",
-                layout.name,
-                region.kind,
-                region.labels.join("/"),
-                region.at.0
-            );
-            if theirs.is_some() != expected {
-                tally
-                    .differences
-                    .push(format!("foundry deck {}: {at}", what(theirs.as_ref())));
-            }
-            if mine.is_some() != expected {
-                tally
-                    .differences
-                    .push(format!("GPurify {}: {at}", what(mine.as_ref())));
-            }
-        }
-    }
-}
-
-/// The ways `ledger_path` fails to give every rule of `deck_path` exactly one
-/// row, or names a rule the deck lacks; empty when it covers the deck.
-fn ledger_gaps(deck_path: &str, ledger_path: &str) -> Vec<String> {
-    let deck = std::fs::read_to_string(repo().join(deck_path)).expect("the shipped deck");
-    let rows = ledger(ledger_path);
-    let mut strings = StrTable::default();
-    let parsed = parse_deck(&deck, Grid::new(1000).expect("1 nm"), &mut strings).expect("parses");
-    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    for r in &rows {
-        for id in &r.ours {
-            *seen.entry(id.clone()).or_default() += 1;
-        }
-    }
-    let mut problems = Vec::new();
-    for spec in &parsed.rules.spec {
-        let id = strings.resolve(spec.id);
-        match seen.remove(id) {
-            Some(1) => {}
-            Some(n) => problems.push(format!("rule {id} is in {n} ledger rows")),
-            None => problems.push(format!("rule {id} has no ledger row")),
-        }
-    }
-    problems.extend(
-        seen.keys()
-            .map(|id| format!("ledger names {id}, which the deck lacks")),
-    );
-    problems
 }
 
 /// Runs both tools on every layout of a deck and holds the ledger to them.
@@ -624,6 +460,8 @@ fn switches(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         .map(|&(k, v)| (k.to_owned(), v.to_owned()))
         .collect()
 }
+
+// ---- tests ----
 
 /// Oracle: GF's `fd_pv` unit structures (pass boxes on 2/222 clean, fail
 /// boxes on 3/222 flagged) and the mcu7t5v0 cells (clean), against which

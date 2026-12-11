@@ -292,6 +292,8 @@ fn orderU32(key: u32, item: u32) std.math.Order {
     return std.math.order(key, item);
 }
 
+// ---- tests ----
+
 /// Nets 0 (signal a), 1 and 2 (fill) and 3 (signal b), one node each;
 /// `caps` are `(near, far, fF)`, far `null` for ground.
 fn treated(caps: []const struct { u32, ?u32, f64 }, fills: []const Fill) !ParasiticNetwork {

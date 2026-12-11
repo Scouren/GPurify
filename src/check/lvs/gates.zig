@@ -25,10 +25,10 @@ const Allocator = std.mem.Allocator;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
-const law = @import("reduce_law.zig");
+const law = @import("reduce/root.zig").law;
 const ParamNames = law.ParamNames;
 const Sig = law.Sig;
-const MergeKind = @import("reduce_plan.zig").MergeKind;
+const MergeKind = @import("reduce/root.zig").MergeKind;
 
 /// A plain transistor's nets: gate, source, drain, bulk (`no_net` if none).
 const Plain = struct { gate: u32, source: u32, drain: u32, bulk: u32 };

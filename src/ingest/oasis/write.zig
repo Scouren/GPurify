@@ -26,11 +26,11 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
-const gds = @import("../gds.zig");
+const gds = @import("../gds/root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
-const rec = @import("../gds_records.zig");
-const elements = @import("../gds_elements.zig");
+const rec = gds.records;
+const elements = gds.elements;
 const Out = @import("encode.zig").Out;
 
 /// The records of one GDSII element, through its `ENDEL`, as the GDSII

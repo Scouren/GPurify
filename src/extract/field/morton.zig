@@ -108,6 +108,8 @@ comptime {
     assert(morton_max == 2_097_151);
 }
 
+// ---- tests ----
+
 test "spreading moves bit i to bit three i" {
     // Oracle: the definition in `spread3`'s doc: bit `i` lands at bit `3i`,
     // for every `i`, and bits above the axis width are masked off.

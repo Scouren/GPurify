@@ -40,11 +40,11 @@ const tables = @import("../drc/tables.zig");
 const CutClassTable = tables.CutClassTable;
 const Kind = @import("../drc/kinds.zig").Kind;
 const rows = @import("../drc/rows.zig");
-const erc_antenna = @import("../erc/antenna_tables.zig");
-const erc_electrical = @import("../erc/electrical_tables.zig");
+const erc_antenna = @import("../erc/antenna/root.zig").tables;
+const erc_electrical = @import("../erc/electrical/root.zig").tables;
 const Millivolts = @import("../report.zig").Millivolts;
 const Microamps = @import("../report.zig").Microamps;
-const ModelLimitTable = @import("../erc/domain_tables.zig").ModelLimitTable;
+const ModelLimitTable = @import("../erc/domain/root.zig").tables.ModelLimitTable;
 const CompiledDeck = @import("compile.zig").CompiledDeck;
 const Matching = @import("ingest").deck.Matching;
 

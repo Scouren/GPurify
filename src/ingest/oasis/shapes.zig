@@ -14,7 +14,7 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const Error = @import("../gds.zig").Error;
+const Error = @import("../gds/root.zig").Error;
 const wire = @import("wire.zig");
 const Cursor = wire.Cursor;
 const Reader = @import("read.zig").Reader;

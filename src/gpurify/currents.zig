@@ -327,6 +327,8 @@ fn refuse(run_arena: Allocator, why: *[]const u8, comptime fmt: []const u8, args
     return error.Refused;
 }
 
+// ---- tests ----
+
 test "a name resolves to the device it names or a device it sits under" {
     // Oracle: the scope rule of this file's header, hand-worked: `xm1` is a
     // reference device, so `xm1.msky130` (the device its PDK wrapper holds)

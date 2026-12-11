@@ -30,7 +30,7 @@ const geom = @import("geom");
 const Device = geom.Device;
 const Bbox = geom.Bbox;
 const check = @import("check");
-const distance = check.proximity_distance;
+const distance = check.proximity.distance;
 const density = check.drc.density;
 const extract = @import("extract");
 const Potential = extract.matvec.Potential;
@@ -272,6 +272,8 @@ fn unit(seed: *u64) f64 {
     seed.* ^= seed.* << 17;
     return @as(f64, @floatFromInt(seed.* >> 11)) * 0x1p-53;
 }
+
+// ---- tests ----
 
 test "crossover solves the two cost lines" {
     // Oracle: by hand. CPU 1 + 2W, GPU 101 + 1W meet at W = 100; a GPU

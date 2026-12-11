@@ -267,6 +267,8 @@ fn writeDiscrepancy(w: *Writer, strings: *const StrTable, d: Discrepancy) Writer
     try w.writeByte('\n');
 }
 
+// ---- tests ----
+
 test "a run renders to this exact text" {
     // Oracle: golden, written by hand in the format
     // docs/src/reference/report.md (Text report) shows, with the units

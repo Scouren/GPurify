@@ -166,7 +166,7 @@ test "KLayout's OASIS of a fixture draws what the GDSII fixture draws" {
 }
 
 test "an edit adds the same boxes to an OASIS file as to its GDSII source" {
-    // Oracle: the GDSII edit (gds_edit.withBoxes) as the reference: every
+    // Oracle: the GDSII edit (gds.edit.withBoxes) as the reference: every
     // root is placed at the origin, so the boxes drawn after either edit are
     // the same lines; the OASIS edit of a file whose root ends inside a
     // CBLOCK (KLayout's packed mode) and of one without CBLOCKs alike.

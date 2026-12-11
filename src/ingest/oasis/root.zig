@@ -1,7 +1,7 @@
 //! OASIS (SEMI P39) read and write: the files beside this one, re-exported.
 //! The reader fills the GDSII reader's `Library` (read.zig); the writer
 //! turns a GDSII stream into OASIS (write.zig); an edit adds boxes to an
-//! OASIS file's first root cell as `gds_edit.withBoxes` does to a GDSII
+//! OASIS file's first root cell as `gds.edit.withBoxes` does to a GDSII
 //! one (edit.zig). A file is OASIS by its first bytes, never its name.
 //!
 //! Contents:

@@ -5,7 +5,7 @@
 //! crates/ingest/src/deck.
 //!
 //! Contents:
-//! - `parseDeck`, `parseSource` (parse.zig); `lower` (lower.zig); `print`, `PrintError` (print.zig)
+//! - `parseDeck`, `parseSource` (parse/root.zig); `lower` (lower/root.zig); `print`, `PrintError` (print/)
 //! - `fromTables`, `fromControls` (decompile.zig); `kinds` (kinds.zig)
 //! - `Error`, `Diag`, `Diagnostic`, `render`, `locate` (diagnostic.zig)
 //! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
@@ -17,11 +17,11 @@ const layers = @import("layers.zig");
 const source = @import("source.zig");
 const diagnostic = @import("diagnostic.zig");
 
-pub const parseDeck = @import("parse.zig").parseDeck;
-pub const parseSource = @import("parse.zig").parseSource;
-pub const lower = @import("lower.zig").lower;
-pub const print = @import("print.zig").print;
-pub const PrintError = @import("print_layers.zig").PrintError;
+pub const parseDeck = @import("parse/root.zig").parseDeck;
+pub const parseSource = @import("parse/root.zig").parseSource;
+pub const lower = @import("lower/root.zig").lower;
+pub const print = @import("print/root.zig").print;
+pub const PrintError = @import("print/root.zig").print_layers.PrintError;
 pub const fromTables = @import("decompile.zig").fromTables;
 pub const fromControls = @import("decompile.zig").fromControls;
 /// The kind table: each deck spelling's engine kind and its parameters' dimensions.
@@ -92,9 +92,11 @@ pub const StackSource = source.StackSource;
 pub const CornerSource = source.CornerSource;
 pub const LvsSrc = source.LvsSrc;
 
+// ---- tests ----
+
 test {
     _ = @import("lex.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
-    _ = @import("print_layers.zig");
+    _ = @import("print/root.zig").print_layers;
 }

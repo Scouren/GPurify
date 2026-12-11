@@ -15,10 +15,10 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const gds = @import("../gds.zig");
+const gds = @import("../gds/root.zig");
 const Error = gds.Error;
 const Xform = gds.Xform;
-const elements = @import("../gds_elements.zig");
+const elements = gds.elements;
 const wire = @import("wire.zig");
 const Cursor = wire.Cursor;
 const read = @import("read.zig");

@@ -1,0 +1,249 @@
+# Plan: close every gap against proprietary signoff
+
+Source: [reports/GPurify gaps versus proprietary signoff.md](reports/GPurify%20gaps%20versus%20proprietary%20signoff.md),
+which lists 241 feature additions (D01-D59, L01-L36, E01-E45, P01-P44,
+S01-S24, F01-F33) and maps the 20 open issues onto them. This plan assigns
+every one of those ids to exactly one work package or to the declared-open
+register at the end. Ids in this file are the report's ids.
+
+## What "no gaps" means here
+
+Three outcomes, one per addition:
+
+1. **Built and proven.** The feature exists, an independent oracle agrees
+   with it, its catalog row says `implemented`, and its doc entry says so.
+   This is the target for every addition the report marks "Code".
+2. **Mechanism shipped, values supplied by the deck.** Where the definition
+   or the calibration numbers are not public (marked `*` below), the engine
+   and the deck fields are built and tested on synthetic values, the row
+   stays fail-closed when the deck gives no value, and the catalog note says
+   whose numbers are needed.
+3. **Declared open.** Nine additions cannot be closed by code (foundry
+   certification, encrypted decks, closed databases, a tape-out record).
+   Each sits in the register at the end with the substitute this plan builds.
+
+A package is done only when its oracle test went red before it went green,
+`zig fmt --check` and `check_style.py` are clean, its module's test step and
+the full CPU suite pass after the merge, and the catalog row and doc entry
+are updated in the same commit series.
+
+## Ground rules
+
+- AGENTS.md binds every package: the six data questions first, one owner per
+  table, an oracle named before the code, unsupported fails and never skips,
+  files at most 500 code lines.
+- One package, one agent (Opus 5.5, high effort), one git worktree, one
+  branch. The agent commits at each green step and never pushes.
+- Audit gate before a merge: the diff is read against AGENTS.md and the
+  package brief; the oracle is checked for independence (it must not compute
+  the answer the way the code does); the tests are re-run on the merged
+  tree. A package that fails the audit goes back with the findings.
+- After each merge the session branch is pushed. Nothing goes to `main`
+  and no pull request is opened.
+- Flat evaluation stays in the tree as the oracle for every hierarchical,
+  tiled, parallel, incremental and GPU path: same inputs, same report bytes.
+
+### Limits of the machine this runs on
+
+- 4 cores and 15 GB of memory. AGENTS.md allows one zig process per agent
+  and none below 6 GB free, so at most two or three agents build at once.
+- No GPU. Device kernels can be written and compiled here, but the CPU-vs-GPU
+  differentials and `zig build bench` cannot run. GPU packages (wave 4) stay
+  marked "written, unverified" until someone runs them on a machine with a
+  CUDA or HIP driver.
+- Builds use `/home/user/bin/zigenv zig build ...`, the flake's pinned Zig
+  without the language server (its own compiler download cannot resolve in
+  this container). The compiler store path is the one `nix develop` gives.
+
+## Order: engines before rows
+
+Six shared engines account for most of the 241 additions, so they come
+before the rule-by-rule work that would otherwise be written twice:
+
+| Engine | Serves |
+|---|---|
+| Validation harness wired into the build | every claim; first, because today nothing checks the 164 `implemented` rows against the reference decks |
+| Hierarchy, tiling and streaming layer | DRC, LVS, PEX and ERC at scale |
+| One expression language in the deck | DRC equations, LVS device properties, ERC rules |
+| Results database with marker geometry, OASIS | viewers, waivers, triage, every integration |
+| Pattern capacitance engine with a random-walk reference | extraction accuracy |
+| Multi-feed grid solver and a topology matcher | the ERC engines |
+
+## Wave 0: prove what exists
+
+| Package | Closes | Owns | Oracle |
+|---|---|---|---|
+| V-BASE | baseline | none (read-only run) | the suite itself: `zig build test -Dgpu=false`, recorded |
+| V-STYLE | the 283 style violations the untouched tree carries (118 misplaced files, 106 missing test separators, 46 test-only helpers, 10 order, 2 separator, 1 size) | `src/`, `tests/`, `tools/` layout only | no behaviour change: the suite and every golden byte unchanged; `check_style.py` exits 0. Lands before any other package touches `src/` |
+| V-LEDGER | F28 | `tests/foundry/`, `tests/xcheck/`, build step | the PDKs' own KLayout decks run by KLayout; the ledger header defines `ours_missing` and `theirs_missing` |
+| V-TOOLS | F29, P06 | `tests/xcheck/`, comparison build steps | Netgen, Magic, FastCap or FasterCap, FastHenry, OpenROAD (OpenRCX, antenna, fill), Yosys; published error statistics for PEX |
+| V-BENCH | S23 | `tools/`, `tests/testgen/` | a synthetic generator with a known shape and violation count; named public designs; KLayout flat, tiled and deep runtimes beside ours |
+| V-CI | S24 | `.github/workflows/nightly.yml`, docs fixes | the workflow run; the doc statements that contradict the code (JSON summary, ASAP7 direction, device counts) corrected against the code |
+
+## Wave 1: shared engines (parallel, one module each)
+
+| Package | Closes | Owns | Oracle | Needs |
+|---|---|---|---|---|
+| IO-OASIS | F01, S06, L34 | `src/ingest/oasis*.zig`, an OASIS writer in `export/` | round trip GDS to OASIS to GDS equal shape sets; KLayout-converted files read back equal; fuzzing | |
+| IO-STREAM | S05, S15 | `src/ingest/gds*.zig`, `src/gpurify/export/` | whole-file reader and in-memory report as the reference: equal bytes | |
+| IO-NETLIST | L30, F03 | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
+| IO-INTENT | E05, F04 | `src/ingest/upf*.zig`, ERC intent binding | IEEE 1801 examples; the JSON intent file that says the same thing gives the same report | |
+| OUT-RDB | F02, F19, F21 | `src/gpurify/export/rdb*.zig` | KLayout loads the file and reports the same marker count and geometry (comparison shell); format spec examples | |
+| LANG-CORE | D50, D55, D57 | `src/ingest/deck/expr*.zig`, `src/check/deck/` | each built-in kind re-expressed in the language gives the same report as the compiled kind | |
+| LANG-DRC | D54, D56 | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
+| CLI | S12, F17 (help, option syntax) | `src/cli/` | golden help text; area or cell selection equals the full run filtered | |
+| HIER-1 | S01, S03, D58 | `src/geom/` hierarchical store, per-cell evaluation | flat run: same report bytes on every fixture and on generated arrays | |
+| HIER-2 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-1 |
+| PAR | S08 | rule-level and region-level thread pool | 1 job and N jobs give the same bytes | |
+
+## Wave 2: rows and models (parallel by family)
+
+DRC (D-A1 lands first: it touches every remaining rule kind).
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| D-A1 | D01 (#21) | bitmap DRC at fine resolution; the eight grid symmetries; KLayout mirror on random 45-degree layouts | |
+| D-A2 | D02 (#18), D03, D04 | exact rational arithmetic reference; rotation metamorphic test; KLayout on curved fixtures | D-A1 |
+| D-W | D06, D07, D08, D09*, D10 | LEF/DEF 5.8 examples; OpenROAD router on the same LEF | D-A1 |
+| D-S1 | D11, D12 (#2), D13, D14, D15 | LEF 5.8 examples; OpenROAD; ASAP7 KLayout deck | D-A1 |
+| D-S2 | D16 (#3), D17 (#4), D18*, D19 (#5), D20, D21 | LEF 5.8 examples; OpenROAD; both readings of sky130 lvtn.3b pinned by name | D-A1 |
+| D-E | D22, D23, D24 | LEF 5.8 examples; bitmap reference | D-A1 |
+| D-C | D25*, D26 (#6), D27, D28 | LEF 5.8 cut-class tables; OpenROAD | D-A1 |
+| D-M | D05, D29*, D30, D31, D32, D33, D34, D35, D36 | the PDK KLayout decks rule by rule; OpenROAD for edge types | D-A1 |
+| D-MP | D37*, D38*, D39*, D40, D41, D42, D43 | brute-force colouring on small graphs; decomposed masks re-merged equal the input | D-A1 |
+| D-DFM | D46, D47, D48*, D49, D51, D52* | Monte Carlo defect throwing for critical area; hand-built pattern libraries | |
+| D-NET | D53 (#19) | flat net labelling by a second, independent flood fill | |
+
+LVS.
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| L-CONN | L01 (#7), L04, L05, L06, L07, L08, L09 | hand-built layouts per statement; Netgen and Magic extraction on the open PDKs | |
+| L-SHORT | L02 (#8), L03 | exhaustive path enumeration on small graphs | |
+| L-MEAS | L12, L13, L14, L18 | closed-form device geometry; Magic's extracted W, L, AS, AD on the same cells | |
+| L-DEV | L15, L16 (#10), L17, L21 | PDK device fixtures; Netgen compare verdicts | |
+| L-PROP | L11 | the fixed recognisers re-expressed as deck programs give equal netlists | LANG-CORE |
+| L-CMP | L20*, L23, L24, L25, L27, L28 | exhaustive isomorphism on small circuits; Netgen | |
+| L-BOX | L29 (#9), L26 | flat compare of the same design with the boxes opened | L-HIER for L26 |
+| L-HIER | L22 (and S02 for LVS) | flat compare: same verdict and discrepancies; lifts the 2^28 cap on generated arrays | HIER-1 |
+| L-RPT | L31, L32, L33 | golden reports; cross-reference round trip | OUT-RDB |
+| L-3D | L10 | hand-built multi-die fixtures | |
+
+ERC.
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| E-RULES | E01, E02 | compiled kinds re-expressed as deck rules give equal reports; netlist-only equals layout run on an LVS-clean pair | LANG-CORE |
+| E-TOPO | E03, E06, E16, E39 | exhaustive subgraph match on small netlists | |
+| E-VOLT | E04, E10, E12* | hand-worked propagation; ngspice operating point on small circuits | |
+| E-ANALOG | E07 | hand-built matched and mismatched pairs | |
+| E-SIM | E08, E09 | ngspice on the exported network | |
+| E-ESD | E13, E14*, E15 | ngspice transient on the same network with the same device model | E-GRID1 |
+| E-3D | E17, E18 | dense nodal solve on small assemblies | E-ESD |
+| E-LATCH | E19 | hand-built guard-ring fixtures per ESDA check | |
+| E-GRID1 | E21, E24, E25 | dense nodal solve; superposition of single-feed solves | |
+| E-GRID2 | E22, E23 | ngspice transient on a small RLC grid | E-GRID1 |
+| E-THERMAL | E26*, E27, E28 | closed-form 1D and 2D heat conduction | E-GRID1 |
+| E-NOISE | E29, E30, P31 | dense solve of the substrate network | P-SUB |
+| E-EMFILE | E31*, E32*, E33* | synthetic rule files; fail-closed with no values | |
+| E-ANT | E34, E35, E36, E37*, E38 | LEF/DEF 5.8 antenna examples; OpenROAD antenna checker and repair | |
+| E-DEBUG | E40, E41, E42 | path resistances sum to the reported value; waiver round trip | OUT-RDB |
+| E-HIER | E43 (and S02 for ERC) | flat run: same bytes | HIER-1 |
+
+PEX.
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| P-FRW | P03 | closed forms (plates, coaxial, spheres); the existing boundary-element solve; FastCap | |
+| P-PAT | P01, P02, P04 | the field solvers on the same geometry; error statistics published per pattern class | P-FRW |
+| P-BEM | P05, P08 (#11) | analytic layered-dielectric cases; untiled solve on small windows | |
+| P-STACK | P09, P10*, P11*, P12, P16* | text ITF and ICT examples that state their own values; fail-closed with no values | |
+| P-DEV | P13*, P14, P15 | field solve of the device region; rotation metamorphic test | P-FRW |
+| P-3D | P17, P18 | published TSV closed forms; field solve with fill | P-FRW |
+| P-CORNER | P19, P20, P21, P22, P23 | each corner equals a single-corner run with that stack; finite-difference sensitivities | |
+| P-RES | P25, P26 | 2D Laplace solve on a fine mesh; conformal-mapping closed forms for bends | |
+| P-IND | P27, P28, P29 | FastHenry; analytic skin depth; passivity and reciprocity of S-parameters | |
+| P-SUB | P30* (#12) | dense finite-difference substrate solve | |
+| P-OUT | P32, P33, P34, P36, P38, P39, P40 | reduced network matches the full one in moments and in ngspice delay; SPEF round trip through OpenROAD | |
+| P-HIER | P35 (and S02 for PEX) | flat extraction: equal networks | HIER-1 |
+| P-ML | P07 | the field solvers; optional, last | P-FRW, P-PAT |
+
+## Wave 3: engines that sit on the hierarchy layer
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| TILE | S07 | untiled run: same bytes; generated layouts past the old cap | HIER-1, IO-STREAM |
+| INCR | F23 (#16), S11, E44, P37 | a full run after each edit: same bytes | TILE |
+| CKPT | S10 | a killed and resumed run equals an uninterrupted one | TILE |
+| EARLY | S13 | the subset's report equals the full report filtered to it | LANG-DRC |
+| RESIDENT | S14, F12 (#13) | each answer equals a cold run on the same state | INCR |
+
+## Wave 4: scale-out and GPU
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| DIST | S09, P42 | one host: same bytes; a killed worker changes nothing | TILE, CKPT |
+| GPU-PAIRS | S16 | CPU pair generation: same pair set | a GPU machine |
+| GPU-BOOL | S17 | CPU booleans: same polygons | a GPU machine |
+| GPU-NET | S18, L36 | CPU connectivity, LVS and antenna: same bytes | a GPU machine |
+| GPU-GRID | S19 | CPU solve to the stated tolerance, fixed-order reduction | a GPU machine |
+| GPU-DENS | S20 | CPU density windows: same values | a GPU machine |
+| GPU-MULTI | S21, S22 | single GPU: same bytes; `zig build bench` on a data-centre card | a GPU machine |
+| GPU-FRW | P43 | CPU random walk: same estimate within its own error bound from the same seeds | P-FRW, a GPU machine |
+
+## Wave 5: flow, ecosystem, decks, release
+
+| Package | Closes | Oracle | Needs |
+|---|---|---|---|
+| X-KL | F09 | each translated KLayout or Magic deck against the original tool, rule by rule | V-LEDGER, LANG-CORE |
+| X-SVRF | F10 | open SVRF, PXL and PVL decks (FreePDK45, FreePDK3, sky130 control files) against their published results | your go-ahead (below) |
+| DECK-QA | F11 | generated pass and fail patterns per rule flag exactly the failing ones | LANG-CORE |
+| WAIVE | F18 | waiver round trip; a pattern waiver matches only its pattern within tolerance | OUT-RDB |
+| TRIAGE | F20 | hand-labelled clusters | OUT-RDB |
+| FILL | F22 (#15) | density windows after fill meet the target; OpenROAD fill differential; timing unchanged within the stated bound | |
+| ENH | F24 (#17), F25, E38 hand-off | the enhanced layout is DRC-clean and LVS-equal to the input | |
+| SOC | F26, F27, F05 | macro GDS against its own LEF; hand-built die stacks | L-3D |
+| LIB | F06 | ngspice, as the existing Liberty differential | |
+| MASK | F08 | format round trip; low priority | |
+| API | F16 | the C ABI and Python calls give the CLI's bytes | |
+| INTEG | F13, F14, F15 | a LibreLane run and an OpenROAD-flow-scripts run that call GPurify and gate on its exit code | OUT-RDB, API |
+| DECKS | F30, L19, E20, P24 | each PDK's own KLayout and Magic decks through V-LEDGER | V-LEDGER, most of wave 2 |
+| SAFETY | F31 | the validation suite itself; the known-defect list generated from named markers | all waves |
+| IMPORT | F32 | a KLayout results file imported and differenced against GPurify's own run | OUT-RDB |
+| REL | F17 (binaries, packages, releases) | the release job: every target built, the bundle smoked | all waves |
+
+## Declared-open register
+
+| Id | Why code cannot close it | What this plan builds instead |
+|---|---|---|
+| D44, D45 | EUV and gate-all-around rule definitions are not public | LANG-CORE lets a licensed user write them; fail-closed rows |
+| L35, F07, P41 | OpenAccess, Milkyway and NDM are closed databases | GDS, OASIS, LEF/DEF and open result formats |
+| E11 | device aging needs foundry models inside a simulator | E-SIM exports the network a simulator ages |
+| E45, P44 | foundry-qualified decks, limits and technology files | X-KL, P-STACK text readers, P-PAT own characteriser, published correlation |
+| F33 | a tape-out record and independent validation are facts, not code | INTEG shuttle prechecks, SAFETY kit, IMPORT for private comparison |
+
+## Needs your decision
+
+- **X-SVRF (F10).** A front end for unencrypted SVRF, PVL and PXL decks is
+  technically closable from public decks, but the languages are vendor
+  property and the report flags it for legal review. It is not started
+  without your go-ahead.
+- **GPU verification.** Wave 4's GPU packages need a machine with a CUDA or
+  HIP driver for the differentials and the benchmark.
+
+## Status
+
+Updated as packages merge. `-` not started, `wip` in progress, `audit`
+awaiting audit, `done` merged and green.
+
+| Wave | Package | Status |
+|---|---|---|
+| 0 | V-BASE | done: the full CPU suite is green on the untouched tree (290 s, Debug, 4 cores); the default-flags device compile passes with CUDA compiled out (no GPU here) |
+| 0 | V-STYLE, V-LEDGER, V-BENCH | wip |
+| 0 | V-TOOLS, V-CI | - |
+| 1 | IO-OASIS | wip |
+| 1 | the rest | - |
+| 2 | all | - |
+| 3 | all | - |
+| 4 | all | - |
+| 5 | all | - |

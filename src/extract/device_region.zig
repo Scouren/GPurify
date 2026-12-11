@@ -66,6 +66,8 @@ pub fn addInto(gpa: Allocator, network: *ParasiticNetwork, devices: Mos, models:
     try network.sortCanonical(gpa);
 }
 
+// ---- tests ----
+
 test "each side of a gate gets the coefficients times its width" {
     // Oracle: the module's definition, hand-derived: 0.3 + 0.2 aF/µm over a
     // 2 µm gate is 1 aF = 0.001 fF on each side off the gate's net; a

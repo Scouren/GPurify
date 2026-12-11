@@ -293,6 +293,8 @@ fn dedupNear(values: []f64) []f64 {
     return values[0..kept];
 }
 
+// ---- tests ----
+
 fn stackOf(rows: []const [2]f64, heights: []f64, ks: []f64) Stack {
     for (rows, heights, ks) |r, *h, *k| {
         h.* = r[0];

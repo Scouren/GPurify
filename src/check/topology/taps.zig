@@ -410,6 +410,8 @@ fn furthestFromTaps(gpa: Allocator, xs: []const Dbu, ys: []const Dbu, bbox: Bbox
     return .{ .at = at, .worst = worst };
 }
 
+// ---- tests ----
+
 fn pt(x: i64, y: i64) Point {
     return .{ .x = x, .y = y };
 }

@@ -57,6 +57,8 @@ pub const NetPolys = struct {
     }
 };
 
+// ---- tests ----
+
 test "a net's rows come back ascending and a row on no net nowhere" {
     // Oracle: hand-derived. Rows 0..5 on nets 1, none, 0, 1, 0: net 0 holds
     // rows 2 and 4, net 1 rows 0 and 3, and `none` holds nothing.

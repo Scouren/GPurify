@@ -151,7 +151,7 @@ test "the writer ends with a 256-byte END whose CRC32 covers every byte before i
     // every byte from the magic through the scheme byte, least significant
     // byte first; the CRC computed bit by bit here, not by std.hash.
     const gpa = testing.allocator;
-    const fixture_lib = ingest.gds_fixture;
+    const fixture_lib = ingest.gds.fixture;
     const sq: fixture_lib.Boundary = .{ .layer = 1, .datatype = 0, .xs = &.{ 0, 10, 10, 0 }, .ys = &.{ 0, 0, 10, 10 } };
     const stream = try fixture_lib.library(gpa, &.{.{ .name = "TOP", .boundaries = &.{ sq, sq } }}, 1e-9);
     defer gpa.free(stream);
@@ -177,7 +177,7 @@ test "the writer leaves a repeated layer, size and position to the modal variabl
     // the same layer and datatype at the same lower left states neither
     // (L, D, X, Y clear), so it is four bytes against the first's six.
     const gpa = testing.allocator;
-    const fixture_lib = ingest.gds_fixture;
+    const fixture_lib = ingest.gds.fixture;
     const a: fixture_lib.Boundary = .{ .layer = 1, .datatype = 0, .xs = &.{ 0, 10, 10, 0 }, .ys = &.{ 0, 0, 20, 20 } };
     const b: fixture_lib.Boundary = .{ .layer = 1, .datatype = 0, .xs = &.{ 0, 30, 30, 0 }, .ys = &.{ 0, 0, 20, 20 } };
     const stream = try fixture_lib.library(gpa, &.{.{ .name = "TOP", .boundaries = &.{ a, b } }}, 1e-9);

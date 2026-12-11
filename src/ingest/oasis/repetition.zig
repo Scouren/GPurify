@@ -17,7 +17,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const Error = @import("../gds.zig").Error;
+const Error = @import("../gds/root.zig").Error;
 const wire = @import("wire.zig");
 const Cursor = wire.Cursor;
 
@@ -159,7 +159,7 @@ test "every repetition type places what KLayout places" {
     // is 3 x 2 sheared; type 10 (2; (100,-10), (5,7), north 50) and type 11
     // the same on grid 10 accumulate. Positions listed row by row.
     const gpa = std.testing.allocator;
-    var diag: @import("../gds.zig").Diagnostic = .{};
+    var diag: @import("../gds/root.zig").Diagnostic = .{};
     var buf: std.ArrayList([2]i64) = .empty;
     defer buf.deinit(gpa);
     const cases = [_]struct { []const u8, []const [2]i64 }{
@@ -197,7 +197,7 @@ test "a repetition reaching past the coordinate domain is refused, not wrapped" 
     // Oracle: construct-from-answer: 2^31 + 2 columns 2^20 apart reach
     // past 2^51, beyond the 2^40 domain; a dimension past 32 bits is no count.
     const gpa = std.testing.allocator;
-    var diag: @import("../gds.zig").Diagnostic = .{};
+    var diag: @import("../gds/root.zig").Diagnostic = .{};
     var buf: std.ArrayList([2]i64) = .empty;
     defer buf.deinit(gpa);
     var far: Cursor = .{ .bytes = &.{ 2, 0x80, 0x80, 0x80, 0x80, 0x08, 0x80, 0x80, 0x40 }, .at = 0, .diag = &diag };

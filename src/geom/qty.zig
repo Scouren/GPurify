@@ -209,6 +209,8 @@ pub fn powi(base: f64, exponent: i32) f64 {
     return if (exponent < 0) 1.0 / result else result;
 }
 
+// ---- tests ----
+
 test "powi matches exact powers of ten" {
     // Oracle: closed form. 10^k is exact in f64 for |k| <= 22.
     try std.testing.expectEqual(@as(f64, 1e22), powi(10.0, 22));

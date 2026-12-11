@@ -23,7 +23,7 @@ const extract = @import("extract");
 const testgen = @import("testgen");
 const gpurify = @import("gpurify");
 const density = check.drc.density;
-const distance = check.proximity_distance;
+const distance = check.proximity.distance;
 
 /// One timed row: work in the kernel's own unit, times in ms (null: not run).
 const Row = struct { size: u64, work: u64, cpu1: ?f64, cpun: ?f64, setup: ?f64, gpu: ?f64 };

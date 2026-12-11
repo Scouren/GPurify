@@ -469,6 +469,8 @@ fn fail(err: *Writer, comptime fmt: []const u8, a: anytype) u8 {
     return 1;
 }
 
+// ---- tests ----
+
 /// A GDSII library on a 1 nm grid holding, in cell `top`, one rectangle
 /// per entry: GDS layer, datatype, and `w` × `h` nm at the origin (sky130's
 /// met1 is `gds(68, 20)`).
@@ -619,7 +621,7 @@ test "deck refuses a deck that does not compile with drc's own diagnostics" {
 }
 
 test "deck dumps a shipped deck by name on stdout and exits 0" {
-    // Oracle: the format's header (gpurify/export/deck.zig): sky130's
+    // Oracle: the format's header (gpurify/export/deck/root.zig): sky130's
     // `grid 5nm`, its name as given, and m1.1 (met1 width >= 0.140 um,
     // SKY130 periphery rules) as a 140 nm `min_width` row on met1.
     const testing = std.testing;

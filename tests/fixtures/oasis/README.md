@@ -1,7 +1,7 @@
 # OASIS fixtures
 
 For `tests/ingest/oasis/` (the OASIS reader, writer and edit) and
-`tests/gpurify/oasis_klayout.zig` (the KLayout comparison).
+`tests/gpurify/oasis/klayout.zig` (the KLayout comparison).
 
 - `records/*.oas`: hand-built probes, one construct each: every record type,
   point-list type, path extension scheme, repetition type, real form, modal

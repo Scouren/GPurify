@@ -312,6 +312,8 @@ fn runGpu(comptime backend: Device.Backend, gpa: Allocator, g: Grid, bins: *cons
     try buffer.downloadAt(out.ptr, offsets[6], out.len * @sizeOf(i64));
 }
 
+// ---- tests ----
+
 /// Rust's in-file xorshift.
 fn rand(seed: *u64, n: i64) i64 {
     seed.* ^= seed.* << 13;

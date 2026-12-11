@@ -1,6 +1,6 @@
 //! OASIS edit: an OASIS file and boxes on stream pairs → the same file with
 //! one `RECTANGLE` per box added at the end of its first root cell, as
-//! `gds_edit.withBoxes` adds `BOUNDARY`s to a GDSII stream: every other
+//! `gds.edit.withBoxes` adds `BOUNDARY`s to a GDSII stream: every other
 //! record left byte for byte, except that `START` loses its table offsets
 //! (the inserted bytes move every table; a file without them is valid),
 //! a `CBLOCK` the cell ends inside is replaced by the records it holds, and
@@ -17,10 +17,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
-const gds = @import("../gds.zig");
+const gds = @import("../gds/root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
-const StreamBox = @import("../gds_edit.zig").StreamBox;
+const StreamBox = gds.edit.StreamBox;
 const flat_count = @import("../flat_count.zig");
 const read = @import("read.zig");
 const wire = @import("wire.zig");

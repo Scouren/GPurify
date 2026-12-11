@@ -236,6 +236,8 @@ fn slabEnd(rects: []const Bbox, from: usize) usize {
     return end;
 }
 
+// ---- tests ----
+
 fn regionsOf(gpa: Allocator, boxes: []const [4]i64, out: *Regions) !void {
     // Every box on one net: the fixtures below are each one net, drawn in
     // pieces (the shared fixture of the Rust tests ran check's net

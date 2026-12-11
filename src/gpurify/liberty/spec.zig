@@ -285,24 +285,6 @@ pub const MacroSpec = struct {
 /// `Invalid`: well-formed but its parts disagree. `diag.message` says which.
 pub const Error = error{ Malformed, Invalid } || Allocator.Error;
 
-const inverter =
-    \\{
-    \\    "cell": "inv",
-    \\    "pins": [
-    \\        {"name": "A", "role": "input", "power": "VPWR", "ground": "VGND"},
-    \\        {"name": "Y", "role": "output", "power": "VPWR", "ground": "VGND", "function": "!A"},
-    \\        {"name": "VPWR", "role": "power"},
-    \\        {"name": "VGND", "role": "ground"}
-    \\    ],
-    \\    "arcs": [{"from": "A", "to": "Y", "kind": "combinational", "cases": [
-    \\        {"vectors": [{"A": "0"}], "edge": "rise", "output": "fall"},
-    \\        {"vectors": [{"A": "1"}], "edge": "fall", "output": "rise"}
-    \\    ]}],
-    \\    "corners": [{"name": "tt_025C_1v80", "temperature": 25,
-    \\                 "supplies": {"VPWR": 1.8, "VGND": 0}, "models": []}]
-    \\}
-;
-
 /// A JSON object read as parallel slices sorted by key (a `BTreeMap`): a
 /// repeated key keeps its last value.
 pub fn Sorted(comptime T: type) type {
@@ -473,6 +455,26 @@ fn bad(arena: Allocator, diag: *Diagnostic, comptime fmt: []const u8, args: anyt
     diag.message = try arena.print(fmt, args);
     return error.Invalid;
 }
+
+// ---- tests ----
+
+const inverter =
+    \\{
+    \\    "cell": "inv",
+    \\    "pins": [
+    \\        {"name": "A", "role": "input", "power": "VPWR", "ground": "VGND"},
+    \\        {"name": "Y", "role": "output", "power": "VPWR", "ground": "VGND", "function": "!A"},
+    \\        {"name": "VPWR", "role": "power"},
+    \\        {"name": "VGND", "role": "ground"}
+    \\    ],
+    \\    "arcs": [{"from": "A", "to": "Y", "kind": "combinational", "cases": [
+    \\        {"vectors": [{"A": "0"}], "edge": "rise", "output": "fall"},
+    \\        {"vectors": [{"A": "1"}], "edge": "fall", "output": "rise"}
+    \\    ]}],
+    \\    "corners": [{"name": "tt_025C_1v80", "temperature": 25,
+    \\                 "supplies": {"VPWR": 1.8, "VGND": 0}, "models": []}]
+    \\}
+;
 
 test "an inverter spec parses" {
     // Oracle: construct-from-answer. `inverter` drives `A` low in its first

@@ -67,6 +67,8 @@ fn spectreByOpener(source: []const u8) ?bool {
     return null;
 }
 
+// ---- tests ----
+
 test "the first subcircuit opener names the dialect, comments and other cards aside" {
     // Oracle: the Spectre and SPICE manuals' openers (`subckt`, `.subckt`),
     // hand-worked over four sources.

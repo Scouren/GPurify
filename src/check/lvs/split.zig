@@ -19,7 +19,7 @@ const StrId = @import("geom").StrId;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
-const law = @import("reduce_law.zig");
+const law = @import("reduce/root.zig").law;
 const Role = std.meta.Tag(@import("../topology/device.zig").TerminalRole);
 
 /// One chain from the start net being walked: its end net and its runs of
@@ -194,6 +194,8 @@ fn renumberNets(gpa: Allocator, g: *Graph, parent: []u32) Allocator.Error!void {
     for (g.port_net.items) |*n| n.* = new_net[n.*];
     try graph.transposeInto(gpa, g, kept);
 }
+
+// ---- tests ----
 
 /// A graph of MOS cards `(gate, source, drain)` on nets numbered from 0,
 /// every net named, the given nets ports.

@@ -28,7 +28,7 @@ const Table = write.Table;
 const NamedTable = write.NamedTable;
 const Timing = write.Timing;
 const InternalPower = write.InternalPower;
-const merged = @import("measure.zig").merged;
+const merged = @import("measure/root.zig").merged;
 
 /// Every case's tables, row-major, case `c` (cases numbered across arcs in
 /// spec order) at `c * delay_n` in the delay columns and `c * constraint_n²`
@@ -71,7 +71,7 @@ pub const Grids = struct {
     }
 
     /// Row `row` of case `case`'s delay, transition and energy tables.
-    pub fn delayRow(g: *const Grids, case: usize, row: usize) @import("measure.zig").Row {
+    pub fn delayRow(g: *const Grids, case: usize, row: usize) @import("measure/root.zig").Row {
         const at = case * g.delay_n + row * g.loads;
         return .{ .delay = g.delay[at..][0..g.loads], .transition = g.transition[at..][0..g.loads], .energy = g.energy[at..][0..g.loads] };
     }
@@ -282,6 +282,8 @@ fn levelEql(a: Level, b: Level) bool {
         .volts => |v| b == .volts and b.volts == v,
     };
 }
+
+// ---- tests ----
 
 test "an inverter's arc is negative unate and its cases agree" {
     // Oracle: Liberty's `timing_sense` definition: an input rise that makes
