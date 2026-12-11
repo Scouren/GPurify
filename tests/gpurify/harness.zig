@@ -19,6 +19,7 @@
 //! - `pub const Symmetry = struct`, `Symmetry.all`, `identity`, `apply`, `then`, `gds`, `name`
 //! - `pub const Want`, `pub const Finding = struct`, `length`, `area`, `any`, `pinned`
 //! - `pub const Quantity`, `pub const RuleClaim`, `pub const Expect = union(enum)`, `rule`, `clean`, `outcome`, `examined`
+//! - `pub const File`, `pub const NetlistOptions`
 //! - `pub const Fixture = struct`, `init`, `claim`, `transformed`, `everySymmetryInto`
 //! - `pub const none: Checks`, `pub const drc: Checks`
 //! - `pub fn run(arena: Allocator, f: *const Fixture) !gpurify.Run`
@@ -243,6 +244,12 @@ pub const Expect = union(enum) {
     }
 };
 
+/// A file the reference includes, written beside it at `path`.
+pub const File = struct { path: []const u8, text: []const u8 };
+
+/// How the reference is read (macros, tie nets, bus notation, case).
+pub const NetlistOptions = ingest.netlist.Options;
+
 /// One run's inputs and what it must report.
 pub const Fixture = struct {
     /// Unique and path-like: `min_width/l_shape/below/r90`.
@@ -255,6 +262,10 @@ pub const Fixture = struct {
     reference: ?[]const u8 = null,
     /// Structural Verilog read over `reference` as its cell library.
     verilog: []const []const u8 = &.{},
+    /// Files `reference` includes, written beside it.
+    files: []const File = &.{},
+    /// How `reference` and `verilog` are read.
+    netlist: NetlistOptions = .{},
     /// Design-intent JSON for the intent-gated ERC rules.
     intent: ?[]const u8 = null,
     /// A simulator's terminal currents (`espice-emir/1`), placed through LVS.
@@ -357,7 +368,11 @@ pub fn run(arena: Allocator, f: *const Fixture) !gpurify.Run {
         try dir.writeFile(io, .{ .sub_path = path, .data = text });
         try refs.append(arena, path);
     }
-    var inputs: gpurify.Inputs = .{ .layout = "fixture.gds", .deck = "fixture.deck", .reference = refs.items };
+    for (f.files) |file| {
+        if (std.fs.path.dirname(file.path)) |sub_dir| try dir.createDirPath(io, sub_dir);
+        try dir.writeFile(io, .{ .sub_path = file.path, .data = file.text });
+    }
+    var inputs: gpurify.Inputs = .{ .layout = "fixture.gds", .deck = "fixture.deck", .reference = refs.items, .netlist = f.netlist };
     if (f.intent) |text| {
         try dir.writeFile(io, .{ .sub_path = "intent.json", .data = text });
         inputs.intent = "intent.json";

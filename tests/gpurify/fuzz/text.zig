@@ -322,7 +322,7 @@ fn countCards(text: []const u8, dialect: ingest.netlist.Dialect) Counted {
                 line = if (folded) trimmed[0 .. trimmed.len - 1] else trimmed;
             },
         }
-        const seps = if (d == .spectre) ascii.whitespace ++ "()" else ascii.whitespace;
+        const seps: []const u8 = if (d == .spectre) &(ascii.whitespace ++ "()".*) else &ascii.whitespace;
         var tokens = std.mem.tokenizeAny(u8, line, seps);
         const head = tokens.next() orelse continue;
         if (continues and cards > 0) continue;
@@ -401,7 +401,11 @@ fn spiceComment(raw: []const u8) usize {
 /// than `max_flat_elements` is `TooLarge` with that number, saturated to a
 /// `u64`; otherwise, within `flat_elements`, the flat netlist holds each
 /// subcircuit's devices once per instance path, and the top's nets plus,
-/// per instance, its callee's nets that are not on a port.
+/// per instance, its callee's nets that are not on a port, but for a
+/// `.global` net, which is one net however many cells use it (the top's,
+/// or one more when the top has none of that name). The cap counts a
+/// global net once per instance, as the reader's own count before
+/// expanding does: a bound, never less than the flat netlist.
 fn flattenChecked(gpa: Allocator, n: *const Netlist, strings: *StrTable) !void {
     const top = try n.top(gpa) orelse return;
     const count = n.subcktCount();
@@ -436,8 +440,7 @@ fn flattenChecked(gpa: Allocator, n: *const Netlist, strings: *StrTable) !void {
         flat.deinit(gpa);
         return ensure(false, "a cycle under the top flattened", .{});
     };
-    const nets = top_nets +| below[1];
-    const total = below[0] +| nets +| below[2];
+    const total = below[0] +| top_nets +| below[1] +| below[2];
     if (total > ingest.netlist.max_flat_elements) {
         const saturated: u64 = std.math.cast(u64, total) orelse std.math.maxInt(u64);
         var flat = ingest.netlist.flattenTop(gpa, n, top, strings, &diag) catch |err| {
@@ -451,7 +454,53 @@ fn flattenChecked(gpa: Allocator, n: *const Netlist, strings: *StrTable) !void {
         return ensure(false, "an acyclic reference within the cap does not flatten: {t}", .{err});
     defer flat.deinit(gpa);
     try ensure(flat.device_model.items.len == below[0], "{d} flat devices, want {d}", .{ flat.device_model.items.len, below[0] });
+    const nets = top_nets + below[1] - try globalsBelow(arena, n, top, calls);
     try ensure(flat.net_name.items.len == nets, "{d} flat nets, want {d}", .{ flat.net_name.items.len, nets });
+}
+
+/// How many fewer nets the flat netlist has than the per-instance count
+/// for its `.global` nets: each non-port global net of every placement
+/// below `top`, less one per global name the top lacks.
+fn globalsBelow(arena: Allocator, n: *const Netlist, top: ingest.netlist.SubcktId, calls: []const std.ArrayList(u32)) !u128 {
+    const globals = n.global_net.items;
+    if (globals.len == 0) return 0;
+    const count = n.subcktCount();
+    // Per cell: its non-port global nets, by global index.
+    const own = try arena.alloc(std.ArrayList(usize), count);
+    @memset(own, .empty);
+    for (n.net_subckt.items, n.net_name.items, 0..) |cell, name, net| {
+        const on_port = for (n.port_net.items) |p| (if (@backingInt(p) == net) break true) else false;
+        const g = for (globals, 0..) |id, k| (if (id == name) break k) else continue;
+        if (!on_port or cell == top) try own[@backingInt(cell)].append(arena, g);
+    }
+    // Per placement below the top, its non-port global nets, as
+    // `flatBelow` counts nets (acyclic: it held for the top).
+    const counts = try arena.alloc([2]u128, count);
+    for (counts, own) |*c, o| c.* = .{ 0, o.items.len };
+    const memo = try arena.alloc(?[3]u128, count);
+    @memset(memo, null);
+    const on_path = try arena.alloc(bool, count);
+    @memset(on_path, false);
+    const per_instance = (flatBelow(@backingInt(top), calls, counts, memo, on_path) orelse unreachable)[1];
+    // The global names a placement below meets that the top lacks: one net each.
+    const met = try arena.alloc(bool, globals.len);
+    @memset(met, false);
+    const seen = try arena.alloc(bool, count);
+    @memset(seen, false);
+    var stack: std.ArrayList(u32) = .empty;
+    try stack.append(arena, @backingInt(top));
+    seen[@backingInt(top)] = true;
+    while (stack.pop()) |cell| for (calls[cell].items) |callee| {
+        for (own[callee].items) |g| met[g] = true;
+        if (!seen[callee]) {
+            seen[callee] = true;
+            try stack.append(arena, callee);
+        }
+    };
+    for (own[@backingInt(top)].items) |g| met[g] = false;
+    var fresh: u128 = 0;
+    for (met) |m| fresh += @intFromBool(m);
+    return per_instance - fresh;
 }
 
 /// `(devices, nets, instances)` below one placement of `cell`, each
