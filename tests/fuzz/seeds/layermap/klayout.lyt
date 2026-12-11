@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<technology>
+ <name>demo</name>
+ <layer-properties_file>out.lyp</layer-properties_file>
+ <reader-options>
+  <common>
+   <create-other-layers>false</create-other-layers>
+   <layer-map>layer_map('68/20 : met1.drawing (68/20)';'66/20 : poly')</layer-map>
+  </common>
+  <lefdef>
+   <layer-map>layer_map('1/0 : other')</layer-map>
+  </lefdef>
+ </reader-options>
+</technology>

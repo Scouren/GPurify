@@ -1,8 +1,10 @@
-//! The eleven fuzz targets: every committed crasher and seed replayed through
+//! The thirteen fuzz targets: every committed crasher and seed replayed through
 //! its target's oracle at merge, and the same oracle under
 //! `std.testing.fuzz` when built with `zig build test --fuzz=<N>` (nightly).
 //! Ported from tests/fuzz_regressions.rs and fuzz/fuzz_targets/*.rs; the
-//! oracles are layout.zig's and text.zig's (fuzz/oracles.rs).
+//! oracles are layout.zig's and text.zig's (fuzz/oracles.rs), and
+//! readers.zig's for the two targets the Rust original lacks (`verilog`,
+//! `layermap`).
 //!
 //! Every input is raw bytes, so a crasher replays identically here and
 //! under the fuzzer: a fuzz input is one Smith slice, the oracle's bytes.
@@ -22,6 +24,7 @@ const testing = std.testing;
 const paths = @import("paths");
 const layout = @import("layout.zig");
 const text = @import("text.zig");
+const readers = @import("readers.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -49,7 +52,7 @@ pub const Bytes = struct {
     }
 };
 
-/// The targets, as fuzz/Cargo.toml names them, with the directories of
+/// The targets, as fuzz/Cargo.toml names them (and the two it lacks), with the directories of
 /// seeds (under the repository root) each also replays.
 const Target = struct { name: []const u8, oracle: Oracle, seeds: []const []const u8 };
 const targets = [_]Target{
@@ -64,6 +67,8 @@ const targets = [_]Target{
     .{ .name = "drc_e2e", .oracle = layout.drcE2e, .seeds = &.{} },
     .{ .name = "lefdef", .oracle = layout.lefdef, .seeds = &.{"tests/fuzz/seeds/lefdef"} },
     .{ .name = "spef", .oracle = text.spef, .seeds = &.{ "tests/fuzz/seeds/spef", "tests/golden/pex" } },
+    .{ .name = "verilog", .oracle = readers.verilog, .seeds = &.{"tests/fuzz/seeds/verilog"} },
+    .{ .name = "layermap", .oracle = readers.layerMap, .seeds = &.{"tests/fuzz/seeds/layermap"} },
 };
 
 /// The largest input a fuzz run tries; every seed fits.
@@ -239,6 +244,23 @@ test "fuzz spef" {
     // a well-formed canonical network; seeded with every SPEF and DSPF
     // golden the writers produce.
     try replayAndFuzz("spef");
+}
+
+test "fuzz verilog" {
+    // Oracle: `readers.verilog`: a typed error, never a crash, a leak or
+    // more than 4 times the reader's working budget; a refusal leaves the
+    // library unchanged; accepted tables well formed; doubling every line
+    // break changes no refusal and no row (metamorphic).
+    try replayAndFuzz("verilog");
+}
+
+test "fuzz layermap" {
+    // Oracle: `readers.layerMap`: in each format a typed error naming a
+    // line of the input, never a crash, a leak or more than 256 B a byte;
+    // an accepted map names each pair and name once, agrees with itself as
+    // a deck, and reads back the same written as `.lyp` and as text (round
+    // trips).
+    try replayAndFuzz("layermap");
 }
 
 test "Bytes decodes big-endian and reads zero past the end" {
