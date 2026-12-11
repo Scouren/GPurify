@@ -303,6 +303,8 @@ fn one(comptime name: []const u8, comptime value: ParamSource) []const NamedSour
     return &.{.{ .name = name, .value = value }};
 }
 
+// ---- tests ----
+
 test "the kinds are Rust's DRC_KINDS then ERC_KINDS" {
     // Oracle: crates/check/src/deck/rules.rs `DRC_KINDS` and `ERC_KINDS`,
     // which drc/kinds.zig and erc/kinds.zig hold in the same order.

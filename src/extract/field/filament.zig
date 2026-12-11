@@ -259,6 +259,8 @@ fn brickToBrick(e: f64, a: f64, d: f64, p: f64, b: f64, c: f64, l3: f64, l1: f64
     return total;
 }
 
+// ---- tests ----
+
 /// A thin filament: a 1e-9 cross-section is degenerate (`deg_tol`), so these
 /// exercise the centreline paths; the brick tests use fat sections.
 fn fil(a: Vec3, b: Vec3) Filament {

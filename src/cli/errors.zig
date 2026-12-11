@@ -74,6 +74,8 @@ fn inSet(comptime E: type, err: anyerror) bool {
     return false;
 }
 
+// ---- tests ----
+
 test "a load error names the input and the reader's detail" {
     // Oracle: construct-from-answer: a deck diagnostic at line 3, column 5
     // reads back as `line 3:5: <message>` under the deck's path.

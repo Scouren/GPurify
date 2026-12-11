@@ -273,6 +273,8 @@ fn strictlyRising(steps: []const Dbu) bool {
     return true;
 }
 
+// ---- tests ----
+
 test "a spacing table is valid only complete and monotone" {
     // Oracle: `SpacingTable::is_valid`'s definition, hand-built tables: one
     // that falls down a column, one that does not start at 0, one short.

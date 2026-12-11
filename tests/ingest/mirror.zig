@@ -7,8 +7,8 @@ const std = @import("std");
 const testing = std.testing;
 const ingest = @import("ingest");
 const geom = @import("geom");
-const fx = @import("layout_fixture.zig");
-const fixture = ingest.gds_fixture;
+const fx = @import("store_fixture.zig");
+const fixture = ingest.gds.fixture;
 const LayerId = geom.LayerId;
 const gpa = testing.allocator;
 

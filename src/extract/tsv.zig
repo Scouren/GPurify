@@ -76,6 +76,8 @@ pub fn addInto(gpa: Allocator, network: *ParasiticNetwork, store: *const Geometr
     try network.sortCanonical(gpa);
 }
 
+// ---- tests ----
+
 test "a tsv liner is the coaxial closed form" {
     // Oracle: closed form (Katti et al. 2010, eq. 2), written out: a 5 × 5
     // µm cut is a cylinder of radius `5/√π`; 50 µm long in a 0.2 µm liner of

@@ -19,7 +19,7 @@ const StrId = geom.StrId;
 const Connectivity = @import("ingest").deck.Connectivity;
 const erc = check.erc;
 const supply = erc.supply;
-const tables = erc.supply_tables;
+const tables = erc.supply.tables;
 const LayoutBuilder = testgen.shapes.LayoutBuilder;
 const common = @import("common.zig");
 const layouts = @import("layouts.zig");
@@ -45,7 +45,7 @@ fn wells(tapped: bool) !struct { Drawn, PolyId } {
 }
 
 fn floatingWell(d: *const Drawn, id: StrId, s: *common.Sink) !void {
-    var t: erc.topology_tables.FloatingWellTable = .{ .head = try common.head(id) };
+    var t: erc.topology.tables.FloatingWellTable = .{ .head = try common.head(id) };
     defer erc.rule_set.deinitTable(gpa, &t);
     try t.well.append(gpa, l(0));
     try t.tap.append(gpa, l(1));

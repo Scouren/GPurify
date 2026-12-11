@@ -27,7 +27,7 @@ const check = @import("check");
 const lvs = check.lvs;
 const topology = check.topology;
 const testgen = @import("testgen");
-const oracle = @import("oracle.zig");
+const oracle = @import("oracle/root.zig");
 const Circuit = oracle.Circuit;
 const Dev = oracle.Dev;
 

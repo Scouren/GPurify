@@ -27,7 +27,7 @@ const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const capacitance = @import("field/capacitance.zig");
 const CapMatrix = capacitance.CapMatrix;
-const henry = @import("field/henry.zig");
+const henry = @import("field/henry/root.zig");
 const InductMatrix = henry.InductMatrix;
 
 const femtofarads_per_farad: f64 = 1e15;

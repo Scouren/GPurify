@@ -162,6 +162,8 @@ fn interiorDegrees(a: [2]i64, b: [2]i64) f64 {
     return @round((180.0 - turn) * 1e9) / 1e9;
 }
 
+// ---- tests ----
+
 test "the power of two mask is rem euclid" {
     // Oracle: differential against the offset written with `@mod`, at every
     // listed pitch (powers of two and not) and coordinate, signs and domain

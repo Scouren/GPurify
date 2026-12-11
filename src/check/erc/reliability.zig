@@ -32,9 +32,9 @@ const Power = @import("power_grid.zig").Power;
 const Scratch = @import("scratch.zig").Scratch;
 const clamp_reach = @import("clamp_reach.zig");
 const rings = @import("rings.zig");
-const Kelvin = @import("electrical_tables.zig").Kelvin;
-const boltzmann_ev_per_k = @import("electrical_tables.zig").boltzmann_ev_per_k;
-const tables = @import("esd_tables.zig");
+const Kelvin = @import("electrical/root.zig").tables.Kelvin;
+const boltzmann_ev_per_k = @import("electrical/root.zig").tables.boltzmann_ev_per_k;
+const tables = @import("esd/root.zig").tables;
 const EsdLatchupTable = tables.EsdLatchupTable;
 const HvDomainTable = tables.HvDomainTable;
 const ReliabilityTable = tables.ReliabilityTable;
@@ -235,6 +235,8 @@ fn separation(a: Bbox, b: Bbox) Dbu {
     const dy = @max(b.ylo - a.yhi, a.ylo - b.yhi, 0);
     return @max(dx, dy);
 }
+
+// ---- tests ----
 
 fn box(xlo: Dbu, ylo: Dbu, xhi: Dbu, yhi: Dbu) Bbox {
     return .{ .xlo = xlo, .ylo = ylo, .xhi = xhi, .yhi = yhi };

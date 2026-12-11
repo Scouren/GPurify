@@ -401,6 +401,8 @@ fn writePin(pin: *const Pin, w: *Writer) Writer.Error!void {
     try w.writeAll("        }\n");
 }
 
+// ---- tests ----
+
 test "numbers keep their digits at every scale" {
     // Oracle: hand-derived from `num`'s format: zero bare, ten decimals in
     // fixed point from 1e-3 up (1.5 is 1.5000000000), and a nine-digit

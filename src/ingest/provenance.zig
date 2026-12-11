@@ -143,6 +143,8 @@ pub const Provenance = struct {
     }
 };
 
+// ---- tests ----
+
 test "black boxes read back as set, pins and all" {
     // Oracle: construct-from-answer. Two boxes set with stated pins read back
     // box for box; a second set replaces the first.

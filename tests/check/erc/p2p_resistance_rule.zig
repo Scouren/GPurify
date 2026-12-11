@@ -14,7 +14,7 @@ const gpa = common.gpa;
 const erc = check.erc;
 const report = check.report;
 const NetNetworks = erc.power_grid.NetNetworks;
-const P2pResistanceTable = erc.electrical_tables.P2pResistanceTable;
+const P2pResistanceTable = erc.electrical.tables.P2pResistanceTable;
 
 /// A store with two pads and a net whose attach points `strands` equal
 /// straps join: effective `ohm / strands`, one route `ohm`, squares

@@ -20,7 +20,7 @@ const spec = @import("spec.zig");
 const MacroSpec = spec.MacroSpec;
 const CornerSpec = spec.CornerSpec;
 const Diagnostic = spec.Diagnostic;
-const Circuit = @import("circuit.zig").Circuit;
+const Circuit = @import("circuit/root.zig").Circuit;
 const spice = @import("spice.zig");
 const fmtSi = spice.fmtSi;
 const session_ = @import("session.zig");
@@ -178,6 +178,8 @@ fn pinned(macro: *const MacroSpec, corner: *const CornerSpec, c: *const Circuit,
     }
     return null;
 }
+
+// ---- tests ----
 
 test "the device deck opens with a title, so its first model line is a card" {
     // Oracle: the ngspice manual, "Circuit description": the first line of

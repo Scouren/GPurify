@@ -249,7 +249,7 @@ test "ground coupling agrees with a closure over the extracted graph" {
 
         var sink: common.Sink = .{};
         defer sink.deinit();
-        var t: erc.esd_tables.EsdGroundCouplingTable = .{ .head = try common.head(id) };
+        var t: erc.esd.tables.EsdGroundCouplingTable = .{ .head = try common.head(id) };
         defer erc.rule_set.deinitTable(gpa, &t);
         try t.diode_start.appendSlice(gpa, &.{ 0, 1 });
         try t.diode.append(gpa, clamp);
@@ -384,7 +384,7 @@ test "cross domain agrees with a reach fixpoint" {
         try erc.voltage.propagateInto(gpa, &c.nets, &c.devices, &intent, &voltage);
         var sink: common.Sink = .{};
         defer sink.deinit();
-        var t: erc.esd_tables.EsdCrossDomainTable = .{ .head = try common.head(id) };
+        var t: erc.esd.tables.EsdCrossDomainTable = .{ .head = try common.head(id) };
         defer erc.rule_set.deinitTable(gpa, &t);
         try t.diode_start.appendSlice(gpa, &.{ 0, 1 });
         try t.diode.append(gpa, clamp);

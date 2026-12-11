@@ -57,6 +57,8 @@ pub fn described(stack: Stack, layer: LayerId) bool {
     return ohm > 0.0 and std.math.isFinite(ohm);
 }
 
+// ---- tests ----
+
 test "a stack describes the layers its sheet column states and nothing past it" {
     // Oracle: construct-from-answer (the Rust `stack_row` test). A four-row
     // stack answers for layers 0 to 3 and nothing above; an empty stack

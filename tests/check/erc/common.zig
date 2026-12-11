@@ -38,7 +38,7 @@ const PowerGrid = erc.power_grid.PowerGrid;
 const PowerSolution = erc.power_grid.PowerSolution;
 const NetNetworks = erc.power_grid.NetNetworks;
 const Probe = erc.power_probe.Probe;
-const Kelvin = erc.electrical_tables.Kelvin;
+const Kelvin = erc.electrical.tables.Kelvin;
 const NetLimits = ingest.intent.NetLimits;
 
 pub const gpa = testing.allocator;

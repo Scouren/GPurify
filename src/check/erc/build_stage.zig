@@ -19,9 +19,9 @@ const RuleHead = @import("head.zig").RuleHead;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
-const antenna_ = @import("antenna_tables.zig");
+const antenna_ = @import("antenna/root.zig").tables;
 const AntennaMeasure = antenna_.AntennaMeasure;
-const electrical = @import("electrical_tables.zig");
+const electrical = @import("electrical/root.zig").tables;
 const EmAcTable = electrical.EmAcTable;
 const CurrentDensity = electrical.CurrentDensity;
 

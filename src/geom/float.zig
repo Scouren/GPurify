@@ -197,6 +197,8 @@ fn bigInteger(w: *Writer, mantissa: u64, exponent: u32) Writer.Error!void {
     }
 }
 
+// ---- tests ----
+
 test "fixed6, display and debug match rustc on its own vectors" {
     // Oracle: rustc 1.95 `format!("{} {:?} {:.6}")` on each value, copied
     // from the scratch program's output (the same program ran 300k random

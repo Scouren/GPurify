@@ -35,7 +35,7 @@ const spec = @import("spec.zig");
 const Accuracy = spec.Accuracy;
 const MacroSpec = spec.MacroSpec;
 const Diagnostic = spec.Diagnostic;
-const circuit = @import("circuit.zig");
+const circuit = @import("circuit/root.zig");
 const session = @import("session.zig");
 const write = @import("write.zig");
 const prepare_ = @import("prepare.zig");
@@ -72,7 +72,7 @@ pub const Generated = struct { files: []const File, notes: []const []const u8 };
 /// `Mismatch`: the spec's pins disagree with the reference's top `.subckt`
 /// or the LEF macro (the message names what each side lacks); a spec pin
 /// missing from the layout is `MissingPin`. Every other member as
-/// circuit.zig, prepare.zig, corner.zig and session.zig document them;
+/// circuit/root.zig, prepare.zig, corner.zig and session.zig document them;
 /// `diag.message` is mod.rs's text.
 pub const Error = error{Mismatch} || prepare_.Error || corner_.Error;
 
@@ -225,6 +225,8 @@ fn areaUm2(loaded: *const Loaded) f64 {
     const per_um: f64 = @floatFromInt(loaded.grid.dbu_per_um);
     return @as(f64, @floatFromInt(die.width())) * @as(f64, @floatFromInt(die.height())) / (per_um * per_um);
 }
+
+// ---- tests ----
 
 test "lef pins are read inside the named macro only" {
     // Oracle: construct-from-answer, by LEF's `MACRO` ... `END` scoping: `m`

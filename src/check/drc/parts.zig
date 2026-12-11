@@ -30,7 +30,7 @@ const GeometryStore = geom.GeometryStore;
 const rects = @import("../rects.zig");
 const LayerRects = rects.LayerRects;
 const SortedRects = rects.SortedRects;
-const proximity = @import("../proximity.zig");
+const proximity = @import("../proximity/root.zig");
 const Nearest = proximity.Nearest;
 const Found = proximity.Found;
 

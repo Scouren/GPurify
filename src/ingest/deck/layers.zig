@@ -264,8 +264,6 @@ pub const LayerTable = struct {
     }
 };
 
-const rows = [_]struct { []const u8, u16, u16 }{ .{ "met1", 68, 20 }, .{ "via1", 67, 44 }, .{ "poly", 66, 20 } };
-
 // ---- private ----
 
 fn lessPair(a: [2]u16, b: [2]u16) bool {
@@ -279,6 +277,10 @@ fn lessByStream(streams: [][2]u16, a: LayerId, b: LayerId) bool {
     if (lessPair(sb, sa)) return false;
     return @backingInt(a) < @backingInt(b);
 }
+
+// ---- tests ----
+
+const rows = [_]struct { []const u8, u16, u16 }{ .{ "met1", 68, 20 }, .{ "via1", 67, 44 }, .{ "poly", 66, 20 } };
 
 fn rowsTable(arena: Allocator, strings: *StrTable) !LayerTable {
     var entries: [rows.len]LayerTable.Entry = undefined;

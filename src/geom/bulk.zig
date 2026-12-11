@@ -81,6 +81,8 @@ fn address(handle: anytype) usize {
     };
 }
 
+// ---- tests ----
+
 test "regions are aligned, in order, and disjoint" {
     // Oracle: the layout rule, worked by hand: 3 bytes -> [0, 3), next at 256;
     // 300 bytes -> [256, 556), next at 768; scratch 16 -> [768, 784).

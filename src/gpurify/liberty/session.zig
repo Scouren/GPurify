@@ -260,6 +260,8 @@ fn ioError(scratch: Allocator, diag: *Diagnostic, comptime fmt: []const u8, args
     return error.Io;
 }
 
+// ---- tests ----
+
 test "a session replays what earlier runs set and nothing else" {
     // Oracle: construct-from-answer. A batch run keeps nothing, so a session
     // replays the state its earlier runs left: the sources and loads they

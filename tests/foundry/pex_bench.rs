@@ -59,6 +59,8 @@ struct Cell {
     network: ParasiticNetwork,
 }
 
+// ---- private ----
+
 impl Cell {
     fn ground_ff(&self, name: &str) -> Result<f64, String> {
         let pieces = self

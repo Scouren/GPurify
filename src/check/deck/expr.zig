@@ -342,6 +342,8 @@ fn range(comptime op: []const u8, bounds: []const Bound, value: fn (i128) i128) 
     return r;
 }
 
+// ---- tests ----
+
 test "a fold extends until a group closes it" {
     // Oracle: crates/check/src/deck/builder.rs `LayerExpr` rustdoc: `a and b
     // and c` is one fold of three operands; `(a and b) and c` two rows.

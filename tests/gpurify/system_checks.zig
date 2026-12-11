@@ -10,7 +10,7 @@ const check = @import("check");
 const report = check.report;
 const Graph = check.lvs.Graph;
 const testgen = @import("testgen");
-const sys = @import("gpurify").system_checks;
+const sys = @import("gpurify").system.checks;
 const gpa = testing.allocator;
 
 const Dev = struct { u32, []const u32 };

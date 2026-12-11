@@ -185,6 +185,8 @@ fn lessPair(_: void, a: [2]Dbu, b: [2]Dbu) bool {
     return a[1] < b[1];
 }
 
+// ---- tests ----
+
 test "uncovered is the span less every cover" {
     // Oracle: hand-derived. 0..10 less 2..4, 3..6 and 9..20 leaves 0..2 and
     // 6..9; an empty cover leaves the span, a cover past both ends leaves

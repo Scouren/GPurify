@@ -19,8 +19,8 @@ const PowerSolution = erc.power_grid.PowerSolution;
 const Power = erc.power_grid.Power;
 const IntentMap = erc.facts.IntentMap;
 const NetLimits = ingest.intent.NetLimits;
-const el = erc.electrical_tables;
-const ReliabilityTable = erc.esd_tables.ReliabilityTable;
+const el = erc.electrical.tables;
+const ReliabilityTable = erc.esd.tables.ReliabilityTable;
 
 const Chain = struct {
     grid: PowerGrid,

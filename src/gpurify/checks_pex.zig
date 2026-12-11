@@ -322,6 +322,8 @@ fn clone(arena: Allocator, n: *const ParasiticNetwork) Allocator.Error!Parasitic
     return out;
 }
 
+// ---- tests ----
+
 test "a matrix that is not reciprocal is refused, and a non-finite one too" {
     // Oracle: `reciprocityRefusal`'s doc: refused when the asymmetry exceeds
     // the solve's own tolerance (1e-10 here) or is not finite, so 1e-11 and

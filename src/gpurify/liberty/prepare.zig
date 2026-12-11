@@ -21,7 +21,7 @@ const spec = @import("spec.zig");
 const Accuracy = spec.Accuracy;
 const MacroSpec = spec.MacroSpec;
 const Diagnostic = spec.Diagnostic;
-const circuit = @import("circuit.zig");
+const circuit = @import("circuit/root.zig");
 const Circuit = circuit.Circuit;
 const field = @import("field.zig");
 

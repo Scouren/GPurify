@@ -218,7 +218,7 @@ fn irDropAgrees(grid: *const PowerGrid, solution: *const PowerSolution, referenc
     try intent.supply_domain.append(gpa, @fromBackingInt(0));
     try intent.supply_voltage.append(gpa, .{ .raw = 1800.0 });
     try common.limitNet(&intent, @fromBackingInt(0), .{ .max_drop = .{ .raw = limit } });
-    var t: erc.electrical_tables.IrDropTable = .{ .head = try common.head(common.rule(1)) };
+    var t: erc.electrical.tables.IrDropTable = .{ .head = try common.head(common.rule(1)) };
     defer erc.rule_set.deinitTable(gpa, &t);
     var sink: common.Sink = .{};
     defer sink.deinit();

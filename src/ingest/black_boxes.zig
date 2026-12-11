@@ -14,7 +14,7 @@ const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const StrTable = geom.StrTable;
-const gds = @import("gds.zig");
+const gds = @import("gds/root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
 const Library = gds.Library;
@@ -157,6 +157,8 @@ fn inDomain(v: i64, diag: *Diagnostic) Error!i64 {
     return error.CoordinateOutOfRange;
 }
 
+// ---- tests ----
+
 test "each placement of a boxed cell is listed with its extent and pins placed" {
     // Oracle: construct-from-answer. `TOP` places `LEAF` (a 400 square with a
     // pin at (100, 100)) at (1000, 0), then mirrored at (0, 2000): the boxes,
@@ -165,7 +167,7 @@ test "each placement of a boxed cell is listed with its extent and pins placed" 
     // a root is never a black box; no pattern lists nothing.
     const testing = std.testing;
     const tgpa = testing.allocator;
-    const fixture = @import("gds_fixture.zig");
+    const fixture = @import("gds/root.zig").fixture;
     var arena: std.heap.ArenaAllocator = .init(tgpa);
     defer arena.deinit();
     var strings: StrTable = .empty;
