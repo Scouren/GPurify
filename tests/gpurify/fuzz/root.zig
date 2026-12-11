@@ -63,6 +63,8 @@ const targets = [_]Target{
     .{ .name = "netlist_spice", .oracle = text.netlistSpice, .seeds = &.{ "tests/fixtures/lvs_refs", "tests/fuzz/seeds/netlist_spice" } },
     .{ .name = "netlist_spectre", .oracle = text.netlistSpectre, .seeds = &.{"tests/fuzz/seeds/netlist_spectre"} },
     .{ .name = "intent", .oracle = text.intent, .seeds = &.{"tests/fuzz/seeds/intent"} },
+    .{ .name = "upf", .oracle = text.upf, .seeds = &.{"tests/fuzz/seeds/upf"} },
+    .{ .name = "cpf", .oracle = text.cpf, .seeds = &.{"tests/fuzz/seeds/cpf"} },
     .{ .name = "liberty_spec", .oracle = text.libertySpec, .seeds = &.{"tests/fuzz/seeds/liberty_spec"} },
     .{ .name = "drc_e2e", .oracle = layout.drcE2e, .seeds = &.{} },
     .{ .name = "lefdef", .oracle = layout.lefdef, .seeds = &.{"tests/fuzz/seeds/lefdef"} },
@@ -212,6 +214,18 @@ test "fuzz netlist_spectre" {
 test "fuzz intent" {
     // Oracle: `text.intent`: a typed error, never a crash or a leak.
     try replayAndFuzz("intent");
+}
+
+test "fuzz upf" {
+    // Oracle: `text.upf`: a typed error, never a crash or a leak; every
+    // refusal names a line of the input and a code that maps to the error
+    // returned; an accepted text reads the same twice.
+    try replayAndFuzz("upf");
+}
+
+test "fuzz cpf" {
+    // Oracle: `text.cpf`: as `text.upf`, for the CPF reader.
+    try replayAndFuzz("cpf");
 }
 
 test "fuzz liberty_spec" {

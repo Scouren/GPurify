@@ -27,7 +27,9 @@ const NetFacts = facts_.NetFacts;
 const IntentMap = facts_.IntentMap;
 const NetTypes = facts_.NetTypes;
 const NetVoltage = @import("voltage.zig").NetVoltage;
-const grid_ = @import("power/root.zig").grid;
+const power_ = @import("power/root.zig");
+const PowerIntent = power_.intent.PowerIntent;
+const grid_ = power_.grid;
 const NetNetworks = grid_.NetNetworks;
 const Power = grid_.Power;
 const Process = grid_.Process;
@@ -60,8 +62,12 @@ pub const RunInputs = struct {
     voltage: *const NetVoltage,
     /// Each declared power state's reach, in the intent's order.
     states: []const NetVoltage = &.{},
-    /// The declared supplies some state switches off, ascending.
+    /// The declared supplies some state switches off and the switches'
+    /// outputs, ascending.
     switched: []const NetId = &.{},
+    /// The intent's power domains, strategies and cell roles over this
+    /// layout; empty reads as none stated.
+    power_intent: *const PowerIntent = &no_power_intent,
     /// The per-net networks, or null when they could not be built.
     networks: ?*const NetNetworks,
     /// The solved supply grid, loaded with the intent's budgets.
@@ -89,6 +95,9 @@ pub const RunInputs = struct {
     antenna_pins: []const MacroPinAntenna = &.{},
 };
 
+/// What `RunInputs.power_intent` reads when a caller states none.
+const no_power_intent: PowerIntent = .{};
+
 /// Runs every table once, appending to `out` and `runs`. Asserts each
 /// table keeps its row invariants (one assembled by hand can break them).
 pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
@@ -106,7 +115,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try topology.checkNetType(r, d, in.facts, in.net_types, &t.net_type);
     try topology.checkCombinationalLoop(r, d, in.intent, &t.combinational_loop);
     try matching.checkMatching(r, d, &t.matching);
-    try domain_devices.checkPowerSwitch(r, d, in.intent, in.switched, in.states, &t.power_switch);
+    try domain_devices.checkPowerSwitch(r, d, in.intent, in.power_intent, in.switched, in.states, &t.power_switch);
     try domain_devices.checkHotCarrier(r, d, in.intent, &t.hot_carrier);
     try domain_devices.checkWellSharing(r, d, &t.well_sharing);
 
@@ -162,11 +171,17 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try domain.checkGateOxide(r, d, in.intent, in.voltage, &t.gate_oxide);
     try domain.checkDrainSource(r, d, in.intent, in.voltage, &t.drain_source);
     try domain.checkWellBias(r, d, in.intent, in.voltage, &t.well_bias);
-    try domain.checkMissingLevelShifter(r, d, in.intent, in.voltage, &t.missing_level_shifter);
+    try domain.checkMissingLevelShifter(r, d, in.intent, in.power_intent, in.voltage, &t.missing_level_shifter);
     try domain.checkDomainCrossing(r, d, in.intent, in.voltage, &t.domain_crossing);
     try domain.checkVoltageSpacing(r, d, in.intent, in.voltage, &t.voltage_spacing);
     try domain.checkHvTag(r, d, in.intent, in.voltage, &t.hv_tag);
     try domain.checkDielectricField(r, d, in.intent, in.voltage, grid, &t.dielectric_field);
     try domain.checkUndrivenGate(r, d, in.intent, in.voltage, in.states, &t.undriven_gate);
-    try domain.checkMissingIsolation(r, d, in.intent, in.voltage, in.states, &t.missing_isolation);
+    try domain.checkMissingIsolation(r, d, in.intent, in.power_intent, in.voltage, in.states, &t.missing_isolation);
+    try domain.checkRetentionSupply(r, d, in.intent, in.power_intent, in.states, &t.retention_supply);
+    try domain.checkIsolationSupply(r, d, in.intent, in.power_intent, in.states, &t.isolation_supply);
+    try domain.checkAlwaysOnSupply(r, d, in.intent, in.power_intent, in.switched, &t.always_on_supply);
+    try domain.checkDomainSupply(r, d, in.intent, in.power_intent, &t.domain_supply);
 }
+
+// ---- private ----

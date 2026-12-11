@@ -1,0 +1,28 @@
+set_cpf_version 1.1
+set_hierarchy_separator /
+set_design top
+create_power_nets -nets VDD -voltage 1.8
+create_power_nets -nets VDD_SW -internal
+create_power_nets -nets VDDL -voltage 1.2
+create_ground_nets -nets VSS -voltage 0
+create_power_domain -name PD_TOP -default
+create_power_domain -name PD_SW -instances {sw_*} -shutoff_condition {!sw_en}
+create_power_domain -name PD_LO -instances {lo_*}
+update_power_domain -name PD_TOP -primary_power_net VDD -primary_ground_net VSS
+update_power_domain -name PD_SW -primary_power_net VDD_SW -primary_ground_net VSS
+update_power_domain -name PD_LO -primary_power_net VDDL -primary_ground_net VSS
+create_nominal_condition -name on18 -voltage 1.8
+create_nominal_condition -name on12 -voltage 1.2
+create_nominal_condition -name off -voltage 0
+create_power_mode -name ON -default -domain_conditions {PD_TOP@on18 PD_SW@on18 PD_LO@on12}
+create_power_mode -name SLEEP -domain_conditions {PD_TOP@on18 PD_SW@off PD_LO@on12}
+create_power_switch_rule -name sw -domain PD_SW -external_power_net VDD
+update_power_switch_rule -name sw -enable_condition_1 {sw_en} -cells {HDR*}
+create_isolation_rule -name iso_sw -from PD_SW -to PD_TOP -isolation_condition {iso_en} -isolation_output low
+update_isolation_rules -names iso_sw -location to -cells {ISO*}
+create_state_retention_rule -name ret_sw -domain PD_SW -save_edge {save} -restore_edge {!restore} -secondary_domain PD_TOP
+update_state_retention_rules -names ret_sw -cells {RET*}
+create_level_shifter_rule -name ls_lo -from PD_LO -to PD_TOP
+update_level_shifter_rules -names ls_lo -cells {LS*}
+define_always_on_cell -cells {AO*} -power VDDG -ground VSS
+end_design

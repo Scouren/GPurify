@@ -1,0 +1,40 @@
+upf_version 2.1
+set_scope .
+# Supplies and their states (IEEE 1801-2015 6, add_port_state).
+create_supply_port VDD
+create_supply_port VDDL
+create_supply_port VSS
+create_supply_net VDD
+create_supply_net VDD_SW
+create_supply_net VDDL
+create_supply_net VSS
+connect_supply_net VDD -ports VDD
+connect_supply_net VDDL -ports VDDL
+connect_supply_net VSS -ports VSS
+add_port_state VDD -state {on18 1.8}
+add_port_state VDDL -state {on12 1.2}
+add_port_state VSS -state {gnd 0}
+create_power_domain PD_TOP -include_scope
+create_power_domain PD_SW -elements {sw_*}
+create_power_domain PD_LO -elements {lo_*}
+set_domain_supply_net PD_TOP -primary_power_net VDD -primary_ground_net VSS
+set_domain_supply_net PD_SW -primary_power_net VDD_SW -primary_ground_net VSS
+set_domain_supply_net PD_LO -primary_power_net VDDL -primary_ground_net VSS
+create_power_switch sw -domain PD_SW \
+    -input_supply_port {vin VDD} -output_supply_port {vout VDD_SW} \
+    -control_port {ctrl sw_en} -on_state {on vin {ctrl}} -off_state {off {!ctrl}}
+map_power_switch sw -domain PD_SW -lib_cells {HDR*}
+add_port_state sw/vout -state {on18 1.8} -state {off off}
+create_pst pst -supplies {VDD VDD_SW VDDL VSS}
+add_pst_state ON -pst pst -state {on18 on18 on12 gnd}
+add_pst_state SLEEP -pst pst -state {on18 off on12 gnd}
+set_isolation iso_sw -domain PD_SW -isolation_power_net VDD -isolation_ground_net VSS \
+    -clamp_value 0 -applies_to outputs
+set_isolation_control iso_sw -domain PD_SW -isolation_signal iso_en -isolation_sense high -location parent
+map_isolation_cell iso_sw -domain PD_SW -lib_cells {ISO*}
+set_retention ret_sw -domain PD_SW -retention_power_net VDD -retention_ground_net VSS
+set_retention_control ret_sw -domain PD_SW -save_signal {save high} -restore_signal {restore low}
+map_retention_cell ret_sw -domain PD_SW -lib_cells {RET*}
+set_level_shifter ls_lo -domain PD_LO -applies_to outputs -rule low_to_high -location parent
+map_level_shifter_cell ls_lo -domain PD_LO -lib_cells {LS*}
+define_always_on_cell -cells {AO*} -power VDDG -ground VSS

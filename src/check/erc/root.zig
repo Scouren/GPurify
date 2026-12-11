@@ -13,8 +13,9 @@
 //! - `head`: `Design`, `RuleHead`, `Record`
 //! - `facts`: `RoleMask`, `NetFacts`, `IntentMap`, `StateMap`, `NetTypes`, `classifyNetsInto`, `resolveIntentInto`, `resolveStatesInto`, `resolveNetTypesInto`
 //! - `voltage`: `NetVoltage`, `isChannel`, `propagateInto`
-//! - `power` (power/): the supply grid, its extraction and its solves; `power_grid`, `power_extract`, `power_nets`,
-//!   `power_solve`, `power_transient`, `power_probe`: aliases of its parts, as the suites name them
+//! - `power` (power/): the supply grid, its extraction and its solves, and the power intent over the devices;
+//!   `power_grid`, `power_extract`, `power_nets`, `power_solve`, `power_transient`, `power_probe`, `power_intent`:
+//!   aliases of its parts, as the suites name them
 //! - the kind tables, each its family's `tables`: `topology.tables`, `supply.tables`, `antenna.tables`, `electrical.tables`, `esd.tables`, `latchup.tables`, `domain.tables`
 //! - `rule_set`: `RuleSet`, `Tables`, `TableOf`, `Slot`, `deinitTable`; `scratch`: `Scratch`
 //! - the helpers families share: `clamp_reach` (`clampRails`, `clampReachInto`, `reverseBiased`), `rings`
@@ -60,6 +61,7 @@ pub const power_nets = power.nets;
 pub const power_solve = power.solve;
 pub const power_transient = power.transient;
 pub const power_probe = power.probe;
+pub const power_intent = power.intent;
 pub const Kind = kinds.Kind;
 pub const TerminalCurrents = power_grid.TerminalCurrents;
 pub const RuleSet = rule_set.RuleSet;

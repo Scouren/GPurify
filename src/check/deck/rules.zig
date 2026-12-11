@@ -212,6 +212,10 @@ pub const specs = .{
     .voltage_spacing = spec(struct { layer: Expr, other: ?Expr = null }, struct { voltage: []const f64, space: []const Dbu }),
     .well_bias = spec(struct {}, struct { pmos: []const []const u8, nmos: []const []const u8 }),
     .well_sharing = spec(struct {}, struct { model: []const []const u8, resistors: bool }),
+    .retention_supply = spec(struct {}, struct {}),
+    .isolation_supply = spec(struct {}, struct {}),
+    .always_on_supply = spec(struct {}, struct {}),
+    .domain_supply = spec(struct {}, struct {}),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

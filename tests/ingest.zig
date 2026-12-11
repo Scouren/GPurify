@@ -16,4 +16,5 @@ test {
     _ = @import("ingest/layermap.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/netlist/tools.zig");
     _ = @import("ingest/intent.zig");
+    _ = @import("ingest/power/root.zig");
 }

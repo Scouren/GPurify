@@ -1,5 +1,6 @@
-//! The supply-grid family (only re-exports): the resistive network ERC
-//! extracts from layout, its solves, and what its rules read of them. In:
+//! The power family (only re-exports): the resistive network ERC extracts
+//! from layout, its solves, and what its rules read of them; and the power
+//! intent resolved onto the devices, which the cell-role rules read. In:
 //! nothing. Out: the family's surface, each file one transform.
 //!
 //! Contents:
@@ -11,6 +12,7 @@
 //! - `nets`: `extractNetsInto`, `extractPointsInto`
 //! - `solve`: `SolveScratch`, `solveInto` and its steps; `transient`: `Stimulus`, `transientInto`
 //! - `probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`; `attribution`: `dominantLoad`
+//! - `intent`: `PowerIntent`, `Role`, `no_domain`, `resolvePowerIntentInto`: domains, roles and strategies on the devices
 
 pub const grid = @import("grid.zig");
 pub const links = @import("links.zig");
@@ -21,6 +23,7 @@ pub const solve = @import("solve.zig");
 pub const transient = @import("transient.zig");
 pub const probe = @import("probe.zig");
 pub const attribution = @import("attribution.zig");
+pub const intent = @import("intent.zig");
 
 // ---- tests ----
 
@@ -36,4 +39,5 @@ test {
     _ = transient;
     _ = probe;
     _ = attribution;
+    _ = intent;
 }
