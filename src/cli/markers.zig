@@ -1,0 +1,97 @@
+//! The files a check writes beside its report (catalog F02, F19, F21): its
+//! findings as a results database (`--rdb`, `--rdb-format`), its heat map
+//! (`--heatmap`, `--heatmap-window`) and its derived layers (`--dump-layers`,
+//! with the layer map at `FILE.map`). In: the run's loaded layout and its
+//! outputs. Out: the files, each written whole, and a refusal on stderr for
+//! anything they cannot say. The stdout report is unchanged by any of them.
+//!
+//! Contents:
+//! - `pub const Error = error{ Reported, OutOfMemory, WriteFailed }`
+//! - `pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Writer = std.Io.Writer;
+const assert = std.debug.assert;
+const gpurify = @import("gpurify");
+const args = @import("args.zig");
+
+/// `Reported`: the refusal is already on stderr.
+pub const Error = error{ Reported, OutOfMemory, WriteFailed };
+
+const rdb = gpurify.@"export".rdb;
+
+/// Writes every file `cli_.markers` names; nothing when it names none.
+/// Asserts the command checked one layout (the parser refuses the rest).
+pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
+    const m = cli_.markers;
+    if (m.rdb == null and m.heatmap == null and m.dump_layers == null) return;
+    assert(cli_.command == .check);
+    const layout = cli_.inputs.layout;
+    const def = gpurify.isDef(layout);
+    assert(!(def and m.dump_layers != null));
+    const gds: []const u8 = if (def) "" else rdb.readGdsBytes(arena, io, dir, layout) catch |e| return refuse(err, "{s}: {t}", .{ layout, e });
+    var gds_diag: rdb.GdsDiagnostic = .{};
+    const layers = &loaded.deck.deck.layers;
+    var heat: rdb.HeatMap = .{};
+    if (m.heatmap) |path| {
+        const window = if (m.heatmap_window) |um| rdb.windowOf(loaded.grid, um) catch |e|
+            return refuse(err, "--heatmap-window {d} um: {t} on the layout's {d}-per-um grid", .{ um, e, loaded.grid.dbu_per_um }) else null;
+        rdb.heatMapInto(arena, &outputs.violations, gpurify.designExtent(loaded), window, &heat) catch |e| switch (e) {
+            error.TooManyWindows => return refuse(err, "--heatmap: the die needs more windows than a 32-bit count; give a larger --heatmap-window", .{}),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        var bytes: Writer.Allocating = .init(arena);
+        try rdb.writeHeatMapJson(&bytes.writer, &heat, &loaded.strings, loaded.grid);
+        try save(io, dir, path, bytes.written(), err);
+    }
+    if (m.rdb) |path| {
+        const top = if (def) loaded.design.?.def.design else rdb.topCell(arena, arena, gds, &gds_diag) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return refuse(err, "{s}: {t}", .{ layout, e }),
+        };
+        if (top.len == 0 or std.mem.findAny(u8, top, " \t\r\n") != null) return refuse(err, "--rdb: the layout's top cell \"{s}\" is not one word, which a results database names its cell by", .{top});
+        const report: rdb.Report = .{ .top = top, .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = layers, .runs = outputs.runs.items, .violations = &outputs.violations };
+        var bytes: Writer.Allocating = .init(arena);
+        switch (m.rdb_format) {
+            .lyrdb => rdb.writeLyrdb(arena, &bytes.writer, &report, if (m.heatmap != null) &heat else null) catch return error.OutOfMemory,
+            .ascii => rdb.writeAscii(arena, &bytes.writer, &report) catch return error.OutOfMemory,
+        }
+        try save(io, dir, path, bytes.written(), err);
+    }
+    if (m.dump_layers) |path| {
+        var diag: rdb.dump.Diagnostic = .{};
+        const first = rdb.dump.firstFreeLayer(arena, gds, layers, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
+        const dumped = rdb.dump.dumpLayers(arena, gds, &loaded.store, layers, first, &diag) catch |e| return dumpRefusal(err, e, loaded, &diag);
+        try save(io, dir, path, dumped, err);
+        var map: Writer.Allocating = .init(arena);
+        try rdb.dump.writeLayerMap(&map.writer, layers, &loaded.strings, first);
+        try save(io, dir, try std.fmt.allocPrint(arena, "{s}.map", .{path}), map.written(), err);
+    }
+}
+
+// ---- private ----
+
+fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
+    assert(path.len > 0);
+    dir.writeFile(io, .{ .sub_path = path, .data = data }) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    try err.print("wrote {s}\n", .{path});
+}
+
+fn dumpRefusal(err: *Writer, e: rdb.dump.Error, loaded: *const gpurify.Loaded, diag: *const rdb.dump.Diagnostic) Error {
+    const name = loaded.strings.resolve(loaded.deck.deck.layers.name(diag.layer));
+    return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.NotRectilinear => refuse(err, "--dump-layers: derived layer {s} is not rectilinear, so it has no exact rectangles to write", .{name}),
+        error.Uncomputed => refuse(err, "--dump-layers: derived layer {s} was not computed", .{name}),
+        error.Invalid => refuse(err, "--dump-layers: derived layer {s} holds an invalid polygon", .{name}),
+        error.TooManyLayers => refuse(err, "--dump-layers: the derived layers do not fit below GDSII layer {d}", .{rdb.dump.max_layer}),
+        // else: the stream read once already; a GDSII error here is its own
+        else => refuse(err, "--dump-layers: {t}", .{e}),
+    };
+}
+
+fn refuse(err: *Writer, comptime fmt: []const u8, a: anytype) Error {
+    err.print("error: " ++ fmt ++ "\n", a) catch return error.WriteFailed;
+    return error.Reported;
+}
