@@ -1,14 +1,18 @@
 //! Edge family: checks on an edge layer (`diff.edges() not tap.edges()`).
-//! In: the store's axis-aligned edges, each with its shape on the left. Out:
-//! one violation per offending edge or edge pair, at the edge's midpoint or
-//! the gap's, naming no shape (an edge has no store row). A non-axis edge
-//! is refused. Ported from crates/check/src/drc/rules/edge.rs.
+//! In: the store's edges, each with its shape on the left, horizontal,
+//! vertical or at 45 degrees (D01). Out: one violation per offending edge or
+//! edge pair, at the edge's midpoint or the gap's, naming no shape (an edge
+//! has no store row). A diagonal edge is measured along its own direction
+//! (octilinear.zig: lengths Euclidean, gaps square to the two edges, every
+//! irrational value compared exactly and reported floored); an edge at any
+//! other angle is refused (D02). Ported from crates/check/src/drc/rules/edge.rs.
 //!
 //! Contents:
 //! - `pub fn minLength(c: *const Ctx, r: LayerLimit) Error!Verdict`
 //! - `pub fn spacing(c: *const Ctx, r: EdgeSpacing) Error!Verdict`
 //! - `pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, prl: Dbu, inside: bool) Error!Verdict`
 //! - `pub fn enclosure(c: *const Ctx, r: EdgeEnclosure) Error!Verdict`
+//! - `pub const octilinear` (octilinear.zig): the measures at the eight directions
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -19,26 +23,30 @@ const Bbox = geom.Bbox;
 const Seg = geom.Seg;
 const LayerId = geom.LayerId;
 const ValidatedLayer = geom.ValidatedLayer;
-const report = @import("../report.zig");
+const report = @import("../../report.zig");
 const Verdict = report.Verdict;
-const rects = @import("../rects.zig");
+const rects = @import("../../rects.zig");
 const segBbox = rects.segBbox;
-const rows = @import("rows.zig");
-const scratch = @import("scratch.zig");
+const rows = @import("../rows.zig");
+const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
+pub const octilinear = @import("octilinear.zig");
 
 /// The strip `depth` deep outside an axis edge, whether its depth runs
 /// along y, and +1 when depth grows with the coordinate.
 const Strip = struct { band: Bbox, along_y: bool, sign: i64 };
 
-/// An edge shorter than `limit` (sky130 difftap.4). `examined` counts edges.
+/// An edge shorter than `limit` (sky130 difftap.4), Euclidean: a diagonal
+/// of `k` steps is `k√2` long, compared squared and reported floored.
+/// `examined` counts edges.
 pub fn minLength(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
     const edges = c.store.edgesOnLayer(r.layer);
-    if (!axisAligned(edges)) return report.refused;
+    if (octilinear.anglesOf(edges) == .other) return report.refused;
+    const limit2 = geom.mulWide(r.limit, r.limit);
     for (edges) |e| {
-        const measured = length(e);
-        if (measured < r.limit) try c.finding(r.layer, rects.centre(segBbox(e)), .length(measured), .length(r.limit), report.no_shape);
+        const len2 = octilinear.length2(e);
+        if (len2 < limit2) try c.finding(r.layer, rects.centre(segBbox(e)), .length(geom.ops.isqrt(len2)), .length(r.limit), report.no_shape);
     }
     return scratch.ran(edges.len);
 }
@@ -46,23 +54,32 @@ pub fn minLength(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
 /// Two parallel edges closer than the limit, edge to edge (Euclidean, so
 /// also end to end), whatever side their shapes are on; touching edges are
 /// no spacing, perpendicular ones are not measured (KLayout's default,
-/// sky130 difftap.5 and .7). `examined` counts the parallel pairs measured.
+/// sky130 difftap.5 and .7). Two 45-degree edges are parallel when they
+/// rise (or fall) together; their distance is exact, reported floored at
+/// the middle of their nearest points. `examined` counts the parallel pairs
+/// measured.
 pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
     const first = c.store.edgesOnLayer(r.a);
     const second = if (r.b) |b| c.store.edgesOnLayer(b) else first;
-    if (!axisAligned(first) or !axisAligned(second)) return report.refused;
+    if (octilinear.anglesOf(first) == .other or octilinear.anglesOf(second) == .other) return report.refused;
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(c.gpa);
     try nearPairsInto(c.gpa, first, second, r.b == null, r.limit, &pairs);
-    const limit2 = geom.mulWide(r.limit, r.limit);
+    const limit2 = 2 * geom.mulWide(r.limit, r.limit);
     var examined: u64 = 0;
     for (pairs.items) |p| {
         const e = first[p[0]];
         const f = second[p[1]];
-        if (horizontal(e) != horizontal(f)) continue;
+        const class = octilinear.classOf(e).?;
+        if (class != octilinear.classOf(f).?) continue;
         examined += 1;
-        const d2 = geom.ops.segSegDist2(e, f);
-        if (d2 > 0 and d2 < limit2) try c.finding(r.a, rects.gapMidpoint(segBbox(e), segBbox(f)), .length(geom.ops.isqrt(d2)), .length(r.limit), report.no_shape);
+        const near = geom.ops.segSegNear2(e, f);
+        if (near.d2 == 0 or near.d2 >= limit2) continue;
+        const at = switch (class) {
+            .x, .y => rects.gapMidpoint(segBbox(e), segBbox(f)),
+            .rise, .fall => geom.Point{ .x = @divFloor(near.on_p2.x + near.on_q2.x, 4), .y = @divFloor(near.on_p2.y + near.on_q2.y, 4) },
+        };
+        try c.finding(r.a, at, .length(geom.ops.isqrt(@divTrunc(near.d2, 2))), .length(r.limit), report.no_shape);
     }
     return scratch.ran(examined);
 }
@@ -70,11 +87,17 @@ pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
 /// Two parallel edges whose shapes lie between them (`inside`, a width:
 /// sky130 poly.1b) or away from each other (a spacing: ASAP7 M4.S.2),
 /// overlapping in projection by more than `prl`, closer than `limit`
-/// straight across. `examined` counts the parallel pairs within reach that
-/// overlap by more than `prl`.
+/// straight across. Two 45-degree edges are parallel when they rise (or
+/// fall) together; their gap and run are measured along their own direction
+/// (`octilinear.facing`), exactly, the gap reported floored. `examined`
+/// counts the parallel pairs within reach that overlap by more than `prl`.
 pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, prl: Dbu, inside: bool) Error!Verdict {
     const edges = c.store.edgesOnLayer(layer);
-    if (!axisAligned(edges)) return report.refused;
+    switch (octilinear.anglesOf(edges)) {
+        .other => return report.refused,
+        .octilinear => return facingOctilinear(c, edges, layer, limit, prl, inside),
+        .axis => {},
+    }
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(c.gpa);
     try nearPairsInto(c.gpa, edges, edges, true, limit, &pairs);
@@ -92,15 +115,27 @@ pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, prl: Dbu, inside: bool)
 
 /// Each edge enclosed by `outer` by at least the limit, straight out from
 /// the edge across its length, on the side away from its shape (sky130
-/// n/psd.5a). `examined` counts edges.
+/// n/psd.5a). A 45-degree edge's strip runs straight out along its own
+/// normal, and a 45-degree outer layer bounds it where it is drawn
+/// (`octilinear.uncoveredTwice`); the depth is exact, reported floored.
+/// `examined` counts edges.
 pub fn enclosure(c: *const Ctx, r: rows.EdgeEnclosure) Error!Verdict {
     const gpa = c.gpa;
     const list = c.store.edgesOnLayer(r.edges);
-    const drawn = try c.s.p.validated.get(gpa, c.store, r.outer) orelse return report.refused;
-    if (!axisAligned(list)) return report.refused;
+    const drawn = try c.s.p.validated.getAny(gpa, c.store, r.outer) orelse return report.refused;
+    const angles = octilinear.anglesOf(list);
+    if (angles == .other or !drawn.isOctilinear()) return report.refused;
     var figures: ValidatedLayer = .empty;
     defer figures.deinit(gpa);
     try geom.derive.mergeInto(gpa, drawn, &figures);
+    // Any 45-degree edge on either layer: the exact strip on every edge.
+    if (angles == .octilinear or !drawn.isRectilinear()) {
+        for (list) |e| {
+            const twice = octilinear.uncoveredTwice(&figures, e, r.limit) orelse continue;
+            try c.finding(r.edges, rects.centre(segBbox(e)), .length(geom.ops.isqrt(@divTrunc(twice, 2))), .length(r.limit), report.no_shape);
+        }
+        return scratch.ran(list.len);
+    }
     var boxes: std.ArrayList(Bbox) = .empty;
     defer boxes.deinit(gpa);
     var start: std.ArrayList(u32) = .empty;
@@ -122,18 +157,33 @@ pub fn enclosure(c: *const Ctx, r: rows.EdgeEnclosure) Error!Verdict {
 
 // ---- private ----
 
-fn axisAligned(edges: []const Seg) bool {
-    for (edges) |e| if (e.a.x != e.b.x and e.a.y != e.b.y) return false;
-    return true;
+/// `facing` on a layer holding a 45-degree edge: the same pairs, each
+/// measured along its own direction.
+fn facingOctilinear(c: *const Ctx, edges: []const Seg, layer: LayerId, limit: Dbu, prl: Dbu, inside: bool) Error!Verdict {
+    var pairs: std.ArrayList([2]u32) = .empty;
+    defer pairs.deinit(c.gpa);
+    try nearPairsInto(c.gpa, edges, edges, true, limit, &pairs);
+    const limit2 = 2 * geom.mulWide(limit, limit);
+    var examined: u64 = 0;
+    for (pairs.items) |p| {
+        const e = edges[p[0]];
+        const f = edges[p[1]];
+        if (octilinear.classOf(e).? != octilinear.classOf(f).?) continue;
+        if (prl != 0 and !octilinear.runsPast(e, f, prl)) continue;
+        examined += 1;
+        const found = octilinear.facing(e, f, inside) orelse continue;
+        if (found.twice >= limit2) continue;
+        const at = switch (octilinear.classOf(e).?) {
+            .x, .y => rects.gapMidpoint(segBbox(e), segBbox(f)),
+            .rise, .fall => found.at,
+        };
+        try c.finding(layer, at, .length(geom.ops.isqrt(@divTrunc(found.twice, 2))), .length(limit), report.no_shape);
+    }
+    return scratch.ran(examined);
 }
 
 fn horizontal(e: Seg) bool {
     return e.a.y == e.b.y;
-}
-
-fn length(e: Seg) Dbu {
-    const b = segBbox(e);
-    return (b.xhi - b.xlo) + (b.yhi - b.ylo);
 }
 
 /// Edge pairs `(i into a, j into b)` whose boxes come within `limit` on

@@ -122,7 +122,8 @@ fn sides(x0: i64, w: i64) [2]Seg {
 test "edge min length reports each edge under the limit at its midpoint" {
     // Oracle: the definition, lengths by construction. A 40 and a 39 edge
     // are under 41, at their midpoints floored ((261 + 300) / 2 = 280); a 41
-    // edge is legal; examined counts every edge. A diagonal is refused.
+    // edge is legal; examined counts every edge. An edge of slope 1/2 is
+    // refused (a 45-degree one is measured: edge_octilinear.zig).
     const rule: Rule = .{ .edge_min_length = .{ .layer = E, .limit = 41 } };
     var r = try runOne(&.{ seg(0, 0, 40, 0), seg(100, 0, 100, 41), seg(300, 10, 261, 10), seg(500, 141, 500, 100) }, &.{}, &.{}, rule);
     defer r.deinit();
@@ -130,7 +131,7 @@ test "edge min length reports each edge under the limit at its midpoint" {
     try testing.expectEqual(check.report.Outcome.ran, r.row.outcome);
     try testing.expectEqual(@as(u64, 4), r.row.examined);
     try testing.expectEqual(@as(u32, 2), r.row.violations);
-    var d = try runOne(&.{seg(0, 0, 30, 30)}, &.{}, &.{}, rule);
+    var d = try runOne(&.{seg(0, 0, 30, 15)}, &.{}, &.{}, rule);
     defer d.deinit();
     try testing.expectEqual(@as(usize, 0), d.found.items.len);
     try testing.expectEqual(check.report.Outcome.refused, d.row.outcome);
