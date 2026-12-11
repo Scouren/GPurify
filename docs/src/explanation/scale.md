@@ -3,7 +3,8 @@
 GPurify flattens a layout when it reads it and checks the flat shapes in memory on one machine.
 This page shows how long that takes and how much memory it needs as a layout grows from ten
 thousand shapes to a million, beside KLayout running the same rules on the same files, and where
-the growth stops on one small machine.
+the growth stops on one small machine. It then shows the hierarchical run, which checks each cell
+once and, for a deck of local rules only, never builds the flat layout, up to a billion shapes.
 
 ## What is measured
 
@@ -47,8 +48,10 @@ nix develop .#comparison -c zig build bench-e2e -Dcomparison-tests=true
 Options go after `--`: `--seed n`, `--max-shapes n` to stop the sweep early, `--reserve-gb n` (the
 memory left free for other work, 6 GB by default), `--klayout-max-shapes n` (KLayout runs up to
 10 million shapes by default) and `--wide-fill` (draw each dense block as one wide square, see
-below). `zig build synth -- --seed n --shapes n --out dir` writes one layout, its deck, the KLayout
-script and the expected list, to check by hand.
+below), `--hierarchy` (also run the DRC cell by cell) and `--local` (only the four local rules, flat
+and cell by cell, KLayout in deep mode only; see [Checking cell by cell](#checking-cell-by-cell)).
+`zig build synth -- --seed n --shapes n --out dir` writes one layout, its deck, the KLayout script
+and the expected list, to check by hand.
 
 The sweep aims at 10⁴, 10⁵, 10⁶, 3·10⁶, 10⁷, 3·10⁷, 10⁸, 3·10⁸ and 10⁹ shapes. Before each size it
 stops if the size would not fit: when the last size's peak memory, scaled by the shape count,
@@ -127,14 +130,73 @@ grow by at most 40%, under heavier load. GPurify's checks take all of it: 108 to
 The layouts differ only in how the dense blocks are drawn. A layout with one large shape on a
 layer, such as a pad, a plate or a power strap, is checked this slowly by these three rules.
 
+## Checking cell by cell
+
+With `--hierarchy hierarchical` the local rules run once per cell and orientation
+([DRC-123](../reference/drc/infrastructure.md#drc-123-hierarchical-processing)). Whether the flat
+layout is built depends on the deck. The six-rule deck above holds two density rules, which run on
+the flat layout, so the hierarchical run still flattens and keeps the flat layout's memory. With
+`--local` the deck has only the four local rules, so the hierarchical run builds no flat layout and
+reads the hierarchy alone.
+
+Runs on 11 December 2026 at commit `9aed318`, seed 1, on the same machine under heavy load from
+other work (load average 9.6 to 15.5), so the small times are noise. Every run reported exactly the
+injected list (eight violations with the density rules, six without).
+
+The six-rule deck, `--hierarchy`, at 949,817 shapes:
+
+| Run | Checks, 1 thread | Total, 1 thread | Memory after flattening | Flat layout's own columns | Peak memory |
+|---|---:|---:|---:|---:|---:|
+| Flat | 8.7 s | 8.9 s | 345 MB | 144 MB | 4,060 MB |
+| Cell by cell | 2.1 s | 2.3 s | 345 MB | 144 MB | 1,965 MB |
+
+The hierarchical run halves the peak, and the rest of it is the flat layout (345 MB with its
+provenance and labels) and the two density rules' working memory on it.
+
+The four local rules, `--local`:
+
+| Flat shapes | GPurify flat, 1 thread | GPurify flat peak | GPurify cell by cell, 1 / 4 threads | Cell by cell peak | KLayout deep, 4 threads | KLayout deep peak |
+|---:|---:|---:|---:|---:|---:|---:|
+| 9,213 | 0.04 s | 36 MB | under 0.01 s | 6 MB | 1.4 s | 402 MB |
+| 90,761 | 0.45 s | 291 MB | under 0.01 s | 6 MB | 1.6 s | 407 MB |
+| 949,817 | 5.7 to 5.9 s | 2,938 MB | under 0.01 s | 6 MB | 1.7 s | 421 MB |
+| 2,849,817 | not run: memory | | under 0.01 s | 6 MB | 1.4 s | 422 MB |
+| 9,649,817 | not run: memory | | under 0.01 s | 6 MB | 1.8 s | 421 MB |
+| 30,389,817 | not run: memory | | under 0.01 s | 6 MB | 1.8 s | 418 MB |
+| 100,789,817 | not run: memory | | under 0.01 s | 6 MB | 1.7 s | 422 MB |
+| 297,649,817 | refused: past 2²⁸ | | under 0.01 s | 7 MB | 1.7 s | 427 MB |
+| 1,003,489,817 | refused: past 2²⁸ | | under 0.01 s | 8 MB | not run | |
+
+Past the flat limit there is no flat run to compare with: the flat run refused each of those sizes
+before allocating, and the cell-by-cell report was held to the generator's injected list, as every
+other run is. KLayout was not run at 10⁹ shapes, past the benchmark's `--klayout-max-shapes 1e9`.
+
+What this shows and what it does not:
+
+- **These layouts are the best case.** The tiles do not touch each other, so every cell is checked
+  once and each finding is moved to its placements; the work and the memory follow the number of
+  distinct cells, not the shape count. A layout whose arrays touch under a rule (abutting cells
+  under a spacing rule) has those elements expanded and checked together, and then the time and
+  memory grow with the expanded part.
+- **The numbers here include no file of real size.** These layouts are arrays of a few cells, so
+  their GDSII is small and reading it costs nothing. A real layout of that size has far more
+  distinct geometry.
+- **A real deck still builds the flat layout.** Each shipped deck (asap7, gf180mcu, ihp_sg13g2,
+  sky130) holds density, forbidden-layer and other rules that run on the flat layout, and rules on
+  derived layers. Any one of them makes the run flatten, and the run then has the flat limits above.
+  The run says which rule made it flatten.
+- **The bound without the flat layout is 2³² − 1 shapes,** the shape numbers being 32 bits. The
+  10⁹ layout is under it.
+
 ## What these numbers do not show
 
 - No GPU: the machine has none, so every number here is CPU time.
 - One synthetic deck of six rules, on layouts that repeat one tile. Real designs repeat less, and
   real decks hold hundreds of rules, which raises GPurify's peak memory further.
 - No public design was measured.
-- Sizes past three million shapes were not run, so nothing here says how GPurify behaves at 10⁷
-  shapes or more.
+- Flat sizes past three million shapes were not run, so nothing here says how the flat run behaves
+  at 10⁷ shapes or more. The hierarchical run past that was measured only on the synthetic layouts
+  above, whose tiles do not interact.
 
 ## Related
 
