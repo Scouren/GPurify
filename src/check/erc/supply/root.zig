@@ -41,8 +41,10 @@ const Design = head.Design;
 const facts_ = @import("../facts.zig");
 const NetFacts = facts_.NetFacts;
 const IntentMap = facts_.IntentMap;
-const Process = @import("../power_grid.zig").Process;
-const feedShape = @import("../power_links.zig").feedShape;
+const Process = @import("../power/root.zig").grid.Process;
+const feedShape = @import("../power/root.zig").links.feedShape;
+const feeds = @import("../power/root.zig").feeds;
+const PowerDiag = @import("../power/root.zig").grid.PowerDiag;
 const clamp_reach = @import("../clamp_reach.zig");
 const Scratch = @import("../scratch.zig").Scratch;
 pub const tables = @import("tables.zig");
@@ -213,8 +215,10 @@ pub fn checkEsdTopological(r: Record, design: Design, intent: *const IntentMap, 
 
 /// Every piece of a declared supply (nets carrying one supply's name) other
 /// than the piece holding the feed shape (highest, then largest, shape over
-/// every piece), measuring 0 connections against 1. `examined` counts the
-/// pieces. Skipped without a declared supply.
+/// every piece), measuring 0 connections against 1; for a supply that lists
+/// feeds, every piece no feed lands on (power/feeds.zig, as the grid rules
+/// place them). `examined` counts the pieces. Skipped without a declared
+/// supply; refused when a feed lands on no piece of its supply.
 pub fn checkFloatingSupply(r: Record, design: Design, ports: *const PortTable, intent: *const IntentMap, process: Process, t: *const FloatingSupplyTable) Allocator.Error!void {
     if (intent.supply_net.items.len == 0) return r.skipRows(&t.head);
     const gpa = r.gpa;
@@ -236,6 +240,12 @@ pub fn checkFloatingSupply(r: Record, design: Design, ports: *const PortTable, i
         kept += 1;
     };
     pieces.shrinkRetainingCapacity(kept);
+    var placed: feeds.Placement = .{};
+    defer placed.deinit(gpa);
+    placeFeeds(r, design, intent, process, pieces.items, &placed) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.NotOnNet => return r.fillRows(&t.head, .refused),
+    };
     var floating: std.ArrayList(u32) = .empty;
     defer floating.deinit(gpa);
     var shapes: std.ArrayList(PolyId) = .empty;
@@ -247,7 +257,12 @@ pub fn checkFloatingSupply(r: Record, design: Design, ports: *const PortTable, i
         var end = start + 1;
         while (end < pieces.items.len and pieces.items[end].name == pieces.items[start].name) end += 1;
         const group = pieces.items[start..end];
+        const verdict = placed.rail.items[start..end];
         start = end;
+        if (verdict[0] != .default) {
+            for (group, verdict) |p, v| if (v == .floating) try floating.append(gpa, @backingInt(p.net));
+            continue;
+        }
         if (group.len < 2) continue;
         shapes.clearRetainingCapacity();
         owner.clearRetainingCapacity();
@@ -333,6 +348,34 @@ pub fn checkMixedTag(r: Record, design: Design, t: *const MixedTagTable) Allocat
 }
 
 // ---- private ----
+
+/// Places the intent's feeds over `pieces` (each a supply net, its
+/// non-hole polygons its shapes). `NotOnNet` for a feed on none.
+fn placeFeeds(r: Record, design: Design, intent: *const IntentMap, process: Process, pieces: anytype, out: *feeds.Placement) (error{NotOnNet} || Allocator.Error)!void {
+    const gpa = r.gpa;
+    const nets = design.nets;
+    var shapes: std.ArrayList(PolyId) = .empty;
+    defer shapes.deinit(gpa);
+    var start: std.ArrayList(u32) = .empty;
+    defer start.deinit(gpa);
+    var supply: std.ArrayList(u32) = .empty;
+    defer supply.deinit(gpa);
+    for (pieces) |p| {
+        try start.append(gpa, @intCast(shapes.items.len));
+        // Every piece is a supply net, so its row exists.
+        const row = std.sort.binarySearch(NetId, intent.supply_net.items, p.net, orderNet).?;
+        try supply.append(gpa, @intCast(row));
+        for (nets.polysOf(p.net)) |poly| if (!nets.holes.isHole(poly)) try shapes.append(gpa, poly);
+    }
+    try start.append(gpa, @intCast(shapes.items.len));
+    var diag: PowerDiag = .{};
+    try feeds.placeInto(gpa, design.store, process, intent, supply.items, shapes.items, start.items, out, &diag);
+    std.debug.assert(out.rail.items.len == pieces.len);
+}
+
+fn orderNet(a: NetId, b: NetId) std.math.Order {
+    return std.math.order(@backingInt(a), @backingInt(b));
+}
 
 /// Bit-ors `bit` into the net slot of every polygon of `layer` whose box
 /// centre lies in a polygon of `within` (every polygon when null); `marks`

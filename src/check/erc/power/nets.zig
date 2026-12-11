@@ -19,23 +19,23 @@ const Point = geom.Point;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
-const net_ = @import("../topology/net.zig");
+const net_ = @import("../../topology/net.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
-const DeviceTable = @import("../topology/device.zig").DeviceTable;
-const grid_ = @import("power_grid.zig");
+const DeviceTable = @import("../../topology/device.zig").DeviceTable;
+const grid_ = @import("grid.zig");
 const Process = grid_.Process;
 const PowerGrid = grid_.PowerGrid;
 const NetNetworks = grid_.NetNetworks;
 const PowerError = grid_.PowerError;
 const PowerDiag = grid_.PowerDiag;
 const not_a_node = grid_.not_a_node;
-const chain = @import("power_chain.zig");
-const taps_ = @import("power_taps.zig");
+const chain = @import("chain.zig");
+const taps_ = @import("taps.zig");
 const TapIndex = taps_.TapIndex;
 const TapTable = taps_.TapTable;
 const Link = taps_.Link;
-const links_ = @import("power_links.zig");
+const links_ = @import("links.zig");
 
 /// The scratch both builders fill.
 const Shared = struct {
@@ -103,7 +103,7 @@ const Shared = struct {
 /// cleared and refilled, rows ascending by net. Each device on the net taps
 /// the nearest shape its marker touches (else the nearest); one with a
 /// terminal on the net is an attach point, once. `NoSheetResistance` as
-/// `power_extract.extractInto`, `out` left empty.
+/// `extract.extractInto`, `out` left empty.
 pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, devices: *const DeviceTable, process: Process, out: *NetNetworks, diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.clear();
     var s: Shared = .{ .gpa = gpa };

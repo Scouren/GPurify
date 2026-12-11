@@ -29,7 +29,7 @@ const facts = @import("facts.zig");
 const IntentMap = facts.IntentMap;
 const voltage = @import("voltage.zig");
 const NetVoltage = voltage.NetVoltage;
-const grid_ = @import("power_grid.zig");
+const grid_ = @import("power/root.zig").grid;
 const PowerGrid = grid_.PowerGrid;
 const PowerSolution = grid_.PowerSolution;
 const PowerDiag = grid_.PowerDiag;
@@ -38,9 +38,9 @@ const Process = grid_.Process;
 const NetNetworks = grid_.NetNetworks;
 const TerminalCurrents = grid_.TerminalCurrents;
 const Loads = grid_.Loads;
-const power_extract = @import("power_extract.zig");
-const power_nets = @import("power_nets.zig");
-const power_solve = @import("power_solve.zig");
+const power_extract = @import("power/root.zig").extract;
+const power_nets = @import("power/root.zig").nets;
+const power_solve = @import("power/root.zig").solve;
 const Kelvin = @import("electrical/root.zig").tables.Kelvin;
 const MacroPinAntenna = @import("antenna/root.zig").tables.MacroPinAntenna;
 const RuleSet = @import("rule_set.zig").RuleSet;
@@ -225,7 +225,12 @@ fn buildAndSolve(gpa: Allocator, d: Design, intent: *const IntentMap, loads: Loa
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },
     };
-    if (grid.isEmpty()) return .no_supply;
+    // Every piece floating still has findings to report; nothing at all
+    // has none.
+    if (grid.isEmpty()) {
+        solution.feed_current.clearRetainingCapacity();
+        return if (grid.floating_net.items.len == 0) .no_supply else .{ .solved = .{ .grid = grid, .solution = solution } };
+    }
     power_solve.solveInto(gpa, grid, &scratch.solve, solution, &diag) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },

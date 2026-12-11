@@ -1,8 +1,29 @@
 //! The DC solve of a `PowerGrid`: pads eliminated, the reduced Laplacian
-//! assembled (CSR, diagonal first), factorised IC(0) as `L D Lᵀ` (the
-//! diagonal on breakdown), and solved by preconditioned conjugate gradient
-//! to `1e-10` of the starting residual. In: a grid. Out: a `PowerSolution`
-//! (voltages, drops, branch currents), or the first refusal. Ported from
+//! assembled (CSR, diagonal first; each tie's conductance on its node's
+//! diagonal), factorised IC(0) as `L D Lᵀ` (the diagonal on breakdown),
+//! and solved by preconditioned conjugate gradient to `1e-10` of the
+//! starting residual. In: a grid. Out: a `PowerSolution` (voltages, drops,
+//! branch and feed currents), or the first refusal.
+//!
+//! Roofline: an iteration is one CSR mat-vec, 2 flops per nonzero against
+//! 12 bytes streamed (an f64 value, a u32 column) plus an 8-byte gather of
+//! `x`: 0.1 to 0.17 flop/byte, far under any CPU's ridge (about 10), so the
+//! solve is memory bound and the cost is bytes per iteration. IC(0) sweeps
+//! the same pattern twice more (forward and back): about one more mat-vec
+//! of traffic, so it pays when it cuts the iterations by over 2×. On a 2-D
+//! grid the Laplacian's condition number grows as N and plain CG takes
+//! O(√N) iterations; IC(0) keeps that order and shrinks its constant. It
+//! is the Rust solve's choice, kept; the iteration ratio is not
+//! benchmarked here.
+//!
+//! Stop and accuracy: CG stops at ‖r‖₂ ≤ 1e-10 ‖r₀‖₂, r₀ the residual of
+//! the start (every node at nominal, pads at their voltage). The reduced
+//! matrix is an M-matrix, so A⁻¹ ≥ 0 and ‖A⁻¹‖∞ is the largest row sum of
+//! transfer resistances; every voltage is within ‖A⁻¹‖∞ ‖r‖₂ ≤
+//! 1e-10 ‖A⁻¹‖∞ ‖r₀‖₂ of the exact one. With every feed at nominal r₀ is
+//! the loads; for N equal loads that is 1e-10 √N of the worst drop.
+//! tests/check/erc/multi_feed_laws.zig checks the bound against a dense
+//! solve. Ported from
 //! crates/check/src/erc/power.rs (`SolveScratch`, `assemble_into`,
 //! `factorise_into`, `precondition`, `conjugate_gradient`, `pose_into`,
 //! `solve_into`).
@@ -32,14 +53,15 @@ const assert = std.debug.assert;
 const g = @import("gompute");
 const geom = @import("geom");
 const linalg = geom.linalg;
-const Ohms = @import("../report.zig").Ohms;
-const grid_ = @import("power_grid.zig");
+const Ohms = @import("../../report.zig").Ohms;
+const grid_ = @import("grid.zig");
 const PowerGrid = grid_.PowerGrid;
 const PowerSolution = grid_.PowerSolution;
 const PowerError = grid_.PowerError;
 const PowerDiag = grid_.PowerDiag;
 const ua_per_mv_ohm = grid_.ua_per_mv_ohm;
 const not_an_unknown = grid_.not_a_node;
+const feeds = @import("feeds.zig");
 
 /// CG stops once the residual is this fraction of the initial one.
 pub const relative_tolerance: f64 = 1e-10;
@@ -86,16 +108,19 @@ pub const SolveScratch = struct {
     }
 };
 
-/// Solves the grid for node voltages and branch currents; `out` is
-/// refilled. Pads are eliminated first (leaving an SPD system) and an
-/// island no pad reaches is refused before CG, which on a singular system
-/// converges to nonsense. Refusals, `diag` naming the node or edge:
-/// `NotFinite` for a non-finite nominal, load or pad voltage or result,
-/// `BadResistance`, `Unanchored`, `UnanchoredIsland`, `NotConverged`.
+/// Solves the grid for node voltages, branch currents and feed currents;
+/// `out` is refilled. Pads are eliminated first and each tie adds its
+/// conductance to its node's diagonal (leaving an SPD system), and an
+/// island no pad or tie reaches is refused before CG, which on a singular
+/// system converges to nonsense. Refusals, `diag` naming the node or edge:
+/// `NotFinite` for a non-finite nominal, load, pad or tie voltage or
+/// result, `BadResistance`, `Unanchored`, `UnanchoredIsland`,
+/// `NotConverged`. Asserts every tie's resistance is positive and finite.
 pub fn solveInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch, out: *PowerSolution, diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.node_voltage.clearRetainingCapacity();
     out.node_drop.clearRetainingCapacity();
     out.branch_current.clearRetainingCapacity();
+    out.feed_current.clearRetainingCapacity();
     // Non-finite inputs first: a NaN would pass every check downstream.
     for (grid.node_nominal.items, grid.node_load.items, 0..) |v, i, node| if (!v.isFinite() or !i.isFinite()) {
         diag.at = @intCast(node);
@@ -105,6 +130,13 @@ pub fn solveInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch,
         diag.at = node;
         return error.NotFinite;
     };
+    for (grid.tie_voltage.items, grid.tie_node.items, grid.tie_resistance.items) |v, node, r| {
+        assert(r.raw > 0.0);
+        assert(r.isFinite());
+        if (v.isFinite()) continue;
+        diag.at = node;
+        return error.NotFinite;
+    }
     const unknowns = try poseInto(gpa, grid, scratch, diag);
     const s = scratch;
 
@@ -132,6 +164,12 @@ pub fn solveInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch,
         s.rhs.items[@min(a, unknowns)] += cond * volts[to].raw * @as(f64, @floatFromInt(@intFromBool(a_unknown and !b_unknown)));
         s.rhs.items[@min(b, unknowns)] += cond * volts[from].raw * @as(f64, @floatFromInt(@intFromBool(b_unknown and !a_unknown)));
     }
+    // A tie is a conductance to its source's fixed voltage; on a pad it
+    // changes nothing the solve finds.
+    for (grid.tie_node.items, grid.tie_voltage.items, grid.tie_resistance.items) |node, v, r| {
+        const u = s.unknown_of_node.items[node];
+        s.rhs.items[@min(u, unknowns)] += (ua_per_mv_ohm / r.raw) * v.raw * @as(f64, @floatFromInt(@intFromBool(u != not_an_unknown)));
+    }
     s.rhs.shrinkRetainingCapacity(unknowns);
 
     try assembleGridInto(gpa, grid, s, unknowns);
@@ -145,6 +183,7 @@ pub fn solveInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch,
         const across = volts[from].raw - volts[to].raw;
         try out.branch_current.append(gpa, .{ .raw = across * (ua_per_mv_ohm / r.raw) });
     }
+    try feeds.currentsInto(gpa, grid, volts, out.branch_current.items, &out.feed_current);
     if (!out.isConsistentWith(grid)) {
         diag.at = blk: {
             for (volts, out.node_drop.items, 0..) |v, d, node| if (!v.isFinite() or !d.isFinite()) break :blk @intCast(node);
@@ -156,12 +195,12 @@ pub fn solveInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch,
 }
 
 /// Refuses a grid no solve can pose (an edge not positive and finite, no
-/// pad, an island no pad reaches) and numbers its unknowns: every node but
-/// a pad, ascending. Returns how many.
+/// pad or tie, an island no pad or tie reaches) and numbers its unknowns:
+/// every node but a pad, ascending. Returns how many.
 pub fn poseInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch, diag: *PowerDiag) (PowerError || Allocator.Error)!u32 {
     const nodes = grid.nodeCount();
     try badResistance(grid.edge_resistance.items, diag);
-    if (grid.source_node.items.len == 0) return error.Unanchored;
+    if (grid.source_node.items.len == 0 and grid.tie_node.items.len == 0) return error.Unanchored;
     const s = scratch;
     s.pairs.clearRetainingCapacity();
     for (grid.edge_from.items, grid.edge_to.items) |a, b| try s.pairs.append(gpa, .{ a, b });
@@ -169,6 +208,7 @@ pub fn poseInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch, 
     s.reached.clearRetainingCapacity();
     try s.reached.appendNTimes(gpa, false, nodes);
     for (grid.source_node.items) |pad| s.reached.items[s.labels.items[pad]] = true;
+    for (grid.tie_node.items) |tied| s.reached.items[s.labels.items[tied]] = true;
     for (s.labels.items, 0..) |l, node| if (!s.reached.items[l]) {
         diag.at = @intCast(node);
         return error.UnanchoredIsland;
@@ -188,11 +228,15 @@ pub fn poseInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch, 
 }
 
 /// Assembles the grid's reduced Laplacian over the unknowns `poseInto`
-/// numbered.
+/// numbered: its edges, then its ties (each a branch to a source, which
+/// loads only its node's diagonal).
 pub fn assembleGridInto(gpa: Allocator, grid: *const PowerGrid, scratch: *SolveScratch, unknowns: u32) Allocator.Error!void {
     scratch.branch.clearRetainingCapacity();
     for (grid.edge_from.items, grid.edge_to.items, grid.edge_resistance.items) |a, b, r| {
         try scratch.branch.append(gpa, .{ .a = scratch.unknown_of_node.items[a], .b = scratch.unknown_of_node.items[b], .g = ua_per_mv_ohm / r.raw });
+    }
+    for (grid.tie_node.items, grid.tie_resistance.items) |node, r| {
+        try scratch.branch.append(gpa, .{ .a = scratch.unknown_of_node.items[node], .b = not_an_unknown, .g = ua_per_mv_ohm / r.raw });
     }
     try assembleInto(gpa, scratch, unknowns);
 }

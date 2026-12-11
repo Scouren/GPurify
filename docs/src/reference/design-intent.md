@@ -103,6 +103,31 @@ resistors, diodes and bipolar transistors; gates and capacitors pass nothing. A 
 on (see [Devices](deck/devices.md#gate-conditions)). The supplies also orient each transistor
 channel for `multiple_drivers` and `tie_high_low`.
 
+### feeds
+
+```json
+"supplies": [{ "net": "VDD", "domain": "core", "role": "power",
+               "feeds": [{ "name": "pad_w", "x_um": 0, "y_um": 0.5, "max_current_ua": 3000 },
+                         { "name": "bump_e", "x_um": 32, "y_um": 0.5, "resistance_ohm": 0.05,
+                           "voltage_mv": 1790 }] }]
+```
+
+Where current enters a supply: its pads or bumps. Without `feeds` a supply is fed at one point, the
+centre of its highest, then widest, shape. With them, every grid rule (`ir_drop` and the
+electromigration rows) solves each feed as part of one network:
+
+| Field | Unit | Meaning |
+|---|---|---|
+| `name` | | Unique within the supply; it names the feed in reports |
+| `x_um`, `y_um` | µm | The feed point. It taps the supply's shape that contains it (the boundary counts): the highest layer by the `pex` heights, then the largest box |
+| `resistance_ohm` | Ω | Series resistance to the source, zero or more; 0 (the default) is an ideal source |
+| `voltage_mv` | mV | The source's voltage; the domain's voltage (0 V on a ground) when left out |
+| `max_current_ua` | µA | The most current the feed may carry, either way; `ir_drop` reports a feed over it |
+
+A piece of the supply no feed lands on is floating: it is left out of the solve and every grid
+rule reports it once, at its first vertex, as 0 feeds against 1. A feed point off every shape of
+its supply, or two ideal feeds on one tap, refuses the grid rules.
+
 ## limits
 
 ```json
@@ -234,10 +259,10 @@ GPurify refuses the file, and the run, with the reason:
 
 | Refusal | Cause |
 |---|---|
-| `Malformed` | Not JSON of this schema; more than 64 domains; a voltage, temperature or held input that is not a finite number; a supply naming an undeclared domain; two `limits` entries for one net; a `dynamic` entry without a budget, with a toggle rate above 1 or a rise longer than the period; a state repeating a name, turning off an undeclared supply or holding an input twice; a net type with both or neither of `nets` and `models`, an unknown pin, or no model; a type set naming an unknown type; more than 64 types and sets |
+| `Malformed` | Not JSON of this schema; more than 64 domains; a voltage, temperature or held input that is not a finite number; a supply naming an undeclared domain; two `limits` entries for one net; a `dynamic` entry without a budget, with a toggle rate above 1 or a rise longer than the period; a state repeating a name, turning off an undeclared supply or holding an input twice; a net type with both or neither of `nets` and `models`, an unknown pin, or no model; a type set naming an unknown type; more than 64 types and sets; a feed with no name, a name repeated within its supply, a point that is not finite, or a resistance that is negative or not finite |
 | `DomainConflict` | A net listed more than once in `supplies` |
 | `DomainWithoutSupply` | A declared domain with no supply net |
-| `BadLimit` | A stated limit that is zero, negative or not finite |
+| `BadLimit` | A stated limit, or a feed's `max_current_ua`, that is zero, negative or not finite |
 
 ```text
 error: intent bad2.json: DomainWithoutSupply

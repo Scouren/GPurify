@@ -52,7 +52,7 @@ OASIS, so its output must be named `*.oas`.
 | `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
 | `--bus` | `square`, `angle` | `square` | as `--define` | How a Verilog bus bit is named: `d[3]` or `d<3>`, to meet the cell library's pins. |
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
-| `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`) for the electromigration and IR-drop rules. Requires `--reference`. |
+| `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
 | `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |

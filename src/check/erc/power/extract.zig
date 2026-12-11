@@ -23,28 +23,29 @@ const Point = geom.Point;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
-const report = @import("../report.zig");
+const report = @import("../../report.zig");
 const Microamps = report.Microamps;
 const Ohms = report.Ohms;
-const net_ = @import("../topology/net.zig");
+const net_ = @import("../../topology/net.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
-const device_ = @import("../topology/device.zig");
+const device_ = @import("../../topology/device.zig");
 const DeviceTable = device_.DeviceTable;
 const DeviceId = device_.DeviceId;
-const IntentMap = @import("facts.zig").IntentMap;
-const grid_ = @import("power_grid.zig");
+const IntentMap = @import("../facts.zig").IntentMap;
+const grid_ = @import("grid.zig");
 const Process = grid_.Process;
 const PowerGrid = grid_.PowerGrid;
 const Loads = grid_.Loads;
 const PowerError = grid_.PowerError;
 const PowerDiag = grid_.PowerDiag;
 const not_a_node = grid_.not_a_node;
-const chain = @import("power_chain.zig");
-const taps_ = @import("power_taps.zig");
+const chain = @import("chain.zig");
+const taps_ = @import("taps.zig");
 const TapIndex = taps_.TapIndex;
 const TapTable = taps_.TapTable;
-const links_ = @import("power_links.zig");
+const links_ = @import("links.zig");
+const feeds_ = @import("feeds.zig");
 
 /// One forced-current stress: the nets a discharge path spans, where the
 /// current enters and leaves, and the devices that carry it net to net.
@@ -70,7 +71,7 @@ pub const Stress = struct {
     device_resistance: Ohms,
 };
 
-/// A stress network solved by `power_solve.solveInto`: every node's voltage
+/// A stress network solved by `solve.solveInto`: every node's voltage
 /// is its rise above the held pins. Its last `device.len` edges are
 /// `.device` edges, in `device` order.
 pub const StressGrid = struct {
@@ -211,12 +212,17 @@ const RunOf = struct {
 /// declared supplies and every net `loads` names. A supply's budget spreads
 /// uniformly over its device terminals (one number per net is all the
 /// intent carries); a net `loads` names carries those loads instead, each
-/// at its device's tap, recorded in `out.term_*`. Each net is anchored at
-/// one pad, its feed shape's centre, held at its supply's voltage (0 mV on
-/// a net that is no supply), which over-reports drop; a net with no
-/// conducting shape (only a global layer) carries nothing.
-/// `NoSheetResistance` (`diag` the layer) whether or not any supply is
-/// declared, with `out` left empty.
+/// at its device's tap, recorded in `out.term_*`. A supply that declares
+/// feeds is held at each feed's point (an ideal source, or one behind its
+/// resistance: a tie), and a piece of it no feed lands on is left out and
+/// recorded in `out.floating_*`. Any other net is anchored at one pad, its
+/// feed shape's centre, held at its supply's voltage (0 mV on a net that
+/// is no supply), which over-reports drop. A net with no conducting shape
+/// (only a global layer) carries nothing. Refusals, `diag` naming the
+/// cause: `NoSheetResistance` (the layer) whether or not any supply is
+/// declared, `NotOnNet` (the intent's feed row) for a feed on no shape of
+/// its supply, `CoincidentFeeds` (the feed row) for two ideal feeds on one
+/// node.
 pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, devices: *const DeviceTable, intent: *const IntentMap, loads: Loads, process: Process, out: *PowerGrid, diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.clear();
     var b: Builder = .{ .gpa = gpa, .store = store };
@@ -231,12 +237,62 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
     var rail_start: std.ArrayList(u32) = .empty;
     defer rail_start.deinit(gpa);
     try rail_start.append(gpa, 0);
-    for (rails.items, 0..) |r, k| {
+    for (rails.items) |r| {
         try links_.conductingInto(gpa, store, nets, b.conductor.items, r.net, &b.shape);
-        try rail_of_shape.appendNTimes(gpa, @intCast(k), b.shape.items.len - rail_of_shape.items.len);
         try rail_start.append(gpa, @intCast(b.shape.items.len));
     }
+    // Declared feeds: the shape each lands on, and which rails float.
+    var placed: feeds_.Placement = .{};
+    defer placed.deinit(gpa);
+    {
+        const rail_supply = try gpa.alloc(u32, rails.items.len);
+        defer gpa.free(rail_supply);
+        for (rails.items, rail_supply) |r, *s| s.* = r.supply;
+        try feeds_.placeInto(gpa, store, process, intent, rail_supply, b.shape.items, rail_start.items, &placed, diag);
+    }
+    // A floating rail leaves the network (no solve can place its voltage)
+    // and is recorded at its first conducting polygon; the shapes after it
+    // move down, and the feeds' shapes with them.
+    {
+        const new_of_old = try gpa.alloc(u32, b.shape.items.len);
+        defer gpa.free(new_of_old);
+        @memset(new_of_old, not_a_node);
+        var kept: u32 = 0;
+        var from = rail_start.items[0];
+        for (rails.items, placed.rail.items, 0..) |r, verdict, k| {
+            const to = rail_start.items[k + 1];
+            rail_start.items[k] = kept;
+            if (verdict == .floating and to > from) {
+                const poly = b.shape.items[from];
+                try out.floating_net.append(gpa, r.net);
+                try out.floating_poly.append(gpa, poly);
+                try out.floating_at.append(gpa, store.firstVertex(poly));
+                try out.floating_layer.append(gpa, store.polyLayer(poly));
+            } else for (from..to) |i| {
+                new_of_old[i] = kept;
+                b.shape.items[kept] = b.shape.items[i];
+                kept += 1;
+            }
+            from = to;
+        }
+        rail_start.items[rails.items.len] = kept;
+        b.shape.shrinkRetainingCapacity(kept);
+        for (placed.feed_shape.items) |*s| if (s.* != not_a_node) {
+            s.* = new_of_old[s.*];
+            assert(s.* != not_a_node);
+        };
+    }
+    for (0..rails.items.len) |k| try rail_of_shape.appendNTimes(gpa, @intCast(k), rail_start.items[k + 1] - rail_start.items[k]);
+    assert(rail_of_shape.items.len == b.shape.items.len);
     try b.linkShapes(process);
+    // A tap where each feed lands, on its shape's chain.
+    const feed_req = try gpa.alloc(u32, placed.feed_shape.items.len);
+    defer gpa.free(feed_req);
+    for (placed.feed_shape.items, placed.feed_at.items, feed_req) |s, at, *req| {
+        if (s == not_a_node) continue;
+        const host = store.polyBbox(b.shape.items[s]);
+        req.* = try b.taps.push(gpa, s, chain.tapOn(host, Bbox.point(at.x, at.y)));
+    }
 
     // A loaded rail: one tap per row, at its device. A supply: one tap per
     // device on the rail, on the nearest shape its marker touches (else the
@@ -298,14 +354,51 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
         try out.term_load.append(gpa, .{ .raw = t.share });
         try out.term_name.append(gpa, loads.name[row]);
     }
-    // The anchor: no input marks pads, and supply enters from the top.
-    for (rails.items, 0..) |r, k| {
+    // The anchors. A rail fed at its default point: no input marks pads,
+    // and supply enters from the top. A declared feed: its own node held,
+    // or tied to its source through its resistance.
+    const Pad = struct { node: u32, volts: report.Millivolts, feed: u32 };
+    var pads: std.ArrayList(Pad) = .empty;
+    defer pads.deinit(gpa);
+    for (rails.items, placed.rail.items, 0..) |r, verdict, k| {
         const from = rail_start.items[k];
         const to = rail_start.items[k + 1];
-        if (to == from) continue;
+        if (to == from or verdict != .default) continue;
         const anchor = from + links_.feedShape(store, process, b.shape.items[from..to]);
-        try out.source_node.append(gpa, b.centreNode(anchor));
-        try out.source_voltage.append(gpa, r.nominal(intent));
+        try pads.append(gpa, .{ .node = b.centreNode(anchor), .volts = r.nominal(intent), .feed = not_a_node });
+    }
+    for (placed.feed_shape.items, feed_req, intent.feed, 0..) |s, req, feed, f| {
+        if (s == not_a_node) continue;
+        const node = b.taps.req_node.items[req];
+        const volts = feed.voltage orelse rails.items[rail_of_shape.items[s]].nominal(intent);
+        var tie: u32 = not_a_node;
+        if (feed.resistance_ohm > 0.0) {
+            tie = @intCast(out.tie_node.items.len);
+            try out.tie_node.append(gpa, node);
+            try out.tie_voltage.append(gpa, volts);
+            try out.tie_resistance.append(gpa, .{ .raw = feed.resistance_ohm });
+        } else try pads.append(gpa, .{ .node = node, .volts = volts, .feed = @intCast(f) });
+        try out.feed_node.append(gpa, node);
+        try out.feed_tie.append(gpa, tie);
+        try out.feed_name.append(gpa, feed.name);
+        try out.feed_limit.append(gpa, if (feed.max_current_ua) |m| .{ .raw = m } else null);
+    }
+    // Ascending by node; two ideal feeds on one node cannot share a current
+    // (a default pad never meets another: one per rail, rails disjoint).
+    std.mem.sortUnstable(Pad, pads.items, {}, struct {
+        fn less(_: void, a: Pad, x: Pad) bool {
+            return a.node < x.node or (a.node == x.node and a.feed < x.feed);
+        }
+    }.less);
+    for (pads.items, 0..) |p, i| {
+        if (i > 0 and pads.items[i - 1].node == p.node) {
+            assert(p.feed != not_a_node);
+            diag.at = p.feed;
+            out.clear();
+            return error.CoincidentFeeds;
+        }
+        try out.source_node.append(gpa, p.node);
+        try out.source_voltage.append(gpa, p.volts);
     }
     try b.edges(process, out);
 }
@@ -399,8 +492,9 @@ pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *con
 
 /// Some net states a non-zero `budget_current_ua` and carries no load on
 /// the grid (the budget never reached the solve: a rail with no device
-/// terminal, or a limited net that is no supply). Exact: the loads sum to
-/// the signed budget or to ±0.
+/// terminal, or a limited net that is no supply). A floating piece is not
+/// counted: the rules report it instead. Exact: the loads sum to the
+/// signed budget or to ±0.
 pub fn discardedBudget(gpa: Allocator, grid: *const PowerGrid, intent: *const IntentMap) Allocator.Error!bool {
     // One pass over the nodes; each limited net's loads summed in node order.
     const load = try gpa.alloc(f64, intent.limit_net.items.len);
@@ -415,8 +509,9 @@ pub fn discardedBudget(gpa: Allocator, grid: *const PowerGrid, intent: *const In
         }
         if (last_row) |row| load[row] += node_load.raw;
     }
-    for (intent.limit.items, load) |limits, l| {
+    for (intent.limit_net.items, intent.limit.items, load) |net, limits, l| {
         const budget = limits.budget_current_ua orelse continue;
+        if (std.mem.indexOfScalar(NetId, grid.floating_net.items, net) != null) continue;
         if (budget != 0.0 and l == 0.0) return true;
     }
     return false;
