@@ -1,5 +1,6 @@
 //! GDSII reader: a record stream → one `Library`, the hierarchy intact.
-//! In: GDSII bytes (plain, or gzip through `readGdsBytes`). Out: SoA tables
+//! In: GDSII bytes (plain, or gzip through `readGdsBytes`), or OASIS bytes,
+//! which `Library.parse` hands to `../oasis/root.zig` by their magic. Out: SoA tables
 //! of cells, elements, references, texts and one pair of coordinate columns,
 //! every string interned into the run's `StrTable` in file order. Nothing is
 //! scaled: coordinates stay in the file's database units, and `grid` states
@@ -10,7 +11,7 @@
 //! `grid`, `Xform`).
 //!
 //! Contents:
-//! - `pub const Error`, `pub const Diagnostic`
+//! - `pub const Error`, `pub const Diagnostic`, `pub const Format`
 //! - `pub const Xform`, `Xform.identity`, `Xform.linear(x: Xform) [4]i64`,
 //!   `Xform.apply(x: Xform, px: i64, py: i64) ?[2]i64`,
 //!   `Xform.compose(parent: Xform, child: Xform) ?Xform`
@@ -18,10 +19,13 @@
 //!   `pub const Text`
 //! - `pub const Library`, `Library.deinit(lib: *Library, gpa: Allocator) void`,
 //!   `Library.parse(gpa: Allocator, bytes: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library`,
-//!   `Library.grid(lib: *const Library, diag: *Diagnostic) Error!Grid`
+//!   `Library.grid(lib: *const Library, diag: *Diagnostic) Error!Grid`,
+//!   `Library.resolve(lib: *Library, gpa: Allocator, diag: *Diagnostic) Error!void`
 //! - `pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8`
 //! - `pub const fixture` (fixture.zig): GDSII bytes for tests, never for a run
 //! - `pub const edit` (edit.zig): `withBoxes`, `StreamBox`
+//! - `pub const records` (records.zig), `pub const elements` (elements.zig): the record
+//!   decoders and element builders, shared with the OASIS reader and writer
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -31,16 +35,19 @@ const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const Grid = geom.Grid;
 const rec = @import("records.zig");
-const elements = @import("elements.zig");
+pub const records = @import("records.zig");
+pub const elements = @import("elements.zig");
 pub const fixture = @import("fixture.zig");
+const oasis = @import("../oasis/root.zig");
 const testing = std.testing;
 pub const edit = @import("edit.zig");
 
 /// Why a layout could not be read; the `Diagnostic` says where. Every member
 /// is a refusal: approximating a transform moves geometry and moves verdicts.
 pub const Error = error{
-    /// The bytes, after any gunzip, do not open with a GDSII `HEADER` record
-    /// (OASIS is not read).
+    /// The bytes, after any gunzip, open with neither a GDSII `HEADER`
+    /// record nor the OASIS magic, or an OASIS `START` names a version other
+    /// than 1.0.
     UnknownFormat,
     /// The stream ends inside a record or before `ENDLIB`, a record's length
     /// is under 4 or odd, a payload is shorter than its type needs, or a
@@ -87,6 +94,13 @@ pub const Error = error{
     /// A shape or text on a stream pair the deck neither declares nor
     /// ignores, under `UnknownLayers.reject`. `diag.stream`.
     UnknownLayer,
+    /// OASIS only: an integer past what its field holds (a layer or
+    /// datatype past 65535, a count past 2³² − 1, any integer past 64
+    /// bits). Read, never wrapped. `diag.record` and `diag.offset`.
+    ValueOutOfRange,
+    /// OASIS only: the `END` record's CRC32 or CHECKSUM32 is not the one
+    /// its bytes give. `diag.offset` is the `END` record's.
+    ChecksumMismatch,
     /// The file could not be read or un-gzipped.
     Io,
     OutOfMemory,
@@ -109,7 +123,13 @@ pub const Diagnostic = struct {
     count: u64 = 0,
     /// The undeclared layer/datatype pair (`UnknownLayer`).
     stream: [2]u16 = .{ 0, 0 },
+    /// Which format `record` and `offset` are in: a GDSII tag, or an OASIS
+    /// record id at an offset of the file (a `CBLOCK`'s, for a record in one).
+    format: Format = .gds,
 };
+
+/// The layout file formats the reader takes, told apart by their first bytes.
+pub const Format = enum(u8) { gds, oasis };
 
 /// An exact instance transform: integral magnification, optional reflection
 /// about X, a quarter turn, a translation. Closed under composition since
@@ -236,12 +256,14 @@ pub const Library = struct {
         lib.ys.deinit(gpa);
     }
 
-    /// Reads the record stream in one pass: every record is consumed,
+    /// Reads the record stream in one pass (OASIS bytes: `oasis.parse`
+    /// with its default limits): every record is consumed,
     /// skipped, or refused; bytes after `ENDLIB` (block padding) are ignored.
     /// Glyph records on a `TEXT` and properties are accepted and discarded.
     /// Cell names, `TEXT`s, `SNAME`s and `PROPVALUE`s are interned in file
     /// order. On error, `strings` may have gained names.
     pub fn parse(gpa: Allocator, bytes: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library {
+        if (oasis.isOasis(bytes)) return oasis.parse(gpa, bytes, .{}, strings, diag);
         var lib: Library = .{};
         errdefer lib.deinit(gpa);
         var scratch: elements.Scratch = .{};
@@ -330,15 +352,25 @@ pub const Library = struct {
             return error.UnsupportedUnits;
         };
     }
+
+    /// Refuses two cells of one name (`DuplicateCell`), then points every
+    /// reference at the cell it names (`MissingCell`); asserts the tables'
+    /// ranges. What `parse` ends with, for a reader of another format.
+    pub fn resolve(lib: *Library, gpa: Allocator, diag: *Diagnostic) Error!void {
+        try resolveRefs(gpa, lib, diag);
+        assertTables(lib);
+    }
 };
 
 /// The name of a cell whose `STRNAME` has not been read yet.
 const no_name: StrId = @fromBackingInt(std.math.maxInt(u32));
 
-/// A GDSII file's bytes, gunzipped when the file is gzip: every member of a
-/// multi-member gzip, so a concatenated file is never read partially. The
-/// caller owns the result. `Io` when the file cannot be read or
-/// decompressed, `UnknownFormat` when the bytes do not open with a `HEADER`.
+/// A GDSII or OASIS file's bytes, gunzipped when the file is gzip: every
+/// member of a multi-member gzip, so a concatenated file is never read
+/// partially. The caller owns the result. `Io` when the file cannot be read
+/// or decompressed, `UnknownFormat` when the bytes open with neither a
+/// `HEADER` nor the OASIS magic: the format is told by its bytes, never by
+/// the file's name.
 pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8 {
     const raw = dir.readFileAlloc(io, sub_path, gpa, .unlimited) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -349,7 +381,7 @@ pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []con
         break :blk try gunzip(gpa, raw);
     } else raw;
     // A GDSII `HEADER` record: length 6, type 0, data type 2.
-    if (!std.mem.startsWith(u8, bytes, &.{ 0x00, 0x06, 0x00, 0x02 })) {
+    if (!std.mem.startsWith(u8, bytes, &.{ 0x00, 0x06, 0x00, 0x02 }) and !oasis.isOasis(bytes)) {
         gpa.free(bytes);
         return error.UnknownFormat;
     }

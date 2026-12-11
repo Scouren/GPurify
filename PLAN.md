@@ -243,14 +243,15 @@ awaiting audit, `done` merged and green.
 | 0 | V-BASE | done: the full CPU suite is green on the untouched tree (290 s, Debug, 4 cores); the default-flags device compile passes with CUDA compiled out (no GPU here) |
 | 0 | V-STYLE | done (98ba85f): `check_style.py src tests tools` exits 0; no golden changed; the 1749 declared test names unchanged |
 | 0 | V-BENCH | done for its first part (3b31921): the generator, the default-suite tests, `zig build bench-e2e` beside KLayout flat, tiled and deep, and `docs/src/explanation/scale.md` with the measured numbers. Open, moved to V-BENCH-2: named public designs, LVS and PEX, the other tools, sizes past 10^6 (memory stops the sweep at 3 x 10^6 here) |
-| 0 | V-LEDGER | audit: sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks with no ledger row changed; sent back with six findings (a silent fallback on any error, refusals not recorded by name, rules the open decks lack never measured on the standard cells, three wording and path fixes) |
-| 0 | V-TOOLS, V-CI | - (after V-LEDGER) |
-| 1 | IO-OASIS | wip |
+| 0 | V-LEDGER | done (fb15c4f): sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks, no ledger row changed (sky130 107 agree and 2 differ, gf180mcu 197 and 51, ihp_sg13g2 326 and 9); three name-list records added: differences, refusals (157 lines, all gf180mcu: D-A1's work list) and what the rules the open decks lack do on the standard cells |
+| 0 | V-TOOLS, V-CI | wip (started 11 Dec 2026) |
+| 1 | IO-OASIS | done (see the merge commit): reader, writer, fill and enhance output, KLayout compared both ways. Open: CIRCLE is refused (the store has no curves: D-A2); shape repetitions expand at read (HIER-1 keeps them); the writer emits no CBLOCK or strict tables |
 | 1 | OUT-RDB, LANG-CORE, HIER-1, PERF-FLAT, IO-NETLIST | wip (started 11 Dec 2026) |
 | 1 | PAR | - (after PERF-FLAT) |
 | 1 | CLI, IO-STREAM | - (after IO-OASIS) |
 | 1 | IO-INTENT, LANG-DRC, HIER-2 | - |
-| 2 | all | - |
+| 2 | P-FRW, E-GRID1 | wip (started 11 Dec 2026) |
+| 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |
 | 5 | all | - |

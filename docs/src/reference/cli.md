@@ -8,7 +8,7 @@ Every GPurify command, its arguments and options, their defaults, and the exit c
 gpurify <drc|erc|lvs|pex|all> <layout> --deck <deck> [options]
 gpurify lib <layout> --deck <deck> --spec <spec.json> --output-dir <dir> [options]
 gpurify xor <layout> <other> --deck <deck> [options]
-gpurify <fill|enhance> <layout> <output.gds> --deck <deck> [options]
+gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck> [options]
 gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
 gpurify deck <deck> [--format json]
@@ -29,14 +29,17 @@ is refused. GPurify has no `--help`; run it with no arguments to list the comman
 | `all` | `<layout>` | Runs DRC, ERC, LVS and PEX. A check whose input is missing is skipped, which fails the run. |
 | `lib` | `<layout>` | Writes a macro's Liberty files under `--output-dir`, as its spec asks. Runs no check. |
 | `xor` | `<layout> <other>` | Reports every region where a drawn layer of the two layouts differs. |
-| `fill` | `<layout> <output.gds>` | Writes the layout with density fill from the deck's `fill` lines, then runs DRC on the file it wrote. |
-| `enhance` | `<layout> <output.gds>` | Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote. |
+| `fill` | `<layout> <output.gds\|output.oas>` | Writes the layout with density fill from the deck's `fill` lines, then runs DRC on the file it wrote. |
+| `enhance` | `<layout> <output.gds\|output.oas>` | Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote. |
 | `system` | `<system.json>` | Checks several dies, placed and bonded as the system file says, against one system netlist. |
 | `compare` | `<reference> <candidate>` | Compares two parasitic netlists (SPEF or DSPF) net by net. |
 | `deck` | `<deck>` | Compiles a deck without a layout and writes it as JSON: layers, rules, connectivity, devices, LVS and PEX settings, and each layer's worked-out limits. [Dump a deck as JSON](../how-to/dump-a-deck.md) reads one. |
 
-A layout is a GDS file, or a DEF file when its name ends in `.def`. `fill`, `enhance` and `lib`
-take GDS only.
+A layout is a GDSII or OASIS file, plain or gzip-compressed, or a DEF file when its name ends in
+`.def`. GDSII and OASIS are told apart by their first bytes, never by the file name. `fill`,
+`enhance` and `lib` take GDSII or OASIS only. `fill` and `enhance` write OASIS when the output
+name ends in `.oas` or `.oasis` (any case), and GDSII otherwise; an OASIS layout is written as
+OASIS, so its output must be named `*.oas`.
 
 ## Options
 
@@ -92,7 +95,7 @@ A few options have moved into the files that state them, and GPurify names where
 | `--accuracy` | The `lib` spec's `accuracy` field. |
 | `--tolerance` | The `compare` spec's `tolerance` field. |
 
-The grid is the layout's own (the GDS `UNITS` record, or the DEF's `UNITS DISTANCE MICRONS`),
+The grid is the layout's own (the GDSII `UNITS` record, the OASIS `START` record, or the DEF's `UNITS DISTANCE MICRONS`),
 and the temperature and the extra report lines are in the deck. No option sets them.
 
 ## Output

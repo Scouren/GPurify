@@ -72,13 +72,13 @@ walks through a first run.
 gpurify <drc|erc|lvs|pex|all> <layout> --deck <file|shipped deck>
 gpurify lib <layout> --deck <deck> --spec <spec> --output-dir <dir>
 gpurify xor <layout> <other> --deck <deck>
-gpurify fill|enhance <layout> <out.gds> --deck <deck>
+gpurify fill|enhance <layout> <out.gds|out.oas> --deck <deck>
 gpurify system <system.json> --reference <netlist>
 gpurify compare <reference.spef> <candidate.spef>
 gpurify deck <file|shipped deck> --format json
 ```
 
-A layout is GDS, or DEF with `--lef`. Common options: `--reference` (the LVS
+A layout is GDSII or OASIS, or DEF with `--lef`. Common options: `--reference` (the LVS
 netlist), `--intent` (ERC design intent), `--currents` (simulated currents
 for EM and IR drop), `--quasistatic <net>` (field-solve a net in PEX),
 `--format text|json|spef|dspf|spice`, `--backend auto|cpu|cuda|hip` and
