@@ -359,7 +359,11 @@ supplies or signals kills the circuit, and finding where it runs is the hard par
 **How GPurify measures it.** Every run reports two labels on one net as `lvs.net_seed_conflict`,
 naming both labelled shapes. It then reports `lvs.short_path`: the fewest shapes joining the two
 labelled ones, one row per step from shape to shape. A via joins the shapes it lands on and is no
-step itself. Nothing in the deck turns this on.
+step itself. Then it isolates every route of the short. It counts the routes that share no shape
+(`lvs.short_routes`) and lists the shapes and joins on every route. Where there are two or more
+routes, it lists the fewest shapes that break them all, vias preferred (`lvs.short_cut`), and each
+route's steps. [LVS-005](../lvs/extraction.md#lvs-005-short-isolation-and-localisation)
+describes these rows. Nothing in the deck turns this on.
 
 ![A met1 strap joining the VDD and VSS wires, with the two-step path between the labels](../../diagrams/drc-086.svg)
 
@@ -383,7 +387,7 @@ rules:
   m1.1: ran, examined 3 shapes, found 0 violations
   lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 2 violations
-violations: 3
+...
   lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 2
   lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 0 and shape 1
   lvs.short_path error layer met1 at (200 nm, 1800 nm) measured 2 against limit 2 on shape 1 and shape 2
@@ -392,10 +396,12 @@ violations: 3
 
 The wires labelled `VDD` and `VSS` are joined by a strap: 2 labels on one net against 1. The path
 has two steps, wire to strap and strap to wire; each row gives its step number against the step
-count.
+count. The isolation's rows, left out above, follow. There is one route (`lvs.short_routes`, 1
+against 16). The strap is the shape on every route (`lvs.short_articulation`), and its two joins
+are the joins on every route (`lvs.short_bridge`).
 
-**Status and limits.** Implemented. The path is the shortest one, not every route. A short is not
-an abort: the run goes on. Short isolation is tracked in
-[issue 8](https://github.com/OpenFAT/GPurify/issues/8).
+**Status and limits.** Implemented. A short is not an abort: the run goes on. The `--short-*`
+options narrow the isolation by net, layer and window
+([Short isolation](../cli.md#short-isolation)).
 
 **Sources.** OpenROAD TritonRoute short check.

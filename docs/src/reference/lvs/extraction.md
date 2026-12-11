@@ -197,9 +197,27 @@ The marker binds 2 of the 3 terminals its line lists, so it is no transistor; it
 
 ### LVS-005: Short isolation and localisation
 
-**What it catches.** Two labelled nets joined by the layout: a short between, say, an input and ground. A short merges two nets into one, so the comparison reports a mismatch spread over every device on both. This check names the two labels and the path of shapes that joins them, so you can find the bridge.
+**What it catches.** Two labelled nets joined by the layout: a short between, say, an input and ground. A short merges two nets into one, so the comparison reports a mismatch spread over every device on both. This check names the two labels, every route of shapes that joins them, and the fewest shapes whose removal would part them, so you can find the bridge. It also isolates opens: one label split over several nets, with each piece and the gaps that would join them.
 
 **How GPurify measures it.** Two or more labels on one net is `lvs.net_seed_conflict`, one row per pair of names, on the lowest shape carrying each. The `lvs.short_path` rows follow: the fewest shapes joining the two labelled ones, one row per step from one shape to the next, numbered by the step against the step count. A cut joins the shapes it lands on and is no step itself. When several paths are equally short, one is reported, always the same one. Two labels on one shape give one path row, measured 1 against 1.
+
+Then every route is isolated, per pair of names on the net, in name order. In this analysis a via cut is a shape of its own, so a route can be broken at a via. Routes are counted when they share no shape that may be cut (Menger's theorem: the most such routes equals the fewest shapes that break them all). The analysis gives these rows:
+
+| Report id | One row per | Measured against |
+|---|---|---|
+| `lvs.short_routes` | pair of names | the routes found against the cap (16). `17` means the search stopped at the cap with another route left: at least 17. `0` means no route lies inside the selection. |
+| `lvs.short_articulation` | shape on every route (only when one route is all there is): removing it alone parts the names | 1 against 1 |
+| `lvs.short_bridge` | join on every route: parting its two shapes alone parts the names | 1 against 1 |
+| `lvs.short_cut` | shape of the fewest that break every route, when there are two or more routes and they are within the cap. Among the smallest such sets, the one with the most vias, nearest the first name. | its place against the cut's size |
+| `lvs.short_route` | step of each route, when there are two or more | the step against the route's step count |
+| `lvs.short_uncuttable` | step of a route no allowed cut breaks: the labelled shapes touch, or every shape between them is fixed | the step against the step count; both names on one shape is one row, 1 against 1 |
+| `lvs.short_deferred` | net with pairs held back: past 16 pairs on a net, or behind the supplies with `--short-order supplies` | the pairs held against the pairs selected |
+| `lvs.open_piece` | piece of a split label (LVS with a reference), on its lowest labelled shape | its place against the piece count |
+| `lvs.open_gap` | least-gap link joining two pieces | the gap, whole grid units, against the reach (10 um) |
+
+A shape on a global layer (such as the substrate) is never cut. An `lvs.open_gap` link joins two shapes on layers the deck can connect: one conductor where shapes touch, or the two layers of a via. A gap of 0 across layers is a missing via. The links chosen are the least-gap set that joins every piece (a minimum spanning tree). A group of pieces with nothing else within the reach gets a row naming no second shape, measured the reach. Open rows are warnings when the deck makes the name must-connect, as `lvs.label_conflict` rows are. With `--rdb`, the rows carry markers: a cut or single-fix shape is its outline, a bridge is the box where the two shapes meet, a route step is an edge between the two shapes' box centres, a gap is its two nearest edges, and a piece is the box over its labelled shapes.
+
+The command line narrows the analysis by net, layer, window and supplies first, and adds temporary labels for a locator run ([Short isolation](../cli.md#short-isolation)). Netgen and Magic do not isolate shorts, so no comparison stands behind these rows. Their oracles are an exhaustive enumeration on every graph of up to 12 shapes, and a certificate on random layouts: the routes are real and share no shape, and removing the cut parts the names.
 
 ![The inverter's input strap A and its VSS strap joined by a met1 bridge on the left; the four steps of the short path numbered from VSS to A](../../diagrams/lvs-005.svg)
 
@@ -215,7 +233,7 @@ gpurify drc short_a_vss.gds --deck example.deck
 rules:
   lvs.net_seed_conflict: ran, examined 4 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 4 violations
-violations: 5
+...
   lvs.net_seed_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 30 and shape 31
   lvs.short_path error layer met1 at (-1000 nm, 3450 nm) measured 3 against limit 4 on shape 34 and shape 35
   lvs.short_path error layer met1 at (-850 nm, 3450 nm) measured 2 against limit 4 on shape 36 and shape 34
@@ -223,9 +241,15 @@ violations: 5
   lvs.short_path error layer met1 at (-850 nm, 4050 nm) measured 4 against limit 4 on shape 35 and shape 31
 ```
 
-`VSS` (shape 30) and `A` (shape 31) are one net. The path runs in four steps: from the VSS strap to its extension (shape 36), to the bridge (shape 34), to the A extension (shape 35), to the A strap. Step 3 starts at the bridge at x = −1000 nm.
+`VSS` (shape 30) and `A` (shape 31) are one net. The path runs in four steps: from the VSS strap to its extension (shape 36), to the bridge (shape 34), to the A extension (shape 35), to the A strap. Step 3 starts at the bridge at x = −1000 nm. The isolation's rows, left out above, follow. The path is the only route. Its three middle shapes are each a single fix (`lvs.short_articulation`), and its four joins are each a single fix (`lvs.short_bridge`).
 
-**Status and limits.** Partial. The path is the shortest one, not every route between the two labels. Opens are not isolated: a reference net split over several layout nets shows only as `lvs.label_conflict` where the pieces are labelled, never as a path. See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
+**Status and limits.** Implemented. Some limits:
+
+- The routes are counted by the shapes they share. Two routes through one wide shape count as one, and the cut takes that shape whole.
+- Opens are isolated only when LVS runs with a reference, as `lvs.label_conflict` is.
+- Opens are found only through labels. A reference net split over unlabelled layout nets is a comparison mismatch, not an open row.
+
+See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
 
 **Sources.** Siemens Calibre `LVS ISOLATE SHORTS` and `LVS ISOLATE OPENS`; Synopsys IC Validator ShortFinder; Cadence Pegasus short isolation.
 
