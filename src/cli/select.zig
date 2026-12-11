@@ -3,7 +3,7 @@
 //! loaded deck and grid, and after the run its outputs. Out: the deck rule
 //! ids the run is not to run (`RunOptions.deselected`), the window on the
 //! grid, and the outputs with every finding that does not touch the window
-//! withdrawn, rule counts and all. A name the deck does not define, or one
+//! withdrawn (the rule records keep the whole run's counts). A name the deck does not define, or one
 //! the command checks no domain of, and a window off the grid are refused
 //! before any check runs.
 //!
@@ -17,7 +17,7 @@
 //! - `pub const Error = error{ Refused, OutOfMemory }`
 //! - `pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpurify.Checks, selection: args.Selection, why: *[]const u8) Error![]const StrId`
 //! - `pub fn windowOf(arena: Allocator, grid: Grid, area_um: [4]f64, why: *[]const u8) Error!Bbox`
-//! - `pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!void`
+//! - `pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -92,26 +92,24 @@ pub fn windowOf(arena: Allocator, grid: Grid, area_um: [4]f64, why: *[]const u8)
 }
 
 /// Withdraws from `out.violations` and `out.waived` every finding that does
-/// not touch `window` (module doc), each withdrawn violation off its rule's
-/// count. The rows keep their canonical order; the caller summarizes again.
-pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!void {
+/// not touch `window` (module doc) and returns how many violations it
+/// withdrew. The rule records keep the whole run's counts (each rule ran on
+/// the whole layout, so one whose findings all lie outside is not clean);
+/// the rows keep their canonical order; the caller summarizes again.
+pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!u32 {
     assert(!window.isEmpty());
-    for ([_]*@TypeOf(out.violations){ &out.violations, &out.waived }, [_]bool{ true, false }) |table, counted| {
+    const before = out.violations.len();
+    for ([_]*@TypeOf(out.violations){ &out.violations, &out.waived }) |table| {
         var kept: @TypeOf(out.violations) = .{};
         for (0..table.len()) |r| {
             const row: u32 = @intCast(r);
-            if (touches(table, row, window)) {
-                try kept.pushRow(arena, table, row);
-                continue;
-            }
-            if (counted) for (out.runs.items) |*run| if (run.rule == table.rule.items[row]) {
-                run.violations -|= 1;
-                break;
-            };
+            if (touches(table, row, window)) try kept.pushRow(arena, table, row);
         }
         assert(kept.len() <= table.len());
         table.* = kept;
     }
+    assert(out.violations.len() <= before);
+    return before - out.violations.len();
 }
 
 // ---- private ----

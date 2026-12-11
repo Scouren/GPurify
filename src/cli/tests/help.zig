@@ -60,7 +60,7 @@ test "help for gpurify and for each command is its reviewed golden, in every spe
     // Oracle: golden (tests/golden/cli/help*.txt, each opening with its
     // provenance line), reviewed by hand against the reference page. `-h`
     // and `--help`, before or after the arguments, print the same bytes to
-    // stdout and exit 0; `--version` prints the version the build carries.
+    // stdout and exit 0.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -83,9 +83,27 @@ test "help for gpurify and for each command is its reviewed golden, in every spe
     }
     for (failures.items) |f| std.debug.print("{s}\n", .{f});
     try testing.expectEqual(0, failures.items.len);
+}
+
+test "--version prints the version build.zig.zon states, the one the report headers carry" {
+    // Oracle: the text of build.zig.zon, read here (its `.version = "..."`
+    // field), and the header of Rust's golden bytes for one corpus case
+    // (tests/golden/drc/DRC_VALID_ZERO.all): one number in all three places.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var root = try std.Io.Dir.cwd().openDir(testing.io, paths.root, .{});
+    defer root.close(testing.io);
+    const zon = try root.readFileAlloc(testing.io, "build.zig.zon", arena, .unlimited);
+    const field = "\n    .version = \"";
+    const at = std.mem.indexOf(u8, zon, field).? + field.len;
+    const stated = zon[at..][0..std.mem.indexOfScalar(u8, zon[at..], '"').?];
     const version = try runIn(arena, root, &.{"--version"});
     try testing.expectEqual(0, version[0]);
-    try testing.expectEqualStrings("gpurify 0.1.0\n", version[1]);
+    try testing.expectEqualStrings("", version[2]);
+    try testing.expectEqualStrings(try std.fmt.allocPrint(arena, "gpurify {s}\n", .{stated}), version[1]);
+    const golden = try root.readFileAlloc(testing.io, "tests/golden/drc/DRC_VALID_ZERO.all", arena, .unlimited);
+    try testing.expect(std.mem.indexOf(u8, golden, try std.fmt.allocPrint(arena, "{{\"header\":{{\"tool_version\":\"{s}\",", .{stated})) != null);
 }
 
 test "the reference page lists every option of the table, and no other" {

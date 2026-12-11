@@ -23,7 +23,7 @@
 //!   `Library.resolve(lib: *Library, gpa: Allocator, diag: *Diagnostic) Error!void`
 //! - `pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8`
 //! - `pub const fixture` (fixture.zig): GDSII bytes for tests, never for a run
-//! - `pub const edit` (edit.zig): `withBoxes`, `StreamBox`
+//! - `pub const edit` (edit.zig): `withBoxes`, `withBoxesIn`, `StreamBox`
 //! - `pub const records` (records.zig), `pub const elements` (elements.zig): the record
 //!   decoders and element builders, shared with the OASIS reader and writer
 
