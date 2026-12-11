@@ -31,19 +31,25 @@ may come before its rule.
 
 ## What a run does with them
 
-GPurify checks the layout flat. A deck whose controls are all `flat` runs as it would without
-them. A deck with any other control (`hierarchical`, `black_box` or `gray_box`) loads, but a run
-refuses every check it selects, with the reason, rather than check flat and ignore the control:
+The whole-run mode is honoured. `hierarchy hierarchical` runs DRC as `--hierarchy hierarchical`
+does, and `hierarchy flat` as `--hierarchy flat`. When the command line and the deck disagree, the
+command line wins: `--hierarchy` given on the command line sets the mode, and the deck's line sets
+it only when the option is left out. With neither, DRC runs flat. Either way the report is the
+flat report, byte for byte; see [DRC-123](../drc/infrastructure.md#drc-123-hierarchical-processing).
+
+The per-rule and per-cell controls are not yet joined to the engine. A deck with a `hierarchy rule
+... hierarchical` line, or a `hierarchy cell` line that is not `flat`, loads, but a run refuses every
+check it selects, with the reason, rather than check flat and ignore the control:
 
 ```text
-  drc: refused, the deck states `hierarchy cell "sram_*" black_box`; this build checks flat only, so it refuses the deck's checks rather than ignore the control
+  drc: refused, the deck states `hierarchy cell "sram_*" black_box`; this build chooses flat or hierarchical for the whole run only, so it refuses the deck's checks rather than ignore the control
 ```
 
-The run fails. `gpurify deck` refuses a deck that holds any `hierarchy` line, since the JSON dump
-has no place for one yet.
+The run fails. A per-rule or per-cell `flat` line runs as it would without it. `gpurify deck`
+refuses a deck that holds any `hierarchy` line, since the JSON dump has no place for one yet.
 
 > [!WARNING]
-> A deck written for hierarchical checking does not run flat here by dropping its `hierarchy`
+> A deck written for per-cell black or gray boxes does not run here by dropping its `hierarchy`
 > lines silently. Remove the lines yourself to check it flat.
 
 ## Errors

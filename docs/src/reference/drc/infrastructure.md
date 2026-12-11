@@ -247,10 +247,29 @@ checked together, as in the flat run. The report is the flat report, byte for by
 findings, points, shape numbers and examined counts. The other kinds, a rule on a derived or
 slanted layer, and any rule whose per-cell result cannot be shown equal to the flat one run flat.
 
+A hierarchical run leaves out the flat layout altogether when nothing in it reads the flat layout:
+DRC only (no ERC, LVS or PEX), a GDS or OASIS layout (not DEF), no custom or measure rule, no
+waiver, no LVS black box, no text in a top cell on a label layer, no MOS device whose source or
+drain could conduct through a drawn shape, and every rule of the deck on the per-cell route above
+(on a drawn, rectilinear layer). Shape numbers then come from the hierarchy: a layer's first number
+is the count of shapes the top cells place on lower layers, and a placement's shapes follow its
+cell's own shapes in the order the flat run walks them. Such a run is bounded by 2³² − 1 shapes
+over all layers instead of the flat layout's 2²⁸, and its memory by the hierarchy, not the flat
+shape count. When one of these conditions fails, the run flattens as before and prints why on the
+error stream, for example:
+
+```text
+note: hierarchy: the flat layout is built: rule m1.den: its kind runs on the flat layout
+```
+
+The shipped decks all keep the flat layout today: each has density, forbidden-layer or other rules
+of the flat kinds and rules on derived layers.
+
 ![A cell with two vias 140 nm apart, placed once as drawn and once turned 90°, giving one via.2 violation at each placement](../../diagrams/drc-123.svg)
 
-**In the deck.** Nothing to write in the deck: the mode is a command-line option, and either way
-the report is the same. The example is a cell `PAIR` with two vias 140 nm apart, placed at (0, 0)
+**In the deck.** `hierarchy hierarchical` selects the mode for the whole run, as the command-line
+option does; the option wins when both are given ([hierarchy controls](../deck/hierarchy.md)).
+Either way the report is the same. The example is a cell `PAIR` with two vias 140 nm apart, placed at (0, 0)
 and turned a quarter at (5 µm, 0):
 
 ```text

@@ -61,7 +61,7 @@ OASIS, so its output must be named `*.oas`.
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
-| `--hierarchy` | `flat`, `hierarchical` | `flat` | `drc`, `all` | How DRC runs the deck. `hierarchical` checks the local rules once per cell and orientation and places the findings; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
+| `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
 
 ### Formats
 
