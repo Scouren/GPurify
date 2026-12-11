@@ -26,6 +26,7 @@ const electrical = @import("electrical/root.zig").tables;
 const esd = @import("esd/root.zig").tables;
 const latchup = @import("latchup/root.zig").tables;
 const domain = @import("domain/root.zig").tables;
+const pattern = @import("pattern/root.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -56,10 +57,13 @@ pub const RuleSet = struct {
     connectivity: Connectivity = .{},
     /// The deck's layer heights, nm (a view): `em_thermal`'s heat paths.
     height_nm: []const f64 = &.{},
+    /// The deck patterns the pattern kinds' rows name, expanded once.
+    patterns: pattern.library.Library = .{},
 
     pub fn deinit(rs: *RuleSet, gpa: Allocator) void {
         inline for (@typeInfo(Tables).@"struct".field_names) |k| deinitTable(gpa, &@field(rs.tables, k));
         rs.order.deinit(gpa);
+        rs.patterns.deinit(gpa);
         rs.gates.deinit(gpa);
     }
 
@@ -153,6 +157,9 @@ pub fn TableOf(comptime k: Kind) type {
         .voltage_spacing => domain.VoltageSpacingTable,
         .well_bias => domain.WellBiasTable,
         .well_sharing => domain.WellSharingTable,
+        .esd_stage => pattern.tables.EsdStageTable,
+        .rail_clamp => pattern.tables.RailClampTable,
+        .pattern_bounds => pattern.tables.PatternBoundsTable,
     };
 }
 
