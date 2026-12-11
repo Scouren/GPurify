@@ -17,10 +17,18 @@
 //! - `pub const Reader`, `Reader.boundary(r: Reader, next: usize, start: usize, kind: Tag) Error!usize`,
 //!   `Reader.path(r: Reader, next: usize, start: usize) Error!usize`,
 //!   `Reader.reference(r: Reader, next: usize, start: usize, array: bool) Error!usize`,
-//!   `Reader.text(r: Reader, next: usize, start: usize) Error!usize`
+//!   `Reader.text(r: Reader, next: usize, start: usize) Error!usize`,
+//!   `Reader.ring(r: Reader, first: usize, layer: u16, datatype: u16) Error!bool`,
+//!   `Reader.stroke(r: Reader, first: usize, layer: u16, datatype: u16, half: i64, caps: [2]i64) Error!void`
+//! - `pub fn magnification(m: f64) ?i64`, `pub fn quadrant(degrees: f64) ?u2`
+//!
+//! `ring`, `stroke`, `magnification` and `quadrant` are shared with the
+//! OASIS reader (`oasis/root.zig`), so a shape or placement reads the same
+//! from either format.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
@@ -83,24 +91,8 @@ pub const Reader = struct {
             }
             at = record.next;
         };
-        dropRepeats(lib, first);
-        // Drop the closing point the format repeats.
-        const xs = lib.xs.items;
-        const ys = lib.ys.items;
-        if (xs.len - first >= 2 and xs[first] == xs[xs.len - 1] and ys[first] == ys[ys.len - 1]) {
-            _ = lib.xs.pop();
-            _ = lib.ys.pop();
-        }
-        const vert_len = lib.xs.items.len - first;
-        if (layer == null or datatype == null or !seen_xy or vert_len < 3) return rec.unsupported(r.diag, kind, start);
-        if (try keyhole.pushKeyhole(r.gpa, lib, &r.scratch.keyhole, first, layer.?, datatype.?)) return end;
-        // Every BOUNDARY/BOX is an outer ring, stored counter-clockwise
-        // whatever the file's winding: KLayout writes hulls clockwise.
-        if (ringIsClockwise(lib.xs.items[first..], lib.ys.items[first..])) {
-            std.mem.reverse(i64, lib.xs.items[first..]);
-            std.mem.reverse(i64, lib.ys.items[first..]);
-        }
-        try r.pushElem(layer.?, datatype.?, first);
+        if (layer == null or datatype == null or !seen_xy) return rec.unsupported(r.diag, kind, start);
+        if (!try r.ring(first, layer.?, datatype.?)) return rec.unsupported(r.diag, kind, start);
         return end;
     }
 
@@ -110,7 +102,6 @@ pub const Reader = struct {
     /// `PATHTYPE` 0, 2 or 4.
     pub fn path(r: Reader, next: usize, start: usize) Error!usize {
         const lib = r.lib;
-        const s = r.scratch;
         const first = lib.xs.items.len;
         var layer: ?u16 = null;
         var datatype: ?u16 = null;
@@ -136,14 +127,8 @@ pub const Reader = struct {
             }
             at = record.next;
         };
-        // The centreline leaves the coordinate columns; the outline replaces it.
-        s.pts.clearRetainingCapacity();
-        for (lib.xs.items[first..], lib.ys.items[first..]) |x, y| try s.pts.append(r.gpa, .{ x, y });
-        lib.xs.shrinkRetainingCapacity(first);
-        lib.ys.shrinkRetainingCapacity(first);
         if (layer == null or datatype == null) return rec.unsupported(r.diag, .path, start);
-        const n = s.pts.items.len;
-        if (!seen_xy or n < 2) return rec.unsupported(r.diag, .path, start);
+        if (!seen_xy or lib.xs.items.len - first < 2) return rec.unsupported(r.diag, .path, start);
         // Zero width has no area, negative is "absolute" (does not compose
         // with magnification), odd puts the outline half a unit off grid.
         if (width <= 0 or @rem(width, 2) != 0) return rec.unsupported(r.diag, .width, start);
@@ -154,6 +139,25 @@ pub const Reader = struct {
             4 => ext,
             else => return rec.unsupported(r.diag, .pathtype, start),
         };
+        try r.stroke(first, layer.?, datatype.?, half, caps);
+        return end;
+    }
+
+    /// Strokes the centreline `lib.xs/ys[first..]`, at least two points,
+    /// into its `2n`-point counter-clockwise outline `half` either side,
+    /// its first and last vertex moved out along their segment by `caps`,
+    /// and appends it. Exact or `UnsupportedTransform`: every segment
+    /// axis-parallel and non-degenerate, no reversing vertex.
+    pub fn stroke(r: Reader, first: usize, layer: u16, datatype: u16, half: i64, caps: [2]i64) Error!void {
+        const lib = r.lib;
+        const s = r.scratch;
+        // The centreline leaves the coordinate columns; the outline replaces it.
+        s.pts.clearRetainingCapacity();
+        for (lib.xs.items[first..], lib.ys.items[first..]) |x, y| try s.pts.append(r.gpa, .{ x, y });
+        lib.xs.shrinkRetainingCapacity(first);
+        lib.ys.shrinkRetainingCapacity(first);
+        const n = s.pts.items.len;
+        assert(n >= 2 and half > 0);
         // Exactly one delta is zero on an axis-parallel, non-degenerate segment.
         const pts = s.pts.items;
         for (pts[0 .. n - 1], pts[1..]) |a, b| {
@@ -189,9 +193,9 @@ pub const Reader = struct {
         }
         // A path running back over itself strokes an outline that revisits
         // a vertex: read as a written keyhole is, the region it sweeps.
-        if (try keyhole.pushKeyhole(r.gpa, lib, &s.keyhole, first, layer.?, datatype.?)) return end;
-        try r.pushElem(layer.?, datatype.?, first);
-        return end;
+        if (try keyhole.pushKeyhole(r.gpa, lib, &s.keyhole, first, layer, datatype)) return;
+        try r.pushElem(layer, datatype, first);
+        assert(lib.xs.items.len == lib.ys.items.len);
     }
 
     /// Consumes an `SREF` (one point) or `AREF` (three: origin, column end,
@@ -214,17 +218,8 @@ pub const Reader = struct {
                     if (flags & rec.strans_absolute != 0) return error.UnsupportedTransform;
                     place.flip = flags & rec.strans_reflect != 0;
                 },
-                .mag => {
-                    // Non-integral magnification puts vertices off grid.
-                    const m = try rec.real(payload, at, r.diag);
-                    if (!(m >= 1.0 and m <= 1e6 and m == @trunc(m))) return error.UnsupportedTransform;
-                    place.mag = @intFromFloat(m);
-                },
-                .angle => {
-                    const quarters = try rec.real(payload, at, r.diag) / 90.0;
-                    if (quarters - @trunc(quarters) != 0.0 or @abs(quarters) > 1e6) return error.UnsupportedTransform;
-                    place.quadrant = @intCast(@mod(@as(i64, @intFromFloat(quarters)), 4));
-                },
+                .mag => place.mag = magnification(try rec.real(payload, at, r.diag)) orelse return error.UnsupportedTransform,
+                .angle => place.quadrant = quadrant(try rec.real(payload, at, r.diag)) orelse return error.UnsupportedTransform,
                 .colrow => {
                     cols = try rec.word(payload, at, r.diag);
                     rows = try rec.word(if (payload.len >= 2) payload[2..] else &.{}, at, r.diag);
@@ -294,6 +289,34 @@ pub const Reader = struct {
         return end;
     }
 
+    /// Closes the ring `lib.xs/ys[first..]` as a `BOUNDARY` is read and
+    /// appends it: vertices repeated at once dropped, the closing point the
+    /// format repeats dropped, a keyhole split into its outer and holes, a
+    /// clockwise ring reversed. False, nothing appended, when fewer than
+    /// three vertices are left.
+    pub fn ring(r: Reader, first: usize, layer: u16, datatype: u16) Error!bool {
+        const lib = r.lib;
+        dropRepeats(lib, first);
+        // Drop the closing point the format repeats.
+        const xs = lib.xs.items;
+        const ys = lib.ys.items;
+        if (xs.len - first >= 2 and xs[first] == xs[xs.len - 1] and ys[first] == ys[ys.len - 1]) {
+            _ = lib.xs.pop();
+            _ = lib.ys.pop();
+        }
+        if (lib.xs.items.len - first < 3) return false;
+        if (try keyhole.pushKeyhole(r.gpa, lib, &r.scratch.keyhole, first, layer, datatype)) return true;
+        // Every BOUNDARY/BOX is an outer ring, stored counter-clockwise
+        // whatever the file's winding: KLayout writes hulls clockwise.
+        if (ringIsClockwise(lib.xs.items[first..], lib.ys.items[first..])) {
+            std.mem.reverse(i64, lib.xs.items[first..]);
+            std.mem.reverse(i64, lib.ys.items[first..]);
+        }
+        try r.pushElem(layer, datatype, first);
+        assert(lib.xs.items.len == lib.ys.items.len);
+        return true;
+    }
+
     // ---- private ----
 
     /// The records any element may carry; the offset past an `ENDEL`, or
@@ -333,6 +356,21 @@ pub const Reader = struct {
         });
     }
 };
+
+/// A placement's magnification as the whole number it must be, 1 to 10⁶;
+/// null for any other: a fractional one puts vertices off the grid.
+pub fn magnification(m: f64) ?i64 {
+    if (!(m >= 1.0 and m <= 1e6 and m == @trunc(m))) return null;
+    return @intFromFloat(m);
+}
+
+/// A placement's counter-clockwise angle in degrees as its quarter turn;
+/// null for one off a multiple of 90°, or past 10⁶ quarter turns.
+pub fn quadrant(degrees: f64) ?u2 {
+    const quarters = degrees / 90.0;
+    if (quarters - @trunc(quarters) != 0.0 or @abs(quarters) > 1e6) return null;
+    return @intCast(@mod(@as(i64, @intFromFloat(quarters)), 4));
+}
 
 // ---- private ----
 

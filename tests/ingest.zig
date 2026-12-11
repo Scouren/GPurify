@@ -6,6 +6,7 @@ test {
     _ = @import("ingest/labels.zig");
     _ = @import("ingest/derive.zig");
     _ = @import("ingest/gds_writer.zig");
+    _ = @import("ingest/oasis/root.zig");
     _ = @import("ingest/provenance.zig");
     _ = @import("ingest/deck/root.zig");
     _ = @import("ingest/netlist.zig");

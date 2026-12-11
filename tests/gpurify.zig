@@ -15,6 +15,7 @@ test {
     _ = @import("gpurify/test_all.zig");
     _ = @import("gpurify/triage.zig");
     _ = @import("gpurify/edits.zig");
+    _ = @import("gpurify/oasis/root.zig");
     _ = @import("gpurify/incremental.zig");
     _ = @import("gpurify/def.zig");
     _ = @import("gpurify/system_checks.zig");

@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `gds` (gds/root.zig): `Library`, `Xform`, `readGdsBytes`
+//! - `oasis` (oasis/root.zig): OASIS `parse`, `fromGds`, `withBoxes`, `isOasis`
 //! - `deck` (deck/deck.zig): `parseDeck`, `Deck`, `print`, ...
 //! - `netlist`: the `Netlist` tables with `Error`, `Diagnostic`, `SubcktId`,
 //!   `RefNetId`, `Param`, `Placement`, `max_flat_elements`, `max_cell_pins`,
@@ -31,6 +32,7 @@ const counting = @import("flat_count.zig");
 const edit = @import("gds/root.zig").edit;
 
 pub const gds = @import("gds/root.zig");
+pub const oasis = @import("oasis/root.zig");
 pub const deck = @import("deck/deck.zig");
 pub const intent = @import("intent.zig");
 pub const currents = @import("currents.zig");
@@ -82,6 +84,7 @@ pub const netlist = struct {
 test {
     _ = @import("glob.zig");
     _ = @import("gds/root.zig");
+    _ = @import("oasis/root.zig");
     _ = @import("flat_count.zig");
     _ = @import("flatten.zig");
     _ = @import("derive_layers.zig");
