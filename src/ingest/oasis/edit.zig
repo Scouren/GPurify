@@ -12,6 +12,7 @@
 //!
 //! Contents:
 //! - `pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8`
+//! - `pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -31,6 +32,12 @@ const Out = @import("encode.zig").Out;
 /// reader's refusals for `bytes`; `Truncated` for a file without a root
 /// cell; `CoordinateOutOfRange` for a box past the reader's coordinates.
 pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8 {
+    return withBoxesIn(gpa, bytes, null, boxes, diag);
+}
+
+/// `withBoxes` into the root cell named `root` (null: the first), as
+/// `gds.edit.withBoxesIn`. `Truncated` also when no root has that name.
+pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8 {
     var strings: geom.StrTable = .empty;
     defer strings.deinit(gpa);
     var offsets: read.Offsets = .{};
@@ -40,13 +47,16 @@ pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, di
     var roots: std.ArrayList(u32) = .empty;
     defer roots.deinit(gpa);
     try flat_count.rootsInto(gpa, &lib, &roots);
-    if (roots.items.len == 0) {
+    const names = lib.cells.items(.name);
+    const root = for (roots.items) |r| {
+        if (root_name == null or std.mem.eql(u8, root_name.?, strings.resolve(names[r]))) break r;
+    } else {
         diag.format = .oasis;
         diag.record = 2;
         diag.offset = offsets.end;
         return error.Truncated;
-    }
-    const cut = offsets.cells.items[roots.items[0]];
+    };
+    const cut = offsets.cells.items[root];
     assert(offsets.body <= cut.top and cut.top <= offsets.end);
 
     var o: Out = .{ .gpa = gpa };

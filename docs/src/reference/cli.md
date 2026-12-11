@@ -60,8 +60,8 @@ OASIS, so its output must be named `*.oas`.
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
 | `--spec` | file | None | `lib` (required), `compare` | `lib`: the macro spec. `compare`: a JSON file stating the tolerance, `{"tolerance": 5}` in percent. |
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
-| `--top` | cell name | the layout's one top cell | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | The top cell to check, one no other cell places. Required when the layout has several. See [Top cell](#top-cell). |
-| `--cell` | cell name | None | as `--top` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`. |
+| `--top` | cell name | the layout's one top cell | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor`, `fill`, `enhance` | The top cell to check, one no other cell places. Required when the layout has several. `fill` and `enhance` write their edit into it. See [Top cell](#top-cell). |
+| `--cell` | cell name | None | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`, nor with `--dump-layers`. |
 | `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
 | `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
 | `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
@@ -92,7 +92,7 @@ way.
 command takes, from the same table the parser reads, so it never names an option the command
 refuses. Help may come anywhere after the command, before `--`, and wins over everything else on
 the line. `gpurify --version` prints the version the build carries, the one every report header
-names. Help and the version go to standard output and exit 0; a command line that is refused
+names: the package version in `build.zig.zon`, which the build embeds. Help and the version go to standard output and exit 0; a command line that is refused
 still prints its error on standard error and exits 1.
 
 ### Top cell
@@ -113,6 +113,17 @@ database's top cell. `xor` selects the same cell in both layouts. Before this op
 layout with several top cells was checked with every top cell flattened together; such a run is
 now refused.
 
+`fill` and `enhance` take `--top`, not `--cell`. They check the named top cell's subtree as above
+and write the whole file back with their shapes added to that cell alone: the other top cells and
+every cell they place are written as they were, and the report is the DRC run of the written file
+with the same `--top`. `--cell` is refused, because a cell other cells place has no one place in
+the file for the edit: every placement would take it. `--dump-layers` follows the same rule: with
+`--top` the derived layers go into that cell, and with `--cell` it is refused.
+
+A `system` die is one design, and the system file names a layout file, not a cell, so `--top` has
+no place there: a die whose layout has several top cells is refused, naming the die and its top
+cells. Give the die a layout file whose one top cell is the die.
+
 ### Selecting rules
 
 `--rule` and `--skip-rule` take rule ids as the deck states them (`gpurify deck <deck>` lists
@@ -132,9 +143,12 @@ on the layout's grid; it is read as typed, so `1.001` is 1001 units of a 1 nm gr
 on the whole layout, then the report keeps the findings that touch the window: a finding whose
 marker (its edge pair, polygon or box, as `--rdb` writes it) shares a point with the closed window,
 or, for a finding with no marker, whose location lies in it. A finding at the window's edge is the
-finding the whole run reports, measured on the whole layout. Rules whose findings all lie outside
-the window count as clean, and the summary names the window: `area: findings that touch (x0,
-y0)-(x1, y1) um`. Waived findings are filtered the same way.
+finding the whole run reports, measured on the whole layout. The `rules:` lines keep the whole
+run's counts, so a rule whose findings all lie outside the window still reads `found <n>
+violations` and is not clean. The summary names the window, `area: findings that touch (x0,
+y0)-(x1, y1) um`, and counts the rest: `<n> violations outside the area, not listed; every rule
+ran on the whole layout`. The `violations` count and the exit code are those of the findings in
+the window. Waived findings are filtered the same way.
 
 | Check | Kinds | `--area` |
 |---|---|---|
@@ -213,8 +227,8 @@ die and every finding. Only windows with findings are listed. Each rule's cells 
 `{"rule","violations"}`. With `--rdb` in `lyrdb` format, the database also gets a
 `gpurify.heatmap` category, one box per window with findings.
 
-`--dump-layers` copies the layout and adds each derived layer to its top cell as disjoint
-rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
+`--dump-layers` copies the layout and adds each derived layer to its top cell (`--top`'s, when
+given) as disjoint rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
 or `.oasis` (any case), GDSII otherwise, and an OASIS layout's dump must be named `*.oas`. Derived layer `k` goes on layer `first + k`, datatype 0, where `first` is one
 above every layer number the layout or the deck uses. The map lists one `layer/datatype : name`
 line per derived layer, KLayout's layer-map syntax. An edge layer has no area, so the map lists it

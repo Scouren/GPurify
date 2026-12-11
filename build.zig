@@ -58,6 +58,11 @@ pub fn build(b: *Build) void {
     paths.addOption([]const u8, "foundry_root", foundry_root);
     paths.addOption(bool, "update_goldens", update_goldens);
     const paths_import: Import = .{ .name = "paths", .module = paths.createModule() };
+    // The one version: build.zig.zon's, embedded in the binary for
+    // `--version` and every report header.
+    const build_info = b.addOptions();
+    build_info.addOption([]const u8, "version", @import("build.zig.zon").version);
+    const build_info_import: Import = .{ .name = "build_info", .module = build_info.createModule() };
 
     var mods: std.StringArrayHashMapUnmanaged(*Build.Module) = .empty;
     kernels.gompute.optimize = null;
@@ -98,7 +103,7 @@ pub fn build(b: *Build) void {
             .target = target,
             .optimize = optimize,
             .link_libc = gpu,
-            .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? } },
+            .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, build_info_import },
         }),
     });
     b.installArtifact(exe);
@@ -141,7 +146,7 @@ pub fn build(b: *Build) void {
         .target = target,
         .optimize = optimize,
         .link_libc = gpu,
-        .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "testgen", .module = testgen }, paths_import },
+        .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "testgen", .module = testgen }, paths_import, build_info_import },
     }) }));
     cli_tests.has_side_effects = true; // reads tests/ and docs/ files the cache cannot see
     test_cli.dependOn(&cli_tests.step);

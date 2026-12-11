@@ -29,9 +29,10 @@ const markers = @import("cli/markers.zig");
 const options = @import("cli/options.zig");
 const select = @import("cli/select.zig");
 
-/// Written into every report header; Rust's `CARGO_PKG_VERSION`, which the
-/// goldens carry.
-const tool_version = "0.1.0";
+/// Written into every report header and printed by `--version`: the
+/// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
+/// the goldens carry), embedded by the build.
+const tool_version = @import("build_info").version;
 
 /// What the CLI runs against: everything a run reads besides argv.
 const Env = struct { gpa: Allocator, io: std.Io, dir: std.Io.Dir, environ: *const std.process.Environ.Map };
@@ -323,10 +324,11 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     const w = window orelse return out;
-    try select.keepWindow(arena, &out.outputs, w);
+    const outside = try select.keepWindow(arena, &out.outputs, w);
     const s = out.summary;
     out.summary = try gpurify.summarize(arena, &out.outputs, .{ s.drc, s.erc, s.lvs, s.pex });
     out.summary.area_um = area;
+    out.summary.violations_outside_area = outside;
     return out;
 }
 
@@ -573,6 +575,7 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = @import("cli/tests/edit.zig");
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/syntax.zig");

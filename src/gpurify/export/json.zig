@@ -12,8 +12,8 @@
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
 //! `examined`, `violations`); `summary`, the text report's `summary:`
 //! block: `drc`, `erc`, `lvs`, `pex` each `{"status": ...}` with `"why"`
-//! when skipped or refused, then `area_um` (only for a run filtered to a
-//! window), `rules_skipped`, `rules_not_selected` (only when some rule was
+//! when skipped or refused, then `area_um` and `violations_outside_area`
+//! (only for a run filtered to a window), `rules_skipped`, `rules_not_selected` (only when some rule was
 //! not selected), `rules_clean`, `violations`, `errors`, `warnings`. Units: `nm`, `nm^2`,
 //! `mV`, `uA`, `ohm`; a ratio or count has none. Floats are `{:.6}`
 //! (geom.float). Keys are fixed, never a map's, so the bytes are
@@ -113,7 +113,7 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
             if (k > 0) try w.writeByte(',');
             try float.display(w, v);
         }
-        try w.writeAll("],");
+        try w.print("],\"violations_outside_area\":{d},", .{summary.violations_outside_area});
     }
     try w.print("\"rules_skipped\":{d},", .{summary.rules_skipped});
     if (summary.rules_not_selected > 0) try w.print("\"rules_not_selected\":{d},", .{summary.rules_not_selected});

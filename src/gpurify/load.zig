@@ -160,10 +160,13 @@ pub fn loadDie(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Di
 
 /// Reads GDSII `gds` and the deck text `deck` (named `deck_file` in its
 /// diagnostic) into `strings`, layout names first: flattened through the
-/// deck, layers derived, labels bound.
+/// deck, layers derived, labels bound. A die is one design: a layout with
+/// several top cells is refused (`SeveralRoots`, `diag.top` naming them),
+/// as the command line refuses one.
 pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die {
     diag.* = .{ .stage = .layout };
-    const lib = try ingest.gds.Library.parse(load_arena, gds, strings, &diag.gds);
+    const parsed = try ingest.gds.Library.parse(load_arena, gds, strings, &diag.gds);
+    const lib = try top_cell.select(load_arena, &parsed, strings, .only, &diag.top);
     var out: Die = .{ .grid = try lib.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
     // One text: an `include` in it names a file not read (`loadDie` and
     // its callers hand the deck as bytes).
