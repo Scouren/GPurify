@@ -119,7 +119,7 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
         reused += both.reused;
         expanded += both.expanded;
     }
-    // 47 local rules in the deck and most seeds fall back on none, so ten
+    // 54 local rules in the deck and most seeds fall back on none, so ten
     // a seed is a loose floor. Both paths of the evaluation, reuse and
     // expansion, are taken often.
     try testing.expect(hierarchical >= seeds * 20 / 2);

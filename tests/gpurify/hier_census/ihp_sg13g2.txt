@@ -1,4 +1,4 @@
-rules 418, per cell 343 (by the flat store's derived ids 114); flat: 75 (flat kind on drawn layers 21, flat kind on a derived layer 31, local kind on a derived layer 23)
+rules 418, per cell 350 (by the flat store's derived ids 121); flat: 68 (flat kind on drawn layers 21, flat kind on a derived layer 31, local kind on a derived layer 16)
 deck level: none
 angle flat drawn Angle
 density flat derived AFil.g2
@@ -17,14 +17,14 @@ edge_spacing local derived AFil.d.nBuLay
 edge_width local derived Gat.a3
 edge_width local derived Gat.a4
 forbidden local derived Ant.h
-forbidden local derived CntB.a1
-forbidden local derived Gat.f
-forbidden local derived LBE.b1
-forbidden local derived MIM.g
 forbidden local derived V1.b1
 forbidden local ids Ant.i
 forbidden local ids Cnt.g
 forbidden local ids Cnt.j
+forbidden local ids CntB.a1
+forbidden local ids Gat.f
+forbidden local ids LBE.b1
+forbidden local ids MIM.g
 forbidden local ids MIM.h
 forbidden local ids nSDB.e
 global_density flat derived AFil.g
@@ -66,7 +66,6 @@ min_area local ids Ant.g
 min_area local ids pSD.g.NWellTie
 min_area local ids pSD.g.SubstrateTie
 min_enclosure local derived NBLB.c
-min_enclosure local derived Pas.c
 min_enclosure local derived nmosi.b
 min_enclosure local ids AFil.j.SalBlock
 min_enclosure local ids AFil.j.nSDblock
@@ -78,6 +77,7 @@ min_enclosure local ids NW.c
 min_enclosure local ids NW.c1
 min_enclosure local ids NW.e
 min_enclosure local ids NW.e1
+min_enclosure local ids Pas.c
 min_enclosure local ids Rhi.c.nSD
 min_enclosure local ids Rhi.c.pSD
 min_enclosure local ids Rhi.e
@@ -104,7 +104,6 @@ min_spacing_diff local derived GFil.e.nBuLay
 min_spacing_diff local derived NBL.e
 min_spacing_diff local derived NBL.f
 min_spacing_diff local derived NBLB.d
-min_spacing_diff local derived nmosi.c
 min_spacing_diff local ids Cnt.e
 min_spacing_diff local ids Cnt.f
 min_spacing_diff local ids Cnt.g1
@@ -139,6 +138,7 @@ min_spacing_diff local ids Seal.b_pSD
 min_spacing_diff local ids TGO.b
 min_spacing_diff local ids TGO.d
 min_spacing_diff local ids nSDB.c
+min_spacing_diff local ids nmosi.c
 min_spacing_diff local ids pSD.d
 min_spacing_diff local ids pSD.d1
 min_spacing_diff local ids pSD.j
@@ -147,7 +147,6 @@ min_spacing_diff local ids pSD.m
 min_width local derived Gat.a1
 min_width local derived Gat.a2
 min_width local derived NBL.a
-min_width local derived nmosi.f
 min_width local ids Rhi.a
 min_width local ids Rhi.f
 min_width local ids Rppd.a
@@ -169,6 +168,7 @@ min_width local ids Seal.c.Via1
 min_width local ids Seal.c.Via2
 min_width local ids Seal.c.Via3
 min_width local ids Seal.c.Via4
+min_width local ids nmosi.f
 must_be_inside flat drawn Cnt.h
 must_be_inside flat drawn Pad.i
 must_be_inside flat drawn Pin.e
