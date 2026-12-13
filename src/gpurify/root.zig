@@ -21,6 +21,7 @@
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
+//! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
@@ -65,6 +66,7 @@ pub const incremental = @import("incremental.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
+pub const hier_lvs = @import("hier_lvs/root.zig");
 pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
