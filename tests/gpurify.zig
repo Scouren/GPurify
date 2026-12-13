@@ -87,6 +87,8 @@ test {
     _ = @import("gpurify/lvs_relations/root.zig");
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/erc_currents.zig");
+    _ = @import("gpurify/esd_netlist.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/esd_netlist_ngspice.zig");
     _ = @import("gpurify/drc_common.zig");
     _ = @import("gpurify/dim_width.zig");
     _ = @import("gpurify/dim_max_width.zig");

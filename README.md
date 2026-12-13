@@ -96,7 +96,7 @@ which says what a `partial` or `missing` row lacks.
 |---|---:|---:|---:|---:|
 | DRC | 57 | 6 | 43 | 0 |
 | LVS | 36 | 1 | 23 | 0 |
-| ERC | 68 | 4 | 13 | 0 |
+| ERC | 69 | 4 | 13 | 0 |
 | PEX | 8 | 0 | 9 | 0 |
 | Flow | 2 | 0 | 9 | 0 |
 

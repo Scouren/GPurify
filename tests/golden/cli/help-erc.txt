@@ -13,6 +13,7 @@ options:
   --bus <square|angle>                 How a Verilog bus bit is named: d[3] or d<3>. Default square.
   --intent <file>                      The design intent file: supply voltages and per-net limits.
   --currents <file>                    Simulated per-terminal currents for the electromigration and IR-drop rules. Needs --reference.
+  --esd-netlist <file>                 Also writes each esd_path pin's discharge network into each supply as a SPICE subcircuit, for a transient run. Needs --intent.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
