@@ -6,8 +6,8 @@
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
 //! `xor <layout> <other>`, `<fill|enhance> <layout> <output.gds|output.oas>`,
 //! `system <system.json> --reference <netlist>`, `compare <reference>
-//! <candidate>` or `deck <deck> --format json` (cli/args.zig,
-//! cli/compare.zig, cli/deck.zig). `--deck` names a deck file
+//! <candidate>`, `deck <deck> --format json` or `lvs --xref <file.lvsdb>`
+//! (cli/args.zig, cli/compare.zig, cli/deck.zig, cli/xref.zig). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
 //! A run's whole report is rendered before the first byte is printed, so an
 //! error leaves stdout empty.
@@ -28,6 +28,7 @@ const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
 const markers = @import("cli/markers.zig");
 const lvs_report = @import("cli/lvs_report.zig");
+const xref_cli = @import("cli/xref.zig");
 const options = @import("cli/options.zig");
 const select = @import("cli/select.zig");
 
@@ -92,6 +93,8 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         try out.writeAll(text.written());
         return @intFromBool(!passed);
     }
+    // A cross-reference database and nothing else: the query.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     var message: []const u8 = "";
@@ -297,7 +300,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
         },
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
-    if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
+    if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.outputs, err);
     return ran.summary;
 }
@@ -599,6 +602,7 @@ test {
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
+    _ = @import("cli/tests/xref.zig");
 }
 
 test "the marker files add to the report and never change it" {

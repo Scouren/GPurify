@@ -679,8 +679,8 @@ discrepancies:
 Parameter values are in SI units: `w` in metres.
 
 **Status and limits.** Partial. The layout is reported flat: its cells are not compared as cells
-yet, so a layout-only difference is listed at the top. The cross-reference databases (`.l2n`,
-`.lvsdb`) and a query of them are not written yet.
+yet, so a layout-only difference is listed at the top. The cross-reference databases and their
+query are [LVS-083](#lvs-083-the-cross-reference-databases).
 
 **Sources.** Calibre `LVS REPORT` and `LVS REPORT MAXIMUM`; Netgen's `comp.out`; KLayout's
 `LayoutVsSchematic` report.
@@ -732,3 +732,57 @@ width still matches. Two pins of a placement swapped mismatch.
 `--lvs-report` JSON does, in its `mode` and `left_out` keys.
 
 **Sources.** Calibre `LVS BOX`; Netgen `model blackbox`; KLayout `blank_circuit`.
+
+### LVS-083: The cross-reference databases
+
+**What it catches.** Nothing new: it keeps the comparison. A mismatch is fixed by finding its net
+or device in the layout, and finding it again after the run has ended is what these files are for.
+
+**How GPurify measures it.** Two files in KLayout's own formats, which its netlist browser opens
+and cross-probes:
+
+- `--l2n <file>`: the extracted layout netlist. Every net with its label and its polygons on each
+  layer; every device with its model, its parameters (lengths in um, areas in um², as KLayout's
+  device classes name them), its location (the lower-left corner of its marker) and the shape of
+  each terminal.
+- `--lvsdb <file>`: the same, then the reference netlist, then the pairing: each layout net, pin
+  and device with its schematic partner and the pair's status. `match`: paired and no difference
+  names the pair. `mismatch`: paired, and a terminal, parameter or model difference names it.
+  `nomatch`: compared, with no partner. `skipped`: never compared (`lvs ignore`,
+  `lvs filter_unused`, or inside a black box).
+
+```sh
+gpurify lvs top.gds --deck example.deck --reference top.spice --lvsdb top.lvsdb
+```
+
+The query reads the file alone and runs nothing:
+
+```sh
+gpurify lvs --xref top.lvsdb --xref-net LVS_INV_n4 --xref-device M0
+```
+
+```text
+net LVS_INV_n4: schematic net Y (match)
+device M0: layout device $1 at (0.2, 0), box (0.2, 0) to (0.25, 0.2) um (mismatch)
+```
+
+- `--xref-net <net>`: what this layout net is in the schematic. A net is named by its label, or
+  by `$` and its id in the file for an unlabelled one.
+- `--xref-device <name>`: where this schematic device is in the layout: its partner's location
+  and the box of its terminal shapes, in um. A device inside a subcircuit is named with its
+  placement's path, `X1.M0`.
+- `--xref-shapes <net>`: the layout shapes of this net, each with its layer and its points in um.
+
+Each question may repeat. `--format json` writes one object with `nets`, `devices`, `shapes` and
+`missing`. A name the file does not hold is answered as such and the exit code is 1. An `.l2n`
+holds no pairs, so it answers `--xref-shapes` only.
+
+**Status and limits.** Partial. Both circuits are written flat: the layout's cells are not
+written as cells, and a hierarchical schematic is written flattened, so no subcircuit pairs are
+listed. A terminal's shape is the bounding box of its net's first polygon at the device, clipped
+to the device's marker, not the exact terminal geometry. KLayout reads both files back with the
+same circuits, counts, pairs, statuses and shapes per net; KLayout's own LVS on the same pairs is
+not compared yet.
+
+**Sources.** Calibre's SVDB and its Query Server; KLayout's `LayoutToNetlist` and
+`LayoutVsSchematic` databases (the L2N and LVSDB formats).

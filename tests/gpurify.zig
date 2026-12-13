@@ -7,6 +7,7 @@ test {
     _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rdb/klayout.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/xref/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
@@ -62,6 +63,7 @@ test {
     _ = @import("gpurify/lvs_lde.zig");
     _ = @import("gpurify/lvs_rows.zig");
     _ = @import("gpurify/lvs_report.zig");
+    _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
     _ = @import("gpurify/lvs_filters.zig");
     _ = @import("gpurify/lvs_enum.zig");

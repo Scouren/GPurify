@@ -1,6 +1,6 @@
 //! The LVS report a designer opens: one table a comparison fills, which
 //! the text and the JSON writers (export/lvs_report.zig) both print, and
-//! the cross-reference databases (export/xref) read. In: the loaded and
+//! the cross-reference databases (xref/write.zig) read. In: the loaded and
 //! extracted design, both graphs as the comparison was given them, the
 //! comparison (`Traced`), the run's findings. Out: a `Report`, its
 //! sections in the order every report prints them: settings, counts per
@@ -92,6 +92,13 @@ pub const Report = struct {
     layout_net: []const []const u8 = &.{},
     origin: pairs.Origin = .{},
     pairs: pairs.Pairs = .{},
+    /// Both graphs as the comparison was given them, kept for the
+    /// cross-reference databases.
+    layout_graph: lvs.Graph = .{},
+    reference_graph: lvs.Graph = .{},
+    /// Each reference graph row's name with its placement's path,
+    /// `X1.M0`; a top-level device by its own name.
+    reference_device_name: []const []const u8 = &.{},
 };
 
 /// What `buildInto` reads. `layout` and `reference` are the graphs as the
@@ -156,6 +163,9 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report)
         .layout_net = out.layout_net,
     };
     try places.entriesInto(arena, scratch, &names, t, in.unpaired, &out.entries, &out.classes);
+    out.layout_graph = try in.layout.clone(arena);
+    out.reference_graph = try in.reference.clone(arena);
+    out.reference_device_name = try referenceDeviceNames(arena, strings, &names);
     assert(out.pairs.layout_device_status.len == in.extracted.devices.len());
     assert(out.pairs.reference_device_status.len == in.reference.deviceCount());
 }
@@ -207,6 +217,24 @@ fn shortsInto(arena: Allocator, strings: *const StrTable, supply: []const StrId,
         try out.rows.append(arena, r.violations);
     }
     assert(out.a.items.len == out.supply.items.len);
+}
+
+/// `path.name` by the innermost placement holding the row; `name` at the
+/// top. Placements come parent first, so the last that holds a row is
+/// its innermost.
+fn referenceDeviceNames(arena: Allocator, strings: *const StrTable, names: *const places.Names) Allocator.Error![]const []const u8 {
+    const out = try arena.alloc([]const u8, names.device_name.len);
+    for (out, names.device_name, 0..) |*name, own, r| {
+        const row: u32 = names.device_base + @as(u32, @intCast(r));
+        var path: ?StrId = null;
+        for (names.placements) |p| if (p.devices[0] <= row and row < p.devices[1]) {
+            path = p.path;
+        };
+        const text = strings.resolve(own);
+        name.* = if (path) |at| try std.fmt.allocPrint(arena, "{s}.{s}", .{ strings.resolve(at), text }) else text;
+    }
+    assert(out.len == names.device_name.len);
+    return out;
 }
 
 /// A kept device by its model and its marker's lower-left corner in um;

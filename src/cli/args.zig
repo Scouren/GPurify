@@ -129,6 +129,10 @@ pub const Cli = struct {
     /// `--lvs-report FILE`: the structured LVS report, JSON for a `.json`
     /// file, else text (cli/lvs_report.zig).
     lvs_report: ?[]const u8 = null,
+    /// `--l2n FILE` and `--lvsdb FILE`: KLayout's cross-reference
+    /// databases (cli/lvs_report.zig).
+    l2n: ?[]const u8 = null,
+    lvsdb: ?[]const u8 = null,
     /// `--ladder` and `--touchstone`: where the loop solve is written.
     loop_files: loops.Files = .{},
 };
@@ -197,6 +201,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var short_labels: ?[]const u8 = null;
     var recipe: ?[]const u8 = null;
     var lvs_report: ?[]const u8 = null;
+    var l2n: ?[]const u8 = null;
+    var lvsdb: ?[]const u8 = null;
     var early = false;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
@@ -317,6 +323,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             },
             .@"short-labels" => short_labels = v,
             .@"lvs-report" => lvs_report = v,
+            .l2n => l2n = v,
+            .lvsdb => lvsdb = v,
+            .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" => return usage(arena, message, "{s} belongs to the cross-reference query, which runs nothing: gpurify lvs --xref <file.lvsdb> --xref-net <net>", .{name}),
             // A switch was answered above: it takes no value.
             .help, .version, .early => unreachable,
         }
@@ -380,7 +389,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (frequencies.items.len > loops.max_frequencies) return usage(arena, message, "--frequency and --sweep give {d} frequencies, past the {d} one solve takes", .{ frequencies.items.len, loops.max_frequencies });
     if (loop_nets.items.len > 0 and frequencies.items.len == 0) try frequencies.append(arena, loops.default_frequency_hz);
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
-    if ((lvs_report != null or early) and reference.items.len == 0) return usage(arena, message, "--lvs-report and --early are about the comparison with --reference, which was not given", .{});
+    const compared = lvs_report != null or l2n != null or lvsdb != null;
+    if ((compared or early) and takes.reference and reference.items.len == 0) return usage(arena, message, "--lvs-report, --l2n, --lvsdb and --early are about the comparison with --reference, which was not given", .{});
     reading.defines = defines.items;
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
@@ -423,7 +433,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = lvs_report != null, .lvs_mode = if (early) .early else .full },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -432,6 +442,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .markers = markers,
         .selection = .{ .rules = rules.items, .skip_rules = skip_rules.items, .area_um = area_um },
         .lvs_report = lvs_report,
+        .l2n = l2n,
+        .lvsdb = lvsdb,
         .loop_files = loop_files,
     };
     if (sub == .system) {

@@ -1,0 +1,229 @@
+//! The cross-reference databases and the `--xref` query (catalog LVS-083,
+//! gap report L32): the `.lvsdb` and `.l2n` written from a run read back
+//! as the run's own tables, the query's answers are the run's pairing,
+//! and a moved layout or a renamed net moves the answers with it. The
+//! design is the three-cell one the LVS report page shows
+//! (../lvs_report.zig): X1's pmos drawn twice as wide as its schematic.
+//!
+//! Contents:
+//! - `pub fn written(arena, run, lvsdb) ![]const u8`: a run's database text
+//! - tests: the round trip, the query against the run, the two
+//!   metamorphic relations
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const testing = std.testing;
+const gpurify = @import("gpurify");
+const xref = gpurify.xref;
+const query = xref.query;
+const Db = xref.read.Db;
+const harness = @import("../harness.zig");
+const circuit = @import("../lvs_circuit.zig");
+const report = @import("../lvs_report.zig");
+const three_cell = report.three_cell;
+
+/// `run`'s `.lvsdb` (`lvsdb`) or `.l2n` text.
+pub fn written(arena: Allocator, run: *const gpurify.Run, lvsdb: bool) ![]const u8 {
+    var bytes: std.Io.Writer.Allocating = .init(arena);
+    const in: xref.write.Input = .{ .loaded = &run.loaded, .extracted = &run.extracted, .report = &run.outputs.lvs_report.? };
+    if (lvsdb) try xref.write.writeLvsdb(&bytes.writer, arena, in) else try xref.write.writeL2n(&bytes.writer, arena, in);
+    return bytes.written();
+}
+
+// ---- private ----
+
+/// The three-cell run, its layout moved by `(dx, dy)` and net `en`
+/// renamed `rename` on both sides.
+fn threeCell(arena: Allocator, dx: i64, dy: i64, rename: ?[]const u8) !gpurify.Run {
+    const drawn = try three_cell.layout(arena, 2000, null);
+    var layout = try drawn.transformed(arena, harness.Symmetry.identity, dx, dy);
+    var reference = try three_cell.hierarchical(arena, 1000);
+    if (rename) |name| {
+        for (layout.labels.items) |*l| if (std.mem.eql(u8, l.text, "en")) {
+            l.text = name;
+        };
+        const top = try std.fmt.allocPrint(arena, "vdd {s}\n", .{name});
+        const x3 = try std.fmt.allocPrint(arena, "X3 {s} ", .{name});
+        reference = try std.mem.replaceOwned(u8, arena, try std.mem.replaceOwned(u8, arena, reference, "vdd en\n", top), "X3 en ", x3);
+    }
+    return report.runReport(arena, circuit.mos_deck, &layout, reference, .full);
+}
+
+/// The answers to `nets`, as lines.
+fn answers(arena: Allocator, db: *const Db, nets: []const []const u8) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try testing.expectEqual(@as(u32, 0), try query.writeText(&out.writer, db, .{ .nets = nets }));
+    return out.written();
+}
+
+fn contains(outer: [4]i64, inner: [4]i64) bool {
+    return outer[0] <= inner[0] and outer[1] <= inner[1] and inner[2] <= outer[2] and inner[3] <= outer[3];
+}
+
+// ---- tests ----
+
+test "the .lvsdb and .l2n read back as the run's nets, shapes, devices and pairs" {
+    // Oracle: round trip against the run's own tables, which the reader
+    // never sees: each extracted net's label and polygons (layer and
+    // points), each device's marker corner (and its box inside the
+    // marker), the reference graph's names, and the pairing row by row;
+    // every reference row is in exactly one pair; a pin pair joins the
+    // nets its nets' pair joins. Spec examples: KLayout's pin numbering
+    // (below); X1's pmos
+    // mismatches, X2's matches.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var run = try threeCell(arena, 0, 0, null);
+    _ = &run;
+    const r = &run.outputs.lvs_report.?;
+    const p = &r.pairs;
+    const ex = &run.extracted;
+    const store = &run.loaded.store;
+    const strings = &run.loaded.strings;
+    const text = try written(arena, &run, true);
+    const db = try xref.read.read(arena, text);
+    const l2n = try xref.read.read(arena, try written(arena, &run, false));
+    try testing.expect(db.lvsdb and !l2n.lvsdb);
+    // KLayout numbers a circuit's pins from 0 in the cross-reference (its
+    // reader refuses `pin(() 2 ..)` on a circuit of two pins: "Not a valid
+    // pin ID: 2"), nets and devices from 1.
+    const pins = ex.ports.by_name.items.len;
+    try testing.expect(std.mem.indexOf(u8, text, "\n   pin(0 0 ") != null);
+    try testing.expect(std.mem.indexOf(u8, text, try std.fmt.allocPrint(arena, "\n   pin({d} ", .{pins})) == null);
+    try testing.expect(std.mem.indexOf(u8, text, "\n   net(1 ") != null and std.mem.indexOf(u8, text, "\n   net(0 ") == null);
+    try testing.expectEqual(@as(f64, 1000), db.dbu_per_um);
+    for ([_]*const Db{ &db, &l2n }) |d| {
+        try testing.expectEqual(ex.nets.netCount(), d.layout.net_name.len);
+        for (0..ex.nets.netCount()) |n| {
+            const net: @TypeOf(ex.ports.by_name_net.items[0]) = @fromBackingInt(@as(u32, @intCast(n)));
+            const label = if (ex.ports.nameOf(net)) |s| strings.resolve(s) else "";
+            try testing.expectEqualStrings(label, d.layout.net_name[n]);
+            const polys = ex.nets.polysOf(net);
+            const range = d.layout.shapesOf(@intCast(n));
+            try testing.expectEqual(polys.len, range[1] - range[0]);
+            for (polys, range[0]..) |poly, s| {
+                const ring = store.polyVerts(poly);
+                const layer = strings.resolve(run.loaded.deck.deck.layers.name(store.polyLayer(poly)));
+                try testing.expectEqualStrings(layer, d.layer[d.layout.shape_layer[s]]);
+                const lo = d.layout.point_start[s];
+                const hi = d.layout.point_start[s + 1];
+                try testing.expectEqualSlices(i64, ring.xs, d.layout.x[lo..hi]);
+                try testing.expectEqualSlices(i64, ring.ys, d.layout.y[lo..hi]);
+            }
+        }
+        try testing.expectEqual(ex.devices.len(), d.layout.device_at.len);
+        for (0..ex.devices.len()) |k| {
+            const marker = store.polyBbox(ex.devices.marker.items[k]);
+            try testing.expectEqual([2]i64{ marker.xlo, marker.ylo }, d.layout.device_at[k]);
+            try testing.expect(contains(.{ marker.xlo, marker.ylo, marker.xhi, marker.yhi }, d.layout.device_box[k].?));
+        }
+    }
+    const g = &r.reference_graph;
+    try testing.expectEqual(g.netCount(), db.reference.net_name.len);
+    for (g.net_name.items, db.reference.net_name) |want, got| try testing.expectEqualStrings(if (want) |s| strings.resolve(s) else "", got);
+    try testing.expectEqualDeep(r.reference_device_name, db.reference.device_name);
+
+    // The pairs, row by row, each reference row once.
+    const PairSet = struct { pairs: *const xref.read.Pairs, layout_mate: []const u32, layout_status: []const gpurify.lvs_result.pairs.Status, reference_rows: usize };
+    const sets = [_]PairSet{
+        .{ .pairs = &db.nets, .layout_mate = p.layout_net_mate, .layout_status = p.layout_net_status, .reference_rows = g.netCount() },
+        .{ .pairs = &db.devices, .layout_mate = p.layout_device_mate, .layout_status = p.layout_device_status, .reference_rows = g.deviceCount() },
+    };
+    for (sets) |set| {
+        const seen = try arena.alloc(u32, set.reference_rows);
+        @memset(seen, 0);
+        for (set.layout_mate, set.layout_status, 0..) |mate, status, row| {
+            const at = std.mem.indexOfScalar(u32, set.pairs.layout, @intCast(row)).?;
+            try testing.expectEqual(mate, set.pairs.reference[at]);
+            try testing.expectEqualStrings(xref.write.statusName(status), @tagName(set.pairs.status[at]));
+        }
+        for (set.pairs.reference) |b| if (b != xref.sexpr.none) {
+            seen[b] += 1;
+        };
+        for (seen) |n| try testing.expectEqual(@as(u32, 1), n);
+    }
+    // Pins: each pair within its circuit's pins (KLayout numbers them from
+    // 0), joining the nets the net pairs join; every pin listed.
+    try testing.expectEqual(ex.ports.by_name.items.len, db.layout.pin_net.len);
+    try testing.expectEqual(g.port_net.items.len, db.reference.pin_net.len);
+    for (db.pins.layout, db.pins.reference) |a, b| {
+        try testing.expect(a < db.layout.pin_net.len and b < db.reference.pin_net.len);
+        try testing.expectEqual(db.reference.pin_net[b], query.netPair(&db, db.layout.pin_net[a])[0]);
+    }
+    try testing.expectEqual(db.layout.pin_net.len, db.pins.layout.len);
+    try testing.expectEqual(xref.read.XStatus.mismatch, query.devicePair(&db, query.referenceDevice(&db, "X1.M1").?)[1]);
+    try testing.expectEqual(xref.read.XStatus.match, query.devicePair(&db, query.referenceDevice(&db, "X2.M1").?)[1]);
+    try testing.expectEqual(xref.read.XStatus.nomatch, db.circuit_status);
+}
+
+test "each query answer is the run's own pairing" {
+    // Oracle: the run's in-memory pairing (`Pairs`) and extraction, read
+    // directly: per top net label, the reference graph's name of its mate
+    // and its status; per schematic device, its mate's marker corner.
+    // Spec example: net a is the schematic's a, and matches.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var run = try threeCell(arena, 0, 0, null);
+    _ = &run;
+    const r = &run.outputs.lvs_report.?;
+    const strings = &run.loaded.strings;
+    const ex = &run.extracted;
+    const db = try xref.read.read(arena, try written(arena, &run, true));
+    var rows: [8]u32 = undefined;
+    for (three_cell.top_names) |name| {
+        const nets = ex.ports.netsOf(strings.get(name).?);
+        const found = query.layoutNets(&db, name, &rows);
+        try testing.expectEqual(nets.len, found.len);
+        for (nets, found) |net, row| {
+            const e = @backingInt(net);
+            try testing.expectEqual(e, row);
+            const mate, const status = query.netPair(&db, row);
+            try testing.expectEqual(r.pairs.layout_net_mate[e], mate);
+            try testing.expectEqualStrings(strings.resolve(r.reference_graph.net_name.items[mate].?), db.reference.net_name[mate]);
+            try testing.expectEqualStrings(xref.write.statusName(r.pairs.layout_net_status[e]), @tagName(status));
+        }
+    }
+    for (r.reference_device_name, 0..) |name, k| {
+        const mate, _ = query.devicePair(&db, query.referenceDevice(&db, name).?);
+        try testing.expectEqual(r.pairs.reference_device_mate[k], mate);
+        const marker = run.loaded.store.polyBbox(ex.devices.marker.items[mate]);
+        try testing.expectEqual([2]i64{ marker.xlo, marker.ylo }, db.layout.device_at[mate]);
+    }
+    var text: std.Io.Writer.Allocating = .init(arena);
+    try testing.expectEqual(@as(u32, 1), try query.writeText(&text.writer, &db, .{ .nets = &.{ "a", "nowhere" } }));
+    try testing.expectEqualStrings("net a: schematic net a (match)\nnet nowhere: no layout net of that name\n", text.written());
+}
+
+test "a moved layout moves every device answer, and a renamed net renames its answer" {
+    // Oracle: metamorphic. The layout moved by (1.5, -3) um: every device
+    // answer's place and box move by exactly that, every net answer is
+    // unchanged. Net en renamed gate_en on both sides: asking gate_en
+    // gives what asking en gave, with the new name; en is no longer held.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var base = try threeCell(arena, 0, 0, null);
+    var moved = try threeCell(arena, 1500, -3000, null);
+    var renamed = try threeCell(arena, 0, 0, "gate_en");
+    _ = .{ &base, &moved, &renamed };
+    const a = try xref.read.read(arena, try written(arena, &base, true));
+    const b = try xref.read.read(arena, try written(arena, &moved, true));
+    const c = try xref.read.read(arena, try written(arena, &renamed, true));
+    try testing.expectEqualStrings(try answers(arena, &a, &three_cell.top_names), try answers(arena, &b, &three_cell.top_names));
+    try testing.expectEqualDeep(a.reference.device_name, b.reference.device_name);
+    for (0..a.reference.device_name.len) |k| {
+        const ma, const sa = query.devicePair(&a, @intCast(k));
+        const mb, const sb = query.devicePair(&b, @intCast(k));
+        try testing.expectEqual(sa, sb);
+        const pa = a.layout.device_at[ma];
+        try testing.expectEqual([2]i64{ pa[0] + 1500, pa[1] - 3000 }, b.layout.device_at[mb]);
+        const ba = a.layout.device_box[ma].?;
+        try testing.expectEqual([4]i64{ ba[0] + 1500, ba[1] - 3000, ba[2] + 1500, ba[3] - 3000 }, b.layout.device_box[mb].?);
+    }
+    const before = try answers(arena, &a, &.{"en"});
+    try testing.expectEqualStrings(try std.mem.replaceOwned(u8, arena, before, "en", "gate_en"), try answers(arena, &c, &.{"gate_en"}));
+    var text: std.Io.Writer.Allocating = .init(arena);
+    try testing.expectEqual(@as(u32, 1), try query.writeText(&text.writer, &c, .{ .nets = &.{"en"} }));
+}
