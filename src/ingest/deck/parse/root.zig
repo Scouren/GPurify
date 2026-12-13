@@ -171,6 +171,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "temperature")) return pex.temperature(p, span);
     if (eql(w, "extraction")) return pex.extraction(p, span);
     if (eql(w, "corner")) return pex.corner(p);
+    if (eql(w, "sensitivity")) return pex.sensitivity(p);
     if (eql(w, "stage")) return rules.stage(p, span);
     if (eql(w, "waive")) return statements_mod.waive(p);
     if (eql(w, "boundary")) return statements_mod.boundary(p, span);
@@ -184,7 +185,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "recipe")) return parse_recipe.recipe(p, span);
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe, layermap, pattern or include", .{w});
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, sensitivity, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe, layermap, pattern or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {
