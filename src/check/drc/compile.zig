@@ -127,7 +127,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             const l = try r.two();
             break :blk .{ .full_width = .{ .outer = l[0], .inner = l[1] } };
         },
-        .asymmetric_enclosure => .{ .asymmetric_enclosure = try layers_.enclosure(r, "min_one_side") },
+        .asymmetric_enclosure => layers_.asymmetricEnclosure(c),
         .max_enclosure => .{ .max_enclosure = try plainEnclosure(r, "limit") },
         .adjacent_enclosure => .{ .adjacent_enclosure = try plainEnclosure(r, "min_one_side") },
         .min_extension => blk: {

@@ -60,19 +60,29 @@ fn at(b: *const Bitmap, x: i64, y: i64) bool {
     return b[@intCast(y * side + x)];
 }
 
-/// Whether two drawn cells touch only at a corner somewhere (a merge
-/// reads the shared point either way), which the generator leaves out.
-fn cornerOnly(b: *const Bitmap) bool {
-    for (0..side + 1) |yu| for (0..side + 1) |xu| {
-        const x: i64 = @intCast(xu);
-        const y: i64 = @intCast(yu);
-        const p = at(b, x - 1, y - 1);
-        const q = at(b, x, y - 1);
-        const r = at(b, x - 1, y);
-        const s = at(b, x, y);
-        if ((p and s and !q and !r) or (q and r and !p and !s)) return true;
-    };
-    return false;
+/// Draws cells until no two drawn cells touch only at a corner (a merge
+/// reads the shared point either way): each such window gets its first
+/// empty cell drawn. A window on the border has a cell outside, never
+/// drawn, so each one found lies inside.
+fn fillCorners(b: *Bitmap) void {
+    var filled: u32 = 0;
+    scan: while (filled <= side * side) : (filled += 1) {
+        for (1..side) |yu| for (1..side) |xu| {
+            const x: i64 = @intCast(xu);
+            const y: i64 = @intCast(yu);
+            const p = at(b, x - 1, y - 1);
+            const q = at(b, x, y - 1);
+            const r = at(b, x - 1, y);
+            const s = at(b, x, y);
+            if ((p and s and !q and !r) or (q and r and !p and !s)) {
+                const fill: i64 = if (!p) (y - 1) * side + x - 1 else (y - 1) * side + x;
+                b[@intCast(fill)] = true;
+                continue :scan;
+            }
+        };
+        return;
+    }
+    unreachable; // each pass draws a cell, and there are side * side
 }
 
 /// Cells outward from the cut's side, in direction `(dx, dy)`, before a
@@ -165,17 +175,15 @@ test "random hosts: the rule's verdict is the bitmap reference's" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var rng: Rng = .init(0xd043_a2e1);
-    var trials: u32 = 0;
-    var attempts: u32 = 0;
     var failed: u32 = 0;
     var passed: u32 = 0;
-    while (trials < 300) : (attempts += 1) {
-        if (attempts >= 3000) return error.TestTooFewLayouts;
+    for (0..300) |trial| {
         _ = arena.reset(.retain_capacity);
         const a = arena.allocator();
         var bits: Bitmap = undefined;
         for (&bits) |*b| b.* = rng.below(4) != 0;
-        // The cut: 1 or 2 cells a side, somewhere in the middle, drawn.
+        // The cut: 1 or 2 cells a side, somewhere in the middle, drawn
+        // (one in eight not, though filling corners may draw some of it).
         const w: i64 = @intCast(1 + rng.below(2));
         const h: i64 = @intCast(1 + rng.below(2));
         const x0: i64 = @intCast(2 + rng.below(3));
@@ -184,10 +192,9 @@ test "random hosts: the rule's verdict is the bitmap reference's" {
         var y = y0;
         while (y < y0 + h) : (y += 1) {
             var x = x0;
-            while (x < x0 + w) : (x += 1) bits[@intCast(y * side + x)] = !unhosted or (x + y) % 2 == 0;
+            while (x < x0 + w) : (x += 1) bits[@intCast(y * side + x)] = !unhosted;
         }
-        if (cornerOnly(&bits)) continue;
-        trials += 1;
+        fillCorners(&bits);
         var rows: [3][2]i64 = undefined;
         const n = 1 + rng.below(3);
         for (rows[0..n]) |*r| r.* = .{ @as(i64, @intCast(rng.below(6))) * 10, @as(i64, @intCast(1 + rng.below(8))) * 10 };
@@ -219,7 +226,7 @@ test "random hosts: the rule's verdict is the bitmap reference's" {
         try testing.expectEqual(.ran, row.outcome);
         const got: ?Found = if (row.findings.len == 0) null else .{ .measured = @intCast(row.findings[0].measured.exact()), .limit = @intCast(row.findings[0].limit.exact()) };
         testing.expectEqual(want, got) catch |err| {
-            std.debug.print("trial {d}: {s}margins {d} {d}\n", .{ trials, text.items, mx, my });
+            std.debug.print("trial {d}: {s}margins {d} {d}\n", .{ trial, text.items, mx, my });
             return err;
         };
         try testing.expect(row.findings.len <= 1);

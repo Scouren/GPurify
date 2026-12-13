@@ -16,6 +16,7 @@
 //! - `pub fn strips(inner: Bbox, host: Polygon) [4]Margin`
 //! - `pub fn sideMidpoint(inner: Bbox, margin: Dbu, side: Side) Point`
 //! - `pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: Mode) Reading`
+//! - `pub fn axes(inner: Polygon, host: Polygon) [2]Reading`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -118,23 +119,10 @@ pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: 
         },
         .adjacent => return adjacentEnclosure(inner, host),
         .full_width, .opposite => {
-            // Per axis (vertical edges, horizontal edges): the most (full
-            // width) or least (opposite) enclosed edge.
-            var pick: [2]?Edge = .{ null, null };
-            var it = geom.width.polyEdges(inner);
-            while (it.next()) |e| {
-                const edge = Bbox.point(e.a.x, e.a.y).include(e.b.x, e.b.y);
-                const side = outward(e.a, e.b);
-                const run = strips(edge, host)[@backingInt(side)].d;
-                const slot = &pick[@intFromBool(e.a.y == e.b.y)];
-                const better = if (slot.*) |p| (if (mode == .full_width)
-                    run > p.d or (run == p.d and @backingInt(side) < @backingInt(p.side))
-                else
-                    run < p.d or (run == p.d and @backingInt(side) < @backingInt(p.side))) else true;
-                if (better) slot.* = .{ .d = run, .side = side, .edge = edge };
-            }
-            const x = pick[0].?;
-            const y = pick[1].?;
+            // Per axis: the most (full width) or least (opposite) enclosed edge.
+            const pick = pickAxes(inner, host, mode == .full_width);
+            const x = pick[0];
+            const y = pick[1];
             const chosen = if (mode == .full_width) (if (x.d <= y.d) x else y) else (if (x.d >= y.d) x else y);
             return .{ .value = chosen.d, .at = sideMidpoint(chosen.edge, chosen.d, chosen.side) };
         },
@@ -151,7 +139,36 @@ pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: 
     }
 }
 
+/// Per axis, `[x, y]` (the vertical edges, the horizontal ones), the least
+/// straight-out reading of a contained inner polygon's edges in `host`
+/// (the first side on a tie), reported in that edge's strip.
+pub fn axes(inner: Polygon, host: Polygon) [2]Reading {
+    const pick = pickAxes(inner, host, false);
+    var out: [2]Reading = undefined;
+    for (&out, pick) |*o, e| o.* = .{ .value = e.d, .at = sideMidpoint(e.edge, e.d, e.side) };
+    return out;
+}
+
 // ---- private ----
+
+/// Per axis (vertical edges, horizontal edges) the most (`widest`) or least
+/// enclosed edge of `inner` in `host`, the first side on a tie.
+fn pickAxes(inner: Polygon, host: Polygon, widest: bool) [2]Edge {
+    var pick: [2]?Edge = .{ null, null };
+    var it = geom.width.polyEdges(inner);
+    while (it.next()) |e| {
+        const edge = Bbox.point(e.a.x, e.a.y).include(e.b.x, e.b.y);
+        const side = outward(e.a, e.b);
+        const run = strips(edge, host)[@backingInt(side)].d;
+        const slot = &pick[@intFromBool(e.a.y == e.b.y)];
+        const better = if (slot.*) |p| (if (widest)
+            run > p.d or (run == p.d and @backingInt(side) < @backingInt(p.side))
+        else
+            run < p.d or (run == p.d and @backingInt(side) < @backingInt(p.side))) else true;
+        if (better) slot.* = .{ .d = run, .side = side, .edge = edge };
+    }
+    return .{ pick[0].?, pick[1].? };
+}
 
 /// The smaller of two margins, the first on a tie.
 fn lesser(a: Margin, b: Margin) Margin {

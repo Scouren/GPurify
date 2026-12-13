@@ -97,6 +97,8 @@ const text =
     \\rule en.except enclosure(v, m; width: 300nm, except_extra_cut: 200nm, other: m2) >= 30nm
     \\rule en.extra enclosure(v, m, opposite; width: 300nm, below: 1000nm, extra_cut: 200nm, other: m2) >= 50nm
     \\rule en.long enclosure(v, m, opposite; length: 700nm) >= 50nm
+    \\rule en.any enclosure(v, m; any: [0nm x 50nm, 10nm x 40nm], below: 300nm)
+    \\rule en.any.extra enclosure(v, m; any: [0nm x 50nm], width: 300nm, extra_cut: 200nm, other: m2)
     \\rule en.short enclosure(v, m; length_below: 700nm, below: 1000nm) >= 30nm
     \\rule en.nc enclosure(v, m, noncoincident) >= 20nm
     \\rule fw full_width(v, m)
@@ -233,6 +235,8 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("en.except", row(.min_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 30, .wire_width = 300, .extra_cut_within = 200, .extra_cut_other = "m2", .extra_cut_only = false }));
     try b.rule("en.extra", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .min_one_side = 50, .wire_width = 300, .wire_below = 1000, .extra_cut_within = 200, .extra_cut_other = "m2", .extra_cut_only = true }));
     try b.rule("en.long", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .min_one_side = 50, .length_from = 700 }));
+    try b.rule("en.any", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .any_short = &.{ 0, 10 }, .any_long = &.{ 50, 40 }, .wire_below = 300 }));
+    try b.rule("en.any.extra", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .any_short = &.{0}, .any_long = &.{50}, .wire_width = 300, .extra_cut_within = 200, .extra_cut_other = "m2", .extra_cut_only = true }));
     try b.rule("en.short", row(.min_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 30, .wire_below = 1000, .length_below = 700 }));
     try b.rule("en.nc", row(.noncoincident_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 20 }));
     try b.rule("fw", row(.full_width, .{ .inner = l("v"), .outer = l("m") }, .{}));

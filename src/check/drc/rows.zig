@@ -55,7 +55,11 @@ pub const AnyLayer = struct { layer: ?LayerId };
 /// Two layers and a length, in the engine's order.
 pub const TwoLayers = struct { a: LayerId, b: LayerId, limit: Dbu };
 /// An enclosure: `outer` around `inner` by `limit`, on wires of `wire`.
-pub const Enclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu, wire: WireBand = .any };
+/// An enclosure over a wire band. `any` (`asymmetric_enclosure` only) is
+/// a row of `RuleSet.classes`, overhang pairs `(a, b)` with `a <= b`, of
+/// which a cut meets one (LEF's several `ENCLOSURE` rows of one band);
+/// `limit` is then the least `b`, what the better axis reaches at least.
+pub const Enclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu, wire: WireBand = .any, any: ?u32 = null };
 /// An enclosure with no band.
 pub const PlainEnclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu };
 pub const FullWidth = struct { outer: LayerId, inner: LayerId };

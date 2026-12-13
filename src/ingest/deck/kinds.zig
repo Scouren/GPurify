@@ -341,6 +341,11 @@ pub const kinds: []const Kind = &.{
     oppositeQualified(5),
     oppositeQualified(6),
     oppositeQualified(7),
+    // LEF's several `ENCLOSURE` rows of one band, of which a cut meets one:
+    // `enclosure(via1, met1; any: [0nm x 50nm, 10nm x 40nm], below: 300nm)`.
+    drc("enclosure", .absent, "asymmetric_enclosure", &.{ 1, 0 }, null, enclosure_any),
+    // The rows again for the cuts a `WIDTH ... EXCEPTEXTRACUT` row leaves them.
+    over(drc("enclosure", .absent, "asymmetric_enclosure", &.{ 1, 0 }, null, enclosure_any_extra), .{ .fixed = &.{.{ "extra_cut_only", true }} }),
     over(drc("enclosure", .ge, "adjacent_enclosure", &.{ 1, 0 }, p("", "min_one_side", .length), &.{}), .{ .modifier = "adjacent" }),
     drc("extension", .ge, "min_extension", &.{ 0, 1 }, limit, &.{}),
     // A gate's shape: `bend(poly, diff)` (poly turning on diff, sky130
@@ -694,6 +699,9 @@ const qualified = [8]struct { []const Param, []const Fixed }{
     .{ short, &.{} },
     .{ short_below, &.{} },
 };
+/// Overhang pairs a cut meets one of, under an optional wire band.
+const enclosure_any: []const Param = &.{ p("any", "any_short", .{ .length_pair_list = "any_long" }), omitted("width", "wire_width", .length), omitted("below", "wire_below", .length) };
+const enclosure_any_extra: []const Param = enclosure_any ++ &[_]Param{ p("extra_cut", "extra_cut_within", .length), p("other", "extra_cut_other", .layer) };
 const adjacent: []const Param = &.{ p("cuts", "adjacent", .count), p("within", "within", .length), omitted("except_same_pg_net", "except_pg", .layer) };
 /// LEF `PARALLELEDGE parSpace WITHIN parWithin [TWOEDGES]`.
 const eol_parallel: []const Param = &.{ p("space", "par_space", .length), p("within", "par_within", .length), p("two_edges", "two_edges", .bool) };

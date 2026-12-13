@@ -98,7 +98,7 @@ pub const specs = .{
     .min_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { limit: Dbu, wire_width: ?Dbu = null, wire_below: ?Dbu = null, extra_cut_within: ?Dbu = null, extra_cut_other: ?[]const u8 = null, extra_cut_only: ?bool = null, length_from: ?Dbu = null, length_below: ?Dbu = null }),
     .noncoincident_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { limit: Dbu }),
     .full_width = swap(struct { inner: Expr, outer: Expr }, struct {}),
-    .asymmetric_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { min_one_side: Dbu, wire_width: ?Dbu = null, wire_below: ?Dbu = null, extra_cut_within: ?Dbu = null, extra_cut_other: ?[]const u8 = null, extra_cut_only: ?bool = null, length_from: ?Dbu = null, length_below: ?Dbu = null }),
+    .asymmetric_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { min_one_side: ?Dbu = null, any_short: []const Dbu = &.{}, any_long: []const Dbu = &.{}, wire_width: ?Dbu = null, wire_below: ?Dbu = null, extra_cut_within: ?Dbu = null, extra_cut_other: ?[]const u8 = null, extra_cut_only: ?bool = null, length_from: ?Dbu = null, length_below: ?Dbu = null }),
     .max_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { limit: Dbu }),
     .adjacent_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { min_one_side: Dbu }),
     .min_extension = spec(struct { layer: Expr, reference: Expr }, struct { limit: Dbu }),
