@@ -8,7 +8,8 @@
 //! Contents:
 //! - `pub fn written(arena, run, lvsdb) ![]const u8`: a run's database text
 //! - tests: the round trip, the query against the run, the two
-//!   metamorphic relations
+//!   metamorphic relations, a database naming a row it does not hold, an
+//!   early run's database
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -226,4 +227,51 @@ test "a moved layout moves every device answer, and a renamed net renames its an
     try testing.expectEqualStrings(try std.mem.replaceOwned(u8, arena, before, "en", "gate_en"), try answers(arena, &c, &.{"gate_en"}));
     var text: std.Io.Writer.Allocating = .init(arena);
     try testing.expectEqual(@as(u32, 1), try query.writeText(&text.writer, &c, .{ .nets = &.{"en"} }));
+}
+
+test "a database naming a row it does not hold is refused, never read" {
+    // Oracle: the format's own constraint (KLayout's reader refuses the
+    // same: "Not a valid pin ID"): every id in a pair and every pin's net
+    // names a row its circuit holds. The run's own file, one id changed.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var run = try threeCell(arena, 0, 0, null);
+    _ = &run;
+    const text = try written(arena, &run, true);
+    const edits = [_][2][]const u8{
+        .{ "\n   net(1 ", "\n   net(99 " },
+        .{ "\n   pin(0 0 ", "\n   pin(0 99 " },
+        .{ "\n   device(1 ", "\n   device(0 " },
+        .{ "  pin(1 name(", "  pin(0 name(" },
+        .{ " match)\n", " fine)\n" },
+    };
+    for (edits) |e| {
+        try testing.expect(std.mem.indexOf(u8, text, e[0]) != null);
+        const broken = try std.mem.replaceOwned(u8, arena, text, e[0], e[1]);
+        try testing.expectError(error.Malformed, xref.read.read(arena, broken));
+    }
+    _ = try xref.read.read(arena, text);
+}
+
+test "an early run's database holds no black box in either netlist" {
+    // Oracle: the early comparison's own definition (catalog LVS-082):
+    // every placed reference cell is a black box, so the reference keeps
+    // only the top's own devices, of which the three-cell TOP has none. The
+    // layout is drawn flat (no cell to box), so its five devices stay, and
+    // with nothing to pair with each is nomatch.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const layout = try three_cell.layout(arena, 2000, null);
+    var run = try report.runReport(arena, circuit.mos_deck, &layout, try three_cell.hierarchical(arena, 1000), .early);
+    _ = &run;
+    const db = try xref.read.read(arena, try written(arena, &run, true));
+    try testing.expectEqual(@as(usize, 5), db.layout.device_name.len);
+    try testing.expectEqual(@as(usize, 0), db.reference.device_name.len);
+    try testing.expectEqual(@as(usize, 5), db.devices.status.len);
+    for (db.devices.status, db.devices.reference) |s, b| {
+        try testing.expectEqual(xref.read.XStatus.nomatch, s);
+        try testing.expectEqual(xref.sexpr.none, b);
+    }
 }

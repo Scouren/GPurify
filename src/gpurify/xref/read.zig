@@ -90,6 +90,9 @@ pub fn read(arena: Allocator, text: []const u8) Error!Db {
     }
     try layoutInto(arena, &t, layout orelse return error.Malformed, &db);
     if (db.lvsdb and db.reference.name.len == 0) return error.Malformed;
+    try within(db.nets, db.layout.net_name.len, db.reference.net_name.len);
+    try within(db.pins, db.layout.pin_net.len, db.reference.pin_net.len);
+    try within(db.devices, db.layout.device_name.len, db.reference.device_name.len);
     assert(db.layout.shape_start.len == db.layout.net_name.len + 1);
     return db;
 }
@@ -111,20 +114,20 @@ fn layoutInto(arena: Allocator, t: *const Tree, at: u32, db: *Db) Error!void {
     }
     if (!(db.dbu_per_um > 0)) return error.Malformed;
     db.layer = layers.items;
-    db.layout = try circuitOf(arena, t, circuit orelse return error.Malformed, layers.items, abstracts.items);
+    db.layout = try circuitOf(arena, t, circuit orelse return error.Malformed, true, layers.items, abstracts.items);
 }
 
 fn referenceOf(arena: Allocator, t: *const Tree, at: u32) Error!Circuit {
     var items = t.children(at);
     while (items.next()) |n| {
-        if (t.is_list[n] and std.mem.eql(u8, t.text[n], "circuit")) return circuitOf(arena, t, n, &.{}, &.{});
+        if (t.is_list[n] and std.mem.eql(u8, t.text[n], "circuit")) return circuitOf(arena, t, n, false, &.{}, &.{});
     }
     return error.Malformed;
 }
 
 /// A circuit's nets, pins and devices; `layers` and `abstracts` the
 /// layout's (empty for the reference, whose devices name a class).
-fn circuitOf(arena: Allocator, t: *const Tree, at: u32, layers: []const []const u8, abstracts: []const Abstract) Error!Circuit {
+fn circuitOf(arena: Allocator, t: *const Tree, at: u32, layout: bool, layers: []const []const u8, abstracts: []const Abstract) Error!Circuit {
     var net_name: std.ArrayList([]const u8) = .empty;
     var shape_start: std.ArrayList(u32) = .empty;
     var shape_layer: std.ArrayList(u32) = .empty;
@@ -158,7 +161,7 @@ fn circuitOf(arena: Allocator, t: *const Tree, at: u32, layers: []const []const 
             }
             try shape_start.append(arena, @intCast(shape_layer.items.len));
         } else if (std.mem.eql(u8, head, "pin")) {
-            try pin_net.append(arena, try number(u32, t, try arg(t, n, 0)) - 1);
+            try pin_net.append(arena, try idOf(t, try arg(t, n, 0), 1));
         } else if (std.mem.eql(u8, head, "device")) {
             if (try number(u32, t, try arg(t, n, 0)) != device_name.items.len + 1) return error.Malformed;
             const kind = t.text[try arg(t, n, 1)];
@@ -171,7 +174,7 @@ fn circuitOf(arena: Allocator, t: *const Tree, at: u32, layers: []const []const 
                 if (std.mem.eql(u8, t.text[p], "location")) where = .{ try number(i64, t, try arg(t, p, 0)), try number(i64, t, try arg(t, p, 1)) };
             }
             try device_name.append(arena, own);
-            if (layers.len > 0) {
+            if (layout) {
                 const abstract = for (abstracts) |a| (if (std.mem.eql(u8, a.name, kind)) break a) else return error.Malformed;
                 try device_at.append(arena, where);
                 try device_box.append(arena, if (abstract.box) |b| .{ b[0] + where[0], b[1] + where[1], b[2] + where[0], b[3] + where[1] } else null);
@@ -229,13 +232,29 @@ fn xrefInto(arena: Allocator, t: *const Tree, at: u32, db: *Db) Error!void {
         const base: u32 = if (what == 1) 0 else 1;
         for (0..2) |side| {
             const v = try arg(t, e, @intCast(side));
-            try sides[what][side].append(arena, if (t.is_list[v]) sexpr.none else try number(u32, t, v) -| base);
+            try sides[what][side].append(arena, if (t.is_list[v]) sexpr.none else try idOf(t, v, base));
         }
         try statuses[what].append(arena, try statusOf(t, try arg(t, e, 2)));
     }
     inline for (.{ "nets", "pins", "devices" }, 0..) |field, k| {
         @field(db, field) = .{ .layout = sides[k][0].items, .reference = sides[k][1].items, .status = statuses[k].items };
     }
+}
+
+/// Every row of `pairs` names a row its side holds, or none.
+fn within(pairs: Pairs, layout_rows: usize, reference_rows: usize) Error!void {
+    for (pairs.layout, pairs.reference) |a, b| {
+        if (a != sexpr.none and a >= layout_rows) return error.Malformed;
+        if (b != sexpr.none and b >= reference_rows) return error.Malformed;
+        if (a == sexpr.none and b == sexpr.none) return error.Malformed;
+    }
+}
+
+/// The row an id numbered from `base` names.
+fn idOf(t: *const Tree, node: u32, base: u32) Error!u32 {
+    const id = try number(u32, t, node);
+    if (id < base or id - base == sexpr.none) return error.Malformed;
+    return id - base;
 }
 
 /// `node`'s `k`-th argument.
