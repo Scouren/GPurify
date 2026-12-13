@@ -9,7 +9,7 @@
 //! - `pub fn written(arena, run, lvsdb) ![]const u8`: a run's database text
 //! - tests: the round trip, the query against the run, the two
 //!   metamorphic relations, a database naming a row it does not hold, an
-//!   early run's database
+//!   id at and one past each circuit's last row, an early run's database
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -274,4 +274,56 @@ test "an early run's database holds no black box in either netlist" {
         try testing.expectEqual(xref.read.XStatus.nomatch, s);
         try testing.expectEqual(xref.sexpr.none, b);
     }
+}
+
+test "an id one past a circuit's last row is refused on either side; the last row is read" {
+    // Oracle: the format's own bound, at its edge: a circuit of n nets
+    // (devices) holds ids 1 to n, of n pins 0 to n-1 in the cross-reference
+    // (KLayout's numbering, LVS-083). Each case appends one entry naming the
+    // last row (read) and one naming the row past it (refused), on the
+    // layout side and on the reference side, for nets, devices and pins,
+    // and a layout pin on the net past the last. Every case is tried and
+    // the ones read wrongly are listed, so one run shows each side.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var run = try threeCell(arena, 0, 0, null);
+    _ = &run;
+    const ex = &run.extracted;
+    const g = &run.outputs.lvs_report.?.reference_graph;
+    const text = try written(arena, &run, true);
+    const nets = [2]u32{ ex.nets.netCount(), g.netCount() };
+    const devices = [2]u32{ ex.devices.len(), g.deviceCount() };
+    const pins = [2]u32{ @intCast(ex.ports.by_name.items.len), @intCast(g.port_net.items.len) };
+    // The id naming row `row` of a table numbered from `base`.
+    const Case = struct { name: []const u8, what: []const u8, side: u1, base: u32, rows: u32 };
+    const cases = [_]Case{
+        .{ .name = "layout net", .what = "net", .side = 0, .base = 1, .rows = nets[0] },
+        .{ .name = "reference net", .what = "net", .side = 1, .base = 1, .rows = nets[1] },
+        .{ .name = "layout device", .what = "device", .side = 0, .base = 1, .rows = devices[0] },
+        .{ .name = "reference device", .what = "device", .side = 1, .base = 1, .rows = devices[1] },
+        .{ .name = "layout pin", .what = "pin", .side = 0, .base = 0, .rows = pins[0] },
+        .{ .name = "reference pin", .what = "pin", .side = 1, .base = 0, .rows = pins[1] },
+    };
+    const end = std.mem.lastIndexOf(u8, text, "  )\n )\n)\n").?;
+    var wrong: std.ArrayList([]const u8) = .empty;
+    for (cases) |c| for ([_]u32{ c.rows - 1, c.rows }) |row| {
+        const id = row + c.base;
+        const other: u32 = if (std.mem.eql(u8, c.what, "pin")) 0 else 1;
+        const pair = if (c.side == 0) [2]u32{ id, other } else [2]u32{ other, id };
+        const line = try std.fmt.allocPrint(arena, "   {s}({d} {d} match)\n", .{ c.what, pair[0], pair[1] });
+        const edited = try std.mem.concat(arena, u8, &.{ text[0..end], line, text[end..] });
+        const refused = if (xref.read.read(arena, edited)) |_| false else |e| e == error.Malformed;
+        if (refused != (row == c.rows)) try wrong.append(arena, try std.fmt.allocPrint(arena, "{s} row {d} of {d}: {s}", .{ c.name, row, c.rows, if (refused) "refused" else "read" }));
+    };
+    // A layout pin on the last net, and on the net past it.
+    const first_pin = std.mem.indexOf(u8, text, "\n  pin(").? + 1;
+    for ([_]u32{ nets[0], nets[0] + 1 }) |id| {
+        const line = try std.fmt.allocPrint(arena, "  pin({d} name('edge'))\n", .{id});
+        const edited = try std.mem.concat(arena, u8, &.{ text[0..first_pin], line, text[first_pin..] });
+        const refused = if (xref.read.read(arena, edited)) |_| false else |e| e == error.Malformed;
+        if (refused != (id > nets[0])) try wrong.append(arena, try std.fmt.allocPrint(arena, "layout pin on net {d} of {d}: {s}", .{ id, nets[0], if (refused) "refused" else "read" }));
+    }
+    for (wrong.items) |w| std.debug.print("{s}\n", .{w});
+    try testing.expectEqual(@as(usize, 0), wrong.items.len);
 }
