@@ -146,8 +146,9 @@ const Reader = struct {
         var flat: std.ArrayList(u32) = .empty;
         while (c.eatPunct("{")) {
             const g = whole(c) orelse return p.refuse(r.arena, at, "assign", .E3804);
-            if (!c.eatPunct(",")) return p.refuse(r.arena, at, "assign", .E3804);
-            const d = whole(c) orelse return p.refuse(r.arena, at, "assign", .E3804);
+            // `{layer}` alone reads as datatype 0, as SVRF's `LAYER x n` does:
+            // a shape on another datatype then refuses the layout, never slips by.
+            const d = if (c.eatPunct(",")) whole(c) orelse return p.refuse(r.arena, at, "assign", .E3804) else 0;
             if (!c.eatPunct("}")) return p.refuse(r.arena, at, "assign", .E3804);
             try flat.appendSlice(r.arena, &.{ g, d });
             _ = c.eatPunct(",");

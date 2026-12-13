@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub fn print(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind`
+//! - `pub fn operand(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -117,11 +118,10 @@ pub fn print(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind {
     }
 }
 
-// ---- private ----
-
 /// An operand: parenthesised when it is an operator, so the GPurify
-/// left-to-right reading keeps the tree's shape.
-fn operand(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind {
+/// left-to-right reading keeps the tree's shape and an operation after it
+/// applies to the whole.
+pub fn operand(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind {
     const tag = s.prog.nodes.items(.tag)[@backingInt(n)];
     const wrap = switch (tag) {
         .@"and", .@"or", .not, .xor, .coincident => true,
@@ -132,6 +132,8 @@ fn operand(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind {
     if (wrap) try out.appendSlice(s.arena, ")");
     return k;
 }
+
+// ---- private ----
 
 fn polygon(s: *State, n: NodeId, out: *std.ArrayList(u8), what: []const u8) Fail!void {
     if (try operand(s, n, out) != .polygon) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} of an edge layer", .{what}), .E3804);

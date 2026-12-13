@@ -73,12 +73,14 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
     _ = num.gridOf(p) orelse return noText(arena, prog, "PRECISION (one database unit is no finite decimal of a micrometre)", .E3806);
     const dbu = std.math.cast(i64, p.integer().?) orelse return noText(arena, prog, "PRECISION (too large)", .E3806);
     const grid = Grid.init(dbu) catch return noText(arena, prog, "PRECISION (zero or negative)", .E3806);
+    const top = try topLayers(arena, prog);
     // Each round refuses at least one more statement, so n + 1 rounds end it.
     var round: u32 = 0;
     while (round <= n) : (round += 1) {
         var pass: Pass = .{ .s = .{ .arena = arena, .prog = prog, .precision = p }, .forced = &forced, .maps = &maps };
         try pass.s.line(none, "grid {s}um", .{try num.text(arena, num.gridOf(p).?)});
-        for (0..n) |k| try pass.statement(@intCast(k));
+        try layersFirst(arena, &pass, top);
+        for (0..n) |k| if (!top[k]) try pass.statement(@intCast(k));
         try finish(&pass);
         var diag: Diag = .{};
         var scratch: std.heap.ArenaAllocator = .init(gpa);
@@ -108,6 +110,43 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
 }
 
 // ---- private ----
+
+/// Per statement, whether it declares a layer outside every rule check.
+/// Such statements are lowered first, as SVRF reads its layers in any order.
+fn topLayers(arena: Allocator, prog: *const Program) Allocator.Error![]const bool {
+    const tags = prog.stmts.items(.tag);
+    const out = try arena.alloc(bool, tags.len);
+    var in_rule = false;
+    for (tags, out) |tag, *top| {
+        switch (tag) {
+            .rule_begin => in_rule = true,
+            .rule_end => in_rule = false,
+            else => {},
+        }
+        top.* = !in_rule and (tag == .layer or tag == .assign or tag == .derived);
+    }
+    assert(out.len == prog.stmts.len);
+    return out;
+}
+
+/// The top-level layers, each retried while a layer it names is still to
+/// come; a round that declares nothing new notes what is left.
+fn layersFirst(arena: Allocator, pass: *Pass, top: []const bool) Allocator.Error!void {
+    const n: u32 = @intCast(top.len);
+    var pending: std.ArrayList(u32) = .empty;
+    for (top, 0..) |t, k| if (t) try pending.append(arena, @intCast(k));
+    var round: u32 = 0;
+    while (pending.items.len > 0) : (round += 1) {
+        assert(round <= n);
+        var later: std.ArrayList(u32) = .empty;
+        for (pending.items) |k| if (!try pass.attempt(k, false)) try later.append(arena, k);
+        if (later.items.len == pending.items.len) {
+            for (later.items) |k| try pass.statement(k);
+            return;
+        }
+        pending = later;
+    }
+}
 
 fn noText(arena: Allocator, prog: *const Program, what: []const u8, code: Code) Allocator.Error!Lowered {
     const notes = try arena.alloc(Note, 1);

@@ -215,14 +215,14 @@ const Reader = struct {
     fn connect(r: *Reader, c: *Cursor, at: Where) Allocator.Error!void {
         var layers: std.ArrayList(u32) = .empty;
         while (!c.done() and !c.is("BY")) {
-            if (c.is("MASK") or c.is("DIRECT")) return r.p.refuse(r.arena, at, try std.fmt.allocPrint(r.arena, "CONNECT ... {s}", .{c.peek()}), .E3804);
+            if (c.is("MASK") or c.is("DIRECT")) return r.p.refuse(r.arena, at, try std.fmt.allocPrint(r.arena, "CONNECT ... {s}", .{try std.ascii.allocUpperString(r.arena, c.peek())}), .E3804);
             const w = c.word() orelse return r.p.refuse(r.arena, at, "CONNECT", .E3802);
             try layers.append(r.arena, @backingInt(try expr_.layerName(r.arena, r.p, w)));
         }
         var via: u32 = none;
         if (c.eat("BY")) via = @backingInt(try expr_.layerName(r.arena, r.p, c.word() orelse return r.p.refuse(r.arena, at, "CONNECT", .E3802)));
         if (!c.done()) {
-            const what = if (c.is("MASK") or c.is("DIRECT")) try std.fmt.allocPrint(r.arena, "CONNECT ... BY ... {s}", .{c.peek()}) else "CONNECT";
+            const what = if (c.is("MASK") or c.is("DIRECT")) try std.fmt.allocPrint(r.arena, "CONNECT ... BY ... {s}", .{try std.ascii.allocUpperString(r.arena, c.peek())}) else "CONNECT";
             return r.p.refuse(r.arena, at, what, if (c.is("MASK") or c.is("DIRECT")) .E3804 else .E3802);
         }
         if (layers.items.len < 2) return r.p.refuse(r.arena, at, "CONNECT", .E3802);

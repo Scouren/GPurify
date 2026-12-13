@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`
-//! - `pub const Pass`, `Pass.statement`, `Pass.note`
+//! - `pub const Pass`, `Pass.statement`, `Pass.attempt`, `Pass.note`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -68,30 +68,51 @@ pub const Pass = struct {
 
     /// Lowers statement `i`, or notes why not.
     pub fn statement(pass: *Pass, i: u32) Allocator.Error!void {
+        const done = try pass.attempt(i, true);
+        assert(done);
+    }
+
+    /// Lowers statement `i`, or notes why not; unless `final`, a statement
+    /// that names a layer not declared yet is left for a later attempt
+    /// (false), nothing noted: an SVRF deck may name a layer before the
+    /// statement that declares it.
+    pub fn attempt(pass: *Pass, i: u32, final: bool) Allocator.Error!bool {
+        if (try pass.lowerOrNote(i, final)) return true;
+        assert(!final);
+        return false;
+    }
+
+    fn lowerOrNote(pass: *Pass, i: u32, final: bool) Allocator.Error!bool {
         const p = pass.s.prog;
         const row = p.stmts.get(i);
-        if (row.tag == .not_lowered) return pass.note(i, p.name(@fromBackingInt(@intCast(row.a))), @fromBackingInt(@intCast(row.b)));
+        if (row.tag == .not_lowered) {
+            try pass.note(i, p.name(@fromBackingInt(@intCast(row.a))), @fromBackingInt(@intCast(row.b)));
+            return true;
+        }
         if (row.tag == .rule_end) {
             pass.rule = null;
             pass.s.local.clearRetainingCapacity();
-            return;
+            return true;
         }
-        if (pass.rule != null and pass.rule_refused) return;
+        if (pass.rule != null and pass.rule_refused) return true;
         if (pass.forced.get(i)) |why| {
             if (row.tag == .rule_begin) pass.open(row.a, row.b, true);
             // The k-th check of a rule check keeps its id whichever are refused.
             if (row.tag == .check or row.tag == .output) pass.outputs += 1;
-            return pass.note(i, why.what, why.code);
+            try pass.note(i, why.what, why.code);
+            return true;
         }
         pass.lowerOne(i, row) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Refused => {
+                if (!final and pass.s.why.code == .E3807) return false;
                 if (row.tag == .rule_begin) {
                     if (pass.rule == null) pass.open(row.a, row.b, true) else pass.rule_refused = true;
                 }
-                return pass.note(i, try pass.label(row), pass.s.why.code);
+                try pass.note(i, try pass.label(row), pass.s.why.code);
             },
         };
+        return true;
     }
 
     fn label(pass: *Pass, row: program.Stmt) Allocator.Error![]const u8 {
@@ -257,7 +278,12 @@ pub const Pass = struct {
                 .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
                 .space => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
                 .space2 => try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
-                .enclosure => try std.fmt.allocPrint(s.arena, "enclosure(({s}).edges().inside_part({s}), {s}) >= {s}", .{ a.items, b.items, b.items, v }),
+                .enclosure => blk: {
+                    // The edges of `a` inside `b`, each measured straight out to `b`'s edge.
+                    var inner: std.ArrayList(u8) = .empty;
+                    _ = try expr.operand(s, @fromBackingInt(@intCast(items[0])), &inner);
+                    break :blk try std.fmt.allocPrint(s.arena, "enclosure({s}.edges().inside_part({s}), {s}) >= {s}", .{ inner.items, b.items, b.items, v });
+                },
                 .enclosure_opposite => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, opposite) >= {s}", .{ a.items, b.items, v }),
                 .area => try std.fmt.allocPrint(s.arena, "area({s}) >= {s}", .{ a.items, v }),
             };

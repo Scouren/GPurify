@@ -6,6 +6,7 @@ const ingest = @import("ingest");
 const geom = @import("geom");
 const foreign = ingest.foreign;
 const deck = ingest.deck;
+const same = @import("../deep.zig").same;
 
 // ---- private ----
 
@@ -28,7 +29,8 @@ fn noteLines(arena: std.mem.Allocator, notes: []const foreign.Note) ![]const u8 
 test "an SVRF rule deck in the FreePDK45 forms translates to the GPurify deck written by hand" {
     // Oracle: spec example. The expected deck is written by hand from
     // docs/src/reference/deck/svrf.md's table, one row per statement; the
-    // source lines are the FreePDK45 Calibre deck's own forms (mflowgen
+    // source lines are the FreePDK45 Calibre deck's own forms; top-level
+    // layers are written first, as SVRF reads them in any order (mflowgen
     // freepdk-45nm calibre-drc-block.rule: Well.2, Poly.1, Poly.2,
     // Metal1.3, Metal1.5's derived edges, Active.4).
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -85,6 +87,10 @@ test "an SVRF rule deck in the FreePDK45 forms translates to the GPurify deck wr
         \\layer contact = gds(10, 0)
         \\layer metal1 = gds(11, 0)
         \\layer gate = poly and active
+        \\layer l111 = metal1.sized(-0.045um).sized(0.045um)
+        \\layer l112 = l111 and metal1
+        \\layer l113 = metal1.edges() and l112.edges()
+        \\layer l114 = l113.with_length(>= 0.3um)
         \\# Min spacing of pwell to nwell = 0.225
         \\rule Well.2 space(nwell, pwell) >= 0.225um
         \\# Min width of poly = 0.05
@@ -93,10 +99,6 @@ test "an SVRF rule deck in the FreePDK45 forms translates to the GPurify deck wr
         \\rule Poly.2.notch notch(gate) >= 0.14um
         \\# Metal1 must extend past contact by 0.035 on two opposite sides
         \\rule Metal1.3 enclosure(contact, metal1, opposite) >= 0.035um
-        \\layer l111 = metal1.sized(-0.045um).sized(0.045um)
-        \\layer l112 = l111 and metal1
-        \\layer l113 = metal1.edges() and l112.edges()
-        \\layer l114 = l113.with_length(>= 0.3um)
         \\rule Metal1.5 space(l114) >= 0.09um
         \\# Active must be inside well
         \\rule Active.4 forbidden(active not nwell)
@@ -156,4 +158,171 @@ test "a deck with no precision and none given writes no text and says why" {
     const t = try one(a, .svrf, "layer metal1 11\n", .{});
     try std.testing.expectEqual(null, t.text);
     try std.testing.expectEqual(foreign.Code.E3806, t.notes[0].code);
+}
+
+test "an SVRF layer may be named before the statement that declares it" {
+    // Oracle: spec example. The FreePDK45 Calibre LVS deck (mflowgen
+    // freepdk-45nm calibre-lvs.rule) states `TEXT LAYER metal1 ...` on line
+    // 25 and `layer metal1 11` on line 29; the expected deck is written by
+    // hand, layers first.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\PRECISION 1000
+        \\TEXT LAYER m1
+        \\both = m1 AND m2
+        \\LAYER m1 11
+        \\LAYER m2 12
+        \\CONNECT m1 m2 BY v1
+        \\LAYER v1 13
+        \\
+    ;
+    const t = try one(a, .svrf, src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer m1 = gds(11, 0)
+        \\layer m2 = gds(12, 0)
+        \\layer v1 = gds(13, 0)
+        \\layer both = m1 and m2
+        \\connect conductors [m1, m2]
+        \\connect touch_within_layer
+        \\connect via v1 [m1, m2]
+        \\connect label m1 names m1
+        \\
+    , t.text.?);
+    try std.testing.expectEqual(0, t.notes.len);
+}
+
+test "a PVL deck in the PROBE3.0 forms translates to the GPurify deck written by hand" {
+    // Oracle: spec example. The source lines are the PROBE3.0 Pegasus LVS
+    // deck's own forms (ABKGroup PROBE3.0 DesignEnablement/Cadence/inputs/
+    // lvs.pvl); the expected deck is written by hand from
+    // docs/src/reference/deck/svrf.md's PVL table.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\input_scale 1000;
+        \\unit -length u;
+        \\layer_def M1 19;
+        \\layer_def V1 21;
+        \\layer_def M2 20;
+        \\layer_def M1_PIN 19251;
+        \\layer_map 19 -texttype 251 19251;
+        \\text_layer M1_PIN;
+        \\attach M1_PIN M1;
+        \\and M1 M2 M12;
+        \\select -interact -not M1 V1 M1_FREE;
+        \\connect M1 M2 -by V1;
+        \\lvs_power_name "VDD"
+        \\mask_svdb_dir "svdb";
+        \\
+    ;
+    const t = try one(a, .pvl, src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer m1 = gds(19, 0)
+        \\layer v1 = gds(21, 0)
+        \\layer m2 = gds(20, 0)
+        \\layer m1_pin = gds(19, 251)
+        \\layer m12 = m1 and m2
+        \\layer m1_free = m1.not_interacting(v1)
+        \\connect conductors [m1, m2]
+        \\connect touch_within_layer
+        \\connect via v1 [m1, m2]
+        \\connect label m1_pin names m1
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\2 N3854 unit -length u
+        \\13 E3803 lvs_power_name
+        \\14 N3851 mask_svdb_dir
+        \\
+    , try noteLines(a, t.notes));
+}
+
+test "a PXL runset in the FreePDK3 forms translates to the GPurify deck written by hand" {
+    // Oracle: spec example. The source lines are the FreePDK3 IC Validator
+    // runset's own forms (ncsu-eda FreePDK3 icv/FreePDK3_main.drc.rs and
+    // Include/FreePDK3.m1.drc.rs); the expected deck is written by hand
+    // from docs/src/reference/deck/svrf.md's PXL table.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\aM1 = assign({ {14, 0} });
+        \\aV1 = assign({ {15, 0} });
+        \\aM2 = assign({ {16} });
+        \\WIDTH = 0.014;
+        \\CONNECT_DB : connect_database = NULL_CONNECT_DATABASE;
+        \\CONNECT_DB = incremental_connect( CONNECT_DB, {{{ aM1, aM2 }, aV1 }} );
+        \\gM12 = aM1 and aM2;
+        \\rM1_1 @= { @ "M1.1 : METAL1 width minimum >= 14nm";
+        \\    internal1( aM1, < WIDTH );
+        \\}
+        \\rM1_2 @= { @ "M1.2 : METAL1 spacing minimum >= 14nm";
+        \\    external1(aM1, < 0.014, extension = RADIAL);
+        \\}
+        \\rM1_3 @= { @ "M1.3";
+        \\    not_interacting(aM1, aV1);
+        \\}
+        \\
+    ;
+    const t = try one(a, .pxl, src, .{ .precision = .{ .m = 1000, .e = 0 } });
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer aM1 = gds(14, 0)
+        \\layer aV1 = gds(15, 0)
+        \\layer aM2 = gds(16, 0)
+        \\layer gM12 = aM1 and aM2
+        \\# M1.1 : METAL1 width minimum >= 14nm
+        \\rule rM1_1 width(aM1) >= 0.014um
+        \\# M1.3
+        \\rule rM1_3 forbidden(aM1.not_interacting(aV1))
+        \\connect conductors [aM1, aM2]
+        \\connect touch_within_layer
+        \\connect via aV1 [aM1, aM2]
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings("12 E3804 external1 ... extension\n", try noteLines(a, t.notes));
+}
+
+test "a translated deck printed and read again gives the same tables" {
+    // Oracle: round trip. The translation parsed, printed by GPurify's own
+    // printer and parsed again gives equal tables (field by field), so the
+    // text says nothing the deck tables lose; three rules: Poly.3,
+    // Metal1.5 (an edge layer, so no notch rule) and Gate.1.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\PRECISION 2000
+        \\layer poly 9
+        \\layer active 1
+        \\layer metal1 11
+        \\gate = poly AND active
+        \\wide = SIZE metal1 BY 0.045 UNDEROVER
+        \\edges = COINCIDENT EDGE metal1 wide
+        \\Poly.3 {
+        \\ENCLOSURE active poly < 0.05
+        \\}
+        \\Metal1.5 {
+        \\EXTERNAL edges < 0.09
+        \\}
+        \\Gate.1 {
+        \\gate NOT INTERACT metal1
+        \\}
+        \\CONNECT metal1 poly
+        \\
+    ;
+    const t = try one(a, .svrf, src, .{});
+    const grid = try geom.Grid.init(2000);
+    var diag: deck.Diag = .{};
+    const first = try deck.parseSource(a, std.testing.allocator, t.text.?, grid, &diag);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &first, grid, &why);
+    const second = try deck.parseSource(a, std.testing.allocator, printed, grid, &diag);
+    try std.testing.expect(same(first, second));
+    try std.testing.expectEqual(3, first.rules.items.len);
 }
