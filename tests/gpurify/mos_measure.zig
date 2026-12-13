@@ -253,9 +253,11 @@ fn magicOf(a: Allocator, spice: []const u8) ![]Six {
         var words = std.mem.tokenizeAny(u8, line, " \t\r+");
         while (words.next()) |word| {
             const eq = std.mem.indexOfScalar(u8, word, '=') orelse continue;
-            const at = for (names, 0..) |n, i| (if (std.ascii.eqlIgnoreCase(n, word[0..eq])) break i) else continue;
+            const at = for (names, 0..) |n, i| {
+                if (std.ascii.eqlIgnoreCase(n, word[0..eq])) break i;
+            } else continue;
             const area = at == 2 or at == 3;
-            current.?[at] = try siValue(word[eq + 1 ..]) * (if (area) 1e12 else 1e6);
+            current.?[at] = try siValue(word[eq + 1 ..]) * @as(f64, if (area) 1e12 else 1e6);
         }
     }
     if (current) |c| try out.append(a, c);
@@ -341,7 +343,7 @@ test "mos measure: w, l and the diffusions against KLayout and Magic" {
         var strings: geom.StrTable = .empty;
         var ldiag: gpurify.LoadDiagnostic = .{};
         const die = try gpurify.loadDie(gpa, a, io, tmp.dir, try a.print("{s}.gds", .{cell.name}), "measure.deck", &strings, &ldiag);
-        var ediag: gpurify.ExtractDiagnostic = .{};
+        var ediag: gpurify.ExtractDiagnostic = .none;
         const extracted = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &ediag);
         const ours = ranked(try oursOf(a, &extracted.devices, die.grid.dbu_per_um));
         for ([_]struct { []const u8, []Six, f64 }{ .{ "klayout", kl, 1e-9 }, .{ "magic", mg, 1e-5 } }) |tool| {
