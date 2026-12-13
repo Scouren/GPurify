@@ -266,7 +266,7 @@ fn xCard(b: *Build, head: Tok, c: *const Clean, all: []const Tok, pairs: []const
     const as_device = b.findModel(b.deck.items, key) orelse if (b.findDef(key) == null) b.findModel(b.models.items, key) else null;
     if (as_device) |m| {
         if (c.pins != null or c.sub != null) return b.fail(error.Unsupported, head);
-        const t = try lexer.splitTerminals(m.kind, try std.mem.concat(b.arena, Tok, &.{ nets, &.{cell} }), head, b.diag);
+        const t = try lexer.splitCallTerminals(m.kind, try std.mem.concat(b.arena, Tok, &.{ nets, &.{cell} }), head, b.diag);
         return b.device(head, m.kind, t[0], null, cell, pairs, .spice, env, b.scale);
     }
     const def = b.findDef(key) orelse return b.fail(error.UndefinedSubckt, cell);
@@ -345,7 +345,7 @@ fn spectreCard(b: *Build, card: []const Tok, env: *const Env) Error!void {
     // A PDK primitive instanced as a subcircuit is a device when the deck
     // names it, as an `X` card's is (catalog LVS-067).
     if (b.findModel(b.deck.items, key)) |m| {
-        const t = try lexer.splitTerminals(m.kind, positional, head, b.diag);
+        const t = try lexer.splitCallTerminals(m.kind, positional, head, b.diag);
         return b.device(head, m.kind, t[0], null, master, split.pairs, .spectre, env, b.scale);
     }
     if (b.findDef(key)) |def| return place(b, head, def, positional[0 .. positional.len - 1], null, split.pairs, env, .spectre);

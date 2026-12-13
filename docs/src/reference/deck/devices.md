@@ -28,14 +28,22 @@ does not take is an error at its line.
 | `mos` | gate, source, drain, and optionally bulk |
 | `bjt` | base, emitter, collector, and optionally substrate |
 | `diode` | anode, cathode |
-| `capacitor` | top plate, bottom plate |
-| `resistor` | two ends |
+| `capacitor` | top plate, bottom plate, and optionally body |
+| `resistor` | two ends, and optionally body |
 | `inductor` | two ends |
+
+A body is the substrate or well a PDK's resistor or capacitor model ties to its third pin, as
+sky130's `res_high_po_0p35` (`r0 r1 b`) and `cap_var_lvt` (`c0 c1 b`) do. It compares like a
+transistor's bulk: it never trades places with an end, and a reference call's body is dropped when
+no layout device of its kind has one, so a deck that does not draw it still matches. A reference
+calls such a model with three nets (`XR1 a b sub rpoly_3`); a primitive `R` or `C` card's third
+token is its value, so it cannot name a body.
 
 LVS lets a transistor's source and drain trade places, and a resistor's or an inductor's two ends.
 A diode and a capacitor are polar: a reversed diode is a mismatch, and so is a capacitor with its
 plates swapped, unless an [`lvs permute`](lvs-controls.md#interchangeable-pins) line makes them
-interchangeable. A bipolar's emitter and collector never trade places.
+interchangeable. A bipolar's emitter and collector never trade places. A transistor's bulk is
+dropped from the reference in the same way when no layout transistor has one.
 
 The model name is what LVS compares against the reference netlist's device. A reference resistor,
 capacitor, diode or inductor card that names no model is matched to the deck's one `device` of that

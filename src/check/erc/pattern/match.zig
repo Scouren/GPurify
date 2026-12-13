@@ -291,7 +291,7 @@ fn position(kind: DeviceKind, j: usize, swapped: bool) usize {
     if (!swapped) return j;
     return switch (kind) {
         .mos => if (j == 1) 2 else if (j == 2) 1 else j,
-        .resistor, .capacitor, .inductor => 1 - j,
+        .resistor, .capacitor, .inductor => if (j < 2) 1 - j else j,
         .diode, .bjt, .cell => j,
     };
 }

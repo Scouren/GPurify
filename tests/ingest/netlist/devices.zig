@@ -151,3 +151,22 @@ test "positional transistor sizes read in HSPICE's order only under the deck's s
         ".subckt top n1 n2 n3\nM1 n2 n3 n1 n1 nch 1 2 3 4 5 6 7 8 9\n.ends\n",
     }) |text| try testing.expectError(error.Unexpected, read(text, .spice, .{ .models = &models, .positional_wl = true }, &diag));
 }
+
+test "a call of a PDK resistor or capacitor model may name its body" {
+    // Oracle: the PDK models' pin lists (sky130 `res_high_po_0p35 r0 r1 b`,
+    // `cap_var_lvt c0 c1 b`; report id L15): the third net of a call is the
+    // device's third terminal, in SPICE and Spectre alike; a primitive `R`
+    // card's third token stays its value, and a call naming four nets is
+    // refused.
+    const models = [_]Model{ .{ "rhigh", .resistor }, .{ "cvar", .capacitor } };
+    const spice = ".subckt top n1 n2 n3\nXR1 n1 n2 n3 rhigh w=0.35u l=5u\nXC1 n2 n1 n3 cvar w=5u l=0.5u\n.ends\n";
+    const scs = "subckt top n1 n2 n3\nxr1 (n1 n2 n3) rhigh w=0.35u l=5u\nxc1 (n2 n1 n3) cvar w=5u l=0.5u\nends top\n";
+    try same(scs, .spectre, spice, .spice, .{ .models = &models });
+    try gives(spice, .spice, .{ .models = &models }, &.{
+        "cvar capacitor n2 n1 n3 w=5.00000e-6 l=5.00000e-7",
+        "rhigh resistor n1 n2 n3 w=3.50000e-7 l=5.00000e-6",
+    });
+    try gives(".subckt top n1 n2\nR1 n1 n2 2k rhigh\n.ends\n", .spice, .{ .models = &models }, &.{"rhigh resistor n1 n2 r=2.00000e3"});
+    var diag: nl.Diagnostic = .{};
+    try testing.expectError(error.TerminalCount, read(".subckt top n1 n2 n3 n4\nXR1 n1 n2 n3 n4 rhigh\n.ends\n", .spice, .{ .models = &models }, &diag));
+}

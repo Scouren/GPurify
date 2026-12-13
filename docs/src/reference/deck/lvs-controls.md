@@ -116,8 +116,8 @@ be wired either way.
 |---|---|
 | `mos` | `gate`, `source`, `drain`, `bulk` |
 | `bjt` | `base`, `emitter`, `collector`, `substrate` |
-| `resistor` | `end_a`, `end_b` |
-| `capacitor` | `top`, `bottom` |
+| `resistor` | `end_a`, `end_b`, `body` |
+| `capacitor` | `top`, `bottom`, `body` |
 | `diode` | `anode`, `cathode` |
 | `inductor` | `end_a`, `end_b` |
 

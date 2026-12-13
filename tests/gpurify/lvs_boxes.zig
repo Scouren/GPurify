@@ -133,8 +133,9 @@ fn blackBoxesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
 
 /// LVS-067's marker route: a resistor the deck recognises by its marker
 /// (`rpoly`) written as a call to a subcircuit of the model's name that the
-/// netlist also defines, with a body of another model: it is that device,
-/// the body unread, so it matches on its nets and not elsewhere.
+/// netlist also defines, with a body of another model, by a SPICE `X` card
+/// or a Spectre instance: it is that device, the body unread, so it matches
+/// on its nets and not elsewhere.
 /// Construct-from-answer: the card form, `R1 n0 n1 rpoly`, is the same
 /// circuit, and the oracle's verdict for it is the expectation.
 fn subcircuitDevicesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
@@ -148,6 +149,13 @@ fn subcircuitDevicesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
         var f = try lf.withText(arena, case[0], &.{"LVS-067"}, try circuit.draw(arena, &drawn), text);
         try f.claim(arena, .{ .lvs = try oracle.equivalent(arena, &drawn, &written) });
         try out.append(arena, f);
+        // The same in Spectre (report id L16): an instance of `rpoly`, which
+        // the netlist defines in place of a model card, is that device.
+        const scs_defined = "subckt rpoly a b\nr0 (a b) resistor r=1k\nends rpoly\n";
+        const scs = try circuit.edited(arena, try circuit.spectre(arena, &written), "model rpoly resistor\n", scs_defined);
+        var g = try lf.withText(arena, try std.fmt.allocPrint(arena, "{s}_spectre", .{case[0]}), &.{"LVS-067"}, try circuit.draw(arena, &drawn), scs);
+        try g.claim(arena, .{ .lvs = try oracle.equivalent(arena, &drawn, &written) });
+        try out.append(arena, g);
     }
 }
 

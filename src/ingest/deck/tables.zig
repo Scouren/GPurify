@@ -600,8 +600,9 @@ pub fn pinNames(kind: DeviceKind) []const []const u8 {
     return switch (kind) {
         .mos => &.{ "gate", "source", "drain", "bulk" },
         .bjt => &.{ "base", "emitter", "collector", "substrate" },
-        .resistor, .inductor => &.{ "end_a", "end_b" },
-        .capacitor => &.{ "top", "bottom" },
+        .resistor => &.{ "end_a", "end_b", "body" },
+        .inductor => &.{ "end_a", "end_b" },
+        .capacitor => &.{ "top", "bottom", "body" },
         .diode => &.{ "anode", "cathode" },
         .cell => &.{},
     };
