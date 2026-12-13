@@ -17,6 +17,7 @@ const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const LayerId = geom.LayerId;
+const build_spacing = @import("build_spacing.zig");
 const rows = @import("rows.zig");
 const Rule = rows.Rule;
 const params = @import("params.zig");
@@ -147,11 +148,17 @@ pub fn cutSpacing(c: Ctx) Error!Rule {
     // No `adjacent` holds every cut.
     var adjacent: u16 = 0;
     var within: Dbu = 0;
+    // `EXCEPTSAMEPGNET` names the layer of the power and ground cuts.
+    var except_pg: ?LayerId = null;
     if (r.stated("adjacent")) {
         adjacent = @intCast(try r.count("adjacent", std.math.maxInt(u16)));
         within = try r.length("within");
+        if (r.stated("except_pg")) {
+            except_pg = try r.typed(.layer, "except_pg");
+            try build_spacing.fileNetSources(c, except_pg.?);
+        }
     }
-    return .{ .cut_spacing = .{ .layer = layer, .center = center, .adjacent = adjacent, .within = within, .limit = try r.length("limit") } };
+    return .{ .cut_spacing = .{ .layer = layer, .center = center, .adjacent = adjacent, .within = within, .limit = try r.length("limit"), .except_pg = except_pg } };
 }
 
 pub fn cutClassSpacing(c: Ctx) Error!Rule {

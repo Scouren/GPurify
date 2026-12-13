@@ -108,7 +108,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .prl_spacing => .{ .prl_spacing = .{ .layer = try r.one(), .prl_threshold = try r.length("prl_threshold"), .limit = try r.length("limit") } },
         .corner_to_corner => .{ .corner_to_corner = try layerLimit(r) },
         .wide_dependent_spacing => .{ .wide_dependent_spacing = .{ .layer = try r.one(), .width_threshold = try r.length("width_threshold"), .limit = try r.length("limit") } },
-        .min_area => .{ .min_area = .{ .layer = try r.one(), .limit = try r.area("limit") } },
+        .min_area => shapes.minArea(c),
         .min_enclosed_area => .{ .min_enclosed_area = .{ .layer = try r.one(), .limit = try r.area("limit") } },
         .cheesing => .{ .cheesing = .{ .layer = try r.one(), .max_unslotted = try r.area("max_unslotted") } },
         .density => layers_.density(c),

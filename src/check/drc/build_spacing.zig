@@ -10,6 +10,7 @@
 //! - `pub fn anchoredPatterning(c: Ctx) Error!Rule`, `sadp`, `netSpacing`, `spacingTable`,
 //!   `tipSpacingTable`, `twoWidthSpacingTable`, `spanLength`, `forbiddenSpacing`,
 //!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`
+//! - `pub fn fileNetSources(c: Ctx, read: LayerId) Error!void`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -50,7 +51,7 @@ pub fn sadp(c: Ctx) Error!Rule {
 
 /// Files, per derived layer read, the drawn layers it is computed from: a
 /// shape of it on no net of its own takes the net of the drawn shapes it
-/// overlaps.
+/// overlaps (`fileNetSources`).
 pub fn netSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const l = try r.bounded();
@@ -58,24 +59,7 @@ pub fn netSpacing(c: Ctx) Error!Rule {
     // Across two layers one net's shapes overlap where a cut joins them:
     // only different nets are spaced.
     if (same_net and l.other != null) return r.fail(error.WrongParamType, "same_net");
-    for ([2]?LayerId{ l.layer, l.other }) |maybe| {
-        const read = maybe orelse continue;
-        if (!c.layers.isDerived(read)) continue;
-        if (std.mem.indexOfScalar(LayerId, c.rs.net_source_layer.items, read) != null) continue;
-        var drawn: std.ArrayList(LayerId) = .empty;
-        var todo: std.ArrayList(LayerId) = .empty;
-        try todo.append(r.scratch, read);
-        while (todo.pop()) |next| {
-            if (c.layers.isDerived(next)) {
-                try todo.appendSlice(r.scratch, c.layers.operands(next));
-            } else if (std.mem.indexOfScalar(LayerId, drawn.items, next) == null) {
-                try drawn.append(r.scratch, next);
-            }
-        }
-        std.mem.sortUnstable(LayerId, drawn.items, {}, lessLayer);
-        try c.rs.net_source_layer.append(c.gpa, read);
-        _ = try c.rs.net_source_drawn.push(c.gpa, drawn.items);
-    }
+    for ([2]?LayerId{ l.layer, l.other }) |maybe| if (maybe) |read| try fileNetSources(c, read);
     return .{ .net_spacing = .{ .layer = l.layer, .other = l.other, .same_net = same_net, .limit = try r.length("limit") } };
 }
 
@@ -206,6 +190,27 @@ pub fn influenceSpacing(c: Ctx) Error!Rule {
     var table: [4]?rows.InfluenceRow = @splat(null);
     for (widths, within, space, 0..) |w, d, s, i| table[i] = .{ .width = w, .within = d, .space = s };
     return .{ .influence_spacing = .{ .layer = layer, .rows = table } };
+}
+
+/// Files a derived layer `read`'s drawn sources (`RuleSet.netSources`),
+/// once per layer: a shape of it on no net of its own takes the net of the
+/// drawn shapes it overlaps. A drawn layer needs none.
+pub fn fileNetSources(c: Ctx, read: LayerId) Error!void {
+    if (!c.layers.isDerived(read)) return;
+    if (std.mem.indexOfScalar(LayerId, c.rs.net_source_layer.items, read) != null) return;
+    var drawn: std.ArrayList(LayerId) = .empty;
+    var todo: std.ArrayList(LayerId) = .empty;
+    try todo.append(c.r.scratch, read);
+    while (todo.pop()) |next| {
+        if (c.layers.isDerived(next)) {
+            try todo.appendSlice(c.r.scratch, c.layers.operands(next));
+        } else if (std.mem.indexOfScalar(LayerId, drawn.items, next) == null) {
+            try drawn.append(c.r.scratch, next);
+        }
+    }
+    std.mem.sortUnstable(LayerId, drawn.items, {}, lessLayer);
+    try c.rs.net_source_layer.append(c.gpa, read);
+    _ = try c.rs.net_source_drawn.push(c.gpa, drawn.items);
 }
 
 // ---- private ----

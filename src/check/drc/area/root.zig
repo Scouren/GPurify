@@ -13,13 +13,15 @@
 //! - `pub fn figureOwners(c: *const Ctx, layer: LayerId) Error!void`
 //! - `pub fn dieOf(store: *const GeometryStore, boundary: ?LayerId, drawn: u32) Bbox`
 //! - `pub fn mergeWithin(c: *const Ctx, layer: LayerId, die: Bbox) Error!bool`
-//! - `pub fn minArea(c: *const Ctx, r: LayerArea) Error!Verdict`, `cheesing`, `minEnclosedArea`,
+//! - `pub fn minArea(c: *const Ctx, r: MinArea) Error!Verdict`, `cheesing`, `minEnclosedArea`,
 //!   `aspectRatio`, `regionDensity`, `count`, `totalArea`, `globalDensity`
 //! - `pub fn toF64(v: i128) f64`
 //! - `pub const density` (density.zig): windowed density, `density`, `densityBalance`, `coverDensity`
 //! - `pub const critical` (critical.zig): short-circuit critical area, `criticalArea`, `meanCriticalArea`
+//! - `pub const except` (except.zig): LEF58_AREA's exceptions, `exemptInto`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const geom = @import("geom");
 const DbuArea = geom.DbuArea;
 const Bbox = geom.Bbox;
@@ -36,6 +38,7 @@ const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 pub const density = @import("density.zig");
 pub const critical = @import("critical.zig");
+pub const except = @import("except.zig");
 
 /// What `reportFigures` asks of one figure.
 const Judge = enum { min_area, cheesing };
@@ -96,16 +99,22 @@ pub fn mergeWithin(c: *const Ctx, layer: LayerId, die: Bbox) Error!bool {
 }
 
 /// Minimum area of each merged figure, edges at any angle included (an
-/// area a half unit short is short). `examined` counts figures.
-pub fn minArea(c: *const Ctx, r: rows.LayerArea) Error!Verdict {
+/// area a half unit short is short), but those LEF58_AREA's stated
+/// exceptions cover (`except.zig`). `examined` counts the figures held.
+pub fn minArea(c: *const Ctx, r: rows.MinArea) Error!Verdict {
     if (!try mergeLayer(c, r.layer, true)) return report.refused;
-    return scratch.ran(try reportFigures(c, r.layer, r.limit, .min_area));
+    if (!r.except.any()) return scratch.ran(try reportFigures(c, r.layer, r.limit, .min_area, &.{}));
+    var exempt: std.ArrayList(bool) = .empty;
+    defer exempt.deinit(c.gpa);
+    if (!try except.exemptInto(c, r.except, &exempt)) return report.refused;
+    const figures = try reportFigures(c, r.layer, r.limit, .min_area, exempt.items);
+    return scratch.ran(figures - std.mem.count(bool, exempt.items, &.{true}));
 }
 
 /// Cheesing: a figure above `limit` with no hole. `examined` counts figures.
 pub fn cheesing(c: *const Ctx, r: rows.Cheesing) Error!Verdict {
     if (!try mergeLayer(c, r.layer, false)) return report.refused;
-    return scratch.ran(try reportFigures(c, r.layer, r.max_unslotted, .cheesing));
+    return scratch.ran(try reportFigures(c, r.layer, r.max_unslotted, .cheesing, &.{}));
 }
 
 /// Minimum hole area of the merged figures, at the hole's box centre (a
@@ -231,13 +240,16 @@ pub fn toF64(v: i128) f64 {
 
 // ---- private ----
 
-/// One violation per merged figure `judge` rejects, at its first
-/// rectangle's centre; on a layer with slanted edges the area floored at a
-/// point of the figure's material. Returns the figure count.
-fn reportFigures(c: *const Ctx, layer: LayerId, limit: DbuArea, judge: Judge) Error!u64 {
+/// One violation per merged figure `judge` rejects and `skip` (empty, or
+/// one flag per figure) does not set, at its first rectangle's centre; on a
+/// layer with slanted edges the area floored at a point of the figure's
+/// material. Returns the figure count.
+fn reportFigures(c: *const Ctx, layer: LayerId, limit: DbuArea, judge: Judge, skip: []const bool) Error!u64 {
     try figureOwners(c, layer);
     const s = c.s;
+    assert(skip.len == 0 or skip.len == s.owners.items.len);
     for (s.owners.items, 0..) |owner, figure| {
+        if (skip.len > 0 and skip[figure]) continue;
         const poly = s.p.layer_out.get(@intCast(figure));
         var area: DbuArea = undefined;
         var at: geom.Point = undefined;

@@ -104,7 +104,12 @@ state this as array spacing (IHP Cnt.b1, GF180MCU CO.2b) or as LEF `ADJACENTCUTS
   is a violation.
 - `adjacent_space` counts, for each cut, the other cuts strictly closer than `within`. A pair closer
   than the limit is a violation when either cut has at least `cuts` such neighbours. Distances are
-  edge to edge, or centre to centre with `center`.
+  edge to edge, or centre to centre with `center`. With `except_same_pg_net: <layer>` (LEF
+  `EXCEPTSAMEPGNET`), name the power and ground metal, such as `met1.supply_nets()`. A cut takes
+  the lowest net of that layer's shapes its box shares area with; two cuts on one such net are no
+  pair: neither counts the other as a neighbour, and their gap is not held. The nets come from the
+  deck's `connect` statements; without them, or with a shape of that layer on no net, the rule is
+  refused.
 
 ![A 2 by 2 via1 array that passes and a 2 by 3 array whose middle cuts have three neighbours and break a 120 nm space](../../diagrams/drc-062.svg)
 
@@ -114,6 +119,7 @@ state this as array spacing (IHP Cnt.b1, GF180MCU CO.2b) or as LEF `ADJACENTCUTS
 rule <id> via_array_space(<cut layer>; array: <count>) >= <length>
 rule <id> adjacent_space(<cut layer>; cuts: <count>, within: <length>) >= <length>
 rule <id> adjacent_space(<cut layer>, center; cuts: <count>, within: <length>) >= <length>
+rule <id> adjacent_space(<cut layer>; cuts: <count>, within: <length>, except_same_pg_net: <layer>) >= <length>
 ```
 
 ```text
@@ -150,11 +156,12 @@ apart, the two middle cuts have three neighbours closer than 120 nm, so their fi
 | `cuts` | count | How many neighbours a cut needs before its pairs are held. |
 | `within` | length | How close, strictly, a neighbour must be to count. |
 | `center` | word | Measure every distance between centres, not edges. |
+| `except_same_pg_net` | layer | The power and ground metal: two cuts on one of its nets are exempt (`EXCEPTSAMEPGNET`). |
 
 **Status and limits.** Implemented. An array is a cluster of more than `array` cuts, not a count of
 rows and columns. A single long row of cuts is held too, which is stricter than "more than 4 rows
-and 4 columns". `ADJACENTCUTS ... EXCEPTSAMEPGNET` is not modelled: cuts on the same power or ground
-net are held like any others.
+and 4 columns". `ADJACENTCUTS ... EXCEPTSAMEPGNET` needs the power and ground metal named as a layer
+(`except_same_pg_net`); a cut over none of it is never exempt.
 
 **Sources.** IHP SG13G2 rules Cnt.b1 and V1.b1; GlobalFoundries GF180MCU rule CO.2b; LEF/DEF 5.8
 `SPACING ... ADJACENTCUTS` and `ARRAYSPACING`; `LEF58_ARRAYSPACING`; the ISPD 2019 initial detailed

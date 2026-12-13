@@ -60,6 +60,11 @@ pub const Error = error{
     /// `PARALLELSAMEMASK`) true; its kind reads no mask colours, so the
     /// row is refused, by the parameter's name, rather than read without it.
     NeedsMasks,
+    /// A row states a LEF condition its kind does not read: one no public
+    /// text defines (LEF58_AREA `EXCEPTSTEP`) or one on data the run does
+    /// not hold (LEF58_AREA `LAYER trimLayer OVERLAP`). The row is refused,
+    /// by the parameter's name, rather than read without it.
+    UndefinedCondition,
 } || Allocator.Error;
 
 /// What the error names: the row always, the rest as the error says.

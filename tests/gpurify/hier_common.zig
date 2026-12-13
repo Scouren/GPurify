@@ -28,9 +28,10 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
-/// per hierarchical kind (both enclosure halos, forbidden, wide, attached
-/// and corner spacing, angle and the Euclidean enclosure both ways among
-/// them), then rules on derived layers
+/// per hierarchical kind (a minimum area with LEF58_AREA's exceptions,
+/// both enclosure halos, forbidden, wide, attached and corner spacing,
+/// angle and the Euclidean enclosure both ways among them), then rules on
+/// derived layers
 /// computed cell by cell (one per operation `need.localDerived` takes,
 /// then layers made from those, two and three deep, then edge layers and
 /// a rule of each edge kind on them, the Euclidean one also with a limit
@@ -71,6 +72,7 @@ pub const test_deck =
     \\rule a.space space(a) >= 50nm
     \\rule a.b.space space(a, b) >= 25nm
     \\rule a.area area(a) >= 5000nm2
+    \\rule a.area.except area(a; except_min_width: 60nm, except_edge_length: 250nm, except_min_size: [45nm x 120nm], rect_width: 80nm) >= 20000nm2
     \\rule v.a.enclosure enclosure(v, a) >= 15nm
     \\rule v.b.noncoincident enclosure(v, b, noncoincident) >= 10nm
     \\rule v.a.full_width full_width(v, a)

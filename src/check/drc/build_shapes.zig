@@ -1,19 +1,21 @@
 //! The deck builders of the shape kinds that need more than a line: lists,
 //! side tables and variants (`mean_critical_area`, `dfm_score`,
 //! `pattern_match`, `angle`, `must_contain`, `cut_class`, `allowed_width`,
-//! `min_step`, `min_step_adjacent`). In: one row's `Ctx`. Out: its `Rule`,
+//! `min_step`, `min_step_adjacent`, `min_area` with LEF58_AREA's
+//! exceptions). In: one row's `Ctx`. Out: its `Rule`,
 //! side tables filed into the set. Ported from the matching arms of
 //! crates/check/src/drc/ruleset.rs `RuleSet::from_deck`.
 //!
 //! Contents:
 //! - `pub fn meanCriticalArea(c: Ctx) Error!Rule`, `dfmScore`, `patternMatch`, `angle`, `mustContain`,
-//!   `cutClass`, `allowedWidth`, `minStep`, `minStepAdjacent`
+//!   `cutClass`, `allowedWidth`, `minStep`, `minStepAdjacent`, `minArea`
 
 const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const Bbox = geom.Bbox;
-const Rule = @import("rows.zig").Rule;
+const rows = @import("rows.zig");
+const Rule = rows.Rule;
 const params = @import("params.zig");
 const Error = params.Error;
 const Ctx = @import("compile.zig").Ctx;
@@ -151,6 +153,34 @@ pub fn minStepAdjacent(c: Ctx) Error!Rule {
             .except_rectangle = try r.flag("except_rectangle"),
         } };
     return .{ .min_step_adjacent = .{ .layer = layer, .limit = limit, .neighbour = neighbour } };
+}
+
+/// `area(L) >= a` with LEF58_AREA's exceptions (DRC-017). `MASK` needs
+/// mask colours, `LAYER trimLayer OVERLAP` a trim layer's overlap, and
+/// `EXCEPTSTEP` a definition no public text gives: the kind reads none of
+/// them, so each, stated, refuses the row by its name.
+pub fn minArea(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    if (r.stated("mask")) return r.fail(error.NeedsMasks, "mask");
+    for ([_][]const u8{ "except_step", "trim_layer" }) |name| if (r.stated(name)) return r.fail(error.UndefinedCondition, name);
+    var except: rows.AreaExcept = .none;
+    except.min_width = try r.optLength("except_min_width");
+    except.edge_length = try r.optLength("except_edge_length");
+    except.edge_length_max = try r.optLength("except_edge_length_max");
+    if (except.edge_length_max != null and except.edge_length == null) return r.fail(error.MissingParam, "except_edge_length");
+    if (r.stated("except_min_size")) {
+        const widths = try positiveLengths(r, "except_min_size");
+        const lengths = try positiveLengths(r, "except_min_size_long");
+        if (widths.len != lengths.len) return r.badTable();
+        const sizes = try r.scratch.alloc([2]Dbu, widths.len);
+        for (sizes, widths, lengths) |*k, w, l| k.* = .{ @min(w, l), @max(w, l) };
+        std.mem.sortUnstable([2]Dbu, sizes, {}, lessPair);
+        except.min_size = try c.rs.classes.push(c.gpa, dedup([2]Dbu, sizes));
+    }
+    except.rect_width = try r.optLength("rect_width");
+    except.rectangle = try r.optFlag("except_rectangle");
+    return .{ .min_area = .{ .layer = layer, .limit = try r.area("limit"), .except = except } };
 }
 
 // ---- private ----
