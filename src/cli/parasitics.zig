@@ -12,6 +12,9 @@
 //! alone, every value from its own stack, temperature and geometry, with
 //! its name, temperature and notes in the header.
 //!
+//! `--format gpdb` writes the nominal network and every corner's into one
+//! binary database (P40, export/gpdb.zig) on standard output.
+//!
 //! With the deck's `pex_reduce pi` (P32), SPEF writes each net a device
 //! terminal sits on as an `*R_NET` (export/rnet.zig), its loads the
 //! terminals under the names DSPF gives them.
@@ -59,12 +62,13 @@ pub const Ran = struct { loaded: *const gpurify.Loaded, extracted: *const gpurif
 /// `error:` line and returns `Reported`; each file written goes there as
 /// `wrote <path>: <what>`.
 pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer) Failure!void {
-    assert(r.format == .spef or r.format == .dspf or r.format == .spice);
+    assert(r.format == .spef or r.format == .dspf or r.format == .spice or r.format == .gpdb);
     if (r.triplet != null) assert(r.format == .spef);
     const o = ran.outputs;
     // An empty netlist would read as a design with no parasitics.
     const network = if (o.parasitics) |*n| n else return fail(err, "--format {t} asked for a parasitic network, but extraction produced none, and an empty netlist would read as a design with no parasitics", .{r.format});
     const strings = &ran.loaded.strings;
+    if (r.format == .gpdb) return writeDatabase(arena, ran, network, text);
     const reference: ?[]const u8 = if (r.inputs.reference.len > 0) r.inputs.reference[0] else null;
     const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = if (r.format == .spef) null else reference };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
@@ -96,7 +100,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
             try writeOne(arena, r, ran, network, "nominal", &state, &s, pins, text, err);
         },
-        .text, .json => unreachable, // asserted above
+        .text, .json, .gpdb, .rail => unreachable, // asserted above; gpdb returned
     }
     const file = r.output orelse return;
     for (o.corners.items) |*c| {
@@ -179,6 +183,19 @@ fn writeReduced(arena: Allocator, r: Request, ran: Ran, network: *const Parasiti
     try ex.rnet.reducedInto(arena, network, pins, s, &table);
     var diag: ex.Diagnostic = .{};
     try refusal(err, .spef, ex.spef.writeSpefReduced(w, arena, network, .{ .table = &table, .subckt = s }, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag), &diag);
+}
+
+/// The nominal network and every corner's as one GPDB file (P40), each
+/// net under its label (unlabelled: no name), the corners in deck order.
+fn writeDatabase(arena: Allocator, ran: Ran, nominal: *const ParasiticNetwork, w: *Writer) Failure!void {
+    const o = ran.outputs;
+    const net_name = try arena.alloc(?[]const u8, ran.extracted.nets.netCount());
+    for (net_name, 0..) |*name, n| name.* = if (ran.extracted.ports.nameOf(@fromBackingInt(@intCast(n)))) |id| ran.loaded.strings.resolve(id) else null;
+    const entries = try arena.alloc(ex.gpdb.Entry, 1 + o.corners.items.len);
+    const operating: ?f64 = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
+    entries[0] = .{ .name = "nominal", .temperature_k = operating, .network = nominal };
+    for (o.corners.items, entries[1..]) |*c, *e| e.* = .{ .name = ran.loaded.strings.resolve(c.name), .temperature_k = c.temperature_k, .network = &c.network };
+    try ex.gpdb.write(w, net_name, entries);
 }
 
 /// A writer's refusal on stderr, naming what it refused.

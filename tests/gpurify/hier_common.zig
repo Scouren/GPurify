@@ -101,6 +101,7 @@ pub const test_deck =
     \\rule a.wide wide_space(a; width: 100nm) >= 70nm
     \\rule a.corner corner_space(a) >= 45nm
     \\rule a.wide_attached wide_space(a; width: 100nm, attached: 30nm) >= 60nm
+    \\rule a.wide_stub wide_space(a; width: 100nm, attached: 30nm, stub: (min: 20nm, max: 60nm)) >= 60nm
     \\rule a.angle angle(a; allowed: [0deg, 90deg])
     \\rule ab.space space(ab) >= 30nm
     \\rule anb.width width(a_not_b) >= 40nm

@@ -233,7 +233,15 @@ PEX.
   recorded per deck, nothing redistributed that its licence does not allow,
   encrypted decks refused by name.
 - **GPU verification.** Wave 4's GPU packages need a machine with a CUDA or
-  HIP driver for the differentials and the benchmark.
+  HIP driver for the differentials and the benchmark. Decided 13 Dec 2026
+  (left to the auditor): the kernels are written and compiled here, each
+  with its CPU row kernel as the oracle, and each stays "written,
+  unverified" until it runs on a machine with a driver; the differentials
+  behind `-Dgpu-tests=true` fail by name without one.
+- **SPEF header.** Decided 13 Dec 2026 (left to the auditor): the SPEF
+  files keep the standard's own strings, IEEE 1481-1999 (and 1481-2009 for
+  sensitivity files). A deck option writing "1481-1998" is added only if a
+  reader is found that refuses the standard string.
 - **P-FRW's FastCap comparison.** The package's agent reported that the
   permission check refused one test run (`test-extract` with the comparison
   tools and the filters `FastCap` and `splitting`), at a time the disk was

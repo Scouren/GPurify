@@ -248,6 +248,12 @@ pub const kinds: []const Kind = &.{
     // convex corners (or Euclidean, `CORNERTOCORNER`), ends of line exempt
     // with `EXCEPTEOL`.
     drc("corner_space", .ge, "convex_corner_spacing", &.{0}, limit, &.{ p("corner_to_corner", "corner_to_corner", .bool), opt("except_eol", "except_eol", .length) }),
+    // `LEF58_CORNERSPACING {CONVEXCORNER [SAMEMASK] [CORNERTOCORNER]
+    // [EXCEPTEOL eolWidth] | CONCAVECORNER [MINLENGTH minLength]}
+    // [EXCEPTSAMENET | EXCEPTSAMEMETAL] {WIDTH width SPACING horizontal
+    // [vertical]}...`: one list element per WIDTH row; `space_y` the
+    // vertical spacings (`none`: each row's one spacing both ways).
+    drc("corner_space", .absent, "corner_spacing", &.{0}, null, &.{ p("corner", "corner", .{ .word = &.{ "convex", "concave" } }), p("width", "width", .length_list), p("space", "space", .length_list), opt("space_y", "space_y", .length_list), p("corner_to_corner", "corner_to_corner", .bool), opt("except_eol", "except_eol", .length), opt("min_length", "min_length", .length), opt("except_same", "except_same", .{ .word = &.{ "net", "metal" } }), same_mask }),
     drc("wide_space", .ge, "wide_dependent_spacing", &.{0}, limit, &.{p("width", "width_threshold", .length)}),
     drc("area", .ge, "min_area", &.{0}, area, &.{}),
     // LEF58_AREA's exceptions (`EXCEPTMINWIDTH`, `EXCEPTEDGELENGTH`,
@@ -386,6 +392,9 @@ pub const kinds: []const Kind = &.{
     // against the whole cut layer, `max_space(via1_class, via1) <= 2um`.
     drc("max_space", .le, "max_cut_spacing", &.{0}, limit, &.{}),
     drc("max_space", .le, "max_cut_spacing", &.{ 0, 1 }, limit, &.{}),
+    // Every shape of a routing layer with another within the limit:
+    // `max_wire_space(met2) <= 5um`. No public rule states one.
+    drc("max_wire_space", .le, "max_wire_spacing", &.{0}, limit, &.{}),
     // LEF MAXVIASTACK over the cut layers listed, bottom to top:
     // `via_stack(via1, via2, via3) <= 2`.
     over(drc("via_stack", .le, "via_stack", &.{0}, p("", "max_height", .count), &.{}), .{ .more = true, .fixed = &.{.{ "single", false }} }),
@@ -443,6 +452,10 @@ pub const kinds: []const Kind = &.{
     // Wide spacing measured from the wide part and what is attached to it
     // within `attached` (sky130 m1.3a).
     drc("wide_space", .ge, "attached_wide_spacing", &.{0}, limit, &.{ p("width", "width_threshold", .length), p("attached", "attached", .length) }),
+    // With LEF `INFLUENCE value RANGE stubMinWidth stubMaxWidth`: only what
+    // lies in a maximal rectangle whose narrow side is in the range (both
+    // ends included) is held, besides the wide part itself.
+    drc("wide_space", .ge, "attached_wide_spacing", &.{0}, limit, &.{ p("width", "width_threshold", .length), p("attached", "attached", .length), p("stub", "", .{ .group = &.{ p("min", "stub_min", .length), p("max", "stub_max", .length) } }) }),
     // Space between facing edges by the length class of each (ASAP7 M1.S.1
     // to M1.S.5): a square, symmetric table of cells, one row and column per
     // class threshold.
@@ -459,11 +472,16 @@ pub const kinds: []const Kind = &.{
     // axis (ASAP7 FIN.S.1, GATE.S.1): `pitch(fin, vertical) == 27nm`.
     over(drc("pitch", .eq, "exact_pitch", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{.{ "vertical", true }} }),
     over(drc("pitch", .eq, "exact_pitch", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{.{ "vertical", false }} }),
+    // Routing tracks: LEF `PITCH` and `OFFSET` (or `LEF58_PITCH`), DEF
+    // `TRACKS start DO count STEP pitch`; right-way wires on them
+    // (`LEF58_RIGHTWAYONGRIDONLY [CHECKMASK]`).
+    over(drc("on_track", .absent, "on_track", &.{0}, null, on_track), .{ .modifier = "vertical", .fixed = &.{.{ "vertical", true }} }),
+    over(drc("on_track", .absent, "on_track", &.{0}, null, on_track), .{ .modifier = "horizontal", .fixed = &.{.{ "vertical", false }} }),
     // Another shape inside the keep-out box of an end of line
     // (`LEF58_EOLKEEPOUT eolWidth EXTENSION backward side forward`).
     drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length) }),
     // With `EXCEPTWITHIN withinLow withinHigh` and `CORNERONLY`.
-    drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length), opt("except_within", "", .{ .group = keep_out_except }), p("corner_only", "corner_only", .bool) }),
+    drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length), opt("except_within", "", .{ .group = &.{ p("low", "within_low", .length), p("high", "within_high", .length) } }), p("corner_only", "corner_only", .bool) }),
     // Too little space from an end of line extended by its width's row
     // (`LEF58_EOLEXTENSIONSPACING spacing {ENDOFLINE eolWidth EXTENSION
     // extension [ENDTOEND endToEndExtension]} ... [MINLENGTH minLength
@@ -478,6 +496,10 @@ pub const kinds: []const Kind = &.{
     // A gap in a forbidden range between facing edges that run alongside
     // (`LEF58_TWOWIRESFORBIDDENSPACING`).
     drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length) }),
+    // `LEF58_TWOWIRESFORBIDDENSPACING min max MINSPANLENGTH a
+    // [EXACTSPANLENGTH] MAXSPANLENGTH b [EXACTSPANLENGTH] PRL p` on a layer
+    // whose preferred direction is `along`.
+    drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length), opt("span", "", .{ .group = forbidden_span }), opt("along", "along", .{ .word = &.{ "horizontal", "vertical" } }) }),
     // Edge layers.
     drc("length", .ge, "edge_min_length", &.{0}, limit, &.{}),
     drc("space", .ge, "edge_spacing", &.{0}, limit, &.{}),
@@ -708,11 +730,14 @@ const eol_parallel: []const Param = &.{ p("space", "par_space", .length), p("wit
 /// `LEF58_SPACING ENDOFLINE`'s `MINLENGTH [TWOSIDES]` / `MAXLENGTH`.
 const eol_side_length: []const Param = &.{ p("length", "side_length", .length), p("maximum", "side_length_maximum", .bool), p("two_sides", "side_length_two_sides", .bool) };
 /// `LEF58_EOLEXTENSIONSPACING`'s `MINLENGTH minLength [TWOSIDES]`.
+/// `forbidden_space`'s wire spans: `MINSPANLENGTH` and `MAXSPANLENGTH`,
+/// each exact or a bound.
+const forbidden_span: []const Param = &.{ p("min", "min_span", .length), p("min_exact", "min_span_exact", .bool), p("max", "max_span", .length), p("max_exact", "max_span_exact", .bool) };
+/// `on_track`'s lattice; `check_mask` (`CHECKMASK`) is refused by name.
+const on_track: []const Param = &.{ p("pitch", "pitch", .length), p("offset", "offset", .length), opt("count", "count", .count), .{ .name = "check_mask", .engine = "check_mask", .dim = .bool, .none = true, .omit = true } };
 const eol_min_length: []const Param = &.{ p("length", "side_length", .length), p("two_sides", "side_length_two_sides", .bool) };
 /// `PARALLELEDGE [SUBTRACTEOLWIDTH] .. [MINLENGTH minLength]`.
 const eol_parallel_more: []const Param = &.{ p("subtract_eol_width", "par_subtract_eol_width", .bool), opt("min_length", "par_min_length", .length) };
-/// `LEF58_EOLKEEPOUT ... EXCEPTWITHIN withinLow withinHigh`.
-const keep_out_except: []const Param = &.{ p("low", "within_low", .length), p("high", "within_high", .length) };
 /// `ENDPRLSPACING endPrlSpace PRL endPrl`.
 const eol_end_prl: []const Param = &.{ p("space", "end_prl_space", .length), p("prl", "end_prl", .length) };
 /// `WRONGDIRSPACING wrongDirSpace`, with the layer's preferred direction.

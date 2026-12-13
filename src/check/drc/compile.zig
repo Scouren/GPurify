@@ -186,6 +186,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             .width_threshold = try r.length("width_threshold"),
             .attached = try r.length("attached"),
             .limit = try r.length("limit"),
+            .stub = try stubRange(r),
         } },
         .edge_min_length => .{ .edge_min_length = try layerLimit(r) },
         .edge_spacing => blk: {
@@ -221,6 +222,9 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .eol_keep_out => spacing.eolKeepOut(c),
         .eol_extension_spacing => spacing.eolExtensionSpacing(c),
         .influence_spacing => spacing.influenceSpacing(c),
+        .corner_spacing => spacing.cornerSpacing(c),
+        .on_track => spacing.onTrack(c),
+        .max_wire_spacing => .{ .max_wire_spacing = .{ .layer = try r.one(), .limit = try r.length("limit") } },
         .origin => .{ .origin = .{ .layer = try r.one() } },
         .protrusion_width => .{ .protrusion_width = .{ .layer = try r.one(), .wide = try r.length("wide"), .limit = try r.length("limit") } },
         .keep_out_zone => layers_.keepOutZone(c),
@@ -267,4 +271,14 @@ fn plainEnclosure(r: Reader, param: []const u8) Error!@import("rows.zig").PlainE
 /// No layer (every drawn one), or one.
 fn optLayer(r: Reader) Error!?LayerId {
     return if (r.spec.layer_len == 0) null else try r.one();
+}
+
+/// `stub: (min, max)` when stated: a range that ends before it starts is
+/// refused.
+fn stubRange(r: Reader) Error!?@import("rows.zig").Pair {
+    if (!r.stated("stub_min")) return null;
+    const lo = try r.atLeastZero("stub_min");
+    const hi = try r.length("stub_max");
+    if (hi < lo) return r.badTable();
+    return .{ lo, hi };
 }

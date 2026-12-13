@@ -95,9 +95,24 @@ pub fn lvs(p: *Parser) PErr!void {
     if (eql(c, "port_text")) return portLayers(p, &src.port_text, c, "text");
     if (eql(c, "port_polygon")) return portLayers(p, &src.port_polygon, c, "polygon");
     if (eql(c, "ignore_ports")) return flagOnce(p, control.span, &src.ignore_ports, "ports are already ignored");
+    if (eql(c, "open_names")) {
+        const word = try p.ident("keep_all or keep_one");
+        const policy = std.meta.stringToEnum(tables.OpenNames, word.name) orelse return p.fail(word.span, "unknown open_names `{s}`; expected keep_all or keep_one", .{word.name});
+        if (src.open_names != null) return p.fail(control.span, "open_names is already stated", .{});
+        src.open_names = policy;
+        return;
+    }
+    if (eql(c, "soft_check")) {
+        const word = try p.ident("lower or upper");
+        const at = std.meta.stringToEnum(tables.SoftCheck, word.name) orelse return p.fail(word.span, "unknown soft_check `{s}`; expected lower or upper", .{word.name});
+        if (src.soft_check != null) return p.fail(control.span, "soft_check is already stated", .{});
+        src.soft_check = at;
+        return;
+    }
+    if (eql(c, "abort_on_soft_check")) return flagOnce(p, control.span, &src.abort_on_soft_check, "the run already aborts on a soft conflict");
     if (eql(c, "globals_are_ports")) return flagOnce(p, control.span, &src.globals_are_ports, "global nets are already ports");
     if (eql(c, "ignore_trivial_named_ports")) {
-        return p.fail(control.span, "lvs ignore_trivial_named_ports concerns the ports of subcells, and the comparison is flat: only the top cell has ports", .{});
+        return p.fail(control.span, "lvs ignore_trivial_named_ports is not implemented: only `lvs hierarchical` compares the ports of subcells, and it already leaves out a subcell port no parent connects", .{});
     }
     if (eql(c, "must_join_all_ports")) return flagOnce(p, control.span, &src.must_join_all_ports, "must-join ports are already checked");
     if (eql(c, "abort_on_supply_error")) return flagOnce(p, control.span, &src.abort_on_supply_error, "the run already aborts on a supply error");
@@ -132,6 +147,20 @@ pub fn lvs(p: *Parser) PErr!void {
         return src.same_nets.append(p.arena, .{ .a = layout, .b = reference });
     }
     if (eql(c, "hierarchical")) return flagOnce(p, control.span, &src.hierarchical, "the comparison is already hierarchical");
+    if (eql(c, "flatten_small")) {
+        if (src.flatten_small != null) return p.fail(control.span, "flatten_small is already stated", .{});
+        src.flatten_small = try convert.count(p, try p.value(), "flatten_small");
+        return;
+    }
+    if (eql(c, "expand_unbalanced")) {
+        if (src.expand_unbalanced != null) return p.fail(control.span, "expand_unbalanced is already stated", .{});
+        const word = try p.ident("on or off");
+        if (!eql(word.name, "on") and !eql(word.name, "off")) return p.fail(word.span, "expand_unbalanced is on or off, not `{s}`", .{word.name});
+        src.expand_unbalanced = eql(word.name, "on");
+        return;
+    }
+    if (eql(c, "flatten_inside")) return cellPattern(p, &src.flatten_inside, "flattened inside");
+    if (eql(c, "preserve_cells")) return cellPattern(p, &src.preserve_cells, "preserved");
     if (eql(c, "same_cells")) {
         const layout = try p.quoted("a layout cell name in quotes");
         const reference = try p.quoted("a reference subcircuit name in quotes");
@@ -160,13 +189,24 @@ pub fn lvs(p: *Parser) PErr!void {
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
     if (compare.handles(c)) return compare.statement(p, control);
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical or same_cells", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical, same_cells, flatten_small, expand_unbalanced, flatten_inside, preserve_cells, soft_check, abort_on_soft_check or open_names", .{c});
 }
 
 // ---- private ----
 
 fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
+}
+
+/// A quoted cell-name pattern, `*` and `?` only, each stated once, into
+/// `list`; `what` says what a cell it matches is.
+fn cellPattern(p: *Parser, list: *std.ArrayList([]const u8), comptime what: []const u8) PErr!void {
+    const t = p.peek();
+    const pattern = try p.quoted("a cell-name pattern in quotes");
+    if (pattern.len == 0) return p.failTok(t, "an empty pattern matches no cell", .{});
+    if (std.mem.indexOfAny(u8, pattern, "[]{}\\") != null) return p.failTok(t, "a cell-name pattern takes `*` and `?` only; `[`, `]`, `{{`, `}}` and `\\` are refused", .{});
+    for (list.items) |stated| if (eql(stated, pattern)) return p.failTok(t, "\"{s}\" is already " ++ what, .{pattern});
+    try list.append(p.arena, pattern);
 }
 
 fn flagOnce(p: *Parser, span: Span, flag: *bool, comptime twice: []const u8) PErr!void {

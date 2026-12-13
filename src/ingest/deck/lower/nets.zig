@@ -67,6 +67,7 @@ pub fn refuseCycle(c: Ctx, doc: *const DeckSource, net_rows: []const bool) Error
         const name = row.name;
         var read = contains(con.conductors.items, name) or contains(con.global.items, name);
         for (con.vias.items) |v| read = read or eql(v.layer, name) or contains(&v.connects, name) or contains(v.below, name);
+        for (con.soft_vias.items) |v| read = read or eql(v.layer, name) or contains(&v.connects, name);
         for (con.labels.items) |l| read = read or eql(l.layer, name) or eql(l.names, name);
         if (read) return c.malformed("E3601: connect reads layer {s}, which is selected by net", .{name});
         for (doc.devices.items) |d| {

@@ -77,6 +77,10 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.patterns = d.patterns;
     doc.duplicate_cells = if (d.layout.duplicate_cells == .refuse) null else d.layout.duplicate_cells;
     doc.text_depth = if (d.layout.text_depth == .top) null else d.layout.text_depth;
+    const text = d.layout.text;
+    doc.text_cut = if (text.cut.len == 0) null else text.cut;
+    doc.text_replace = if (text.replace.len == 0) null else .{ text.replace, try arena.dupe(u8, &.{text.replace_with}) };
+    doc.text_numeric = if (text.numeric_ignored) .ignore else null;
     doc.hierarchy.mode = d.hierarchy.mode;
     for (d.hierarchy.rule, d.hierarchy.rule_mode) |id, m| {
         try doc.hierarchy.rule.append(arena, strings.resolve(id));
