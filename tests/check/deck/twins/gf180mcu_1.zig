@@ -67,6 +67,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("mos_cap_mk", .{ 166, 5 });
     try b.layer("drc_bjt", .{ 127, 5 });
     try b.layer("esd_mk", .{ 24, 5 });
+    try b.layer("lvs_source", .{ 100, 8 });
     try b.layer("ldmos_xtor", .{ 226, 0 });
     try b.layer("plfuse", .{ 125, 5 });
     try b.layer("otp_mk", .{ 173, 5 });

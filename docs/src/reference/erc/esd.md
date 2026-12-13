@@ -865,9 +865,17 @@ A finding of the first rule measures the fingers' count or summed width at the f
 ballast rule holds only gate edges the block touches: a transistor with no block at all is not held,
 so pair it with a rule that every ESD gate touches the block.
 
-**Status and limits.** Expressible. The shipped `gf180mcu` deck does not carry the LVESD rules: the
-foundry's KLayout deck has none to compare against, and the ESD devices' layer derivation is not
-written down there. The ballast is a length, not ohms.
+**Status and limits.** Expressible. The shipped `gf180mcu` deck carries LVESD.3a (a `warning`, as
+the manual only recommends it), 3b, 4b, 4c, 8b and 8c. A finger is a gate under `esd_mk` and not
+`dualgate`: its narrowest width is the channel length, its bounding box's longer side the finger
+width. A drain contact is a contact in the finger's COMP outside `lvs_source`. LVESD.8c (the nearest
+drain contact at most 4 µm from the gate) grows the drain contacts by 4 µm, square at the corners,
+which measures the edge distance for a contact inside a COMP that the gate crosses. The foundry's
+KLayout deck states no LVESD rule, so the cross-check ledger marks these rows as theirs missing.
+The deck does not carry LVESD.1 (which transistor protects a pad is not in the layout), 2, 5b, 6b and
+6c (a finger count is a `pattern_bounds` row on an ESD model the deck's devices do not name), 7a, 11,
+12 and 13 (they depend on how the silicide block covers the finger), or the high-voltage ESD tables.
+The ballast is a length, not ohms.
 
 **Sources.** [GF180MCU Design Rule Manual §14.4.1](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_4_1.html),
 rules LVESD.1 to LVESD.13; IHP SG13G2 Layout Rules §6.8.
