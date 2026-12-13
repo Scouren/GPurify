@@ -6,7 +6,7 @@
 //!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
-//! - `Checks`, `RunOptions`, `Outputs`, `Corner`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
+//! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
@@ -39,6 +39,7 @@
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
 //! - `Device`, `float` (geom); `foreign`: `Read`, `Error`, `Diagnostic`, `readSpefInto`, `readDspfInto`,
 //!   `ParasiticNetwork`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
+//! - `henry` (extract's): the `--loop` result's ladders and checks, for the command line's writers
 
 const geom_ = @import("geom");
 const extract_ = @import("extract");
@@ -87,7 +88,9 @@ pub const extractLayout = extracted.extractLayout;
 
 pub const Checks = run_.Checks;
 pub const RunOptions = run_.RunOptions;
+pub const LoopOptions = run_.LoopOptions;
 pub const Outputs = run_.Outputs;
+pub const Loops = run_.Loops;
 pub const Corner = run_.Corner;
 pub const Summary = run_.Summary;
 pub const StageStatus = run_.StageStatus;
@@ -151,6 +154,10 @@ pub const liberty = struct {
 pub const Device = geom_.Device;
 /// Rust-exact float text (geom's), for report lines the CLI prints.
 pub const float = geom_.float;
+
+/// Extract's inductance solve (`Loops` holds its port matrix and ladders),
+/// for the command line's `--ladder` and `--touchstone` writers.
+pub const henry = extract_.henry;
 
 /// Another tool's parasitic netlists, read and compared net by net
 /// (extract's), as `gpurify compare` does.

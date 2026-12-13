@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
-//! - `pub const RunOptions = struct`, `pub const Outputs = struct`, `pub const Corner = struct`
+//! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
@@ -81,6 +81,9 @@ pub const RunOptions = struct {
     /// relative standard error on every term, instead of by boundary
     /// elements; null for boundary elements.
     random_walk: ?f64 = null,
+    /// Loop inductance of named signal nets through named return nets
+    /// over frequency; no signal solves none.
+    loops: LoopOptions = .{},
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
@@ -97,6 +100,31 @@ pub const RunOptions = struct {
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
+};
+
+/// The `--loop` solve (checks_pex.zig): the signal and return nets' label
+/// texts, the frequencies, how far a return may be from each signal end,
+/// and whether to fit each signal's ladder. A name on no net or on
+/// several, no return in reach, a model that is not reciprocal and
+/// passive, or a ladder past its bound refuses PEX by name; nothing falls
+/// back to the 1 MHz partial value.
+pub const LoopOptions = struct {
+    signals: []const []const u8 = &.{},
+    returns: []const []const u8 = &.{},
+    /// Ascending and positive; at least one when there is a signal.
+    frequencies_hz: []const f64 = &.{},
+    /// Metres.
+    search_m: f64 = 100e-6,
+    ladder: bool = false,
+};
+
+/// The `--loop` solve's result: `Z(f)` between the signals' ports, in
+/// ascending net order; each port's net as the user named it; each port's
+/// ladder when `LoopOptions.ladder` asked for it, else none.
+pub const Loops = struct {
+    ports: extract.henry.PortMatrix,
+    names: []const []const u8,
+    ladders: []const extract.henry.ladder.Ladder,
 };
 
 /// One process corner's network, under the corner's name.
@@ -126,6 +154,8 @@ pub const Outputs = struct {
     /// The nets PEX field-solved, ascending: each is one node and its far
     /// end, not a node per region.
     field_solved: []const u32 = &.{},
+    /// The `--loop` solve, on the nominal stack; null when none was asked.
+    loops: ?Loops = null,
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -209,7 +239,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (staged) try selection.withhold(run_arena, options.deselected, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
+    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.
