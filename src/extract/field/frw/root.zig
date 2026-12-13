@@ -247,12 +247,13 @@ const Round = struct {
 /// Solves `rows` (conductor indices, each once) of `s`'s Maxwell matrix
 /// into `result` (cleared), walk keys from `keys[conductor]` (a net id) or
 /// the conductor index when `keys` is empty. Asserts `options` sane: target
-/// and floor in [0, 1), budgets positive, `max_walks` at most 2³¹.
+/// and floor in [0, 1), a chunk positive, `first_walks` and `max_walks` at
+/// least 2 (an error needs two walks), `max_walks` at most 2³¹.
 pub fn solveInto(gpa: Allocator, s: *const Scene, tables: *const Tables, rows: []const u32, keys: []const u32, options: Options, result: *Result, diag: *Diagnostic) Error!Report {
     assert(options.target >= 0.0 and options.target < 1.0);
     assert(options.floor >= 0.0 and options.floor < 1.0);
-    assert(options.chunk > 0 and options.first_walks > 0);
-    assert(options.max_walks > 0 and options.max_walks <= 1 << 31);
+    assert(options.chunk > 0 and options.first_walks >= 2);
+    assert(options.max_walks >= 2 and options.max_walks <= 1 << 31);
     assert(keys.len == 0 or keys.len == s.conductors);
     var derived = try scene.derive(gpa, s, options.capture_ratio, &diag.scene);
     defer derived.deinit(gpa);

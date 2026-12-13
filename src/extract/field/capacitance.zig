@@ -4,6 +4,13 @@
 //! crates/extract/src/field/mod.rs.
 //!
 //! The pipeline is `mesh.buildInto`, then one `solve.refine` per column.
+//! `extractInto` solves one mesh at the stack's finest stated length.
+//! `extractRefinedInto` solves by refinement levels: a mesh at twice that
+//! length with its end panels graded toward every edge (`default_grading`),
+//! then every panel split in four and solved again, at least twice and
+//! until the changes between levels say the finest is within its target of
+//! the limit (`estimate.zig`); the matrix reported is the finest level's,
+//! the estimate beside it.
 //! The kernel images every panel in the substrate, a grounded plane at height
 //! 0, so ground is the substrate. In a uniform stack every panel carries its
 //! free charge in the stack's one dielectric. In a stratified one every
@@ -18,23 +25,31 @@
 //! is left out too, and needs no `pex` row.
 //!
 //! Each GMRES iteration is a dense product over every pair of panels, O(P²)
-//! for P panels, on the host threads or the GPU (`device`); the panel count
-//! is capped at 2²⁰: `extractInto` coarsens the panels until an estimate of
-//! the count fits, and the mesh is refused if the real count still exceeds
-//! the cap.
+//! for P panels, on the GPU (`device`) or the host threads; on the host, a
+//! mesh of `matvec.tree_min_panels` or more takes the far pairs from a tree
+//! (`tree.zig`, O(P log P)), whose bound then sets the reciprocity. The
+//! panel count is capped at 2²⁰, a memory budget (`max_panels`), and a
+//! refinement level past the first at 2¹⁵, a time budget
+//! (`refine_max_panels`): `extractRefinedInto` coarsens the first level until an
+//! estimate of the third's count fits the time budget, stops refining at a
+//! level that would not, and refuses a first level past the memory one.
 //!
 //! Contents:
 //! - `pub const CapMatrix = struct`, `CapMatrix.empty`, `deinit`, `dim(m) usize`, `asymmetry(m) f64`
-//! - `pub const Accuracy = struct { tolerance: f64, iterations: u32, asymmetry: f64, reciprocity: f64 }`
-//! - `pub const stratified_reciprocity: f64`
+//! - `pub const Accuracy = struct { tolerance: f64, iterations: u32, asymmetry: f64, reciprocity: f64, estimate: f64, levels: u8 }`
+//! - `pub const stratified_reciprocity: f64`, `pub const tree_reciprocity: f64`
+//! - `pub const Refinement = struct { target: f64, min_level: u4, max_level: u4 }`, `Refinement.default`, `Refinement.single`
+//! - `pub const default_grading: u8`
 //! - `pub const Error = mesh.Error || solve.Error`
 //! - `pub const Diagnostic = struct { layer: LayerId, failure: solve.Failure }`
 //! - `pub const Problem = struct { store, nets, global, stack, grid }`
 //! - `pub fn extractInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, matrix: *CapMatrix, diag: *Diagnostic) Error!Accuracy`
+//! - `pub fn extractRefinedInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, refinement: Refinement, matrix: *CapMatrix, diag: *Diagnostic) Error!Accuracy`
 //! - `pub fn extractMeshedInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, meshing: MeshOptions, matrix: *CapMatrix, diag: *Diagnostic) Error!Accuracy`
 //! - `pub fn extractColumnsInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, driven: []const []const u32, meshing: MeshOptions, options: solve.Options, matrix: *CapMatrix, diag: *Diagnostic) Error!u32`
 //! - private `Operator.apply`: the operator interface `solve.zig` calls
-//! - `pub fn meshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allocator.Error!MeshOptions`
+//! - `pub fn meshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allocator.Error!MeshOptions`,
+//!   `pub fn refinedMeshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allocator.Error!MeshOptions`
 //! - `pub fn junctionsFarad(gpa: Allocator, problem: Problem, order: []const u32, out: []f64, refused: *LayerId) Error!void`
 
 const std = @import("std");
@@ -53,9 +68,12 @@ const mesh = @import("mesh.zig");
 const MeshOptions = mesh.MeshOptions;
 const solve = @import("solve.zig");
 const Profile = @import("profile.zig").Profile;
-const Potential = @import("matvec.zig").Potential;
+const matvec = @import("matvec.zig");
+const Potential = matvec.Potential;
+const Far = matvec.Far;
 const Field = @import("dielectric.zig").Field;
 const gpu_mod = @import("gpu.zig");
+const estimate_mod = @import("estimate.zig");
 const Gpu = gpu_mod.Gpu;
 
 /// The Maxwell capacitance matrix, full square so symmetry is checkable.
@@ -121,8 +139,15 @@ pub const Accuracy = struct {
     asymmetry: f64,
     /// The asymmetry a reciprocal result may show: the tolerance when the
     /// operator is symmetric (a uniform dielectric), `stratified_reciprocity`
-    /// when dielectric interfaces make it not.
+    /// when dielectric interfaces make it not, `tree_reciprocity` when the
+    /// far pairs came from the tree; the larger when both.
     reciprocity: f64,
+    /// The estimated largest distance of an entry from the limit the mesh
+    /// converges to, relative to its two diagonals (`estimate.tail`);
+    /// infinite from one level, which has nothing to compare.
+    estimate: f64 = std.math.inf(f64),
+    /// Refinement levels solved.
+    levels: u8 = 1,
 };
 
 /// The asymmetry a capacitance matrix solved with dielectric interfaces may
@@ -131,6 +156,36 @@ pub const Accuracy = struct {
 /// is reciprocal only to its discretisation, as `FastCap`'s multi-dielectric
 /// matrices are. The matrix reported is the mean of it and its transpose.
 pub const stratified_reciprocity: f64 = 5e-2;
+
+/// The asymmetry a matrix whose far pairs came from the tree may show: each
+/// row's far field errs by at most `θ³(1 + θ)/(1 − θ)` of its absolute far
+/// field (`tree.zig`), and a row and its column err apart.
+pub const tree_reciprocity: f64 = blk: {
+    const theta = @import("tree.zig").default_theta;
+    break :blk theta * theta * theta * (1.0 + theta) / (1.0 - theta);
+};
+
+/// How far `extractRefinedInto` refines: past `min_level` levels beyond the
+/// first (two, so the estimate measures its convergence ratio), until the
+/// estimate is at most `target`, or `max_level` levels past the first, or
+/// the next level would exceed the panel cap, whichever comes first.
+pub const Refinement = struct {
+    /// Relative to the diagonals, as `Accuracy.estimate`.
+    target: f64,
+    min_level: u4,
+    max_level: u4,
+
+    /// One percent, two to four levels past the first.
+    pub const default: Refinement = .{ .target = 1e-2, .min_level = 2, .max_level = 4 };
+    /// The first level alone, with no estimate: for a caller that needs a
+    /// law of the solve (a symmetry, a monotone trend), not its accuracy.
+    pub const single: Refinement = .{ .target = std.math.inf(f64), .min_level = 0, .max_level = 0 };
+};
+
+/// The times `extractRefinedInto`'s end panels are halved toward each edge: the
+/// classes of tests/extract/fastcap.zig converge from 2 % under the limit at
+/// 0 to 0.6 % at 2 and 0.2 % at 3, with 2.5 to 4.5 times the panels of 0.
+pub const default_grading: u8 = 2;
 
 pub const Error = mesh.Error || solve.Error;
 
@@ -152,8 +207,30 @@ pub const Problem = struct {
     grid: Grid,
 };
 
-/// Refuse rather than mesh beyond this many panels: the matvec is dense.
+/// Refuse rather than mesh beyond this many panels. It began as the bound
+/// on the dense matvec's `P²`, which the tree now replaces past
+/// `matvec.tree_min_panels`; what it bounds now is memory. No index is
+/// that narrow (panels and near pairs are `u32`), but a panel holds about
+/// 2 KB: 116 to 143 near pairs of 12 bytes on a graded comb mesh
+/// (measured), the GMRES basis's 51 columns of 8 bytes, and under 150
+/// bytes of geometry and tree; so 2²⁰ panels is about 2 GB.
 const max_panels: u32 = 1 << 20;
+
+/// Panels a refinement level past the first may hold: a level the mesh
+/// would make larger ends the refinement, and `refinedMeshOptions` sizes
+/// the first level so the third fits. It bounds the time a solve takes,
+/// not its memory (`max_panels`): `zig build bench` (bem far field, 4 host
+/// threads) measured one product at 32768 panels as 1005 ms by the tree,
+/// and a column takes tens to hundreds of products.
+const refine_max_panels: u32 = 1 << 15;
+
+/// The third level's panels per first-level panel the budget assumes: two
+/// splits in four, and grading quadrupling a face (a face many panels wide
+/// gains fewer, a face one panel wide more).
+const refined_share: i128 = 64;
+
+/// Most doublings of the interfaces' window `extractRefinedInto` tries.
+const max_widen: u32 = 4;
 
 /// `nmToDbu` for a length the stack does not state; folds away under `@min`.
 const unstated: i64 = std.math.maxInt(i64);
@@ -177,15 +254,62 @@ const Operator = struct {
 };
 
 /// Field-solves `selected` into `matrix` (cleared), rows in ascending net
-/// order. Duplicates are kept: two conductors on one net is a singular
-/// system the solver refuses, rather than a silently smaller matrix. The
-/// panel edge is the smallest length the stack states, coarsened until the
-/// estimated mesh fits 2²⁰ panels (`meshOptions`); every column is solved
-/// to `solve.Options.default`. Errors: every `mesh.Error` (with
+/// order, on one mesh: the panel edge is the smallest length the stack
+/// states, coarsened until the estimated mesh fits 2²⁰ panels
+/// (`meshOptions`), with no grading and no estimate (`Accuracy.estimate`
+/// infinite). `extractRefinedInto` refines to a stated target instead, at
+/// tens of times the cost (measured: one column of a 23,680-panel level
+/// took about 150 GMRES iterations, 4.5 minutes on 4 busy host threads).
+/// Duplicates are kept: two conductors on one net is a singular system the
+/// solver refuses, rather than a silently smaller matrix. Every column is
+/// solved to `solve.Options.default`. Errors: every `mesh.Error` (with
 /// `diag.layer`), and a column that does not converge, breaks down or goes
 /// non-finite (with `diag.failure`).
 pub fn extractInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, matrix: *CapMatrix, diag: *Diagnostic) Error!Accuracy {
     return extractMeshedInto(gpa, device, problem, selected, try meshOptions(gpa, problem, selected), matrix, diag);
+}
+
+/// `extractInto` to a caller's `refinement`: the `refinedMeshOptions` mesh, then
+/// each panel split in four per level, until `Accuracy.estimate` meets
+/// `refinement.target`. In a stratified stack the interfaces' window is
+/// first doubled at the first level until its own estimate
+/// (`estimate.windowTail`) is at most half the target, and that estimate
+/// is part of `Accuracy.estimate`. A level past `refine_max_panels` ends the refinement
+/// short of the target, with the estimate the levels before it reached
+/// (infinite from one level).
+pub fn extractRefinedInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, refinement: Refinement, matrix: *CapMatrix, diag: *Diagnostic) Error!Accuracy {
+    assert(refinement.target >= 0.0 and refinement.min_level <= refinement.max_level);
+    var meshing = try refinedMeshOptions(gpa, problem, selected);
+    var accuracy = try extractMeshedInto(gpa, device, problem, selected, meshing, matrix, diag);
+    var fine: CapMatrix = .empty;
+    defer fine.deinit(gpa);
+    const n = matrix.dim();
+    const window = if (try interfaceCount(gpa, problem.stack) > 0) try widenInto(gpa, device, problem, selected, refinement, &meshing, matrix, &fine, diag) else 0.0;
+    accuracy.estimate = std.math.inf(f64);
+    var before: ?f64 = null;
+    var level: u4 = 1;
+    meshing.max_panels = refine_max_panels;
+    while (level <= refinement.max_level) : (level += 1) {
+        meshing.level = level;
+        const next = extractMeshedInto(gpa, device, problem, selected, meshing, &fine, diag) catch |err| switch (err) {
+            error.TooManyPanels => break,
+            else => |e| return e,
+        };
+        const last = estimate_mod.change(matrix.value.items, fine.value.items, n);
+        std.mem.swap(CapMatrix, matrix, &fine);
+        accuracy = .{
+            .tolerance = next.tolerance,
+            .iterations = accuracy.iterations +| next.iterations,
+            .asymmetry = next.asymmetry,
+            .reciprocity = next.reciprocity,
+            .estimate = estimate_mod.tail(last, before) + window,
+            .levels = @as(u8, level) + 1,
+        };
+        before = last;
+        if (level >= refinement.min_level and accuracy.estimate <= refinement.target) break;
+    }
+    assert(matrix.dim() == n);
+    return accuracy;
 }
 
 /// `extractInto` at a caller's panel size rather than the stack-derived one;
@@ -236,33 +360,21 @@ pub fn extractColumnsInto(gpa: Allocator, device: Device, problem: Problem, sele
 }
 
 /// Panel edge = the smallest length the stack states, coarsened until the
-/// estimated panel count fits `max_panels`, floored at one database unit.
-/// The scan covers the whole stack, so one thin layer over-meshes a coarse
+/// estimated panel count fits `max_panels`, floored at one database unit:
+/// the one-level mesh `extractMeshedInto` callers start from. The scan
+/// covers the whole stack, so one thin layer over-meshes a coarse
 /// selection: slow and bounded, never under-meshed.
 pub fn meshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allocator.Error!MeshOptions {
-    const feature = finestFeature(problem.stack, problem.grid);
-    const t: i128 = thickestLayer(problem.stack, problem.grid);
-    var surface: i128 = 0;
-    var reach: Bbox = .empty;
-    for (selected) |net| {
-        for (problem.nets.polysOf(net)) |poly| {
-            if (!mesh.inField(problem.stack, problem.global, problem.store.polyLayer(poly))) continue;
-            const box = problem.store.polyBbox(poly);
-            reach = reach.merge(box);
-            const w: i128 = @max(box.xhi - box.xlo, 0);
-            const h: i128 = @max(box.yhi - box.ylo, 0);
-            surface += 2 * (w * h + (w + h) * t);
-        }
-    }
-    // Each dielectric interface is meshed across the selection's footprint.
-    const interfaces = try interfaceCount(gpa, problem.stack);
-    if (interfaces > 0) {
-        const w: i128 = @max(reach.xhi - reach.xlo, 0);
-        const h: i128 = @max(reach.yhi - reach.ylo, 0);
-        surface += w * h * interfaces;
-    }
-    const edge = std.math.clamp(@max(feature, budgetEdge(surface)), 1, geom.max_abs_dbu);
-    return .{ .max_edge = edge, .proximity_refine = edge, .max_panels = max_panels };
+    return meshFor(gpa, problem, selected, 1, 1, max_panels, 0);
+}
+
+/// The first refinement level's mesh `extractRefinedInto` starts from: panel edge
+/// twice the smallest length the stack states, coarsened until the third
+/// level's estimated panel count fits `refine_max_panels`, floored at one
+/// database unit; end panels graded `default_grading` times. The third
+/// level's panels are then about `meshOptions`' graded toward the edges.
+pub fn refinedMeshOptions(gpa: Allocator, problem: Problem, selected: []const u32) Allocator.Error!MeshOptions {
+    return meshFor(gpa, problem, selected, 2, refined_share, refine_max_panels, default_grading);
 }
 
 /// Each conductor's junction capacitance in farads into `out`: the closed
@@ -334,7 +446,8 @@ fn columnsMeshedInto(gpa: Allocator, device: Device, problem: Problem, order: []
     const vacuum = try gpa.alloc(f64, if (stratified) panels.len else 0);
     defer gpa.free(vacuum);
     @memset(vacuum, 1.0);
-    var potential = try Potential.init(gpa, device.threads, panels, if (stratified) vacuum else m.epsilon.items, if (stratified) first else @intCast(panels.len));
+    const far: Far = if (panels.len >= matvec.tree_min_panels and !gpu_mod.wanted(device, panels.len)) .tree else .dense;
+    var potential = try Potential.init(gpa, device.threads, panels, if (stratified) vacuum else m.epsilon.items, if (stratified) first else @intCast(panels.len), far);
     defer potential.deinit(gpa);
     var field: ?Field = if (stratified) try Field.init(gpa, device.threads, panels, first, m.interface.items) else null;
     defer if (field) |*f| f.deinit(gpa);
@@ -353,6 +466,7 @@ fn columnsMeshedInto(gpa: Allocator, device: Device, problem: Problem, order: []
     const square = width == n;
     const asymmetry = if (square) matrix.asymmetry() else 0.0;
     // Reciprocal only to the discretisation: report the symmetric part.
+    // The tree's asymmetry is left in view, checked against its bound.
     if (stratified and square) {
         const v = matrix.value.items;
         for (0..n) |i| {
@@ -367,8 +481,30 @@ fn columnsMeshedInto(gpa: Allocator, device: Device, problem: Problem, order: []
         .tolerance = options.tolerance,
         .iterations = iterations,
         .asymmetry = asymmetry,
-        .reciprocity = if (stratified) stratified_reciprocity else options.tolerance,
+        .reciprocity = @max(options.tolerance, if (stratified) stratified_reciprocity else 0.0, if (far == .tree) tree_reciprocity else 0.0),
     };
+}
+
+/// Doubles `meshing.margin` until the change a further doubling makes at
+/// the first level says the window's truncation is at most half of
+/// `refinement.target`, at most `max_widen` times; returns that estimate.
+/// `matrix` holds the first level at the window kept; `scratch` is
+/// overwritten. A wider window the panel cap refuses keeps the last.
+fn widenInto(gpa: Allocator, device: Device, problem: Problem, selected: []const u32, refinement: Refinement, meshing: *MeshOptions, matrix: *CapMatrix, scratch: *CapMatrix, diag: *Diagnostic) Error!f64 {
+    const n = matrix.dim();
+    var widened: u32 = 0;
+    while (true) : (widened += 1) {
+        var wider = meshing.*;
+        wider.margin = meshing.margin * 2.0;
+        _ = extractMeshedInto(gpa, device, problem, selected, wider, scratch, diag) catch |err| switch (err) {
+            error.TooManyPanels => return std.math.inf(f64),
+            else => |e| return e,
+        };
+        const tail = estimate_mod.windowTail(estimate_mod.change(matrix.value.items, scratch.value.items, n));
+        if (tail <= refinement.target / 2.0 or widened == max_widen) return tail;
+        meshing.* = wider;
+        std.mem.swap(CapMatrix, matrix, scratch);
+    }
 }
 
 /// One solve per column into a sized `CapMatrix`; returns the total
@@ -424,6 +560,36 @@ fn columnsInto(gpa: Allocator, op: *Operator, m: *const mesh.Mesh, options: solv
     return iterations;
 }
 
+/// The mesh at `widen` times the finest stated length, coarsened until
+/// `share` times the estimated panel count fits `cap`; refused past
+/// `max_panels`.
+fn meshFor(gpa: Allocator, problem: Problem, selected: []const u32, widen: i64, share: i128, cap: u32, grading: u8) Allocator.Error!MeshOptions {
+    assert(widen >= 1 and share >= 1 and cap >= 1);
+    const feature = finestFeature(problem.stack, problem.grid);
+    const t: i128 = thickestLayer(problem.stack, problem.grid);
+    var surface: i128 = 0;
+    var reach: Bbox = .empty;
+    for (selected) |net| {
+        for (problem.nets.polysOf(net)) |poly| {
+            if (!mesh.inField(problem.stack, problem.global, problem.store.polyLayer(poly))) continue;
+            const box = problem.store.polyBbox(poly);
+            reach = reach.merge(box);
+            const w: i128 = @max(box.xhi - box.xlo, 0);
+            const h: i128 = @max(box.yhi - box.ylo, 0);
+            surface += 2 * (w * h + (w + h) * t);
+        }
+    }
+    // Each dielectric interface is meshed across the selection's footprint.
+    const interfaces = try interfaceCount(gpa, problem.stack);
+    if (interfaces > 0) {
+        const w: i128 = @max(reach.xhi - reach.xlo, 0);
+        const h: i128 = @max(reach.yhi - reach.ylo, 0);
+        surface += w * h * interfaces;
+    }
+    const edge = std.math.clamp(@max(feature *| widen, budgetEdge(surface *| share, cap)), 1, geom.max_abs_dbu);
+    return .{ .max_edge = edge, .proximity_refine = edge, .max_panels = max_panels, .grading = grading };
+}
+
 /// The smallest length the stack states, in database units: every layer's
 /// thickness and every positive interlayer gap. `unstated` if none.
 fn finestFeature(stack: Stack, grid: Grid) i64 {
@@ -448,12 +614,12 @@ fn thickestLayer(stack: Stack, grid: Grid) i64 {
     return thickest;
 }
 
-/// The finest edge whose estimated panel count fits `max_panels`:
-/// `2 √(S / max_panels)` rounded up (proximity refinement may quarter a
+/// The finest edge whose estimated panel count fits `cap`:
+/// `2 √(S / cap)` rounded up (proximity refinement may quarter a
 /// panel).
-fn budgetEdge(surface: i128) i64 {
+fn budgetEdge(surface: i128, cap: u32) i64 {
     const area: f64 = @floatFromInt(surface);
-    const edge = @ceil(2.0 * @sqrt(area / @as(f64, max_panels)));
+    const edge = @ceil(2.0 * @sqrt(area / @as(f64, @floatFromInt(cap))));
     return std.math.clamp(saturate(edge), 1, geom.max_abs_dbu);
 }
 

@@ -10,12 +10,12 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const testgen = @import("testgen");
-const harness = @import("harness.zig");
+const harness = @import("../harness.zig");
 const Layout = harness.Layout;
 const Fixture = harness.Fixture;
-const ns = @import("net_select.zig");
+const ns = @import("root.zig");
 const Rect = ns.Rect;
-const c = @import("drc_common.zig");
+const c = @import("../drc_common.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 

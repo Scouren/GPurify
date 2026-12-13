@@ -343,31 +343,33 @@ pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const
     }
 }
 
-/// One derived polygon layer `layer` of `layers`, computed as
-/// `deriveLayersInto` computes it from the rows `store` holds on its
-/// operands, and appended (no later layer may hold rows yet): the entry
+/// One derived layer `layer` of `layers`, polygons or edges, computed as
+/// `deriveLayersInto` computes it from what `store` holds on its operands,
+/// and appended (no later layer may hold rows or segments yet): the entry
 /// for a store that holds one cell's frame and needs only the layers one
 /// rule reads (the hierarchical DRC's residue). Its operation reads no
-/// text, cell tag or edge layer. A layer that cannot be computed is
-/// marked, as there.
+/// text, cell tag or net. A layer that cannot be computed is marked, as there.
 pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void {
     const op = layers.op(layer).?;
-    assert(!layers.isEdges(layer));
     assert(switch (op) {
-        .in_cells, .with_text, .texts_outside, .edges, .part, .with_length, .oriented, .nets, .nets_touching, .supply_nets => false,
+        .in_cells, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets => false,
         else => true,
     });
     const none: std.MultiArrayList(@import("provenance.zig").PlacedLabel) = .empty;
     const no_strings: StrTable = .empty;
     var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = none.slice(), .strings = &no_strings };
     defer d.deinit();
-    d.polygonLayer(op, layers.operands(layer)) catch |err| switch (err) {
+    const edge_layer = layers.isEdges(layer);
+    const computed = if (edge_layer) d.edgeLayer(op, layers.operands(layer)) else d.polygonLayer(op, layers.operands(layer));
+    computed catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Uncomputed, error.NotRectilinear, error.OutOfRange, error.Invalid => {
             try store.markUncomputed(gpa, layer);
             d.folded.clear();
+            d.edges.clearRetainingCapacity();
         },
     };
+    if (edge_layer) return store.appendEdges(gpa, layer, d.edges.items);
     for (0..d.folded.len()) |p| {
         const polygon = d.folded.get(@intCast(p));
         for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));

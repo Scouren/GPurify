@@ -149,3 +149,129 @@ test "a field solved capacitance converges as the mesh is refined" {
         try testing.expect(c[k] > c[k - 1]);
     }
 }
+
+test "a refined solve's estimate bounds its distance from the extrapolated limit" {
+    // Oracle: reference implementation, Richardson per entry
+    // (differential.zig) over the refined solve's finest level and the two
+    // levels past it, each entry with its own measured ratio and no floor:
+    // every entry of the refined matrix is within the reported estimate,
+    // times its diagonals, of that limit. A coupled pair and an `m1`/`m2`
+    // crossing, the shapes whose 1 to 3.6 % under FastCap was the mesh.
+    const differential = @import("../differential.zig");
+    const scenes = [_][]const Box{
+        &.{ .{ .layer = 0, .net = 0, .r = .{ 0, 0, 2_000, 500 } }, .{ .layer = 0, .net = 1, .r = .{ 0, 1_000, 2_000, 1_500 } } },
+        &.{ .{ .layer = 0, .net = 0, .r = .{ 0, 0, 2_000, 500 } }, .{ .layer = 2, .net = 1, .r = .{ 750, -750, 1_250, 1_250 } } },
+    };
+    for (scenes) |boxes| {
+        var c = try Case.init(boxes, &.{}, 3);
+        defer c.deinit();
+        const problem = c.problem(&fixture.coarse);
+        const selected = [_]u32{ 0, 1 };
+        var levels: [3]capacitance.CapMatrix = @splat(.empty);
+        defer for (&levels) |*m| m.deinit(gpa);
+        var diag: capacitance.Diagnostic = .{};
+        const accuracy = try capacitance.extractRefinedInto(gpa, fixture.device, problem, &selected, .default, &levels[0], &diag);
+        try testing.expect(std.math.isFinite(accuracy.estimate));
+        var meshing = try capacitance.refinedMeshOptions(gpa, problem, &selected);
+        for (levels[1..], 1..) |*m, k| {
+            meshing.level = @intCast(accuracy.levels - 1 + k);
+            _ = try capacitance.extractMeshedInto(gpa, fixture.device, problem, &selected, meshing, m, &diag);
+        }
+        var limit: [4]f64 = undefined;
+        var correction: [4]f64 = undefined;
+        differential.extrapolate(.{ levels[0].value.items, levels[1].value.items, levels[2].value.items }, &limit, &correction);
+        const v = levels[0].value.items;
+        for (0..2) |i| for (0..2) |j| {
+            const scale = @sqrt(v[i * 2 + i] * v[j * 2 + j]);
+            try testing.expect(@abs(v[i * 2 + j] - limit[i * 2 + j]) <= accuracy.estimate * scale);
+        };
+    }
+}
+
+test "the refined unit cube is within its estimate of the published value" {
+    // Oracle: published value, the unit cube's free-space capacitance
+    // 0.66067813 · 4πε₀a (Hwang, Mascagni and Given 2004), raised by its
+    // image in the plane 50 um below its centre, `C₀ / (1 − C₀/(8πε₀H))`
+    // (the image's own correction past that is under 1e-5 of C): the
+    // refined solve's matrix is within its reported estimate of it.
+    const side = 1_000.0;
+    const centre = 50_000.0;
+    var cube = fixture.coarse.uniform(1.0);
+    cube.thickness[0] = side;
+    cube.height[0] = centre - side / 2.0;
+    var case = try Case.init(&.{.{ .layer = 0, .net = 0, .r = .{ 0, 0, 1_000, 1_000 } }}, &.{}, 3);
+    defer case.deinit();
+    var out: [1]f64 = undefined;
+    const accuracy = try fixture.solveRefinedFf(&case, &cube, &.{0}, .default, &out);
+    const four_pi_eps0_ff_per_um = 4.0 * std.math.pi * epsilon0_af_per_um / 1e3;
+    const free = 0.660_678_13 * four_pi_eps0_ff_per_um * side / 1e3;
+    const limit = free / (1.0 - free / (2.0 * four_pi_eps0_ff_per_um * centre / 1e3));
+    try testing.expect(accuracy.levels >= 3);
+    try testing.expect(@abs(out[0] - limit) <= (accuracy.estimate + 1e-5) * out[0]);
+}
+
+test "the refined solve and the random walk agree within their errors" {
+    // Oracle: the random walk (field/frw), an independent method on the
+    // same problem: each entry within five of its standard errors plus the
+    // refined solve's own estimate times the entry's diagonals.
+    var c = try Case.init(&.{
+        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 3_000, 500 } },
+        .{ .layer = 0, .net = 1, .r = .{ 0, 1_000, 3_000, 1_500 } },
+    }, &.{}, 3);
+    defer c.deinit();
+    const problem = c.problem(&fixture.coarse);
+    const selected = [_]u32{ 0, 1 };
+    var bem: capacitance.CapMatrix = .empty;
+    defer bem.deinit(gpa);
+    var diag: capacitance.Diagnostic = .{};
+    const accuracy = try capacitance.extractRefinedInto(gpa, fixture.device, problem, &selected, .default, &bem, &diag);
+    var matrix: capacitance.CapMatrix = .empty;
+    defer matrix.deinit(gpa);
+    var result: extract.frw.Result = .empty;
+    defer result.deinit(gpa);
+    var network: extract.network.ParasiticNetwork = .empty;
+    defer network.deinit(gpa);
+    var walk_diag: extract.frw.ExtractDiagnostic = .{};
+    const report = try extract.quasistatic.extractRandomWalkInto(gpa, problem, &selected, .{ .target = 0.002, .threads = 8, .max_walks = 1 << 26 }, &matrix, &result, &network, &walk_diag);
+    try testing.expect(!report.stopped_early);
+    const v = bem.value.items;
+    for (0..2) |i| for (0..2) |j| {
+        const sigma = if (i == j) result.sigma(i, i) else @sqrt(result.sigma(i, j) * result.sigma(i, j) + result.sigma(j, i) * result.sigma(j, i)) / 2.0;
+        const scale = @sqrt(v[i * 2 + i] * v[j * 2 + j]);
+        try testing.expect(@abs(matrix.value.items[i * 2 + j] - v[i * 2 + j]) <= 5.0 * sigma + accuracy.estimate * scale);
+    };
+}
+
+test "a side dielectric agrees with the random walk" {
+    // Oracle: the random walk (field/frw), an independent method reading
+    // the same profile: each entry within five of its standard errors plus
+    // the boundary-element solve's own estimate times its diagonals.
+    var side = fixture.coarse;
+    side.side[0] = 7.0;
+    var c = try Case.init(&.{
+        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 3_000, 500 } },
+        .{ .layer = 0, .net = 1, .r = .{ 0, 1_000, 3_000, 1_500 } },
+    }, &.{}, 3);
+    defer c.deinit();
+    const problem = c.problem(&side);
+    const selected = [_]u32{ 0, 1 };
+    var bem: capacitance.CapMatrix = .empty;
+    defer bem.deinit(gpa);
+    var diag: capacitance.Diagnostic = .{};
+    const accuracy = try capacitance.extractRefinedInto(gpa, fixture.device, problem, &selected, .default, &bem, &diag);
+    var matrix: capacitance.CapMatrix = .empty;
+    defer matrix.deinit(gpa);
+    var result: extract.frw.Result = .empty;
+    defer result.deinit(gpa);
+    var network: extract.network.ParasiticNetwork = .empty;
+    defer network.deinit(gpa);
+    var walk_diag: extract.frw.ExtractDiagnostic = .{};
+    const report = try extract.quasistatic.extractRandomWalkInto(gpa, problem, &selected, .{ .target = 0.01, .threads = 8 }, &matrix, &result, &network, &walk_diag);
+    try testing.expect(!report.stopped_early);
+    const v = bem.value.items;
+    for (0..2) |i| for (0..2) |j| {
+        const sigma = if (i == j) result.sigma(i, i) else @sqrt(result.sigma(i, j) * result.sigma(i, j) + result.sigma(j, i) * result.sigma(j, i)) / 2.0;
+        const scale = @sqrt(v[i * 2 + i] * v[j * 2 + j]);
+        try testing.expect(@abs(matrix.value.items[i * 2 + j] - v[i * 2 + j]) <= 5.0 * sigma + accuracy.estimate * scale);
+    };
+}

@@ -181,6 +181,74 @@ test "lvs blackbox and filter_unused lower as stated" {
     try lvsMalformed(nfet, "lvs blackbox \"n*\"\n", "matches the device model \"nfet\"");
 }
 
+test "lvs power, ground and abort_on_supply_error lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-021): `lvs power` and `lvs ground` keep their names in deck
+    // order across statements, each name once in the two lists together;
+    // `lvs abort_on_supply_error` is a flag stated once; `filter_unused c`
+    // reads power and ground names as supplies.
+    var o = try okWith(nfet, "lvs power \"VDD\" \"VPWR\"\nlvs ground \"VSS\"\nlvs power \"AVDD\"\nlvs abort_on_supply_error\nlvs filter_unused c\n");
+    defer o.deinit();
+    const power = o.d().lvs.power;
+    try testing.expectEqual(3, power.len);
+    for ([_][]const u8{ "VDD", "VPWR", "AVDD" }, power) |w, g| try testing.expectEqualStrings(w, o.strings.resolve(g));
+    try testing.expectEqual(1, o.d().lvs.ground.len);
+    try testing.expectEqualStrings("VSS", o.strings.resolve(o.d().lvs.ground[0]));
+    try testing.expect(o.d().lvs.abort_on_supply_error);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expect(!none.d().lvs.abort_on_supply_error and none.d().lvs.power.len == 0);
+    const cases = [_][2][]const u8{
+        .{ "lvs power\n", "power names one net or more" },
+        .{ "lvs ground\n", "ground names one net or more" },
+        .{ "lvs power \"VDD\" \"VDD\"\n", "already a power or ground name" },
+        .{ "lvs power \"VDD\"\nlvs ground \"VDD\"\n", "already a power or ground name" },
+        .{ "lvs abort_on_supply_error\nlvs abort_on_supply_error\n", "already aborts" },
+    };
+    for (cases) |c| try lvsError(nfet, c[0], c[1]);
+}
+
+test "lvs virtual_connect lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-002): `lvs virtual_connect colon` and `report` are flags,
+    // each stated once; `report` needs `colon`; no other option; the colon
+    // names are the load's, empty in the deck.
+    var o = try okWith(nfet, "lvs virtual_connect colon\nlvs virtual_connect report\n");
+    defer o.deinit();
+    try testing.expect(o.d().lvs.virtual_colon and o.d().lvs.virtual_report);
+    try testing.expectEqual(0, o.d().lvs.colon_names.len);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expect(!none.d().lvs.virtual_colon and !none.d().lvs.virtual_report);
+    const cases = [_][2][]const u8{
+        .{ "lvs virtual_connect colon\nlvs virtual_connect colon\n", "already virtual connects" },
+        .{ "lvs virtual_connect colon\nlvs virtual_connect report\nlvs virtual_connect report\n", "already reported" },
+        .{ "lvs virtual_connect name\n", "expected colon or report" },
+    };
+    for (cases) |c| try lvsError(nfet, c[0], c[1]);
+    try lvsMalformed(nfet, "lvs virtual_connect report\n", "no lvs virtual_connect colon");
+}
+
+test "lvs port_text lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-022): `lvs port_text` names one text layer or more, each
+    // once, each read by a `connect label` row; its names are the load's,
+    // empty in the deck.
+    const labels = "layer pin1 = gds(68, 16)\nlayer lab1 = gds(68, 5)\nconnect conductors [met1]\nconnect label pin1 names met1\nconnect label lab1 names met1\n";
+    var o = try okWith(labels, "lvs port_text pin1\n");
+    defer o.deinit();
+    try testing.expectEqual(1, o.d().lvs.port_text.len);
+    try testing.expectEqualStrings("pin1", o.strings.resolve(o.d().lvs.port_text[0]));
+    try testing.expectEqual(0, o.d().lvs.port_names.len);
+    const cases = [_][2][]const u8{
+        .{ "lvs port_text\n", "one text layer or more" },
+        .{ "lvs port_text pin1 pin1\n", "already a port text layer" },
+        .{ "lvs port_text nowhere\n", "unknown layer `nowhere`" },
+    };
+    for (cases) |c| try lvsError(labels, c[0], c[1]);
+    try lvsMalformed(labels, "lvs port_text met1\n", "no `connect label` row reads its text");
+}
+
 test "lvs thresholds and same_nets lower as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md):
     // `lvs max_res` in ohms (2 kohm is 2000) and `lvs min_caps` in aF (1.5 fF

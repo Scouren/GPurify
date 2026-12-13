@@ -56,6 +56,8 @@ The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the 
 
 **How GPurify measures it.** By default, disjoint shapes with one label are not joined: the open is reported as `lvs.label_conflict`, an error. `lvs connect_implicit "<pattern>"` makes every layout net whose label matches the pattern one net for the comparison, with the other nets of the same label. `lvs connect_explicit "<a>" "<b>" ...` joins the nets labelled with any of the names. The layout keeps its open, and `lvs.label_conflict` reports it as a warning.
 
+`lvs virtual_connect colon` reads a label ending in a colon, such as `VDD:`, as the name without it (`VDD`), and makes that name must-connect: every net labelled `VDD:` or `VDD` is one net for the comparison. The open such a join covers is not reported, unless `lvs virtual_connect report` is stated too: then it is an `lvs.label_conflict` warning, as for `connect_implicit`. A plain `VDD` on two nets with no `VDD:` anywhere is no colon join, and stays an open. The colon is dropped when the label is read, so every row names the net without it.
+
 ![Two inverters whose VSS rails are separate met1 pieces, each labelled VSS; a dashed link marks connect_implicit joining them for the comparison](../../diagrams/lvs-002.svg)
 
 **In the deck.**
@@ -63,6 +65,8 @@ The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the 
 ```text
 lvs connect_implicit "<pattern>"
 lvs connect_explicit "<name>" "<name>" ...
+lvs virtual_connect colon
+lvs virtual_connect report
 ```
 
 The pattern is a glob over the whole label: `*` matches any run of characters and `?` one. The example adds:
@@ -115,9 +119,77 @@ lvs: Match
 
 The open between the two VSS straps drops from an error to a warning, and the circuits match. The run exits 0.
 
-**Status and limits.** Partial. The same label on disjoint shapes is never joined without a `connect_implicit` or `connect_explicit` line. The LEF 5.8 `MUSTJOINALLPORTS` property is not read. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
+Colon labels: two met1 rails 1 µm apart, each labelled `VDD:`, compared with a reference whose top cell has the one port `VDD`. With no `virtual_connect` line `VDD:` is a name of its own on two nets: a `lvs.label_conflict` error, and a mismatch (`layout net 0 (VDD:) has no partner`). With `lvs virtual_connect colon`:
+
+```sh
+gpurify lvs rails.gds --deck colon.deck --reference top.spice
+```
+
+```text
+rules:
+...
+  lvs.label_conflict: ran, examined 2 shapes, found 0 violations
+...
+violations: 0
+lvs: match
+```
+
+With `lvs virtual_connect report` added, the same join is reported:
+
+```text
+  lvs.label_conflict warning layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
+lvs: match
+```
+
+Both runs exit 0.
+
+**Status and limits.** Partial. The same label on disjoint shapes is never joined without a `connect_implicit`, `connect_explicit` or `virtual_connect colon` line. Only a trailing colon is read: a name with text after its colon (`VDD:1`) is a name of its own, and a reference netlist's colons are not stripped. The LEF 5.8 `MUSTJOINALLPORTS` property is not read. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
 
 **Sources.** KLayout LVS `connect_implicit` and `connect_explicit` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); LEF/DEF 5.8 `LEF58_MUSTJOINALLPORTS`; Siemens Calibre `VIRTUAL CONNECT COLON` and `VIRTUAL CONNECT NAME`.
+
+### LVS-022: Port text layers
+
+**What it catches.** A pad or pin label drawn on the wrong text layer. Signoff decks keep the texts that make the layout's ports on layers of their own (a pin text layer), apart from the texts that only name nets for debugging. A port label on the plain text layer is then no port, and a check of port names reports the reference port unpaired.
+
+**How GPurify measures it.** `lvs port_text <layer> ...` names the text layers whose labels are ports. A label on one of them makes every net its name labels a port of the layout; a label on any other text layer names its net but makes no port. Without the statement every labelled net is a port, as before. Under `lvs ports_by_name` ([LVS-016](compare.md#lvs-016-pin-or-port-mismatch)) a reference port pairs only with a layout port of its name, so a reference port whose name the layout writes only as plain text is `lvs.unpaired_net`. Without `ports_by_name` names only break ties, and the port layers change no verdict.
+
+![Two met1 pads: A labelled on the plain text layer and on the pin text layer, B on the plain text layer only; under port_text only A is a port](../../diagrams/lvs-022.svg)
+
+**In the deck.**
+
+```text
+lvs port_text <text layer> ...
+```
+
+```text
+connect label met1_text names met1
+connect label met1_pin names met1
+lvs port_text met1_pin
+lvs ports_by_name
+```
+
+See [LVS controls](../deck/lvs-controls.md#ports-and-nets-paired-by-name).
+
+**Example violation.** Two met1 pads, `A` labelled on `met1_text` and on `met1_pin`, `B` on `met1_text` alone, compared with a reference whose top cell has the ports `A` and `B`:
+
+```sh
+gpurify lvs pads.gds --deck pads.deck --reference top.spice
+```
+
+```text
+violations: 2
+  lvs.unpaired_net error at (0 nm, 0 nm) measured 1 against limit 0
+  lvs.unpaired_net error at (0 nm, 0 nm) measured 1 against limit 0
+lvs: mismatch, 2 discrepancies:
+  layout net 1 (B) has no partner
+  reference net 1 (B) has no partner
+```
+
+`B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
+
+**Status and limits.** Partial. Port text layers only. A name is a port wherever a port text gives it, on every net it labels. Not offered: port polygon layers (Calibre's `PORT LAYER POLYGON`), and the port policy switches `LVS IGNORE PORTS`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`, which concern per-cell ports where the comparison is flat; Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port.
+
+**Sources.** Siemens Calibre `PORT LAYER TEXT`, `PORT LAYER POLYGON`, `LVS IGNORE PORTS`, `LVS CHECK PORT NAMES`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`.
 
 ### LVS-003: Soft connections through well or substrate
 
@@ -440,3 +512,56 @@ violations: 3
 **Status and limits.** Partial. Every level or the top cell alone; a depth counted in levels (Calibre's `TEXT DEPTH n`) is not offered. The rest of the text policy is not offered: all-numeric names, colon and semicolon handling in names, replacement of illegal characters, and merging same-named open nets with a rule for which name survives.
 
 **Sources.** Siemens Calibre `TEXT DEPTH PRIMARY|ALL`.
+
+## Supplies
+
+### LVS-021: Power and ground names
+
+**What it catches.** A power net joined to a ground net: a layout net that carries a power name and a ground name, such as a `GND` text dropped on the `VDD` rail. Such a short makes every device on both rails a mismatch, so a signoff deck names its supplies and flags the short first, and can stop the run there. It also catches a supply name no layout net carries: a missing or misspelt rail label.
+
+**How GPurify measures it.** With `lvs power` or `lvs ground` in the deck, every label binding is examined. A net labelled with a power name and a ground name is one `lvs.supply_error` row, placed on the lowest shape carrying each name (the first of each list, by name, when there are several), measured 2 names against 1, its labels the two names. A list no layout net carries is one row on no shape, measured 0 against 1, the power list's row before the ground list's. Names match labels exactly. With neither list the row does not run. `lvs abort_on_supply_error` refuses the LVS stage before the comparison when a row was found; without it the comparison runs and the rows fail the run.
+
+![Two met1 rails labelled VDD and VSS, with a GND text dropped on the VDD rail: the rail carries a power and a ground name, a supply error](../../diagrams/lvs-021.svg)
+
+**In the deck.**
+
+```text
+lvs power "<net>" ...
+lvs ground "<net>" ...
+lvs abort_on_supply_error
+```
+
+```text
+lvs power "VDD"
+lvs ground "VSS" "GND"
+lvs abort_on_supply_error
+```
+
+See [LVS controls](../deck/lvs-controls.md#power-and-ground-names).
+
+**Example violation.** Two met1 rails, labelled `VDD` and `VSS`, with a `GND` text on the `VDD` rail, under a deck stating `lvs power "VDD"` and `lvs ground "VSS" "GND"`, compared with a reference whose top cell has the ports `VDD` and `VSS`:
+
+```sh
+gpurify lvs rails.gds --deck rails.deck --reference top.spice
+```
+
+```text
+rules:
+...
+  lvs.supply_error: ran, examined 3 shapes, found 1 violations
+...
+  lvs.supply_error error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels VDD and GND
+lvs: match
+```
+
+The rail carries `VDD` and `GND`, so it is one net with a power and a ground name. The same short is also `lvs.net_seed_conflict` and its short isolation rows. With `lvs abort_on_supply_error` added, the comparison is not made:
+
+```text
+summary:
+  ...
+  lvs: refused, a supply error, and the deck aborts on one (lvs abort_on_supply_error)
+```
+
+**Status and limits.** Partial. The layout is checked flat, so supply handling per cell (Calibre's `LVS CELL SUPPLY`, a cell's own supply pins checked inside the cell) is not offered. Names match exactly, with no case folding or wildcards, and the reference netlist's supplies are not checked. The rows run with `gpurify lvs` and `gpurify all` given a reference, not with `gpurify drc` alone.
+
+**Sources.** Siemens Calibre `LVS POWER NAME`, `LVS GROUND NAME`, `LVS ABORT ON SUPPLY ERROR` and `LVS CELL SUPPLY`.

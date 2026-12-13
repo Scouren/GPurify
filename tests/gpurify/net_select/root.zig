@@ -12,11 +12,11 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
-const harness = @import("harness.zig");
+const harness = @import("../harness.zig");
 const Finding = harness.Finding;
 const Fixture = harness.Fixture;
 const Layout = harness.Layout;
-const c = @import("drc_common.zig");
+const c = @import("../drc_common.zig");
 const gpurify = @import("gpurify");
 const gpa = testing.allocator;
 
