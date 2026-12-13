@@ -155,8 +155,8 @@ fn noText(arena: Allocator, prog: *const Program, what: []const u8, code: Code) 
     return .{ .text = null, .notes = notes, .precision = null };
 }
 
-/// The connectivity, the text layers and the recipes, each line owned by
-/// the statement it came from.
+/// The connectivity, the text layers, the LVS options and the recipes,
+/// each line owned by the statement it came from.
 fn finish(pass: *Pass) Allocator.Error!void {
     const s = &pass.s;
     var conductors: std.StringHashMapUnmanaged(void) = .empty;
@@ -194,6 +194,7 @@ fn finish(pass: *Pass) Allocator.Error!void {
         }
         try s.line(l.owner, "connect label {s} names {s}", .{ l.text, l.names });
     }
+    for (pass.options.items) |o| try s.line(o.owner, "{s}", .{o.text});
     for (pass.groups.items) |g| try group(pass, g);
 }
 

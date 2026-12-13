@@ -105,7 +105,7 @@ pub const specs = .{
     .gate_corner = spec(struct { layer: Expr, reference: Expr }, struct { of_reference: bool }),
     .overlap = spec(struct { a: Expr, b: Expr }, struct { limit: Dbu }),
     .max_distance_to_tap = spec(struct { well: Expr, tap: Expr }, struct { limit: Dbu }),
-    .off_grid = spec(struct {}, struct { pitch: Dbu }),
+    .off_grid = spec(struct { layer: ?Expr = null }, struct { pitch: Dbu }),
     .angle = spec(struct { layer: ?Expr = null }, struct { angle: []const u32 }),
     .redundant_via = spec(struct { layer: Expr }, struct { min_count: u32, within: Dbu }),
     .minimum_cut = spec(struct { cut: Expr, wide: Expr, other: Expr }, struct { width: Dbu, within: ?Dbu = null, min_count: u32, length: ?Dbu = null, distance: ?Dbu = null }),

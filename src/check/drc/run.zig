@@ -141,7 +141,7 @@ pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: 
     if (!request.markers) assert(out.marker_row.items.len == marked);
     if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
     try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
-    // A rule over every layer (`angle` with none, `off_grid`,
+    // A rule over every layer (`angle` or `off_grid` with none,
     // `via_stack`) declares none; any other reports only on its own.
     if (read.main[0] != null) for (out.layer.items[before..]) |l| {
         assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);

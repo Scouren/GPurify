@@ -584,16 +584,17 @@ gpurify deck calibre-drc-block.rule --from svrf --precision 2000 --partial > fre
 ```text
 calibre-drc-block.rule:4: N3853: LAYOUT USE DATABASE PRECISION
 calibre-drc-block.rule:36: N3851: DRC INCREMENTAL CONNECT
-calibre-drc-block.rule:868: E3803: OFFGRID
+calibre-drc-block.rule:1003: E3803: NET AREA RATIO
 ```
 
-The deck's `OFFGRID` check on line 868 is not translated (E3803); the two `N` lines change no
+The deck's antenna check on line 1003 is not translated (E3803); the two `N` lines change no
 check.
 
-**Status and limits.** Partial. LVS device and comparison statements, density, antenna, off-grid
-and angle checks, and every option of a dimensional check are refused by name. On the FreePDK45
-Calibre deck, 115 translated rules agree with OpenRAM's KLayout deck for the process and one
-differs, as [Foreign decks](deck/svrf.md#what-it-was-checked-against) describes.
+**Status and limits.** Partial. Density, antenna and angle checks, devices other than MOS
+transistors, device property programs, most LVS comparison statements and every option of a
+dimensional check are refused by name. On the FreePDK45 Calibre deck, 141 translated rules agree
+with OpenRAM's KLayout deck for the process and one differs, as
+[Foreign decks](deck/svrf.md#what-it-was-checked-against) describes.
 
 **Sources.** Siemens Calibre SVRF, Cadence Pegasus PVL and Synopsys IC Validator PXL, as the public
 decks of [Foreign decks](deck/svrf.md#what-it-was-checked-against) write them; GPurify-specific

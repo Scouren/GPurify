@@ -73,6 +73,19 @@ fn offGridInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !vo
     const derived_deck = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nlayer halo = met1.sized(5nm)\nlayer copy = met1 not met2\nrule g off_grid(; pitch: 10nm)\n";
     try cases.append(arena, try c.fixture(arena, "off_grid/derived/on_grid", &.{"DRC-001"}, derived_deck, try c.met1(arena, &.{.{ 0, 0, 100, 100 }}), &.{.{ "g", &.{} }}));
     try cases.append(arena, try c.fixture(arena, "off_grid/derived/off_grid", &.{"DRC-001"}, derived_deck, try c.met1(arena, &.{.{ 3, 0, 103, 100 }}), &.{.{ "g", try vertices(arena, .{ 3, 0, 103, 100 }, 3) }}));
+    // One layer named (`off_grid(met1; ...)`, the FreePDK45 Calibre deck's
+    // `OFFGRID metal1 5 5`): only its vertices, a derived layer's included;
+    // met2's are off the lattice and unread. The halo of the 100 nm square
+    // at the origin is the square grown 5 nm, every corner 5 off.
+    const one_deck = "grid 1nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nlayer halo = met1.sized(5nm)\nrule g off_grid(met1; pitch: 10nm)\nrule h off_grid(halo; pitch: 10nm)\n";
+    for ([_]i64{ 0, 3 }) |k| {
+        var two: Layout = .{};
+        try c.rects(arena, &two, "met1", &.{.{ k, 0, 100 + k, 100 }});
+        try c.rects(arena, &two, "met2", &.{.{ 1003, 0, 1103, 100 }});
+        const on_met1: []const Finding = if (k == 0) &.{} else try vertices(arena, .{ k, 0, 100 + k, 100 }, k);
+        const on_halo = try vertices(arena, .{ k - 5, -5, 105 + k, 105 }, 5);
+        try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "off_grid/one_layer/k{d}", .{k}), &.{"DRC-001"}, one_deck, two, &.{ .{ "g", on_met1 }, .{ "h", on_halo } }));
+    }
     try c.everyPlacementAtInto(arena, cases.items, &offsets_on_grid, out);
     try out.append(arena, try c.fixture(arena, "off_grid/empty_layout", &.{"DRC-001"}, deck, .{}, &.{.{ "g", &.{} }}));
 }
