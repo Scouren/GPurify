@@ -26,7 +26,7 @@ pub fn dfmScore(c: *const Ctx, r: rows.DfmScore) Error!Verdict {
     const found: Verdict = switch (r.check) {
         .space => try spacing.minSpacing(c, .{ .layer = r.layer, .limit = r.recommended }),
         .width => try width.facing(c, r.layer, r.recommended, .width),
-        .enclosure => if (r.outer) |outer| try enc.enclosure(c, outer, r.layer, r.recommended, .any, .every_side) else report.refused,
+        .enclosure => if (r.outer) |outer| try enc.enclosure(c, outer, r.layer, r.recommended, .any, .every_side, &.{}) else report.refused,
     };
     const span: f64 = @floatFromInt(r.recommended - r.required);
     var worst: ?u32 = null;

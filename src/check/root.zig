@@ -45,6 +45,7 @@
 //! | `density_balance(A, B[, boundary]; window: len, step: len) >= frac` | `density_balance` | `drc.Rule.density_balance` | a window where two masks' coverage is out of balance | DRC-104 |
 //! | `enclosure(inner, outer[; width: len, below: len]) >= len` | `min_enclosure` | `drc.Rule.min_enclosure` | an inner shape not surrounded by the limit on every side | DRC-040, DRC-043, DRC-090, DRC-096, DRC-116 |
 //! | `enclosure(inner, outer, opposite[; width: len, below: len]) >= len` | `asymmetric_enclosure` | `drc.Rule.asymmetric_enclosure` | an inner shape without the limit on two opposite sides | DRC-041, DRC-042, DRC-043 |
+//! | `enclosure(inner, outer; any: [len x len, ...][, width: len, below: len])` | `asymmetric_enclosure` | `drc.Rule.asymmetric_enclosure` | an inner shape meeting none of the overhang pairs, one on each pair of opposite sides | DRC-043 |
 //! | `enclosure(inner, outer, adjacent) >= len` | `adjacent_enclosure` | `drc.Rule.adjacent_enclosure` | an inner shape with a corner where neither edge meeting it has the limit | DRC-042 |
 //! | `enclosure(inner, outer, noncoincident) >= len` | `noncoincident_enclosure` | `drc.Rule.noncoincident_enclosure` | an inner shape too close to outer's edge where their edges do not coincide | DRC-054, DRC-116 |
 //! | `full_width(inner, outer)` | `full_width` | `drc.Rule.full_width` | an inner shape not spanning its host along either axis | DRC-053 |

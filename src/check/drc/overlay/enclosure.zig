@@ -3,13 +3,14 @@
 //! the inner polygons the wire band (and LEF's `EXCEPTEXTRACUT` and
 //! `LENGTH`) selects are held. In: two rectilinear layers. Out: one
 //! violation per inner polygon enclosed less than the limit (an unhosted one
-//! measures 0). Ported from crates/check/src/drc/rules/overlay.rs
+//! measures 0). Under `any` overhang pairs (LEF's several `ENCLOSURE` rows of
+//! one band) a polygon is held to the pair it misses by least. Ported from crates/check/src/drc/rules/overlay.rs
 //! (`enclosure`, `wide_part`, `redundant_cuts`, `overhang_length`,
 //! `pair_layers`); layers with a slanted edge go to
 //! `octilinear.zig`.
 //!
 //! Contents:
-//! - `pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu, wire: WireBand, mode: Mode) Error!Verdict`
+//! - `pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu, wire: WireBand, mode: Mode, any: []const [2]Dbu) Error!Verdict`
 //! - `pub fn widePart(gpa: Allocator, drawn: *const ValidatedLayer, width: ?Dbu, out: *SortedRects) Error!bool`
 //! - `pub fn covers(part: *const SortedRects, boxes: []const Bbox, area: DbuArea) bool`
 
@@ -39,14 +40,27 @@ const octilinear = @import("octilinear.zig");
 /// Below the most negative real margin: seeds the host fold.
 const unhosted: i64 = -(1 << 42);
 
+/// The overhang pair an inner polygon misses by least: how much more it
+/// needs, whether on its lesser axis reading, and the overhang there.
+const Miss = struct { need: i64, on_lesser: bool, limit: Dbu };
+
 /// Per inner polygon on its best host; `examined` counts the held ones.
-pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu, wire: rows.WireBand, mode: Mode) Error!Verdict {
+/// `any`, overhang pairs `(a, b)` with `a <= b` (`.opposite` only): a
+/// polygon passes when its lesser axis reading reaches `a` and its greater
+/// `b` for one pair; the best host misses its nearest pair by least. A
+/// slanted layer under `any` is refused.
+pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu, wire: rows.WireBand, mode: Mode, any: []const [2]Dbu) Error!Verdict {
+    std.debug.assert(any.len == 0 or mode == .opposite);
+    for (any) |k| std.debug.assert(0 <= k[0] and k[0] <= k[1]);
     const gpa = c.gpa;
     const s = c.s;
     {
         const hosts_any = try s.p.validated.getAny(gpa, c.store, outer) orelse return report.refused;
         const drawn_any = try s.p.validated.getAny(gpa, c.store, inner_layer) orelse return report.refused;
-        if (!(hosts_any.isRectilinear() and drawn_any.isRectilinear())) return octilinear.enclosureOctilinear(c, outer, inner_layer, limit, wire, mode);
+        if (!(hosts_any.isRectilinear() and drawn_any.isRectilinear())) {
+            if (any.len > 0) return report.refused;
+            return octilinear.enclosureOctilinear(c, outer, inner_layer, limit, wire, mode);
+        }
     }
     var redundant: std.ArrayList(bool) = .empty;
     defer redundant.deinit(gpa);
@@ -114,6 +128,7 @@ pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu
         var best: i64 = unhosted;
         var best_row: u32 = std.math.maxInt(u32);
         var best_at: ?geom.Point = null;
+        var best_axes: [2]strips.Reading = @splat(.{ .value = 0, .at = null });
         const lo = std.sort.lowerBound(geom.index.Pair, s.p.pairs.items, inner, pairA);
         const hi = std.sort.upperBound(geom.index.Pair, s.p.pairs.items, inner, pairA);
         for (s.p.pairs.items[lo..hi]) |pair| {
@@ -124,13 +139,18 @@ pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu
             var covered: DbuArea = 0;
             for (mine) |box| covered += geom.rects.clippedArea(theirs, box);
             if (covered != area) continue;
-            const reading = strips.enclosureOf(drawn.get(@intCast(poly)), mine, merged.get(figure), mode);
+            var axes: [2]strips.Reading = undefined;
+            const reading = if (any.len == 0) strips.enclosureOf(drawn.get(@intCast(poly)), mine, merged.get(figure), mode) else blk: {
+                axes = strips.axes(drawn.get(@intCast(poly)), merged.get(figure));
+                break :blk strips.Reading{ .value = -shortfall(any, axes[0].value, axes[1].value).need, .at = null };
+            };
             // A full-width reading is a maximum: the best host has the least.
             const score = if (mode == .full_width) -reading.value else reading.value;
             if (score > best or (score == best and host < best_row)) {
                 best = score;
                 best_row = host;
                 best_at = reading.at;
+                if (any.len > 0) best_axes = axes;
             }
         }
         const hosted = best > unhosted;
@@ -139,6 +159,18 @@ pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu
             // An unhosted inner is `must_be_inside`'s; a host spanned is met.
             if (!hosted or best == 0) continue;
             try c.push(.{ .rule = c.rule, .layer = inner_layer, .severity = .@"error", .at = best_at orelse rects.centre(inner_box), .measured = .length(@min(-best, geom.max_abs_dbu)), .limit = .length(0), .shape_a = inner, .shape_b = host_id });
+            continue;
+        }
+        if (any.len > 0) {
+            const x = best_axes[0];
+            const y = best_axes[1];
+            const miss = shortfall(any, x.value, y.value);
+            if (miss.need <= 0) continue;
+            const lesser = if (x.value <= y.value) x else y;
+            const greater = if (x.value <= y.value) y else x;
+            const read = if (miss.on_lesser) lesser else greater;
+            const at = if (hosted and read.at != null) read.at.? else rects.centre(inner_box);
+            try c.push(.{ .rule = c.rule, .layer = inner_layer, .severity = .@"error", .at = at, .measured = .length(std.math.clamp(read.value, 0, geom.max_abs_dbu)), .limit = .length(miss.limit), .shape_a = inner, .shape_b = if (hosted) host_id else report.no_shape });
             continue;
         }
         const measured: Measurement = .length(std.math.clamp(best, 0, geom.max_abs_dbu));
@@ -177,6 +209,23 @@ pub fn covers(part: *const SortedRects, boxes: []const Bbox, area: DbuArea) bool
 
 fn pairA(want: PolyId, p: geom.index.Pair) std.math.Order {
     return std.math.order(@backingInt(want), @backingInt(p.a));
+}
+
+/// The overhang pair of `any` that axis readings `x` and `y` miss by least
+/// (the first on a tie): how much more either needs (at most 0 when the
+/// pair holds), whether the lesser reading is the short one, and the
+/// overhang it is short of.
+fn shortfall(any: []const [2]Dbu, x: Dbu, y: Dbu) Miss {
+    std.debug.assert(any.len > 0);
+    const lo = @min(x, y);
+    const hi = @max(x, y);
+    var best: ?Miss = null;
+    for (any) |k| {
+        const need = @max(k[0] - lo, k[1] - hi);
+        if (best != null and need >= best.?.need) continue;
+        best = .{ .need = need, .on_lesser = lo < k[0], .limit = if (lo < k[0]) k[0] else k[1] };
+    }
+    return best.?;
 }
 
 fn figureRects(s: *const scratch.Scratch, f: u32) []const Bbox {
