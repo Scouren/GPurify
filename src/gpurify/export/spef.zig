@@ -16,11 +16,16 @@
 //! inductance, which the standard lacks, is a comment in the first net's
 //! block, `// mutual <node> <node> <pH>`; so is a substrate resistance,
 //! `// substrate <node> <node | 0> <Ω>`. With corners, every value is a
-//! `min:typ:max` triplet (envelope.zig).
+//! `min:typ:max` triplet: the envelope over the nominal and every corner
+//! (`writeSpefCorners`, envelope.zig), or three named corners' values, the
+//! IEEE 1481 reading (`writeSpefTriplet`), which a `// triplet` line names.
+//! A header naming a corner, a temperature or notes adds a `// corner`,
+//! `// temperature <K> K` and `// note:` line each after the deck's.
 //!
 //! Contents:
 //! - `pub fn writeSpef(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeSpefCorners(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeSpefTriplet(w: *std.Io.Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -39,7 +44,7 @@ const Header = header.Header;
 const Error = header.Error;
 const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
-const envelopeInto = @import("envelope.zig").envelopeInto;
+const envelope = @import("envelope.zig");
 
 /// One `*D_NET` block's three element sections.
 const Section = enum { cap, res, induc };
@@ -52,6 +57,8 @@ const Ctx = struct {
     ports: *const PortTable,
     strings: *const StrTable,
     diag: *Diagnostic,
+    /// The three corners a `writeSpefTriplet` file holds, min, typ, max.
+    triplet: ?[3][]const u8 = null,
 };
 
 /// Writes `network`. Refused before the first byte: a network out of
@@ -72,20 +79,42 @@ pub fn writeSpef(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, p
 pub fn writeSpefCorners(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
     try net.checkCanonical(nominal, diag);
     if (corners.len == 0) return writeValues(.{ .w = w, .values = &.{nominal}, .ports = ports, .strings = strings, .diag = diag }, gpa, head);
-    for (corners) |corner| {
-        try net.checkCanonical(corner, diag);
-        if (!std.mem.eql(u32, corner.node_net.items, nominal.node_net.items)) {
+    try checkSameNodes(nominal, corners, diag);
+    var three: [3]ParasiticNetwork = @splat(.empty);
+    defer for (&three) |*n| n.deinit(gpa);
+    try envelope.envelopeInto(gpa, nominal, corners, &three, diag);
+    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .diag = diag }, gpa, head);
+}
+
+/// Writes the triplet `min:typ:max` as three corners' own values, the
+/// IEEE 1481 reading: slot `k` of every value is `slots[k]`'s, aligned as
+/// envelope.zig's `alignInto` aligns them, so each slot is one physical
+/// state; `names` (the corners, in slot order) go on a `// triplet` line.
+/// A slot may hold a smaller value than the one before it. Refuses as
+/// `writeSpefCorners` refuses.
+pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+    for (names) |name| assert(name.len > 0);
+    try net.checkCanonical(slots[0], diag);
+    try checkSameNodes(slots[0], slots[1..], diag);
+    var three: [3]ParasiticNetwork = @splat(.empty);
+    defer for (&three) |*n| n.deinit(gpa);
+    try envelope.alignInto(gpa, &slots, &three, diag);
+    assert(three[0].elementCount() == three[2].elementCount());
+    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .diag = diag, .triplet = names }, gpa, head);
+}
+
+// ---- private ----
+
+/// Refuses `others` unless each is canonical with `first`'s nodes.
+fn checkSameNodes(first: *const ParasiticNetwork, others: []const *const ParasiticNetwork, diag: *Diagnostic) Error!void {
+    for (others) |other| {
+        try net.checkCanonical(other, diag);
+        if (!std.mem.eql(u32, other.node_net.items, first.node_net.items)) {
             diag.what = "process corners whose networks have different nodes";
             return error.Unrepresentable;
         }
     }
-    var three: [3]ParasiticNetwork = @splat(.empty);
-    defer for (&three) |*n| n.deinit(gpa);
-    try envelopeInto(gpa, nominal, corners, &three, diag);
-    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .diag = diag }, gpa, head);
 }
-
-// ---- private ----
 
 /// The file over `c.values`, each canonical and aligned element for element.
 fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
@@ -99,6 +128,8 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
     const w = c.w;
     try w.print("*SPEF \"IEEE 1481-1998\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ head.layout_path, head.timestamp orelse "" });
     try w.print("*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"{s}\"\n// deck {s}\n", .{ head.tool_version, head.deck_path });
+    try header.writeState(w, "//", head);
+    if (c.triplet) |names| try w.print("// triplet {s} {s} {s}\n", .{ names[0], names[1], names[2] });
     try w.writeAll("*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n" ++
         "*T_UNIT 1 NS\n*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n");
 

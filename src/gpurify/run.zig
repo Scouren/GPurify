@@ -107,8 +107,18 @@ pub const RunOptions = struct {
     recipe: ?[]const u8 = null,
 };
 
-/// One process corner's network, under the corner's name.
-pub const Corner = struct { name: geom.StrId, network: ParasiticNetwork };
+/// One process corner's network, under the corner's name: one physical
+/// state, every value from the corner's stack, temperature and geometry.
+pub const Corner = struct {
+    name: geom.StrId,
+    network: ParasiticNetwork,
+    /// The temperature the corner is read at, in kelvin; null when the
+    /// deck states none.
+    temperature_k: ?f64 = null,
+    /// What the corner's values do not follow, one line each (a layer
+    /// whose permittivity its temperature does not move).
+    notes: []const []const u8 = &.{},
+};
 
 /// Everything a run produced, in the run arena.
 pub const Outputs = struct {

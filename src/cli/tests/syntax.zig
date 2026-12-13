@@ -34,6 +34,7 @@ const cases = [_]Case{
     .{ .flag = .@"random-walk", .line = &.{ "pex", "t.gds", "--deck", "d", "--quasistatic", "n1" }, .value = "0.01" },
     .{ .flag = .format, .line = pex, .value = "spef" },
     .{ .flag = .o, .line = &.{ "pex", "t.gds", "--deck", "d", "--format", "spice" }, .value = "c.sp" },
+    .{ .flag = .triplet, .line = &.{ "pex", "t.gds", "--deck", "d", "--format", "spef" }, .value = "cbest,nominal,cworst" },
     .{ .flag = .lef, .line = &.{ "drc", "t.def", "--deck", "d" }, .value = "tech.lef" },
     .{ .flag = .spec, .line = &.{ "lib", "t.gds", "--deck", "d", "--output-dir", "o" }, .value = "s.json" },
     .{ .flag = .@"output-dir", .line = &.{ "lib", "t.gds", "--deck", "d", "--spec", "s.json" }, .value = "o" },

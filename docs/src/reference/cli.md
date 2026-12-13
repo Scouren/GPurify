@@ -56,7 +56,8 @@ OASIS, so its output must be named `*.oas`.
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--random-walk` | relative error, 0.0001 to 0.5 | None | `pex` with `--quasistatic` | Solve the `--quasistatic` nets' capacitance by floating random walk to this relative standard error, instead of by boundary elements. |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
-| `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |
+| `-o` | file | None | `pex` and `all` with `--format spef`, `dspf` or `spice` | Also writes each process corner, alone, to `<file>.<corner>`: one physical state per file. |
+| `--triplet` | `<min>,<typ>,<max>` | None | `pex` and `all` with `--format spef` | Writes these three corners' own values as each `min:typ:max` triplet (`nominal` names the nominal stack). Without it, a triplet is the envelope over every corner. |
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
 | `--spec` | file | None | `lib` (required), `compare` | `lib`: the macro spec. `compare`: a JSON file stating the tolerance, `{"tolerance": 5}` in percent. |
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
@@ -175,7 +176,7 @@ the window. Waived findings are filtered the same way.
 |---|---|---|
 | `text` | every command but `lib` and `compare` | The text report. |
 | `json` | every command but `lib` and `compare` | The JSON report. |
-| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners. |
+| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). |
 | `dspf` | `pex`, `all` | A DSPF file with an instance section. |
 | `spice` | `pex`, `all` | A `.subckt` of the extracted network and devices, for a simulator. |
 

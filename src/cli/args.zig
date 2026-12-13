@@ -118,9 +118,14 @@ pub const Cli = struct {
     backend: Backend = .auto,
     /// Null: one per CPU.
     threads: ?u16 = null,
-    /// `-o FILE`, `--format spice` only: each process corner's netlist goes
-    /// to `FILE.<corner>`; the nominal one is on stdout either way.
+    /// `-o FILE`, `--format spef`, `dspf` or `spice`: each process corner,
+    /// alone, goes to `FILE.<corner>`; stdout carries what it carries
+    /// without it.
     output: ?[]const u8 = null,
+    /// `--triplet MIN,TYP,MAX`, `--format spef` only: the corners whose own
+    /// values fill SPEF's three slots (`nominal` the nominal stack); null
+    /// writes the envelope over every corner.
+    triplet: ?[3][]const u8 = null,
     markers: Markers = .{},
     selection: Selection = .{},
 };
@@ -170,6 +175,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var hierarchy: ?gpurify.hier_drc.Mode = null;
     var random_walk: ?f64 = null;
     var output: ?[]const u8 = null;
+    var triplet: ?[3][]const u8 = null;
     var markers: Markers = .{};
     var rdb_format: ?RdbFormat = null;
     var reading: Reading = .{};
@@ -239,6 +245,16 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .format => format = std.meta.stringToEnum(Format, v) orelse
                 return usage(arena, message, "unknown --format {s}; expected text, json, spef, dspf or spice", .{v}),
             .o => output = v,
+            .triplet => triplet = blk: {
+                var names: [3][]const u8 = undefined;
+                var parts = std.mem.splitScalar(u8, v, ',');
+                for (&names) |*corner| {
+                    corner.* = parts.next() orelse "";
+                    if (corner.len == 0) return usage(arena, message, "--triplet wants three corner names, min,typ,max, got {s}", .{v});
+                }
+                if (parts.next() != null) return usage(arena, message, "--triplet wants three corner names, min,typ,max, got {s}", .{v});
+                break :blk names;
+            },
             .backend => backend = std.meta.stringToEnum(Backend, v) orelse
                 return usage(arena, message, "unknown --backend {s}; expected auto, cpu, cuda or hip", .{v}),
             .threads => threads = blk: {
@@ -351,7 +367,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
     if ((format == .spef or format == .dspf or format == .spice) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
-    if (output != null and format != .spice) return usage(arena, message, "-o names where --format spice writes each corner's netlist, and the format is {t}", .{format});
+    if (output != null and format != .spef and format != .dspf and format != .spice) return usage(arena, message, "-o names where --format spef, dspf or spice writes each corner, and the format is {t}", .{format});
+    if (triplet != null and format != .spef) return usage(arena, message, "--triplet names the corners of SPEF's min:typ:max slots, and the format is {t}", .{format});
     if (rdb_format != null and markers.rdb == null) return usage(arena, message, "--rdb-format names the format of --rdb FILE, which was not given", .{});
     markers.rdb_format = rdb_format orelse .lyrdb;
     if (markers.heatmap_window != null and markers.heatmap == null) return usage(arena, message, "--heatmap-window sizes the windows of --heatmap FILE, which was not given", .{});
@@ -391,6 +408,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .backend = backend,
         .threads = threads,
         .output = output,
+        .triplet = triplet,
         .markers = markers,
         .selection = .{ .rules = rules.items, .skip_rules = skip_rules.items, .area_um = area_um },
     };
@@ -522,6 +540,22 @@ test "a simulator netlist with a reference also runs LVS for its names" {
     // Without a reference there is nothing to pair, and SPEF needs no names.
     try testing.expectEqual(gpurify.Checks{ .pex = true }, (try parseLine(a, "pex t --deck d --format spice")).options.checks);
     try testing.expectEqual(gpurify.Checks{ .pex = true }, (try parseLine(a, "pex t --deck d --reference r --format spef")).options.checks);
+}
+
+test "spef and dspf send the corners to files too, and --triplet names spef's three slots" {
+    // Oracle: docs/src/reference/pex/output.md (Process corners, P21):
+    // `-o FILE` writes every corner alone to `FILE.<corner>` in any
+    // parasitic format; `--triplet MIN,TYP,MAX` names the three corners
+    // whose values fill SPEF's slots, in order.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const spef = try parseLine(a, "pex t --deck d --format spef --triplet cbest,nominal,cworst -o t.spef");
+    try testing.expectEqualStrings("t.spef", spef.output.?);
+    const names = spef.triplet.?;
+    for ([_][]const u8{ "cbest", "nominal", "cworst" }, names) |want, got| try testing.expectEqualStrings(want, got);
+    try testing.expectEqualStrings("t.dspf", (try parseLine(a, "pex t --deck d --format dspf -o t.dspf")).output.?);
+    try testing.expect((try parseLine(a, "pex t --deck d --format spef")).triplet == null);
 }
 
 test "lib takes its spec, directory and macro lef and runs no check" {
@@ -671,7 +705,12 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --nonsense", "unknown option --nonsense" },
         .{ "drc t --deck d --format gds", "unknown --format gds; expected text, json, spef, dspf or spice" },
         .{ "lvs t --deck d --reference r --format spice", "--format spice is not something this check produces" },
-        .{ "pex t --deck d --format spef -o x", "-o names where --format spice writes each corner's netlist, and the format is spef" },
+        .{ "pex t --deck d -o x", "-o names where --format spef, dspf or spice writes each corner, and the format is text" },
+        .{ "pex t --deck d --format spice --triplet a,b,c", "--triplet names the corners of SPEF's min:typ:max slots, and the format is spice" },
+        .{ "pex t --deck d --format spef --triplet a,b", "--triplet wants three corner names, min,typ,max, got a,b" },
+        .{ "pex t --deck d --format spef --triplet a,b,c,d", "--triplet wants three corner names, min,typ,max, got a,b,c,d" },
+        .{ "pex t --deck d --format spef --triplet a,,c", "--triplet wants three corner names, min,typ,max, got a,,c" },
+        .{ "pex t --deck d --triplet a,b,c", "--triplet names the corners of SPEF's min:typ:max slots, and the format is text" },
         .{ "pex t --deck d --format spice -o", "-o wants a file name" },
         .{ "drc t --deck d --grid 1000", "unknown option --grid" },
         .{ "drc t --deck d --no-strict-layers", "unknown option --no-strict-layers" },

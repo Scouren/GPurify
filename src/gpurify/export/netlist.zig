@@ -53,6 +53,10 @@ pub fn writeSpice(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, 
     if (head.reference_path) |path| try w.print("reference {s}", .{path}) else try w.writeAll("no reference, so devices are named by layout index and cannot be back-annotated");
     try w.print(", corner {s}\n", .{corner});
     if (head.timestamp) |stamp| try w.print("* written: {s}\n", .{stamp});
+    // The corner is on the run line already; its temperature and notes follow.
+    var state = head.*;
+    state.corner = null;
+    try header.writeState(w, "*", &state);
     // A bench that reads sizes in another unit simulates other devices.
     try w.writeAll("* sizes in units of ");
     try float.debug(w, s.unit_nm / 1e9);

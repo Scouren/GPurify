@@ -6,7 +6,8 @@
 //!
 //! Ground net `0`. The header carries `*|DESIGN` (the layout path),
 //! `*|DATE` only with a timestamp, `*|VERSION`, and the deck path as a
-//! comment. Then per net `*|NET` with its total capacitance and one `*|S`
+//! comment, then the header's corner, temperature and notes as comments
+//! (`header.writeState`), so a per-corner file says which state it is. Then per net `*|NET` with its total capacitance and one `*|S`
 //! line per node, its layer standing in for a position the network does
 //! not carry. Then every element as a card, `R`, `C`, `L` and `K` each
 //! numbered from 1, capacitances in `f` and inductances in `p`; a `K` card
@@ -88,6 +89,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
     try w.print("*|DSPF \"1.4\"\n*|DESIGN \"{s}\"\n", .{head.layout_path});
     if (head.timestamp) |stamp| try w.print("*|DATE \"{s}\"\n", .{stamp});
     try w.print("*|VENDOR \"gpurify\"\n*|PROGRAM \"gpurify\"\n*|VERSION \"{s}\"\n* deck {s}\n", .{ head.tool_version, head.deck_path });
+    try header.writeState(w, "*", head);
     try w.writeAll("*|DIVIDER /\n*|DELIMITER :\n*|GROUND_NET 0\n\n");
 
     var totals: std.ArrayList(f64) = .empty;
