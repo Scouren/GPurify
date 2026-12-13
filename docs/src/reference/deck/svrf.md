@@ -32,9 +32,9 @@ you rely on the result.
 ## The grid
 
 The deck's grid is one database unit: `PRECISION 2000` gives `grid 0.0005um`. A precision must be
-a power of 2 times a power of 5, so that the grid is an exact decimal; any other value is refused
-(E3806). Every length in the deck must be a whole number of grid steps. A length that is not
-refuses its statement (E3806) and names the length. A deck with no precision, run without
+a power of 2 times a power of 5, so that the grid is an exact decimal; with any other value nothing
+is written (E3806). Every length in the deck must be a whole number of grid steps. A length that is
+not refuses its statement (E3806) and names the length. A deck with no precision, run without
 `--precision`, writes nothing (E3806).
 
 `LAYOUT USE DATABASE PRECISION` is noted (N3853): GPurify always reads a deck on the layout's own
