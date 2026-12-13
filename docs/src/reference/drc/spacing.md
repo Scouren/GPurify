@@ -523,10 +523,14 @@ is midway across the gap.
 | `length` | list of lengths | The class thresholds, from 0, rising: an edge is in the last class it reaches. |
 | `space` | rows of lengths | One row and one column per class, symmetric. |
 
-**Status and limits.** Partial. ASAP7 M4.S.3, tip to tip on adjacent tracks with no common run, is
-`corner_space(met4; corner_to_corner: false, except_eol: none) >= 40nm`; see
-[DRC-032](#drc-032-corner-spacing). M4.S.4, tip to tip on adjacent tracks that share a run, is not
-checked: the manual leaves it undefined. Edges that meet only at a diagonal do not face.
+**Status and limits.** Implemented. ASAP7 M4.S.3 and M4.S.4, tip to tip on adjacent tracks, are
+one row, `corner_space(met4; corner_to_corner: false, except_eol: none) >= 40nm` (see
+[DRC-032](#drc-032-corner-spacing)): lines on adjacent tracks are 24 nm apart, so the larger axis gap
+of their facing corners is the tip gap. The manual's text and figure leave M4.S.4 undefined; the
+KLayout deck of OpenROAD-flow-scripts reads both rules as the same tip pair and splits them by whether
+the lines grown 48 nm across the track merge through a third line (`notch`, M4.S.4) or stay apart
+(`space`, M4.S.3), which this one row holds together. pdks/asap7.deck carries it for M4 and M6. Edges
+that meet only at a diagonal do not face.
 
 **Sources.** ASAP7 rules M1.S.1 to M1.S.5, M4.S.3 and M4.S.4.
 

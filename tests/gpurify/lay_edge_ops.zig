@@ -87,6 +87,13 @@ fn edgeExtendedInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
 ///   track pitch, M4.AUX.2), so the larger axis gap of their facing corners
 ///   is the tip-to-tip gap: `corner_space` by the larger gap at 40; tips 39,
 ///   40 and 41 apart, and two lines sharing a run (no facing corners).
+/// - ASAP7 M4.S.4, the same 40 where the KLayout deck's lines grown 48
+///   across the track merge through a third line (its `notch`, where S.3
+///   is its `space`): the tips 39, 40 and 41 apart with a line on the next
+///   track running under both. Oracle: the KLayout deck's M4.S.3 and
+///   M4.S.4 statements (tests/fixtures/asap7/asap7.lydrc), run on this
+///   layout, flag the pair at 39 (both categories) and not at 40; the one
+///   row flags the same pair.
 /// - IHP CntB.b, CntB.b1 and CntB.b2 on bar contacts (DRC-064): "Any Cont
 ///   shape not being a square shape is considered a `ContBar`" (IHP layout
 ///   rules §5.15; its deck: `cont.non_squares`), so `cont.non_squares()`
@@ -124,6 +131,12 @@ fn foundryExpressionsInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void 
         try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "m4.s.3/{s}", .{sw.side}), &.{"DRC-031"}, s3, try boxes(arena, "met4", &.{ .{ 0, 0, 500, 24 }, .{ 500 + dx, 48, 1000 + dx, 72 } }), &.{.{ "M4.S.3", found }}));
     }
     try cases.append(arena, try c.fixture(arena, "m4.s.3/shared_run", &.{"DRC-031"}, s3, try boxes(arena, "met4", &.{ .{ 0, 0, 500, 24 }, .{ 400, 48, 900, 72 } }), &.{.{ "M4.S.3", &.{} }}));
+    for (c.sweep3(40)) |sw| {
+        const dx = sw.value;
+        const found: []const Finding = if (dx < 40) try arena.dupe(Finding, &.{.length(dx)}) else &.{};
+        const bridged = try boxes(arena, "met4", &.{ .{ 0, 0, 500, 24 }, .{ 500 + dx, 48, 1000 + dx, 72 }, .{ 0, 96, 1000 + dx, 120 } });
+        try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "m4.s.4/{s}", .{sw.side}), &.{"DRC-031"}, s3, bridged, &.{.{ "M4.S.3", found }}));
+    }
     const cntb = try c.newDeck(arena, &.{"cont"}, "layer bar = cont.non_squares()\nlayer sq = cont.squares()\nrule CntB.b space(bar) >= 280nm\nrule CntB.b1 prl_space(bar; prl: 5001nm) >= 360nm\nrule CntB.b2 space(bar, sq) >= 220nm\n");
     for (c.sweep3(280)) |sw| {
         const gap = sw.value;

@@ -1,7 +1,9 @@
-rules 238, per cell 170 (by the flat store's derived ids 36); flat: 68 (flat kind on drawn layers 17, flat kind on a derived layer 35, local kind on a derived layer 16)
+rules 240, per cell 170 (by the flat store's derived ids 36); flat: 70 (flat kind on drawn layers 19, flat kind on a derived layer 35, local kind on a derived layer 16)
 deck level: none
 angle flat drawn GEOMETRY.NONORTHOGONAL
 asymmetric_enclosure local ids V0.LISD.EN.2
+convex_corner_spacing flat drawn M4.S.3
+convex_corner_spacing flat drawn M6.S.3
 edge_enclosure flat derived LVT.ACTIVE.EN.1
 edge_enclosure flat derived NSELECT.ACTIVE.EN.1
 edge_enclosure flat derived PSELECT.ACTIVE.EN.1

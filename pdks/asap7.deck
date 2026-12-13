@@ -339,6 +339,12 @@ rule M4.W.5 width(M4.edges().vertical()) >= 44nm
 rule M4.S.2 facing_space(M4.edges().vertical()) >= 40nm
 rule M5.W.5 width(M5.edges().horizontal()) >= 44nm
 rule M5.S.2 facing_space(M5.edges().horizontal()) >= 40nm
+# M4.S.3 and M4.S.4, tip to tip between lines on adjacent tracks, 40: lines
+# on adjacent tracks are W.1 apart (24, under 40), so the larger axis gap of
+# their facing corners is the tip gap. The KLayout deck splits one condition
+# by whether the lines grown 48 across the track stay apart (S.3: `space`)
+# or merge through a third line (S.4: `notch`); one row holds both.
+rule M4.S.3 corner_space(M4; corner_to_corner: false, except_eol: none) >= 40nm
 
 # 3.15 V4-V5 and 3.17 V6-V7 (LELE). W.1 is an exact width: at least w across,
 # nowhere wider than w in every direction. S.1 and S.2 (same and different
@@ -508,8 +514,10 @@ extraction rcc coupling_halo 10
 #   LIG.GCUT.S.11 vertical space(LIG, GCUT) >= 5nm
 #     (LIG.GATE.A.3 makes LIG overlap the gate it contacts, and the DRM does not
 #     say which LIG-to-GATE pairs S.9 measures)
-#   M4-M7 .S.3/.S.4 tip-to-tip on adjacent tracks >= 40nm, .S.5 parallel run
-#     length on adjacent tracks >= 44nm (a track is not a shape the deck has)
+#   M5 and M7 .S.3/.S.4 tip-to-tip on adjacent tracks >= 40nm (the KLayout
+#     deck grows these vertical lines along the track, so its rows read
+#     another pair than the DRM's), M4-M7 .S.5 parallel run length on
+#     adjacent tracks >= 44nm (a track is not a shape the deck has)
 #   WELL.GATE.EX.1 horizontal extension(WELL, GATE_UNCUT) >= 7nm;
 #   WELL.GATE.EX.2 vertical, GATE not interacting SRAMDRC, >= 7nm
 #     (a gate crosses the well edge, so a two-axis extension would flag every cell)
@@ -616,6 +624,7 @@ for m in sadp_bends {
 # M6-M7 as M4-M5: M6 is horizontal, M7 vertical.
 rule M6.W.5 width(M6.edges().vertical()) >= 44nm
 rule M6.S.2 facing_space(M6.edges().vertical()) >= 40nm
+rule M6.S.3 corner_space(M6; corner_to_corner: false, except_eol: none) >= 40nm
 rule M7.W.5 width(M7.edges().horizontal()) >= 44nm
 rule M7.S.2 facing_space(M7.edges().horizontal()) >= 40nm
 # V4.M5.AUX.2 for V4-V5 (3.15) and V6.M7.AUX.2 for V6-V7 (3.17).

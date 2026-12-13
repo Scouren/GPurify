@@ -94,7 +94,7 @@ which says what a `partial` or `missing` row lacks.
 
 | Domain | Implemented | Expressible | Partial | Missing |
 |---|---:|---:|---:|---:|
-| DRC | 56 | 6 | 44 | 0 |
+| DRC | 57 | 6 | 43 | 0 |
 | LVS | 36 | 1 | 20 | 1 |
 | ERC | 68 | 4 | 13 | 0 |
 | PEX | 8 | 0 | 9 | 0 |
@@ -119,7 +119,7 @@ Four decks ship in `pdks/`:
 | `ihp_sg13g2` | 75 | 467 | 12 |
 | `gf180mcu` | 57 | 338 | 31 |
 | `sky130` | 74 | 302 | 30 |
-| `asap7` (also `generic_finfet`) | 54 | 242 | 8 |
+| `asap7` (also `generic_finfet`) | 54 | 244 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the
 OpenROAD-flow-scripts ASAP7 standard cells against their CDL. Its middle of
