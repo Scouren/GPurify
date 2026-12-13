@@ -66,9 +66,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
     var loaded: gpurify.Loaded = .{ .strings = .empty, .grid = undefined, .deck = undefined, .store = .empty, .provenance = .{}, .reference = null, .intent = null, .design = null };
     const lib = blk: {
         const deck_text = try dir.readFileAlloc(io, "synth.deck", arena, .unlimited);
-        const bytes = try dir.readFileAlloc(io, "synth.gds", gpa, .unlimited);
-        defer gpa.free(bytes);
-        const lib = try ingest.gds.Library.parse(arena, bytes, &loaded.strings, &gds_diag);
+        const lib = try ingest.gds.readFile(gpa, arena, io, dir, "synth.gds", &loaded.strings, &gds_diag);
         loaded.grid = try lib.grid(&gds_diag);
         var deck_diag: check.deck.compile.Diag = .{};
         loaded.deck = try check.deck.compile.compile(arena, arena, deck_text, loaded.grid, &loaded.strings, &deck_diag);

@@ -326,6 +326,54 @@ What still grows with the element count, and why:
 - **The border.** Elements within the halo of geometry outside the array join the frame's residue,
   with their next neighbours; that is the array's perimeter, not its area. These arrays have none.
 
+## Reading the layout and writing the report
+
+Where the peak goes, at 949,817 and 2,849,817 shapes (the flat run above, one thread, resident
+memory after each step, `zig build bench-e2e` in ReleaseFast on 13 December 2026, before the
+changes below):
+
+| Step | 949,817 shapes | 2,849,817 shapes |
+|---|---:|---:|
+| The layout file | 3.3 KB | 3.3 KB |
+| After reading it (the library, hierarchy intact) | 8 MB | 8 MB |
+| After flattening (the flat store: 96 and 288 MB) | 104 MB | 296 MB |
+| After tracing nets | 123 MB | 353 MB |
+| Peak, during the checks (the largest rule's working memory) | 406 MB | 1,200 MB |
+| The findings and the report text | 8 rows, 1.4 KB | 8 rows, 1.4 KB |
+
+The file and the report are under a thousandth of the peak; the flat store and the largest rule
+are all of it. A flat GDSII file of the same shapes would be about 64 bytes a shape (61 MB at a
+million), held only while it was read and freed before flattening, so it never set the peak
+either.
+
+**The layout is read through a window.** A GDSII file is read record by record through one
+64 KiB buffer (no record passes 65,535 bytes, its length being two bytes), a gzip file member by
+member into a second 64 KiB window, and never held whole. Reading a file of `NODE` elements, which
+keep nothing, peaks at 198,817 allocated bytes at 1 MiB and at 4 MiB alike; reading the same file
+whole peaked at 1,769,612 and 6,488,204 bytes (a test in the default suite counts every allocated
+byte and holds the streamed peak equal at both sizes and under four windows). What it buys a
+run is the read step's transient, the size of the file, not the peak.
+OASIS is still read whole: its name tables may sit at the file's end and its compressed blocks
+inflate in place.
+
+**One window of a layout can be read alone** (`ingest.gds.window`). One pass over the file keeps,
+per cell, its offset, the box of its own shapes and the box of everything it places, and every
+reference. A window then walks the hierarchy from the roots, skips each placement whose box misses
+it (an array's elements by arithmetic on its steps, row by row), and reads each cell it reaches
+once: a seek and a read of that cell's records. W windows over a file of B bytes read B once and
+then, per window, the bytes of the cells they reach, where a pass per window reads W·B. A flat
+file, one cell holding every shape, gains nothing: its one cell is read whole for every window.
+Nothing in a run calls it yet; it is the entry point a tiled run reads a tile with.
+
+**The report is written as it is rendered.** The text and JSON reports go to stdout through its
+64 KiB buffer instead of being rendered whole into memory first, so the report adds no memory of
+its own size. Everything that can refuse is decided before the first byte, so a refused run still
+prints nothing; a stdout that fails midway leaves a prefix and exit 1 (a JSON prefix never
+parses). A results database, heat map or layer dump is written under a temporary name and renamed
+into place. The findings themselves are still held whole until the run ends: waivers, selection,
+`--area` and clustering read the whole findings table, and nothing hands the report a rule's
+findings as the rule finishes.
+
 ## What these numbers do not show
 
 - No GPU: the machine has none, so every number here is CPU time.
