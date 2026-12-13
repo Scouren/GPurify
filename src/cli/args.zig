@@ -17,7 +17,9 @@
 //! decides). `--rdb`, `--heatmap` and `--dump-layers` write a check's
 //! markers, heat map and derived layers beside its report. `--top`,
 //! `--cell`, `--rule`, `--skip-rule` and `--area` select what is checked;
-//! the `--short-*` options what short isolation looks at.
+//! the `--short-*` options what short isolation looks at. `--loop` with
+//! `--return` solves loops over `--frequency` and `--sweep` (loops.zig),
+//! written by `--ladder` and `--touchstone`.
 //!
 //! Contents:
 //! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
@@ -34,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const gpurify = @import("gpurify");
 const options = @import("options.zig");
+const loops = @import("loops.zig");
 const Flag = options.Flag;
 const spelling = options.spelling;
 const testing = std.testing;
@@ -126,6 +129,8 @@ pub const Cli = struct {
     /// `--lvs-report FILE`: the structured LVS report, JSON for a `.json`
     /// file, else text (cli/lvs_report.zig).
     lvs_report: ?[]const u8 = null,
+    /// `--ladder` and `--touchstone`: where the loop solve is written.
+    loop_files: loops.Files = .{},
 };
 
 /// `Usage`: the command line is malformed; `message` says how.
@@ -159,6 +164,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var layouts: std.ArrayList([]const u8) = .empty;
     var reference: std.ArrayList([]const u8) = .empty;
     var quasistatic: std.ArrayList([]const u8) = .empty;
+    var loop_nets: std.ArrayList([]const u8) = .empty;
+    var return_nets: std.ArrayList([]const u8) = .empty;
+    var frequencies: std.ArrayList(f64) = .empty;
+    var loop_files: loops.Files = .{};
     var lef: std.ArrayList([]const u8) = .empty;
     var rules: std.ArrayList([]const u8) = .empty;
     var skip_rules: std.ArrayList([]const u8) = .empty;
@@ -239,6 +248,14 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .currents => currents = v,
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
+            .loop => try loop_nets.append(arena, v),
+            .@"return" => try return_nets.append(arena, v),
+            .frequency => try frequencies.append(arena, loops.frequencyOf(v) orelse
+                return usage(arena, message, "--frequency wants a positive frequency in Hz, got {s}", .{v})),
+            .sweep => if (!try loops.sweepInto(arena, v, &frequencies))
+                return usage(arena, message, "--sweep wants start:stop:per-decade, 0 < start <= stop in Hz and 1 to 100 a decade, at most {d} frequencies in all, got {s}", .{ loops.max_frequencies, v }),
+            .ladder => loop_files.ladder = v,
+            .touchstone => loop_files.touchstone = v,
             .@"random-walk" => random_walk = blk: {
                 const target = std.fmt.parseFloat(f64, v) catch 0.0;
                 if (!(target >= 1e-4 and target <= 0.5)) return usage(arena, message, "--random-walk wants the target relative error, from 0.0001 to 0.5, got {s}", .{v});
@@ -357,6 +374,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
     if (random_walk != null and quasistatic.items.len == 0) return usage(arena, message, "--random-walk solves the --quasistatic nets, and none was named", .{});
+    const looped = seen.contains(.@"return") or seen.contains(.frequency) or seen.contains(.sweep) or seen.contains(.ladder) or seen.contains(.touchstone);
+    if (takes.quasistatic and looped and loop_nets.items.len == 0) return usage(arena, message, "--return, --frequency, --sweep, --ladder and --touchstone belong to the --loop solve, and no --loop net was named", .{});
+    if (loop_nets.items.len > 0 and return_nets.items.len == 0) return usage(arena, message, "--loop needs a --return net for its current to return on", .{});
+    if (frequencies.items.len > loops.max_frequencies) return usage(arena, message, "--frequency and --sweep give {d} frequencies, past the {d} one solve takes", .{ frequencies.items.len, loops.max_frequencies });
+    if (loop_nets.items.len > 0 and frequencies.items.len == 0) try frequencies.append(arena, loops.default_frequency_hz);
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
     if ((lvs_report != null or early) and reference.items.len == 0) return usage(arena, message, "--lvs-report and --early are about the comparison with --reference, which was not given", .{});
     reading.defines = defines.items;
@@ -401,7 +423,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = lvs_report != null, .lvs_mode = if (early) .early else .full },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = lvs_report != null, .lvs_mode = if (early) .early else .full },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -410,6 +432,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .markers = markers,
         .selection = .{ .rules = rules.items, .skip_rules = skip_rules.items, .area_um = area_um },
         .lvs_report = lvs_report,
+        .loop_files = loop_files,
     };
     if (sub == .system) {
         if (n == 0) return usage(arena, message, "system needs a system description: system <system.json> --reference <netlist>", .{});

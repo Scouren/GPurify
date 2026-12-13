@@ -22,8 +22,8 @@
 //!   `notCovering`, `extended`, `interacting`, `notInteracting`, `inside`, `outside`, `insidePart`,
 //!   `outsidePart`, `holes`, `extents`, `edges`, `rectangles`, `nonRectangles`, `squares`,
 //!   `nonSquares`, `horizontal`, `vertical`, `withBboxMax`, `withBboxMin`, `withRect`, `withoutRect`,
-//!   `withText`, `withoutText`, `textsOutside`, `inCells`, `notInCells`, `withArea`, `withWidth`,
-//!   `withLength` (each `(comptime e: Expr, comptime ..) Expr`)
+//!   `withText`, `withTextAnyCase`, `withoutText`, `textsOutside`, `inCells`, `notInCells`,
+//!   `withArea`, `withWidth`, `withLength` (each `(comptime e: Expr, comptime ..) Expr`)
 //! - `pub fn lowerNamed(arena: Allocator, out: *Rows, name: []const u8, node: Node) Allocator.Error!void`
 //! - `pub const Rows = struct`
 
@@ -183,6 +183,11 @@ pub const Expr = struct {
     /// The shapes holding a text drawn on `texts` that matches `pattern`.
     pub inline fn withText(comptime e: Expr, comptime texts: Expr, comptime pattern: []const u8) Expr {
         return comptime e.call(.{ .with_text = .{ .keep = true, .text = 0 } }, texts, &.{pattern});
+    }
+
+    /// `withText` with the pattern's ASCII letters matching either case.
+    pub inline fn withTextAnyCase(comptime e: Expr, comptime texts: Expr, comptime pattern: []const u8) Expr {
+        return comptime e.call(.{ .with_text = .{ .keep = true, .text = 0, .any_case = true } }, texts, &.{pattern});
     }
 
     pub inline fn withoutText(comptime e: Expr, comptime texts: Expr, comptime pattern: []const u8) Expr {

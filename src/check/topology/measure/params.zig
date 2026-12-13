@@ -14,6 +14,9 @@
 //!   (bjt.zig).
 //! - An inductor (`spiral`): its sides, quarter turns, `dout`, `din`, `w`
 //!   and `s` (spiral.zig); none for a spiral the module refuses.
+//! - A finned mos (`fins`): `nfin`; `w` its fins times the row's
+//!   `fin_pitch`; under `fin_width` and `measure edges`, `asej`, `adej`,
+//!   `psej`, `pdej` (finfet.zig).
 //!
 //! Contents:
 //! - `pub const Input = struct`
@@ -21,11 +24,13 @@
 //!   `pub fn emittersOf(pairs: []const [2]u32, marker: PolyId) []const [2]u32`, `pub fn lessPair(_: void, a: [2]u32, b: [2]u32) bool`,
 //!   `pub fn readsRegions(how: DeviceGeometry, measured: bool, role: TerminalRole) bool`
 //! - `pub fn measuredInto(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, m: *Measurer, in: Input, out: *DeviceTable) Allocator.Error!void`
+//! - `pub fn finnedInto(gpa: Allocator, out: *DeviceTable, fins: u32, geometry: Mos, value: DeviceValue) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
+const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
@@ -40,6 +45,8 @@ const DeviceParam = device.DeviceParam;
 const DeviceMeasure = device.DeviceMeasure;
 const TerminalRole = device.TerminalRole;
 const Measurer = @import("root.zig").Measurer;
+const Mos = @import("root.zig").Mos;
+const finfet = @import("finfet.zig");
 const region = @import("region.zig");
 const resistor = @import("resistor.zig");
 const bjt = @import("bjt.zig");
@@ -107,6 +114,24 @@ pub fn measuredInto(gpa: Allocator, store: *const GeometryStore, holes: *const H
             for (lengths) |l| if (l[1]) |r| try push(gpa, out, l[0], lengthOver(r.num, r.den));
         },
         .mos, .diode, .cell => unreachable,
+    }
+}
+
+/// Appends a finned mos's fin measures (module doc) to the device row
+/// being built in `out`; `geometry` is empty unless it measures by edges.
+pub fn finnedInto(gpa: Allocator, out: *DeviceTable, fins: u32, geometry: Mos, value: DeviceValue) Allocator.Error!void {
+    try push(gpa, out, .fins, .{ .count = fins });
+    if (value.fin_pitch) |pitch| {
+        assert(pitch > 0);
+        try push(gpa, out, .width, .{ .length = std.math.mul(Dbu, fins, pitch) catch return });
+    }
+    const t = value.fin_width orelse return;
+    const faces = geometry.faces orelse return;
+    const names = [2][2]DeviceParam{ .{ .source_junction_area, .source_junction_perimeter }, .{ .drain_junction_area, .drain_junction_perimeter } };
+    for (names, faces) |pair, face| {
+        const j = finfet.junction(face, fins, t) orelse continue;
+        try push(gpa, out, pair[0], j[0]);
+        try push(gpa, out, pair[1], j[1]);
     }
 }
 

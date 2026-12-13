@@ -573,7 +573,8 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         if (m.fins == null) try pushParam(gpa, out, .width, .{ .length = if (along_x) ey else ex });
         try pushParam(gpa, out, .length, .{ .length = if (along_x) ex else ey });
     }
-    if (m.fins) |count| try pushParam(gpa, out, .fins, .{ .count = count });
+    const value: DeviceValue = if (m.row < recognition.value.len) recognition.value[m.row] else .{};
+    if (m.fins) |count| try params.finnedInto(gpa, out, count, geometry, value);
     if (kind == .mos) try pushParam(gpa, out, .fingers, .{ .count = 1 });
     const own = measuring.areaAndPerimeter(store, &nets.holes, m.marker);
     try pushParam(gpa, out, .area, .{ .area = own.area });
@@ -583,7 +584,7 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         .marker = m.marker,
         .shapes = w.bound_shape.items[m.at..][0..span_len],
         .emitters = params.emittersOf(w.emitter_pairs.items, m.marker),
-        .corner_milli = params.cornerMilli(if (m.row < recognition.value.len) recognition.value[m.row] else .{}),
+        .corner_milli = params.cornerMilli(value),
         .area = own.area,
     }, out);
     // A terminal's own area and perimeter, where it is one polygon (F16).
@@ -597,7 +598,7 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         };
         if (m.how == .edges) {
             const region = if (role == .source) geometry.source else if (role == .drain) geometry.drain else null;
-            if (region) |pair| for (names, pair) |name, value| try pushParam(gpa, out, name, value);
+            if (region) |pair| for (names, pair) |name, v| try pushParam(gpa, out, name, v);
             continue;
         }
         const poly = w.bound_poly.items[m.at + slot];
@@ -615,7 +616,7 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         }
     }
     try out.param_start.append(gpa, @intCast(out.param_name.items.len));
-    try out.value.append(gpa, if (m.row < recognition.value.len) recognition.value[m.row] else .{});
+    try out.value.append(gpa, value);
     for (nets_of) |n| try w.attach.append(gpa, .{ @backingInt(n), device });
 }
 

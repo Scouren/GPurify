@@ -1492,7 +1492,6 @@ DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 284215 -760940 325855
 DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 344225 -760940 385865
 DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 404235 -760940 445875
 DN.3	gpurify	misses	dnwell	fail	DN.3	-806380 464245 -760940 505885
-ESD.4a	gpurify	misses	esd	fail	ESD.4a	-40424 172378 -39052 173584
 HRES.1	gpurify	misses	hres	fail	HRES.1	-181729 20980 -177729 24980
 HRES.1	gpurify	misses	hres	fail	HRES.1	-236022 21005 -230022 26005
 HRES.3	gpurify	misses	hres	fail	HRES.3	-191575 142293 -187575 146293

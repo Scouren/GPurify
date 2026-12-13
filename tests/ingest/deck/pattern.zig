@@ -13,9 +13,10 @@ const fx = @import("fixture.zig");
 const same = @import("../deep.zig").same;
 const gpa = testing.allocator;
 
-/// An RC-triggered clamp and a grounded-gate NMOS with a width bound.
+/// An RC-triggered clamp whose gate net is open, and a grounded-gate NMOS
+/// with a width bound.
 const two =
-    \\pattern rc_clamp(power, ground) [
+    \\pattern rc_clamp(power, ground) open (gate) [
     \\    resistor "*" (power, trig),
     \\    capacitor "*" (trig, ground),
     \\    chain 1 to 3 (trig, gate) [
@@ -52,7 +53,7 @@ fn coded(body: []const u8, code: Code, needle: []const u8) !void {
 
 test "a written pattern is its rows of the stored table" {
     // Oracle: hand-worked from the text: nets numbered in order of first
-    // mention, outer first; parts in order written, the chain's body
+    // mention, outer first, open next; parts in order written, the chain's body
     // marked; bounds in layout units (1 nm: 20 um is 20000, 1 um2 is
     // 1000000 square units).
     var o = try fx.ok(two);
@@ -61,14 +62,15 @@ test "a written pattern is its rows of the stored table" {
     try testing.expectEqual(2, t.count());
     try fx.expectStrings(&.{ "rc_clamp", "ggnmos" }, t.name.items);
     try testing.expectEqualSlices(u8, &.{ 2, 2 }, t.outer.items);
-    try fx.expectStrings(&.{ "power", "ground", "trig", "gate", "in", "out" }, t.netsOf(0));
+    try testing.expectEqualSlices(u8, &.{ 1, 0 }, t.open.items);
+    try fx.expectStrings(&.{ "power", "ground", "gate", "trig", "in", "out" }, t.netsOf(0));
     try fx.expectStrings(&.{ "pad", "ground" }, t.netsOf(1));
-    try testing.expectEqual(pat.Chain{ .lo = 1, .hi = 3, .from = 2, .to = 3 }, t.chain.items[0]);
+    try testing.expectEqual(pat.Chain{ .lo = 1, .hi = 3, .from = 3, .to = 2 }, t.chain.items[0]);
     try testing.expectEqual(pat.Chain.none, t.chain.items[1]);
     try testing.expectEqualSlices(deck.DeviceKind, &.{ .resistor, .capacitor, .mos, .mos, .mos, .mos }, t.part_kind.items);
     try testing.expectEqualSlices(bool, &.{ false, false, true, true, false, false }, t.part_in_chain.items);
     try testing.expectEqualSlices(u8, &.{ 4, 0, 5 }, t.termsOf(2));
-    try testing.expectEqualSlices(u8, &.{ 3, 1, 0 }, t.termsOf(4));
+    try testing.expectEqualSlices(u8, &.{ 2, 1, 0 }, t.termsOf(4));
     try testing.expectEqualSlices(u8, &.{ 1, 1, 0 }, t.termsOf(5));
     try testing.expectEqualSlices(pat.BoundParam, &.{ .w, .l, .nf, .area }, t.bound_param.items);
     try testing.expectEqualSlices(pat.Sense, &.{ .at_least, .at_most, .at_least, .at_least }, t.bound_sense.items);
@@ -89,6 +91,7 @@ test "every pattern prints and reads back to the same table" {
     var why: []const u8 = "";
     const printed = try deck.print(a, &src, try .init(1000), &why);
     try testing.expect(std.mem.indexOf(u8, printed, "    chain 1 to 3 (trig, gate) [\n") != null);
+    try testing.expect(std.mem.indexOf(u8, printed, "pattern rc_clamp(power, ground) open (gate) [\n") != null);
     const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
     try testing.expect(same(src.patterns, again.patterns));
     try testing.expectEqualStrings(printed, try deck.print(a, &again, try .init(1000), &why));
@@ -106,4 +109,7 @@ test "each pattern diagnostic carries its code" {
     try coded("pattern a(x, y) [resistor \"*\" (x, y), chain 0 to 2 (x, y) [resistor \"*\" (in, out)]]\n", .E3701, "2 (x");
     try coded("pattern a(x, y) [diode \"*\" (x, y) w >= 1um]\n", .E3701, "pattern a");
     try coded("pattern a(x, x) [resistor \"*\" (x, x)]\n", .E3701, "x) [");
+    // An open net named again, and one that is a chain's own.
+    try coded("pattern a(x, y) open (x) [resistor \"*\" (x, y)]\n", .E3701, "x) [res");
+    try coded("pattern a(x, y) open (m) [chain 1 to 2 (x, y) [resistor \"*\" (in, m), resistor \"*\" (m, out)]]\n", .E3701, "pattern a");
 }

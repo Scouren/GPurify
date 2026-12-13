@@ -113,6 +113,7 @@ pub fn sourceOf(kind: Kind) Source {
         .edge_min_length,
         .edge_spacing,
         .edge_enclosure,
+        .edge_enclosure_euclidean,
         .edge_width,
         .edge_facing_space,
         .max_cut_spacing,

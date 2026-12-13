@@ -78,9 +78,11 @@ pub const Both = struct {
     hier: Violations,
     hier_runs: []const RuleRun,
     paths: []const Path,
-    /// Placement elements whose cell result was reused, and expanded.
+    /// Placement elements whose cell result was reused, and expanded; of
+    /// the reused, those of interacting arrays evaluated by pitch.
     reused: u64,
     expanded: u64,
+    stencilled: u64 = 0,
 
     /// How many rules ran per cell.
     pub fn hierarchical(b: *const Both) u32 {
@@ -127,6 +129,7 @@ pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) 
     b.paths = trace.paths;
     b.reused = trace.reused;
     b.expanded = trace.expanded;
+    b.stencilled = trace.stencilled;
     try b.hier.sortCanonical(arena);
     return b;
 }

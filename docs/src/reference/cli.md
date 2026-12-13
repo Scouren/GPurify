@@ -55,6 +55,12 @@ OASIS, so its output must be named `*.oas`.
 | `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--random-walk` | relative error, 0.0001 to 0.5 | None | `pex` with `--quasistatic` | Solve the `--quasistatic` nets' capacitance by floating random walk to this relative standard error, instead of by boundary elements. |
+| `--loop` | net name | None | `pex` | Solve this signal net's loop inductance through the `--return` nets: its resistance and inductance at each `--frequency`, the skin effect included. Repeat for more signals; two or more are coupled ports. See [Loop inductance](pex/inductance.md#loop-inductance-from-the-command-line). |
+| `--return` | net name | None | `pex` with `--loop` (required) | A net the `--loop` current returns on. Each signal end must have a return within 100 um. Repeat for more. |
+| `--frequency` | frequency in Hz | 1 MHz | `pex` with `--loop` | A frequency of the loop solve. Repeat for more; with `--sweep`, the two lists merge. |
+| `--sweep` | `start:stop:per-decade` | None | `pex` with `--loop` | Log-spaced frequencies from `start` to `stop` Hz, `per-decade` (1 to 100) to a decade, both ends included. |
+| `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. |
+| `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
 | `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
@@ -91,9 +97,9 @@ An option's value is the next argument (`--deck sky130`) or follows an `=` in th
 (`--deck=sky130`). `-o` is the one short option with a value, and takes it only as the next
 argument. An empty value is refused. An option that takes one value is refused when it is given
 twice, in either spelling; it never keeps the last one. `--reference`, `--define`, `--quasistatic`,
-`--lef`, `--rule`, `--skip-rule`, `--short-net`, `--short-ignore` and `--short-cut` repeat. `--`
-ends the options: every argument after it is a file, even one that starts with `-`. `compare` and
-`deck` read their options the same way.
+`--loop`, `--return`, `--frequency`, `--lef`, `--rule`, `--skip-rule`, `--short-net`,
+`--short-ignore` and `--short-cut` repeat. `--` ends the options: every argument after it is a
+file, even one that starts with `-`. `compare` and `deck` read their options the same way.
 
 ### Help and version
 
