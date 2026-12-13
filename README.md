@@ -117,7 +117,7 @@ Four decks ship in `pdks/`:
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 75 | 467 | 12 |
-| `gf180mcu` | 56 | 329 | 31 |
+| `gf180mcu` | 57 | 338 | 31 |
 | `sky130` | 74 | 302 | 30 |
 | `asap7` (also `generic_finfet`) | 54 | 242 | 8 |
 
