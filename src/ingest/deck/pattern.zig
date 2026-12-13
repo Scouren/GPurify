@@ -4,6 +4,7 @@
 //! outer nets are written after the name; every other net is the
 //! pattern's own. One `chain` per pattern repeats its body from `lo` to
 //! `hi` times between two nets, `in` and `out` naming a stage's ends.
+//! An own net marked `open` may carry more terminals than the pattern's.
 //! A part may bound its measures (`w`, `l`, `nf`, `area`). The deck states
 //! them and the compiled deck stores them as written, one table for both;
 //! the check side expands chains. In: the parser's appends. Out: the
@@ -32,11 +33,12 @@ pub const max_parts = 16;
 pub const max_terminals = 8;
 /// The most net names one pattern writes, outer and its own.
 pub const max_nets = 32;
-/// The most stages a chain repeats.
-pub const max_stages = 8;
+/// The most stages a chain repeats: IHP's I/O rail clamp trigger is 26
+/// resistors in series (sg13g2_RCClampResistor).
+pub const max_stages = 32;
 /// The most devices a pattern holds with its chain at its longest: the
 /// bound on one search's depth.
-pub const max_expanded = 16;
+pub const max_expanded = 32;
 
 /// What a bound measures on a matched part: its summed width, its length,
 /// its summed finger count, or its summed area.
@@ -58,7 +60,8 @@ pub const Chain = struct {
 };
 
 /// Every pattern of a deck, as written. Per pattern: its name, how many of
-/// its first nets are outer, its nets (CSR by `net_start`), its parts (CSR
+/// its first nets are outer, how many of the own nets after them are open
+/// (`open`), its nets (CSR by `net_start`), its parts (CSR
 /// by `part_start`) and its chain. Per part: its kind, model glob (`*`
 /// any run, `?` one character), whether it is in the chain's body, its
 /// terminals' nets (indices into its pattern's nets, CSR by `term_start`)
@@ -69,6 +72,7 @@ pub const Chain = struct {
 pub const Patterns = struct {
     name: std.ArrayList([]const u8) = .empty,
     outer: std.ArrayList(u8) = .empty,
+    open: std.ArrayList(u8) = .empty,
     net_start: std.ArrayList(u32) = .empty,
     net_name: std.ArrayList([]const u8) = .empty,
     part_start: std.ArrayList(u32) = .empty,
@@ -85,7 +89,8 @@ pub const Patterns = struct {
 
     /// How many patterns the table holds.
     pub fn count(t: *const Patterns) usize {
-        assert(t.outer.items.len == t.name.items.len and t.chain.items.len == t.name.items.len);
+        assert(t.outer.items.len == t.name.items.len and t.open.items.len == t.name.items.len);
+        assert(t.chain.items.len == t.name.items.len);
         return t.name.items.len;
     }
 
@@ -136,13 +141,14 @@ pub fn terminalsFit(kind: DeviceKind, n: usize) bool {
 /// a name twice, a capacity passed, a terminal count its kind does not
 /// take, a bound its kind does not measure, a net no part joins, `in` or
 /// `out` outside a chain's body or missing from it, a chain's own net used
-/// outside it, a chain's parts not written together, or a pattern whose parts are not one connected circuit. The
+/// outside it or marked open, a chain's parts not written together, or a
+/// pattern whose parts are not one connected circuit. The
 /// parser refuses each as it reads; a table built otherwise is checked here.
 pub fn problem(t: *const Patterns, arena: Allocator) Allocator.Error!?[]const u8 {
     const n = t.name.items.len;
     const parts = t.part_kind.items.len;
     const pattern_starts = (n == 0 and t.net_start.items.len <= 1 and t.part_start.items.len <= 1) or (t.net_start.items.len == n + 1 and t.part_start.items.len == n + 1);
-    if (t.outer.items.len != n or t.chain.items.len != n or !pattern_starts) return "pattern: a column of the wrong length";
+    if (t.outer.items.len != n or t.open.items.len != n or t.chain.items.len != n or !pattern_starts) return "pattern: a column of the wrong length";
     const part_starts = (parts == 0 and t.term_start.items.len <= 1 and t.bound_start.items.len <= 1) or (t.term_start.items.len == parts + 1 and t.bound_start.items.len == parts + 1);
     if (t.part_model.items.len != parts or t.part_in_chain.items.len != parts or !part_starts) return "pattern: a part column of the wrong length";
     if (t.bound_param.items.len != t.bound_sense.items.len or t.bound_param.items.len != t.bound_value.items.len) return "pattern: a bound column of the wrong length";
@@ -161,7 +167,8 @@ fn patternProblem(t: *const Patterns, arena: Allocator, i: usize) Allocator.Erro
     for (t.name.items[0..i]) |other| if (std.mem.eql(u8, other, name)) return try std.fmt.allocPrint(arena, "pattern {s}: stated twice", .{name});
     const nets = t.netsOf(i);
     const outer = t.outer.items[i];
-    if (nets.len > max_nets or outer > nets.len) return try std.fmt.allocPrint(arena, "pattern {s}: at most {d} nets, the outer ones among them", .{ name, max_nets });
+    const open = t.open.items[i];
+    if (nets.len > max_nets or @as(usize, outer) + open > nets.len) return try std.fmt.allocPrint(arena, "pattern {s}: at most {d} nets, the outer and open ones among them", .{ name, max_nets });
     for (nets, 0..) |a, k| for (nets[0..k]) |b| if (std.mem.eql(u8, a, b)) return try std.fmt.allocPrint(arena, "pattern {s}: net {s} named twice", .{ name, a });
     const from, const to = t.partsOf(i);
     if (to <= from or to - from > max_parts) return try std.fmt.allocPrint(arena, "pattern {s}: 1 to {d} parts", .{ name, max_parts });
@@ -203,6 +210,7 @@ fn patternProblem(t: *const Patterns, arena: Allocator, i: usize) Allocator.Erro
         if (used[k] == 0) return try std.fmt.allocPrint(arena, "pattern {s}: net {s} joins no part", .{ name, net });
         if (io and (k < outer or used[k] != 2)) return try std.fmt.allocPrint(arena, "pattern {s}: `{s}` names a chain stage's end, inside a chain only", .{ name, net });
         if (!io and k >= outer and used[k] == 3) return try std.fmt.allocPrint(arena, "pattern {s}: net {s} is a chain's own, used outside it", .{ name, net });
+        if (k >= outer and k < outer + open and (io or used[k] & 1 == 0)) return try std.fmt.allocPrint(arena, "pattern {s}: open net {s} is a chain's own; only a net outside a chain may be open", .{ name, net });
     }
     if (chain.hi > 0) {
         const in = indexOf(nets, "in") orelse return try std.fmt.allocPrint(arena, "pattern {s}: a chain's body joins `in` and `out`", .{name});
@@ -272,6 +280,7 @@ fn single(arena: Allocator, nets: []const []const u8, outer: u8, parts: []const 
     var t: Patterns = .{};
     try t.name.append(arena, "p");
     try t.outer.append(arena, outer);
+    try t.open.append(arena, 0);
     try t.net_start.appendSlice(arena, &.{ 0, @intCast(nets.len) });
     try t.net_name.appendSlice(arena, nets);
     try t.part_start.appendSlice(arena, &.{ 0, @intCast(parts.len) });
@@ -310,8 +319,34 @@ test "a pattern is one connected circuit whose chain links in to out" {
     try std.testing.expect(std.mem.indexOf(u8, (try problem(&stray, a)).?, "inside a chain only") != null);
     const three = try single(a, &.{ "a", "b", "c" }, 3, &.{.{ .diode, &.{ 0, 1, 2 }, false }}, .none);
     try std.testing.expect(std.mem.indexOf(u8, (try problem(&three, a)).?, "takes 2 nets") != null);
-    // A chain of 8 inverters is 16 devices, 19 with the three parts around it.
+    // A chain of 15 inverters is 30 devices, 33 with the three parts around it.
     var long = inverter_chain;
-    long.chain.items[0].hi = 8;
-    try std.testing.expect(std.mem.indexOf(u8, (try problem(&long, a)).?, "at most 16 devices") != null);
+    long.chain.items[0].hi = 15;
+    try std.testing.expect(std.mem.indexOf(u8, (try problem(&long, a)).?, "at most 32 devices") != null);
+    long.chain.items[0].hi = 14;
+    try std.testing.expect(try problem(&long, a) == null);
+}
+
+test "only an own net outside a chain may be open" {
+    // Oracle: hand-built tables against the rule the doc comment states.
+    var state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer state.deinit();
+    const a = state.allocator();
+    var rc = try single(a, &.{ "power", "ground", "t" }, 2, &.{
+        .{ .resistor, &.{ 0, 2 }, false },
+        .{ .capacitor, &.{ 2, 1 }, false },
+    }, .none);
+    rc.open.items[0] = 1;
+    try std.testing.expect(try problem(&rc, a) == null);
+    // Net m lives inside the chain only: each stage has its own copy.
+    var two = try single(a, &.{ "a", "b", "m", "in", "out" }, 2, &.{
+        .{ .resistor, &.{ 3, 2 }, true },
+        .{ .resistor, &.{ 2, 4 }, true },
+    }, .{ .lo = 1, .hi = 2, .from = 0, .to = 1 });
+    try std.testing.expect(try problem(&two, a) == null);
+    two.open.items[0] = 1;
+    try std.testing.expect(std.mem.indexOf(u8, (try problem(&two, a)).?, "open net m is a chain's own") != null);
+    // More open nets than own nets.
+    rc.open.items[0] = 2;
+    try std.testing.expect(std.mem.indexOf(u8, (try problem(&rc, a)).?, "outer and open ones") != null);
 }

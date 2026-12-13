@@ -169,6 +169,11 @@ fn measuresInto(arena: Allocator, cases: *std.ArrayList(Fixture)) !void {
         .{ "a.without_text(t, \"VDD*\")", try c.areas(arena, &.{ 30_000, 40_000, 50_000, 60_000, 200_000 }) },
         .{ "a.with_text(t, \"V?D\")", try c.areas(arena, &.{ 10_000, 40_000 }) },
     }, texts));
+    // any_case: the lower-case `vdd` on the 300 x 100 shape counts too.
+    try cases.append(arena, try derived(arena, "derived/with_text_any_case", cat, &.{ "a", "t" }, &.{
+        .{ "a.with_text(t, \"vdd*\", any_case)", try c.areas(arena, &.{ 10_000, 20_000, 30_000 }) },
+        .{ "a.without_text(t, \"vdd*\", any_case)", try c.areas(arena, &.{ 40_000, 50_000, 60_000, 200_000 }) },
+    }, texts));
 }
 
 test "every selection fixture holds" {

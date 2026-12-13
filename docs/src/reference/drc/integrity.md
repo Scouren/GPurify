@@ -112,9 +112,11 @@ rule the examined count is the number of edges read.
 **Status and limits.** Partial. 45° and acute edges load, and this rule checks them. Of the other
 checks, `width`, `notch`, `space`, `area`, `hole_area`, `edge_length`, `forbidden`, `inside`,
 `contains` and `enclosure` measure layers with 45° edges (`enclosure` with `opposite` or `adjacent`
-only for rectangular inner shapes). Every other check reports `refused` on such a layer, among them
-the end-of-line, run-length, corner, wide and table spacings, `density`, `extension` and
-`overlap`. Edges at other angles are covered under
+only for rectangular inner shapes), and so do `overlap`, exact cut `size`, `bend`, `covers_corner`
+and the edge-layer checks `length`, `space`, `width`, `facing_space` and `enclosure`. Every other
+check reports `refused` on such a layer, among them the end-of-line, run-length, corner, wide and
+table spacings, `density`, `extension` and an enclosure with a wire band;
+[DRC-037](spacing.md#drc-037-bent-and-45-features) says what each check means on a 45° edge. Edges at other angles are covered under
 [Manufacturability checks](dfm.md). Without a layer, the rule reads the drawn layers only; a derived
 layer repeats their edges.
 

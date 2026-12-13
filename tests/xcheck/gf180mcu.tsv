@@ -372,7 +372,7 @@ DN.3	DN.3	DN.3	differs	The foundry counts a PCOMP ring only when its hole meets 
 -	EF.22a	EF.22a	ours_missing	eFuse section: left out
 -	EF.22b	EF.22b	ours_missing	eFuse section: left out
 -	ESD.10	ESD.10	ours_missing	LVS_IO coverage: lvs_io is not declared
-ESD.4a	ESD.4a	ESD.4a	agrees	
+ESD.4a	ESD.4a	ESD.4a	differs	The edge enclosure reads straight out from each NCOMP edge (DRC-051); the foundry's euclidian enclosure also flags an ESD 45-degree chamfer 233 nm diagonally past an NCOMP corner, outside every edge's strip.
 ESD.6	ESD.6	ESD.6	agrees	
 ESD.pl	ESD.pl	ESD.pl	agrees	
 -	GR.1	GR.1	ours_missing	guard-ring rules: left out
@@ -413,7 +413,7 @@ LRES.6	LRES.6	LRES.6	agrees
 -	MDN.14	MDN.14	ours_missing	LDMOS section: left out
 -	MDN.15a	MDN.15a	ours_missing	LDMOS section: left out
 -	MDN.15b	MDN.15b	ours_missing	LDMOS section: left out
--	MDN.17	MDN.17	ours_missing	LDMOS section: left out
+MDN.17	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning): the cross-check runs GPurify's DRC only, and does not run the ldnmos unit cells
 -	MDN.2a	MDN.2a	ours_missing	LDMOS section: left out
 -	MDN.2b	MDN.2b	ours_missing	LDMOS section: left out
 -	MDN.3a	MDN.3a	ours_missing	LDMOS section: left out

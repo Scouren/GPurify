@@ -34,7 +34,7 @@ const Mark = struct {
     }
 };
 
-/// `pattern <name>(<outer>, ..) [<part>, ..]`, a part being
+/// `pattern <name>(<outer>, ..) [open (<net>, ..)] [<part>, ..]`, a part being
 /// `<kind> "<model glob>" (<net>, ..) [w|l|nf|area >=|<= <value>]..` or
 /// `chain <lo> to <hi> (<from>, <to>) [<part>, ..]`; `span` is the word
 /// `pattern`. The rows are appended whole or not at all.
@@ -76,8 +76,24 @@ fn read(p: *Parser, span: Span, t: *Patterns) PErr!void {
         if (p.eat(")")) break;
         _ = try p.expect(",");
     }
+    // Open own nets follow the outer ones, before any part names a net.
+    var open: u8 = 0;
+    if (p.is("open")) {
+        _ = p.bump();
+        _ = try p.expect("(");
+        while (true) {
+            const net = try p.ident("an open net's name");
+            if (outer + open >= pat.max_nets) return p.failCode(net.span, .E3701, "a pattern has at most {d} nets", .{pat.max_nets});
+            for (t.net_name.items[first_net..]) |n| if (std.mem.eql(u8, n, net.name)) return p.failCode(net.span, .E3701, "net `{s}` is named twice before the parts", .{net.name});
+            try t.net_name.append(arena, net.name);
+            open += 1;
+            if (p.eat(")")) break;
+            _ = try p.expect(",");
+        }
+    }
     try t.name.append(arena, name.name);
     try t.outer.append(arena, outer);
+    try t.open.append(arena, open);
     var chain: pat.Chain = .none;
     _ = try p.expect("[");
     var parts: u32 = 0;

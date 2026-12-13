@@ -29,7 +29,7 @@ const layers_mod = @import("deck/layers.zig");
 const LayerTable = layers_mod.LayerTable;
 const DerivedOp = layers_mod.DerivedOp;
 const Provenance = @import("provenance.zig").Provenance;
-const globMatches = @import("glob.zig").globMatches;
+const glob = @import("glob.zig");
 
 const Fail = error{Uncomputed} || derive.Error;
 
@@ -175,7 +175,7 @@ const Pass = struct {
             .with_bbox => |r| try derive.withBboxInto(gpa, a, if (r.longer) .longer else .shorter, r.lo, r.hi, out),
             .with_rect => |r| try derive.withRectInto(gpa, a, r.w, r.h, r.keep, out),
             .texts_outside => try d.textsOutside(operands[0], b),
-            .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text)),
+            .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text), t.any_case),
             // `polygonLayer` handles these, or never routes them here.
             .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells => unreachable,
         }
@@ -199,15 +199,18 @@ const Pass = struct {
     }
 
     /// The polygons of `operand` holding (`keep`) or not holding a text on
-    /// `text_layer` matching `pattern`.
+    /// `text_layer` matching `pattern`, case-blind when `any_case`.
     // ponytail: every matching text against every shape; index the points by
     // x if a layer carries thousands of texts.
-    fn withText(d: *Pass, text_layer: LayerId, keep: bool, pattern: []const u8) Fail!void {
+    fn withText(d: *Pass, text_layer: LayerId, keep: bool, pattern: []const u8, any_case: bool) Fail!void {
         var matching: std.ArrayList(Point) = .empty;
         defer matching.deinit(d.gpa);
         const p = d.placed;
         for (p.items(.x), p.items(.y), p.items(.layer), p.items(.name)) |x, y, layer, name| {
-            if (layer == text_layer and globMatches(pattern, d.strings.resolve(name))) try matching.append(d.gpa, .{ .x = x, .y = y });
+            if (layer != text_layer) continue;
+            const text = d.strings.resolve(name);
+            const hit = if (any_case) glob.globMatchesAnyCase(pattern, text) else glob.globMatches(pattern, text);
+            if (hit) try matching.append(d.gpa, .{ .x = x, .y = y });
         }
         const a = &d.operand;
         const flags = try d.gpa.alloc(bool, a.len());

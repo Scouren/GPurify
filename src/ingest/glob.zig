@@ -5,16 +5,29 @@
 //! blackbox`) match so. KLayout's glob also reads `[…]`, `{a,b}` and `\`
 //! (docs/klayout-mirror.md, Q3, in git history); a cell-name pattern holding
 //! one is refused by the deck parser, so the two read every accepted pattern
-//! alike.
+//! alike. `with_text(.., any_case)` matches with ASCII letters case-blind,
+//! as KLayout decks do with a `[iI][sS]..` pattern.
 //!
 //! Contents:
 //! - `pub fn globMatches(pattern: []const u8, text: []const u8) bool`
+//! - `pub fn globMatchesAnyCase(pattern: []const u8, text: []const u8) bool`
 
 const std = @import("std");
 
 /// Whether `pattern` matches the whole of `text`. Linear backtracking on the
 /// last `*`, so O(|pattern|·|text|) at worst and no allocation.
 pub fn globMatches(pattern: []const u8, text: []const u8) bool {
+    return matches(pattern, text, false);
+}
+
+/// `globMatches` with an ASCII letter matching itself in either case.
+pub fn globMatchesAnyCase(pattern: []const u8, text: []const u8) bool {
+    return matches(pattern, text, true);
+}
+
+// ---- private ----
+
+fn matches(pattern: []const u8, text: []const u8, any_case: bool) bool {
     var p: usize = 0;
     var t: usize = 0;
     // The last `*` and the text offset it was tried at, to widen on a miss.
@@ -28,9 +41,11 @@ pub fn globMatches(pattern: []const u8, text: []const u8) bool {
         }
         if (p < pattern.len) {
             const p_len = charLen(pattern, p);
-            if ((p_len == 1 and pattern[p] == '?') or
-                std.mem.eql(u8, pattern[p..][0..p_len], text[t..][0..t_len]))
-            {
+            const same = if (any_case and p_len == 1 and t_len == 1)
+                std.ascii.toLower(pattern[p]) == std.ascii.toLower(text[t])
+            else
+                std.mem.eql(u8, pattern[p..][0..p_len], text[t..][0..t_len]);
+            if ((p_len == 1 and pattern[p] == '?') or same) {
                 p += p_len;
                 t += t_len;
                 continue;
@@ -45,8 +60,6 @@ pub fn globMatches(pattern: []const u8, text: []const u8) bool {
     for (pattern[p..]) |c| if (c != '*') return false;
     return true;
 }
-
-// ---- private ----
 
 /// The byte length of the code point at `at`; an invalid lead byte is one.
 fn charLen(bytes: []const u8, at: usize) usize {
@@ -74,4 +87,15 @@ test "a glob matches the whole text" {
         .{ "??", "é" },
     };
     for (no) |c| try std.testing.expect(!globMatches(c[0], c[1]));
+}
+
+test "an any-case glob folds ASCII letters only" {
+    // Oracle: each pair decided by hand: letters match either case,
+    // everything else (`?`, `*`, a non-ASCII letter) as `globMatches` does.
+    const yes = [_][2][]const u8{ .{ "isolbox", "ISOLBOX" }, .{ "isolbox", "IsolBox" }, .{ "V?d*", "vdd_io" }, .{ "*BOX", "isolbox" } };
+    for (yes) |c| try std.testing.expect(globMatchesAnyCase(c[0], c[1]));
+    const no = [_][2][]const u8{ .{ "isolbox", "isolbox2" }, .{ "é", "É" }, .{ "a_b", "A-B" } };
+    for (no) |c| try std.testing.expect(!globMatchesAnyCase(c[0], c[1]));
+    // The case-blind form admits what the plain one refuses.
+    try std.testing.expect(!globMatches("isolbox", "ISOLBOX"));
 }

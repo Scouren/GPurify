@@ -725,7 +725,10 @@ The diode at (250 nm, 100 nm) has 0.1 µm² against the 0.16 µm² minimum. The 
 `gpurify drc`, not `erc`.
 
 **Status and limits.** Expressible. The size holds per diode, as the IHP manual states it. The
-foundry's own KLayout deck sums a net's diode area and counts it only above 0.16 µm².
+foundry's own KLayout deck sums a net's diode area and counts it only above 0.16 µm², and its Ant.g
+sizes only a diode joined to a gate; the shipped deck sizes every Activ under `recog_diode`. On IHP's
+antenna unit cell the two differ on the PASS column, whose small diodes join no gate: the foundry
+cross-check records it as a difference.
 
 **Sources.** IHP SG13G2 Layout Rules, section 7.1, rule Ant.g.
 
@@ -780,9 +783,9 @@ The n+ diode in the n-well, 1 µm², breaks Ant.h, and the p+ diode in the subst
 **Status and limits.** Expressible. The shipped IHP SG13G2 deck carries Ant.h and Ant.i as the
 foundry's KLayout `antenna.drc` writes them: n+ diode Activ under `recog_diode` (not `recog_esd`) in
 NWell, outside an isolation box labelled `isolbox`; p+ diode Activ under `recog_diode` (not
-`recog_esd`) outside NWell and PWell:block. `antenna.drc` matches the `isolbox` label in any case,
-the shipped deck in lower case only. The cross-check does not run the antenna unit cells, so the two
-rows are not compared with the foundry deck.
+`recog_esd`) outside NWell and PWell:block. Both match the `isolbox` label in any case
+(`.with_text(text, "isolbox", any_case)`). The foundry cross-check runs `antenna.drc` and the
+shipped deck on IHP's antenna unit cell, and both rows agree on its PASS and FAIL columns.
 
 **Sources.** IHP SG13G2 Layout Rules, section 7.1, rules Ant.h and Ant.i.
 

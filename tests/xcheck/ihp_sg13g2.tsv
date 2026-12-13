@@ -433,9 +433,9 @@ Ant.f_Via1	Ant.f_Via1	Ant.f_Via1	not_comparable	an ERC antenna rule: the cross-c
 Ant.f_Via2	Ant.f_Via2	Ant.f_Via2	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 Ant.f_Via3	Ant.f_Via3	Ant.f_Via3	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 Ant.f_Via4	Ant.f_Via4	Ant.f_Via4	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
-Ant.g	Ant.g	Ant.g	not_comparable	the antenna unit cells are not run (their other rows are ERC)
-Ant.h	Ant.h	Ant.h	not_comparable	the antenna unit cells are not run (their other rows are ERC)
-Ant.i	Ant.i	Ant.i	not_comparable	the antenna unit cells are not run (their other rows are ERC)
+Ant.g	Ant.g	Ant.g	differs	Documented implementation difference: [LR] §7.1 Ant.g states a minimum size of protection diode (0.16 um2); [DRC] rule_decks/antenna.drc holds only a diode joined to a gate (antenna_check(gate, dantenna, 0), the same for dpantenna), the deck every Activ under recog_diode, so the unit cell's PASS column, whose small diodes (an n+ of 0.037 um2, a p+ in NWell of 0.058 um2) join no gate, is flagged.
+Ant.h	Ant.h	Ant.h	agrees	
+Ant.i	Ant.i	Ant.i	agrees	
 -	Cnt.c.SRAM	Cnt.c.SRAM	ours_missing	SRAM and digital-boundary variants: not in the deck
 -	Cnt.c.digibnd	Cnt.c.digibnd	ours_missing	SRAM and digital-boundary variants: not in the deck
 -	CntB.a	CntB.a	ours_missing	ContBar rules: need a square/bar shape class (deck note)

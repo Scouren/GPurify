@@ -1,7 +1,7 @@
 //! The circuit-pattern matcher (catalog ERC-C1) on plain netlists: its
 //! matches against an exhaustive search that tries every one-to-one
 //! assignment of parts to devices, on random netlists of up to 8 devices
-//! with patterns planted; then three metamorphic relations: device order
+//! with patterns planted, own nets exact and open; then three metamorphic relations: device order
 //! and net numbers shuffled, a device split into parallel fingers, and a
 //! chain against the same stages written out.
 //!
@@ -24,8 +24,9 @@ const graph = pattern.graph;
 const match = pattern.match;
 const gpa = testing.allocator;
 
-/// Four patterns without a chain, the models the netlists draw from, and
-/// a chain with its two-stage form written out.
+/// Four patterns without a chain, two of them again with an own net open,
+/// the models the netlists draw from, and a chain with its two-stage form
+/// written out.
 const deck_text =
     \\grid 1nm
     \\layer diff = gds(1, 0)
@@ -44,10 +45,16 @@ const deck_text =
     \\pattern inv(a, y, power, ground) [mos "pfet" (a, power, y), mos "nfet" (a, ground, y)]
     \\pattern dstr(power, ground) [diode "*" (power, m), diode "*" (m, ground)]
     \\pattern gg(pad, ground) [mos "nfet" (ground, ground, pad)]
+    \\pattern rco(power, ground) open (t) [resistor "*" (power, t), capacitor "*" (t, ground), mos "nfet" (t, ground, power)]
+    \\pattern dstro(power, ground) open (m) [diode "*" (power, m), diode "*" (m, ground)]
     \\pattern buf(a, y, power, ground) [chain 2 to 2 (a, y) [mos "pfet" (in, power, out), mos "nfet" (in, ground, out)]]
     \\pattern buf2(a, y, power, ground) [mos "pfet" (a, power, m), mos "nfet" (a, ground, m), mos "pfet" (m, power, y), mos "nfet" (m, ground, y)]
     \\
 ;
+
+/// The own nets the deck text above marks open, by pattern and net name:
+/// the brute force reads them here, not from the parsed table.
+const open_nets = [_][2][]const u8{ .{ "rco", "t" }, .{ "dstro", "m" } };
 
 /// One netlist device: its name, model (an index into `models`) and nets.
 const Dev = struct { name: u8, model: u8, nets: []const u32 };
@@ -119,7 +126,8 @@ fn matched(arena: Allocator, e: *Env, p: u32, devs: []const Dev, n: u32) ![]cons
 /// pattern's parts to devices, each orientation, kept when every pattern
 /// net lands on one design net and no two on the same, a power or ground
 /// outer net on that supply, and each own net's device terminals (a bulk
-/// aside) exactly the pattern's. Chain-free patterns only.
+/// aside) exactly the pattern's, or at least as many for an open net.
+/// Chain-free patterns only.
 fn exhaustive(arena: Allocator, e: *Env, name: []const u8, devs: []const Dev) ![]const []const u8 {
     const t = &e.deck.patterns;
     const row = t.find(name).?;
@@ -181,7 +189,10 @@ fn exhaustive(arena: Allocator, e: *Env, name: []const u8, devs: []const Dev) ![
                 const net = bind[a].?;
                 if (std.mem.eql(u8, nets[a], "power") and net != 0) break false;
                 if (std.mem.eql(u8, nets[a], "ground") and net != 1) break false;
-                if (a >= outer and countOn(devs, net) != countPattern(t, from, to, @intCast(a))) break false;
+                if (a < outer) continue;
+                const on = countOn(devs, net);
+                const want = countPattern(t, from, to, @intCast(a));
+                if (if (isOpen(name, nets[a])) on < want else on != want) break false;
             } else true;
             if (!fine) continue;
             var names: std.ArrayList(u8) = .empty;
@@ -193,6 +204,11 @@ fn exhaustive(arena: Allocator, e: *Env, name: []const u8, devs: []const Dev) ![
     }
     std.mem.sort([]const u8, out.items, {}, lessText);
     return dedupe(out.items);
+}
+
+fn isOpen(pattern_name: []const u8, net: []const u8) bool {
+    for (open_nets) |o| if (std.mem.eql(u8, o[0], pattern_name) and std.mem.eql(u8, o[1], net)) return true;
+    return false;
 }
 
 fn countOn(devs: []const Dev, net: u32) u32 {
@@ -351,6 +367,44 @@ test "the matcher finds what trying every assignment finds" {
     // The planted copies make searches find something (351 of 1600 at
     // this seed): the comparison is not between two empty lists.
     try testing.expect(nonempty > 300);
+}
+
+test "an open own net admits more terminals, an exact one none" {
+    // Oracle: exhaustive search as above, an open net's terminals counted
+    // at least the pattern's, on random netlists with rc and dstr
+    // planted; and the open form finds every exact match and, here, more.
+    var e: Env = undefined;
+    try e.init();
+    defer e.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(0xE03 + 4);
+    const rand = prng.random();
+    const pairs = [_][2][]const u8{ .{ "rc", "rco" }, .{ "dstr", "dstro" } };
+    var only_open: usize = 0;
+    var exact_found: usize = 0;
+    for (0..300) |case| {
+        const pair = pairs[case % pairs.len];
+        var n = rand.intRangeAtMost(u32, 3, 6);
+        const devs = try randomNetlist(arena, rand, &e, pair[0], &n);
+        const exact = try matched(arena, &e, try e.pattern(pair[0]), devs, n);
+        const open = try matched(arena, &e, try e.pattern(pair[1]), devs, n);
+        const what = try std.fmt.allocPrint(arena, "case {d} pattern {s} on {any}", .{ case, pair[1], devs });
+        try expectSame(try exhaustive(arena, &e, pair[0], devs), exact, pair[0]);
+        try expectSame(try exhaustive(arena, &e, pair[1], devs), open, what);
+        // Every exact match is an open one.
+        for (exact) |x| {
+            const in_open = for (open) |o| {
+                if (std.mem.eql(u8, o, x)) break true;
+            } else false;
+            try testing.expect(in_open);
+        }
+        exact_found += exact.len;
+        only_open += open.len - exact.len;
+    }
+    // At this seed: 384 exact matches, 61 more with the net open.
+    try testing.expect(exact_found > 300 and only_open > 40);
 }
 
 test "shuffled devices and renumbered nets give the same matches" {
