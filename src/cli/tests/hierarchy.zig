@@ -57,3 +57,40 @@ test "drc --hierarchy hierarchical names why it builds the flat layout, and repo
         try testing.expectEqualStrings(try std.mem.concat(arena, u8, &.{ case.note, got[0][2] }), got[1][2]);
     }
 }
+
+test "drc --hierarchy hierarchical gives the flat run's bytes with --rdb and with --area on an interacting array" {
+    // Oracle: differential against the flat run (which reads the flat
+    // layout, never the hierarchy): a 6 x 5 array whose neighbours are
+    // closer than the spacing limit, so findings cross element borders.
+    // stdout, stderr, the exit code and the results database are the flat
+    // run's, and the hierarchical run builds no flat layout (no note).
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cells = [_]gds.Structure{
+        .{ .name = "C", .rects = &.{.{ 1, 0, .{ 0, 0, 20, 100 } }} },
+        .{ .name = "TOP", .refs = &.{.{ .cell = "C", .at = .{ 0, 0 }, .array = .{ .cols = 6, .rows = 5, .col_step = .{ 60, 0 }, .row_step = .{ 0, 140 } } }} },
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer a = gds(1, 0)\nrule a.width width(a) >= 40nm\nrule a.space space(a) >= 50nm\n" });
+    const extras = [_][]const []const u8{ &.{ "--rdb", "r.rdb" }, &.{ "--area", "0.05,0.05,0.2,0.4" }, &.{ "--area", "0.05,0.05,0.2,0.4", "--rdb", "r.rdb" } };
+    for (extras) |extra| {
+        var got: [2]struct { u8, []const u8, []const u8 } = undefined;
+        var rdb: [2][]const u8 = .{ "", "" };
+        for ([_][]const u8{ "flat", "hierarchical" }, &got, &rdb) |mode, *g, *r| {
+            const argv = try std.mem.concat(arena, []const u8, &.{ &.{ "drc", "t.gds", "--deck", "t.deck", "--hierarchy", mode }, extra });
+            g.* = try runIn(arena, tmp.dir, argv);
+            if (std.mem.eql(u8, extra[extra.len - 2], "--rdb")) r.* = try tmp.dir.readFileAlloc(testing.io, "r.rdb", arena, .unlimited);
+        }
+        // Findings both ways: the array's neighbours interact.
+        try testing.expect(got[0][1].len != 0 and got[0][0] != 0);
+        try testing.expectEqual(got[0][0], got[1][0]);
+        try testing.expectEqualStrings(got[0][1], got[1][1]);
+        try testing.expectEqualStrings(got[0][2], got[1][2]);
+        try testing.expectEqualStrings(rdb[0], rdb[1]);
+    }
+}

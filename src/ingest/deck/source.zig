@@ -25,6 +25,7 @@ const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
 const Measures = @import("measure.zig").Measures;
 const HierarchySource = @import("hierarchy.zig").HierarchySource;
+const RecipeSource = @import("recipe.zig").RecipeSource;
 const Patterns = @import("pattern.zig").Patterns;
 
 /// A whole deck by name, in statement order.
@@ -67,6 +68,11 @@ pub const DeckSource = struct {
     measures: Measures = .{},
     /// The `hierarchy` statements, as written.
     hierarchy: HierarchySource = .{},
+    /// The `recipe` statements, as written (D56).
+    recipes: std.ArrayList(RecipeSource) = .empty,
+    /// The layer-map files the `layermap` lines read, in reading order;
+    /// their rows are already in `layers`.
+    layermaps: std.ArrayList([]const u8) = .empty,
     /// The `pattern` statements, as written.
     patterns: Patterns = .{},
 };

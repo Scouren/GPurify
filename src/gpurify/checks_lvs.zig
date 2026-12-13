@@ -11,7 +11,7 @@
 //! places a simulator's terminal currents through (catalog ERC-E14).
 //!
 //! Contents:
-//! - `pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *lvs.Graph) Allocator.Error!void`
 //! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8`
 //! - `pub fn paramNames(strings: *const StrTable) ParamNames`
@@ -31,8 +31,9 @@ const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
+const shorts = @import("shorts.zig");
 
-pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!StageStatus {
     const reference = if (loaded.reference) |*r| r else return .{ .skipped = "no reference netlist was supplied, so no comparison was made" };
     const strings = &loaded.strings;
     const deck = &loaded.deck.deck;
@@ -44,6 +45,8 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try lvs.checkLayout(scratch, &layout, design, &extracted.ports, strings, &deck.lvs, &violations, &runs);
+    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
+    try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);
     try lvs.checkDeviceCounts(scratch, design, deck.lvs.count, strings, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);

@@ -10,6 +10,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const paths = @import("paths");
+const geom = @import("geom");
 const gpurify = @import("gpurify");
 const hier_drc = gpurify.hier_drc;
 const testgen = @import("testgen");
@@ -121,6 +122,39 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
     // the evaluation, reuse and expansion, are taken often.
     try testing.expect(hierarchical >= seeds * 15 / 2);
     try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
+}
+
+test "hierarchical DRC reports what flat DRC reports on random hierarchies with 45-degree edges" {
+    // Oracle: differential against the flat run, on seeded hierarchies
+    // where about a third of the rectangles lose a corner at 45 degrees,
+    // so a layer is slanted in some cells and rectilinear in others. A
+    // kind whose kernel picks its method by the whole layer's angles runs
+    // flat there (`need.ruleNeed`); spacing, which measures any angle
+    // alike (`kinds.anyAngle`), runs per cell beside the slanted shapes
+    // and must still give the flat run's rows. 100 seeds by default, 300
+    // under -Dslow-tests.
+    const seeds: u32 = if (paths.slow_tests) 300 else 100;
+    // Seeds where `a.width` went flat (its layer slanted) while `a.space`
+    // on the same layer ran per cell.
+    var beside: u32 = 0;
+    for (0..seeds) |seed| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const a = arena_state.allocator();
+        const spread: i32 = if (seed % 2 == 0) 4 else 20;
+        const cells = try testgen.hier.generate(a, .{ .seed = seed, .cells = 7, .layers = &common.test_layers, .spread = spread, .slanted = true });
+        const loaded = try common.loadCells(a, cells, common.test_deck);
+        const both = try common.runBoth(a, &loaded, .cpu);
+        common.expectSame(&loaded.strings, &both) catch |err| {
+            std.debug.print("seed {d}\n", .{seed});
+            return err;
+        };
+        const ids = loaded.deck.drc.id.items;
+        const width = std.mem.findScalar(geom.StrId, ids, loaded.strings.get("a.width").?).?;
+        const space = std.mem.findScalar(geom.StrId, ids, loaded.strings.get("a.space").?).?;
+        beside += @intFromBool(both.paths[width] == .flat and both.paths[space] == .hierarchical);
+    }
+    try testing.expect(beside >= seeds / 4);
 }
 
 test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layouts" {

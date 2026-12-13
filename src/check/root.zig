@@ -204,6 +204,15 @@
 //! | `lvs.short_path` | `lvs.checkNetSeedConflicts` | a step of the path a short between two labels runs along | DRC-086, LVS-005 |
 //! | `lvs.device_count` | `lvs.checkDeviceCounts` | more or fewer devices of a model than the deck allows | LVS-068 |
 //! | `lvs.unpaired_instance` | `lvs.recordUnpairedInstances` | a reference instance none of whose devices paired, the outermost such | LVS-017 |
+//! | `lvs.short_routes` | `lvs.isolateShorts` | how many routes sharing no cuttable shape join two labels on one net | DRC-086, LVS-005 |
+//! | `lvs.short_articulation` | `lvs.isolateShorts` | a shape on every route of a short: removing it alone separates the labels | DRC-086, LVS-005 |
+//! | `lvs.short_bridge` | `lvs.isolateShorts` | a join on every route of a short: parting its two shapes alone separates the labels | DRC-086, LVS-005 |
+//! | `lvs.short_cut` | `lvs.isolateShorts` | a shape of the fewest whose removal separates the labels, vias preferred | DRC-086, LVS-005 |
+//! | `lvs.short_route` | `lvs.isolateShorts` | a step of one of the routes of a short | DRC-086, LVS-005 |
+//! | `lvs.short_uncuttable` | `lvs.isolateShorts` | a step of a route of a short no allowed cut breaks | DRC-086, LVS-005 |
+//! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed | DRC-086, LVS-005 |
+//! | `lvs.open_piece` | `lvs.isolateOpens` | one piece of a label drawn on several nets | LVS-005 |
+//! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...

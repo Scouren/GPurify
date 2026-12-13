@@ -191,7 +191,7 @@ fn zigItemExists(item: []const u8) bool {
     if (std.mem.startsWith(u8, item, "drc.Rule.")) return std.meta.stringToEnum(check.drc.Kind, item["drc.Rule.".len..]) != null;
     if (std.mem.startsWith(u8, item, "erc.RuleSet.tables.")) return check.erc.kinds.isKind(item["erc.RuleSet.tables.".len..]);
     if (std.mem.startsWith(u8, item, "lvs.Discrepancy.")) return std.meta.stringToEnum(std.meta.Tag(check.lvs.Discrepancy), item["lvs.Discrepancy.".len..]) != null;
-    inline for (.{ "checkLayout", "checkParamRanges", "checkNetSeedConflicts", "checkDeviceCounts", "recordUnpairedInstances" }) |f| {
+    inline for (.{ "checkLayout", "checkParamRanges", "checkNetSeedConflicts", "checkDeviceCounts", "recordUnpairedInstances", "isolateShorts", "isolateOpens" }) |f| {
         if (eql(item, "lvs." ++ f)) return @hasDecl(check.lvs, f);
     }
     return false;

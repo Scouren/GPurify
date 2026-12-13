@@ -16,6 +16,7 @@
 //! Contents:
 //! - `pub const Error = error{ Refused, OutOfMemory }`
 //! - `pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpurify.Checks, selection: args.Selection, why: *[]const u8) Error![]const StrId`
+//! - `pub fn checkRecipe(arena: Allocator, loaded: *const gpurify.Loaded, recipe: ?[]const u8, rules: []const []const u8, why: *[]const u8) Error!void`
 //! - `pub fn windowOf(arena: Allocator, grid: Grid, area_um: [4]f64, why: *[]const u8) Error!Bbox`
 //! - `pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!u32`
 
@@ -65,6 +66,22 @@ pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpu
     std.mem.sortUnstable(StrId, out.items, {}, idLess);
     assert(out.items.len <= deck.provenance.items.len);
     return out.items;
+}
+
+/// Refuses a `--recipe` the deck does not state (E3404) and a `--rule`
+/// its recipe does not hold: the recipe's rules run, and `--rule` and
+/// `--skip-rule` narrow them, never widen them (`RunOptions.recipe`).
+/// Call after `deselectedOf`, which refuses a name the deck has no rule of.
+pub fn checkRecipe(arena: Allocator, loaded: *const gpurify.Loaded, recipe: ?[]const u8, rules: []const []const u8, why: *[]const u8) Error!void {
+    const name = recipe orelse return;
+    const held = loaded.deck.deck.recipes.find(&loaded.strings, name) orelse
+        return refuse(arena, why, "--recipe {s}: E3404: the deck states no recipe `{s}`", .{ name, name });
+    for (rules) |rule| {
+        const id = loaded.strings.get(rule) orelse unreachable; // deselectedOf refused it
+        if (std.mem.findScalar(StrId, held, id) == null)
+            return refuse(arena, why, "--rule {s}: the recipe `{s}` does not hold it, and --rule narrows a recipe", .{ rule, name });
+    }
+    assert(held.len > 0 or rules.len == 0);
 }
 
 /// The `--area` corners on `grid`, or refused naming the corner that is

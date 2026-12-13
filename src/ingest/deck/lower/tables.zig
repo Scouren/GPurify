@@ -25,6 +25,7 @@ const lower_lvs = @import("lvs.zig");
 const expr = @import("../expr.zig");
 const measure = @import("../measure.zig");
 const hierarchy = @import("../hierarchy.zig");
+const recipe = @import("../recipe.zig");
 const patterns = @import("../pattern.zig");
 
 /// Lowers what follows the devices and assembles the deck, in Rust's order.
@@ -59,6 +60,15 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     }
     const matching = try buildMatching(c, doc);
     try checkMeasures(c, doc);
+    // Property names are report strings: interned here, found by name at run time.
+    for (doc.measures.properties.items) |prop| _ = try c.strings.intern(c.gpa, prop.name);
+    const ids = try c.arena.alloc(geom.StrId, rules.spec.len);
+    for (rules.spec, ids) |r, *id| id.* = r.id;
+    const recipes = recipe.expand(c.arena, c.gpa, doc.recipes.items, ids, c.strings) catch |e| return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.RecipeTwice => c.malformed("recipe: a name stated twice", .{}),
+        error.NoRule => c.malformed("recipe: an entry that matches no rule of the deck", .{}),
+    };
     try checkHierarchy(c, doc);
     if (try patterns.problem(&doc.patterns, c.arena)) |why| return c.malformed("{s}", .{why});
     return .{
@@ -81,6 +91,8 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .reports = doc.reports,
         .measures = doc.measures,
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
+        .recipes = recipes,
+        .layermaps = doc.layermaps.items,
         .patterns = doc.patterns,
     };
 }
@@ -162,7 +174,13 @@ fn checkMeasures(c: Ctx, doc: *const DeckSource) Error!void {
             .lt, .le, .gt, .ge, .eq, .ne => {},
             else => return c.malformed("rule {s}: `require` is not a comparison", .{row.rule}),
         }
-        for (row.first..row.require + 1) |i| if (!nodeFits(e, row, @intCast(i))) return c.malformed("rule {s}: measure node {d} is malformed", .{ row.rule, i });
+        if (!(row.last >= row.require and row.last < e.tag.len)) return c.malformed("rule {s}: the measure program's nodes are out of order", .{row.rule});
+        for (row.first..row.last + 1) |i| if (!nodeFits(e, row, @intCast(i))) return c.malformed("rule {s}: measure node {d} is malformed", .{ row.rule, i });
+        if (row.props_len > measure.max_properties or row.props + row.props_len > m.properties.items.len) return c.malformed("rule {s}: its properties are out of range", .{row.rule});
+        for (m.propertiesOf(row)) |prop| {
+            const fits = prop.node >= row.first and prop.node <= row.last and !e.ty[prop.node].condition and e.ty[prop.node].length >= 0 and e.ty[prop.node].length <= 2;
+            if (!fits) return c.malformed("rule {s}: property {s} is not a number of the rule", .{ row.rule, prop.name });
+        }
     }
 }
 
