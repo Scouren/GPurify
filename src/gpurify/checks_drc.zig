@@ -8,11 +8,13 @@
 //! stages' rules are not run but recorded `skipped: earlier_stage`. The
 //! pair-distance kernel reads the store from the run's `resident` copy.
 //! Under `.hierarchical` the deck's local rules run per cell (`hier_drc`).
+//! `request` says whether the findings carry their markers.
 //!
 //! Contents:
-//! - `pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
+//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Device = geom.Device;
@@ -23,6 +25,7 @@ const report = check.report;
 const Violations = report.Violations;
 const RuleRun = report.RuleRun;
 const RuleSet = check.drc.RuleSet;
+const Request = check.drc.Request;
 const CustomRule = check.deck.custom.CustomRule;
 const Measure = check.deck.measure.Measure;
 const Loaded = @import("load.zig").Loaded;
@@ -34,21 +37,50 @@ const Error = run_.Error;
 const integration = @import("integration.zig");
 const hier_drc = @import("hier_drc/root.zig");
 
-pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
+/// Findings and run rows computed on `gpa`, appended to the stage's lists
+/// on `scratch` once the check that made them is done.
+const Found = struct {
+    violations: Violations = .{},
+    runs: std.ArrayList(RuleRun) = .empty,
+
+    fn deinit(f: *Found, gpa: Allocator) void {
+        f.violations.deinit(gpa);
+        f.runs.deinit(gpa);
+    }
+
+    fn appendTo(f: *const Found, scratch: Allocator, violations: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+        try violations.extend(scratch, &f.violations);
+        try runs.appendSlice(scratch, f.runs.items);
+    }
+};
+
+/// Every check computes on `gpa`, which frees each rule's working memory
+/// before the next rule allocates; the stage's own lists, and the findings
+/// copied into them, live in `scratch`.
+pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
     const deck = &loaded.deck;
     var violations: Violations = .{};
     var runs: std.ArrayList(RuleRun) = .empty;
     if (loaded.design) |*design| {
-        try integration.check(scratch, design, &loaded.strings, &violations, &runs);
+        // The integration checks free nothing themselves: an arena of
+        // their own, gone before the first rule runs.
+        var own: std.heap.ArenaAllocator = .init(gpa);
+        defer own.deinit();
+        var found: Found = .{};
+        try integration.check(own.allocator(), design, &loaded.strings, &found.violations, &found.runs);
+        try found.appendTo(scratch, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
-    // The hierarchy once per run, read by every stage.
+    // The hierarchy once per run, read by every stage: load's, when it
+    // left out the flat store or read it to decide so, else read here.
     var store: geom.hier.HierStore = .empty;
     defer store.deinit(scratch);
-    const hierarchy: ?*const geom.hier.HierStore = if (mode == .hierarchical and try hier_drc.prepare(scratch, loaded, &store)) &store else null;
+    const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .flat) null else if (loaded.read_hierarchy) |*h| h else if (try hier_drc.prepare(scratch, loaded, &store)) &store else null;
+    // Read from the library the flat store was flattened from.
+    if (hierarchy) |h| if (loaded.hierarchy == null) assert(hier_drc.agrees(loaded, h));
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
-        try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
@@ -77,7 +109,7 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
             for (measures.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, device, hierarchy, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
@@ -88,17 +120,35 @@ pub fn runDrc(scratch: Allocator, run_arena: Allocator, device: Device, mode: hi
 
 /// `rules`, then `customs`, then `measures`, into `violations` and `runs`
 /// (cleared first); the local rules per cell of `hierarchy` when there is
-/// one. Custom and measure rules always read the flat store.
-fn rulesInto(scratch: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+/// one. Custom and measure rules always read the flat store. `request`
+/// reaches the deck's rows, flat or per cell; custom and measure rules
+/// draw no markers (their findings keep their points). Every rule, flat or
+/// per cell, custom or measure, computes on `gpa`, and its findings are
+/// copied into `scratch`.
+fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     const nets = extracted.nets.netColumn();
+    // Flat or per cell, the rules compute on `gpa`, which frees each
+    // rule's working memory (and each per-cell evaluation's arena) as it
+    // ends; the stage's `scratch` is an arena that frees nothing until the
+    // stage ends. Their findings are copied into `scratch`.
+    var found: Found = .{};
+    defer found.deinit(gpa);
     if (hierarchy) |hs| {
-        // The page allocator, not `scratch`: the stage's scratch is an
-        // arena, which frees nothing until the stage ends, so a per-rule
-        // arena over it would hold every rule's evaluation at once.
-        try hier_drc.run(scratch, std.heap.page_allocator, device, resident, rules, loaded, hs, nets, violations, runs, null);
-    } else try check.drc.run(scratch, device, resident, rules, &loaded.store, nets, violations, runs);
-    try check.deck.custom.runCustom(scratch, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, violations, runs);
-    try check.deck.measure.run(scratch, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), violations, runs);
+        try hier_drc.run(gpa, gpa, device, resident, rules, loaded, hs, nets, request, &found.violations, &found.runs, null);
+    } else try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found.violations, &found.runs);
+    violations.truncate(0);
+    runs.clearRetainingCapacity();
+    try found.appendTo(scratch, violations, runs);
+    {
+        var custom: Found = .{};
+        defer custom.deinit(gpa);
+        try check.deck.custom.runCustom(gpa, customs, &loaded.store, &extracted.nets, loaded.grid, &loaded.strings, &custom.violations, &custom.runs);
+        try custom.appendTo(scratch, violations, runs);
+    }
+    var measured: Found = .{};
+    defer measured.deinit(gpa);
+    try check.deck.measure.run(gpa, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, nets, &measured.violations, &measured.runs);
+    try measured.appendTo(scratch, violations, runs);
 }
 
 fn stageOf(loaded: *const Loaded, rule: StrId) ?u16 {

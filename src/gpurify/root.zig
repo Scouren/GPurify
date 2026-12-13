@@ -3,11 +3,11 @@
 //!
 //! Contents:
 //! - `Inputs`, `Loaded`, `DeckFn`, `NamedDeck`, `LoadError`, `LoadDiagnostic`, `load`, `loadBytes`,
-//!   `isDef`, `internReportIds` (load.zig)
+//!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
 //! - `Checks`, `RunOptions`, `Outputs`, `Corner`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
-//!   `RunDiagnostic`, `Run`, `run`, `runChecks`, `summarize`, `appendStage` (run.zig);
+//!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
@@ -21,6 +21,7 @@
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
+//! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
@@ -30,7 +31,9 @@
 //!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
+//!   - `touchstone`: `write`, `Model`, `Error`: S-parameters, Touchstone v1
 //!   - `network`: the checks and node naming the three share
+//!   - `rdb`: `writeLyrdb`, `writeAscii`, `heatMapInto`, `writeHeatMapJson`, `dump`, `rootCells` (rdb/root.zig)
 //! - `liberty`: Liberty generation (liberty/*.zig): `generate`, `Request`, `Generated`, `spec`
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
@@ -55,6 +58,7 @@ pub const incremental = @import("incremental.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
+pub const top_cell = @import("top_cell.zig");
 const run_ = @import("run.zig");
 pub const designExtent = @import("checks_erc.zig").designExtent;
 pub const paramNames = @import("checks_lvs.zig").paramNames;
@@ -73,6 +77,7 @@ pub const loadDie = load_.loadDie;
 pub const readDie = load_.readDie;
 pub const loadDeck = load_.loadDeck;
 pub const internReportIds = load_.internReportIds;
+pub const loadHierarchy = load_.loadHierarchy;
 
 pub const Extracted = extracted.Extracted;
 pub const ExtractError = extracted.Error;
@@ -91,11 +96,12 @@ pub const RunError = run_.RunError;
 pub const RunDiagnostic = run_.Diagnostic;
 pub const Run = run_.Run;
 pub const run = run_.run;
+pub const requestOf = run_.requestOf;
 pub const runChecks = run_.runChecks;
 pub const summarize = run_.summarize;
 pub const appendStage = run_.appendStage;
 
-/// The report writers: text, JSON, SPEF, DSPF, SPICE.
+/// The report writers: text, JSON, SPEF, DSPF, SPICE, Touchstone, results databases.
 pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
@@ -106,7 +112,10 @@ pub const @"export" = struct {
     pub const dspf = @import("export/dspf.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
+    pub const touchstone = @import("export/touchstone.zig");
     pub const deck = @import("export/deck/root.zig");
+    /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
+    pub const rdb = @import("export/rdb/root.zig");
     pub const Header = header.Header;
     pub const Error = header.Error;
     pub const Diagnostic = header.Diagnostic;
@@ -177,5 +186,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("checks_after.zig"), @import("currents.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig") }) |file| refAll(file);
 }

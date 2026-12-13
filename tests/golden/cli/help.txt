@@ -1,0 +1,18 @@
+# gpurify --help output, written from the option table (src/cli/options.zig) and reviewed against docs/src/reference/cli.md.
+usage: gpurify <command> [arguments] [options]
+
+commands:
+  drc       Checks the deck's design rules.
+  erc       Checks the deck's electrical rules.
+  lvs       Checks the layout's connectivity and compares it with the reference netlist.
+  pex       Extracts parasitic resistance, capacitance and, for field-solved nets, inductance.
+  all       Runs DRC, ERC, LVS and PEX. A check whose input is missing is skipped, which fails the run.
+  lib       Writes a macro's Liberty files under --output-dir, as its spec asks. Runs no check.
+  xor       Reports every region where a drawn layer of the two layouts differs.
+  fill      Writes the layout with density fill from the deck's fill lines, then runs DRC on the file it wrote.
+  enhance   Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote.
+  system    Checks several dies, placed and bonded as the system file says, against one system netlist.
+  compare   Compares two parasitic netlists (SPEF or DSPF) net by net.
+  deck      Compiles a deck without a layout and writes it as JSON.
+
+Run gpurify <command> --help for a command's options, gpurify --version for the version.

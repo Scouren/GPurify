@@ -4,7 +4,9 @@
 //! for every stage), and allocation failure inside the evaluation. The
 //! flat run is the oracle throughout.
 //!
-//! Contents: tests only.
+//! Contents:
+//! - `pub const def_lef`, `pub const def_deck`, `pub const def_text`: the DEF case, shared with the reasons table
+//! - tests
 
 const std = @import("std");
 const testing = std.testing;
@@ -25,7 +27,7 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// Two metals and a cut for the DEF case, named as the deck names them.
-const def_lef =
+pub const def_lef =
     \\VERSION 5.8 ;
     \\UNITS DATABASE MICRONS 1000 ; END UNITS
     \\LAYER met1 TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END met1
@@ -36,7 +38,7 @@ const def_lef =
 ;
 
 /// Local rules on the DEF's layers, so a hierarchy would have work to do.
-const def_deck =
+pub const def_deck =
     \\grid 1nm
     \\layer met1 = gds(1, 0)
     \\layer via1 = gds(2, 0)
@@ -53,7 +55,7 @@ const def_deck =
 
 /// Three met1 wires 0.2 µm wide (width findings), two 0.1 µm apart
 /// (a space finding), and a short met2 stub (an area finding).
-const def_text =
+pub const def_text =
     \\VERSION 5.8 ;
     \\DESIGN top ;
     \\UNITS DISTANCE MICRONS 1000 ;
@@ -129,7 +131,7 @@ fn runOn(allocator: Allocator, loaded: *const gpurify.Loaded) !void {
     defer out.deinit(allocator);
     var runs: std.ArrayList(RuleRun) = .empty;
     defer runs.deinit(allocator);
-    hier_drc.run(allocator, allocator, common.cpu(1), null, &loaded.deck.drc, loaded, &hs, null, &out, &runs, null) catch |err| {
+    hier_drc.run(allocator, allocator, common.cpu(1), null, &loaded.deck.drc, loaded, &hs, null, .{}, &out, &runs, null) catch |err| {
         try testing.expectEqual(@as(u32, 0), out.len());
         try testing.expectEqual(@as(usize, 0), runs.items.len);
         return err;
@@ -179,8 +181,9 @@ test "hierarchical DRC reports what flat DRC reports on OASIS layouts" {
 
 test "a DEF layout runs flat under the hierarchical mode and reports the same bytes" {
     // Oracle: differential, and the fallback named: a DEF is flattened into
-    // one cell by its reader, so `prepare` declines it, every rule takes the
-    // flat path, and the JSON report equals the flat run's byte for byte.
+    // one cell by its reader, so `prepare` declines it, load keeps the flat
+    // store (`def_layout`), every rule takes the flat path, and the JSON
+    // report equals the flat run's byte for byte.
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "top.def", .data = def_text });
@@ -195,6 +198,9 @@ test "a DEF layout runs flat under the hierarchical mode and reports the same by
     var hs: HierStore = .empty;
     defer hs.deinit(gpa);
     try testing.expect(!try hier_drc.prepare(gpa, &loaded, &hs));
+    // Asked to leave out the flat store, load builds it and says why.
+    const asked = try gpurify.load(gpa, a, io, tmp.dir, .{ .layout = "top.def", .deck = "top.deck", .lef = &.{"tech.lef"}, .request = .{ .others = false, .mode = .hierarchical } }, &.{}, &diag);
+    try testing.expect(asked.hierarchy == null and asked.flat_need.?.why == .def_layout);
     const both = try common.runBoth(a, &loaded, .cpu);
     try common.expectSame(&loaded.strings, &both);
     try testing.expectEqual(@as(u32, 0), both.hierarchical());

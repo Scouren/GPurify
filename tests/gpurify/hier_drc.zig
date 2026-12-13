@@ -10,6 +10,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const paths = @import("paths");
+const geom = @import("geom");
 const gpurify = @import("gpurify");
 const hier_drc = gpurify.hier_drc;
 const testgen = @import("testgen");
@@ -123,6 +124,39 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
     try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
 }
 
+test "hierarchical DRC reports what flat DRC reports on random hierarchies with 45-degree edges" {
+    // Oracle: differential against the flat run, on seeded hierarchies
+    // where about a third of the rectangles lose a corner at 45 degrees,
+    // so a layer is slanted in some cells and rectilinear in others. A
+    // kind whose kernel picks its method by the whole layer's angles runs
+    // flat there (`need.ruleNeed`); spacing, which measures any angle
+    // alike (`kinds.anyAngle`), runs per cell beside the slanted shapes
+    // and must still give the flat run's rows. 100 seeds by default, 300
+    // under -Dslow-tests.
+    const seeds: u32 = if (paths.slow_tests) 300 else 100;
+    // Seeds where `a.width` went flat (its layer slanted) while `a.space`
+    // on the same layer ran per cell.
+    var beside: u32 = 0;
+    for (0..seeds) |seed| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const a = arena_state.allocator();
+        const spread: i32 = if (seed % 2 == 0) 4 else 20;
+        const cells = try testgen.hier.generate(a, .{ .seed = seed, .cells = 7, .layers = &common.test_layers, .spread = spread, .slanted = true });
+        const loaded = try common.loadCells(a, cells, common.test_deck);
+        const both = try common.runBoth(a, &loaded, .cpu);
+        common.expectSame(&loaded.strings, &both) catch |err| {
+            std.debug.print("seed {d}\n", .{seed});
+            return err;
+        };
+        const ids = loaded.deck.drc.id.items;
+        const width = std.mem.findScalar(geom.StrId, ids, loaded.strings.get("a.width").?).?;
+        const space = std.mem.findScalar(geom.StrId, ids, loaded.strings.get("a.space").?).?;
+        beside += @intFromBool(both.paths[width] == .flat and both.paths[space] == .hierarchical);
+    }
+    try testing.expect(beside >= seeds / 4);
+}
+
 test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layouts" {
     // Oracle: differential on the benchmark's layouts (a tile arrayed into
     // blocks, blocks into the top, injected defects), plus their name-list
@@ -217,6 +251,63 @@ test "planted violations are each found once, inside cells, across boundaries an
     try testing.expect(both.reused > 0);
 }
 
+test "a hole is found once per placement, inside a cell and between placements" {
+    // Oracle: spec, hand-placed. On layer `a` (hole_area >= 20000 nm2): a
+    // 300 nm frame RING around a 100 x 100 hole (10000 nm2: one finding at
+    // the hole's centre) placed as drawn, turned a quarter, reflected, and
+    // as a 3 x 1 array 1000 apart; a frame BIG around a 200 x 200 hole
+    // (none); a hole closed only between a U-shaped cell and a bar cell
+    // placed on it (one). Seven findings, each counted by report point
+    // in a box around the hole; the flat run must agree, and the rule
+    // must run per cell with reuse.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const gds = testgen.gds;
+    const ring = [_]struct { u16, u16, [4]i32 }{ .{ 1, 0, .{ 0, 0, 300, 100 } }, .{ 1, 0, .{ 0, 200, 300, 300 } }, .{ 1, 0, .{ 0, 100, 100, 200 } }, .{ 1, 0, .{ 200, 100, 300, 200 } } };
+    const cells = [_]gds.Structure{
+        .{ .name = "RING", .rects = &ring },
+        .{ .name = "BIG", .rects = &.{ .{ 1, 0, .{ 0, 0, 400, 100 } }, .{ 1, 0, .{ 0, 300, 400, 400 } }, .{ 1, 0, .{ 0, 100, 100, 300 } }, .{ 1, 0, .{ 300, 100, 400, 300 } } } },
+        .{ .name = "U", .rects = ring[0..1] ++ ring[2..4] },
+        .{ .name = "CAP", .rects = &.{.{ 1, 0, .{ 0, 0, 300, 100 } }} },
+        .{
+            .name = "TOP",
+            .refs = &.{
+                .{ .cell = "RING", .at = .{ 0, 0 } },
+                .{ .cell = "RING", .at = .{ 1300, 0 }, .quarter_turns = 1 },
+                .{ .cell = "RING", .at = .{ 2000, 0 }, .array = .{ .cols = 3, .rows = 1, .col_step = .{ 1000, 0 }, .row_step = .{ 0, 1000 } } },
+                .{ .cell = "BIG", .at = .{ 10000, 0 } },
+                .{ .cell = "U", .at = .{ 20000, 0 } },
+                .{ .cell = "CAP", .at = .{ 20000, 200 } },
+                .{ .cell = "RING", .at = .{ 30000, 300 }, .reflect = true },
+            },
+        },
+    };
+    const loaded = try common.loadCells(a, &cells, common.test_deck);
+    const both = try common.runBoth(a, &loaded, .cpu);
+    try common.expectSame(&loaded.strings, &both);
+    const sites = [_]struct { x: i64, want: u32 }{ .{ .x = 150, .want = 1 }, .{ .x = 1150, .want = 1 }, .{ .x = 2150, .want = 1 }, .{ .x = 3150, .want = 1 }, .{ .x = 4150, .want = 1 }, .{ .x = 10200, .want = 0 }, .{ .x = 20150, .want = 1 }, .{ .x = 30150, .want = 1 } };
+    var total: u32 = 0;
+    for (sites) |site| {
+        var got: u32 = 0;
+        for (0..both.hier.len()) |row| {
+            const v = both.hier.get(@intCast(row));
+            if (!std.mem.eql(u8, loaded.strings.resolve(v.rule), "a.hole")) continue;
+            got += @intFromBool(@abs(v.at.x - site.x) <= 60 and v.at.y >= 100 and v.at.y <= 200);
+        }
+        try testing.expectEqual(site.want, got);
+        total += got;
+    }
+    var all: u32 = 0;
+    for (0..both.hier.len()) |row| all += @intFromBool(std.mem.eql(u8, loaded.strings.resolve(both.hier.get(@intCast(row)).rule), "a.hole"));
+    try testing.expectEqual(@as(u32, 7), total);
+    try testing.expectEqual(total, all);
+    for (loaded.deck.drc.id.items, both.paths) |id, path| {
+        if (std.mem.eql(u8, loaded.strings.resolve(id), "a.hole")) try testing.expectEqual(hier_drc.Path.hierarchical, path);
+    }
+    try testing.expect(both.reused > 0);
+}
+
 test "hierarchical DRC gives the same report on one thread and on four" {
     // Oracle: determinism. The same layouts on 1 and 4 CPU workers give
     // identical rows and runs.
@@ -236,9 +327,10 @@ test "hierarchical DRC gives the same report on one thread and on four" {
 
 test "the route table sends exactly the local kinds per cell" {
     // Oracle: spec. The kinds the brief names local (width, spacing, notch,
-    // area, enclosure, extension, overlap and their variants) and no other
-    // take a hierarchical route; the table prints one line per kind.
-    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap" };
+    // area, enclosure, extension, overlap and their variants), the hole
+    // area HIER-2 moved, and no other take a hierarchical route; the table
+    // prints one line per kind.
+    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap" };
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
     try hier_drc.kinds.writeTable(&out.writer);

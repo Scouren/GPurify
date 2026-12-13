@@ -174,8 +174,42 @@ To hold a pad's guard ring as well, `esd_latchup` adds two limits to the same cl
 It flags a guard-ring shape narrower than `min_guard_ring_width`, and one further than
 `max_tap_distance` from every supply shape. Guard rings are described on [Latch-up checks](latchup.md).
 
+**Recognising the protection by its circuit.** `esd_topological` takes any device of a listed model
+as a clamp, however it is wired. Three kinds instead look for a protection circuit a deck
+[`pattern`](../deck/pattern.md) describes, such as a grounded-gate NMOS or an RC-triggered rail clamp:
+
+```text
+rule <id> esd_stage(<pad layer>; patterns: [<pattern>, ...])
+rule <id> rail_clamp(; patterns: [<pattern>, ...])
+rule <id> pattern_bounds(; patterns: [<pattern>, ...])
+```
+
+- `esd_stage` holds every pad net to be the `pad` net of a match of a listed pattern, the pattern
+  being the pad's primary stage (a `two_stage` pattern covers a secondary stage behind a series
+  resistor too). A pad net with none measures 0 against 1; `examined` counts pad nets.
+- `rail_clamp` holds every supply pair to have a match of a listed pattern between its `power` and
+  `ground`. The pairs are each power domain's primary power and ground when the power intent states
+  domains, else every declared power with every declared ground of the same voltage domain. A pair
+  with none measures 0 against 1 at its power net; `examined` counts pairs.
+- `pattern_bounds` checks the bounds a listed pattern writes on its parts (`w >= 20um`, `nf >= 4`,
+  `l <= 500nm`, `area >= 10um2`) on every match: a part that misses one is reported once at its first
+  finger, measuring the fingers' summed width, finger count or area, or their least (`>=`) or
+  greatest (`<=`) length. `examined` counts the distinct sets of parts matched.
+
+`pdks/patterns/esd.deck` ships four patterns: `rc_clamp`, `diode_string`, `ggnmos` and `two_stage`.
+A pattern's own nets carry exactly its terminals, so a clamp with an extra device on its trigger node
+is not that pattern: write one that includes it. The three kinds skip without design intent, since
+`power` and `ground` bind only to declared supplies, and a search past its bound makes the row
+`refused`.
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `patterns` | list of pattern names | The patterns that count; `esd_stage` needs each to name a `pad` net, `rail_clamp` a `power` and a `ground`. |
+
 **Status and limits.** Implemented. Only the existence of a path is checked: its resistance and
-current are ERC-C2 and ERC-C6 to ERC-C8. A transistor clamp counts however its gate is wired. The
+current are ERC-C2 and ERC-C6 to ERC-C8. `esd_topological` counts a transistor clamp however its
+gate is wired; the pattern kinds check the wiring, but not a trigger circuit's polarity or time
+constant, and they measure no current. The
 shipped `sky130`, `gf180mcu` and `ihp_sg13g2` decks read a pad layer that is not a conductor, so their
 pad rows find no pad; add the pad layer to `connect conductors` and a `connect via` to the top metal.
 A pad layer that holds shapes but no net makes the row `refused`.
@@ -811,8 +845,29 @@ violations: 2
 The gate's channel is 250 nm against 300 nm, and the drain contact sits 800 nm from the gate against
 1000 nm. `lvesd_ok.gds`, at 0.3 µm and 1 µm, finds 0 violations.
 
-**Status and limits.** Expressible. The shipped `gf180mcu` deck does not carry the LVESD rules yet. A
-rule on finger count or total finger width needs the fingers counted, which ordinary rules do not do.
+**Fingers and ballast.** A finger count or a total finger width is a bound on a
+[`pattern`](../deck/pattern.md) part, checked by `pattern_bounds`: the fingers of one transistor (one
+model, the same gate, source and drain nets, source and drain either way) are one part, their finger
+count and width summed. The drain ballast is the length the silicide block covers straight out from
+the gate's drain edge, an edge `enclosure`. It is a length, not a resistance: the deck states no
+sheet resistance for unsilicided diffusion, so the check holds the drawn length the foundry's rule
+states.
+
+```text
+pattern esd_nmos(g, s, d) [mos "<esd model>" (g, s, d) nf >= 4 nf <= 16 w >= 100um]
+rule <id> pattern_bounds(; patterns: ["esd_nmos"])
+layer gate = <poly> and <diffusion>
+layer drain_edge = (gate.edges() and <poly>.edges()).interacting(<silicide block>)
+rule <id> enclosure(drain_edge, <silicide block>) >= <length>
+```
+
+A finding of the first rule measures the fingers' count or summed width at the first finger. The
+ballast rule holds only gate edges the block touches: a transistor with no block at all is not held,
+so pair it with a rule that every ESD gate touches the block.
+
+**Status and limits.** Expressible. The shipped `gf180mcu` deck does not carry the LVESD rules: the
+foundry's KLayout deck has none to compare against, and the ESD devices' layer derivation is not
+written down there. The ballast is a length, not ohms.
 
 **Sources.** [GF180MCU Design Rule Manual §14.4.1](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_4_1.html),
 rules LVESD.1 to LVESD.13; IHP SG13G2 Layout Rules §6.8.

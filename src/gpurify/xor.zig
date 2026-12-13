@@ -26,6 +26,7 @@ const ValidatedLayer = geom.ValidatedLayer;
 const ingest = @import("ingest");
 const report = @import("check").report;
 const load_ = @import("load.zig");
+const top_cell = @import("top_cell.zig");
 const Inputs = load_.Inputs;
 const Loaded = load_.Loaded;
 const NamedDeck = load_.NamedDeck;
@@ -55,12 +56,14 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     diag.load = .{ .stage = .layout, .path = other };
     const bytes = try ingest.gds.readGdsBytes(gpa, io, dir, other);
     defer gpa.free(bytes);
-    const lib = try ingest.gds.Library.parse(run_arena, bytes, &loaded.strings, &diag.load.gds);
-    const grid = try lib.grid(&diag.load.gds);
+    const parsed = try ingest.gds.Library.parse(run_arena, bytes, &loaded.strings, &diag.load.gds);
+    const grid = try parsed.grid(&diag.load.gds);
     if (grid.dbu_per_um != loaded.grid.dbu_per_um) {
         diag.grids = .{ loaded.grid.dbu_per_um, grid.dbu_per_um };
         return error.GridMismatch;
     }
+    // The same cell of the second layout as of the first.
+    const lib = try top_cell.select(run_arena, &parsed, &loaded.strings, inputs.top, &diag.load.top);
     var store: GeometryStore = .empty;
     var provenance: ingest.Provenance = .{};
     var tags: std.ArrayList(u64) = .empty;

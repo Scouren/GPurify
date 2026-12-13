@@ -165,7 +165,8 @@ pub fn fillGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, in
         for (f.squares) |b| try boxes.append(scratch.allocator(), .{ .stream = pair, .box = b });
         try counts.append(arena, @intCast(f.squares.len));
     }
-    return ingest.layout.withBoxes(arena, bytes, boxes.items, &diag.load.gds);
+    // The edit goes into the checked top cell, the rest of the file as it is.
+    return ingest.layout.withBoxesIn(arena, bytes, inputs.top.name(), boxes.items, &diag.load.gds);
 }
 
 // ---- private ----

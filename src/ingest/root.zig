@@ -18,15 +18,17 @@
 //!   `readFiles` (netlist/read.zig), `gather` (netlist/disk.zig),
 //!   `flattenTop`, `flattenTopWith` (netlist/flatten.zig),
 //!   `readVerilogInto`, `verilogArenaBudget` (verilog/root.zig)
-//! - `intent` (intent.zig): `parseIntent`, `readIntent`, `DesignIntent`
+//! - `intent` (intent/root.zig): `parseIntent`, `readIntent`, `DesignIntent`, `Builder`
+//! - `upf` (upf/root.zig): `parseUpf`, `readUpf`; `cpf` (cpf/root.zig): `parseCpf`, `readCpf`;
+//!   `tcl` (tcl/root.zig): the diagnostic `Code`s both share, `errorOf`
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig)
-//! - `layout`: `flattenInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
+//! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `StreamBox` (gds/edit.zig), `hierarchyInto` (hierarchy.zig): the same library kept as cells
+//!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 
@@ -37,7 +39,11 @@ const edit = @import("gds/root.zig").edit;
 pub const gds = @import("gds/root.zig");
 pub const oasis = @import("oasis/root.zig");
 pub const deck = @import("deck/deck.zig");
-pub const intent = @import("intent.zig");
+pub const intent = @import("intent/root.zig");
+pub const upf = @import("upf/root.zig");
+pub const cpf = @import("cpf/root.zig");
+/// The Tcl surface the UPF and CPF readers share: its diagnostic codes.
+pub const tcl = @import("tcl/root.zig");
 pub const currents = @import("currents.zig");
 pub const system = @import("system.zig");
 pub const lefdef = @import("lefdef/root.zig");
@@ -52,6 +58,7 @@ pub const Provenance = provenance.Provenance;
 /// Flattening a parsed `gds.Library` into a `GeometryStore`, and its edits.
 pub const layout = struct {
     pub const flattenInto = flatten.flattenInto;
+    pub const layoutInto = flatten.layoutInto;
     pub const UnknownLayers = flatten.UnknownLayers;
     pub const LabelDepth = flatten.LabelDepth;
     pub const flatPolygons = counting.flatPolygons;
@@ -60,8 +67,10 @@ pub const layout = struct {
     pub const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
     pub const blackBoxesInto = @import("black_boxes.zig").blackBoxesInto;
     pub const withBoxes = edit.withBoxes;
+    pub const withBoxesIn = edit.withBoxesIn;
     pub const StreamBox = edit.StreamBox;
     pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
+    pub const rootLabelsOn = @import("hierarchy.zig").rootLabelsOn;
 };
 
 /// The reference-netlist readers and their tables.
@@ -105,7 +114,10 @@ test {
     _ = @import("derive_layers.zig");
     _ = @import("label_bind.zig");
     _ = @import("black_boxes.zig");
-    _ = @import("intent.zig");
+    _ = @import("intent/root.zig");
+    _ = @import("tcl/root.zig");
+    _ = @import("upf/root.zig");
+    _ = @import("cpf/root.zig");
     _ = @import("currents.zig");
     _ = @import("system.zig");
     _ = @import("lefdef/root.zig");

@@ -66,6 +66,15 @@ pub const Summary = struct {
     warnings: u32,
     rules_clean: u32,
     rules_skipped: u32,
+    /// Rules the command line did not select (`skipped: not_selected`):
+    /// neither clean nor skipped, and printed only when there are any.
+    rules_not_selected: u32 = 0,
+    /// The window, `x0, y0, x1, y1` in um, outside which findings are not
+    /// reported (`gpurify --area`); null for the whole layout.
+    area_um: ?[4]f64 = null,
+    /// With `area_um`: the violations the rules found outside the window,
+    /// not listed (the rules ran on the whole layout).
+    violations_outside_area: u32 = 0,
 
     /// The pass criterion: no errors, no skipped rule, and no selected stage
     /// skipped or refused; warnings and stages not selected do not fail it.
@@ -89,11 +98,12 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Wr
         switch (run.outcome) {
             .ran => try w.writeAll("ran"),
             .refused => try w.writeAll("refused"),
-            .skipped => |why| try w.print("skipped, {s}", .{switch (why) {
-                .no_design_intent => "no design intent was supplied",
-                .not_in_deck => "the deck does not configure this rule",
-                .empty_layer => "the layer it names holds no geometry",
-                .earlier_stage => "an earlier stage of the deck found errors; fix those first",
+            .skipped => |why| try w.print("{s}", .{switch (why) {
+                .no_design_intent => "skipped, no design intent was supplied",
+                .not_in_deck => "skipped, the deck does not configure this rule",
+                .empty_layer => "skipped, the layer it names holds no geometry",
+                .earlier_stage => "skipped, an earlier stage of the deck found errors; fix those first",
+                .not_selected => "not selected",
             }}),
         }
         try w.print(", examined {d} shapes, found {d} violations\n", .{ run.examined, run.violations });
@@ -106,7 +116,9 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Wr
 /// inner one (`x#1`, `<rule id>@k`). A row on no layer (`report.no_layer`,
 /// an LVS or system finding) has no `layer` clause, and a row on no shape
 /// (`report.no_shape`) no `on shape` clause. A short's row names its two
-/// labels (`labels VDD and VSS`). `layers` is the run's deck's
+/// labels (`labels VDD and VSS`), and a row placed among its short's
+/// rows says where in place of its measured and limit (`route 2 of 3,
+/// step 4 of 5`; `report.Place`). `layers` is the run's deck's
 /// table; a run with no one deck (a system) passes an empty one. Asserts
 /// that every row's layer is in `layers` or is `report.no_layer`.
 pub fn writeViolations(w: *Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) Writer.Error!void {
@@ -161,7 +173,8 @@ pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, fou
     }
 }
 
-/// The stage lines, then skipped before clean before the count.
+/// The stage lines, the area when there is one, then skipped (and not
+/// selected, when any) before clean before the count.
 pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
     try w.writeAll("summary:\n");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
@@ -174,7 +187,21 @@ pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
             .refused => |why| try w.print("refused, {s}\n", .{why}),
         }
     }
-    try w.print("  {d} rules skipped\n  {d} rules clean\n", .{ summary.rules_skipped, summary.rules_clean });
+    if (summary.area_um) |a| {
+        try w.writeAll("  area: findings that touch (");
+        try float.display(w, a[0]);
+        try w.writeAll(", ");
+        try float.display(w, a[1]);
+        try w.writeAll(")-(");
+        try float.display(w, a[2]);
+        try w.writeAll(", ");
+        try float.display(w, a[3]);
+        try w.writeAll(") um\n");
+        try w.print("  {d} violations outside the area, not listed; every rule ran on the whole layout\n", .{summary.violations_outside_area});
+    }
+    try w.print("  {d} rules skipped\n", .{summary.rules_skipped});
+    if (summary.rules_not_selected > 0) try w.print("  {d} rules not selected\n", .{summary.rules_not_selected});
+    try w.print("  {d} rules clean\n", .{summary.rules_clean});
     try w.print("  {d} violations: {d} errors, {d} warnings\n", .{ summary.violations, summary.errors, summary.warnings });
 }
 
@@ -195,10 +222,16 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         try float.display(w, grid.toLength(r.at.x).raw);
         try w.writeAll(" nm, ");
         try float.display(w, grid.toLength(r.at.y).raw);
-        try w.writeAll(" nm) measured ");
-        try writeMeasurement(w, grid, r.measured);
-        try w.writeAll(" against limit ");
-        try writeMeasurement(w, grid, r.limit);
+        const place = v.placeOf(row);
+        if (place == .none) {
+            try w.writeAll(" nm) measured ");
+            try writeMeasurement(w, grid, r.measured);
+            try w.writeAll(" against limit ");
+            try writeMeasurement(w, grid, r.limit);
+        } else {
+            try w.writeAll(" nm) ");
+            try place.write(w, r.measured.exact(), r.limit.exact());
+        }
         if (r.shape_a != report.no_shape) try w.print(" on shape {d}", .{@backingInt(r.shape_a)});
         if (r.shape_b != report.no_shape) try w.print(" and shape {d}", .{@backingInt(r.shape_b)});
         if (v.labelsOf(row)) |names| try w.print(" labels {s} and {s}", .{ strings.resolve(names[0]), strings.resolve(names[1]) });

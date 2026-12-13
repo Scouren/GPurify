@@ -99,6 +99,7 @@
 //! - `pub const format = "gpurify-deck/1"`
 //! - `pub const Error` (answers.zig)
 //! - `pub fn writeDeck(w: *std.Io.Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void`
+//! - `pub fn unrepresented(cd: *const CompiledDeck) ?[]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -129,18 +130,29 @@ pub const format = "gpurify-deck/1";
 
 pub const Error = answers.Error;
 
+/// The statement of `cd` the dump has no place for, as a phrase for the
+/// refusal ("a `recipe` statement"), or null. `writeDeck` refuses a deck
+/// that has one.
+pub fn unrepresented(cd: *const CompiledDeck) ?[]const u8 {
+    const d = &cd.deck;
+    if (d.hierarchy.count() > 0) return "a `hierarchy` control";
+    if (d.recipes.len() > 0) return "a `recipe` statement";
+    if (d.patterns.count() > 0) return "a `pattern` statement";
+    return null;
+}
+
 /// Writes `cd` as the deck dump, `name` as its `deck`. `scratch` holds
 /// the answers' query lists until return. Asserts `cd.grid` is 1 nm and
 /// `name` is not empty.
 /// `Unrepresentable`: a non-finite value, a rule parameter whose unit
-/// the kind table does not state, a `measure` rule, or a `hierarchy`
-/// control (the format has no place for either); the output so far is
-/// partial.
+/// the kind table does not state, a `measure` rule, or a statement
+/// `unrepresented` names (the format has no place for any of them); the
+/// output so far is partial.
 pub fn writeDeck(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void {
     assert(cd.grid.dbu_per_um == 1000);
     assert(name.len > 0);
     const d = &cd.deck;
-    if (d.hierarchy.count() > 0) return error.Unrepresentable;
+    if (unrepresented(cd) != null) return error.Unrepresentable;
     try w.print("{{\"format\":\"{s}\",\"deck\":", .{format});
     try writeString(w, name);
     try w.writeAll(",\"grid_nm\":");
@@ -353,7 +365,7 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .voltage_per_length => "V/m",
         .frequency, .frequency_list => "MHz",
         .angle, .angle_list => "deg",
-        .fraction, .fraction_list, .scalar, .count, .count_list, .area_table => "1",
+        .fraction, .fraction_list, .scalar, .scalar_list, .count, .count_list, .area_table => "1",
         .length, .area, .bool, .layer, .length_pair, .models, .names, .group, .nets, .length_list, .area_list, .length_rows, .length_pair_list, .word, .opt_length_list => null,
     };
 }

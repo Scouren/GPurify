@@ -24,6 +24,8 @@ const circuit = @import("reference_circuit.zig");
 const Circuit = circuit.Circuit;
 const common = @import("common.zig");
 const gpa = common.gpa;
+/// No intent cell roles: the reference judges row models only.
+const no_power: erc.power_intent.PowerIntent = .{};
 
 /// The domain nominals the circuits draw their supplies from, mV: three
 /// domains, so a gate and a channel can be reached by different ones.
@@ -235,7 +237,7 @@ test "voltage rules agree with a search from each net" {
             defer erc.rule_set.deinitTable(gpa, &t);
             try t.shifter_start.appendSlice(gpa, &.{ 0, 1 });
             try t.shifter.append(gpa, m.shifter);
-            try erc.domain.checkMissingLevelShifter(shift_sink.record(), design, &intent, &voltage, &t);
+            try erc.domain.checkMissingLevelShifter(shift_sink.record(), design, &intent, &no_power, &voltage, &t);
         }
         const got = [2]Judged{ try judged(a, &c, &bias_sink), try judged(a, &c, &shift_sink) };
         const want = try biasAndShifters(a, &c, supplies, m);

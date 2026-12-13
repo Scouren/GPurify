@@ -2,7 +2,8 @@
 //! (geometry, resistance, node pair) and one port per net. Out: `Z[q][p]`,
 //! the voltage across port `q` for a unit current into port `p`, every other
 //! port open, from a dense nodal solve `A Zb⁻¹ Aᵀ V = I` of
-//! `Zb = R + jωL`. Ported from crates/extract/src/field/henry.rs.
+//! `Zb = R + jωL`, at one frequency or a list (the partial inductances `L`
+//! integrated once). Ported from crates/extract/src/field/henry.rs.
 //!
 //! `Zb`'s rows are assembled on the host threads (`rows.zig`), each row's
 //! partial inductances taken lower filament first, so the matrix is the same
@@ -15,6 +16,7 @@
 //!   `pushOhm(set, gpa, p1: Vec3, p2: Vec3, w: f64, h: f64, ohm: f64, n1: u32, n2: u32) Allocator.Error!void`
 //! - `pub fn componentsInto(gpa: Allocator, n1: []const u32, n2: []const u32, nodes: u32, out: []u32) Allocator.Error!void`
 //! - `pub fn portImpedanceInto(gpa: Allocator, threads: u16, set: *const FilamentSet, nodes: u32, port_a: []const u32, port_b: []const u32, frequency_hz: f64, z: []Complex) (error{Singular} || Allocator.Error)!void`
+//! - `pub fn portImpedanceSweepInto(gpa: Allocator, threads: u16, set: *const FilamentSet, nodes: u32, port_a: []const u32, port_b: []const u32, frequencies_hz: []const f64, z: []Complex) (error{Singular} || Allocator.Error)!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -120,17 +122,28 @@ pub fn componentsInto(gpa: Allocator, n1: []const u32, n2: []const u32, nodes: u
 }
 
 /// The port impedance matrix at `frequency_hz` into `z` (`ports × ports`,
-/// row-major), ports `port_a[p] → port_b[p]`: `z[q][p]` is the voltage across
-/// port `q` for a unit current into port `p`, every other port open. One
-/// ground node per galvanically connected component: a port's negative
-/// terminal, else the component's lowest node. `Singular` when either
-/// factorisation meets an exactly zero pivot column. O(B²) filament-pair
-/// integrals and an O(B³) complex factorisation for B branches, then an
-/// O(N³) one for N nodes.
+/// row-major): `portImpedanceSweepInto` at one frequency.
 pub fn portImpedanceInto(gpa: Allocator, threads: u16, set: *const FilamentSet, nodes: u32, port_a: []const u32, port_b: []const u32, frequency_hz: f64, z: []Complex) (error{Singular} || Allocator.Error)!void {
+    assert(z.len == port_a.len * port_a.len);
+    assert(frequency_hz > 0.0);
+    try portImpedanceSweepInto(gpa, threads, set, nodes, port_a, port_b, &.{frequency_hz}, z);
+}
+
+/// The port impedance matrix at every frequency of `frequencies_hz` into
+/// `z` (`frequencies × ports × ports`, row-major), ports
+/// `port_a[p] → port_b[p]`: `z[f][q][p]` is the voltage across port `q` for
+/// a unit current into port `p` at frequency `f`, every other port open.
+/// One ground node per galvanically connected component: a port's negative
+/// terminal, else the component's lowest node. `Singular` when either
+/// factorisation meets an exactly zero pivot column at any frequency. The
+/// O(B²) filament-pair integrals run once; each frequency costs an O(B³)
+/// complex factorisation for B branches and an O(N³) one for N nodes.
+/// Asserts that every frequency is positive and `z` holds every block.
+pub fn portImpedanceSweepInto(gpa: Allocator, threads: u16, set: *const FilamentSet, nodes: u32, port_a: []const u32, port_b: []const u32, frequencies_hz: []const f64, z: []Complex) (error{Singular} || Allocator.Error)!void {
     const nb = set.len();
     const ports = port_a.len;
-    assert(port_b.len == ports and z.len == ports * ports);
+    assert(port_b.len == ports and z.len == frequencies_hz.len * ports * ports);
+    for (frequencies_hz) |f| assert(f > 0.0 and std.math.isFinite(f));
     const comp = try gpa.alloc(u32, nodes);
     defer gpa.free(comp);
     try componentsInto(gpa, set.n1.items, set.n2.items, nodes, comp);
@@ -159,78 +172,86 @@ pub fn portImpedanceInto(gpa: Allocator, threads: u16, set: *const FilamentSet, 
         if (!gnd) nred += 1;
     }
 
-    // Zb = R (diagonal) + jωL: the upper triangle by rows on the threads,
-    // then mirrored.
+    // Zb at ω = 1, R (diagonal) + jL: the upper triangle by rows on the
+    // threads, then mirrored. Each frequency scales the imaginary part by
+    // its ω, which is `ω · L` to the bit; a sweep keeps L for the next.
     // ponytail: host threads only. A GPU Zb wants the pairs binned by formula
     // (brick, centreline, quadrature) first so warps don't diverge, and the
     // O(B³) LU after it dominates anyway.
-    const w = 2.0 * std.math.pi * frequency_hz;
     const zb = try gpa.alloc(Complex, nb * nb);
     defer gpa.free(zb);
     const Rows = struct {
         set: *const FilamentSet,
         zb: []Complex,
-        w: f64,
         fn run(c: @This(), lo: u32, hi: u32) void {
             const n = c.set.len();
             const fils = c.set.fil.items;
             for (lo..hi) |i| {
                 const row = c.zb[i * n ..][0..n];
-                row[i] = Complex.add(.{ .re = 0, .im = c.w * filament.selfInductance(fils[i]) }, .{ .re = c.set.r.items[i], .im = 0 });
-                for (i + 1..n) |j| row[j] = .{ .re = 0, .im = c.w * filament.mutual(fils[i], fils[j]) };
+                row[i] = .{ .re = c.set.r.items[i], .im = filament.selfInductance(fils[i]) };
+                for (i + 1..n) |j| row[j] = .{ .re = 0, .im = filament.mutual(fils[i], fils[j]) };
             }
         }
     };
-    row_threads.forBlocks(threads, @intCast(nb), @as(u64, nb) * nb * 64, Rows{ .set = set, .zb = zb, .w = w }, Rows.run);
+    row_threads.forBlocks(threads, @intCast(nb), @as(u64, nb) * nb * 64, Rows{ .set = set, .zb = zb }, Rows.run);
     for (0..nb) |i| {
         for (0..i) |j| zb[i * nb + j] = zb[j * nb + i];
     }
+    const partial = if (frequencies_hz.len > 1) try gpa.dupe(Complex, zb) else &.{};
+    defer if (frequencies_hz.len > 1) gpa.free(partial);
+
     const piv = try gpa.alloc(u32, nb);
     defer gpa.free(piv);
-    if (!luFactor(threads, zb, nb, piv)) return error.Singular;
-
-    // X[:, n] = Zb⁻¹ (Aᵀ column n) for every non-ground node, then the
-    // reduced nodal admittance Yn = A X, scattered per branch.
     const yn = try gpa.alloc(Complex, @as(usize, nred) * nred);
     defer gpa.free(yn);
-    @memset(yn, Complex.zero);
     const rhs = try gpa.alloc(Complex, nb);
     defer gpa.free(rhs);
     const xc = try gpa.alloc(Complex, nb);
     defer gpa.free(xc);
-    // ponytail: one LU solve per node, serial; Rust ran them on rayon. Threads with per-thread scratch when nets grow large.
-    for (0..nodes) |node| {
-        if (is_ground[node]) continue;
-        @memset(rhs, Complex.zero);
-        for (set.n1.items, set.n2.items, rhs) |b1, b2, *r| {
-            if (b1 == node) r.* = r.add(.{ .re = 1, .im = 0 });
-            if (b2 == node) r.* = r.sub(.{ .re = 1, .im = 0 });
-        }
-        luSolve(zb, nb, piv, rhs, xc);
-        const rn = red_of[node];
-        for (set.n1.items, set.n2.items, xc) |b1, b2, x| {
-            if (!is_ground[b1]) yn[red_of[b1] * nred + rn] = yn[red_of[b1] * nred + rn].add(x);
-            if (!is_ground[b2]) yn[red_of[b2] * nred + rn] = yn[red_of[b2] * nred + rn].sub(x);
-        }
-    }
     const ypiv = try gpa.alloc(u32, nred);
     defer gpa.free(ypiv);
-    if (!luFactor(threads, yn, nred, ypiv)) return error.Singular;
-
-    // Unit current into each port p; the voltage across every port q is Z[q][p].
     const inject = try gpa.alloc(Complex, nred);
     defer gpa.free(inject);
     const v = try gpa.alloc(Complex, nred);
     defer gpa.free(v);
-    for (port_a, port_b, 0..) |a, c, p| {
-        @memset(inject, Complex.zero);
-        if (!is_ground[a]) inject[red_of[a]] = inject[red_of[a]].add(.{ .re = 1, .im = 0 });
-        if (!is_ground[c]) inject[red_of[c]] = inject[red_of[c]].sub(.{ .re = 1, .im = 0 });
-        luSolve(yn, nred, ypiv, inject, v);
-        for (port_a, port_b, 0..) |aq, cq, q| {
-            const va = if (is_ground[aq]) Complex.zero else v[red_of[aq]];
-            const vc = if (is_ground[cq]) Complex.zero else v[red_of[cq]];
-            z[q * ports + p] = va.sub(vc);
+    for (frequencies_hz, 0..) |frequency_hz, k| {
+        const w = 2.0 * std.math.pi * frequency_hz;
+        if (k > 0) @memcpy(zb, partial);
+        for (zb) |*e| e.im = e.im * w;
+        if (!luFactor(threads, zb, nb, piv)) return error.Singular;
+
+        // X[:, n] = Zb⁻¹ (Aᵀ column n) for every non-ground node, then the
+        // reduced nodal admittance Yn = A X, scattered per branch.
+        @memset(yn, Complex.zero);
+        // ponytail: one LU solve per node, serial; Rust ran them on rayon. Threads with per-thread scratch when nets grow large.
+        for (0..nodes) |node| {
+            if (is_ground[node]) continue;
+            @memset(rhs, Complex.zero);
+            for (set.n1.items, set.n2.items, rhs) |b1, b2, *r| {
+                if (b1 == node) r.* = r.add(.{ .re = 1, .im = 0 });
+                if (b2 == node) r.* = r.sub(.{ .re = 1, .im = 0 });
+            }
+            luSolve(zb, nb, piv, rhs, xc);
+            const rn = red_of[node];
+            for (set.n1.items, set.n2.items, xc) |b1, b2, x| {
+                if (!is_ground[b1]) yn[red_of[b1] * nred + rn] = yn[red_of[b1] * nred + rn].add(x);
+                if (!is_ground[b2]) yn[red_of[b2] * nred + rn] = yn[red_of[b2] * nred + rn].sub(x);
+            }
+        }
+        if (!luFactor(threads, yn, nred, ypiv)) return error.Singular;
+
+        // Unit current into each port p; the voltage across every port q is Z[q][p].
+        const block = z[k * ports * ports ..][0 .. ports * ports];
+        for (port_a, port_b, 0..) |a, c, p| {
+            @memset(inject, Complex.zero);
+            if (!is_ground[a]) inject[red_of[a]] = inject[red_of[a]].add(.{ .re = 1, .im = 0 });
+            if (!is_ground[c]) inject[red_of[c]] = inject[red_of[c]].sub(.{ .re = 1, .im = 0 });
+            luSolve(yn, nred, ypiv, inject, v);
+            for (port_a, port_b, 0..) |aq, cq, q| {
+                const va = if (is_ground[aq]) Complex.zero else v[red_of[aq]];
+                const vc = if (is_ground[cq]) Complex.zero else v[red_of[cq]];
+                block[q * ports + p] = va.sub(vc);
+            }
         }
     }
 }

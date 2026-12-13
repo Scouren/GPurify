@@ -32,6 +32,7 @@ const convert = @import("../convert.zig");
 const Dim = @import("../kinds.zig").Dim;
 const parse_layers = @import("layers.zig");
 const parse_rules = @import("rules.zig");
+const parse_layermap = @import("layermap.zig");
 
 /// The device kinds a `device` statement names, by word.
 pub const devices = [_]struct { []const u8, DeviceKind }{
@@ -71,11 +72,15 @@ pub fn bind(p: *Parser, name: []const u8, span: Span, v: Val) PErr!void {
 pub fn layer(p: *Parser) PErr!void {
     const name = try p.ident("a layer name");
     _ = try p.expect("=");
-    try unbound(p, name.name, name.span);
     if (p.is("gds") and p.peekAt(1).tok == .punct and std.mem.eql(u8, p.text(p.peekAt(1)), "(")) {
         _ = p.bump();
-        try p.out.layers.append(p.arena, .{ .name = name.name, .stream = try gdsPair(p) });
+        const pair = try gdsPair(p);
+        // A map already declared it so: the line adds nothing.
+        if (try parse_layermap.again(p, name, pair)) return;
+        try unbound(p, name.name, name.span);
+        try p.out.layers.append(p.arena, .{ .name = name.name, .stream = pair });
     } else {
+        try unbound(p, name.name, name.span);
         const expr = try parse_layers.layerExpr(p);
         if (parse_layers.edgesOf(p, expr)) try p.edge_layers.put(p.scratch, name.name, {});
         const fold = switch (expr) {

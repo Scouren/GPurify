@@ -3,14 +3,15 @@
 //! each stored row's `in_cells` tag. A depth-first walk from each root in
 //! file order, each cell's own shapes before its references', an array row
 //! by row: that order fixes every `PolyId`, and so the report bytes. Every
-//! transform is exact or refused. Derived layers come next
-//! (`derive_layers.zig`), then label binding (`label_bind.zig`). Ported from
+//! transform is exact or refused. Derived layers come next (`layoutInto`
+//! runs both; `derive_layers.zig`), then label binding (`label_bind.zig`). Ported from
 //! crates/ingest/src/layout.rs (`Library::flatten`, `flatten_labels`,
 //! `Flatten::{visit, layer, place, emit_placed, emit, push}`, `shift`, `block`).
 //!
 //! Contents:
 //! - `pub const UnknownLayers = enum { reject, drop }`, `pub const LabelDepth = enum { top, all }`
 //! - `pub fn flattenInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, unknown: UnknownLayers, depth: LabelDepth, store: *GeometryStore, provenance: *Provenance, cell_tags: *std.ArrayList(u64), diag: *Diagnostic) Error!void`
+//! - `pub fn layoutInto(scratch: Allocator, gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, unknown: UnknownLayers, depth: LabelDepth, store: *GeometryStore, provenance: *Provenance, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,6 +30,7 @@ const LayerTable = @import("deck/layers.zig").LayerTable;
 const Provenance = @import("provenance.zig").Provenance;
 const counting = @import("flat_count.zig");
 const globMatches = @import("glob.zig").globMatches;
+const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
 
 /// What to do with geometry on a stream pair the deck neither declares nor
 /// ignores. A pair listed with `ignore gds(L, D)` is dropped either way.
@@ -51,7 +53,10 @@ pub const LabelDepth = enum {
 
 /// The hierarchy walk and the tables it fills.
 const Walk = struct {
+    /// The walk's own tables: freed on return.
     gpa: Allocator,
+    /// What the walk returns: the placed labels.
+    out: Allocator,
     lib: *const Library,
     layers: *const LayerTable,
     unknown: UnknownLayers,
@@ -130,7 +135,7 @@ const Walk = struct {
         const text = w.lib.texts.get(t);
         const id = try w.layer(text.layer, text.texttype) orelse return;
         const p = at.apply(text.x, text.y) orelse return error.UnsupportedTransform;
-        try w.provenance.placeLabel(w.gpa, .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string });
+        try w.provenance.placeLabel(w.out, .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string });
     }
 
     /// One placement's elements `first..past` at once: their vertex runs are
@@ -236,9 +241,60 @@ pub fn flattenInto(
     cell_tags: *std.ArrayList(u64),
     diag: *Diagnostic,
 ) Error!void {
+    return walkInto(gpa, gpa, lib, layers, strings, unknown, depth, store, provenance, cell_tags, diag);
+}
+
+/// The layout as a check reads it: `lib` flattened and every derived layer
+/// of `layers` computed (`derive_layers.deriveLayersInto`), into `store`
+/// (replaced) with exactly the columns' rows on `gpa`; the placed labels
+/// grow `provenance` on `gpa`. Everything it is built from (the unsorted
+/// rows, the sort's permutation, the tags, the derived layers' working
+/// tables, columns grown past their rows) lives on `scratch` and is freed
+/// before it returns, so a caller whose `gpa` is an arena keeps the store
+/// and nothing else. Errors as `flattenInto`.
+pub fn layoutInto(
+    scratch: Allocator,
+    gpa: Allocator,
+    lib: *const Library,
+    layers: *const LayerTable,
+    strings: *const StrTable,
+    unknown: UnknownLayers,
+    depth: LabelDepth,
+    store: *GeometryStore,
+    provenance: *Provenance,
+    diag: *Diagnostic,
+) Error!void {
+    var work: GeometryStore = .empty;
+    defer work.deinit(scratch);
+    var tags: std.ArrayList(u64) = .empty;
+    defer tags.deinit(scratch);
+    try walkInto(scratch, gpa, lib, layers, strings, unknown, depth, &work, provenance, &tags, diag);
+    try deriveLayersInto(scratch, &work, layers, provenance, strings, tags.items);
+    const exact = try work.cloneExact(gpa);
+    store.deinit(gpa);
+    store.* = exact;
+}
+
+// ---- private ----
+
+/// `flattenInto`'s walk: its tables, `store` and `cell_tags` on `scratch`,
+/// the placed labels on `gpa`.
+fn walkInto(
+    scratch: Allocator,
+    gpa: Allocator,
+    lib: *const Library,
+    layers: *const LayerTable,
+    strings: *const StrTable,
+    unknown: UnknownLayers,
+    depth: LabelDepth,
+    store: *GeometryStore,
+    provenance: *Provenance,
+    cell_tags: *std.ArrayList(u64),
+    diag: *Diagnostic,
+) Error!void {
     var counts: std.ArrayList([2]u64) = .empty;
-    defer counts.deinit(gpa);
-    const total = try counting.flatCountsInto(gpa, lib, &counts, diag);
+    defer counts.deinit(scratch);
+    const total = try counting.flatCountsInto(scratch, lib, &counts, diag);
     if (total[0] > counting.max_flat_polygons) {
         diag.count = total[0];
         return error.TooManyPolygons;
@@ -248,28 +304,26 @@ pub fn flattenInto(
         return error.TooManyLabels;
     }
 
-    var w: Walk = .{ .gpa = gpa, .lib = lib, .layers = layers, .unknown = unknown, .depth = depth, .provenance = provenance, .counts = counts.items, .diag = diag };
+    var w: Walk = .{ .gpa = scratch, .out = gpa, .lib = lib, .layers = layers, .unknown = unknown, .depth = depth, .provenance = provenance, .counts = counts.items, .diag = diag };
     defer w.deinit();
-    try ownTags(gpa, lib, layers, strings, &w.own);
-    try maxCoords(gpa, lib, &w.max_coord);
-    try w.builder.ensureUnusedCapacity(gpa, lib.elems.len, lib.xs.items.len);
+    try ownTags(scratch, lib, layers, strings, &w.own);
+    try maxCoords(scratch, lib, &w.max_coord);
+    try w.builder.ensureUnusedCapacity(scratch, lib.elems.len, lib.xs.items.len);
     provenance.placed.clearRetainingCapacity();
 
     var roots: std.ArrayList(u32) = .empty;
-    defer roots.deinit(gpa);
-    try counting.rootsInto(gpa, lib, &roots);
+    defer roots.deinit(scratch);
+    try counting.rootsInto(scratch, lib, &roots);
     for (roots.items) |root| try w.visit(root, .identity, true, 1);
 
     var order: std.ArrayList(u32) = .empty;
-    defer order.deinit(gpa);
-    try w.builder.finish(gpa, @intCast(layers.len()), store, &order);
+    defer order.deinit(scratch);
+    try w.builder.finish(scratch, @intCast(layers.len()), store, &order);
     cell_tags.clearRetainingCapacity();
     if (w.tags.items.len == 0) return;
-    try cell_tags.resize(gpa, order.items.len);
+    try cell_tags.resize(scratch, order.items.len);
     for (order.items, cell_tags.items) |old, *tag| tag.* = w.tags.items[old];
 }
-
-// ---- private ----
 
 /// `out = ±src + d`, negated when `neg`; the caller has proven every result
 /// in the domain. The sign is chosen outside the loop, so each arm is a

@@ -1,0 +1,10 @@
+# gpurify --help output, written from the option table (src/cli/options.zig) and reviewed against docs/src/reference/cli.md.
+usage: gpurify compare <reference> <candidate> [--spec <compare.json>]
+
+Compares two parasitic netlists (SPEF or DSPF) net by net.
+
+options:
+  --spec <file>                        lib: the macro spec. compare: the tolerance, {"tolerance": 5} in percent.
+  --help                               Prints this help and exits. Also -h.
+
+An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

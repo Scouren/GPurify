@@ -777,7 +777,12 @@ violations: 2
 The n+ diode in the n-well, 1 µm², breaks Ant.h, and the p+ diode in the substrate breaks Ant.i.
 `forbidden` reports each shape's area against a limit of zero.
 
-**Status and limits.** Expressible. The shipped IHP SG13G2 deck does not carry Ant.h or Ant.i yet.
+**Status and limits.** Expressible. The shipped IHP SG13G2 deck carries Ant.h and Ant.i as the
+foundry's KLayout `antenna.drc` writes them: n+ diode Activ under `recog_diode` (not `recog_esd`) in
+NWell, outside an isolation box labelled `isolbox`; p+ diode Activ under `recog_diode` (not
+`recog_esd`) outside NWell and PWell:block. `antenna.drc` matches the `isolbox` label in any case,
+the shipped deck in lower case only. The cross-check does not run the antenna unit cells, so the two
+rows are not compared with the foundry deck.
 
 **Sources.** IHP SG13G2 Layout Rules, section 7.1, rules Ant.h and Ant.i.
 

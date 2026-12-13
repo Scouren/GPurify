@@ -16,6 +16,7 @@ test {
     _ = @import("extract/capacitance/dielectric.zig");
     _ = @import("extract/capacitance/window.zig");
     _ = @import("extract/henry.zig");
+    _ = @import("extract/loops.zig");
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");

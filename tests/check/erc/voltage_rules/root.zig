@@ -31,6 +31,9 @@ const tables = erc.domain.tables;
 const deinitTable = erc.rule_set.deinitTable;
 const gpa = common.gpa;
 
+/// No power intent: the level-shifter rows read their own shifter models.
+const no_power: erc.power_intent.PowerIntent = .{};
+
 const io: u32 = 0;
 
 const core: u32 = 1;
@@ -230,7 +233,7 @@ test "a 3v3 signal on a 1v8 gate overstresses it and lacks a level shifter" {
         defer sink.deinit();
         var t = try shifters(common.rule(2), &.{});
         defer deinitTable(gpa, &t);
-        try erc.domain.checkMissingLevelShifter(sink.record(), c.design(), &intent, &v, &t);
+        try erc.domain.checkMissingLevelShifter(sink.record(), c.design(), &intent, &no_power, &v, &t);
         const run = try common.runOf(sink.runs.items, common.rule(2));
         try testing.expectEqual(@as(u64, 2), run.examined);
         try testing.expectEqual(@as(u32, 2), run.violations);
@@ -310,7 +313,7 @@ test "the same signal through a declared level shifter is clean" {
         defer sink.deinit();
         var t = try shifters(common.rule(7), try c.models(a, &.{ "ls_p", "ls_n" }));
         defer deinitTable(gpa, &t);
-        try erc.domain.checkMissingLevelShifter(sink.record(), c.design(), &intent, &v, &t);
+        try erc.domain.checkMissingLevelShifter(sink.record(), c.design(), &intent, &no_power, &v, &t);
         const run = try common.runOf(sink.runs.items, common.rule(7));
         try testing.expectEqual(@as(u64, 2), run.examined);
         try testing.expectEqual(@as(u32, 0), run.violations);
@@ -321,7 +324,7 @@ test "the same signal through a declared level shifter is clean" {
         defer sink.deinit();
         var t = try shifters(common.rule(8), &.{});
         defer deinitTable(gpa, &t);
-        try erc.domain.checkMissingLevelShifter(sink.record(), c.design(), &intent, &v, &t);
+        try erc.domain.checkMissingLevelShifter(sink.record(), c.design(), &intent, &no_power, &v, &t);
         try testing.expectEqual(@as(u32, 2), (try common.runOf(sink.runs.items, common.rule(8))).violations);
         try testing.expectEqual(c.case.expected_devices[2].marker, sink.out.shape_a.items[0]);
     }

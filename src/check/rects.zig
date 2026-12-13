@@ -106,43 +106,56 @@ pub const LayerRects = struct {
 /// Labelled rectangles sorted by `xlo` (ties by input order), for "which of
 /// these overlap that with positive area". A label is a `u32`: a figure, a
 /// store row, a net. Invariant: `rects` ascends by `xlo`, parallel to
-/// `labels`; `reach` is the widest rectangle.
+/// `labels`; `nodes` bounds them as a tree over that order (`build`), so a
+/// query visits only the subtrees whose box meets it, and one wide
+/// rectangle widens only its own ancestors' boxes. Hits come in `xlo`
+/// order, as callers that read the first or last hit rely on. The cost of
+/// a query is its hits plus the boxes on the paths to them; within a run
+/// of equal `xlo` the order is the input's, so the `y` pruning there is as
+/// coherent as the input (a flattened layout's is).
 pub const SortedRects = struct {
     rects: std.ArrayList(Bbox) = .empty,
     labels: std.ArrayList(u32) = .empty,
-    /// How far left of a query a hit can start.
-    reach: i64 = 0,
+    /// The tree's boxes, level by level from the leaves: node `i` of level
+    /// 0 bounds `rects[leaf * i ..][0..leaf]` (fewer at the end), node `i`
+    /// of level `l > 0` bounds nodes `2i` and `2i + 1` of level `l - 1`;
+    /// the last level is one node.
+    nodes: std.ArrayList(Bbox) = .empty,
+    /// Where level `l` starts in `nodes`; `level_start[levels]` is its length.
+    level_start: [max_levels + 1]u32 = @splat(0),
+    /// 0 exactly when `rects` is empty.
+    levels: u8 = 0,
 
     pub const Hit = struct { clip: Bbox, label: u32 };
 
-    /// The hits of one query, in `xlo` order.
+    /// The hits of one query, in `xlo` order; `walk.tested` counts the
+    /// boxes compared with the query, the lookup's cost.
     pub const Overlap = struct {
-        s: *const SortedRects,
-        q: Bbox,
-        at: usize,
-        end: usize,
+        walk: Walk(meets),
 
         /// The next rectangle overlapping the query with positive area,
         /// clipped to it.
         pub fn next(o: *Overlap) ?Hit {
-            while (o.at < o.end) {
-                const i = o.at;
-                o.at += 1;
-                const c = o.s.rects.items[i].intersection(o.q) orelse continue;
-                if (c.xlo < c.xhi and c.ylo < c.yhi) return .{ .clip = c, .label = o.s.labels.items[i] };
-            }
-            return null;
+            const i = o.walk.next() orelse return null;
+            const s = o.walk.s;
+            const c = s.rects.items[i].intersection(o.walk.q).?;
+            assert(c.xlo < c.xhi);
+            assert(c.ylo < c.yhi);
+            return .{ .clip = c, .label = s.labels.items[i] };
         }
     };
 
     pub fn deinit(s: *SortedRects, gpa: Allocator) void {
         s.rects.deinit(gpa);
         s.labels.deinit(gpa);
+        s.nodes.deinit(gpa);
     }
 
-    /// Refills from parallel `rects` and `labels`.
+    /// Refills from parallel `rects` and `labels`, then builds the tree.
+    /// Asserts equal lengths, at most `maxInt(u32)`.
     pub fn build(s: *SortedRects, gpa: Allocator, rects: []const Bbox, labels: []const u32) Allocator.Error!void {
-        assert(rects.len == labels.len and rects.len <= std.math.maxInt(u32));
+        assert(rects.len == labels.len);
+        assert(rects.len <= std.math.maxInt(u32));
         const perm = try gpa.alloc(u32, rects.len);
         defer gpa.free(perm);
         for (perm, 0..) |*p, i| p.* = @intCast(i);
@@ -153,19 +166,115 @@ pub const SortedRects = struct {
         }.less);
         try s.rects.resize(gpa, rects.len);
         try s.labels.resize(gpa, rects.len);
-        s.reach = 0;
         for (perm, s.rects.items, s.labels.items) |p, *r, *l| {
             r.* = rects[p];
             l.* = labels[p];
-            s.reach = @max(s.reach, r.xhi - r.xlo);
         }
+        // Level sizes: ceil(n / leaf) leaves, then halving up to one root.
+        s.levels = 0;
+        var count: u32 = @intCast(std.math.divCeil(usize, rects.len, leaf) catch unreachable);
+        var total: u32 = 0;
+        while (count > 0) : (s.levels += 1) {
+            assert(s.levels < max_levels);
+            s.level_start[s.levels] = total;
+            total += count;
+            count = if (count == 1) 0 else std.math.divCeil(u32, count, 2) catch unreachable;
+        }
+        s.level_start[s.levels] = total;
+        try s.nodes.resize(gpa, total);
+        if (s.levels == 0) return;
+        for (s.nodes.items[0..s.level_start[1]], 0..) |*node, i| {
+            var box = Bbox.empty;
+            for (s.rects.items[leaf * i .. @min(leaf * (i + 1), rects.len)]) |r| box = box.merge(r);
+            node.* = box;
+        }
+        for (1..s.levels) |l| {
+            const below = s.nodes.items[s.level_start[l - 1]..s.level_start[l]];
+            for (s.nodes.items[s.level_start[l]..s.level_start[l + 1]], 0..) |*node, i| {
+                node.* = if (2 * i + 1 < below.len) below[2 * i].merge(below[2 * i + 1]) else below[2 * i];
+            }
+        }
+        assert(s.level_start[s.levels] - s.level_start[s.levels - 1] == 1);
     }
 
     pub fn overlapping(s: *const SortedRects, q: Bbox) Overlap {
-        const items = s.rects.items;
-        const lo = partition(items, q.xlo - s.reach, false);
-        const hi = partition(items, q.xhi, false);
-        return .{ .s = s, .q = q, .at = lo, .end = @max(hi, lo) };
+        return .{ .walk = .init(s, q) };
+    }
+
+    // ---- private ----
+
+    /// Rectangles per leaf: a leaf is scanned whole once its box meets a
+    /// query, so a few cache lines' worth.
+    const leaf = 8;
+    /// `ceil(maxInt(u32) / leaf)` leaves halve to one in at most this many levels.
+    const max_levels = 32;
+
+    /// A walk of the tree in `rects` order, yielding the index of each
+    /// rectangle `keep(rect, q)` holds for. `keep` must hold for a box
+    /// whenever it holds for a box inside it, so a node whose box fails
+    /// holds no rectangle that passes.
+    fn Walk(comptime keep: fn (Bbox, Bbox) bool) type {
+        return struct {
+            s: *const SortedRects,
+            q: Bbox,
+            /// The next node to test, or `done`.
+            level: u8,
+            node: u32,
+            /// The leaf being scanned: `rects[at..end]`.
+            at: u32 = 0,
+            end: u32 = 0,
+            /// Boxes compared with `q` so far, nodes and rectangles.
+            tested: u64 = 0,
+
+            const Self = @This();
+            const done = std.math.maxInt(u8);
+
+            fn init(s: *const SortedRects, q: Bbox) Self {
+                return .{ .s = s, .q = q, .level = if (s.levels == 0) done else s.levels - 1, .node = 0 };
+            }
+
+            fn next(w: *Self) ?u32 {
+                const s = w.s;
+                while (true) {
+                    // Each node and rectangle is tested at most once.
+                    assert(w.tested <= s.nodes.items.len + s.rects.items.len);
+                    while (w.at < w.end) {
+                        const i = w.at;
+                        w.at += 1;
+                        w.tested += 1;
+                        if (keep(s.rects.items[i], w.q)) return i;
+                    }
+                    if (w.level == done) return null;
+                    w.tested += 1;
+                    if (!keep(s.nodes.items[s.level_start[w.level] + w.node], w.q)) {
+                        w.advance();
+                    } else if (w.level > 0) {
+                        w.level -= 1;
+                        w.node *= 2;
+                    } else {
+                        w.at = w.node * leaf;
+                        w.end = @intCast(@min(@as(usize, w.at) + leaf, s.rects.items.len));
+                        w.advance();
+                    }
+                }
+            }
+
+            /// To the node after the current one's subtree in walk order:
+            /// its right sibling, else its nearest ancestor's.
+            fn advance(w: *Self) void {
+                const s = w.s;
+                while (w.level + 1 < s.levels) {
+                    const count = s.level_start[w.level + 1] - s.level_start[w.level];
+                    if (w.node % 2 == 0 and w.node + 1 < count) {
+                        w.node += 1;
+                        return;
+                    }
+                    w.node /= 2;
+                    w.level += 1;
+                }
+                w.level = done;
+            }
+        };
     }
 };
 
@@ -320,12 +429,12 @@ pub fn figuresHolding(gpa: Allocator, figures: *const ValidatedLayer, drawn: *co
         const shape = drawn.get(@intCast(poly));
         const p8 = derive.interiorPoint8(shape);
         const b = shape.bbox();
-        // A figure holding the shape starts at or left of it, within reach.
-        const lo = partition(by_xlo.rects.items, b.xhi - by_xlo.reach, false);
-        const hi = partition(by_xlo.rects.items, b.xlo, true);
         slot.* = null;
-        for (by_xlo.rects.items[lo..@max(hi, lo)], by_xlo.labels.items[lo..@max(hi, lo)]) |f, figure| {
-            if (f.contains(b) and derive.containsScaled(figures.get(figure), p8[0], p8[1], 8)) {
+        // The figures whose box holds the shape's, in `xlo` order.
+        var holding: SortedRects.Walk(holds) = .init(&by_xlo, b);
+        while (holding.next()) |i| {
+            const figure = by_xlo.labels.items[i];
+            if (derive.containsScaled(figures.get(figure), p8[0], p8[1], 8)) {
                 slot.* = figure;
                 break;
             }
@@ -433,17 +542,14 @@ pub fn inMaterial(store: *const GeometryStore, holes: *const Holes, outer: PolyI
 
 // ---- private ----
 
-/// The first rectangle whose `xlo` is not below `bound` (`inclusive`: not
-/// at or below), over rectangles ascending by `xlo`.
-fn partition(rects: []const Bbox, bound: i64, inclusive: bool) usize {
-    var lo: usize = 0;
-    var hi: usize = rects.len;
-    while (lo < hi) {
-        const m = lo + (hi - lo) / 2;
-        const before = if (inclusive) rects[m].xlo <= bound else rects[m].xlo < bound;
-        if (before) lo = m + 1 else hi = m;
-    }
-    return lo;
+/// The two boxes share a region of positive area.
+fn meets(box: Bbox, q: Bbox) bool {
+    return @max(box.xlo, q.xlo) < @min(box.xhi, q.xhi) and @max(box.ylo, q.ylo) < @min(box.yhi, q.yhi);
+}
+
+/// `box` holds all of `b`, boundary inclusive.
+fn holds(box: Bbox, b: Bbox) bool {
+    return box.contains(b);
 }
 
 fn isAxis(d: [2]i64) bool {
@@ -517,4 +623,166 @@ test "sorted rects answer overlap queries as a brute-force scan does" {
         try std.testing.expectEqual(want, got);
         try std.testing.expectEqual(@as(usize, @popCount(want)), count);
     }
+}
+
+test "sorted rects give the band scan's hits, in its order, on random and degenerate sets" {
+    // Oracle: the band scan this lookup replaced (`bandScan`, kept here as
+    // the reference implementation): every rectangle whose `xlo` lies
+    // within the widest rectangle left of the query, in `xlo` then input
+    // order, kept when it meets the query with positive area. The hit
+    // sequences (clip and label, in order) must be equal, since callers
+    // read the first hit or the last.
+    const gpa = std.testing.allocator;
+    var state: u64 = 0x9e37_79b9_7f4a_7c15;
+    for (0..300) |round| {
+        const n: usize = (round * 7) % 160;
+        const rects = try gpa.alloc(Bbox, n);
+        defer gpa.free(rects);
+        const labels = try gpa.alloc(u32, n);
+        defer gpa.free(labels);
+        for (rects, labels, 0..) |*r, *l, i| {
+            r.* = randomRect(&state, round);
+            l.* = @intCast(i);
+        }
+        var sorted: SortedRects = .{};
+        defer sorted.deinit(gpa);
+        try sorted.build(gpa, rects, labels);
+        for (0..60) |_| {
+            const q = randomRect(&state, round);
+            var want: std.ArrayList(SortedRects.Hit) = .empty;
+            defer want.deinit(gpa);
+            try bandScan(gpa, rects, labels, q, &want);
+            var hits = sorted.overlapping(q);
+            for (want.items) |w| try std.testing.expectEqual(w, hits.next().?);
+            try std.testing.expectEqual(null, hits.next());
+        }
+    }
+}
+
+test "the holding walk gives the old reach window's holders, in its order" {
+    // Oracle: `figuresHolding`'s former scan, rewritten here: rectangles in
+    // `xlo` then input order whose `xlo` lies in `[b.xhi - reach, b.xlo]`
+    // (reach the widest) and whose box holds `b`. The walk must yield the
+    // same indices in the same order, since the first one whose figure
+    // holds the shape's point wins.
+    const gpa = std.testing.allocator;
+    var state: u64 = 0x2545_f491_4f6c_dd1d;
+    for (0..300) |round| {
+        const n: usize = (round * 11) % 150;
+        const rects = try gpa.alloc(Bbox, n);
+        defer gpa.free(rects);
+        const labels = try gpa.alloc(u32, n);
+        defer gpa.free(labels);
+        for (rects, labels, 0..) |*r, *l, i| {
+            r.* = randomRect(&state, round);
+            l.* = @intCast(i);
+        }
+        var sorted: SortedRects = .{};
+        defer sorted.deinit(gpa);
+        try sorted.build(gpa, rects, labels);
+        var reach: i64 = 0;
+        for (rects) |r| reach = @max(reach, r.xhi - r.xlo);
+        for (0..60) |_| {
+            const b = randomRect(&state, round + 1);
+            var walk: SortedRects.Walk(holds) = .init(&sorted, b);
+            for (sorted.rects.items, 0..) |r, i| {
+                if (r.xlo < b.xhi - reach or r.xlo > b.xlo or !r.contains(b)) continue;
+                try std.testing.expectEqual(@as(?u32, @intCast(i)), walk.next());
+            }
+            try std.testing.expectEqual(null, walk.next());
+        }
+    }
+}
+
+test "one wide rectangle costs an array of squares' queries a small multiple, and size a log" {
+    // Oracle: a count, not a clock. Each square of a k x k array at pitch
+    // 10 is queried once and the boxes the lookup tests are summed. Adding
+    // one rectangle as wide as the array (a plate, a pad) below it may add
+    // its ancestors' boxes and its leaf to each query, a few dozen tests
+    // that do not grow with the array: the sum stays within three times the
+    // plain array's, at 64 and at 128 squares a side alike. The band scan
+    // this replaced tests the whole array per query, k times the plain cost.
+    // Four times the squares must keep the cost per query within 1.5 times:
+    // a scan of the query's column grows with the square root of the count.
+    const gpa = std.testing.allocator;
+    const small = try arrayCost(gpa, 64, false);
+    const wide = try arrayCost(gpa, 64, true);
+    const large = try arrayCost(gpa, 128, false);
+    const large_wide = try arrayCost(gpa, 128, true);
+    try std.testing.expect(wide <= 3 * small);
+    try std.testing.expect(large_wide <= 3 * large);
+    // Per query: `large` has four times the queries.
+    try std.testing.expect(large * 2 <= small * 4 * 3);
+}
+
+/// A random rectangle of a family picked by `round`: small boxes, boxes
+/// touching on a 10 grid, zero-width and zero-height ones, one huge box,
+/// and many identical ones.
+fn randomRect(state: *u64, round: usize) Bbox {
+    state.* = state.* *% 6364136223846793005 +% 1442695040888963407;
+    const s = state.* >> 16;
+    const x: i64 = @as(i64, @intCast(s % 400)) - 200;
+    const y: i64 = @as(i64, @intCast((s >> 10) % 400)) - 200;
+    const w: i64 = @intCast((s >> 20) % 50);
+    const h: i64 = @intCast((s >> 28) % 50);
+    return switch ((round + (s >> 36) % 8) % 8) {
+        0, 1, 2 => .{ .xlo = x, .ylo = y, .xhi = x + w + 1, .yhi = y + h + 1 },
+        3 => .{ .xlo = @divFloor(x, 10) * 10, .ylo = @divFloor(y, 10) * 10, .xhi = @divFloor(x, 10) * 10 + 10, .yhi = @divFloor(y, 10) * 10 + 10 },
+        4 => .{ .xlo = x, .ylo = y, .xhi = x, .yhi = y + h },
+        5 => .{ .xlo = x, .ylo = y, .xhi = x + w, .yhi = y },
+        6 => .{ .xlo = -1000 + x, .ylo = -1000, .xhi = 1000 + x, .yhi = 1000 },
+        else => .{ .xlo = 0, .ylo = 0, .xhi = 20, .yhi = 20 },
+    };
+}
+
+/// The lookup `SortedRects` used before its tree, as the reference: sort
+/// by `xlo` then input order, then scan from the widest rectangle's reach
+/// left of `q` to `q`'s right side.
+fn bandScan(gpa: Allocator, rects: []const Bbox, labels: []const u32, q: Bbox, out: *std.ArrayList(SortedRects.Hit)) Allocator.Error!void {
+    const perm = try gpa.alloc(u32, rects.len);
+    defer gpa.free(perm);
+    for (perm, 0..) |*p, i| p.* = @intCast(i);
+    std.mem.sort(u32, perm, rects, struct {
+        fn less(r: []const Bbox, a: u32, b: u32) bool {
+            return r[a].xlo < r[b].xlo or (r[a].xlo == r[b].xlo and a < b);
+        }
+    }.less);
+    var reach: i64 = 0;
+    for (rects) |r| reach = @max(reach, r.xhi - r.xlo);
+    for (perm) |p| {
+        const r = rects[p];
+        if (r.xlo < q.xlo - reach or r.xlo >= q.xhi) continue;
+        const c = r.intersection(q) orelse continue;
+        if (c.xlo < c.xhi and c.ylo < c.yhi) try out.append(gpa, .{ .clip = c, .label = labels[p] });
+    }
+}
+
+/// Boxes tested querying every square of a `k` x `k` array of 4-wide
+/// squares at pitch 10, row by row, with one square as wide as the array
+/// below it when `wide`.
+fn arrayCost(gpa: Allocator, k: i64, wide: bool) Allocator.Error!u64 {
+    var rects: std.ArrayList(Bbox) = .empty;
+    defer rects.deinit(gpa);
+    var y: i64 = 0;
+    while (y < k) : (y += 1) {
+        var x: i64 = 0;
+        while (x < k) : (x += 1) try rects.append(gpa, .{ .xlo = 10 * x, .ylo = 10 * y, .xhi = 10 * x + 4, .yhi = 10 * y + 4 });
+    }
+    const squares = rects.items.len;
+    if (wide) try rects.append(gpa, .{ .xlo = 0, .ylo = -10 * k, .xhi = 10 * k, .yhi = -10 });
+    const labels = try gpa.alloc(u32, rects.items.len);
+    defer gpa.free(labels);
+    for (labels, 0..) |*l, i| l.* = @intCast(i);
+    var sorted: SortedRects = .{};
+    defer sorted.deinit(gpa);
+    try sorted.build(gpa, rects.items, labels);
+    var tested: u64 = 0;
+    for (rects.items[0..squares]) |q| {
+        var hits = sorted.overlapping(q);
+        var found: u32 = 0;
+        while (hits.next()) |_| found += 1;
+        assert(found == 1);
+        tested += hits.walk.tested;
+    }
+    return tested;
 }

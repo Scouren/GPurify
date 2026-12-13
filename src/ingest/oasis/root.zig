@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub fn isOasis(bytes: []const u8) bool`
 //! - `parse`, `parseEnds`, `Limits`, `CellEnd`, `magic` (read.zig)
-//! - `fromGds` (write.zig), `withBoxes` (edit.zig)
+//! - `fromGds` (write.zig), `withBoxes`, `withBoxesIn` (edit.zig)
 
 const std = @import("std");
 const read = @import("read.zig");
@@ -21,6 +21,7 @@ pub const CellEnd = read.CellEnd;
 pub const magic = read.magic;
 pub const fromGds = write.fromGds;
 pub const withBoxes = edit.withBoxes;
+pub const withBoxesIn = edit.withBoxesIn;
 
 /// Whether `bytes` open with the OASIS magic, `%SEMI-OASIS` and CR LF.
 pub fn isOasis(bytes: []const u8) bool {

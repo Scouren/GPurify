@@ -143,16 +143,36 @@ pub fn combineInto(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out
     std.mem.sortUnstable(i64, t.xs.items, {}, std.sort.asc(i64));
     t.xs.shrinkRetainingCapacity(dedup(i64, t.xs.items));
 
+    // Each table is freed after its last reader, so the peak is the
+    // largest phase's tables and not their sum.
     try occupancy(gpa, t.ea.items, t.xs.items, &t.sweep, &t.sa);
     try occupancy(gpa, t.eb.items, t.xs.items, &t.sweep, &t.sb);
+    drop(VEdge, gpa, &t.ea);
+    drop(VEdge, gpa, &t.eb);
     try combineSlabs(gpa, t.xs.items.len, &t.sa, &t.sb, op, &t.sweep, &t.result);
+    t.sa.deinit(gpa);
+    t.sa = .{};
+    t.sb.deinit(gpa);
+    t.sb = .{};
     try segments(gpa, t.xs.items, &t.result, &t.sweep);
+    const area2: i128 = if (builtin.mode == .debug) 2 * regionArea(t.xs.items, &t.result) else 0;
+    t.result.deinit(gpa);
+    t.result = .{};
+    drop(Piece, gpa, &t.sweep.horizontals);
     try successorsInto(gpa, &t.sweep);
+    drop(u32, gpa, &t.sweep.order);
+    drop(u32, gpa, &t.sweep.by_end);
     try link(gpa, &t.sweep, out);
-    if (builtin.mode == .debug) assert(ringsArea2(out) == 2 * regionArea(t.xs.items, &t.result));
+    if (builtin.mode == .debug) assert(ringsArea2(out) == area2);
 }
 
 // ---- private ----
+
+/// Frees a table past its last reader, leaving it empty for `Tables.deinit`.
+fn drop(comptime T: type, gpa: Allocator, list: *std.ArrayList(T)) void {
+    list.deinit(gpa);
+    list.* = .empty;
+}
 
 /// Drops consecutive repeats of a sorted slice in place; returns the length.
 fn dedup(comptime T: type, items: []T) usize {

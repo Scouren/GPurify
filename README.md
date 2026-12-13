@@ -97,7 +97,7 @@ which says what a `partial` or `missing` row lacks.
 | DRC | 56 | 6 | 44 | 0 |
 | LVS | 33 | 1 | 15 | 1 |
 | ERC | 64 | 4 | 14 | 0 |
-| PEX | 9 | 0 | 8 | 0 |
+| PEX | 8 | 0 | 9 | 0 |
 | Flow | 2 | 0 | 8 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
@@ -107,7 +107,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 83 design-rule kinds and 57 electrical-rule kinds.
+There are 83 design-rule kinds and 64 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
@@ -116,7 +116,7 @@ Four decks ship in `pdks/`:
 
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
-| `ihp_sg13g2` | 75 | 465 | 12 |
+| `ihp_sg13g2` | 75 | 467 | 12 |
 | `gf180mcu` | 56 | 328 | 27 |
 | `sky130` | 74 | 302 | 30 |
 | `asap7` (also `generic_finfet`) | 54 | 242 | 8 |

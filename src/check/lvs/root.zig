@@ -33,6 +33,7 @@
 //! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
 //! - checks.zig `checkNetSeedConflicts`; records.zig `rule_ids`, `UnpairedInstance`
+//! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - controls.zig, retain.zig, prepare.zig, lde.zig, blackbox.zig, checks.zig, records.zig, gates.zig
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
@@ -50,6 +51,7 @@ pub const lde = @import("lde.zig");
 pub const blackbox = @import("blackbox.zig");
 pub const checks = @import("checks.zig");
 pub const records = @import("records.zig");
+pub const shorts = @import("shorts/root.zig");
 
 pub const Graph = graph.Graph;
 pub const Param = graph.Param;
@@ -68,6 +70,8 @@ pub const fromReferenceInto = project.fromReferenceInto;
 pub const addLdeParams = lde.addLdeParams;
 pub const checkLayout = checks.checkLayout;
 pub const checkNetSeedConflicts = checks.checkNetSeedConflicts;
+pub const isolateShorts = shorts.isolateShorts;
+pub const isolateOpens = shorts.isolateOpens;
 pub const checkParamRanges = records.checkParamRanges;
 pub const checkDeviceCounts = records.checkDeviceCounts;
 pub const internRuleIds = records.internRuleIds;

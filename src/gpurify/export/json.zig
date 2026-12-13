@@ -7,13 +7,17 @@
 //! `layout_path`, `timestamp` or `null`); `violations`, one object per row
 //! (`rule`, `layer`, `layer_name`, `severity`, `at`, `measured`, `limit`,
 //! `shapes`, `labels`, a short's two label names, where the row has them,
+//! `place`, where a short's row sits among its rows (`{"route", "routes",
+//! "step", "steps"}` for a route's step, `{"cut_shape", "cut_size"}` for a
+//! shape of its cut), where the row has one,
 //! `fix` where the row has a hint, and `load`, the simulated
 //! `instance` and `terminal` loading it most, where the row has one);
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
 //! `examined`, `violations`); `summary`, the text report's `summary:`
 //! block: `drc`, `erc`, `lvs`, `pex` each `{"status": ...}` with `"why"`
-//! when skipped or refused, then `rules_skipped`, `rules_clean`,
-//! `violations`, `errors`, `warnings`. Units: `nm`, `nm^2`,
+//! when skipped or refused, then `area_um` and `violations_outside_area`
+//! (only for a run filtered to a window), `rules_skipped`, `rules_not_selected` (only when some rule was
+//! not selected), `rules_clean`, `violations`, `errors`, `warnings`. Units: `nm`, `nm^2`,
 //! `mV`, `uA`, `ohm`; a ratio or count has none. Floats are `{:.6}`
 //! (geom.float). Keys are fixed, never a map's, so the bytes are
 //! deterministic. A string escapes as serde_json does (RFC 8259 §7).
@@ -88,6 +92,7 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
                 .not_in_deck => "skipped:not_in_deck",
                 .empty_layer => "skipped:empty_layer",
                 .earlier_stage => "skipped:earlier_stage",
+                .not_selected => "not_selected",
             },
         });
         try w.print("\",\"examined\":{d},\"violations\":{d}}}", .{ run.examined, run.violations });
@@ -105,7 +110,17 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
         }
         try w.writeAll("},");
     }
-    try w.print("\"rules_skipped\":{d},\"rules_clean\":{d},\"violations\":{d},\"errors\":{d},\"warnings\":{d}}}}}", .{ summary.rules_skipped, summary.rules_clean, summary.violations, summary.errors, summary.warnings });
+    if (summary.area_um) |a| {
+        try w.writeAll("\"area_um\":[");
+        for (a, 0..) |v, k| {
+            if (k > 0) try w.writeByte(',');
+            try float.display(w, v);
+        }
+        try w.print("],\"violations_outside_area\":{d},", .{summary.violations_outside_area});
+    }
+    try w.print("\"rules_skipped\":{d},", .{summary.rules_skipped});
+    if (summary.rules_not_selected > 0) try w.print("\"rules_not_selected\":{d},", .{summary.rules_not_selected});
+    try w.print("\"rules_clean\":{d},\"violations\":{d},\"errors\":{d},\"warnings\":{d}}}}}", .{ summary.rules_clean, summary.violations, summary.errors, summary.warnings });
 }
 
 /// `text` as a JSON string: `"` and `\` escaped, `\b \f \n \r \t`, any
@@ -171,6 +186,11 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try writeString(w, strings.resolve(names[1]));
             try w.writeByte(']');
         }
+        switch (v.placeOf(row)) {
+            .none => {},
+            .step => |s| try w.print(",\"place\":{{\"route\":{d},\"routes\":{d},\"step\":{d},\"steps\":{d}}}", .{ s.route, s.routes, r.measured.exact(), r.limit.exact() }),
+            .cut => try w.print(",\"place\":{{\"cut_shape\":{d},\"cut_size\":{d}}}", .{ r.measured.exact(), r.limit.exact() }),
+        }
         if (v.fixOf(row)) |fix| {
             try w.writeAll(",\"fix\":");
             try writeMeasurement(w, grid, fix);
@@ -182,8 +202,27 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try writeString(w, strings.resolve(load.terminal));
             try w.writeByte('}');
         }
+        try writeProperties(w, strings, grid, v, row);
         try w.writeByte('}');
     }
+}
+
+/// Row `row`'s properties as `,"properties":{"name":<measurement>,...}`,
+/// in the order the rule added them; nothing when it has none.
+/// ponytail: a scan of every property per row, as `fixOf` scans; index
+/// by row if a report with many properties makes this slow.
+fn writeProperties(w: *Writer, strings: *const StrTable, grid: Grid, v: *const Violations, row: u32) Writer.Error!void {
+    assert(v.prop_row.items.len == v.props.items.len);
+    var first = true;
+    for (v.prop_row.items, v.props.items) |r, p| {
+        if (r != row) continue;
+        try w.writeAll(if (first) ",\"properties\":{" else ",");
+        first = false;
+        try writeString(w, strings.resolve(p.name));
+        try w.writeByte(':');
+        try writeMeasurement(w, grid, p.value);
+    }
+    if (!first) try w.writeByte('}');
 }
 
 /// A shape id, or `null` for `report.no_shape`.

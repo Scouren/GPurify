@@ -1,8 +1,10 @@
 //! The one-direction rule inside `check`. Rust's check crate has cycles
 //! (deck↔drc↔erc, topology↔drc, lvs→erc); Zig allows them inside one module,
 //! and this forbids them: a file imports only files at or above its own level
-//! in report → rects → proximity/ → topology/ → drc/ → erc/ → lvs/ → deck/, and
-//! no leaf imports root.zig. Greps every file under src/check.
+//! in report → marker → rects → proximity/ → topology/ → drc/ → erc/ → lvs/ → deck/, and
+//! no leaf imports root.zig. The report level holds report.zig and
+//! canonical.zig, the table and its order, which import each other. Greps
+//! every file under src/check.
 
 const std = @import("std");
 const testing = std.testing;
@@ -10,8 +12,9 @@ const paths = @import("paths");
 
 const gpa = testing.allocator;
 
-/// Levels in the documented order; a file matching none is unplaced.
-const levels = [_][]const u8{ "report", "rects", "proximity/", "topology/", "drc/", "erc/", "lvs/", "deck/" };
+/// Levels in the documented order, each the names it takes; a file
+/// matching none is unplaced.
+const levels = [_][]const []const u8{ &.{ "report", "canonical" }, &.{"marker"}, &.{"rects"}, &.{"proximity/"}, &.{"topology/"}, &.{"drc/"}, &.{"erc/"}, &.{"lvs/"}, &.{"deck/"} };
 
 // ---- private ----
 
@@ -19,11 +22,11 @@ const levels = [_][]const u8{ "report", "rects", "proximity/", "topology/", "drc
 /// unplaced file. A level without `/` is a file prefix (`report` takes
 /// report.zig); with one, a folder (`proximity/` takes proximity/inside.zig).
 fn levelOf(rel: []const u8) ?usize {
-    for (levels, 0..) |l, i| {
+    for (levels, 0..) |names, i| for (names) |l| {
         if (std.mem.endsWith(u8, l, "/")) {
             if (std.mem.startsWith(u8, rel, l)) return i;
         } else if (std.mem.indexOfScalar(u8, rel, '/') == null and std.mem.startsWith(u8, rel, l) and std.mem.endsWith(u8, rel, ".zig")) return i;
-    }
+    };
     return null;
 }
 
@@ -78,7 +81,8 @@ test "the grep sees a back edge, a root import and an unplaced file" {
     // Oracle: construct-from-answer. A report importing rects, a topology
     // file importing drc, and any leaf importing root.zig are back edges; a
     // proximity file importing rects or topology importing ../rects.zig is
-    // not; a file at no level is reported as itself.
+    // not; a file at no level is reported as itself; canonical.zig sits on
+    // the report level, so it may import report.zig and not marker.zig.
     var buf: [512]u8 = undefined;
     try testing.expectEqualStrings("rects.zig", backEdge("report.zig", "const r = @import(\"rects.zig\");", &buf).?);
     try testing.expectEqualStrings("drc/spacing.zig", backEdge("topology/net.zig", "@import(\"../drc/spacing.zig\")", &buf).?);
@@ -86,4 +90,6 @@ test "the grep sees a back edge, a root import and an unplaced file" {
     try testing.expectEqual(null, backEdge("proximity/inside.zig", "@import(\"../rects.zig\") @import(\"std\")", &buf));
     try testing.expectEqual(null, backEdge("topology/device.zig", "@import(\"../rects.zig\") @import(\"net.zig\")", &buf));
     try testing.expectEqualStrings("utils.zig", backEdge("utils.zig", "", &buf).?);
+    try testing.expectEqual(null, backEdge("canonical.zig", "@import(\"report.zig\")", &buf));
+    try testing.expectEqualStrings("marker.zig", backEdge("canonical.zig", "@import(\"marker.zig\")", &buf).?);
 }
