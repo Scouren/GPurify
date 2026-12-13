@@ -13,7 +13,7 @@
 //! Contents:
 //! - `pub const Rule = union(Kind)`, `pub fn Row(comptime k: Kind) type`
 //! - one row type per kind (or shared by kinds with the same fields):
-//!   `LayerLimit`, `LayerArea`, `LayerOnly`, `AnyLayer`, `TwoLayers`, `Enclosure`,
+//!   `LayerLimit`, `LayerArea`, `MinArea`, `LayerOnly`, `AnyLayer`, `TwoLayers`, `Enclosure`,
 //!   `PlainEnclosure`, `FullWidth`, `CutSize`, `EolSpacing`, `PrlSpacing`, `WideSpacing`,
 //!   `AttachedWideSpacing`, `Cheesing`, `Density`, `GlobalDensity`, `CriticalArea`,
 //!   `DensityBalance`, `MinExtension`, `GateCorner`, `MaxDistanceToTap`, `OffGrid`, `Angle`,
@@ -25,7 +25,8 @@
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
 //!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`
-//! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `WireBand`, `WireBand.any`,
+//! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
+//!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
 //!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `LineEnds`, `Pair`
 
@@ -44,6 +45,9 @@ pub const Pair = [2]Dbu;
 pub const LayerLimit = struct { layer: LayerId, limit: Dbu };
 /// One layer and one area.
 pub const LayerArea = struct { layer: LayerId, limit: DbuArea };
+/// `area(L) >= limit` (DRC-017): a merged figure below the limit, unless
+/// one of LEF58_AREA's exceptions `except` states covers it.
+pub const MinArea = struct { layer: LayerId, limit: DbuArea, except: AreaExcept = .none };
 /// One layer alone.
 pub const LayerOnly = struct { layer: LayerId };
 /// An optional layer (`none`: every drawn layer).
@@ -51,7 +55,11 @@ pub const AnyLayer = struct { layer: ?LayerId };
 /// Two layers and a length, in the engine's order.
 pub const TwoLayers = struct { a: LayerId, b: LayerId, limit: Dbu };
 /// An enclosure: `outer` around `inner` by `limit`, on wires of `wire`.
-pub const Enclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu, wire: WireBand = .any };
+/// An enclosure over a wire band. `any` (`asymmetric_enclosure` only) is
+/// a row of `RuleSet.classes`, overhang pairs `(a, b)` with `a <= b`, of
+/// which a cut meets one (LEF's several `ENCLOSURE` rows of one band);
+/// `limit` is then the least `b`, what the better axis reaches at least.
+pub const Enclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu, wire: WireBand = .any, any: ?u32 = null };
 /// An enclosure with no band.
 pub const PlainEnclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu };
 pub const FullWidth = struct { outer: LayerId, inner: LayerId };
@@ -79,7 +87,9 @@ pub const MetalWidthVia = struct { cut: LayerId, below: LayerId, above: LayerId,
 pub const StackSpacing = struct { a: LayerId, b: LayerId, metal: LayerId, same_only: bool, limit: Dbu };
 pub const MaxCutSpacing = struct { cut: LayerId, others: ?LayerId, limit: Dbu };
 pub const ViaArraySpacing = struct { layer: LayerId, array_threshold: u16, limit: Dbu };
-pub const CutSpacing = struct { layer: LayerId, center: bool, adjacent: u16, within: Dbu, limit: Dbu };
+/// LEF cut spacing; `except_pg` is `EXCEPTSAMEPGNET`'s layer: two cuts on
+/// one net that both share area with it are no pair.
+pub const CutSpacing = struct { layer: LayerId, center: bool, adjacent: u16, within: Dbu, limit: Dbu, except_pg: ?LayerId = null };
 /// A row naming one of the set's side tables by index.
 pub const LayerTable = struct { layer: LayerId, table: u32 };
 pub const MultiPatterning = struct { layer: LayerId, colors: u8, color_spacing: Dbu };
@@ -141,6 +151,37 @@ pub const StepKind = union(enum) {
 pub const StepNeighbour = union(enum) {
     adjacent: struct { length: Dbu, eol: ?Dbu, except_rectangle: bool },
     between_eol: Dbu,
+};
+
+/// LEF58_AREA's exceptions to a minimum area (DRC-017), each null or false
+/// when the row does not state it. A figure is held unless one stated
+/// exception covers it.
+pub const AreaExcept = struct {
+    /// `EXCEPTMINWIDTH minWidth`: a figure no part of which is this wide
+    /// (no square of this side fits inside it) is not held.
+    min_width: ?Dbu = null,
+    /// `EXCEPTEDGELENGTH`: a figure with an edge at least this long and,
+    /// when `edge_length_max` is stated, at most that long is not held.
+    edge_length: ?Dbu = null,
+    /// The second value of `EXCEPTEDGELENGTH minEdgeLength maxEdgeLength`;
+    /// stated only with `edge_length`, and not below it.
+    edge_length_max: ?Dbu = null,
+    /// `EXCEPTMINSIZE {minWidth minLength}...`: a row of `RuleSet.classes`,
+    /// `(short, long)` sides; a figure a box of one of them fits inside,
+    /// either way round, is not held.
+    min_size: ?u32 = null,
+    /// `RECTWIDTH rectWidth`: a rectangle wider than this is not held;
+    /// any other figure is.
+    rect_width: ?Dbu = null,
+    /// `EXCEPTRECTANGLE`: no rectangle is held.
+    rectangle: bool = false,
+
+    pub const none: AreaExcept = .{};
+
+    /// Whether any exception is stated.
+    pub fn any(e: AreaExcept) bool {
+        return e.min_width != null or e.edge_length != null or e.min_size != null or e.rect_width != null or e.rectangle;
+    }
 };
 
 /// The wire widths (and LEF selections) at which an enclosure holds an inner
@@ -211,7 +252,7 @@ pub const Rule = union(Kind) {
     prl_spacing: PrlSpacing,
     corner_to_corner: LayerLimit,
     wide_dependent_spacing: WideSpacing,
-    min_area: LayerArea,
+    min_area: MinArea,
     min_enclosed_area: LayerArea,
     cheesing: Cheesing,
     density: Density,

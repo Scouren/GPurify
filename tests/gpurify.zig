@@ -43,6 +43,7 @@ test {
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     _ = @import("gpurify/net_select/root.zig");
+    _ = @import("gpurify/cut_pg.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/net_select/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/svrf_ledger.zig");

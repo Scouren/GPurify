@@ -82,7 +82,8 @@ pub const RuleSet = struct {
     cut_area_change: Csr(DbuArea) = .{},
     defect_radius: Csr(Dbu) = .{},
     defect_weight: Csr(f64) = .{},
-    /// Each `cut_class` row's `(short, long)` sides: sorted, no repeats.
+    /// Each `cut_class` row's, and each `min_area` row's `EXCEPTMINSIZE`,
+    /// `(short, long)` sides: sorted, no repeats.
     classes: Csr([2]Dbu) = .{},
     /// Each `allowed_width` row's widths: sorted, no repeats.
     widths: Csr(Dbu) = .{},

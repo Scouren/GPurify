@@ -17,6 +17,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
@@ -31,10 +32,25 @@ const SortedRects = rects.SortedRects;
 const proximity = @import("../proximity/root.zig");
 const distance = @import("../proximity/root.zig").distance;
 const rows = @import("rows.zig");
+const spacing_net = @import("spacing/net.zig");
 const scratch = @import("scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const ran = scratch.ran;
+
+/// `EXCEPTSAMEPGNET`'s test on a pair of cuts: both on one power or
+/// ground net (`net`, one per cut from row `first`, `no_net` for a cut on
+/// none). Empty `net`: never.
+const SamePg = struct {
+    net: []const u32,
+    first: u32,
+
+    fn holds(s: SamePg, pair: geom.index.Pair) bool {
+        if (s.net.len == 0) return false;
+        const a = s.net[@backingInt(pair.a) - s.first];
+        return a != proximity.no_net and a == s.net[@backingInt(pair.b) - s.first];
+    }
+};
 
 /// A cut's box centre, doubled so a half-unit centre stays whole.
 const Centre = struct { x: i64, y: i64, b: Bbox };
@@ -145,17 +161,29 @@ pub fn viaArraySpacing(c: *const Ctx, r: rows.ViaArraySpacing) Error!Verdict {
     return ran(examined);
 }
 
-/// LEF cut spacing (`CENTERTOCENTER`, `ADJACENTCUTS n WITHIN w`): every
-/// pair closer than `limit` where either cut has at least `adjacent` other
-/// cuts strictly closer than `within` (every cut when `adjacent` is 0).
-/// Distances are centre to centre with `center`, else boundary to boundary
-/// with nested cuts at 0. One violation per offending pair. `examined`
-/// counts the cuts held.
+/// LEF cut spacing (`CENTERTOCENTER`, `ADJACENTCUTS n WITHIN w
+/// [EXCEPTSAMEPGNET]`): every pair closer than `limit` where either cut has
+/// at least `adjacent` other cuts strictly closer than `within` (every cut
+/// when `adjacent` is 0). Distances are centre to centre with `center`,
+/// else boundary to boundary with nested cuts at 0. With `except_pg`, two
+/// cuts on one net of that layer (its power and ground metal; a cut takes
+/// the lowest net of its shapes the cut's box shares area with) are no
+/// pair: neither counts the other nor is the pair held. Refused without
+/// nets, or when a shape of that layer is on no net. One violation per
+/// offending pair. `examined` counts the cuts held.
 pub fn cutSpacing(c: *const Ctx, r: rows.CutSpacing) Error!Verdict {
     const gpa = c.gpa;
     const store = c.store;
     const p = &c.s.p;
     const cuts = store.polysOnLayer(r.layer);
+    var pg: std.ArrayList(u32) = .empty;
+    defer pg.deinit(gpa);
+    if (r.except_pg) |layer| {
+        const poly_net = c.poly_net orelse return report.refused;
+        if (!try pgNetsInto(c, poly_net, r.layer, layer, &pg)) return report.refused;
+    }
+    assert(pg.items.len == 0 or pg.items.len == cuts.len());
+    const same = SamePg{ .net = pg.items, .first = cuts.start };
     // A centre lies in its box, so two boxes are never further apart than
     // their centres: pruning boxes at the reach keeps every pair.
     try measuredPairs(c, r.layer, if (r.adjacent == 0) r.limit else @max(r.limit, r.within));
@@ -169,14 +197,14 @@ pub fn cutSpacing(c: *const Ctx, r: rows.CutSpacing) Error!Verdict {
     }
     const neighbours = try counters(c, cuts.len());
     const within2 = geom.mulWide(r.within, r.within) * scale;
-    if (r.adjacent > 0) for (p.pairs.items, p.dists.items) |pair, d2| if (d2 < within2) {
+    if (r.adjacent > 0) for (p.pairs.items, p.dists.items) |pair, d2| if (d2 < within2 and !same.holds(pair)) {
         neighbours[@backingInt(pair.a) - cuts.start] += 1;
         neighbours[@backingInt(pair.b) - cuts.start] += 1;
     };
     const limit2 = geom.mulWide(r.limit, r.limit) * scale;
     for (p.pairs.items, p.dists.items) |pair, d2| {
         const held = neighbours[@backingInt(pair.a) - cuts.start] >= r.adjacent or neighbours[@backingInt(pair.b) - cuts.start] >= r.adjacent;
-        if (d2 >= limit2 or !held) continue;
+        if (d2 >= limit2 or !held or same.holds(pair)) continue;
         // floor(sqrt(4 d² / 4)) is floor(d): an integer k has k² ≤ x exactly
         // when k² ≤ floor(x).
         const measured = if (r.center) geom.ops.isqrt(@divTrunc(d2, 4)) else geom.ops.isqrt(d2);
@@ -319,6 +347,36 @@ fn measuredPairs(c: *const Ctx, layer: LayerId, radius: Dbu) Error!void {
     try p.index_a.build(c.gpa, c.store, layer);
     try geom.index.candidatePairsInto(c.gpa, c.store, &p.index_a, radius, &p.pairs);
     try distance.pairDistancesInto(c.gpa, p.device, p.resident, c.store, p.pairs.items, radius, &p.dists);
+}
+
+/// Per row of `cuts`, the lowest net of the `pg` shapes its box shares
+/// area with (`no_net` for none), into `out`. False when `pg` does not
+/// validate or a shape of it is on no net.
+fn pgNetsInto(c: *const Ctx, poly_net: []const u32, cuts: LayerId, pg: LayerId, out: *std.ArrayList(u32)) Error!bool {
+    const gpa = c.gpa;
+    var own: std.ArrayList(u32) = .empty;
+    defer own.deinit(gpa);
+    if (!try spacing_net.rowNetsInto(c, poly_net, pg, &own)) return false;
+    var lr: rects.LayerRects = .{};
+    defer lr.deinit(gpa);
+    try lr.build(gpa, c.store, pg, try c.s.p.validated.get(gpa, c.store, pg) orelse return false);
+    var labels: std.ArrayList(u32) = .empty;
+    defer labels.deinit(gpa);
+    try lr.rowLabelsInto(gpa, &labels);
+    const first = c.store.polysOnLayer(pg).start;
+    for (labels.items) |*l| l.* = own.items[l.* - first];
+    var sorted: SortedRects = .{};
+    defer sorted.deinit(gpa);
+    try sorted.build(gpa, lr.rects.items, labels.items);
+    const on = c.store.polysOnLayer(cuts);
+    try out.resize(gpa, on.len());
+    for (out.items, on.start..) |*net, row| {
+        net.* = proximity.no_net;
+        var hits = sorted.overlapping(c.store.polyBbox(@fromBackingInt(@as(u32, @intCast(row)))));
+        while (hits.next()) |h| net.* = @min(net.*, h.label);
+    }
+    assert(out.items.len == on.len());
+    return true;
 }
 
 /// `n` zeroed counters in `s.rect_start`.
