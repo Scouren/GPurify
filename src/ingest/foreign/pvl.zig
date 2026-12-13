@@ -1,0 +1,194 @@
+//! Pegasus PVL tokens → `Program` rows. A statement ends at `;`, or at a
+//! line's end outside brackets when the next line does not open a `[`
+//! block (the public decks leave `;` off some lines). Read: `layer_def`,
+//! `layer_map`, `input_scale`, `unit -length u`, `text_layer`, `attach`,
+//! the two-input `and`, `or` and `not`, `select` with one relation, and
+//! `connect` with or without `-by`. Every other command is a `not_lowered`
+//! row under its own name. Command and layer names are read in any case:
+//! the PROBE3.0 deck declares `Gcut` and reads `GCut`. Cites
+//! docs/src/reference/deck/svrf.md (PVL).
+//!
+//! Contents:
+//! - `pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const program = @import("program.zig");
+const Program = program.Program;
+const Where = program.Where;
+const Node = program.Node;
+const Select = program.Select;
+const none = program.none;
+const lex = @import("lex.zig");
+const Tokens = lex.Tokens;
+const Line = @import("lines.zig").Line;
+const Cursor = @import("cursor.zig").Cursor;
+const Dec = @import("../deck/units.zig").Dec;
+const layerName = @import("svrf/expr.zig").layerName;
+
+/// Commands that set how a run reports: they change no check.
+const run_control = [_][]const u8{ "mask_svdb_dir", "lvs_report_file", "lvs_report_max", "lvs_report_option" };
+
+/// Reads every statement of `lines` into `prog`.
+pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void {
+    var toks: Tokens = .{};
+    try lex.lex(arena, .pvl, lines, &toks);
+    const vars: std.StringHashMapUnmanaged(Dec) = .empty;
+    var start: u32 = 0;
+    var steps: u32 = 0;
+    while (start < toks.len()) : (steps += 1) {
+        assert(steps <= toks.len());
+        const end = statementEnd(&toks, start);
+        assert(end > start);
+        var last = end;
+        if (isPunct(&toks, last - 1, ";")) last -= 1;
+        var c: Cursor = .{ .toks = &toks, .lines = lines, .at = start, .end = last, .fold = true, .vars = &vars };
+        if (last > start) try statement(arena, &c, prog);
+        start = end;
+    }
+}
+
+// ---- private ----
+
+fn statementEnd(toks: *const Tokens, start: u32) u32 {
+    var depth: i32 = 0;
+    var i = start;
+    while (i < toks.len()) : (i += 1) {
+        if (i > start and depth == 0 and toks.lines.items[i] != toks.lines.items[i - 1] and !isPunct(toks, i, "[")) return i;
+        if (isPunct(toks, i, "[")) depth += 1;
+        if (isPunct(toks, i, "]")) depth -= 1;
+        if (depth == 0 and isPunct(toks, i, ";")) return i + 1;
+    }
+    return i;
+}
+
+fn isPunct(toks: *const Tokens, i: u32, p: []const u8) bool {
+    return toks.tags.items[i] == .punct and std.mem.eql(u8, toks.text(i), p);
+}
+
+fn statement(arena: Allocator, c: *Cursor, p: *Program) Allocator.Error!void {
+    const at = c.where(c.at);
+    if (try c.bad(arena)) |what| return p.refuse(arena, at, what, .E3801);
+    const head = c.word() orelse return p.refuse(arena, at, try c.rest(arena), .E3802);
+    const cmd = try std.ascii.allocLowerString(arena, head);
+    for (run_control) |r| if (std.mem.eql(u8, r, cmd)) return p.refuse(arena, at, cmd, .N3851);
+    if (std.mem.eql(u8, cmd, "layer_def")) {
+        const name = c.word() orelse return p.refuse(arena, at, cmd, .E3802);
+        const n = whole(c) orelse return p.refuse(arena, at, cmd, .E3802);
+        if (!c.done()) return p.refuse(arena, at, cmd, .E3802);
+        return p.stmt(arena, .layer, at, @backingInt(try layerName(arena, p, name)), try p.list(arena, &.{n}));
+    }
+    if (std.mem.eql(u8, cmd, "layer_map")) {
+        const g = whole(c) orelse return p.refuse(arena, at, cmd, .E3804);
+        if (!(c.eat("-datatype") or c.eat("-texttype"))) return p.refuse(arena, at, cmd, .E3804);
+        const d = whole(c) orelse return p.refuse(arena, at, cmd, .E3804);
+        const n = whole(c) orelse return p.refuse(arena, at, cmd, .E3802);
+        if (!c.done() or g > std.math.maxInt(u16) or d > std.math.maxInt(u16)) return p.refuse(arena, at, cmd, .E3802);
+        return p.stmt(arena, .layer_map, at, n, try p.list(arena, &.{ g, d }));
+    }
+    if (std.mem.eql(u8, cmd, "input_scale")) {
+        const n = try c.number(arena, p) orelse return p.refuse(arena, at, cmd, .E3802);
+        if (!c.done()) return p.refuse(arena, at, cmd, .E3802);
+        return p.stmt(arena, .precision, at, @backingInt(n), 0);
+    }
+    if (std.mem.eql(u8, cmd, "unit")) {
+        if (c.eat("-length") and c.eat("u") and c.done()) return p.refuse(arena, at, "unit -length u", .N3854);
+        return p.refuse(arena, at, "unit (other than -length u)", .E3804);
+    }
+    if (std.mem.eql(u8, cmd, "text_layer")) {
+        if (c.done()) return p.refuse(arena, at, cmd, .E3802);
+        while (c.word()) |w| {
+            if (w[0] == '-') return p.refuse(arena, at, try std.fmt.allocPrint(arena, "text_layer {s}", .{w}), .E3804);
+            const id = @backingInt(try layerName(arena, p, w));
+            try p.stmt(arena, .label, at, id, id);
+        }
+        return if (c.done()) {} else p.refuse(arena, at, cmd, .E3802);
+    }
+    if (std.mem.eql(u8, cmd, "attach")) {
+        const t = c.word() orelse return p.refuse(arena, at, cmd, .E3802);
+        const l = c.word() orelse return p.refuse(arena, at, cmd, .E3802);
+        if (!c.done()) return p.refuse(arena, at, cmd, .E3802);
+        return p.stmt(arena, .label, at, @backingInt(try layerName(arena, p, t)), @backingInt(try layerName(arena, p, l)));
+    }
+    if (std.mem.eql(u8, cmd, "and") or std.mem.eql(u8, cmd, "or") or std.mem.eql(u8, cmd, "not")) {
+        const tag: Node.Tag = if (cmd[0] == 'a') .@"and" else if (cmd[0] == 'o') .@"or" else .not;
+        return boolean(arena, c, p, at, cmd, tag);
+    }
+    if (std.mem.eql(u8, cmd, "select")) return select(arena, c, p, at);
+    if (std.mem.eql(u8, cmd, "connect")) return connect(arena, c, p, at);
+    return p.refuse(arena, at, cmd, .E3803);
+}
+
+/// `and A B OUT`: two inputs, then the output.
+fn boolean(arena: Allocator, c: *Cursor, p: *Program, at: Where, cmd: []const u8, tag: Node.Tag) Allocator.Error!void {
+    var words: [3][]const u8 = undefined;
+    for (&words) |*w| w.* = c.word() orelse return p.refuse(arena, at, try std.fmt.allocPrint(arena, "{s} (other than two inputs and an output)", .{cmd}), .E3804);
+    if (!c.done()) return p.refuse(arena, at, try std.fmt.allocPrint(arena, "{s} (other than two inputs and an output)", .{cmd}), .E3804);
+    for (words) |w| if (w[0] == '-') return p.refuse(arena, at, try std.fmt.allocPrint(arena, "{s} {s}", .{ cmd, w }), .E3804);
+    const a = try leaf(arena, p, words[0]);
+    const b = try leaf(arena, p, words[1]);
+    const n = try p.node(arena, .{ .tag = tag, .a = @backingInt(a), .b = @backingInt(b) });
+    return p.stmt(arena, .derived, at, @backingInt(try layerName(arena, p, words[2])), @backingInt(n));
+}
+
+/// `select -interact [-not] A B OUT`, or `-inside`, `-outside`, `-enclose`.
+fn select(arena: Allocator, c: *Cursor, p: *Program, at: Where) Allocator.Error!void {
+    var how: ?Select = null;
+    var negate = false;
+    var words: [3][]const u8 = undefined;
+    var n: usize = 0;
+    while (c.word()) |w| {
+        if (w[0] != '-') {
+            if (n == words.len) return p.refuse(arena, at, "select (more than two inputs and an output)", .E3804);
+            words[n] = w;
+            n += 1;
+            continue;
+        }
+        const option = try std.ascii.allocLowerString(arena, w);
+        const table = [_]struct { []const u8, Select }{ .{ "-interact", .interact }, .{ "-inside", .inside }, .{ "-outside", .outside }, .{ "-enclose", .enclose } };
+        const found = for (table) |row| {
+            if (std.mem.eql(u8, row[0], option)) break row[1];
+        } else null;
+        if (found) |s| {
+            if (how != null) return p.refuse(arena, at, "select (two relations)", .E3804);
+            how = s;
+        } else if (std.mem.eql(u8, option, "-not")) {
+            negate = true;
+        } else return p.refuse(arena, at, try std.fmt.allocPrint(arena, "select {s}", .{option}), .E3804);
+    }
+    if (!c.done() or n != 3 or how == null) return p.refuse(arena, at, "select", .E3802);
+    const a = try leaf(arena, p, words[0]);
+    const b = try leaf(arena, p, words[1]);
+    const extra = try p.list(arena, &.{ @backingInt(how.?), @intFromBool(negate), @backingInt(b) });
+    const node = try p.node(arena, .{ .tag = .select, .a = @backingInt(a), .b = extra });
+    return p.stmt(arena, .derived, at, @backingInt(try layerName(arena, p, words[2])), @backingInt(node));
+}
+
+/// `connect A B [-by V]`.
+fn connect(arena: Allocator, c: *Cursor, p: *Program, at: Where) Allocator.Error!void {
+    var layers: std.ArrayList(u32) = .empty;
+    var via: u32 = none;
+    while (c.word()) |w| {
+        if (std.ascii.eqlIgnoreCase(w, "-by")) {
+            const v = c.word() orelse return p.refuse(arena, at, "connect", .E3802);
+            via = @backingInt(try layerName(arena, p, v));
+            continue;
+        }
+        if (w[0] == '-') return p.refuse(arena, at, try std.fmt.allocPrint(arena, "connect {s}", .{w}), .E3804);
+        try layers.append(arena, @backingInt(try layerName(arena, p, w)));
+    }
+    if (!c.done() or layers.items.len != 2) return p.refuse(arena, at, "connect", .E3802);
+    return p.stmt(arena, .connect, at, via, try p.list(arena, layers.items));
+}
+
+fn leaf(arena: Allocator, p: *Program, word: []const u8) Allocator.Error!program.NodeId {
+    return p.node(arena, .{ .tag = .layer, .a = @backingInt(try layerName(arena, p, word)), .b = 0 });
+}
+
+fn whole(c: *Cursor) ?u32 {
+    if (c.done() or c.toks.tags.items[c.at] != .number) return null;
+    const v = std.fmt.parseInt(u32, c.toks.text(c.at), 10) catch return null;
+    c.at += 1;
+    return v;
+}

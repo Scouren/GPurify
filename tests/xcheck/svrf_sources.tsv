@@ -1,0 +1,20 @@
+# The public rule decks the SVRF, PVL and PXL front end (report F10) is held
+# to, each pinned to a commit. Nothing of them is committed to this
+# repository: `tests/xcheck/svrf_fetch.sh <root>` checks each out sparse at
+# <root>/<name>-<commit>, the root the build's -Dfoundry-root names, and the
+# tests read them there under -Dcomparison-tests=true. Only decks published
+# openly by their authors are listed: no manual, no deck behind a login, no
+# encrypted deck.
+#   name        the checkout's name
+#   repository  where it is published
+#   commit      the pinned commit
+#   paths       the sparse paths (git sparse-checkout --no-cone)
+#   licence     the repository's licence, as its LICENSE file or header states it
+#   language    the rule languages it holds
+# name	repository	commit	paths	licence	language
+freepdk45_calibre	https://github.com/mflowgen/freepdk-45nm	d3be42a72ca6eabff54a4f3be50c16613f69f1b6	/calibre-drc-block.rule /calibre-lvs.rule /README.md	no licence file; the README credits NCSU's FreePDK45, which NCSU publishes under Apache-2.0	svrf
+openram	https://github.com/VLSIDA/OpenRAM	2f7b3866418ac1ce17ad959207a1489033d8c577	/LICENSE /technology/scn3me_subm/tech/ /technology/freepdk45/tech/freepdk45.lydrc /technology/freepdk45/gds_lib/	BSD-3-Clause	svrf, KLayout
+freepdk3	https://github.com/ncsu-eda/FreePDK3	2a6dd3c6c34a36c232b6c9320e5d05b6afac24c7	/LICENSE /icv/ /doc/	BSD-3-Clause with an NCSU name clause (LICENSE)	pxl
+probe3	https://github.com/ABKGroup/PROBE3.0	5db5632bda8a4dcf52760016cbb3636fb11a830f	/LICENSE /DesignEnablement/Cadence/inputs/lvs.pvl	BSD-3-Clause; the deck's header states Cadence's permission to share it	pvl
+smtcell	https://github.com/ckchengucsd/SMTCellUCSD-2.0	3466a4844cb282e9869a9fca23dc2d378c168be4	/LICENSE /input/lvs/	BSD-3-Clause; the decks' headers state Cadence's permission to share them	pvl
+sky130_bag3	https://github.com/google/skywater-pdk-libs-sky130_bag3_pr	e53df63a05e95c8d021b3c49f1189a472c95f2bc	/LICENSE /calibre_setup/	Apache-2.0 OR BSD-3-Clause	svrf (control files)

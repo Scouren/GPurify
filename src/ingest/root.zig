@@ -31,6 +31,7 @@
 //!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
+//! - `foreign` (foreign/root.zig): `translate` an SVRF, PVL or PXL deck to GPurify deck text
 
 const flatten = @import("flatten.zig");
 const counting = @import("flat_count.zig");
@@ -39,6 +40,7 @@ const edit = @import("gds/root.zig").edit;
 pub const gds = @import("gds/root.zig");
 pub const oasis = @import("oasis/root.zig");
 pub const deck = @import("deck/deck.zig");
+pub const foreign = @import("foreign/root.zig");
 pub const intent = @import("intent/root.zig");
 pub const upf = @import("upf/root.zig");
 pub const cpf = @import("cpf/root.zig");
@@ -117,6 +119,7 @@ test {
     _ = @import("black_boxes.zig");
     _ = @import("intent/root.zig");
     _ = @import("tcl/root.zig");
+    _ = @import("foreign/root.zig");
     _ = @import("upf/root.zig");
     _ = @import("cpf/root.zig");
     _ = @import("currents.zig");
