@@ -199,3 +199,63 @@ test "the deck reads spans and a direction and refuses a span of zero" {
     try testing.expect(plain.drc.get(0).forbidden_spacing.span == null);
     try testing.expectError(error.BadTable, check.deck.compile.compile(gpa, a, try row(a, 0, false, 100, false, "none"), grid, &strings, &diag));
 }
+
+test "a span behind an edge runs to the figure's own hole" {
+    // Oracle: hand-worked from the definition (docs DRC-033: the nearest
+    // edge of the wire's own figure behind it, over the stretch). A frame
+    // x 0..1000, y 0..700 around a hole x 200..800, y 300..500, and a wire
+    // 100 wide 120 below it. Behind the frame's bottom edge the nearest
+    // edge of its own is the hole's, 300 up: an exact span of 300 is
+    // held. The same block without its hole spans 700: clean.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const d = try row(arena.allocator(), 300, true, 100, false, "none");
+    const wire = [_][4]i64{.{ 0, -220, 1000, -120 }};
+    var framed = try common.met1(&wire);
+    try common.ring(&framed, "met1", .{ 0, 0, 1000, 700 }, .{ 200, 300, 800, 500 });
+    try common.everywhere("hole", d, framed, "f", common.opt(true, F.length(120)));
+    try common.everywhere("solid", d, try common.met1(&(wire ++ [_][4]i64{.{ 0, 0, 1000, 700 }})), "f", common.opt(false, F.any()));
+}
+
+test "every merged figure has a span behind each of its edges" {
+    // Oracle: assertions (the kernel's `unreachable` in `spanBehind`: a
+    // validated, merged rectilinear figure closes behind every edge) and
+    // the run's outcome. Random layouts of overlapping and abutting
+    // rectangles on a 20 nm lattice, whose merged figures take L, T and U
+    // shapes, holes and pinches: the span row runs on every one and
+    // examines pairs; a figure with no edge behind one of its edges would
+    // panic here.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const d = try row(arena.allocator(), 100, false, 300, false, "none");
+    var rng = Rng.init(0x5BA2);
+    var examined: u64 = 0;
+    for (0..40) |_| {
+        var l: common.Layout = .{};
+        defer l.deinit();
+        for (0..24) |_| {
+            const x = 20 * rng.range(0, 100);
+            const y = 20 * rng.range(0, 100);
+            try l.rect("met1", x, y, x + 20 * rng.range(2, 30), y + 20 * rng.range(2, 30));
+        }
+        var run = try common.run(d, &l);
+        defer run.deinit();
+        try testing.expectEqual(check.report.Outcome.ran, run.row("f").outcome);
+        examined += run.row("f").examined;
+    }
+    try testing.expect(examined > 0);
+}
+
+test "a span row refuses a layer with a 45-degree edge" {
+    // Oracle: the kind's contract (docs DRC-033): spans are read on
+    // Manhattan figures only; a layer with a 45-degree edge is refused
+    // before any span is read, never read as clean.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var l = try common.met1(&.{.{ 0, -220, 1000, -120 }});
+    defer l.deinit();
+    try l.polygon("met1", &.{ .{ 0, 0 }, .{ 1000, 0 }, .{ 1000, 700 }, .{ 300, 700 }, .{ 0, 400 } });
+    var run = try common.run(try row(arena.allocator(), 200, false, 100, false, "none"), &l);
+    defer run.deinit();
+    try testing.expectEqual(check.report.Outcome.refused, run.row("f").outcome);
+}

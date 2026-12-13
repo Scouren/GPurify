@@ -108,7 +108,18 @@ const ForbiddenVisitor = struct {
                 if (g.figure == e.figure and g.lo < hi and g.hi > lo) return g.pos - e.pos;
             }
         }
-        unreachable; // A merged figure closes behind every edge.
+        // `forbiddenSpacing` is the one caller. Its `scratch.mergedOwners`
+        // refuses the rule unless the layer passes `validateLayer`
+        // (closed rings of three or more distinct vertices, non-zero area,
+        // simple but at a pinch, every hole inside an outer) with every
+        // edge axis-parallel (`Validated.get`); `mergeInto` then gives
+        // closed rectilinear rings with material on each edge's facing
+        // side, and `edges` holds every edge of them. A ray from `e` at a
+        // `t` in `(lo, hi)` off every vertex crosses the material and
+        // leaves it through an edge of the same figure (its outer or one
+        // of its holes), parallel, facing back, past `e.pos`, spanning `t`:
+        // one of the edges scanned above.
+        unreachable;
     }
 
     /// Whether wire spans `a` (the wide one) and `b` (the narrow one) meet
