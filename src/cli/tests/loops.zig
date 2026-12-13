@@ -1,6 +1,7 @@
 //! `pex --loop` end to end through the command line: the loop's R and L per
-//! frequency on the report, its ladder and its Touchstone file, and every
-//! refusal a named one with a non-zero exit and no file written.
+//! frequency on the report, its ladder and its Touchstone file, nominal
+//! and per process corner, and every refusal a named one with a non-zero
+//! exit and no file written.
 //!
 //! Contents: tests only.
 
@@ -54,6 +55,30 @@ fn valueAfter(report: []const u8, prefix: []const u8, key: []const u8) !f64 {
     return std.fmt.parseFloat(f64, line[k..end]);
 }
 
+/// The loop layout with `sig` drawn `grow` nm wider a side, as
+/// `<name>.gds`, and the deck at `celsius` with every row's resistor law
+/// and `extra` after, as `<name>.deck`.
+fn writeCorner(arena: Allocator, dir: std.Io.Dir, name: []const u8, grow: i32, celsius: u32, extra: []const u8) !void {
+    const cells = [_]gds.Structure{.{
+        .name = "TOP",
+        .rects = &.{ .{ 3, 0, .{ -grow, -grow, 20_000 + grow, 5_000 + grow } }, .{ 1, 0, .{ 0, 0, 20_000, 5_000 } }, .{ 1, 0, .{ 520_000, 0, 540_000, 5_000 } } },
+        .texts = &.{ .{ 3, 0, 1_000, 2_500, "sig" }, .{ 1, 0, 1_000, 2_500, "gnd" }, .{ 1, 0, 530_000, 2_500, "far" } },
+    }};
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try dir.writeFile(testing.io, .{ .sub_path = try std.fmt.allocPrint(arena, "{s}.gds", .{name}), .data = bytes.items });
+    const rows = try std.mem.replaceOwned(u8, arena, deck, "aF/um\n", "aF/um tc1 3e-3/K tc2 1e-6/K2\n");
+    const text = try std.fmt.allocPrint(arena, "{s}temperature {d}C nominal 25C\n{s}", .{ rows, celsius, extra });
+    try dir.writeFile(testing.io, .{ .sub_path = try std.fmt.allocPrint(arena, "{s}.deck", .{name}), .data = text });
+}
+
+/// The report's lines under `heading`, up to the next heading or the end.
+fn block(report: []const u8, heading: []const u8) ![]const u8 {
+    const at = (std.mem.indexOf(u8, report, heading) orelse return error.TestLineMissing) + heading.len;
+    const end = std.mem.indexOfPos(u8, report, at, "loops, corner ") orelse report.len;
+    return report[at..end];
+}
+
 test "pex --loop reports R and L per frequency and writes the ladder and the Touchstone file" {
     // Oracle: closed form and spec example. At 1 kHz `ωL/R` is ~1e-7, so
     // each plate carries uniform current and the loop's R is the two in
@@ -62,6 +87,7 @@ test "pex --loop reports R and L per frequency and writes the ladder and the Tou
     // rises from 1 kHz to 10 GHz (skin and proximity effect). The ladder
     // file holds `.subckt sig a b`; the Touchstone file names port 1 `sig`
     // and has the option line `# Hz S RI R 5e1` and one record a frequency.
+    // A run without --ladder reports the 1 MHz default and fits nothing.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -90,6 +116,10 @@ test "pex --loop reports R and L per frequency and writes the ladder and the Tou
         records += 1;
     };
     try testing.expectEqual(4, records);
+    // Without --ladder no ladder is fitted, and the solve still reports.
+    const bare = try runIn(arena, tmp.dir, &.{ "pex", "t.gds", "--deck", "t.deck", "--loop", "sig", "--return", "gnd" });
+    try testing.expectEqual(0, bare[0]);
+    try testing.expect(std.mem.indexOf(u8, bare[1], "loops:\n  sig at 1e6 Hz: R ") != null);
 }
 
 test "a loop the run cannot solve is refused by name, exits 1 and writes no file" {
@@ -133,4 +163,49 @@ test "a loop the run cannot solve is refused by name, exits 1 and writes no file
         try testing.expectEqual(1, r[0]);
         try testing.expect(std.mem.startsWith(u8, r[2], c[1]));
     }
+}
+
+test "pex --loop solves each corner, equal to a run of the deck and layout that corner is" {
+    // Oracle: metamorphic and closed form. Corner `hot` (125C) and corner
+    // `wide` (a 200 nm met2 bias) of one deck: each corner's report lines,
+    // ladder and Touchstone file equal, byte for byte, the nominal ones of
+    // the deck at 125C and of the layout with `sig` drawn 100 nm wider a
+    // side. At 1 kHz the hot loop's R is the two plates in series under the
+    // resistor law, 0.6 * (1 + 3e-3 * 100 + 1e-6 * 100^2) = 0.786 ohm, to
+    // 1e-6. A corner's files take the corner's name before the extension.
+    // A corner whose return is shifted 300 um refuses PEX under the
+    // corner's name, the return 280 to 320 um from an end (the plate's
+    // span from the ends, its cells' offsets under 1 um).
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try writeCorner(arena, tmp.dir, "t", 0, 25, "corner hot temperature 125C\ncorner wide bias met2 200nm\n");
+    try writeCorner(arena, tmp.dir, "hot", 0, 125, "");
+    try writeCorner(arena, tmp.dir, "wide", 100, 25, "");
+    const solve = [_][]const u8{ "--loop", "sig", "--return", "gnd", "--sweep", "1e3:1e5:1", "--frequency=1e10" };
+    const all = try runIn(arena, tmp.dir, try std.mem.concat(arena, []const u8, &.{ &.{ "pex", "t.gds", "--deck", "t.deck", "--ladder", "l.sp", "--touchstone", "t.s1p" }, &solve }));
+    if (all[0] != 0) std.debug.print("{s}\n{s}\n", .{ all[1], all[2] });
+    try testing.expectEqual(0, all[0]);
+    try testing.expectEqualStrings("wrote l.sp\nwrote t.s1p\nwrote l.hot.sp\nwrote t.hot.s1p\nwrote l.wide.sp\nwrote t.wide.s1p\n", all[2]);
+    for ([_][]const u8{ "hot", "wide" }) |corner| {
+        const alone = try runIn(arena, tmp.dir, try std.mem.concat(arena, []const u8, &.{ &.{ "pex", try std.fmt.allocPrint(arena, "{s}.gds", .{corner}), "--deck", try std.fmt.allocPrint(arena, "{s}.deck", .{corner}), "--ladder", "alone.sp", "--touchstone", "alone.s1p" }, &solve }));
+        try testing.expectEqual(0, alone[0]);
+        try testing.expectEqualStrings(try block(alone[1], "loops:\n"), try block(all[1], try std.fmt.allocPrint(arena, "loops, corner {s}:\n", .{corner})));
+        for ([_][]const u8{ "l", "t" }, [_][]const u8{ "sp", "s1p" }) |stem, ext| {
+            const got = try tmp.dir.readFileAlloc(testing.io, try std.fmt.allocPrint(arena, "{s}.{s}.{s}", .{ stem, corner, ext }), arena, .unlimited);
+            const want = try std.fmt.allocPrint(arena, "alone.{s}", .{ext});
+            try testing.expectEqualStrings(try tmp.dir.readFileAlloc(testing.io, want, arena, .unlimited), got);
+        }
+    }
+    const r_hot = try valueAfter(try block(all[1], "loops, corner hot:\n"), "  sig at 1e3 Hz", "R ");
+    try testing.expect(@abs(r_hot - 0.786) / 0.786 < 1e-6);
+
+    try writeCorner(arena, tmp.dir, "off", 0, 25, "corner off shift met1 300um 0nm\n");
+    const off = try runIn(arena, tmp.dir, try std.mem.concat(arena, []const u8, &.{ &.{ "pex", "off.gds", "--deck", "off.deck" }, &solve }));
+    try testing.expectEqual(1, off[0]);
+    const d = try valueAfter(off[1], "  pex: refused, corner off: loop sig: ", "the nearest return is ");
+    try testing.expect(280.0 <= d and d <= 321.0);
+    try testing.expect(std.mem.indexOf(u8, off[1], " um from an end, past the 100.000 um a return may be\n") != null);
 }

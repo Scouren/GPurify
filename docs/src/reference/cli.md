@@ -59,8 +59,8 @@ OASIS, so its output must be named `*.oas`.
 | `--return` | net name | None | `pex` with `--loop` (required) | A net the `--loop` current returns on. Each signal end must have a return within 100 um. Repeat for more. |
 | `--frequency` | frequency in Hz | 1 MHz | `pex` with `--loop` | A frequency of the loop solve. Repeat for more; with `--sweep`, the two lists merge. |
 | `--sweep` | `start:stop:per-decade` | None | `pex` with `--loop` | Log-spaced frequencies from `start` to `stop` Hz, `per-decade` (1 to 100) to a decade, both ends included. |
-| `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. |
-| `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. |
+| `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. Each process corner's goes to the same name with the corner before the extension. |
+| `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. Each process corner's goes to the same name with the corner before the extension (`t.s2p`, `t.cworst.s2p`). |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
 | `-o` | file | None | `pex` and `all` with `--format spef`, `dspf` or `spice` | Also writes each process corner, alone, to `<file>.<corner>`: one physical state per file. |
 | `--triplet` | `<min>,<typ>,<max>` | None | `pex` and `all` with `--format spef` | Writes these three corners' own values as each `min:typ:max` triplet (`nominal` names the nominal stack). Without it, a triplet is the envelope over every corner. |

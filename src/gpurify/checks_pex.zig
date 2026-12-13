@@ -8,7 +8,8 @@
 //! capacitance and inductance and laid over them; device-region, TSV,
 //! substrate and fill effects; reduced to the deck's extraction type; and
 //! the `--loop` nets' loops through their returns over frequency, on the
-//! nominal stack (checks_loops.zig). Every refusal on the way, a
+//! nominal stack and on each corner's stack and shapes (checks_loops.zig).
+//! Every refusal on the way, a
 //! non-reciprocal solve included, refuses the stage, a corner's naming the
 //! corner; a refused stage leaves no partial network.
 //! The adapters here map check's tables to extract's plain columns.
@@ -126,12 +127,11 @@ const Pex = struct {
         return try clone(p.run_arena, &net);
     }
 
-    /// `stack` over the shapes `edits` make of the drawn ones; null with
-    /// `why` set, and refused when the wire is not `nominal`'s.
-    fn edited(p: Pex, stack: *const ProcessStack, edits: []const ingest.deck.CornerEdit, nominal: *const ParasiticNetwork, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
-        if (edits.len == 0) return p.network(stack, why);
-        var shapes: pex_corners.Shapes = .{};
-        if (try pex_corners.editedInto(p.scratch, p.store, p.poly_net, p.extracted.nets.netCount(), edits, &shapes)) |r| {
+    /// `p` over the shapes `edits` make of the drawn ones, kept in
+    /// `shapes`; `p` itself with no edits; null with `why` set.
+    fn over(p: Pex, edits: []const ingest.deck.CornerEdit, shapes: *pex_corners.Shapes, why: *[]const u8) Allocator.Error!?Pex {
+        if (edits.len == 0) return p;
+        if (try pex_corners.editedInto(p.scratch, p.store, p.poly_net, p.extracted.nets.netCount(), edits, shapes)) |r| {
             why.* = try pex_corners.refusalText(p.run_arena, p.loaded, p.extracted, r);
             return null;
         }
@@ -139,12 +139,27 @@ const Pex = struct {
         q.store = &shapes.store;
         q.poly_net = shapes.poly_net.items;
         q.nets = &shapes.nets;
-        const out = try q.network(stack, why) orelse return null;
+        return q;
+    }
+
+    /// `stack` over `p`'s shapes, which `edits` made; null with `why`
+    /// set, and refused when the wire is not `nominal`'s.
+    fn edited(p: Pex, stack: *const ProcessStack, edits: []const ingest.deck.CornerEdit, nominal: *const ParasiticNetwork, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
+        const out = try p.network(stack, why) orelse return null;
+        if (edits.len == 0) return out;
         if (pex_corners.changedNet(nominal, &out)) |net| {
             why.* = try pex_corners.changedText(p.run_arena, p.loaded, p.extracted, net, edits);
             return null;
         }
         return out;
+    }
+
+    /// `o`'s loops on `stack` over `p`'s shapes into `out`; false with
+    /// `why` set.
+    fn loops(p: Pex, stack: *const ProcessStack, o: run_.LoopOptions, out: *?run_.Loops, why: *[]const u8) Allocator.Error!bool {
+        const conn = &p.loaded.deck.deck.connectivity;
+        const problem: extract.henry.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(stack), .grid = p.loaded.grid };
+        return checks_loops.solveInto(p.scratch, p.run_arena, p.device.threads, problem, p.loaded, p.extracted, o, out, why);
     }
 
     /// The selected nets field-solved, checked reciprocal, solved for
@@ -291,12 +306,18 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     const deck = &loaded.deck.deck;
     var why: []const u8 = "";
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
+    var solved_loops: ?run_.Loops = null;
+    if (loops.signals.len > 0) if (!try pex.loops(&deck.stack, loops, &solved_loops, &why)) return .{ .refused = why };
     var corners: std.ArrayList(run_.Corner) = .empty;
     for (deck.corners) |*corner| {
-        const network = try pex.edited(&corner.stack, corner.edits, &nominal, &why) orelse
-            return .{ .refused = try std.fmt.allocPrint(run_arena, "corner {s}: {s}", .{ loaded.strings.resolve(corner.name), why }) };
+        // Each corner's network and loops over its own shapes and stack.
+        var shapes: pex_corners.Shapes = .{};
+        const at = try pex.over(corner.edits, &shapes, &why) orelse return .{ .refused = try cornerRefusal(run_arena, loaded, corner.name, why) };
+        const network = try at.edited(&corner.stack, corner.edits, &nominal, &why) orelse return .{ .refused = try cornerRefusal(run_arena, loaded, corner.name, why) };
+        var corner_loops: ?run_.Loops = null;
+        if (loops.signals.len > 0) if (!try at.loops(&corner.stack, loops, &corner_loops, &why)) return .{ .refused = try cornerRefusal(run_arena, loaded, corner.name, why) };
         const operating: ?f64 = if (deck.temperature) |t| t.raw else null;
-        try corners.append(run_arena, .{ .name = corner.name, .network = network, .temperature_k = corner.temperature_k orelse operating, .notes = try pex_corners.notesOf(run_arena, loaded, corner) });
+        try corners.append(run_arena, .{ .name = corner.name, .network = network, .temperature_k = corner.temperature_k orelse operating, .notes = try pex_corners.notesOf(run_arena, loaded, corner), .loops = corner_loops });
     }
     var variations: std.ArrayList(run_.Variation) = .empty;
     for (deck.sensitivities) |s| {
@@ -306,16 +327,12 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
             var edit: [1]ingest.deck.CornerEdit = undefined;
             const m = try pex_corners.moved(scratch, loaded.grid, &deck.stack, s, sign, &edit) orelse
                 return .{ .refused = try std.fmt.allocPrint(run_arena, "{s}: half the step is off the layout grid, so no edge can move by it", .{name}) };
-            n.* = try pex.edited(&m.stack, m.edits, &nominal, &why) orelse
+            var shapes: pex_corners.Shapes = .{};
+            const at = try pex.over(m.edits, &shapes, &why) orelse return .{ .refused = try std.fmt.allocPrint(run_arena, "{s}: {s}", .{ name, why }) };
+            n.* = try at.edited(&m.stack, m.edits, &nominal, &why) orelse
                 return .{ .refused = try std.fmt.allocPrint(run_arena, "{s}: {s}", .{ name, why }) };
         }
         try variations.append(run_arena, .{ .sensitivity = s, .plus = two[0], .minus = two[1] });
-    }
-    var solved_loops: ?run_.Loops = null;
-    if (loops.signals.len > 0) {
-        const conn = &loaded.deck.deck.connectivity;
-        const henry: extract.henry.Problem = .{ .store = &loaded.store, .nets = &nets, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(&loaded.deck.deck.stack), .grid = loaded.grid };
-        if (!try checks_loops.solveInto(scratch, run_arena, device.threads, henry, loaded, extracted, loops, &solved_loops, &why)) return .{ .refused = why };
     }
     out.parasitics = nominal;
     out.loops = solved_loops;
@@ -395,6 +412,11 @@ fn walkRefusal(arena: Allocator, loaded: *const Loaded, err: extract.frw.Extract
         error.OutOfMemory => return error.OutOfMemory,
     };
     return std.fmt.allocPrint(arena, "layer {s}: {s}", .{ try layerName(arena, loaded, diag.layer), layer });
+}
+
+/// A corner's refusal, under the corner's name.
+fn cornerRefusal(arena: Allocator, loaded: *const Loaded, name: geom.StrId, why: []const u8) Allocator.Error![]const u8 {
+    return std.fmt.allocPrint(arena, "corner {s}: {s}", .{ loaded.strings.resolve(name), why });
 }
 
 fn stackOf(s: *const ProcessStack) extract.Stack {

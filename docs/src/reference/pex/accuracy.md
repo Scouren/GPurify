@@ -306,8 +306,8 @@ one of `temperature`, `bias` and `shift`.
 
 **Status and limits.** Partial. Done: a corner's stack, temperature (resistance by `tc1`/`tc2`,
 capacitance by `dielectric_tc`), width bias and mask shift, each corner written alone in every
-format, the envelope and the named triplet in SPEF, and the sensitivities as SPEF `*SC` and a
-table. Not done: density corners, a thickness that follows the local pattern density through a
+format, the envelope and the named triplet in SPEF, the sensitivities as SPEF `*SC` and a
+table, and each corner's `--loop` solve (see [Inductance](inductance.md)). Not done: density corners, a thickness that follows the local pattern density through a
 table (the closed forms and the field solve read one thickness per layer); a bias that depends on
 the drawn width and spacing (one bias per layer and corner); the sensitivity SPEF's columns are
 GPurify's reading of the IEEE 1481-2009 extension, not checked against the standard's text, and

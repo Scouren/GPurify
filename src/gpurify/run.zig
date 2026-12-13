@@ -151,6 +151,9 @@ pub const Corner = struct {
     /// What the corner's values do not follow, one line each (a layer
     /// whose permittivity its temperature does not move).
     notes: []const []const u8 = &.{},
+    /// The `--loop` solve on the corner's stack and shapes; null when no
+    /// loop was asked for.
+    loops: ?Loops = null,
 };
 
 /// One `sensitivity` line's networks: its parameter moved by `+step`
