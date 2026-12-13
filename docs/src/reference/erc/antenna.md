@@ -1136,6 +1136,20 @@ where \\( R \\) is the ratio, \\( L \\) is the limit, \\( B \\) is `diode_bonus`
 is solved segment by segment. An `antenna` row with `diode_area` gives IHP SG13G2's Ant.g Note 4
 instead: `diode_area` times the ratio, at least `diode_min`.
 
+A row whose ratio moves with the diode (`area_minus_diode`, `gate_plus_diode`, `diode_reduce`, so
+GF180MCU's ANT.16) has no closed form. GPurify keeps each gate's partial-ratio terms as the row sums
+them and sums them again with a diode added, doubling the area until the gate clears and then
+halving down to the least area that does. The hint is the row's own check re-run with the diode in
+place.
+
+A router often wires the diode on a higher layer, and then it joins the net only from that layer's
+etch stage on, too late for the terms below it. On such a row, a cumulative finding also carries one
+property per collector layer, named for the layer: the diode area needed when the diode joins there.
+With `gate_plus_diode: 1`, a 1 µm² gate under 4 µm² of `met1` and 10 µm² of `met2` reads
+\\( 4 + 10 = 14 \\) against 7. A diode \\( D \\) joined on `met1` gives \\( 14 / (1 + D) \\), so
+\\( D \\) = 1 µm². Joined on `met2` only, it gives \\( 4 + 10 / (1 + D) \\), so \\( D \\) = 7/3 µm²,
+2333334 nm² on a 1 nm grid. The properties appear in the JSON report.
+
 In the example of ERC-A5, G2 reads 100 with 1 µm² of diode, \\( K \\) = 10, \\( B \\) = 20 and
 \\( L \\) = 50. It needs (100 − 50 − 20) / 10 = 3 µm² in all, so 2 µm² more. G1 has none and needs
 3 µm².
@@ -1192,14 +1206,14 @@ prints the area in nm²: `fix 2000000 nm^2` is 2 µm².
 | `diode_area` | area or `none` | On `antenna`: diode area per unit of ratio (IHP Note 4: `0.02um2`). |
 | `diode_min` | area or `none` | On `antenna`: the smallest hint (IHP Ant.g: `0.16um2`). |
 
-**Status and limits.** Partial.
+**Status and limits.** Implemented.
 
-- A row whose ratio moves with the diode (`area_minus_diode`, `gate_plus_diode`, `diode_reduce`)
-  gives no hint, so GF180MCU's ANT.16 rows give none.
 - A ratio that no diode clears, such as one above a `diode_max_ratio` table's end value with no
-  `diode_credit`, gives no hint.
-- The hint assumes the diode joins the net at or below the lowest etch stage. Where the router puts
-  it is not checked.
+  `diode_credit`, gives no hint. A moving ratio that needs more than \\( 2^{50} \\) square database
+  units gives none either.
+- The `fix` value assumes the diode joins the net at or below the lowest etch stage. The per-layer
+  properties cover a diode joined higher, on a moving row only: a row whose ratio does not move with
+  the diode credits it at the row's highest stage, so the layer it joins on does not change its hint.
 - An `antenna` row's hint should be withheld when the ratio is above the limit that applies once a
   diode is present, such as IHP's Ant.f (500): no diode clears such a gate. GPurify does not yet
   know that limit and prints the hint anyway, so check the paired row before you add the diode.

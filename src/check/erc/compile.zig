@@ -74,6 +74,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
     }
     rs.connectivity = d.connectivity;
     rs.height_nm = d.stack.height_nm;
+    rs.layer_names = d.layers.names.items;
     const dev = d.devices;
     for (dev.kind, 0..) |k, i| if (k == .mos and dev.terminal_start[i] < dev.terminal.len) {
         try rs.gates.append(gpa, dev.terminal[dev.terminal_start[i]]);

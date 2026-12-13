@@ -45,6 +45,9 @@ pub const Stack = struct {
     intra_layer_touch: bool = false,
     /// The gate terminal layer (the first) of every `device mos` row.
     gates: []const LayerId = &.{},
+    /// Each layer's name by `LayerId`, or empty: a hint names the layer a
+    /// router's diode joins on by it.
+    names: []const geom.StrId = &.{},
 };
 
 /// One `ANTENNA*` statement of a pin: its kind, the layer it names (or

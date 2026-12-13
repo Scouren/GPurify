@@ -57,6 +57,9 @@ pub const RuleSet = struct {
     connectivity: Connectivity = .{},
     /// The deck's layer heights, nm (a view): `em_thermal`'s heat paths.
     height_nm: []const f64 = &.{},
+    /// Each layer's name, by `LayerId` (a view): what an antenna hint
+    /// names a diode's joining layer by.
+    layer_names: []const geom.StrId = &.{},
     /// The deck patterns the pattern kinds' rows name, expanded once.
     patterns: pattern.library.Library = .{},
 
@@ -93,7 +96,7 @@ pub const RuleSet = struct {
     /// The etch stack the antenna rows cut their stage nets from.
     pub fn stack(rs: *const RuleSet) antenna.Stack {
         const c = rs.connectivity;
-        return .{ .conductors = c.conductors, .via_cut = c.via_cut, .via_connects = c.via_connects, .intra_layer_touch = c.intra_layer_touch, .gates = rs.gates.items };
+        return .{ .conductors = c.conductors, .via_cut = c.via_cut, .via_connects = c.via_connects, .intra_layer_touch = c.intra_layer_touch, .gates = rs.gates.items, .names = rs.layer_names };
     }
 };
 

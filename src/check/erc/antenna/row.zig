@@ -14,6 +14,7 @@
 //! - `pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const DbuArea = geom.DbuArea;
@@ -34,6 +35,7 @@ const MacroPinAntenna = antenna.MacroPinAntenna;
 const AntennaMeasure = antenna.AntennaMeasure;
 const AreaPoint = antenna.AreaPoint;
 const stage_ = @import("stage.zig");
+const hint = @import("hint.zig");
 const Figures = stage_.Figures;
 
 /// LEF's partial ratio of one collector layer on a gate's node:
@@ -156,6 +158,8 @@ const Work = struct {
     mine: std.ArrayList(i128) = .empty,
     own: std.ArrayList(i128) = .empty,
     excluded: std.ArrayList(i128) = .empty,
+    car: std.ArrayList(f64) = .empty,
+    terms: hint.Terms = .{},
     order: std.ArrayList(usize) = .empty,
 
     fn deinit(w: *Work) void {
@@ -163,7 +167,8 @@ const Work = struct {
         for (w.collected.items) |*f| f.deinit(w.gpa);
         w.diodes.deinit(w.gpa);
         w.exempts.deinit(w.gpa);
-        inline for (.{ "collected", "read_layer", "read_measure", "gate_pins", "etched", "stages", "ratio", "key", "diode_area", "exempted", "net_of", "here", "layers", "gate_area", "on_net", "exempt_on", "collect", "mine", "own", "excluded", "order" }) |f| @field(w, f).deinit(w.gpa);
+        w.terms.deinit(w.gpa);
+        inline for (.{ "collected", "read_layer", "read_measure", "gate_pins", "etched", "stages", "ratio", "key", "diode_area", "exempted", "net_of", "here", "layers", "gate_area", "on_net", "exempt_on", "collect", "mine", "own", "excluded", "car", "order" }) |f| @field(w, f).deinit(w.gpa);
     }
 
     fn run(w: *Work, r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64 {
@@ -205,6 +210,11 @@ const Work = struct {
         std.mem.sortUnstable(?usize, w.stages.items, {}, lessStage);
         w.stages.shrinkRetainingCapacity(dedupStages(w.stages.items));
         const stages = w.stages.items;
+        assert(stages.len > 0);
+        assert(stages.len <= std.math.maxInt(u16));
+        // A ratio that moves with the diode keeps its terms, so a hint can
+        // sum them again with a diode added (hint.zig).
+        const moving = if (row.par) |p| p.minus != 0.0 or p.plus != 0.0 or p.reduce.len != 0 else false;
 
         // Per gate (the figures, then the pins' gates): the summed ratio, its
         // net at each stage (stage-major), the diode area at the row's stage.
@@ -285,9 +295,12 @@ const Work = struct {
                 // layer's term instead of counting it twice.
                 try zeroed(gpa, &w.own, w.gate_pins.items.len);
                 const own = w.own.items;
+                w.car.clearRetainingCapacity();
+                try w.car.appendNTimes(gpa, 0.0, w.gate_pins.items.len);
                 if (cumulative) for (w.gate_pins.items, 0..) |pin, i| {
                     if (gate_net[n + i] == .none) continue;
-                    ratio[n + i] += stage_.pinValue(pin, car, row.oxide, read[c]);
+                    w.car.items[i] = stage_.pinValue(pin, car, row.oxide, read[c]);
+                    ratio[n + i] += w.car.items[i];
                     if (stage_.states(pin, car, row.oxide, read[c])) own[i] = pinArea2(pin, partial, row.oxide, read[c]);
                 };
                 const par = row.par orelse {
@@ -300,6 +313,14 @@ const Work = struct {
                     if (net == .none) continue;
                     const at = @backingInt(net);
                     const area = mine[at] - (if (g < n) 0 else own[g - n]);
+                    if (moving) try w.terms.push(gpa, .{
+                        .gate_index = @intCast(g),
+                        .stage = @intCast(s),
+                        .car = if (g < n) 0.0 else w.car.items[g - n],
+                        .area = factor * @as(f64, @floatFromInt(area)),
+                        .gate = @floatFromInt(gate_area[at]),
+                        .diode = on_net[at],
+                    });
                     // A layer with nothing on the gate's net is no node of it.
                     if (area == 0) continue;
                     const diff: f64 = @floatFromInt(on_net[at]);
@@ -320,6 +341,7 @@ const Work = struct {
             }
         }
 
+        if (moving) try w.terms.index(gpa, total);
         // Gates on a net at the row's stage, grouped by their net at every
         // stage, the row's stage first.
         const top = stages.len - 1;
@@ -349,7 +371,21 @@ const Work = struct {
                 if (@backingInt(p) < @backingInt(poly)) poly = p;
             }
             try r.out.push(gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
-            if (judged.fix) |fix| try r.out.setFix(gpa, r.out.len() - 1, Measurement.area(fix));
+            const at_row = r.out.len() - 1;
+            if (!moving) {
+                if (judged.fix) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+                continue;
+            }
+            const diode = @divTrunc(w.diode_area.items[first], 2);
+            if (hint.leastDiode(&w.terms, group, row.par.?, judge, diode, 0)) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+            // Where a router wires the diode on a higher layer, it joins
+            // the net only from that layer's stage: the area it then needs.
+            if (stages.len < 2 or stack.names.len == 0) continue;
+            for (stages, 0..) |stage, from| {
+                const layer = stack.conductors[stage orelse continue];
+                const need = hint.leastDiode(&w.terms, group, row.par.?, judge, diode, from) orelse continue;
+                try r.out.addProperty(gpa, at_row, .{ .name = stack.names[@backingInt(layer)], .value = Measurement.area(need) });
+            }
         }
         return examined;
     }
