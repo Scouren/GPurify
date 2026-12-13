@@ -17,7 +17,7 @@
 //! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun) std.Io.Writer.Error!void`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
-//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy) std.Io.Writer.Error!void`
+//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) std.Io.Writer.Error!void`
 //! - `pub fn writeSummary(w: *std.Io.Writer, summary: Summary) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -40,6 +40,7 @@ const Verdict = lvs.verdict.Verdict;
 const Discrepancy = lvs.verdict.Discrepancy;
 const float = geom.float;
 const assert = std.debug.assert;
+const lvs_result = @import("../lvs_result/root.zig");
 
 /// Whether a stage ran; a skip or refusal carries its reason.
 pub const StageStatus = union(enum) {
@@ -154,10 +155,12 @@ pub fn writeMerges(w: *Writer, strings: *const StrTable, placements: []const Pla
 /// or `mismatch, <n> discrepancies:` then one indented sentence per entry
 /// of `found` (already error rows above). Devices and nets are their
 /// netlist's indices; every name prints bare as `strings` resolves it, and
-/// a net with no name as `unnamed`.
-pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy) Writer.Error!void {
+/// a net with no name as `unnamed`. An `early` comparison (catalog
+/// LVS-082) says so on the verdict line, `lvs (early): `, and after it
+/// names every check it left out.
+pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) Writer.Error!void {
     const v = verdict orelse return;
-    try w.writeAll("lvs: ");
+    try w.writeAll(if (early) "lvs (early): " else "lvs: ");
     switch (v) {
         .match => try w.writeAll("match\n"),
         .inconclusive => |why| try w.print("inconclusive, {s}\n", .{switch (why) {
@@ -171,6 +174,9 @@ pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, fou
             for (found) |d| try writeDiscrepancy(w, strings, d);
         },
     }
+    if (!early) return;
+    try w.writeAll("lvs (early) left out:\n");
+    for (lvs_result.early_left_out) |what| try w.print("  {s}\n", .{what});
 }
 
 /// The stage lines, the area when there is one, then skipped (and not
@@ -353,7 +359,7 @@ test "a run renders to this exact text" {
     try writeRuns(&out.writer, &strings, &runs);
     try writeViolations(&out.writer, &strings, &layers, grid, &violations, &waived);
     try writeMerges(&out.writer, &strings, &.{}, &.{}, &no_merges, &no_merges);
-    try writeVerdict(&out.writer, &strings, null, &.{});
+    try writeVerdict(&out.writer, &strings, null, &.{}, false);
     try writeSummary(&out.writer, summary);
     try std.testing.expectEqualStrings(
         \\rules:
@@ -420,9 +426,9 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
     var out: Writer.Allocating = .init(gpa);
     defer out.deinit();
     try writeMerges(&out.writer, &strings, &placements, &unpaired, &layout_merges, &reference_merges);
-    try writeVerdict(&out.writer, &strings, .mismatch, &found);
-    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{});
-    try writeVerdict(&out.writer, &strings, .match, &.{});
+    try writeVerdict(&out.writer, &strings, .mismatch, &found, false);
+    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{}, false);
+    try writeVerdict(&out.writer, &strings, .match, &.{}, false);
     try std.testing.expectEqualStrings(
         \\lvs unpaired instances:
         \\  X1.X2 (inv): none of its 2 devices has a partner in the layout

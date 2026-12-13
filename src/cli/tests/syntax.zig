@@ -65,7 +65,14 @@ const cases = [_]Case{
     .{ .flag = .heatmap, .line = drc, .value = "h.json" },
     .{ .flag = .@"heatmap-window", .line = &.{ "drc", "t.gds", "--deck", "d", "--heatmap", "h.json" }, .value = "2.5" },
     .{ .flag = .@"dump-layers", .line = drc, .value = "d.gds" },
+    .{ .flag = .@"lvs-report", .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.json" },
+    .{ .flag = .l2n, .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.l2n" },
+    .{ .flag = .lvsdb, .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.lvsdb" },
 };
+
+/// The options the `--xref` query reads on its own line (cli/xref.zig,
+/// its syntax tested in cli/tests/xref.zig), never a run's.
+const own_line = [_]Flag{ .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" };
 
 fn parsed(arena: Allocator, line: []const []const u8, extra: []const []const u8) !args.Cli {
     var argv: std.ArrayList([]const u8) = .empty;
@@ -108,7 +115,10 @@ test "every valued option reads the same as --option value and --option=value" {
         const joined = try parsed(arena, c.line, &.{try std.fmt.allocPrint(arena, "{s}={s}", .{ name, c.value })});
         try testing.expectEqualDeep(apart, joined);
     }
-    for (std.enums.values(Flag)) |f| try testing.expectEqual(options.rows.get(f).value != null, covered.contains(f));
+    for (std.enums.values(Flag)) |f| {
+        const own = std.mem.indexOfScalar(Flag, &own_line, f) != null;
+        try testing.expectEqual(options.rows.get(f).value != null and !own, covered.contains(f));
+    }
 }
 
 test "a single-valued option given twice is refused in either spelling, and a repeatable one keeps both" {

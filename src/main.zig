@@ -6,11 +6,14 @@
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
 //! `xor <layout> <other>`, `<fill|enhance> <layout> <output.gds|output.oas>`,
 //! `system <system.json> --reference <netlist>`, `compare <reference>
-//! <candidate>` or `deck <deck> --format json` (cli/args.zig,
-//! cli/compare.zig, cli/deck.zig). `--deck` names a deck file
+//! <candidate>`, `deck <deck> --format json` or `lvs --xref <file.lvsdb>`
+//! (cli/args.zig, cli/compare.zig, cli/deck.zig, cli/xref.zig). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
-//! A run's whole report is rendered before the first byte is printed, so an
-//! error leaves stdout empty.
+//! Every refusal is decided before the report's first byte, so a refused
+//! run leaves stdout empty. The text and JSON reports are then written to
+//! stdout through its 64 KiB buffer as they are rendered, never held whole
+//! (S15); a netlist, whose writers can refuse midway, is rendered whole
+//! first. A write that fails midway leaves a prefix and exits 1.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) u8`
@@ -27,6 +30,8 @@ const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
 const markers = @import("cli/markers.zig");
+const lvs_report = @import("cli/lvs_report.zig");
+const xref_cli = @import("cli/xref.zig");
 const options = @import("cli/options.zig");
 const parasitics = @import("cli/parasitics.zig");
 const select = @import("cli/select.zig");
@@ -92,6 +97,8 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         try out.writeAll(text.written());
         return @intFromBool(!passed);
     }
+    // A cross-reference database and nothing else: the query.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     var message: []const u8 = "";
@@ -112,9 +119,7 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         },
         .check, .xor => {},
     }
-    var text: Writer.Allocating = .init(arena);
-    const summary = try render(env, arena, &parsed, &text.writer, err);
-    try out.writeAll(text.written());
+    const summary = try render(env, arena, &parsed, out, err);
     return @intFromBool(!summary.passed());
 }
 
@@ -205,7 +210,6 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
     try err.print("wrote {s}: {s}\n", .{ output, note });
 }
 
-/// One whole run, rendered in the requested format into `text`.
 /// `system`: several dies and their netlist, checked as one assembly. A
 /// system has no one deck or layout, so the header names the system file
 /// for both; the text report is its violations and summary (src/cli/mod.rs).
@@ -215,28 +219,29 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
         try errors.writeSystem(err, e, &diag);
         return error.Reported;
     };
-    var text: Writer.Allocating = .init(arena);
     const o = &ran.outputs;
     // No one deck: every system row is on `report.no_layer`.
     const no_layers: gpurify.@"export".LayerTable = .{};
     switch (cli_.format) {
         .json => {
             const header: gpurify.@"export".Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path };
-            gpurify.@"export".json.writeReport(&text.writer, &header, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, ran.summary) catch |e| switch (e) {
+            gpurify.@"export".json.writeReport(out, &header, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, ran.summary) catch |e| switch (e) {
                 error.Unrepresentable => return fail(err, "json: a value the report cannot represent", .{}),
                 error.WriteFailed => return error.WriteFailed,
             };
         },
         .text, .spef, .dspf, .spice => {
-            try gpurify.@"export".text.writeViolations(&text.writer, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
-            try gpurify.@"export".text.writeSummary(&text.writer, ran.summary);
+            try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
+            try gpurify.@"export".text.writeSummary(out, ran.summary);
         },
     }
-    try out.writeAll(text.written());
     return @intFromBool(!ran.summary.passed());
 }
 
-fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err: *Writer) Failure!gpurify.Summary {
+/// One whole run, written in the requested format to `out`: what can
+/// refuse (the deck's report lines, the JSON values, a netlist writer, the
+/// marker files) first, then the report as it is rendered.
+fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: *Writer) Failure!gpurify.Summary {
     const decks = &gpurify.pdks.decks;
     const inputs = cli_.inputs;
     var run: gpurify.Run = undefined;
@@ -261,9 +266,12 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
     const header: gpurify.@"export".Header = .{ .tool_version = tool_version, .deck_path = inputs.deck, .layout_path = inputs.layout };
     const strings = &ran.loaded.strings;
     const o = ran.outputs;
+    // What can refuse, before the first byte: the deck's report lines (a
+    // few per cluster or pair, held), the JSON values, a netlist (held whole).
+    var held: Writer.Allocating = .init(arena);
+    const text = &held.writer;
     switch (cli_.format) {
         .text => {
-            try writeText(text, ran);
             var why: []const u8 = "";
             reports(arena, env.gpa, cli_.options.checks.pex, ran, text, &why) catch |e| switch (e) {
                 error.Refused => {
@@ -273,12 +281,9 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
                 error.OutOfMemory, error.WriteFailed => |x| return x,
             };
         },
-        .json => gpurify.@"export".json.writeReport(text, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, ran.summary) catch |e| switch (e) {
-            error.Unrepresentable => {
-                _ = fail(err, "json: a value the report cannot represent", .{});
-                return error.Reported;
-            },
-            error.WriteFailed => return error.WriteFailed,
+        .json => if (!gpurify.@"export".json.representable(&o.violations, &o.waived)) {
+            _ = fail(err, "json: a value the report cannot represent", .{});
+            return error.Reported;
         },
         .spef, .dspf, .spice => {
             const request: parasitics.Request = .{ .io = env.io, .dir = env.dir, .format = cli_.format, .output = cli_.output, .triplet = cli_.triplet, .inputs = inputs, .tool_version = tool_version };
@@ -286,7 +291,22 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
         },
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
+    if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
+    // The loop lines join the held report lines; its files refuse here,
+    // still before the first byte.
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.loaded, ran.outputs, err);
+    switch (cli_.format) {
+        .text => {
+            try writeText(out, ran);
+            try out.writeAll(held.written());
+        },
+        .json => gpurify.@"export".json.writeReport(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, ran.summary) catch |e| switch (e) {
+            // Checked above, before the marker files.
+            error.Unrepresentable => unreachable,
+            error.WriteFailed => return error.WriteFailed,
+        },
+        .spef, .dspf, .spice => try out.writeAll(held.written()),
+    }
     return ran.summary;
 }
 
@@ -352,7 +372,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
     try text.writeMerges(w, strings, placements, o.lvs_unpaired.items, &traced.layout_merges, &traced.reference_merges);
-    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items);
+    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items, o.lvs_mode == .early);
     try text.writeSummary(w, ran.summary);
 }
 
@@ -537,6 +557,7 @@ test {
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
+    _ = @import("cli/tests/xref.zig");
 }
 
 test "the marker files add to the report and never change it" {
@@ -824,4 +845,38 @@ test "fill writes OASIS for an .oas output, checks it as the .gds one, and keeps
     try testing.expectEqual(1, refused[0]);
     try testing.expectEqualStrings("error: again.gds: the layout is OASIS, so the edit is written as OASIS: name the output *.oas\n", refused[2]);
     try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "again.gds", .{}));
+}
+
+test "a report cut short by a failing stdout exits 1 and is a prefix, never a whole report" {
+    // Oracle: the same run's whole report through an unbounded writer. A
+    // stdout that fails after k bytes (a fixed writer of k bytes) leaves
+    // exactly the report's first k bytes and exit 1 where the whole clean
+    // report exits 0; a JSON prefix never parses, so a cut report cannot
+    // read as a complete one. Cuts at the first byte, mid-report, inside
+    // the summary and one byte short of the end.
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "bars.gds", .data = try rectsGds(arena, &.{ .{ 1, 0, 2000, 1000 }, .{ 1, 0, 3000, 1000 } }) });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "w.deck", .data = "grid 1nm\nlayer met1 = gds(1, 0)\nrule m.w width(met1) >= 1um\n" });
+    var environ: std.process.Environ.Map = .init(arena);
+    const env: Env = .{ .gpa = testing.allocator, .io = testing.io, .dir = tmp.dir, .environ = &environ };
+    for ([_][]const []const u8{ &.{ "drc", "bars.gds", "--deck", "w.deck" }, &.{ "drc", "bars.gds", "--deck", "w.deck", "--format", "json" } }) |argv| {
+        const whole = try runIn(arena, tmp.dir, argv);
+        try testing.expectEqual(0, whole[0]);
+        const json = argv.len > 4;
+        if (json) _ = try std.json.parseFromSliceLeaky(std.json.Value, arena, whole[1], .{});
+        const summary = std.mem.indexOf(u8, whole[1], "summary").?;
+        for ([_]usize{ 0, 1, whole[1].len / 2, summary + 9, whole[1].len - 1 }) |k| {
+            const buffer = try arena.alloc(u8, k);
+            var out: Writer = .fixed(buffer);
+            var err: Writer.Allocating = .init(arena);
+            try testing.expectEqual(1, cli(env, argv, &out, &err.writer));
+            try testing.expectEqualStrings(whole[1][0..k], out.buffered());
+            if (json) try testing.expect(std.meta.isError(std.json.parseFromSliceLeaky(std.json.Value, arena, out.buffered(), .{})));
+        }
+    }
 }

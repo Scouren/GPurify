@@ -44,6 +44,7 @@ const enc = @import("enclosure.zig");
 const presence = @import("../presence.zig");
 const diagonal = @import("../diagonal.zig");
 const Cut = presence.Cut;
+const wide45 = @import("../wide45.zig");
 pub const octilinear = @import("octilinear.zig");
 pub const enclosure = enc;
 
@@ -56,6 +57,10 @@ const Run = struct { d: Dbu, side: Side, edge: Bbox };
 /// `examined` counts held cuts.
 pub fn metalWidthVia(c: *const Ctx, r: rows.MetalWidthVia) Error!Verdict {
     const gpa = c.gpa;
+    for ([2]geom.LayerId{ r.below, r.above }) |metal| {
+        const any = try c.s.p.validated.getAny(gpa, c.store, metal) orelse return report.refused;
+        if (!any.isRectilinear()) return metalWidthViaSlanted(c, r);
+    }
     var parts: [2][2]SortedRects = .{ .{ .{}, .{} }, .{ .{}, .{} } };
     defer for (&parts) |*p| for (p) |*x| x.deinit(gpa);
     var has: [2][2]bool = undefined;
@@ -294,6 +299,44 @@ pub fn maxDistanceToTap(c: *const Ctx, r: rows.MaxDistanceToTap) Error!Verdict {
 }
 
 // ---- private ----
+
+/// `metalWidthVia` where either metal has a 45-degree edge: each band read
+/// by `wide45.partInto`, a cut's box held by the area it shares with them.
+fn metalWidthViaSlanted(c: *const Ctx, r: rows.MetalWidthVia) Error!Verdict {
+    const gpa = c.gpa;
+    var parts: [2][2]ValidatedLayer = .{ .{ .empty, .empty }, .{ .empty, .empty } };
+    defer for (&parts) |*p| for (p) |*x| x.deinit(gpa);
+    var has: [2][2]bool = undefined;
+    for ([2]geom.LayerId{ r.below, r.above }, [2]rows.WireBand{ r.below_band, r.above_band }, 0..) |metal, band, i| {
+        const drawn = (try c.s.p.validated.getAny(gpa, c.store, metal)).?;
+        has[i][0] = band.from > 0;
+        has[i][1] = band.below != null;
+        if (has[i][0] and !try wide45.partInto(gpa, drawn, band.from, &parts[i][0])) return report.refused;
+        if (has[i][1] and !try wide45.partInto(gpa, drawn, band.below.?, &parts[i][1])) return report.refused;
+    }
+    var one: ValidatedLayer = .empty;
+    defer one.deinit(gpa);
+    const cuts = c.store.polysOnLayer(r.cut);
+    var examined: u64 = 0;
+    for (cuts.start..cuts.end) |row| {
+        const poly: PolyId = @fromBackingInt(@intCast(row));
+        const b = c.store.polyBbox(poly);
+        try scratch.boxesLayer(gpa, &.{b}, &one);
+        const held = for (0..2) |i| {
+            // No `from` is no lower bound.
+            const from_ok = !has[i][0] or try wide45.covers(gpa, &parts[i][0], &one);
+            const over = has[i][1] and try wide45.covers(gpa, &parts[i][1], &one);
+            if (!from_ok or over) break false;
+        } else true;
+        if (!held) continue;
+        examined += 1;
+        const w = b.xhi - b.xlo;
+        const h = b.yhi - b.ylo;
+        if ((w == r.width and h == r.height) or (w == r.height and h == r.width)) continue;
+        try c.finding(r.cut, rects.centre(b), .count(0), .count(1), poly);
+    }
+    return scratch.ran(examined);
+}
 
 /// `overlap` where either layer holds a 45-degree edge: the shared figures
 /// measured by `geom.width.narrowestPair2`, each named by the rows under its

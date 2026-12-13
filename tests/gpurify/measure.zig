@@ -86,6 +86,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "max_distance_to_tap", "a nearest-of-another-layer distance column" },
     .{ "edge_enclosure", "an edge-layer source" },
     .{ "edge_enclosure_euclidean", "an edge-layer source" },
+    .{ "enclosure_euclidean", "a two-layer containment source" },
     .{ "edge_min_length", "an edge-layer source" },
     .{ "edge_spacing", "an edge-layer source" },
     .{ "edge_width", "an edge-layer source" },

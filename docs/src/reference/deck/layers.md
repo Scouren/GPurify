@@ -196,6 +196,11 @@ between them. Results keep their vertices on the grid.
 - `.sized(len)` moves a 45° edge by `len` in x and in y, which is `len·√2` along its normal, so
   every result stays on the grid. KLayout moves every edge `len` along its normal, so the two
   differ on angled edges.
+- `.sized(d, 0)` and `.sized(0, d)` are KLayout's one-axis sizing exactly: KLayout too moves every
+  edge not along the axis by `d` along it (a Minkowski sum with a segment), so a chain of one-axis
+  steps, as gf180mcu's deck writes its wide metal, gives the same shapes in both tools. They differ
+  where a one-unit step joins a vertical edge to a 45° edge: KLayout draws one slanted edge across
+  it, GPurify keeps the step.
 - `.with_length` measures an angled edge exactly, and `.inside_part` and `.outside_part` end a part
   at the last grid point inside it.
 
