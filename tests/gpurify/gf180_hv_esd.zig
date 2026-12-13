@@ -8,7 +8,8 @@
 //!   in the hole of an NCOMP ring in DNWELL when an outside NCOMP is
 //!   within 40 um, and a DNWELL ring holding an NCOMP tap;
 //! - LVESD.3a, 3b, 4b, 4c, 8b and 8c: one 3.3 V ESD_MK finger's channel
-//!   length, finger width and drain-contact-to-gate space.
+//!   length, finger width and drain-contact-to-gate space, each at its
+//!   limit and one grid step past it.
 
 const std = @import("std");
 const testing = std.testing;
@@ -109,6 +110,18 @@ fn finger(a: Allocator, l: i64, w: i64, dcgs: i64) ![]const Rect {
     });
 }
 
+/// Rule `id` on a finger (L, W, DCGS) `ok`, clean, and on `bad`, flagged
+/// once.
+fn lvesd(id: []const u8, ok: [3]i64, bad: [3]i64) !void {
+    std.debug.assert(std.mem.startsWith(u8, id, "LVESD."));
+    std.debug.assert(!std.mem.eql(i64, &ok, &bad));
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqual(0, try violations(a, id, try finger(a, ok[0], ok[1], ok[2])));
+    try testing.expectEqual(1, try violations(a, id, try finger(a, bad[0], bad[1], bad[2])));
+}
+
 // ---- tests ----
 
 test "MDN.17 wants the LDNMOS in the hole of an unbroken PCOMP ring" {
@@ -167,24 +180,36 @@ test "MDP.17c wants an NCOMP tap in a DNWELL ring" {
     try testing.expectEqual(0, try violations(a, "MDP.17c", &.{.{ "dnwell", 0, 0, 20000, 20000 }}));
 }
 
-test "LVESD rows hold an ESD_MK finger's length, width and drain contact space" {
-    // Oracle: spec values, GF180MCU DRM 14.4.1 table "3.3V LV SAB MOSFET
-    // Device Rules": channel length 0.3 um at least (3a, recommended) and
-    // 0.5 um at most (3b), finger width 20 to 60 um (4b, 4c), drain contact
-    // to gate 1 um at least (8b) and, for the nearest one, 4 um at most
-    // (8c). Drawn by hand: L 0.3 um, W 30 um, DCGS 1 um passes all six, and
-    // DCGS 4 um passes 8c at its limit; each other finger breaks the rule
-    // named.
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const ok = try finger(a, 300, 30000, 1000);
-    for ([_][]const u8{ "LVESD.3a", "LVESD.3b", "LVESD.4b", "LVESD.4c", "LVESD.8b", "LVESD.8c" }) |id| try testing.expectEqual(0, try violations(a, id, ok));
-    try testing.expectEqual(1, try violations(a, "LVESD.3a", try finger(a, 250, 30000, 1000)));
-    try testing.expectEqual(1, try violations(a, "LVESD.3b", try finger(a, 600, 30000, 1000)));
-    try testing.expectEqual(1, try violations(a, "LVESD.4b", try finger(a, 300, 15000, 1000)));
-    try testing.expectEqual(1, try violations(a, "LVESD.4c", try finger(a, 300, 70000, 1000)));
-    try testing.expectEqual(1, try violations(a, "LVESD.8b", try finger(a, 300, 30000, 800)));
-    try testing.expectEqual(0, try violations(a, "LVESD.8c", try finger(a, 300, 30000, 4000)));
-    try testing.expectEqual(1, try violations(a, "LVESD.8c", try finger(a, 300, 30000, 4005)));
+// The LVESD rows: GF180MCU DRM 14.4.1, table "3.3V LV SAB MOSFET Device
+// Rules". Each takes a finger (L, W, DCGS) at the rule's limit, which must
+// pass, and one 5 nm (one grid step) past it, which must be flagged once.
+
+test "LVESD.3a holds an ESD_MK finger's channel length to 0.3 um at least" {
+    // Oracle: spec value, LVESD.3(a) (recommended), 0.3 um.
+    try lvesd("LVESD.3a", .{ 300, 30000, 1000 }, .{ 295, 30000, 1000 });
+}
+
+test "LVESD.3b holds an ESD_MK finger's channel length to 0.5 um at most" {
+    // Oracle: spec value, LVESD.3(b), 0.5 um.
+    try lvesd("LVESD.3b", .{ 500, 30000, 1000 }, .{ 505, 30000, 1000 });
+}
+
+test "LVESD.4b holds an ESD_MK finger's width to 20 um at least" {
+    // Oracle: spec value, LVESD.4(b), 20 um.
+    try lvesd("LVESD.4b", .{ 300, 20000, 1000 }, .{ 300, 19995, 1000 });
+}
+
+test "LVESD.4c holds an ESD_MK finger's width to 60 um at most" {
+    // Oracle: spec value, LVESD.4(c), 60 um.
+    try lvesd("LVESD.4c", .{ 300, 60000, 1000 }, .{ 300, 60005, 1000 });
+}
+
+test "LVESD.8b holds an ESD_MK finger's drain contact 1 um from the gate at least" {
+    // Oracle: spec value, LVESD.8(b), DCGS 1 um.
+    try lvesd("LVESD.8b", .{ 300, 30000, 1000 }, .{ 300, 30000, 995 });
+}
+
+test "LVESD.8c wants an ESD_MK finger's nearest drain contact 4 um from the gate at most" {
+    // Oracle: spec value, LVESD.8(c), DCGS 4 um for the nearest contact.
+    try lvesd("LVESD.8c", .{ 300, 30000, 4000 }, .{ 300, 30000, 4005 });
 }
