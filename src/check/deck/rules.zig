@@ -154,6 +154,7 @@ pub const specs = .{
     .span_length = spec(struct { layer: Expr }, struct { x_spans: []const Dbu, y_spans: []const Dbu, x_except: ?Dbu = null, y_except: ?Dbu = null }),
     .convex_corner_spacing = spec(struct { layer: Expr }, struct { corner_to_corner: bool, except_eol: ?Dbu = null, limit: Dbu }),
     .exact_pitch = spec(struct { layer: Expr }, struct { vertical: bool, limit: Dbu }),
+    .edge_enclosure_euclidean = spec(struct { edges: Expr, outer: Expr }, struct { limit: Dbu }),
     // ERC
     .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null }),
     .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null }),

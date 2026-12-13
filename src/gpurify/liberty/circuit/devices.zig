@@ -167,6 +167,10 @@ pub fn devices(b: *Builder, out: *Circuit) Allocator.Error!void {
                 .length => "l",
                 .fins => "nfin",
                 .fingers => "nf",
+                .source_junction_area => "asej",
+                .drain_junction_area => "adej",
+                .source_junction_perimeter => "psej",
+                .drain_junction_perimeter => "pdej",
             };
             const um = b.um;
             const value: Param = switch (measure) {

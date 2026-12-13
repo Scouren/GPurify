@@ -81,6 +81,8 @@ once, and only on its own kind:
 | `measure` | `bjt` | `emitters` | Count the emitters as `ne`, sum their `ae` and `pe`, and measure the base (`ab`, `pb`) and the collector over it (`ac`, `pc`) ([LVS-064](../lvs/devices.md#lvs-064-bipolar-emitter-area-and-perimeter)) |
 | `measure` | `inductor` | `spiral` | Measure a square, hexagonal or octagonal spiral's turns, diameters, trace width and spacing, and its inductance by two closed forms ([LVS-065](../lvs/devices.md#lvs-065-inductor-value)) |
 | `corner` | `resistor` | squares | Under `measure path`, the squares a bend's corner counts for; 0.559 when not given |
+| `fin_pitch` | `mos` with `fins` | a length | Fin to fin: the transistor's `w` is its fins times the pitch |
+| `fin_width` | `mos` with `fins` and `measure edges` | a length | One fin's width: the transistor gets the BSIM-CMG junction terms `asej`, `adej`, `psej` and `pdej` ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
 
 ### Gate conditions
 
@@ -98,7 +100,13 @@ propagation, as Siemens's white paper 81822 states it.
 
 A FinFET's size is its fin count, not a width. Name the fin layer with `fins`, and each transistor
 of the row is sized by the fin shapes under its marker, touching pieces counted once. Such a
-transistor measures no `w`.
+transistor measures no `w`, unless the row gives `fin_pitch`: then `w` is its fins times the
+pitch, as a FinFET schematic states it. With `fin_width` and `measure edges`, it also gets the
+junction terms of a bulk FinFET's source and drain.
+
+```text
+device mos NMOS_RVT model "nmos_rvt" terminals [GATE_FET, SD, SD] fins FIN measure edges fin_width 7nm fin_pitch 27nm
+```
 
 ```text
 device mos NMOS_RVT model "nmos_rvt" terminals [GATE_FET, SD, SD] fins FIN
@@ -122,6 +130,7 @@ under the card's name for it, within the [`lvs tolerance`](lvs-controls.md#toler
 | `area`, `perim` | every kind | The marker's area, less any hole in it, and its perimeter, a hole's edge included. A resistor, capacitor or diode card may also write them `A` and `P`, or the perimeter `pj`. |
 | `as`, `ad`, `ps`, `pd` | `mos` | The area and perimeter of the source's and the drain's shape on its terminal layer, the edge along the channel included. A diffusion between two fingers is shared evenly by the transistors it serves, so fingers in parallel add up to it. |
 | `ae`, `pe` | `bjt` | The area and perimeter of the emitter's shape on the second terminal layer. |
+| `asej`, `adej`, `psej`, `pdej` | `mos` with `fins`, `fin_width` and `measure edges` | Each fin's strip in the source and in the drain: area `nfin × fin_width × lfin`, perimeter `nfin × (2 lfin + fin_width)`, where `lfin` is half the diffusion's perimeter less twice its edge along the gate. A diffusion two gates share is split evenly and has no end term. |
 | `r` | `resistor` with `sheet` | `sheet × l / w` |
 | `c` | `capacitor` with `area_cap` or `fringe_cap` | `area_cap × area + fringe_cap × perim`, of the terms given |
 | `ind` | `inductor` with `inductance` | The inductance the deck states. A reference `L` card's value is compared as `ind`, never as a length. |

@@ -15,6 +15,7 @@ test {
     _ = @import("check/topology_laws.zig");
     _ = @import("check/topology_measure.zig");
     _ = @import("check/topology_passives.zig");
+    _ = @import("check/topology_finfet.zig");
     _ = @import("check/drc/width_rules.zig");
     _ = @import("check/drc/spacing_rules.zig");
     _ = @import("check/drc/spacing_deck.zig");
@@ -24,6 +25,7 @@ test {
     _ = @import("check/drc/grid_rules.zig");
     _ = @import("check/drc/edge_rules.zig");
     _ = @import("check/drc/edge_octilinear.zig");
+    _ = @import("check/drc/edge_euclidean.zig");
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
     _ = @import("check/drc/facing_rules.zig");
@@ -43,7 +45,8 @@ test {
     _ = @import("check/lvs/shorts.zig");
     _ = @import("check/lvs/shorts/cert.zig");
     _ = @import("check/lvs/opens.zig");
-    _ = @import("check/lvs/lde.zig");
+    _ = @import("check/lvs/lde/laws.zig");
+    _ = @import("check/lvs/lde/shapes.zig");
     _ = @import("check/lvs/measures.zig");
     _ = @import("check/lvs/oracle/root.zig");
     _ = @import("check/lvs/exhaustive.zig");
