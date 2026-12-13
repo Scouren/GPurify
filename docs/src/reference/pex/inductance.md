@@ -14,15 +14,17 @@ inductance couples noise between parallel wires that capacitance alone does not 
 
 **How GPurify measures it.** Only nets named with `--quasistatic` get inductance. GPurify cuts each
 such net into current filaments and solves them together at 1 MHz, as FastHenry does. A lone
-rectangle is one filament carrying uniform current. A region of several rectangles (a bend, a
+rectangle is one filament carrying uniform current, its self term the exact integral of the
+Neumann formula over its brick, which FastHenry computes the same way. A region of several rectangles (a bend, a
 change of width) is a grid four cells across its narrowest part, so the current crowds at an inner
 corner: a right-angle corner reads 0.62 squares, against the 0.559 of the exact answer and the
 1 square of its centre line. A via is one filament between its landings.
 
-Each field-solved net gets its resistance and self inductance in series, from its first node to its
-far node. Every two field-solved nets get their mutual inductance: the open-circuit coupling
-between their ports, where each port's current enters at the end of the net that comes first by
-x, then by y. Two parallel wires read a positive mutual inductance. A net that is not field-solved
+Each field-solved net gets its resistance and self inductance in series between its two electrical
+ends: the two rectangle ends farthest apart along the conductor, so a spiral's port runs from its
+inner end to its outer end through every turn. Every two field-solved nets get their mutual
+inductance: the open-circuit coupling between their ports, where each port's current enters at the
+end that comes first by x, then by y. Two parallel wires read a positive mutual inductance. A net that is not field-solved
 carries no current in the solve.
 
 ![Two parallel met1 wires a and b, each extracted as a resistor of 8.93 Ω in series with an inductor of 8.40 pH, the two inductors coupled by k = 0.763](../../diagrams/pex-004.svg)
@@ -56,31 +58,52 @@ gpurify pex cross.gds --deck wires.deck --quasistatic a --quasistatic b --format
 .subckt cross a b c
 C1 a 0 0.542366f
 R1 a a#1 8.928571
-L1 a#1 a#2 8.400109p
+L1 a#1 a#2 8.400433p
 C2 a b 1.542564f
-K1 L1 L2 0.762979
+K1 L1 L2 0.762949
 ...
 ```
 
-The 10 µm bar reads 8.40 pH, which Grover's formula for a rectangular bar also gives. `K1` couples
+The 10 µm bar reads 8.40 pH, FastHenry's value for the same bar to its six printed digits
+(Grover's closed form for a rectangular bar gives 8.400109 pH, 0.004 % low). `K1` couples
 the two wires' inductors by `M / √(L₁L₂)`: a mutual inductance of 6.41 pH over 8.40 pH. SPEF has
 no element for mutual inductance, so a SPEF file carries it as a comment in the first net's
 block:
 
 ```text
 *INDUC
-1 a:1 a:2 8.400109
+1 a:1 a:2 8.400433
 // mutual a b 6.409104
 ```
 
 SPEF's `*L_UNIT 0.000001 UH` makes each inductance a value in picohenries.
 
-**Status and limits.** Implemented. Resistance and inductance are solved at one frequency, 1 MHz.
-Skin and proximity effects at higher frequencies, which FastHenry resolves with filament meshing
-across the cross-section, are not modelled. A via is one filament, so current spreading around a
-cut is not resolved. A field-solved net whose shapes do not join into one circuit is refused: two
-pieces that meet only at a corner, or pieces joined only through a `connect global` layer (the
-substrate).
+**Loops, frequency and S-parameters.** The extraction library also solves a net as a loop through
+the nets that carry its return (a ground plane, a supply strap): each signal's far end is shorted
+to a contact strip on the return conductor under it, the port runs from its near end to the
+contact under that, and the solve finds how the return current spreads in the plane at each
+frequency. A signal end with no return conductor within the search distance is refused with the
+distance to the nearest one, never reported as its partial inductance. Over a list of frequencies
+every filament is cut across its width and thickness for skin and proximity effect: pieces of half
+a skin depth (at the highest frequency) at each face, doubling toward the middle, at most 25 a side.
+The R(f) and L(f) table can be fitted with a SPICE ladder (`R0 + jωL0` and one `R ∥ L` section per
+listed frequency); the fit's error is reported at every listed frequency and a fit off by more than
+1 % at any of them is refused. The multi-port Z(f) is written as Touchstone v1 S-parameters
+(`# Hz S RI R 50`, the reference impedance stated), after a reciprocity check (`Z = Zᵀ` to 1e-9)
+and a passivity check (the smallest eigenvalue of `Re Z` no less than −1e-9 of its largest); a
+model that fails either is refused with its worst frequency and value.
+
+**Status and limits.** Partial. From the command line, `--quasistatic` nets get their partial
+self and mutual inductance and resistance at one frequency, 1 MHz. The loop solve through return
+nets, the frequency sweep with skin and proximity effect, the fitted ladder and the Touchstone
+writer are in the extraction library and its tests (FastHenry 3.0 on the same loops, ngspice on the
+fitted ladder), but no command-line option reaches them yet. The model is quasi-static: radiation,
+transmission-line delay and substrate eddy currents are out of its scope, so S-parameters are good
+where the structure is much shorter than a wavelength. A right-angle corner reads 0.62 squares on
+the four-cell grid (Hall's exact value is 0.559), and the return plane is gridded two cells across
+the narrowest signal. A via is one filament, so current spreading around a cut is not resolved. A
+field-solved net whose shapes do not join into one circuit is refused: two pieces that meet only at
+a corner, or pieces joined only through a `connect global` layer (the substrate).
 
 ```text
   pex: refused, net g's shapes do not join into one circuit through shared edges and vias, so its inductance is undefined
@@ -88,4 +111,6 @@ substrate).
 
 **Sources.** Grover, *Inductance Calculations* (1946). Kamon, Tsuk and White, "FastHenry: a
 multipole-accelerated 3-D inductance extraction program", IEEE Transactions on Microwave Theory and
-Techniques 42(9), 1994.
+Techniques 42(9), 1994. Hall, "Resistance calculations for thin film patterns", *Thin Solid Films*
+1(4), 1967. Kim and Neikirk, "Compact equivalent circuit model for the skin effect", IEEE MTT-S
+1996. Touchstone File Format Specification 1.1, EIA/IBIS Open Forum, 2002.

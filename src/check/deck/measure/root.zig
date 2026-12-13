@@ -122,6 +122,11 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rules: []c
         if (verdict.outcome != .ran) out.truncate(before);
         if (m.severity == .warning) @memset(out.severity.items[before..], .warning);
         try report.recordRun(gpa, runs, out, before, m.id, verdict.outcome, verdict.examined);
+        // The rule's working memory goes before the next rule runs, as in
+        // `check.drc.runWith`; the validated layers stay for later rules.
+        s.release(gpa);
+        rows.deinit(gpa);
+        rows = .{};
     }
     assert(runs.items.len == runs_before + rules.len);
 }

@@ -19,7 +19,8 @@
 //!   `isUncomputed(s: *const GeometryStore, layer: LayerId) bool`,
 //!   `edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg`,
 //!   `appendEdges(s: *GeometryStore, gpa: Allocator, layer: LayerId, edges: []const Seg) Allocator.Error!void`,
-//!   `appendLayer(s: *GeometryStore, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu, vert_start: []const u32, vert_len: []const u32) Allocator.Error!void`
+//!   `appendLayer(s: *GeometryStore, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu, vert_start: []const u32, vert_len: []const u32) Allocator.Error!void`,
+//!   `cloneExact(s: *const GeometryStore, gpa: Allocator) Allocator.Error!GeometryStore`
 //! - `pub const GeometryStoreBuilder = struct`, `GeometryStoreBuilder.empty`, `deinit`,
 //!   `ensureUnusedCapacity(b: *GeometryStoreBuilder, gpa: Allocator, polys: usize, verts: usize) Allocator.Error!void`,
 //!   `push(b: *GeometryStoreBuilder, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu) Allocator.Error!u32`,
@@ -197,6 +198,20 @@ pub const GeometryStore = struct {
         }
         // Every later layer was empty, so its offset moves by the same amount.
         for (s.layer_start.items[l + 1 ..]) |*offset| offset.* += @intCast(rings);
+    }
+
+    /// A copy on `gpa` whose every column holds exactly its rows, no spare
+    /// capacity: for a store built and derived on a freeing allocator and
+    /// kept in an arena, which cannot take back what a column grew past.
+    pub fn cloneExact(s: *const GeometryStore, gpa: Allocator) Allocator.Error!GeometryStore {
+        var out: GeometryStore = .empty;
+        errdefer out.deinit(gpa);
+        inline for (@typeInfo(GeometryStore).@"struct".field_names) |name| {
+            @field(out, name) = .fromOwnedSlice(try gpa.dupe(@TypeOf(@field(s, name).items[0]), @field(s, name).items));
+            assert(@field(out, name).capacity == @field(s, name).items.len);
+        }
+        assert(out.polyCount() == s.polyCount() and out.layerCount() == s.layerCount());
+        return out;
     }
 };
 
