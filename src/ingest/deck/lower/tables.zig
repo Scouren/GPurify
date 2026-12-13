@@ -100,12 +100,45 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .recipes = recipes,
         .layermaps = doc.layermaps.items,
         .patterns = doc.patterns,
-        .layout = .{ .duplicate_cells = doc.duplicate_cells orelse .refuse, .text_depth = doc.text_depth orelse .top },
+        .layout = .{ .duplicate_cells = doc.duplicate_cells orelse .refuse, .text_depth = doc.text_depth orelse .top, .text = try textPolicy(c, doc) },
         .derived_supplies = derived_supplies,
     };
 }
 
 // ---- private ----
+
+/// The `layout text_*` statements as one policy: cut and replaced
+/// characters printable and not blank, each once; one replacing character,
+/// not among those it replaces; no colon cut while colon labels are virtual
+/// connects, which read the colon.
+fn textPolicy(c: Ctx, doc: *const DeckSource) Error!tables.TextPolicy {
+    var out: tables.TextPolicy = .{ .numeric_ignored = doc.text_numeric == .ignore };
+    if (doc.text_cut) |cut| {
+        try badChars(c, "text_cut", cut);
+        if (doc.lvs.virtual_colon and std.mem.indexOfScalar(u8, cut, ':') != null) {
+            return c.malformed("layout text_cut cuts texts at a colon, and lvs virtual_connect colon reads the colon", .{});
+        }
+        out.cut = cut;
+    }
+    if (doc.text_replace) |pair| {
+        try badChars(c, "text_replace", pair[0]);
+        if (pair[1].len != 1 or !std.ascii.isPrint(pair[1][0]) or pair[1][0] == ' ') return c.malformed("layout text_replace: \"{s}\" is not one printable character", .{pair[1]});
+        if (std.mem.indexOfScalar(u8, pair[0], pair[1][0]) != null) return c.malformed("layout text_replace: `{c}` replaces itself", .{pair[1][0]});
+        out.replace = pair[0];
+        out.replace_with = pair[1][0];
+    }
+    return out;
+}
+
+/// Refuses a character set that is empty, holds a blank or unprintable
+/// character, or holds one twice.
+fn badChars(c: Ctx, word: []const u8, chars: []const u8) Error!void {
+    if (chars.len == 0) return c.malformed("layout {s}: no character given", .{word});
+    for (chars, 0..) |ch, k| {
+        if (!std.ascii.isPrint(ch) or ch == ' ') return c.malformed("layout {s}: \"{s}\" holds a blank or unprintable character", .{ word, chars });
+        if (std.mem.indexOfScalar(u8, chars[0..k], ch) != null) return c.malformed("layout {s}: `{c}` is given twice", .{ word, ch });
+    }
+}
 
 /// A source the parser did not read (a builder's, a decompiled one) holds
 /// what the parser refuses with a code: a control for no rule, or twice.

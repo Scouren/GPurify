@@ -126,6 +126,7 @@ pub fn compareFlatReason(controls: *const LvsControls, netlist: *const Netlist) 
     if (netlist.global_net.items.len != 0) return "the reference states a global net, one net across every subcircuit";
     if (controls.ports_by_name or controls.same_nets.len != 0) return "`lvs ports_by_name` and `lvs same_nets` pair the top's nets by name";
     if (controls.port_text.len != 0) return "`lvs port_text` names the top's ports by text layer";
+    if (controls.ignore_ports or controls.globals_are_ports) return "`lvs ignore_ports` and `lvs globals_are_ports` set the top's ports";
     if (controls.connect_implicit.len != 0 or controls.connect_explicit.len != 0 or controls.virtual_colon) return "a must-connect statement joins nets by their labels across the layout";
     if (controls.recognize_gates or controls.split_gates) return "`lvs recognize_gates` and `lvs split_gates` read transistor chains across cells";
     if (controls.filter_unused.len != 0) return "`lvs filter_unused` judges a transistor by what its nets reach across cells";

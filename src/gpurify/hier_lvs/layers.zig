@@ -158,6 +158,7 @@ pub fn flatReason(deck: *const Deck) ?[]const u8 {
     if (deck.lvs.lde.len != 0) return "`lvs lde` measures a device's surroundings across cells";
     if (deck.lvs.blackbox.len != 0) return "`lvs blackbox` keeps placements whole in the flat comparison";
     if (deck.layout.text_depth != .top) return "`layout text_depth` places texts below the top";
+    if (!deck.layout.text.isPlain()) return "`layout text_cut`, `text_replace` or `text_numeric` rewrites texts as the flat load reads them";
     for (deck.layers.derived_ops.items) |op| switch (op) {
         .with_text, .texts_outside => return "a derived layer reads texts placed across cells",
         .in_cells => return "a derived layer selects shapes by the cells above them",

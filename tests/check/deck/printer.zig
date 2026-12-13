@@ -493,11 +493,14 @@ test "a deck with layout controls survives printing" {
         \\layer met1 = gds(68, 20)
         \\layout duplicate_cells merge
         \\layout text_depth all
+        \\layout text_cut ";"
+        \\layout text_replace "<>" "_"
+        \\layout text_numeric ignore
         \\
     ;
     var c = try roundTripText("duplicate cells", text);
     defer c.deinit();
     try testing.expectEqual(.merge, c.cd.deck.layout.duplicate_cells);
     try testing.expectEqual(.all, c.cd.deck.layout.text_depth);
-    try expectContains(try printOf(&c), &.{ "layout duplicate_cells merge\n", "layout text_depth all\n" });
+    try expectContains(try printOf(&c), &.{ "layout duplicate_cells merge\n", "layout text_depth all\n", "layout text_cut \";\"\nlayout text_replace \"<>\" \"_\"\nlayout text_numeric ignore\n" });
 }

@@ -94,6 +94,12 @@ pub const DeckSource = struct {
     duplicate_cells: ?tables.DuplicateCells = null,
     /// `layout text_depth <top|all>`; null when the deck states none.
     text_depth: ?tables.TextDepth = null,
+    /// `layout text_cut "<characters>"`, as written.
+    text_cut: ?[]const u8 = null,
+    /// `layout text_replace "<characters>" "<character>"`, as written.
+    text_replace: ?[2][]const u8 = null,
+    /// `layout text_numeric <keep|ignore>`.
+    text_numeric: ?tables.TextNumeric = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };

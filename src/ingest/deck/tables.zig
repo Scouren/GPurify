@@ -30,7 +30,8 @@
 //! - re-exported from compare_controls.zig: `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`,
 //!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `max_name_pattern`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
-//! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
+//! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`, `pub const TextPolicy`,
+//!   `pub const TextNumeric`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
@@ -49,6 +50,7 @@ const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
 const compare_controls = @import("compare_controls.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
+const text_policy = @import("../text_policy.zig");
 const flatten = @import("../flatten.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
@@ -139,7 +141,17 @@ pub const LayoutRead = struct {
     /// `layout text_depth`: which cells' texts are placed as labels; the
     /// top cell's alone unless stated.
     text_depth: TextDepth = .top,
+    /// `layout text_cut`, `text_replace` and `text_numeric`: what becomes
+    /// of each label's text before it binds (catalog LVS-001, report id
+    /// L06); every text as placed unless stated.
+    text: TextPolicy = .{},
 };
+
+/// The label text policy (text_policy.zig).
+pub const TextPolicy = text_policy.TextPolicy;
+
+/// `layout text_numeric`: whether an all-digit text names a net.
+pub const TextNumeric = enum(u1) { keep, ignore };
 
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;

@@ -10,12 +10,17 @@ These checks read the layout alone: its labels, its nets and its device markers.
 
 **How GPurify measures it.** GPurify binds each text label to the net of the shape it sits on. One label text on two or more nets is `lvs.label_conflict`, one row for each pair of nets, placed on the lowest shape carrying the label. Two or more label texts on one net is `lvs.net_seed_conflict`, described under [LVS-005](#lvs-005-short-isolation-and-localisation). With `lvs ports_by_name`, each port of the reference's top subcircuit pairs only with the layout net its label names; a port with no such net, or whose net is wired otherwise, is reported as `lvs.unpaired_net`.
 
+A label's text is read as written unless the deck states a text policy ([Layout reading](../deck/layout.md#text-policy)): `layout text_cut` ends it before the first of some characters, `layout text_replace` swaps characters, and `layout text_numeric ignore` drops an all-digit text, so a pin text `n1;pin` names `n1` and a bus bit `d<2>` names `d_2_`, and a stray `42` on a net is no second name.
+
 ![Layout: the inverter's output drawn as two met1 straps, both labelled Y and not joined; extracted: two nets named Y, flagged as a label conflict](../../diagrams/lvs-001.svg)
 
-**In the deck.** Nothing to write in the deck beyond its `connect label` lines; the label check runs on every LVS run. To hold reference ports to their labels:
+**In the deck.** Nothing to write in the deck beyond its `connect label` lines; the label check runs on every LVS run. To hold reference ports to their labels, and to rewrite label texts:
 
 ```text
 lvs ports_by_name
+layout text_cut ";"
+layout text_replace "<>" "_"
+layout text_numeric ignore
 ```
 
 See [LVS controls](../deck/lvs-controls.md).
@@ -46,7 +51,7 @@ violations: 14
 
 The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the corner of the first. The comparison then reports the mismatch the open causes.
 
-**Status and limits.** Implemented. KLayout's explicit `same_nets!` pairs have their counterpart in `lvs same_nets`, described under [LVS-032](equivalence.md#lvs-032-net-name-seeding).
+**Status and limits.** Implemented. KLayout's explicit `same_nets!` pairs have their counterpart in `lvs same_nets`, described under [LVS-032](equivalence.md#lvs-032-net-name-seeding). The text policy cuts and replaces characters; IC Validator's regular-expression replacement is not offered, and a reference netlist's names are read as written.
 
 **Sources.** KLayout LVS `flag_missing_ports` and `same_nets!` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Netgen pin matching ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)).
 

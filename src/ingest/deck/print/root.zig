@@ -92,6 +92,9 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
     if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
     if (doc.text_depth) |d| try out.print(arena, "layout text_depth {t}\n", .{d});
+    if (doc.text_cut) |cut| try out.print(arena, "layout text_cut {s}\n", .{try p.quoted(cut)});
+    if (doc.text_replace) |pair| try out.print(arena, "layout text_replace {s} {s}\n", .{ try p.quoted(pair[0]), try p.quoted(pair[1]) });
+    if (doc.text_numeric) |n| try out.print(arena, "layout text_numeric {t}\n", .{n});
     const hier = &doc.hierarchy;
     if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
     for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
