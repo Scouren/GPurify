@@ -13,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Class = enum { x, y, rise, fall }`, `pub fn classOf(e: Seg) ?Class`, `pub fn perpendicular(a: Class, b: Class) bool`
-//! - `pub fn facingNear(e: Seg, f: Seg) ?SegNear`
+//! - `pub fn facingNear(e: Seg, f: Seg) ?SegNear`, `pub fn enclosedNear(e: Seg, f: Seg) ?SegNear`
 //! - `pub const Angles = enum { axis, octilinear, other }`, `pub fn anglesOf(edges: []const Seg) Angles`
 //! - `pub fn length2(e: Seg) DbuArea`
 //! - `pub fn runsPast(e: Seg, f: Seg, prl: Dbu) bool`
@@ -174,6 +174,28 @@ pub fn facingNear(e: Seg, f: Seg) ?SegNear {
     return best;
 }
 
+/// KLayout's Euclidean `enclosed` relation between an edge `e` (its shape on
+/// the left) and an edge `f` of the enclosing layer (that layer on the
+/// left): their nearest points when it pairs them, null when it does not.
+/// The two run within 90 degrees of the same way. Touching, they pair at 0
+/// when they share a stretch of one line, cross, one ends inside the other
+/// or runs on into it; otherwise they pair over the part of `e` strictly
+/// inside `f` (on its left) and the part of `f` strictly outside `e` (on
+/// its right), measured between those parts. Agrees with KLayout 0.30's
+/// `Edges#enclosed_check` (euclidian, ignore angle 90) on 400 000 random
+/// pairs at the eight directions but where KLayout rounds a distance to a
+/// 45-degree line to the unit.
+pub fn enclosedNear(e: Seg, f: Seg) ?SegNear {
+    if (perpendicular(classOf(e).?, classOf(f).?)) return null;
+    const dot = @as(i128, e.b.x - e.a.x) * (f.b.x - f.a.x) + @as(i128, e.b.y - e.a.y) * (f.b.y - f.a.y);
+    if (dot <= 0) return null;
+    const whole = geom.ops.segSegNear2(e, f);
+    if (whole.d2 == 0 and touchPairs(e, f)) return whole;
+    const inner = openSide(e, f, 1) orelse return null;
+    const outer = openSide(f, e, -1) orelse return null;
+    return geom.ops.segSegNear2(inner, outer);
+}
+
 /// `.axis` when every edge is horizontal or vertical, `.octilinear` when
 /// every edge is and one is diagonal, `.other` otherwise.
 pub fn anglesOf(edges: []const Seg) Angles {
@@ -283,6 +305,38 @@ fn unit(c: Class) [2]i64 {
         .rise => .{ 1, 1 },
         .fall => .{ 1, -1 },
     };
+}
+
+/// Whether two touching edges that run the same way pair at 0 whatever
+/// their sides: unless the only point they share is both starts or both
+/// ends, with no stretch of one line in common.
+fn touchPairs(e: Seg, f: Seg) bool {
+    if (e.b.eql(f.a) or f.b.eql(e.a)) return true;
+    if (!e.a.eql(f.a) and !e.b.eql(f.b)) return true;
+    const ops = geom.ops;
+    if (ops.cross(e.a, e.b, f.a) != 0 or ops.cross(e.a, e.b, f.b) != 0) return false;
+    // On one line, the same way: a common stretch past the shared end.
+    const s: [2]i64 = .{ e.b.x - e.a.x, e.b.y - e.a.y };
+    const lo = @max(along(s, e.a), along(s, f.a));
+    const hi = @min(along(s, e.b), along(s, f.b));
+    return hi > lo;
+}
+
+/// The part of `s` strictly on `l`'s left (`side` 1) or right (-1), or
+/// null when none is. Two octilinear lines that are not parallel cross on
+/// the grid when one is an axis line; two diagonals cross only at right
+/// angles, and the caller has refused those.
+fn openSide(s: Seg, l: Seg, side: i2) ?Seg {
+    const ca = side * geom.ops.cross(l.a, l.b, s.a);
+    const cb = side * geom.ops.cross(l.a, l.b, s.b);
+    if (ca > 0 and cb > 0) return s;
+    if (ca <= 0 and cb <= 0) return null;
+    const den = ca - cb;
+    const x: Point = .{
+        .x = s.a.x + @as(Dbu, @intCast(@divExact(ca * (s.b.x - s.a.x), den))),
+        .y = s.a.y + @as(Dbu, @intCast(@divExact(ca * (s.b.y - s.a.y), den))),
+    };
+    return if (ca > 0) .{ .a = s.a, .b = x } else .{ .a = x, .b = s.b };
 }
 
 /// Where the lines of an axis edge and a diagonal edge cross, either way

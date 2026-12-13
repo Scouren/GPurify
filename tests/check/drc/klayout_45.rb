@@ -28,6 +28,9 @@
 #         states it. 41, not 40: KLayout puts a 45-degree strip's far
 #         corners on the grid, 29 units each way (depth 29√2 ≈ 41.01), and
 #         no boundary of these structures lies between 41 and that depth
+#   ence  enclosed_check(41, euclidian, ignore 90) of each edge against
+#         each edge of met2 alone: one finding per pair, its value the
+#         distance between the two parts KLayout returns
 #   ov    width_check(40, euclidian) of each figure of met1 & met2, a corner
 #         sharper than 90 degrees a pair at 0
 #   cs    each cut figure that is not a 100 x 100 box
@@ -159,6 +162,20 @@ def check(index, layers)
   list.each do |x|
     bare = RBA::Edges.new(x).extended_out(Lim[:enc]) - m2
     out << ['enc', 1] unless bare.is_empty?
+  end
+  outer = m2.edges.each.to_a
+  list.each do |x|
+    outer.each do |o|
+      next unless x.bbox.enlarged(Lim[:enc], Lim[:enc]).overlaps?(o.bbox)
+      a = RBA::Edges.new
+      a.merged_semantics = false
+      a.insert(x)
+      b = RBA::Edges.new
+      b.merged_semantics = false
+      b.insert(o)
+      found = a.enclosed_check(b, Lim[:enc], false, m::Euclidian, 90, nil, nil).each.map { |ep| floor_len(seg_d2(ep.first, ep.second)) }
+      out << ['ence', found.min] unless found.empty?
+    end
   end
   (m1 & m2).merged.each do |fig|
     fe = RBA::Region.new(fig).edges.each.to_a
