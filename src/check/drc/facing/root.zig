@@ -16,6 +16,7 @@
 //! - `pub const keep_out` (keep_out.zig): `eolKeepOut`, `eolExtensionSpacing`
 //! - `pub const span` (span.zig): `spanLength`, `convexCornerSpacing`, `exactPitch`
 //! - `pub const influence` (influence.zig): `influenceSpacing`
+//! - `pub const corner` (corner.zig): `cornerSpacing`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,6 +37,7 @@ const Hit = fe.Hit;
 pub const keep_out = @import("keep_out.zig");
 pub const span = @import("span.zig");
 pub const influence = @import("influence.zig");
+pub const corner = @import("corner.zig");
 
 /// Facing pairs judged by the classes of both edges' lengths.
 const TipVisitor = struct {
@@ -59,17 +61,63 @@ const TipVisitor = struct {
     }
 };
 
-/// Facing pairs running past `prl` with a gap in `[min, max]`.
+/// Facing pairs running past `prl` with a gap in `[min, max]`, along the
+/// rule's direction, between wires whose spans the rule admits.
 const ForbiddenVisitor = struct {
     gpa: Allocator,
     r: rows.ForbiddenSpacing,
+    edges: []const Edge,
     hits: *std.ArrayList(Hit),
     examined: u64 = 0,
 
     pub fn visit(v: *ForbiddenVisitor, e: Edge, f: Edge, gap: i64, lo: i64, hi: i64) Allocator.Error!void {
         if (e.figure == f.figure or hi - lo <= v.r.prl) return;
+        switch (v.r.along) {
+            .both => {},
+            .horizontal => if (e.vertical) return,
+            .vertical => if (!e.vertical) return,
+        }
+        if (v.r.span) |sp| {
+            const a = spanBehind(v.edges, e, lo, hi);
+            const b = spanBehind(v.edges, f, lo, hi);
+            if (!(spansAdmit(sp, a, b) or spansAdmit(sp, b, a))) return;
+        }
         v.examined += 1;
         if (gap >= v.r.min) try v.hits.append(v.gpa, fe.hit(e, f, gap, lo, hi, v.r.max + 1));
+    }
+
+    /// The wire's span behind edge `e` over `lo..hi`: the distance to the
+    /// nearest edge of its own figure facing the other way behind it and
+    /// running over part of the stretch (a rectangle's width across `e`).
+    fn spanBehind(edges: []const Edge, e: Edge, lo: i64, hi: i64) i64 {
+        std.debug.assert(hi > lo);
+        if (e.faces_up) {
+            // The figure lies below: down-facing edges under `e.pos`,
+            // nearest first.
+            var at = fe.bandStart(edges, e.vertical, false, e.pos);
+            const first = fe.bandStart(edges, e.vertical, false, std.math.minInt(i64));
+            while (at > first) {
+                at -= 1;
+                const g = edges[at];
+                if (g.figure == e.figure and g.lo < hi and g.hi > lo) return e.pos - g.pos;
+            }
+        } else {
+            var at = fe.bandStart(edges, e.vertical, true, e.pos + 1);
+            while (at < edges.len and edges[at].vertical == e.vertical and edges[at].faces_up) : (at += 1) {
+                const g = edges[at];
+                if (g.figure == e.figure and g.lo < hi and g.hi > lo) return g.pos - e.pos;
+            }
+        }
+        unreachable; // A merged figure closes behind every edge.
+    }
+
+    /// Whether wire spans `a` (the wide one) and `b` (the narrow one) meet
+    /// `MINSPANLENGTH` and `MAXSPANLENGTH`.
+    fn spansAdmit(sp: rows.SpanPair, a: i64, b: i64) bool {
+        std.debug.assert(a > 0 and b > 0);
+        const wide = if (sp.min_exact) a == sp.min else a >= sp.min;
+        const narrow = if (sp.max_exact) b == sp.max else b <= sp.max;
+        return wide and narrow;
     }
 };
 
@@ -92,8 +140,10 @@ pub fn tipSpacingTable(c: *const Ctx, r: rows.LayerTable) Error!Verdict {
 
 /// A gap from `min` to `max`, both included, between facing edges of
 /// different figures running alongside for more than `prl`
-/// (`LEF58_TWOWIRESFORBIDDENSPACING`). `examined` counts the facing pairs
-/// in different figures at most `max` apart running more than `prl`.
+/// (`LEF58_TWOWIRESFORBIDDENSPACING`), along `along` only, and with `span`
+/// only where one wire's span behind its edge meets `MINSPANLENGTH` and
+/// the other's `MAXSPANLENGTH`. `examined` counts the facing pairs the
+/// rule holds at most `max` apart.
 pub fn forbiddenSpacing(c: *const Ctx, r: rows.ForbiddenSpacing) Error!Verdict {
     if (!try scratch.mergedOwners(c, r.layer)) return report.refused;
     var edges: std.ArrayList(Edge) = .empty;
@@ -101,7 +151,7 @@ pub fn forbiddenSpacing(c: *const Ctx, r: rows.ForbiddenSpacing) Error!Verdict {
     try fe.figureEdgesInto(c.gpa, &c.s.p.layer_out, &edges);
     var hits: std.ArrayList(Hit) = .empty;
     defer hits.deinit(c.gpa);
-    var v: ForbiddenVisitor = .{ .gpa = c.gpa, .r = r, .hits = &hits };
+    var v: ForbiddenVisitor = .{ .gpa = c.gpa, .r = r, .edges = edges.items, .hits = &hits };
     try fe.eachFacing(edges.items, r.max, &v);
     try fe.reportPairs(c, r.layer, c.s.owners.items, hits.items);
     return scratch.ran(v.examined);

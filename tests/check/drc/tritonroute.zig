@@ -46,6 +46,20 @@ const influence_deck = "rule r influence_space(met1; width: [1500nm], within: [5
 const influence2_lef = prl_table ++ "  SPACINGTABLE INFLUENCE\n    WIDTH 1.5 WITHIN 0.5 SPACING 0.5\n    WIDTH 3.0 WITHIN 1.0 SPACING 1.0 ;\n";
 const influence2_deck = "rule r influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])\n";
 
+const convex_50 = cornerLef("CONVEXCORNER", "WIDTH 0.0 SPACING 0.05");
+const convex_50_deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: none, corner_to_corner: false, except_eol: none, min_length: none, except_same: none");
+/// One figure: a 100 square, a second square 30 past its upper right
+/// corner both ways, and a 60-wide path joining them far around.
+const loop = [_][5]i64{ .{ 0, 0, 0, 100, 100 }, .{ 0, 0, 0, 60, 1000 }, .{ 0, 0, 940, 600, 1000 }, .{ 0, 540, 130, 600, 1000 }, .{ 0, 130, 130, 600, 190 }, .{ 0, 130, 130, 230, 230 } };
+
+const two_wires_lef = "  PROPERTY LEF58_TWOWIRESFORBIDDENSPACING \"TWOWIRESFORBIDDENSPACING 0.1 0.15 MINSPANLENGTH 0.2 MAXSPANLENGTH 0.1 PRL 0.2 ;\" ;\n";
+const two_wires_deck = "rule r forbidden_space(met1; min: 100nm, max: 150nm, prl: 200nm, span: (min: 200nm, min_exact: false, max: 100nm, max_exact: false), along: vertical)\n";
+const exact_wires_lef = "  PROPERTY LEF58_TWOWIRESFORBIDDENSPACING \"TWOWIRESFORBIDDENSPACING 0.1 0.15 MINSPANLENGTH 0.2 EXACTSPANLENGTH MAXSPANLENGTH 0.1 EXACTSPANLENGTH PRL 0.2 ;\" ;\n";
+const exact_wires_deck = "rule r forbidden_space(met1; min: 100nm, max: 150nm, prl: 200nm, span: (min: 200nm, min_exact: true, max: 100nm, max_exact: true), along: vertical)\n";
+/// One figure: a 300-wide block 500 tall and an 80-wide wire on up from
+/// its right side.
+const block_and_wire = [_][5]i64{ .{ 0, 0, 0, 300, 500 }, .{ 0, 220, 500, 300, 1500 } };
+
 /// A line end 100 wide at y = 0 whose left side runs 1000 and whose right
 /// side, past a jog, runs 200; a wide bar 60 above it.
 const jogged_end = [_][5]i64{ .{ 0, 0, -1000, 100, 0 }, .{ 0, 100, -1000, 400, -200 }, .{ 1, -500, 60, 600, 400 } };
@@ -72,10 +86,50 @@ const cases = [_]Case{
     // Stubs 800 apart on a plate exactly 3000 wide, then 3001 wide.
     .{ .name = "influence.second_row_at_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3000 }, .{ 0, 2000, 3000, 2200, 4000 }, .{ 0, 3000, 3000, 3200, 4000 } } },
     .{ .name = "influence.second_row_past_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3001 }, .{ 0, 2000, 3001, 2200, 4001 }, .{ 0, 3000, 3001, 3200, 4001 } } },
+    // LEF58_CORNERSPACING: a 100 square and one past its upper right
+    // corner by (dx, dy); a width table; Euclidean; two spacings; same
+    // metal; a concave corner; two line ends.
+    .{ .name = "corner.box_40_40", .lef = convex_50, .deck = convex_50_deck, .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 140, 140, 240, 240 } } },
+    .{ .name = "corner.level_20_0", .lef = convex_50, .deck = convex_50_deck, .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 120, 100, 220, 200 } } },
+    .{ .name = "corner.alongside_20_-10", .lef = convex_50, .deck = convex_50_deck, .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 120, 90, 220, 190 } } },
+    .{ .name = "corner.box_49_10", .lef = convex_50, .deck = convex_50_deck, .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 149, 110, 249, 210 } } },
+    .{ .name = "corner.box_50_10", .lef = convex_50, .deck = convex_50_deck, .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 150, 110, 250, 210 } } },
+    .{ .name = "corner.c2c_30_30", .lef = cornerLef("CONVEXCORNER CORNERTOCORNER", "WIDTH 0.0 SPACING 0.05"), .deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: none, corner_to_corner: true, except_eol: none, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 130, 130, 230, 230 } } },
+    .{ .name = "corner.c2c_40_40", .lef = cornerLef("CONVEXCORNER CORNERTOCORNER", "WIDTH 0.0 SPACING 0.05"), .deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: none, corner_to_corner: true, except_eol: none, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 140, 140, 240, 240 } } },
+    .{ .name = "corner.width_200", .lef = cornerLef("CONVEXCORNER", "WIDTH 0.0 SPACING 0.05 WIDTH 0.2 SPACING 0.1"), .deck = cornerDeck("corner: convex, width: [0nm, 200nm], space: [50nm, 100nm], space_y: none, corner_to_corner: false, except_eol: none, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 200, 200 }, .{ 1, 270, 270, 370, 370 } } },
+    .{ .name = "corner.width_201", .lef = cornerLef("CONVEXCORNER", "WIDTH 0.0 SPACING 0.05 WIDTH 0.2 SPACING 0.1"), .deck = cornerDeck("corner: convex, width: [0nm, 200nm], space: [50nm, 100nm], space_y: none, corner_to_corner: false, except_eol: none, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 201, 201 }, .{ 1, 271, 271, 371, 371 } } },
+    .{ .name = "corner.xy_40_20", .lef = cornerLef("CONVEXCORNER", "WIDTH 0.0 SPACING 0.05 0.03"), .deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: [30nm], corner_to_corner: false, except_eol: none, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 100, 100 }, .{ 1, 140, 120, 240, 220 } } },
+    .{ .name = "corner.same_metal", .lef = convex_50, .deck = convex_50_deck, .rects = &loop },
+    .{ .name = "corner.except_same_metal", .lef = cornerLef("CONVEXCORNER EXCEPTSAMEMETAL", "WIDTH 0.0 SPACING 0.05"), .deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: none, corner_to_corner: false, except_eol: none, min_length: none, except_same: metal"), .rects = &loop },
+    .{ .name = "corner.concave", .lef = cornerLef("CONCAVECORNER", "WIDTH 0.0 SPACING 0.05"), .deck = cornerDeck("corner: concave, width: [0nm], space: [50nm], space_y: none, corner_to_corner: false, except_eol: none, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 100, 1000 }, .{ 0, 0, 0, 1000, 100 }, .{ 1, 130, 130, 230, 230 } } },
+    .{ .name = "corner.eol_80", .lef = cornerLef("CONVEXCORNER EXCEPTEOL 0.08", "WIDTH 0.0 SPACING 0.05"), .deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: none, corner_to_corner: false, except_eol: 80nm, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 60, 1000 }, .{ 1, 90, 1030, 150, 2000 } } },
+    .{ .name = "corner.eol_60", .lef = cornerLef("CONVEXCORNER EXCEPTEOL 0.06", "WIDTH 0.0 SPACING 0.05"), .deck = cornerDeck("corner: convex, width: [0nm], space: [50nm], space_y: none, corner_to_corner: false, except_eol: 60nm, min_length: none, except_same: none"), .rects = &.{ .{ 0, 0, 0, 60, 1000 }, .{ 1, 90, 1030, 150, 2000 } } },
+    // LEF58_TWOWIRESFORBIDDENSPACING on the vertical layer: two wires
+    // 1000 long 120 apart of spans (a, b); wires across the direction; a
+    // wire beside one figure's narrow part, then beside its block.
+    .{ .name = "two_wires.span_300_80", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &.{ .{ 0, 0, 0, 300, 1000 }, .{ 1, 420, 0, 500, 1000 } } },
+    .{ .name = "two_wires.span_150_80", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &.{ .{ 0, 0, 0, 150, 1000 }, .{ 1, 270, 0, 350, 1000 } } },
+    .{ .name = "two_wires.span_200_100", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &.{ .{ 0, 0, 0, 200, 1000 }, .{ 1, 320, 0, 420, 1000 } } },
+    .{ .name = "two_wires.across", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &.{ .{ 0, 0, 0, 1000, 300 }, .{ 1, 0, 420, 1000, 500 } } },
+    .{ .name = "two_wires.narrow_part", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &(block_and_wire ++ [_][5]i64{.{ 1, 420, 600, 720, 1400 }}) },
+    .{ .name = "two_wires.beside_block", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &(block_and_wire ++ [_][5]i64{.{ 1, 420, 0, 720, 400 }}) },
+    .{ .name = "two_wires.exact_200_100", .lef = exact_wires_lef, .deck = exact_wires_deck, .rects = &.{ .{ 0, 0, 0, 200, 1000 }, .{ 1, 320, 0, 420, 1000 } } },
+    .{ .name = "two_wires.exact_300_100", .lef = exact_wires_lef, .deck = exact_wires_deck, .rects = &.{ .{ 0, 0, 0, 300, 1000 }, .{ 1, 420, 0, 520, 1000 } } },
     .{ .name = "eol.end_to_end_off_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 130, 120, 230, 1000 } } },
 };
 
 // ---- private ----
+
+/// `LEF58_CORNERSPACING` with the corner type and qualifiers `q` and the
+/// spacing rows `rows`.
+fn cornerLef(comptime q: []const u8, comptime rows: []const u8) []const u8 {
+    return "  PROPERTY LEF58_CORNERSPACING \"CORNERSPACING " ++ q ++ " " ++ rows ++ " ;\" ;\n";
+}
+
+/// The `corner_space` row with parameters `q`.
+fn cornerDeck(comptime q: []const u8) []const u8 {
+    return "rule r corner_space(met1; " ++ q ++ ")\n";
+}
 
 /// Whether the deck row flags the case.
 fn ours(a: Allocator, case: Case) !bool {

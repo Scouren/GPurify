@@ -143,7 +143,7 @@ pub const specs = .{
     .min_step = spec(struct { layer: Expr }, struct { limit: Dbu, max_edges: ?u32 = null, corner: ?Corner = null, length_sum: ?Dbu = null }),
     .min_step_adjacent = spec(struct { layer: Expr }, struct { limit: Dbu, adjacent: ?Dbu = null, adjacent_eol: ?Dbu = null, except_rectangle: ?bool = null, between_eol: ?Dbu = null }),
     .tip_spacing_table = spec(struct { layer: Expr }, struct { length: []const Dbu, space: []const Dbu }),
-    .forbidden_spacing = spec(struct { layer: Expr }, struct { min: Dbu, max: Dbu, prl: Dbu }),
+    .forbidden_spacing = spec(struct { layer: Expr }, struct { min: Dbu, max: Dbu, prl: Dbu, min_span: ?Dbu = null, min_span_exact: ?bool = null, max_span: ?Dbu = null, max_span_exact: ?bool = null, along: ?u32 = null }),
     .eol_within_spacing = spec(struct { layer: Expr }, struct { eol_width: Dbu, eol_within: Dbu, par_space: ?Dbu = null, par_within: ?Dbu = null, two_edges: ?bool = null, end_to_end: ?Dbu = null, limit: Dbu, side_length: ?Dbu = null, side_length_maximum: ?bool = null, side_length_two_sides: ?bool = null, opposite_width: ?Dbu = null, par_subtract_eol_width: ?bool = null, par_min_length: ?Dbu = null, end_prl_space: ?Dbu = null, end_prl: ?Dbu = null, wrong_dir_space: ?Dbu = null, wrong_dir_horizontal: ?bool = null, eol_extension: ?Dbu = null, enclose_cut_layer: ?[]const u8 = null, enclose_cut_within: ?Dbu = null, enclose_cut_space: ?Dbu = null, enclose_cut_all: ?bool = null, same_mask: ?bool = null, parallel_same_mask: ?bool = null }),
     .eol_keep_out = spec(struct { layer: Expr }, struct { eol_width: Dbu, backward: Dbu, side: Dbu, forward: Dbu, within_low: ?Dbu = null, within_high: ?Dbu = null, corner_only: ?bool = null }),
     .eol_extension_spacing = spec(struct { layer: Expr }, struct { eol_width: []const Dbu, extension: []const Dbu, end_to_end: []const ?Dbu, limit: Dbu, side_length: ?Dbu = null, side_length_two_sides: ?bool = null }),
@@ -157,6 +157,9 @@ pub const specs = .{
     .edge_enclosure_euclidean = spec(struct { edges: Expr, outer: Expr }, struct { limit: Dbu }),
     .enclosure_euclidean = swap(struct { inner: Expr, outer: Expr }, struct { limit: Dbu, by_outer: bool }),
     .influence_spacing = spec(struct { layer: Expr }, struct { width: []const Dbu, within: []const Dbu, space: []const Dbu }),
+    .corner_spacing = spec(struct { layer: Expr }, struct { corner: u32, width: []const Dbu, space: []const Dbu, space_y: ?[]const Dbu = null, corner_to_corner: bool, except_eol: ?Dbu = null, min_length: ?Dbu = null, except_same: ?u32 = null, same_mask: ?bool = null }),
+    .on_track = spec(struct { layer: Expr }, struct { vertical: bool, pitch: Dbu, offset: Dbu, count: ?u32 = null, check_mask: ?bool = null }),
+    .max_wire_spacing = spec(struct { layer: Expr }, struct { limit: Dbu }),
     // ERC
     .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null, oxide: ?u32 = null }),
     .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null, oxide: ?u32 = null }),

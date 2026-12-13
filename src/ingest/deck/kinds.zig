@@ -14,6 +14,7 @@
 //! - `pub fn dimName(dim: Dim) []const u8`
 
 const std = @import("std");
+const unit_table = @import("unit_table.zig");
 
 /// What a value measures, and so which units it accepts. Each dimension
 /// converts to the one unit the engine stores it in.
@@ -167,61 +168,12 @@ pub const Kind = struct {
     fixed: []const Fixed = &.{},
 };
 
-/// A unit, the dimension it belongs to, and the power of ten to the engine
-/// unit. `C` is not here: it is an offset, handled where temperatures are read.
-pub const Unit = struct { name: []const u8, dim: Dim, shift: i32 };
+/// A unit, the dimension it belongs to, and its power of ten
+/// (unit_table.zig).
+pub const Unit = unit_table.Unit;
 
-pub const units: []const Unit = &.{
-    .{ .name = "nm", .dim = .length, .shift = 0 },
-    .{ .name = "um", .dim = .length, .shift = 3 },
-    .{ .name = "mm", .dim = .length, .shift = 6 },
-    .{ .name = "nm2", .dim = .area, .shift = 0 },
-    .{ .name = "um2", .dim = .area, .shift = 6 },
-    .{ .name = "mm2", .dim = .area, .shift = 12 },
-    .{ .name = "mV", .dim = .voltage, .shift = 0 },
-    .{ .name = "V", .dim = .voltage, .shift = 3 },
-    .{ .name = "nA", .dim = .current, .shift = -3 },
-    .{ .name = "uA", .dim = .current, .shift = 0 },
-    .{ .name = "mA", .dim = .current, .shift = 3 },
-    .{ .name = "A", .dim = .current, .shift = 6 },
-    .{ .name = "uA/um", .dim = .current_per_width, .shift = 0 },
-    .{ .name = "mA/um", .dim = .current_per_width, .shift = 3 },
-    .{ .name = "A/m", .dim = .current_per_width, .shift = 0 },
-    .{ .name = "Hz", .dim = .frequency, .shift = -6 },
-    .{ .name = "kHz", .dim = .frequency, .shift = -3 },
-    .{ .name = "MHz", .dim = .frequency, .shift = 0 },
-    .{ .name = "GHz", .dim = .frequency, .shift = 3 },
-    .{ .name = "mohm", .dim = .resistance, .shift = -3 },
-    .{ .name = "ohm", .dim = .resistance, .shift = 0 },
-    .{ .name = "kohm", .dim = .resistance, .shift = 3 },
-    .{ .name = "Mohm", .dim = .resistance, .shift = 6 },
-    .{ .name = "K", .dim = .temperature, .shift = 0 },
-    .{ .name = "eV", .dim = .energy, .shift = 0 },
-    .{ .name = "W/mK", .dim = .thermal_conductivity, .shift = 0 },
-    .{ .name = "h", .dim = .time, .shift = 0 },
-    .{ .name = "V/um", .dim = .field, .shift = 0 },
-    .{ .name = "V/nm", .dim = .field, .shift = 3 },
-    .{ .name = "MV/cm", .dim = .field, .shift = 2 },
-    .{ .name = "aF/um2", .dim = .cap_per_area, .shift = 0 },
-    .{ .name = "fF/um2", .dim = .cap_per_area, .shift = 3 },
-    .{ .name = "aF/um", .dim = .cap_per_length, .shift = 0 },
-    .{ .name = "fF/um", .dim = .cap_per_length, .shift = 3 },
-    .{ .name = "/K", .dim = .per_kelvin, .shift = 0 },
-    .{ .name = "/K2", .dim = .per_kelvin2, .shift = 0 },
-    .{ .name = "aF", .dim = .capacitance, .shift = 0 },
-    .{ .name = "fF", .dim = .capacitance, .shift = 3 },
-    .{ .name = "pF", .dim = .capacitance, .shift = 6 },
-    .{ .name = "pH", .dim = .inductance, .shift = -3 },
-    .{ .name = "nH", .dim = .inductance, .shift = 0 },
-    .{ .name = "uH", .dim = .inductance, .shift = 3 },
-    .{ .name = "%", .dim = .fraction, .shift = -2 },
-    .{ .name = "mV·um", .dim = .voltage_length, .shift = -9 },
-    .{ .name = "mV.um", .dim = .voltage_length, .shift = -9 },
-    .{ .name = "%·um", .dim = .fraction_length, .shift = -8 },
-    .{ .name = "%.um", .dim = .fraction_length, .shift = -8 },
-    .{ .name = "uV/um", .dim = .voltage_per_length, .shift = 0 },
-    .{ .name = "deg", .dim = .angle, .shift = 0 },
-};
+/// Every unit the deck reads (unit_table.zig).
+pub const units = unit_table.units;
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
 /// but the `optional_pex_keys` required. `side_dielectric` is the
@@ -299,6 +251,12 @@ pub const kinds: []const Kind = &.{
     // convex corners (or Euclidean, `CORNERTOCORNER`), ends of line exempt
     // with `EXCEPTEOL`.
     drc("corner_space", .ge, "convex_corner_spacing", &.{0}, limit, &.{ p("corner_to_corner", "corner_to_corner", .bool), opt("except_eol", "except_eol", .length) }),
+    // `LEF58_CORNERSPACING {CONVEXCORNER [SAMEMASK] [CORNERTOCORNER]
+    // [EXCEPTEOL eolWidth] | CONCAVECORNER [MINLENGTH minLength]}
+    // [EXCEPTSAMENET | EXCEPTSAMEMETAL] {WIDTH width SPACING horizontal
+    // [vertical]}...`: one list element per WIDTH row; `space_y` the
+    // vertical spacings (`none`: each row's one spacing both ways).
+    drc("corner_space", .absent, "corner_spacing", &.{0}, null, &.{ p("corner", "corner", .{ .word = &.{ "convex", "concave" } }), p("width", "width", .length_list), p("space", "space", .length_list), opt("space_y", "space_y", .length_list), p("corner_to_corner", "corner_to_corner", .bool), opt("except_eol", "except_eol", .length), opt("min_length", "min_length", .length), opt("except_same", "except_same", .{ .word = &.{ "net", "metal" } }), same_mask }),
     drc("wide_space", .ge, "wide_dependent_spacing", &.{0}, limit, &.{p("width", "width_threshold", .length)}),
     drc("area", .ge, "min_area", &.{0}, area, &.{}),
     drc("hole_area", .ge, "min_enclosed_area", &.{0}, area, &.{}),
@@ -428,6 +386,9 @@ pub const kinds: []const Kind = &.{
     // against the whole cut layer, `max_space(via1_class, via1) <= 2um`.
     drc("max_space", .le, "max_cut_spacing", &.{0}, limit, &.{}),
     drc("max_space", .le, "max_cut_spacing", &.{ 0, 1 }, limit, &.{}),
+    // Every shape of a routing layer with another within the limit:
+    // `max_wire_space(met2) <= 5um`. No public rule states one.
+    drc("max_wire_space", .le, "max_wire_spacing", &.{0}, limit, &.{}),
     // LEF MAXVIASTACK over the cut layers listed, bottom to top:
     // `via_stack(via1, via2, via3) <= 2`.
     over(drc("via_stack", .le, "via_stack", &.{0}, p("", "max_height", .count), &.{}), .{ .more = true, .fixed = &.{.{ "single", false }} }),
@@ -501,6 +462,11 @@ pub const kinds: []const Kind = &.{
     // axis (ASAP7 FIN.S.1, GATE.S.1): `pitch(fin, vertical) == 27nm`.
     over(drc("pitch", .eq, "exact_pitch", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{.{ "vertical", true }} }),
     over(drc("pitch", .eq, "exact_pitch", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{.{ "vertical", false }} }),
+    // Routing tracks: LEF `PITCH` and `OFFSET` (or `LEF58_PITCH`), DEF
+    // `TRACKS start DO count STEP pitch`; right-way wires on them
+    // (`LEF58_RIGHTWAYONGRIDONLY [CHECKMASK]`).
+    over(drc("on_track", .absent, "on_track", &.{0}, null, on_track), .{ .modifier = "vertical", .fixed = &.{.{ "vertical", true }} }),
+    over(drc("on_track", .absent, "on_track", &.{0}, null, on_track), .{ .modifier = "horizontal", .fixed = &.{.{ "vertical", false }} }),
     // Another shape inside the keep-out box of an end of line
     // (`LEF58_EOLKEEPOUT eolWidth EXTENSION backward side forward`).
     drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length) }),
@@ -520,6 +486,10 @@ pub const kinds: []const Kind = &.{
     // A gap in a forbidden range between facing edges that run alongside
     // (`LEF58_TWOWIRESFORBIDDENSPACING`).
     drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length) }),
+    // `LEF58_TWOWIRESFORBIDDENSPACING min max MINSPANLENGTH a
+    // [EXACTSPANLENGTH] MAXSPANLENGTH b [EXACTSPANLENGTH] PRL p` on a layer
+    // whose preferred direction is `along`.
+    drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length), opt("span", "", .{ .group = forbidden_span }), opt("along", "along", .{ .word = &.{ "horizontal", "vertical" } }) }),
     // Edge layers.
     drc("length", .ge, "edge_min_length", &.{0}, limit, &.{}),
     drc("space", .ge, "edge_spacing", &.{0}, limit, &.{}),
@@ -733,6 +703,11 @@ const eol_parallel: []const Param = &.{ p("space", "par_space", .length), p("wit
 /// `LEF58_SPACING ENDOFLINE`'s `MINLENGTH [TWOSIDES]` / `MAXLENGTH`.
 const eol_side_length: []const Param = &.{ p("length", "side_length", .length), p("maximum", "side_length_maximum", .bool), p("two_sides", "side_length_two_sides", .bool) };
 /// `LEF58_EOLEXTENSIONSPACING`'s `MINLENGTH minLength [TWOSIDES]`.
+/// `forbidden_space`'s wire spans: `MINSPANLENGTH` and `MAXSPANLENGTH`,
+/// each exact or a bound.
+const forbidden_span: []const Param = &.{ p("min", "min_span", .length), p("min_exact", "min_span_exact", .bool), p("max", "max_span", .length), p("max_exact", "max_span_exact", .bool) };
+/// `on_track`'s lattice; `check_mask` (`CHECKMASK`) is refused by name.
+const on_track: []const Param = &.{ p("pitch", "pitch", .length), p("offset", "offset", .length), opt("count", "count", .count), .{ .name = "check_mask", .engine = "check_mask", .dim = .bool, .none = true, .omit = true } };
 const eol_min_length: []const Param = &.{ p("length", "side_length", .length), p("two_sides", "side_length_two_sides", .bool) };
 /// `PARALLELEDGE [SUBTRACTEOLWIDTH] .. [MINLENGTH minLength]`.
 const eol_parallel_more: []const Param = &.{ p("subtract_eol_width", "par_subtract_eol_width", .bool), opt("min_length", "par_min_length", .length) };

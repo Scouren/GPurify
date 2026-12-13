@@ -2,14 +2,14 @@
 //! more than a line (`anchored_patterning`, `sadp`, `net_spacing`, the
 //! spacing, tip, two-width and span tables, `forbidden_spacing`,
 //! `eol_within_spacing`, `eol_keep_out`, `eol_extension_spacing`,
-//! `influence_spacing`). In: one
+//! `influence_spacing`, `corner_spacing`, `on_track`). In: one
 //! row's `Ctx`. Out: its `Rule`, side tables filed into the set. Ported from
 //! the matching arms of crates/check/src/drc/ruleset.rs `RuleSet::from_deck`.
 //!
 //! Contents:
 //! - `pub fn anchoredPatterning(c: Ctx) Error!Rule`, `sadp`, `netSpacing`, `spacingTable`,
 //!   `tipSpacingTable`, `twoWidthSpacingTable`, `spanLength`, `forbiddenSpacing`,
-//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`
+//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`, `cornerSpacing`, `onTrack`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -125,7 +125,18 @@ pub fn forbiddenSpacing(c: Ctx) Error!Rule {
     const max = try r.length("max");
     const prl = try r.atLeastZero("prl");
     if (min > max) return r.badTable();
-    return .{ .forbidden_spacing = .{ .layer = layer, .min = min, .max = max, .prl = prl } };
+    const span: ?rows.SpanPair = if (try r.optLength("min_span")) |lo| .{
+        .min = lo,
+        .min_exact = try r.flag("min_span_exact"),
+        .max = try r.length("max_span"),
+        .max_exact = try r.flag("max_span_exact"),
+    } else null;
+    if (span) |sp| if (sp.min <= 0 or sp.max <= 0) return r.badTable();
+    const along: rows.Along = if (r.stated("along")) switch (try r.count("along", 1)) {
+        0 => .horizontal,
+        else => .vertical,
+    } else .both;
+    return .{ .forbidden_spacing = .{ .layer = layer, .min = min, .max = max, .prl = prl, .span = span, .along = along } };
 }
 
 pub fn eolWithinSpacing(c: Ctx) Error!Rule {
@@ -206,6 +217,44 @@ pub fn influenceSpacing(c: Ctx) Error!Rule {
     var table: [4]?rows.InfluenceRow = @splat(null);
     for (widths, within, space, 0..) |w, d, s, i| table[i] = .{ .width = w, .within = d, .space = s };
     return .{ .influence_spacing = .{ .layer = layer, .rows = table } };
+}
+
+/// `corner_space(L; corner: .., width: [..], space: [..], ..)`: one to
+/// four rows, widths rising; `space_y` `none` repeats `space`. SAMEMASK
+/// stated true is refused by name.
+pub fn cornerSpacing(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    try refuseMasks(r, "same_mask");
+    const widths = try r.list(.length, "width");
+    const xs = try r.list(.length, "space");
+    const ys = if (r.stated("space_y")) try r.list(.length, "space_y") else xs;
+    if (widths.len > 4 or xs.len != widths.len or ys.len != widths.len) return r.badTable();
+    var table: [4]?rows.CornerRow = @splat(null);
+    for (widths, xs, ys, 0..) |w, x, y, i| table[i] = .{ .width = w, .x = x, .y = y };
+    const except_same: rows.ExceptSame = if (r.stated("except_same")) switch (try r.count("except_same", 1)) {
+        0 => .net,
+        else => .metal,
+    } else .none;
+    return .{ .corner_spacing = .{
+        .layer = layer,
+        .concave = try r.count("corner", 1) == 1,
+        .corner_to_corner = try r.flag("corner_to_corner"),
+        .except_eol = try r.optLength("except_eol"),
+        .min_length = try r.optLength("min_length"),
+        .except_same = except_same,
+        .rows = table,
+    } };
+}
+
+/// `on_track`: the lattice; `check_mask: true` (`CHECKMASK`) needs mask
+/// colours and is refused by name.
+pub fn onTrack(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    try refuseMasks(r, "check_mask");
+    const count: ?u32 = if (r.stated("count")) try r.count("count", std.math.maxInt(u32)) else null;
+    return .{ .on_track = .{ .layer = layer, .vertical = try r.flag("vertical"), .pitch = try r.length("pitch"), .offset = try r.length("offset"), .count = count } };
 }
 
 // ---- private ----

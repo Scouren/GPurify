@@ -33,6 +33,10 @@ test {
     _ = @import("check/drc/facing_rules.zig");
     _ = @import("check/drc/two_widths.zig");
     _ = @import("check/drc/influence.zig");
+    _ = @import("check/drc/corner.zig");
+    _ = @import("check/drc/forbidden_span.zig");
+    _ = @import("check/drc/track.zig");
+    _ = @import("check/drc/max_wire.zig");
     _ = @import("check/drc/same_mask.zig");
     _ = @import("check/drc/allowed_width_rules.zig");
     _ = @import("check/drc/corner_model.zig");
