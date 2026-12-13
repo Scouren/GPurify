@@ -38,6 +38,14 @@ const two_widths_deck = "rule r two_width_table(met1; width: [0nm, 250nm, 1500nm
 const two_sides_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.1 ENDOFLINE 0.11 WITHIN 0.05 MINLENGTH 0.3 TWOSIDES ;\" ;\n";
 const min_length_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.1 ENDOFLINE 0.11 WITHIN 0.05 MINLENGTH 0.3 ;\" ;\n";
 const end_to_end_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.1 ENDOFLINE 0.11 WITHIN 0.05 ENDTOEND 0.15 ;\" ;\n";
+/// TritonRoute reads `SPACINGTABLE INFLUENCE` only after a
+/// `PARALLELRUNLENGTH` table (LEFPARS-1595 otherwise); 100 everywhere.
+const prl_table = "  SPACINGTABLE\n    PARALLELRUNLENGTH 0.0\n    WIDTH 0.0 0.1 ;\n";
+const influence_lef = prl_table ++ "  SPACINGTABLE INFLUENCE\n    WIDTH 1.5 WITHIN 0.5 SPACING 0.5 ;\n";
+const influence_deck = "rule r influence_space(met1; width: [1500nm], within: [500nm], space: [500nm])\n";
+const influence2_lef = prl_table ++ "  SPACINGTABLE INFLUENCE\n    WIDTH 1.5 WITHIN 0.5 SPACING 0.5\n    WIDTH 3.0 WITHIN 1.0 SPACING 1.0 ;\n";
+const influence2_deck = "rule r influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])\n";
+
 /// A line end 100 wide at y = 0 whose left side runs 1000 and whose right
 /// side, past a jog, runs 200; a wide bar 60 above it.
 const jogged_end = [_][5]i64{ .{ 0, 0, -1000, 100, 0 }, .{ 0, 100, -1000, 400, -200 }, .{ 1, -500, 60, 600, 400 } };
@@ -52,6 +60,18 @@ const cases = [_]Case{
     .{ .name = "eol.min_length", .lef = min_length_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: none, side_length: (length: 300nm, maximum: false, two_sides: false), opposite_width: none, parallel_more: none, end_prl: none, wrong_dir: none, extension: none, enclose_cut: none) >= 100nm\n", .rects = &jogged_end },
     // Two ends 120 apart, in line or 30 off line (inside WITHIN 0.05).
     .{ .name = "eol.end_to_end_in_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 0, 120, 100, 1000 } } },
+    // A 2000-wide wire along x and two 200-wide stubs on it `g` apart; two
+    // free shapes whose gap reaches 100 into the wire's reach; two free
+    // shapes beside the wire's end, one above the other (their gap faces
+    // across the wire's long axis).
+    .{ .name = "influence.stubs_400", .lef = influence_lef, .deck = influence_deck, .rects = &.{ .{ 0, 0, 0, 10000, 2000 }, .{ 0, 2000, 2000, 2200, 3000 }, .{ 0, 2600, 2000, 2800, 3000 } } },
+    .{ .name = "influence.stubs_500", .lef = influence_lef, .deck = influence_deck, .rects = &.{ .{ 0, 0, 0, 10000, 2000 }, .{ 0, 2000, 2000, 2200, 3000 }, .{ 0, 2700, 2000, 2900, 3000 } } },
+    .{ .name = "influence.free_in_reach", .lef = influence_lef, .deck = influence_deck, .rects = &.{ .{ 0, 0, 0, 10000, 2000 }, .{ 1, 2000, 2400, 2200, 3400 }, .{ 2, 2600, 2400, 2800, 3400 } } },
+    .{ .name = "influence.free_off_reach", .lef = influence_lef, .deck = influence_deck, .rects = &.{ .{ 0, 0, 0, 10000, 2000 }, .{ 1, 2000, 2600, 2200, 3600 }, .{ 2, 2600, 2600, 2800, 3600 } } },
+    .{ .name = "influence.across_long_axis", .lef = influence_lef, .deck = influence_deck, .rects = &.{ .{ 0, 0, 0, 10000, 2000 }, .{ 1, 10100, 200, 11100, 400 }, .{ 2, 10100, 800, 11100, 1000 } } },
+    // Stubs 800 apart on a plate exactly 3000 wide, then 3001 wide.
+    .{ .name = "influence.second_row_at_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3000 }, .{ 0, 2000, 3000, 2200, 4000 }, .{ 0, 3000, 3000, 3200, 4000 } } },
+    .{ .name = "influence.second_row_past_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3001 }, .{ 0, 2000, 3001, 2200, 4001 }, .{ 0, 3000, 3001, 3200, 4001 } } },
     .{ .name = "eol.end_to_end_off_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 130, 120, 230, 1000 } } },
 };
 
@@ -137,6 +157,10 @@ fn theirs(a: Allocator, case: Case) !bool {
     return std.mem.indexOf(u8, rpt, "violation type:") != null;
 }
 
+fn lessText(_: void, x: []const u8, y: []const u8) bool {
+    return std.mem.order(u8, x, y) == .lt;
+}
+
 fn verdict(flagged: bool) []const u8 {
     return if (flagged) "flagged" else "clean";
 }
@@ -172,6 +196,8 @@ test "LEF spacing kinds: TritonRoute gives the same verdict but where the ledger
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
     while (lines.next()) |line| if (line[0] != '#') try recorded.append(a, key(line));
     assert(recorded.items.len <= cases.len);
+    std.mem.sort([]const u8, recorded.items, {}, lessText);
+    std.mem.sort([]const u8, found.items, {}, lessText);
     var same = recorded.items.len == found.items.len;
     if (same) for (recorded.items, found.items) |r, f| {
         same = same and std.mem.eql(u8, r, f);

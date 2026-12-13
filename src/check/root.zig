@@ -93,6 +93,7 @@
 //! | `eol_space(L; eol_width: len, within: len, parallel: .., end_to_end: ..) >= len` | `eol_within_spacing` | `drc.Rule.eol_within_spacing` | too little space in a LEF end-of-line keep-out, with parallel-edge and end-to-end qualifiers | DRC-029 |
 //! | `eol_keep_out(L; eol_width: len, backward: len, side: len, forward: len)` | `eol_keep_out` | `drc.Rule.eol_keep_out` | another shape inside an end of line's keep-out box | DRC-030 |
 //! | `eol_extension_space(L; eol_width: [..], extension: [..], end_to_end: [..], side_length: ..) >= len` | `eol_extension_spacing` | `drc.Rule.eol_extension_spacing` | too little space from an end of line extended by its width's row | DRC-030 |
+//! | `influence_space(L; width: [..], within: [..], space: [..])` | `influence_spacing` | `drc.Rule.influence_spacing` | two facing edges, neither on a wide part, closer than the space of a row whose wide part lies within reach | DRC-028 |
 //! | `via_redundancy(cut, lower, upper; pitch, space) >= rate` | `via_redundancy` | `drc.Rule.via_redundancy` | a design whose share of vias that are or can be doubled is below the limit | DRC-117 |
 //! | `dfm_score(L[, outer]; check, required, recommended, rate) >= score` | `dfm_score` | `drc.Rule.dfm_score` | a design whose DFM score over a recommended rule's findings is below the sign-off | DRC-111 |
 //! | `pattern(L; window: w x h, shapes: [..], ignore: [..] \| none)` | `pattern_match` | `drc.Rule.pattern_match` | a place where the layer matches a deck-supplied pattern in any orientation | DRC-114 |

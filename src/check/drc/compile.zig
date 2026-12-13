@@ -220,6 +220,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .eol_within_spacing => spacing.eolWithinSpacing(c),
         .eol_keep_out => spacing.eolKeepOut(c),
         .eol_extension_spacing => spacing.eolExtensionSpacing(c),
+        .influence_spacing => spacing.influenceSpacing(c),
         .origin => .{ .origin = .{ .layer = try r.one() } },
         .protrusion_width => .{ .protrusion_width = .{ .layer = try r.one(), .wide = try r.length("wide"), .limit = try r.length("limit") } },
         .keep_out_zone => layers_.keepOutZone(c),

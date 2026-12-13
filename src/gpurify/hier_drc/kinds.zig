@@ -127,6 +127,7 @@ pub fn route(kind: Kind) Route {
         .eol_within_spacing => .flat_unproven,
         .eol_keep_out => .flat_unproven,
         .eol_extension_spacing => .flat_unproven,
+        .influence_spacing => .flat_unproven,
         .origin => .flat_global,
         .protrusion_width => .flat_unproven,
         .keep_out_zone => .flat_unproven,

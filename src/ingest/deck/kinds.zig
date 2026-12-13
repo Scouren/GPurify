@@ -506,6 +506,9 @@ pub const kinds: []const Kind = &.{
     // extension [ENDTOEND endToEndExtension]} ... [MINLENGTH minLength
     // [TWOSIDES]]`): one list element per row.
     drc("eol_extension_space", .ge, "eol_extension_spacing", &.{0}, limit, &.{ p("eol_width", "eol_width", .length_list), p("extension", "extension", .length_list), p("end_to_end", "end_to_end", .opt_length_list), opt("side_length", "", .{ .group = eol_min_length }) }),
+    // `SPACINGTABLE INFLUENCE {WIDTH width WITHIN distance SPACING spacing}...`:
+    // `influence_space(L; width: [..], within: [..], space: [..])`.
+    drc("influence_space", .absent, "influence_spacing", &.{0}, null, &.{ p("width", "width", .length_list), p("within", "within", .length_list), p("space", "space", .length_list) }),
     // Another cut inside a cut class's keep-out zones (`LEF58_KEEPOUTZONE
     // CUTCLASS c1 [TO c2] ENDEXTENSION .. SIDEEXTENSION ..`).
     drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &.{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("end_side", "end_side", .length), p("end_forward", "end_forward", .length), p("side_side", "side_side", .length), p("side_forward", "side_forward", .length) }),

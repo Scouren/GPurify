@@ -182,6 +182,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .eol_within_spacing => |r| facing.eolWithinSpacing(c, r),
         .eol_keep_out => |r| facing_keep_out.eolKeepOut(c, r),
         .eol_extension_spacing => |r| facing_keep_out.eolExtensionSpacing(c, r),
+        .influence_spacing => |r| facing.influence.influenceSpacing(c, r),
         .span_length => |r| facing_span.spanLength(c, r),
         .convex_corner_spacing => |r| facing_span.convexCornerSpacing(c, r),
         .exact_pitch => |r| facing_span.exactPitch(c, r),

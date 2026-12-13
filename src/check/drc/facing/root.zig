@@ -15,6 +15,7 @@
 //! - private visitors with the `visit` method `eachFacing` calls
 //! - `pub const keep_out` (keep_out.zig): `eolKeepOut`, `eolExtensionSpacing`
 //! - `pub const span` (span.zig): `spanLength`, `convexCornerSpacing`, `exactPitch`
+//! - `pub const influence` (influence.zig): `influenceSpacing`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -34,6 +35,7 @@ const Edge = fe.Edge;
 const Hit = fe.Hit;
 pub const keep_out = @import("keep_out.zig");
 pub const span = @import("span.zig");
+pub const influence = @import("influence.zig");
 
 /// Facing pairs judged by the classes of both edges' lengths.
 const TipVisitor = struct {

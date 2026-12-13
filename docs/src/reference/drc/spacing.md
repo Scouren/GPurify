@@ -316,10 +316,33 @@ wide, so the wire breaks the 280 nm limit there. The point is midway across the 
 | `width` | length | A part is wide where a square this size fits. |
 | `attached` | length | How far from the wide part a stub still counts as wide. |
 
-**Status and limits.** Partial. The stub-width `RANGE` form and the two-stub `SPACINGTABLE INFLUENCE`
-form are not checked. Near a wide corner, the square growth flags a little more than the foundry
-rule does: a false violation, never a missed one. See
-[issue 2](https://github.com/OpenFAT/GPurify/issues/2).
+LEF `SPACINGTABLE INFLUENCE` holds two shapes near a wide wire, such as two stubs leaving it, to the
+row's spacing between them. For each row GPurify finds the parts where a `width` square fits and
+grows them by `within` as a box. Two facing edges, neither lying along a wide part's side, need the
+row's `space` when the box between them shares area with a grown part; the largest such space
+applies. Each pair of facing edges is one violation, so two stubs of one wire are reported too.
+
+```text
+rule <id> influence_space(<layer>; width: [<length>, ...], within: [<length>, ...], space: [<length>, ...])
+```
+
+```text
+grid 5nm
+layer met1 = gds(68, 20)
+rule M1.INF influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])
+```
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `width` | list of lengths | One to four rows, rising: a part is wide where a square this size fits. |
+| `within` | list of lengths | Per row, how far its wide parts reach, as a box. |
+| `space` | list of lengths | Per row, the space two shapes it reaches need between them. |
+
+**Status and limits.** Partial. `SPACINGTABLE INFLUENCE` is `influence_space`; OpenROAD's
+TritonRoute differs on the cases recorded in `tests/xcheck/tritonroute.differences.tsv`. The
+stub-width `RANGE` form of `SPACING RANGE INFLUENCE` is not checked. Near a wide corner,
+`wide_space`'s square growth flags a little more than the foundry rule does: a false violation, never
+a missed one. See [issue 2](https://github.com/OpenFAT/GPurify/issues/2).
 
 **Sources.** SkyWater SKY130 rule m1.3a; LEF/DEF 5.8 `SPACING RANGE INFLUENCE` and
 `SPACINGTABLE INFLUENCE`; OpenROAD TritonRoute.
