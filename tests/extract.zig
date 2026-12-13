@@ -9,14 +9,18 @@ test {
     _ = @import("extract");
     _ = @import("extract/solve.zig");
     _ = @import("extract/kernels.zig");
+    _ = @import("extract/tree.zig");
     _ = @import("extract/mesh.zig");
     _ = @import("extract/capacitance/root.zig");
+    _ = @import("extract/capacitance/refine.zig");
+    _ = @import("extract/capacitance/dielectric.zig");
+    _ = @import("extract/capacitance/window.zig");
     _ = @import("extract/henry.zig");
     _ = @import("extract/loops.zig");
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");
-    _ = @import("extract/reduce.zig");
+    _ = @import("extract/reduce/root.zig");
     _ = @import("extract/elimination.zig");
     _ = @import("extract/compare.zig");
     _ = @import("extract/foreign.zig");
@@ -24,11 +28,12 @@ test {
     _ = @import("extract/substrate/root.zig");
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");
-    _ = @import("extract/frw.zig");
+    _ = @import("extract/frw/root.zig");
     if (paths.gpu_tests) _ = @import("extract/gpu.zig");
     if (paths.comparison_tests) {
         _ = @import("extract/fastcap.zig");
         _ = @import("extract/fasthenry.zig");
-        _ = @import("extract/reduce_ngspice.zig");
+        _ = @import("extract/frw/fastcap.zig");
+        _ = @import("extract/reduce/ngspice.zig");
     }
 }

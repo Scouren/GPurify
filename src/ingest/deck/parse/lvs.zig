@@ -72,6 +72,33 @@ pub fn lvs(p: *Parser) PErr!void {
         if (try src.addSupply(p.arena, names.items)) |why| return p.failTok(t, "{s}", .{why});
         return;
     }
+    if (eql(c, "power") or eql(c, "ground")) {
+        var names: std.ArrayList([]const u8) = .empty;
+        while (p.peek().tok == .str) try names.append(p.scratch, try p.quoted("a net name in quotes"));
+        const t = p.peek();
+        if (try src.addRail(p.arena, eql(c, "ground"), names.items)) |why| return p.failTok(t, "{s}", .{why});
+        return;
+    }
+    if (eql(c, "virtual_connect")) {
+        const what = try p.ident("colon or report");
+        if (eql(what.name, "colon")) return flagOnce(p, what.span, &src.virtual_colon, "colon labels are already virtual connects");
+        if (eql(what.name, "report")) return flagOnce(p, what.span, &src.virtual_report, "virtual connects are already reported");
+        return p.fail(what.span, "unknown virtual_connect option `{s}`; expected colon or report", .{what.name});
+    }
+    if (eql(c, "port_text")) {
+        const t = p.peek();
+        var any = false;
+        while (p.peek().tok == .ident) {
+            const at = p.peek();
+            const layer = try p.layerWord();
+            for (src.port_text.items) |l| if (eql(l, layer)) return p.failTok(at, "{s} is already a port text layer", .{layer});
+            try src.port_text.append(p.arena, layer);
+            any = true;
+        }
+        if (!any) return p.failTok(t, "port_text names one text layer or more", .{});
+        return;
+    }
+    if (eql(c, "abort_on_supply_error")) return flagOnce(p, control.span, &src.abort_on_supply_error, "the run already aborts on a supply error");
     if (eql(c, "blackbox")) {
         const t = p.peek();
         const pattern = try p.quoted("a cell-name pattern in quotes");
@@ -121,7 +148,7 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
 }
 
 // ---- private ----

@@ -2,7 +2,7 @@
 //! (tests/fixtures/lvs/LVS_CLEAN_MATCH.gds, cell LVS_INV) extracted with
 //! tests/fixtures/params.deck switched to `extraction rc` and
 //! `pex_reduce pi`, its nets written as `*R_NET` as the CLI's
-//! `pex --format spef` does, then read back (extract.spef_rnet).
+//! `pex --format spef` does, then read back (extract.spef.rnet).
 //!
 //! Contents:
 //! - `pub const Written = struct`, `pub fn writtenOf(arena: Allocator) !Written`:
@@ -187,10 +187,10 @@ test "every net with a device terminal is an R_NET whose pi model and delays are
     try network.capacitancePerNetInto(arena, &totals);
     var dspf_loads: std.StringArrayHashMapUnmanaged(std.ArrayList([]const u8)) = .empty;
     try dspfLoadsInto(arena, w.dspf, &dspf_loads);
-    var read: extract.spef_rnet.ReducedRead = .{};
+    var read: extract.spef.rnet.ReducedRead = .{};
     defer read.deinit(gpa);
     var rdiag: extract.foreign.Diagnostic = .{};
-    try extract.spef_rnet.readReducedInto(gpa, w.spef, &read, &rdiag);
+    try extract.spef.rnet.readReducedInto(gpa, w.spef, &read, &rdiag);
     // Every net DSPF lists a terminal on reduces (no coupling in `rc`).
     var with_loads: usize = 0;
     for (dspf_loads.values()) |l| with_loads += @intFromBool(l.items.len > 0);
@@ -240,7 +240,7 @@ test "every net with a device terminal is an R_NET whose pi model and delays are
 }
 
 test "an R_NET reads back as written" {
-    // Oracle: round trip. The reader (extract/spef_rnet.zig) gives back
+    // Oracle: round trip. The reader (extract/spef/rnet.zig) gives back
     // the table the writer was handed: names, every pi value bit for bit
     // (written in the shortest digits that read back), every delay to the
     // ns-to-fs scaling's rounding. Planted fault: writing the pi model's
@@ -249,10 +249,10 @@ test "an R_NET reads back as written" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const w = try writtenOf(arena);
-    var read: extract.spef_rnet.ReducedRead = .{};
+    var read: extract.spef.rnet.ReducedRead = .{};
     defer read.deinit(gpa);
     var rdiag: extract.foreign.Diagnostic = .{};
-    try extract.spef_rnet.readReducedInto(gpa, w.spef, &read, &rdiag);
+    try extract.spef.rnet.readReducedInto(gpa, w.spef, &read, &rdiag);
     try testing.expectEqual(w.table.net.items.len, read.net_name.items.len);
     for (w.table.pi.items, read.pi.items, 0..) |want, got, row| {
         try testing.expectEqual([3]f64{ want.near_ff, want.res_ohm, want.far_ff }, got);

@@ -11,7 +11,9 @@
 //! with a `dielectric_tc`, its dielectric, area and fringe capacitance each
 //! `x(T0)(1 + dielectric_tc ΔT)`: `C ∝ ε(T)`; `ΔT = T − T0`. A corner is
 //! the nominal rows with its lines' values in place, read at its own
-//! temperature, over the drawn shapes with its edits.
+//! temperature, over the drawn shapes with its edits. A `side_dielectric`
+//! is another material than the row's `dielectric` and stays as stated:
+//! `dielectric_tc` moves only the row's own permittivity.
 //!
 //! Contents:
 //! - `pub fn buildStack(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error!tables.ProcessStack`
@@ -150,6 +152,7 @@ fn stackAt(c: Ctx, doc: *const DeckSource, layers: *const LayerTable, lines: []c
         stack.area_cap_af_um2[at] = row.area_cap_af_um2 * permittivity;
         stack.fringe_cap_af_um[at] = row.fringe_cap_af_um * permittivity;
         stack.dielectric_k[at] = row.dielectric_k * permittivity;
+        stack.side_k[at] = row.side_k;
     }
     return stack;
 }
@@ -164,6 +167,7 @@ fn withLine(c: Ctx, name: []const u8, base: source.StackSource, values: tables.C
     if ((values[6] == null) != (values[7] == null)) return c.malformed("{s}: gives one of tc1 and tc2; give both, or neither", .{name});
     if (values[6]) |tc1| row.tc = .{ tc1, values[7].? };
     if (values[8]) |tc| row.dielectric_tc = tc;
+    if (values[9]) |k| row.side_k = k;
     return row;
 }
 

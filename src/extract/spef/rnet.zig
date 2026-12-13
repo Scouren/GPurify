@@ -17,7 +17,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const foreign = @import("foreign.zig");
+const foreign = @import("../foreign.zig");
 const Error = foreign.Error;
 const Diagnostic = foreign.Diagnostic;
 

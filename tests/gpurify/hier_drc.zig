@@ -119,8 +119,9 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
         reused += both.reused;
         expanded += both.expanded;
     }
-    // 20 local rules per deck; most seeds fall back on none. Both paths of
-    // the evaluation, reuse and expansion, are taken often.
+    // 42 local rules in the deck and most seeds fall back on none, so ten
+    // a seed is a loose floor. Both paths of the evaluation, reuse and
+    // expansion, are taken often.
     try testing.expect(hierarchical >= seeds * 20 / 2);
     try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
 }
@@ -375,6 +376,37 @@ test "a merged derived figure's box reaches a placement none of its pieces comes
     }
 }
 
+test "an edge pairs with an enclosing edge of another placement within the Euclidean limit" {
+    // Oracle: spec, worked by hand, and the differential. Cell X draws `a`
+    // (0, 0)..(40, 100), cell Y draws `b` (0, 0)..(20, 100); TOP places X
+    // at the origin and Y at (-80, 0), 60 apart. KLayout's edge relation
+    // pairs X's left edge (x = 0, `a` on its right) with Y's left edge
+    // (x = -80, `b` on its right) 80 apart, under the 90 of
+    // `e.euclid.far`: exactly one finding, and no other pair runs the
+    // same way. The two placements are within the rule's halo but not
+    // half of it, so the rule must run per cell and still see the pair.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const gds = testgen.gds;
+    const cells = [_]gds.Structure{
+        .{ .name = "X", .rects = &.{.{ 1, 0, .{ 0, 0, 40, 100 } }} },
+        .{ .name = "Y", .rects = &.{.{ 2, 0, .{ 0, 0, 20, 100 } }} },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "X", .at = .{ 0, 0 } }, .{ .cell = "Y", .at = .{ -80, 0 } } } },
+    };
+    const loaded = try common.loadCells(a, &cells, common.test_deck);
+    const both = try common.runBoth(a, &loaded, .cpu);
+    try common.expectSame(&loaded.strings, &both);
+    var seen = false;
+    for (loaded.deck.drc.id.items, both.paths, both.flat_runs) |id, path, run| {
+        if (!std.mem.eql(u8, loaded.strings.resolve(id), "e.euclid.far")) continue;
+        try testing.expectEqual(hier_drc.Path.hierarchical, path);
+        try testing.expectEqual(@as(u32, 1), run.violations);
+        seen = true;
+    }
+    try testing.expect(seen);
+}
+
 test "hierarchical DRC gives the same report on one thread and on four" {
     // Oracle: determinism. The same layouts on 1 and 4 CPU workers give
     // identical rows and runs.
@@ -397,9 +429,9 @@ test "the route table sends exactly the local kinds per cell" {
     // area, enclosure, extension, overlap and their variants), the hole
     // area HIER-2 moved, the kinds HIER-2B moved (forbidden, wide,
     // attached and corner spacing, angle), the Euclidean enclosure D-A1
-    // ported, and no other take a
+    // ported, the kinds on edge layers, and no other take a
     // hierarchical route; the table prints one line per kind.
-    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle", "enclosure_euclidean" };
+    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle", "enclosure_euclidean", "edge_min_length", "edge_spacing", "edge_enclosure", "edge_width", "edge_facing_space", "edge_enclosure_euclidean" };
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
     try hier_drc.kinds.writeTable(&out.writer);

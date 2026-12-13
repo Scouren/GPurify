@@ -33,6 +33,9 @@
 //! - `panel`: `Panel`, `Panels`, `Axis`, `Ref` (field/panel.zig)
 //! - `capacitance`: `CapMatrix`, `Accuracy`, `extractInto`, ... (field/capacitance.zig)
 //! - `matvec`, `dielectric`: the row kernels and their host operators; `NearPairs` (field/near.zig)
+//! - `tree`: the potential rows' far field by cell expansions (field/tree.zig)
+//! - `estimate`: the field solve's error estimate between refinement levels (field/estimate.zig)
+//! - `window`: one net's row from a window of the layout, `netsInto`, `rowInto` (field/window.zig)
 //! - `gpu`: `Gpu`, the row kernels' host GPU path (field/gpu.zig)
 //! - `filament`: partial-inductance integrals (field/filament.zig)
 //! - `henry`: `InductMatrix`, `extractInductanceInto` (field/henry/root.zig)
@@ -40,7 +43,7 @@
 //! - `network`: `ParasiticNetwork`, `NodeId`, `Kind` (network.zig)
 //! - `quasistatic`: `extractInto`, `extractInductanceInto`, `overlay` (quasistatic.zig)
 //! - `compare`: `Comparison`, `Metric`, `Errors`, `errors`, `compareInto` (compare.zig)
-//! - `foreign`: `Read`, `Error`, `Diagnostic` (foreign.zig); `spef.readInto`, `dspf.readInto`
+//! - `foreign`: `Read`, `Error`, `Diagnostic` (foreign.zig); `spef.readInto`, `spef.rnet` (spef/), `dspf.readInto`
 //! - `fill`: `Treatment`, `Fill`, `treat` (fill.zig)
 //! - `tsv`: `Tsv`, `linerCapacitanceFf`, `addInto` (tsv.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
@@ -49,7 +52,6 @@
 //! - `admittance`: `Graph`, `mul`, `reciprocal`, node elimination (admittance.zig)
 //! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
 //! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
-//! - `spef_rnet`: `ReducedRead`, `readReducedInto`, a SPEF file's `*R_NET` blocks (spef_rnet.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
 
 const stack = @import("stack.zig");
@@ -61,6 +63,9 @@ pub const panel = @import("field/panel.zig");
 pub const capacitance = @import("field/capacitance.zig");
 pub const matvec = @import("field/matvec.zig");
 pub const dielectric = @import("field/dielectric.zig");
+pub const tree = @import("field/tree.zig");
+pub const estimate = @import("field/estimate.zig");
+pub const window = @import("field/window.zig");
 pub const gpu = @import("field/gpu.zig");
 pub const filament = @import("field/filament.zig");
 pub const henry = @import("field/henry/root.zig");
@@ -72,10 +77,9 @@ pub const reduce = @import("reduce.zig");
 pub const admittance = @import("admittance.zig");
 pub const elimination = @import("elimination.zig");
 pub const pi_model = @import("pi_model.zig");
-pub const spef_rnet = @import("spef_rnet.zig");
 pub const compare = @import("compare.zig");
 pub const foreign = @import("foreign.zig");
-pub const spef = @import("spef.zig");
+pub const spef = @import("spef/root.zig");
 pub const dspf = @import("dspf.zig");
 pub const fill = @import("fill.zig");
 pub const tsv = @import("tsv.zig");
@@ -107,6 +111,9 @@ test {
     _ = capacitance;
     _ = matvec;
     _ = dielectric;
+    _ = tree;
+    _ = estimate;
+    _ = window;
     _ = gpu;
     _ = filament;
     _ = henry;
@@ -118,7 +125,6 @@ test {
     _ = admittance;
     _ = elimination;
     _ = pi_model;
-    _ = spef_rnet;
     _ = compare;
     _ = foreign;
     _ = spef;

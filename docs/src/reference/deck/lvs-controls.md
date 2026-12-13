@@ -16,6 +16,7 @@ lvs permute "cmim" top bottom
 lvs ignore "sky130_fd_pr__decap"
 lvs ignore_shorted "nfet"
 lvs ports_by_name
+lvs port_text met1_pin
 lvs range "nfet" w >= 420nm <= 100um
 lvs topology relaxed
 lvs connect_implicit "VDD*"
@@ -30,6 +31,11 @@ lvs lde "nfet" od diff max 10um well nwell scref 950nm
 lvs blackbox "sram_*"
 lvs filter_unused ae af ag c u
 lvs supply "VDD" "VSS"
+lvs power "VPWR"
+lvs ground "VGND"
+lvs abort_on_supply_error
+lvs virtual_connect colon
+lvs virtual_connect report
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -173,6 +179,25 @@ once, as drawn, and the reference is not filtered. Give the options in one state
 Calibre's `LVS POWER NAME` and `LVS GROUND NAME` together. `filter_unused c` needs at least one.
 Several `lvs supply` lines add up; a name is stated once.
 
+## Power and ground names
+
+```text
+lvs power "<net>" ...
+lvs ground "<net>" ...
+lvs abort_on_supply_error
+```
+
+**`lvs power`** and **`lvs ground`** name the power and ground nets by layout label, as Calibre's
+`LVS POWER NAME` and `LVS GROUND NAME` do. Several lines add up; a name is stated once across both
+lists. With either stated, LVS reports a net labelled with a power name and a ground name, and a
+list no layout net carries, as `lvs.supply_error`
+([LVS-021](../lvs/extraction.md#lvs-021-power-and-ground-names)). `filter_unused c` reads these
+names as supplies, as it reads `lvs supply`.
+
+**`lvs abort_on_supply_error`**, as Calibre's `LVS ABORT ON SUPPLY ERROR YES`, refuses the LVS
+stage before the comparison when such a row was found. Without it the comparison runs and the
+rows fail the run. It is stated once.
+
 ## Black boxes
 
 ```text
@@ -199,8 +224,15 @@ is a mismatch. Black boxes never merge in parallel. See
 
 ```text
 lvs ports_by_name
+lvs port_text <text layer> ...
 lvs same_nets "<layout label>" "<reference net>"
 ```
+
+**`lvs port_text`** names the text layers whose labels are ports, as Calibre's `PORT LAYER TEXT`
+does. Each must be the text layer of a `connect label` row, and is stated once. A label on such a
+layer makes the net it names a port of the layout; a label on any other text layer still names its
+net, but makes no port. Without the statement every labelled net is a port. See
+[LVS-022](../lvs/extraction.md#lvs-022-port-text-layers).
 
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are
@@ -217,6 +249,8 @@ row at most; under `lvs ports_by_name`, a port's own name wins.
 ```text
 lvs connect_implicit "<label pattern>"
 lvs connect_explicit "<label>" "<label>" ...
+lvs virtual_connect colon
+lvs virtual_connect report
 ```
 
 **`lvs connect_implicit`** declares must-connect nets, as KLayout's `connect_implicit` does: layout
@@ -227,6 +261,12 @@ comparison with every other net of that label, as rails joined only above this l
 
 The layout keeps its open: `lvs.label_conflict` still reports it, as a warning rather than an
 error. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
+
+**`lvs virtual_connect colon`**, as Calibre's `VIRTUAL CONNECT COLON YES`, reads a label ending in a
+colon (`VDD:`) as the name without it (`VDD`), and makes that name must-connect: every net it
+labels, with or without the colon, is one net for the comparison. Its open is not reported unless
+**`lvs virtual_connect report`** is stated too (Calibre's `VIRTUAL CONNECT REPORT YES`); then it is an
+`lvs.label_conflict` warning. `report` needs `colon`. Each is stated once.
 
 ## Merging by value
 

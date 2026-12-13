@@ -11,10 +11,13 @@
 //!
 //! Contents:
 //! - `pub fn readInto(gpa: Allocator, text: []const u8, out: *Read, diag: *Diagnostic) Error!void`
+//! - `rnet`: `ReducedRead`, `readReducedInto`, a file's `*R_NET` blocks (rnet.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const foreign = @import("foreign.zig");
+const foreign = @import("../foreign.zig");
+/// A file's reduced nets (`*R_NET`), which `readInto` refuses.
+pub const rnet = @import("rnet.zig");
 const Read = foreign.Read;
 const Error = foreign.Error;
 const Diagnostic = foreign.Diagnostic;
@@ -135,4 +138,10 @@ fn resolve(arena: Allocator, name: []const u8, map: *const std.StringHashMapUnma
         if (map.get(rest[0..cut])) |full| return foreign.unescape(arena, try std.mem.concat(arena, u8, &.{ full, rest[cut..] }));
     }
     return foreign.unescape(arena, name);
+}
+
+// ---- tests ----
+
+test {
+    _ = rnet;
 }

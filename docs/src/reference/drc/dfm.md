@@ -445,8 +445,8 @@ The square's corner is 4.90 nm from the triangle's slanted edge, reported as 4 n
 
 **Status and limits.** Partial. These checks measure layers with edges at any angle: `width`,
 `notch`, `space` (one layer and two), `area`, `hole_area`, `edge_length`, `forbidden`, `inside`,
-`contains`, and `enclosure` on every side and `noncoincident`. Every other check reports `refused`
-on such a layer, `enclosure` with `opposite` or `adjacent` among them, and so do the layer
+`contains`, and `enclosure` on every side, `noncoincident`, `opposite` and `adjacent`. Every other
+check reports `refused` on such a layer, and so do the layer
 operations `.with_rect` and `.extended`. There is no tolerance option, since the measurement is
 exact, and no true curves: GDSII has none, so a curve arrives as a polygon. See
 [issue 18, all-angle DRC](https://github.com/OpenFAT/GPurify/issues/18).
