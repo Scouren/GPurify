@@ -197,6 +197,16 @@ LEF applies the rule of the largest `WIDTH` a wire reaches, so write one rule pe
 band's `below` equal to the next band's `width`. An inner shape on no `outer` falls in the lowest
 band.
 
+A band may list several overhang pairs of which a via "only needs to meet one" (LEF writes one
+`ENCLOSURE overhang1 overhang2` per pair). `any: [a x b, ...]` states them in one rule, with no
+limit after it. On each host the rule reads the `opposite` enclosure per axis: the lesser margin
+of the left and right sides, and the lesser of the bottom and top. A pair holds when one axis
+reaches `a` and the other `b`, either way round. An inner shape passes when one pair holds on one
+host. Otherwise its host is the one whose nearest pair is missed by the least, and that pair is
+reported (the first in deck order on a tie): the lesser axis reading against `a` when it falls
+short of `a`, else the greater against `b`. `any: [0nm x 50nm]` is
+`enclosure(v, m, opposite) >= 50nm`.
+
 ![A 220 nm contact with 40 nm of metal1 on every side of a 300 nm wire fails 60 nm; the same contact on a 1 µm plate is not held](../../diagrams/drc-043.svg)
 
 **In the deck.**
@@ -207,6 +217,8 @@ rule <id> enclosure(<inner>, <outer>[, opposite]; width: <length>[, below: <leng
 rule <id> enclosure(<inner>, <outer>[, opposite]; width: <length>[, below: <length>], extra_cut: <length>, other: <layer>) >= <length>
 rule <id> enclosure(<inner>, <outer>[, opposite]; length: <length>[, below: <length>]) >= <length>
 rule <id> enclosure(<inner>, <outer>[, opposite]; length_below: <length>[, below: <length>]) >= <length>
+rule <id> enclosure(<inner>, <outer>; any: [<length> x <length>, ...][, width: <length>][, below: <length>])
+rule <id> enclosure(<inner>, <outer>; any: [<length> x <length>, ...], width: <length>[, below: <length>], extra_cut: <length>, other: <layer>)
 ```
 
 `width` and `below` may each be left out of the first form.
@@ -221,8 +233,8 @@ rule CO.6 enclosure(contact, metal1, opposite; below: 340nm) >= 60nm
 LEF/DEF 5.8 Example 1-4 is three rules:
 
 ```text
-rule a enclosure(v, m, opposite; below: 300nm) >= 50nm
-rule b enclosure(v, m, opposite; width: 300nm, extra_cut: 200nm, other: m4) >= 50nm
+rule a enclosure(v, m; any: [0nm x 50nm, 10nm x 40nm], below: 300nm)
+rule b enclosure(v, m; any: [0nm x 50nm, 10nm x 40nm], width: 300nm, extra_cut: 200nm, other: m4)
 rule c enclosure(v, m; width: 300nm, except_extra_cut: 200nm, other: m4) >= 30nm
 ```
 
@@ -258,11 +270,12 @@ contact on a 1 µm plate is not held, since a 340 nm square fits around it.
 | `other` | layer | The metal on the far side of the cut, which a redundant cut must share. |
 | `length` | length | Hold only an inner shape whose overhang length is at least this. |
 | `length_below` | length | Hold only an inner shape whose overhang length is under this. |
+| `any` | list of `a x b` length pairs | Pass an inner shape that meets one pair, one overhang on each pair of opposite sides. `a` may be 0. |
 
-**Status and limits.** Partial. LEF lets a band list several rules of which a via "only needs to
-meet one" (Example 1-4's `0.0 0.05` or `0.01 0.04`); GPurify holds each rule on its own, so that
-choice cannot be written. LEF58 `ENCLOSURETABLE` is not checked: the LEF 5.8 text does not define
-it. On a layer with a 45° edge the `width:` and `below:` bands are read; the `length`, `length_below`
+**Status and limits.** Partial. A band's several rules of which a via "only needs to meet one"
+are `any:` (Example 1-4's `0.0 0.05` or `0.01 0.04`, tested with a bitmap reference); `any:`
+refuses a layer with a 45° edge. LEF58 `ENCLOSURETABLE` is not checked: the LEF 5.8 text does not
+define it. On a layer with a 45° edge the `width:` and `below:` bands are read; the `length`, `length_below`
 and extra-cut forms refuse it. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](spacing.md#drc-037-bent-and-45-features)); an odd `w` is refused.
 
 **Sources.** LEF/DEF 5.8 `ENCLOSURE ... WIDTH`, `EXCEPTEXTRACUT` and `LENGTH` (Examples 1-3 to 1-5,

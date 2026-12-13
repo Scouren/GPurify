@@ -8,6 +8,7 @@
 //! Contents:
 //! - `pub fn netSpacing(c: *const Ctx, r: NetSpacing) Error!Verdict`
 //! - `pub fn stackSpacing(c: *const Ctx, r: StackSpacing) Error!Verdict`
+//! - `pub fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *std.ArrayList(u32)) Error!bool`
 //! - a private `Need` with the `needOf` method `pairSpacingByNet` calls
 
 const std = @import("std");
@@ -101,23 +102,12 @@ pub fn stackSpacing(c: *const Ctx, r: rows.StackSpacing) Error!Verdict {
     return scratch.ran(examined);
 }
 
-// ---- private ----
-
-/// The lowest net of the metal rectangles a cut's box overlaps, `no_net`
-/// for none.
-fn netOf(on_metal: *const SortedRects, store: *const GeometryStore, cut: PolyId) u32 {
-    var least: u32 = no_net;
-    var hits = on_metal.overlapping(store.polyBbox(cut));
-    while (hits.next()) |h| least = @min(least, h.label);
-    return least;
-}
-
 /// Per store row of `layer`, its net, into `out`: its own, or, for a row on
 /// no net, the one net of the rows of the layer's net sources its polygon
 /// overlaps with positive area (every row of a polygon taking its
 /// polygon's). False when a row is left on no net, or a layer does not
 /// validate.
-fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *std.ArrayList(u32)) Error!bool {
+pub fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *std.ArrayList(u32)) Error!bool {
     const gpa = c.gpa;
     const rows_on = c.store.polysOnLayer(layer);
     try out.resize(gpa, rows_on.len());
@@ -159,4 +149,15 @@ fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *std.A
         }
     }
     return std.mem.indexOfScalar(u32, out.items, no_net) == null;
+}
+
+// ---- private ----
+
+/// The lowest net of the metal rectangles a cut's box overlaps, `no_net`
+/// for none.
+fn netOf(on_metal: *const SortedRects, store: *const GeometryStore, cut: PolyId) u32 {
+    var least: u32 = no_net;
+    var hits = on_metal.overlapping(store.polyBbox(cut));
+    while (hits.next()) |h| least = @min(least, h.label);
+    return least;
 }

@@ -1,20 +1,20 @@
 //! Every check kind the deck language spells, as data: one row per kind (and
 //! per comparison, where the comparison picks the engine kind). A new engine
 //! kind is one row here. In: nothing (comptime tables). Out: `kinds`, the
-//! unit table and the `pex` keys (edge_slots.zig: which engine slots take
-//! edge layers).
+//! unit table (kept in units.zig) and the `pex` keys (edge_slots.zig: which
+//! engine slots take edge layers).
 //! Ported from crates/ingest/src/deck/kinds.rs; the rows are the Rust rows,
 //! translated mechanically and in the same order (order decides ties).
 //!
 //! Contents:
 //! - `pub const Dim = union(enum)`, `pub const Param`, `pub const Cmp`, `pub const Fixed`, `pub const Kind`
-//! - `pub const Unit`, `pub const units: []const Unit`
+//! - `pub const Unit`, `pub const units: []const Unit` (from units.zig)
 //! - `pub const kinds: []const Kind`
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
 //! - `pub fn dimName(dim: Dim) []const u8`
 
 const std = @import("std");
-const unit_table = @import("unit_table.zig");
+const units_table = @import("units.zig");
 
 /// What a value measures, and so which units it accepts. Each dimension
 /// converts to the one unit the engine stores it in.
@@ -168,12 +168,9 @@ pub const Kind = struct {
     fixed: []const Fixed = &.{},
 };
 
-/// A unit, the dimension it belongs to, and its power of ten
-/// (unit_table.zig).
-pub const Unit = unit_table.Unit;
-
-/// Every unit the deck reads (unit_table.zig).
-pub const units = unit_table.units;
+/// The units a deck number may carry (units.zig).
+pub const Unit = units_table.Unit;
+pub const units = units_table.units;
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
 /// but the `optional_pex_keys` required. `side_dielectric` is the
@@ -259,6 +256,10 @@ pub const kinds: []const Kind = &.{
     drc("corner_space", .absent, "corner_spacing", &.{0}, null, &.{ p("corner", "corner", .{ .word = &.{ "convex", "concave" } }), p("width", "width", .length_list), p("space", "space", .length_list), opt("space_y", "space_y", .length_list), p("corner_to_corner", "corner_to_corner", .bool), opt("except_eol", "except_eol", .length), opt("min_length", "min_length", .length), opt("except_same", "except_same", .{ .word = &.{ "net", "metal" } }), same_mask }),
     drc("wide_space", .ge, "wide_dependent_spacing", &.{0}, limit, &.{p("width", "width_threshold", .length)}),
     drc("area", .ge, "min_area", &.{0}, area, &.{}),
+    // LEF58_AREA's exceptions (`EXCEPTMINWIDTH`, `EXCEPTEDGELENGTH`,
+    // `EXCEPTMINSIZE`, `RECTWIDTH`, `EXCEPTRECTANGLE`), each omittable;
+    // `MASK`, `EXCEPTSTEP` and `LAYER trimLayer`, stated, refuse the row.
+    drc("area", .ge, "min_area", &.{0}, area, area_except),
     drc("hole_area", .ge, "min_enclosed_area", &.{0}, area, &.{}),
     drc("cheesing", .le, "cheesing", &.{0}, p("", "max_unslotted", .area), &.{}),
     // Windows tile the die: a second layer names the die boundary
@@ -346,6 +347,11 @@ pub const kinds: []const Kind = &.{
     oppositeQualified(5),
     oppositeQualified(6),
     oppositeQualified(7),
+    // LEF's several `ENCLOSURE` rows of one band, of which a cut meets one:
+    // `enclosure(via1, met1; any: [0nm x 50nm, 10nm x 40nm], below: 300nm)`.
+    drc("enclosure", .absent, "asymmetric_enclosure", &.{ 1, 0 }, null, enclosure_any),
+    // The rows again for the cuts a `WIDTH ... EXCEPTEXTRACUT` row leaves them.
+    over(drc("enclosure", .absent, "asymmetric_enclosure", &.{ 1, 0 }, null, enclosure_any_extra), .{ .fixed = &.{.{ "extra_cut_only", true }} }),
     over(drc("enclosure", .ge, "adjacent_enclosure", &.{ 1, 0 }, p("", "min_one_side", .length), &.{}), .{ .modifier = "adjacent" }),
     drc("extension", .ge, "min_extension", &.{ 0, 1 }, limit, &.{}),
     // A gate's shape: `bend(poly, diff)` (poly turning on diff, sky130
@@ -622,6 +628,20 @@ const oxide: Param = .{ .name = "oxide", .engine = "oxide", .dim = .{ .word = &.
 
 const limit: ?Param = p("", "limit", .length);
 const area: ?Param = p("", "limit", .area);
+/// LEF58_AREA's qualifiers, each omittable: the five exceptions the kind
+/// reads, and the three it refuses by name when stated (`mask`,
+/// `except_step`, `trim_layer`).
+const area_except: []const Param = &.{
+    omitted("except_min_width", "except_min_width", .length),
+    omitted("except_edge_length", "except_edge_length", .length),
+    omitted("except_edge_length_max", "except_edge_length_max", .length),
+    omitted("except_min_size", "except_min_size", .{ .length_pair_list = "except_min_size_long" }),
+    omitted("rect_width", "rect_width", .length),
+    omitted("except_rectangle", "except_rectangle", .bool),
+    omitted("mask", "mask", .count),
+    omitted("except_step", "except_step", .{ .length_pair = "except_step_second" }),
+    omitted("trim_layer", "trim_layer", .layer),
+};
 const density: []const Param = &.{ p("window", "window", .length), p("step", "step", .length) };
 const density_limit: ?Param = p("", "limit", .fraction);
 const count: ?Param = p("", "limit", .count);
@@ -697,7 +717,10 @@ const qualified = [8]struct { []const Param, []const Fixed }{
     .{ short, &.{} },
     .{ short_below, &.{} },
 };
-const adjacent: []const Param = &.{ p("cuts", "adjacent", .count), p("within", "within", .length) };
+/// Overhang pairs a cut meets one of, under an optional wire band.
+const enclosure_any: []const Param = &.{ p("any", "any_short", .{ .length_pair_list = "any_long" }), omitted("width", "wire_width", .length), omitted("below", "wire_below", .length) };
+const enclosure_any_extra: []const Param = enclosure_any ++ &[_]Param{ p("extra_cut", "extra_cut_within", .length), p("other", "extra_cut_other", .layer) };
+const adjacent: []const Param = &.{ p("cuts", "adjacent", .count), p("within", "within", .length), omitted("except_same_pg_net", "except_pg", .layer) };
 /// LEF `PARALLELEDGE parSpace WITHIN parWithin [TWOEDGES]`.
 const eol_parallel: []const Param = &.{ p("space", "par_space", .length), p("within", "par_within", .length), p("two_edges", "two_edges", .bool) };
 /// `LEF58_SPACING ENDOFLINE`'s `MINLENGTH [TWOSIDES]` / `MAXLENGTH`.
@@ -782,6 +805,11 @@ fn p(name: []const u8, engine: []const u8, dim: Dim) Param {
 
 fn opt(name: []const u8, engine: []const u8, dim: Dim) Param {
     return .{ .name = name, .engine = engine, .dim = dim, .none = true };
+}
+
+/// A parameter a row may leave out or write `none`.
+fn omitted(name: []const u8, engine: []const u8, dim: Dim) Param {
+    return .{ .name = name, .engine = engine, .dim = dim, .none = true, .omit = true };
 }
 
 /// A DRC row: one comparison.

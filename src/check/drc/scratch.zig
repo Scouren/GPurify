@@ -15,6 +15,7 @@
 //! - `pub const Error`, `pub const ran`
 //! - `pub fn mergedOwners(c: *const Ctx, layer: LayerId) Error!bool`
 //! - `pub fn wideRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, out: *std.ArrayList(Bbox)) Error!void`
+//! - `pub fn fitRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, h: Dbu, out: *std.ArrayList(Bbox)) Error!void`
 //! - `pub fn boxesLayer(gpa: Allocator, boxes: []const Bbox, out: *ValidatedLayer) Error!void`
 
 const std = @import("std");
@@ -190,16 +191,25 @@ pub fn mergedOwners(c: *const Ctx, layer: LayerId) Error!bool {
 /// leaves a positive-area anchor exactly where a `w` square fits on the
 /// grid, so a shape exactly `w` wide counts as wide.
 pub fn wideRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, out: *std.ArrayList(Bbox)) Error!void {
+    return fitRectsInto(gpa, drawn, w, w, out);
+}
+
+/// The union of every axis-aligned `w` by `h` box (`w` along x) inside the
+/// merged rectilinear layer, as disjoint rectangles; empty where none fits.
+/// `wideRectsInto` is the square case (LEF58_AREA `EXCEPTMINSIZE` reads the
+/// rest).
+pub fn fitRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, h: Dbu, out: *std.ArrayList(Bbox)) Error!void {
     out.clearRetainingCapacity();
     var extent = Bbox.empty;
     for (drawn.bboxes()) |b| extent = extent.merge(b);
     if (extent.isEmpty()) return;
-    const k = w - 1;
+    const kx = w - 1;
+    const ky = h - 1;
     var start: std.ArrayList(u32) = .empty;
     defer start.deinit(gpa);
     var scratch: ValidatedLayer = .empty;
     defer scratch.deinit(gpa);
-    if (k == 0) {
+    if (kx == 0 and ky == 0) {
         try geom.derive.mergeInto(gpa, drawn, &scratch);
         return geom.rects.decomposeInto(gpa, &scratch, out, &start);
     }
@@ -207,23 +217,23 @@ pub fn wideRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, out: 
     // touching it; layouts never reach 2^40.
     var frame: ValidatedLayer = .empty;
     defer frame.deinit(gpa);
-    try boxesLayer(gpa, &.{.{ .xlo = clamped(extent.xlo - k), .ylo = clamped(extent.ylo - k), .xhi = clamped(extent.xhi + k), .yhi = clamped(extent.yhi + k) }}, &frame);
+    try boxesLayer(gpa, &.{.{ .xlo = clamped(extent.xlo - kx), .ylo = clamped(extent.ylo - ky), .xhi = clamped(extent.xhi + kx), .yhi = clamped(extent.yhi + ky) }}, &frame);
     var layer: ValidatedLayer = .empty;
     defer layer.deinit(gpa);
-    // Anchors p where p + [0, k]² leaves the layer: the complement dragged
-    // left and down by k.
+    // Anchors p where p + [0, kx] x [0, ky] leaves the layer: the
+    // complement dragged left by kx and down by ky.
     try geom.boolean.subtractionInto(gpa, &frame, drawn, &scratch);
     try geom.rects.decomposeInto(gpa, &scratch, out, &start);
     for (out.items) |*r| {
-        r.xlo = clamped(r.xlo - k);
-        r.ylo = clamped(r.ylo - k);
+        r.xlo = clamped(r.xlo - kx);
+        r.ylo = clamped(r.ylo - ky);
     }
     try boxesLayer(gpa, out.items, &layer);
     try geom.boolean.subtractionInto(gpa, &frame, &layer, &scratch);
     try geom.rects.decomposeInto(gpa, &scratch, out, &start);
     for (out.items) |*r| {
-        r.xhi = clamped(r.xhi + k);
-        r.yhi = clamped(r.yhi + k);
+        r.xhi = clamped(r.xhi + kx);
+        r.yhi = clamped(r.yhi + ky);
     }
     try boxesLayer(gpa, out.items, &layer);
     try geom.derive.mergeInto(gpa, &layer, &scratch);
