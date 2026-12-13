@@ -154,12 +154,12 @@ const square_coil = [_]Shape{
     rect(.head, 3000, 5500, 5000, 7000),
 };
 
-/// A bipolar whose emitter is one U-shaped region: two arms under the
-/// marker joined by a bridge above it.
+/// A bipolar whose emitter is one U-shaped region: two arms crossing the
+/// marker's top edge, joined by a bridge above it that touches no marker.
 const joined_emitter = [_]Shape{
     rect(.mark, 0, 0, 1200, 2000),     rect(.base, 0, 0, 1200, 2000),
-    rect(.emit, 300, 500, 500, 2000),  rect(.emit, 700, 500, 900, 2000),
-    rect(.emit, 300, 2000, 900, 2200), rect(.coll, -1000, -1000, 2200, 3000),
+    rect(.emit, 300, 500, 500, 2500),  rect(.emit, 700, 500, 900, 2500),
+    rect(.emit, 300, 2300, 900, 2500), rect(.coll, -1000, -1000, 2200, 3000),
 };
 
 /// A solid coil marker: no spiral.
@@ -378,9 +378,9 @@ test "a bipolar of 1, 2 and 4 emitters: ne, their summed area and perimeter, its
 
 test "an emitter whose two arms under the marker join outside it is one emitter" {
     // Oracle: closed form: the emitter is one region, a U of two 200 x
-    // 1500 arms and a 600 x 200 bridge above the marker, so ne 1, ae
-    // 720000 and pe the U's outline 7600, counted edge by edge.
-    try expectValues(try measured(deck_text, &joined_emitter), &.{ .{ .emitters, .{ 1, 1 } }, .{ .emitter_area, .{ 720_000, 1 } }, .{ .emitter_perimeter, .{ 7600, 1 } } });
+    // 2000 arms and a 600 x 200 bridge sharing 200 x 200 with each, so ne
+    // 1, ae 840000 and pe the U's outline 8800, counted edge by edge.
+    try expectValues(try measured(deck_text, &joined_emitter), &.{ .{ .emitters, .{ 1, 1 } }, .{ .emitter_area, .{ 840_000, 1 } }, .{ .emitter_perimeter, .{ 8800, 1 } } });
 }
 
 test "a lateral collector counts only where it lies over the base" {
