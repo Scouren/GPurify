@@ -3,7 +3,9 @@
 //! under tests/gpurify/hier_census/ holds the counts, the deck-level
 //! reason (if any), then every rule that cannot run per cell whatever the
 //! layout (`need.deckRuleNeed`), sorted: its kind, whether the kind runs
-//! per cell, whether it reads a derived layer, its name. A kind moved to
+//! per cell, whether it reads a derived layer (`ids` when it runs per cell
+//! on derived layers computed there, still needing the flat store for
+//! their shapes' numbers), its name. A kind moved to
 //! the per-cell route takes its rules off the list: the golden's diff
 //! names them. Slanted layers, a property of the layout, are not counted.
 //! Rewritten with `-Dupdate-goldens=true`, then the test fails so the diff
@@ -36,23 +38,24 @@ fn census(a: Allocator, text: []const u8) ![]const u8 {
     const drawn = need.drawnLayers(rs, std.math.maxInt(u32));
     var lines: std.ArrayList([]const u8) = .empty;
     // Flat kind on drawn layers, flat kind on a derived layer, local kind
-    // on a derived layer.
-    var counts: [3]u32 = @splat(0);
+    // on a derived layer, then per cell by the flat store's derived ids.
+    var counts: [4]u32 = @splat(0);
     for (0..rs.len()) |at| {
-        const why = need.deckRuleNeed(rs, @intCast(at), drawn) orelse continue;
+        const why = need.deckRuleNeed(rs, &deck.deck.layers, @intCast(at), drawn) orelse continue;
         const rule = rs.get(@intCast(at));
         const local = gpurify.hier_drc.kinds.haloOf(rule) != null;
         const derived = readsDerived(rs, @intCast(at), drawn);
-        assert((why == .derived_layer) == (local and derived));
-        counts[if (!local and !derived) 0 else if (!local) 1 else 2] += 1;
-        try lines.append(a, try std.fmt.allocPrint(a, "{s} {s} {s} {s}", .{ std.meta.activeTag(rule).name(), if (local) "local" else "flat", if (derived) "derived" else "drawn", strings.resolve(rs.id.items[at]) }));
+        assert((why == .derived_layer or why == .derived_ids) == (local and derived));
+        counts[if (why == .derived_ids) 3 else if (!local and !derived) 0 else if (!local) 1 else 2] += 1;
+        const reads = if (why == .derived_ids) "ids" else if (derived) "derived" else "drawn";
+        try lines.append(a, try std.fmt.allocPrint(a, "{s} {s} {s} {s}", .{ std.meta.activeTag(rule).name(), if (local) "local" else "flat", reads, strings.resolve(rs.id.items[at]) }));
     }
     std.mem.sort([]const u8, lines.items, {}, lessName);
     const deck_level = need.deckNeed(.{ .others = false, .mode = .hierarchical }, &deck, false);
     var out: std.Io.Writer.Allocating = .init(a);
     const w = &out.writer;
     const flat = counts[0] + counts[1] + counts[2];
-    try w.print("rules {d}, per cell {d}; flat: {d} (flat kind on drawn layers {d}, flat kind on a derived layer {d}, local kind on a derived layer {d})\n", .{ rs.len(), rs.len() - flat, flat, counts[0], counts[1], counts[2] });
+    try w.print("rules {d}, per cell {d} (by the flat store's derived ids {d}); flat: {d} (flat kind on drawn layers {d}, flat kind on a derived layer {d}, local kind on a derived layer {d})\n", .{ rs.len(), rs.len() - flat, counts[3], flat, counts[0], counts[1], counts[2] });
     try w.print("deck level: {s}\n", .{if (deck_level) |n| @tagName(n.why) else "none"});
     for (lines.items) |line| try w.print("{s}\n", .{line});
     return out.written();

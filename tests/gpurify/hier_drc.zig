@@ -338,6 +338,36 @@ test "a hole is found once per placement, inside a cell and between placements" 
     try testing.expect(both.reused > 0);
 }
 
+test "a merged derived figure's box reaches a placement none of its pieces comes near" {
+    // Oracle: spec, worked by hand, and the differential. On `a`: cell P
+    // draws (0, 0)..(100, 40), cell Q (0, 0)..(40, 400), cell R
+    // (0, 0)..(40, 40); TOP places P at the origin, Q at (100, 0), where
+    // it touches P, and R at (0, 200): 160 above P and 60 left of Q, past
+    // the 50 of `aov.space` from both. `a_or_v` merges P and Q into one L
+    // whose box (0, 0)..(140, 400) holds R's, so the flat run examines
+    // exactly one pair and finds nothing; the rule must run per cell and
+    // examine that pair too, though R's placement alone is isolated.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const gds = testgen.gds;
+    const cells = [_]gds.Structure{
+        .{ .name = "P", .rects = &.{.{ 1, 0, .{ 0, 0, 100, 40 } }} },
+        .{ .name = "Q", .rects = &.{.{ 1, 0, .{ 0, 0, 40, 400 } }} },
+        .{ .name = "R", .rects = &.{.{ 1, 0, .{ 0, 0, 40, 40 } }} },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "P", .at = .{ 0, 0 } }, .{ .cell = "Q", .at = .{ 100, 0 } }, .{ .cell = "R", .at = .{ 0, 200 } } } },
+    };
+    const loaded = try common.loadCells(a, &cells, common.test_deck);
+    const both = try common.runBoth(a, &loaded, .cpu);
+    try common.expectSame(&loaded.strings, &both);
+    for (loaded.deck.drc.id.items, both.paths, both.flat_runs) |id, path, run| {
+        if (!std.mem.eql(u8, loaded.strings.resolve(id), "aov.space")) continue;
+        try testing.expectEqual(hier_drc.Path.hierarchical, path);
+        try testing.expectEqual(@as(u64, 1), run.examined);
+        try testing.expectEqual(@as(u32, 0), run.violations);
+    }
+}
+
 test "hierarchical DRC gives the same report on one thread and on four" {
     // Oracle: determinism. The same layouts on 1 and 4 CPU workers give
     // identical rows and runs.
