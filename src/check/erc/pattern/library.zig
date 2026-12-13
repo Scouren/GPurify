@@ -2,7 +2,7 @@
 //! expanded into one variant per length, every net numbered within its
 //! variant (outer first), each part's model glob resolved to the models
 //! the deck's `device` statements declare for its kind, and each net's
-//! pattern degree (its terminals but a MOS bulk); the open own nets
+//! pattern degree (its terminals but a body); the open own nets
 //! follow the outer ones. One library per rule
 //! set; a pattern a row names is added once. In: the deck's `Patterns`,
 //! its device recognisers, the string table. Out: the variant columns.
@@ -173,12 +173,12 @@ pub const Library = struct {
         try lib.outer.append(gpa, outer);
         try lib.open.append(gpa, open);
         try lib.part_start.append(gpa, @intCast(lib.kind.items.len));
-        // Degrees: every terminal but a MOS bulk, over this variant's parts.
+        // Degrees: every terminal but a body, over this variant's parts.
         const first = lib.degree.items.len;
         try lib.degree.appendNTimes(gpa, 0, count);
         const p_from = lib.part_start.items[lib.part_start.items.len - 2];
         for (p_from..lib.kind.items.len) |part| for (lib.termsOf(@intCast(part)), 0..) |net, pos| {
-            if (lib.kind.items[part] == .mos and pos == 3) continue;
+            if (pat.isBody(lib.kind.items[part], pos)) continue;
             lib.degree.items[first + net] +|= 1;
         };
         try lib.degree_start.append(gpa, @intCast(lib.degree.items.len));

@@ -508,9 +508,14 @@ call: a resistor or a fixed cell such as a VPP capacitor or an ESD clamp. Read a
 subcircuit, its body would be flattened into devices the layout never draws, and the comparison
 would fail on every such device.
 
-**How GPurify measures it.** An `X` call whose subcircuit name is a model a `device` line names is
-that device, even where the netlist defines a subcircuit of that name. The subcircuit's body is not
-read, and it is never taken as the top. The call's parameters are compared as a card's are. A fixed
+**How GPurify measures it.** An `X` call or a Spectre instance whose subcircuit name is a model a
+`device` line names is that device, even where the netlist defines a subcircuit of that name. The
+subcircuit's body is not read, and it is never taken as the top. The call's parameters are compared
+as a card's are. A PDK resistor or capacitor model whose third pin is its body, as sky130's
+`res_high_po_0p35` (`r0 r1 b`) and `cap_var_lvt` (`c0 c1 b`) are, is called with three nets; the
+third compares like a transistor's bulk, so the deck's `device` line names the body's layer as a
+third terminal, or the body is dropped when no layout device of that kind has one (see
+[Devices](../deck/devices.md#kinds-and-terminals)). A fixed
 cell recognised by its name is a black box instead, compared by its pins (see
 [Equivalence, swappable pins and black boxes](equivalence.md)).
 
@@ -542,9 +547,9 @@ lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "r", 
 
 `XR1` is compared as an `rpoly` resistor: the drawn 3 kΩ against the call's 2.5 kΩ.
 
-**Status and limits.** Partial. A fixed cell recognised by its name has no parameters compared. A
-Spectre instance of a defined subcircuit is not read as a device model. GPurify does not recognise
-a subcircuit by the topology of its drawn devices. See
+**Status and limits.** Partial. A fixed cell recognised by its name has no parameters compared.
+GPurify does not recognise a subcircuit by the topology of its drawn devices. A resistor with a
+body never merges in series. See
 [issue 10](https://github.com/OpenFAT/GPurify/issues/10).
 
 **Sources.** Magic `subcircuit` and `rsubcircuit` device extraction; KLayout SPICE reader

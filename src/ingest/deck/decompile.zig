@@ -61,6 +61,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
         });
     }
     doc.netlist_scale_nm = devices.netlist_scale_nm;
+    doc.netlist_positional_wl = devices.netlist_positional_wl;
     for (0..n) |at| {
         if (at >= stack.thickness_nm.len or !(stack.thickness_nm[at] > 0.0)) continue;
         const id: LayerId = @fromBackingInt(@as(u16, @intCast(at)));
@@ -119,6 +120,16 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     s.min_caps = controls.min_caps;
     for (controls.same_nets) |row| try s.same_nets.append(arena, .{ .a = strings.resolve(row.layout), .b = strings.resolve(row.reference) });
     for (controls.count) |row| try s.count.append(arena, .{ .model = strings.resolve(row.model), .min = row.min, .max = row.max });
+    for (controls.multiplier_name) |id| try s.multiplier_name.append(arena, strings.resolve(id));
+    s.reverse_wl = controls.reverse_wl;
+    s.implied_diffusion_nm = controls.implied_diffusion_nm;
+    for (controls.ignore_pin) |row| {
+        const model = strings.resolve(row.model);
+        const kind = for (devices) |d| {
+            if (std.mem.eql(u8, d.model, model)) break d.kind;
+        } else unreachable; // lowering refuses an undeclared model
+        try s.ignore_pin.append(arena, .{ .a = model, .b = tables.pinNames(kind)[row.position] });
+    }
     return s;
 }
 

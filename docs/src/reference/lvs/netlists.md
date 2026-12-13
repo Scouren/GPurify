@@ -373,6 +373,70 @@ A netlist whose power pins sit under `` `ifdef USE_POWER_PINS ``, as OpenLane wr
 
 **Sources.** Netgen `readnet verilog` ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)); Siemens Calibre `v2lvs`; IEEE 1364-2005, Verilog Hardware Description Language.
 
+## Netlist conventions
+
+### LVS-078: Netlist conventions and ignored pins
+
+**What it catches.** A reference netlist whose writer followed a convention the plain reading misses, and a pin the flow does not compare. A schematic tool may write a device's count as `mult` or `mf` instead of `m`, swap a transistor's `W` and `L`, write `L` and `W` by position, or leave the diffusions out for the simulator to assume. Read as written, such a netlist fails on every device. A pin may also be one the flow leaves to another check, such as a transistor's bulk.
+
+**How GPurify measures it.** Each convention is a deck statement, and without it the netlist is read as written. `lvs multiplier_name` makes a card's count the product of `m` and each named parameter. `lvs reverse_wl` reads every transistor card's `W` as its length and `L` as its width. `lvs implied_mos_area` gives a transistor card that states `W` and no diffusions the source and drain of a rectangle that long. `netlist_positional_wl` reads the bare numbers after a transistor card's model as `L`, `W`, `AD`, `AS`, `PD`, `PS`, `NRD` and `NRS`, in HSPICE's order; without it they are an error. `lvs ignore_pin` removes one pin of a model's devices from both sides before the comparison, and its net stays. [LVS controls](../deck/lvs-controls.md#netlist-conventions) states each rule in full.
+
+![Reference inverter whose cards write W 0.15 µm and L 1 µm and 2 µm, beside the drawn inverter of 1 µm and 2 µm by 0.15 µm; under lvs reverse_wl they match, without it the nfet's w and l are marked](../../diagrams/lvs-078.svg)
+
+**In the deck.**
+
+```text
+lvs multiplier_name "<param>"
+lvs reverse_wl
+lvs implied_mos_area <length>
+lvs ignore_pin "<model>" <pin>
+netlist_positional_wl
+```
+
+```text
+lvs reverse_wl
+```
+
+See [LVS controls](../deck/lvs-controls.md#netlist-conventions) and [Ignored pins](../deck/lvs-controls.md#ignored-pins).
+
+**Example violation.** The example inverter against a reference that writes each transistor's width as `L` and its length as `W`:
+
+```text
+.subckt inv A Y VDD VSS
+M1 Y A VSS VSS nfet W=0.15u L=1u
+M2 Y A VDD VDD pfet W=0.15u L=2u
+.ends
+```
+
+```sh
+gpurify lvs inv.gds --deck example.deck --reference inv_wl.spice
+```
+
+```text
+violations: 4
+...
+lvs: mismatch, 4 discrepancies:
+  layout device 0 and reference device 0 differ in w: 0.000001 against 0.00000015
+  layout device 0 and reference device 0 differ in l: 0.00000014999999999999997 against 0.000001
+  layout device 1 and reference device 1 differ in w: 0.000002 against 0.00000015
+  layout device 1 and reference device 1 differ in l: 0.00000014999999999999997 against 0.000002
+```
+
+Each transistor's `w` and `l` are the drawn ones swapped, so all four differ. With `lvs reverse_wl` added to the deck, saved as `reverse.deck`:
+
+```sh
+gpurify lvs inv.gds --deck reverse.deck --reference inv_wl.spice
+```
+
+```text
+violations: 0
+lvs: match
+```
+
+**Status and limits.** Implemented. The conventions apply to the reference only. A multiplier name is read on every model, and `lvs reverse_wl`, `lvs implied_mos_area` and `netlist_positional_wl` on every transistor card; none can be limited to one model. The commercial tools that name these switches do not publish their exact rules, so GPurify's are its own, stated on the controls page: ngspice's product of an instance's `m` and its subcircuit's, BSIM4's `perMod = 1` perimeter, and HSPICE's element order.
+
+**Sources.** Siemens Calibre `LVS SPICE MULTIPLIER NAME`, `LVS REVERSE WL`, `LVS SPICE STRICT WL` and `LVS SPICE IMPLIED MOS AREA`, as the OpenSERDES sky130 LVS report states them; Synopsys IC Validator `spice_multiplier_names` and `optional_pins` (`pin_compared`), as the FreePDK3 runset states them; HSPICE MOSFET element syntax; ngspice manual, subcircuit multiplier `m`; BSIM4 manual, `perMod`.
+
 ## Reading options
 
 These options shape how every reference file is read; see [Command line](../cli.md#options).

@@ -61,6 +61,8 @@ pub const DeckSource = struct {
     boundary: ?[]const u8 = null,
     /// `netlist_scale <length>`, nm.
     netlist_scale_nm: ?f64 = null,
+    /// `netlist_positional_wl`.
+    netlist_positional_wl: bool = false,
     pex_models: tables.PexModels = .{},
     edits: tables.Edits = .{},
     reports: tables.Reports = .{},
@@ -192,6 +194,13 @@ pub const LvsSrc = struct {
     filter_unused: std.ArrayList(UnusedFilter) = .empty,
     supply: std.ArrayList([]const u8) = .empty,
     lde: std.ArrayList(LdeSrc) = .empty,
+    /// `lvs multiplier_name "<param>"`, each lowercase and once.
+    multiplier_name: std.ArrayList([]const u8) = .empty,
+    reverse_wl: bool = false,
+    /// `lvs implied_mos_area <length>`, nm.
+    implied_diffusion_nm: ?f64 = null,
+    /// `(model, pin)`, the pin as written.
+    ignore_pin: std.ArrayList(NamePair) = .empty,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.

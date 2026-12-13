@@ -83,6 +83,9 @@ pub const Build = struct {
     scale: ?f64 = null,
     /// CDL `*.RESI`: a resistor below this many ohms is a short.
     short_below: ?f64 = null,
+    /// The deck's `netlist_positional_wl`: an `M` card's bare numbers after
+    /// its model are its sizes in HSPICE's order.
+    positional_wl: bool = false,
     defs: std.ArrayList(Def) = .empty,
     /// Each definition by key, sorted by key.
     def_keys: std.ArrayList([2]u32) = .empty,
