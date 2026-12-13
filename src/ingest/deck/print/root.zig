@@ -73,9 +73,10 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
         try out.print(arena, "pex {s} thickness {s}nm height {s}nm sheet {s}ohm area_cap {s}aF/um2 fringe_cap {s}aF/um", .{ row.layer, try p.number(r.thickness_nm), try p.number(r.height_nm), try p.number(r.sheet_res_ohm_sq), try p.number(r.area_cap_af_um2), try p.number(r.fringe_cap_af_um) });
         if (r.dielectric_k != 0.0) try out.print(arena, " dielectric {s}", .{try p.number(r.dielectric_k)});
         if (r.tc) |tc| try out.print(arena, " tc1 {s}/K tc2 {s}/K2", .{ try p.number(tc[0]), try p.number(tc[1]) });
+        if (r.side_k != 0.0) try out.print(arena, " side_dielectric {s}", .{try p.number(r.side_k)});
         try out.append(arena, '\n');
     }
-    const corner_units = [_][]const u8{ "nm", "nm", "ohm", "", "aF/um2", "aF/um", "/K", "/K2" };
+    const corner_units = [_][]const u8{ "nm", "nm", "ohm", "", "aF/um2", "aF/um", "/K", "/K2", "" };
     for (doc.corners.items) |line| {
         try out.print(arena, "corner {s} {s}", .{ line.corner, line.layer });
         for (kinds.pex_keys, line.values, corner_units) |key, value, unit| {

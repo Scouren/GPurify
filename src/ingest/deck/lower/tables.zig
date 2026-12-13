@@ -271,13 +271,14 @@ fn buildStack(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error!t
         stack.area_cap_af_um2[at] = pex.row.area_cap_af_um2;
         stack.fringe_cap_af_um[at] = pex.row.fringe_cap_af_um;
         stack.dielectric_k[at] = pex.row.dielectric_k;
+        stack.side_k[at] = pex.row.side_k;
     }
     return stack;
 }
 
 fn zeroStack(arena: Allocator, rows: usize) Allocator.Error!tables.ProcessStack {
     var stack: tables.ProcessStack = undefined;
-    inline for (.{ "thickness_nm", "height_nm", "sheet_res_ohm_sq", "area_cap_af_um2", "fringe_cap_af_um", "dielectric_k" }) |f| {
+    inline for (.{ "thickness_nm", "height_nm", "sheet_res_ohm_sq", "area_cap_af_um2", "fringe_cap_af_um", "dielectric_k", "side_k" }) |f| {
         @field(stack, f) = try arena.alloc(f64, rows);
         @memset(@field(stack, f), 0);
     }
@@ -286,7 +287,7 @@ fn zeroStack(arena: Allocator, rows: usize) Allocator.Error!tables.ProcessStack 
 
 fn cloneStack(arena: Allocator, s: tables.ProcessStack) Allocator.Error!tables.ProcessStack {
     var out: tables.ProcessStack = undefined;
-    inline for (.{ "thickness_nm", "height_nm", "sheet_res_ohm_sq", "area_cap_af_um2", "fringe_cap_af_um", "dielectric_k" }) |f| {
+    inline for (.{ "thickness_nm", "height_nm", "sheet_res_ohm_sq", "area_cap_af_um2", "fringe_cap_af_um", "dielectric_k", "side_k" }) |f| {
         @field(out, f) = try arena.dupe(f64, @field(s, f));
     }
     return out;
@@ -340,6 +341,7 @@ fn buildCorners(c: Ctx, doc: *const DeckSource, nominal: tables.ProcessStack, la
         for (columns, line.values[0..6]) |column, value| if (value) |v| {
             column[row] = v;
         };
+        if (line.values[8]) |v| stack.side_k[row] = v;
         const tc: ?[2]f64 = if (line.values[6] != null and line.values[7] != null)
             .{ line.values[6].?, line.values[7].? }
         else if (line.values[6] == null and line.values[7] == null)

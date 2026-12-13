@@ -54,10 +54,10 @@ gpurify pex cross.gds --deck wires.deck --quasistatic a --quasistatic b --format
 
 ```text
 .subckt cross a b c
-C1 a 0 0.542366f
+C1 a 0 0.542137f
 R1 a a#1 8.928571
 L1 a#1 a#2 8.400109p
-C2 a b 1.542564f
+C2 a b 1.543033f
 K1 L1 L2 0.762979
 ...
 ```

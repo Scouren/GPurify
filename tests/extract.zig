@@ -9,8 +9,12 @@ test {
     _ = @import("extract");
     _ = @import("extract/solve.zig");
     _ = @import("extract/kernels.zig");
+    _ = @import("extract/tree.zig");
     _ = @import("extract/mesh.zig");
     _ = @import("extract/capacitance/root.zig");
+    _ = @import("extract/capacitance/refine.zig");
+    _ = @import("extract/capacitance/dielectric.zig");
+    _ = @import("extract/capacitance/window.zig");
     _ = @import("extract/henry.zig");
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");

@@ -363,6 +363,24 @@ test "an extraction line names a type and an optional threshold" {
     for (bad) |b| try oneError(b[0], b[1]);
 }
 
+test "a side dielectric lowers to its stack column and a corner varies it" {
+    // Oracle: construct-from-answer (docs/src/reference/deck/extraction.md,
+    // `side_dielectric`): the value a row states lands on its layer's
+    // `side_k`, a row that states none reads 0, a corner's value replaces
+    // the row's, and 0 is refused as a dielectric is.
+    var o = try ok("pex met1 thickness 360nm height 1376nm sheet 0.125ohm dielectric 3.9 side_dielectric 2.7 area_cap 25.8aF/um2 fringe_cap 40.5aF/um\n" ++
+        "pex met2 thickness 360nm height 2006nm sheet 0.125ohm dielectric 4.2 area_cap 17.5aF/um2 fringe_cap 37.8aF/um\n" ++
+        "corner cmax met1 side_dielectric 3.1\n");
+    defer o.deinit();
+    const met1 = o.at("met1");
+    const met2 = o.at("met2");
+    try testing.expectEqual(bits(2.7), bits(o.d().stack.side_k[met1]));
+    try testing.expectEqual(bits(0.0), bits(o.d().stack.side_k[met2]));
+    try testing.expectEqual(bits(3.1), bits(o.d().corners[0].stack.side_k[met1]));
+    try testing.expectEqual(bits(3.9), bits(o.d().corners[0].stack.dielectric_k[met1]));
+    try oneError("pex met1 thickness 360nm height 1376nm sheet 0.125ohm side_dielectric 0 area_cap 25.8aF/um2 fringe_cap 40.5aF/um\n", "side_dielectric must be positive and finite");
+}
+
 test "a corner line varies the nominal pex rows" {
     // Oracle: construct-from-answer (PEX-006): every value a corner states
     // lands on its row, every other is the nominal row's, bit for bit.

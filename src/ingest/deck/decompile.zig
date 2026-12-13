@@ -70,6 +70,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
             .area_cap_af_um2 = stack.area_cap_af_um2[at],
             .fringe_cap_af_um = stack.fringe_cap_af_um[at],
             .dielectric_k = stack.dielectric_k[at],
+            .side_k = if (at < stack.side_k.len) stack.side_k[at] else 0,
             .tc = if (temperature != null) .{ 0, 0 } else null,
         } });
     }

@@ -14,7 +14,7 @@
 //! Contents:
 //! - `pub const NearPairs = struct`, `NearPairs.empty`, `deinit`, `rows(np) u32`,
 //!   `buildInto(np: *NearPairs, gpa: Allocator, threads: u16, rows: u32, panels: u32, rule: anytype) Allocator.Error!void`
-//! - `pub fn near(a: Ref, b: Ref, factor: f64) bool`
+//! - `pub fn near(a: Ref, b: Ref, factor: f64) bool`, `pub fn within(d2: f64, ha: f64, hb: f64, factor: f64) bool`
 //! - `pub fn foldRow(start: anytype, column: anytype, value: anytype, i: usize, x: anytype, acc: f64) f64`
 
 const std = @import("std");
@@ -25,7 +25,7 @@ const hypot = @import("integrals.zig").hypot;
 const row_threads = @import("rows.zig");
 
 /// Row `i`'s pairs are `column[start[i]..start[i + 1]]`, ascending, with
-/// `value` the exact entry less the dense kernel's.
+/// `value` the exact entry (the dense rows skip a near pair).
 pub const NearPairs = struct {
     start: std.ArrayList(u32) = .empty,
     column: std.ArrayList(u32) = .empty,
@@ -92,7 +92,14 @@ pub const NearPairs = struct {
 pub fn near(a: Ref, b: Ref, factor: f64) bool {
     var d2: f64 = 0.0;
     for (a.centre, b.centre) |p, q| d2 += (p - q) * (p - q);
-    const limit = factor * (hypot(a.half[0], a.half[1]) + hypot(b.half[0], b.half[1]));
+    return within(d2, hypot(a.half[0], a.half[1]), hypot(b.half[0], b.half[1]), factor);
+}
+
+/// Whether two panels whose centroids are `√d2` apart, with half-diagonals
+/// `ha` and `hb`, are near: `near`'s test, which the dense rows and the
+/// tree repeat on the same values, so a pair is near in all three or none.
+pub inline fn within(d2: f64, ha: f64, hb: f64, factor: f64) bool {
+    const limit = factor * (ha + hb);
     return d2 < limit * limit;
 }
 

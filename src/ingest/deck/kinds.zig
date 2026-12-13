@@ -219,8 +219,10 @@ pub const units: []const Unit = &.{
 };
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
-/// but the `optional_pex_keys` required.
-pub const pex_keys = [8]struct { []const u8, Dim }{
+/// but the `optional_pex_keys` required. `side_dielectric` is the
+/// dielectric beside the layer's shapes, from its height to its top, where
+/// it differs from `dielectric` above them (extract `Stack.side_k`).
+pub const pex_keys = [9]struct { []const u8, Dim }{
     .{ "thickness", .length },
     .{ "height", .length },
     .{ "sheet", .resistance },
@@ -229,12 +231,14 @@ pub const pex_keys = [8]struct { []const u8, Dim }{
     .{ "fringe_cap", .cap_per_length },
     .{ "tc1", .per_kelvin },
     .{ "tc2", .per_kelvin2 },
+    .{ "side_dielectric", .scalar },
 };
 
-/// The `pex_keys` a row may leave out: a dielectric the process does not
-/// state (stated, it must be positive), and the temperature coefficients,
-/// which a row gives together and exactly when the deck states a `temperature`.
-pub const optional_pex_keys = [3][]const u8{ "dielectric", "tc1", "tc2" };
+/// The `pex_keys` a row may leave out: a dielectric or side dielectric the
+/// process does not state (stated, it must be positive), and the
+/// temperature coefficients, which a row gives together and exactly when
+/// the deck states a `temperature`.
+pub const optional_pex_keys = [4][]const u8{ "dielectric", "tc1", "tc2", "side_dielectric" };
 
 /// An engine kind whose layer arguments may be edge layers, and what each
 /// engine layer slot takes: `true` edges, `false` polygons, null either.

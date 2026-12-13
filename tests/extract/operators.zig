@@ -15,19 +15,20 @@ const testgen = @import("testgen");
 const Rng = testgen.Rng;
 
 /// `n` panels within 10 µm of the origin, every fourth on its predecessor's
-/// centroid (so `r2` is the softening alone), each row with up to three near
+/// centroid (so that pair is near by distance), half-diagonals up to 0.1 µm
+/// (so some random pairs are near too), each row with up to three near
 /// pairs at random ascending columns.
 pub fn randomPotential(gpa: Allocator, rng: *Rng, n: usize, threads: u16) !extract.matvec.Potential {
-    var m: extract.matvec.Potential = .{ .cx = &.{}, .cy = &.{}, .cz = &.{}, .radius = &.{}, .k = &.{}, .near = .empty, .threads = threads };
+    var m: extract.matvec.Potential = .{ .cx = &.{}, .cy = &.{}, .cz = &.{}, .half_diagonal = &.{}, .k = &.{}, .near = .empty, .threads = threads };
     errdefer m.deinit(gpa);
     m.cx = try gpa.alloc(f64, n);
     m.cy = try gpa.alloc(f64, n);
     m.cz = try gpa.alloc(f64, n);
-    m.radius = try gpa.alloc(f64, n);
+    m.half_diagonal = try gpa.alloc(f64, n);
     m.k = try gpa.alloc(f64, n);
     for (0..n) |i| {
         for ([_][]f64{ m.cx, m.cy, m.cz }) |col| col[i] = if (i % 4 == 3) col[i - 1] else rng.unit() * 2e-5 - 1e-5;
-        m.radius[i] = 1e-9 + rng.unit() * 1e-7;
+        m.half_diagonal[i] = 1e-9 + rng.unit() * 1e-7;
         m.k[i] = 1e10 * (1.0 + rng.unit() * 11.0);
     }
     try randomNear(gpa, rng, n, n, &m.near);

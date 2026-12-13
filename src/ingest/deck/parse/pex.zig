@@ -53,6 +53,7 @@ pub fn pex(p: *Parser) PErr!void {
         .area_cap_af_um2 = row[4] orelse 0,
         .fringe_cap_af_um = row[5] orelse 0,
         .tc = if (row[6]) |tc1| .{ tc1, row[7].? } else null,
+        .side_k = row[8] orelse 0,
     } });
 }
 
@@ -223,7 +224,7 @@ fn pexValues(p: *Parser, layer: []const u8) PErr!tables.CornerValues {
             // temperature coefficient takes either sign; nothing else is
             // below zero. Past f64's range a decimal reads as infinite.
             const finite = std.math.isFinite(number);
-            const positive = eql(key, "thickness") or eql(key, "dielectric");
+            const positive = eql(key, "thickness") or eql(key, "dielectric") or eql(key, "side_dielectric");
             const signed = eql(key, "tc1") or eql(key, "tc2");
             const physical = finite and (signed or number > 0.0 or (!positive and number >= 0.0));
             const bound: []const u8 = if (positive) "positive and finite" else if (signed) "finite" else "zero or more, and finite";

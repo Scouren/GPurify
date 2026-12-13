@@ -6,7 +6,7 @@ corners, the output's type, metal fill, through-silicon vias, the substrate and 
 inside a transistor. What each extraction computes is on the [PEX checks](../pex/README.md) page.
 
 ```text
-pex <layer> thickness <len> height <len> sheet <res> [dielectric <k>] area_cap <c/area> fringe_cap <c/len> [tc1 </K> tc2 </K2>]
+pex <layer> thickness <len> height <len> sheet <res> [dielectric <k>] [side_dielectric <k>] area_cap <c/area> fringe_cap <c/len> [tc1 </K> tc2 </K2>]
 temperature <T> nominal <T0>
 corner <name> <layer> <key> <value> ...
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
@@ -32,12 +32,13 @@ One line per layer, its keys in any order, each once:
 | `height` | length | The height of its bottom above the substrate. |
 | `sheet` | resistance | On a conductor, the sheet resistance in Ω per square. On a via cut layer, the resistance of one cut. |
 | `dielectric` | bare number | The relative permittivity of the dielectric the layer sits in. Optional; positive when stated. |
+| `side_dielectric` | bare number | The relative permittivity beside the layer's shapes, from its `height` to its top, where it differs from `dielectric` above them. Optional; positive when stated. |
 | `area_cap` | capacitance per area | Capacitance to the substrate per area. |
 | `fringe_cap` | capacitance per length | Capacitance to the substrate per length of edge. |
 | `tc1`, `tc2` | `/K`, `/K2` | Temperature coefficients of `sheet`, given together, and only with a `temperature` line. |
 
-Every key but `dielectric`, `tc1` and `tc2` is required. A value is one a process can have:
-`thickness` positive, a stated `dielectric` positive, a temperature coefficient of either sign, the
+Every key but `dielectric`, `side_dielectric`, `tc1` and `tc2` is required. A value is one a
+process can have: `thickness` positive, a stated `dielectric` or `side_dielectric` positive, a temperature coefficient of either sign, the
 rest zero or more. A negative value, or a `dielectric` of 0, is an error at the value. These
 lengths describe the stack, so they are not held to the grid.
 
@@ -56,7 +57,12 @@ solving, so it needs no dielectric.
 The dielectrics make a layered stack for the field solve. Each line's dielectric fills the stack
 from its `height` up to the next line's height; the lowest reaches down to the substrate and the
 highest up without end. Two lines at one height must state the same dielectric, or the field solve
-is refused naming the layer.
+is refused naming the layer. A line with a `side_dielectric` fills its own band, from its `height`
+to its top, with that dielectric instead, and its `dielectric` starts at its top; a line whose
+height is that top takes precedence there. The side dielectric is a band of the stack, the same
+beside a shape as over the space between shapes, so it models the dielectric between the wires of
+one layer that differs from the one over them; a film that follows each conductor's top and sides
+(a conformal dielectric) is not modelled. A `corner` line may vary it like any other key.
 
 ## Temperature
 

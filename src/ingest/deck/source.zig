@@ -147,6 +147,7 @@ pub const StackSource = struct {
     area_cap_af_um2: f64 = 0,
     fringe_cap_af_um: f64 = 0,
     dielectric_k: f64 = 0,
+    side_k: f64 = 0,
     /// `(tc1 per K, tc2 per K²)`, together or not at all.
     tc: ?[2]f64 = null,
 };

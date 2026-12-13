@@ -229,8 +229,9 @@ pub const CornerStated = struct { layer: LayerId, values: CornerValues };
 
 /// A `corner` line's values, in `pex_keys` order: thickness (nm), height
 /// (nm), sheet (Ω/sq at nominal), dielectric, area_cap (aF/µm²), fringe_cap
-/// (aF/µm), tc1 (1/K), tc2 (1/K²); null where the line states none.
-pub const CornerValues = [8]?f64;
+/// (aF/µm), tc1 (1/K), tc2 (1/K²), side dielectric; null where the line
+/// states none.
+pub const CornerValues = [9]?f64;
 
 /// The `extraction` statement. Without one, every element is kept (`rcc`).
 pub const Extraction = struct {
@@ -499,6 +500,8 @@ pub const ProcessStack = struct {
     area_cap_af_um2: []f64 = &.{},
     fringe_cap_af_um: []f64 = &.{},
     dielectric_k: []f64 = &.{},
+    /// The dielectric beside the layer's shapes (`side_dielectric`).
+    side_k: []f64 = &.{},
 };
 
 /// The unit an absolute tolerance is written in, and its factor to SI.
