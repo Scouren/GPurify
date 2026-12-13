@@ -113,3 +113,17 @@ test "wire band: a cut on a chamfered wire under 340 is held, on a wider one not
         try expectRun(&.{ cut, wire }, rule, case[1]);
     }
 }
+
+test "wire band: a cut only partly on the wide part is held" {
+    // Oracle: by hand, KLayout 0.30's chain at 340: a wire 400 wide up to
+    // y 1000, then 300 wide up to 2000 with its top right corner cut at 45
+    // degrees. sized(-170, 0) leaves x 170..230 below y 1000 and nothing
+    // of the 300-wide part, so the wide part is the 400 x 1000 body. The
+    // cut x 30..130, y 920..1020 has 80 of its 100 rows on it: not all of
+    // its area, so it is held. Its better axis is y: 920 down, 980 up, so
+    // 920 against 1000. Half coverage taken as cover would not hold it.
+    const cut: Shape = .{ .layer = 0, .points = &.{ .{ 30, 920 }, .{ 130, 920 }, .{ 130, 1020 }, .{ 30, 1020 } } };
+    const wire: Shape = .{ .layer = 1, .points = &.{ .{ 0, 0 }, .{ 400, 0 }, .{ 400, 1000 }, .{ 300, 1000 }, .{ 300, 1900 }, .{ 200, 2000 }, .{ 0, 2000 } } };
+    const rule: Rule = .{ .asymmetric_enclosure = .{ .outer = metal, .inner = via, .limit = 1000, .wire = .{ .below = 340 } } };
+    try expectRun(&.{ cut, wire }, rule, .{ .values = &.{920}, .examined = 1 });
+}
