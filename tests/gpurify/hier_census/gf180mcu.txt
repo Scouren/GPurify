@@ -1,25 +1,25 @@
-rules 280, per cell 247 (by the flat store's derived ids 57); flat: 33 (flat kind on drawn layers 11, flat kind on a derived layer 11, local kind on a derived layer 11)
+rules 280, per cell 253 (by the flat store's derived ids 63); flat: 27 (flat kind on drawn layers 11, flat kind on a derived layer 11, local kind on a derived layer 5)
 deck level: none
 angle flat drawn ACUTE
 enclosure_euclidean local ids DF.6_3.3V
 enclosure_euclidean local ids DF.6_5V
 enclosure_euclidean local ids SB.6
 enclosure_euclidean local ids SB.7
-forbidden local derived DN.3
-forbidden local derived LVESD.3b
-forbidden local derived LVESD.4b
-forbidden local derived LVESD.4c
 forbidden local derived LVESD.8c
 forbidden local derived MDP.17c
-forbidden local derived MIMTM.8b
 forbidden local ids CO.10
 forbidden local ids CO.11
+forbidden local ids DN.3
 forbidden local ids DV.7
 forbidden local ids ESD.3b
 forbidden local ids ESD.7
 forbidden local ids LPW.12
+forbidden local ids LVESD.3b
+forbidden local ids LVESD.4b
+forbidden local ids LVESD.4c
 forbidden local ids MDN.17.pcomp
 forbidden local ids MIMTM.10
+forbidden local ids MIMTM.8b
 forbidden local ids NAT.10
 forbidden local ids NAT.11
 forbidden local ids NAT.12
@@ -45,7 +45,7 @@ max_distance_to_tap flat derived DF.13_3.3V
 max_distance_to_tap flat derived DF.13_5V
 max_distance_to_tap flat derived DF.14_3.3V
 max_distance_to_tap flat derived DF.14_5V
-min_area local derived DF.10
+min_area local ids DF.10
 min_enclosure local derived MIMTM.2
 min_enclosure local derived MIMTM.3
 min_enclosure local ids CO.5a

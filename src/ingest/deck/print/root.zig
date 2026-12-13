@@ -303,6 +303,10 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
     if (s.hierarchical) try out.appendSlice(a, "lvs hierarchical\n");
     for (s.same_cells.items) |row| try out.print(a, "lvs same_cells {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
+    if (s.flatten_small) |n| try out.print(a, "lvs flatten_small {d}\n", .{n});
+    if (s.expand_unbalanced) |on| try out.print(a, "lvs expand_unbalanced {s}\n", .{if (on) "on" else "off"});
+    for (s.flatten_inside.items) |pattern| try out.print(a, "lvs flatten_inside {s}\n", .{try p.quoted(pattern)});
+    for (s.preserve_cells.items) |pattern| try out.print(a, "lvs preserve_cells {s}\n", .{try p.quoted(pattern)});
     try compareLines(p, out);
 }
 

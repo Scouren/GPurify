@@ -129,6 +129,10 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     const same_cells = try c.arena.alloc(tables.SameCells, declared.same_cells.items.len);
     for (declared.same_cells.items, same_cells) |row, *out| out.* = .{ .layout = row.a, .reference = row.b };
     lvs.same_cells = same_cells;
+    lvs.flatten_small = declared.flatten_small orelse 0;
+    lvs.expand_unbalanced = declared.expand_unbalanced orelse true;
+    lvs.flatten_inside = declared.flatten_inside.items;
+    lvs.preserve_cells = declared.preserve_cells.items;
     const range = try c.arena.alloc(tables.LvsRange, declared.range.items.len);
     for (declared.range.items, range) |row, *out| {
         try known(c, devices, row.model, "range");

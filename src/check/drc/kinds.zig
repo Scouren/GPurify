@@ -99,6 +99,9 @@ pub const Kind = enum(u8) {
     edge_enclosure_euclidean,
     enclosure_euclidean,
     influence_spacing,
+    corner_spacing,
+    on_track,
+    max_wire_spacing,
 
     /// The name a deck row resolves to.
     pub fn name(k: Kind) []const u8 {
@@ -118,13 +121,13 @@ pub fn byName(name: []const u8) ?Kind {
 
 test "the kind list is Rust's 83 names in variant order, then GPurify's own" {
     // Oracle: crates/check/src/deck/rules.rs `DRC_KINDS`, first, last and
-    // length; `edge_enclosure_euclidean` and `enclosure_euclidean` (D01) and
-    // `influence_spacing` (D12) are the kinds added after it.
-    try std.testing.expectEqual(@as(u32, 86), count);
+    // length; then the kinds added after it, by name: D01's two enclosures,
+    // D12's `influence_spacing`, D16's `corner_spacing`, D19's `on_track`,
+    // D18's `max_wire_spacing`.
+    const own = [_][]const u8{ "edge_enclosure_euclidean", "enclosure_euclidean", "influence_spacing", "corner_spacing", "on_track", "max_wire_spacing" };
+    try std.testing.expectEqual(@as(u32, 83 + own.len), count);
     try std.testing.expectEqual(Kind.min_width, byName("min_width").?);
-    try std.testing.expectEqualStrings("exact_pitch", @as(Kind, @fromBackingInt(@intCast(count - 4))).name());
-    try std.testing.expectEqualStrings("edge_enclosure_euclidean", @as(Kind, @fromBackingInt(@intCast(count - 3))).name());
-    try std.testing.expectEqualStrings("enclosure_euclidean", @as(Kind, @fromBackingInt(@intCast(count - 2))).name());
-    try std.testing.expectEqualStrings("influence_spacing", @as(Kind, @fromBackingInt(@intCast(count - 1))).name());
+    try std.testing.expectEqualStrings("exact_pitch", @as(Kind, @fromBackingInt(82)).name());
+    for (own, 83..) |n, k| try std.testing.expectEqualStrings(n, @as(Kind, @fromBackingInt(@intCast(k))).name());
     try std.testing.expectEqual(null, byName("antenna"));
 }

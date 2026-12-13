@@ -1,0 +1,18 @@
+# Ledger: sky130 lvtn.3b under Magic's reading (DRC-055, D21), Magic's own
+# verdict on each layout of tests/check/drc/lvtn_cases.zig. Recorded with
+# Magic 8.3.681 and the sky130A technology file open_pdks 0ec4fa67 builds
+# (common/preproc.py with sky130A's definitions): `drc check`, then whether
+# `drc listall why` names lvtn.3b; the GDS carries an nsdm implant (93/44)
+# over x -200..4200, y -200..1700 so Magic reads nfets.
+# tests/check/drc/lvtn_reading.zig holds the deck's Magic reading to every
+# line; tests/check/drc/lvtn_magic.zig, under -Dcomparison-tests, runs Magic
+# on the same layouts and holds every line to it.
+#   case    the case's name in lvtn_cases.zig
+#   magic   flagged or clean: Magic's lvtn.3b
+drain_300	flagged
+drain_414	flagged
+drain_415	clean
+drain_600	clean
+source_300	flagged
+width_300	clean
+corner	clean

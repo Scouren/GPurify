@@ -790,6 +790,21 @@ pub const LvsControls = struct {
     /// `lvs same_cells "<layout cell>" "<reference subcircuit>"`: pairs the
     /// two for the hierarchical comparison, before pairing by name.
     same_cells: []const SameCells = &.{},
+    /// `lvs flatten_small <n>`: a pair whose reference subcircuit holds
+    /// fewer than `n` devices, flattened, is compared inside its parents.
+    /// Default 0: none is.
+    flatten_small: u32 = 0,
+    /// `lvs expand_unbalanced off`: a pair placed a different number of
+    /// times on the two sides stays a placement in its parents, which then
+    /// fail. Default on: it is compared inside them.
+    expand_unbalanced: bool = true,
+    /// `lvs flatten_inside "<pattern>"`: a layout cell whose name matches
+    /// compares everything placed in it flattened.
+    flatten_inside: []const []const u8 = &.{},
+    /// `lvs preserve_cells "<pattern>"`: a layout cell whose name matches (a
+    /// parameterised cell's variants, say) stays a pair under
+    /// `flatten_small` and `flatten_inside`.
+    preserve_cells: []const []const u8 = &.{},
 };
 
 pub const LvsTarget = compare_controls.LvsTarget;

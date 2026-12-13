@@ -23,6 +23,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     _ = @import("gpurify/engine.zig");
@@ -44,6 +45,7 @@ test {
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
+    _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");

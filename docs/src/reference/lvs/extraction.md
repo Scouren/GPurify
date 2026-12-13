@@ -223,7 +223,7 @@ lvs: mismatch, 2 discrepancies:
 
 `B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
 
-**Status and limits.** Partial. A name is a port wherever a port text gives it (inside a port polygon, when any is stated), on every net it labels; a port polygon with no port text in it makes no port. The switches act on the top cell's ports only, the comparison being flat: `LVS IGNORE TRIVIAL NAMED PORTS`, which concerns the ports of subcells, is refused by name (`lvs ignore_trivial_named_ports`). Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port, and none of these statements.
+**Status and limits.** Partial. A name is a port wherever a port text gives it (inside a port polygon, when any is stated), on every net it labels; a port polygon with no port text in it makes no port. The switches act on the top cell's ports only. `LVS IGNORE TRIVIAL NAMED PORTS`, which concerns the ports of subcells that only `lvs hierarchical` compares, is refused by name (`lvs ignore_trivial_named_ports`): the hierarchical comparison already leaves out a subcell port no parent connects, but keeps a connected one that reaches no device inside. Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port, and none of these statements.
 
 **Sources.** Siemens Calibre `PORT LAYER TEXT`, `PORT LAYER POLYGON`, `LVS IGNORE PORTS`, `LVS CHECK PORT NAMES`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`.
 
