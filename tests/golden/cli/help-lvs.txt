@@ -28,6 +28,14 @@ options:
   --heatmap <file>                     Also writes the number of violations per window over the die, as JSON.
   --heatmap-window <um>                The --heatmap window's side in um. Default the die's longer side over 32.
   --dump-layers <file>                 Also writes the layout with every derived layer added, and its layer map at <file>.map.
+  --lvs-report <file>                  Also writes the LVS report: settings, counts per model and reduction, discrepancies per cell. JSON for a .json file, else text.
+  --early                              Compares blocks by name and pins and the connections between them, leaving out devices, parameters and bulk. The verdict says early.
+  --l2n <file>                         Also writes the extracted layout netlist with its shapes as KLayout's L2N database.
+  --lvsdb <file>                       Also writes KLayout's LVS database: the layout, the reference and each net, pin and device pair with its status.
+  --xref <file>                        Answers from this .lvsdb alone, running nothing: the --xref-net, --xref-device and --xref-shapes questions.
+  --xref-net <net>                     With --xref: what this layout net (a label, or $id) is in the schematic.
+  --xref-device <name>                 With --xref: where this schematic device (X1.M0) is in the layout, as a box in um.
+  --xref-shapes <net>                  With --xref: the layout shapes of this net, by layer, in um.
   --help                               Prints this help and exits. Also -h.
 
 An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

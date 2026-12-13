@@ -22,6 +22,8 @@
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
+//! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
+//! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
@@ -30,6 +32,7 @@
 //!   - `json`: `writeReport`, `writeString`
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
+//!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
 //!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
@@ -62,6 +65,8 @@ pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const top_cell = @import("top_cell.zig");
+pub const lvs_result = @import("lvs_result/root.zig");
+pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
 pub const regions = @import("regions.zig");
 const run_ = @import("run.zig");
@@ -113,6 +118,7 @@ pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
     pub const text = @import("export/text.zig");
+    pub const lvs_report = @import("export/lvs_report.zig");
     pub const network = @import("export/network.zig");
     pub const envelope = @import("export/envelope.zig");
     pub const spef = @import("export/spef.zig");
