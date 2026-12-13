@@ -33,7 +33,7 @@ fn measure(stdout: []const u8, key: []const u8) ?f64 {
 
 // ---- tests ----
 
-test "ngspice: a tee's extracted network drives the Laplace solve's current" {
+test "ngspice: a tee's extracted resistance network drives the Laplace solve's current" {
     // Oracle: ngspice 45's operating point of the written network, 1 V
     // across the tee's arm-end pins, the stem's pin floating, against the
     // reference Laplace solve of the tee between those end blocks at 0.1
