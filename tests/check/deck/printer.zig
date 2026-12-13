@@ -137,6 +137,8 @@ test "a deck with lvs statements survives printing" {
         \\lvs port_polygon cap
         \\lvs globals_are_ports
         \\lvs open_names keep_one
+        \\lvs soft_check upper
+        \\lvs abort_on_soft_check
         \\lvs must_join_all_ports
         \\lvs virtual_connect colon
         \\lvs virtual_connect report
@@ -162,7 +164,7 @@ test "a deck with lvs statements survives printing" {
         "lvs power \"VPWR\" \"AVDD\"",
         "lvs ground \"VGND\"",
         "lvs abort_on_supply_error",
-        "lvs port_text met2_pin\nlvs port_polygon cap\nlvs globals_are_ports\nlvs open_names keep_one\nlvs must_join_all_ports\nlvs virtual_connect colon\nlvs virtual_connect report",
+        "lvs port_text met2_pin\nlvs port_polygon cap\nlvs globals_are_ports\nlvs open_names keep_one\nlvs soft_check upper\nlvs abort_on_soft_check\nlvs must_join_all_ports\nlvs virtual_connect colon\nlvs virtual_connect report",
         "lvs lde \"nfet\" od diff max 5000nm well cap scref 950nm",
         "device inductor res model \"spiral\" terminals [poly, poly] inductance 2e0nH",
     });
@@ -180,6 +182,26 @@ test "a deck ignoring ports survives printing" {
     var c = try roundTripText("lvs", text);
     defer c.deinit();
     try expectContains(try printOf(&c), &.{"lvs ignore_ports"});
+}
+
+test "a deck with a soft via survives printing" {
+    // Oracle: round trip: the one-way line prints as written, after the
+    // two-way vias (catalog LVS-003).
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer licon = gds(66, 44)
+        \\layer li = gds(67, 20)
+        \\layer sub = gds(64, 20)
+        \\connect conductors [diff, li]
+        \\connect global sub
+        \\connect soft_via licon [li, diff]
+        \\connect soft_via licon [li, sub]
+        \\
+    ;
+    var c = try roundTripText("connect", text);
+    defer c.deinit();
+    try expectContains(try printOf(&c), &.{"connect soft_via licon [li, diff]\nconnect soft_via licon [li, sub]"});
 }
 
 test "a deck with a via stack survives printing" {

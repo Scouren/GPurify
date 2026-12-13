@@ -223,6 +223,7 @@
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |
 //! | `lvs.must_join` | `lvs.checkMustJoin` | a pin of a LEF macro stating LEF58_MUSTJOINALLPORTS whose ports lie on two nets or more | LVS-002 |
+//! | `lvs.soft_conflict` | `lvs.checkSoftConflicts` | a lower piece two nets or more reach through `connect soft_via` cuts | LVS-003 |
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...
@@ -230,7 +231,7 @@
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
-//!   `taps` (`untiedPoints*`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
 //!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
@@ -276,6 +277,8 @@ pub const topology = struct {
     /// Selection by net: the rows each layer selected by net keeps.
     pub const picks = @import("topology/picks.zig");
     pub const taps = @import("topology/taps.zig");
+    /// One-way soft vias: which net wins each lower piece.
+    pub const soft = @import("topology/soft.zig");
     /// Device parameters measured from the drawn geometry (`measure edges`).
     pub const measure = @import("topology/measure/root.zig");
     pub const NetId = net.NetId;

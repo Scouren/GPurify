@@ -173,6 +173,8 @@ pub const ConnectivitySource = struct {
     intra_layer_touch: bool = false,
     global: std.ArrayList([]const u8) = .empty,
     vias: std.ArrayList(ViaSource) = .empty,
+    /// `connect soft_via <cut> [<upper>, <lower>]`, `below` empty.
+    soft_vias: std.ArrayList(ViaSource) = .empty,
     labels: std.ArrayList(LabelSource) = .empty,
 };
 
@@ -271,6 +273,9 @@ pub const LvsSrc = struct {
     ignore_ports: bool = false,
     /// `lvs open_names <keep_all|keep_one>`.
     open_names: ?tables.OpenNames = null,
+    /// `lvs soft_check <lower|upper>` and `lvs abort_on_soft_check`.
+    soft_check: ?tables.SoftCheck = null,
+    abort_on_soft_check: bool = false,
     /// `lvs globals_are_ports`.
     globals_are_ports: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,

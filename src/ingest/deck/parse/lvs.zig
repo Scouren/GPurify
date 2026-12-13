@@ -102,6 +102,14 @@ pub fn lvs(p: *Parser) PErr!void {
         src.open_names = policy;
         return;
     }
+    if (eql(c, "soft_check")) {
+        const word = try p.ident("lower or upper");
+        const at = std.meta.stringToEnum(tables.SoftCheck, word.name) orelse return p.fail(word.span, "unknown soft_check `{s}`; expected lower or upper", .{word.name});
+        if (src.soft_check != null) return p.fail(control.span, "soft_check is already stated", .{});
+        src.soft_check = at;
+        return;
+    }
+    if (eql(c, "abort_on_soft_check")) return flagOnce(p, control.span, &src.abort_on_soft_check, "the run already aborts on a soft conflict");
     if (eql(c, "globals_are_ports")) return flagOnce(p, control.span, &src.globals_are_ports, "global nets are already ports");
     if (eql(c, "ignore_trivial_named_ports")) {
         return p.fail(control.span, "lvs ignore_trivial_named_ports concerns the ports of subcells, and the comparison is flat: only the top cell has ports", .{});
@@ -167,7 +175,7 @@ pub fn lvs(p: *Parser) PErr!void {
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
     if (compare.handles(c)) return compare.statement(p, control);
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, open_names, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical or same_cells", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, soft_check, abort_on_soft_check, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, open_names, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical or same_cells", .{c});
 }
 
 // ---- private ----

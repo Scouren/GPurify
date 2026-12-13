@@ -296,6 +296,23 @@ test "lvs open_names lowers as stated" {
     try lvsError(nfet, "lvs open_names merge\n", "unknown open_names `merge`");
 }
 
+test "lvs soft_check and abort_on_soft_check lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-003): `soft_check` is `lower` (the default) or `upper`,
+    // once; `abort_on_soft_check` a flag, once, off when unstated.
+    var o = try okWith(nfet, "lvs soft_check upper\nlvs abort_on_soft_check\n");
+    defer o.deinit();
+    try testing.expectEqual(.upper, o.d().lvs.soft_check);
+    try testing.expect(o.d().lvs.abort_on_soft_check);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expectEqual(.lower, none.d().lvs.soft_check);
+    try testing.expect(!none.d().lvs.abort_on_soft_check);
+    try lvsError(nfet, "lvs soft_check upper\nlvs soft_check lower\n", "soft_check is already stated");
+    try lvsError(nfet, "lvs soft_check contact\n", "unknown soft_check `contact`");
+    try lvsError(nfet, "lvs abort_on_soft_check\nlvs abort_on_soft_check\n", "already aborts on a soft conflict");
+}
+
 test "lvs must_join_all_ports lowers as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
     // catalog LVS-002): a flag, stated once, off when unstated.

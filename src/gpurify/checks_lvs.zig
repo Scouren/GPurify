@@ -53,6 +53,7 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try lvs.checkLayout(scratch, &layout, design, &extracted.ports, strings, &deck.lvs, &violations, &runs);
     try must_join.checkMustJoin(scratch, loaded, extracted, &violations, &runs);
+    if (deck.connectivity.soft_cut.len > 0) try lvs.checkSoftConflicts(scratch, design, strings, &deck.lvs, &violations, &runs);
     try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);
@@ -65,6 +66,11 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         if (std.mem.indexOfScalar(StrId, violations.rule.items, supply_error) != null) {
             return .{ .refused = "a supply error, and the deck aborts on one (lvs abort_on_supply_error)" };
         }
+    }
+
+    // So does a soft conflict under `lvs abort_on_soft_check` (LVS-003).
+    if (deck.lvs.abort_on_soft_check and extracted.nets.soft_conflicts.items.len > 0) {
+        return .{ .refused = "a soft conflict, and the deck aborts on one (lvs abort_on_soft_check)" };
     }
 
     // Under `lvs hierarchical`, cell pair by cell pair, unless the deck or

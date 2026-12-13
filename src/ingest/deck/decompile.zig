@@ -56,6 +56,9 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
         head_at[row] = @intCast(c.vias.items.len);
         try c.vias.append(arena, .{ .layer = name(layers, cut, strings), .connects = .{ name(layers, joins[0], strings), name(layers, joins[1], strings) } });
     }
+    for (connectivity.soft_cut, connectivity.soft_connects) |cut, joins| {
+        try c.soft_vias.append(arena, .{ .layer = name(layers, cut, strings), .connects = .{ name(layers, joins[0], strings), name(layers, joins[1], strings) } });
+    }
     for (connectivity.label_layer, connectivity.label_names) |text, named| {
         try c.labels.append(arena, .{ .layer = name(layers, text, strings), .names = name(layers, named, strings) });
     }
@@ -122,6 +125,8 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     s.ignore_ports = controls.ignore_ports;
     s.globals_are_ports = controls.globals_are_ports;
     s.open_names = if (controls.open_names == .keep_all) null else controls.open_names;
+    s.soft_check = if (controls.soft_check == .lower) null else controls.soft_check;
+    s.abort_on_soft_check = controls.abort_on_soft_check;
     s.must_join_all_ports = controls.must_join_all_ports;
     s.virtual_colon = controls.virtual_colon;
     s.virtual_report = controls.virtual_report;

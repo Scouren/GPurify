@@ -10,6 +10,7 @@ test {
     _ = @import("check/proximity_pairs.zig");
     _ = @import("check/topology_edges.zig");
     _ = @import("check/topology_extraction.zig");
+    _ = @import("check/topology_soft.zig");
     _ = @import("check/topology_devices.zig");
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");

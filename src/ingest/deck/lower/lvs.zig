@@ -88,6 +88,8 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     lvs.ignore_ports = declared.ignore_ports;
     lvs.globals_are_ports = declared.globals_are_ports;
     lvs.open_names = declared.open_names orelse .keep_all;
+    lvs.soft_check = declared.soft_check orelse .lower;
+    lvs.abort_on_soft_check = declared.abort_on_soft_check;
     lvs.must_join_all_ports = declared.must_join_all_ports;
     lvs.virtual_colon = declared.virtual_colon;
     lvs.virtual_report = declared.virtual_report;

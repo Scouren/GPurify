@@ -31,7 +31,7 @@
 //!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `max_name_pattern`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
 //! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`, `pub const TextPolicy`,
-//!   `pub const TextNumeric`, `pub const OpenNames`
+//!   `pub const TextNumeric`, `pub const OpenNames`, `pub const SoftCheck`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
@@ -156,6 +156,10 @@ pub const TextNumeric = enum(u1) { keep, ignore };
 /// `lvs open_names`: every piece of an open keeps its label's name, or
 /// only the piece holding the lowest-numbered shape.
 pub const OpenNames = enum(u1) { keep_all, keep_one };
+
+/// `lvs soft_check`: where an `lvs.soft_conflict` row sits, on the lower
+/// piece's shape or on the losing net's upper shape.
+pub const SoftCheck = enum(u1) { lower, upper };
 
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;
@@ -483,6 +487,11 @@ pub const Connectivity = struct {
     /// row's cut is a hidden derived layer, the stated cut outside the
     /// stack's earlier lower layers. Empty when the deck states no stack.
     via_stack: []const u32 = &.{},
+    /// `connect soft_via` rows (catalog LVS-003): the cut, and the upper
+    /// and lower layer it joins one way: each piece of the lower side takes
+    /// one net that reaches it (topology/soft.zig). Empty: none stated.
+    soft_cut: []const LayerId = &.{},
+    soft_connects: []const [2]LayerId = &.{},
     /// Whether shapes on one conductor layer connect by touching.
     intra_layer_touch: bool = false,
     /// Net-only layers, each one net (the substrate); not conductors.
@@ -690,6 +699,11 @@ pub const LvsControls = struct {
     /// `lvs open_names`: which pieces of an open keep the label they share
     /// for the comparison (catalog LVS-001, report id L06).
     open_names: OpenNames = .keep_all,
+    /// `lvs soft_check`: where each `lvs.soft_conflict` row sits (catalog
+    /// LVS-003, report id L05).
+    soft_check: SoftCheck = .lower,
+    /// `lvs abort_on_soft_check`: a soft conflict refuses the comparison.
+    abort_on_soft_check: bool = false,
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.

@@ -169,6 +169,7 @@ fn connectivity(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         for (v.below) |lower| try out.print(a, ", {s}", .{lower});
         try out.appendSlice(a, "]\n");
     }
+    for (c.soft_vias.items) |v| try out.print(a, "connect soft_via {s} [{s}, {s}]\n", .{ v.layer, v.connects[0], v.connects[1] });
     for (c.labels.items) |l| try out.print(a, "connect label {s} names {s}\n", .{ l.layer, l.names });
 }
 
@@ -260,6 +261,8 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.ignore_ports) try out.appendSlice(a, "lvs ignore_ports\n");
     if (s.globals_are_ports) try out.appendSlice(a, "lvs globals_are_ports\n");
     if (s.open_names) |o| try out.print(a, "lvs open_names {t}\n", .{o});
+    if (s.soft_check) |at| try out.print(a, "lvs soft_check {t}\n", .{at});
+    if (s.abort_on_soft_check) try out.appendSlice(a, "lvs abort_on_soft_check\n");
     if (s.must_join_all_ports) try out.appendSlice(a, "lvs must_join_all_ports\n");
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");

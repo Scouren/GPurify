@@ -245,6 +245,21 @@ rule <id> soft_connection(<layer>, ...)
 rule nwell.soft soft_connection(nwell)
 ```
 
+The deck may also state the joint itself as soft. `connect soft_via <cut> [<upper>, <lower>]`
+joins one way: each lower piece takes the net of one upper shape reaching it through the cut (the
+leftmost cut's, then the lowest's), and no two nets are joined through it. With the lower layer a
+global layer, the substrate is soft: it takes one tie's net and device bulks on it follow. Under
+`gpurify lvs` each piece two nets or more reach is one `lvs.soft_conflict` row, measured the nets
+against 1, on the piece's shape (`lvs soft_check upper`: on the losing net's upper shape), and
+`lvs abort_on_soft_check` stops the comparison on one. See
+[Soft vias](../deck/connectivity.md#soft-vias) and [LVS controls](../deck/lvs-controls.md#soft-connections).
+
+```text
+connect soft_via tap [met1, pwell]
+lvs soft_check lower
+lvs abort_on_soft_check
+```
+
 Added to [the example deck](README.md#the-example-deck).
 
 **Example violation.** One n-well holding two n taps, each contacted up to its own met1 strap, both straps labelled `VDD` and not otherwise joined:
@@ -262,9 +277,9 @@ violations: 1
 
 The `VDD` net falls into two pieces once the well is taken out; the row sits on the first tap's li pad and names the other piece's shape 2.
 
-**Status and limits.** Implemented. No known limits.
+**Status and limits.** Implemented. Which net wins a piece is GPurify's own rule (leftmost cut, then lowest), not Calibre's; a piece already joined to a net by two-way connections counts that net among those reaching it only through a soft cut. A deck with a soft via compares flat under `lvs hierarchical` and refuses PEX. Calibre's `LVS SOFTCHK CONTACT` (a row on the cut) is not offered.
 
-**Sources.** KLayout LVS `soft_connect` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Magic `disconnect`; Siemens Calibre `SCONNECT`.
+**Sources.** KLayout LVS `soft_connect` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Magic `disconnect`; Siemens Calibre `SCONNECT`, `LVS SOFTCHK`, `LVS ABORT ON SOFTCHK`.
 
 ## Devices
 

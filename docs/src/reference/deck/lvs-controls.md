@@ -35,6 +35,8 @@ lvs supply "VDD" "VSS"
 lvs power "VPWR"
 lvs ground "VGND"
 lvs abort_on_supply_error
+lvs soft_check upper
+lvs abort_on_soft_check
 lvs virtual_connect colon
 lvs virtual_connect report
 lvs must_join_all_ports
@@ -219,6 +221,28 @@ names as supplies, as it reads `lvs supply`.
 **`lvs abort_on_supply_error`**, as Calibre's `LVS ABORT ON SUPPLY ERROR YES`, refuses the LVS
 stage before the comparison when such a row was found. Without it the comparison runs and the
 rows fail the run. It is stated once.
+
+## Soft connections
+
+```text
+lvs soft_check lower|upper
+lvs abort_on_soft_check
+```
+
+With a `connect soft_via` in the deck
+([Soft vias](connectivity.md#soft-vias)), LVS reports each lower piece two nets or more reach
+through soft cuts as one `lvs.soft_conflict` row, measured the nets against 1
+([LVS-003](../lvs/extraction.md#lvs-003-soft-connections-through-well-or-substrate)), as Calibre's
+`LVS SOFTCHK` does. The row examines every piece a soft cut reaches; a deck with no soft via runs
+no such row.
+
+**`lvs soft_check`** says where the row sits: `lower` (the default) on the piece's shape under the
+winning cut, naming the first losing net's upper shape; `upper` on that losing upper shape, naming
+the winning net's. It is stated once.
+
+**`lvs abort_on_soft_check`**, as Calibre's `LVS ABORT ON SOFTCHK YES`, refuses the LVS stage
+before the comparison when a piece is in conflict. Without it the comparison runs on the nets the
+winner rule made, and the rows fail the run. It is stated once.
 
 ## Black boxes
 

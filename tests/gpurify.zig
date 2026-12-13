@@ -133,6 +133,7 @@ test {
     _ = @import("gpurify/lvs_ports.zig");
     _ = @import("gpurify/lvs_must_join.zig");
     _ = @import("gpurify/lvs_text.zig");
+    _ = @import("gpurify/lvs_soft.zig");
     _ = @import("gpurify/lay_patterning.zig");
     _ = @import("gpurify/lay_sadp.zig");
     _ = @import("gpurify/lay_selections.zig");

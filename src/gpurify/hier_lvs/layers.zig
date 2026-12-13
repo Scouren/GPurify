@@ -155,6 +155,7 @@ pub const Rules = struct {
 /// then compares flat. Null when none does.
 pub fn flatReason(deck: *const Deck) ?[]const u8 {
     if (deck.connectivity.global.len != 0) return "the deck states a global layer, one net across every cell";
+    if (deck.connectivity.soft_cut.len != 0) return "`connect soft_via` decides each lower piece's net across every cell";
     if (deck.lvs.lde.len != 0) return "`lvs lde` measures a device's surroundings across cells";
     if (deck.lvs.blackbox.len != 0) return "`lvs blackbox` keeps placements whole in the flat comparison";
     if (deck.layout.text_depth != .top) return "`layout text_depth` places texts below the top";

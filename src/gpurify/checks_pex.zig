@@ -288,6 +288,7 @@ const Pex = struct {
 };
 
 pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus {
+    if (loaded.deck.deck.connectivity.soft_cut.len > 0) return .{ .refused = "`connect soft_via` joins one way, and the resistor network joins each via both ways" };
     // The names are the user's input, refused before any extraction.
     var selected: std.ArrayList(u32) = .empty;
     for (names) |name| {
