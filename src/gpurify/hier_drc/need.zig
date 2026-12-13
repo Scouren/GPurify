@@ -29,9 +29,9 @@
 //!   (`kinds.route`), reading only drawn layers, free of slanted edges
 //!   unless the kind measures any angle alike (`kinds.anyAngle`). A rule
 //!   on a derived layer computed cell by cell (`localDerived`: booleans,
-//!   selections and one figure's own measures of drawn layers, edges and
-//!   their booleans and selections, or such layers of such layers in
-//!   turn) runs per cell
+//!   selections, sizings and one figure's own measures of drawn layers,
+//!   edges and their booleans and selections, or such layers of such
+//!   layers in turn) runs per cell
 //!   too. One that reads a derived polygon layer names its shapes by the
 //!   flat store's numbers, which hold the derived polygon layers' rings
 //!   after the drawn ones, layer by layer: they are counted cell by cell
@@ -263,10 +263,12 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// (`and`, `or`, `not`) or a selection of whole figures (`interacting`,
 /// `not_interacting`, `inside`, `outside`, `overlapping`, `covering`,
 /// `not_covering`: each relates a merged figure only to figures touching
-/// it), or of one merged figure alone (`holes`, `with_area`,
-/// `with_width`, `rectangles`, `with_bbox`: its filled holes, or the whole
-/// figure kept by its own measure, within its box; figures of different
-/// frames have disjoint boxes) of polygon layers; or an edge
+/// it), or of one merged figure alone (`holes`, `extents`, `with_area`,
+/// `with_width`, `rectangles`, `with_bbox`: its filled holes, its box, or
+/// the whole figure kept by its own measure, within its box; figures of
+/// different frames have disjoint boxes), or a sizing (`sized`, whose
+/// frames isolate boxes grown by the sizing: `cells.Eval.reach`) of
+/// polygon layers; or an edge
 /// layer: a polygon layer's `edges`, an edge boolean, edges touching a
 /// polygon layer or not (`interacting`), the part inside or outside one
 /// (`part`), or one direction (`oriented`); over drawn layers or layers
@@ -401,7 +403,9 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
     } else switch (op) {
         .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering => {},
         // Of one merged figure alone, kept within its box.
-        .holes, .with_area, .with_width, .rectangles, .with_bbox => {},
+        .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox => {},
+        // Past its box by at most the sizing, which frames isolate.
+        .sized => {},
         else => return false,
     }
     for (table.operands(layer)) |o| {

@@ -5,7 +5,11 @@
 //! layout (`need.deckRuleNeed`), sorted: its kind, whether the kind runs
 //! per cell, whether it reads a derived layer (`ids` when it runs per cell
 //! on derived layers computed there, still needing the flat store for
-//! their shapes' numbers), its name. A kind moved to
+//! their shapes' numbers), its name, and for a local kind on derived
+//! layers what holds it back: the operations of the derived layers not
+//! computed per cell that it reads, or for `ids` that are stored at or
+//! before the highest polygon layer it reads (`chain` when every one is
+//! computed per cell but the lists a rule holds overflow). A kind moved to
 //! the per-cell route takes its rules off the list: the golden's diff
 //! names them. Slanted layers, a property of the layout, are not counted.
 //! Rewritten with `-Dupdate-goldens=true`, then the test fails so the diff
@@ -20,10 +24,33 @@ const assert = std.debug.assert;
 const paths = @import("paths");
 const geom = @import("geom");
 const check = @import("check");
+const ingest = @import("ingest");
+const LayerTable = ingest.deck.LayerTable;
+const LayerId = geom.LayerId;
 const gpurify = @import("gpurify");
 const need = gpurify.hier_drc.need;
 const gpa = testing.allocator;
 const io = testing.io;
+
+/// A set of derived operations, by tag.
+const Ops = std.EnumSet(std.meta.Tag(ingest.deck.DerivedOp));
+
+/// The layers under one or more layers, each once: drawn and derived.
+const Chain = struct {
+    drawn: std.ArrayList(LayerId) = .empty,
+    derived: std.ArrayList(LayerId) = .empty,
+
+    /// `l` and, below a derived one, every layer it is made from.
+    fn add(c: *Chain, a: Allocator, table: *const LayerTable, l: LayerId, drawn: u32) Allocator.Error!void {
+        const list = if (@backingInt(l) < drawn) &c.drawn else &c.derived;
+        if (std.mem.findScalar(LayerId, list.items, l) != null) return;
+        try list.append(a, l);
+        for (table.operands(l)) |o| {
+            assert(@backingInt(o) < @backingInt(l));
+            try c.add(a, table, o, drawn);
+        }
+    }
+};
 
 // ---- private ----
 
@@ -48,7 +75,8 @@ fn census(a: Allocator, text: []const u8) ![]const u8 {
         assert((why == .derived_layer or why == .derived_ids) == (local and derived));
         counts[if (why == .derived_ids) 3 else if (!local and !derived) 0 else if (!local) 1 else 2] += 1;
         const reads = if (why == .derived_ids) "ids" else if (derived) "derived" else "drawn";
-        try lines.append(a, try std.fmt.allocPrint(a, "{s} {s} {s} {s}", .{ std.meta.activeTag(rule).name(), if (local) "local" else "flat", reads, strings.resolve(rs.id.items[at]) }));
+        const held = if (local and derived) try heldBy(a, &strings, &deck.deck.layers, rs, @intCast(at), drawn, why == .derived_ids) else "";
+        try lines.append(a, try std.fmt.allocPrint(a, "{s} {s} {s} {s}{s}", .{ std.meta.activeTag(rule).name(), if (local) "local" else "flat", reads, strings.resolve(rs.id.items[at]), held }));
     }
     std.mem.sort([]const u8, lines.items, {}, lessName);
     const deck_level = need.deckNeed(.{ .others = false, .mode = .hierarchical }, &deck, false);
@@ -59,6 +87,64 @@ fn census(a: Allocator, text: []const u8) ![]const u8 {
     try w.print("deck level: {s}\n", .{if (deck_level) |n| @tagName(n.why) else "none"});
     for (lines.items) |line| try w.print("{s}\n", .{line});
     return out.written();
+}
+
+/// What keeps rule `at` (a local kind on derived layers) off the per-cell
+/// route, as ` (op, ..., chain)`: the operations not computed per cell
+/// under the derived layers it reads or, when `ids`, under every derived
+/// polygon layer stored at or before the highest it reads; then the first
+/// layer computed per cell whose chain overflows what a rule holds, with
+/// its drawn and derived layer counts (for a rule's own layers, `rule`).
+fn heldBy(a: Allocator, strings: *const geom.StrTable, table: *const LayerTable, rs: *const check.drc.RuleSet, at: u32, drawn: u32, ids: bool) ![]const u8 {
+    var ops: Ops = .empty;
+    var top: u32 = drawn;
+    var own: Chain = .{};
+    const read = check.drc.rule_layers.layersOf(rs.get(at));
+    for (read.main ++ read.more) |maybe| if (maybe) |l| {
+        try own.add(a, table, l, drawn);
+        if (@backingInt(l) < drawn) continue;
+        ops.setUnion(notLocal(table, l, drawn));
+        if (!table.isEdges(l)) top = @max(top, @as(u32, @backingInt(l)) + 1);
+    };
+    // The first layer computed per cell whose chain overflows, and its sizes.
+    var overflow: ?struct { name: []const u8, drawn: usize, derived: usize } = null;
+    if (!ids and ops.count() == 0) overflow = .{ .name = "rule", .drawn = own.drawn.items.len, .derived = own.derived.items.len };
+    if (ids) {
+        assert(ops.count() == 0 and top > drawn);
+        var chain: need.RuleLayers = .{};
+        for (drawn..top) |i| {
+            const l: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+            if (table.isEdges(l) or need.chainOf(table, l, drawn, &chain)) continue;
+            const below = notLocal(table, l, drawn);
+            ops.setUnion(below);
+            if (below.count() != 0 or overflow != null) continue;
+            var c: Chain = .{};
+            try c.add(a, table, l, drawn);
+            overflow = .{ .name = strings.resolve(table.name(l)), .drawn = c.drawn.items.len, .derived = c.derived.items.len };
+        }
+    }
+    var out: std.Io.Writer.Allocating = .init(a);
+    var it = ops.iterator();
+    while (it.next()) |op| try out.writer.print(", {s}", .{@tagName(op)});
+    if (overflow) |o| try out.writer.print(", chain {s}: {d} drawn, {d} derived", .{ o.name, o.drawn, o.derived });
+    const text = out.written();
+    assert(text.len > 2);
+    return try std.fmt.allocPrint(a, " ({s})", .{text[2..]});
+}
+
+/// The operations under derived layer `l` that `need.localDerived` turns
+/// down: of each layer not computed per cell whose derived operands all
+/// are, its own operation.
+fn notLocal(table: *const LayerTable, l: LayerId, drawn: u32) Ops {
+    assert(@backingInt(l) >= drawn);
+    var ops: Ops = .empty;
+    if (need.localDerived(table, l, drawn)) return ops;
+    for (table.operands(l)) |o| {
+        assert(@backingInt(o) < @backingInt(l));
+        if (@backingInt(o) >= drawn) ops.setUnion(notLocal(table, o, drawn));
+    }
+    if (ops.count() == 0) ops.insert(std.meta.activeTag(table.op(l).?));
+    return ops;
 }
 
 /// Whether rule `at` reads a layer past the first `drawn`.

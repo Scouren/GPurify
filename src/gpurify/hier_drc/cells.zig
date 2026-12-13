@@ -33,6 +33,10 @@
 //! derived figure merges every touching figure under it, so a group of
 //! touching boxes isolates like one box of their union: the flat kernel's
 //! candidate pairs, and so its `examined`, go by the merged figure's box.
+//! A sized layer reaches past its operands' boxes, by at most the sum of
+//! the growths down its chain (`Eval.reach`): every box frames isolate
+//! then grows by that much, so figures whose sized forms touch or come
+//! within the halo of each other share a residue, as in the flat run.
 //!
 //! Contents:
 //! - `pub const max_layers`, `pub const Error`
@@ -63,6 +67,7 @@ const Lattice = lattice.Lattice;
 const residue = @import("residue.zig");
 const stencil = @import("stencil.zig");
 const kinds = @import("kinds.zig");
+const max_derived = @import("need.zig").max_derived;
 
 /// The most layers a rule reads (`layersOf`: three main, four more).
 pub const max_layers = 7;
@@ -159,6 +164,10 @@ pub const Eval = struct {
     /// empty for a rule on drawn layers alone (`deriving`).
     derived: []const LayerId = &.{},
     table: ?*const LayerTable = null,
+    /// How far a derived figure can reach past the boxes of the drawn
+    /// rings it is made from (`sized`, summed down each chain, the most
+    /// of any): each box frames isolate grows by it.
+    reach: Dbu = 0,
     /// A `found` shape on a derived layer is a row here.
     derived_keys: std.ArrayList(DerivedKey) = .empty,
 
@@ -190,9 +199,26 @@ pub const Eval = struct {
     pub fn deriving(e: *Eval, derived: []const LayerId, table: *const LayerTable) void {
         assert(derived.len >= 1 and e.derived.len == 0);
         for (derived) |l| assert(table.isDerived(l) and std.mem.findScalar(LayerId, e.layers, l) == null);
+        assert(derived.len <= max_derived);
         e.derived = derived;
         e.table = table;
         e.pair_local = false;
+        // Operands come before what they make, so each layer's reach is
+        // its own growth past the farthest of its derived operands'.
+        var reach: [max_derived]Dbu = undefined;
+        for (derived, 0..) |l, i| {
+            var below: Dbu = 0;
+            for (table.operands(l)) |o| if (std.mem.findScalar(LayerId, derived[0..i], o)) |j| {
+                below = @max(below, reach[j]);
+            };
+            const own: Dbu = switch (table.op(l).?) {
+                .sized => |by| @max(0, by.dx, by.dy),
+                else => 0,
+            };
+            reach[i] = below +| own;
+            e.reach = @max(e.reach, reach[i]);
+        }
+        assert(e.reach >= 0);
     }
 
     /// Evaluates the roots' frame (the flat layout: every root at the
@@ -361,7 +387,7 @@ pub const Eval = struct {
     fn isolate(e: *Eval, blocks: []const Block, items: []const Item, marks: *std.ArrayList(std.ArrayList(u32)), plans: *std.ArrayList(?stencil.Plan)) Error!void {
         const lats = try e.arena.alloc(Lattice, items.len);
         for (items, lats) |it, *l| {
-            const placed = it.first.applyBox(e.box[@backingInt(it.child)]) orelse return error.FallBack;
+            const placed = grown(it.first.applyBox(e.box[@backingInt(it.child)]) orelse return error.FallBack, e.reach) orelse return error.FallBack;
             l.* = .{ .first = placed, .col = it.col, .row = it.row, .cols = it.cols, .rows = it.rows };
         }
         var store = try e.fileBoxes(lats, blocks, &.{});
@@ -420,7 +446,8 @@ pub const Eval = struct {
         for (blocks) |b| for (0..e.layers.len) |k| {
             const own = e.ownOf(b.cell, k);
             for (own.start..own.end) |ring| {
-                try pushBox(e.arena, &boxes, 1, b.place.applyBox(e.hs.ring_bbox.items[ring]) orelse return error.FallBack);
+                const box = b.place.applyBox(e.hs.ring_bbox.items[ring]) orelse return error.FallBack;
+                try pushBox(e.arena, &boxes, 1, grown(box, e.reach) orelse return error.FallBack);
             }
         };
         for (extra) |box| try pushBox(e.arena, &boxes, 1, box);
@@ -458,6 +485,17 @@ fn pushBox(gpa: Allocator, b: *geom.GeometryStoreBuilder, layer: u16, box: Bbox)
     const xs = [_]Dbu{ box.xlo, box.xhi, box.xhi, box.xlo };
     const ys = [_]Dbu{ box.ylo, box.ylo, box.yhi, box.yhi };
     _ = try b.push(gpa, @fromBackingInt(layer), &xs, &ys);
+}
+
+/// `box` grown by `by` on every side; null past the coordinate domain.
+fn grown(box: Bbox, by: Dbu) ?Bbox {
+    assert(by >= 0 and !box.isEmpty());
+    // Both within the domain, so the sums below stay far inside `Dbu`.
+    if (by > geom.max_abs_dbu) return null;
+    const out: Bbox = .{ .xlo = box.xlo - by, .ylo = box.ylo - by, .xhi = box.xhi + by, .yhi = box.yhi + by };
+    if (@max(@abs(out.xlo), @abs(out.ylo), @abs(out.xhi), @abs(out.yhi)) > geom.max_abs_dbu) return null;
+    assert(out.contains(box));
+    return out;
 }
 
 /// Drops consecutive repeats of a sorted slice in place; returns the length.

@@ -64,6 +64,12 @@ pub const test_deck =
     \\layer a_rect = a.rectangles()
     \\layer a_nonrect = a.non_rectangles()
     \\layer a_long = a.with_bbox_max(>= 200nm)
+    \\layer a_box = a.extents()
+    \\layer a_grow = a.sized(20nm)
+    \\layer a_shrink = a.sized(-8nm)
+    \\layer ab_grow = ab.sized(31nm, 12nm)
+    \\layer grow_not_b = a_grow not b
+    \\layer box_grow = a_box.sized(15nm)
     \\layer ea_v = a.edges().vertical()
     \\layer ea_h = a.edges().horizontal()
     \\layer ea_and_b = a.edges() and b.edges()
@@ -118,6 +124,12 @@ pub const test_deck =
     \\rule anr.width width(a_nonrect) >= 45nm
     \\rule along.space space(a_long, b) >= 25nm
     \\rule eabig.length length(a_big.edges() and b.edges()) >= 30nm
+    \\rule abox.space space(a_box, b) >= 20nm
+    \\rule agrow.space space(a_grow) >= 45nm
+    \\rule ashrink.width width(a_shrink) >= 30nm
+    \\rule abgrow.notch notch(ab_grow) >= 40nm
+    \\rule gnb.area area(grow_not_b) >= 4000nm2
+    \\rule bgrow.forbidden forbidden(box_grow.interacting(v))
     \\rule e.length length(ea_and_b) >= 30nm
     \\rule e.width width(ea_v) >= 40nm
     \\rule e.facing facing_space(ea_h) >= 50nm

@@ -379,22 +379,35 @@ frame). `with_width` picks its measure by the whole layer's angles, which agree 
 drawn layers are free of slanted edges. That moves 28 rules: asap7's 12 (FIN.AUX.1, GATE.AUX.1,
 M4.AUX.3 to M7.AUX.3, M8.W.2 to M8.W.4 and M9.W.2 to M9.W.4), 6 of gf180mcu's, 7 of
 ihp_sg13g2's and 3 of sky130's. The flat numbers are no longer needed by 65 of sky130's rules,
-whose lower layers were made by `holes` and `with_width`. The rules still by flat numbers
-(gf180mcu's 63, ihp_sg13g2's 121, sky130's 20) each have a derived polygon layer stored at or
-before their own that a residue does not compute: made by `sized` (one layer in gf180mcu, two in
-ihp_sg13g2), `with_text` (three in ihp_sg13g2) or `in_cells` and `not_in_cells` (two each in
-sky130), or reading more drawn layers or a longer chain than a residue holds. One such layer
-holds back every layer stored after it.
+whose lower layers were made by `holes` and `with_width`.
 
-| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | With `overlapping`, `covering` | With figure-local operations | Of them, by flat numbers, before | Of them, by flat numbers, now | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| asap7 | 240 | 111 (46%) | 134 (56%) | 170 (71%) | 205 (85%) | 205 (85%) | 217 (90%) | 36 | 0 | 19 | 4 | 0 |
-| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 126 | 63 | 11 | 11 | 5 |
-| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 114 | 121 | 21 | 31 | 16 |
-| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 88 | 20 | 7 | 9 | 6 |
+`sized` and `extents` are computed in each residue too. `extents` is a figure's box, so the
+argument above holds. A sized figure reaches past its operands' boxes by at most the sizing,
+summed down a chain (a shrink reaches nothing), so every box a frame isolates grows by the most
+any layer under the rule reaches: figures whose sized forms would touch, merge or come within the
+halo share a residue, as they do in the flat layout. Two placements 40 apart, sized by 17, 19, 20
+and 21, stand apart, come within 5, touch and overlap exactly as in the flat run
+(`tests/gpurify/hier_sized.zig`). That moves 16 rules per cell (gf180mcu's 5, ihp_sg13g2's 11),
+and 29 more of gf180mcu's rules and 6 more of ihp_sg13g2's now run with no flat layout at all.
+
+The census golden names, for each rule of a local kind still held back, what holds it: an
+operation a residue does not compute, or the first lower layer whose chain reads more than the
+seven drawn layers (or sixteen derived ones) a residue holds. What is left is mostly the second:
+all 39 of gf180mcu's rules by flat numbers wait on `nfet_06v0_g` (9 drawn layers), 124 of
+ihp_sg13g2's 126 on `gate_dev` (10), and sky130's on `ndiode_sub#2` (8) and `in_cells`.
+`with_text` alone holds one ihp_sg13g2 rule (Ant.h), and two more with `gate_dev`; `in_cells`
+alone holds six sky130 rules, and 19 more with `ndiode_sub#2`. ihp_sg13g2's Gat.a1 to Gat.a4 read
+13 drawn layers themselves.
+
+| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | With `overlapping`, `covering` | With figure-local operations | With `sized`, `extents` | Of them, by flat numbers, before | Of them, by flat numbers, now | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| asap7 | 240 | 111 (46%) | 134 (56%) | 170 (71%) | 205 (85%) | 205 (85%) | 217 (90%) | 217 (90%) | 36 | 0 | 19 | 4 | 0 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 258 (92%) | 126 | 39 | 11 | 11 | 0 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 114 | 126 | 21 | 31 | 5 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 88 | 20 | 7 | 9 | 6 |
 
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
-what is left reads a derived layer: 27 rules of local kinds and 55 of flat kinds across the four
+what is left reads a derived layer: 11 rules of local kinds and 55 of flat kinds across the four
 decks, against 58 rules of flat kinds on drawn layers (asap7 has two more since its deck grew to
 240 rules, both flat kinds on drawn layers). Density stays on the flat layout: 37 rules
 across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
