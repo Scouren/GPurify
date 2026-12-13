@@ -257,7 +257,8 @@ contact on a 1 µm plate is not held, since a 340 nm square fits around it.
 **Status and limits.** Partial. LEF lets a band list several rules of which a via "only needs to
 meet one" (Example 1-4's `0.0 0.05` or `0.01 0.04`); GPurify holds each rule on its own, so that
 choice cannot be written. LEF58 `ENCLOSURETABLE` is not checked: the LEF 5.8 text does not define
-it. Every form with a named argument refuses a layer with a 45° edge.
+it. On a layer with a 45° edge the `width:` and `below:` bands are read; the `length`, `length_below`
+and extra-cut forms refuse it. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](spacing.md#drc-037-bent-and-45-features)); an odd `w` is refused.
 
 **Sources.** LEF/DEF 5.8 `ENCLOSURE ... WIDTH`, `EXCEPTEXTRACUT` and `LENGTH` (Examples 1-3 to 1-5,
 Figure 1-5); LEF58 `ENCLOSURETABLE`; GlobalFoundries GF180MCU rule CO.6

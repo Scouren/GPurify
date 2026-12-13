@@ -153,27 +153,27 @@ CO.7	CO.7	CO.7	agrees
 CO.8	CO.8	CO.8	agrees	
 M1.1	M1.1	M1.1	agrees	
 M1.2a M1.2a.notch	M1.2a	M1.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M1.2b	M1.2b	M1.2b	agrees	
+M1.2b	M1.2b	M1.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
 M1.3	M1.3	M1.3	agrees	
 M1.4	M1.4	M1.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M2.1	M2.1	M2.1	agrees	
 M2.2a M2.2a.notch	M2.2a	M2.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M2.2b	M2.2b	M2.2b	agrees	
+M2.2b	M2.2b	M2.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
 M2.3	M2.3	M2.3	agrees	
 M2.4	M2.4	M2.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M3.1	M3.1	M3.1	agrees	
 M3.2a M3.2a.notch	M3.2a	M3.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M3.2b	M3.2b	M3.2b	agrees	
+M3.2b	M3.2b	M3.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
 M3.3	M3.3	M3.3	agrees	
 M3.4	M3.4	M3.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M4.1	M4.1	M4.1	agrees	
 M4.2a M4.2a.notch	M4.2a	M4.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M4.2b	M4.2b	M4.2b	agrees	
+M4.2b	M4.2b	M4.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
 M4.3	M4.3	M4.3	agrees	
 M4.4	M4.4	M4.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M5.1	M5.1	M5.1	agrees	
 M5.2a M5.2a.notch	M5.2a	M5.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M5.2b	M5.2b	M5.2b	agrees	
+M5.2b	M5.2b	M5.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
 M5.3	M5.3	M5.3	agrees	
 M5.4	M5.4	M5.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 V1.1	V1.1	V1.1	agrees	
@@ -610,9 +610,9 @@ PRES.6	PRES.6	PRES.6	agrees
 -	SB.15a	SB.15a	ours_missing	left out (deck note)
 -	SB.15b	SB.15b	ours_missing	left out (deck note)
 -	SB.16	SB.16	ours_missing	left out (deck note)
-V1.3c	V1.3c	V1.3c	differs	GPurify holds a via on Metal1 narrower than 0.34 um to 0.06 um on both ends of one axis (as CO.6a); the foundry reads only an end of line. The via of via1.gds's V1.3d fail structure sits on an L-shaped Metal1 corner, and GPurify flags it under V1.3c with its marker inside the neighbouring V1.3c pass box (x 227899 of 227590-227920), so the pass box reads flagged.
+V1.3c	V1.3c	V1.3c	agrees	
 -	V1.3d	V1.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V1.4b	V1.4b	V1.4b	differs	GPurify holds a via on Metal2 narrower than 0.34 um to 0.06 um on both ends of one axis (as CO.6a); the foundry reads only an end of line. The via of via1.gds's V1.4c fail structure sits on an L-shaped Metal2 corner, and GPurify flags it under V1.4b with its marker inside the neighbouring V1.4b pass box (x 227899 of 227590-227920), so the pass box reads flagged.
+V1.4b	V1.4b	V1.4b	agrees	
 -	V1.4c	V1.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
 V2.3c	V2.3c	V2.3c	agrees	
 -	V2.3d	V2.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)

@@ -5,7 +5,7 @@
 # It is the by-name work list of the all-angle package (D01): each line is
 # one rule on one structure that GPurify does not measure today.
 # Granularity: one line per (rule, layout, structure), since the three
-# decks measure 105 such lines in all (gf180mcu 105, the others none); a
+# decks measure 65 such lines in all (gf180mcu 65, the others none); a
 # layout GPurify refuses to load at all (error.Geometry on a device's
 # channel layers) adds one `*` line, and its structures holding an odd
 # polygon a line per rule. Sorted; columns:
@@ -53,26 +53,6 @@ LRES.6	lres	fail	LRES.6	-2828745 1087145 -2821385 1095305
 LRES.6	lres	fail	LRES.6	-2860025 1087165 -2852665 1095325
 LRES.7	lres	fail	LRES.7	-2892959 1167467 -2884451 1176345
 LRES.7	lres	pass	LRES.7	-2492957 1167454 -2484429 1176342
-M1.2b	metal1	fail	M1.2b	-674780 37772 -653337 58935
-M1.2b	metal1	fail	M1.2b	-683041 37772 -675380 52469
-M1.2b	metal1	pass	M1.2b	-2674895 37767 -2653432 58940
-M1.2b	metal1	pass	M1.2b	-2683171 37767 -2675495 52479
-M2.2b	metal2	fail	M2.2b	-674780 139782 -653337 160945
-M2.2b	metal2	fail	M2.2b	-683041 139782 -675380 154479
-M2.2b	metal2	pass	M2.2b	-2674895 139777 -2653432 160950
-M2.2b	metal2	pass	M2.2b	-2683171 139777 -2675495 154489
-M3.2b	metal3	fail	M3.2b	-674780 241792 -653337 262955
-M3.2b	metal3	fail	M3.2b	-683041 241792 -675380 256489
-M3.2b	metal3	pass	M3.2b	-2674895 241787 -2653432 262960
-M3.2b	metal3	pass	M3.2b	-2683171 241787 -2675495 256499
-M4.2b	metal4	fail	M4.2b	-674780 343802 -653337 364965
-M4.2b	metal4	fail	M4.2b	-683041 343802 -675380 358499
-M4.2b	metal4	pass	M4.2b	-2674895 343797 -2653432 364970
-M4.2b	metal4	pass	M4.2b	-2683171 343797 -2675495 358509
-M5.2b	metal5	fail	M5.2b	-674780 445812 -653337 466975
-M5.2b	metal5	fail	M5.2b	-683041 445812 -675380 460509
-M5.2b	metal5	pass	M5.2b	-2674895 445807 -2653432 466980
-M5.2b	metal5	pass	M5.2b	-2683171 445807 -2675495 460519
 PRES.1	pres	fail	PRES.1	273837 48219 279041 53423
 PRES.1	pres	fail	PRES.1	282041 48219 286441 51819
 PRES.1	pres	fail	PRES.1	289441 48219 295749 52927
@@ -103,23 +83,3 @@ PRES.6	pres	fail	PRES.6	290800 596728 298160 604888
 PRES.6	pres	fail	PRES.6	301160 596728 308520 604888
 PRES.7	pres	fail	PRES.7	182946 680445 191454 689323
 PRES.7	pres	pass	PRES.7	-217076 680432 -208548 689320
-V1.3c	via1	fail	V1.3c	221335 29565 221960 30208
-V1.3c	via1	fail	V1.3c	222032 28850 222657 29493
-V1.4b	via1	fail	V1.4b	221276 5853 222020 6514
-V1.4b	via1	fail	V1.4b	222049 5185 222691 5846
-V2.3c	via2	fail	V2.3c	-231430 85033 -230805 85676
-V2.3c	via2	fail	V2.3c	-232127 85663 -231502 86306
-V2.4b	via2	fail	V2.4b	-231413 61305 -230771 61966
-V2.4b	via2	fail	V2.4b	-232186 61973 -231442 62634
-V3.3c	via3	fail	V3.3c	-292378 28865 -291753 29508
-V3.3c	via3	fail	V3.3c	-293075 29580 -292450 30223
-V3.4b	via3	fail	V3.4b	-292361 5185 -291719 5846
-V3.4b	via3	fail	V3.4b	-293134 5853 -292390 6514
-V4.3c	via4	fail	V4.3c	-223796 28827 -223171 29470
-V4.3c	via4	fail	V4.3c	-224493 29542 -223868 30185
-V4.4b	via4	fail	V4.4b	-223779 5185 -223137 5846
-V4.4b	via4	fail	V4.4b	-224552 5853 -223808 6514
-V5.3c	via5	fail	V5.3c	-204129 21365 -203504 22008
-V5.3c	via5	fail	V5.3c	-204826 22080 -204201 22723
-V5.4b	via5	fail	V5.4b	-220047 -1687 -219303 -1026
-V5.4b	via5	fail	V5.4b	-220830 -1080 -220086 -419

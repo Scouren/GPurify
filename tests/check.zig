@@ -27,6 +27,7 @@ test {
     _ = @import("check/drc/edge_octilinear.zig");
     _ = @import("check/drc/edge_euclidean.zig");
     _ = @import("check/drc/region_euclidean.zig");
+    _ = @import("check/drc/wide45.zig");
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
     _ = @import("check/drc/facing_rules.zig");

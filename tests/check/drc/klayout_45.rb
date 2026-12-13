@@ -45,8 +45,14 @@
 #   cs    each cut figure that is not a 100 x 100 box
 #   bd    each concave 90-degree corner of met1 & met2 that is a concave
 #         90-degree corner of met1
+#   wsz   the area of each polygon of met1 merged, then sized(-20, 0),
+#         sized(0, -20), sized(20, 0), sized(0, 20): the wide-part chain of
+#         gf180mcu's M*.2b deck (`sized(-5.um, 0.um)...`), each step one
+#         axis (KLayout moves every non-horizontal edge `dx` along x, every
+#         non-vertical one `dy` along y: a Minkowski sum with a segment)
+#   wch   the same chain `& met1`, as that deck takes it
 
-Lim = { len: 60, sp: 50, w: 50, fs: 50, prl: 21, enc: 41, ov: 40, cut: 100 }
+Lim = { len: 60, sp: 50, w: 50, fs: 50, prl: 21, enc: 41, ov: 40, cut: 100, half: 20 }
 
 def seg_d2(a, b)
   # Exact squared distance between segments a and b (RBA::Edge), Rational.
@@ -201,6 +207,10 @@ def check(index, layers)
     v = if short != Lim[:cut] then short elsif long != Lim[:cut] then long else c.area2 / 2 end
     out << ['cs', v]
   end
+  h = Lim[:half]
+  wide = m1.merged.sized(-h, 0, 2).sized(0, -h, 2).sized(h, 0, 2).sized(0, h, 2)
+  wide.merged.each { |p| out << ['wsz', p.area2 / 2] }
+  (wide & m1).merged.each { |p| out << ['wch', p.area2 / 2] }
   shared = corners90((m1 & m2).merged)
   own = corners90(m1.merged)
   (shared & own).each { out << ['bd', 1] }

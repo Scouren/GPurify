@@ -97,6 +97,7 @@ test {
     _ = edge;
     _ = edge.inside_pair;
     _ = edge.euclidean;
+    _ = @import("wide45.zig");
     _ = presence;
     _ = overlay.strips;
     _ = overlay.enclosure;
