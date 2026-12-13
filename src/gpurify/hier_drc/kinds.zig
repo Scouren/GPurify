@@ -134,8 +134,14 @@ pub fn route(kind: Kind) Route {
         .span_length => .flat_unproven,
         .convex_corner_spacing => .flat_unproven,
         .exact_pitch => .flat_unproven,
+        // Reads an edge layer, always derived, and edge layers are not
+        // computed per cell yet (`need.localDerived`).
         .edge_enclosure_euclidean => .flat_unproven,
-        .enclosure_euclidean => .flat_unproven,
+        // Pairs of edges within the limit, one merged figure of the subject
+        // layer against the other's; shielding edges lie within the limit
+        // of the pair's; `examined` counts edge pairs within reach
+        // (check/drc/edge/euclidean.zig).
+        .enclosure_euclidean => .reach,
     };
 }
 
@@ -159,6 +165,7 @@ pub fn haloOf(rule: Rule) ?Dbu {
             .wide_dependent_spacing => |r| r.limit,
             .attached_wide_spacing => |r| r.limit,
             .corner_to_corner => |r| r.limit,
+            .enclosure_euclidean => |r| r.limit,
             else => unreachable,
         },
         .flat_global, .flat_nets, .flat_unproven => return null,
@@ -177,16 +184,18 @@ pub fn haloOf(rule: Rule) ?Dbu {
 /// no slant would choose otherwise than the flat run (`need.ruleNeed`):
 /// the guard is needed exactly where one layer is slanted in some cells
 /// and rectilinear in others, because the kernels pick their method per
-/// layer. Spacing between two layers is not one of them: a slanted edge
-/// crossing a shape of the other layer is marked at a midpoint rounded
-/// toward zero (`geom.ops.segSegNear2`), which a cell's frame and the
-/// die's round apart where their signs differ. Spacing on one layer never
-/// marks a crossing (crossing shapes are one figure); `forbidden` and
-/// `angle` mark a vertex.
+/// layer. Spacing between two layers marks a slanted crossing at a
+/// floored midpoint (`geom.ops.segSegNear2`), which a cell's frame and the
+/// die agree on; spacing on one layer never marks a crossing (crossing
+/// shapes are one figure); `forbidden` and `angle` mark a vertex. The
+/// Euclidean enclosure takes every octilinear layer one way and floors
+/// its report point; a layer it refuses (another angle, an invalid ring)
+/// refuses in whichever cell holds the offending shape, and a refused
+/// cell sends the rule flat.
 pub fn anyAngle(kind: Kind) bool {
     assert(route(kind) == .figure or route(kind) == .reach);
     return switch (kind) {
-        .min_spacing, .forbidden, .angle => true,
+        .min_spacing, .min_spacing_diff, .forbidden, .angle, .enclosure_euclidean => true,
         else => false,
     };
 }

@@ -337,8 +337,9 @@ slanted edges can also go flat, which depends on the layout and is not counted. 
 interacting arrays above, forbidden layers, wide and attached-wide spacing, corner spacing and
 `angle` on one layer run cell by cell, 70 rules in all. Then rules on a derived layer made by
 booleans (`and`, `or`, `not`) and selections (`interacting`, `not_interacting`, `inside`,
-`outside`) of drawn layers, or of layers made so in turn, 359 rules, most of them through a layer
-made from another derived layer. Each residue computes the layers from their drawn operands, and
+`outside`) of drawn layers, or of layers made so in turn, 362 rules, most of them through a layer
+made from another derived layer. The Euclidean enclosure (gf180mcu's DF.6, PL.4, SB.6 and SB.7)
+runs cell by cell too, on rectilinear and 45-degree layers alike. Each residue computes the layers from their drawn operands, and
 a finding's shape gets the number the flat run gives it, found from the figure's least vertex in the
 flat layout, so these rules still need the flat layout for the numbers. A derived figure merges the
 touching figures under it and the flat run pairs figures by their boxes, so placements whose boxes
@@ -347,7 +348,7 @@ touch are isolated as one box.
 | Deck | Rules | Cell by cell, before | With the kinds | With derived layers | Of them, derived | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | asap7 | 238 | 111 (47%) | 134 (56%) | 170 (71%) | 36 | 17 | 35 | 16 |
-| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 123 | 11 | 24 | 12 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 126 | 11 | 24 | 12 |
 | ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 112 | 21 | 36 | 22 |
 | sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 88 | 7 | 23 | 11 |
 

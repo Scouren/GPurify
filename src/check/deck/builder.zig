@@ -98,7 +98,12 @@ pub const DeckBuilder = struct {
     /// table `base` was compiled into.
     pub fn fromDeck(arena: Allocator, base: *const CompiledDeck, strings: *StrTable) Allocator.Error!DeckBuilder {
         var b: DeckBuilder = .{ .arena = arena, .grid = base.grid, .strings = strings, .based = true };
-        b.doc = try source_.sourceOf(arena, base, strings);
+        // The names kept below are slices of the table's bytes, which an
+        // intern before `finish` may move: they are read from a copy the
+        // arena owns.
+        var frozen = strings.*;
+        frozen.bytes = .fromOwnedSlice(try arena.dupe(u8, strings.bytes.items));
+        b.doc = try source_.sourceOf(arena, base, &frozen);
         for (b.doc.derived.items) |row| try b.patterns.append(arena, switch (row.op) {
             .with_text => |t| b.doc.texts.items[t.text..][0..1],
             .in_cells => |c| b.doc.texts.items[c.first..][0..c.count],
@@ -106,11 +111,11 @@ pub const DeckBuilder = struct {
         });
         for (b.doc.rules.items) |r| try b.slots.append(arena, .{ .kept = r });
         b.doc.rules = .empty;
-        for (base.provenance.items) |p| try b.base_origin.append(arena, .{ .id = strings.resolve(p.id), .origin = p.origin });
+        for (base.provenance.items) |p| try b.base_origin.append(arena, .{ .id = frozen.resolve(p.id), .origin = p.origin });
         for (base.custom.items) |kept_rule| {
             const inputs = try arena.alloc([]const u8, kept_rule.inputs.len);
-            for (inputs, kept_rule.inputs) |*n, l| n.* = strings.resolve(base.deck.layers.name(l));
-            const id = strings.resolve(kept_rule.id);
+            for (inputs, kept_rule.inputs) |*n, l| n.* = frozen.resolve(base.deck.layers.name(l));
+            const id = frozen.resolve(kept_rule.id);
             try b.customs.append(arena, .{ .id = id, .inputs = inputs, .severity = kept_rule.severity, .check = kept_rule.check, .origin = b.originOf(id) orelse .base });
         }
         return b;

@@ -258,3 +258,20 @@ test "the builder adds a matching statement or overrides the deck's own" {
     try testing.expectError(error.Malformed, refused.finish(gpa, &diag));
     try testing.expectEqualStrings("matching \"pfet\": avt needs a `device mos` statement with that model", diag.deck.malformed);
 }
+
+test "a deck read back keeps its names when the string table grows before it is built" {
+    // Oracle: round trip under a moved table: the rule ids `fromDeck` read
+    // are the base deck's, in order, after 4096 new names are interned,
+    // which moves the table's bytes before `finish` reads them (a hole a
+    // hierarchical run's custom-rule deck fell into).
+    var c = try common.compileText(text, 1000);
+    defer c.deinit();
+    var b = try DeckBuilder.fromDeck(c.arena.allocator(), &c.cd, &c.strings);
+    var name: [16]u8 = undefined;
+    for (0..4096) |i| _ = try c.strings.intern(gpa, try std.fmt.bufPrint(&name, "grown{d}", .{i}));
+    var diag: deck.compile.Diag = .{};
+    var cd = try b.finish(gpa, &diag);
+    defer cd.deinit(gpa);
+    try testing.expectEqual(c.cd.drc.len(), cd.drc.len());
+    for (c.cd.drc.id.items, cd.drc.id.items) |want, got| try testing.expectEqualStrings(c.strings.resolve(want), c.strings.resolve(got));
+}

@@ -11,6 +11,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const paths = @import("paths");
 const geom = @import("geom");
+const check = @import("check");
 const gpurify = @import("gpurify");
 const hier_drc = gpurify.hier_drc;
 const testgen = @import("testgen");
@@ -164,9 +165,10 @@ test "a slanted crossing between two layers in a cell drawn below its origin is 
     // whose corner (-50, -59) lies one unit past the cut; TOP places S at
     // (1000, 1000). `a.b.space` marks the crossing at the midpoint of that
     // corner and its foot on the cut, doubled (1900, 1882) and
-    // (1899, 1881) on the die: (949, 940). In S's own frame the same
-    // midpoint rounds toward zero the other way, (-50, -59), so the rule
-    // must not run per cell on the slanted layer.
+    // (1899, 1881) on the die, floored: (949, 940). In S's own frame the
+    // same midpoint floors to (-51, -60), the die's point moved by the
+    // placement (rounding toward zero gave (-50, -59), one unit off), so
+    // the rule runs per cell on the slanted layer and marks it there too.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -179,12 +181,17 @@ test "a slanted crossing between two layers in a cell drawn below its origin is 
     const loaded = try common.loadCells(a, &cells, common.test_deck);
     const both = try common.runBoth(a, &loaded, .cpu);
     try common.expectSame(&loaded.strings, &both);
-    var marked: std.ArrayList(geom.Point) = .empty;
-    for (0..both.flat.len()) |row| {
-        const v = both.flat.get(@intCast(row));
-        if (std.mem.eql(u8, loaded.strings.resolve(v.rule), "a.b.space")) try marked.append(a, v.at);
+    for ([_]*const check.report.Violations{ &both.flat, &both.hier }) |found| {
+        var marked: std.ArrayList(geom.Point) = .empty;
+        for (0..found.len()) |row| {
+            const v = found.get(@intCast(row));
+            if (std.mem.eql(u8, loaded.strings.resolve(v.rule), "a.b.space")) try marked.append(a, v.at);
+        }
+        try testing.expectEqualSlices(geom.Point, &.{.{ .x = 949, .y = 940 }}, marked.items);
     }
-    try testing.expectEqualSlices(geom.Point, &.{.{ .x = 949, .y = 940 }}, marked.items);
+    for (loaded.deck.drc.id.items, both.paths) |id, path| {
+        if (std.mem.eql(u8, loaded.strings.resolve(id), "a.b.space")) try testing.expectEqual(hier_drc.Path.hierarchical, path);
+    }
 }
 
 test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layouts" {
@@ -389,9 +396,10 @@ test "the route table sends exactly the local kinds per cell" {
     // Oracle: spec. The kinds the brief names local (width, spacing, notch,
     // area, enclosure, extension, overlap and their variants), the hole
     // area HIER-2 moved, the kinds HIER-2B moved (forbidden, wide,
-    // attached and corner spacing, angle), and no other take a
+    // attached and corner spacing, angle), the Euclidean enclosure D-A1
+    // ported, and no other take a
     // hierarchical route; the table prints one line per kind.
-    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle" };
+    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle", "enclosure_euclidean" };
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
     try hier_drc.kinds.writeTable(&out.writer);
