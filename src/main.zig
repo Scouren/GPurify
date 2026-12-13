@@ -334,6 +334,13 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
+    // A layout that defines a cell name twice says which names, and how
+    // the deck has them read.
+    if (out.loaded.duplicate_cells.len != 0) {
+        try err.print("note: layout: cells defined more than once, read by `layout duplicate_cells {t}`:", .{out.loaded.deck.deck.layout.duplicate_cells});
+        for (out.loaded.duplicate_cells) |name| try err.print(" {s}", .{out.loaded.strings.resolve(name)});
+        try err.writeAll("\n");
+    }
     // A hierarchical run that had to build the flat layout says why.
     if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
         try err.writeAll("note: hierarchy: the flat layout is built: ");

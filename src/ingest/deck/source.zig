@@ -77,6 +77,10 @@ pub const DeckSource = struct {
     layermaps: std.ArrayList([]const u8) = .empty,
     /// The `pattern` statements, as written.
     patterns: Patterns = .{},
+    /// `layout duplicate_cells <policy>`; null when the deck states none.
+    duplicate_cells: ?tables.DuplicateCells = null,
+    /// `layout text_depth <top|all>`; null when the deck states none.
+    text_depth: ?tables.TextDepth = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
@@ -129,8 +133,15 @@ pub const ConnectivitySource = struct {
     labels: std.ArrayList(LabelSource) = .empty,
 };
 
-/// `connect via <layer> [<a>, <b>]`.
-pub const ViaSource = struct { layer: []const u8, connects: [2][]const u8 };
+/// `connect via <layer> [<a>, <b>, <below>...]`: the cut joins `a` to `b`,
+/// and to each layer of `below` where it lies outside `b` and every layer
+/// of `below` before it (catalog LVS-007).
+pub const ViaSource = struct {
+    layer: []const u8,
+    connects: [2][]const u8,
+    /// Lower layers past `connects[1]`, in order; empty for a plain via.
+    below: []const []const u8 = &.{},
+};
 /// `connect label <layer> names <conductor>`.
 pub const LabelSource = struct { layer: []const u8, names: []const u8 };
 

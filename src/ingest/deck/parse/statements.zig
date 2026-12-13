@@ -133,8 +133,12 @@ pub fn connect(p: *Parser) PErr!void {
         const cut = try p.layerWord();
         const list_at = p.peek();
         const joined = try p.layerList();
-        if (joined.len != 2) return p.failTok(list_at, "a via joins 2 layers, got {d}", .{joined.len});
-        try c.vias.append(p.arena, .{ .layer = cut, .connects = .{ joined[0], joined[1] } });
+        if (joined.len < 2) return p.failTok(list_at, "a via joins 2 layers or more, got {d}", .{joined.len});
+        // In a stack each layer once: a repeat would shield a layer from itself.
+        if (joined.len > 2) for (joined, 0..) |name, at| {
+            for (joined[0..at]) |before| if (eql(before, name)) return p.failTok(list_at, "{s} is listed twice", .{name});
+        };
+        try c.vias.append(p.arena, .{ .layer = cut, .connects = .{ joined[0], joined[1] }, .below = joined[2..] });
     } else if (eql(what.name, "label")) {
         const text = try p.layerWord();
         _ = try p.expect("names");

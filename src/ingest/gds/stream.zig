@@ -17,7 +17,7 @@
 //! - `pub const Source = struct`, `Source.record(s: *Source, at: usize, diag: *Diagnostic) Error!Record`,
 //!   `Source.skipElement(s: *Source, start: usize, diag: *Diagnostic) Error!usize`
 //! - `pub const Layout = struct`, `Layout.open(l: *Layout, file: *std.Io.Reader, buffers: *Buffers) Error!*std.Io.Reader`
-//! - `pub fn read(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library`
+//! - `pub fn read(gpa: Allocator, reader: *std.Io.Reader, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library`
 //! - `pub fn records(gpa: Allocator, src: *Source, strings: *StrTable, diag: *Diagnostic) Error!Library`
 //! - `pub fn libraryRecord(lib: *Library, record: Record, at: usize, diag: *Diagnostic) Error!bool`
 //! - `pub fn structure(r: elements.Reader, start: usize, next: usize) Error!usize`
@@ -34,6 +34,7 @@ const gds = @import("root.zig");
 const Error = gds.Error;
 const Diagnostic = gds.Diagnostic;
 const Library = gds.Library;
+const Duplicates = gds.Duplicates;
 const rec = @import("records.zig");
 const Record = rec.Record;
 const elements = @import("elements.zig");
@@ -66,6 +67,8 @@ pub const Source = struct {
     reader: *std.Io.Reader,
     /// The file offset of the reader's next byte.
     at: usize = 0,
+    /// What `records` does with two structures of one name.
+    duplicates: Duplicates = .refuse,
 
     /// The record at `at`, which must be the next one: records are read in
     /// file order. `Truncated` at `at` for a length under 4 (which would
@@ -138,9 +141,10 @@ const gzip_magic = [2]u8{ 0x1f, 0x8b };
 /// did before parsing, bytes in no known format (`UnknownFormat`) and a
 /// stream that cannot be read or inflated to its end (`Io`, whatever the
 /// bytes before said). The buffer must hold the longest record the input
-/// has: `window_bytes` holds any. Strings are interned in file order.
-pub fn read(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library {
-    var lib = readFormat(gpa, reader, strings, diag) catch |err| {
+/// has: `window_bytes` holds any. Strings are interned in file order. Two
+/// structures of one name are refused or kept as `duplicates` says.
+pub fn read(gpa: Allocator, reader: *std.Io.Reader, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library {
+    var lib = readFormat(gpa, reader, duplicates, strings, diag) catch |err| {
         if (err == error.OutOfMemory or err == error.Io) return err;
         // The whole-file reader read every byte before it parsed one.
         _ = reader.discardRemaining() catch return error.Io;
@@ -179,7 +183,7 @@ pub fn records(gpa: Allocator, src: *Source, strings: *StrTable, diag: *Diagnost
             else => return rec.unsupported(diag, record.tag, at),
         };
     }
-    try lib.resolve(gpa, diag);
+    try lib.resolve(gpa, src.duplicates, diag);
     return lib;
 }
 
@@ -290,7 +294,7 @@ fn streamMembers(io_r: *std.Io.Reader, w: *std.Io.Writer, limit: std.Io.Limit) s
 }
 
 /// The format by the first bytes: OASIS read whole, GDSII as records.
-fn readFormat(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library {
+fn readFormat(gpa: Allocator, reader: *std.Io.Reader, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library {
     const head = peekUpTo(reader, oasis.magic.len) catch return error.Io;
     if (oasis.isOasis(head)) {
         const bytes = reader.allocRemaining(gpa, .unlimited) catch |err| return switch (err) {
@@ -298,10 +302,10 @@ fn readFormat(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: 
             error.ReadFailed, error.StreamTooLong => error.Io,
         };
         defer gpa.free(bytes);
-        return oasis.parse(gpa, bytes, .{}, strings, diag);
+        return oasis.parse(gpa, bytes, .{ .duplicates = duplicates }, strings, diag);
     }
     if (!std.mem.startsWith(u8, head, &gds_header)) return error.UnknownFormat;
-    var src: Source = .{ .reader = reader };
+    var src: Source = .{ .reader = reader, .duplicates = duplicates };
     return records(gpa, &src, strings, diag);
 }
 

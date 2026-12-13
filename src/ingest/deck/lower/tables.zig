@@ -94,6 +94,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .recipes = recipes,
         .layermaps = doc.layermaps.items,
         .patterns = doc.patterns,
+        .layout = .{ .duplicate_cells = doc.duplicate_cells orelse .refuse, .text_depth = doc.text_depth orelse .top },
     };
 }
 

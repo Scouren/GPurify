@@ -99,6 +99,7 @@ pub const Why = enum(u8) {
     derived_layer,
     derived_ids,
     slanted_layer,
+    all_level_text,
 
     /// The reason, as the run prints it after "flattening: ".
     fn text(why: Why) []const u8 {
@@ -119,6 +120,7 @@ pub const Why = enum(u8) {
             .derived_layer => "it reads a derived layer",
             .derived_ids => "it reads a derived layer, whose shape numbers come from the flat layout",
             .slanted_layer => "it reads a layer with a slanted edge",
+            .all_level_text => "the deck places every cell's text as a label (`layout text_depth all`), and labels bind to nets",
         };
     }
 };
@@ -187,6 +189,7 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
     if (deck.measures.items.len != 0) return .{ .why = .measure_rule };
     if (d.waivers.len != 0) return .{ .why = .waiver };
     if (d.lvs.blackbox.len != 0) return .{ .why = .black_box };
+    if (d.layout.text_depth == .all) return .{ .why = .all_level_text };
     return null;
 }
 

@@ -275,7 +275,7 @@ pub fn indexInto(gpa: Allocator, file: *std.Io.File.Reader, strings: *StrTable, 
         }
     }
     _ = reader.discardRemaining() catch return error.Io;
-    try lib.resolve(gpa, diag);
+    try lib.resolve(gpa, .refuse, diag);
     try out.whole.appendNTimes(gpa, .empty, lib.cells.len);
     const state = try gpa.alloc(Visit, lib.cells.len);
     defer gpa.free(state);

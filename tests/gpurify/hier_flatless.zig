@@ -212,7 +212,7 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
 /// reader refused the layout.
 fn keepsRead(why: Why) bool {
     return switch (why) {
-        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .hierarchy_refused => false,
+        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .all_level_text, .hierarchy_refused => false,
         .conducting_channel, .root_label, .flat_kind, .derived_layer, .derived_ids, .slanted_layer => true,
     };
 }
@@ -345,6 +345,8 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         .{ .extra = "rule m.area measure(figures(a), require: area >= 0.04um2, message: \"small\")\n", .why = .measure_rule },
         .{ .extra = "waive a.width a\n", .why = .waiver },
         .{ .extra = "lvs blackbox \"CELL\"\n", .why = .black_box },
+        // Every cell's text is placed as a label (catalog LVS-009).
+        .{ .extra = "layout text_depth all\n", .why = .all_level_text },
         .{ .extra = "connect conductors [a, b]\ndevice mos v model \"n\" terminals [b, a, a]\n", .why = .conducting_channel },
         .{ .extra = "connect conductors [a]\nconnect label a names a\n", .cells = &labelled_cells, .why = .root_label },
         // The same label layers, no label in the top: nothing binds.

@@ -95,7 +95,7 @@
 //!   pair coefficients `matching` answers, or `null`).
 //!
 //! Not written: stages, waivers, the boundary layer, ignored stream pairs,
-//! the `pex_*` models, layout edits and reports.
+//! the `pex_*` models, layout edits, reports and the `layout` controls.
 //!
 //! Contents:
 //! - `pub const format = "gpurify-deck/1"`

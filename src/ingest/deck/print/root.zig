@@ -88,6 +88,8 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
     if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm\n", .{try p.number(nm)});
     if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
+    if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
+    if (doc.text_depth) |d| try out.print(arena, "layout text_depth {t}\n", .{d});
     const hier = &doc.hierarchy;
     if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
     for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
@@ -126,7 +128,11 @@ fn connectivity(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (c.conductors.items.len > 0) try out.print(a, "connect conductors [{s}]\n", .{try std.mem.join(a, ", ", c.conductors.items)});
     if (c.intra_layer_touch) try out.appendSlice(a, "connect touch_within_layer\n");
     for (c.global.items) |g| try out.print(a, "connect global {s}\n", .{g});
-    for (c.vias.items) |v| try out.print(a, "connect via {s} [{s}, {s}]\n", .{ v.layer, v.connects[0], v.connects[1] });
+    for (c.vias.items) |v| {
+        try out.print(a, "connect via {s} [{s}, {s}", .{ v.layer, v.connects[0], v.connects[1] });
+        for (v.below) |lower| try out.print(a, ", {s}", .{lower});
+        try out.appendSlice(a, "]\n");
+    }
     for (c.labels.items) |l| try out.print(a, "connect label {s} names {s}\n", .{ l.layer, l.names });
 }
 

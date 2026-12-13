@@ -262,7 +262,7 @@ pub fn parse(gpa: Allocator, bytes: []const u8, strings: *StrTable, diag: *Diagn
         at = record.next;
     }
     if (open != null) return rec.truncated(diag, at);
-    try lib.resolve(gpa, diag);
+    try lib.resolve(gpa, .refuse, diag);
     return lib;
 }
 
