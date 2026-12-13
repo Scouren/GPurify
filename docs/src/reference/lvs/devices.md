@@ -33,6 +33,22 @@ it, so `as`, `ad`, `ps` and `pd` measure a diffusion drawn as abutting rectangle
 A diffusion shared by two fingers is still split evenly. The source and drain must abut the gate,
 as they do when the deck derives them as diffusion not poly.
 
+A FinFET row (`fins`, see [LVS-076](#lvs-076-finfet-size-by-fin-count)) with `fin_pitch` reads `w`
+as its fins times the pitch, the width a FinFET schematic states. With `fin_width` and
+`measure edges` it also gets the source and drain junction terms of a bulk FinFET, the BSIM-CMG
+instance parameters `asej`, `adej`, `psej` and `pdej`, by the definitions of FreePDK3's IC
+Validator runset. Each fin is a strip `fin_width` wide that leaves the gate across the diffusion,
+`lfin` long, half the diffusion's perimeter less twice the edge it shares with the gate (a
+rectangle's extent away from the gate):
+\\[ A_j = n_\mathit{fin}\, w_\mathit{fin}\, l_\mathit{fin}, \qquad P_j = n_\mathit{fin}\,(2\, l_\mathit{fin} + w_\mathit{fin}) \\]
+The perimeter leaves out the edge under the gate. A diffusion two gates share is split evenly
+between them and has no end term, since its fins end under a gate at both ends; FreePDK3 halves
+the longer of a transistor's two sides and drops its end, which agrees where the longer side is
+the shared one. A side that shares no edge with its gate has no junction. ASAP7's `INVx1` reads
+`asej` 525 nm² and `psej` 171 nm on each side of each transistor (three 7 nm fins, 25 nm of
+diffusion). A parallel merge does not yet sum these four terms, so a schematic that states them
+on fingers it draws apart does not match.
+
 ![Reference card W 1 µm, L 0.18 µm beside the drawn nfet, W 1 µm across the gate and L 0.15 µm along it; L is marked as the mismatch](../../diagrams/lvs-060.svg)
 
 **In the deck.**
