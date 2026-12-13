@@ -22,6 +22,8 @@
 //! - `pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void`
 //! - `pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
 //!   each labelled net's port node, SPEF's `*P` (export/spef.zig)
+//! - `pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, keep: []bool) Error!void`:
+//!   every node a writer names, which a reduction keeps (pex_reduce.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -44,6 +46,10 @@ const Subckt = subckt.Subckt;
 
 /// `Refused`: no netlist can be written; `why` says why, naming what.
 pub const Error = error{Refused} || Allocator.Error;
+
+/// Every device terminal's and labelled net's site and the region each
+/// sits on (`placeSites`).
+const Placed = struct { sites: analytical.Sites, local: []u32, labelled: []const u32, place: Place };
 
 /// Where a site's region index lands in the network written.
 const Place = struct {
@@ -148,9 +154,32 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
 /// node of the region its first label sits on, `.ground` for a net with
 /// no label. Refused as `buildInto` refuses an unplaceable layer.
 pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void {
-    const net_count = extracted.nets.netCount();
-    assert(out.len == net_count);
+    assert(out.len == extracted.nets.netCount());
     @memset(out, .ground);
+    const placed = try placeSites(arena, loaded, extracted, outputs, network);
+    const pins = placed.local[placed.local.len - placed.labelled.len ..];
+    for (placed.labelled, pins) |n, l| out[n] = placed.place.nodeOf(n, l);
+}
+
+/// Sets `keep[node]` (one per node of `network`, cleared first) for every
+/// labelled net's port node and every node a device terminal sits on: the
+/// nodes a writer names, which a reduction must not eliminate. Refused as
+/// `buildInto` refuses an unplaceable layer.
+pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, keep: []bool) Error!void {
+    assert(keep.len == network.nodeCount());
+    @memset(keep, false);
+    const placed = try placeSites(arena, loaded, extracted, outputs, network);
+    for (placed.sites.net, placed.local) |n, l| {
+        const node = placed.place.nodeOf(n, l);
+        if (node != .ground) keep[@backingInt(node)] = true;
+    }
+}
+
+// ---- private ----
+
+/// Every device terminal's and labelled net's site (the labelled nets'
+/// last, one each in `labelled` order) and the region each sits on.
+fn placeSites(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork) Error!Placed {
     var labelled: std.ArrayList(u32) = .empty;
     for (extracted.ports.net.items) |n| {
         const id = @backingInt(n);
@@ -160,7 +189,7 @@ pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const E
     const local = try arena.alloc(u32, sites.net.len);
     var refusal: analytical.Refusal = .{};
     var nets: extract.NetPolys = .empty;
-    try nets.buildInto(arena, extracted.nets.netColumn(), net_count);
+    try nets.buildInto(arena, extracted.nets.netColumn(), extracted.nets.netCount());
     analytical.siteNodesInto(arena, &loaded.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.Refused,
@@ -169,11 +198,8 @@ pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const E
         .c, .cc => true,
         .r, .rc, .rcc => false,
     } };
-    const pins = local[local.len - labelled.items.len ..];
-    for (labelled.items, pins) |n, l| out[n] = place.nodeOf(n, l);
+    return .{ .sites = sites, .local = local, .labelled = labelled.items, .place = place };
 }
-
-// ---- private ----
 
 /// The schematic's names through the comparison's pairing (module doc).
 fn pairedNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, reference: *const @import("ingest").netlist.Netlist, out: *Subckt, device_name: []?[]const u8, why: *[]const u8) Error!void {

@@ -13,7 +13,7 @@
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
-//! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
+//! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `max_cell_selections`
 //! - source.zig: `DeckSource`, `DerivedSource`, `RuleSource`, `ParamSource`, `NamedSource`, `ConnectivitySource`, `DeviceSource`, `MatchingSource`, `StackSource`, `CornerSource`, `LvsSrc`
 
@@ -76,6 +76,7 @@ pub const CornerEdit = tables.CornerEdit;
 pub const Sensitivity = tables.Sensitivity;
 pub const SensitivityParameter = tables.SensitivityParameter;
 pub const Extraction = tables.Extraction;
+pub const Reduction = tables.Reduction;
 pub const ExtractionKind = tables.ExtractionKind;
 pub const RuleSpec = tables.RuleSpec;
 pub const ParamValue = tables.ParamValue;

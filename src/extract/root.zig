@@ -46,6 +46,9 @@
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
 //! - `reduce`: `reduce` (reduce.zig)
+//! - `admittance`: `Graph`, `mul`, `reciprocal`, node elimination (admittance.zig)
+//! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
+//! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
 
 const stack = @import("stack.zig");
@@ -65,6 +68,9 @@ pub const network = @import("network.zig");
 pub const quasistatic = @import("quasistatic.zig");
 pub const analytical = @import("analytical.zig");
 pub const reduce = @import("reduce.zig");
+pub const admittance = @import("admittance.zig");
+pub const elimination = @import("elimination.zig");
+pub const pi_model = @import("pi_model.zig");
 pub const compare = @import("compare.zig");
 pub const foreign = @import("foreign.zig");
 pub const spef = @import("spef.zig");
@@ -107,6 +113,9 @@ test {
     _ = quasistatic;
     _ = analytical;
     _ = reduce;
+    _ = admittance;
+    _ = elimination;
+    _ = pi_model;
     _ = compare;
     _ = foreign;
     _ = spef;

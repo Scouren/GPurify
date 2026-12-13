@@ -52,6 +52,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         break :blk .{ .operating_k = t.operating_k, .nominal_k = t.nominal_k, .rows = rows };
     } else null;
     try checkPexModels(c, &doc.pex_models, &layers, connectivity);
+    try checkReduction(c, doc.pex_models.reduction, (doc.extraction orelse tables.Extraction{}).kind);
     try checkEdits(c, &doc.edits, &layers);
     for (doc.pex_models.device.items, 0..) |device, at| {
         const mos = for (doc.devices.items) |d| {
@@ -222,6 +223,19 @@ fn typeIs(t: expr.Typing, ty: expr.Ty) bool {
 
 /// The edits, checked: every layer named is the deck's, and the layers an
 /// edit draws on are drawn layers.
+/// Refuses a `pex_reduce` method the extraction type leaves nothing for:
+/// node elimination without resistance (`c`, `cc`), a time constant or a
+/// pi model without capacitance (`r`), a coupling ratio without coupling.
+fn checkReduction(c: Ctx, r: tables.Reduction, kind: tables.ExtractionKind) Error!void {
+    const lumped = kind == .c or kind == .cc;
+    if (lumped and (r.r_only or r.series_max_ohm != null or r.ticer_fs != null))
+        return c.malformed("pex_reduce: r_only, series and ticer eliminate nodes through resistance, and `extraction {t}` keeps one node per net and no resistance", .{kind});
+    if (kind == .r and (r.ticer_fs != null or r.pi))
+        return c.malformed("pex_reduce: ticer and pi weigh capacitance, and `extraction r` keeps none; r_only reduces a resistance-only network exactly", .{});
+    if (r.coupling_ratio > 0.0 and !kind.keepsCoupling())
+        return c.malformed("pex_reduce coupling_ratio grounds the coupling below it, and `extraction {t}` keeps no coupling", .{kind});
+}
+
 fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable) Error!void {
     for (edits.fill.items) |fill| {
         try drawnLayer(c, layers, fill.layer, "fill");

@@ -17,6 +17,7 @@ test {
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");
     _ = @import("extract/reduce.zig");
+    _ = @import("extract/elimination.zig");
     _ = @import("extract/compare.zig");
     _ = @import("extract/foreign.zig");
     _ = @import("extract/tsv.zig");
@@ -28,5 +29,6 @@ test {
     if (paths.comparison_tests) {
         _ = @import("extract/fastcap.zig");
         _ = @import("extract/fasthenry.zig");
+        _ = @import("extract/reduce_ngspice.zig");
     }
 }

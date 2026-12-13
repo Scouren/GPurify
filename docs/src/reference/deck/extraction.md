@@ -14,6 +14,7 @@ corner <name> bias <conductor> <width change>
 corner <name> shift <conductor> <dx> <dy>
 sensitivity <layer> width|thickness|height|dielectric step <h>
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
+pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time>
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
 pex_tsv <cut layer> length <len> liner <len> liner_k <k>
@@ -216,6 +217,46 @@ gpurify pex two_metal.gds --deck pexcc.deck --format spef
 
 Net A has 0.389 fF in total, of which 0.086 fF couples to net B. With `extraction c`, that
 coupling is grounded and net A's single capacitance is the same 0.389 fF.
+
+## Network reduction
+
+```text
+pex_reduce coupling_ratio <fraction>
+pex_reduce r_only
+pex_reduce series [max_resistance <res>]
+pex_reduce ticer <time>
+```
+
+```text
+extraction rcc coupling_halo 10
+pex_reduce coupling_ratio 0.01
+pex_reduce ticer 1ps
+```
+
+Each line names one method, and each method appears at most once. The methods make the extracted
+network smaller after extraction and before any output is written. Every method keeps each net's
+total capacitance. The methods run in the order of the table, whatever order the lines come in.
+
+| Method | What it does | Needs |
+|---|---|---|
+| `coupling_ratio <f>` | Grounds a coupling below `f` of both of its nets' total capacitance, on both nets. `f` is above 0 and below 1. | `cc` or `rcc` |
+| `r_only` | Eliminates every node with no capacitance and at most 8 neighbours. Resistance between the nodes that stay is exact. | `r`, `rc` or `rcc` |
+| `series [max_resistance <R>]` | Merges two resistors that meet at a node with nothing else resistive into one, when the merged resistor is at most `R`. With no `max_resistance`, merges every such pair. The node's capacitance goes to the two ends in proportion to their conductances. | `r`, `rc` or `rcc` |
+| `ticer <time>` | Eliminates every node whose capacitance over its conductance is at most `time` (fs, ps or ns), with at most 8 neighbours, by TICER. | `rc` or `rcc` |
+
+A node is never eliminated when it is a labelled net's port, carries a device terminal, or belongs to
+a net with inductance or a substrate connection. A node next to a non-positive resistance also
+stays. Eliminating a node joins its neighbours through new resistors and capacitors. TICER drops
+the capacitive part of a new resistor between two nodes of one net, so every node that stays keeps
+its Elmore delay exactly. The [PEX-008](../pex/output.md#pex-008-reduction-modes) entry covers the
+accuracy.
+
+The nominal network decides which nodes go. Each process corner and each sensitivity eliminates the
+same nodes in the same order, so their networks still line up with the nominal's.
+
+A method the extraction type gives nothing to work on is refused: `r_only`, `series` and `ticer`
+with `c` or `cc`, which keep no resistance; `ticer` with `r`, which keeps no capacitance; and
+`coupling_ratio` with any type that keeps no coupling.
 
 ## Metal fill
 

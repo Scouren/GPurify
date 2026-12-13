@@ -303,4 +303,12 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         if (e.coupling_halo) |h| try out.print(a, " coupling_halo {s}", .{try p.number(h)});
         try out.append(a, '\n');
     }
+    const r = d.pex_models.reduction;
+    if (r.coupling_ratio != 0.0) try out.print(a, "pex_reduce coupling_ratio {s}\n", .{try p.number(r.coupling_ratio)});
+    if (r.r_only) try out.appendSlice(a, "pex_reduce r_only\n");
+    if (r.series_max_ohm) |max| {
+        if (std.math.isInf(max)) try out.appendSlice(a, "pex_reduce series\n") else try out.print(a, "pex_reduce series max_resistance {s}ohm\n", .{try p.number(max)});
+    }
+    if (r.ticer_fs) |fs| try out.print(a, "pex_reduce ticer {s}fs\n", .{try p.number(fs)});
+    if (r.pi) try out.appendSlice(a, "pex_reduce pi\n");
 }

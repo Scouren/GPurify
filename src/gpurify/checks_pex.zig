@@ -6,7 +6,8 @@
 //!
 //! Closed forms over every net; the named nets field-solved for
 //! capacitance and inductance and laid over them; device-region, TSV,
-//! substrate and fill effects; reduced to the deck's extraction type; and
+//! substrate and fill effects; reduced to the deck's extraction type and
+//! by its `pex_reduce` lines (pex_reduce.zig); and
 //! the `--loop` nets' loops through their returns over frequency, on the
 //! nominal stack and on each corner's stack and shapes (checks_loops.zig).
 //! Every refusal on the way, a
@@ -44,6 +45,7 @@ const StageStatus = run_.StageStatus;
 const designExtent = @import("checks_erc.zig").designExtent;
 const pex_corners = @import("pex_corners.zig");
 const checks_loops = @import("checks_loops.zig");
+const pex_reduce = @import("pex_reduce.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -339,6 +341,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     out.corners = corners;
     out.variations = variations;
     out.field_solved = try run_arena.dupe(u32, unique);
+    if (try pex_reduce.reduceOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     return .ran;
 }
 

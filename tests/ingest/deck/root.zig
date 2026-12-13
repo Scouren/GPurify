@@ -173,4 +173,5 @@ test {
     _ = @import("recipe.zig");
     _ = @import("layermap.zig");
     _ = @import("pattern.zig");
+    _ = @import("reduce.zig");
 }

@@ -10,6 +10,7 @@
 //! - `pub const Reports`, `P2p`, `Coupling`, `Edits`, `FillSpec`, `WidenSpec`
 //! - `pub const PexModels`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
+//! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
@@ -188,6 +189,36 @@ pub const PexModels = struct {
     tsv: std.ArrayList(TsvModel) = .empty,
     /// `pex_substrate ...`, at most one (PEX-013).
     substrate: ?SubstrateModel = null,
+    /// The `pex_reduce` lines (PEX-008, P32, P33).
+    reduction: Reduction = .{},
+};
+
+/// How the extracted network is thinned past its extraction type: one
+/// field per `pex_reduce` line, each stated at most once. The default
+/// reduces nothing.
+pub const Reduction = struct {
+    /// `pex_reduce coupling_ratio <f>`: a coupling below this fraction of
+    /// each of its two nets' total capacitance is grounded; 0: none.
+    coupling_ratio: f64 = 0,
+    /// `pex_reduce r_only`: every node that carries no capacitance is
+    /// eliminated, which keeps every resistance between the others exactly.
+    r_only: bool = false,
+    /// `pex_reduce series [max_resistance <R>]`: a node between two
+    /// resistors is merged away while the merged resistor stays at or
+    /// under this many ohms (infinite without `max_resistance`); null: no
+    /// series merging.
+    series_max_ohm: ?f64 = null,
+    /// `pex_reduce ticer <time>`: a node whose time constant (its
+    /// capacitance over its conductance) is at or under this many
+    /// femtoseconds is eliminated; null: none.
+    ticer_fs: ?f64 = null,
+    /// `pex_reduce pi`: SPEF writes every net as a `*R_NET` pi model.
+    pi: bool = false,
+
+    /// Whether any line eliminates nodes or grounds couplings.
+    pub fn changesNetwork(r: Reduction) bool {
+        return r.coupling_ratio > 0 or r.r_only or r.series_max_ohm != null or r.ticer_fs != null;
+    }
 };
 
 pub const FillRow = struct { layer: []const u8, treatment: FillTreatment };

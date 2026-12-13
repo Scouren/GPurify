@@ -18,6 +18,14 @@ is to put its capacitance from each of its two nets to ground, so every net keep
 capacitance. `coupling_threshold` grounds every coupling below it. A field-solved net's inductance
 stays wherever its resistance does.
 
+After extraction, the deck's `pex_reduce` lines shrink the network: a coupling threshold relative
+to each net's total capacitance, exact elimination of capacitance-free nodes (`r_only`), merging of
+series resistors, and TICER elimination of nodes whose time constant is under a limit. Every method
+keeps each net's total capacitance and every remaining node's Elmore delay exactly. The second
+moment at a remaining node moves by at most the largest Elmore delay in the network times the sum
+of the eliminated nodes' time constants. The ports and device terminals always stay, and each
+corner and sensitivity eliminates the nominal's nodes in the nominal's order.
+
 | Type | Writes |
 |---|---|
 | `rcc` | Resistance, capacitance to ground and coupling capacitance |
@@ -32,6 +40,7 @@ stays wherever its resistance does.
 
 ```text
 extraction r|c|cc|rc|rcc [coupling_threshold <capacitance>] [coupling_halo <thicknesses>]
+pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time>
 ```
 
 ```text
@@ -81,6 +90,10 @@ appears twice as a capacitor to ground, once on each of its nets. The 1.024556 f
 |---|---|---|
 | `coupling_threshold` | capacitance | A coupling below this is grounded on both its nets. Zero or more, and allowed only with `cc` and `rcc`. |
 | `coupling_halo` | number | How far lateral coupling is looked for, in thicknesses of each layer. Required for every type but `r`, and refused with `r`. |
+| `pex_reduce coupling_ratio` | fraction | A coupling below this share of both its nets' total capacitance is grounded on both. Above 0 and below 1, with `cc` and `rcc` only. |
+| `pex_reduce r_only` | none | Eliminates every node with no capacitance and at most 8 neighbours; resistance between the nodes that stay is exact. Not with `c` or `cc`. |
+| `pex_reduce series` | `[max_resistance <res>]` | Merges two series resistors at a node with nothing else resistive, when the merged resistor is at most the maximum (no maximum: always). Not with `c` or `cc`. |
+| `pex_reduce ticer` | time | Eliminates every node whose capacitance over conductance is at most this, by TICER. With `rc` and `rcc` only. |
 
 **Status and limits.** Implemented. Without an `extraction` line, or without `coupling_halo` on
 it, GPurify refuses the run, because no lateral reach suits every process:
@@ -89,12 +102,18 @@ it, GPurify refuses the run, because no lateral reach suits every process:
   pex: refused, the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's
 ```
 
-Not offered: merging series resistors, a threshold relative to a net's total capacitance, an
-R-only network reduction, extraction of selected nets only, and regions excluded from extraction
-by a marker layer.
+Reduction is checked against a dense nodal solve that eliminates nothing, on random coupled RC
+networks: totals and Elmore delays equal, second moments within the bound above. It is also
+checked against ngspice: on random RC trees, TICER at 1 % of the fastest load's Elmore delay keeps
+each load's 50 % delay within 0.75 % and its 10-90 % slew within 0.37 % of the full network's. A
+node with more than 8 neighbours stays, since eliminating it would add more elements than it
+removes. Not offered: extraction of selected nets only, regions excluded from extraction by a marker
+layer, and moment-matching reduction beyond TICER (PRIMA).
 
 **Sources.** The extraction types are those of Siemens Calibre xACT (`PEX EXTRACT`). The
-threshold follows OpenROAD's `extract_parasitics -coupling_threshold`.
+threshold follows OpenROAD's `extract_parasitics -coupling_threshold`. `r_only` is Calibre's
+`PEX REDUCE RONLY`, `series` OpenRCX's `-max_res` merging. TICER is B. N. Sheehan, "TICER:
+Realizable reduction of extracted RC circuits", ICCAD 1999.
 
 ## Comparing two extractions
 
