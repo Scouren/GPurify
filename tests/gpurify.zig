@@ -44,6 +44,7 @@ test {
     _ = @import("gpurify/oasis/root.zig");
     _ = @import("gpurify/incremental.zig");
     _ = @import("gpurify/def.zig");
+    _ = @import("gpurify/resistance.zig");
     _ = @import("gpurify/antenna_pins.zig");
     _ = @import("gpurify/system_checks.zig");
     _ = @import("gpurify/pdk_decks.zig");

@@ -53,6 +53,8 @@ pub const DeckSource = struct {
     temperature: ?Temperature = null,
     lvs: LvsSrc = .{},
     extraction: ?tables.Extraction = null,
+    /// The `resistance` statement; the default with none.
+    resistance: tables.Resistance = .{},
     corners: std.ArrayList(CornerSource) = .empty,
     /// The `corner <name> temperature|bias|shift` lines (P19, P20, P22).
     corner_states: std.ArrayList(CornerState) = .empty,

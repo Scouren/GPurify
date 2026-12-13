@@ -65,7 +65,8 @@
 //!   `max_res_ohm`, `min_caps_af`, `lde` `max_nm` and `well`
 //!   (`{layer, scref_nm}`), and `netlist_scale_nm`.
 //! - `pex`: `temperature_k`, `nominal_k`; `extraction` (`kind`,
-//!   `coupling_threshold_af`, `coupling_halo`, a ratio); `stack`, one row
+//!   `coupling_threshold_af`, `coupling_halo`, a ratio); `resistance`
+//!   (`model`, `cell_nm`, `plate_ratio`, `mesh_nets`); `stack`, one row
 //!   per layer with a `pex` line: `layer`, `thickness_nm`, `height_nm`,
 //!   `sheet_ohm_sq` (at the operating temperature), `dielectric_k`,
 //!   `area_cap_af_um2`, `fringe_cap_af_um`, then `sheet_nominal_ohm_sq`,
@@ -553,7 +554,14 @@ fn pex(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!void
     try number(w, d.extraction.coupling_threshold_af);
     try w.writeAll(",\"coupling_halo\":");
     try optNumber(w, d.extraction.coupling_halo);
-    try w.writeAll("},\"stack\":[");
+    try w.print("}},\"resistance\":{{\"model\":\"{t}\",\"cell_nm\":{d},\"plate_ratio\":", .{ d.resistance.model, d.resistance.cell });
+    try optNumber(w, d.resistance.plate_ratio);
+    try w.writeAll(",\"mesh_nets\":[");
+    for (d.resistance.mesh_nets, 0..) |n, i| {
+        if (i > 0) try w.writeAll(",");
+        try writeString(w, n);
+    }
+    try w.writeAll("]},\"stack\":[");
     try stackRows(w, d.stack, law, .nominal);
     try w.writeAll("],\"corners\":[");
     for (d.corners, 0..) |corner, i| {
@@ -692,7 +700,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\{"model":"nfet","basis":"pair","coefficients":{"avt_v_m":0.000000005,"abeta_m":null,"ar_m":null,"svt_v_per_m":null,"ka_m":null}}
         \\],
         \\"lvs":{"default_tolerance":0.02,"tolerance":[],"ignore_parameter":[],"asymmetric":[],"permute":[],"ignore":[],"ignore_shorted":[],"ports_by_name":false,"range":[{"model":"nfet","param":"w","min":{"value":420,"unit":"nm"},"max":null}],"relaxed":false,"connect_implicit":[],"connect_explicit":[],"max_res_ohm":null,"min_caps_af":null,"same_nets":[],"count":[],"lde":[],"recognize_gates":false,"split_gates":false,"blackbox":[],"filter_unused":[],"supply":[],"netlist_scale_nm":null},
-        \\"pex":{"temperature_k":null,"nominal_k":null,"extraction":{"kind":"rcc","coupling_threshold_af":0,"coupling_halo":null},"stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.125,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40,"sheet_nominal_ohm_sq":null,"tc1_per_k":null,"tc2_per_k2":null}],"corners":[{"name":"slow","stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.15,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40}]}]},
+        \\"pex":{"temperature_k":null,"nominal_k":null,"extraction":{"kind":"rcc","coupling_threshold_af":0,"coupling_halo":null},"resistance":{"model":"region","cell_nm":0,"plate_ratio":null,"mesh_nets":[]},"stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.125,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40,"sheet_nominal_ohm_sq":null,"tc1_per_k":null,"tc2_per_k2":null}],"corners":[{"name":"slow","stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.15,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40}]}]},
         \\"answers":{"layers":[
         \\{"layer":0,"min_width_nm":140,"min_area_nm2":83000,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":140,"strictest":140},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[{"rule":"m1.d","window_nm":[700000,70000],"limit":0.77,"sense":"maximum"}],"antenna":[],"em":[]},
         \\{"layer":1,

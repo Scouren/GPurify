@@ -292,11 +292,19 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     for (d.reports.p2p.items) |r| {
         const points = try a.alloc([]const u8, r.points.len);
         for (r.points, points) |pt, *text| text.* = try std.fmt.allocPrint(a, "({s}, {s})", .{ try p.dbu(pt[0]), try p.dbu(pt[1]) });
-        try out.print(a, "report p2p {s} at [{s}]\n", .{ try p.quoted(r.net), try std.mem.join(a, ", ", points) });
+        try out.print(a, "report p2p {s} at [{s}]{s}\n", .{ try p.quoted(r.net), try std.mem.join(a, ", ", points), if (r.transfer) " transfer" else "" });
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
     for (d.pex_models.device.items) |dev| try out.print(a, "pex_device {s} gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um\n", .{ try p.quoted(dev.model), try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+    if (d.resistance.model != .region) {
+        const r = d.resistance;
+        try out.print(a, "resistance {t} cell {s}", .{ r.model, try p.dbu(r.cell) });
+        if (r.plate_ratio) |ratio| try out.print(a, " plate {s}", .{try p.number(ratio)});
+        if (r.mesh_nets.len > 0) try out.appendSlice(a, " nets");
+        for (r.mesh_nets) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
     if (d.extraction) |e| {
         try out.print(a, "extraction {s}", .{@tagName(e.kind)});
         if (e.coupling_threshold_af != 0.0) try out.print(a, " coupling_threshold {s}aF", .{try p.number(e.coupling_threshold_af)});

@@ -24,6 +24,18 @@ cuts, in series between the wire below and the wire above.
 Two pieces of a net that touch only at a corner are two regions, since a point carries no current.
 GPurify chains them with no resistance between them.
 
+**Along the current path.** With a `resistance path` line in the deck, a region's resistance is
+solved between its terminals instead: each pin (a label's anchor) and each via array landing on it.
+Every terminal is a node, so a via's node sits where the via lands and a wire tapped in its middle
+reads as two resistors. GPurify solves the region as a sheet on cells graded from a quarter of its
+narrowest run, solves again with every cell halved, and extrapolates the two with the exponent of a
+right-angled corner (`h^(4/3)`). A bend's corner square so counts its conformal value, `1 − 2 ln 2 /
+π = 0.559` squares (Hall 1967), a width step from `a` to `b` its conformal excess (0.250 squares at
+1:2), and a tee the share of its junction the current crosses. The region's ground C is split evenly
+over its nodes: a two-terminal wire is the π model. `resistance mesh`, or `plate` and `nets` under
+`path`, solve on a mesh of pitch `cell` instead, for a wide plate or a power device whose current
+spreads. See [the deck's resistance model](../deck/extraction.md#resistance-model).
+
 **In the deck.**
 
 ```text
@@ -76,12 +88,16 @@ met2 wire adds 10.27 squares, or 1.28 Ω. From `a` to `a:3` that is 14.66 Ω.
 | `thickness` | length | Layer thickness. Must be positive. |
 | `height` | length | Height of the layer's bottom above the substrate. |
 | `tc1`, `tc2` | per kelvin, per kelvin squared | Temperature coefficients, required on every row when the deck states a `temperature`. See [PEX-007](accuracy.md#pex-007-process-effects). |
+| `resistance path\|mesh cell <len>` | model, length | Solve each region between its terminals; `cell` is the mesh pitch and a pin's contact side. `plate <ratio>` and `nets "<net>" ...` mesh wide or named regions under `path`. |
 
-**Status and limits.** Implemented. A region that is not a straight wire (a bend, a T, a width
-step) reads as the rectangle of its area and perimeter, not as the path the current takes. For the
-current path through a bend, field-solve the net with `--quasistatic` (see
-[PEX-004](inductance.md#pex-004-partial-self-and-mutual-inductance)). A region has one node, so
-GPurify does not tell where along a wire a via lands. A conductor layer with a diagonal edge cannot
+**Status and limits.** Implemented. Without a `resistance` line, a region that is not a straight
+wire (a bend, a T, a width step) reads as the rectangle of its area and perimeter, and a region has
+one node, so GPurify does not tell where along a wire a via lands; the default stays so that
+existing decks extract the same bytes. With `resistance path` or `mesh`: a device terminal sits on
+its region's first terminal, not where it touches; a via array is one terminal, its cuts lumped;
+pieces of a net that touch only at a corner are not joined; a region with more than 1024 terminals,
+or needing more than 262144 cells, is refused and named. A tee has no published closed form at hand,
+so it is held to a Laplace solve written in the tests. A conductor layer with a diagonal edge cannot
 be merged exactly, so GPurify refuses it and names the layer. A conductor or via layer that carries
 a net and has no `pex` line, or a zero `sheet`, is refused:
 
@@ -89,7 +105,10 @@ a net and has no `pex` line, or a zero `sheet`, is refused:
   pex: refused, layer via: no pex row gives this via layer a positive resistance per cut
 ```
 
-**Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. The example's
+**Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. P. M. Hall,
+"Resistance calculations for thin film patterns", *Thin Solid Films* 1 (1967) 277 (the bend and the
+width step). L. F. Richardson, *Phil. Trans. R. Soc. A* 210 (1911) 307, and G. Strang and G. Fix,
+*An Analysis of the Finite Element Method* (1973), chapter 8 (the extrapolation and its exponent). The example's
 values are the
 [SkyWater SKY130 parasitic tables](https://github.com/google/skywater-pdk/tree/main/docs/rules/rcx)
 and the cut resistances in Magic's SKY130 technology file.

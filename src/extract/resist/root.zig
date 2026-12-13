@@ -8,10 +8,16 @@
 //! - `region`: `Model`, `Region`, `conductanceInto` (region.zig)
 //! - `grid`: `Cells`, `narrowest`, `max_cells` (grid.zig)
 //! - `eliminate`: `Edges`, `reduceInto` (eliminate.zig)
+//! - `terminals`: `Terminals`, `Points`, `buildInto` (terminals.zig)
+//! - `spine`: `Model`, `Options`, `Graph`, `graphInto`, `networkInto` (spine.zig)
+//! - `points`: `resistanceInto` (points.zig)
 
 pub const region = @import("region.zig");
 pub const grid = @import("grid.zig");
 pub const eliminate = @import("eliminate.zig");
+pub const terminals = @import("terminals.zig");
+pub const spine = @import("spine.zig");
+pub const points = @import("points.zig");
 
 // ---- tests ----
 
@@ -19,4 +25,7 @@ test {
     _ = region;
     _ = grid;
     _ = eliminate;
+    _ = terminals;
+    _ = spine;
+    _ = points;
 }

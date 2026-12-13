@@ -152,6 +152,8 @@ fn nodeRects(b: *Builder, analytical: *const ParasiticNetwork, problem: extract.
             diag.message = try a.print("layer {s} is not valid rectilinear geometry: not valid rectilinear geometry, so its conductors cannot be merged exactly", .{name});
             return error.Geometry;
         },
+        // The area-perimeter regions solve no resistance between terminals.
+        error.TooManyTerminals, error.MeshTooLarge => unreachable,
     };
     const out = try a.alloc(std.ArrayList(u32), analytical.nodeCount());
     @memset(out, .empty);

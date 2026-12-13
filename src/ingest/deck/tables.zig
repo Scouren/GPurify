@@ -14,6 +14,7 @@
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
 //! - `pub const Extraction`, `ExtractionKind`, `ExtractionKind.keepsCoupling(k: ExtractionKind) bool`
+//! - `pub const Resistance`, `ResistanceModel`
 //! - `pub const RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`,
 //!   `RuleTable.layersOf(t: RuleTable, rule: RuleSpec) []const LayerId`,
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
@@ -71,6 +72,8 @@ pub const Deck = struct {
     temperature: ?Qty(.temperature, .base) = null,
     /// The `extraction` statement: which parasitics PEX writes out.
     extraction: Extraction = .{},
+    /// The `resistance` statement: how PEX reads a region's resistance.
+    resistance: Resistance = .{},
     /// Each process corner's whole stack, in the order the deck first names
     /// them. Empty: the nominal stack alone.
     corners: []const ProcessCorner = &.{},
@@ -143,8 +146,9 @@ pub const Reports = struct {
     cluster: ?Dbu = null,
 };
 
-/// A net and two or more points on it.
-pub const P2p = struct { net: []const u8, points: []const [2]Dbu };
+/// A net and two or more points on it; `transfer` (`report p2p .. transfer`)
+/// also asks for the transfer resistances, the first point the return.
+pub const P2p = struct { net: []const u8, points: []const [2]Dbu, transfer: bool = false };
 /// Two nets whose total coupling capacitance a PEX run reports.
 pub const Coupling = struct { a: []const u8, b: []const u8 };
 
@@ -308,6 +312,32 @@ pub const Extraction = struct {
     coupling_threshold_af: f64 = 0,
     /// `coupling_halo n`; null: no reach stated, so no capacitance extracted.
     coupling_halo: ?f64 = null,
+};
+
+/// The `resistance` statement (catalog PEX-001, PEX-016): how a PEX run
+/// reads each conductor region's resistance. Without one, `region`.
+pub const Resistance = struct {
+    model: ResistanceModel = .region,
+    /// `cell <len>`: the mesh's pitch, and the side of the square a pin or
+    /// a point-to-point point contacts; zero with no statement.
+    cell: Dbu = 0,
+    /// `plate <r>`: under `path`, a region whose width over length (of the
+    /// rectangle with its area and perimeter) reaches `r` is meshed.
+    plate_ratio: ?f64 = null,
+    /// `nets ["..", ..]`: under `path`, these nets are meshed.
+    mesh_nets: []const []const u8 = &.{},
+};
+
+/// How a region's resistance is read.
+pub const ResistanceModel = enum {
+    /// `Rs L / W` of the rectangle with the region's area and perimeter,
+    /// one resistor per region, the regions chained.
+    region,
+    /// The current's path between the region's terminals (pins and via
+    /// landings), by a field solve at the region's own scale.
+    path,
+    /// The same at the deck's `cell` pitch, every region.
+    mesh,
 };
 
 /// An extraction type, as Calibre names them.

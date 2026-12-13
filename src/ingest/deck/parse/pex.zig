@@ -14,6 +14,7 @@
 //! - `pub fn pexFill(p: *Parser) PErr!void`, `pub fn pexDevice(p: *Parser) PErr!void`,
 //!   `pub fn pexTsv(p: *Parser) PErr!void`, `pub fn pexSubstrate(p: *Parser, span: Span) PErr!void`
 //! - `pub fn extraction(p: *Parser, span: Span) PErr!void`
+//! - `pub fn resistance(p: *Parser, span: Span) PErr!void`
 //! - `pub fn sensitivity(p: *Parser) PErr!void`
 //! - each statement's local `Reader.read`, the `keyed`/`minMax` callback
 
@@ -233,6 +234,50 @@ pub fn extraction(p: *Parser, span: Span) PErr!void {
     const was = p.out.extraction;
     p.out.extraction = .{ .kind = kind, .coupling_threshold_af = threshold orelse 0, .coupling_halo = halo };
     if (was != null) return p.fail(span, "the extraction type is already stated", .{});
+}
+
+/// `resistance <path|mesh> cell <len> [plate <ratio>] [nets "<net>" ..]`,
+/// at most once (catalog PEX-001, PEX-016): `plate` and `nets` choose,
+/// under `path`, the regions and nets meshed at `cell`.
+pub fn resistance(p: *Parser, span: Span) PErr!void {
+    const word = try p.ident("a resistance model, path or mesh");
+    const model = std.meta.stringToEnum(tables.ResistanceModel, word.name) orelse
+        return p.fail(word.span, "unknown resistance model `{s}`; expected path or mesh", .{word.name});
+    if (model == .region) return p.fail(word.span, "`region` is the model without a resistance statement; state path or mesh", .{});
+    var cell: ?f64 = null;
+    var plate: ?f64 = null;
+    var nets: std.ArrayList([]const u8) = .empty;
+    var named = false;
+    while (!p.lineEnd()) {
+        const key = try p.ident("`cell`, `plate` or `nets`");
+        if (eql(key.name, "cell")) {
+            const v = try p.value();
+            const pitch = try convert.length(p, v, "cell");
+            if (pitch <= 0) return p.fail(v.span(), "cell must be positive", .{});
+            if (!replace(&cell, @floatFromInt(pitch))) return p.fail(key.span, "`cell` is given twice", .{});
+        } else if (eql(key.name, "plate")) {
+            if (model != .path) return p.fail(key.span, "plate chooses the regions `path` meshes, and `mesh` meshes every region", .{});
+            const v = try p.value();
+            const ratio = (try convert.quantity(p, v, .scalar, "plate")).toF64();
+            if (!(ratio > 0.0 and ratio <= 1.0)) return p.fail(v.span(), "plate is a width over a length, above 0 and at most 1", .{});
+            if (!replace(&plate, ratio)) return p.fail(key.span, "`plate` is given twice", .{});
+        } else if (eql(key.name, "nets")) {
+            if (model != .path) return p.fail(key.span, "nets chooses the nets `path` meshes, and `mesh` meshes every net", .{});
+            if (named) return p.fail(key.span, "`nets` is given twice", .{});
+            named = true;
+            while (p.peek().tok == .str) {
+                const t = p.peek();
+                const name = try p.quoted("a net name in quotes");
+                if (name.len == 0) return p.failTok(t, "a net name is not empty", .{});
+                try nets.append(p.arena, name);
+            }
+            if (nets.items.len == 0) return p.fail(key.span, "nets names one or more nets in quotes", .{});
+        } else return p.fail(key.span, "unknown resistance key `{s}`; expected cell, plate or nets", .{key.name});
+    }
+    const pitch = cell orelse return p.fail(span, "resistance states its `cell`: the mesh pitch, and the side of a point's contact", .{});
+    const was = p.out.resistance.model;
+    p.out.resistance = .{ .model = model, .cell = @intFromFloat(pitch), .plate_ratio = plate, .mesh_nets = nets.items };
+    if (was != .region) return p.fail(span, "the resistance model is already stated", .{});
 }
 
 // ---- private ----

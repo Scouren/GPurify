@@ -44,6 +44,7 @@ const StageStatus = run_.StageStatus;
 const designExtent = @import("checks_erc.zig").designExtent;
 const pex_corners = @import("pex_corners.zig");
 const checks_loops = @import("checks_loops.zig");
+const pex_resistance = @import("pex_resistance.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -85,9 +86,10 @@ const Pex = struct {
             why.* = no_halo;
             return null;
         };
+        const resistance = try pex_resistance.optionsOf(p.run_arena, loaded, p.extracted, why) orelse return null;
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
@@ -372,6 +374,8 @@ pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytic
         error.Undescribed => "no pex row gives this conductor a positive sheet resistance",
         error.UndescribedVia => "no pex row gives this via layer a positive resistance per cut",
         error.InvalidGeometry => "not valid rectilinear geometry, so its conductors cannot be merged exactly",
+        error.TooManyTerminals => try std.fmt.allocPrint(arena, "a region has more than {d} terminals for its resistance to be solved between", .{extract.resist.spine.max_terminals}),
+        error.MeshTooLarge => try std.fmt.allocPrint(arena, "a region needs more than {d} cells for its resistance to be solved at the deck's resistance cell", .{extract.resist.grid.max_cells}),
         error.OutOfMemory => return error.OutOfMemory,
     };
     return std.fmt.allocPrint(arena, "layer {s}: {s}", .{ try layerName(arena, loaded, layer), why });

@@ -14,6 +14,7 @@ corner <name> bias <conductor> <width change>
 corner <name> shift <conductor> <dx> <dy>
 sensitivity <layer> width|thickness|height|dielectric step <h>
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
+resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
 pex_tsv <cut layer> length <len> liner <len> liner_k <k>
@@ -216,6 +217,29 @@ gpurify pex two_metal.gds --deck pexcc.deck --format spef
 
 Net A has 0.389 fF in total, of which 0.086 fF couples to net B. With `extraction c`, that
 coupling is grounded and net A's single capacitance is the same 0.389 fF.
+
+## Resistance model
+
+```text
+resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
+```
+
+Without a `resistance` line, each merged region of a net is one resistor, `sheet × L / W` of the
+rectangle with its area and perimeter, the regions chained. With one, each region's resistance is
+solved between its terminals, the places current enters or leaves it: each pin (a label's anchor on
+the conductor its label layer names, a square `cell` on a side) and each via array landing on it.
+Each terminal is a node, so a via's node sits where it lands. See
+[PEX-001](../pex/resistance.md#pex-001-sheet-and-via-resistance).
+
+`path` follows the current through bends, tees and width steps at the region's own scale. `mesh`
+solves every region on a mesh of pitch `cell`. Under `path`, `plate <ratio>` meshes a region whose
+width over length reaches the ratio (0 to 1), and `nets "<net>" ...` meshes the named nets: a wide plate
+or a power device spreads its current where a path cannot. `cell` is positive in both, and is also
+the side of the square a `report p2p` point contacts.
+
+```text
+resistance path cell 50nm plate 0.5 nets "VDD" "VSS"
+```
 
 ## Metal fill
 

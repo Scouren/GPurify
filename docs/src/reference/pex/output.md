@@ -429,15 +429,20 @@ path without reading a SPEF file.
 **How GPurify measures it.** Each point must lie on a conducting shape of the net. GPurify models
 each conducting shape as a chain of resistors along its long axis, at its sheet resistance per
 square, and each via cut at its layer's resistance. It reduces the network to the points and
-prints the effective resistance between every two of them. `report coupling` prints the sum of
-all coupling capacitance between two nets in the extracted network.
+prints the effective resistance between every two of them. With `transfer`, it also prints the
+transfer resistances from the first point: the voltage at point `i` per ampere into point `j`, both
+returning through the first point. Under a deck's `resistance path` or `resistance mesh` line, each
+region is solved as a sheet between the points (each a contact square `cell` on a side) and the via
+arrays, so current spreads across a wide plate (see
+[PEX-001](resistance.md#pex-001-sheet-and-via-resistance)). `report coupling` prints the sum of all
+coupling capacitance between two nets in the extracted network.
 
 ![Net a with points (0, 0.07) on met1 and (9.85, 3) on met2, and the met1, via and met2 resistances in series between them, 14.515476 Ω](../../diagrams/pex-016.svg)
 
 **In the deck.**
 
 ```text
-report p2p "<net>" at [(<x>, <y>), (<x>, <y>), ..]
+report p2p "<net>" at [(<x>, <y>), (<x>, <y>), ..] [transfer]
 report coupling "<net>" "<net>"
 ```
 
@@ -482,10 +487,13 @@ not to SPEF, DSPF or JSON.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `at` | list of two or more points | Points on the deck's grid, each on a conducting shape of the net. |
+| `transfer` | keyword | Also print the transfer resistances, the first point the return. |
 
-**Status and limits.** Partial. Current spreading across a wide shape is not modelled: each shape
-is one chain along its long axis, so the resistance across a wide plate reads as if the current
-flowed in a strip. Coupling is reported between nets, not between points. A net the layout lacks,
+**Status and limits.** Partial. Without a `resistance` line, each shape is one chain along its
+long axis, so the resistance across a wide plate reads as if the current flowed in a strip; with
+`resistance path` or `mesh` the current spreads, and a point is a contact `cell` on a side, so a
+point's spreading resistance depends on that size. Coupling capacitance is reported between nets,
+not between points. A net the layout lacks,
 or a label on two separate nets, is an error when the report is made.
 
 **Sources.** GPurify-specific. Point-to-point resistance is offered by Siemens Calibre PERC P2P

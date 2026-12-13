@@ -84,6 +84,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .temperature_law = temperature_law,
         .lvs = lvs,
         .extraction = doc.extraction orelse .{},
+        .resistance = doc.resistance,
         .corners = corners,
         .sensitivities = sensitivities,
         .stages = stages,

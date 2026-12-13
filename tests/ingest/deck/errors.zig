@@ -363,6 +363,43 @@ test "an extraction line names a type and an optional threshold" {
     for (bad) |b| try oneError(b[0], b[1]);
 }
 
+test "a resistance line names a model, its cell and what it meshes" {
+    // Oracle: hand-derived from the statement's definition
+    // (docs/src/reference/deck/extraction.md, Resistance model): no line
+    // is `region`; 50 nm is 50 grid units at 1 nm; each misuse's message
+    // (PEX-001, PEX-016); `transfer` ends a p2p line.
+    var none = try ok("");
+    defer none.deinit();
+    try testing.expectEqual(deck.ResistanceModel.region, none.d().resistance.model);
+    var o = try ok("resistance path cell 50nm plate 0.5 nets \"VDD\" \"VSS\"\nreport p2p \"VDD\" at [(0um, 0um), (1um, 1um)] transfer\n");
+    defer o.deinit();
+    const r = o.d().resistance;
+    try testing.expectEqual(deck.ResistanceModel.path, r.model);
+    try testing.expectEqual(50, r.cell);
+    try testing.expectEqual(0.5, r.plate_ratio.?);
+    try testing.expectEqual(2, r.mesh_nets.len);
+    try testing.expectEqualStrings("VSS", r.mesh_nets[1]);
+    try testing.expect(o.d().reports.p2p.items[0].transfer);
+    var m = try ok("resistance mesh cell 0.1um\n");
+    defer m.deinit();
+    try testing.expectEqual(deck.ResistanceModel.mesh, m.d().resistance.model);
+    try testing.expectEqual(100, m.d().resistance.cell);
+    const bad = [_][2][]const u8{
+        .{ "resistance strip cell 50nm\n", "unknown resistance model `strip`" },
+        .{ "resistance region cell 50nm\n", "`region` is the model without a resistance statement" },
+        .{ "resistance path\n", "resistance states its `cell`" },
+        .{ "resistance path cell 0nm\n", "cell must be positive" },
+        .{ "resistance path cell 50nm cell 60nm\n", "`cell` is given twice" },
+        .{ "resistance mesh cell 50nm plate 0.5\n", "plate chooses the regions" },
+        .{ "resistance path cell 50nm plate 2\n", "above 0 and at most 1" },
+        .{ "resistance mesh cell 50nm nets \"VDD\"\n", "nets chooses the nets" },
+        .{ "resistance path cell 50nm nets\n", "nets names one or more nets" },
+        .{ "resistance path cell 50nm\nresistance mesh cell 50nm\n", "the resistance model is already stated" },
+        .{ "report p2p \"VDD\" at [(0um, 0um), (1um, 1um)] both\n", "unknown p2p key `both`" },
+    };
+    for (bad) |b| try oneError(b[0], b[1]);
+}
+
 test "a corner line varies the nominal pex rows" {
     // Oracle: construct-from-answer (PEX-006): every value a corner states
     // lands on its row, every other is the nominal row's, bit for bit.
