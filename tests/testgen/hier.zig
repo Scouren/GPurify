@@ -5,7 +5,8 @@
 //! test deck's limits), and placements with every reflection and quarter
 //! turn, magnification 1 or 2, and arrays whose steps abut, overlap, gap or
 //! skew. Placements land near the parent's own shapes, so shapes cross cell
-//! boundaries, siblings touch and arrays' neighbours interact. Several
+//! boundaries, siblings touch and arrays' neighbours interact; asked for
+//! (`Spec.slanted`), some rectangles lose a corner to a 45-degree cut. Several
 //! cells may be left unplaced: each is a root. Bounded: at most `cells`
 //! cells of at most `max_rects` rectangles and `max_refs` placements, arrays
 //! at most 4 x 4, and no cell flattening to more than `max_flat` +
@@ -38,6 +39,9 @@ pub const Spec = struct {
     spread: i32 = 4,
     /// The most rectangles any one cell may flatten to.
     max_flat: u64 = 400,
+    /// About a third of the rectangles lose a corner to a 45-degree cut
+    /// (`Structure.polys`); false draws the same bytes as before it existed.
+    slanted: bool = false,
 };
 
 /// The library for `spec`, in `arena`. Cell `i` is named `C<i>` and places
@@ -45,6 +49,8 @@ pub const Spec = struct {
 pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Structure {
     assert(spec.cells >= 1 and spec.cells <= 64);
     assert(spec.layers.len >= 1 and spec.feature >= 4 and spec.spread >= 1);
+    // A cut half the shortest side (a quarter feature) deep is at least 1.
+    assert(!spec.slanted or spec.feature >= 8);
     var rng: Rng = .init(spec.seed);
     const cells = try arena.alloc(gds.Structure, spec.cells);
     // Each cell's rough extent, for placing near it: the box of its rects.
@@ -57,8 +63,11 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Struct
         const rect_count = rng.below(spec.max_rects + 1);
         count.* = rect_count;
         const rects = try arena.alloc(struct { u16, u16, [4]i32 }, rect_count);
+        var polys: std.ArrayList(struct { u16, u16, []const [2]i32 }) = .empty;
         ext.* = .{ 0, 0, f, f };
-        for (rects) |*r| {
+        var kept: usize = 0;
+        for (0..rects.len) |_| {
+            const r = &rects[kept];
             const layer = spec.layers[@intCast(rng.below(spec.layers.len))];
             const x: i32 = @intCast(rng.range(-3 * f, 3 * f));
             const y: i32 = @intCast(rng.range(-3 * f, 3 * f));
@@ -66,6 +75,9 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Struct
             const h: i32 = @intCast(rng.range(@divTrunc(f, 4), 2 * f));
             r.* = .{ layer[0], layer[1], .{ x, y, x + w, y + h } };
             ext.* = .{ @min(ext[0], x), @min(ext[1], y), @max(ext[2], x + w), @max(ext[3], y + h) };
+            if (spec.slanted and rng.below(3) == 0) {
+                try polys.append(arena, .{ layer[0], layer[1], try chamfered(arena, r[2]) });
+            } else kept += 1;
         }
         const ref_count: u64 = if (i == 0) 0 else rng.below(spec.max_refs + 1);
         const refs = try arena.alloc(gds.Placement, ref_count);
@@ -96,12 +108,21 @@ pub fn generate(arena: Allocator, spec: Spec) Allocator.Error![]const gds.Struct
             count.* += (if (p.array) |a| @as(u64, a.cols) * a.rows else 1) * flat[placed];
             ext.* = .{ @min(ext[0], p.at[0] - reach), @min(ext[1], p.at[1] - reach), @max(ext[2], p.at[0] + reach), @max(ext[3], p.at[1] + reach) };
         }
-        cell.* = .{ .name = try std.fmt.allocPrint(arena, "C{d}", .{i}), .rects = rects, .refs = refs };
+        assert(kept + polys.items.len == rects.len);
+        cell.* = .{ .name = try std.fmt.allocPrint(arena, "C{d}", .{i}), .rects = rects[0..kept], .polys = polys.items, .refs = refs };
     }
     return cells;
 }
 
 // ---- private ----
+
+/// Box `b` with its upper-right corner cut at 45 degrees, half its shorter
+/// side deep: five vertices, counter-clockwise.
+fn chamfered(arena: Allocator, b: [4]i32) Allocator.Error![]const [2]i32 {
+    const cut = @divTrunc(@min(b[2] - b[0], b[3] - b[1]), 2);
+    assert(cut >= 1 and b[0] < b[2] and b[1] < b[3]);
+    return arena.dupe([2]i32, &.{ .{ b[0], b[1] }, .{ b[2], b[1] }, .{ b[2], b[3] - cut }, .{ b[2] - cut, b[3] }, .{ b[0], b[3] } });
+}
 
 /// An array step for a child `span` wide: abutting, overlapping, a small
 /// gap, a wide gap, or zero (every element on one spot).

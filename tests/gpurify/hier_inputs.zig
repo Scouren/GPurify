@@ -4,7 +4,9 @@
 //! for every stage), and allocation failure inside the evaluation. The
 //! flat run is the oracle throughout.
 //!
-//! Contents: tests only.
+//! Contents:
+//! - `pub const def_lef`, `pub const def_deck`, `pub const def_text`: the DEF case, shared with the reasons table
+//! - tests
 
 const std = @import("std");
 const testing = std.testing;
@@ -25,7 +27,7 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// Two metals and a cut for the DEF case, named as the deck names them.
-const def_lef =
+pub const def_lef =
     \\VERSION 5.8 ;
     \\UNITS DATABASE MICRONS 1000 ; END UNITS
     \\LAYER met1 TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END met1
@@ -36,7 +38,7 @@ const def_lef =
 ;
 
 /// Local rules on the DEF's layers, so a hierarchy would have work to do.
-const def_deck =
+pub const def_deck =
     \\grid 1nm
     \\layer met1 = gds(1, 0)
     \\layer via1 = gds(2, 0)
@@ -53,7 +55,7 @@ const def_deck =
 
 /// Three met1 wires 0.2 µm wide (width findings), two 0.1 µm apart
 /// (a space finding), and a short met2 stub (an area finding).
-const def_text =
+pub const def_text =
     \\VERSION 5.8 ;
     \\DESIGN top ;
     \\UNITS DISTANCE MICRONS 1000 ;

@@ -103,7 +103,7 @@ pub const Loaded = struct {
     flat_need: ?hier_drc.need.Need = null,
     /// The hierarchy load read to decide `flat_need`, kept when it built
     /// the flat store all the same, so a hierarchical DRC reads it instead
-    /// of reading it again (`hier_drc.agrees` checks it against `store`).
+    /// of reading it again (`hier_drc.agrees` asserts it counts to `store`).
     read_hierarchy: ?geom.hier.HierStore = null,
 };
 
