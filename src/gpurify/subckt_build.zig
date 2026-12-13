@@ -20,6 +20,8 @@
 //! Contents:
 //! - `pub const Error = error{Refused} || Allocator.Error`
 //! - `pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void`
+//! - `pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
+//!   each labelled net's port node, SPEF's `*P` (export/spef.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -139,6 +141,36 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
         try out.param_start.append(arena, @intCast(out.param_name.items.len));
     }
     try refuseDuplicateDevices(arena, out.device_name.items, why);
+}
+
+/// Each net's port node in `network` (one of `outputs`' networks, or a
+/// corner's, which share its nodes) into `out`, one per layout net: the
+/// node of the region its first label sits on, `.ground` for a net with
+/// no label. Refused as `buildInto` refuses an unplaceable layer.
+pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void {
+    const net_count = extracted.nets.netCount();
+    assert(out.len == net_count);
+    @memset(out, .ground);
+    var labelled: std.ArrayList(u32) = .empty;
+    for (extracted.ports.net.items) |n| {
+        const id = @backingInt(n);
+        if (labelled.items.len == 0 or labelled.items[labelled.items.len - 1] != id) try labelled.append(arena, id);
+    }
+    const sites = try sitesOf(arena, loaded, extracted, labelled.items);
+    const local = try arena.alloc(u32, sites.net.len);
+    var refusal: analytical.Refusal = .{};
+    var nets: extract.NetPolys = .empty;
+    try nets.buildInto(arena, extracted.nets.netColumn(), net_count);
+    analytical.siteNodesInto(arena, &loaded.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.Refused,
+    };
+    const place: Place = .{ .network = network, .field_solved = outputs.field_solved, .lumped = switch (loaded.deck.deck.extraction.kind) {
+        .c, .cc => true,
+        .r, .rc, .rcc => false,
+    } };
+    const pins = local[local.len - labelled.items.len ..];
+    for (labelled.items, pins) |n, l| out[n] = place.nodeOf(n, l);
 }
 
 // ---- private ----

@@ -41,7 +41,7 @@
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
 //! - `Device`, `float` (geom); `foreign`: `Read`, `Error`, `Diagnostic`, `readSpefInto`, `readDspfInto`,
-//!   `ParasiticNetwork`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
+//!   `ParasiticNetwork`, `NodeId`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
 //! - `henry` (extract's): the `--loop` result's ladders and checks, for the command line's writers
 
 const geom_ = @import("geom");
@@ -175,6 +175,7 @@ pub const foreign = struct {
     pub const readSpefInto = extract_.spef.readInto;
     pub const readDspfInto = extract_.dspf.readInto;
     pub const ParasiticNetwork = extract_.network.ParasiticNetwork;
+    pub const NodeId = extract_.network.NodeId;
     pub const Comparison = extract_.compare.Comparison;
     pub const Errors = extract_.compare.Errors;
     pub const compareInto = extract_.compare.compareInto;

@@ -15,7 +15,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
-    if (@import("paths").comparison_tests) _ = @import("gpurify/openroad_spef.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/include.zig");

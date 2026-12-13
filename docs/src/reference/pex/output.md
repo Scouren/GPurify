@@ -183,8 +183,10 @@ units, which are picohenries.
 ![Net a, a met1 wire up a via to met2, beside net b, and its SPEF network: port a, nodes a:1 to a:3, ground capacitors on a and a:2, and 0.820 fF to b](../../diagrams/pex-010.svg)
 
 `--format dspf` writes the same network as DSPF 1.4: one `*|NET` per net, then every element as a
-SPICE card with `f` and `p` suffixes and ground net `0`. A subnode line (`*|S`) carries the deck
-layer, as `L<layer number>`, in place of a position. DSPF has no triplets, so on standard output
+SPICE card with `f` and `p` suffixes and ground net `0`. The port node is a pin line,
+`*|P (<net> B 0 L<layer number>)`, under the net's own name, so a simulator's net `<net>` reaches
+the cards; every other node is a subnode line (`*|S`). Both carry the deck layer, as
+`L<layer number>`, in place of a position. DSPF has no triplets, so on standard output
 it holds the nominal values.
 
 With process corners in the deck, `-o <file>` writes each corner alone to `<file>.<corner>`, in
@@ -222,11 +224,11 @@ gpurify pex cross.gds --deck corners.deck --format spef -o cross.spef > cross.en
 *CONN
 *P a B
 *CAP
-1 a:0 0.876009
-2 a:0 b:0 1.389791
-3 a:0 c:0 0.008622
+1 a 0.876009
+2 a b 1.389791
+3 a c 0.008622
 *RES
-1 a:0 a:1 10.340906
+1 a a:1 10.340906
 ```
 
 `cross.spef.sensitivity.spef` and `cross.spef.sensitivity.tsv` hold the nominal values and their
@@ -239,17 +241,17 @@ derivatives:
 *D_NET a 1.889606
 ...
 *CAP
-1 a:0 0.858852 *SC 1:0.00042368919999999366
-2 a:0 b:0 1.024556 *SC 1:0.0074587678135027095
-3 a:0 c:0 0.006198 *SC 1:4.427093906399998e-5
+1 a 0.858852 *SC 1:0.00042368919999999366
+2 a b 1.024556 *SC 1:0.0074587678135027095
+3 a c 0.006198 *SC 1:4.427093906399998e-5
 *RES
-1 a:0 a:1 8.928571 *SC 1:-0.06320512820512816
+1 a a:1 8.928571 *SC 1:-0.06320512820512816
 ```
 
 ```text
 parameter	step	kind	node	far	nominal	derivative
-met1_width	10	C	a:0	0	0.8588516	0.00042368919999999366
-met1_width	10	R	a:0	a:1	8.928571428571429	-0.06320512820512816
+met1_width	10	C	a	0	0.8588516	0.00042368919999999366
+met1_width	10	R	a	a:1	8.928571428571429	-0.06320512820512816
 ```
 
 The resistance's derivative is the closed form's: the bias moves every edge, the wire's ends too,
@@ -319,12 +321,15 @@ or with `--triplet <min>,<typ>,<max>` three named corners' own values, a `// tri
 them (see [PEX-006](accuracy.md#pex-006-multi-corner-extraction)); each corner alone goes to its own
 file with `-o`. The sensitivity file's `*VARIATION_PARAMETERS` and `*SC` columns are GPurify's
 reading of the IEEE 1481-2009 extension, not checked against the standard's text. OpenROAD's
-`read_spef` reads each corner's file and the triplet file and stops at `*VARIATION_PARAMETERS` with
-a syntax error; it also reads no wire capacitance from any GPurify SPEF, because it reduces a net
-from its driver pin and no element touches the port node `a`, only `a:0` onward
-(tests/xcheck/openroad_spef.tsv). SPEF has no element for mutual inductance
+`read_spef` reads each corner's file, the envelope and the triplet, and each net's wire
+capacitance in them equals GPurify's total for the net within the file's six decimals; it keeps a
+triplet's first value only, so give OpenROAD one file per corner. It stops at
+`*VARIATION_PARAMETERS` with a syntax error (tests/xcheck/openroad_spef.tsv). Earlier releases
+named the port node `<net>:0` like any other, so no element touched the port and OpenROAD read
+no wire capacitance at all; DSPF had the same fault, and ngspice found no capacitance at a DSPF
+net's name. SPEF has no element for mutual inductance
 or for a resistance between two nets, so these are comments: `// mutual a b 6.409104` and
-`// substrate t1:0 t2:0 1775788.233788`. GPurify writes no reduced (`*R_NET`) nets.
+`// substrate t1 t2 1775788.233788`. GPurify writes no reduced (`*R_NET`) nets.
 
 SPEF names each net by its label, so GPurify refuses a file it cannot name honestly: a net with no
 label, a net with two labels (a short), or one label on two separate nets. The refusal names the

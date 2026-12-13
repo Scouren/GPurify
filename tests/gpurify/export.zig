@@ -17,6 +17,7 @@ const topology = check.topology;
 const report = check.report;
 const NetId = topology.NetId;
 const ParasiticNetwork = extract.network.ParasiticNetwork;
+const NodeId = extract.network.NodeId;
 const gpa = testing.allocator;
 const ex = gpurify.@"export";
 
@@ -42,6 +43,8 @@ const World = struct {
     lower: geom.PolyId = undefined,
     upper: geom.PolyId = undefined,
     upper_net: NetId = undefined,
+    /// Each net's port node: VDD's first node, the upper net's only one.
+    pins: [2]NodeId = undefined,
     out: std.Io.Writer.Allocating = undefined,
     diag: ex.Diagnostic = .{},
 
@@ -84,6 +87,8 @@ const World = struct {
         try p.push(gpa, .at(0), .ground, .ground_cap, 0.25);
         try p.push(gpa, .at(0), .at(1), .resistance, 12.5);
         try p.push(gpa, .at(1), .at(2), .coupling_cap, 0.125);
+        w.pins[@backingInt(lower_net)] = .at(0);
+        w.pins[@backingInt(w.upper_net)] = .at(2);
     }
 
     fn deinit(w: *World) void {
@@ -110,13 +115,13 @@ const World = struct {
 
     fn spef(w: *World) ![]const u8 {
         w.out.clearRetainingCapacity();
-        try ex.spef.writeSpef(&w.out.writer, gpa, &w.parasitics, &w.ports, &w.strings, &w.header, &w.diag);
+        try ex.spef.writeSpef(&w.out.writer, gpa, &w.parasitics, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
         return w.out.written();
     }
 
     fn dspf(w: *World) ![]const u8 {
         w.out.clearRetainingCapacity();
-        try ex.dspf.writeDspf(&w.out.writer, gpa, &w.parasitics, &w.ports, &w.strings, &w.header, &w.diag);
+        try ex.dspf.writeDspf(&w.out.writer, gpa, &w.parasitics, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
         return w.out.written();
     }
 
@@ -229,7 +234,8 @@ test "a non-finite measurement is refused before a byte is written" {
 test "the spef and dspf files are exactly these bytes" {
     // Oracle: golden, written by hand from the known network in the layouts IEEE
     // 1481-1998 (SPEF) and DSPF 1.4 define: ground C 0.25 fF, coupling 0.125 fF, R
-    // 12.5 ohm, totals 0.375 and 0.125.
+    // 12.5 ohm, totals 0.375 and 0.125. Each net's port node (VDD's first,
+    // VSS's only) is the net's own name, SPEF's `*P` and DSPF's `*|P`.
     var w: World = undefined;
     try w.init("VSS");
     defer w.deinit();
@@ -237,15 +243,15 @@ test "the spef and dspf files are exactly these bytes" {
         "*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"gpurify-test\"\n// deck decks/test.json\n" ++
         "*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n*T_UNIT 1 NS\n" ++
         "*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n" ++
-        "*D_NET VDD 0.375000\n*CONN\n*P VDD B\n*CAP\n1 VDD:0 0.250000\n2 VDD:1 VSS:0 0.125000\n" ++
-        "*RES\n1 VDD:0 VDD:1 12.500000\n*INDUC\n*END\n\n" ++
-        "*D_NET VSS 0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS:0 VDD:1 0.125000\n*RES\n*INDUC\n*END\n\n", try w.spef());
+        "*D_NET VDD 0.375000\n*CONN\n*P VDD B\n*CAP\n1 VDD 0.250000\n2 VDD:1 VSS 0.125000\n" ++
+        "*RES\n1 VDD VDD:1 12.500000\n*INDUC\n*END\n\n" ++
+        "*D_NET VSS 0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS VDD:1 0.125000\n*RES\n*INDUC\n*END\n\n", try w.spef());
     try testing.expectEqualStrings("*|DSPF \"1.4\"\n*|DESIGN \"layouts/test.gds\"\n*|DATE \"2020-01-01T00:00:00Z\"\n" ++
         "*|VENDOR \"gpurify\"\n*|PROGRAM \"gpurify\"\n*|VERSION \"gpurify-test\"\n* deck decks/test.json\n" ++
         "*|DIVIDER /\n*|DELIMITER :\n*|GROUND_NET 0\n\n" ++
-        "*|NET VDD 0.375000f\n*|S (VDD:0 L0)\n*|S (VDD:1 L0)\n\n" ++
-        "*|NET VSS 0.125000f\n*|S (VSS:0 L0)\n\n" ++
-        "C1 VDD:0 0 0.250000f\nR1 VDD:0 VDD:1 12.500000\nC2 VDD:1 VSS:0 0.125000f\n", try w.dspf());
+        "*|NET VDD 0.375000f\n*|P (VDD B 0 L0)\n*|S (VDD:1 L0)\n\n" ++
+        "*|NET VSS 0.125000f\n*|P (VSS B 0 L0)\n\n" ++
+        "C1 VDD 0 0.250000f\nR1 VDD VDD:1 12.500000\nC2 VDD:1 VSS 0.125000f\n", try w.dspf());
 }
 
 test "the spef and dspf files read back as written" {
@@ -309,15 +315,15 @@ test "a label with special characters is escaped once and reads back as itself" 
 
 test "a dspf label with parentheses reads back as itself" {
     // Oracle: round trip. The DSPF writer escapes `(` and `)` (IEEE
-    // 1481-1998 §B.2), so `*|S (n\(1\):0 L0)` declares node `n(1):0` of net
-    // `n(1)`: an escaped parenthesis is part of the name, an unescaped one
+    // 1481-1998 §B.2), so `*|P (n\(1\) B 0 L0)` declares port node `n(1)`
+    // of net `n(1)`: an escaped parenthesis is part of the name, an unescaped one
     // brackets the declaration. Rust's reader split on both before
     // unescaping.
     var w: World = undefined;
     try w.init("n(1)");
     defer w.deinit();
     const text = try w.dspf();
-    try testing.expect(std.mem.indexOf(u8, text, "*|NET n\\(1\\) 0.125000f\n*|S (n\\(1\\):0 L0)\n") != null);
+    try testing.expect(std.mem.indexOf(u8, text, "*|NET n\\(1\\) 0.125000f\n*|P (n\\(1\\) B 0 L0)\n") != null);
     var read: extract.foreign.Read = .empty;
     defer read.deinit(gpa);
     var diag: extract.foreign.Diagnostic = .{};
@@ -351,17 +357,18 @@ test "the spice netlist is exactly these bytes" {
 test "dspf's instance section declares each terminal's node and carries the card" {
     // Oracle: golden, written by hand (DSPF 1.4's `*|I (pin inst pin_name
     // type cap)` per device terminal in place of the node's `*|S`, then the
-    // instance section): VDD:0 holds the source, VDD:1 the drain, VSS:0 the
-    // gate; the bulk's net SUB has no node. Read back, the instance
+    // instance section): VDD's port node holds the source, VDD:1 the drain,
+    // VSS's port node the gate, each port node also its `*|P`; the bulk's
+    // net SUB has no node. Read back, the instance
     // section changes nothing: the same totals as the labels' DSPF.
     var w: World = undefined;
     try w.init("VSS");
     defer w.deinit();
     const text = try w.dspfSubckt();
-    try testing.expectEqualStrings("*|NET VDD 0.375000f\n*|I (VDD:0 XM1 s B 0 L0)\n*|I (VDD:1 XM1 d B 0 L0)\n\n" ++
-        "*|NET VSS 0.125000f\n*|I (VSS:0 XM1 g B 0 L0)\n\n" ++
-        "C1 VDD:0 0 0.250000f\nR1 VDD:0 VDD:1 12.500000\nC2 VDD:1 VSS:0 0.125000f\n\n* instance section\n" ++
-        "XM1 VDD:1 VSS:0 VDD:0 SUB nch w=0.1 l=0.05 as=0.035 nf=1\n", text[std.mem.indexOf(u8, text, "*|NET").?..]);
+    try testing.expectEqualStrings("*|NET VDD 0.375000f\n*|P (VDD B 0 L0)\n*|I (VDD XM1 s B 0 L0)\n*|I (VDD:1 XM1 d B 0 L0)\n\n" ++
+        "*|NET VSS 0.125000f\n*|P (VSS B 0 L0)\n*|I (VSS XM1 g B 0 L0)\n\n" ++
+        "C1 VDD 0 0.250000f\nR1 VDD VDD:1 12.500000\nC2 VDD:1 VSS 0.125000f\n\n* instance section\n" ++
+        "XM1 VDD:1 VSS VDD SUB nch w=0.1 l=0.05 as=0.035 nf=1\n", text[std.mem.indexOf(u8, text, "*|NET").?..]);
     var read: extract.foreign.Read = .empty;
     defer read.deinit(gpa);
     var diag: extract.foreign.Diagnostic = .{};
@@ -409,13 +416,13 @@ test "inductances, a mutual one and a substrate resistance go out as comments an
     try p.push(gpa, .at(2), .ground, .ground_cap, 0.5);
     try p.push(gpa, .at(2), .at(3), .inductance, 1.0);
     const spef = try w.spef();
-    try testing.expectEqualStrings("*D_NET VDD 0.000000\n*CONN\n*P VDD B\n*CAP\n*RES\n1 VDD:0 VDD:1 2.000000\n" ++
-        "*INDUC\n1 VDD:0 VDD:1 4.000000\n// mutual VDD:0 VSS:0 1.000000\n// substrate VDD:1 0 100.000000\n*END\n\n" ++
-        "*D_NET VSS 0.500000\n*CONN\n*P VSS B\n*CAP\n1 VSS:0 0.500000\n*RES\n*INDUC\n1 VSS:0 VSS:1 1.000000\n*END\n\n", spef[std.mem.indexOf(u8, spef, "*D_NET").?..]);
+    try testing.expectEqualStrings("*D_NET VDD 0.000000\n*CONN\n*P VDD B\n*CAP\n*RES\n1 VDD VDD:1 2.000000\n" ++
+        "*INDUC\n1 VDD VDD:1 4.000000\n// mutual VDD VSS 1.000000\n// substrate VDD:1 0 100.000000\n*END\n\n" ++
+        "*D_NET VSS 0.500000\n*CONN\n*P VSS B\n*CAP\n1 VSS 0.500000\n*RES\n*INDUC\n1 VSS VSS:1 1.000000\n*END\n\n", spef[std.mem.indexOf(u8, spef, "*D_NET").?..]);
     const dspf = try w.dspf();
-    try testing.expectEqualStrings("*|NET VDD 0.000000f\n*|S (VDD:0 L0)\n*|S (VDD:1 L0)\n\n*|NET VSS 0.500000f\n*|S (VSS:0 L0)\n*|S (VSS:1 L0)\n\n" ++
-        "R1 VDD:0 VDD:1 2.000000\nL1 VDD:0 VDD:1 4.000000p\nK1 L1 L2 0.500000\nR2 VDD:1 0 100.000000\n" ++
-        "C1 VSS:0 0 0.500000f\nL2 VSS:0 VSS:1 1.000000p\n", dspf[std.mem.indexOf(u8, dspf, "*|NET").?..]);
+    try testing.expectEqualStrings("*|NET VDD 0.000000f\n*|P (VDD B 0 L0)\n*|S (VDD:1 L0)\n\n*|NET VSS 0.500000f\n*|P (VSS B 0 L0)\n*|S (VSS:1 L0)\n\n" ++
+        "R1 VDD VDD:1 2.000000\nL1 VDD VDD:1 4.000000p\nK1 L1 L2 0.500000\nR2 VDD:1 0 100.000000\n" ++
+        "C1 VSS 0 0.500000f\nL2 VSS VSS:1 1.000000p\n", dspf[std.mem.indexOf(u8, dspf, "*|NET").?..]);
     // A mutual inductance larger than its two allow (k = 4/√4 = 2) is refused.
     p.value.items[2] = 4.0;
     try testing.expectError(error.Unrepresentable, w.dspf());
@@ -434,7 +441,7 @@ test "process corners write min:typ:max triplets" {
     const plain = try gpa.dupe(u8, try w.spef());
     defer gpa.free(plain);
     w.out.clearRetainingCapacity();
-    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{}, &w.ports, &w.strings, &w.header, &w.diag);
+    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{}, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
     try testing.expectEqualStrings(plain, w.out.written());
 
     var corner: ParasiticNetwork = .empty;
@@ -445,18 +452,18 @@ test "process corners write min:typ:max triplets" {
     try corner.push(gpa, .at(0), .at(1), .resistance, 25.0);
     try corner.push(gpa, .at(0), .at(1), .resistance, 25.0);
     w.out.clearRetainingCapacity();
-    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, &w.ports, &w.strings, &w.header, &w.diag);
+    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
     const text = w.out.written();
-    try testing.expectEqualStrings("*D_NET VDD 0.250000:0.375000:0.625000\n*CONN\n*P VDD B\n*CAP\n1 VDD:0 0.250000:0.250000:0.500000\n" ++
-        "2 VDD:1 VSS:0 0.000000:0.125000:0.125000\n*RES\n1 VDD:0 VDD:1 12.500000:12.500000:12.500000\n*INDUC\n*END\n\n" ++
-        "*D_NET VSS 0.000000:0.125000:0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS:0 VDD:1 0.000000:0.125000:0.125000\n*RES\n*INDUC\n*END\n\n", text[std.mem.indexOf(u8, text, "*D_NET").?..]);
+    try testing.expectEqualStrings("*D_NET VDD 0.250000:0.375000:0.625000\n*CONN\n*P VDD B\n*CAP\n1 VDD 0.250000:0.250000:0.500000\n" ++
+        "2 VDD:1 VSS 0.000000:0.125000:0.125000\n*RES\n1 VDD VDD:1 12.500000:12.500000:12.500000\n*INDUC\n*END\n\n" ++
+        "*D_NET VSS 0.000000:0.125000:0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS VDD:1 0.000000:0.125000:0.125000\n*RES\n*INDUC\n*END\n\n", text[std.mem.indexOf(u8, text, "*D_NET").?..]);
 
     // A resistance at one corner and not another is refused.
     corner.clear();
     try corner.node_net.appendSlice(gpa, w.parasitics.node_net.items);
     try corner.node_layer.appendSlice(gpa, w.parasitics.node_layer.items);
     try corner.push(gpa, .at(0), .ground, .ground_cap, 0.5);
-    try testing.expectError(error.Unrepresentable, ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, &w.ports, &w.strings, &w.header, &w.diag));
+    try testing.expectError(error.Unrepresentable, ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, &w.ports, &w.strings, &w.pins, &w.header, &w.diag));
     try testing.expectEqualStrings("a resistance or inductance at one process corner and not another", w.diag.what);
 }
 

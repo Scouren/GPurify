@@ -311,8 +311,10 @@ table. Not done: density corners, a thickness that follows the local pattern den
 table (the closed forms and the field solve read one thickness per layer); a bias that depends on
 the drawn width and spacing (one bias per layer and corner); the sensitivity SPEF's columns are
 GPurify's reading of the IEEE 1481-2009 extension, not checked against the standard's text, and
-OpenROAD's `read_spef` stops at them with a syntax error, though it reads each corner's file and
-the triplet (tests/xcheck/openroad_spef.tsv); GPurify's own SPEF reader does not read them either. A coupling that the
+OpenROAD's `read_spef` stops at them with a syntax error, though it reads each corner's file, the
+envelope and the triplet, each net's wire capacitance GPurify's total (tests/xcheck/openroad_spef.tsv);
+GPurify's own SPEF reader does not read them either. OpenROAD keeps a triplet's first value only, so
+a timing run in OpenROAD takes one corner file per corner. A coupling that the
 coupling reach finds at one corner and not at another reads 0 at the corner without it.
 
 **Sources.** IEEE 1481 (SPEF), the `min:typ:max` triplet; IEEE 1481-2009, its process-variation

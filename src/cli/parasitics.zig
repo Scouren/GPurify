@@ -25,6 +25,7 @@ const Writer = std.Io.Writer;
 const gpurify = @import("gpurify");
 const ex = @import("gpurify").@"export";
 const ParasiticNetwork = gpurify.foreign.ParasiticNetwork;
+const NodeId = gpurify.foreign.NodeId;
 const args = @import("args.zig");
 
 /// `Reported`: the error is already on stderr.
@@ -65,21 +66,27 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
     var diag: ex.Diagnostic = .{};
     var s: ex.subckt.Subckt = .{};
+    // SPEF's port nodes, shared by every corner (they share the nodes).
+    const pins = try arena.alloc(NodeId, ran.extracted.nets.netCount());
+    gpurify.subckt_build.pinNodesInto(arena, ran.loaded, ran.extracted, o, network, pins) catch |e| switch (e) {
+        error.Refused => return fail(err, "--format {t}: a label's layer is not valid geometry, so no port node can be placed on it", .{r.format}),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
     switch (r.format) {
         .spef => if (r.triplet) |names| {
             var slots: [3]*const ParasiticNetwork = undefined;
             for (names, &slots) |name, *slot| slot.* = networkNamed(ran, name) orelse
                 return fail(err, "--triplet names corner {s}, and the deck states no corner of that name; nominal names the nominal stack", .{name});
-            try refusal(err, r.format, ex.spef.writeSpefTriplet(text, arena, slots, names, &ran.extracted.ports, strings, &head, &diag), &diag);
+            try refusal(err, r.format, ex.spef.writeSpefTriplet(text, arena, slots, names, &ran.extracted.ports, strings, pins, &head, &diag), &diag);
         } else {
             const corners = try arena.alloc(*const ParasiticNetwork, o.corners.items.len);
             for (o.corners.items, corners) |*c, *p| p.* = &c.network;
-            try refusal(err, r.format, ex.spef.writeSpefCorners(text, arena, network, corners, &ran.extracted.ports, strings, &head, &diag), &diag);
+            try refusal(err, r.format, ex.spef.writeSpefCorners(text, arena, network, corners, &ran.extracted.ports, strings, pins, &head, &diag), &diag);
         },
         .dspf, .spice => {
             var state = head;
             state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
-            try writeOne(arena, r, ran, network, "nominal", &state, &s, text, err);
+            try writeOne(arena, r, ran, network, "nominal", &state, &s, pins, text, err);
         },
         .text, .json => unreachable, // asserted above
     }
@@ -91,12 +98,12 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
         state.temperature_k = c.temperature_k;
         state.notes = c.notes;
         var bytes: Writer.Allocating = .init(arena);
-        try writeOne(arena, r, ran, &c.network, corner, &state, &s, &bytes.writer, err);
+        try writeOne(arena, r, ran, &c.network, corner, &state, &s, pins, &bytes.writer, err);
         const path = try std.fmt.allocPrint(arena, "{s}.{s}", .{ file, corner });
         r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
         try err.print("wrote {s}: corner {s}\n", .{ path, corner });
     }
-    if (o.variations.items.len > 0) try writeSensitivities(arena, r, ran, network, &head, file, err);
+    if (o.variations.items.len > 0) try writeSensitivities(arena, r, ran, network, &head, pins, file, err);
 }
 
 // ---- private ----
@@ -111,7 +118,7 @@ fn networkNamed(ran: Ran, name: []const u8) ?*const ParasiticNetwork {
 
 /// The deck's sensitivities to `file.sensitivity.spef` and
 /// `file.sensitivity.tsv`, each parameter named `<layer>_<parameter>`.
-fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const ParasiticNetwork, head: *const ex.Header, file: []const u8, err: *Writer) Failure!void {
+fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const ParasiticNetwork, head: *const ex.Header, pins: []const NodeId, file: []const u8, err: *Writer) Failure!void {
     const variations = ran.outputs.variations.items;
     assert(variations.len > 0);
     const deck = &ran.loaded.deck.deck;
@@ -127,9 +134,9 @@ fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const Pa
     for (files) |f| {
         var bytes: Writer.Allocating = .init(arena);
         const written = if (f[0][0] == 's')
-            ex.spef.writeSpefSensitivity(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, head, &diag)
+            ex.spef.writeSpefSensitivity(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag)
         else
-            ex.variation.writeTable(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, &diag);
+            ex.variation.writeTable(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, pins, &diag);
         try refusal(err, .spef, written, &diag);
         const path = try std.fmt.allocPrint(arena, "{s}.sensitivity.{s}", .{ file, f[0] });
         r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
@@ -139,10 +146,10 @@ fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const Pa
 
 /// One network in `r.format`, single-valued: SPEF over the labels, DSPF
 /// and SPICE named in the reference's terms (PEX-017) through `s`, which
-/// is rebuilt for this network.
-fn writeOne(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, corner: []const u8, head: *const ex.Header, s: *ex.subckt.Subckt, w: *Writer, err: *Writer) Failure!void {
+/// is rebuilt for this network; SPEF's port nodes `pins`.
+fn writeOne(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, corner: []const u8, head: *const ex.Header, s: *ex.subckt.Subckt, pins: []const NodeId, w: *Writer, err: *Writer) Failure!void {
     var diag: ex.Diagnostic = .{};
-    if (r.format == .spef) return refusal(err, .spef, ex.spef.writeSpef(w, arena, network, &ran.extracted.ports, &ran.loaded.strings, head, &diag), &diag);
+    if (r.format == .spef) return refusal(err, .spef, ex.spef.writeSpef(w, arena, network, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag), &diag);
     var why: []const u8 = "";
     gpurify.subckt_build.buildInto(arena, ran.loaded, ran.extracted, ran.outputs, r.inputs.layout, network, s, &why) catch |e| switch (e) {
         error.Refused => return fail(err, "--format {t}: {s}", .{ r.format, why }),

@@ -130,13 +130,17 @@ instance and net counts of every module are compared. 15 of the 16 counts agree.
 whose first output port is left unconnected, GPurify counts one net more: it gives the open port
 a net of its own, while Yosys leaves the port without a net.
 
-## SPEF against OpenROAD's reader
+## SPEF against OpenROAD's reader, SPICE and DSPF against ngspice
 
-GPurify writes the nominal SPEF, each process corner's, a named triplet and the sensitivity SPEF
-for three nets, and OpenROAD's `read_spef` reads each into a design of the same nets. It reads
-every file but the sensitivity SPEF, whose `*VARIATION_PARAMETERS` block its parser does not know.
-It reads no wire capacitance from any of them: it reduces a net from its driver pin, and GPurify's
-SPEF puts every element on the nodes `a:0` onward, none on the port node `a`.
+GPurify writes the nominal SPEF, each process corner's, a named triplet, the envelope and the
+sensitivity SPEF for five nets: two wires, a plate across them, a branching net and a net that
+climbs a via, labelled on both layers. OpenROAD's `read_spef` reads each into a design of the same
+nets. Every net's wire capacitance in every file but the sensitivity SPEF equals GPurify's total
+for the net within the file's six decimals, so every element hangs off the port node. Of a
+triplet OpenROAD keeps the first value only. It refuses the sensitivity SPEF at
+`*VARIATION_PARAMETERS`, which its parser does not know. ngspice, driving each net at its port in
+GPurify's SPICE subcircuit and in its DSPF, finds the same totals. Before this check, GPurify named
+a SPEF or DSPF port node like any other node, so OpenROAD and ngspice read no capacitance at all.
 
 ## Not compared
 

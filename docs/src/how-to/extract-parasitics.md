@@ -39,8 +39,8 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
    *CONN
    *P tail B
    *CAP
-   1 tail:0 0.087585
-   2 tail:0 outn:0 0.007172
+   1 tail 0.087585
+   2 tail outn 0.007172
    ...
    ```
 
@@ -60,7 +60,7 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
    ...
    * instance section
    ...
-   XM2 outn:1 inn:1 tail:1 vss:0 sky130_fd_pr__nfet_01v8 w=2.0 l=0.5 nf=1 as=1.0 ps=3.0 ad=2.0 pd=6.0
+   XM2 outn:1 inn:1 tail:1 vss sky130_fd_pr__nfet_01v8 w=2.0 l=0.5 nf=1 as=1.0 ps=3.0 ad=2.0 pd=6.0
    ```
 
    With `--reference`, `pex` also runs LVS, and each device is written as the reference card it

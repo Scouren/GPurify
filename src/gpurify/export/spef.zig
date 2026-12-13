@@ -10,7 +10,10 @@
 //! requires, in its order, the deck path as a comment. Then one `*D_NET`
 //! per net in ascending net order, with its total capacitance (coupling
 //! included), one bidirectional `*CONN` port, and `*CAP`, `*RES` and
-//! `*INDUC` sections, node `i` of a net named `net:i`. A coupling
+//! `*INDUC` sections. The port node, the region the net's label sits on
+//! (`subckt_build.pinNodesInto`), is named `net` itself, the port `*P`
+//! names, so a reader that walks the net from its port (OpenSTA's
+//! reduction) reaches every element; every other node `i` is `net:i`. A coupling
 //! capacitance is listed in both nets' `*CAP`, each net's node first, as
 //! OpenSTA's reader (`SpefReader::makeCapacitor`) needs. A mutual
 //! inductance, which the standard lacks, is a comment in the first net's
@@ -33,11 +36,11 @@
 //! drop every `*SC` field to read the nominal values.
 //!
 //! Contents:
-//! - `pub fn writeSpef(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
-//! - `pub fn writeSpefCorners(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
-//! - `pub fn writeSpefTriplet(w: *std.Io.Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeSpef(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeSpefCorners(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeSpefTriplet(w: *std.Io.Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub const Parameter = struct { name, step }`
-//! - `pub fn writeSpefSensitivity(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeSpefSensitivity(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -72,6 +75,8 @@ const Ctx = struct {
     values: []const *const ParasiticNetwork,
     ports: *const PortTable,
     strings: *const StrTable,
+    /// Each net's port node, spelled as the bare net name (writeSpef).
+    pin_node: []const NodeId,
     diag: *Diagnostic,
     /// The three corners a `writeSpefTriplet` file holds, min, typ, max.
     triplet: ?[3][]const u8 = null,
@@ -81,14 +86,17 @@ const Ctx = struct {
     derivatives: []const *const ParasiticNetwork = &.{},
 };
 
-/// Writes `network`. Refused before the first byte: a network out of
-/// canonical order, a resistance or inductance with no far node, a NaN or
+/// Writes `network`, net `n`'s port node `pin_node[n]` (one per net the
+/// network names; `.ground` for none) spelled `n` itself, as `*CONN`'s
+/// `*P` names it, so a reader reaches every element from the port.
+/// Refused before the first byte: a network out of
+/// canonical order, a port node off its net, a resistance or inductance with no far node, a NaN or
 /// infinite value (`Unrepresentable`); a split or shorted label. Refused
 /// while writing: an element on a node outside the network, an unnamed
 /// net. `gpa` holds the per-net totals until the write returns.
-pub fn writeSpef(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+pub fn writeSpef(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     try net.checkCanonical(network, diag);
-    try writeValues(.{ .w = w, .values = &.{network}, .ports = ports, .strings = strings, .diag = diag }, gpa, head);
+    try writeValues(.{ .w = w, .values = &.{network}, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag }, gpa, head);
 }
 
 /// Writes `nominal` with every value the triplet `min:typ:max` over it and
@@ -96,14 +104,14 @@ pub fn writeSpef(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, p
 /// (envelope.zig). Without corners, `writeSpef` byte for byte. Refuses as
 /// `writeSpef` for any network, and corners whose nodes differ or that
 /// lack a resistance or inductance another has.
-pub fn writeSpefCorners(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+pub fn writeSpefCorners(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     try net.checkCanonical(nominal, diag);
-    if (corners.len == 0) return writeValues(.{ .w = w, .values = &.{nominal}, .ports = ports, .strings = strings, .diag = diag }, gpa, head);
+    if (corners.len == 0) return writeValues(.{ .w = w, .values = &.{nominal}, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag }, gpa, head);
     try checkSameNodes(nominal, corners, diag);
     var three: [3]ParasiticNetwork = @splat(.empty);
     defer for (&three) |*n| n.deinit(gpa);
     try envelope.envelopeInto(gpa, nominal, corners, &three, diag);
-    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .diag = diag }, gpa, head);
+    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag }, gpa, head);
 }
 
 /// Writes the triplet `min:typ:max` as three corners' own values, the
@@ -112,7 +120,7 @@ pub fn writeSpefCorners(w: *Writer, gpa: Allocator, nominal: *const ParasiticNet
 /// state; `names` (the corners, in slot order) go on a `// triplet` line.
 /// A slot may hold a smaller value than the one before it. Refuses as
 /// `writeSpefCorners` refuses.
-pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     for (names) |name| assert(name.len > 0);
     try net.checkCanonical(slots[0], diag);
     try checkSameNodes(slots[0], slots[1..], diag);
@@ -120,7 +128,7 @@ pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNe
     defer for (&three) |*n| n.deinit(gpa);
     try envelope.alignInto(gpa, &slots, &three, diag);
     assert(three[0].elementCount() == three[2].elementCount());
-    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .diag = diag, .triplet = names }, gpa, head);
+    try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag, .triplet = names }, gpa, head);
 }
 
 /// Writes `nominal` as `writeSpef` does, with every `*CAP` and `*RES`
@@ -128,7 +136,7 @@ pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNe
 /// central difference of `ends[k]` (`+step`, `−step`) over `2·step`
 /// (envelope.zig `derivativesInto`, so a capacitance one end lacks reads 0
 /// there). Refuses as `writeSpefCorners` refuses, and a name with a space.
-pub fn writeSpefSensitivity(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+pub fn writeSpefSensitivity(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     assert(parameters.len == ends.len);
     try net.checkCanonical(nominal, diag);
     for (ends) |pair| try checkSameNodes(nominal, &pair, diag);
@@ -147,7 +155,7 @@ pub fn writeSpefSensitivity(w: *Writer, gpa: Allocator, nominal: *const Parasiti
     const derivatives = try gpa.alloc(*const ParasiticNetwork, ends.len);
     defer gpa.free(derivatives);
     for (derivatives, out[1..]) |*d, *n| d.* = n;
-    try writeValues(.{ .w = w, .values = &.{&out[0]}, .ports = ports, .strings = strings, .diag = diag, .parameters = parameters, .derivatives = derivatives }, gpa, head);
+    try writeValues(.{ .w = w, .values = &.{&out[0]}, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag, .parameters = parameters, .derivatives = derivatives }, gpa, head);
 }
 
 // ---- private ----
@@ -170,7 +178,18 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
     assert(c.values.len <= 3);
     for (c.values) |aligned| assert(std.mem.eql(Kind, aligned.kind.items, network.kind.items));
     var start: usize = 0;
-    while (start < nets.len) : (start = net.netRunEnd(nets, start)) try net.checkLabels(c.ports, @fromBackingInt(nets[start]), c.diag);
+    while (start < nets.len) : (start = net.netRunEnd(nets, start)) {
+        try net.checkLabels(c.ports, @fromBackingInt(nets[start]), c.diag);
+        // A named net's port node must be one of its own: a reader walks
+        // from it. An unnamed net is refused while writing.
+        if (c.ports.nameOf(@fromBackingInt(nets[start])) == null) continue;
+        const pin = if (nets[start] < c.pin_node.len) c.pin_node[nets[start]] else NodeId.ground;
+        if (pin == .ground or @backingInt(pin) < start or @backingInt(pin) >= net.netRunEnd(nets, start)) {
+            c.diag.net = nets[start];
+            c.diag.what = "a net whose port node is not one of its nodes";
+            return error.Unrepresentable;
+        }
+    }
 
     const w = c.w;
     try w.print("*SPEF \"IEEE 1481-1998\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ head.layout_path, head.timestamp orelse "" });
@@ -291,10 +310,10 @@ fn elementLine(c: Ctx, row: usize, order: enum { from_first, far_first }) Error!
         .from_first => .{ from, to },
         .far_first => .{ to, from },
     };
-    try net.writeNodeName(c.w, network, first, c.ports, c.strings, c.diag);
+    try net.writeNodeName(c.w, network, first, c.ports, c.strings, c.pin_node, c.diag);
     if (second != .ground) {
         try c.w.writeByte(' ');
-        try net.writeNodeName(c.w, network, second, c.ports, c.strings, c.diag);
+        try net.writeNodeName(c.w, network, second, c.ports, c.strings, c.pin_node, c.diag);
     } else switch (network.kind.items[row]) {
         .ground_cap, .coupling_cap => {},
         .substrate_resistance => try c.w.writeAll(" 0"),

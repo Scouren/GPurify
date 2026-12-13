@@ -1,15 +1,20 @@
-# Ledger: GPurify's per-corner SPEF files (PEX-006) against OpenROAD 26Q2's
-# read_spef, as tests/gpurify/openroad_spef.zig writes and reads them: per
-# file, whether OpenROAD reads it; per single-corner file, net A's wire
+# Ledger: GPurify's SPEF files (PEX-006) against OpenROAD 26Q2's read_spef,
+# as tests/gpurify/parasitic_readers.zig writes and reads them: per file,
+# whether OpenROAD reads it; per file it reads and net, the net's wire
 # capacitance as OpenROAD's report_net gives it, held by
 # tests/foundry/values.zig, keyed file net quantity.
-#   file      nominal, a corner (hot, wide), triplet (wide,nominal,hot) or
+#   file      nominal, a corner (hot, wide), triplet (wide,nominal,hot),
+#             envelope (min:typ:max over nominal, hot, wide) or
 #             sensitivity (the P23 SPEF with *VARIATION_PARAMETERS and *SC)
-#   net       A, or - for the whole file
+#   net       A, B (met1 wires), C (a met2 plate across them), T (a
+#             branching met1 net), P (met1 up a via to met2, labelled on
+#             both), or - for the whole file
 #   quantity  read: 1 when OpenROAD reads the file, 0 when its SPEF parser
 #             refuses it (ours is 1: GPurify writes it as SPEF);
-#             wire_cap: net A's capacitance in fF (ours: every capacitance
-#             with an end on A, the *D_NET total)
+#             wire_cap: the net's capacitance in fF, OpenROAD's reduction
+#             from the port (ours: every capacitance with an end on the
+#             net, the *D_NET total; for a triplet or the envelope, its
+#             first slot, which is the one read_spef keeps)
 #   status    agrees: ours is within the tolerance of OpenROAD's
 #             (read exactly, wire_cap 1e-5 relative: the file's 6 digits)
 #             differs: ours is not; ours stays `ours`
@@ -17,10 +22,33 @@
 #   note      why ours differs
 file	net	quantity	status	ours	note
 nominal	-	read	agrees	-	
-nominal	A	wire_cap	differs	1.00645170044192	OpenROAD reduces a net from its driver pin, and no element in GPurify's SPEF touches the port node A, only A:0 and onward, so it finds no wire capacitance
+nominal	A	wire_cap	agrees	-	
+nominal	B	wire_cap	agrees	-	
+nominal	C	wire_cap	agrees	-	
+nominal	T	wire_cap	agrees	-	
+nominal	P	wire_cap	agrees	-	
 hot	-	read	agrees	-	
-hot	A	wire_cap	differs	0.9863226664330815	OpenROAD reduces a net from its driver pin, and no element in GPurify's SPEF touches the port node A, only A:0 and onward, so it finds no wire capacitance
+hot	A	wire_cap	agrees	-	
+hot	B	wire_cap	agrees	-	
+hot	C	wire_cap	agrees	-	
+hot	T	wire_cap	agrees	-	
+hot	P	wire_cap	agrees	-	
 wide	-	read	agrees	-	
-wide	A	wire_cap	differs	1.046448779111392	OpenROAD reduces a net from its driver pin, and no element in GPurify's SPEF touches the port node A, only A:0 and onward, so it finds no wire capacitance
+wide	A	wire_cap	agrees	-	
+wide	B	wire_cap	agrees	-	
+wide	C	wire_cap	agrees	-	
+wide	T	wire_cap	agrees	-	
+wide	P	wire_cap	agrees	-	
 triplet	-	read	agrees	-	
-sensitivity	-	read	differs	1	OpenROAD's SPEF parser has no *VARIATION_PARAMETERS or *SC and stops at the block (STA-1670 syntax error)
+triplet	A	wire_cap	agrees	-	
+triplet	B	wire_cap	agrees	-	
+triplet	C	wire_cap	agrees	-	
+triplet	T	wire_cap	agrees	-	
+triplet	P	wire_cap	agrees	-	
+envelope	-	read	agrees	-	
+envelope	A	wire_cap	agrees	-	
+envelope	B	wire_cap	agrees	-	
+envelope	C	wire_cap	agrees	-	
+envelope	T	wire_cap	agrees	-	
+envelope	P	wire_cap	agrees	-	
+sensitivity	-	read	differs	1	OpenROAD's SPEF parser has no *VARIATION_PARAMETERS or *SC (IEEE 1481-2009) and stops at the block's first line (STA-1670 syntax error)

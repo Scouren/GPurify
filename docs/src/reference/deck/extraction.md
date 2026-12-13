@@ -206,8 +206,8 @@ gpurify pex two_metal.gds --deck pexcc.deck --format spef
 *CONN
 *P A B
 *CAP
-1 A:0 0.302630
-2 A:0 B:0 0.086073
+1 A 0.302630
+2 A B 0.086073
 *RES
 *INDUC
 *END
