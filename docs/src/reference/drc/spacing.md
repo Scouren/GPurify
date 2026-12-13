@@ -291,6 +291,7 @@ spacing from the result, edge to edge and Euclidean at corners.
 
 ```text
 rule <id> wide_space(<layer>; width: <length>, attached: <length>) >= <length>
+rule <id> wide_space(<layer>; width: <length>, attached: <length>, stub: (min: <length>, max: <length>)) >= <length>
 ```
 
 ```text
@@ -318,6 +319,7 @@ wide, so the wire breaks the 280 nm limit there. The point is midway across the 
 |---|---|---|
 | `width` | length | A part is wide where a square this size fits. |
 | `attached` | length | How far from the wide part a stub still counts as wide. |
+| `stub` | group | Only stubs whose width is from `min` to `max`, both included, count as wide (LEF `INFLUENCE .. RANGE stubMinWidth stubMaxWidth`). A stub's width is the narrow side of a maximal rectangle of the shape it lies in: the largest rectangles inside the shape that no larger one contains. The wide part itself always counts. |
 
 LEF `SPACINGTABLE INFLUENCE` holds two shapes near a wide wire, such as two stubs leaving it, to the
 row's spacing between them. For each row GPurify finds the parts where a `width` square fits and
@@ -342,8 +344,8 @@ rule M1.INF influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000n
 | `space` | list of lengths | Per row, the space two shapes it reaches need between them. |
 
 **Status and limits.** Partial. `SPACINGTABLE INFLUENCE` is `influence_space`; OpenROAD's
-TritonRoute differs on the cases recorded in `tests/xcheck/tritonroute.differences.tsv`. The
-stub-width `RANGE` form of `SPACING RANGE INFLUENCE` is not checked. Near a wide corner,
+TritonRoute differs on the cases recorded in `tests/xcheck/tritonroute.differences.tsv`;
+TritonRoute does not check `SPACING RANGE INFLUENCE` at all. Near a wide corner,
 `wide_space`'s square growth flags a little more than the foundry rule does: a false violation, never
 a missed one. See [issue 2](https://github.com/OpenFAT/GPurify/issues/2).
 
@@ -441,7 +443,9 @@ the cut that trims it lands.
 
 **How GPurify measures it.** `eol_keep_out` builds a box round each end of line: the end widened by
 `side` each way, from `backward` behind its line to `forward` past it. Any other shape with area
-inside the box fails, reported with that area; touching the box is not inside it.
+inside the box fails, reported with that area; touching the box is not inside it. With
+`except_within`, a shape is exempt when each of its maximal rectangles (the largest rectangles inside
+it that no larger one contains) that has area in the box also has area in a side zone.
 `eol_extension_space` sweeps each end out of its shape by its row's `extension`, then measures from
 that box to the edges of other shapes, Euclidean.
 
@@ -498,16 +502,18 @@ violations: 1
 |---|---|---|
 | `eol_width` | length (keep-out) or list (extension) | An edge shorter than this, with both corners convex, is an end of line. In the extension form, one width per row, rising; an end takes the first row whose width exceeds it. |
 | `backward`, `side`, `forward` | length | The keep-out box: behind the end's line, past each side, and in front. |
-| `except_within` | group or `none` | A shape reaching with area into a zone beside either corner of the end, from `low` to `high` past it, is exempt (`EXCEPTWITHIN`). |
-| `corner_only` | `true` or `false` | With `true`, only a shape with a corner strictly inside the box intrudes, reported with the count of such corners (`CORNERONLY`). |
+| `except_within` | group or `none` | Two side zones beside the end's corners, from `low` to `high` past each along its line, as deep as the box (`EXCEPTWITHIN`). A shape is exempt when every maximal rectangle of it with area in the box has area in a side zone. |
+| `corner_only` | `true` or `false` | With `true`, only a shape with a corner strictly inside the box intrudes, reported with the count of such corners (`CORNERONLY`). With `except_within`, a corner strictly inside a side zone does not count. |
 | `extension` | list of lengths | Per row, how far the end is swept out of its shape. |
 | `end_to_end` | list of lengths or `none` | Per row, the sweep used when two ends face each other head on. |
 | `side_length` | group or `none` | The end applies only when a side meeting it is at least `length`, both with `two_sides` (`MINLENGTH`, `TWOSIDES`). |
 
 **Status and limits.** Partial. `LEF58_EOLKEEPOUT` follows OpenROAD TritonRoute, since no public text
-defines it; TritonRoute exempts per rectangle and GPurify per shape. `LEF58_EOLEXTENSIONSPACING`
+defines it: `EXCEPTWITHIN` per maximal rectangle, and with `CORNERONLY` per corner.
+`LEF58_EOLEXTENSIONSPACING`
 follows the LEF/DEF 5.7 text, with TritonRoute's reading where the text is silent; `ENDTOEND` and
-`MINLENGTH` follow the text, which TritonRoute ignores. The keep-out's `CLASS` is not checked.
+`MINLENGTH` follow the text, which TritonRoute ignores. The keep-out's `CLASS` is not checked: no
+public text names it, and OpenROAD stores it without reading it.
 
 **Sources.** LEF58 `EOLEXTENSIONSPACING` and `EOLKEEPOUT`; OpenROAD TritonRoute.
 

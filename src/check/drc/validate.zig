@@ -119,7 +119,14 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         .eol_spacing => |r| try v.lengths(&.{ r.eol_width, r.limit }),
         .prl_spacing => |r| try v.lengths(&.{ r.prl_threshold, r.limit }),
         .wide_dependent_spacing => |r| try v.lengths(&.{ r.width_threshold, r.limit }),
-        .attached_wide_spacing => |r| try v.lengths(&.{ r.width_threshold, r.attached, r.limit }),
+        .attached_wide_spacing => |r| {
+            try v.lengths(&.{ r.width_threshold, r.attached, r.limit });
+            if (r.stub) |s| {
+                try v.atLeastZero(s[0]);
+                try v.length(s[1]);
+                if (s[1] < s[0]) return v.badTable();
+            }
+        },
         .min_area, .min_enclosed_area, .total_area => |r| try v.area(r.limit),
         .cheesing => |r| try v.area(r.max_unslotted),
         .density => |r| {

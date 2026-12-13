@@ -46,6 +46,16 @@ const influence_deck = "rule r influence_space(met1; width: [1500nm], within: [5
 const influence2_lef = prl_table ++ "  SPACINGTABLE INFLUENCE\n    WIDTH 1.5 WITHIN 0.5 SPACING 0.5\n    WIDTH 3.0 WITHIN 1.0 SPACING 1.0 ;\n";
 const influence2_deck = "rule r influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])\n";
 
+const keep_out_4 = keepOut("4", false);
+const keep_out_4_corner = keepOut("4", true);
+const keep_out_1_corner = keepOut("1", true);
+/// The line whose end keeps out x = -300..1300, y = -200..1000.
+const keep_out_line = [5]i64{ 0, 0, -3000, 1000, 0 };
+/// `SPACING 0.5 RANGE 2.01 2000.0 INFLUENCE 1.000 RANGE 0.1 0.2` (LEF/DEF
+/// 5.8's example with a stub range) and its deck row.
+const influence_range_lef = "  SPACING 0.5 RANGE 2.01 2000.0 INFLUENCE 1.000 RANGE 0.1 0.2 ;\n";
+const influence_range_deck = "rule r wide_space(met1; width: 2010nm, attached: 1000nm, stub: (min: 100nm, max: 200nm)) >= 500nm\n";
+
 /// A line end 100 wide at y = 0 whose left side runs 1000 and whose right
 /// side, past a jog, runs 200; a wide bar 60 above it.
 const jogged_end = [_][5]i64{ .{ 0, 0, -1000, 100, 0 }, .{ 0, 100, -1000, 400, -200 }, .{ 1, -500, 60, 600, 400 } };
@@ -72,11 +82,35 @@ const cases = [_]Case{
     // Stubs 800 apart on a plate exactly 3000 wide, then 3001 wide.
     .{ .name = "influence.second_row_at_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3000 }, .{ 0, 2000, 3000, 2200, 4000 }, .{ 0, 3000, 3000, 3200, 4000 } } },
     .{ .name = "influence.second_row_past_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3001 }, .{ 0, 2000, 3001, 2200, 4001 }, .{ 0, 3000, 3001, 3200, 4001 } } },
+    // EXCEPTWITHIN per maximal rectangle: a U whose right leg reaches the
+    // side zone and whose left leg intrudes; an L whose foot reaches it
+    // and whose upright intrudes; a block reaching into the zone or only
+    // touching it.
+    .{ .name = "keep_out.u_shape", .lef = keep_out_4[0], .deck = keep_out_4[1], .rects = &.{ keep_out_line, .{ 1, 500, 500, 700, 3000 }, .{ 1, 500, 2500, 1600, 3000 }, .{ 1, 1400, 500, 1600, 3000 } } },
+    .{ .name = "keep_out.l_shape", .lef = keep_out_4[0], .deck = keep_out_4[1], .rects = &.{ keep_out_line, .{ 1, 500, 500, 1600, 700 }, .{ 1, 500, 700, 700, 3000 } } },
+    .{ .name = "keep_out.block_into_zone", .lef = keep_out_4[0], .deck = keep_out_4[1], .rects = &.{ keep_out_line, .{ 1, -250, 500, 1401, 2000 } } },
+    .{ .name = "keep_out.block_touching_zone", .lef = keep_out_4[0], .deck = keep_out_4[1], .rects = &.{ keep_out_line, .{ 1, -250, 500, 1400, 2000 } } },
+    // CORNERONLY: a corner outside the zones, though its block reaches one;
+    // a corner strictly inside the zone, and one on its edge.
+    .{ .name = "keep_out.corner_block_through_zone", .lef = keep_out_4_corner[0], .deck = keep_out_4_corner[1], .rects = &.{ keep_out_line, .{ 1, 500, 500, 2500, 2000 } } },
+    .{ .name = "keep_out.corner_in_zone", .lef = keep_out_1_corner[0], .deck = keep_out_1_corner[1], .rects = &.{ keep_out_line, .{ 1, 1101, 500, 2500, 2000 } } },
+    .{ .name = "keep_out.corner_on_zone_edge", .lef = keep_out_1_corner[0], .deck = keep_out_1_corner[1], .rects = &.{ keep_out_line, .{ 1, 1100, 500, 2500, 2000 } } },
+    // The LEF influence example with a stub range, the stub in range.
+    .{ .name = "influence_range.lef_example", .lef = influence_range_lef, .deck = influence_range_deck, .rects = &.{ .{ 0, 0, 0, 10000, 2010 }, .{ 0, 5000, 2010, 5200, 4010 }, .{ 1, 5650, 2510, 5850, 4000 } } },
     .{ .name = "eol.end_to_end_off_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 130, 120, 230, 1000 } } },
 };
 
 // ---- private ----
 
+/// `LEF58_EOLKEEPOUT 1.3 EXTENSION 0.2 0.3 1.0 EXCEPTWITHIN low 0.8
+/// [CORNERONLY]` and the deck row that states it.
+fn keepOut(comptime low: []const u8, comptime corner: bool) [2][]const u8 {
+    const flag = if (corner) " CORNERONLY" else "";
+    return .{
+        "  PROPERTY LEF58_EOLKEEPOUT \"EOLKEEPOUT 1.3 EXTENSION 0.2 0.3 1.0 EXCEPTWITHIN 0." ++ low ++ " 0.8" ++ flag ++ " ;\" ;\n",
+        "rule r eol_keep_out(met1; eol_width: 1300nm, backward: 200nm, side: 300nm, forward: 1000nm, except_within: (low: " ++ low ++ "00nm, high: 800nm), corner_only: " ++ (if (corner) "true" else "false") ++ ")\n",
+    };
+}
 /// Whether the deck row flags the case.
 fn ours(a: Allocator, case: Case) !bool {
     var boxes: std.ArrayList([4]i64) = .empty;

@@ -126,7 +126,7 @@ pub const specs = .{
     .must_be_inside = spec(struct { inner: Expr, outer: Expr }, struct {}),
     .net_spacing = spec(struct { layer: Expr, other: ?Expr = null }, struct { same_net: bool, limit: Dbu }),
     .spacing_table = spec(struct { layer: Expr }, struct { prl: []const Dbu, width: []const Dbu, space: []const Dbu }),
-    .attached_wide_spacing = spec(struct { layer: Expr }, struct { width_threshold: Dbu, attached: Dbu, limit: Dbu }),
+    .attached_wide_spacing = spec(struct { layer: Expr }, struct { width_threshold: Dbu, attached: Dbu, limit: Dbu, stub_min: ?Dbu = null, stub_max: ?Dbu = null }),
     .edge_min_length = spec(struct { edges: Expr }, struct { limit: Dbu }),
     .edge_spacing = spec(struct { a: Expr, b: ?Expr = null }, struct { limit: Dbu }),
     .edge_enclosure = spec(struct { edges: Expr, outer: Expr }, struct { limit: Dbu }),

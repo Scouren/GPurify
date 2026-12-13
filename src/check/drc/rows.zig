@@ -59,7 +59,9 @@ pub const CutSize = struct { layer: LayerId, width: Dbu, height: Dbu };
 pub const EolSpacing = struct { layer: LayerId, eol_width: Dbu, limit: Dbu };
 pub const PrlSpacing = struct { layer: LayerId, prl_threshold: Dbu, limit: Dbu };
 pub const WideSpacing = struct { layer: LayerId, width_threshold: Dbu, limit: Dbu };
-pub const AttachedWideSpacing = struct { layer: LayerId, width_threshold: Dbu, attached: Dbu, limit: Dbu };
+/// `stub`: LEF `INFLUENCE .. RANGE stubMinWidth stubMaxWidth`, inclusive;
+/// null holds every stub.
+pub const AttachedWideSpacing = struct { layer: LayerId, width_threshold: Dbu, attached: Dbu, limit: Dbu, stub: ?Pair = null };
 pub const Cheesing = struct { layer: LayerId, max_unslotted: DbuArea };
 pub const Density = struct { layer: LayerId, boundary: ?LayerId, window: Dbu, step: Dbu, limit: f64, sense: LimitSense };
 pub const GlobalDensity = struct { layer: LayerId, boundary: ?LayerId, limit: f64, sense: LimitSense };
