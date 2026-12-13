@@ -17,7 +17,7 @@
 //! - `pub const Chain = struct { lo, hi, from, to }`, `Chain.none`
 //! - `pub const Patterns = struct`, `count(t) usize`, `find(t, name) ?u32`, `partsOf(t, pattern) [2]u32`,
 //!   `netsOf(t, pattern) []const []const u8`, `termsOf(t, part) []const u8`, `boundsOf(t, part) [2]u32`
-//! - `pub fn terminalsFit(kind: DeviceKind, n: usize) bool`
+//! - `pub fn terminalsFit(kind: DeviceKind, n: usize) bool`, `pub fn isBody(kind: DeviceKind, pos: usize) bool`
 //! - `pub fn problem(t: *const Patterns, arena: Allocator) Allocator.Error!?[]const u8`
 
 const std = @import("std");
@@ -132,9 +132,24 @@ pub fn terminalsFit(kind: DeviceKind, n: usize) bool {
     return switch (kind) {
         .mos => n == 3 or n == 4,
         .bjt => n == 3,
-        .resistor, .capacitor, .diode, .inductor => n == 2,
+        .resistor, .capacitor => n == 2 or n == 3,
+        .diode, .inductor => n == 2,
         .cell => n >= 1 and n <= max_terminals,
     };
+}
+
+/// A `kind` part's terminal `pos` is its body: a MOS's bulk, a resistor's
+/// or capacitor's third pin (its well or substrate). No net's degree
+/// counts a body, and a part written without one matches a device with one.
+pub fn isBody(kind: DeviceKind, pos: usize) bool {
+    assert(pos < max_terminals);
+    const body = switch (kind) {
+        .mos => pos == 3,
+        .resistor, .capacitor => pos == 2,
+        .bjt, .diode, .inductor, .cell => false,
+    };
+    assert(!body or pos >= 2);
+    return body;
 }
 
 /// The first thing wrong with `t`, or null: a column of the wrong length,
@@ -235,7 +250,8 @@ fn takes(kind: DeviceKind) []const u8 {
     return switch (kind) {
         .mos => "3 or 4",
         .bjt => "3",
-        .resistor, .capacitor, .diode, .inductor => "2",
+        .resistor, .capacitor => "2 or 3",
+        .diode, .inductor => "2",
         .cell => "1 or more",
     };
 }
@@ -319,6 +335,11 @@ test "a pattern is one connected circuit whose chain links in to out" {
     try std.testing.expect(std.mem.indexOf(u8, (try problem(&stray, a)).?, "inside a chain only") != null);
     const three = try single(a, &.{ "a", "b", "c" }, 3, &.{.{ .diode, &.{ 0, 1, 2 }, false }}, .none);
     try std.testing.expect(std.mem.indexOf(u8, (try problem(&three, a)).?, "takes 2 nets") != null);
+    // A resistor names its body or not, never a fourth net.
+    const bodied = try single(a, &.{ "a", "b", "c" }, 3, &.{.{ .resistor, &.{ 0, 1, 2 }, false }}, .none);
+    try std.testing.expect(try problem(&bodied, a) == null);
+    const four = try single(a, &.{ "a", "b", "c", "d" }, 4, &.{.{ .resistor, &.{ 0, 1, 2, 3 }, false }}, .none);
+    try std.testing.expect(std.mem.indexOf(u8, (try problem(&four, a)).?, "takes 2 or 3 nets") != null);
     // A chain of 15 inverters is 30 devices, 33 with the three parts around it.
     var long = inverter_chain;
     long.chain.items[0].hi = 15;

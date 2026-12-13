@@ -25,8 +25,9 @@ const match = pattern.match;
 const gpa = testing.allocator;
 
 /// Four patterns without a chain, two of them again with an own net open,
-/// the models the netlists draw from, and a chain with its two-stage form
-/// written out.
+/// the models the netlists draw from, a chain with its two-stage form
+/// written out, a resistor and a capacitor with a body pin, and a
+/// resistor without one.
 const deck_text =
     \\grid 1nm
     \\layer diff = gds(1, 0)
@@ -49,6 +50,9 @@ const deck_text =
     \\pattern dstro(power, ground) open (m) [diode "*" (power, m), diode "*" (m, ground)]
     \\pattern buf(a, y, power, ground) [chain 2 to 2 (a, y) [mos "pfet" (in, power, out), mos "nfet" (in, ground, out)]]
     \\pattern buf2(a, y, power, ground) [mos "pfet" (a, power, m), mos "nfet" (a, ground, m), mos "pfet" (m, power, y), mos "nfet" (m, ground, y)]
+    \\pattern rbody(a, y, ground) [resistor "*" (a, y, ground)]
+    \\pattern cbody(a, y, ground) [capacitor "*" (a, y, ground)]
+    \\pattern rends(a, y) [resistor "*" (a, y)]
     \\
 ;
 
@@ -517,4 +521,33 @@ test "a chain matches as its stages written out do" {
     }
     // 97 matches at this seed: the lists compared are not empty.
     try testing.expect(found > 80);
+}
+
+test "a passive's body pin stays its body when the ends trade places" {
+    // Oracle: hand-derived. rbody and cbody ask for a part whose ends are
+    // free and whose third pin, its body, is on ground (net 1). R and C
+    // sit on (2, 3) with the body on ground: each matches twice, once per
+    // end order, the body on ground both times. S and D put an end on
+    // ground and the body on signal 3: no match either way round, since
+    // the ends trading places never moves the body. rends writes no body:
+    // like a MOS part without its bulk, it matches R and S each way round.
+    // R and a twin with its ends swapped are one part (fingers), so rbody
+    // still matches twice, the group named RR.
+    var e: Env = undefined;
+    try e.init();
+    defer e.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const devs = [_]Dev{
+        .{ .name = 'R', .model = 2, .nets = &.{ 2, 3, 1 } },
+        .{ .name = 'S', .model = 2, .nets = &.{ 2, 1, 3 } },
+        .{ .name = 'C', .model = 3, .nets = &.{ 2, 3, 1 } },
+        .{ .name = 'D', .model = 3, .nets = &.{ 2, 1, 3 } },
+    };
+    try expectSame(&.{ "R|2|3|1", "R|3|2|1" }, try matched(arena, &e, try e.pattern("rbody"), &devs, 4), "rbody");
+    try expectSame(&.{ "C|2|3|1", "C|3|2|1" }, try matched(arena, &e, try e.pattern("cbody"), &devs, 4), "cbody");
+    try expectSame(&.{ "R|2|3", "R|3|2", "S|1|2", "S|2|1" }, try matched(arena, &e, try e.pattern("rends"), &devs, 4), "rends");
+    const fingers = [_]Dev{ devs[0], .{ .name = 'R', .model = 2, .nets = &.{ 3, 2, 1 } } };
+    try expectSame(&.{ "RR|2|3|1", "RR|3|2|1" }, try matched(arena, &e, try e.pattern("rbody"), &fingers, 4), "rbody fingers");
 }
