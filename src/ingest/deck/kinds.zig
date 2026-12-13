@@ -11,7 +11,7 @@
 //! - `pub const Unit`, `pub const units: []const Unit` (from units.zig)
 //! - `pub const kinds: []const Kind`
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
-//! - `pub fn dimName(dim: Dim) []const u8`
+//! - `pub fn dimName(dim: Dim) []const u8`, `pub fn elementOf(dim: Dim) ?Dim`
 
 const std = @import("std");
 const units_table = @import("units.zig");
@@ -53,6 +53,12 @@ pub const Dim = union(enum) {
     capacitance,
     /// nH (an inductor's inductance, an LVS tolerance on one).
     inductance,
+    /// pH/um, an inductance per length of wire (numerically nH/mm).
+    inductance_per_length,
+    /// K/W, a lumped thermal resistance.
+    thermal_resistance,
+    /// pJ/K, a lumped heat capacity.
+    heat_capacity,
     /// V·m (SI), written `mV·um`: a threshold-voltage mismatch area
     /// coefficient (`matching` only).
     voltage_length,
@@ -94,6 +100,14 @@ pub const Dim = union(enum) {
     frequency,
     /// `[a, b, ..]`, frequencies; one engine param per element, in MHz.
     frequency_list,
+    /// `[a, b, ..]`, resistances; one engine param per element, in ohm.
+    resistance_list,
+    /// `[a, b, ..]`, currents; one engine param per element, in uA.
+    current_list,
+    /// `[a, b, ..]`, thermal resistances; one engine param per element, in K/W.
+    thermal_resistance_list,
+    /// `[a, b, ..]`, heat capacities; one engine param per element, in pJ/K.
+    heat_capacity_list,
     /// `[[a, b, ..], ..]`, rows of current per width; one engine param per
     /// cell, row by row, in A/m.
     current_per_width_rows,
@@ -544,6 +558,7 @@ pub const kinds: []const Kind = &.{
     erc("power_switch", &.{}, false, &.{p("models", "model", .models)}),
     erc("matching", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
     erc("esd_window", &.{0}, false, &([_]Param{ p("clamps", "clamp", .models), p("current", "current", .current), p("clamp_resistance", "clamp_resistance", .resistance) } ++ esd_values)),
+    erc("esd_bump_p2p", &.{0}, false, &.{ p("nets", "net", .names), p("current", "current", .current), opt("max_resistance", "max_resistance", .resistance), opt("max_density", "max_density", .current_per_width), opt("max_current_per_cut", "max_current_per_cut", .current) }),
     erc("esd_pin_pair", &.{0}, false, &.{ p("clamps", "clamp", .models), p("current", "current", .current), p("clamp_resistance", "clamp_resistance", .resistance), p("max_resistance", "max_resistance", .resistance) }),
     erc("esd_clamp_resistance", &.{0}, false, &.{ p("clamps", "clamp", .models), p("max_resistance", "max_resistance", .resistance) }),
     erc("forward_diode", &.{0}, false, &.{p("models", "model", .models)}),
@@ -742,6 +757,9 @@ pub fn dimName(dim: Dim) []const u8 {
         .per_kelvin2 => "a coefficient per kelvin squared",
         .capacitance => "a capacitance",
         .inductance => "an inductance",
+        .inductance_per_length => "an inductance per length",
+        .thermal_resistance => "a thermal resistance",
+        .heat_capacity => "a heat capacity",
         .voltage_length => "a voltage times a length",
         .fraction_length => "a fraction times a length",
         .voltage_per_length => "a voltage per length",
@@ -770,7 +788,25 @@ pub fn dimName(dim: Dim) []const u8 {
         .opt_length_list => "a list of lengths or none",
         .frequency => "a frequency",
         .frequency_list => "a list of frequencies",
+        .resistance_list => "a list of resistances",
+        .current_list => "a list of currents",
+        .thermal_resistance_list => "a list of thermal resistances",
+        .heat_capacity_list => "a list of heat capacities",
         .current_per_width_rows => "a list of rows of currents per width",
+    };
+}
+
+/// The dimension of one element of a list of quantities; null for any
+/// other dimension.
+pub fn elementOf(dim: Dim) ?Dim {
+    return switch (dim) {
+        .voltage_list => .voltage,
+        .frequency_list => .frequency,
+        .resistance_list => .resistance,
+        .current_list => .current,
+        .thermal_resistance_list => .thermal_resistance,
+        .heat_capacity_list => .heat_capacity,
+        else => null, // else: no other dimension is a list of one quantity
     };
 }
 

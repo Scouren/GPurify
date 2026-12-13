@@ -167,6 +167,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .hot_carrier_stress => window.hotCarrierStress(c),
         .safe_operating_area => window.safeOperatingArea(c),
         .esd_window => window.esdWindow(c),
+        .esd_bump_p2p => window.esdBumpP2p(c),
     };
 }
 

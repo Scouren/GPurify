@@ -571,10 +571,22 @@ current, 1.02 A, against 200 mA.
 
 ![The IO pad, a 4 µm met1 strap, one diode with three contacts per side and VDD: the middle contact carries 1.02 A against 200 mA, the strap 1.33 A against 1.2 A](../../diagrams/erc-c7.svg)
 
+`esd_bump_p2p` checks the bumps of a supply or ESD net against each other: the point-to-point
+resistance between every two bumps (or pads) on the net, and the current density in every wire and
+cut when the stated current flows from one bump to the other. One solve of the net serves every
+pair, so a net with many bumps costs little more than a net with two. Every wire and cut is held
+against the worst pair for it. A net that repeats unchanged, such as the local ESD net of an I/O
+cell placed many times, is solved once.
+
+In a 20 µm `met1` bar 1 µm wide at 0.125 Ω/sq with three bumps at 2, 10 and 18 µm, each on one
+0.25 Ω cut, the neighbouring bumps read 0.25 + 1 + 0.25 = 1.5 Ω and the end bumps 2.5 Ω. With
+100 mA forced between two bumps, every segment and cut on the path carries 100 mA.
+
 **In the deck.**
 
 ```text
 rule <id> esd_path(<pad layer>; ..., max_density: <current per width>, max_current_per_cut: <current>, ...)
+rule <id> esd_bump_p2p(<bump layer>; nets: [<net name>, ...], current: <current>, max_resistance: <resistance or none>, max_density: <current per width or none>, max_current_per_cut: <current or none>)
 ```
 
 Added to `esd.deck`:
@@ -603,7 +615,28 @@ violations: 6
 The middle contact on each side of the diode carries about 1.02 A against 200 mA. The `met1` strap
 carries all 1.33 A against 1.2 A where it is 4 µm wide, and against 1.14 A where it is 3.8 µm wide.
 
+A bump check on the example's bar, with 100 mA between bumps:
+
+```text
+rule esd.bumps esd_bump_p2p(pad; nets: ["VSS"], current: 100mA, max_resistance: 2ohm, max_density: 50mA/um, max_current_per_cut: 80mA)
+```
+
+reports the end pair at 2.5 Ω against 2 Ω, at the first bump, and each of the two bar segments and
+three cuts at 100 mA against its rating.
+
 **Options.** As in [ERC-C2](#erc-c2-esd-device-sizing): `max_density` and `max_current_per_cut`.
+For `esd_bump_p2p`:
+
+| Option | Meaning |
+|---|---|
+| `nets` | The nets whose bumps are checked, by label. A name that labels several nets checks each. |
+| `current` | The current forced from one bump to another, for the current-density limits. |
+| `max_resistance` | The largest resistance allowed between two bumps of a net, or `none`. |
+| `max_density` | The current per width a wire may carry, or `none`. |
+| `max_current_per_cut` | The current one cut may carry, or `none`. |
+
+A bump is a shape on the bump layer that belongs to the net. A net with fewer than two bumps is not
+examined. At least one limit must be stated.
 
 **Status and limits.** Implemented. The pulse is a direct current at its peak: there is no waveform
 and no self-heating, so a limit stated for a pulse width must be entered for that width.

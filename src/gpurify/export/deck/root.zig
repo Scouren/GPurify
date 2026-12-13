@@ -359,9 +359,9 @@ fn dimIn(p: Param, name: []const u8) ?Dim {
 fn unitOf(dim: Dim) ?[]const u8 {
     return switch (dim) {
         .voltage, .voltage_list => "mV",
-        .current => "uA",
+        .current, .current_list => "uA",
         .current_per_width, .current_per_width_rows => "A/m",
-        .resistance => "ohm",
+        .resistance, .resistance_list => "ohm",
         .temperature => "K",
         .energy => "eV",
         .thermal_conductivity => "W/mK",
@@ -373,6 +373,9 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .per_kelvin2 => "1/K2",
         .capacitance => "aF",
         .inductance => "nH",
+        .inductance_per_length => "pH/um",
+        .thermal_resistance, .thermal_resistance_list => "K/W",
+        .heat_capacity, .heat_capacity_list => "pJ/K",
         .voltage_length => "V*m",
         .fraction_length => "m",
         .voltage_per_length => "V/m",

@@ -30,6 +30,7 @@ const domain = @import("domain/root.zig").tables;
 const pattern = @import("pattern/root.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
+const esd_bumps = @import("esd/bumps.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -174,6 +175,7 @@ pub fn TableOf(comptime k: Kind) type {
         .hot_carrier_stress => stress.HotCarrierStressTable,
         .safe_operating_area => stress.SafeOperatingAreaTable,
         .esd_window => esd_window.EsdWindowTable,
+        .esd_bump_p2p => esd_bumps.EsdBumpP2pTable,
     };
 }
 

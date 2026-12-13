@@ -130,6 +130,7 @@ const every_kind_deck =
     \\rule antenna_technology antenna_technology(m, a; technology: finfet, max_ratio: 10, gate_factor: 2)
     \\rule hot_carrier_stress hot_carrier_stress(; models: ["nfet"], channel: n, max_vds: 3.3V, min_vgs: 0.5V)
     \\rule esd_window esd_window(a; clamps: ["nfet"], current: 1A, clamp_resistance: 1ohm, holding: [5V], trigger: [8V], protected: ["nfet"], failure: [10V])
+    \\rule esd_bump_p2p esd_bump_p2p(a; nets: ["VDD"], current: 1A, max_resistance: 1ohm, max_density: none, max_current_per_cut: none)
     \\rule safe_operating_area safe_operating_area(; models: ["nfet"], channel: n, vgs: [0V, 5V], vds: [20V, 12V])
     \\
 ;

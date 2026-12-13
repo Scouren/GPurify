@@ -1,12 +1,13 @@
 //! The device-stress and ESD-window kinds' row builders (catalog ERC-F4,
-//! report E10; ERC-C8, report E12): `hot_carrier_stress`,
-//! `safe_operating_area` and `esd_window`. In: one deck row (`Ctx`). Out:
-//! its columns pushed onto its kind's table (stress.zig, esd/window.zig),
-//! parameters in the kind's reading order; `validate/window.zig` holds the
-//! values.
+//! report E10; ERC-C8, report E12; ERC-C7, report E15):
+//! `hot_carrier_stress`, `safe_operating_area`, `esd_window` and
+//! `esd_bump_p2p`. In: one deck row (`Ctx`). Out: its columns pushed onto
+//! its kind's table (stress.zig, esd/window.zig, esd/bumps.zig), parameters
+//! in the kind's reading order; `validate/window.zig` holds the values.
 //!
 //! Contents:
-//! - `pub fn hotCarrierStress(c: Ctx) Error!void`, `pub fn safeOperatingArea(c: Ctx) Error!void`, `pub fn esdWindow(c: Ctx) Error!void`
+//! - `pub fn hotCarrierStress(c: Ctx) Error!void`, `pub fn safeOperatingArea(c: Ctx) Error!void`, `pub fn esdWindow(c: Ctx) Error!void`,
+//!   `pub fn esdBumpP2p(c: Ctx) Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -79,6 +80,25 @@ pub fn esdWindow(c: Ctx) Error!void {
     try pushCsr(gpa, &t.protected_start, &t.protected, protected);
     for (failure) |f| try t.failure.append(gpa, .{ .raw = f });
     assert(t.value_start.items.len == t.head.len() + 1 and t.failure.items.len == t.protected.items.len);
+}
+
+pub fn esdBumpP2p(c: Ctx) Error!void {
+    const layers = try c.row.layers(1);
+    const nets = try c.row.models("net");
+    const current = try c.row.number("current");
+    const max_resistance = try c.row.optNumber("max_resistance");
+    const max_density = try c.row.optNumber("max_density");
+    const per_cut = try c.row.optNumber("max_current_per_cut");
+    const t = &c.rs.tables.esd_bump_p2p;
+    const gpa = c.gpa;
+    try c.row.head(gpa, &t.head);
+    try t.bump.append(gpa, layers[0]);
+    try pushCsr(gpa, &t.net_start, &t.net, nets);
+    try t.current.append(gpa, .{ .raw = current });
+    try t.max_resistance.append(gpa, if (max_resistance) |v| .{ .raw = v } else null);
+    try t.max_density.append(gpa, if (max_density) |v| .{ .raw = v } else null);
+    try t.max_current_per_cut.append(gpa, if (per_cut) |v| .{ .raw = v } else null);
+    assert(t.net_start.items.len == t.head.len() + 1);
 }
 
 // ---- private ----
