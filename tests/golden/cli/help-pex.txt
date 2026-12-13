@@ -13,6 +13,12 @@ options:
   --bus <square|angle>                 How a Verilog bus bit is named: d[3] or d<3>. Default square.
   --quasistatic <net>                  Field-solves this net's capacitance and inductance. Repeat for more nets.
   --random-walk <error>                Solves the --quasistatic nets' capacitance by random walk to this relative error, 0.0001 to 0.5.
+  --loop <net>                         Solves this signal net's loop through the --return nets: its R and L at each --frequency. Repeat for more signals.
+  --return <net>                       A net the --loop current returns on, within 100 um of each signal end. Repeat for more.
+  --frequency <hz>                     A frequency of the --loop solve, in Hz. Repeat for more; default 1 MHz.
+  --sweep <start:stop:per-decade>      --loop frequencies from start to stop Hz, log-spaced, this many a decade (1 to 100).
+  --ladder <file>                      Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net.
+  --touchstone <file>                  Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
   -o <file>                            With --format spice, also writes each process corner's netlist to <file>.<corner>.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
