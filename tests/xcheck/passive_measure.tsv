@@ -1,0 +1,80 @@
+# Ledger: a resistor's w and l measured along its drawn path (`measure
+# path`, catalog LVS-061) and a bipolar's ne, ae, pe, ab, pb, ac, pc
+# measured from its emitters, base and collector (`measure emitters`,
+# catalog LVS-064), report L13, against KLayout 0.30's DeviceExtractorResistor
+# and DeviceExtractorBJT3Transistor (single-emitter devices folded by
+# combine_devices) and Magic 8.3's extract and ext2spice (resistors only),
+# on the cells tests/gpurify/passive_measure.zig draws: a straight resistor,
+# one bent once, one bent twice; a bipolar with 1, 2 and 4 strapped
+# emitters inside an enclosing collector, one whose collector overlaps the
+# base's edge, and one whose collector lies inside the base.
+# Held by tests/foundry/values.zig, keyed cell tool param.
+#   cell    the cell; <cell>.hall is ours under the deck's default corner
+#             (Hall's 0.559 squares), <cell> ours under `corner 1`
+#   tool    klayout (relative tolerance 1e-9: it writes the exact value) |
+#             magic (1e-5: its print)
+#   param   w, l, pe, pb, pc (um); ae, ab, ac (um2); ne (count)
+#   status  agrees: ours is within the tool's tolerance of its value
+#           differs: ours is not; ours stays within that tolerance of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+cell	tool	param	status	ours	note
+straight	klayout	w	agrees	-	
+straight	klayout	l	agrees	-	
+straight	magic	w	agrees	-	
+straight	magic	l	agrees	-	
+straight.hall	klayout	w	agrees	-	
+straight.hall	klayout	l	agrees	-	
+straight.hall	magic	w	agrees	-	
+straight.hall	magic	l	agrees	-	
+bent	klayout	w	agrees	-	
+bent	klayout	l	agrees	-	
+bent	magic	w	agrees	-	
+bent	magic	l	agrees	-	
+bent.hall	klayout	w	agrees	-	
+bent.hall	klayout	l	differs	1.7118	the tools count a bend as one square; ours counts Hall's 0.559 (1967) per reflex corner
+bent.hall	magic	w	agrees	-	
+bent.hall	magic	l	differs	1.7118	the tools count a bend as one square; ours counts Hall's 0.559 (1967) per reflex corner
+snake	klayout	w	agrees	-	
+snake	klayout	l	agrees	-	
+snake	magic	w	agrees	-	
+snake	magic	l	agrees	-	
+snake.hall	klayout	w	agrees	-	
+snake.hall	klayout	l	differs	2.8236	the tools count a bend as one square; ours counts Hall's 0.559 (1967) per reflex corner
+snake.hall	magic	w	agrees	-	
+snake.hall	magic	l	differs	2.8236	the tools count a bend as one square; ours counts Hall's 0.559 (1967) per reflex corner
+e1	klayout	ne	agrees	-	
+e1	klayout	ae	agrees	-	
+e1	klayout	pe	agrees	-	
+e1	klayout	ab	agrees	-	
+e1	klayout	pb	agrees	-	
+e1	klayout	ac	agrees	-	
+e1	klayout	pc	agrees	-	
+e2	klayout	ne	agrees	-	
+e2	klayout	ae	agrees	-	
+e2	klayout	pe	agrees	-	
+e2	klayout	ab	agrees	-	
+e2	klayout	pb	agrees	-	
+e2	klayout	ac	agrees	-	
+e2	klayout	pc	agrees	-	
+e4	klayout	ne	agrees	-	
+e4	klayout	ae	agrees	-	
+e4	klayout	pe	agrees	-	
+e4	klayout	ab	agrees	-	
+e4	klayout	pb	agrees	-	
+e4	klayout	ac	agrees	-	
+e4	klayout	pc	agrees	-	
+lateral	klayout	ne	agrees	-	
+lateral	klayout	ae	agrees	-	
+lateral	klayout	pe	agrees	-	
+lateral	klayout	ab	agrees	-	
+lateral	klayout	pb	agrees	-	
+lateral	klayout	ac	agrees	-	
+lateral	klayout	pc	agrees	-	
+inside	klayout	ne	agrees	-	
+inside	klayout	ae	agrees	-	
+inside	klayout	pe	agrees	-	
+inside	klayout	ab	agrees	-	
+inside	klayout	pb	agrees	-	
+inside	klayout	ac	agrees	-	
+inside	klayout	pc	agrees	-	

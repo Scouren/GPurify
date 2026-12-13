@@ -157,7 +157,8 @@ pub fn devices(b: *Builder, out: *Circuit) Allocator.Error!void {
         for (params.names, params.measures) |param, measure| {
             const key: []const u8 = switch (param) {
                 .area, .perimeter => if (kind == .mos) continue else if (param == .area) "area" else if (kind == .diode) "pj" else "perim",
-                .emitter_area, .emitter_perimeter => continue,
+                .emitter_area, .emitter_perimeter, .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter => continue,
+                .quarter_turns, .sides, .outer_diameter, .inner_diameter, .trace_width, .spacing => continue,
                 .source_area => "as",
                 .drain_area => "ad",
                 .source_perimeter => "ps",
@@ -174,6 +175,7 @@ pub fn devices(b: *Builder, out: *Circuit) Allocator.Error!void {
                 .count => |n| .{ .count = n },
                 .length_share => |s| .{ .length = @as(f64, @floatFromInt(s.length)) * um / @as(f64, @floatFromInt(s.ways)) },
                 .area_share => |s| .{ .area = @as(f64, @floatFromInt(s.area)) * um * um / @as(f64, @floatFromInt(s.ways)) },
+                .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) * um / @as(f64, @floatFromInt(r.den)) },
             };
             try out.param_name.append(a, key);
             try out.param_value.append(a, value);

@@ -143,7 +143,7 @@ pub fn edgesInto(gpa: Allocator, design: Design, count: u32, c: Conduct, out: *s
 pub fn lengthOf(params: Params, name: DeviceParam) ?Dbu {
     for (params.names, params.measures) |n, m| if (n == name) switch (m) {
         .length => |v| return v,
-        .area, .count, .area_share, .length_share => return null,
+        .area, .count, .area_share, .length_share, .length_ratio => return null,
     };
     return null;
 }
