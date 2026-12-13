@@ -1,4 +1,4 @@
-//! The Zig twin of `pdks/gf180mcu.deck`, part 2 of 2 (rules `ANT.9.DG` to `IO.4`, in
+//! The Zig twin of `pdks/gf180mcu.deck`, part 2 of 2 (rules `ANT.9.DG` to `MDN.17`, in
 //! statement order). Translated mechanically from
 //! crates/check/tests/deck/twins/gf180mcu.rs, itself translated from the deck
 //! text by a reader independent of the parser; its `for` loops unrolled
@@ -77,6 +77,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_pmos_03v3_b_g", .model = "cap_pmos_03v3_b", .terminals = &.{ "poly2_con", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_nmos_06v0_b_g", .model = "cap_nmos_06v0_b", .terminals = &.{ "poly2_con", "ntap" } });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_pmos_06v0_b_g", .model = "cap_pmos_06v0_b", .terminals = &.{ "poly2_con", "ptap" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_nmos_03v3_g", .model = "cap_nmos_03v3", .terminals = &.{ "poly2_con", "sd" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_pmos_03v3_g", .model = "cap_pmos_03v3", .terminals = &.{ "poly2_con", "sd" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_nmos_06v0_g", .model = "cap_nmos_06v0", .terminals = &.{ "poly2_con", "sd" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_pmos_06v0_g", .model = "cap_pmos_06v0", .terminals = &.{ "poly2_con", "sd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "npolyf_u_r", .model = "npolyf_u", .terminals = &.{ "poly2_con", "poly2_con" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ppolyf_u_r", .model = "ppolyf_u", .terminals = &.{ "poly2_con", "poly2_con" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "npolyf_s_r", .model = "npolyf_s", .terminals = &.{ "poly2_con", "poly2_con" } });
@@ -172,6 +176,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("IO.3", row(.guard_ring, .{ .target = l("pcomp_nw"), .ring = l("pcomp_psub") }, .{ .max_space = 15000, .pad = "pad" }));
     try b.rule("IO.3b", row(.latchup_victim, .{ .aggressor = l("pcomp_nw"), .region = l("ncomp_psub"), .tap = l("ptap") }, .{ .within = 10000, .max_distance = 5000, .pad = "pad" }));
     try b.rule("IO.4", row(.guard_ring, .{ .target = l("pcomp_nw"), .ring = l("pcomp_psub") }, .{ .min_width = 2000, .pad = "pad" }).warned());
+    try b.derived("mdn17_ldnmos", l("ncomp").@"or"(l("poly2").@"or"(l("mvsd")).group().@"and"(l("dualgate")).group()).group().@"and"(l("ldmos_xtor")));
+    try b.rule("MDN.17", row(.guard_ring, .{ .target = l("mdn17_ldnmos"), .ring = l("pcomp") }, .{}).warned());
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
 }

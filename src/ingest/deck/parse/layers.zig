@@ -232,10 +232,16 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
         const t = p.peek();
         const pattern = try p.quoted("a text pattern in quotes");
         if (pattern.len == 0) return p.failTok(t, "an empty pattern matches no text", .{});
+        // `, any_case`: the pattern's letters match either case.
+        const any_case = p.eat(",");
+        if (any_case) {
+            const word = p.peek();
+            if (!eql((try p.ident("`any_case`")).name, "any_case")) return p.failTok(word, "expected `any_case` after the pattern", .{});
+        }
         _ = try p.expect(")");
         const index: u32 = @intCast(p.out.texts.items.len);
         try p.out.texts.append(p.arena, pattern);
-        derived = .{ .with_text = .{ .keep = eql(op, "with_text"), .text = index } };
+        derived = .{ .with_text = .{ .keep = eql(op, "with_text"), .text = index, .any_case = any_case } };
         argument = .{ .layer = texts };
     } else if (oneOf(op, &.{ "in_cells", "not_in_cells" })) {
         derived = try inCells(p, receiver, op, span);

@@ -66,7 +66,7 @@ test "Ant.h flags an n+ diode in NWell unless it is ESD or in a labelled isolati
     // Oracle: spec example: IHP SG13G2 rule deck antenna.drc, Ant.h:
     // nactiv_con and recog_diode not recog_esd, not interacting an
     // isolbox (NBuLay over the diode and over n+ Activ in NWell, labelled
-    // "isolbox"), and NWell. Each layout states its verdict by hand.
+    // "isolbox" in any case), and NWell. Each layout states its verdict by hand.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -75,6 +75,8 @@ test "Ant.h flags an n+ diode in NWell unless it is ESD or in a labelled isolati
     try testing.expectEqual(0, try violations(a, "Ant.h", &(diode ++ in_nwell ++ esd), &.{}));
     try testing.expectEqual(0, try violations(a, "Ant.h", &(diode ++ in_nwell ++ nbl), &.{.{ "text", 1500, 1500, "isolbox" }}));
     try testing.expectEqual(1, try violations(a, "Ant.h", &(diode ++ in_nwell ++ nbl), &.{.{ "text", 1500, 1500, "core" }}));
+    // antenna.drc reads the label case-blind (glob_to_case_insensitive_glob).
+    try testing.expectEqual(0, try violations(a, "Ant.h", &(diode ++ in_nwell ++ nbl), &.{.{ "text", 1500, 1500, "IsolBox" }}));
     // A p+ diode is Ant.i's, not Ant.h's.
     try testing.expectEqual(0, try violations(a, "Ant.h", &(diode ++ p_plus ++ in_nwell), &.{}));
 }

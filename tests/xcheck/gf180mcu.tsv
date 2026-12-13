@@ -413,7 +413,7 @@ LRES.6	LRES.6	LRES.6	agrees
 -	MDN.14	MDN.14	ours_missing	LDMOS section: left out
 -	MDN.15a	MDN.15a	ours_missing	LDMOS section: left out
 -	MDN.15b	MDN.15b	ours_missing	LDMOS section: left out
--	MDN.17	MDN.17	ours_missing	LDMOS section: left out
+MDN.17	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning): the cross-check runs GPurify's DRC only, and does not run the ldnmos unit cells
 -	MDN.2a	MDN.2a	ours_missing	LDMOS section: left out
 -	MDN.2b	MDN.2b	ours_missing	LDMOS section: left out
 -	MDN.3a	MDN.3a	ours_missing	LDMOS section: left out

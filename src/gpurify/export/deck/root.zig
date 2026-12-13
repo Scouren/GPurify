@@ -200,6 +200,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
             .with_text => |x| {
                 try w.writeAll(",\"text\":");
                 try writeString(w, t.text(x.text));
+                if (x.any_case) try w.writeAll(",\"any_case\":true");
             },
             .in_cells => {
                 try w.writeAll(",\"cells\":");

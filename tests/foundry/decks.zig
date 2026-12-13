@@ -39,10 +39,11 @@ const gf180_other = [_][]const u8{
     "density-MT30_7_fail",
 };
 
-/// IHP unit cells of tables the shipped deck has no rule for, or ERC
-/// (antenna), and metalslits and pad, whose rule texts run along a row
-/// instead of down the PASS and FAIL columns: not run.
-const ihp_other = [_][]const u8{ "antenna", "copperpillar", "solderbump", "schottkydiode", "npnsubstratetie", "metalslits", "pad" };
+/// IHP unit cells of tables the shipped deck has no rule for, and
+/// metalslits and pad, whose rule texts run along a row instead of down the
+/// PASS and FAIL columns: not run. The antenna cell runs antenna.drc alone;
+/// its ERC rows are not compared, its DRC rows (Ant.g, Ant.h, Ant.i) are.
+const ihp_other = [_][]const u8{ "copperpillar", "solderbump", "schottkydiode", "npnsubstratetie", "metalslits", "pad" };
 
 // ---- private ----
 
@@ -135,6 +136,7 @@ test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
     const common = [_][2][]const u8{ .{ "run_mode", "flat" }, .{ "drc_json", json }, .{ "log", log } };
     const main_deck = try need(a, drc, "ihp-sg13g2.drc");
     const maximal: Run = .{ .script = try need(a, drc, "rule_decks/sg13g2_maximal.drc"), .switches = &common };
+    const antenna: Run = .{ .script = try need(a, drc, "rule_decks/antenna.drc"), .switches = &common };
     var layouts: std.ArrayList(Layout) = .empty;
     for (try files(a, try need(a, drc, "testing/testcases/unit"))) |gds| {
         const stem = std.fs.path.stem(gds);
@@ -150,11 +152,10 @@ test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
             .{ "no_pin", "true" },                                                     .{ "no_offgrid", if (std.mem.eql(u8, table, "offgrid")) "false" else "true" },
             .{ "no_angle", if (std.mem.eql(u8, table, "angle")) "false" else "true" },
         } });
-        const runs = try a.dupe(Run, &.{ .{ .script = main_deck, .switches = switches }, maximal });
+        const runs = if (std.mem.eql(u8, stem, "antenna")) try a.dupe(Run, &.{antenna}) else try a.dupe(Run, &.{ .{ .script = main_deck, .switches = switches }, maximal });
         try layouts.append(a, .{ .name = stem, .gds = gds, .style = .ihp, .runs = runs });
     }
     const main_table = try std.mem.concat(a, [2][]const u8, &.{ &common, &.{.{ "tables", "main" }} });
-    const antenna: Run = .{ .script = try need(a, drc, "rule_decks/antenna.drc"), .switches = &common };
     const sheet_runs = try a.dupe(Run, &.{ .{ .script = main_deck, .switches = main_table }, maximal, antenna });
     const lib = try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds");
     try layouts.append(a, .{ .name = "sg13g2_stdcell", .gds = "", .style = .cells, .cells = try a.dupe([]const u8, &.{lib}), .runs = sheet_runs });
