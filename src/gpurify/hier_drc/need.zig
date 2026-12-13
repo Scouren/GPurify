@@ -28,7 +28,8 @@
 //! - every DRC rule runs per cell (`ruleNeed`): a local kind
 //!   (`kinds.route`), reading only drawn layers, free of slanted edges
 //!   unless the kind measures any angle alike (`kinds.anyAngle`). A rule
-//!   on a derived layer computed cell by cell (`localDerived`) runs per
+//!   on a derived layer computed cell by cell (`localDerived`: booleans
+//!   and selections of drawn layers, or of such layers in turn) runs per
 //!   cell too, but names its shapes by the flat store's numbers
 //!   (`derived_ids`), so it still needs the flat store.
 //!
@@ -196,74 +197,54 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
 /// kernels choose their method by the whole layer's angles, which one
 /// cell's shapes do not show. `derived_ids` when it also reads derived
 /// layers computed cell by cell (`localDerived`): it runs per cell where
-/// the flat store gives their shapes' numbers, its derived layers in
-/// `layers.derived` and their operands among `layers.ids`, which must
-/// then be free of slanted edges whatever the kind.
+/// the flat store gives their shapes' numbers, those layers and every
+/// derived layer they are made from in `layers.derived`, and the drawn
+/// layers under them among `layers.ids`, which must then be free of
+/// slanted edges whatever the kind.
 pub fn ruleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *const HierStore, layers: *RuleLayers) ?Why {
     assert(at < rs.len());
     const rule = rs.get(at);
     const drawn = drawnLayers(rs, hs.layer_count);
-    if (deckRuleNeed(rs, table, at, drawn)) |why| if (why != .derived_ids) return why;
+    if (kinds.haloOf(rule) == null) return .flat_kind;
+    const why = collect(table, at, rs, drawn, layers);
+    if (why == .derived_layer) return why;
     const any_angle = kinds.anyAngle(std.meta.activeTag(rule));
-    layers.len = 0;
-    layers.derived_len = 0;
     const read = layersOf(rule);
     for (read.main ++ read.more) |maybe| if (maybe) |l| {
-        if (@backingInt(l) < drawn) {
-            if (!any_angle and hs.isSlanted(l)) return .slanted_layer;
-            if (!addLayer(&layers.ids, &layers.len, l)) return .derived_layer;
-            continue;
-        }
-        assert(localDerived(table, l, drawn));
-        if (!addLayer(&layers.derived, &layers.derived_len, l)) return .derived_layer;
-        for (table.operands(l)) |o| {
-            if (hs.isSlanted(o)) return .slanted_layer;
-            if (!addLayer(&layers.ids, &layers.len, o)) return .derived_layer;
-        }
+        if (@backingInt(l) < drawn and !any_angle and hs.isSlanted(l)) return .slanted_layer;
+    };
+    for (layers.derivedSlice()) |l| for (table.operands(l)) |o| {
+        if (@backingInt(o) < drawn and hs.isSlanted(o)) return .slanted_layer;
     };
     // Every per-cell kind's row names its main layer (`layersOf`).
     assert(layers.len != 0);
-    std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
-    std.mem.sortUnstable(LayerId, layers.derived[0..layers.derived_len], {}, layerLess);
-    return if (layers.derived_len == 0) null else .derived_ids;
+    return why;
 }
 
 /// The part of `ruleNeed` the layout does not enter: `flat_kind`, or
-/// `derived_layer` for a derived layer not computed cell by cell, or
-/// `derived_ids` when every derived layer it reads is (`localDerived`),
-/// for rule `at` of `rs` whose first `drawn` layers of `table` are drawn;
-/// else null (the rule runs per cell unless a layer it reads is slanted).
+/// `derived_layer` for a derived layer not computed cell by cell (or more
+/// layers under it than a rule evaluates), or `derived_ids` when every
+/// derived layer it reads is (`localDerived`), for rule `at` of `rs` whose
+/// first `drawn` layers of `table` are drawn; else null (the rule runs per
+/// cell unless a layer it reads is slanted).
 pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn: u32) ?Why {
     assert(at < rs.len());
-    const rule = rs.get(at);
-    if (kinds.haloOf(rule) == null) return .flat_kind;
-    const read = layersOf(rule);
-    var derived = false;
-    for (read.main ++ read.more) |maybe| if (maybe) |l| {
-        if (@backingInt(l) < drawn) continue;
-        if (!localDerived(table, l, drawn)) return .derived_layer;
-        derived = true;
-    };
-    return if (derived) .derived_ids else null;
+    if (kinds.haloOf(rs.get(at)) == null) return .flat_kind;
+    var layers: RuleLayers = .{};
+    return collect(table, at, rs, drawn, &layers);
 }
 
 /// Whether derived layer `layer` of `table` (its first `drawn` layers
 /// drawn) is computed cell by cell where a rule reads it: a boolean
 /// (`and`, `or`, `not`) or a selection of whole figures (`interacting`,
-/// `not_interacting`, `inside`, `outside`) of drawn polygon layers. Each
-/// keeps only its operands' material, so their halo bounds the result's,
-/// and stores its figures by least vertex, so the flat store's number of
-/// one is found from its least vertex (tests/gpurify/hier_derived_order.zig).
+/// `not_interacting`, `inside`, `outside`) of drawn polygon layers or of
+/// layers computed so in turn. Each keeps only its operands' material, so
+/// the drawn layers under it bound the result's halo, and stores its
+/// figures by least vertex, so the flat store's number of one is found
+/// from its least vertex (tests/gpurify/hier_derived_order.zig).
 pub fn localDerived(table: *const LayerTable, layer: LayerId, drawn: u32) bool {
     assert(@backingInt(layer) >= drawn);
-    if (table.isEdges(layer)) return false;
-    const op = table.op(layer) orelse return false;
-    switch (op) {
-        .@"and", .@"or", .not, .interacting, .inside, .outside => {},
-        else => return false,
-    }
-    for (table.operands(layer)) |o| if (@backingInt(o) >= drawn) return false;
-    return true;
+    return localUnder(table, layer, drawn, 1);
 }
 
 /// How many of the deck's `layer_count` layers are drawn: the derived
@@ -305,6 +286,59 @@ fn idEnd(hs: *const HierStore, l: LayerId) u32 {
 }
 
 /// Adds `l` to `ids[0..len.*]` unless there; false when full.
+/// `ruleNeed`'s layers of rule `at` without the layout: the drawn layers
+/// it reads and those under its derived layers into `layers.ids`, the
+/// derived layers and those they are made from into `layers.derived`,
+/// both ascending (operands before what they make).
+fn collect(table: *const LayerTable, at: u32, rs: *const RuleSet, drawn: u32, layers: *RuleLayers) ?Why {
+    layers.len = 0;
+    layers.derived_len = 0;
+    const read = layersOf(rs.get(at));
+    for (read.main ++ read.more) |maybe| if (maybe) |l| {
+        if (@backingInt(l) < drawn) {
+            if (!addLayer(&layers.ids, &layers.len, l)) return .derived_layer;
+            continue;
+        }
+        if (!localDerived(table, l, drawn)) return .derived_layer;
+        if (!addChain(table, l, drawn, layers)) return .derived_layer;
+    };
+    std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
+    std.mem.sortUnstable(LayerId, layers.derived[0..layers.derived_len], {}, layerLess);
+    return if (layers.derived_len == 0) null else .derived_ids;
+}
+
+/// Adds derived layer `l` and, below it, every layer it is made from;
+/// false when a list is full. Each layer is added once, so the recursion
+/// is bounded by `max_layers` levels.
+fn addChain(table: *const LayerTable, l: LayerId, drawn: u32, layers: *RuleLayers) bool {
+    if (std.mem.findScalar(LayerId, layers.derivedSlice(), l) != null) return true;
+    if (!addLayer(&layers.derived, &layers.derived_len, l)) return false;
+    for (table.operands(l)) |o| {
+        assert(@backingInt(o) < @backingInt(l));
+        const ok = if (@backingInt(o) < drawn) addLayer(&layers.ids, &layers.len, o) else addChain(table, o, drawn, layers);
+        if (!ok) return false;
+    }
+    return true;
+}
+
+/// `localDerived` of `layer`, `depth` derived layers down from the one a
+/// rule reads: no deeper than a rule's derived layers can be.
+fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) bool {
+    assert(depth >= 1);
+    if (depth > max_layers) return false;
+    if (table.isEdges(layer)) return false;
+    const op = table.op(layer) orelse return false;
+    switch (op) {
+        .@"and", .@"or", .not, .interacting, .inside, .outside => {},
+        else => return false,
+    }
+    for (table.operands(layer)) |o| {
+        assert(@backingInt(o) < @backingInt(layer));
+        if (@backingInt(o) >= drawn and !localUnder(table, o, drawn, depth + 1)) return false;
+    }
+    return true;
+}
+
 fn addLayer(ids: *[max_layers]LayerId, len: *u8, l: LayerId) bool {
     assert(len.* <= max_layers);
     if (std.mem.findScalar(LayerId, ids[0..len.*], l) != null) return true;

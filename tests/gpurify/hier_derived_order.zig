@@ -4,8 +4,8 @@
 //! its layer's base plus the rings of the figures whose least vertex comes
 //! before its own, a count the hierarchy can make without the flat store.
 //! Checked for the operations shipped decks build the layers their local
-//! rules read from, on random hierarchies, rectilinear and with 45-degree
-//! cuts.
+//! rules read from, over drawn layers and over such derived layers in
+//! turn, on random hierarchies, rectilinear and with 45-degree cuts.
 //!
 //! Contents: tests only.
 
@@ -20,7 +20,8 @@ const gpurify = @import("gpurify");
 const common = @import("hier_common.zig");
 const gpa = testing.allocator;
 
-/// Each derived layer one operation over the drawn `a`, `b` and `v`.
+/// Each derived layer one operation over the drawn `a`, `b` and `v`, then
+/// operations over those, two and three deep.
 const order_deck =
     \\grid 1nm
     \\layer a = gds(1, 0)
@@ -34,6 +35,10 @@ const order_deck =
     \\layer outside_ab = a.outside(b)
     \\layer inside_ab = a.inside(b)
     \\layer and_or = or_ab and v
+    \\layer by_and = and_ab.interacting(v)
+    \\layer out_or = or_ab.outside(v)
+    \\layer not_chain = and_or not not_ab
+    \\layer in_not = not_ab.inside(or_ab)
     \\
 ;
 
@@ -84,9 +89,9 @@ test "a derived layer's figures are stored in order of their least vertex" {
     // operation in `order_deck` must hold it, over at least 40 outers.
     var names_arena: std.heap.ArenaAllocator = .init(gpa);
     defer names_arena.deinit();
-    var out_of_order: [11]u64 = @splat(0);
-    var outers: [11]u64 = @splat(0);
-    var names: [11][]const u8 = @splat("");
+    var out_of_order: [15]u64 = @splat(0);
+    var outers: [15]u64 = @splat(0);
+    var names: [15][]const u8 = @splat("");
     for (0..100) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();

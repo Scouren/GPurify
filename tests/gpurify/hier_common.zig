@@ -30,7 +30,8 @@ const io = testing.io;
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
 /// per hierarchical kind (both enclosure halos, forbidden, wide, attached
 /// and corner spacing, angle among them), then rules on derived layers
-/// computed cell by cell (one per operation `need.localDerived` takes),
+/// computed cell by cell (one per operation `need.localDerived` takes,
+/// then layers made from those, two and three deep),
 /// then rules the table sends flat: a density, an end of line and an
 /// angle over every layer.
 pub const test_deck =
@@ -45,6 +46,9 @@ pub const test_deck =
     \\layer a_apart = a.not_interacting(b)
     \\layer v_out = v.outside(a)
     \\layer v_in = v.inside(b)
+    \\layer ab_by_v = ab.interacting(v)
+    \\layer anb_out = a_not_b.outside(v)
+    \\layer chain = ab_by_v or a_apart
     \\rule a.width width(a) >= 40nm
     \\rule a.max_width width(a) <= 300nm
     \\rule v.size size(v) == 30nm x 30nm
@@ -73,6 +77,9 @@ pub const test_deck =
     \\rule aap.notch notch(a_apart) >= 35nm
     \\rule vout.size size(v_out) == 30nm x 30nm
     \\rule vin.b.enclosure enclosure(v_in, b) >= 15nm
+    \\rule abv.space space(ab_by_v) >= 30nm
+    \\rule anbo.width width(anb_out) >= 40nm
+    \\rule chain.space space(chain) >= 40nm
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
     \\rule all.angle angle(; allowed: [0deg, 90deg])

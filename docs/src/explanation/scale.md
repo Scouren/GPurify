@@ -335,9 +335,10 @@ What still grows with the element count, and why:
 cell whatever the layout, by name (`tests/gpurify/hier_census/<deck>.txt`); a rule on a layer with
 slanted edges can also go flat, which depends on the layout and is not counted. Since the
 interacting arrays above, forbidden layers, wide and attached-wide spacing, corner spacing and
-`angle` on one layer run cell by cell, 70 rules in all. Then rules on a derived layer made by one
-boolean (`and`, `or`, `not`) or one selection (`interacting`, `not_interacting`, `inside`,
-`outside`) of drawn layers, 144 rules: each residue computes the layer from its drawn operands, and
+`angle` on one layer run cell by cell, 70 rules in all. Then rules on a derived layer made by
+booleans (`and`, `or`, `not`) and selections (`interacting`, `not_interacting`, `inside`,
+`outside`) of drawn layers, or of layers made so in turn, 357 rules: 144 read one such operation of
+drawn layers, 213 a layer made from those. Each residue computes the layers from their drawn operands, and
 a finding's shape gets the number the flat run gives it, found from the figure's least vertex in the
 flat layout, so these rules still need the flat layout for the numbers. A derived figure merges the
 touching figures under it and the flat run pairs figures by their boxes, so placements whose boxes
@@ -345,15 +346,14 @@ touch are isolated as one box.
 
 | Deck | Rules | Cell by cell, before | With the kinds | With derived layers | Of them, derived | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| asap7 | 238 | 111 (47%) | 134 (56%) | 154 (65%) | 20 | 17 | 35 | 32 |
-| gf180mcu | 272 | 104 (38%) | 110 (40%) | 146 (54%) | 36 | 11 | 24 | 91 |
-| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 284 (68%) | 57 | 21 | 36 | 77 |
-| sky130 | 265 | 113 (43%) | 136 (51%) | 167 (63%) | 31 | 7 | 23 | 68 |
+| asap7 | 238 | 111 (47%) | 134 (56%) | 170 (71%) | 36 | 17 | 35 | 16 |
+| gf180mcu | 272 | 104 (38%) | 110 (40%) | 231 (85%) | 121 | 11 | 24 | 6 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 112 | 21 | 36 | 22 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 88 | 7 | 23 | 11 |
 
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
-what is left reads a derived layer: 268 rules of local kinds and 118 of flat kinds across the four
-decks, against 56 rules of flat kinds on drawn layers. The 268 local rules read such a layer 281
-times, and 260 of those are layers made from another derived layer. Density stays on the flat layout: 37 rules
+what is left reads a derived layer: 55 rules of local kinds and 118 of flat kinds across the four
+decks, against 56 rules of flat kinds on drawn layers. Density stays on the flat layout: 37 rules
 across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
 cell by cell would move one rule until derived layers are computed per cell.
 

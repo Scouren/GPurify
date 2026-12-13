@@ -182,9 +182,10 @@ pub const Eval = struct {
         return e;
     }
 
-    /// Sets the derived layers the rule reads (ascending, at least one),
-    /// computed in each residue from the operands among `layers`; the
-    /// rule is then not evaluated by pitch, whose ownership reads frame ids.
+    /// Sets the derived layers the rule reads and those they are made from
+    /// (ascending, at least one), computed in each residue in that order
+    /// from the drawn layers among `layers`; the rule is then not
+    /// evaluated by pitch, whose ownership reads frame ids.
     pub fn deriving(e: *Eval, derived: []const LayerId, table: *const LayerTable) void {
         assert(derived.len >= 1 and e.derived.len == 0);
         for (derived) |l| assert(table.isDerived(l) and std.mem.findScalar(LayerId, e.layers, l) == null);
