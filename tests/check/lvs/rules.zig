@@ -175,6 +175,43 @@ test "a series gate lets near widths stack, the width their mean" {
     }
 }
 
+test "the semi-series law stacks unequal widths into one of the same area and squares" {
+    // Oracle: GPurify's own definition (report id L20; Calibre publishes the
+    // name only), checked by its two invariants rather than its closed
+    // form: the merged W·L is the stack's area Σ wᵢlᵢ, its L/W the stack's
+    // squares Σ lᵢ/wᵢ. Metamorphic: without the row unequal widths do not
+    // stack; equal widths stack exactly as the series law stacks them;
+    // the stack compares equal to the one transistor it stands for, a
+    // device split into series fingers.
+    const semi: LvsControls = .{ .reduce = &.{.{ .target = kind_mos, .mode = .semi_series, .on = true, .gate = &.{} }} };
+    const lower = [_]P{ .{ width, 1e-6 }, .{ length, 0.15e-6 } };
+    var g = try stack(&lower, &.{ .{ width, 2e-6 }, .{ length, 0.3e-6 } });
+    defer g.deinit(gpa);
+    var plain = try reduceUnder(&g, &.{});
+    defer plain.deinit();
+    try testing.expectEqual(2, plain.g.deviceCount());
+    var r = try reduceUnder(&g, &semi);
+    defer r.deinit();
+    try testing.expectEqual(1, r.g.deviceCount());
+    const w = paramOf(&r.g, 0, width).?;
+    const l = paramOf(&r.g, 0, length).?;
+    try testing.expect(close(1e-6 * 0.15e-6 + 2e-6 * 0.3e-6, w * l));
+    try testing.expect(close(0.15e-6 / 1e-6 + 0.3e-6 / 2e-6, l / w));
+    // Equal widths: the series law's transistor, bit for bit.
+    var even = try stack(&lower, &.{ .{ width, 1e-6 }, .{ length, 0.3e-6 } });
+    defer even.deinit(gpa);
+    var by_series = try reduceUnder(&even, &.{});
+    defer by_series.deinit();
+    var by_semi = try reduceUnder(&even, &semi);
+    defer by_semi.deinit();
+    try testing.expectEqual(1, by_semi.g.deviceCount());
+    try common.expectGraphEql(&by_series.g, &by_semi.g);
+    var one = try oneMos(nch, &.{ .{ width, w }, .{ length, l } });
+    defer one.deinit(gpa);
+    try testing.expect(!try verdictOf(&g, &one, &.{}));
+    try testing.expect(try verdictOf(&g, &one, &semi));
+}
+
 test "a merge rule writes its value and lets differing values merge" {
     // Oracle: closed form by hand. `l = sum(w * l) / sum(w)` over W 1 µm L
     // 1 µm and W 2 µm L 2 µm: (1 + 4) / 3 = 5/3 µm, W summed to 3 µm. A
