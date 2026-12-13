@@ -144,7 +144,7 @@ Each page holds one entry per check, in catalog order.
 
 | Page | Catalog rows | What the checks catch | Needs design intent |
 |---|---|---|---|
-| [Antenna checks](antenna.md) | ERC-A1 to ERC-A15 | Gates that collect too much plasma charge through the metal and cuts joined to them during manufacture | No |
+| [Antenna checks](antenna.md) | ERC-A1 to ERC-A16 | Gates that collect too much plasma charge through the metal and cuts joined to them during manufacture | No |
 | [Electromigration and IR-drop checks](electromigration.md) | ERC-E1 to ERC-E14 | Wires and cuts carrying more current than their rating, supply nodes that drop too far, and breaks in the power grid | Yes |
 | [ESD checks](esd.md) | ERC-C1 to ERC-C14 | Pins with no discharge path, clamps too small or too far, paths too resistive, and unprotected gates and domain crossings | Most rules |
 | [Voltage checks](voltage.md) | ERC-F1 to ERC-F14 | Devices stressed beyond their voltage rating, missing level shifters and isolation, and voltage-dependent spacing | Yes |

@@ -163,6 +163,7 @@ pub fn TableOf(comptime k: Kind) type {
         .esd_stage => pattern.tables.EsdStageTable,
         .rail_clamp => pattern.tables.RailClampTable,
         .pattern_bounds => pattern.tables.PatternBoundsTable,
+        .antenna_well => antenna.AntennaWellTable,
     };
 }
 

@@ -12,6 +12,7 @@
 //! Contents:
 //! - `pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t: *const AntennaTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinAntenna, grid: Grid, t: *const AntennaElectricalTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
+//! - `pub fn checkAntennaWell(r: Record, design: Design, t: *const AntennaWellTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkDensityCmp(r: Record, design: Design, die: Bbox, t: *const DensityCmpTable, scratch: *Scratch) Allocator.Error!void`
 //! - `Plain.of`, `Electrical.of`: the row judges (pub for row.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
@@ -29,6 +30,7 @@ const Scratch = @import("../scratch.zig").Scratch;
 pub const tables = @import("tables.zig");
 const AntennaElectricalTable = tables.AntennaElectricalTable;
 const AntennaTable = tables.AntennaTable;
+const AntennaWellTable = tables.AntennaWellTable;
 const AreaPoint = tables.AreaPoint;
 const DensityCmpTable = tables.DensityCmpTable;
 const MacroPinAntenna = tables.MacroPinAntenna;
@@ -36,6 +38,7 @@ const Stack = tables.Stack;
 const row_ = @import("row.zig");
 const Judged = row_.Judged;
 const density = @import("density.zig");
+const well_ = @import("well.zig");
 
 /// An `antenna` row's judge: a gate with diode area on its net is left to
 /// another row; the fix hint is `diode_area` times the ratio, at least
@@ -121,6 +124,26 @@ pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinA
             .par = .{ .cut_factor = t.cut_factor.items[row], .minus = t.area_minus_diode.items[row], .plus = t.gate_plus_diode.items[row], .reduce = reduce },
             .oxide = t.oxide.items[row],
         }, stack, Electrical{ .t = t, .row = row, .per_um2 = per_um2 }, scratch);
+        try record(r, rule, before, examined);
+    }
+}
+
+/// Every row over the well/diode graph of the finished nets (well.zig):
+/// refused when its well or junction layer is not a deck conductor.
+pub fn checkAntennaWell(r: Record, design: Design, t: *const AntennaWellTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.measure.items.len == t.head.rule.items.len);
+    std.debug.assert(t.max_ratio.items.len == t.head.rule.items.len);
+    for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
+        const before = r.out.len();
+        const examined = try well_.wellRow(r, design, .{
+            .rule = rule,
+            .severity = severity,
+            .gate = t.gate.items[row],
+            .well = t.well.items[row],
+            .junction = t.junction.items[row],
+            .measure = t.measure.items[row],
+            .max_ratio = t.max_ratio.items[row],
+        }, stack, scratch);
         try record(r, rule, before, examined);
     }
 }

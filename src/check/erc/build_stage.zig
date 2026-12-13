@@ -1,5 +1,5 @@
 //! The process-stage and electrical kinds' row builders: `antenna`,
-//! `antenna_electrical`, `density_cmp`, `electromigration`, `em_rms`,
+//! `antenna_electrical`, `antenna_well`, `density_cmp`, `electromigration`, `em_rms`,
 //! `em_peak`, `em_current_density`, `em_thermal`, `p2p_resistance`, and the
 //! head-only kinds. In: one deck row (`Ctx`). Out: its columns pushed onto
 //! its kind's table, parameters read in Rust's order (which decides the
@@ -7,7 +7,7 @@
 //! (`RuleSet::from_deck`, those arms).
 //!
 //! Contents:
-//! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `densityCmp`, `electromigration`,
+//! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `antennaWell`, `densityCmp`, `electromigration`,
 //!   `emAc(c: Ctx, t: *EmAcTable) Error!void`, `emCurrentDensity`, `emThermal`, `p2pResistance`,
 //!   `noLayers(c: Ctx, h: *RuleHead) Error!void`
 
@@ -80,6 +80,21 @@ pub fn antennaElectrical(c: Ctx) Error!void {
     try t.exempt.append(gpa, exempt);
     try t.max_ratio.append(gpa, max_ratio);
     try t.oxide.append(gpa, oxide);
+}
+
+pub fn antennaWell(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layers(3);
+    const measure = try row.count("measure");
+    if (measure >= @typeInfo(antenna_.WellMeasure).@"enum".field_names.len) return row.wrong("measure");
+    const max_ratio = try row.number("max_ratio");
+    const t = &c.rs.tables.antenna_well;
+    try row.head(c.gpa, &t.head);
+    try t.gate.append(c.gpa, layers[0]);
+    try t.well.append(c.gpa, layers[1]);
+    try t.junction.append(c.gpa, layers[2]);
+    try t.measure.append(c.gpa, @fromBackingInt(@intCast(measure)));
+    try t.max_ratio.append(c.gpa, max_ratio);
 }
 
 pub fn densityCmp(c: Ctx) Error!void {

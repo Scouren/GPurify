@@ -220,6 +220,7 @@ pub const specs = .{
     .esd_stage = spec(struct { pad: Expr }, struct { pattern: []const []const u8 }),
     .rail_clamp = spec(struct {}, struct { pattern: []const []const u8 }),
     .pattern_bounds = spec(struct {}, struct { pattern: []const []const u8 }),
+    .antenna_well = spec(struct { gate: Expr, well: Expr, junction: Expr }, struct { measure: u32, max_ratio: f64 }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

@@ -8,7 +8,8 @@ where the process grants it.
 Two rule kinds do the work. `antenna` measures the plain ratio. `antenna_electrical` measures the
 same ratio less the credit a protection diode earns. Both run under `gpurify erc` and need no design
 intent. Every parameter of both kinds is required but `oxide`: write `none` where a value does not
-apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14).
+apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14). A third kind, `antenna_well`,
+follows the charge across wells (ERC-A16).
 
 The examples on this page share one stack: diffusion, poly, `li` and two metals, joined by `licon`,
 `mcon` and `via1`. Each transistor has a gate 0.2 µm wide and 1 µm long, so 0.2 µm² of gate area,
@@ -1222,3 +1223,84 @@ prints the area in nm²: `fix 2000000 nm^2` is 2 µm².
 [SkyWater SKY130 antenna rules](https://skywater-pdk.readthedocs.io/en/main/rules/antenna.html), EGAR;
 [US 9,142,556 B2](https://patents.google.com/patent/US9142556B2), column 6; Cadence LEF/DEF 5.8
 Language Reference, `ANTENNADIFFAREARATIO PWL`.
+
+## Well and diode paths
+
+### ERC-A16: Path-based plasma damage across wells
+
+**What it catches.** A gate whose net can drain its plasma charge only into a well other than the
+one the gate sits in. With deep n-well and triple-well processes, each isolated well charges on its
+own during the etch, so the gate oxide sees the difference between two wells, not just the charge on
+its metal. Siemens' path-based antenna rules name four cases: multi-well imbalance, isolated wells,
+connectivity waivers and unintended diodes.
+
+**How GPurify measures it.** An `antenna_well` row reads three layers: the gate, a well layer and a
+junction (diffusion) layer, the last two deck conductors. Each well shape is one figure, and wells on
+one net (tied through their taps) are one well node. The substrate, outside every well, is a node of
+its own. Each gate and each junction sits in the node of the well it overlaps. A junction on its own
+well's net is a tap, not a diode, and is left out.
+
+GPurify groups the gates by net and well node. A group is protected, and not examined, when a
+junction on its net sits in its own well node: the charge then leaves through the gate's own body.
+Two wells tied on one net are one node, which is the connectivity waiver. An unprotected group whose
+net reaches a junction in another node is measured, over the group's gate area \\( A_\text{gate} \\):
+
+| `measure` | Ratio |
+|---|---|
+| `imbalance` | the area of the largest other well a junction on the net sits in (the substrate has none) |
+| `isolated` | the area of the gate's own well node; a gate in the substrate is not examined |
+| `unintended_diode` | the area of the junctions on the net that sit in other wells |
+
+A finding sits at the centre of the group's lowest gate shape, as for ERC-A1.
+
+For example, a 1 µm² gate sits in well W1 of 20 µm², and a metal strap joins its poly to a 2 µm²
+junction in well W2 of 25 µm². No junction on the net sits in W1, so the gate reads 25 for
+`imbalance`, 20 for `isolated` and 2 for `unintended_diode`. A second 1 µm² gate on the same net in
+W1 halves each ratio. A junction on the net inside W1, or a tie that puts W1 and W2 on one net,
+leaves nothing to examine.
+
+**In the deck.**
+
+```text
+rule <id> antenna_well(<gate>, <well>, <junction>; measure: <imbalance|isolated|unintended_diode>, max_ratio: <n>)
+```
+
+```text
+grid 1nm
+layer poly = gds(1, 0)
+layer diff = gds(2, 0)
+layer well = gds(3, 0)
+layer wtie = gds(4, 0)
+layer cont = gds(5, 0)
+layer met1 = gds(6, 0)
+layer gate = gds(7, 0)
+connect conductors [diff, well, poly, met1]
+connect touch_within_layer
+connect via cont [diff, met1]
+connect via cont [poly, met1]
+connect via wtie [well, met1]
+device mos gate model "nfet" terminals [poly, diff, diff]
+rule PID.1 antenna_well(gate, well, diff; measure: imbalance, max_ratio: 20)
+```
+
+On the example above, `PID.1` examines one gate group and reports it at 25 against 20.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `measure` | `imbalance`, `isolated` or `unintended_diode` | Which area the row puts over the gate area. |
+| `max_ratio` | number | The limit; a ratio above it is a finding. |
+
+**Status and limits.** Implemented.
+
+- The row reads the finished nets, not each etch stage: two wells tied only on a higher metal count
+  as tied. Write an `antenna` row per stage where the order matters.
+- A row whose well or junction layer is not a deck conductor is refused: without a net there is no
+  tie to read.
+- No foundry publishes path-based limits, so no shipped deck carries this kind. The limits are the
+  deck author's.
+- A gate that overlaps two wells is placed in the one whose net comes first.
+
+**Sources.** Siemens EDA,
+[Path-based antenna design rules reduce PID susceptibility in IC designs](https://resources.sw.siemens.com/en-US/technical-paper-path-based-antenna-design-rules-reduce-pid-susceptibility-in-ic-designs).

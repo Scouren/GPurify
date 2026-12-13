@@ -126,6 +126,7 @@ const every_kind_deck =
     \\rule esd_stage esd_stage(a; patterns: ["gg"])
     \\rule rail_clamp rail_clamp(; patterns: ["clamp"])
     \\rule pattern_bounds pattern_bounds(; patterns: ["gg"])
+    \\rule antenna_well antenna_well(m, a, b; measure: imbalance, max_ratio: 10)
     \\
 ;
 

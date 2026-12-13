@@ -13,6 +13,7 @@
 //! - `pub const Stack = struct`, `pub const MacroPinAntenna = struct`, `pub const PinValue = struct`
 //! - `pub const CmpModel = struct`, `pub const AreaPoint = struct { area: DbuArea, value: f64 }`
 //! - `pub const AntennaTable`, `AntennaElectricalTable`, `DensityCmpTable`
+//! - `pub const WellMeasure = enum(u8) { imbalance, isolated, unintended_diode }`, `pub const AntennaWellTable`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -87,6 +88,29 @@ pub const AntennaTable = struct {
     diode_min: std.ArrayList(?DbuArea) = .empty,
     /// The oxide model whose pin gate areas and ratios the row counts.
     oxide: std.ArrayList(Oxide) = .empty,
+};
+
+/// What an `antenna_well` row measures over the well/diode graph, each
+/// against the gate area of a gate group with no junction in its own well
+/// (well.zig).
+pub const WellMeasure = enum(u8) {
+    /// The area of another well a junction on the gate's net sits in.
+    imbalance,
+    /// The area of the gate's own well, its net driven only from outside it.
+    isolated,
+    /// The area of the junctions on the gate's net that sit in other wells.
+    unintended_diode,
+};
+
+/// `antenna_well` rows: the gate, well and junction layers (the last two
+/// conductors), what the row measures and its limit.
+pub const AntennaWellTable = struct {
+    head: RuleHead = .{},
+    gate: std.ArrayList(LayerId) = .empty,
+    well: std.ArrayList(LayerId) = .empty,
+    junction: std.ArrayList(LayerId) = .empty,
+    measure: std.ArrayList(WellMeasure) = .empty,
+    max_ratio: std.ArrayList(f64) = .empty,
 };
 
 /// `antenna_electrical` rows: as `antenna`, with the diode credit terms
