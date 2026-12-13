@@ -594,3 +594,141 @@ passed.
 **Status and limits.** Implemented. No known limits.
 
 **Sources.** GPurify-specific.
+
+## The LVS report
+
+The stdout report lists every LVS finding as an error row. `--lvs-report <file>` also writes the
+report a designer reads to fix a mismatch: the settings the comparison ran under, how many devices
+each side had before and after merging, and each difference said once, in the cell it lies in. The
+file is text, or JSON when its name ends `.json`; both carry the same sections in the same order.
+It is written only when the comparison concluded, match or mismatch.
+
+```sh
+gpurify lvs top.gds --deck example.deck --reference top.spice --lvs-report top.lvs.txt
+```
+
+### LVS-080: Structured LVS report
+
+**What it catches.** A mismatch the error rows alone do not explain: a setting that was not the one
+you meant, devices one side merged and the other did not, a model filtered away, or a list of
+differences too long to read.
+
+**How GPurify measures it.** The report's sections, always in this order:
+
+1. **Header and verdict.** The input files, the reference's top cell, `match` or `mismatch`. An
+   [early](#lvs-082-early-lvs) run says so on the verdict line.
+2. **Settings.** Every compare control with its value and where the value came from: `deck`,
+   `flag` or `default`. An unset control is listed with its default, so two reports compare line
+   by line.
+3. **Counts.** For each side and device model: the devices given, those `lvs ignore` and the value
+   limits left out, those `lvs filter_unused` left out, those parallel merges removed, those series
+   merges removed, and those compared. Given, less the four columns, is compared. Then each side's
+   devices, nets and pins.
+4. **Cells.** The reference's cells below its top, with how many placements each has.
+5. **Matching.** How many devices and nets paired.
+6. **Shorts and opens.** The shorted label pairs, those between two `lvs supply` nets first, and
+   the row count of each short and open check.
+7. **Discrepancies.** One block per kind of difference with how many were found. A block lists at
+   most 50 entries and says how many more it did not list.
+
+**Example.** `TOP` places the cell `INV` twice, as `X1` and `X2`, and the cell `PASS` once, as `X3`.
+The schematic's `INV` makes its nmos 3 µm wide; the layout draws both 1 µm wide. The layout also
+draws `X1`'s pmos 2 µm wide where the schematic has 1 µm. The report, settings section cut:
+
+```text
+lvs report
+layout: three_cell.gds (compared flat)
+reference: three_cell.spice, top TOP
+verdict: mismatch
+
+settings:
+  mode = full (default)
+  max_rounds = 1000 (default)
+  tolerance default = 0.02 (deck)
+  ...
+  report limit per class = 50 (default)
+  report placements per entry = 8 (default)
+
+counts:
+  side       model                given  ignored  filtered  parallel  series  compared
+  layout     nmos                     3        0         0         0       0         3
+  layout     pmos                     2        0         0         0       0         2
+  reference  nmos                     3        0         0         0       0         3
+  reference  pmos                     2        0         0         0       0         2
+  (parallel and series: devices each law removed)
+  layout: 5 devices, 6 nets, 6 pins; compared 5 devices, 6 nets
+  reference: 5 devices, 6 nets, 6 pins; compared 5 devices, 6 nets
+
+cells (reference; the layout is compared flat):
+  INV: 2 placements, 2 devices each
+  PASS: 1 placement, 1 device each
+
+matching:
+  devices: 5 of 5 paired
+  nets: 6 of 6 paired
+
+shorts and opens:
+  lvs.net_seed_conflict: 0 rows
+
+discrepancies:
+  lvs.parameter_mismatch: 3 found, 2 entries
+    in cell INV, all 2 placements (X1, X2): M0: w: layout 1e-6, reference 3e-6
+    in cell INV, 1 of 2 placements, context-dependent (X1): M1: w: layout 2e-6, reference 1e-6
+```
+
+Parameter values are in SI units: `w` in metres.
+
+**Status and limits.** Partial. The layout is reported flat: its cells are not compared as cells
+yet, so a layout-only difference is listed at the top. The cross-reference databases (`.l2n`,
+`.lvsdb`) and a query of them are not written yet.
+
+**Sources.** Calibre `LVS REPORT` and `LVS REPORT MAXIMUM`; Netgen's `comp.out`; KLayout's
+`LayoutVsSchematic` report.
+
+### LVS-081: Fix once
+
+**What it catches.** The same mistake reported once per placement. A wrong width in a cell placed
+200 times is one fix, not 200.
+
+**How GPurify measures it.** A difference on the reference side belongs to the innermost reference
+cell holding every device it names. Differences of the same kind, cell, name in the cell and detail
+are one entry, which says how many of the cell's placements show it:
+
+- `all 2 placements (X1, X2)`: every placement shows it. Fix the cell.
+- `1 of 2 placements, context-dependent (X1)`: only those placements show it. The cell may be
+  right, and what surrounds those placements wrong.
+
+An entry lists at most 8 placement paths and counts the rest. In the example above the nmos width
+is one entry for both placements of `INV`; the pmos width, wrong only in `X1`, is its own entry.
+
+**Status and limits.** Partial. The layout is compared flat, so an unpaired layout device or net,
+or a class imbalance, is one entry at the top rather than one per layout cell.
+
+**Sources.** Calibre's hierarchical `LVS REPORT`; Netgen's hierarchical comparison.
+
+### LVS-082: Early LVS
+
+**What it catches.** Wrong connections between blocks, before the blocks are finished. A floorplan
+whose blocks are empty or still changing can be checked for the wiring between them.
+
+**How GPurify measures it.** `--early` treats every placed cell, in the layout and in the
+reference, as a [black box](equivalence.md): compared by its name and its pins, whatever it holds.
+The top's own devices are compared without their parameters and without bulk connections. Shorts
+between two `lvs supply` nets are isolated first. The verdict line reads `lvs (early):`, and the
+lines after it name every check the run left out:
+
+```text
+lvs (early): match
+lvs (early) left out:
+  the devices inside every subcircuit: each placement is compared as a box, by its name and its pins
+  device parameters
+  substrate and well (bulk) connections
+```
+
+A block whose contents differ from the schematic still matches. A top-level transistor of another
+width still matches. Two pins of a placement swapped mismatch.
+
+**Status and limits.** Partial. The JSON stdout report does not say the run was early; the
+`--lvs-report` JSON does, in its `mode` and `left_out` keys.
+
+**Sources.** Calibre `LVS BOX`; Netgen `model blackbox`; KLayout `blank_circuit`.

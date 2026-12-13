@@ -26,6 +26,7 @@ const deck_cli = @import("cli/deck.zig");
 const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
 const markers = @import("cli/markers.zig");
+const lvs_report = @import("cli/lvs_report.zig");
 const options = @import("cli/options.zig");
 const select = @import("cli/select.zig");
 
@@ -295,6 +296,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, text: *Writer, err:
         },
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
+    if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     return ran.summary;
 }
 
@@ -411,7 +413,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
     try text.writeMerges(w, strings, placements, o.lvs_unpaired.items, &traced.layout_merges, &traced.reference_merges);
-    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items);
+    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items, o.lvs_mode == .early);
     try text.writeSummary(w, ran.summary);
 }
 

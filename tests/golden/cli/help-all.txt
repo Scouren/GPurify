@@ -35,6 +35,8 @@ options:
   --heatmap <file>                     Also writes the number of violations per window over the die, as JSON.
   --heatmap-window <um>                The --heatmap window's side in um. Default the die's longer side over 32.
   --dump-layers <file>                 Also writes the layout with every derived layer added, and its layer map at <file>.map.
+  --lvs-report <file>                  Also writes the LVS report: settings, counts per model and reduction, discrepancies per cell. JSON for a .json file, else text.
+  --early                              Compares blocks by name and pins and the connections between them, leaving out devices, parameters and bulk. The verdict says early.
   --help                               Prints this help and exits. Also -h.
 
 An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

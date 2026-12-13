@@ -80,6 +80,8 @@ OASIS, so its output must be named `*.oas`.
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
 | `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
 | `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
+| `--lvs-report` | file | None | `lvs`, `all` with `--reference` | Also writes the LVS report: the settings in force, device counts per model before and after each reduction, the reference's cells, matching counts, shorts and opens, and the discrepancies grouped per cell. JSON when the file name ends `.json`, text otherwise. See [The LVS report](lvs/compare.md#the-lvs-report). |
+| `--early` | none | | `lvs`, `all` with `--reference` | Compares every placed cell as a block, by its name and its pins, and the connections between blocks; device parameters and bulk connections are not compared, and the verdict line says `early`. See [Early LVS](lvs/compare.md#lvs-082-early-lvs). |
 | `--help`, `-h` | none | | every command | Prints the commands, or with a command its options, to standard output and exits 0. See [Help and version](#help-and-version). |
 | `--version` | none | | alone | Prints `gpurify <version>` and exits 0. |
 

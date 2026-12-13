@@ -123,6 +123,9 @@ pub const Cli = struct {
     output: ?[]const u8 = null,
     markers: Markers = .{},
     selection: Selection = .{},
+    /// `--lvs-report FILE`: the structured LVS report, JSON for a `.json`
+    /// file, else text (cli/lvs_report.zig).
+    lvs_report: ?[]const u8 = null,
 };
 
 /// `Usage`: the command line is malformed; `message` says how.
@@ -184,6 +187,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var short_cut: std.ArrayList([]const u8) = .empty;
     var short_labels: ?[]const u8 = null;
     var recipe: ?[]const u8 = null;
+    var lvs_report: ?[]const u8 = null;
+    var early = false;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
 
@@ -209,6 +214,12 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         const row = options.rows.get(f);
         if (row.value == null) {
             if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
+            if (f == .early) {
+                if (seen.contains(f)) return usage(arena, message, "{s} was given twice", .{name});
+                seen.insert(f);
+                early = true;
+                continue;
+            }
             return usage(arena, message, "{s} is answered alone: gpurify {s}, or gpurify <command> --help", .{ name, name });
         }
         if (row.repeat == .once and seen.contains(f)) return usage(arena, message, "{s} was given twice; it takes one value", .{name});
@@ -288,8 +299,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 .supplies => true,
             },
             .@"short-labels" => short_labels = v,
-            // A switch returned above: it takes no value.
-            .help, .version => unreachable,
+            .@"lvs-report" => lvs_report = v,
+            // A switch was answered above: it takes no value.
+            .help, .version, .early => unreachable,
         }
     }
 
@@ -346,6 +358,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
     if (random_walk != null and quasistatic.items.len == 0) return usage(arena, message, "--random-walk solves the --quasistatic nets, and none was named", .{});
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
+    if ((lvs_report != null or early) and reference.items.len == 0) return usage(arena, message, "--lvs-report and --early are about the comparison with --reference, which was not given", .{});
     reading.defines = defines.items;
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
@@ -376,16 +389,19 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var checks = takes.checks;
     assert(!(seen.contains(.top) and seen.contains(.cell)));
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
+    // Early LVS reports power-to-ground shorts first (catalog LVS-082),
+    // unless --short-order says otherwise.
+    if (early and !seen.contains(.@"short-order")) shorts.supplies_first = true;
     shorts.nets = short_nets.items;
     shorts.ignore_layers = short_ignore.items;
     shorts.cut_layers = short_cut.items;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top, .short_labels = short_labels },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top, .short_labels = short_labels, .every_cell_a_box = early },
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = lvs_report != null, .lvs_mode = if (early) .early else .full },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -393,6 +409,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .output = output,
         .markers = markers,
         .selection = .{ .rules = rules.items, .skip_rules = skip_rules.items, .area_um = area_um },
+        .lvs_report = lvs_report,
     };
     if (sub == .system) {
         if (n == 0) return usage(arena, message, "system needs a system description: system <system.json> --reference <netlist>", .{});
@@ -630,6 +647,32 @@ test "the marker outputs read back as given" {
     try testing.expect(cli.options.markers);
     try testing.expect(!(try parseLine(a, "drc t --deck d --heatmap h --dump-layers d.gds")).options.markers);
     try testing.expect(!(try parseLine(a, "drc t --deck d")).options.markers);
+}
+
+test "the lvs report and early flags read back as given" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options: --lvs-report, --early): the report's path and the run's
+    // mode read back; early boxes every cell at load and isolates supply
+    // shorts first unless --short-order says otherwise; both need a
+    // reference, and --early takes no value.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cli = try parseLine(a, "lvs t.gds --deck d --reference r.sp --lvs-report r.json --early");
+    try testing.expectEqualStrings("r.json", cli.lvs_report.?);
+    try testing.expect(cli.options.lvs_report);
+    try testing.expectEqual(.early, cli.options.lvs_mode);
+    try testing.expect(cli.inputs.every_cell_a_box);
+    try testing.expect(cli.options.shorts.supplies_first);
+    const plain = try parseLine(a, "lvs t.gds --deck d --reference r.sp");
+    try testing.expect(!plain.options.lvs_report and plain.lvs_report == null);
+    try testing.expectEqual(.full, plain.options.lvs_mode);
+    try testing.expect(!plain.inputs.every_cell_a_box);
+    try testing.expect(!(try parseLine(a, "lvs t --deck d --reference r --early --short-order names")).options.shorts.supplies_first);
+    _ = try refusal(a, "drc t --deck d --early");
+    _ = try refusal(a, "all t --deck d --lvs-report r.txt");
+    _ = try refusal(a, "lvs t --deck d --reference r --early=yes");
+    _ = try refusal(a, "lvs t --deck d --reference r --early --early");
 }
 
 test "every malformed command line is refused with its message" {

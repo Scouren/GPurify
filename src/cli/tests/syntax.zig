@@ -57,6 +57,7 @@ const cases = [_]Case{
     .{ .flag = .heatmap, .line = drc, .value = "h.json" },
     .{ .flag = .@"heatmap-window", .line = &.{ "drc", "t.gds", "--deck", "d", "--heatmap", "h.json" }, .value = "2.5" },
     .{ .flag = .@"dump-layers", .line = drc, .value = "d.gds" },
+    .{ .flag = .@"lvs-report", .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.json" },
 };
 
 fn parsed(arena: Allocator, line: []const []const u8, extra: []const []const u8) !args.Cli {

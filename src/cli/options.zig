@@ -80,6 +80,8 @@ pub const Flag = enum {
     heatmap,
     @"heatmap-window",
     @"dump-layers",
+    @"lvs-report",
+    early,
     help,
     version,
 };
@@ -129,6 +131,8 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .heatmap = .{ .value = "<file>", .takes = checking, .help = "Also writes the number of violations per window over the die, as JSON." },
     .@"heatmap-window" = .{ .value = "<um>", .takes = checking, .help = "The --heatmap window's side in um. Default the die's longer side over 32." },
     .@"dump-layers" = .{ .value = "<file>", .takes = checking, .help = "Also writes the layout with every derived layer added, and its layer map at <file>.map." },
+    .@"lvs-report" = .{ .value = "<file>", .takes = on(&.{ .lvs, .all }), .help = "Also writes the LVS report: settings, counts per model and reduction, discrepancies per cell. JSON for a .json file, else text." },
+    .early = .{ .value = null, .takes = on(&.{ .lvs, .all }), .help = "Compares blocks by name and pins and the connections between them, leaving out devices, parameters and bulk. The verdict says early." },
     .help = .{ .value = null, .takes = .full, .help = "Prints this help and exits. Also -h." },
     .version = .{ .value = null, .takes = .empty, .help = "Prints the version and exits." },
 });

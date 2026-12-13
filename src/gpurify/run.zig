@@ -47,6 +47,7 @@ const checks_drc = @import("checks_drc.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
+const lvs_result = @import("lvs_result/root.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
@@ -105,6 +106,11 @@ pub const RunOptions = struct {
     /// rule. A name the deck does not state refuses the selected checks
     /// (E3404).
     recipe: ?[]const u8 = null,
+    /// Fill `Outputs.lvs_report` (lvs_result/root.zig).
+    lvs_report: bool = false,
+    /// The LVS comparison's mode: `early` compares blocks by name and pins
+    /// and the connections between them alone (catalog LVS-082).
+    lvs_mode: lvs_result.Mode = .full,
 };
 
 /// One process corner's network, under the corner's name.
@@ -124,6 +130,11 @@ pub const Outputs = struct {
     /// The reference instances a mismatch left wholly unpaired (rows of
     /// `Loaded.reference.placements`), each also an `lvs.unpaired_instance` row.
     lvs_unpaired: std.ArrayList(lvs.UnpairedInstance) = .empty,
+    /// The structured LVS report (lvs_result/root.zig); non-null when
+    /// `RunOptions.lvs_report` asked for it and the comparison concluded.
+    lvs_report: ?lvs_result.Report = null,
+    /// The mode the comparison ran in.
+    lvs_mode: lvs_result.Mode = .full,
     /// Analytical with any field-solved nets laid over it, reduced to the
     /// deck's extraction type; non-null only when PEX ran.
     parasitics: ?ParasiticNetwork = null,
@@ -167,6 +178,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     // Load may leave out the flat store when this run never reads it.
     var asked = inputs;
     asked.request = requestOf(options);
+    asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
     // Without a flat store there is nothing to extract, and nothing reads it.
     out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
@@ -224,7 +236,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) try selection.withhold(run_arena, deselected, out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, out }) else .not_selected;
+    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
