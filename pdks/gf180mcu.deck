@@ -325,8 +325,10 @@ rule DF.4e_3.3V enclosure(pcomp_dn, dnwell) >= 930nm
 rule DF.4e_5V enclosure(pcomp_dn_hv, dnwell) >= 1.1um
 rule DF.5_3.3V enclosure(pcomp_lvp, lvpwell_in_dn) >= 120nm
 rule DF.5_5V enclosure(pcomp_lvp_hv, lvpwell_in_dn) >= 160nm
-rule DF.6_3.3V extension(comp, poly2) >= 240nm
-rule DF.6_5V extension(comp_hv_noext, poly2) >= 400nm
+# DF.6, PL.4, SB.6 and SB.7 are the foundry's enclosing/enclosed(euclidian):
+# pairs of edges, taken shape by shape and shielded (KLayout's region check).
+rule DF.6_3.3V enclosure(poly2, comp.interacting(gate), euclidean_outer) >= 240nm
+rule DF.6_5V enclosure(poly2, comp_hv_noext.interacting(gate), euclidean_outer) >= 400nm
 rule DF.7_3.3V space(pcomp_dn_nolvp, lvpwell_in_dn) >= 430nm
 rule DF.7_5V space(pcomp_dn_nolvp_hv, lvpwell_in_dn) >= 600nm
 rule DF.8_3.3V enclosure(ncomp_lvp, lvpwell_in_dn) >= 430nm
@@ -368,7 +370,7 @@ rule PL.2_5V_n length((ngate and dualgate).edges() and comp.edges()) >= 600nm
 rule PL.2_5V_p length((pgate and dualgate).edges() and comp.edges()) >= 500nm
 rule PL.3a space(poly2) >= 240nm
 rule PL.3a.notch notch(poly2) >= 240nm
-rule PL.4 extension(poly2, comp) >= 220nm
+rule PL.4 enclosure(comp, poly2, euclidean) >= 220nm
 # PL.5a/5b hold field poly to COMP; this covers poly shapes with no gate at all.
 rule PL.5a_3.3V space(poly2_field, comp) >= 100nm
 rule PL.5a_5V space(poly2_field, comp_hv) >= 300nm
@@ -402,8 +404,8 @@ rule SB.3 space(sab_field, comp_nosab) >= 220nm
 rule SB.4 space(sab_main, contact) >= 150nm
 rule SB.5a space(sab_off_pf, pf_nosab) >= 300nm
 rule SB.5b space(sab_off_gate, gate_nosab) >= 280nm
-rule SB.6 extension(sab, comp) >= 220nm
-rule SB.7 extension(comp, sab) >= 220nm
+rule SB.6 enclosure(comp.interacting(sab), sab, euclidean) >= 220nm
+rule SB.7 enclosure(sab, comp.interacting(sab), euclidean) >= 220nm
 rule SB.9 extension(sab_main, poly2) >= 220nm
 rule SB.10 extension(poly2, sab) >= 220nm
 rule SB.11 overlap(sab_main, comp) >= 220nm

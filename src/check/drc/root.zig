@@ -94,6 +94,8 @@ test {
     _ = area.critical;
     _ = grid;
     _ = edge;
+    _ = edge.inside_pair;
+    _ = edge.euclidean;
     _ = presence;
     _ = overlay.strips;
     _ = overlay.enclosure;
