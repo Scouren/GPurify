@@ -4,7 +4,7 @@
 //! layer id; a layer past a column is undescribed by it.
 //!
 //! Contents:
-//! - `pub const Stack = struct { thickness_nm, height_nm, sheet_res_ohm_sq, area_cap_af_um2, fringe_cap_af_um, dielectric_k: []const f64 }`
+//! - `pub const Stack = struct { thickness_nm, height_nm, sheet_res_ohm_sq, area_cap_af_um2, fringe_cap_af_um, dielectric_k, side_k: []const f64 }`
 //! - `pub const Vias = struct { cut: []const LayerId, connects: []const [2]LayerId }`
 //! - `pub const none: u32` (the net of a polygon on no net)
 //! - `pub fn isGlobal(global: []const LayerId, layer: LayerId) bool`
@@ -24,8 +24,14 @@ pub const Stack = struct {
     sheet_res_ohm_sq: []const f64,
     area_cap_af_um2: []const f64,
     fringe_cap_af_um: []const f64,
-    /// The dielectric around the layer, filling the stack from its height up.
+    /// The dielectric around the layer, filling the stack from its height up
+    /// (from its top up when `side_k` states the band beside its shapes).
     dielectric_k: []const f64,
+    /// The dielectric beside the layer's shapes, from its height to its top
+    /// (`height_nm + thickness_nm`), where it differs from the one above
+    /// them; a value not stated (or a layer past the column) leaves the
+    /// layer's band to `dielectric_k`.
+    side_k: []const f64 = &.{},
 };
 
 /// A deck's `connect via` lines: cut layer `cut[i]` joins `connects[i][0]`

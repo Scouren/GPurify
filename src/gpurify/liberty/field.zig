@@ -187,7 +187,7 @@ fn isWire(deck: *const ingest.deck.Deck, layer: LayerId) bool {
 }
 
 fn stackOf(s: *const ingest.deck.ProcessStack) extract.Stack {
-    return .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k };
+    return .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k, .side_k = s.side_k };
 }
 
 fn ownerOf(conductors: []const u32, owner: []const u32, conductor: u32) u32 {

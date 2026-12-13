@@ -1,7 +1,8 @@
 //! A solid's faces to panels. In: rectangles as solids and a face's extent.
 //! Out: the uncovered pieces of each side face (where no rectangle of the
 //! same conductor and layer abuts it) and the panels of a face cut at the
-//! edge limit. Ported from crates/extract/src/field/mesh.rs.
+//! edge limit, graded toward the face's edges and split by a refinement
+//! level. Ported from crates/extract/src/field/mesh.rs.
 //!
 //! Contents:
 //! - `pub const Side = struct { normal: Axis, low: bool, at: Dbu, span: [2]Dbu }`
@@ -11,7 +12,9 @@
 //!   `uncoveredInto(f: *const SideFaces, gpa: Allocator, side: Side, conductor: u32, layer: LayerId, out: *std.ArrayList([2]Dbu)) Allocator.Error!void`
 //! - `pub fn uncoveredOf(gpa: Allocator, span: [2]Dbu, covering: []const [2]Dbu, out: *std.ArrayList([2]Dbu)) Allocator.Error!void`
 //! - `pub const Emit = struct`, `Emit.face(e: *Emit, gpa: Allocator, axis: Axis, plane: f64, lo: [3]f64, hi: [3]f64) (error{TooManyPanels} || Allocator.Error)!void`
+//! - `pub const max_grading`
 //! - `pub fn cuts(width: f64, edge: f64) u32`
+//! - `pub fn sideCells(n: u32, grading: u8, level: u4) u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -73,11 +76,18 @@ pub const Emit = struct {
     conductor: u32 = 0,
     edge: f64 = 0,
     epsilon_of_face: f64 = 0,
+    /// Times the cell at each end of a side is halved toward the face's
+    /// edge, where the charge density is singular; 0 cuts equal cells.
+    grading: u8 = 0,
+    /// Every cell is split into `2^level` equal parts along each side: the
+    /// mesh of one refinement level nests in the next.
+    level: u4 = 0,
 
     /// Panels one box face normal to `axis` in the plane `plane`, spanning
-    /// `lo..hi` on the other two axes. A degenerate (or NaN) face carries no
-    /// charge and gets none.
+    /// `lo..hi` on the other two axes: each side cut by `sideCells`. A
+    /// degenerate (or NaN) face carries no charge and gets none.
     pub fn face(e: *Emit, gpa: Allocator, axis: Axis, plane: f64, lo: [3]f64, hi: [3]f64) (error{TooManyPanels} || Allocator.Error)!void {
+        assert(e.grading <= max_grading);
         const a = @backingInt(axis);
         const u = (a + 1) % 3;
         const v = (a + 2) % 3;
@@ -86,25 +96,45 @@ pub const Emit = struct {
         if (!(wu > 0.0 and wv > 0.0)) return;
         const nu = cuts(wu, e.edge);
         const nv = cuts(wv, e.edge);
-        const count = std.math.mul(u32, nu, nv) catch return error.TooManyPanels;
+        const count = std.math.mul(u32, sideCells(nu, e.grading, e.level), sideCells(nv, e.grading, e.level)) catch return error.TooManyPanels;
         if (count > e.remaining) return error.TooManyPanels;
         e.remaining -= count;
         const du = wu / @as(f64, @floatFromInt(nu));
         const dv = wv / @as(f64, @floatFromInt(nv));
-        const area = du * dv;
+        const split: u32 = @as(u32, 1) << e.level;
+        var bu: [2 * max_grading + 2]f64 = undefined;
+        var bv: [2 * max_grading + 2]f64 = undefined;
+        var emitted: u32 = 0;
         for (0..nu) |iu| {
-            for (0..nv) |iv| {
-                var centre: [3]f64 = undefined;
-                centre[a] = plane;
-                // `mul_add` in Rust: one rounding, as `@mulAdd`.
-                centre[u] = @mulAdd(f64, @as(f64, @floatFromInt(iu)) + 0.5, du, lo[u]);
-                centre[v] = @mulAdd(f64, @as(f64, @floatFromInt(iv)) + 0.5, dv, lo[v]);
-                try e.panels.append(gpa, .{ .cx = centre[0], .cy = centre[1], .cz = centre[2], .area = area, .half_u = du / 2.0, .half_v = dv / 2.0, .conductor = e.conductor, .normal = axis });
-                try e.epsilon.append(gpa, e.epsilon_of_face);
-            }
+            const fu = breaks(nu, @intCast(iu), e.grading, &bu);
+            for (fu[0 .. fu.len - 1], fu[1..]) |ua, ub| for (0..split) |su| {
+                const cu = subCell(ua, ub, @intCast(su), split);
+                for (0..nv) |iv| {
+                    const fv = breaks(nv, @intCast(iv), e.grading, &bv);
+                    for (fv[0 .. fv.len - 1], fv[1..]) |va, vb| for (0..split) |sv| {
+                        const cv = subCell(va, vb, @intCast(sv), split);
+                        var centre: [3]f64 = undefined;
+                        centre[a] = plane;
+                        // `mul_add` in Rust: one rounding, as `@mulAdd`; the
+                        // offset is exact (an index plus a dyadic fraction).
+                        centre[u] = @mulAdd(f64, @as(f64, @floatFromInt(iu)) + cu[0], du, lo[u]);
+                        centre[v] = @mulAdd(f64, @as(f64, @floatFromInt(iv)) + cv[0], dv, lo[v]);
+                        const half_u = cu[1] * du / 2.0;
+                        const half_v = cv[1] * dv / 2.0;
+                        try e.panels.append(gpa, .{ .cx = centre[0], .cy = centre[1], .cz = centre[2], .area = 4.0 * half_u * half_v, .half_u = half_u, .half_v = half_v, .conductor = e.conductor, .normal = axis });
+                        try e.epsilon.append(gpa, e.epsilon_of_face);
+                        emitted += 1;
+                    };
+                }
+            };
         }
+        assert(emitted == count);
     }
 };
+
+/// The most times an end cell may be halved: past it the smallest panel is
+/// under a 256th of the edge.
+pub const max_grading = 8;
 
 const Key = struct {
     conductor: u32,
@@ -178,7 +208,52 @@ pub fn cuts(width: f64, edge: f64) u32 {
     return @intFromFloat(n);
 }
 
+/// The cells along one side of `n` equal cells: an end cell graded
+/// `grading` times holds `grading + 1` cells (both ends of a lone cell,
+/// `2·grading`), and each cell is split `2^level` ways. Saturates; a
+/// saturated count is refused as `TooManyPanels`.
+pub fn sideCells(n: u32, grading: u8, level: u4) u32 {
+    assert(n >= 1 and grading <= max_grading);
+    const graded: u64 = if (grading == 0) n else if (n == 1) 2 * @as(u64, grading) else @as(u64, n) + 2 * @as(u64, grading);
+    return @intCast(@min(graded << level, std.math.maxInt(u32)));
+}
+
 // ---- private ----
+
+/// Equal cell `k` of `n`'s breakpoints as fractions of it, into `buf`:
+/// `0, 1` when ungraded; toward an end of the side, the end halved
+/// `grading` times (`0, 2^−g, …, 1/2, 1` at the low end, mirrored at the
+/// high end). Every fraction is dyadic, so exact.
+fn breaks(n: u32, k: u32, grading: u8, buf: *[2 * max_grading + 2]f64) []const f64 {
+    assert(k < n);
+    var len: usize = 0;
+    buf[len] = 0.0;
+    len += 1;
+    if (grading > 0 and k == 0) {
+        var g = grading;
+        while (g > 0) : (g -= 1) {
+            buf[len] = std.math.ldexp(@as(f64, 1.0), -@as(i32, g));
+            len += 1;
+        }
+    }
+    if (grading > 0 and k == n - 1) {
+        // A lone cell's two halves meet at 1/2, already pushed.
+        var g: u8 = if (n == 1) 2 else 1;
+        while (g <= grading) : (g += 1) {
+            buf[len] = 1.0 - std.math.ldexp(@as(f64, 1.0), -@as(i32, g));
+            len += 1;
+        }
+    }
+    buf[len] = 1.0;
+    len += 1;
+    return buf[0..len];
+}
+
+/// Part `t` of `[f0, f1]` split `split` ways, as its centre and width.
+fn subCell(f0: f64, f1: f64, t: u32, split: u32) [2]f64 {
+    const width = (f1 - f0) / @as(f64, @floatFromInt(split));
+    return .{ f0 + width * (@as(f64, @floatFromInt(t)) + 0.5), width };
+}
 
 fn lessPair(_: void, a: [2]Dbu, b: [2]Dbu) bool {
     if (a[0] != b[0]) return a[0] < b[0];

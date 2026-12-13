@@ -1,4 +1,4 @@
-rules 265, per cell 224 (by the flat store's derived ids 88); flat: 41 (flat kind on drawn layers 7, flat kind on a derived layer 23, local kind on a derived layer 11)
+rules 265, per cell 240 (by the flat store's derived ids 88); flat: 25 (flat kind on drawn layers 7, flat kind on a derived layer 9, local kind on a derived layer 9)
 deck level: black_box
 adjacent_enclosure local ids licon.5c
 adjacent_enclosure local ids licon.7
@@ -8,23 +8,7 @@ angle flat drawn x.3a
 cut_class_spacing flat drawn licon.2b
 cut_size local ids licon.1
 cut_size local ids licon.1b
-edge_enclosure flat derived nsd.5a.butted
-edge_enclosure flat derived nsd.5b.butted
-edge_enclosure flat derived psd.5a.butted
-edge_enclosure flat derived psd.5b.butted
-edge_min_length flat derived difftap.4
-edge_spacing flat derived difftap.5
-edge_spacing flat derived difftap.7
-edge_spacing flat derived difftap.7.diff
-edge_spacing flat derived licon.5b
-edge_width flat derived difftap.2
-edge_width flat derived difftap.2b
-edge_width flat derived poly.13
-edge_width flat derived poly.1b
-edge_width flat derived varac.2
 forbidden local derived capm.7
-forbidden local derived hvntm.6b
-forbidden local derived nsd.6
 forbidden local derived poly.12
 forbidden local derived x.25
 forbidden local ids difftap.21

@@ -353,9 +353,9 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         .{ .extra = "connect conductors [a]\nconnect label a names a\n", .why = null },
         .{ .cells = &far_cells, .why = .hierarchy_refused },
         .{ .extra = "rule a.eol eol_space(a; eol_width: 45nm) >= 40nm\n", .why = .flat_kind, .text = "rule a.eol: its kind runs on the flat layout" },
-        .{ .extra = "layer ab = a.sized(10nm)\nrule ab.space space(ab) >= 30nm\n", .why = .derived_layer, .text = "rule ab.space: it reads a derived layer" },
+        .{ .extra = "layer abx = a.sized(10nm)\nrule abx.space space(abx) >= 30nm\n", .why = .derived_layer, .text = "rule abx.space: it reads a derived layer" },
         // Computed cell by cell, but named by the flat store's numbers.
-        .{ .extra = "layer ab = a and b\nrule ab.space space(ab) >= 30nm\n", .why = .derived_ids, .text = "rule ab.space: it reads a derived layer, whose shape numbers come from the flat layout" },
+        .{ .extra = "layer abx = a and b\nrule abx.space space(abx) >= 30nm\n", .why = .derived_ids, .text = "rule abx.space: it reads a derived layer, whose shape numbers come from the flat layout" },
         .{ .cells = &slanted_cells, .why = .slanted_layer, .text = "rule a.width: it reads a layer with a slanted edge" },
     };
     comptime for (std.enums.values(Why)) |w| {
@@ -470,13 +470,18 @@ test "the hierarchy's first flat id per layer is the flat store's" {
     // Oracle: the flat store's own rows (`polysOnLayer`), on 50 random
     // hierarchies: the id arithmetic without a store (`HierStore.firstId`,
     // the roots' counts summed over lower layers) lands on the store's
-    // first row of every drawn layer, and the total on its row count.
+    // first row of every drawn layer, and the total on its row count. The
+    // deck draws only, so the store holds no derived rows.
+    const drawn_deck = comptime blk: {
+        @setEvalBranchQuota(100_000);
+        break :blk common.test_deck[0..std.mem.indexOf(u8, common.test_deck, "layer ab").?] ++ "rule a.width width(a) >= 40nm\n";
+    };
     for (0..50) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
         const cells = try testgen.hier.generate(a, .{ .seed = 9000 + seed, .cells = 7, .layers = &common.test_layers });
-        const loaded = try common.loadCells(a, cells, common.local_deck);
+        const loaded = try common.loadCells(a, cells, drawn_deck);
         var hs: geom.hier.HierStore = .empty;
         var diag: ingest.gds.Diagnostic = .{};
         ingest.layout.hierarchyInto(a, &loaded.library.?, &loaded.deck.deck.layers, .reject, &hs, &diag) catch continue;

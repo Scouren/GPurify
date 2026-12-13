@@ -27,10 +27,28 @@ field instead of the closed forms. Everything else in the run stays in closed fo
 | Inductance | None | Self and mutual, from the filament solve |
 
 The capacitance solve meshes every face of the solved nets' shapes, and every interface where the
-dielectric changes with height, over a window around them. The panel size is the smallest length
-the stack states, coarsened until the mesh fits 1,048,576 panels. Each solve runs until its relative
-residual is below 1e-10, or GPurify refuses the run. A shape on a layer at height 0 (a well or a
-diffusion) is a junction: it keeps its closed-form capacitance beside the field-solved metal.
+dielectric changes with height, over a window around them. With `--quasistatic` it solves one mesh:
+the panel size is the smallest length the stack states, coarsened until the mesh fits 1,048,576
+panels. The library also offers a refined solve (`extractRefinedInto`), which the command line does
+not use yet because it costs tens of times more: one column of a 23,680-panel level took about 150
+iterations and 4.5 minutes on 4 busy host threads. It solves the same scene at refinement levels.
+The first level's panels are twice the smallest length the stack states, and the two panels at each
+end of a face are halved twice toward the edge, where the charge crowds. Each further level splits
+every panel in four. After the third level the solve compares the last two levels and estimates how
+far the finest level is from the limit of the refinement. It stops when that estimate is at most 1%
+of the two diagonals an entry joins, at the fifth level, or before a level that would hold more than
+32,768 panels. The first level is coarsened so that the third fits that budget. The estimate is
+returned with the matrix (`Accuracy.estimate`), so a solve stopped short of its target says so.
+Where the dielectric changes with height, the refined solve first widens the window, doubling its
+margin up to four times, until the change past the window is under half the target. That change is
+estimated from what the last doubling changed, and it is added to the estimate. Each solve runs
+until its relative residual is below 1e-10, or GPurify refuses the run. A shape on a layer at height
+0 (a well or a diffusion) is a junction: it keeps its closed-form capacitance beside the
+field-solved metal.
+
+A layer's `pex` row may also state `side_dielectric <k>`: the permittivity beside its wires,
+from its height to its top, when it differs from the `dielectric` above (see
+[the deck reference](../deck/extraction.md)).
 
 ![Met1 wires a and b in cross-section and their network: 0.859 fF closed form or 0.542 fF field-solved to ground, 1.025 fF or 1.543 fF between them](../../diagrams/pex-005.svg)
 
@@ -77,9 +95,9 @@ gpurify pex cross.gds --deck wires.deck --quasistatic a --quasistatic b --format
 
 ```text
 .subckt cross a b c
-C1 a 0 0.542366f
+C1 a 0 0.542137f
 ...
-C2 a b 1.542564f
+C2 a b 1.543033f
 ...
 C3 a c 0.006198f
 ...
@@ -104,7 +122,22 @@ A name that labels no net, or a layer the field cannot mesh, is refused before a
 **Status and limits.** Implemented. Measured against published values:
 
 - A 1 µm cube over a grounded plane reads 1.8% under its published capacitance at 2 panels a side
-  and 0.014% under at 32. Each refinement raises the value.
+  and 0.034% under at 32, on uniform panels. Each refinement raises the value. The refined solve
+  reads it 0.11% under, with an estimate of 0.21%, at its third level.
+- Against FastCap 2.0 on two overlapping plates, a wire over the substrate, two coupled wires,
+  crossing buses and two interdigitated combs, each at three sizes, the refined solve's 58 compared
+  entries all agree within FastCap's own uncertainty (0.67% to 1.37% by class). The largest
+  difference is 0.50%, and the class means are 0.06% to 0.23%. The one-mesh solve `--quasistatic`
+  uses leaves the edge charge unresolved: on that mesh, 54 of the 58 entries read 1.0% to 3.6% under
+  FastCap. The cause is the charge crowding at edges and corners, which 500 nm uniform panels miss.
+  Halving every panel still leaves diagonals up to 2.1% under and couplings up to 3.6% under in
+  magnitude. Halving only the end panels of each face, twice, leaves them within 0.8% and 1.9%.
+  GPurify's own solves at three panel sizes, extrapolated, agree with FastCap's within 0.43%, so the
+  two solve the same problem.
+- The random-walk solve and the refined solve, on two coupled wires, agree within 0.06% on every
+  entry, inside the walk's standard error.
+- A side dielectric of 7 beside two coupled wires in 3.9: the refined solve agrees with the random
+  walk within 0.7%, inside five of the walk's standard errors plus the solve's estimate.
 - A plate whose bottom face lies on a dielectric interface matches two dielectric layers in series
   in closed form, within 2%.
 - A single straight bar matches Grover's self inductance within 5%. Two parallel bars match
@@ -112,14 +145,61 @@ A name that labels no net, or a layer the field cannot mesh, is refused before a
 - A right-angle bend reads 0.62 squares at its corner, against Hall's 0.559 for the exact current
   path and 1 square for the centre line.
 
-A differential against FastCap and FastHenry themselves is not part of this release's checks. The
-solve leaves out the polarisation beyond its window, and it models no conformal dielectric and no
-dielectric beside a wire that differs from the one above and below. Where the dielectric changes
+With `--random-walk <target>` the capacitance comes from a floating random walk instead (see
+[How parasitics are modelled](../../explanation/parasitics.md#boundary-elements-or-random-walk)):
+every term to the stated relative standard error, a coupling under a thousandth of its net's own
+capacitance reported below resolution with a bound, and the run refused if the walk budget runs
+out first or the two estimates of one coupling differ by more than six standard errors. Measured:
+
+- Two dielectric layers in each gap of a plate between grounded planes match the layers in series
+  within five standard errors at a 1 % target, for either ordering of the permittivities.
+- An isolated cube matches Hwang and Mascagni's 0.66067813 × 4πε₀a within five standard errors.
+- Two wires over the substrate agree with the boundary-element solve within five standard errors
+  plus the boundary elements' own change between 250 nm and 125 nm panels.
+- Over 64 seeds the reported errors pass a chi-square test of their coverage.
+
+The walk refuses a selected net with no shape in the field (a net of junctions only), which the
+boundary-element solve accepts. The per-term errors and below-resolution bounds are not yet written
+to the report or the netlists: the netlists carry the mean of each coupling's two estimates.
+
+The FastCap differentials, of the boundary-element solve and of the random walk, run with the
+comparison tests (`-Dcomparison-tests=true`); a differential against FastHenry is not part of this release's checks. The solve models no conformal dielectric (a
+film that follows a wire's top and sides) and no dielectric interface that is not horizontal. The
+refined solve widens the window until the polarisation beyond it is estimated under half the target,
+rather than adding that polarisation; the one-mesh solve leaves it out. Where the dielectric changes
 with height, the matrix is reciprocal only to its discretisation: a solve more than 5% from
-reciprocal is refused, and any other is written symmetrised. Resistance and inductance are solved
-at 1 MHz only, without skin or proximity effect (see
-[PEX-004](inductance.md#pex-004-partial-self-and-mutual-inductance)). The solve's cost grows with
-the square of the panel count, so name the nets you need rather than every net.
+reciprocal is refused, and any other is written symmetrised. Resistance and inductance are solved at
+1 MHz only, without skin or proximity effect (see
+[PEX-004](inductance.md#pex-004-partial-self-and-mutual-inductance)). Name the nets you need rather
+than every net.
+
+The cost of a solve. Each iteration sums the field of every panel at every other. Up to 32,767
+panels it sums every pair: its cost grows with the square of the panel count, and the matrix is
+symmetric to the solve's tolerance. From 32,768 panels it sums the far pairs by a tree of panel
+clusters, each cluster's charge expanded to its quadrupole, with its image in the substrate. A
+cluster of radius `b` at distance `r` from a panel is used only when `b < θ r`. The error it leaves
+in a panel's potential is then at most `θ³(1 + θ)/(1 − θ)` of the sum of `|q|/r` over the far
+pairs: 1.2% at θ = 0.2. On a three-comb mesh of 2,000 panels, the capacitance through the tree is
+within 0.31% of the one through every pair. One product, measured by `zig build bench` on 4 host
+threads:
+
+| Panels | Every pair | Tree |
+|---|---|---|
+| 4,096 | 56 ms | 31 ms |
+| 16,384 | 664 ms | 312 ms |
+| 32,768 | 2,855 ms | 1,005 ms |
+| 131,072 | | 9.9 s |
+| 1,048,576 | | 175 s |
+
+A panel holds about 2 KB, almost all of it its near pairs, which are integrated exactly: 116 to 143
+pairs of 12 bytes on a graded comb mesh. The cap of 1,048,576 panels, about 2 GB, is a memory budget.
+It was set when every product summed every pair; no index is that narrow.
+
+One net's row of the matrix can be solved from a window: the net and every net with a field-solved
+shape within a halo of its bounding box (`extract.window`). On seven parallel wires 1 µm apart, the
+middle wire's row from a 600 nm halo is within 0.37% of the solve of all seven, measured against its
+diagonal. From a 1.6 µm halo it is within 0.12%. With every wire inside the halo, it is the same bits.
+Tiling a whole layout by such windows is not part of this release.
 
 **Sources.** Nabors and White, "FastCap: a multipole accelerated 3-D capacitance extraction
 program", IEEE Transactions on CAD 10(11), 1991. Kamon, Tsuk and White, "FastHenry: a

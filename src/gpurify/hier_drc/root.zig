@@ -31,6 +31,8 @@
 //! then holes, so a figure found in a frame is named by its least vertex
 //! there, moved with its finding, and looked up among the flat store's
 //! outers on that layer (`need.localDerived`; the rule needs the store).
+//! An edge layer's findings name no shape, so a rule on derived edge
+//! layers alone runs per cell without the flat store.
 //!
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
@@ -51,6 +53,7 @@ const PolyId = geom.PolyId;
 const HierStore = geom.hier.HierStore;
 const ingest = @import("ingest");
 const check = @import("check");
+const layersOf = check.drc.rule_layers.layersOf;
 const report = check.report;
 const Violations = report.Violations;
 const RuleRun = report.RuleRun;
@@ -302,10 +305,17 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     var arena_state: std.heap.ArenaAllocator = .init(eval_backing);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var outers: [max_layers][]const Outer = undefined;
+    // The flat outers of each derived polygon layer the rule reads, whose
+    // figures its findings name; none for an edge layer or one it reads
+    // only through another.
+    var outers: [need.max_derived][]const Outer = @splat(&.{});
+    const read_rows = layersOf(rule);
     for (derived, 0..) |l, d| {
-        if (store.?.isUncomputed(l)) return null;
-        outers[d] = try outersOf(arena, store.?, l) orelse return null;
+        if (store) |s| if (s.isUncomputed(l)) return null;
+        const named = !table.isEdges(l) and for (read_rows.main ++ read_rows.more) |maybe| {
+            if (maybe) |m| if (m == l) break true;
+        } else false;
+        if (named) outers[d] = try outersOf(arena, store.?, l) orelse return null;
     }
     // The rule alone: views into `rs`'s columns, never grown or freed.
     var one = rs.*;

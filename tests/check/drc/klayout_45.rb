@@ -51,8 +51,17 @@
 #         axis (KLayout moves every non-horizontal edge `dx` along x, every
 #         non-vertical one `dy` along y: a Minkowski sum with a segment)
 #   wch   the same chain `& met1`, as that deck takes it
+#   opp, adj  for each drawn polygon of met1: 0 when no one figure of met2
+#         covers it (GPurify's unhosted reading); else the largest whole
+#         limit L up to 41 at which the polygon's enclosed_check(figure, L,
+#         projection, shielded) with one_side_allowed and
+#         two_opposite_sides_allowed (IHP SG13G2's M1.c1) finds nothing,
+#         reported when under 41. KLayout applies those filters to
+#         rectangles only, so every edge of a polygon with a 45-degree edge
+#         counts; KLayout decides each L, the search only names the value
 
 Lim = { len: 60, sp: 50, w: 50, fs: 50, prl: 21, enc: 41, ov: 40, cut: 100, half: 20 }
+Excuse = RBA::Region::RectFilter.new(RBA::Region::OneSideAllowed.to_i | RBA::Region::TwoOppositeSidesAllowed.to_i)
 
 def seg_d2(a, b)
   # Exact squared distance between segments a and b (RBA::Edge), Rational.
@@ -145,6 +154,26 @@ def figure_values(eps, edges)
   seen.values
 end
 
+# The `opp` reading of drawn polygon `p` against met2 (see the header).
+def straight_out(p, m2)
+  pr = RBA::Region.new(p)
+  host = m2.merged.each.find { |f| (pr - RBA::Region.new(f)).is_empty? }
+  return 0 if host.nil?
+  hr = RBA::Region.new(host)
+  short = lambda do |l|
+    !pr.enclosed_check(hr, l, false, RBA::Metrics::Projection, nil, nil, nil, true, RBA::Region::NoOppositeFilter, Excuse).is_empty?
+  end
+  return nil unless short.call(Lim[:enc])
+  lo = 0
+  hi = Lim[:enc]
+  # short(lo) is false, short(hi) true.
+  while hi - lo > 1
+    mid = (lo + hi) / 2
+    if short.call(mid) then hi = mid else lo = mid end
+  end
+  lo
+end
+
 def corners90(region)
   # Concave right-angle corners as points; KLayout walks a hull clockwise,
   # so a concave corner turns by +90 degrees there.
@@ -206,6 +235,12 @@ def check(index, layers)
     short, long = [b.width, b.height].sort
     v = if short != Lim[:cut] then short elsif long != Lim[:cut] then long else c.area2 / 2 end
     out << ['cs', v]
+  end
+  (layers['met1'] || []).each do |p|
+    v = straight_out(p, m2)
+    next if v.nil?
+    out << ['opp', v]
+    out << ['adj', v]
   end
   h = Lim[:half]
   wide = m1.merged.sized(-h, 0, 2).sized(0, -h, 2).sized(h, 0, 2).sized(0, h, 2)

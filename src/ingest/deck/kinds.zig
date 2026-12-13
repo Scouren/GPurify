@@ -224,8 +224,10 @@ pub const units: []const Unit = &.{
 };
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
-/// but the `optional_pex_keys` required.
-pub const pex_keys = [9]struct { []const u8, Dim }{
+/// but the `optional_pex_keys` required. `side_dielectric` is the
+/// dielectric beside the layer's shapes, from its height to its top, where
+/// it differs from `dielectric` above them (extract `Stack.side_k`).
+pub const pex_keys = [10]struct { []const u8, Dim }{
     .{ "thickness", .length },
     .{ "height", .length },
     .{ "sheet", .resistance },
@@ -235,11 +237,14 @@ pub const pex_keys = [9]struct { []const u8, Dim }{
     .{ "tc1", .per_kelvin },
     .{ "tc2", .per_kelvin2 },
     .{ "dielectric_tc", .per_kelvin },
+    .{ "side_dielectric", .scalar },
 };
 
-/// The `pex_keys` a row may leave out: the dielectric, and the temperature
-/// coefficients (`tc1` and `tc2` together, exactly with a `temperature`).
-pub const optional_pex_keys = [4][]const u8{ "dielectric", "tc1", "tc2", "dielectric_tc" };
+/// The `pex_keys` a row may leave out: a dielectric or side dielectric the
+/// process does not state (stated, it must be positive), and the
+/// temperature coefficients (`tc1` and `tc2` together, exactly with a
+/// `temperature`; `dielectric_tc` only with one).
+pub const optional_pex_keys = [5][]const u8{ "dielectric", "tc1", "tc2", "dielectric_tc", "side_dielectric" };
 
 /// Every kind row, DRC then ERC, in the Rust table order: among rows alike
 /// but for their named arguments, the first wins a tie.

@@ -150,6 +150,7 @@ that is 1.024556 fF, listed under both nets. Net `c` overlaps each of them by 0.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `dielectric` | number | Relative permittivity around the layer. A layer without one has no closed-form coupling, and a field solve refuses it. |
+| `side_dielectric` | number | Relative permittivity beside the layer's wires, from its height to its top, when it differs from `dielectric`. Read by the field solve only. |
 | `coupling_halo` | number | How far lateral coupling is looked for, in thicknesses of each layer. Required for every extraction type but `r`. |
 | `coupling_threshold` | capacitance | A coupling below this is grounded on both nets. See [PEX-008](output.md#pex-008-reduction-modes). |
 
@@ -157,14 +158,17 @@ that is 1.024556 fF, listed under both nets. Net `c` overlaps each of them by 0.
 fringing between sidewalls and no shielding by a wire in between. Two conductor layers drawn at the
 same height, such as a metal and its fill on another datatype, couple sideways as if they were one
 layer. The field solve (`--quasistatic`) meshes each interface where the dielectric changes with
-height, over a window around the solved nets. It leaves out the polarisation beyond that window,
-and it models no conformal dielectric and no dielectric beside a wire that differs from the one
-above and below it. Where the dielectric changes with height, its capacitance matrix is
-reciprocal only to its discretisation: a solve more than 5% from reciprocal is refused, and any
-other is written symmetrised. The substrate is a
-grounded plane at height 0. A shape on a layer at height 0 (a well, a diffusion) is a junction in
-that plane, so the field reads metal over another net's junction as coupling to ground. Open issue:
-[PEX-003: Coupling C (same-layer and cross-layer)](https://github.com/OpenFAT/GPurify/issues/11).
+height, over a window around the solved nets. A row's `side_dielectric` fills the layer's own band,
+from its height to its top, beside its wires and between them. The refined solve of the library
+(`extractRefinedInto`) widens the window until the polarisation past it is estimated to change the
+matrix by under half a percent, and adds that estimate to its own; `--quasistatic` solves one mesh
+and leaves that polarisation out. The solve models no conformal dielectric (a film that follows a
+wire's top and sides) and no interface that is not horizontal. Where the dielectric changes with
+height, its capacitance matrix is reciprocal only to its discretisation: a solve more than 5% from
+reciprocal is refused, and any other is written symmetrised. The substrate is a grounded plane at
+height 0. A shape on a layer at height 0 (a well, a diffusion) is a junction in that plane, so the
+field reads metal over another net's junction as coupling to ground. Open issue: [PEX-003: Coupling
+C (same-layer and cross-layer)](https://github.com/OpenFAT/GPurify/issues/11).
 
 **Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. Nabors and
 White, "FastCap: a multipole accelerated 3-D capacitance extraction program", IEEE Transactions on

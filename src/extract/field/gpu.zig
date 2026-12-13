@@ -88,7 +88,7 @@ fn Engine(comptime backend: g.Backend) type {
         const Raw = g.RawByName(backend);
         /// Every region of the one device buffer: the columns, then the
         /// solve's `x` and `y`.
-        const Col = enum { cx, cy, cz, radius, k, near_start, near_col, near_val, fcx, fcy, fcz, weight, scale, inverse_area, fnear_start, fnear_col, fnear_val, x, y };
+        const Col = enum { cx, cy, cz, half_diagonal, k, near_start, near_col, near_val, fcx, fcy, fcz, weight, scale, inverse_area, fnear_start, fnear_col, fnear_val, x, y };
         const cols = @typeInfo(Col).@"enum".field_names.len;
 
         potential_kernel: Raw,
@@ -113,7 +113,7 @@ fn Engine(comptime backend: g.Backend) type {
             const f = field;
             const columns = [_][]const u8{
                 bytes(potential.cx),                             bytes(potential.cy),                            bytes(potential.cz),
-                bytes(potential.radius),                         bytes(potential.k),                             bytes(potential.near.start.items),
+                bytes(potential.half_diagonal),                  bytes(potential.k),                             bytes(potential.near.start.items),
                 bytes(potential.near.column.items),              bytes(potential.near.value.items),              if (f) |v| bytes(v.cx) else none,
                 if (f) |v| bytes(v.cy) else none,                if (f) |v| bytes(v.cz) else none,               if (f) |v| bytes(v.weight) else none,
                 if (f) |v| bytes(v.scale) else none,             if (f) |v| bytes(v.inverse_area) else none,     if (f) |v| bytes(v.near.start.items) else none,
@@ -148,9 +148,9 @@ fn Engine(comptime backend: g.Backend) type {
             const arg = g.interface.arg;
             if (e.rows > 0) {
                 try e.potential_kernel.launch(.linear(e.rows, matvec.gpu_block), .{ .x = matvec.gpu_block }, 0, &.{
-                    arg(&e.n),       arg(&e.rows),    e.at(.cx), e.at(.cy),
-                    e.at(.cz),       e.at(.radius),   e.at(.k),  e.at(.near_start),
-                    e.at(.near_col), e.at(.near_val), e.at(.x),  e.at(.y),
+                    arg(&e.n),       arg(&e.rows),         e.at(.cx), e.at(.cy),
+                    e.at(.cz),       e.at(.half_diagonal), e.at(.k),  e.at(.near_start),
+                    e.at(.near_col), e.at(.near_val),      e.at(.x),  e.at(.y),
                 });
             }
             if (e.field_kernel) |*fk| if (e.field_rows > 0) {
