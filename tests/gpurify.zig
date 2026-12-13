@@ -20,6 +20,7 @@ test {
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");
+    _ = @import("gpurify/schedule.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
