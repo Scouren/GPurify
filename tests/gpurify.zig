@@ -7,6 +7,7 @@ test {
     _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rdb/klayout.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/xref/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
@@ -29,6 +30,8 @@ test {
     _ = @import("gpurify/hier_flatless.zig");
     _ = @import("gpurify/hier_metamorphic.zig");
     _ = @import("gpurify/hier_arrays.zig");
+    _ = @import("gpurify/hier_census.zig");
+    _ = @import("gpurify/hier_derived_order.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
@@ -62,6 +65,8 @@ test {
     _ = @import("gpurify/lvs_constructs.zig");
     _ = @import("gpurify/lvs_lde.zig");
     _ = @import("gpurify/lvs_rows.zig");
+    _ = @import("gpurify/lvs_report.zig");
+    _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
     _ = @import("gpurify/lvs_filters.zig");
     _ = @import("gpurify/lvs_enum.zig");

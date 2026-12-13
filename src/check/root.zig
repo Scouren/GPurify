@@ -75,6 +75,7 @@
 //! | `space(E[, F]) >= len` | `edge_spacing` | `drc.Rule.edge_spacing` | parallel edges on edge layers too close | DRC-051 |
 //! | `enclosure(E, L) >= len` | `edge_enclosure` | `drc.Rule.edge_enclosure` | an edge whose outside is not covered by L for the limit | DRC-051, ERC-C11 |
 //! | `enclosure(E, L, euclidean) >= len` | `edge_enclosure_euclidean` | `drc.Rule.edge_enclosure_euclidean` | an edge of L's boundary facing an edge from outside it closer than the limit, Euclidean (KLayout `enclosed(euclidian)`) | DRC-051 |
+//! | `enclosure(inner, outer, euclidean) >= len`, `enclosure(inner, outer, euclidean_outer) >= len` | `enclosure_euclidean` | `drc.Rule.enclosure_euclidean` | an edge pair of an inner and an outer shape closer than the limit, Euclidean, taken shape by shape (inner, or outer for `euclidean_outer`) and shielded (KLayout `enclosed`/`enclosing(euclidian)`) | DRC-045 |
 //! | `count(L) >= n`, `count(L) <= n` | `count` | `drc.Rule.count` | too few or too many shapes on `L` in the whole layout | DRC-091, DRC-095 |
 //! | `size(L; allowed: [w x h, ..])` | `cut_class` | `drc.Rule.cut_class` | a cut whose size is none of the listed classes | DRC-014 |
 //! | `min_step(L; max_edges: n \| corner: .., length_sum: ..) >= len` | `min_step` | `drc.Rule.min_step` | a run of short edges LEF `MINSTEP` rejects: too many in a row, or at a corner or step | DRC-020 |

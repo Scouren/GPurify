@@ -493,7 +493,7 @@ correct 100 nm cut on the same widths passes, and a cut between 400 nm wires is 
 **Status and limits.** Implemented. No public LEF text defines the property; GPurify follows how the
 OpenROAD router reads and checks it. The router compares the upper metal for both wires and reads
 widths on maximal rectangles; GPurify reads each wire's own width. `PGVIA` and `USEVIACUTCLASS` are
-not read, as the router does not read them.
+not read, as the router does not read them. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](spacing.md#drc-037-bent-and-45-features)); an odd `w` is refused.
 
 **Sources.** `LEF58_METALWIDTHVIAMAP`, as the OpenROAD detailed router reads it.
 

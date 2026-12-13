@@ -74,6 +74,9 @@ pub const Inputs = struct {
     /// root, flattened together; the command line asks for `.only`, which
     /// refuses a layout with several.
     top: top_cell.Top = .every,
+    /// Early LVS (catalog LVS-082): every placed cell is a black box, as
+    /// if the deck said `lvs blackbox "*"`, on both sides.
+    every_cell_a_box: bool = false,
 };
 
 /// Everything read from disk; every slice lives in the load arena.
@@ -284,6 +287,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         break :blk lib;
     };
 
+    if (inputs.every_cell_a_box) out.deck.deck.lvs.blackbox = &.{"*"};
     out.provenance.deck_includes = out.deck.deck.includes;
     out.provenance.deck_layermaps = out.deck.deck.layermaps;
     // The checked cell's subtree; the hierarchy alone when nothing reads

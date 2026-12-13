@@ -519,6 +519,11 @@ pub const kinds: []const Kind = &.{
     drc("enclosure", .ge, "edge_enclosure", &.{ 0, 1 }, limit, &.{}),
     // KLayout's `enclosed(euclidian)` on edges, pair by pair (gf180mcu ESD.4a).
     over(drc("enclosure", .ge, "edge_enclosure_euclidean", &.{ 0, 1 }, limit, &.{}), .{ .modifier = "euclidean" }),
+    // The same on two layers' shapes, shielded: shape by shape of the inner
+    // layer (gf180mcu PL.4, SB.6, SB.7), or of the outer as KLayout's
+    // `enclosing` (DF.6).
+    over(drc("enclosure", .ge, "enclosure_euclidean", &.{ 1, 0 }, limit, &.{}), .{ .modifier = "euclidean", .fixed = &.{.{ "by_outer", false }} }),
+    over(drc("enclosure", .ge, "enclosure_euclidean", &.{ 1, 0 }, limit, &.{}), .{ .modifier = "euclidean_outer", .fixed = &.{.{ "by_outer", true }} }),
     // Edges facing each other across their shapes' material (back to back), as
     // a channel's length and width (sky130 poly.1b, difftap.2) or a width in
     // one direction (ASAP7 M4.W.1 on `met4.edges().horizontal()`).

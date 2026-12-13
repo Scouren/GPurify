@@ -12,8 +12,9 @@
 //! - `pub fn spacing(c: *const Ctx, r: EdgeSpacing) Error!Verdict`
 //! - `pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, prl: Dbu, inside: bool) Error!Verdict`
 //! - `pub fn enclosure(c: *const Ctx, r: EdgeEnclosure) Error!Verdict`
-//! - `pub fn enclosed(c: *const Ctx, r: EdgeEnclosure) Error!Verdict`
 //! - `pub const octilinear` (octilinear.zig): the measures at the eight directions
+//! - `pub const euclidean` (euclidean.zig): KLayout's Euclidean enclosure, edges and regions
+//! - `pub const inside_pair` (inside_pair.zig): its pair relation and shielding, ported
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -33,6 +34,8 @@ const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 pub const octilinear = @import("octilinear.zig");
+pub const euclidean = @import("euclidean.zig");
+pub const inside_pair = @import("inside_pair.zig");
 
 /// The strip `depth` deep outside an axis edge, whether its depth runs
 /// along y, and +1 when depth grows with the coordinate.
@@ -158,55 +161,7 @@ pub fn enclosure(c: *const Ctx, r: rows.EdgeEnclosure) Error!Verdict {
     return scratch.ran(list.len);
 }
 
-/// Each edge of `outer`'s boundary that faces an edge from outside it
-/// closer than the limit, Euclidean, one finding per pair: KLayout's
-/// `enclosed(euclidian)` (gf180mcu ESD.4a), so a 45-degree chamfer past an
-/// edge's end is measured and an edge with no outer edge facing it is not
-/// (`octilinear.enclosedNear`). Exact, reported floored at the middle of
-/// the nearest points (of the gap, for two axis edges of one direction).
-/// `examined` counts the pairs within reach.
-pub fn enclosed(c: *const Ctx, r: rows.EdgeEnclosure) Error!Verdict {
-    const gpa = c.gpa;
-    const list = c.store.edgesOnLayer(r.edges);
-    const drawn = try c.s.p.validated.getAny(gpa, c.store, r.outer) orelse return report.refused;
-    if (octilinear.anglesOf(list) == .other or !drawn.isOctilinear()) return report.refused;
-    var figures: ValidatedLayer = .empty;
-    defer figures.deinit(gpa);
-    try geom.derive.mergeInto(gpa, drawn, &figures);
-    const limit2 = 2 * geom.mulWide(r.limit, r.limit);
-    var examined: u64 = 0;
-    for (list) |e| {
-        if (e.a.eql(e.b)) continue;
-        const near = segBbox(e);
-        for (figures.bboxes(), 0..) |box, k| {
-            if (!box.within(near, r.limit)) continue;
-            const poly = figures.get(@intCast(k));
-            for (0..poly.ringCount()) |ri| {
-                const ring = poly.ring(@intCast(ri));
-                for (0..ring.xs.len) |i| {
-                    const f = geom.ops.ringEdge(ring.xs, ring.ys, i);
-                    if (!segBbox(f).within(near, r.limit)) continue;
-                    examined += 1;
-                    const pair = octilinear.enclosedNear(e, f) orelse continue;
-                    if (pair.d2 >= limit2) continue;
-                    try c.finding(r.edges, pairPoint(e, f, pair), .length(geom.ops.isqrt(@divTrunc(pair.d2, 2))), .length(r.limit), report.no_shape);
-                }
-            }
-        }
-    }
-    return scratch.ran(examined);
-}
-
 // ---- private ----
-
-/// Where a pair of edges is reported: two axis edges of one direction at
-/// the middle of their gap (as the rectilinear kinds), any other pair at
-/// the middle of its nearest points, floored.
-fn pairPoint(e: Seg, f: Seg, near: geom.ops.SegNear) geom.Point {
-    const class = octilinear.classOf(e).?;
-    if (class == octilinear.classOf(f).? and (class == .x or class == .y)) return rects.gapMidpoint(segBbox(e), segBbox(f));
-    return .{ .x = @divFloor(near.on_p2.x + near.on_q2.x, 4), .y = @divFloor(near.on_p2.y + near.on_q2.y, 4) };
-}
 
 /// `facing` on a layer holding a 45-degree edge: the same pairs, each
 /// measured along its own direction.

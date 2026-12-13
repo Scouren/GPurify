@@ -257,7 +257,8 @@ contact on a 1 µm plate is not held, since a 340 nm square fits around it.
 **Status and limits.** Partial. LEF lets a band list several rules of which a via "only needs to
 meet one" (Example 1-4's `0.0 0.05` or `0.01 0.04`); GPurify holds each rule on its own, so that
 choice cannot be written. LEF58 `ENCLOSURETABLE` is not checked: the LEF 5.8 text does not define
-it. Every form with a named argument refuses a layer with a 45° edge.
+it. On a layer with a 45° edge the `width:` and `below:` bands are read; the `length`, `length_below`
+and extra-cut forms refuse it. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](spacing.md#drc-037-bent-and-45-features)); an odd `w` is refused.
 
 **Sources.** LEF/DEF 5.8 `ENCLOSURE ... WIDTH`, `EXCEPTEXTRACUT` and `LENGTH` (Examples 1-3 to 1-5,
 Figure 1-5); LEF58 `ENCLOSURETABLE`; GlobalFoundries GF180MCU rule CO.6
@@ -357,11 +358,31 @@ violations: 1
 The second poly line runs only 100 nm past the bottom of the diff, under the 130 nm limit; the
 point lies midway along that end cap. The first runs 130 nm past both sides and passes.
 
+**The foundry decks' reading.** gf180mcu's deck writes PL.4, SB.6, SB.7 and DF.6 as KLayout's
+`enclosed` and `enclosing` with the `euclidian` metric: a pair of edges, one of each layer, facing
+each other closer than the limit. `enclosure(<inner>, <outer>, euclidean)` states it, and
+`euclidean_outer` takes the outer layer's shapes as the subjects, as `enclosing` does:
+
+```text
+rule PL.4 enclosure(comp, poly2, euclidean) >= 220nm
+rule DF.6_3.3V enclosure(poly2, comp.interacting(gate), euclidean_outer) >= 240nm
+```
+
+Both layers are merged. Each shape of the subject layer is taken alone with the other layer's
+edges near it; an inner edge pairs with an outer edge that runs the other way and lies outside it,
+over the parts of each within the limit of the other (KLayout's own code, ported), and a pair is
+dropped when another edge of that subject or of the other layer crosses the whole gap between the
+two parts (KLayout's shielding). The value is the least distance between the two parts. The rule
+measures 45° shapes as it measures axis shapes.
+
 **Status and limits.** Implemented. A bent gate measures 0, which matches every foundry: bent
 gates are not allowed, and [DRC-052](#drc-052-gate-shape-rules) reports the bend itself. A layer
-with a 45° edge is refused: a gate with a 45° edge has no axis whose facing edges all lie on `B`,
-and the foundry decks' edge-pair reading is a different measurement (see
-[DRC-037](spacing.md#drc-037-bent-and-45-features)).
+with a 45° edge is refused by `extension`: a gate with a 45° edge has no axis whose facing edges
+all lie on `B`. The `euclidean` form measures it (see
+[DRC-037](spacing.md#drc-037-bent-and-45-features)). KLayout run on unmerged layers takes each
+drawn shape as a subject, so the edges of a shape drawn over it do not shield; GPurify reads the
+merged layers. gf180mcu's SB.7 turns its pairs into polygons, where a pair at 0 has no area and
+vanishes: COMP flush with SAB passes the foundry deck and fails GPurify's.
 
 **Sources.** SkyWater SKY130 rules poly.7 and poly.8
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

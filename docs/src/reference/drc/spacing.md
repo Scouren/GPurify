@@ -144,7 +144,7 @@ A wire 200 nm from a 4 µm plate breaks the 280 nm limit. The point is midway ac
 | `width` | length | A part is wide where a square this size fits, so a part exactly this wide is wide. |
 
 **Status and limits.** Implemented. For a foundry rule written "wider than 3 µm", write the next grid
-step, `width: 3005nm` on a 5 nm grid. A width and run-length table is `space_table`, described under
+step, `width: 3005nm` on a 5 nm grid. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](#drc-037-bent-and-45-features)); an odd `w` is refused. A 45° layer with `attached:` is refused. A width and run-length table is `space_table`, described under
 [DRC-026](#drc-026-parallel-run-length-spacing).
 
 **Sources.** SkyWater SKY130 rules m1.3b and m3.3c; IHP SG13G2 rules M1.e and M1.f; GlobalFoundries
@@ -832,7 +832,7 @@ The 45° segment of a 200 nm wire is 200/√2 ≈ 141.4 nm wide, floored to 141 
 **What each check means on a 45° edge.** The checks of the first part of this table measure a
 layer with 45° edges; those of the second part still refuse it. "Ledger" counts the lines of the
 gf180mcu foundry comparison (`tests/xcheck/gf180mcu.refused.tsv`) that measuring the check removed,
-or that it still holds refused: 157 lines before, 133 after; sky130 and IHP have none.
+or that it still holds refused: 157 lines before, 65 after; sky130 and IHP have none.
 
 | Check | On a 45° edge | Definition from | Ledger |
 |---|---|---|---|
@@ -844,17 +844,18 @@ or that it still holds refused: 157 lines before, 133 after; sky130 and IHP have
 | `size` (exact cut size) | A cut with a 45° edge is no rectangle: its box is compared first, then its exact area against the rectangle's. | The PDK's rule text: one cut size, a square or a rectangle (gf180mcu CO.1). | 2 removed (CO.1) |
 | `overlap` | The shared area's narrowest width, as `width` measures a 45° shape. | KLayout `overlap(euclidian)` (gf180mcu ESD.4b). | 2 removed (ESD.4b) |
 | `bend`, `covers_corner` | Only a right-angle concave corner is a bend; a 45° turn is none. | gf180mcu PL.6 "90 degree bends" and its deck's `corners(90)`. | 3 removed (PL.6) |
-| `extension` | Refused. GPurify reads a gate straight out along an axis every facing edge of which lies on `B`; a gate with a 45° edge has no such axis. The foundry decks read an edge-pair enclosure instead (`enclosed(euclidian)`), a different measurement on axis geometry too. | none that fits the gate reading | 28 held (PL.4, SB.6, SB.7, DF.6) |
-| `enclosure` with a wire band (`width:` or `below:`), `wide_space`, `via_map` | Refused. A wide part is where an axis square of the width fits; the foundry deck's `sized` sequence is the same opening on a 45° wire. The exact opening at the limit needs the erosion's point and segment remains, which fall at half and third units; that is not built. | gf180mcu M*.2b `sized` | 46 held (CO.6a, V*.3c, V*.4b, M*.2b) |
+| `enclosure(A, B, euclidean)` and `euclidean_outer` on shapes | Edge to edge, Euclidean, between an edge of `A` and an edge of `B` running the other way outside it, over the parts within the limit of each other, one subject shape at a time, unless another edge crosses the whole gap: the foundry decks' reading of extension, the same on 45° and axis edges. | KLayout `enclosed`/`enclosing(euclidian)` on polygons, its code ported (gf180mcu PL.4, SB.6, SB.7, DF.6). | 28 removed (PL.4, SB.6, SB.7, DF.6) |
+| `enclosure` with a wire band (`width:` or `below:`), `wide_space`, `via_map` | The wide part as gf180mcu's deck takes it (M*.2b): the layer merged, `sized(-w/2, 0).sized(0, -w/2).sized(w/2, 0).sized(0, w/2)`, `and` the layer. KLayout's one-axis `sized(d, 0)` moves every edge that is not horizontal `d` along x and leaves horizontal ones in place (its `compute_normals`): the Minkowski sum with a segment, which GPurify's `.sized(d, 0)` is, exactly. A 45° wire is wide only where its extent across x exceeds `2w`, and a part exactly `w` wide erodes away. A layer without a 45° edge keeps its own reading (an axis `w` square fits, exactly `w` counts). The rule text reads a 45° width as Euclidean: gf180mcu's M*.2b fail structures, a 45° square 10.05 µm across beside a small shape, are wide by the text, and the chain leaves nothing of the square, so both tools miss them (`differs`, with that cause). | gf180mcu's deck (`sized` chain), KLayout's sizing code | 40 removed (V*.3c, V*.4b, M*.2b); 6 held (CO.6a: opposite on chamfered contacts) |
+| `extension` | Refused. GPurify reads a gate straight out along an axis every facing edge of which lies on `B`; a gate with a 45° edge has no such axis. | none that fits the gate reading | 0 |
 | Maximum width, `full_width`, maximum enclosure, `enclosure` with a 45° inner shape and `asymmetric` or `adjacent`, end-of-line, run-length, corner and table spacings, net spacing, `density`, cheesing, tap distance, multi-patterning | Refused: not built. | | 0 |
 
 KLayout checks the first part of the table as a second tool: under `-Dcomparison-tests=true`,
 `tests/check/drc/klayout_45.zig` runs `length`, `space`, `width`, `facing_space` with and without
-a run length, the edge `enclosure` and its `euclidean` form, `overlap`, the cut `size` and `bend` on 400 random structures
+a run length, the edge `enclosure` and its `euclidean` form, the `euclidean` enclosure of shapes both ways, the wide-part `sized` chain, `overlap`, the cut `size` and `bend` on 400 random structures
 of 45° and axis shapes, and compares each rule's values per structure with the same rule in
 KLayout's operations. Edge `enclosure` runs against KLayout's box straight out from the edge
 (`extended_out`), which states the strip; KLayout's `enclosed` has no metric that does. The
-`euclidean` form runs against `enclosed(euclidian)` itself and differs on no structure. Each
+`euclidean` forms run against `enclosed` and `enclosing(euclidian)` themselves, on merged layers, and differ on no structure. The `sized` chain runs against KLayout's (`wsz`, and `wch` with the `and`) and differs on one structure, recorded: KLayout joins a vertical edge to a 45° edge across a one-unit step by one slanted edge, where GPurify keeps the step. Each
 structure where the two differ is a line of `tests/xcheck/octilinear.differences.tsv` with its
 cause: 53 where `space` pairs two edges on one line end to end, which KLayout never pairs (the
 same reading as on axis layouts), and one where KLayout rounds a 39.6 nm width across a 45°

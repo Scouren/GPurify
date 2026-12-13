@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void`
+//! - `pub fn boxedLayout(arena, top, name, inner, count, mirror) !Layout`, `pub fn boxedSpice(arena, top, name, body, on) ![]const u8` (also early LVS's, lvs_report.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -27,20 +28,11 @@ pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)
     try subcircuitDevicesInto(arena, out);
 }
 
-// ---- private ----
-
-/// A cell's circuit: `devs` on three pins named `names`, every one a port.
-fn pins(arena: Allocator, names: [3][]const u8, devs: []const Dev) !Circuit {
-    const ports = try arena.alloc(bool, 3);
-    @memset(ports, true);
-    return .{ .devs = try arena.dupe(Dev, devs), .names = try arena.dupe([]const u8, &names), .ports = ports };
-}
-
 /// `inner` drawn as the cell `name`, placed `count` times beside `top`'s
 /// drawing at `(dx + k * 6000, 0)` under `orientation`, with `top`'s nets
 /// `0..` extended under the cell's pin tracks, so the cell's pin `k` (its
 /// net `k`, labelled with its name, `draw`) lands on `top`'s net `k`.
-fn boxedLayout(arena: Allocator, top: *const Circuit, name: []const u8, inner: *const Circuit, count: usize, mirror: bool) !Layout {
+pub fn boxedLayout(arena: Allocator, top: *const Circuit, name: []const u8, inner: *const Circuit, count: usize, mirror: bool) !Layout {
     var layout = try circuit.draw(arena, top);
     // An unplaced cell would be a second root, flattened as drawn.
     if (count > 0) try layout.cell(arena, name, try circuit.draw(arena, inner));
@@ -64,7 +56,7 @@ fn boxedLayout(arena: Allocator, top: *const Circuit, name: []const u8, inner: *
 
 /// `TOP` placing `cell` once per row of `on` (each row the `TOP` nets of
 /// the cell's ports, in order), with `cell` defined as `body`.
-fn boxedSpice(arena: Allocator, top: *const Circuit, name: []const u8, body: *const Circuit, on: []const []const usize) ![]const u8 {
+pub fn boxedSpice(arena: Allocator, top: *const Circuit, name: []const u8, body: *const Circuit, on: []const []const usize) ![]const u8 {
     var text = try circuit.spiceHier(arena, top, body, on[0]);
     for (on[1..], 1..) |nets, k| {
         var line: std.ArrayList(u8) = .empty;
@@ -74,6 +66,15 @@ fn boxedSpice(arena: Allocator, top: *const Circuit, name: []const u8, body: *co
         text = try circuit.edited(arena, text, " BLK\n.ends", line.items);
     }
     return std.mem.replaceOwned(u8, arena, text, "BLK", name);
+}
+
+// ---- private ----
+
+/// A cell's circuit: `devs` on three pins named `names`, every one a port.
+fn pins(arena: Allocator, names: [3][]const u8, devs: []const Dev) !Circuit {
+    const ports = try arena.alloc(bool, 3);
+    @memset(ports, true);
+    return .{ .devs = try arena.dupe(Dev, devs), .names = try arena.dupe([]const u8, &names), .ports = ports };
 }
 
 /// LVS-033 black boxes and LVS-067's fixed cells, each verdict derived by hand
