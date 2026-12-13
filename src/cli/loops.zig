@@ -2,7 +2,7 @@
 //! `--sweep`) read from text, and what a run writes from its result: each
 //! signal's R and L per frequency after the text report, its ladders as
 //! SPICE subcircuits (`--ladder`) and its S-parameters as Touchstone
-//! (`--touchstone`). A refused solve refuses the PEX stage before any of
+//! (`--touchstone`), nominal and then each process corner's. A refused solve refuses the PEX stage before any of
 //! this runs, so nothing here is written from a fallback.
 //!
 //! Contents:
@@ -12,7 +12,8 @@
 //! - `pub fn frequencyOf(text: []const u8) ?f64`
 //! - `pub fn sweepInto(arena: Allocator, text: []const u8, out: *std.ArrayList(f64)) Allocator.Error!bool`
 //! - `pub fn ascending(list: []f64) []f64`
-//! - `pub fn writeLoops(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, text_report: ?*Writer, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
+//! - `pub fn writeLoops(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, text_report: ?*Writer, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
+//! - `pub fn cornerPath(arena: Allocator, path: []const u8, corner: []const u8) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -83,14 +84,46 @@ pub fn ascending(list: []f64) []f64 {
 
 /// Writes what the run's loop solve gave: each port's `R` and `L` per
 /// frequency on `text_report` (null for a report in another format), then
-/// the files `files` names. Nothing when no loop was solved.
-pub fn writeLoops(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, text_report: ?*Writer, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
-    const solved = outputs.loops orelse return;
+/// the files `files` names; then each corner's, its report lines under
+/// `loops, corner <name>:` and its files named by `cornerPath`. Nothing
+/// when no loop was solved.
+pub fn writeLoops(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, text_report: ?*Writer, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
+    const solved = if (outputs.loops) |*l| l else return;
+    try writeSolved(io, dir, arena, files, text_report, "loops:\n", solved, err);
+    for (outputs.corners.items) |*c| {
+        // A run that solved the nominal loops solved every corner's.
+        const corner_loops = &c.loops.?;
+        const corner = loaded.strings.resolve(c.name);
+        const at: Files = .{
+            .ladder = if (files.ladder) |path| try cornerPath(arena, path, corner) else null,
+            .touchstone = if (files.touchstone) |path| try cornerPath(arena, path, corner) else null,
+        };
+        const heading = try std.fmt.allocPrint(arena, "loops, corner {s}:\n", .{corner});
+        try writeSolved(io, dir, arena, at, text_report, heading, corner_loops, err);
+    }
+}
+
+/// Where a corner's loop file goes: `corner` before `path`'s extension,
+/// so a Touchstone reader still finds its `.sNp` (`t.s2p` → `t.hot.s2p`),
+/// or after a name with none (`ladder` → `ladder.hot`).
+pub fn cornerPath(arena: Allocator, path: []const u8, corner: []const u8) Allocator.Error![]const u8 {
+    assert(path.len > 0 and corner.len > 0);
+    const ext = std.fs.path.extension(std.fs.path.basename(path));
+    const stem = path[0 .. path.len - ext.len];
+    const out = try std.fmt.allocPrint(arena, "{s}.{s}{s}", .{ stem, corner, ext });
+    assert(out.len == path.len + corner.len + 1);
+    return out;
+}
+
+// ---- private ----
+
+/// One state's loops: its report lines under `heading`, then its files.
+fn writeSolved(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, text_report: ?*Writer, heading: []const u8, solved: *const gpurify.Loops, err: *Writer) Error!void {
     const m = &solved.ports;
     const n = m.net.items.len;
     assert(n == solved.names.len and n > 0);
     if (text_report) |text| {
-        try text.writeAll("loops:\n");
+        try text.writeAll(heading);
         for (solved.names, 0..) |name, q| for (m.frequency_hz.items, 0..) |f, k| {
             const z = m.at(k, q, q);
             try text.print("  {s} at {e} Hz: R {e} ohm, L {e} H\n", .{ name, f, z.re, z.im / (2.0 * std.math.pi * f) });
@@ -114,8 +147,6 @@ pub fn writeLoops(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, t
         try save(io, dir, path, bytes.written(), err);
     }
 }
-
-// ---- private ----
 
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
     assert(path.len > 0 and data.len > 0);

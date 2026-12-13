@@ -225,7 +225,7 @@ pub const units: []const Unit = &.{
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
 /// but the `optional_pex_keys` required.
-pub const pex_keys = [8]struct { []const u8, Dim }{
+pub const pex_keys = [9]struct { []const u8, Dim }{
     .{ "thickness", .length },
     .{ "height", .length },
     .{ "sheet", .resistance },
@@ -234,12 +234,12 @@ pub const pex_keys = [8]struct { []const u8, Dim }{
     .{ "fringe_cap", .cap_per_length },
     .{ "tc1", .per_kelvin },
     .{ "tc2", .per_kelvin2 },
+    .{ "dielectric_tc", .per_kelvin },
 };
 
-/// The `pex_keys` a row may leave out: a dielectric the process does not
-/// state (stated, it must be positive), and the temperature coefficients,
-/// which a row gives together and exactly when the deck states a `temperature`.
-pub const optional_pex_keys = [3][]const u8{ "dielectric", "tc1", "tc2" };
+/// The `pex_keys` a row may leave out: the dielectric, and the temperature
+/// coefficients (`tc1` and `tc2` together, exactly with a `temperature`).
+pub const optional_pex_keys = [4][]const u8{ "dielectric", "tc1", "tc2", "dielectric_tc" };
 
 /// Every kind row, DRC then ERC, in the Rust table order: among rows alike
 /// but for their named arguments, the first wins a tie.
@@ -649,11 +649,7 @@ const voltage_space: []const Param = &.{ p("voltage", "voltage", .voltage_list),
 /// `current` (IHP SG13G2 §2.15's IMAX beside JMAX).
 const em_narrow: []const Param = &.{ p("width", "narrow_width", .length), p("current", "narrow_current", .current) };
 /// The current-density limits of `em_current_density`, `em_rms` and `em_peak`.
-const em_density: []const Param = &.{
-    p("max_density", "max_density", .current_per_width),
-    p("max_current_per_cut", "max_current_per_cut", .current),
-    opt("narrow", "", .{ .group = em_narrow }),
-};
+const em_density: []const Param = &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), opt("narrow", "", .{ .group = em_narrow }) };
 /// The AC current-density table of `em_rms` and `em_peak`: LEF's
 /// `ACCURRENTDENSITY {PEAK | RMS} FREQUENCY .. WIDTH .. TABLEENTRIES ..`,
 /// one row of densities per frequency, one cell per width.

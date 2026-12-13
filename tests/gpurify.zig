@@ -3,6 +3,7 @@
 test {
     _ = @import("gpurify");
     _ = @import("gpurify/export.zig");
+    _ = @import("gpurify/corners.zig");
     _ = @import("gpurify/rdb.zig");
     _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");
@@ -15,6 +16,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/include.zig");

@@ -79,7 +79,8 @@ pub fn solveInto(scratch: Allocator, run_arena: Allocator, threads: u16, problem
     const names = try run_arena.alloc([]const u8, n);
     for (m.net.items, names) |net, *name| name.* = named.nameOf(net);
     const ladders = try run_arena.alloc(henry.ladder.Ladder, if (o.ladder) n else 0);
-    for (ladders, names, 0..) |*l, name, q| {
+    // No ladders without `--ladder`: only the fitted ports' names.
+    for (ladders, names[0..ladders.len], 0..) |*l, name, q| {
         if (try fitPort(scratch, run_arena, &m, q, l)) |at| {
             const f = o.frequencies_hz[at.index];
             why.* = if (at.positive)

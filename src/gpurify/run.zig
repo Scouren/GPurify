@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
-//! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`
+//! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`, `pub const Variation = struct`
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
@@ -146,8 +146,25 @@ pub const Loops = struct {
     ladders: []const extract.henry.ladder.Ladder,
 };
 
-/// One process corner's network, under the corner's name.
-pub const Corner = struct { name: geom.StrId, network: ParasiticNetwork };
+/// One process corner's network, under the corner's name: one physical
+/// state, every value from the corner's stack, temperature and geometry.
+pub const Corner = struct {
+    name: geom.StrId,
+    network: ParasiticNetwork,
+    /// The temperature the corner is read at, in kelvin; null when the
+    /// deck states none.
+    temperature_k: ?f64 = null,
+    /// What the corner's values do not follow, one line each (a layer
+    /// whose permittivity its temperature does not move).
+    notes: []const []const u8 = &.{},
+    /// The `--loop` solve on the corner's stack and shapes; null when no
+    /// loop was asked for.
+    loops: ?Loops = null,
+};
+
+/// One `sensitivity` line's networks: its parameter moved by `+step`
+/// (`plus`) and by `-step` (`minus`), every other value nominal.
+pub const Variation = struct { sensitivity: ingest.deck.Sensitivity, plus: ParasiticNetwork, minus: ParasiticNetwork };
 
 /// Everything a run produced, in the run arena.
 pub const Outputs = struct {
@@ -175,6 +192,8 @@ pub const Outputs = struct {
     waived: Violations = .{},
     /// The same extraction at each process corner, in deck order.
     corners: std.ArrayList(Corner) = .empty,
+    /// Each `sensitivity` line's two networks, in deck order.
+    variations: std.ArrayList(Variation) = .empty,
     /// The nets PEX field-solved, ascending: each is one node and its far
     /// end, not a node per region.
     field_solved: []const u32 = &.{},

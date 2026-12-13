@@ -12,7 +12,7 @@
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
-//! - `pub const ProcessCorner`, `CornerStated`, `CornerValues`
+//! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
 //! - `pub const Extraction`, `ExtractionKind`, `ExtractionKind.keepsCoupling(k: ExtractionKind) bool`
 //! - `pub const RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`,
 //!   `RuleTable.layersOf(t: RuleTable, rule: RuleSpec) []const LayerId`,
@@ -74,6 +74,8 @@ pub const Deck = struct {
     /// Each process corner's whole stack, in the order the deck first names
     /// them. Empty: the nominal stack alone.
     corners: []const ProcessCorner = &.{},
+    /// The `sensitivity` lines, in deck order (P23).
+    sensitivities: []const Sensitivity = &.{},
     /// The order a staged run checks the rules in.
     stages: Stages = .{},
     /// Each `waive` line: a rule and the layer whose shapes waive it.
@@ -226,8 +228,19 @@ pub const TemperatureLaw = struct {
     rows: []const TemperatureRow,
 };
 
-/// One `pex` row's layer, sheet resistance at `T0` (Ω/sq) and `tc1`, `tc2`.
-pub const TemperatureRow = struct { layer: LayerId, sheet_ohm_sq: f64, tc1: f64, tc2: f64 };
+/// One `pex` row's layer, sheet resistance at `T0` (Ω/sq) and `tc1`, `tc2`;
+/// with a `dielectric_tc`, also its dielectric, area and fringe
+/// capacitance at `T0`, which the stack holds at the operating temperature.
+pub const TemperatureRow = struct {
+    layer: LayerId,
+    sheet_ohm_sq: f64,
+    tc1: f64,
+    tc2: f64,
+    dielectric_tc: ?f64 = null,
+    dielectric_k: f64 = 0,
+    area_cap_af_um2: f64 = 0,
+    fringe_cap_af_um: f64 = 0,
+};
 
 /// A staged deck's stages: a run checks them in order, and once a stage
 /// finds an error the later stages are not checked.
@@ -248,22 +261,45 @@ pub const Stages = struct {
 
 pub const StageOf = struct { rule: StrId, stage: u16 };
 
-/// A process corner: the nominal stack with the corner's stated values in
-/// place of the nominal ones.
+/// A process corner, one physical state: the nominal stack with the
+/// corner's stated values in place of the nominal ones, read at its own
+/// temperature, over the drawn geometry with its edits (P19, P20, P22).
 pub const ProcessCorner = struct {
     name: StrId,
     /// Every layer's row at this corner, indexed as `Deck.stack` is.
     stack: ProcessStack,
     /// The corner's lines as written, so the deck prints exactly.
     stated: []const CornerStated,
+    /// The corner's own temperature, kelvin; null reads it at the deck's.
+    temperature_k: ?f64 = null,
+    /// The layers whose capacitance the corner's temperature leaves as at
+    /// the nominal temperature: their rows state no `dielectric_tc`. In
+    /// the deck's `pex` row order.
+    unmoved: []const LayerId = &.{},
+    /// Geometry edits, applied to the shapes R and C are read from, never
+    /// to connectivity; at most one bias and one shift per layer.
+    edits: []const CornerEdit = &.{},
 };
 
 pub const CornerStated = struct { layer: LayerId, values: CornerValues };
 
+/// One geometry edit of a corner's layer: every edge out by `bias` grid
+/// units (in for a negative one), then the whole layer moved by `shift`.
+pub const CornerEdit = struct { layer: LayerId, bias: Dbu = 0, shift: [2]Dbu = .{ 0, 0 } };
+
 /// A `corner` line's values, in `pex_keys` order: thickness (nm), height
 /// (nm), sheet (Ω/sq at nominal), dielectric, area_cap (aF/µm²), fringe_cap
-/// (aF/µm), tc1 (1/K), tc2 (1/K²); null where the line states none.
-pub const CornerValues = [8]?f64;
+/// (aF/µm), tc1 (1/K), tc2 (1/K²), dielectric_tc (1/K); null where the
+/// line states none.
+pub const CornerValues = [9]?f64;
+
+/// What a `sensitivity` line differentiates by (P23).
+pub const SensitivityParameter = enum { width, thickness, height, dielectric };
+
+/// One parameter every R and C is differentiated by, by central finite
+/// difference: `step` in nm (`width`: the whole width change, both edges,
+/// so each moves `step / 2`) or, for `dielectric`, in relative permittivity.
+pub const Sensitivity = struct { layer: LayerId, parameter: SensitivityParameter, step: f64 };
 
 /// The `extraction` statement. Without one, every element is kept (`rcc`).
 pub const Extraction = struct {

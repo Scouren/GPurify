@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const DeckSource`, `DrawnLayer`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
-//! - `pub const CornerSource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
+//! - `pub const CornerSource`, `CornerState`, `SensitivitySource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
 //! - `pub const ConnectivitySource`, `ViaSource`, `LabelSource`, `DeviceSource`, `MatchingSource`, `StackSource`
 //! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`,
 //!   `LvsSrc.defaultTolerance(s: *LvsSrc, fraction: f64) ?[]const u8`,
@@ -54,6 +54,12 @@ pub const DeckSource = struct {
     lvs: LvsSrc = .{},
     extraction: ?tables.Extraction = null,
     corners: std.ArrayList(CornerSource) = .empty,
+    /// The `corner <name> temperature|bias|shift` lines (P19, P20, P22).
+    corner_states: std.ArrayList(CornerState) = .empty,
+    /// Every corner name in the order a `corner` line first names it.
+    corner_names: std.ArrayList([]const u8) = .empty,
+    /// The `sensitivity` lines (P23).
+    sensitivities: std.ArrayList(SensitivitySource) = .empty,
     /// The `stage` lines, each with the ids of the rules written after it.
     stages: std.ArrayList(StageSource) = .empty,
     waivers: std.ArrayList(WaiverSource) = .empty,
@@ -91,6 +97,26 @@ pub const WaiverSource = struct { rule: []const u8, layer: []const u8 };
 
 /// One `corner` line: `corner <corner> <layer> <key> <value> ..`.
 pub const CornerSource = struct { corner: []const u8, layer: []const u8, values: tables.CornerValues };
+
+/// One `corner <corner> temperature <T>`, `corner <corner> bias <layer>
+/// <width change>` or `corner <corner> shift <layer> <dx> <dy>` line;
+/// lengths in grid units of the layout grid.
+pub const CornerState = struct {
+    corner: []const u8,
+    state: union(enum) {
+        /// Kelvin.
+        temperature_k: f64,
+        /// Each edge of the layer moves out by `per_side` (in by a negative one).
+        bias: struct { layer: []const u8, per_side: Dbu },
+        /// The layer moves by `(dx, dy)`.
+        shift: struct { layer: []const u8, dx: Dbu, dy: Dbu },
+    },
+};
+
+/// One `sensitivity <layer> <parameter> step <step>` line: `step` in nm
+/// for a length (`width`: the whole width change, both edges), a ratio for
+/// `dielectric`.
+pub const SensitivitySource = struct { layer: []const u8, parameter: tables.SensitivityParameter, step: f64 };
 
 /// One derived layer: `name = layers[0] op layers[1] ..`.
 pub const DerivedSource = struct {
@@ -173,6 +199,10 @@ pub const StackSource = struct {
     dielectric_k: f64 = 0,
     /// `(tc1 per K, tc2 per K²)`, together or not at all.
     tc: ?[2]f64 = null,
+    /// `dielectric_tc`, per K: the permittivity's first-order temperature
+    /// coefficient, which moves the row's `dielectric`, `area_cap` and
+    /// `fringe_cap` together (P19); null for one that does not move.
+    dielectric_tc: ?f64 = null,
 };
 
 /// The `lvs` statements as written, models unresolved.

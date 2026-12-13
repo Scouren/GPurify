@@ -6,7 +6,7 @@
 //!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
-//! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
+//! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
@@ -33,7 +33,8 @@
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
-//!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
+//!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `variation`: `writeTable`, the sensitivity table
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
 //!   - `touchstone`: `write`, `Model`, `Error`: S-parameters, Touchstone v1
@@ -43,7 +44,7 @@
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
 //! - `Device`, `float` (geom); `foreign`: `Read`, `Error`, `Diagnostic`, `readSpefInto`, `readDspfInto`,
-//!   `ParasiticNetwork`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
+//!   `ParasiticNetwork`, `NodeId`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
 //! - `henry` (extract's): the `--loop` result's ladders and checks, for the command line's writers
 
 const geom_ = @import("geom");
@@ -101,6 +102,7 @@ pub const LoopOptions = run_.LoopOptions;
 pub const Outputs = run_.Outputs;
 pub const Loops = run_.Loops;
 pub const Corner = run_.Corner;
+pub const Variation = run_.Variation;
 pub const Summary = run_.Summary;
 pub const StageStatus = run_.StageStatus;
 pub const CheckError = run_.Error;
@@ -126,6 +128,7 @@ pub const @"export" = struct {
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
     pub const touchstone = @import("export/touchstone.zig");
+    pub const variation = @import("export/variation.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");
@@ -178,6 +181,7 @@ pub const foreign = struct {
     pub const readSpefInto = extract_.spef.readInto;
     pub const readDspfInto = extract_.dspf.readInto;
     pub const ParasiticNetwork = extract_.network.ParasiticNetwork;
+    pub const NodeId = extract_.network.NodeId;
     pub const Comparison = extract_.compare.Comparison;
     pub const Errors = extract_.compare.Errors;
     pub const compareInto = extract_.compare.compareInto;
@@ -203,5 +207,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig") }) |file| refAll(file);
 }

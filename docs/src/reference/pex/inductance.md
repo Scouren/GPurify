@@ -117,10 +117,23 @@ distance or frequency, exits 1, and writes neither file:
   pex: refused, loop clk: the nearest return is 520.000 um from an end, past the 100.000 um a return may be
 ```
 
+With process corners in the deck, each corner's loops are solved too, on the corner's stack, at its
+temperature and over its biased and shifted shapes: a corner equals the run of a deck whose nominal
+stack is that corner. The report gives each corner's lines under `loops, corner <name>:` after the
+nominal ones, and `--ladder` and `--touchstone` write each corner beside the nominal file, the
+corner's name before the extension so a Touchstone reader still finds its `.sNp`: `pair.s2p` and
+`pair.cworst.s2p`, `clk.sp` and `clk.cworst.sp`. A corner's refusal names the corner, here a
+corner `off` whose `shift met1 300um 0nm` moves the return plate away from signal `sig`:
+
+```text
+  pex: refused, corner off: loop sig: the nearest return is 300.626 um from an end, past the 100.000 um a return may be
+```
+
 **Status and limits.** Implemented. `--quasistatic` nets get their partial self and mutual
 inductance and resistance at 1 MHz; `--loop` nets their loop R and L over frequency through named
 returns, checked against FastHenry 3.0 on the same loops and, for the fitted ladder, ngspice. Loops
-are solved on the nominal stack only, not per process corner. The model is quasi-static: radiation,
+are solved on the nominal stack and on every process corner's, each corner checked equal to a run of
+the deck and layout that are that corner. The model is quasi-static: radiation,
 transmission-line delay and substrate eddy currents are out of its scope, so S-parameters are good
 where the structure is much shorter than a wavelength. A right-angle corner reads 0.62 squares on
 the four-cell grid (Hall's exact value is 0.559), and the return plane is gridded two cells across

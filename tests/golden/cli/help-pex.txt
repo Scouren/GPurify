@@ -20,7 +20,8 @@ options:
   --ladder <file>                      Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net.
   --touchstone <file>                  Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
-  -o <file>                            With --format spice, also writes each process corner's netlist to <file>.<corner>.
+  -o <file>                            With --format spef, dspf or spice, also writes each process corner, alone, to <file>.<corner>.
+  --triplet <min,typ,max>              With --format spef, writes these three corners' values (nominal names the nominal) as each min:typ:max triplet.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.
