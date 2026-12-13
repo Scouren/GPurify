@@ -4,9 +4,9 @@
 //! `load_bytes`, `load_from`, `is_def`, `intern_report_ids`, `LoadError`).
 //!
 //! Order fixes every `StrId`: the layout's names, then the deck's, the
-//! reference's, the intent's, the report rule ids and the current file's
-//! instance and terminal names (last, so a run without one is unchanged
-//! by it). The layout's grid is
+//! reference's, the intent's, the report rule ids, the current file's
+//! instance and terminal names and the temporary labels' names (last, so
+//! a run without them is unchanged by them). The layout's grid is
 //! read before the deck is compiled, because every deck length is converted
 //! onto it. Everything `Loaded` holds lives in the caller's `load_arena`;
 //! file bytes and the parsed GDSII library die in `gpa` before `load` returns.
@@ -39,6 +39,7 @@ const compile = check.deck.compile;
 const CompiledDeck = compile.CompiledDeck;
 const reference_ = @import("reference.zig");
 const integration = @import("integration.zig");
+const short_labels = @import("short_labels.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const top_cell = @import("top_cell.zig");
 
@@ -62,6 +63,9 @@ pub const Inputs = struct {
     /// grid rules then read those currents, placed through LVS, in place of
     /// the intent's budgets. Needs `reference`.
     currents: ?[]const u8 = null,
+    /// Temporary labels (short_labels.zig): seeds for short isolation in
+    /// this run only.
+    short_labels: ?[]const u8 = null,
     /// What the run will check, so load may leave out the flat store when
     /// nothing reads it (`hier_drc.need.flatNeed`); null always builds it.
     request: ?hier_drc.need.Request = null,
@@ -95,6 +99,9 @@ pub const Loaded = struct {
     /// The parsed library `store` was flattened from, hierarchy intact, for
     /// the hierarchical DRC path; null when the layout came another way.
     library: ?ingest.gds.Library = null,
+    /// `Inputs.short_labels` bound to shapes, ascending by shape; seen by
+    /// short isolation alone.
+    short_labels: []const ingest.provenance.Label = &.{},
     /// The layout as cells, when load left out the flat store: non-null
     /// exactly then, and `store` and `provenance` are empty.
     hierarchy: ?geom.hier.HierStore = null,
@@ -141,14 +148,17 @@ pub const Diagnostic = struct {
     top: top_cell.Diagnostic = .{},
     /// The label that landed on no shape (`Unplaced`).
     label: ingest.provenance.PlacedLabel = undefined,
+    /// The temporary labels' line at fault (`BadShortLabel`), from 1.
+    line: u32 = 0,
 };
 
 /// Every reader's refusals, plus: a file that cannot be read
 /// (`Unreadable`), two non-Verilog reference netlists (`SeveralNetlists`,
-/// `path` the second), a DEF unit that is not a grid (`BadUnits`), and the
-/// top cell's selection (`top_cell.Error`).
+/// `path` the second), a DEF unit that is not a grid (`BadUnits`), the
+/// top cell's selection (`top_cell.Error`), and a temporary label
+/// malformed (`BadShortLabel`) or on no shape (`Unplaced`).
 pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
-    ingest.intent.Error || ingest.currents.Error || lefdef.Error || ingest.LabelError ||
+    ingest.intent.Error || ingest.currents.Error || lefdef.Error || short_labels.Error ||
     top_cell.Error || error{ Unreadable, SeveralNetlists, BadUnits };
 
 /// The deck to compile: a carried one, or file text named `path`.
@@ -277,7 +287,12 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
     const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
-    if (inputs.request) |request| try loadHierarchy(arena, &lib, request, &out);
+    if (inputs.request) |request| {
+        // Temporary labels bind to the flat store's shapes.
+        var asked = request;
+        asked.short_labels = inputs.short_labels != null;
+        try loadHierarchy(arena, &lib, asked, &out);
+    }
     out.library = lib;
     if (out.hierarchy == null) {
         // Flatten, derive, black boxes, labels.
@@ -298,6 +313,12 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     if (inputs.currents) |path| {
         diag.* = .{ .stage = .currents, .path = path };
         out.currents = try ingest.currents.readCurrents(arena, arena, io, dir, path, &out.strings, &diag.currents);
+    }
+    if (inputs.short_labels) |path| {
+        const text = try readFile(arena, io, dir, path, .labels, diag);
+        diag.* = .{ .stage = .labels, .path = path };
+        const d = &out.deck.deck;
+        out.short_labels = try short_labels.bindInto(arena, text, out.grid, &d.layers, &d.connectivity, &out.store, &out.strings, &diag.line, &diag.label);
     }
     return out;
 }

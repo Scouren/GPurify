@@ -119,6 +119,8 @@ const Setup = struct {
     layout: []const u8 = "t.gds",
     lef: []const []const u8 = &.{},
     decks: []const gpurify.NamedDeck = &gpurify.pdks.decks,
+    /// Temporary short labels' text, written as `l.txt`.
+    short_labels: ?[]const u8 = null,
 };
 
 // ---- private ----
@@ -147,7 +149,11 @@ fn runCase(a: Allocator, dir: std.Io.Dir, setup: Setup, mode: ?hier_drc.Mode) !R
     var run_arena: std.heap.ArenaAllocator = .init(gpa);
     defer run_arena.deinit();
     var diag: gpurify.RunDiagnostic = .{};
-    const inputs: gpurify.Inputs = .{ .layout = setup.layout, .lef = setup.lef, .deck = "t.deck" };
+    var inputs: gpurify.Inputs = .{ .layout = setup.layout, .lef = setup.lef, .deck = "t.deck" };
+    if (setup.short_labels) |text| {
+        try dir.writeFile(io, .{ .sub_path = "l.txt", .data = text });
+        inputs.short_labels = "l.txt";
+    }
     const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = setup.checks, .drc_mode = mode, .reads_layout = setup.reads_layout }, setup.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(a);
@@ -206,7 +212,7 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
 /// reader refused the layout.
 fn keepsRead(why: Why) bool {
     return switch (why) {
-        .flat_mode, .other_checks, .layout_output, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .hierarchy_refused => false,
+        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .hierarchy_refused => false,
         .conducting_channel, .root_label, .flat_kind, .derived_layer, .slanted_layer => true,
     };
 }
@@ -331,6 +337,8 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         // A heat map or a layer dump (`--heatmap`, `--dump-layers`): the
         // die and the layers come from the flat layout, the flat run's.
         .{ .setup = .{ .reads_layout = true }, .why = .layout_output },
+        // Temporary short labels bind to the flat layout's shapes.
+        .{ .extra = "connect conductors [a]\n", .setup = .{ .short_labels = "X a 0.05 0.05\n" }, .why = .short_labels },
         .{ .deck = hier_inputs.def_deck, .def = true, .setup = def_setup, .why = .def_layout },
         // A custom rule comes from a deck the binary carries.
         .{ .setup = .{ .decks = &.{.{ .name = "t.deck", .build = customDeck }} }, .why = .custom_rule },

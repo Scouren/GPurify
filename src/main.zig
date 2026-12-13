@@ -590,6 +590,7 @@ test {
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/select.zig");
+    _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
 }
