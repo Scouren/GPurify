@@ -17,12 +17,12 @@ const testgen = @import("testgen");
 const DeviceValue = ingest.deck.DeviceValue;
 const erc = check.erc;
 const NetVoltage = erc.voltage.NetVoltage;
-const circuit = @import("circuit.zig");
+const circuit = @import("../circuit.zig");
 const Circuit = circuit.Circuit;
 const Supply = circuit.Supply;
-const fixture = @import("fixture.zig");
+const fixture = @import("../fixture.zig");
 const Fixture = fixture.Fixture;
-const pc = @import("ported_circuit.zig");
+const pc = @import("../ported_circuit.zig");
 const gpa = testing.allocator;
 
 /// `pc.topo_process` with its `mknb` transistor restated as `nfet_t`, a

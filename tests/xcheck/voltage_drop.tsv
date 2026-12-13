@@ -1,6 +1,6 @@
 # Ledger: the voltage propagation's threshold drop and body effect
 # (catalog ERC-F1, report E04) against ngspice's level-1 operating point,
-# on the pass circuits tests/check/erc/voltage_drop_ngspice.zig writes:
+# on the pass circuits tests/check/erc/voltage_drop/ngspice.zig writes:
 # an n-channel gated below its supply, n-channels with the body effect
 # (gamma 0.4 and 1.0), a p-channel with it, and two n-channels in series,
 # the second gated by the first's output.

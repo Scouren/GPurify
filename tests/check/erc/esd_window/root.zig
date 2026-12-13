@@ -5,7 +5,7 @@
 //! protects, its holding voltage against the supply, a row without values
 //! refused, and a row stating half of them rejected.
 //!
-//! Contents (the fixture shared with esd_window_ngspice.zig):
+//! Contents (the fixture shared with ngspice.zig):
 //! - `pub const window_process`
 //! - `pub fn window(arena: Allocator, name: []const u8, rows: []const u8, expect: []const fixture.Expect) !Fixture`
 
@@ -15,13 +15,13 @@ const testing = std.testing;
 const ingest = @import("ingest");
 const check = @import("check");
 const geom = @import("geom");
-const fixture = @import("fixture.zig");
+const fixture = @import("../fixture.zig");
 const Fixture = fixture.Fixture;
 const Finding = fixture.Finding;
 const Layout = fixture.Layout;
-const board = @import("board/root.zig");
+const board = @import("../board/root.zig");
 const millivolts = board.expect.millivolts;
-const common = @import("ported_common.zig");
+const common = @import("../ported_common.zig");
 const at = common.at;
 const gpa = testing.allocator;
 
@@ -139,7 +139,7 @@ test "an ESD window stating half its values is a deck error naming what is missi
         defer strings.deinit(gpa);
         const text = try std.mem.concat(arena.allocator(), u8, &.{ window_process, case[0] });
         var idiag: ingest.deck.Diag = .{};
-        const d = try ingest.deck.parseDeck(arena.allocator(), gpa, text, @import("common.zig").manufacturingGrid(), &strings, &idiag);
+        const d = try ingest.deck.parseDeck(arena.allocator(), gpa, text, @import("../common.zig").manufacturingGrid(), &strings, &idiag);
         var diag: check.drc.params.Diagnostic = .{};
         try testing.expectError(error.BadTable, check.erc.fromDeck(gpa, &d, &strings, &diag));
         try testing.expect(std.mem.indexOf(u8, diag.why, case[1]) != null);

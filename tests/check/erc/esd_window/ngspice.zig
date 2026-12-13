@@ -3,7 +3,7 @@
 //! `-Dngspice-tests=true` or `-Dcomparison-tests=true`, and then it fails,
 //! never skips, when `ngspice` is not on `PATH`.
 //!
-//! The network is esd_window.zig's three 1 µm strips written by hand as
+//! The network is root.zig's three 1 µm strips written by hand as
 //! resistors between the points that matter (the down clamp at 2 µm, the
 //! protected devices at 6 µm, the pad's and each supply's centre at
 //! 10 µm, the rail clamp at 14 µm), each from its layer's sheet resistance
@@ -23,10 +23,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
-const values = @import("../../foundry/values.zig");
-const Problems = @import("../../foundry/ledger.zig").Problems;
-const fixture = @import("fixture.zig");
-const esd_window = @import("esd_window.zig");
+const values = @import("../../../foundry/values.zig");
+const Problems = @import("../../../foundry/ledger.zig").Problems;
+const fixture = @import("../fixture.zig");
+const esd_window = @import("root.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -128,7 +128,7 @@ fn found(ran: fixture.Ran, row: []const u8, xy: [2]i64) ?f64 {
     return null;
 }
 
-/// esd_window.zig's pad with `rows` stated, every failure voltage 1 mV so
+/// root.zig's pad with `rows` stated, every failure voltage 1 mV so
 /// each protected device reports its worst voltage across and each
 /// snapback clamp its trigger.
 fn engine(arena: Allocator) !fixture.Ran {

@@ -1,7 +1,7 @@
 # Ledger: the ESD design window (catalog ERC-C8, report E12) against an
 # ngspice transient of the same pad network, each clamp a snapback switch
 # (trigger, holding voltage, resistance), as
-# tests/check/erc/esd_window_ngspice.zig writes it: rows win (the down
+# tests/check/erc/esd_window/ngspice.zig writes it: rows win (the down
 # clamp a plain 0.7 V clamp) and trig (it snaps back from 5 V).
 # Held by tests/foundry/values.zig, keyed row tool quantity.
 #   row       the esd_window row

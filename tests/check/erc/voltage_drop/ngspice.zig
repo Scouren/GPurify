@@ -17,9 +17,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const check = @import("check");
-const values = @import("../../foundry/values.zig");
-const Problems = @import("../../foundry/ledger.zig").Problems;
-const circuit = @import("circuit.zig");
+const values = @import("../../../foundry/values.zig");
+const Problems = @import("../../../foundry/ledger.zig").Problems;
+const circuit = @import("../circuit.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
