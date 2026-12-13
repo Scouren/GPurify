@@ -108,6 +108,33 @@ field instead:
   current crowds at an inner corner: a right-angle corner reads 0.62 squares, against 0.559 for the
   exact current path and 1 square for its centre line.
 
+### Boundary elements or random walk
+
+`--random-walk <target>` solves the named nets' capacitance by floating random walk instead of
+boundary elements, as QuickCap and RWCap do. Inductance and resistance still come from the
+filament solve. Each walk starts on a surface around one net, jumps from cube to cube (each the
+largest cube that holds no conductor) and ends on a conductor or the substrate. A net's row of the
+capacitance matrix is the average of what its walks carry to where they end, so every value comes
+with a standard error, and the walks run until every term's error is below the target: `0.01` asks
+for 1 %. A coupling too small to resolve (below a thousandth of the net's own capacitance, with
+confidence) is reported as below resolution, with a bound, and not as zero.
+
+The walk needs no mesh. Its error is the stated statistical one plus two small biases: a walk ends
+when it comes within 1e-5 of the smallest box side of a conductor, and the cube's exit density comes from a
+64 × 64 table per face. Where the dielectric changes with height, a walk that reaches an interface
+continues above or below it with the probabilities flux continuity gives, which is exact, not an
+approximation. In a uniform dielectric the walk sees the same problem as the boundary elements:
+open space over a grounded substrate. In a layered one it runs in a window grown from the nets by
+eight times their height, whose sides and top mirror the field.
+
+Two wires 3 µm long, 0.5 µm wide and 0.5 µm thick, 0.5 µm apart and 250 nm over the substrate in a
+dielectric of 3.9, read 757.0 ± 2.5 aF each and couple by 150.6 ± 1.0 aF by random walk. Boundary elements read 744.2 aF and 146.4 aF at a 250 nm
+panel and 752.4 aF and 148.6 aF at 125 nm, converging towards the walk's values.
+
+The same seed gives the same numbers on any number of threads. A run whose walks stop at their
+budget before the target, or whose two estimates of one coupling (one from each net's walks) differ
+by more than six standard errors, is refused.
+
 The field solve is the reference for the nets that matter: a clock, a matched pair, a sensitive
 node. For the two met1 wires above, it moves a third of each wire's ground capacitance into the
 coupling: 0.542 fF to ground and 1.543 fF between them, against 0.859 fF and 1.025 fF in closed

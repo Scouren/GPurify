@@ -255,9 +255,9 @@ fn timeNs(io: std.Io, warm: bool, ctx: anytype, comptime run: fn (@TypeOf(ctx)) 
 /// the bench's operator, every row written.
 fn potential(gpa: Allocator, n: u32, threads: u16) !Potential {
     var seed: u64 = 0x9e37_79b9_7f4a_7c15 ^ @as(u64, n);
-    var p: Potential = .{ .cx = &.{}, .cy = &.{}, .cz = &.{}, .radius = &.{}, .k = &.{}, .near = .empty, .threads = threads };
+    var p: Potential = .{ .cx = &.{}, .cy = &.{}, .cz = &.{}, .half_diagonal = &.{}, .k = &.{}, .near = .empty, .threads = threads };
     errdefer p.deinit(gpa);
-    inline for (.{ "cx", "cy", "cz", "radius", "k" }, .{ 2e-5, 2e-5, 2e-5, 1e-7, 1e10 }) |name, scale| {
+    inline for (.{ "cx", "cy", "cz", "half_diagonal", "k" }, .{ 2e-5, 2e-5, 2e-5, 1e-7, 1e10 }) |name, scale| {
         @field(p, name) = try gpa.alloc(f64, n);
         for (@field(p, name)) |*v| v.* = unit(&seed) * scale;
     }

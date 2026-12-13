@@ -48,16 +48,17 @@ const Discrepancy = @import("verdict.zig").Discrepancy;
 /// `lvs.model_mismatch` are `Discrepancy` variants', the next five
 /// `checkLayout`'s, then `lvs.param_range` (`checkParamRanges`),
 /// `lvs.short_path` (with `lvs.net_seed_conflict`), `lvs.unpaired_instance`,
-/// `lvs.device_count`, then the short and open isolation's nine
-/// (`shorts.Kind`, in its order).
-pub const rule_ids = [25][]const u8{
-    "lvs.unpaired_device",   "lvs.unpaired_net",       "lvs.terminal_mismatch", "lvs.parameter_mismatch",
-    "lvs.undeclared_param",  "lvs.class_imbalance",    "lvs.floating_net",      "lvs.label_conflict",
-    "lvs.net_seed_conflict", "lvs.terminal_net",       "lvs.terminal_count",    "lvs.param_range",
-    "lvs.model_mismatch",    "lvs.short_path",         "lvs.unpaired_instance", "lvs.device_count",
-    "lvs.short_routes",      "lvs.short_articulation", "lvs.short_bridge",      "lvs.short_cut",
-    "lvs.short_route",       "lvs.short_uncuttable",   "lvs.short_deferred",    "lvs.open_piece",
-    "lvs.open_gap",
+/// `lvs.device_count`, `lvs.supply_error` (`checkLayout` under the deck's
+/// `lvs power` or `lvs ground`), then the short and open isolation's nine
+/// (`shorts.Kind`, in its order, last).
+pub const rule_ids = [26][]const u8{
+    "lvs.unpaired_device",   "lvs.unpaired_net",    "lvs.terminal_mismatch",  "lvs.parameter_mismatch",
+    "lvs.undeclared_param",  "lvs.class_imbalance", "lvs.floating_net",       "lvs.label_conflict",
+    "lvs.net_seed_conflict", "lvs.terminal_net",    "lvs.terminal_count",     "lvs.param_range",
+    "lvs.model_mismatch",    "lvs.short_path",      "lvs.unpaired_instance",  "lvs.device_count",
+    "lvs.supply_error",      "lvs.short_routes",    "lvs.short_articulation", "lvs.short_bridge",
+    "lvs.short_cut",         "lvs.short_route",     "lvs.short_uncuttable",   "lvs.short_deferred",
+    "lvs.open_piece",        "lvs.open_gap",
 };
 
 /// One reference instance a mismatch left without a partner (catalog

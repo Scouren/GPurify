@@ -95,7 +95,9 @@ wire (a bend, a T, a width step) reads as the rectangle of its area and perimete
 one node, so GPurify does not tell where along a wire a via lands; the default stays so that
 existing decks extract the same bytes. With `resistance path` or `mesh`: a device terminal sits on
 its region's first terminal, not where it touches; a via array is one terminal, its cuts lumped;
-pieces of a net that touch only at a corner are not joined; a region with more than 1024 terminals,
+pieces of a net that touch only at a corner are not joined; a process corner or sensitivity whose
+edit moves a pin or via landing on or off a region is refused by name, since its nodes would not be
+the nominal's; a region with more than 1024 terminals,
 or needing more than 262144 cells, is refused and named. A tee has no published closed form at hand,
 so it is held to a Laplace solve written in the tests. A conductor layer with a diagonal edge cannot
 be merged exactly, so GPurify refuses it and names the layer. A conductor or via layer that carries

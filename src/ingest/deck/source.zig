@@ -13,6 +13,7 @@
 //!   `LvsSrc.defaultTolerance(s: *LvsSrc, fraction: f64) ?[]const u8`,
 //!   `LvsSrc.addBlackbox(s: *LvsSrc, arena: Allocator, pattern: []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.addSupply(s: *LvsSrc, arena: Allocator, names: []const []const u8) Allocator.Error!?[]const u8`,
+//!   `LvsSrc.addRail(s: *LvsSrc, arena: Allocator, ground: bool, names: []const []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.filterUnused(s: *LvsSrc, arena: Allocator, options: []const UnusedFilter) Allocator.Error!?[]const u8`
 
 const std = @import("std");
@@ -199,6 +200,7 @@ pub const StackSource = struct {
     area_cap_af_um2: f64 = 0,
     fringe_cap_af_um: f64 = 0,
     dielectric_k: f64 = 0,
+    side_k: f64 = 0,
     /// `(tc1 per K, tc2 per K²)`, together or not at all.
     tc: ?[2]f64 = null,
     /// `dielectric_tc`, per K: the permittivity's first-order temperature
@@ -236,6 +238,16 @@ pub const LvsSrc = struct {
     blackbox: std.ArrayList([]const u8) = .empty,
     filter_unused: std.ArrayList(UnusedFilter) = .empty,
     supply: std.ArrayList([]const u8) = .empty,
+    /// `lvs power` and `lvs ground` names, each once, in neither list twice.
+    power: std.ArrayList([]const u8) = .empty,
+    ground: std.ArrayList([]const u8) = .empty,
+    abort_on_supply_error: bool = false,
+    /// `lvs virtual_connect colon` and `lvs virtual_connect report`.
+    virtual_colon: bool = false,
+    virtual_report: bool = false,
+    /// `lvs port_text <layer> ...`: text layers whose labels are ports,
+    /// each once.
+    port_text: std.ArrayList([]const u8) = .empty,
     lde: std.ArrayList(LdeSrc) = .empty,
     /// `lvs multiplier_name "<param>"`, each lowercase and once.
     multiplier_name: std.ArrayList([]const u8) = .empty,
@@ -281,6 +293,24 @@ pub const LvsSrc = struct {
             if (twice) return try std.fmt.allocPrint(arena, "\"{s}\" is already a supply", .{n});
         }
         try s.supply.appendSlice(arena, names);
+        return null;
+    }
+
+    /// Adds `lvs power` (`ground` false) or `lvs ground` names; the reason
+    /// when refused: none, or a name already a power or ground name.
+    pub fn addRail(s: *LvsSrc, arena: Allocator, ground: bool, names: []const []const u8) Allocator.Error!?[]const u8 {
+        if (names.len == 0) return if (ground) "ground names one net or more, each in quotes" else "power names one net or more, each in quotes";
+        for (names, 0..) |n, at| {
+            const twice = for (names[0..at]) |m| {
+                if (std.mem.eql(u8, m, n)) break true;
+            } else for (s.power.items) |m| {
+                if (std.mem.eql(u8, m, n)) break true;
+            } else for (s.ground.items) |m| {
+                if (std.mem.eql(u8, m, n)) break true;
+            } else false;
+            if (twice) return try std.fmt.allocPrint(arena, "\"{s}\" is already a power or ground name", .{n});
+        }
+        try (if (ground) &s.ground else &s.power).appendSlice(arena, names);
         return null;
     }
 

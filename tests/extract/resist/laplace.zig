@@ -1,5 +1,5 @@
 //! The reference Laplace solve the resistance suites hold the package to
-//! (resist.zig, resist_network.zig, resist_ngspice.zig): written here, not
+//! (root.zig, network.zig, ngspice.zig): written here, not
 //! the package's, so it shares none of its grading, elimination or
 //! extrapolation.
 //!

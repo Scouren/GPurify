@@ -345,15 +345,25 @@ flat layout, so these rules still need the flat layout for the numbers. A derive
 touching figures under it and the flat run pairs figures by their boxes, so placements whose boxes
 touch are isolated as one box.
 
-| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | Of them, derived | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| asap7 | 238 | 111 (47%) | 134 (56%) | 170 (71%) | 36 | 17 | 35 | 16 |
-| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 126 | 11 | 24 | 12 |
-| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 112 | 21 | 36 | 22 |
-| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 88 | 7 | 23 | 11 |
+Edge layers are computed in each residue too: `edges`, `vertical` and `horizontal`, booleans of
+edge layers, `interacting` and `not_interacting` on edges and `inside_part`, from drawn layers or
+from layers made as above. A finding on an edge layer names no shape, so a rule that reads derived
+layers only through edge layers needs no flat layout: edge width, facing space, spacing, minimum
+length and enclosure, gf180mcu's Euclidean edge enclosure ESD.4a, and forbidden edge layers, 64
+rules. A chain may now hold 16 derived layers, up from 7, which moves ihp_sg13g2's `pSD.g.NWellTie`
+and `pSD.g.SubstrateTie` (by the flat layout's numbers). Edge rules over a sized or `overlapping`
+layer stay flat (gf180mcu's NAT.5 and ESD.pl, ihp_sg13g2's AFil.d.nBuLay), and so do those whose
+layers come from more than the seven drawn layers a residue holds (ihp_sg13g2's Gat.a3 and Gat.a4).
+
+| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | Of them, by flat numbers | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| asap7 | 238 | 111 (47%) | 134 (56%) | 170 (71%) | 205 (86%) | 36 | 17 | 4 | 12 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 126 | 11 | 11 | 14 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 114 | 21 | 31 | 23 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 88 | 7 | 9 | 9 |
 
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
-what is left reads a derived layer: 61 rules of local kinds and 118 of flat kinds across the four
+what is left reads a derived layer: 58 rules of local kinds and 55 of flat kinds across the four
 decks, against 56 rules of flat kinds on drawn layers. Density stays on the flat layout: 37 rules
 across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
 cell by cell would move one rule until derived layers are computed per cell.

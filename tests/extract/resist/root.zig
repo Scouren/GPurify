@@ -8,6 +8,9 @@
 //! and no grading. Each reference is solved at two resolutions; the
 //! tolerance is the step between them, the reference's own convergence.
 //!
+//! network.zig holds a design's network and point-to-point resistance;
+//! ngspice.zig (comparison tests) an extracted network in ngspice.
+//!
 //! Contents: helpers `conductance`, `twoTerminal`, `effective`,
 //! `stepExcess`, `randomPolygon`; then the tests.
 
@@ -93,6 +96,10 @@ fn randomPolygon(rng: std.Random, out: *std.ArrayList([2]u32)) !void {
 }
 
 // ---- tests ----
+
+test {
+    _ = @import("network.zig");
+}
 
 test "resist: the reference solve gives a bar's squares" {
     // Oracle: closed form, `L / W`: four blocks in a row with the end

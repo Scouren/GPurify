@@ -1,7 +1,8 @@
 //! The deck's `resistance` line through a whole PEX run (catalog PEX-001,
 //! PEX-016; report P25, P26): point-to-point and transfer resistance with
-//! each region solved between its terminals, and the refusal of a meshed
-//! net the layout lacks. New in the Zig port.
+//! each region solved between its terminals, the refusal of a meshed net
+//! the layout lacks, and of a corner that moves a terminal. New in the Zig
+//! port.
 //!
 //! Contents: helper `Case`; then the tests.
 
@@ -9,6 +10,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const gpurify = @import("gpurify");
+const harness = @import("harness.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -105,4 +107,44 @@ test "resistance path: a meshed net the layout lacks refuses PEX" {
     const r = try c.run();
     try testing.expect(r.summary.pex == .refused);
     try testing.expectEqualStrings("resistance: no net is named zz, so it cannot be meshed", r.summary.pex.refused);
+}
+
+test "resistance path: a corner that moves a pin off its region is refused by name" {
+    // Oracle: definition (fail closed; PEX-006 with PEX-001). A met1 wire
+    // 0..10000 x 0..200 labelled A at both ends, the far label 20 nm from
+    // the end: under `resistance path` its two pins are its two nodes and
+    // one resistor. A corner biasing met1 by -100 nm (50 nm an edge) moves
+    // the end past the far label, so the corner's wire has one node and no
+    // resistor; reusing the nominal's nodes would misplace every corner
+    // value, so the corner is refused, naming the corner, the layer, the
+    // net and the terminals. A +100 nm bias keeps both pins on the wire:
+    // the corner runs, with the nominal's nodes.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const head =
+        \\grid 1nm
+        \\extraction rcc coupling_halo 10
+        \\layer met1 = gds(1, 0)
+        \\connect conductors [met1]
+        \\connect label met1 names met1
+        \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um
+        \\resistance path cell 100nm
+        \\
+    ;
+    var l: harness.Layout = .{};
+    try l.rect(a, "met1", 0, 0, 10_000, 200);
+    try l.label(a, "met1", 100, 100, "A");
+    try l.label(a, "met1", 9_980, 100, "A");
+    var f: harness.Fixture = .init("resistance/corner_moves_pin", &.{"PEX-001"}, head ++ "corner thin bias met1 -100nm\n", .{ .pex = true });
+    f.layout = l;
+    const thin = try harness.run(a, &f);
+    try testing.expect(thin.summary.pex == .refused);
+    try testing.expectEqualStrings("corner thin: the edit of layer met1 moves a pin or via landing of net A on or off its region, or opens, erases or reroutes the net: under the deck's resistance line its nodes or resistors differ from the nominal's, and a corner changes values, never where current enters or leaves", thin.summary.pex.refused);
+    f.deck = head ++ "corner fat bias met1 100nm\n";
+    const fat = try harness.run(a, &f);
+    try testing.expect(fat.summary.pex == .ran);
+    const nominal = &fat.outputs.parasitics.?;
+    try testing.expectEqual(2, nominal.nodeCount());
+    try testing.expectEqualSlices(u32, nominal.node_net.items, fat.outputs.corners.items[0].network.node_net.items);
 }

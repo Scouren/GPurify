@@ -188,7 +188,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
         try prepare.stateCount(gpa, &w.reference, m);
     }
     if (controls.ports_by_name or controls.same_nets.len != 0) {
-        try controls_mod.portSeedsInto(gpa, &w.layout, &w.reference, w.ports.items, controls.same_nets, &w.seeds);
+        try controls_mod.portSeedsInto(gpa, &w.layout, &w.reference, w.ports.items, controls.same_nets, controls.port_text.len > 0, &w.seeds);
     }
     if (!try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, false, &w.partition)) {
         out.verdict = .{ .inconclusive = .round_limit };

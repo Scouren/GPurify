@@ -31,9 +31,11 @@ fn scalarPotential(m: *const extract.matvec.Potential, i: usize, x: []const f64)
         const dz = m.cz[i] - m.cz[j];
         const iz = m.cz[i] + m.cz[j];
         const plane = dx * dx + dy * dy;
-        const soft = m.radius[i] * m.radius[j];
+        // Near by the same test as near.zig's, and skipped.
+        const limit = extract.matvec.near_factor * (m.half_diagonal[i] + m.half_diagonal[j]);
+        if (plane + dz * dz < limit * limit) continue;
         const w = 2.0 * m.k[i] * m.k[j] * x[j] / (m.k[i] + m.k[j]);
-        acc += w / @sqrt(plane + dz * dz + soft) - w / @sqrt(plane + iz * iz + soft);
+        acc += w / @sqrt(plane + dz * dz) - w / @sqrt(plane + iz * iz);
     }
     for (m.near.start.items[i]..m.near.start.items[i + 1]) |e| acc = acc + m.near.value.items[e] * x[m.near.column.items[e]];
     return acc;
@@ -111,9 +113,9 @@ test "the near pair build is the same at any thread count" {
     defer m.deinit(gpa);
     var refused: geom.LayerId = undefined;
     try extract.mesh.buildInto(gpa, &case.store, &case.nets, &.{}, &.{0}, fixture.coarse.stack(), .{ .max_edge = 500, .proximity_refine = 0, .max_panels = 1 << 20 }, fixture.grid, &m, &refused);
-    var one = try extract.matvec.Potential.init(gpa, 1, m.panel.slice(), m.epsilon.items, @intCast(m.panel.len));
+    var one = try extract.matvec.Potential.init(gpa, 1, m.panel.slice(), m.epsilon.items, @intCast(m.panel.len), .dense);
     defer one.deinit(gpa);
-    var eight = try extract.matvec.Potential.init(gpa, 8, m.panel.slice(), m.epsilon.items, @intCast(m.panel.len));
+    var eight = try extract.matvec.Potential.init(gpa, 8, m.panel.slice(), m.epsilon.items, @intCast(m.panel.len), .dense);
     defer eight.deinit(gpa);
     try testing.expect(m.panel.len * m.panel.len > 1 << 18);
     try testing.expectEqualSlices(u32, one.near.start.items, eight.near.start.items);

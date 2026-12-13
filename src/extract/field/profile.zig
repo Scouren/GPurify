@@ -7,8 +7,11 @@
 //! The dielectric is horizontally stratified: each `pex` row that states a
 //! dielectric fills the stack from its height up to the next row's height,
 //! the lowest row's reaching down to the substrate and the highest row's up
-//! without end. Two rows at one height must agree. An interface is each
-//! height above the substrate where the permittivity changes.
+//! without end. A row that states a side dielectric (`Stack.side_k`) fills
+//! its own band, height to top, with it, and its dielectric starts at its
+//! top, where a row starting at that height takes precedence. Two rows at
+//! one height must agree. An interface is each height above the substrate
+//! where the permittivity changes.
 //!
 //! An interface is meshed over a window: the selection's footprint grown by
 //! `margin` times the height of the interface or of the highest conductor,
@@ -28,12 +31,13 @@
 //! - `pub const Interface = struct { z: f64, below: f64, above: f64 }`
 //! - `pub const Footprint = struct { lo: [2]f64, hi: [2]f64, z: [2]f64 }`
 //! - `pub fn gridLinesInto(gpa: Allocator, edges: []const f64, lo: f64, hi: f64, step: f64, out: *std.ArrayList(f64)) Allocator.Error!void`
-//! - `pub fn interfacePanelsInto(gpa: Allocator, profile: *const Profile, boxes: []const Footprint, step: f64, conductor: u32, remaining: *u32, panels: *Panels, lambda: *std.ArrayList(f64)) (error{TooManyPanels} || Allocator.Error)!void`
+//! - `pub fn interfacePanelsInto(gpa: Allocator, profile: *const Profile, boxes: []const Footprint, step: f64, window: f64, conductor: u32, remaining: *u32, panels: *Panels, lambda: *std.ArrayList(f64)) (error{TooManyPanels} || Allocator.Error)!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const Stack = @import("../stack.zig").Stack;
+const stack_mod = @import("../stack.zig");
+const Stack = stack_mod.Stack;
 const panel = @import("panel.zig");
 const Panels = panel.Panels;
 
@@ -60,9 +64,11 @@ pub const Profile = struct {
     }
 
     /// The stack's profile, from every row that states a dielectric (a
-    /// positive one at a finite height). `DielectricConflict` when two rows at
-    /// one height state different dielectrics, `conflict` naming the higher
-    /// layer id of the two.
+    /// positive one at a finite height), a side dielectric's band from its
+    /// height to its top. `DielectricConflict` when two rows at one height
+    /// state different dielectrics, `conflict` naming the higher layer id of
+    /// the two; a dielectric starting at a side band's top yields to a row
+    /// starting there.
     pub fn ofInto(p: *Profile, gpa: Allocator, stack: Stack, conflict: *u16) (error{DielectricConflict} || Allocator.Error)!void {
         p.start.clearRetainingCapacity();
         p.epsilon.clearRetainingCapacity();
@@ -73,9 +79,27 @@ pub const Profile = struct {
         for (0..rows) |row| {
             const k = stack.dielectric_k[row];
             const h = stack.height_nm[row];
-            if (k > 0.0 and std.math.isFinite(h)) try stated.append(gpa, .{ .z = h * 1e-9, .epsilon = k, .layer = @intCast(row) });
+            if (!std.math.isFinite(h)) continue;
+            const side = stack_mod.value(stack.side_k, row);
+            const t = stack_mod.value(stack.thickness_nm, row);
+            if (side > 0.0 and std.math.isFinite(side) and t > 0.0 and std.math.isFinite(t)) {
+                try stated.append(gpa, .{ .z = h * 1e-9, .epsilon = side, .layer = @intCast(row) });
+                if (k > 0.0) try stated.append(gpa, .{ .z = (h + t) * 1e-9, .epsilon = k, .layer = @intCast(row), .yields = true });
+            } else if (k > 0.0) try stated.append(gpa, .{ .z = h * 1e-9, .epsilon = k, .layer = @intCast(row) });
         }
         std.mem.sort(Stated, stated.items, {}, Stated.lessThan);
+        // A dielectric resuming at a side band's top yields to any row
+        // starting at that height.
+        var kept: usize = 0;
+        for (stated.items, 0..) |s, i| {
+            const beaten = s.yields and for (stated.items) |o| {
+                if (!o.yields and @abs(o.z - s.z) <= same_height) break true;
+            } else false;
+            if (beaten) continue;
+            stated.items[kept] = stated.items[i];
+            kept += 1;
+        }
+        stated.shrinkRetainingCapacity(kept);
         for (stated.items, 0..) |s, i| {
             if (i > 0) {
                 const last = stated.items[i - 1];
@@ -146,11 +170,13 @@ pub const Footprint = struct {
 /// whose top lands on the next layer's height reads the interface there.
 const same_height: f64 = 1e-12;
 
-/// A row that states a dielectric: height in metres, permittivity, layer.
+/// A row that states a dielectric: height in metres, permittivity, layer;
+/// `yields` for a dielectric resuming at a side band's top.
 const Stated = struct {
     z: f64,
     epsilon: f64,
     layer: u16,
+    yields: bool = false,
 
     fn lessThan(_: void, a: Stated, b: Stated) bool {
         const o = std.math.order(a.z, b.z);
@@ -204,12 +230,14 @@ pub fn gridLinesInto(gpa: Allocator, edges: []const f64, lo: f64, hi: f64, step:
 }
 
 /// Appends every interface's panels to `panels`, interface by interface,
+/// each over the selection's footprint grown by `window` (`margin` unless a
+/// caller widens it) times the interface's or the highest top's height;
 /// each `λ = (ε_below − ε_above)/(ε_below + ε_above)` to `lambda`; their
 /// conductor is `conductor`, the one past the last real one. A cell inside
 /// the footprint of a box that touches or crosses the interface is metal,
 /// not an interface, and is left out. `TooManyPanels` when the cells would
 /// exceed `remaining`, which is charged per interface before any is emitted.
-pub fn interfacePanelsInto(gpa: Allocator, profile: *const Profile, boxes: []const Footprint, step: f64, conductor: u32, remaining: *u32, panels: *Panels, lambda: *std.ArrayList(f64)) (error{TooManyPanels} || Allocator.Error)!void {
+pub fn interfacePanelsInto(gpa: Allocator, profile: *const Profile, boxes: []const Footprint, step: f64, window: f64, conductor: u32, remaining: *u32, panels: *Panels, lambda: *std.ArrayList(f64)) (error{TooManyPanels} || Allocator.Error)!void {
     if (boxes.len == 0) return;
     var reach_lo: [2]f64 = @splat(std.math.inf(f64));
     var reach_hi: [2]f64 = @splat(-std.math.inf(f64));
@@ -235,7 +263,7 @@ pub fn interfacePanelsInto(gpa: Allocator, profile: *const Profile, boxes: []con
     defer metal.deinit(gpa);
     for (0..profile.interfaceCount()) |k| {
         const face = profile.interface(@intCast(k));
-        const grow = margin * @max(face.z, top);
+        const grow = window * @max(face.z, top);
         try gridLinesInto(gpa, xs.items, reach_lo[0] - grow, reach_hi[0] + grow, step, &gx);
         try gridLinesInto(gpa, ys.items, reach_lo[1] - grow, reach_hi[1] + grow, step, &gy);
         metal.clearRetainingCapacity();
@@ -327,6 +355,32 @@ test "the profile fills each band from its row up" {
     try std.testing.expect(!p.isLayered());
     try std.testing.expectError(error.DielectricConflict, p.ofInto(gpa, stackOf(&.{ .{ 500, 3.9 }, .{ 500, 4.2 } }, h[0..2], k[0..2]), &conflict));
     try std.testing.expectEqual(1, conflict);
+}
+
+test "a side dielectric fills its layer's band and yields at its top" {
+    // Oracle: hand-derived from the definition (`Stack.side_k`). A layer at
+    // 1 um, 0.5 um thick, 3.9 with 2.5 beside its shapes, over a row at 0
+    // stating 4.2: 4.2 up to 1 um, 2.5 to 1.5 um, 3.9 above. A row starting
+    // at 1.5 um stating 7 takes the band above from the 3.9 without a
+    // conflict; one starting inside the band splits it.
+    const gpa = std.testing.allocator;
+    var p: Profile = .empty;
+    defer p.deinit(gpa);
+    var conflict: u16 = 0;
+    const base: Stack = .{ .thickness_nm = &.{ 100, 500 }, .height_nm = &.{ 0, 1000 }, .sheet_res_ohm_sq = &.{}, .area_cap_af_um2 = &.{}, .fringe_cap_af_um = &.{}, .dielectric_k = &.{ 4.2, 3.9 }, .side_k = &.{ 0, 2.5 } };
+    try p.ofInto(gpa, base, &conflict);
+    try std.testing.expectEqual(2, p.interfaceCount());
+    try std.testing.expectEqualSlices(f64, &.{ 4.2, 2.5, 3.9 }, p.epsilon.items);
+    try std.testing.expect(@abs(p.interface(0).z - 1e-6) < 1e-15 and @abs(p.interface(1).z - 1.5e-6) < 1e-15);
+    var over = base;
+    over.thickness_nm = &.{ 100, 500, 100 };
+    over.height_nm = &.{ 0, 1000, 1500 };
+    over.dielectric_k = &.{ 4.2, 3.9, 7 };
+    try p.ofInto(gpa, over, &conflict);
+    try std.testing.expectEqualSlices(f64, &.{ 4.2, 2.5, 7 }, p.epsilon.items);
+    over.height_nm = &.{ 0, 1000, 1200 };
+    try p.ofInto(gpa, over, &conflict);
+    try std.testing.expectEqualSlices(f64, &.{ 4.2, 2.5, 7, 3.9 }, p.epsilon.items);
 }
 
 test "grid lines pass through every edge and grow outside" {

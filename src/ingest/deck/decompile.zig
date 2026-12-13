@@ -83,6 +83,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
             .area_cap_af_um2 = stack.area_cap_af_um2[at],
             .fringe_cap_af_um = stack.fringe_cap_af_um[at],
             .dielectric_k = stack.dielectric_k[at],
+            .side_k = if (at < stack.side_k.len) stack.side_k[at] else 0,
             .tc = if (temperature != null) .{ 0, 0 } else null,
         } });
     }
@@ -113,6 +114,12 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     try s.blackbox.appendSlice(arena, controls.blackbox);
     try s.filter_unused.appendSlice(arena, controls.filter_unused);
     for (controls.supply) |id| try s.supply.append(arena, strings.resolve(id));
+    for (controls.power) |id| try s.power.append(arena, strings.resolve(id));
+    for (controls.ground) |id| try s.ground.append(arena, strings.resolve(id));
+    s.abort_on_supply_error = controls.abort_on_supply_error;
+    for (controls.port_text) |id| try s.port_text.append(arena, strings.resolve(id));
+    s.virtual_colon = controls.virtual_colon;
+    s.virtual_report = controls.virtual_report;
     for (controls.lde) |row| try s.lde.append(arena, .{
         .model = strings.resolve(row.model),
         .od = strings.resolve(row.od),

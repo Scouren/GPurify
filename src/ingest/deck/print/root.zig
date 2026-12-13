@@ -76,6 +76,7 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
         if (r.dielectric_k != 0.0) try out.print(arena, " dielectric {s}", .{try p.number(r.dielectric_k)});
         if (r.tc) |tc| try out.print(arena, " tc1 {s}/K tc2 {s}/K2", .{ try p.number(tc[0]), try p.number(tc[1]) });
         if (r.dielectric_tc) |tc| try out.print(arena, " dielectric_tc {s}/K", .{try p.number(tc)});
+        if (r.side_k != 0.0) try out.print(arena, " side_dielectric {s}", .{try p.number(r.side_k)});
         try out.append(arena, '\n');
     }
     try cornerLines(&p, &out);
@@ -111,7 +112,7 @@ fn cornerLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     for (doc.corner_names.items) |n| try addName(arena, &names, n);
     for (doc.corners.items) |line| try addName(arena, &names, line.corner);
     for (doc.corner_states.items) |line| try addName(arena, &names, line.corner);
-    const corner_units = [_][]const u8{ "nm", "nm", "ohm", "", "aF/um2", "aF/um", "/K", "/K2", "/K" };
+    const corner_units = [_][]const u8{ "nm", "nm", "ohm", "", "aF/um2", "aF/um", "/K", "/K2", "/K", "" };
     for (names.items) |name| {
         for (doc.corners.items) |line| if (std.mem.eql(u8, line.corner, name)) {
             try out.print(arena, "corner {s} {s}", .{ line.corner, line.layer });
@@ -238,6 +239,12 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         try out.print(a, "lvs filter_unused {s}\n", .{try std.mem.join(a, " ", names.items)});
     }
     if (s.supply.items.len > 0) try out.print(a, "lvs supply {s}\n", .{try p.quotedAll(s.supply.items, " ")});
+    if (s.power.items.len > 0) try out.print(a, "lvs power {s}\n", .{try p.quotedAll(s.power.items, " ")});
+    if (s.ground.items.len > 0) try out.print(a, "lvs ground {s}\n", .{try p.quotedAll(s.ground.items, " ")});
+    if (s.abort_on_supply_error) try out.appendSlice(a, "lvs abort_on_supply_error\n");
+    if (s.port_text.items.len > 0) try out.print(a, "lvs port_text {s}\n", .{try std.mem.join(a, " ", s.port_text.items)});
+    if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
+    if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
     for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});
     for (s.range.items) |row| {
         try out.print(a, "lvs range {s} {s}", .{ try p.quoted(row.model), row.param });

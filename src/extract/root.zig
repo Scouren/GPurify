@@ -33,6 +33,9 @@
 //! - `panel`: `Panel`, `Panels`, `Axis`, `Ref` (field/panel.zig)
 //! - `capacitance`: `CapMatrix`, `Accuracy`, `extractInto`, ... (field/capacitance.zig)
 //! - `matvec`, `dielectric`: the row kernels and their host operators; `NearPairs` (field/near.zig)
+//! - `tree`: the potential rows' far field by cell expansions (field/tree.zig)
+//! - `estimate`: the field solve's error estimate between refinement levels (field/estimate.zig)
+//! - `window`: one net's row from a window of the layout, `netsInto`, `rowInto` (field/window.zig)
 //! - `gpu`: `Gpu`, the row kernels' host GPU path (field/gpu.zig)
 //! - `filament`: partial-inductance integrals (field/filament.zig)
 //! - `henry`: `InductMatrix`, `extractInductanceInto` (field/henry/root.zig)
@@ -58,6 +61,9 @@ pub const panel = @import("field/panel.zig");
 pub const capacitance = @import("field/capacitance.zig");
 pub const matvec = @import("field/matvec.zig");
 pub const dielectric = @import("field/dielectric.zig");
+pub const tree = @import("field/tree.zig");
+pub const estimate = @import("field/estimate.zig");
+pub const window = @import("field/window.zig");
 pub const gpu = @import("field/gpu.zig");
 pub const filament = @import("field/filament.zig");
 pub const henry = @import("field/henry/root.zig");
@@ -101,6 +107,9 @@ test {
     _ = capacitance;
     _ = matvec;
     _ = dielectric;
+    _ = tree;
+    _ = estimate;
+    _ = window;
     _ = gpu;
     _ = filament;
     _ = henry;

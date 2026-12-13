@@ -95,6 +95,9 @@ test "a deck with lvs statements survives printing" {
         \\layer poly = gds(66, 20)
         \\layer res = gds(66, 13)
         \\layer cap = gds(75, 20)
+        \\layer met2_pin = gds(66, 16)
+        \\connect conductors [diff, poly]
+        \\connect label met2_pin names poly
         \\device mos poly model "nfet" terminals [poly, diff, diff, diff]
         \\device resistor res model "rpoly" terminals [poly, poly]
         \\device capacitor cap model "cmim" terminals [poly, diff]
@@ -127,6 +130,12 @@ test "a deck with lvs statements survives printing" {
         \\lvs blackbox "esd_?"
         \\lvs filter_unused u ae c
         \\lvs supply "VDD" "VSS"
+        \\lvs power "VPWR" "AVDD"
+        \\lvs ground "VGND"
+        \\lvs abort_on_supply_error
+        \\lvs port_text met2_pin
+        \\lvs virtual_connect colon
+        \\lvs virtual_connect report
         \\
     ;
     var c = try roundTripText("lvs", text);
@@ -146,6 +155,10 @@ test "a deck with lvs statements survives printing" {
         "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"",
         "lvs filter_unused u ae c",
         "lvs supply \"VDD\" \"VSS\"",
+        "lvs power \"VPWR\" \"AVDD\"",
+        "lvs ground \"VGND\"",
+        "lvs abort_on_supply_error",
+        "lvs port_text met2_pin\nlvs virtual_connect colon\nlvs virtual_connect report",
         "lvs lde \"nfet\" od diff max 5000nm well cap scref 950nm",
         "device inductor res model \"spiral\" terminals [poly, poly] inductance 2e0nH",
     });
@@ -353,6 +366,50 @@ test "a deck with report lines survives printing" {
         .{ "report coupling", "report cuopling" },
         .{ " at [(0um", " [(0um" },
         .{ "(3.5um, -4um)", "(x, -4um)" },
+    };
+    try expectRefusals(text, &swaps);
+}
+
+test "a deck with a resistance line survives printing" {
+    // Oracle: round trip: the printed deck compiles to the same model,
+    // cell (in the 1 nm layout grid's units: 50 nm is 50), plate ratio
+    // and meshed nets, and a p2p line keeps `transfer`;
+    // and the refusals docs/src/reference/deck/extraction.md states (a
+    // positive cell, stated; `plate` and `nets` under `path` only).
+    const text =
+        \\grid 5nm
+        \\layer met1 = gds(68, 20)
+        \\resistance path cell 50nm plate 0.5 nets "VDD" "VSS"
+        \\report p2p "VDD" at [(0um, 0um), (1um, 0um)] transfer
+        \\
+    ;
+    var c = try roundTripText("resistance line", text);
+    defer c.deinit();
+    var again = try compileText(try printOf(&c), 1000);
+    defer again.deinit();
+    for ([_]*const Compiled{ &c, &again }) |k| {
+        const r = k.cd.deck.resistance;
+        try testing.expectEqual(.path, r.model);
+        try testing.expectEqual(50, r.cell);
+        try testing.expectEqual(0.5, r.plate_ratio.?);
+        try testing.expectEqual(2, r.mesh_nets.len);
+        try testing.expectEqualStrings("VDD", r.mesh_nets[0]);
+        try testing.expectEqualStrings("VSS", r.mesh_nets[1]);
+        try testing.expect(k.cd.deck.reports.p2p.items[0].transfer);
+    }
+    var mesh = try roundTripText("resistance mesh", "grid 5nm\nlayer met1 = gds(68, 20)\nresistance mesh cell 0.1um\n");
+    defer mesh.deinit();
+    var mesh_again = try compileText(try printOf(&mesh), 1000);
+    defer mesh_again.deinit();
+    try testing.expectEqual(.mesh, mesh_again.cd.deck.resistance.model);
+    try testing.expectEqual(100, mesh_again.cd.deck.resistance.cell);
+    try testing.expectEqual(null, mesh_again.cd.deck.resistance.plate_ratio);
+    const swaps = [_][2][]const u8{
+        .{ "cell 50nm", "cell 0nm" },
+        .{ "cell 50nm", "" },
+        .{ "path cell", "mesh cell" },
+        .{ "plate 0.5", "plate 1.5" },
+        .{ "resistance path", "resistance strip" },
     };
     try expectRefusals(text, &swaps);
 }
