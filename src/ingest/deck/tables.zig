@@ -289,9 +289,9 @@ pub const CornerEdit = struct { layer: LayerId, bias: Dbu = 0, shift: [2]Dbu = .
 
 /// A `corner` line's values, in `pex_keys` order: thickness (nm), height
 /// (nm), sheet (Ω/sq at nominal), dielectric, area_cap (aF/µm²), fringe_cap
-/// (aF/µm), tc1 (1/K), tc2 (1/K²), dielectric_tc (1/K); null where the
-/// line states none.
-pub const CornerValues = [9]?f64;
+/// (aF/µm), tc1 (1/K), tc2 (1/K²), dielectric_tc (1/K), side dielectric;
+/// null where the line states none.
+pub const CornerValues = [10]?f64;
 
 /// What a `sensitivity` line differentiates by (P23).
 pub const SensitivityParameter = enum { width, thickness, height, dielectric };
@@ -548,6 +548,29 @@ pub const LvsControls = struct {
     blackbox: []const []const u8 = &.{},
     filter_unused: []const UnusedFilter = &.{},
     supply: []const StrId = &.{},
+    /// `lvs power` and `lvs ground`: the names of the power and of the
+    /// ground nets. Each is a supply as `supply` is, and a layout net
+    /// carrying both kinds, or a list no layout net carries, is a supply
+    /// error (`lvs.supply_error`, catalog LVS-021; report id L08).
+    power: []const StrId = &.{},
+    ground: []const StrId = &.{},
+    /// `lvs abort_on_supply_error`: a supply error refuses the comparison.
+    abort_on_supply_error: bool = false,
+    /// `lvs virtual_connect colon`: a label ending in `:` names the net
+    /// without the colon, and that name is must-connect (catalog LVS-002;
+    /// report id L01). `virtual_report`: the joins it makes are reported.
+    virtual_colon: bool = false,
+    virtual_report: bool = false,
+    /// The names a colon label gave, ascending, each once: written by the
+    /// run's load from the layout's labels, empty without `virtual_colon`.
+    colon_names: []const StrId = &.{},
+    /// `lvs port_text`: the text layers whose labels make a layout net a
+    /// port, by layer name (catalog LVS-022; report id L07). Empty: every
+    /// labelled net is a port.
+    port_text: []const StrId = &.{},
+    /// The names a label on a `port_text` layer gave, ascending, each once:
+    /// written by the run's load from the layout's labels.
+    port_names: []const StrId = &.{},
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.
@@ -637,6 +660,8 @@ pub const ProcessStack = struct {
     area_cap_af_um2: []f64 = &.{},
     fringe_cap_af_um: []f64 = &.{},
     dielectric_k: []f64 = &.{},
+    /// The dielectric beside the layer's shapes (`side_dielectric`).
+    side_k: []f64 = &.{},
 };
 
 /// The unit an absolute tolerance is written in, and its factor to SI.

@@ -372,11 +372,38 @@ test "straight out enclosures read a chamfer at its nearest point" {
     try testing.expectEqual(@as(usize, 0), (try found.of("o20")).len);
     try expectFindings(&.{.{ len(20), len(21) }}, try found.of("a21"));
     try holdsUnderSymmetries(rules, &layout);
-    const diamond: Ring = .{ .layer = "met1", .points = &.{ .{ 50, 40 }, .{ 60, 50 }, .{ 50, 60 }, .{ 40, 50 } } };
-    var d = try runOn(rules, &.{ octagon_host, diamond });
-    defer d.deinit();
-    try testing.expectEqual(Outcome.refused, d.outcome("o21"));
-    try testing.expectEqual(Outcome.refused, d.outcome("a21"));
+}
+
+test "straight out enclosures read every edge of a chamfered inner shape" {
+    // DRC-041 and DRC-042 on a 45-degree inner shape (D01): a shape with a
+    // 45-degree edge has no opposite pair or corner side to excuse, so every
+    // edge is read straight out (KLayout's rectangle error filters pass only
+    // rectangles; IHP SG13G2 M1.c1 flags a contact that is not one).
+    // Oracle: hand-derived, and the symmetry law. In the 100-square host the
+    // 20-square at (10..30, 40..60) with its top-left corner cut by 4 reads
+    // 10 left, 70 right and 40 above and below; its cut, from (10, 56) to
+    // (14, 60), is nowhere nearer the host than 10. Every edge: 10, so
+    // `>= 11nm` flags at 10 and `>= 10nm` passes, where the axis reading of
+    // the rectangle would give `max(min(10, 70), min(40, 40)) = 40`. A wire
+    // 20 tall holding a 20-square at x 40..60 cut likewise reads 40 left and
+    // right but 0 above and below: flagged at 0 in both modes.
+    const host: Ring = .{ .layer = "met2", .points = &.{ .{ 0, 0 }, .{ 100, 0 }, .{ 100, 100 }, .{ 0, 100 } } };
+    const cut: Ring = .{ .layer = "met1", .points = &.{ .{ 10, 40 }, .{ 30, 40 }, .{ 30, 60 }, .{ 14, 60 }, .{ 10, 56 } } };
+    const rules = "rule o11 enclosure(met1, met2, opposite) >= 11nm\nrule o10 enclosure(met1, met2, opposite) >= 10nm\nrule a11 enclosure(met1, met2, adjacent) >= 11nm\nrule a10 enclosure(met1, met2, adjacent) >= 10nm";
+    const layout = [_]Ring{ host, cut };
+    var found = try runOn(rules, &layout);
+    defer found.deinit();
+    try expectFindings(&.{.{ len(10), len(11) }}, try found.of("o11"));
+    try testing.expectEqual(@as(usize, 0), (try found.of("o10")).len);
+    try expectFindings(&.{.{ len(10), len(11) }}, try found.of("a11"));
+    try testing.expectEqual(@as(usize, 0), (try found.of("a10")).len);
+    try holdsUnderSymmetries(rules, &layout);
+    const wire: Ring = .{ .layer = "met2", .points = &.{ .{ 0, 0 }, .{ 100, 0 }, .{ 100, 20 }, .{ 0, 20 } } };
+    const flush: Ring = .{ .layer = "met1", .points = &.{ .{ 40, 0 }, .{ 60, 0 }, .{ 60, 20 }, .{ 44, 20 }, .{ 40, 16 } } };
+    var w = try runOn(rules, &.{ wire, flush });
+    defer w.deinit();
+    try expectFindings(&.{.{ len(0), len(11) }}, try w.of("o11"));
+    try expectFindings(&.{.{ len(0), len(11) }}, try w.of("a11"));
 }
 
 test "inside and contains read 45 degree figures" {

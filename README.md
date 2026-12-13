@@ -95,7 +95,7 @@ which says what a `partial` or `missing` row lacks.
 | Domain | Implemented | Expressible | Partial | Missing |
 |---|---:|---:|---:|---:|
 | DRC | 56 | 6 | 44 | 0 |
-| LVS | 36 | 1 | 20 | 1 |
+| LVS | 36 | 1 | 22 | 1 |
 | ERC | 68 | 4 | 13 | 0 |
 | PEX | 8 | 0 | 9 | 0 |
 | Flow | 2 | 0 | 8 | 0 |

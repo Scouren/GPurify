@@ -13,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Mesh = struct`, `Mesh.empty`, `deinit`, `clear`
-//! - `pub const MeshOptions = struct { max_edge: Dbu, proximity_refine: Dbu, max_panels: u32 }`
+//! - `pub const MeshOptions = struct { max_edge: Dbu, proximity_refine: Dbu, max_panels: u32, grading: u8, level: u4, margin: f64 }`
 //! - `pub const Error = error{ TooManyPanels, MissingThickness, EmptyConductor, InvalidGeometry, DielectricConflict } || Allocator.Error`
 //! - `pub fn onSubstrate(stack: Stack, layer: LayerId) bool`
 //! - `pub fn inField(stack: Stack, global: []const LayerId, layer: LayerId) bool`
@@ -87,6 +87,16 @@ pub const MeshOptions = struct {
     proximity_refine: Dbu,
     /// Refuse rather than mesh beyond this many panels.
     max_panels: u32,
+    /// Times each face's end cells are halved toward its edges
+    /// (`faces.Emit.grading`); 0 cuts equal panels.
+    grading: u8 = 0,
+    /// Refinement level: every panel split `2^level` ways along each side,
+    /// and the interfaces' step divided by `2^level`.
+    level: u4 = 0,
+    /// How far each dielectric interface's window reaches past the
+    /// selection, in multiples of the interface's height or the highest
+    /// conductor's top (`profile.interfacePanelsInto`).
+    margin: f64 = profile_mod.margin,
 };
 
 /// Why a selection could not be meshed. Each is a refusal; the mesh holds
@@ -271,7 +281,7 @@ pub fn buildInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPo
     defer pieces.deinit(gpa);
     var cuts: std.ArrayList(f64) = .empty;
     defer cuts.deinit(gpa);
-    var emit: faces.Emit = .{ .panels = &scratch, .epsilon = &scratch_epsilon, .remaining = options.max_panels };
+    var emit: faces.Emit = .{ .panels = &scratch, .epsilon = &scratch_epsilon, .remaining = options.max_panels, .grading = options.grading, .level = options.level };
     try out.conductor_start.append(gpa, 0);
     try out.conductor_net.appendSlice(gpa, selected);
     const s = solids.slice();
@@ -356,7 +366,8 @@ pub fn buildInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPo
             };
         }
         const before = out.panel.len;
-        try profile_mod.interfacePanelsInto(gpa, &profile, footprints, edge, @intCast(selected.len), &emit.remaining, &out.panel, &out.interface);
+        const step = std.math.ldexp(edge, -@as(i32, options.level));
+        try profile_mod.interfacePanelsInto(gpa, &profile, footprints, step, options.margin, @intCast(selected.len), &emit.remaining, &out.panel, &out.interface);
         try out.epsilon.appendNTimes(gpa, 1.0, out.panel.len - before);
     }
 }

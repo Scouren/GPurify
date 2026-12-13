@@ -105,9 +105,13 @@ The first via has 40 nm of met1 on every side, so neither axis reaches 50 nm. Th
 50 nm left and right, which passes the `opposite` rule, but it is flush with the met1 top and
 bottom, which breaks the 10 nm all-sides rule.
 
-**Status and limits.** Implemented. A host with 45° edges is measured; an inner shape must be a
-rectangle there, and an inner shape with a 45° edge is refused. Edges at any other angle are
-refused.
+**Status and limits.** Implemented. A host with 45° edges is measured. An inner shape with a 45°
+edge has no opposite pair to choose: every one of its edges is read straight out, by projection, and
+the least reading is the measured value. KLayout's rectangle error filters
+(`two_opposite_sides_allowed`, `one_side_allowed`) excuse sides of rectangles only, and IHP SG13G2's
+M1.c1 flags a contact that is not a rectangle; GPurify reads such a shape as those filters leave it.
+A 45-degree reading is floored to the grid, as every 45-degree length is. Edges at any other angle
+are refused.
 
 **Sources.** ASAP7 rule V1.M1.EN.1 ([ASAP7 PDK](https://github.com/The-OpenROAD-Project/asap7));
 LEF/DEF 5.8 `ENCLOSURE overhang1 overhang2`; KLayout's rectangle error filter
@@ -158,8 +162,9 @@ left and right, so every corner has one 60 nm side.
 **Status and limits.** Partial. LEF58 `ENCLOSURE ... EOL` (an overhang required only toward a
 metal line end) is not checked: the LEF 5.8 text does not define it, and no public checker says
 what violates it. An end-cap rule that needs the overhang on two opposite ends, as IHP SG13G2
-M1.c1, is the `opposite` form ([DRC-041](#drc-041-enclosure-on-two-opposite-sides)). The inner
-shape must be a rectangle on a host with 45° edges; edges at any other angle are refused.
+M1.c1, is the `opposite` form ([DRC-041](#drc-041-enclosure-on-two-opposite-sides)). A host with
+45° edges is measured; an inner shape with a 45° edge has no corner side to excuse, so every one of
+its edges is read, as for `opposite`. Edges at any other angle are refused.
 
 **Sources.** SkyWater SKY130 rules li.5, m1.5, via.5a and licon.5c
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

@@ -15,7 +15,7 @@
 //! - `pub const Bound = struct`, `agree(b: Bound, a: f64, b: f64) bool`
 //! - `pub fn bound(controls: *const LvsControls, default: f64, model: StrId, param: StrId) Bound`
 //! - `pub fn portNamesInto(gpa: Allocator, reference: *const Graph, out: *std.ArrayList(StrId)) Allocator.Error!void`
-//! - `pub fn portSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, names: []const StrId, same_nets: []const SameNets, out: *std.ArrayList(u32)) Allocator.Error!void`
+//! - `pub fn portSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, names: []const StrId, same_nets: []const SameNets, ports_only: bool, out: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -197,15 +197,23 @@ pub fn portNamesInto(gpa: Allocator, reference: *const Graph, out: *std.ArrayLis
 /// The refinement seed of every node of the two reduced graphs, layout
 /// first, devices before nets on each side, into `out`: a layout net
 /// labelled with a port name and the reference port of that name share the
-/// name's rank; the layout net labelled and the reference net named by one
+/// name's rank (with `ports_only`, under `lvs port_text`, a layout net
+/// must also be a port); the layout net labelled and the reference net named by one
 /// `lvs same_nets` row share a rank after the ports (a port's own wins).
 /// Every other node is `no_net`.
-pub fn portSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, names: []const StrId, same_nets: []const SameNets, out: *std.ArrayList(u32)) Allocator.Error!void {
+pub fn portSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, names: []const StrId, same_nets: []const SameNets, ports_only: bool, out: *std.ArrayList(u32)) Allocator.Error!void {
     const split = layout.deviceCount() + layout.netCount();
     out.clearRetainingCapacity();
     try out.appendNTimes(gpa, no_net, @as(usize, split) + reference.deviceCount() + reference.netCount());
-    for (layout.net_name.items, 0..) |name, n| {
-        out.items[layout.deviceCount() + n] = rank(names, name) orelse paired(names, same_nets, name, .layout) orelse no_net;
+    const is_port = try gpa.alloc(bool, layout.netCount());
+    defer gpa.free(is_port);
+    @memset(is_port, !ports_only);
+    if (ports_only) for (layout.port_net.items) |n| {
+        is_port[n] = true;
+    };
+    for (layout.net_name.items, is_port, 0..) |name, port, n| {
+        const own = if (port) rank(names, name) else null;
+        out.items[layout.deviceCount() + n] = own orelse paired(names, same_nets, name, .layout) orelse no_net;
     }
     const base = split + reference.deviceCount();
     for (reference.net_name.items, 0..) |name, n| {

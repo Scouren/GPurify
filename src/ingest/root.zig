@@ -24,7 +24,8 @@
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
-//! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig)
+//! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig);
+//!   `stripColons` (virtual_colon.zig); `portNames` (port_text.zig)
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto`, `deriveLayerInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
@@ -52,6 +53,8 @@ pub const provenance = @import("provenance.zig");
 pub const globMatches = @import("glob.zig").globMatches;
 pub const resolveLabels = @import("label_bind.zig").resolveLabels;
 pub const LabelError = @import("label_bind.zig").Error;
+pub const stripColons = @import("virtual_colon.zig").stripColons;
+pub const portNames = @import("port_text.zig").portNames;
 
 pub const Provenance = provenance.Provenance;
 
@@ -114,6 +117,8 @@ test {
     _ = @import("hierarchy.zig");
     _ = @import("derive_layers.zig");
     _ = @import("label_bind.zig");
+    _ = @import("virtual_colon.zig");
+    _ = @import("port_text.zig");
     _ = @import("black_boxes.zig");
     _ = @import("intent/root.zig");
     _ = @import("tcl/root.zig");

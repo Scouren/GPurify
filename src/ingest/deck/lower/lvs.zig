@@ -7,11 +7,12 @@
 //! Ported from crates/ingest/src/deck/mod.rs (`build_lvs`).
 //!
 //! Contents:
-//! - `pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, layers: *const LayerTable) Error!LvsControls`
+//! - `pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, layers: *const LayerTable, label_layers: []const LayerId) Error!LvsControls`
 
 const std = @import("std");
 const geom = @import("geom");
 const StrId = geom.StrId;
+const LayerId = geom.LayerId;
 const tables = @import("../tables.zig");
 const LvsControls = tables.LvsControls;
 const LayerTable = @import("../layers.zig").LayerTable;
@@ -23,7 +24,7 @@ const Ctx = @import("root.zig").Ctx;
 const globMatches = @import("../../glob.zig").globMatches;
 
 /// Resolves the `lvs` statements against the deck's devices and layers.
-pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, layers: *const LayerTable) Error!LvsControls {
+pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, layers: *const LayerTable, label_layers: []const LayerId) Error!LvsControls {
     var lvs: LvsControls = .{ .default_tolerance = declared.default_tolerance };
     const permute = try c.arena.alloc(tables.Permute, declared.permute.items.len);
     for (declared.permute.items, permute) |row, *out| {
@@ -52,10 +53,25 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     }
     lvs.blackbox = declared.blackbox.items;
     lvs.filter_unused = declared.filter_unused.items;
-    if (std.mem.indexOfScalar(tables.UnusedFilter, lvs.filter_unused, .c) != null and declared.supply.items.len == 0) {
+    if (std.mem.indexOfScalar(tables.UnusedFilter, lvs.filter_unused, .c) != null and declared.supply.items.len + declared.power.items.len + declared.ground.items.len == 0) {
         return c.malformed("lvs filter_unused c holds a gate to the supply nets, and no lvs supply names one", .{});
     }
     lvs.supply = try internAll(c, declared.supply.items);
+    lvs.power = try internAll(c, declared.power.items);
+    lvs.ground = try internAll(c, declared.ground.items);
+    lvs.abort_on_supply_error = declared.abort_on_supply_error;
+    if (declared.virtual_report and !declared.virtual_colon) {
+        return c.malformed("lvs virtual_connect report reports the joins colon labels make, and no lvs virtual_connect colon makes one", .{});
+    }
+    const port_text = try c.arena.alloc(StrId, declared.port_text.items.len);
+    for (declared.port_text.items, port_text) |name, *out| {
+        const layer = layers.id(c.strings, name) orelse return c.malformed("lvs port_text {s}: unknown layer", .{name});
+        if (std.mem.indexOfScalar(LayerId, label_layers, layer) == null) return c.malformed("lvs port_text {s}: no `connect label` row reads its text", .{name});
+        out.* = try c.strings.intern(c.gpa, name);
+    }
+    lvs.port_text = port_text;
+    lvs.virtual_colon = declared.virtual_colon;
+    lvs.virtual_report = declared.virtual_report;
     lvs.relaxed = declared.topology == true;
     lvs.connect_implicit = declared.connect_implicit.items;
     const explicit = try c.arena.alloc([]const StrId, declared.connect_explicit.items.len);
