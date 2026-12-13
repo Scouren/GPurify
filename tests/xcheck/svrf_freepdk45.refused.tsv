@@ -1,0 +1,16 @@
+# The rows of svrf_freepdk45.tsv not compared on a layout because GPurify
+# refused one of their rules there (an odd polygon on its layer: sense_amp
+# draws a metal1 box of no area at 0,2905): layout, rule id. Measured by
+# tests/gpurify/svrf_ledger.zig; rewrite with -Dupdate-goldens=true.
+sense_amp	Contact.3
+sense_amp	Metal1.1
+sense_amp	Metal1.2
+sense_amp	Metal1.2.notch
+sense_amp	Metal1.3
+sense_amp	Metal1.4
+sense_amp	Metal1.5
+sense_amp	Metal1.6
+sense_amp	Metal1.7
+sense_amp	Metal1.8
+sense_amp	Metal1.9
+sense_amp	Via1.3

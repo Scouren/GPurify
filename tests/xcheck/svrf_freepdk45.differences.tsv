@@ -1,0 +1,4 @@
+# The differences of the differs rows of svrf_freepdk45.tsv: layout, our
+# rule ids, which side flags it. Measured by tests/gpurify/svrf_ledger.zig;
+# rewrite with -Dupdate-goldens=true and review.
+dff	Metal1.5	ours flags

@@ -277,7 +277,14 @@ pub const Pass = struct {
             lines[0] = switch (check) {
                 .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
                 .space => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
-                .space2 => try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .space2 => if (ka == .polygon and kb.? == .polygon) blk: {
+                    // Exterior-facing edges only: where the layers overlap neither has one.
+                    var oa: std.ArrayList(u8) = .empty;
+                    _ = try expr.operand(s, @fromBackingInt(@intCast(items[0])), &oa);
+                    var ob: std.ArrayList(u8) = .empty;
+                    _ = try expr.operand(s, @fromBackingInt(@intCast(items[1])), &ob);
+                    break :blk try std.fmt.allocPrint(s.arena, "space({s}.edges().outside_part({s}), {s}.edges().outside_part({s})) >= {s}", .{ oa.items, ob.items, ob.items, oa.items, v });
+                } else try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .enclosure => blk: {
                     // The edges of `a` inside `b`, each measured straight out to `b`'s edge.
                     var inner: std.ArrayList(u8) = .empty;

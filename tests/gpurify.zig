@@ -36,6 +36,7 @@ test {
     _ = @import("gpurify/hier_derived_order.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/svrf_ledger.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");
     _ = @import("gpurify/test_all.zig");

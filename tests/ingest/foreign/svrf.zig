@@ -92,7 +92,7 @@ test "an SVRF rule deck in the FreePDK45 forms translates to the GPurify deck wr
         \\layer l113 = metal1.edges() and l112.edges()
         \\layer l114 = l113.with_length(>= 0.3um)
         \\# Min spacing of pwell to nwell = 0.225
-        \\rule Well.2 space(nwell, pwell) >= 0.225um
+        \\rule Well.2 space(nwell.edges().outside_part(pwell), pwell.edges().outside_part(nwell)) >= 0.225um
         \\# Min width of poly = 0.05
         \\rule Poly.1 width(poly) >= 0.05um
         \\rule Poly.2 space(gate) >= 0.14um
