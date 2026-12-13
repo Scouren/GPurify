@@ -283,6 +283,19 @@ test "lvs port polygons and port switches lower as stated" {
     try lvsMalformed(labels, "lvs ignore_ports\nlvs globals_are_ports\n", "lvs globals_are_ports names ports");
 }
 
+test "lvs open_names lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-001): `keep_all` (the default) or `keep_one`, once.
+    var o = try okWith(nfet, "lvs open_names keep_one\n");
+    defer o.deinit();
+    try testing.expectEqual(.keep_one, o.d().lvs.open_names);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expectEqual(.keep_all, none.d().lvs.open_names);
+    try lvsError(nfet, "lvs open_names keep_one\nlvs open_names keep_all\n", "open_names is already stated");
+    try lvsError(nfet, "lvs open_names merge\n", "unknown open_names `merge`");
+}
+
 test "lvs must_join_all_ports lowers as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
     // catalog LVS-002): a flag, stated once, off when unstated.

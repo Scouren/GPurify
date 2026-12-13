@@ -39,6 +39,7 @@ lvs virtual_connect colon
 lvs virtual_connect report
 lvs must_join_all_ports
 lvs globals_are_ports
+lvs open_names keep_one
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -330,6 +331,7 @@ lvs connect_explicit "<label>" "<label>" ...
 lvs virtual_connect colon
 lvs virtual_connect report
 lvs must_join_all_ports
+lvs open_names <keep_all|keep_one>
 ```
 
 **`lvs connect_implicit`** declares must-connect nets, as KLayout's `connect_implicit` does: layout
@@ -352,6 +354,13 @@ layout: every port of a pin of such a macro must lie on one net once the DEF rou
 pin whose ports lie on two nets or more is one `lvs.must_join` row, measured the net count against
 1. Ports of a macro without the property stay separate, as without the statement. A GDSII or OASIS
 layout carries no LEF, so the row is refused there. Stated once; off by default.
+
+**`lvs open_names`** says which pieces of an open keep the label they share for the comparison,
+as IC Validator's `rename_open_nets` does. Under `keep_all`, the default, every piece keeps it, so
+the comparison sees several layout nets of one name. Under `keep_one` only the piece holding the
+lowest-numbered shape keeps it; the others compare unnamed and are no ports. A must-connect name
+keeps every piece, which the join makes one net. The open is still `lvs.label_conflict`. Merging
+the pieces into one net is `lvs connect_implicit "*"`.
 
 ## Merging by value
 

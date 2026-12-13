@@ -269,6 +269,8 @@ pub const LvsSrc = struct {
     port_polygon: std.ArrayList([]const u8) = .empty,
     /// `lvs ignore_ports`.
     ignore_ports: bool = false,
+    /// `lvs open_names <keep_all|keep_one>`.
+    open_names: ?tables.OpenNames = null,
     /// `lvs globals_are_ports`.
     globals_are_ports: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,

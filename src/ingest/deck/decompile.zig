@@ -121,6 +121,7 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     for (controls.port_polygon) |id| try s.port_polygon.append(arena, strings.resolve(id));
     s.ignore_ports = controls.ignore_ports;
     s.globals_are_ports = controls.globals_are_ports;
+    s.open_names = if (controls.open_names == .keep_all) null else controls.open_names;
     s.must_join_all_ports = controls.must_join_all_ports;
     s.virtual_colon = controls.virtual_colon;
     s.virtual_report = controls.virtual_report;

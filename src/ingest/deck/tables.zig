@@ -31,7 +31,7 @@
 //!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `max_name_pattern`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
 //! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`, `pub const TextPolicy`,
-//!   `pub const TextNumeric`
+//!   `pub const TextNumeric`, `pub const OpenNames`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
@@ -152,6 +152,10 @@ pub const TextPolicy = text_policy.TextPolicy;
 
 /// `layout text_numeric`: whether an all-digit text names a net.
 pub const TextNumeric = enum(u1) { keep, ignore };
+
+/// `lvs open_names`: every piece of an open keeps its label's name, or
+/// only the piece holding the lowest-numbered shape.
+pub const OpenNames = enum(u1) { keep_all, keep_one };
 
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;
@@ -683,6 +687,9 @@ pub const LvsControls = struct {
     /// `lvs globals_are_ports`: each reference `.global` net of the top is
     /// a port of it (catalog LVS-022, report id L07).
     globals_are_ports: bool = false,
+    /// `lvs open_names`: which pieces of an open keep the label they share
+    /// for the comparison (catalog LVS-001, report id L06).
+    open_names: OpenNames = .keep_all,
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.

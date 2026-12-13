@@ -12,6 +12,8 @@ These checks read the layout alone: its labels, its nets and its device markers.
 
 A label's text is read as written unless the deck states a text policy ([Layout reading](../deck/layout.md#text-policy)): `layout text_cut` ends it before the first of some characters, `layout text_replace` swaps characters, and `layout text_numeric ignore` drops an all-digit text, so a pin text `n1;pin` names `n1` and a bus bit `d<2>` names `d_2_`, and a stray `42` on a net is no second name.
 
+`lvs open_names keep_one` leaves a label that two or more pieces of an open share on the piece holding the lowest-numbered shape alone; the other pieces compare unnamed, so under `ports_by_name` the reference port pairs with that piece. The open is still reported. To compare the pieces as one net instead, use `lvs connect_implicit` ([LVS-002](#lvs-002-implicit-joins)).
+
 ![Layout: the inverter's output drawn as two met1 straps, both labelled Y and not joined; extracted: two nets named Y, flagged as a label conflict](../../diagrams/lvs-001.svg)
 
 **In the deck.** Nothing to write in the deck beyond its `connect label` lines; the label check runs on every LVS run. To hold reference ports to their labels, and to rewrite label texts:
@@ -21,6 +23,7 @@ lvs ports_by_name
 layout text_cut ";"
 layout text_replace "<>" "_"
 layout text_numeric ignore
+lvs open_names keep_one
 ```
 
 See [LVS controls](../deck/lvs-controls.md).

@@ -123,6 +123,8 @@ pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const 
     try lvs.fromLayoutInto(scratch, &extracted.nets, &extracted.devices, &extracted.ports, &loaded.strings, loaded.grid, out);
     // Under `lvs port_text` a port is a net a port text names (LVS-022).
     if (deck.lvs.port_text.len > 0) lvs.keepPorts(out, deck.lvs.port_names);
+    // Under `lvs open_names keep_one` one piece of an open keeps its name (LVS-001).
+    if (deck.lvs.open_names == .keep_one) try lvs.keepOneName(scratch, out, &loaded.strings, &deck.lvs);
     try lvs.addLdeParams(scratch, out, design, deck.lvs.lde, &deck.layers, &loaded.strings, loaded.grid);
 }
 

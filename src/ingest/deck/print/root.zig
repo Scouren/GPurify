@@ -259,6 +259,7 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.port_polygon.items.len > 0) try out.print(a, "lvs port_polygon {s}\n", .{try std.mem.join(a, " ", s.port_polygon.items)});
     if (s.ignore_ports) try out.appendSlice(a, "lvs ignore_ports\n");
     if (s.globals_are_ports) try out.appendSlice(a, "lvs globals_are_ports\n");
+    if (s.open_names) |o| try out.print(a, "lvs open_names {t}\n", .{o});
     if (s.must_join_all_ports) try out.appendSlice(a, "lvs must_join_all_ports\n");
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
