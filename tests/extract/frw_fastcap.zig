@@ -5,16 +5,20 @@
 //! with `-Dcomparison-tests=true`; it fails, never skips, when `fastcap` is
 //! not on `PATH`.
 //!
-//! FastCap's error is its uniform panelling's: each entry is solved at 8
-//! and 16 panels a cube edge, and the change between the two bounds the
-//! finer one's error (its convergence is monotone and at least first
-//! order, so the error left is at most the last step).
+//! FastCap runs at expansion order 4 and an iteration tolerance of 1e-4
+//! (its defaults, 2 and 1e-2, leave errors near a percent), at 8, 16, 24
+//! and 32 panels a cube edge. Its error is then its uniform panelling's,
+//! `C(h) = C₀ + a·h^p`; measured here p ≈ 1.25 (edge singularities). The
+//! limit C₀ is extrapolated twice, from 8, 16, 32 (closed form) and from
+//! 16, 24, 32 (p by bisection); the latter is the reference, and the gap
+//! between the two plus FastCap's 1e-4 tolerance twice is its error.
 //!
-//! Contents: helpers `quads`, `fastcap`; then the test.
+//! Contents: helpers `quads`, `fastcap`, `extrapolate`; then the test.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const testgen = @import("testgen");
 const extract = @import("extract");
 const frw = extract.frw;
@@ -73,7 +77,7 @@ fn fastcap(arena: Allocator, n: u32) ![4]f64 {
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "cubes.qui", .data = try quads(arena, n) });
     var diag: testgen.oracle.Diagnostic = .{};
-    const text = try testgen.oracle.run(arena, io, tmp.dir, &.{ "fastcap", "cubes.qui" }, 600, &diag);
+    const text = try testgen.oracle.run(arena, io, tmp.dir, &.{ "fastcap", "-o4", "-t0.0001", "cubes.qui" }, 600, &diag);
     const head = "CAPACITANCE MATRIX, picofarads";
     const at = std.mem.find(u8, text, head) orelse return error.TestNoMatrix;
     var lines = std.mem.tokenizeScalar(u8, text[at + head.len ..], '\n');
@@ -88,13 +92,39 @@ fn fastcap(arena: Allocator, n: u32) ![4]f64 {
     return out;
 }
 
+/// The limit of `c` (values at 8, 16, 24 and 32 panels an edge) as the
+/// panel goes to zero, and that limit's error (the header's).
+fn extrapolate(c: [4]f64) [2]f64 {
+    const h = [4]f64{ 1.0 / 8.0, 1.0 / 16.0, 1.0 / 24.0, 1.0 / 32.0 };
+    assert((c[1] - c[0]) * (c[3] - c[1]) > 0.0);
+    // Halving steps: the order from the ratio of successive changes.
+    const p_halving = std.math.log2((c[1] - c[0]) / (c[3] - c[1]));
+    const by_halving = c[3] + (c[3] - c[1]) / (std.math.pow(f64, 2.0, p_halving) - 1.0);
+    // 16, 24, 32: the order where the changes' ratio matches h^p's.
+    const ratio = (c[2] - c[1]) / (c[3] - c[2]);
+    var lo: f64 = 0.2;
+    var hi: f64 = 4.0;
+    for (0..100) |_| {
+        const p = (lo + hi) / 2.0;
+        const model = (std.math.pow(f64, h[2], p) - std.math.pow(f64, h[1], p)) / (std.math.pow(f64, h[3], p) - std.math.pow(f64, h[2], p));
+        // The model ratio rises with p.
+        if (model < ratio) lo = p else hi = p;
+    }
+    const p = (lo + hi) / 2.0;
+    assert(p > 0.2 and p < 4.0);
+    const a = (c[3] - c[2]) / (std.math.pow(f64, h[3], p) - std.math.pow(f64, h[2], p));
+    const limit = c[3] - a * std.math.pow(f64, h[3], p);
+    return .{ limit, @abs(limit - by_halving) + 2e-4 * @abs(limit) };
+}
+
 test "an L of cubes beside a cube in free space: the random walk against FastCap" {
     // Oracle: FastCap 2.0's matrix of the same conductors, an independent
-    // solver; its discretisation error bounded as the header says.
+    // solver, extrapolated to zero panel size with its error as the header
+    // says.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const coarse = try fastcap(arena.allocator(), 8);
-    const fine = try fastcap(arena.allocator(), 16);
+    var runs: [4][4]f64 = undefined;
+    for (&runs, [_]u32{ 8, 16, 24, 32 }) |*r, n| r.* = try fastcap(arena.allocator(), n);
 
     var s: frw.Scene = .empty;
     defer s.deinit(gpa);
@@ -107,9 +137,10 @@ test "an L of cubes beside a cube in free space: the random walk against FastCap
     const report = try frw.solveInto(gpa, &s, &tables, &.{ 0, 1 }, &.{}, .{ .target = 0.005, .threads = 4 }, &result, &diag);
     try testing.expect(!report.stopped_early);
     for (0..2) |i| for (0..2) |j| {
-        const discretisation = @abs(fine[i * 2 + j] - coarse[i * 2 + j]);
-        const ok = @abs(result.value(i, j) - fine[i * 2 + j]) <= z * result.sigma(i, j) + discretisation;
-        if (!ok) std.debug.print("C[{d}][{d}]: walk {e} ± {e}, FastCap {e} (8 panels: {e})\n", .{ i, j, result.value(i, j), result.sigma(i, j), fine[i * 2 + j], coarse[i * 2 + j] });
+        const k = i * 2 + j;
+        const limit, const err = extrapolate(.{ runs[0][k], runs[1][k], runs[2][k], runs[3][k] });
+        const ok = @abs(result.value(i, j) - limit) <= z * result.sigma(i, j) + err;
+        if (!ok) std.debug.print("C[{d}][{d}]: walk {e} ± {e}, FastCap {e} ± {e} (32 panels: {e})\n", .{ i, j, result.value(i, j), result.sigma(i, j), limit, err, runs[3][k] });
         try testing.expect(ok);
     };
 }
