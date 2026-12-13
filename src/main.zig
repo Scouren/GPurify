@@ -28,6 +28,7 @@ const compare = @import("cli/compare.zig");
 const deck_cli = @import("cli/deck.zig");
 const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
+const loops = @import("cli/loops.zig");
 const markers = @import("cli/markers.zig");
 const options = @import("cli/options.zig");
 const select = @import("cli/select.zig");
@@ -296,6 +297,9 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
         },
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
+    // The loop lines join the held report lines; its files refuse here,
+    // still before the first byte.
+    try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.outputs, err);
     switch (cli_.format) {
         .text => {
             try writeText(out, ran);
@@ -596,12 +600,14 @@ test {
     _ = deck_cli;
     _ = errors;
     _ = help;
+    _ = loops;
     _ = markers;
     _ = options;
     _ = select;
     _ = @import("cli/tests/edit.zig");
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/hierarchy.zig");
+    _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");

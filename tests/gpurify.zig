@@ -10,6 +10,8 @@ test {
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     _ = @import("gpurify/engine.zig");
@@ -20,11 +22,13 @@ test {
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");
+    _ = @import("gpurify/schedule.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
     _ = @import("gpurify/hier_flatless.zig");
     _ = @import("gpurify/hier_metamorphic.zig");
+    _ = @import("gpurify/hier_arrays.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
@@ -41,6 +45,7 @@ test {
     _ = @import("foundry/root.zig");
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
+    _ = @import("gpurify/gf180_ldnmos_ring.zig");
     _ = @import("gpurify/flow.zig");
     _ = @import("gpurify/metamorphic.zig");
     _ = @import("gpurify/bitmap.zig");

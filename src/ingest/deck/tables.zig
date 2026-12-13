@@ -19,7 +19,7 @@
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
 //!   `RuleTable.findParam(t: RuleTable, rule: RuleSpec, name: StrId) ?ParamValue`
 //! - `pub const Connectivity`, `pub const Waiver`
-//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`
+//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
 //! - `pub const LvsControls`, `ModelParam`, `Permute`, `SameNets`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
@@ -360,6 +360,9 @@ pub const DeviceRecognition = struct {
     /// shapes under the marker (`nfin`), never a width. One row per
     /// recogniser, null for none; a table built by hand may leave it short.
     fins: []const ?LayerId = &.{},
+    /// How each row measures its devices (`measure`); a table built by
+    /// hand may leave it short, and a missing row is `box`.
+    measure: []const DeviceGeometry = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
 };
@@ -372,6 +375,38 @@ pub const DeviceValue = struct {
     inductance_nh: ?f64 = null,
     on_gate_min_mv: ?f64 = null,
     on_gate_max_mv: ?f64 = null,
+    /// `corner`, a resistor under `measure path`: the squares one
+    /// right-angle bend of its body counts, 0 < c <= 1; null is Hall's
+    /// 0.559 (measure/resistor.zig).
+    corner_squares: ?f64 = null,
+};
+
+/// How a recogniser measures its devices, the `device` statement's
+/// `measure` word (catalog LVS-060).
+pub const DeviceGeometry = enum(u8) {
+    /// No word: `w` and `l` from the marker's box, a terminal measured only
+    /// where it is one polygon no other of its layer touches.
+    box,
+    /// `measure edges`, a `mos` only: `w` the mean of the edge lengths the
+    /// gate shares with its source and with its drain, `l` the gate's area
+    /// over `w`, and each diffusion the whole region its touching pieces
+    /// make (KLayout's `DeviceExtractorMOS3Transistor`).
+    edges,
+    /// `measure path`, a `resistor` only: `l` the body's centre path
+    /// between its two terminals' faces, each right-angle bend counted as
+    /// the row's `corner` squares, `w` the mean face (catalog LVS-061).
+    path,
+    /// `measure plate`, a `capacitor` only: `w` and `l` the plate's sides,
+    /// shorter first, where the marker is a rectangle (catalog LVS-062).
+    plate,
+    /// `measure emitters`, a `bjt` only: the emitter count `ne`, the
+    /// emitters' total area and perimeter, and the base's and the
+    /// collector's regions (catalog LVS-064).
+    emitters,
+    /// `measure spiral`, an `inductor` only: the spiral's turns, outer and
+    /// inner diameter, trace width and spacing, and its inductance by
+    /// Mohan's closed forms (catalog LVS-065).
+    spiral,
 };
 
 /// The device families, in the deck as `mos`, `bjt`, `resistor`,

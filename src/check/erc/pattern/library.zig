@@ -2,7 +2,8 @@
 //! expanded into one variant per length, every net numbered within its
 //! variant (outer first), each part's model glob resolved to the models
 //! the deck's `device` statements declare for its kind, and each net's
-//! pattern degree (its terminals but a MOS bulk). One library per rule
+//! pattern degree (its terminals but a MOS bulk); the open own nets
+//! follow the outer ones. One library per rule
 //! set; a pattern a row names is added once. In: the deck's `Patterns`,
 //! its device recognisers, the string table. Out: the variant columns.
 //!
@@ -28,7 +29,8 @@ pub const no_net: u8 = std.math.maxInt(u8);
 
 /// Per pattern: its deck row, name, and the outer positions of the nets
 /// the kinds read (`pad`, `power`, `ground`, or `no_net`); its variants
-/// CSR by `variant_start`. Per variant: its net count, outer count, parts
+/// CSR by `variant_start`. Per variant: its net count, outer count, open
+/// count (the own nets numbered next, which may carry more), parts
 /// (CSR by `part_start`) and each net's pattern degree (CSR by
 /// `degree_start`). Per part: kind, its written part's deck row, its
 /// allowed models (CSR), terminals (CSR, variant net numbers) and its
@@ -42,6 +44,7 @@ pub const Library = struct {
     variant_start: std.ArrayList(u32) = .empty,
     nets: std.ArrayList(u8) = .empty,
     outer: std.ArrayList(u8) = .empty,
+    open: std.ArrayList(u8) = .empty,
     part_start: std.ArrayList(u32) = .empty,
     degree_start: std.ArrayList(u32) = .empty,
     degree: std.ArrayList(u8) = .empty,
@@ -137,6 +140,10 @@ pub const Library = struct {
             base[k] = count;
             count += 1;
         };
+        // Outer and open nets are written first and used outside the chain
+        // (the deck refuses an open chain-own net): they keep their numbers.
+        const open = t.open.items[row];
+        for (0..@as(usize, outer) + open) |k| assert(base[k] == k);
         for (from..to) |part| if (!t.part_in_chain.items[part]) try lib.appendPart(gpa, deck, strings, @intCast(part), &base);
         if (stages > 0) {
             const in = indexOf(nets, "in").?;
@@ -164,6 +171,7 @@ pub const Library = struct {
         assert(count <= pat.max_expanded * pat.max_terminals and count < no_net);
         try lib.nets.append(gpa, count);
         try lib.outer.append(gpa, outer);
+        try lib.open.append(gpa, open);
         try lib.part_start.append(gpa, @intCast(lib.kind.items.len));
         // Degrees: every terminal but a MOS bulk, over this variant's parts.
         const first = lib.degree.items.len;

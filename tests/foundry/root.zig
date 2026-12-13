@@ -44,12 +44,15 @@ const decks = [_][]const u8{ "gf180mcu", "ihp_sg13g2", "sky130" };
 const value_ledgers = [_][]const u8{
     "tests/xcheck/fastcap.tsv",
     "tests/xcheck/fasthenry.tsv",
+    "tests/xcheck/mos_measure.tsv",
     "tests/xcheck/netgen.tsv",
+    "tests/xcheck/passive_measure.tsv",
     "tests/xcheck/pex_bench.tsv",
     "tests/xcheck/yosys.tsv",
 };
 
 test {
+    _ = @import("pins.zig");
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");

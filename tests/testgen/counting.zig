@@ -1,7 +1,9 @@
 //! An allocator that counts: live, peak and ever-requested bytes of every
 //! allocation made through it, over a child. For tests that bound memory
 //! by bytes, not RSS. Split out of tests/gpurify/drc_memory.zig at its
-//! second user (tests/geom/boolean_memory.zig).
+//! second user (tests/geom/boolean_memory.zig). Safe to share between
+//! threads when its child is: the counts update under a spin lock, so
+//! `peak` is the live total over every thread's allocations.
 //!
 //! Contents:
 //! - `pub const Counting = struct { child, live, peak, asked }`, `Counting.allocator(c: *Counting) Allocator`
@@ -18,12 +20,15 @@ pub const Counting = struct {
     peak: usize = 0,
     /// Every byte requested, frees not subtracted: what an arena child keeps.
     asked: usize = 0,
+    lock: std.atomic.Mutex = .unlocked,
 
     pub fn allocator(c: *Counting) Allocator {
         return .{ .ptr = c, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
     }
 
     fn grew(c: *Counting, old: usize, new: usize) void {
+        while (!c.lock.tryLock()) std.atomic.spinLoopHint();
+        defer c.lock.unlock();
         c.live = c.live - old + new;
         c.peak = @max(c.peak, c.live);
         c.asked += new -| old;
@@ -52,7 +57,8 @@ pub const Counting = struct {
 
     fn free(ctx: *anyopaque, memory: []u8, alignment: Alignment, ret: usize) void {
         const c: *Counting = @ptrCast(@alignCast(ctx));
-        c.child.rawFree(memory, alignment, ret);
+        // Counted out first: another thread may take the bytes at once.
         c.grew(memory.len, 0);
+        c.child.rawFree(memory, alignment, ret);
     }
 };

@@ -4,8 +4,9 @@
 //! a MOS's source and drain and a two-pin device's pins (a diode's aside)
 //! either way round, a MOS bulk only when the part names one. A pattern's
 //! own net must hold exactly its pattern degree of terminals (nothing else
-//! touches it); an outer net may hold more, and may be pinned to a net or
-//! to a supply role. Matches are kept once per group set and outer nets.
+//! touches it), an open one at least that many; an outer net may hold
+//! more, and may be pinned to a net or to a supply role. Matches are kept
+//! once per group set and outer nets.
 //!
 //! Cost: parts are placed in an order that keeps each next part on a net
 //! already bound, so its candidates are that net's groups, pruned by kind,
@@ -113,6 +114,8 @@ const Search = struct {
     pins: []const Pin,
     roles: []const Role,
     degrees: []const u8 = &.{},
+    /// How many own nets after the outer ones are open.
+    open: u8 = 0,
     limit: u32,
     out: *Matches,
     steps: u32 = 0,
@@ -205,10 +208,13 @@ const Search = struct {
         if (s.bound[pnet] != graph.none) return s.bound[pnet] == dnet;
         if (dnet == graph.none) return false;
         const outer = pnet < s.pins.len;
+        const open = !outer and pnet < s.pins.len + s.open;
         if (outer) {
             const pin = s.pins[pnet];
             if (pin.net != graph.none and pin.net != dnet) return false;
             if (pin.role != .any and (dnet >= s.roles.len or s.roles[dnet] != pin.role)) return false;
+        } else if (open) {
+            if (s.nl.degree(dnet) < s.degrees[pnet]) return false;
         } else if (s.nl.degree(dnet) != s.degrees[pnet]) return false;
         // One-to-one: no other pattern net holds `dnet`.
         for (s.lib.degreesOf(s.variant), 0..) |_, other| if (s.bound[other] == dnet) return false;
@@ -256,6 +262,8 @@ pub fn matchesInto(gpa: Allocator, nl: *const Netlist, lib: *const Library, vari
     s.count = to - from;
     @memset(&s.bound, graph.none);
     s.degrees = lib.degreesOf(variant);
+    s.open = lib.open.items[variant];
+    assert(pins.len + s.open <= s.degrees.len);
     // Order: a part on a pinned net first, else the part with the fewest
     // candidates; then breadth first over shared nets.
     var first: u32 = 0;

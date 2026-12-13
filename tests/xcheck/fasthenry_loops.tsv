@@ -3,15 +3,22 @@
 # sizes 1 and 2 (10 and 20 um long): a 1 um strip on a 100 nm layer over a
 # return strip of its own width 100 nm below (loop), 0.1 Ohm/sq each. The
 # far end shorted to the return, the port from the signal's near end to the
-# return's; at 1 MHz, 100 MHz and 10 GHz. Held by tests/foundry/values.zig,
-# keyed class size entry.
-#   class   loop
-#   size    s1, s2: the length in units of 10 um
+# return's; at 1 MHz, 100 MHz and 10 GHz. And over a plane, size 1 only,
+# FastHenry's return a `g` plane with nodes along each contact strip:
+# two 1 um strips 1 um apart over a 5 um ground strip (pair), and the
+# two-turn square spiral over a return plane under all of it (spiral);
+# FastHenry's plane at 2, 4 and 8 cells a um (pair) and 1, 2 and 4
+# (spiral: at 8 its dense matrix takes 6 GB), so these classes hold only
+# to 1.8 % and 5.1 %, its own uncertainty there. Held by
+# tests/foundry/values.zig, keyed class size entry.
+#   class   loop, pair, spiral
+#   size    s1, s2: the length in units of 10 um (the plane classes s1 only)
 #   entry   L<i><j>@<f>, the loop inductance between ports i and j in pH
 #           (i <= j) at f Hz; R<i>@<f>, port i's loop resistance in Ohm
 #   status  agrees: ours is within the class's bound of FastHenry's value,
 #             the bound FastHenry's own largest discretisation uncertainty
-#             in the class (Richardson over 1, 3 and 9 filaments a side),
+#             in the class (Richardson over 1, 3 and 9 filaments a side,
+#             with the plane's cells a um for pair and spiral),
 #             floored at its six printed digits
 #           differs: ours is not; ours stays within that bound of `ours`
 #   ours    our value for a differs row; - for agrees
@@ -29,3 +36,24 @@ loop	s1	L00@1e10	differs	1.58579	at 10 GHz (skin depth 0.50 um) the skin rule cu
 loop	s1	R0@1e10	differs	2.00004	at 10 GHz (skin depth 0.50 um) the skin rule cuts the 1 um strip 3 x 1 and the return's 0.5 um cells 1 x 1, where FastHenry's extrapolation resolves the current crowding toward the strip's edges: R 0.01 % and L 0.002 % low
 loop	s2	L00@1e10	agrees	-	
 loop	s2	R0@1e10	differs	4.00008	at 10 GHz (skin depth 0.50 um) the skin rule cuts the 1 um strip 3 x 1 and the return's 0.5 um cells 1 x 1, where FastHenry's extrapolation resolves the current crowding toward the strip's edges: R 0.01 % and L 0.002 % low
+pair	s1	L00@1e6	agrees	-	
+pair	s1	L01@1e6	differs	-0.67736	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), coarse for the shared ground strip the two loops' coupling runs through (its R reads 9.5 % high against an independent sheet solve); the mutual is 0.02 pH, 2 to 3 %, smaller
+pair	s1	L11@1e6	agrees	-	
+pair	s1	R0@1e6	differs	1.31546	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), which reads the ground strip's spreading resistance between the contact strips 9.5 % high, 0.3155 Ohm against 0.2881 (an independent finite-volume solve of the sheet at 5 to 80 cells a um, Richardson to 2e-5, so R0 at DC 1.28811 Ohm, which FastHenry's 1.29135 +- 0.023 holds and the test checks); the loop R is 1.9 % high
+pair	s1	R1@1e6	differs	1.31546	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), which reads the ground strip's spreading resistance between the contact strips 9.5 % high, 0.3155 Ohm against 0.2881 (an independent finite-volume solve of the sheet at 5 to 80 cells a um, Richardson to 2e-5, so R0 at DC 1.28811 Ohm, which FastHenry's 1.29135 +- 0.023 holds and the test checks); the loop R is 1.9 % high
+pair	s1	L00@1e8	agrees	-	
+pair	s1	L01@1e8	differs	-0.67735	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), coarse for the shared ground strip the two loops' coupling runs through (its R reads 9.5 % high against an independent sheet solve); the mutual is 0.02 pH, 2 to 3 %, smaller
+pair	s1	L11@1e8	agrees	-	
+pair	s1	R0@1e8	differs	1.31546	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), which reads the ground strip's spreading resistance between the contact strips 9.5 % high, 0.3155 Ohm against 0.2881 (an independent finite-volume solve of the sheet at 5 to 80 cells a um, Richardson to 2e-5, so R0 at DC 1.28811 Ohm, which FastHenry's 1.29135 +- 0.023 holds and the test checks); the loop R is 1.9 % high
+pair	s1	R1@1e8	differs	1.31546	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), which reads the ground strip's spreading resistance between the contact strips 9.5 % high, 0.3155 Ohm against 0.2881 (an independent finite-volume solve of the sheet at 5 to 80 cells a um, Richardson to 2e-5, so R0 at DC 1.28811 Ohm, which FastHenry's 1.29135 +- 0.023 holds and the test checks); the loop R is 1.9 % high
+pair	s1	L00@1e10	agrees	-	
+pair	s1	L01@1e10	differs	-0.57201	the return grid: ours cuts a return at two cells a signal width (henry.network.return_cells), coarse for the shared ground strip the two loops' coupling runs through (its R reads 9.5 % high against an independent sheet solve); the mutual is 0.02 pH, 2 to 3 %, smaller
+pair	s1	L11@1e10	agrees	-	
+pair	s1	R0@1e10	agrees	-	
+pair	s1	R1@1e10	agrees	-	
+spiral	s1	L00@1e6	agrees	-	
+spiral	s1	R0@1e6	agrees	-	
+spiral	s1	L00@1e8	agrees	-	
+spiral	s1	R0@1e8	agrees	-	
+spiral	s1	L00@1e10	agrees	-	
+spiral	s1	R0@1e10	agrees	-	
