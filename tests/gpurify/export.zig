@@ -233,13 +233,13 @@ test "a non-finite measurement is refused before a byte is written" {
 
 test "the spef and dspf files are exactly these bytes" {
     // Oracle: golden, written by hand from the known network in the layouts IEEE
-    // 1481-1998 (SPEF) and DSPF 1.4 define: ground C 0.25 fF, coupling 0.125 fF, R
+    // 1481-1999 (SPEF) and DSPF 1.4 define: ground C 0.25 fF, coupling 0.125 fF, R
     // 12.5 ohm, totals 0.375 and 0.125. Each net's port node (VDD's first,
     // VSS's only) is the net's own name, SPEF's `*P` and DSPF's `*|P`.
     var w: World = undefined;
     try w.init("VSS");
     defer w.deinit();
-    try testing.expectEqualStrings("*SPEF \"IEEE 1481-1998\"\n*DESIGN \"layouts/test.gds\"\n*DATE \"2020-01-01T00:00:00Z\"\n" ++
+    try testing.expectEqualStrings("*SPEF \"IEEE 1481-1999\"\n*DESIGN \"layouts/test.gds\"\n*DATE \"2020-01-01T00:00:00Z\"\n" ++
         "*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"gpurify-test\"\n// deck decks/test.json\n" ++
         "*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n*T_UNIT 1 NS\n" ++
         "*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n" ++
@@ -290,7 +290,7 @@ test "the spef and dspf files read back as written" {
 
 test "a label with special characters is escaped once and reads back as itself" {
     // Oracle: round trip through extract's readers, which unescape once
-    // (IEEE 1481-1998 §B.2: `\` before a special character). The label
+    // (IEEE 1481-1999 §B.2: `\` before a special character). The label
     // `a.b:c\d` goes out as `a\.b\:c\\d` and reads back as `a.b:c\d`;
     // Rust wrote it raw, which the reader read as `a.b:cd`.
     var w: World = undefined;
@@ -315,7 +315,7 @@ test "a label with special characters is escaped once and reads back as itself" 
 
 test "a dspf label with parentheses reads back as itself" {
     // Oracle: round trip. The DSPF writer escapes `(` and `)` (IEEE
-    // 1481-1998 §B.2), so `*|P (n\(1\) B 0 L0)` declares port node `n(1)`
+    // 1481-1999 §B.2), so `*|P (n\(1\) B 0 L0)` declares port node `n(1)`
     // of net `n(1)`: an escaped parenthesis is part of the name, an unescaped one
     // brackets the declaration. Rust's reader split on both before
     // unescaping.

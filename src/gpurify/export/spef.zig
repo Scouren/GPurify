@@ -1,4 +1,5 @@
-//! SPEF (IEEE 1481-1998), the parasitic network for a timing tool. In: a
+//! SPEF (IEEE 1481-1999; the sensitivity file IEEE 1481-2009, its header
+//! naming the edition), the parasitic network for a timing tool. In: a
 //! canonical `ParasiticNetwork` (or a nominal one and its process corners),
 //! the ports that name its nets, the header. Out: the SPEF text; an
 //! unnamed net is refused, not invented. Ported from
@@ -192,7 +193,10 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
     }
 
     const w = c.w;
-    try w.print("*SPEF \"IEEE 1481-1998\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ head.layout_path, head.timestamp orelse "" });
+    // The edition the file follows: 2009's process-variation extension
+    // only when it carries `*VARIATION_PARAMETERS` and `*SC`.
+    const edition = if (c.parameters.len > 0) "IEEE 1481-2009" else "IEEE 1481-1999";
+    try w.print("*SPEF \"{s}\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ edition, head.layout_path, head.timestamp orelse "" });
     try w.print("*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"{s}\"\n// deck {s}\n", .{ head.tool_version, head.deck_path });
     try header.writeState(w, "//", head);
     if (c.triplet) |names| try w.print("// triplet {s} {s} {s}\n", .{ names[0], names[1], names[2] });

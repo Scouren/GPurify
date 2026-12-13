@@ -1,6 +1,6 @@
 exit 0
 --- stdout
-*SPEF "IEEE 1481-1998"
+*SPEF "IEEE 1481-1999"
 *DESIGN "tests/fixtures/pex/PEX_WIRE_R.gds"
 *DATE ""
 *VENDOR "gpurify"

@@ -27,7 +27,7 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
    ```
 
    ```text
-   *SPEF "IEEE 1481-1998"
+   *SPEF "IEEE 1481-1999"
    *DESIGN "diffpair.gds"
    ...
    *T_UNIT 1 NS

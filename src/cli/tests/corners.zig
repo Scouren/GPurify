@@ -95,7 +95,9 @@ test "--triplet writes three named corners, and the sensitivities go to their ow
     // Oracle: spec example (docs/src/reference/cli.md, pex/output.md): the
     // triplet line names the slots in order, and each slot's value is that
     // corner's own; the sensitivity SPEF declares `met1_width` with its step
-    // and carries `*SC 1:` on its values; the table's header is its columns.
+    // and carries `*SC 1:` on its values, under a 1481-2009 header, the
+    // plain files under 1481-1999's (IEEE 1481-1999 clause 9 has no
+    // variation section); the table's header is its columns.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -119,6 +121,10 @@ test "--triplet writes three named corners, and the sensitivities go to their ow
     const spef = try read(arena, tmp.dir, "o.spef.sensitivity.spef");
     try testing.expect(std.mem.indexOf(u8, spef, "*VARIATION_PARAMETERS\n1 met1_width INTERCONNECT 0 20\n") != null);
     try testing.expect(std.mem.indexOf(u8, spef, " *SC 1:") != null);
+    // Each file names the edition it follows: the variation extension is
+    // 2009's, the plain triplet and corner files 1999's.
+    try testing.expect(std.mem.startsWith(u8, spef, "*SPEF \"IEEE 1481-2009\"\n"));
+    for ([_][]const u8{ tri[1], slot[0], slot[2] }) |plain| try testing.expect(std.mem.startsWith(u8, plain, "*SPEF \"IEEE 1481-1999\"\n"));
     const table = try read(arena, tmp.dir, "o.spef.sensitivity.tsv");
     try testing.expect(std.mem.startsWith(u8, table, "parameter\tstep\tkind\tnode\tfar\tnominal\tderivative\nmet1_width\t20\t"));
     try testing.expect(std.mem.indexOf(u8, tri[2], "wrote o.spef.sensitivity.spef: sensitivity SPEF\nwrote o.spef.sensitivity.tsv: sensitivity table\n") != null);

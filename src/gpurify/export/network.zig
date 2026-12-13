@@ -6,7 +6,7 @@
 //! `check_canonical`, `check_finite`, `node_place`, `spice_card`,
 //! `mutual_couplings`, `node_name`, `put_net_name`).
 //!
-//! Names are escaped once on write (IEEE 1481-1998 §B.2: `\` before every
+//! Names are escaped once on write (IEEE 1481-1999 §B.2: `\` before every
 //! special character), so extract's readers, which unescape once, read the
 //! label back. The divider `/` and bus delimiters `[` `]` the header
 //! declares are pathname syntax and stay bare; a name holding whitespace

@@ -272,7 +272,7 @@ gpurify pex pair.gds --deck wires.deck --format spef > pair.spef
 ```
 
 ```text
-*SPEF "IEEE 1481-1998"
+*SPEF "IEEE 1481-1999"
 *DESIGN "pair.gds"
 ...
 *T_UNIT 1 NS
@@ -320,7 +320,9 @@ corners, every value on standard output is a `min:typ:max` triplet: the envelope
 or with `--triplet <min>,<typ>,<max>` three named corners' own values, a `// triplet` line naming
 them (see [PEX-006](accuracy.md#pex-006-multi-corner-extraction)); each corner alone goes to its own
 file with `-o`. The sensitivity file's `*VARIATION_PARAMETERS` and `*SC` columns are GPurify's
-reading of the IEEE 1481-2009 extension, not checked against the standard's text. OpenROAD's
+reading of the IEEE 1481-2009 extension, not checked against the standard's text; the header names
+the edition each file follows, `IEEE 1481-2009` for the sensitivity file and `IEEE 1481-1999` for
+every other. OpenROAD's
 `read_spef` reads each corner's file, the envelope and the triplet, and each net's wire
 capacitance in them equals GPurify's total for the net within the file's six decimals; it keeps a
 triplet's first value only, so give OpenROAD one file per corner. It stops at
@@ -341,8 +343,10 @@ error: --format spef: net 0 carries 2 labels (a first), a short no pin can name
 
 DSPF and SPICE refuse the same shorts and split labels, but name a net with no label `n<number>`.
 
-**Sources.** IEEE 1481-1998, *Standard for Integrated Circuit (IC) Open Library Architecture
-(OLA)*, the SPEF clause. The node naming follows the SPEF examples in the
+**Sources.** IEEE 1481-1999, *Standard for Integrated Circuit (IC) Delay and Power Calculation
+System*, the SPEF clause (9), which the plain files follow and their header names; IEEE 1481-2009,
+*Standard for Integrated Circuit (IC) Open Library Architecture (OLA)*, whose process-variation
+extension the sensitivity file follows and its header names. The node naming follows the SPEF examples in the
 [OpenTimer SPEF guide](https://github.com/OpenTimer/OpenTimer/blob/master/wiki/io/spef.md).
 DSPF 1.4 (Open Verilog International).
 
