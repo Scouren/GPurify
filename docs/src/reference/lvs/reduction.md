@@ -94,15 +94,28 @@ lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, Unpair
 
 The label makes `M` a port, so the stack stays two transistors against one card.
 
+The deck's `lvs reduce` rows switch the parallel or series law off per kind or model, or hold named parameters to a tolerance instead of bit equality (a gated parameter the law does not sum takes the group's mean); `lvs merge` programs the value a merge writes; `lvs reduction_priority series` tries the series law first (see [LVS controls](../deck/lvs-controls.md#comparison-controls)). Each is tested by hand at the edge of its tolerance and against its definition (tests/check/lvs/rules.zig).
+
 **Status and limits.** Implemented. Netgen merges no transistors in series, so a stack that matches here mismatches under Netgen. Transistors on different gates, a NAND's stack for example, merge only under `lvs recognize_gates` ([LVS-047](#lvs-047-logic-gate-recognition)).
 
 **Sources.** Siemens Calibre `LVS REDUCE SERIES MOS`; Netgen `property` series combination (<http://opencircuitdesign.com/netgen/reference.html>).
 
 ### LVS-042: Semi-series MOS
 
-**What it catches.** Calibre names a third transistor reduction, `LVS REDUCE SEMI SERIES MOS`, apart from series MOS and from split gates. No public source defines which topology it reduces or what device it yields.
+**What it catches.** Calibre names a third transistor reduction, `LVS REDUCE SEMI SERIES MOS`, apart from series MOS and from split gates. No public source defines which topology it reduces or what device it yields. GPurify defines its own: a stack of transistors on one gate whose widths differ, which the series law leaves apart because every parameter but `l` must agree.
 
-**Status and limits.** Missing. GPurify has no semi-series reduction and no deck statement for one. The sources searched are Siemens's public pages, published Calibre rule decks and LVS reports, US 2010/0306720 A1, the KLayout and Netgen sources, and the SubGemini paper; none defines it. The Calibre manual is not public.
+**How GPurify measures it.** With `lvs reduce mos semi_series` (or a model's row), the series law stacks transistors of unequal widths into one of the same area and the same number of squares: \( W L = \sum w_i l_i \) and \( L / W = \sum l_i / w_i \), so \( W = \sqrt{\sum w_i l_i / \sum l_i/w_i} \) and \( L = \sqrt{\sum w_i l_i \cdot \sum l_i/w_i} \). With equal widths this is the series law's transistor exactly. Every other condition of [LVS-041](#lvs-041-series-mos) holds. It is off by default.
+
+**In the deck.**
+
+```text
+lvs reduce mos semi_series
+lvs reduce "<model>" semi_series off
+```
+
+See [LVS controls](../deck/lvs-controls.md#comparison-controls).
+
+**Status and limits.** Partial. The definition is GPurify's own, not Calibre's: a deck that relies on Calibre's semi-series reduction may mean something else by it, and no tool here can check the two against each other. The test holds the merged device to its two invariants, equal widths to the series law, and the stack to the one transistor it stands for (tests/check/lvs/rules.zig). The sources searched for Calibre's definition are Siemens's public pages, published Calibre rule decks and LVS reports, US 2010/0306720 A1, the KLayout and Netgen sources, and the SubGemini paper; none defines it. The Calibre manual is not public.
 
 **Sources.** Siemens Calibre `LVS REDUCE SEMI SERIES MOS` (statement name only).
 
@@ -338,7 +351,9 @@ The merged device has two fingers against the card's three, a count that must ag
 
 **What it catches.** A logic gate whose inputs are wired in another order than the schematic's: a NAND2 whose n-channel stack has `A` at the top in the layout and `B` at the top in the schematic. Logically the gate is the same, and a digital designer expects it to match. Without recognition the two stacks differ device by device.
 
-**How GPurify measures it.** With `lvs recognize_gates`, once nothing else merges, transistors of one model with identical parameters become one device with interchangeable gates. They must be plain transistors, each on a gate net of its own, and either stacked in series or set in parallel. A stack runs through nets only its two neighbours touch, that are no port and carry no label. A parallel group sits on one source and drain pair. A NAND's or NOR's stack then matches in any input order.
+**How GPurify measures it.** With `lvs recognize_gates`, once nothing else merges, transistors of one model with identical parameters become one device with interchangeable gates. They must be plain transistors, each on a gate net of its own, and either stacked in series or set in parallel. A stack runs through nets only its two neighbours touch, that are no port and carry no label. A parallel group sits on one source and drain pair. A stack's gates take a role of their own, so a NAND's pull-down never pairs with a NOR's. A NAND's or NOR's stack then matches in any input order.
+
+Complex gates go further. The MOS channels decompose into series-parallel networks: devices on one source and drain pair are in parallel, two networks meeting at a net nothing else touches (no gate, bulk, other device, port or label) in series. A network holding a stack is a gate's half when another network on one of its ends has the same gate nets, its complementary half. Each such network is rebuilt in one order: from the end with fewer terminals (then the lower name), each stack's members by shape, model, gate count and parameters, then the names of their inputs, then where they sit. An AOI or OAI, nested to any depth and of mixed sizes, then matches in any input order, each input keeping its own transistor's size. Nothing is renamed, so the reordering cannot make two different gates equal; members it cannot tell apart (same shape and size, unnamed inputs) may come out in different orders on the two sides, a mismatch, never a false match.
 
 ![A NAND2's nfet stack with A over B in the layout and B over A in the reference; both reduce to one nfet whose gates A and B are interchangeable](../../diagrams/lvs-047.svg)
 
@@ -396,7 +411,7 @@ lvs: Match
 
 Each side's two n-channel transistors become one stack with interchangeable gates, and each side's two p-channel transistors one parallel group, so the input order no longer matters.
 
-**Status and limits.** Partial. A device already merged from a gate is not merged again, so an AOI or OAI gate wired in another order still mismatches. Transistors of different sizes never merge. Calibre's `LVS RECOGNIZE GATES` with its `ALL`, `SIMPLE` and `NONE` options is named publicly but not defined, so GPurify follows Silvaco Guardian LVS's published series and parallel rules instead. It is off by default: in an analog circuit a stack's order is part of the design.
+**Status and limits.** Partial. Calibre's `LVS RECOGNIZE GATES` with its `ALL`, `SIMPLE` and `NONE` options is named publicly but not defined, so GPurify follows Silvaco Guardian LVS's published series and parallel rules and its own complex-gate definition above; `SIMPLE` has no separate form. Calibre's `LVS INJECT LOGIC` replaces recognised gates by logic primitives for a hierarchical compare; GPurify compares flat, where a recognised gate already compares as one device, so there is nothing to inject. Proved against a brute force over every series order and internal-net bijection of random AOI and OAI gates with one fault in half of them (tests/check/lvs/stacks.zig); neither Netgen nor KLayout recognises gates, so there is no differential. It is off by default: in an analog circuit a stack's order is part of the design.
 
 **Sources.** Silvaco Guardian LVS application note "Logic Gate Recognition in Guardian LVS" (2020); SubGemini (Ohlrich et al., DAC 1993); Siemens Calibre `LVS RECOGNIZE GATES`.
 
@@ -465,8 +480,13 @@ The gate is on a supply and the drain floats, so the tie-off leaves the comparis
 | `ag` | None | Leaves out a transistor whose every pin, bulk included, is on one net. |
 | `c` | None | Leaves out a transistor whose gate is on a supply net and whose source or drain floats. Needs at least one `lvs supply`. |
 | `u` | None | Leaves out a transistor whose source and drain both float. |
+| `k` | None | Leaves out a device of any kind but a black box none of whose terminals reaches a pad. |
+| `p` | None | Leaves out a transistor whose gate reaches no pad. |
+| `q` | None | Repeats the other options on what they left, until nothing more goes. |
 
-**Status and limits.** Partial. Calibre's options `K`, `P` and `Q`, which follow paths to pads, are not available: no public source defines their path or pad. Nor are the options the public sources do not list. The report does not list the transistors left out; a match gives no trace of them.
+A pad is a port or a supply net; a net reaches a pad through the conducting pins of devices: a transistor's source and drain, a resistor's, inductor's or diode's ends, a bipolar's emitter and collector, never a capacitor. The statement filters the layout; ending it with `reference` filters the reference with options of its own, `both` both sides alike. `lvs filter <target> open|short [layout|reference|both]` takes every device of a target out as an open or as a short of its conducting pins (Calibre's `LVS FILTER`).
+
+**Status and limits.** Partial. No public source defines Calibre's `K`, `P` and `Q`, so their path and pad above are GPurify's own definitions, tested against a breadth-first search over 300 random circuits (tests/check/lvs/filters.zig); a deck that relies on Calibre's may mean something else. The options the public sources do not list are not available. The report does not list the devices left out; a match gives no trace of them, and a reference device a filter removes is counted as ignored.
 
 **Sources.** Siemens Calibre `LVS FILTER UNUSED OPTION ... LAYOUT`, with its options as quoted in US 8,751,985 B1, column 7, lines 44 to 62 (<https://patents.google.com/patent/US8751985B1>); US 2010/0306720 A1, paragraph [0162] (<https://patents.google.com/patent/US20100306720A1>); Siemens Calibre `LVS POWER NAME` and `LVS GROUND NAME`; KLayout `purge_nets` (<https://www.klayout.de/doc/about/lvs_ref_netter.html>).
 

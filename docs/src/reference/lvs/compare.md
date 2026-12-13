@@ -195,6 +195,9 @@ lvs: Mismatch([ModelMismatch { layout_device: 0, ref_device: 0, layout_model: "n
 Every device and net pairs; the one pair whose models differ is reported once, `nfet` drawn against
 `pfet` written.
 
+With `lvs subtypes loose` (Calibre's `LVS STRICT SUBTYPES NO`) one kind's models start in one
+class and a pair of different models of one kind is no mismatch; its parameters are still compared.
+
 **Status and limits.** Implemented. A pair is reported as a model mismatch only when models are the
 only difference in the whole circuit. With any other difference, the swapped devices are reported as
 unpaired.
@@ -219,6 +222,12 @@ default \\( t_\text{rel} \\) is the deck's `lvs tolerance default` and \\( t_\te
 For example, 1 µm against 1.05 µm differ by 0.05 µm, which is 4.8% of the larger value. The counts
 `m`, `nf` and `nfin` agree only when equal. A value outside the tolerance is
 `lvs.parameter_mismatch`, with both values in SI units.
+
+`lvs trace <target> <reference param> <layout param>` compares a layout parameter of another name
+against the reference's, as Calibre's `TRACE PROPERTY` does: from then on the layout's name is the
+reference's, and the trace's own `relative` and `absolute` parts, when stated, bound it in place of
+the default. A model's trace wins over its kind's, and an `lvs tolerance` row over both. Tested just
+inside and just outside each bound (tests/check/lvs/rules.zig).
 
 ![Reference inverter with M1 1.05 µm wide against the layout's 1 µm nfet, apart by 4.8%, more than a 3% tolerance](../../diagrams/lvs-014.svg)
 

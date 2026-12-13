@@ -134,8 +134,9 @@ lvs ignore "<model>"
 lvs ignore_shorted "<model>"
 lvs max_res <resistance>
 lvs min_caps <capacitance>
-lvs filter_unused <option> ...
+lvs filter_unused <option> ... [layout|reference|both]
 lvs supply "<net>" ...
+lvs filter <target> open|short [layout|reference|both]
 ```
 
 **`lvs ignore`** leaves every device of the model out of LVS on both sides, as Netgen's
@@ -165,9 +166,24 @@ Calibre's `LVS FILTER UNUSED OPTION ... LAYOUT` does for the options public sour
 | `ag` | Every pin tied together, bulk included |
 | `c` | The gate on a supply net, and the source or the drain floating |
 | `u` | Source and drain both floating |
+| `k` | No terminal reaching a pad: a device of any kind but a black box |
+| `p` | The gate reaching no pad |
+| `q` | Again, on what the others left, until nothing more goes |
 
 A pin floats when its net holds no other terminal and carries no label. Each transistor is judged
-once, as drawn, and the reference is not filtered. Give the options in one statement, each once.
+once, as drawn. Give the options in one statement, each once; `q` needs another option. No public
+source defines Calibre's `K`, `P` and `Q`, so these three are GPurify's own: a pad is a port or a
+supply net, and a net reaches a pad through the conducting pins of devices (a transistor's source
+and drain, a resistor's, inductor's or diode's ends, a bipolar's emitter and collector; never a
+capacitor). The statement filters the layout; a trailing `reference` filters the reference with
+its own options instead, `both` both sides with the same ones, each side stated once.
+
+**`lvs filter`** takes every device of a target out of the comparison as an open (the device
+dropped) or as a short (its conducting pins, and a capacitor's plates, joined into one net, the
+lowest, keeping the first name), on the layout, the reference or both (the default), as Calibre's
+`LVS FILTER ... OPEN|SHORT [LAYOUT|SOURCE]`. A target is a quoted model or a kind word: `mos`,
+`bjt`, `resistor`, `capacitor`, `diode`, `inductor`. A model filtered is one `lvs ignore` does not
+name; a black box is never shorted; a target is filtered once per side.
 
 **`lvs supply`** names the power and ground nets the `c` option reads, by layout label, as
 Calibre's `LVS POWER NAME` and `LVS GROUND NAME` together. `filter_unused c` needs at least one.
@@ -261,15 +277,77 @@ lvs split_gates
 **`lvs recognize_gates`** lets a logic gate's inputs be wired in any order, as Silvaco Guardian
 LVS's logic gate recognition does. Transistors of one model and identical sizes, each on a gate of
 its own, stacked in series through nodes nothing else touches and that carry no label, or set in
-parallel on one source and drain, become one device whose gates are interchangeable. A NAND's stack
-in another order then matches, as does a NOR's. Transistors of different sizes never merge. It is
-off by default: in an analog circuit a stack's order is part of the design.
+parallel on one source and drain, become one device whose gates are interchangeable; a stack's
+gates are marked so that it never pairs with a parallel group on the same inputs. A NAND's stack
+in another order then matches, as does a NOR's. Beyond that, the series-parallel network of a
+complex gate (an AOI or OAI, nested to any depth, of any sizes) is put into one canonical order
+when another network on one of its ends has the same inputs (its complementary half), so its stacks
+compare in any order. It is off by default: in an analog circuit a stack's order is part of the
+design.
 
 **`lvs split_gates`** joins the fingers of a stack drawn with inner nets of their own, as
 KLayout's `split_gates` does. A chain is transistors in series between two nets through nets that
 join exactly two channel ends and nothing else. Two chains between the same two nets that agree
 position by position in model, gate and bulk nets and `l` are fingers of one stack, and their
 inner nets are joined. It is off by default.
+
+## Comparison controls
+
+```text
+lvs reduce <target> parallel|series|semi_series [off] [tolerance <param> <fraction> ...]
+lvs reduction_priority parallel|series
+lvs merge <target> parallel|series <param> = <expression>
+lvs trace <target> <reference param> <layout param> [relative <fraction>] [absolute <value>]
+lvs subtypes strict|loose
+lvs non_user_name "<pattern>" ...
+lvs equivalence_points
+```
+
+A target is a quoted model, which the deck must declare, or a kind word (`mos`, `bjt`,
+`resistor`, `capacitor`, `diode`, `inductor`) the deck has a device statement for. A model's row
+wins over its kind's.
+
+**`lvs reduce`** switches one reduction law on or off for a target, as Calibre's `LVS REDUCE ...
+[NO]` does. With a `tolerance`, the law merges devices whose named parameters lie within that
+fraction of the run's first (sorted by value, each group grown from its smallest) instead of bit
+for bit; a gated parameter the law does not sum takes the group's mean. `off` takes no tolerance.
+`semi_series`, on `mos` targets only, lets the series law stack transistors of unequal widths
+into one of the same area and the same squares: \( W L = \sum w_i l_i \) and \( L / W =
+\sum l_i / w_i \). Calibre's `LVS REDUCE SEMI SERIES MOS` is unpublished beyond its name; this
+is GPurify's own definition. A semi-series row takes no tolerance: give it on the series row.
+Parallel and series are on by default, semi-series off. Each target and law is stated once; a
+fraction lies in 0 to 1 (a `%` suffix reads as a fraction).
+
+**`lvs reduction_priority`** makes each pass try the series law before the parallel one
+(Calibre's `LVS REDUCTION PRIORITY`); parallel first is the default.
+
+**`lvs merge`** programs the value a merge writes for one parameter, as Calibre's property merge
+functions do. The expression reads the group through `sum(...)`, `min(...)` and `max(...)` of an
+expression over each member's parameters, `count()`, numbers, `+ - * /`, unary `-` and `sqrt`; a
+parameter outside an aggregate, an aggregate inside another, and `m` (the merge's count) are
+refused. A group merges under a rule only when every member states every parameter the rule
+reads; a value that is not finite fails the comparison. Printed back, the expression is fully
+parenthesised.
+
+**`lvs trace`** compares the layout's parameter of one name against the reference's of another
+(Calibre's `TRACE PROPERTY`), under the trace's own bound: a relative part, an absolute part in
+the parameter's unit, or both, which add; with neither, the run's default. A parameter with an
+`lvs tolerance` row or an `lvs ignore_parameter` row is not traced. `m` counts devices and agrees
+only exactly, so its trace takes no tolerance but zero (Calibre decks write `m m 0`).
+
+**`lvs subtypes loose`** starts one kind's models in one class and lets a pair of different models
+of one kind match, its parameters still compared, so a layout `nfet_lvt` matches a reference
+`nfet` of the same size; `strict`, the default, reports such a pair as a model mismatch
+(Calibre's `LVS STRICT SUBTYPES YES|NO`).
+
+**`lvs non_user_name`** names the net names a tool generated, which then seed no pairing and break
+no tie, as Calibre's `LVS NON USER NAME NET`. A pattern matches a whole name: `*` any run, `?` one
+character, `#` a run of digits (Calibre's `^n[0-9]*$` is `n#`), every other character itself; at
+most 127 characters, no `[`, `]`, `{`, `}` or `\`.
+
+**`lvs equivalence_points`** pairs every net both sides give the same user name: the layout net
+its label names and the reference net of that name start refinement in one class, as `lvs
+same_nets` does for one pair. A name only one side gives binds nothing.
 
 ## Device limits
 
