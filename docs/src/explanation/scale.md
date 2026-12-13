@@ -140,9 +140,24 @@ Where GPurify is slower or worse:
   Before these changes every rule's working memory was kept until the stage ended, and the peak was
   4.3 KB per shape; a boolean such as the merge then also held its operands, a builder and a store
   of its result at once, 74 bytes a shape more at the peak.
-- **More threads do not help.** Four threads ran no faster than one at any size. GPurify
-  spreads only a few steps over threads, such as the distances between candidate shape pairs, and
-  on this deck the time goes to steps that run on one thread.
+- **More threads did not help on the shared machine.** Four threads ran no faster than one at any
+  size. Before the rule scheduler, the work inside one rule ran on one thread: at a million shapes
+  the parts spread over threads took about 11 ms of the 6.9 s check. The flat DRC stage now runs
+  its rules concurrently on one worker per thread. A large local rule (width, spacing, enclosure,
+  area) is split into regions of whole halo clusters. Each worker reuses one scratch and empties
+  it between tasks. The report is the same bytes at any thread count and any task order, and
+  tests check this.
+
+  The machine was shared with other jobs, and the kernel gave this run about one core whatever its
+  thread count: each task's wall time was 4.5 times its thread CPU time on four threads, against
+  1.2 on one. Wall time therefore shows no speed-up. Thread CPU time at a million shapes was 5.4 s
+  on one thread and 6.0 s on four; clustering the split rules costs the extra 11 %. Scheduling the
+  measured tasks on four free cores gives a critical path of 1.6 s, 3.3 times faster than one
+  thread; this is a projection, not a measurement. The two density rules, about 0.95 s each, are
+  not split and set that bound. Peak memory at a million shapes rose from 409 MB to 688 MB on
+  four threads, because the rules running at once hold their working memory together. With w
+  workers the peak is at most the sum of the w largest rules' working memory. A test in the
+  default suite holds that bound for rules that run whole; it does not yet cover split rules.
 - **The time still grows a little faster than the shape count.** Ten times the shapes took 12 to 13.5
   times as long from 10⁵ to 10⁶, then 2.9 to 3.2 times as long for three times the shapes, and 3.4
   to 4.5 times as long for 3.4 times (under heavier load than the earlier runs, which gave 3.8 to
