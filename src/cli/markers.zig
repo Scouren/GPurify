@@ -2,7 +2,8 @@
 //! findings as a results database (`--rdb`, `--rdb-format`), its heat map
 //! (`--heatmap`, `--heatmap-window`) and its derived layers (`--dump-layers`,
 //! with the layer map at `FILE.map`). In: the run's loaded layout and its
-//! outputs. Out: the files, each written whole, and a refusal on stderr for
+//! outputs. Out: the files, each written whole under a temporary name
+//! and renamed into place, and a refusal on stderr for
 //! anything they cannot say. The stdout report is unchanged by any of them.
 //!
 //! Contents:
@@ -114,9 +115,14 @@ fn selected(arena: Allocator, runs: Runs) Allocator.Error!Runs {
     return kept.items;
 }
 
+/// Writes `data` under a temporary name and renames it onto `path`: a run
+/// stopped midway leaves the old file or none, never a prefix of the new.
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
     assert(path.len > 0);
-    dir.writeFile(io, .{ .sub_path = path, .data = data }) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    var file = dir.createFileAtomic(io, path, .{ .replace = true }) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    defer file.deinit(io);
+    file.file.writePositionalAll(io, data, 0) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    file.replace(io) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
     try err.print("wrote {s}\n", .{path});
 }
 
