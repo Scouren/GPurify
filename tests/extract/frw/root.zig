@@ -20,7 +20,7 @@ const testing = std.testing;
 const paths = @import("paths");
 const extract = @import("extract");
 const frw = extract.frw;
-const fixture = @import("fixture.zig");
+const fixture = @import("../fixture.zig");
 const gpa = testing.allocator;
 
 /// ε₀ in F/m (CODATA 2018), written out so no solver constant is reused.
