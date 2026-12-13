@@ -79,6 +79,8 @@ const Electrical = struct {
 /// lowest gate polygon's box. A row with gate shapes refuses when one of
 /// its layers will not validate.
 pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t: *const AntennaTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.oxide.items.len == t.head.rule.items.len);
+    std.debug.assert(t.collector_start.items.len == if (t.head.rule.items.len == 0) @as(usize, 0) else t.head.rule.items.len + 1);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
         const from = t.collector_start.items[row];
@@ -90,6 +92,7 @@ pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t:
             .collectors = t.collector.items[from..to],
             .measures = t.collector_measure.items[from..to],
             .diode = t.diode.items[row],
+            .oxide = t.oxide.items[row],
         }, stack, Plain{ .t = t, .row = row }, scratch);
         try record(r, rule, before, examined);
     }
@@ -99,6 +102,8 @@ pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t:
 /// for a gate with a diode, `diode_max_ratio` read at its area. `grid`
 /// turns the diode's square database units into the µm² its credit is per.
 pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinAntenna, grid: Grid, t: *const AntennaElectricalTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.oxide.items.len == t.head.rule.items.len);
+    std.debug.assert(grid.dbu_per_um > 0);
     const per_um2: f64 = @floatFromInt(grid.dbu_per_um * grid.dbu_per_um);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
@@ -114,6 +119,7 @@ pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinA
             .diode = t.diode.items[row],
             .exempt = t.exempt.items[row],
             .par = .{ .cut_factor = t.cut_factor.items[row], .minus = t.area_minus_diode.items[row], .plus = t.gate_plus_diode.items[row], .reduce = reduce },
+            .oxide = t.oxide.items[row],
         }, stack, Electrical{ .t = t, .row = row, .per_um2 = per_um2 }, scratch);
         try record(r, rule, before, examined);
     }

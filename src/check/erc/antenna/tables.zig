@@ -21,6 +21,7 @@ const DbuArea = geom.DbuArea;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const AntennaKind = @import("ingest").lefdef.AntennaKind;
+const Oxide = @import("ingest").lefdef.Oxide;
 const RuleHead = @import("../head.zig").RuleHead;
 
 /// What a row counts as collecting area, one measure for all its
@@ -47,11 +48,13 @@ pub const Stack = struct {
 };
 
 /// One `ANTENNA*` statement of a pin: its kind, the layer it names (or
-/// every layer), its value (µm² or a ratio).
-pub const PinValue = struct { kind: AntennaKind, layer: ?LayerId, value: f64 };
+/// every layer), its value (square database units or a ratio), and the
+/// oxide model a gate area or ratio was stated under.
+pub const PinValue = struct { kind: AntennaKind, layer: ?LayerId, value: f64, oxide: Oxide = .oxide1 };
 
-/// A placed macro pin's LEF antenna data (LEF/DEF 5.8 Appendix C), on its
-/// polygon's net.
+/// A placed pin's antenna data on its polygon's net (LEF/DEF 5.8 Appendix
+/// C): a macro pin's LEF values (what lies inside the block), or a DEF
+/// `PINS` entry's top-down values (what lies beyond the design's pin).
 pub const MacroPinAntenna = struct {
     poly: PolyId,
     values: []const PinValue,
@@ -79,6 +82,8 @@ pub const AntennaTable = struct {
     diode: std.ArrayList(?LayerId) = .empty,
     diode_area: std.ArrayList(?DbuArea) = .empty,
     diode_min: std.ArrayList(?DbuArea) = .empty,
+    /// The oxide model whose pin gate areas and ratios the row counts.
+    oxide: std.ArrayList(Oxide) = .empty,
 };
 
 /// `antenna_electrical` rows: as `antenna`, with the diode credit terms
@@ -101,6 +106,7 @@ pub const AntennaElectricalTable = struct {
     diode_max_ratio: std.ArrayList(AreaPoint) = .empty,
     exempt: std.ArrayList(?LayerId) = .empty,
     max_ratio: std.ArrayList(f64) = .empty,
+    oxide: std.ArrayList(Oxide) = .empty,
 };
 
 /// `density_cmp` rows: the layer, window and step, the bounds, and the

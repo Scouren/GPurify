@@ -7,7 +7,8 @@ where the process grants it.
 
 Two rule kinds do the work. `antenna` measures the plain ratio. `antenna_electrical` measures the
 same ratio less the credit a protection diode earns. Both run under `gpurify erc` and need no design
-intent. Every parameter of both kinds is required: write `none` where a value does not apply.
+intent. Every parameter of both kinds is required but `oxide`: write `none` where a value does not
+apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14).
 
 The examples on this page share one stack: diffusion, poly, `li` and two metals, joined by `licon`,
 `mcon` and `via1`. Each transistor has a gate 0.2 µm wide and 1 µm long, so 0.2 µm² of gate area,
@@ -100,6 +101,7 @@ ratio has no unit.
 | `diode` | layer or `none` | A gate whose net reaches this layer is left to another row (ERC-A8). |
 | `diode_area` | area or `none` | Diode area per unit of ratio, for the fix hint (ERC-A15). |
 | `diode_min` | area or `none` | The smallest diode the fix hint names. Needs `diode_area`. |
+| `oxide` | `oxide1` to `oxide4`, `none`, or left out | Whose pin gate areas and ratios the row counts (ERC-A14). Left out or `none`: `oxide1`. |
 
 **Status and limits.** Implemented. A row whose gate or collector layer holds a shape with an edge
 that is not horizontal or vertical is refused.
@@ -920,8 +922,8 @@ Each gate reads 100 against its class's limit of 80.
 
 **Options.** As ERC-A1 and ERC-A5, once per class; `gate_plus_diode` carries the class's own factor.
 
-**Status and limits.** Implemented. A macro pin's LEF antenna values for `OXIDE2` to `OXIDE4` are not
-read (ERC-A14).
+**Status and limits.** Implemented. A placed pin's gate areas and ratios stated under `ANTENNAMODEL
+OXIDE2` to `OXIDE4` count in the row whose `oxide` names that model (ERC-A14).
 
 **Sources.** Cadence LEF/DEF 5.8 Language Reference, `ANTENNAMODEL`; GlobalFoundries GF180MCU
 rules ANT.1 to ANT.16, one per gate oxide.
@@ -1006,14 +1008,23 @@ each block as its LEF abstract, so its gates are not drawn. The LEF states them 
 as `ANTENNAGATEAREA` and its kin.
 
 **How GPurify measures it.** When a DEF layout is read with its LEFs, each placed pin with antenna
-data takes part in the rows:
+data takes part in the rows. That is a component's macro pin, whose LEF `PIN` states what lies
+inside the block, and a DEF `PINS` entry, whose `ANTENNAPIN*` values state what lies beyond the
+design's own pin (the top-down values a parent hands a block). Both read the same way:
 
-- `ANTENNAGATEAREA` is gate area on the pin's net from its layer's etch stage on.
+- `ANTENNAGATEAREA` (`ANTENNAPINGATEAREA`) is gate area on the pin's net from its layer's etch stage
+  on.
 - `ANTENNADIFFAREA` is diode area, in a row with a `diode` layer.
 - `ANTENNAPARTIALMETALAREA`, `ANTENNAPARTIALMETALSIDEAREA` and `ANTENNAPARTIALCUTAREA` add to the
   collecting area of the layer they name, beside the pin's drawn shape.
 - In a row of several collectors, `ANTENNAMAXAREACAR`, `ANTENNAMAXSIDEAREACAR` and
-  `ANTENNAMAXCUTCAR` add the ratio the pin's gate already carries inside the block.
+  `ANTENNAMAXCUTCAR` add the ratio the pin's gate already carries inside the block. That ratio counts
+  the metal at or below its layer inside the block, so the pin's own partial area on that layer is
+  already in it: the pin's gate leaves it out of that layer's term and counts it once. Every other
+  gate on the net still counts it.
+- Gate areas and ratios stated after `ANTENNAMODEL OXIDE2` (to `OXIDE4`) belong to that oxide. A row
+  counts the gate areas and ratios of the model its `oxide` names, OXIDE1 when it names none. Areas
+  of metal, cut and diffusion belong to every oxide.
 
 A value stated per layer counts from that layer's stage; GPurify takes the highest stated layer
 standing. A finding on a pin's gate is reported at the pin. In the example, an inverter's pin `A`
@@ -1095,16 +1106,19 @@ Pin `A` of `u1`, at (1100 nm, 1100 nm), reads 22 against the limit of 20.
 
 **Options.** As ERC-A1 and ERC-A5.
 
-**Status and limits.** Partial.
+**Status and limits.** Implemented.
 
-- A DEF `PINS` section's own `ANTENNAPIN*` values, a budget passed down to a block, are not read.
-- `ANTENNAMODEL OXIDE2` to `OXIDE4` values are not read: every row counts a pin's `OXIDE1` values, so
-  a deck with one row per oxide class holds the pin to each class.
-- A LEF CAR value that already counts the pin layer's partial area counts it twice, an over-report.
+- DEF `ANTENNAPIN*` areas are read in µm², as LEF's are.
+- A DEF pin that states antenna data but has no placed shape on a deck conductor refuses the ERC
+  stage, naming the pin, since its values would otherwise be dropped unseen.
 - A GDS layout flattens each block and checks its geometry as drawn; the LEF values play no part.
+- OpenROAD 26Q2 reads none of `ANTENNAPARTIAL*` or `ANTENNAMAX*CAR`, and refuses a DEF pin's
+  antenna data (`Antenna data on pin is unsupported`), so those values are checked against the
+  manual's definitions only.
 
 **Sources.** Cadence LEF/DEF 5.8 Language Reference, `ANTENNAGATEAREA`, `ANTENNADIFFAREA`,
-`ANTENNAPARTIAL*` and `ANTENNAMAX*CAR`, and Appendix C, Examples 1 and 2.
+`ANTENNAPARTIAL*`, `ANTENNAMAX*CAR` and `ANTENNAMODEL`, DEF `PINS` (`ANTENNAPIN*`), and Appendix C,
+Examples 1 and 2.
 
 ### ERC-A15: Fix hint for the required diode area
 

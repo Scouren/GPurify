@@ -19,6 +19,8 @@ const RuleHead = @import("head.zig").RuleHead;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
+const Row = @import("build_row.zig").Row;
+const Oxide = @import("ingest").lefdef.Oxide;
 const antenna_ = @import("antenna/root.zig").tables;
 const AntennaMeasure = antenna_.AntennaMeasure;
 const electrical = @import("electrical/root.zig").tables;
@@ -33,12 +35,14 @@ pub fn antenna(c: Ctx) Error!void {
     const diode = try row.optLayer("diode_layer");
     const diode_area = try row.optArea("diode_area");
     const diode_min = try row.optArea("diode_min");
+    const oxide = try oxideOf(row);
     const t = &c.rs.tables.antenna;
     try row.head(c.gpa, &t.head);
     try t.gate.append(c.gpa, layers[0]);
     try t.diode.append(c.gpa, diode);
     try t.diode_area.append(c.gpa, diode_area);
     try t.diode_min.append(c.gpa, diode_min);
+    try t.oxide.append(c.gpa, oxide);
     for (layers[1..]) |l| try t.collector_measure.append(c.gpa, cutByArea(c, l, measure));
     try t.max_ratio.append(c.gpa, max_ratio);
     try pushCsr(c.gpa, &t.collector_start, &t.collector, layers[1..]);
@@ -58,6 +62,7 @@ pub fn antennaElectrical(c: Ctx) Error!void {
     const diode_max = try row.areaTable("diode_max_ratio_area", "diode_max_ratio");
     const cut_factor = try row.number("cut_factor");
     const exempt = try row.optLayer("exempt_layer");
+    const oxide = try oxideOf(row);
     const t = &c.rs.tables.antenna_electrical;
     const gpa = c.gpa;
     try row.head(gpa, &t.head);
@@ -74,6 +79,7 @@ pub fn antennaElectrical(c: Ctx) Error!void {
     try pushCsr(gpa, &t.diode_max_ratio_start, &t.diode_max_ratio, diode_max);
     try t.exempt.append(gpa, exempt);
     try t.max_ratio.append(gpa, max_ratio);
+    try t.oxide.append(gpa, oxide);
 }
 
 pub fn densityCmp(c: Ctx) Error!void {
@@ -210,4 +216,13 @@ pub fn noLayers(c: Ctx, h: *RuleHead) Error!void {
 /// layers "do not use side area modelling".
 fn cutByArea(c: Ctx, layer: LayerId, measure: AntennaMeasure) AntennaMeasure {
     return if (std.mem.indexOfScalar(LayerId, c.deck.connectivity.via_cut, layer) != null) .area else measure;
+}
+
+/// The row's `oxide`, the index of its word; OXIDE1 when left out.
+fn oxideOf(row: Row) Error!Oxide {
+    const v = row.r.optional("oxide") orelse return .oxide1;
+    return switch (v) {
+        .count => |at| if (at < 4) @fromBackingInt(@intCast(at)) else row.wrong("oxide"),
+        .length, .ratio, .flag, .area, .layer, .model => row.wrong("oxide"),
+    };
 }

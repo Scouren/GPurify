@@ -5,11 +5,13 @@
 //!
 //! Contents:
 //! - `pub const LayerKind`, `pub const LefLayer`, `pub const ViaPoint`, `pub const MacroPin`,
-//!   `pub const AntennaKind`, `pub const PinAntenna`, `pub const CellEdgeSpacing`,
+//!   `pub const CellEdgeSpacing`,
 //!   `pub const EdgeSide`, `pub const EdgeSpan`, `pub const EdgeType`, `pub const Macro`,
 //!   `pub const Site`, `pub const LayerWidth`, `pub const Ndr`, `pub const Lef`
 //! - `pub fn readLefInto(arena: Allocator, text: []const u8, dbu: i64, lef: *Lef, diag: *Diagnostic) Error!void`
 //! - `pub fn generated(arena: Allocator, lx: *const Lexer, rule: ?ViaRule, shapes: *std.ArrayList(Shape)) Error!void`
+//! - re-exported from antenna.zig: `AntennaKind`, `Oxide`, `PinAntenna`; `pub const antenna` (antenna.zig): a pin's
+//!   antenna statements, the LEF and the DEF spelling
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -23,6 +25,7 @@ const Shape = lefdef.Shape;
 const ViaRule = lefdef.ViaRule;
 const NamedVia = lefdef.NamedVia;
 const props = @import("props.zig");
+pub const antenna = @import("antenna.zig");
 
 /// A LEF layer's `TYPE`.
 pub const LayerKind = enum(u8) {
@@ -55,8 +58,9 @@ pub const LefLayer = struct {
 pub const ViaPoint = struct { name: []const u8, at: Pt };
 
 /// One macro `PIN`: its ports' shapes and vias, unplaced, and its antenna
-/// statements (5.8 pp. 140-142), the last of each kind and layer kept; gate
-/// areas and ratios are the default oxide model's (`OXIDE1` or none).
+/// statements (5.8 pp. 140-142), the last of each kind, layer and oxide
+/// model kept; gate areas and ratios carry the `ANTENNAMODEL` before them
+/// (`OXIDE1` when none is).
 pub const MacroPin = struct {
     name: []const u8,
     shapes: []const Shape = &.{},
@@ -64,29 +68,11 @@ pub const MacroPin = struct {
     antenna: []const PinAntenna = &.{},
 };
 
-/// What a macro pin's antenna statement states.
-pub const AntennaKind = enum(u8) {
-    /// `ANTENNAPARTIALMETALAREA`, µm².
-    partial_metal,
-    /// `ANTENNAPARTIALMETALSIDEAREA`, µm².
-    partial_metal_side,
-    /// `ANTENNAPARTIALCUTAREA`, µm².
-    partial_cut,
-    /// `ANTENNADIFFAREA`, µm².
-    diff,
-    /// `ANTENNAGATEAREA`, µm².
-    gate,
-    /// `ANTENNAMAXAREACAR`: the cumulative area ratio on the layer.
-    max_area_car,
-    /// `ANTENNAMAXSIDEAREACAR`.
-    max_side_area_car,
-    /// `ANTENNAMAXCUTCAR`.
-    max_cut_car,
-};
+pub const AntennaKind = antenna.AntennaKind;
 
-/// One macro pin antenna statement: an area in µm² or a ratio, and its
-/// `LAYER` or null for every layer.
-pub const PinAntenna = struct { kind: AntennaKind, value: f64, layer: ?[]const u8 };
+pub const Oxide = antenna.Oxide;
+
+pub const PinAntenna = antenna.PinAntenna;
 
 /// One `EDGETYPE` entry of a library's `LEF58_CELLEDGESPACINGTABLE`: the
 /// least spacing between cell edges of two types (ISPD 2014 Suite A slides
@@ -150,17 +136,6 @@ pub const Lef = struct {
     macros: std.ArrayList(Macro) = .empty,
     cell_edge_spacing: std.ArrayList(CellEdgeSpacing) = .empty,
 };
-
-const antenna_words = std.StaticStringMap(AntennaKind).initComptime(.{
-    .{ "ANTENNAPARTIALMETALAREA", .partial_metal },
-    .{ "ANTENNAPARTIALMETALSIDEAREA", .partial_metal_side },
-    .{ "ANTENNAPARTIALCUTAREA", .partial_cut },
-    .{ "ANTENNADIFFAREA", .diff },
-    .{ "ANTENNAGATEAREA", .gate },
-    .{ "ANTENNAMAXAREACAR", .max_area_car },
-    .{ "ANTENNAMAXSIDEAREACAR", .max_side_area_car },
-    .{ "ANTENNAMAXCUTCAR", .max_cut_car },
-});
 
 /// Reads one LEF file into `lef`, every length converted to `dbu` units per
 /// micrometre. Refuses a malformed statement, a `PATH` or `ITERATE`, a via
@@ -474,51 +449,22 @@ fn pin(arena: Allocator, lx: *Lexer, dbu: i64) Error!MacroPin {
     const name = try lx.next();
     var shapes: std.ArrayList(Shape) = .empty;
     var vias: std.ArrayList(ViaPoint) = .empty;
-    var antenna: std.ArrayList(PinAntenna) = .empty;
-    var oxide1 = true;
+    var statements: std.ArrayList(PinAntenna) = .empty;
+    var oxide: Oxide = .oxide1;
     while (true) {
         const word = try lx.next();
-        if (antenna_words.get(word)) |kind| {
-            const statement = try antennaStatement(lx, kind);
-            // The oxide model governs gate areas and ratios only.
-            const modelled = switch (kind) {
-                .partial_metal, .partial_metal_side, .partial_cut, .diff => false,
-                .gate, .max_area_car, .max_side_area_car, .max_cut_car => true,
-            };
-            if (oxide1 or !modelled) {
-                var k: usize = 0;
-                while (k < antenna.items.len) {
-                    const a = antenna.items[k];
-                    if (a.kind == kind and sameLayer(a.layer, statement.layer)) _ = antenna.orderedRemove(k) else k += 1;
-                }
-                try antenna.append(arena, statement);
-            }
+        if (antenna.lef_words.get(word)) |kind| {
+            const statement = try antenna.statement(lx, kind, oxide, .lef);
+            try antenna.keepLast(arena, &statements, statement);
         } else if (is(word, "END")) {
             try lx.expect(name);
             break;
         } else if (is(word, "ANTENNAMODEL")) {
-            oxide1 = is(try lx.next(), "OXIDE1");
+            oxide = try antenna.model(lx);
             try lx.expect(";");
         } else if (is(word, "PORT")) {
             try geometries(arena, lx, dbu, &shapes, &vias);
         } else if (!is(word, ";")) try lx.skipStatement();
     }
-    return .{ .name = name, .shapes = shapes.items, .vias = vias.items, .antenna = antenna.items };
-}
-
-fn sameLayer(a: ?[]const u8, b: ?[]const u8) bool {
-    if (a == null or b == null) return a == null and b == null;
-    return is(a.?, b.?);
-}
-
-/// An antenna statement's `value [LAYER name] ;`; a ratio names its `LAYER`.
-fn antennaStatement(lx: *Lexer, kind: AntennaKind) Error!PinAntenna {
-    const text = try lx.next();
-    const value = if (isFloat(text)) std.fmt.parseFloat(f64, text) catch unreachable else std.math.nan(f64);
-    if (!(std.math.isFinite(value) and value >= 0)) return lx.fail("antenna value {s} is not a number of zero or more", .{text});
-    const on: ?[]const u8 = if (lx.eat("LAYER")) try lx.next() else null;
-    const ratio = kind == .max_area_car or kind == .max_side_area_car or kind == .max_cut_car;
-    if (ratio and on == null) return lx.fail("an ANTENNAMAX*CAR statement names its LAYER", .{});
-    try lx.expect(";");
-    return .{ .kind = kind, .value = value, .layer = on };
+    return .{ .name = name, .shapes = shapes.items, .vias = vias.items, .antenna = statements.items };
 }
