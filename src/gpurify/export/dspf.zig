@@ -11,8 +11,11 @@
 //! Then per net `*|NET` with its total capacitance, its port node (the
 //! region its label or pin sits on) as `*|P (<net> B 0 L<layer>)` under
 //! the net's own name, so a simulator's net reaches the parasitics, and
-//! one `*|S (<net>:<i> L<layer>)` line per other node, its layer standing
-//! in for a position the network does not carry. Then every element as a card, `R`, `C`, `L` and `K` each
+//! one `*|S (<net>:<i> L<layer>)` line per other node an element touches,
+//! its layer standing in for a position the network does not carry; a
+//! node no element touches (one a `pex_reduce` elimination emptied keeps
+//! its row, extract/elimination.zig) is a subnode of nothing and is not
+//! written. Then every element as a card, `R`, `C`, `L` and `K` each
 //! numbered from 1, capacitances in `f` and inductances in `p`; a `K` card
 //! names the two `L` cards it couples and `k = M / √(L₁L₂)`.
 //!
@@ -90,6 +93,12 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
     var on: std.ArrayList([2]u32) = .empty;
     defer on.deinit(gpa);
     if (s) |c| try terminalsByNodeInto(gpa, c, on_start, &on);
+    // The nodes some element touches; the others get no `*|S`.
+    var wired: std.DynamicBitSetUnmanaged = try .initEmpty(gpa, nets.len);
+    defer wired.deinit(gpa);
+    for (network.from.items, network.to.items) |from, to| for ([2]NodeId{ from, to }) |end| {
+        if (end != .ground) wired.set(@backingInt(end));
+    };
 
     try w.print("*|DSPF \"1.4\"\n*|DESIGN \"{s}\"\n", .{head.layout_path});
     if (head.timestamp) |stamp| try w.print("*|DATE \"{s}\"\n", .{stamp});
@@ -117,7 +126,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
                 try w.writeAll("*|P (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" B 0 L{d})\n", .{layer});
-            } else if (here.len == 0) {
+            } else if (here.len == 0 and wired.isSet(row)) {
                 try w.writeAll("*|S (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" L{d})\n", .{layer});

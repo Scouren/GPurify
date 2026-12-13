@@ -206,7 +206,8 @@ units, which are picohenries.
 `--format dspf` writes the same network as DSPF 1.4: one `*|NET` per net, then every element as a
 SPICE card with `f` and `p` suffixes and ground net `0`. The port node is a pin line,
 `*|P (<net> B 0 L<layer number>)`, under the net's own name, so a simulator's net `<net>` reaches
-the cards; every other node is a subnode line (`*|S`). Both carry the deck layer, as
+the cards; every other node an element touches is a subnode line (`*|S`), so a node `pex_reduce`
+eliminated is not written. Both carry the deck layer, as
 `L<layer number>`, in place of a position. DSPF has no triplets, so on standard output
 it holds the nominal values.
 

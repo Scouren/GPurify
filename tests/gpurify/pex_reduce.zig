@@ -72,7 +72,69 @@ fn totals(n: *const ParasiticNetwork) ![]f64 {
     return out.toOwnedSlice(gpa);
 }
 
+/// Holds DSPF's own law on `text`: each `*|S` names a node some element
+/// card uses, and each node a card uses (but ground `0`) is declared by a
+/// `*|S` or `*|P` line; returns how many `*|S` lines it read.
+fn expectSubnodesMatchCards(a: Allocator, text: []const u8) !usize {
+    var declared: std.StringHashMapUnmanaged(void) = .empty;
+    var subnodes: std.ArrayList([]const u8) = .empty;
+    var used: std.StringHashMapUnmanaged(void) = .empty;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        const sub = std.mem.startsWith(u8, line, "*|S (");
+        if (sub or std.mem.startsWith(u8, line, "*|P (")) {
+            const name = line[5..std.mem.findScalarPos(u8, line, 5, ' ').?];
+            try declared.put(a, name, {});
+            if (sub) try subnodes.append(a, name);
+            continue;
+        }
+        if (line.len == 0 or std.mem.findScalar(u8, "RCL", line[0]) == null) continue;
+        var fields = std.mem.tokenizeScalar(u8, line, ' ');
+        _ = fields.next();
+        for (0..2) |_| {
+            const node = fields.next().?;
+            if (!std.mem.eql(u8, node, "0")) try used.put(a, node, {});
+        }
+    }
+    for (subnodes.items) |name| if (!used.contains(name)) {
+        std.debug.print("*|S ({s}) is a node no card uses\n", .{name});
+        return error.TestUnexpectedResult;
+    };
+    var it = used.keyIterator();
+    while (it.next()) |name| if (!declared.contains(name.*)) {
+        std.debug.print("card node {s} is declared nowhere\n", .{name.*});
+        return error.TestUnexpectedResult;
+    };
+    return subnodes.items.len;
+}
+
 // ---- tests ----
+
+test "pex_reduce ticer writes no DSPF subnode for a node it eliminated" {
+    // Oracle: DSPF's own law, read off the text: a `*|S` line declares a
+    // node some element card uses, and every node a card uses is declared
+    // (`*|S` or `*|P`). An eliminated node keeps its row with no element
+    // (extract/elimination.zig), so the reduced file must declare fewer
+    // subnodes than the unreduced one, which holds the same law. Planted
+    // fault: the writer before this test printed an empty `*|S` per
+    // eliminated row (red at the first such line).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var count: [2]usize = undefined;
+    for ([_][]const u8{ "", "pex_reduce ticer 1ns\n" }, &count) |lines, *n| {
+        const r = try runWith(a, lines);
+        const nominal = &r.outputs.parasitics.?;
+        const pins = try a.alloc(gpurify.foreign.NodeId, r.extracted.nets.netCount());
+        try gpurify.subckt_build.pinNodesInto(a, &r.loaded, &r.extracted, &r.outputs, nominal, pins);
+        var diag: ex.Diagnostic = .{};
+        const head: ex.Header = .{ .tool_version = "test", .deck_path = "t.deck", .layout_path = "top" };
+        var out: std.Io.Writer.Allocating = .init(a);
+        try ex.dspf.writeDspf(&out.writer, a, nominal, &r.extracted.ports, &r.loaded.strings, pins, &head, &diag);
+        n.* = try expectSubnodesMatchCards(a, out.written());
+    }
+    try testing.expect(count[1] < count[0]);
+}
 
 test "pex_reduce ticer keeps every net's capacitance at every corner and the writers still align" {
     // Oracle: law. TICER keeps each net's total capacitance (the module doc
