@@ -32,7 +32,7 @@
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
 //! - `pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool`
 //! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
-//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`: the evaluation
+//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`, `stencil`: the evaluation
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -56,6 +56,7 @@ pub const need = @import("need.zig");
 pub const cells = @import("cells.zig");
 pub const residue = @import("residue.zig");
 pub const lattice = @import("lattice.zig");
+pub const stencil = @import("stencil.zig");
 const Eval = cells.Eval;
 const max_layers = cells.max_layers;
 
@@ -71,13 +72,15 @@ pub const Path = enum { flat, hierarchical };
 
 /// What a run did, for tests and benchmarks: each rule's path, and over
 /// the hierarchical rules the placement elements whose cell result was
-/// reused and those expanded into a residue, and the rules refused for
-/// want of a flat store.
+/// reused and those expanded into a residue, of the reused those of
+/// interacting arrays evaluated by pitch, and the rules refused for want
+/// of a flat store.
 pub const Trace = struct {
     /// `rs.len()` long, filled by `run`.
     paths: []Path,
     reused: u64 = 0,
     expanded: u64 = 0,
+    stencilled: u64 = 0,
     refused: u32 = 0,
 };
 
@@ -114,19 +117,20 @@ const Emitter = struct {
             const it = inst.item;
             const excluded = e.excluded.items[inst.excluded.start..inst.excluded.end];
             var skip: usize = 0;
-            const count: u64 = @as(u64, it.rows) * it.cols;
-            for (0..count) |el| {
+            const span = inst.span;
+            for (span.row[0]..span.row[1] + 1) |ri| for (span.col[0]..span.col[1] + 1) |ci| {
+                const el = ri * it.cols + ci;
                 if (skip < excluded.len and excluded[skip] == el) {
                     skip += 1;
                     continue;
                 }
-                const row: i64 = @intCast(el / it.cols);
-                const col: i64 = @intCast(el % it.cols);
+                const row: i64 = @intCast(ri);
+                const col: i64 = @intCast(ci);
                 const moved: [2]i64 = .{ shift[0] + it.first.dx + col * it.col[0] + row * it.row[0], shift[1] + it.first.dy + col * it.col[1] + row * it.row[1] };
                 var inner = offsets;
                 for (0..e.layers.len) |k| inner[k] += e.bases.items[it.base + k] + @as(u32, @intCast(el)) * e.flatOf(it.child, k);
                 try m.emit(inst.result, moved, inner, depth + 1);
-            }
+            };
             assert(skip == excluded.len);
         }
     }
@@ -301,6 +305,7 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     if (trace) |t| {
         t.reused += e.reused;
         t.expanded += e.expanded;
+        t.stencilled += e.stencilled;
     }
     assert(result.total == std.math.maxInt(u64) or found.len() - before == result.total);
     var r: std.ArrayList(RuleRun) = .empty;
@@ -317,4 +322,5 @@ test {
     _ = cells;
     _ = residue;
     _ = lattice;
+    _ = stencil;
 }

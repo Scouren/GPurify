@@ -10,8 +10,10 @@
 //! names the same ring in both runs.
 //!
 //! Contents:
-//! - `pub const Found = struct { rows: Rows, examined: u64 }`
+//! - `pub const Found = struct { rows: Rows, examined: u64 }`, `pub const Trial = struct { examined: u64, found: u64 }`
 //! - `pub fn check(e: *Eval, blocks: []const Block) Error!Found`
+//! - `pub fn trial(e: *Eval, blocks: []const Block) Error!Trial`
+//! - `pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -30,6 +32,9 @@ const max_layers = cells.max_layers;
 
 /// The rows of `Eval.found` one residue added, and what it examined.
 pub const Found = struct { rows: Rows, examined: u64 };
+
+/// What a residue checked only to count examined, and its findings.
+pub const Trial = struct { examined: u64, found: u64 };
 
 /// Blocks by their first frame id on rule layer `k`.
 const BaseOrder = struct {
@@ -107,7 +112,41 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
     return .{ .rows = .{ .start = first, .end = @intCast(e.found.items.len) }, .examined = runs.items[0].examined };
 }
 
+/// What checking `blocks` alone examines and how many findings it gives;
+/// the findings are dropped (`check`, then truncated).
+pub fn trial(e: *Eval, blocks: []const Block) Error!Trial {
+    const found = try check(e, blocks);
+    assert(found.rows.end == e.found.items.len);
+    truncate(e, found.rows.start);
+    assert(e.found_markers.items.len == e.found.items.len);
+    return .{ .examined = found.examined, .found = found.rows.end - found.rows.start };
+}
+
+/// `rows`, the last rows of `Eval.found`, narrowed in place to those
+/// `pred.keeps(violation, layers)` accepts, in order; returns their end,
+/// which is the new length of `Eval.found`.
+pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32 {
+    assert(rows.end == e.found.items.len);
+    assert(rows.start <= rows.end);
+    var kept: u32 = rows.start;
+    for (rows.start..rows.end) |row| {
+        if (!pred.keeps(e.found.items[row], e.found_layers.items[row])) continue;
+        e.found.items[kept] = e.found.items[row];
+        e.found_layers.items[kept] = e.found_layers.items[row];
+        e.found_markers.items[kept] = e.found_markers.items[row];
+        kept += 1;
+    }
+    truncate(e, kept);
+    return kept;
+}
+
 // ---- private ----
+
+fn truncate(e: *Eval, len: u32) void {
+    e.found.shrinkRetainingCapacity(len);
+    e.found_layers.shrinkRetainingCapacity(len);
+    e.found_markers.shrinkRetainingCapacity(len);
+}
 
 comptime {
     // A residue renames ids within one rule layer; the shape type is a row.
