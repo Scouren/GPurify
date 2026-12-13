@@ -59,7 +59,7 @@ pub fn prepare(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
         .conductors = deck.connectivity.conductors,
         .global = deck.connectivity.global,
         .vias = .{ .cut = deck.connectivity.via_cut, .connects = deck.connectivity.via_connects },
-        .stack = .{ .thickness_nm = deck.stack.thickness_nm, .height_nm = deck.stack.height_nm, .sheet_res_ohm_sq = deck.stack.sheet_res_ohm_sq, .area_cap_af_um2 = deck.stack.area_cap_af_um2, .fringe_cap_af_um = deck.stack.fringe_cap_af_um, .dielectric_k = deck.stack.dielectric_k },
+        .stack = .{ .thickness_nm = deck.stack.thickness_nm, .height_nm = deck.stack.height_nm, .sheet_res_ohm_sq = deck.stack.sheet_res_ohm_sq, .area_cap_af_um2 = deck.stack.area_cap_af_um2, .fringe_cap_af_um = deck.stack.fringe_cap_af_um, .dielectric_k = deck.stack.dielectric_k, .side_k = deck.stack.side_k },
         .halo = halo,
         .grid = loaded.grid,
     };

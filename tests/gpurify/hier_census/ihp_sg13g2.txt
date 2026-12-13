@@ -1,4 +1,4 @@
-rules 418, per cell 339 (by the flat store's derived ids 112); flat: 79 (flat kind on drawn layers 21, flat kind on a derived layer 36, local kind on a derived layer 22)
+rules 418, per cell 343 (by the flat store's derived ids 114); flat: 75 (flat kind on drawn layers 21, flat kind on a derived layer 31, local kind on a derived layer 23)
 deck level: none
 angle flat drawn Angle
 density flat derived AFil.g2
@@ -13,11 +13,9 @@ density flat derived M4Fil.h
 density flat derived M4Fil.k
 density flat derived M5Fil.h
 density flat derived M5Fil.k
-edge_facing_space flat derived Gat.d.3
-edge_spacing flat derived AFil.d.NWell
-edge_spacing flat derived AFil.d.nBuLay
-edge_width flat derived Gat.a3
-edge_width flat derived Gat.a4
+edge_spacing local derived AFil.d.nBuLay
+edge_width local derived Gat.a3
+edge_width local derived Gat.a4
 forbidden local derived Ant.h
 forbidden local derived CntB.a1
 forbidden local derived Gat.f
@@ -64,9 +62,9 @@ max_width local ids Slt.c.M4
 max_width local ids Slt.c.M5
 max_width local ids Slt.c.TM1
 max_width local ids Slt.c.TM2
-min_area local derived pSD.g.NWellTie
-min_area local derived pSD.g.SubstrateTie
 min_area local ids Ant.g
+min_area local ids pSD.g.NWellTie
+min_area local ids pSD.g.SubstrateTie
 min_enclosure local derived NBLB.c
 min_enclosure local derived Pas.c
 min_enclosure local derived nmosi.b

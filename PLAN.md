@@ -228,17 +228,17 @@ PEX.
 
 ## Needs your decision
 
-- **X-SVRF (F10).** A front end for unencrypted SVRF, PVL and PXL decks is
-  technically closable from public decks, but the languages are vendor
-  property and the report flags it for legal review. It is not started
-  without your go-ahead.
+- **X-SVRF (F10).** Go-ahead given on 13 Dec 2026; launched with binding
+  source rules: public, openly licensed decks only, origin and licence
+  recorded per deck, nothing redistributed that its licence does not allow,
+  encrypted decks refused by name.
 - **GPU verification.** Wave 4's GPU packages need a machine with a CUDA or
   HIP driver for the differentials and the benchmark.
 - **P-FRW's FastCap comparison.** The package's agent reported that the
   permission check refused one test run (`test-extract` with the comparison
   tools and the filters `FastCap` and `splitting`), at a time the disk was
   nearly full. Its FastCap tests, docs and two asserts are written and have
-  never run; they stay out of the branch until you say whether to run them.
+  never run; they stay out of the branch until you say whether to run them. (Run on 13 Dec 2026 with your approval: green, and the test fails by name without FastCap.)
 
 ## Status
 
@@ -279,7 +279,11 @@ awaiting audit, `done` merged and green.
 | 2 | L-DEV | done in part (7eb8028): netlist conventions and ignored pins (L17), Spectre device-model instances (L16 part), passive body pins also in ERC patterns (L15 part). Open: L21 pattern-based extraction, cells recognised by name with params, by drawn topology, HV/extended-drain MOS, resistor families, MIM/varactor w,l,m |
 | 2 | L-CONN | done in part (f2282aa): via stacks (L04), duplicate cell policy for GDSII and OASIS (L09), text depth (L06 part). Round 4 wip: L07, L08, L01; then L05 and the rest of L06 |
 | 2 | E-ANT | done in part (f0eb103): E34 to E37; E38 repair edits as a library call. Open: E38 CLI/deck hookup, OpenROAD ledger (OpenROAD refuses DEF pin antenna data) |
-| 2 | L-RPT | wip (launched 13 Dec 2026) |
+| 2 | L-RPT | done in part (cf4aeba): structured LVS report, fix-once grouping, early LVS (L31, L33); KLayout .l2n/.lvsdb written, read back and queried by --xref (L32). Open: hierarchical circuits in the databases, exact terminal shapes, KLayout LVS verdict on the Netgen ledger |
+| 2 | E-VOLT | wip (launched 13 Dec 2026) |
+| 2 | P-OUT | wip (launched 13 Dec 2026) |
+| 2 | L-CMP | wip (launched 13 Dec 2026) |
+| 5 | X-SVRF | wip (launched 13 Dec 2026, after the go-ahead) |
 | 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |

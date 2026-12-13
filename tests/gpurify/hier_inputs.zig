@@ -72,6 +72,7 @@ pub const def_text =
 
 /// The test deck split into two stages: the hierarchy must serve both.
 const staged_deck = blk: {
+    @setEvalBranchQuota(100_000);
     const first = std.mem.indexOf(u8, common.test_deck, "rule ").?;
     const second = std.mem.indexOf(u8, common.test_deck, "rule a.area").?;
     break :blk common.test_deck[0..first] ++ "stage first\n" ++ common.test_deck[first..second] ++ "stage second\n" ++ common.test_deck[second..];

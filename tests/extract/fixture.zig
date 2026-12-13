@@ -12,7 +12,8 @@
 //!   `Rows.scaled(r: Rows, f: f64) Rows`, `Rows.uniform(k: f64) Rows`
 //! - `pub const coarse: Rows`, `pub const junction: Rows`, `pub fn uniformRows(n, area, fringe) Rows`
 //! - `pub const device: geom.Device`
-//! - `pub fn solveFf(c: *const Case, rows: *const Rows, selected: []const u32, out: []f64) !capacitance.Accuracy`
+//! - `pub fn solveFf(c: *const Case, rows: *const Rows, selected: []const u32, out: []f64) !capacitance.Accuracy`,
+//!   `pub fn solveRefinedFf(c: *const Case, rows: *const Rows, selected: []const u32, refinement: capacitance.Refinement, out: []f64) !capacitance.Accuracy`
 //! - `pub fn scaleComb(nets: u32, polygons: u32) !Case`, `pub const comb_conductors`, `pub const comb_vias`
 //! - `pub const params: Rows`, `pub const Poly = struct { layer: u16, net: u32, pts: []const [2]i64 }`,
 //!   `pub const Symmetry = struct`, `Symmetry.all`, `Symmetry.apply`, `pub const offsets`,
@@ -95,15 +96,19 @@ pub const Rows = struct {
     k: [3]f64,
     area: [3]f64,
     fringe: [3]f64,
+    /// The dielectric beside each layer's shapes (`Stack.side_k`); 0 for
+    /// none.
+    side: [3]f64,
 
     pub fn of(m1: Row, v1: Row, m2: Row) Rows {
         var r: Rows = undefined;
         inline for (.{ "thickness", "height", "sheet", "k", "area", "fringe" }) |f| @field(r, f) = .{ @field(m1, f), @field(v1, f), @field(m2, f) };
+        r.side = @splat(0.0);
         return r;
     }
 
     pub fn stack(r: *const Rows) extract.Stack {
-        return .{ .thickness_nm = &r.thickness, .height_nm = &r.height, .sheet_res_ohm_sq = &r.sheet, .area_cap_af_um2 = &r.area, .fringe_cap_af_um = &r.fringe, .dielectric_k = &r.k };
+        return .{ .thickness_nm = &r.thickness, .height_nm = &r.height, .sheet_res_ohm_sq = &r.sheet, .area_cap_af_um2 = &r.area, .fringe_cap_af_um = &r.fringe, .dielectric_k = &r.k, .side_k = &r.side };
     }
 
     /// Every length times `f`; the coefficients per area and length stay.
@@ -198,6 +203,16 @@ pub fn solveFf(c: *const Case, rows: *const Rows, selected: []const u32, out: []
     defer matrix.deinit(gpa);
     var diag: capacitance.Diagnostic = .{};
     const accuracy = try capacitance.extractInto(gpa, device, c.problem(rows), selected, &matrix, &diag);
+    for (out, matrix.value.items) |*o, v| o.* = v * 1e15;
+    return accuracy;
+}
+
+/// `solveFf` refined to `refinement` (`capacitance.extractRefinedInto`).
+pub fn solveRefinedFf(c: *const Case, rows: *const Rows, selected: []const u32, refinement: capacitance.Refinement, out: []f64) !capacitance.Accuracy {
+    var matrix: capacitance.CapMatrix = .empty;
+    defer matrix.deinit(gpa);
+    var diag: capacitance.Diagnostic = .{};
+    const accuracy = try capacitance.extractRefinedInto(gpa, device, c.problem(rows), selected, refinement, &matrix, &diag);
     for (out, matrix.value.items) |*o, v| o.* = v * 1e15;
     return accuracy;
 }

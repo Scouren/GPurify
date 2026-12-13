@@ -1,6 +1,7 @@
 //! The field solve against FastCap 2.0 (report P06): canonical structures,
-//! generated here at three sizes each, solved by GPurify's boundary-element
-//! solve (`extract.capacitance`, through fixture.zig) and by FastCap on the
+//! generated here at three sizes each, solved by GPurify's refined
+//! boundary-element solve (`capacitance.extractRefinedInto` at
+//! `Refinement.default`, through fixture.zig) and by FastCap on the
 //! same boxes; every Maxwell-matrix entry that matters held to the ledger
 //! `tests/xcheck/fastcap.tsv` (values.zig), keyed `<class> s<size> C<i><j>`.
 //! Built only with `-Dcomparison-tests=true`; a missing `fastcap` fails.
@@ -291,7 +292,7 @@ test "fastcap: the field solve's Maxwell matrices against FastCap's, class by cl
             const ours = try a.alloc(f64, nets * nets);
             var selected: [max_nets]u32 = undefined;
             for (selected[0..nets], 0..) |*x, i| x.* = @intCast(i);
-            _ = try fixture.solveFf(&c, &fixture.coarse, selected[0..nets], ours);
+            _ = try fixture.solveRefinedFf(&c, &fixture.coarse, selected[0..nets], .default, ours);
             if (lowerBound(class, @floatFromInt(s))) |floor| {
                 const at: usize = if (nets == 1) 0 else 1;
                 for ([_]f64{ @abs(theirs[at]), @abs(ours[at]) }, [_][]const u8{ "FastCap", "ours" }) |v, who| if (!(v > floor))

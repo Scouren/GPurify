@@ -123,6 +123,67 @@ const Bench = struct {
         try b.table(if (kind == .potential) "bem potential rows (f64)" else "bem field rows (f64)", "panels", "P^2", &rows, solve_applies);
     }
 
+    /// The potential rows' far field by the tree (field/tree.zig), `P`
+    /// panels at random in a 20 um cube, one permittivity: the cost the
+    /// dense rows' `P²` becomes past `tree_min_panels`, host threads only
+    /// (no device kernel walks the tree). `setup` is the tree's build, once
+    /// per solve; the crossover line is the dense rows' (`bem potential
+    /// rows`) against these, per apply.
+    fn bemTree(b: Bench) !void {
+        const sizes = [_]u64{ 1024, 2048, 4096, 8192, 16384, 32768, 131072, 1048576 };
+        var rows: [sizes.len]Row = undefined;
+        var dense: [sizes.len]?f64 = @splat(null);
+        for (sizes, &rows, &dense) |n, *row, *d| {
+            var rng: testgen.Rng = .init(n);
+            var op = try Operator.init(b.gpa, &rng, n, false);
+            defer op.deinit(b.gpa);
+            @memset(op.potential.k, 1e10);
+            const x = try b.gpa.alloc(f64, n);
+            defer b.gpa.free(x);
+            for (x) |*v| v.* = rng.unit() * 2e-15 - 1e-15;
+            const y = try b.gpa.alloc(f64, n);
+            defer b.gpa.free(y);
+            const Build = struct {
+                gpa: Allocator,
+                p: *extract.matvec.Potential,
+                fn run(s: @This()) !void {
+                    if (s.p.tree) |*t| t.deinit(s.gpa);
+                    s.p.tree = .empty;
+                    try s.p.tree.?.buildInto(s.gpa, s.p.cx, s.p.cy, s.p.cz, s.p.half_diagonal, extract.tree.default_theta);
+                }
+            };
+            const Cpu = struct {
+                op: *Operator,
+                x: []const f64,
+                y: []f64,
+                fn run(c: @This()) !void {
+                    c.op.apply(c.x, c.y);
+                    std.mem.doNotOptimizeAway(c.y[c.y.len - 1]);
+                }
+            };
+            op.setThreads(b.threads);
+            if (n <= 32768) d.* = try timeMs(b.io, Cpu{ .op = &op, .x = x, .y = y }, Cpu.run);
+            const setup = try timeMs(b.io, Build{ .gpa = b.gpa, .p = &op.potential }, Build.run);
+            op.setThreads(1);
+            const one = if (n <= 16384) try timeMs(b.io, Cpu{ .op = &op, .x = x, .y = y }, Cpu.run) else null;
+            op.setThreads(b.threads);
+            row.* = .{ .size = n, .work = n, .cpu1 = one, .cpun = try timeMs(b.io, Cpu{ .op = &op, .x = x, .y = y }, Cpu.run), .setup = setup, .gpu = null };
+        }
+        try b.table("bem potential rows by the tree (f64, host)", "panels", "P", &rows, solve_applies);
+        const o = b.out;
+        try o.print("  dense cpuN ms against the tree's, per apply:\n", .{});
+        var from: ?u64 = null;
+        for (sizes, rows, dense) |n, r, d| {
+            const ms = d orelse continue;
+            try o.print("  {d:>10} {d:>10.3} {d:>10.3}\n", .{ n, ms, r.cpun.? });
+            if (r.cpun.? < ms) {
+                if (from == null) from = n;
+            } else from = null;
+        }
+        if (from) |n| try o.print("  crossover: the tree wins from {d} panels (matvec.tree_min_panels is {d})\n", .{ n, extract.matvec.tree_min_panels }) else try o.print("  crossover: the tree never wins in this sweep\n", .{});
+        try o.flush();
+    }
+
     /// The capped exact distance of every candidate pair on the scale
     /// corpus's finger layer, 500 DBU apart: edge pairs (16 per rectangle
     /// pair), integer. `setup` is the store's one upload (`ResidentStore`),
@@ -312,7 +373,7 @@ const Operator = struct {
     field: ?extract.dielectric.Field,
 
     fn init(gpa: Allocator, rng: *testgen.Rng, n: u64, field: bool) !Operator {
-        var p: extract.matvec.Potential = .{ .cx = try column(gpa, rng, n, 2e-5), .cy = try column(gpa, rng, n, 2e-5), .cz = try column(gpa, rng, n, 2e-5), .radius = try column(gpa, rng, n, 1e-7), .k = try column(gpa, rng, n, 1e10), .near = .empty, .threads = 1 };
+        var p: extract.matvec.Potential = .{ .cx = try column(gpa, rng, n, 2e-5), .cy = try column(gpa, rng, n, 2e-5), .cz = try column(gpa, rng, n, 2e-5), .half_diagonal = try column(gpa, rng, n, 1e-7), .k = try column(gpa, rng, n, 1e10), .near = .empty, .threads = 1 };
         try p.near.start.appendNTimes(gpa, 0, if (field) 1 else n + 1);
         if (!field) return .{ .potential = p, .field = null };
         var f: extract.dielectric.Field = .{ .first = 0, .cx = try gpa.dupe(f64, p.cx), .cy = try gpa.dupe(f64, p.cy), .cz = try gpa.dupe(f64, p.cz), .weight = try column(gpa, rng, n, 1), .scale = try column(gpa, rng, n, 1e6), .inverse_area = try column(gpa, rng, n, 1e12), .near = .empty, .threads = 1 };
@@ -349,6 +410,7 @@ pub fn main(init: std.process.Init) !void {
     try b.calibration();
     try b.bem(.potential);
     try b.bem(.field);
+    try b.bemTree();
     try b.pairs();
     try b.windows();
     try b.axpy();

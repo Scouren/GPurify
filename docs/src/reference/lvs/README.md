@@ -158,5 +158,5 @@ The reference's cards 0 and 2 merge into one 2 µm transistor, which pairs with 
 | [Device recognition and parameters](devices.md) | What the layout measures on each device kind: W, L, fingers, diffusions, values, flavours, fin counts, layout-dependent effects, size limits |
 | [Netlist reduction](reduction.md) | Parallel and series merging, multipliers and fingers, logic-gate recognition, unused devices, strict and relaxed topology |
 | [Equivalence, swappable pins and black boxes](equivalence.md) | Interchangeable pins, asymmetric transistors, net-name seeds, black boxes, ignored and dummy devices, split gates |
-| [Layout extraction checks](extraction.md) | Labels and ports, implicit joins, soft connections, malformed devices, shorts and their paths, floating nets |
+| [Layout extraction checks](extraction.md) | Labels and ports, implicit joins, soft connections, malformed devices, shorts and their paths, floating nets, supply errors |
 | [Reference netlists](netlists.md) | SPICE and CDL, Spectre, hierarchical references, structural Verilog, multi-die systems |
