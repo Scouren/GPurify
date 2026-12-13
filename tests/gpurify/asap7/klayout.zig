@@ -10,7 +10,9 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const paths = @import("paths");
+const geom = @import("geom");
 const gpurify = @import("gpurify");
+const testgen = @import("testgen");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -19,6 +21,11 @@ const cells = [_][]const u8{
     "INVx2_ASAP7_75t_R", "NAND2x1_ASAP7_75t_R", "AOI21x1_ASAP7_75t_R", "TIEHIx1_ASAP7_75t_R",
     "BUFx2_ASAP7_75t_R",
 };
+
+/// One tip-to-tip case of M4.S.3/M4.S.4 (or M6's): its name, the metal,
+/// the rectangles on it, and the verdict the DRM's figure gives S.2 (tips
+/// on one track) and S.3/S.4 (tips on adjacent tracks).
+const TipCase = struct { name: []const u8, metal: []const u8, rects: []const [4]i64, s2: bool, s34: bool };
 
 /// One ledger row: rule ids on each side, space separated, and its status.
 const Row = struct { ours: []const u8, theirs: []const u8, status: []const u8 };
@@ -56,13 +63,13 @@ fn categoryId(raw: []const u8) []const u8 {
     return n;
 }
 
-/// KLayout's report on `cell`: every category it lists, and the items each holds.
-fn theirs(a: Allocator, cell: []const u8) !Found {
+/// KLayout's report on `cell` (`<gds_dir>/<cell>.gds`): every category
+/// it lists, and the items each holds.
+fn theirs(a: Allocator, gds_dir: []const u8, cell: []const u8) !Found {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    const fixtures = try std.fmt.allocPrint(a, "{s}/tests/fixtures/asap7", .{paths.root});
-    const deck = try std.fmt.allocPrint(a, "{s}/asap7.lydrc", .{fixtures});
-    const layout = try std.fmt.allocPrint(a, "in_gds={s}/{s}.gds", .{ fixtures, cell });
+    const deck = try std.fmt.allocPrint(a, "{s}/tests/fixtures/asap7/asap7.lydrc", .{paths.root});
+    const layout = try std.fmt.allocPrint(a, "in_gds={s}/{s}.gds", .{ gds_dir, cell });
     // KLayout resolves a relative report path against the layout's directory.
     const report = try std.fmt.allocPrint(a, "report_file={s}/.zig-cache/tmp/{s}/report.lyrdb", .{ paths.root, tmp.sub_path });
     const ran = try std.process.run(a, io, .{ .argv = &.{ "klayout", "-b", "-r", deck, "-rd", layout, "-rd", report }, .cwd = .{ .dir = tmp.dir } });
@@ -127,6 +134,42 @@ fn ledgered(rows: []const Row, side: enum { ours, theirs }, id: []const u8) bool
     return false;
 }
 
+/// The tip cases on a metal `w` wide on a `pitch` track grid: line A on
+/// track 0 ends at x = 500; line B starts `dx` past it on the next track
+/// (39 and 40 apart, with and without a third line on track 2 running
+/// under both, which merges the lines KLayout grows 48 across the track),
+/// shares a run with A, sits on A's own track, or two tracks off.
+fn tipCasesInto(a: Allocator, metal: []const u8, w: i64, pitch: i64, out: *std.ArrayList(TipCase)) !void {
+    const line_a = [4]i64{ 0, 0, 500, w };
+    for ([_]i64{ 39, 40 }) |dx| for ([_]bool{ false, true }) |bridged| {
+        const b = [4]i64{ 500 + dx, pitch, 1000 + dx, pitch + w };
+        const rects: []const [4]i64 = if (bridged) try a.dupe([4]i64, &.{ line_a, b, .{ 0, 2 * pitch, 1000 + dx, 2 * pitch + w } }) else try a.dupe([4]i64, &.{ line_a, b });
+        try out.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}_tips_{d}{s}", .{ metal, dx, if (bridged) "_bridged" else "" }), .metal = metal, .rects = rects, .s2 = false, .s34 = dx < 40 });
+    };
+    try out.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}_shared_run", .{metal}), .metal = metal, .rects = try a.dupe([4]i64, &.{ line_a, .{ 400, pitch, 900, pitch + w } }), .s2 = false, .s34 = false });
+    try out.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}_same_track", .{metal}), .metal = metal, .rects = try a.dupe([4]i64, &.{ line_a, .{ 539, 0, 1039, w } }), .s2 = true, .s34 = false });
+    try out.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}_two_tracks", .{metal}), .metal = metal, .rects = try a.dupe([4]i64, &.{ line_a, .{ 539, 2 * pitch, 1039, 2 * pitch + w } }), .s2 = false, .s34 = false });
+}
+
+/// Writes the case's rectangles, on the asap7 deck's layer, as
+/// `<dir>/<case>.gds`.
+fn writeCase(a: Allocator, dir: std.Io.Dir, case: TipCase) !void {
+    var strings: geom.StrTable = .empty;
+    var diag: @import("ingest").deck.Diag = .{};
+    const d = try @import("ingest").deck.parseDeck(a, a, gpurify.pdks.asap7, try .init(1000), &strings, &diag);
+    var lb: testgen.shapes.LayoutBuilder = .init(@intCast(d.layers.len()));
+    const layer = @backingInt(d.layers.id(&strings, case.metal).?);
+    for (case.rects) |r| _ = try lb.rect(a, layer, r[0], r[1], r[2], r[3]);
+    var store: geom.GeometryStore = .empty;
+    var ids: testgen.shapes.Ids = .{};
+    try lb.finish(a, &store, &ids);
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeStore(a, &store, &d.layers, case.name, &bytes);
+    try dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "{s}.gds", .{case.name}), .data = bytes.items });
+}
+
+// ---- tests ----
+
 test "asap7 against KLayout's asap7 deck: every ledger row holds on every fixture cell" {
     // Oracle: differential against KLayout running OpenROAD-flow-scripts'
     // asap7.lydrc on the same cells. A row marked `agrees` gives the same
@@ -145,7 +188,7 @@ test "asap7 against KLayout's asap7 deck: every ledger row holds on every fixtur
     var broken: usize = 0;
     for (cells) |cell| {
         const o = try ours(a, dir, cell);
-        const t = try theirs(a, cell);
+        const t = try theirs(a, path, cell);
         var oi = o.iterator();
         while (oi.next()) |e| if (!ledgered(rows, .ours, e.key_ptr.*)) {
             std.debug.print("{s}: our rule {s} has no ledger row\n", .{ cell, e.key_ptr.* });
@@ -170,5 +213,40 @@ test "asap7 against KLayout's asap7 deck: every ledger row holds on every fixtur
         std.debug.print("{s} / {s} marked differs, but agreed on every cell\n", .{ row.ours, row.theirs });
         broken += 1;
     };
+    try testing.expectEqual(@as(usize, 0), broken);
+}
+
+test "asap7 M4/M6 tip to tip: GPurify's S.3 row flags what KLayout's S.3 and S.4 statements flag" {
+    // Oracle: KLayout running OpenROAD-flow-scripts' asap7.lydrc, whose
+    // M4.S.3 (`sized(0, 48).space(40, projection)`) and M4.S.4 (`notch`)
+    // statements, and M6's, split one tip pair by whether the grown lines
+    // merge; pdks/asap7.deck states both as one `corner_space` row. Per
+    // case the verdicts must be equal, and equal to the DRM's: tips 39
+    // apart on adjacent tracks flag S.3/S.4, 40 apart do not, nor do
+    // lines sharing a run or two tracks apart; a pair on one track is S.2.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var cases: std.ArrayList(TipCase) = .empty;
+    try tipCasesInto(a, "M4", 24, 48, &cases);
+    try tipCasesInto(a, "M6", 32, 64, &cases);
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir_path = try std.fmt.allocPrint(a, "{s}/.zig-cache/tmp/{s}", .{ paths.root, tmp.sub_path });
+    var broken: usize = 0;
+    for (cases.items) |case| {
+        try writeCase(a, tmp.dir, case);
+        const o = try ours(a, tmp.dir, case.name);
+        const t = try theirs(a, dir_path, case.name);
+        const ids_s2 = try std.fmt.allocPrint(a, "{s}.S.2", .{case.metal});
+        const ids_s3 = try std.fmt.allocPrint(a, "{s}.S.3", .{case.metal});
+        const ids_s34 = try std.fmt.allocPrint(a, "{s}.S.3 {s}.S.4", .{ case.metal, case.metal });
+        const got = [4]bool{ try flagged(&o, ids_s2, "our"), try flagged(&t, ids_s2, "KLayout's"), try flagged(&o, ids_s3, "our"), try flagged(&t, ids_s34, "KLayout's") };
+        const want = [4]bool{ case.s2, case.s2, case.s34, case.s34 };
+        if (!std.mem.eql(bool, &got, &want)) {
+            std.debug.print("{s}: S.2 ours {} KLayout {}, S.3/S.4 ours {} KLayout {}; the DRM: S.2 {}, S.3/S.4 {}\n", .{ case.name, got[0], got[1], got[2], got[3], case.s2, case.s34 });
+            broken += 1;
+        }
+    }
     try testing.expectEqual(@as(usize, 0), broken);
 }
