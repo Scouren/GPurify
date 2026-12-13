@@ -197,7 +197,7 @@ fn writeSubckt(gpa: Allocator, w: *Writer, design: Design, stress: *const Stress
         for (terms.nets, term_name[0..terms.nets.len]) |n, *name| {
             name.* = if (attachNode(stress, first_device, d, n)) |node| node_name[node] else try nameOf(arena, naming, n, &taken, refusal);
         }
-        try card.writeCard(w, devices.kind.items[@backingInt(d)], @backingInt(d), terms.roles, term_name[0..terms.nets.len], naming.strings.resolve(devices.model.items[@backingInt(d)]), devices.paramsOf(d), naming.dbu_per_unit);
+        try card.writeCard(w, devices.kind.items[@backingInt(d)], @backingInt(d), terms.roles, term_name[0..terms.nets.len], naming.strings.resolve(devices.model.items[@backingInt(d)]), devices.paramsOf(d), naming.dbu_per_unit, .all);
     }
     try w.print(".ends esd{d}\n", .{k});
 }

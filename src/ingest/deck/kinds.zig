@@ -1,19 +1,19 @@
 //! Every check kind the deck language spells, as data: one row per kind (and
 //! per comparison, where the comparison picks the engine kind). A new engine
 //! kind is one row here. In: nothing (comptime tables). Out: `kinds`, the
-//! unit table and the `pex` keys (edge_slots.zig: which engine slots take
-//! edge layers).
+//! unit table (unit_table.zig) and the `pex` keys (edge_slots.zig: which
+//! engine slots take edge layers).
 //! Ported from crates/ingest/src/deck/kinds.rs; the rows are the Rust rows,
 //! translated mechanically and in the same order (order decides ties).
 //!
 //! Contents:
 //! - `pub const Dim = union(enum)`, `pub const Param`, `pub const Cmp`, `pub const Fixed`, `pub const Kind`
-//! - `pub const Unit`, `pub const units: []const Unit`
+//! - `pub const Unit`, `pub const units`, `pub fn dimName` (unit_table.zig's)
 //! - `pub const kinds: []const Kind`
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
-//! - `pub fn dimName(dim: Dim) []const u8`
 
 const std = @import("std");
+const units_ = @import("unit_table.zig");
 
 /// What a value measures, and so which units it accepts. Each dimension
 /// converts to the one unit the engine stores it in.
@@ -38,6 +38,8 @@ pub const Dim = union(enum) {
     thermal_conductivity,
     /// h.
     time,
+    /// ns, a simulated time (`sim_floating_gate`).
+    duration,
     /// V/um, an electric field (numerically mV/nm).
     field,
     /// aF/um2 (PEX only).
@@ -167,61 +169,12 @@ pub const Kind = struct {
     fixed: []const Fixed = &.{},
 };
 
-/// A unit, the dimension it belongs to, and the power of ten to the engine
-/// unit. `C` is not here: it is an offset, handled where temperatures are read.
-pub const Unit = struct { name: []const u8, dim: Dim, shift: i32 };
-
-pub const units: []const Unit = &.{
-    .{ .name = "nm", .dim = .length, .shift = 0 },
-    .{ .name = "um", .dim = .length, .shift = 3 },
-    .{ .name = "mm", .dim = .length, .shift = 6 },
-    .{ .name = "nm2", .dim = .area, .shift = 0 },
-    .{ .name = "um2", .dim = .area, .shift = 6 },
-    .{ .name = "mm2", .dim = .area, .shift = 12 },
-    .{ .name = "mV", .dim = .voltage, .shift = 0 },
-    .{ .name = "V", .dim = .voltage, .shift = 3 },
-    .{ .name = "nA", .dim = .current, .shift = -3 },
-    .{ .name = "uA", .dim = .current, .shift = 0 },
-    .{ .name = "mA", .dim = .current, .shift = 3 },
-    .{ .name = "A", .dim = .current, .shift = 6 },
-    .{ .name = "uA/um", .dim = .current_per_width, .shift = 0 },
-    .{ .name = "mA/um", .dim = .current_per_width, .shift = 3 },
-    .{ .name = "A/m", .dim = .current_per_width, .shift = 0 },
-    .{ .name = "Hz", .dim = .frequency, .shift = -6 },
-    .{ .name = "kHz", .dim = .frequency, .shift = -3 },
-    .{ .name = "MHz", .dim = .frequency, .shift = 0 },
-    .{ .name = "GHz", .dim = .frequency, .shift = 3 },
-    .{ .name = "mohm", .dim = .resistance, .shift = -3 },
-    .{ .name = "ohm", .dim = .resistance, .shift = 0 },
-    .{ .name = "kohm", .dim = .resistance, .shift = 3 },
-    .{ .name = "Mohm", .dim = .resistance, .shift = 6 },
-    .{ .name = "K", .dim = .temperature, .shift = 0 },
-    .{ .name = "eV", .dim = .energy, .shift = 0 },
-    .{ .name = "W/mK", .dim = .thermal_conductivity, .shift = 0 },
-    .{ .name = "h", .dim = .time, .shift = 0 },
-    .{ .name = "V/um", .dim = .field, .shift = 0 },
-    .{ .name = "V/nm", .dim = .field, .shift = 3 },
-    .{ .name = "MV/cm", .dim = .field, .shift = 2 },
-    .{ .name = "aF/um2", .dim = .cap_per_area, .shift = 0 },
-    .{ .name = "fF/um2", .dim = .cap_per_area, .shift = 3 },
-    .{ .name = "aF/um", .dim = .cap_per_length, .shift = 0 },
-    .{ .name = "fF/um", .dim = .cap_per_length, .shift = 3 },
-    .{ .name = "/K", .dim = .per_kelvin, .shift = 0 },
-    .{ .name = "/K2", .dim = .per_kelvin2, .shift = 0 },
-    .{ .name = "aF", .dim = .capacitance, .shift = 0 },
-    .{ .name = "fF", .dim = .capacitance, .shift = 3 },
-    .{ .name = "pF", .dim = .capacitance, .shift = 6 },
-    .{ .name = "pH", .dim = .inductance, .shift = -3 },
-    .{ .name = "nH", .dim = .inductance, .shift = 0 },
-    .{ .name = "uH", .dim = .inductance, .shift = 3 },
-    .{ .name = "%", .dim = .fraction, .shift = -2 },
-    .{ .name = "mV·um", .dim = .voltage_length, .shift = -9 },
-    .{ .name = "mV.um", .dim = .voltage_length, .shift = -9 },
-    .{ .name = "%·um", .dim = .fraction_length, .shift = -8 },
-    .{ .name = "%.um", .dim = .fraction_length, .shift = -8 },
-    .{ .name = "uV/um", .dim = .voltage_per_length, .shift = 0 },
-    .{ .name = "deg", .dim = .angle, .shift = 0 },
-};
+/// A unit (unit_table.zig).
+pub const Unit = units_.Unit;
+/// Every unit the deck spells (unit_table.zig).
+pub const units = units_.units;
+/// How a dimension reads in an error (unit_table.zig).
+pub const dimName = units_.dimName;
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
 /// but the `optional_pex_keys` required. `side_dielectric` is the
@@ -611,6 +564,9 @@ pub const kinds: []const Kind = &.{
     erc("hot_carrier", &.{}, false, &.{ p("models", "model", .models), p("max_length", "max_length", .length) }),
     erc("hot_carrier_stress", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("max_vds", "max_vds", .voltage), p("min_vgs", "min_vgs", .voltage) }),
     erc("safe_operating_area", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("vgs", "vgs", .voltage_list), p("vds", "vds", .voltage_list) }),
+    erc("sim_dc_path", &.{}, false, &.{ p("max_current", "max_current", .current), p("shunt", "shunt", .resistance) }),
+    erc("sim_floating_gate", &.{}, false, &.{ p("start", "start", .voltage), p("time", "time", .duration), p("max_drift", "max_drift", .voltage), p("shunt", "shunt", .resistance) }),
+    erc("sim_operating", &.{}, false, &.{ p("models", "model", .models), opt("max_vgs", "max_vgs", .voltage), opt("max_vds", "max_vds", .voltage), p("shunt", "shunt", .resistance) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),
@@ -746,58 +702,6 @@ const eol_wrong_dir: []const Param = &.{ p("space", "wrong_dir_space", .length),
 /// [ALLCUTS]`, the cut layer named.
 const eol_enclose_cut: []const Param = &.{ p("cut", "enclose_cut_layer", .layer), p("within", "enclose_cut_within", .length), p("space", "enclose_cut_space", .length), p("all_cuts", "enclose_cut_all", .bool) };
 const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length) };
-
-/// How a dimension reads in an error.
-pub fn dimName(dim: Dim) []const u8 {
-    return switch (dim) {
-        .length => "a length",
-        .area => "an area",
-        .voltage => "a voltage",
-        .current => "a current",
-        .current_per_width => "a current per width",
-        .resistance => "a resistance",
-        .temperature => "a temperature",
-        .energy => "an energy",
-        .thermal_conductivity => "a thermal conductivity",
-        .time => "a time",
-        .field => "an electric field",
-        .cap_per_area => "a capacitance per area",
-        .cap_per_length => "a capacitance per length",
-        .per_kelvin => "a coefficient per kelvin",
-        .per_kelvin2 => "a coefficient per kelvin squared",
-        .capacitance => "a capacitance",
-        .inductance => "an inductance",
-        .voltage_length => "a voltage times a length",
-        .fraction_length => "a fraction times a length",
-        .voltage_per_length => "a voltage per length",
-        .fraction => "a fraction",
-        .angle => "an angle",
-        .scalar => "a number",
-        .count => "a count",
-        .bool => "true or false",
-        .layer => "a layer",
-        .length_pair => "a pair of lengths",
-        .angle_list => "a list of angles",
-        .models => "a list of model names",
-        .names => "a list of names",
-        .group => "named arguments",
-        .nets => "same or different",
-        .length_list => "a list of lengths",
-        .length_rows => "a list of rows of lengths",
-        .length_pair_list => "a list of pairs of lengths",
-        .word => "one of the listed words",
-        .voltage_list => "a list of voltages",
-        .fraction_list => "a list of fractions",
-        .count_list => "a list of counts",
-        .scalar_list => "a list of numbers",
-        .area_list => "a list of areas",
-        .area_table => "a list of (area, number) points",
-        .opt_length_list => "a list of lengths or none",
-        .frequency => "a frequency",
-        .frequency_list => "a list of frequencies",
-        .current_per_width_rows => "a list of rows of currents per width",
-    };
-}
 
 // ---- private ----
 

@@ -32,6 +32,7 @@ const cases = [_]Case{
     .{ .flag = .intent, .line = &.{ "erc", "t.gds", "--deck", "d" }, .value = "i.json" },
     .{ .flag = .currents, .line = &.{ "erc", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "c.txt" },
     .{ .flag = .@"esd-netlist", .line = &.{ "erc", "t.gds", "--deck", "d", "--intent", "i.json" }, .value = "e.sp" },
+    .{ .flag = .@"sim-models", .line = &.{ "erc", "t.gds", "--deck", "d" }, .value = "models.sp" },
     .{ .flag = .quasistatic, .line = pex, .value = "n1" },
     .{ .flag = .@"random-walk", .line = &.{ "pex", "t.gds", "--deck", "d", "--quasistatic", "n1" }, .value = "0.01" },
     .{ .flag = .loop, .line = &.{ "pex", "t.gds", "--deck", "d", "--return", "g" }, .value = "s" },

@@ -47,6 +47,7 @@ const checks_drc = @import("checks_drc.zig");
 const schedule = @import("schedule.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
+const simulate = @import("simulate.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
@@ -120,6 +121,9 @@ pub const RunOptions = struct {
     /// The LVS comparison's mode: `early` compares blocks by name and pins
     /// and the connections between them alone (catalog LVS-082).
     lvs_mode: lvs_result.Mode = .full,
+    /// The circuit simulator the simulated ERC rows run (simulate.zig,
+    /// catalog ERC-H5); null refuses the ERC stage when the deck has one.
+    simulator: ?simulate.Simulator = null,
 };
 
 /// The `--loop` solve (checks_pex.zig): the signal and return nets' label
@@ -293,7 +297,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
-    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, out }) else .not_selected;
     if (!staged) try selection.withhold(run_arena, deselected, out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);

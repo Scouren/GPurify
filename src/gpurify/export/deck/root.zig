@@ -366,6 +366,7 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .energy => "eV",
         .thermal_conductivity => "W/mK",
         .time => "h",
+        .duration => "ns",
         .field => "V/um",
         .cap_per_area => "aF/um2",
         .cap_per_length => "aF/um",

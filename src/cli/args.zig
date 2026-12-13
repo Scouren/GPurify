@@ -141,6 +141,9 @@ pub const Cli = struct {
     /// `--esd-netlist FILE`: the `esd_path` networks as SPICE subcircuits
     /// (cli/markers.zig, catalog ERC-C15).
     esd_netlist: ?[]const u8 = null,
+    /// `--sim-models FILE`, repeated: the model files the simulated ERC
+    /// rows' benches include (catalog ERC-H5).
+    sim_models: []const []const u8 = &.{},
     /// `--ladder` and `--touchstone`: where the loop solve is written.
     loop_files: loops.Files = .{},
 };
@@ -187,6 +190,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var intent: ?[]const u8 = null;
     var currents: ?[]const u8 = null;
     var esd_netlist: ?[]const u8 = null;
+    var sim_models: std.ArrayList([]const u8) = .empty;
     var spec: ?[]const u8 = null;
     var output_dir: ?[]const u8 = null;
     var format: Format = .text;
@@ -268,6 +272,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .intent => intent = v,
             .currents => currents = v,
             .@"esd-netlist" => esd_netlist = v,
+            .@"sim-models" => try sim_models.append(arena, v),
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
             .loop => try loop_nets.append(arena, v),
@@ -476,6 +481,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .l2n = l2n,
         .lvsdb = lvsdb,
         .esd_netlist = esd_netlist,
+        .sim_models = sim_models.items,
         .loop_files = loop_files,
     };
     if (sub == .system) {

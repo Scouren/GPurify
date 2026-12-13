@@ -22,6 +22,7 @@
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `esd_netlist`: `write`, the ESD sub-networks as SPICE subcircuits (esd_netlist.zig)
+//! - `simulate`: `Simulator`, `Simulation`, `simulateInto`, the ERC simulator driver (simulate.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
@@ -71,6 +72,7 @@ pub const incremental = @import("incremental.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const esd_netlist = @import("esd_netlist.zig");
+pub const simulate = @import("simulate.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
 pub const top_cell = @import("top_cell.zig");

@@ -342,6 +342,8 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     const area = cli_.selection.area_um;
     const window = if (area) |a| select.windowOf(arena, out.loaded.grid, a, &why) catch |e| return selectRefusal(e, why, err) else null;
     var run_options = cli_.options;
+    // The simulated ERC rows run ngspice from PATH in the working directory.
+    run_options.simulator = .{ .io = env.io, .dir = env.dir, .models = cli_.sim_models };
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
     select.checkRecipe(arena, &out.loaded, run_options.recipe, cli_.selection.rules, &why) catch |e| return selectRefusal(e, why, err);
     // Without a flat store there is nothing to extract, and nothing reads it.

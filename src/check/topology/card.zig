@@ -7,8 +7,8 @@
 //!
 //! Contents:
 //! - `pub fn cardRank(role: TerminalRole) u8`, `pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8`
-//! - `pub const max_terminals: usize`
-//! - `pub fn writeCard(w: *std.Io.Writer, kind: DeviceKind, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64) std.Io.Writer.Error!void`
+//! - `pub const max_terminals: usize`, `pub const Sizes = enum { all, primitive }`
+//! - `pub fn writeCard(w: *std.Io.Writer, kind: DeviceKind, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -22,6 +22,13 @@ const Params = device.Params;
 
 /// The most terminals `writeCard` orders: a recogniser lists a handful.
 pub const max_terminals: usize = 16;
+
+/// Which sizes a card carries: `all` that `cardName` names, or what a
+/// simulator's own primitives take (`primitive`: an `R` or `C` card's `w`
+/// and `l` alone, since ngspice refuses `area` and `perim` on them; a MOS
+/// card without `nf=1`, every model's default, which ngspice's levels 1
+/// to 3 refuse), every other family's in full.
+pub const Sizes = enum { all, primitive };
 
 /// Where a terminal of `role` stands on its family's SPICE card: `d g s
 /// b`, `c b e`, a pin at its position.
@@ -69,9 +76,9 @@ pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8 {
 /// order; a MOS with no bulk terminal takes its source's node, since a
 /// SPICE `M` card has four), the model, and each size a card takes:
 /// lengths divided by `dbu_per_unit`, areas by its square, in the
-/// shortest digits that read back. Asserts one node per role, at most
-/// `max_terminals`.
-pub fn writeCard(w: *Writer, kind: DeviceKind, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64) Writer.Error!void {
+/// shortest digits that read back, as `sizes` says. Asserts one node per
+/// role, at most `max_terminals`.
+pub fn writeCard(w: *Writer, kind: DeviceKind, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) Writer.Error!void {
     assert(roles.len == nodes.len and roles.len <= max_terminals);
     assert(dbu_per_unit > 0);
     const letter: u8 = switch (kind) {
@@ -97,6 +104,9 @@ pub fn writeCard(w: *Writer, kind: DeviceKind, index: u32, roles: []const Termin
     try w.print(" {s}", .{model});
     for (params.names, params.measures) |param, measure| {
         const name = cardName(kind, param) orelse continue;
+        const passive = kind == .resistor or kind == .capacitor;
+        if (sizes == .primitive and passive and param != .width and param != .length) continue;
+        if (sizes == .primitive and param == .fingers and measure == .count and measure.count == 1) continue;
         try w.print(" {s}=", .{name});
         const length_dbu: f64, const squared: bool = switch (measure) {
             .length => |v| .{ @floatFromInt(v), false },
@@ -126,14 +136,22 @@ test "a card lists its terminals in card order, a three-terminal MOS takes its s
     // Oracle: the SPICE card grammar (ngspice manual, `M` and `R`
     // elements): `M<name> d g s b model w= l=`, `R<name> n+ n- model`; a
     // 400 nm length at 1000 database units per micrometre over a 1 um
-    // written unit is 0.4, and 80000 nm2 is 0.08.
+    // written unit is 0.4, and 80000 nm2 is 0.08; ngspice's `R` primitive
+    // takes `w` and `l` and refuses `area`; its level-1 `M` refuses `nf`,
+    // whose default is 1.
     var buf: [256]u8 = undefined;
     var w: Writer = .fixed(&buf);
     const mos_roles = [_]TerminalRole{ .gate, .source, .drain };
     const nodes = [_][]const u8{ "g", "s", "d" };
     const names = [_]DeviceParam{ .width, .length, .area };
     const measures = [_]device.DeviceMeasure{ .{ .length = 400 }, .{ .length = 200 }, .{ .area = 80_000 } };
-    try writeCard(&w, .mos, 3, &mos_roles, &nodes, "nfet", .{ .names = &names, .measures = &measures }, 1000);
-    try writeCard(&w, .resistor, 7, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000);
-    try std.testing.expectEqualStrings("M3 d g s s nfet w=0.4 l=0.2\nR7 a b rs w=0.4 l=0.2 area=0.08\n", w.buffered());
+    try writeCard(&w, .mos, 3, &mos_roles, &nodes, "nfet", .{ .names = &names, .measures = &measures }, 1000, .all);
+    try writeCard(&w, .resistor, 7, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000, .all);
+    try writeCard(&w, .resistor, 8, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000, .primitive);
+    const fingers = [_]DeviceParam{ .width, .fingers };
+    const one = [_]device.DeviceMeasure{ .{ .length = 400 }, .{ .count = 1 } };
+    const two = [_]device.DeviceMeasure{ .{ .length = 400 }, .{ .count = 2 } };
+    try writeCard(&w, .mos, 4, &mos_roles, &nodes, "nfet", .{ .names = &fingers, .measures = &one }, 1000, .primitive);
+    try writeCard(&w, .mos, 5, &mos_roles, &nodes, "nfet", .{ .names = &fingers, .measures = &two }, 1000, .primitive);
+    try std.testing.expectEqualStrings("M3 d g s s nfet w=0.4 l=0.2\nR7 a b rs w=0.4 l=0.2 area=0.08\nR8 a b rs w=0.4 l=0.2\nM4 d g s s nfet w=0.4\nM5 d g s s nfet w=0.4 nf=2\n", w.buffered());
 }

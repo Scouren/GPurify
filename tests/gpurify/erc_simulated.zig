@@ -1,0 +1,220 @@
+//! The simulated ERC kinds (catalog ERC-H5, report E08) through the real
+//! reader and engine, without a simulator's answers: a run with no
+//! simulator, or one whose program is not on PATH, refuses the stage by
+//! name; a program that answers nothing refuses each row; no intent skips
+//! them. The closed-form circuits under ngspice are
+//! erc_simulated_ngspice.zig's (comparison suite); the fixture is shared.
+//!
+//! Contents:
+//! - `pub const deck`, `pub const models`, `pub const Part = struct`, `pub fn layoutOf(arena, nets, parts) !Layout`
+//! - `pub fn runOf(arena, rules, intent: ?[]const u8, nets, parts, program: ?[]const u8) !gpurify.Run`
+//! - `pub fn findingsOf(arena, ran: *const gpurify.Run, parts: []const Part) ![]const []const u8`
+//! - `pub fn outcomeOf(ran: *const gpurify.Run, rule: []const u8) ?check.report.Outcome`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const testing = std.testing;
+const gpurify = @import("gpurify");
+const check = @import("check");
+const harness = @import("harness.zig");
+const Fixture = harness.Fixture;
+const Layout = harness.Layout;
+
+/// Met1 device terminals rising to one met2 track per net (via1), poly
+/// gates reaching met1 through `cont`; a marker per device kind, each
+/// kind's model named after it.
+pub const deck =
+    \\grid 1nm
+    \\layer met1 = gds(1, 0)
+    \\layer poly = gds(2, 0)
+    \\layer cont = gds(3, 0)
+    \\layer met2 = gds(4, 0)
+    \\layer via1 = gds(5, 0)
+    \\layer m2txt = gds(4, 1)
+    \\layer mkr = gds(10, 0)
+    \\layer mkb = gds(11, 0)
+    \\layer mkc = gds(12, 0)
+    \\layer mkn = gds(13, 0)
+    \\layer mkp = gds(14, 0)
+    \\connect conductors [met1, poly, met2]
+    \\connect touch_within_layer
+    \\connect via cont [poly, met1]
+    \\connect via via1 [met1, met2]
+    \\connect label m2txt names met2
+    \\device resistor mkr model "rs" terminals [met1, met1]
+    \\device resistor mkb model "rb" terminals [met1, met1]
+    \\device capacitor mkc model "cap" terminals [met1, met1] measure plate
+    \\device mos mkn model "nfet" terminals [poly, met1, met1]
+    \\device mos mkp model "pfet" terminals [poly, met1, met1]
+    \\
+;
+
+/// The models file the benches include: a 400 nm square body is one
+/// square, so `rs` is 1 kΩ and `rb` 2 kΩ, and `cap` is 0.01 F/m² over
+/// (0.4 µm)², 1.6 fF; the MOS junctions are negligible.
+pub const models =
+    \\.model rs r rsh=1000
+    \\.model rb r rsh=2000
+    \\.model cap c cj=0.01
+    \\.model nfet nmos level=1 vto=0.4 kp=1e-4 is=1e-40
+    \\.model pfet pmos level=1 vto=-0.4 kp=5e-5 is=1e-40
+    \\
+;
+
+/// One device: its marker layer, its terminals' nets (indices into the
+/// nets), `a b` for a resistor or capacitor, `gate s d` for a MOS.
+pub const Part = struct { marker: []const u8, nets: []const u8, name: []const u8 };
+
+/// Two 1 kΩ resistors from VDD, to VSS and to VDD2: the dc_path circuit,
+/// small enough to plan whatever the outcome.
+const nets_dc = [_][]const u8{ "VDD", "VSS", "VDD2" };
+const parts_dc = [_]Part{
+    .{ .marker = "mkr", .nets = &.{ 0, 1 }, .name = "R0" },
+    .{ .marker = "mkr", .nets = &.{ 0, 2 }, .name = "R1" },
+};
+const intent_dc =
+    \\{"domains":{"a":{"voltage_mv":1800}},"supplies":[{"net":"VDD","domain":"a","role":"power"},
+    \\ {"net":"VDD2","domain":"a","role":"power"},{"net":"VSS","domain":"a","role":"ground"}]}
+;
+const rules_dc = "rule dc sim_dc_path(; max_current: 2mA, shunt: 1Tohm)\n";
+
+/// Net `k` a met2 track at y 3000 + 1000 k, labelled at its left end;
+/// part `i` in a 3 µm column from x 3000 i: two met1 terminal boxes
+/// abutting a 400 nm square marker (a MOS's poly gate over it), each
+/// terminal rising in met1 to its net's track.
+pub fn layoutOf(arena: Allocator, nets: []const []const u8, parts: []const Part) !Layout {
+    var l: Layout = .{};
+    const width: i64 = @intCast(3000 * parts.len);
+    for (nets, 0..) |name, k| {
+        const ty = track(k);
+        try l.rect(arena, "met2", -1000, ty, width, ty + 400);
+        try l.label(arena, "m2txt", -900, ty + 200, name);
+    }
+    for (parts, 0..) |p, i| {
+        const x0: i64 = @intCast(3000 * i);
+        try l.rect(arena, "met1", x0, 0, x0 + 1000, 1000);
+        try l.rect(arena, p.marker, x0 + 1000, 300, x0 + 1400, 700);
+        try l.rect(arena, "met1", x0 + 1400, 0, x0 + 2400, 1000);
+        const mos = p.nets.len == 3;
+        const ends = p.nets[@intFromBool(mos)..];
+        try riser(arena, &l, x0, 1000, 200, ends[0]);
+        try riser(arena, &l, x0 + 2200, 1000, 200, ends[1]);
+        if (!mos) continue;
+        try l.rect(arena, "poly", x0 + 1000, 300, x0 + 1400, 1600);
+        try l.rect(arena, "cont", x0 + 1100, 1450, x0 + 1300, 1550);
+        try riser(arena, &l, x0 + 1000, 1400, 400, p.nets[0]);
+    }
+    return l;
+}
+
+/// One ERC run of `rules` on `deck` over `layoutOf(nets, parts)`, with
+/// `models` beside it; `program` the simulator, none when null.
+pub fn runOf(arena: Allocator, rules: []const u8, intent: ?[]const u8, nets: []const []const u8, parts: []const Part, program: ?[]const u8) !gpurify.Run {
+    var f: Fixture = .init("erc/simulated", &.{"ERC-H5"}, try std.mem.concat(arena, u8, &.{ deck, rules }), .{ .erc = true });
+    f.layout = try layoutOf(arena, nets, parts);
+    f.files = &.{.{ .path = "models.sp", .text = models }};
+    f.intent = intent;
+    if (program) |p| f.simulator = .{ .program = p, .models = &.{"models.sp"} };
+    return harness.run(arena, &f);
+}
+
+/// Every finding as `<rule> <net or part> <state or "on"> <measured>`,
+/// the measure rounded to a tenth (mV, µA), sorted: a net finding named
+/// by its net's label, a part's by its marker's first vertex.
+pub fn findingsOf(arena: Allocator, ran: *const gpurify.Run, parts: []const Part) ![]const []const u8 {
+    const v = &ran.outputs.violations;
+    var out: std.ArrayList([]const u8) = .empty;
+    for (0..v.len()) |i| {
+        const row = v.get(@intCast(i));
+        const rule = ran.loaded.strings.resolve(row.rule);
+        const subject = if (ran.extracted.ports.nameOf(ran.extracted.nets.netOf(row.shape_a))) |name|
+            ran.loaded.strings.resolve(name)
+        else if (row.at.x >= 1000 and @mod(row.at.x - 1000, 3000) == 0 and @divTrunc(row.at.x - 1000, 3000) < parts.len)
+            parts[@intCast(@divTrunc(row.at.x - 1000, 3000))].name
+        else
+            "?";
+        var state: []const u8 = "on";
+        for (v.prop_row.items, v.props.items) |r, p| if (r == i) {
+            state = ran.loaded.strings.resolve(p.name);
+        };
+        try out.append(arena, try std.fmt.allocPrint(arena, "{s} {s} {s} {d:.1}", .{ rule, subject, state, row.measured.float() }));
+    }
+    std.mem.sort([]const u8, out.items, {}, lessThan);
+    return out.items;
+}
+
+/// Rule `rule`'s outcome, or null without a run row.
+pub fn outcomeOf(ran: *const gpurify.Run, rule: []const u8) ?check.report.Outcome {
+    for (ran.outputs.runs.items) |r| if (std.mem.eql(u8, ran.loaded.strings.resolve(r.rule), rule)) return r.outcome;
+    return null;
+}
+
+// ---- private ----
+
+fn track(k: usize) i64 {
+    return 3000 + 1000 * @as(i64, @intCast(k));
+}
+
+/// A met1 riser `w` wide from `base` to net `net`'s track, a via1 on it.
+fn riser(arena: Allocator, l: *Layout, x: i64, base: i64, w: i64, net: u8) !void {
+    const ty = track(net);
+    try l.rect(arena, "met1", x, base, x + w, ty + 400);
+    try l.rect(arena, "via1", x + 50, ty + 150, x + 150, ty + 250);
+}
+
+fn lessThan(_: void, a: []const u8, b: []const u8) bool {
+    return std.mem.lessThan(u8, a, b);
+}
+
+fn refusedWith(ran: *const gpurify.Run, want: []const u8) !void {
+    switch (ran.summary.erc) {
+        .refused => |why| if (std.mem.eql(u8, why, want)) return else std.debug.print("refused: {s}\nwanted:  {s}\n", .{ why, want }),
+        else => |s| std.debug.print("erc {t}, wanted refused: {s}\n", .{ s, want }),
+    }
+    return error.TestUnexpectedResult;
+}
+
+// ---- tests ----
+
+test "a run with no simulator refuses the stage, naming the simulated rules" {
+    // Oracle: spec example: E08, "a missing simulator fails by name"; a
+    // dynamic check a run cannot answer is refused, never passed.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_dc, intent_dc, &nets_dc, &parts_dc, null);
+    try refusedWith(&ran, "the simulated rules (dc) need a circuit simulator, and this run has none");
+}
+
+test "a simulator not on PATH refuses the stage by its name" {
+    // Oracle: spec example: E08, "the simulator is an external program
+    // found on PATH; a missing simulator fails by name".
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_dc, intent_dc, &nets_dc, &parts_dc, "gpurify-no-such-simulator");
+    try refusedWith(&ran, "gpurify-no-such-simulator is not on PATH, and the simulated rules (dc) run it");
+}
+
+test "a simulator that answers nothing refuses each simulated row, the stage runs" {
+    // Oracle: spec example: a bench whose program exits with a failure
+    // (POSIX `false`) has no value; its row is refused, not clean.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_dc, intent_dc, &nets_dc, &parts_dc, "false");
+    try testing.expect(ran.summary.erc == .ran);
+    try testing.expect(outcomeOf(&ran, "dc").? == .refused);
+    try testing.expectEqual(@as(u32, 0), ran.outputs.violations.len());
+}
+
+test "without design intent the simulated rows skip and no simulator is asked for" {
+    // Oracle: spec example: every intent-gated ERC kind skips with
+    // `no_design_intent` when the run has no intent (catalog ERC-H5 notes).
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_dc, null, &nets_dc, &parts_dc, null);
+    try testing.expect(ran.summary.erc == .ran);
+    try testing.expectEqual(check.report.Outcome{ .skipped = .no_design_intent }, outcomeOf(&ran, "dc").?);
+}

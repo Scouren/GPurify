@@ -14,6 +14,7 @@ options:
   --intent <file>                      The design intent file: supply voltages and per-net limits.
   --currents <file>                    Simulated per-terminal currents for the electromigration and IR-drop rules. Needs --reference.
   --esd-netlist <file>                 Also writes each esd_path pin's discharge network into each supply as a SPICE subcircuit, for a transient run. Needs --intent.
+  --sim-models <file>                  A device model file the simulated rules' ngspice benches include. Repeat for more.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
   -o <file>                            With --format spef, dspf or spice, also writes each process corner, alone, to <file>.<corner>.
   --triplet <min,typ,max>              With --format spef, writes these three corners' values (nominal names the nominal) as each min:typ:max triplet.
