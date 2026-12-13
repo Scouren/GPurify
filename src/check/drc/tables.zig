@@ -121,13 +121,14 @@ pub const ClassTable = struct {
 
     /// What `two_width_spacing_table` reads: square, symmetric, positive,
     /// cells never falling along a row, widths from 0 never falling, runs
-    /// starting with none and never falling among those stated.
+    /// starting with none and never falling among those stated (a run may
+    /// be negative: a diagonal pair's).
     pub fn isValidTwoWidths(t: ClassTable) bool {
         const n = t.class.len;
         if (t.prl.len != n or n == 0 or t.prl[0] != null) return false;
-        var last: Dbu = 0;
+        var last: Dbu = -geom.max_abs_dbu;
         for (t.prl) |p| if (p) |run| {
-            if (run < 0 or run < last) return false;
+            if (run < last) return false;
             last = run;
         };
         if (!t.isSquare()) return false;

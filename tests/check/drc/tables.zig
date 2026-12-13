@@ -210,8 +210,9 @@ test "cut class tables are complete symmetric and distinct" {
 test "class tables hold what each kind reads" {
     // Oracle: `ClassTable`'s rustdoc. A tip table: no runs, classes from 0
     // rising strictly, square, symmetric, positive. A two-width table: one
-    // run per class, the first none, runs 0 or more and never falling,
-    // classes from 0 never falling, cells never falling along a row. Each
+    // run per class, the first none, runs never falling (LEF 5.8 lets a
+    // `TWOWIDTHS` run be negative: a diagonal pair's), classes from 0 never
+    // falling, cells never falling along a row. Each
     // base broken one condition at a time; equal classes separate the two
     // (strict for tips, allowed for widths).
     const T = tables.ClassTable;
@@ -229,10 +230,11 @@ test "class tables hold what each kind reads" {
     const cells = [_]Dbu{ 10, 20, 30, 20, 20, 30, 30, 30, 40 };
     try testing.expect((T{ .class = &.{ 0, 100, 100 }, .prl = &runs, .space = &cells }).isValidTwoWidths());
     try testing.expect((T{ .class = &.{ 0, 100 }, .prl = &.{ null, 0 }, .space = &.{ 10, 10, 10, 10 } }).isValidTwoWidths());
+    try testing.expect((T{ .class = &.{ 0, 100, 100 }, .prl = &.{ null, -1, 50 }, .space = &cells }).isValidTwoWidths());
     const broken_widths = [_]T{
         .{ .class = &.{ 0, 100, 100 }, .prl = &.{ null, 50 }, .space = &cells },
         .{ .class = &.{ 0, 100, 100 }, .prl = &.{ 0, 50, 50 }, .space = &cells },
-        .{ .class = &.{ 0, 100, 100 }, .prl = &.{ null, -1, 50 }, .space = &cells },
+        .{ .class = &.{ 0, 100, 100 }, .prl = &.{ null, -1, -2 }, .space = &cells },
         .{ .class = &.{ 0, 100, 100 }, .prl = &.{ null, 50, 40 }, .space = &cells },
         .{ .class = &.{ 0, 100, 50 }, .prl = &runs, .space = &cells },
         .{ .class = &.{ 0, 100, 100 }, .prl = &runs, .space = &.{ 10, 20, 30, 20, 20, 30, 30, 30 } },
