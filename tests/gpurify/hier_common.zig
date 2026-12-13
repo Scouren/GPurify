@@ -4,7 +4,7 @@
 //!
 //! Contents:
 //! - `pub const test_deck`: every hierarchical kind, a derived layer, a global and an unproven kind
-//! - `pub const local_deck`: its local rules on drawn and edge layers
+//! - `pub const local_deck`: its local rules
 //! - `pub const test_layers`: the deck's drawn stream pairs
 //! - `pub fn loadCells(arena: Allocator, cells: []const gds.Structure, deck: []const u8) !gpurify.Loaded`
 //! - `pub const Both = struct`, `pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
@@ -36,12 +36,14 @@ const io = testing.io;
 /// a rule of each edge kind on them, the Euclidean one also with a limit
 /// that reaches across neighbouring placements),
 /// then rules the table sends flat: a density, an end of line and an
-/// angle over every layer.
+/// angle over every layer. `ab_counted` is read by no rule: without the
+/// flat store its figures are only counted, to number those above it.
 pub const test_deck =
     \\grid 1nm
     \\layer a = gds(1, 0)
     \\layer b = gds(2, 0)
     \\layer v = gds(3, 0)
+    \\layer ab_counted = a and b
     \\layer ab = a and b
     \\layer a_not_b = a not b
     \\layer a_or_v = a or v
@@ -52,6 +54,9 @@ pub const test_deck =
     \\layer ab_by_v = ab.interacting(v)
     \\layer anb_out = a_not_b.outside(v)
     \\layer chain = ab_by_v or a_apart
+    \\layer a_over_b = a.overlapping(b)
+    \\layer b_cov_v = b.covering(v)
+    \\layer b_uncov_v = b.not_covering(v)
     \\layer ea_v = a.edges().vertical()
     \\layer ea_h = a.edges().horizontal()
     \\layer ea_and_b = a.edges() and b.edges()
@@ -92,6 +97,11 @@ pub const test_deck =
     \\rule abv.space space(ab_by_v) >= 30nm
     \\rule anbo.width width(anb_out) >= 40nm
     \\rule chain.space space(chain) >= 40nm
+    \\rule abv.forbidden forbidden(ab_by_v)
+    \\rule aob.space space(a_over_b) >= 50nm
+    \\rule bcv.width width(b_cov_v) >= 40nm
+    \\rule bucv.notch notch(b_uncov_v) >= 35nm
+    \\rule eaob.width width(a_over_b.edges() and b.edges()) >= 40nm
     \\rule e.length length(ea_and_b) >= 30nm
     \\rule e.width width(ea_v) >= 40nm
     \\rule e.facing facing_space(ea_h) >= 50nm
@@ -107,16 +117,13 @@ pub const test_deck =
     \\
 ;
 
-/// `test_deck`'s layers and its local rules on drawn layers and on edge
-/// layers: every rule runs per cell without the flat store (a rule on a
-/// derived polygon layer needs it for its shapes' numbers; an edge has
-/// none), so a hierarchical DRC-only run needs none.
+/// `test_deck` up to the rules the table sends flat: every rule runs per
+/// cell without the flat store (each derived polygon layer up to those
+/// the rules read is computed cell by cell, so its figures are numbered
+/// there), so a hierarchical DRC-only run needs none.
 pub const local_deck = blk: {
     @setEvalBranchQuota(100_000);
-    const head = test_deck[0..std.mem.indexOf(u8, test_deck, "rule a.width").?];
-    const rules = test_deck[std.mem.indexOf(u8, test_deck, "rule a.width").?..std.mem.indexOf(u8, test_deck, "rule ab.space").?];
-    const edges = test_deck[std.mem.indexOf(u8, test_deck, "rule e.length").?..std.mem.indexOf(u8, test_deck, "rule a.density").?];
-    break :blk head ++ rules ++ edges;
+    break :blk test_deck[0..std.mem.indexOf(u8, test_deck, "rule a.density").?];
 };
 
 /// `test_deck`'s drawn stream pairs.

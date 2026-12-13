@@ -1,4 +1,4 @@
-rules 265, per cell 240 (by the flat store's derived ids 88); flat: 25 (flat kind on drawn layers 7, flat kind on a derived layer 9, local kind on a derived layer 9)
+rules 265, per cell 240 (by the flat store's derived ids 84); flat: 25 (flat kind on drawn layers 7, flat kind on a derived layer 9, local kind on a derived layer 9)
 deck level: black_box
 adjacent_enclosure local ids licon.5c
 adjacent_enclosure local ids licon.7
@@ -35,7 +35,6 @@ min_enclosure local derived nwell.5
 min_enclosure local derived nwell.6
 min_enclosure local ids cap2m.4
 min_enclosure local ids capm.4
-min_enclosure local ids difftap.10
 min_enclosure local ids difftap.17
 min_enclosure local ids difftap.19
 min_enclosure local ids difftap.22
@@ -58,10 +57,8 @@ min_enclosure local ids rpm.5
 min_enclosure local ids varac.5
 min_enclosure local ids varac.8
 min_spacing local ids difftap.15a
-min_spacing local ids difftap.3
 min_spacing_diff local ids cap2m.11
 min_spacing_diff local ids capm.11
-min_spacing_diff local ids difftap.11
 min_spacing_diff local ids difftap.15b
 min_spacing_diff local ids difftap.18
 min_spacing_diff local ids difftap.20
@@ -111,5 +108,4 @@ must_contain flat derived rpm.1j
 must_contain flat derived rpm.1k
 must_contain flat drawn licon.16
 noncoincident_enclosure local ids lvtn.10
-notch local ids difftap.3.notch
 off_grid flat drawn x.1b

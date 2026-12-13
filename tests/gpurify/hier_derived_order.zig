@@ -34,6 +34,9 @@ const order_deck =
     \\layer not_interacting_ab = a.not_interacting(b)
     \\layer outside_ab = a.outside(b)
     \\layer inside_ab = a.inside(b)
+    \\layer overlapping_ab = a.overlapping(b)
+    \\layer covering_bv = b.covering(v)
+    \\layer not_covering_bv = b.not_covering(v)
     \\layer and_or = or_ab and v
     \\layer by_and = and_ab.interacting(v)
     \\layer out_or = or_ab.outside(v)
@@ -89,9 +92,9 @@ test "a derived layer's figures are stored in order of their least vertex" {
     // operation in `order_deck` must hold it, over at least 40 outers.
     var names_arena: std.heap.ArenaAllocator = .init(gpa);
     defer names_arena.deinit();
-    var out_of_order: [15]u64 = @splat(0);
-    var outers: [15]u64 = @splat(0);
-    var names: [15][]const u8 = @splat("");
+    var out_of_order: [18]u64 = @splat(0);
+    var outers: [18]u64 = @splat(0);
+    var names: [18][]const u8 = @splat("");
     for (0..100) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();

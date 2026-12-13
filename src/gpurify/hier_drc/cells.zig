@@ -107,9 +107,10 @@ pub const Result = struct {
 };
 
 /// A residue finding's shape on a derived layer, in its frame: its
-/// figure's least vertex (`x`, then `y`) and the ring's place after the
-/// figure's outer ring (0 for the outer, then its holes).
-pub const DerivedKey = struct { x: i64, y: i64, ring: u32 };
+/// figure's least vertex (`x`, then `y`), the ring's place after the
+/// figure's outer ring (0 for the outer, then its holes) and the figure's
+/// ring count (its outer and holes: the rows it takes in the flat store).
+pub const DerivedKey = struct { x: i64, y: i64, ring: u32, rings: u32 };
 
 /// One rule's evaluation; everything lives in `arena`, dropped after the rule.
 pub const Eval = struct {

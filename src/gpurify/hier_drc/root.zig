@@ -29,10 +29,9 @@
 //! A derived layer's rings have no such sum: the flat store holds each
 //! derived polygon layer's figures by least vertex (`x`, then `y`), outer
 //! then holes, so a figure found in a frame is named by its least vertex
-//! there, moved with its finding, and looked up among the flat store's
-//! outers on that layer (`need.localDerived`; the rule needs the store).
-//! An edge layer's findings name no shape, so a rule on derived edge
-//! layers alone runs per cell without the flat store.
+//! there, moved with its finding, and looked up among the outers on that
+//! layer: the flat store's, or without one those `numbering` finds per
+//! cell. An edge layer's findings name no shape.
 //!
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
@@ -40,7 +39,7 @@
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
 //! - `pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool`
 //! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
-//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`, `stencil`: the evaluation
+//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`, `stencil`: the evaluation; `numbering`: derived figures' flat numbers without the flat store
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -66,6 +65,9 @@ pub const cells = @import("cells.zig");
 pub const residue = @import("residue.zig");
 pub const lattice = @import("lattice.zig");
 pub const stencil = @import("stencil.zig");
+pub const numbering = @import("numbering.zig");
+const Outer = numbering.Outer;
+const orderOuter = numbering.orderOuter;
 const Eval = cells.Eval;
 const max_layers = cells.max_layers;
 
@@ -92,9 +94,6 @@ pub const Trace = struct {
     stencilled: u64 = 0,
     refused: u32 = 0,
 };
-
-/// A derived layer's outer ring in the flat store: its least vertex and row.
-const Outer = struct { x: i64, y: i64, row: u32 };
 
 /// Places a result tree's findings in the flat layout.
 const Emitter = struct {
@@ -164,6 +163,11 @@ const Emitter = struct {
         return @fromBackingInt(m.outers[d][i].row + key.ring);
     }
 };
+
+/// Where a derived figure's flat number comes from: the flat store, which
+/// holds the same flat ids the hierarchy computes, or the run's per-cell
+/// counts.
+const Ids = union(enum) { store: *const geom.GeometryStore, counted: *numbering.Numbering };
 
 /// How a run's DRC goes: the command line's choice when it makes one,
 /// else the deck's whole-run `hierarchy` control, else flat. The two give
@@ -243,11 +247,14 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     const local = try gpa.alloc(?RuleRun, n);
     defer gpa.free(local);
     @memset(local, null);
+    // Without a flat store, derived figures are numbered per cell.
+    var numbers: ?numbering.Numbering = if (no_flat and n != 0) try .init(gpa, eval_backing, device, hs.?, &loaded.deck.deck.layers, rs) else null;
+    defer if (numbers) |*m| m.deinit();
     var found: Violations = .{};
     defer found.deinit(gpa);
     if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, eval_backing, device, rs, &loaded.deck.deck.layers, @intCast(at), h, store, request, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, &loaded.deck.deck.layers, @intCast(at), h, if (store) |s| .{ .store = s } else .{ .counted = &numbers.? }, request, &found, trace);
         assert(local[at] != null or found.len() == before);
         if (local[at] == null and no_flat) {
             // Fail closed: nothing to fall back to.
@@ -293,10 +300,11 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
 // ---- private ----
 
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
-/// run, or null (`found` unchanged) when it must run flat. `store`, when
-/// there is one, holds the same flat ids the hierarchy computes.
-fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, at: u32, hs: *const HierStore, store: ?*const geom.GeometryStore, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+/// run, or null (`found` unchanged) when it must run flat, or without a
+/// flat store when a figure it names cannot be numbered.
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, at: u32, hs: *const HierStore, ids: Ids, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
+    const store: ?*const geom.GeometryStore = if (ids == .store) ids.store else null;
     var read: need.RuleLayers = .{};
     if (need.ruleNeed(rs, table, at, hs, &read)) |why| if (why != .derived_ids or store == null) return null;
     const halo = kinds.haloOf(rule).?;
@@ -315,7 +323,10 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
         const named = !table.isEdges(l) and for (read_rows.main ++ read_rows.more) |maybe| {
             if (maybe) |m| if (m == l) break true;
         } else false;
-        if (named) outers[d] = try outersOf(arena, store.?, l) orelse return null;
+        if (named) outers[d] = switch (ids) {
+            .store => |s| try outersOf(arena, s, l),
+            .counted => |c| try c.outers(arena, l),
+        } orelse return null;
     }
     // The rule alone: views into `rs`'s columns, never grown or freed.
     var one = rs.*;
@@ -371,10 +382,6 @@ fn outersOf(arena: Allocator, store: *const geom.GeometryStore, layer: LayerId) 
     return list.items;
 }
 
-fn orderOuter(at: [2]i64, o: Outer) std.math.Order {
-    return std.mem.order(i64, &at, &[_]i64{ o.x, o.y });
-}
-
 // ---- tests ----
 
 test {
@@ -384,4 +391,5 @@ test {
     _ = residue;
     _ = lattice;
     _ = stencil;
+    _ = numbering;
 }
