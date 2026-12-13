@@ -215,6 +215,7 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
+    if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(load_arena, &out.provenance, strings);
     try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     return out;
 }
@@ -331,6 +332,8 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds);
         try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
         diag.stage = .labels;
+        // Colon labels lose their colon before they bind (catalog LVS-002).
+        if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(arena, &out.provenance, &out.strings);
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 

@@ -208,6 +208,27 @@ test "lvs power, ground and abort_on_supply_error lower as stated" {
     for (cases) |c| try lvsError(nfet, c[0], c[1]);
 }
 
+test "lvs virtual_connect lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-002): `lvs virtual_connect colon` and `report` are flags,
+    // each stated once; `report` needs `colon`; no other option; the colon
+    // names are the load's, empty in the deck.
+    var o = try okWith(nfet, "lvs virtual_connect colon\nlvs virtual_connect report\n");
+    defer o.deinit();
+    try testing.expect(o.d().lvs.virtual_colon and o.d().lvs.virtual_report);
+    try testing.expectEqual(0, o.d().lvs.colon_names.len);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expect(!none.d().lvs.virtual_colon and !none.d().lvs.virtual_report);
+    const cases = [_][2][]const u8{
+        .{ "lvs virtual_connect colon\nlvs virtual_connect colon\n", "already virtual connects" },
+        .{ "lvs virtual_connect colon\nlvs virtual_connect report\nlvs virtual_connect report\n", "already reported" },
+        .{ "lvs virtual_connect name\n", "expected colon or report" },
+    };
+    for (cases) |c| try lvsError(nfet, c[0], c[1]);
+    try lvsMalformed(nfet, "lvs virtual_connect report\n", "no lvs virtual_connect colon");
+}
+
 test "lvs thresholds and same_nets lower as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md):
     // `lvs max_res` in ohms (2 kohm is 2000) and `lvs min_caps` in aF (1.5 fF

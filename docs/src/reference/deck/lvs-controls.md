@@ -33,6 +33,8 @@ lvs supply "VDD" "VSS"
 lvs power "VPWR"
 lvs ground "VGND"
 lvs abort_on_supply_error
+lvs virtual_connect colon
+lvs virtual_connect report
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -239,6 +241,8 @@ row at most; under `lvs ports_by_name`, a port's own name wins.
 ```text
 lvs connect_implicit "<label pattern>"
 lvs connect_explicit "<label>" "<label>" ...
+lvs virtual_connect colon
+lvs virtual_connect report
 ```
 
 **`lvs connect_implicit`** declares must-connect nets, as KLayout's `connect_implicit` does: layout
@@ -249,6 +253,12 @@ comparison with every other net of that label, as rails joined only above this l
 
 The layout keeps its open: `lvs.label_conflict` still reports it, as a warning rather than an
 error. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
+
+**`lvs virtual_connect colon`**, as Calibre's `VIRTUAL CONNECT COLON YES`, reads a label ending in a
+colon (`VDD:`) as the name without it (`VDD`), and makes that name must-connect: every net it
+labels, with or without the colon, is one net for the comparison. Its open is not reported unless
+**`lvs virtual_connect report`** is stated too (Calibre's `VIRTUAL CONNECT REPORT YES`); then it is an
+`lvs.label_conflict` warning. `report` needs `colon`. Each is stated once.
 
 ## Merging by value
 

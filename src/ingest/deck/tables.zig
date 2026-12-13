@@ -520,6 +520,14 @@ pub const LvsControls = struct {
     ground: []const StrId = &.{},
     /// `lvs abort_on_supply_error`: a supply error refuses the comparison.
     abort_on_supply_error: bool = false,
+    /// `lvs virtual_connect colon`: a label ending in `:` names the net
+    /// without the colon, and that name is must-connect (catalog LVS-002;
+    /// report id L01). `virtual_report`: the joins it makes are reported.
+    virtual_colon: bool = false,
+    virtual_report: bool = false,
+    /// The names a colon label gave, ascending, each once: written by the
+    /// run's load from the layout's labels, empty without `virtual_colon`.
+    colon_names: []const StrId = &.{},
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.

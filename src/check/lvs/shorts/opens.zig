@@ -64,6 +64,7 @@ const NetTable = net_mod.NetTable;
 const PortTable = @import("../../topology/port.zig").PortTable;
 const Design = @import("../project.zig").Design;
 const mustConnect = @import("../retain.zig").mustConnect;
+const quietJoin = @import("../retain.zig").quietJoin;
 const rows = @import("rows.zig");
 const Writer = rows.Writer;
 
@@ -127,7 +128,7 @@ pub fn isolateOpens(gpa: Allocator, design: Design, layout: Layout, strings: *co
         const name = names[at];
         const nets = layout.ports.netsOf(name);
         at += nets.len;
-        if (nets.len < 2) continue;
+        if (nets.len < 2 or quietJoin(name, layout.controls)) continue;
         if (options.nets.len > 0 and std.mem.indexOfScalar(StrId, options.nets, name) == null) continue;
         split += 1;
         const severity: report.Severity = if (mustConnect(name, strings, layout.controls)) .warning else .@"error";

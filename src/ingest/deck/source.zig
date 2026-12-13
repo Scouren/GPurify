@@ -209,6 +209,9 @@ pub const LvsSrc = struct {
     power: std.ArrayList([]const u8) = .empty,
     ground: std.ArrayList([]const u8) = .empty,
     abort_on_supply_error: bool = false,
+    /// `lvs virtual_connect colon` and `lvs virtual_connect report`.
+    virtual_colon: bool = false,
+    virtual_report: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,
     /// `lvs multiplier_name "<param>"`, each lowercase and once.
     multiplier_name: std.ArrayList([]const u8) = .empty,

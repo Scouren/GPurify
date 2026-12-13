@@ -59,6 +59,11 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     lvs.power = try internAll(c, declared.power.items);
     lvs.ground = try internAll(c, declared.ground.items);
     lvs.abort_on_supply_error = declared.abort_on_supply_error;
+    if (declared.virtual_report and !declared.virtual_colon) {
+        return c.malformed("lvs virtual_connect report reports the joins colon labels make, and no lvs virtual_connect colon makes one", .{});
+    }
+    lvs.virtual_colon = declared.virtual_colon;
+    lvs.virtual_report = declared.virtual_report;
     lvs.relaxed = declared.topology == true;
     lvs.connect_implicit = declared.connect_implicit.items;
     const explicit = try c.arena.alloc([]const StrId, declared.connect_explicit.items.len);

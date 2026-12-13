@@ -28,6 +28,7 @@ const PortTable = @import("../topology/port.zig").PortTable;
 const Graph = @import("graph.zig").Graph;
 const Design = @import("project.zig").Design;
 const mustConnect = @import("retain.zig").mustConnect;
+const quietJoin = @import("retain.zig").quietJoin;
 const records = @import("records.zig");
 const graphViolation = records.graphViolation;
 const onFirstShape = records.onFirstShape;
@@ -188,7 +189,7 @@ fn checkLabelConflicts(gpa: Allocator, design: Design, ports: *const PortTable, 
     const names = ports.by_name.items;
     const named = ports.by_name_net.items;
     for (1..@max(names.len, 1)) |at| {
-        if (names[at] != names[at - 1]) continue;
+        if (names[at] != names[at - 1] or quietJoin(names[at], controls)) continue;
         var row = graphViolation(rule, labelled(ports, named[at - 1], names[at]), labelled(ports, named[at], names[at]), 2, 1);
         if (mustConnect(names[at], strings, controls)) row.severity = .warning;
         try out.push(gpa, onFirstShape(design.store, row));

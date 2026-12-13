@@ -116,6 +116,8 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     for (controls.power) |id| try s.power.append(arena, strings.resolve(id));
     for (controls.ground) |id| try s.ground.append(arena, strings.resolve(id));
     s.abort_on_supply_error = controls.abort_on_supply_error;
+    s.virtual_colon = controls.virtual_colon;
+    s.virtual_report = controls.virtual_report;
     for (controls.lde) |row| try s.lde.append(arena, .{
         .model = strings.resolve(row.model),
         .od = strings.resolve(row.od),

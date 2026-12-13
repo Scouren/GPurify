@@ -13,6 +13,7 @@
 //! - `pub fn filterUnused(gpa: Allocator, g: *Graph, controls: *const LvsControls, kept: *std.ArrayList(u32)) Allocator.Error!bool`
 //! - `pub fn retainDevices(gpa: Allocator, g: *Graph, kept: []const u32) Allocator.Error!void`
 //! - `pub fn mustConnect(name: StrId, strings: *const StrTable, controls: *const LvsControls) bool`
+//! - `pub fn quietJoin(name: StrId, controls: *const LvsControls) bool`
 //! - `pub fn joinMustConnect(gpa: Allocator, g: *Graph, controls: *const LvsControls, strings: *const StrTable) Allocator.Error!void`
 //! - `pub fn restoreRows(rows: []u32, kept: []const u32) void`
 //! - `pub fn dropIgnoredParams(gpa: Allocator, g: *Graph, controls: *const LvsControls) Allocator.Error!void`
@@ -120,10 +121,19 @@ pub fn retainDevices(gpa: Allocator, g: *Graph, kept: []const u32) Allocator.Err
 }
 
 /// Whether a layout net labelled `name` is a must-connect net: its label
-/// matches an `lvs connect_implicit` pattern, or is in an `lvs
-/// connect_explicit` group.
+/// matches an `lvs connect_implicit` pattern, is in an `lvs
+/// connect_explicit` group, or is a name a colon label gave under `lvs
+/// virtual_connect colon`.
 pub fn mustConnect(name: StrId, strings: *const StrTable, controls: *const LvsControls) bool {
     return explicitGroup(controls, name) != null or implicit(controls, strings, name);
+}
+
+/// Whether the open of a layout net labelled `name` goes unreported: a
+/// name a colon label gave, under `lvs virtual_connect colon` without
+/// `lvs virtual_connect report` (catalog LVS-002).
+pub fn quietJoin(name: StrId, controls: *const LvsControls) bool {
+    if (controls.virtual_report) return false;
+    return colonName(controls, name);
 }
 
 /// Joins the layout's must-connect nets in place, as KLayout's
@@ -134,7 +144,7 @@ pub fn mustConnect(name: StrId, strings: *const StrTable, controls: *const LvsCo
 /// the other rows go, survivors keep their order. Devices are unchanged.
 /// The open stays an open on the layout: `checkLayout` reports it.
 pub fn joinMustConnect(gpa: Allocator, g: *Graph, controls: *const LvsControls, strings: *const StrTable) Allocator.Error!void {
-    if (controls.connect_implicit.len == 0 and controls.connect_explicit.len == 0) return;
+    if (controls.connect_implicit.len == 0 and controls.connect_explicit.len == 0 and controls.colon_names.len == 0) return;
     // Joined before a comparison numbers origins, so none to keep here.
     std.debug.assert(g.net_origin.items.len == 0);
     // Each must-connect net's key: `(0, group)` explicit, `(1, label)`
@@ -263,9 +273,20 @@ fn explicitGroup(controls: *const LvsControls, name: StrId) ?u32 {
 }
 
 fn implicit(controls: *const LvsControls, strings: *const StrTable, name: StrId) bool {
+    if (colonName(controls, name)) return true;
     const text = strings.resolve(name);
     for (controls.connect_implicit) |pattern| if (globMatches(pattern, text)) return true;
     return false;
+}
+
+/// Whether a colon label gave `name` (`controls.colon_names`, ascending).
+fn colonName(controls: *const LvsControls, name: StrId) bool {
+    const at = std.sort.lowerBound(StrId, controls.colon_names, name, orderId);
+    return at < controls.colon_names.len and controls.colon_names[at] == name;
+}
+
+fn orderId(a: StrId, b: StrId) std.math.Order {
+    return std.math.order(@backingInt(a), @backingInt(b));
 }
 
 fn keyOf(controls: *const LvsControls, strings: *const StrTable, name: StrId) ?[2]u32 {

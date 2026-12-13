@@ -130,6 +130,8 @@ test "a deck with lvs statements survives printing" {
         \\lvs power "VPWR" "AVDD"
         \\lvs ground "VGND"
         \\lvs abort_on_supply_error
+        \\lvs virtual_connect colon
+        \\lvs virtual_connect report
         \\
     ;
     var c = try roundTripText("lvs", text);
@@ -152,6 +154,7 @@ test "a deck with lvs statements survives printing" {
         "lvs power \"VPWR\" \"AVDD\"",
         "lvs ground \"VGND\"",
         "lvs abort_on_supply_error",
+        "lvs virtual_connect colon\nlvs virtual_connect report",
         "lvs lde \"nfet\" od diff max 5000nm well cap scref 950nm",
         "device inductor res model \"spiral\" terminals [poly, poly] inductance 2e0nH",
     });

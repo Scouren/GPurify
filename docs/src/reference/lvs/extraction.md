@@ -56,6 +56,8 @@ The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the 
 
 **How GPurify measures it.** By default, disjoint shapes with one label are not joined: the open is reported as `lvs.label_conflict`, an error. `lvs connect_implicit "<pattern>"` makes every layout net whose label matches the pattern one net for the comparison, with the other nets of the same label. `lvs connect_explicit "<a>" "<b>" ...` joins the nets labelled with any of the names. The layout keeps its open, and `lvs.label_conflict` reports it as a warning.
 
+`lvs virtual_connect colon` reads a label ending in a colon, such as `VDD:`, as the name without it (`VDD`), and makes that name must-connect: every net labelled `VDD:` or `VDD` is one net for the comparison. The open such a join covers is not reported, unless `lvs virtual_connect report` is stated too: then it is an `lvs.label_conflict` warning, as for `connect_implicit`. A plain `VDD` on two nets with no `VDD:` anywhere is no colon join, and stays an open. The colon is dropped when the label is read, so every row names the net without it.
+
 ![Two inverters whose VSS rails are separate met1 pieces, each labelled VSS; a dashed link marks connect_implicit joining them for the comparison](../../diagrams/lvs-002.svg)
 
 **In the deck.**
@@ -63,6 +65,8 @@ The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the 
 ```text
 lvs connect_implicit "<pattern>"
 lvs connect_explicit "<name>" "<name>" ...
+lvs virtual_connect colon
+lvs virtual_connect report
 ```
 
 The pattern is a glob over the whole label: `*` matches any run of characters and `?` one. The example adds:
@@ -115,7 +119,31 @@ lvs: Match
 
 The open between the two VSS straps drops from an error to a warning, and the circuits match. The run exits 0.
 
-**Status and limits.** Partial. The same label on disjoint shapes is never joined without a `connect_implicit` or `connect_explicit` line. The LEF 5.8 `MUSTJOINALLPORTS` property is not read. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
+Colon labels: two met1 rails 1 µm apart, each labelled `VDD:`, compared with a reference whose top cell has the one port `VDD`. With no `virtual_connect` line `VDD:` is a name of its own on two nets: a `lvs.label_conflict` error, and a mismatch (`layout net 0 (VDD:) has no partner`). With `lvs virtual_connect colon`:
+
+```sh
+gpurify lvs rails.gds --deck colon.deck --reference top.spice
+```
+
+```text
+rules:
+...
+  lvs.label_conflict: ran, examined 2 shapes, found 0 violations
+...
+violations: 0
+lvs: match
+```
+
+With `lvs virtual_connect report` added, the same join is reported:
+
+```text
+  lvs.label_conflict warning layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
+lvs: match
+```
+
+Both runs exit 0.
+
+**Status and limits.** Partial. The same label on disjoint shapes is never joined without a `connect_implicit`, `connect_explicit` or `virtual_connect colon` line. Only a trailing colon is read: a name with text after its colon (`VDD:1`) is a name of its own, and a reference netlist's colons are not stripped. The LEF 5.8 `MUSTJOINALLPORTS` property is not read. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
 
 **Sources.** KLayout LVS `connect_implicit` and `connect_explicit` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); LEF/DEF 5.8 `LEF58_MUSTJOINALLPORTS`; Siemens Calibre `VIRTUAL CONNECT COLON` and `VIRTUAL CONNECT NAME`.
 
