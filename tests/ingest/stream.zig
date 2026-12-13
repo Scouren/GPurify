@@ -1,6 +1,7 @@
 //! The layout read as a stream: `Library.read` through a window, the file
-//! delivered a few bytes at a time, against the read of the whole bytes
-//! (`readGdsBytes` then `Library.parse`); gzip members inflated into the
+//! delivered a few bytes at a time, and `Library.parse`, against the read
+//! of the whole bytes by the record loop as it was before the stream
+//! (`reference_gds.zig`), which shares no loop with either; gzip members inflated into the
 //! window; the memory a streamed read holds; and `gds.window`'s window
 //! reads against the whole layout flattened and filtered by box.
 
@@ -11,6 +12,7 @@ const geom = @import("geom");
 const testgen = @import("testgen");
 const paths = @import("paths");
 const fx = @import("store_fixture.zig");
+const reference = @import("reference_gds.zig");
 const gds = ingest.gds;
 const Box = gds.window.Box;
 const StrTable = geom.StrTable;
@@ -108,45 +110,70 @@ fn longestRecord(bytes: []const u8) usize {
     return longest;
 }
 
-/// What a run read before streaming: `readGdsBytes`'s format check, then
-/// `Library.parse` of the whole bytes.
+/// The reference read of the whole bytes: `readGdsBytes`'s format check,
+/// then the pre-stream record loop (`reference_gds.parse`) for GDSII, and
+/// `Library.parse` for OASIS, whose reader the stream does not touch.
 fn wholeRead(bytes: []const u8, strings: *StrTable, diag: *gds.Diagnostic) gds.Error!gds.Library {
-    if (!std.mem.startsWith(u8, bytes, &gds.stream.gds_header) and !ingest.oasis.isOasis(bytes)) return error.UnknownFormat;
-    return gds.Library.parse(gpa, bytes, strings, diag);
+    if (ingest.oasis.isOasis(bytes)) return gds.Library.parse(gpa, bytes, strings, diag);
+    if (!std.mem.startsWith(u8, bytes, &gds.stream.gds_header)) return error.UnknownFormat;
+    return reference.parse(gpa, bytes, strings, diag);
 }
 
 /// `bytes` streamed through a `window`-byte buffer, `chunk` bytes per
-/// delivery, against `wholeRead`: the same library and strings, or the
-/// same error and diagnostic.
+/// delivery, and read whole by `Library.parse`, each against `wholeRead`:
+/// the same library and strings, or the same error and diagnostic.
 fn expectSameRead(bytes: []const u8, window: usize, chunk: std.Io.Limit) !void {
     var whole_strings: StrTable = .empty;
     defer whole_strings.deinit(gpa);
     var whole_diag: gds.Diagnostic = .{};
     const whole = wholeRead(bytes, &whole_strings, &whole_diag);
+    var a = whole catch |err| return expectRefused(err, &whole_strings, whole_diag, bytes, window, chunk);
+    defer a.deinit(gpa);
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
     var diag: gds.Diagnostic = .{};
+    var b = try streamed(bytes, window, chunk, &strings, &diag);
+    defer b.deinit(gpa);
+    try expectSameLibrary(&a, &b);
+    try expectSameStrings(&whole_strings, &strings);
+    var parse_strings: StrTable = .empty;
+    defer parse_strings.deinit(gpa);
+    var c = try gds.Library.parse(gpa, bytes, &parse_strings, &diag);
+    defer c.deinit(gpa);
+    try expectSameLibrary(&a, &c);
+    try expectSameStrings(&whole_strings, &parse_strings);
+}
+
+/// The reference refused `bytes` with `err`: the streamed read, and
+/// `Library.parse` on bytes in a known format, refuse them alike.
+fn expectRefused(err: gds.Error, want_strings: *const StrTable, want_diag: gds.Diagnostic, bytes: []const u8, window: usize, chunk: std.Io.Limit) !void {
+    const known = std.mem.startsWith(u8, bytes, &gds.stream.gds_header) or ingest.oasis.isOasis(bytes);
+    for ([_]bool{ true, known }, 0..) |run, way| {
+        if (!run) continue;
+        var strings: StrTable = .empty;
+        defer strings.deinit(gpa);
+        var diag: gds.Diagnostic = .{};
+        const got = if (way == 0) streamed(bytes, window, chunk, &strings, &diag) else gds.Library.parse(gpa, bytes, &strings, &diag);
+        if (got) |lib| {
+            var accepted = lib;
+            accepted.deinit(gpa);
+            return error.TestReadAccepted;
+        } else |e| {
+            try testing.expectEqual(err, e);
+            try testing.expectEqualDeep(want_diag, diag);
+            try expectSameStrings(want_strings, &strings);
+        }
+    }
+}
+
+/// `bytes` read by `Library.read` through a `window`-byte buffer, `chunk`
+/// bytes per delivery.
+fn streamed(bytes: []const u8, window: usize, chunk: std.Io.Limit, strings: *StrTable, diag: *gds.Diagnostic) gds.Error!gds.Library {
     const buffer = try gpa.alloc(u8, window);
     defer gpa.free(buffer);
     var reader: testing.Reader = .init(buffer, &.{.{ .buffer = bytes }});
     reader.artificial_limit = chunk;
-    const streamed = gds.Library.read(gpa, &reader.interface, &strings, &diag);
-    var a = whole catch |err| {
-        if (streamed) |lib| {
-            var accepted = lib;
-            accepted.deinit(gpa);
-            return error.TestStreamedReadAccepted;
-        } else |got| {
-            try testing.expectEqual(err, got);
-            try testing.expectEqualDeep(whole_diag, diag);
-            return expectSameStrings(&whole_strings, &strings);
-        }
-    };
-    defer a.deinit(gpa);
-    var b = try streamed;
-    defer b.deinit(gpa);
-    try expectSameLibrary(&a, &b);
-    try expectSameStrings(&whole_strings, &strings);
+    return gds.Library.read(gpa, &reader.interface, strings, diag);
 }
 
 fn expectSameLibrary(a: *const gds.Library, b: *const gds.Library) !void {
@@ -253,7 +280,7 @@ fn expectWindows(bytes: []const u8, layers: []const [2]u16, windows: ?[]const Bo
     defer strings.deinit(gpa);
     const table = try layerTable(arena, &strings);
     var diag: gds.Diagnostic = .{};
-    var whole_lib = try gds.Library.parse(gpa, bytes, &strings, &diag);
+    var whole_lib = try reference.parse(gpa, bytes, &strings, &diag);
     defer whole_lib.deinit(gpa);
     var whole = try Flat.of(&whole_lib, &table, &strings);
     defer whole.deinit();
@@ -345,12 +372,14 @@ fn onLayers(layers: []const [2]u16, pair: [2]u16) bool {
 }
 
 test "every layout fixture and fuzz input streams to the tables a whole read gives" {
-    // Oracle: differential against the read of the whole bytes, the input
-    // its own window (`Library.parse`), after `readGdsBytes`'s format
-    // check: the same tables, strings and units, or the same refusal at
-    // the same offset, through a window of the longest record, one 7 bytes
-    // longer and the production 64 KiB, each fed 1, 7, 13 or any bytes at
-    // a time, so every record also arrives split across deliveries.
+    // Oracle: differential against the read of the whole bytes by the
+    // pre-stream record loop (`reference_gds.parse`, b7aae33's, frozen;
+    // it shares no loop with the stream), after `readGdsBytes`'s format
+    // check; `Library.parse` is held to it too: the same tables, strings
+    // and units, or the same refusal at the same offset, through a window
+    // of the longest record, one 7 bytes longer and the production 64 KiB,
+    // each fed 1, 7, 13 or any bytes at a time, so every record also
+    // arrives split across deliveries.
     var state: std.heap.ArenaAllocator = .init(gpa);
     defer state.deinit();
     const inputs = try layoutInputs(state.allocator());
@@ -390,7 +419,8 @@ test "a layout cut short is refused where the whole read refuses it" {
 }
 
 test "a gzip layout inflates into the window member by member" {
-    // Oracle: differential against `Library.parse` of the plain bytes. A
+    // Oracle: differential against the reference loop's read of the plain
+    // bytes (`reference_gds.parse`). A
     // library past one window (so the inflated window refills), in one
     // gzip member or two split inside a record, the file fed 7 bytes at a
     // time, reads as the plain bytes; bytes after a member that open no
@@ -411,7 +441,7 @@ test "a gzip layout inflates into the window member by member" {
         var strings: StrTable = .empty;
         defer strings.deinit(gpa);
         var diag: gds.Diagnostic = .{};
-        var whole = try gds.Library.parse(gpa, plain, &strings, &diag);
+        var whole = try reference.parse(gpa, plain, &strings, &diag);
         defer whole.deinit(gpa);
         var got = try readGzip(file);
         defer got.deinit(gpa);
@@ -431,8 +461,8 @@ test "a streamed read holds one window, whatever the file's length" {
     // under four windows.
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    var streamed: [2]usize = undefined;
-    for ([_]usize{ 1 << 20, 4 << 20 }, &streamed) |size, *peak| {
+    var peaks: [2]usize = undefined;
+    for ([_]usize{ 1 << 20, 4 << 20 }, &peaks) |size, *peak| {
         const bytes = try nodeFile(size);
         defer gpa.free(bytes);
         try tmp.dir.writeFile(io, .{ .sub_path = "nodes.gds", .data = bytes });
@@ -450,8 +480,8 @@ test "a streamed read holds one window, whatever the file's length" {
         whole.allocator().free(raw);
         try testing.expect(whole.peak >= size);
     }
-    try testing.expectEqual(streamed[0], streamed[1]);
-    try testing.expect(streamed[1] < 4 * gds.stream.window_bytes);
+    try testing.expectEqual(peaks[0], peaks[1]);
+    try testing.expect(peaks[1] < 4 * gds.stream.window_bytes);
 }
 
 test "a store written, streamed back and written again is the same bytes" {
