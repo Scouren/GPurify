@@ -24,6 +24,7 @@ test {
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");
     _ = @import("extract/frw.zig");
+    _ = @import("extract/resist.zig");
     if (paths.gpu_tests) _ = @import("extract/gpu.zig");
     if (paths.comparison_tests) {
         _ = @import("extract/fastcap.zig");
