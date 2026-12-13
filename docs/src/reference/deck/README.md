@@ -247,6 +247,9 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `pattern` | A small circuit the ESD rules look for | [Circuit patterns](pattern.md) |
 | `layout` | How a run reads the layout file: a cell defined twice, the text depth | [Layout reading](layout.md) |
 
+A deck written for Calibre (SVRF), Pegasus (PVL) or IC Validator (PXL) can be translated into this
+language with `gpurify deck --from`: see [Foreign decks](svrf.md).
+
 The checks a `rule` can name are listed on the check pages: [DRC checks](../drc/README.md),
 [ERC checks](../erc/README.md), [LVS checks](../lvs/README.md) and
 [PEX checks](../pex/README.md).
