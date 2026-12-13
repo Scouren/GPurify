@@ -640,6 +640,21 @@ GPurify computes `sca`, `scb` and `scc` from the median distances between each g
 first well edge beyond it, by the closed forms of Silvaco's application note. A distance past
 `max` reads as `max`.
 
+`sd` is the finger spacing: since each drawn channel is one device, the gap along the channel from
+the gate to the nearest other gate in the same stretch of active area, the smaller side's where
+there is one on each side. A gate with no neighbour within `max` gets no `sd`.
+
+A gate that is not a rectangle is cut into slices across its width, each of one length. Its
+effective width is the slices' widths summed, and its effective length is BSIM's slice sum,
+\\( W/L = \sum_i w_i / l_i \\), as if each slice were a channel in parallel. Each slice reads
+its own distances from its own edges, \\( 1/(SA + L/2) = \sum_i (w_i/W) / (sa_i + l_i/2) \\),
+and the well distances of its ends enter the medians. A gate 150 nm long over 400 nm of its width
+and 200 nm over the other 600 nm has an effective length of 1000 / (400/150 + 600/200), 176.5 nm.
+
+A hole in the active area or in the well is an edge like any other. A hole in the active area
+ends the strips of the gate's width it crosses, so it enters `sa` and `sb`; a hole in the well
+is the first well edge outward from a gate edge it faces, so it enters `sca`, `scb` and `scc`.
+
 ![Reference card sa 0.5 µm and sb 0.7 µm beside the drawn nfet, 0.7 µm of diffusion on each side of the gate; sa is marked as the mismatch](../../diagrams/lvs-074.svg)
 
 **In the deck.**

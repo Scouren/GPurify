@@ -1,21 +1,34 @@
 //! Layout-dependent effects of a transistor (catalog LVS-074): BSIM4's STI
-//! stress distances `sa` and `sb` and well-proximity integrals `sca`,
-//! `scb`, `scc`, measured from the drawn active area (OD) and well. In: the
-//! layout graph, its design, the deck's `lvs lde` rows. Out: the graph with
-//! those parameters on every transistor of a row's model the geometry lets
-//! be measured, each only where its name is interned. Ported from
-//! crates/check/src/lvs/lde.rs.
+//! stress distances `sa`, `sb` and finger spacing `sd`, and well-proximity
+//! integrals `sca`, `scb`, `scc`, measured from the drawn active area (OD)
+//! and well. In: the layout graph, its design, the deck's `lvs lde` rows.
+//! Out: the graph with those parameters on every transistor of a row's
+//! model the geometry lets be measured, each only where its name is
+//! interned. Ported from crates/check/src/lvs/lde.rs.
 //!
 //! BSIM4.6 ("Layout-Dependent Parasitics Model"): `SA`, `SB` are the
 //! distances from the gate's two edges across the channel to the OD's
 //! edges; for a ragged OD, `1/(SA + L/2) = Σ wᵢ/W · 1/(saᵢ + L/2)` over the
 //! strips of the gate's width. The stress model reads them as a pair, so
-//! the smaller is written `sa`. `SCA`..`SCC` are Silvaco's closed forms
-//! ("Well Proximity and STI Stress Effect Parameters Extraction in
-//! SmartDRC/LVS", 2022, `wpe`) from `SC1`..`SC4`, each the width-weighted
-//! median distance from a gate edge to the first well edge outward, capped.
-//! Limits: the gate (the marker) must be one axis-aligned rectangle inside
-//! one stretch of OD; holes read as solid; `SD` is not written.
+//! the smaller is written `sa`. `SD` is the spacing between neighbouring
+//! fingers: here, a device being one channel, the gap along the channel to
+//! the nearest other gate in the same stretch of OD, the smaller side's,
+//! none without a neighbour within the row's `max`. `SCA`..`SCC` are
+//! Silvaco's closed forms ("Well Proximity and STI Stress Effect Parameters
+//! Extraction in SmartDRC/LVS", 2022, `wpe`) from `SC1`..`SC4`, each the
+//! width-weighted median distance from a gate edge to the first well edge
+//! outward, capped.
+//!
+//! A gate that is no rectangle is cut into slices across its width, each
+//! of one length `lᵢ` (lde_scan.zig): `W = Σ wᵢ` and BSIM's slice sum
+//! `W/L = Σ wᵢ/lᵢ` give its effective `W` and `L`; each slice reads its
+//! own distances from its own edges, `1/(SA + L/2) = Σ wᵢ/W · 1/(saᵢ +
+//! lᵢ/2)`, and its end edges' well distances enter `SC1` and `SC3`. A hole
+//! in the OD or the well is an edge like any other: it ends a strip's OD
+//! for `sa`/`sb`, and is the first well edge outward for `SC1`..`SC4`.
+//! Limits: the gate (the marker) must be rectilinear, one run along the
+//! channel at every point of its width, inside one stretch of OD; a
+//! marker's own holes are not read.
 //!
 //! Contents:
 //! - `pub fn wpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64`
@@ -39,6 +52,11 @@ const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const Param = graph.Param;
 const Design = @import("project.zig").Design;
+const Holes = @import("../rects.zig").Holes;
+const scan = @import("lde_scan.zig");
+const Scratch = scan.Scratch;
+const Sorted = scan.Sorted;
+const Gate = scan.Gate;
 
 const Added = struct {
     device: u32,
@@ -63,86 +81,9 @@ const AppendCtx = struct {
     }
 };
 
-/// `addLdeParams`'s working lists, reused across devices.
-const Scratch = struct {
-    od: std.ArrayList(PolyId) = .empty,
-    near: std.ArrayList(PolyId) = .empty,
-    spans: std.ArrayList([2]f64) = .empty,
-    crossings: std.ArrayList(f64) = .empty,
-    merged: std.ArrayList([2]f64) = .empty,
-    cuts: std.ArrayList(i64) = .empty,
-    strips: std.ArrayList([2]f64) = .empty,
-    seen: std.ArrayList([2]f64) = .empty,
-
-    fn deinit(s: *Scratch, gpa: Allocator) void {
-        inline for (@typeInfo(Scratch).@"struct".field_names) |f| @field(s, f).deinit(gpa);
-    }
-};
-
-/// One layer's polygons sorted by left edge, and the widest's width, so a
-/// window's candidates are a scan from one point.
-const Sorted = struct {
-    left: std.ArrayList(i64) = .empty,
-    poly: std.ArrayList(PolyId) = .empty,
-    widest: i64 = 0,
-
-    fn deinit(t: *Sorted, gpa: Allocator) void {
-        t.left.deinit(gpa);
-        t.poly.deinit(gpa);
-    }
-
-    fn fill(t: *Sorted, gpa: Allocator, store: *const GeometryStore, layer: LayerId) Allocator.Error!void {
-        const rows = store.polysOnLayer(layer);
-        var pairs: std.ArrayList([2]i64) = .empty;
-        defer pairs.deinit(gpa);
-        t.widest = 0;
-        for (rows.start..rows.end) |p| {
-            const b = store.polyBbox(@fromBackingInt(@intCast(p)));
-            try pairs.append(gpa, .{ b.xlo, @intCast(p) });
-            t.widest = @max(t.widest, b.xhi - b.xlo);
-        }
-        std.mem.sortUnstable([2]i64, pairs.items, {}, struct {
-            fn less(_: void, a: [2]i64, b: [2]i64) bool {
-                return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];
-            }
-        }.less);
-        t.left.clearRetainingCapacity();
-        t.poly.clearRetainingCapacity();
-        for (pairs.items) |pr| {
-            try t.left.append(gpa, pr[0]);
-            try t.poly.append(gpa, @fromBackingInt(@intCast(pr[1])));
-        }
-    }
-
-    /// The polygons whose box meets `window`, into `out`.
-    ///
-    /// ponytail: a scan from the first left edge a polygon as wide as the
-    /// widest could start at; a layer of a few very wide polygons scans
-    /// more, and a bucket grid is the upgrade.
-    fn meetingInto(t: *const Sorted, gpa: Allocator, store: *const GeometryStore, window: Bbox, out: *std.ArrayList(PolyId)) Allocator.Error!void {
-        out.clearRetainingCapacity();
-        var at: usize = 0;
-        while (at < t.left.items.len and t.left.items[at] < window.xlo - t.widest) at += 1;
-        while (at < t.left.items.len and t.left.items[at] <= window.xhi) : (at += 1) {
-            const p = t.poly.items[at];
-            const b = store.polyBbox(p);
-            if (b.xhi >= window.xlo and b.ylo <= window.yhi and b.yhi >= window.ylo) try out.append(gpa, p);
-        }
-    }
-};
-
-/// A gate's box and whether the channel runs along x.
-const Gate = struct {
-    bbox: Bbox,
-    along_x: bool,
-
-    /// `(lo, hi)` of the box along the channel, then across it.
-    fn spans(g: Gate) [2][2]i64 {
-        const x: [2]i64 = .{ g.bbox.xlo, g.bbox.xhi };
-        const y: [2]i64 = .{ g.bbox.ylo, g.bbox.yhi };
-        return if (g.along_x) .{ x, y } else .{ y, x };
-    }
-};
+/// Which gate edge a well distance starts from: a fixed coordinate (a
+/// side of length L), or each slice's low or high end (a side of length W).
+const Edge = union(enum) { fixed: f64, low, high };
 
 /// `SCA`, `SCB`, `SCC` from `sc = [SC1, SC2, SC3, SC4]`, the gate's `w`,
 /// `l` and the model's `scref`, all in one unit (Silvaco's worked example:
@@ -174,14 +115,14 @@ pub fn wpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64 {
     return .{ sca, Tail.sum(10.0, sc, w, l, scref), Tail.sum(20.0, sc, w, l, scref) };
 }
 
-/// Adds `sa`, `sb` and, with a well, `sca`, `scb`, `scc` to every transistor
-/// of `g` whose model a row names, each where its name is interned, in
-/// metres or dimensionless. `g` must be `fromLayoutInto` of `design`. A
-/// device whose gate is no rectangle inside one stretch of OD, or whose
-/// layer was not computed, gets nothing.
+/// Adds `sa`, `sb`, `sd` and, with a well, `sca`, `scb`, `scc` to every
+/// transistor of `g` whose model a row names, each where its name is
+/// interned, in metres or dimensionless. `g` must be `fromLayoutInto` of
+/// `design`. A device whose gate the module does not measure (module doc),
+/// or whose layer was not computed, gets nothing.
 pub fn addLdeParams(gpa: Allocator, g: *Graph, design: Design, rows: []const LvsLde, layers: *const LayerTable, strings: *const StrTable, grid: Grid) Allocator.Error!void {
-    var names: [5]?StrId = undefined;
-    for (&names, [_][]const u8{ "sa", "sb", "sca", "scb", "scc" }) |*n, text| n.* = strings.get(text);
+    var names: [6]?StrId = undefined;
+    for (&names, [_][]const u8{ "sa", "sb", "sd", "sca", "scb", "scc" }) |*n, text| n.* = strings.get(text);
     const any = for (names) |n| (if (n != null) break true) else false;
     if (rows.len == 0 or !any) return;
     const store = design.store;
@@ -195,42 +136,52 @@ pub fn addLdeParams(gpa: Allocator, g: *Graph, design: Design, rows: []const Lvs
     defer well_sorted.deinit(gpa);
     var s: Scratch = .{};
     defer s.deinit(gpa);
+    var holes: Holes = .{};
+    defer holes.deinit(gpa);
+    // Every transistor's gate, any model's: the neighbours `sd` reads.
+    var gates: Sorted = .{};
+    defer gates.deinit(gpa);
+    for (0..g.deviceCount()) |d| if (g.device_kind.items[d] == .mos) try s.gates.append(gpa, design.devices.marker.items[d]);
+    try gates.fillPolys(gpa, store, s.gates.items);
     for (rows) |row| {
         const od_layer = layerOf(layers, strings, store, row.od) orelse continue;
-        try od_sorted.fill(gpa, store, od_layer);
+        try od_sorted.fillLayer(gpa, store, od_layer);
         const well_layer: ?LayerId = if (row.well) |w| layerOf(layers, strings, store, w.layer) else null;
-        if (well_layer) |wl| try well_sorted.fill(gpa, store, wl);
+        if (well_layer) |wl| try well_sorted.fillLayer(gpa, store, wl);
+        const both = [2]LayerId{ od_layer, well_layer orelse od_layer };
+        try holes.build(gpa, store, both[0..if (well_layer != null) 2 else 1]);
         const max: f64 = @floatFromInt(row.max);
         for (0..g.deviceCount()) |d| {
             if (g.device_kind.items[d] != .mos or g.device_model.items[d] != row.model) continue;
-            const bbox = rectangle(store, design.devices.marker.items[d]) orelse continue;
+            const marker = design.devices.marker.items[d];
+            const bbox = store.polyBbox(marker);
             const window: Bbox = .{ .xlo = bbox.xlo - row.max, .ylo = bbox.ylo - row.max, .xhi = bbox.xhi + row.max, .yhi = bbox.yhi + row.max };
             try od_sorted.meetingInto(gpa, store, window, &s.od);
-            const along_x = try channel(gpa, store, s.od.items, bbox, &s) orelse continue;
-            const gate: Gate = .{ .bbox = bbox, .along_x = along_x };
-            const pair = try stress(gpa, store, s.od.items, gate, max, &s) orelse continue;
+            const along_x = try scan.channel(gpa, store, &holes, s.od.items, bbox, &s) orelse continue;
+            const gate = try scan.gateOf(gpa, store, marker, along_x, &s) orelse continue;
+            const pair = try stress(gpa, store, &holes, s.od.items, gate, max, &s) orelse continue;
             for ([_]?StrId{ names[0], names[1] }, pair) |name, v| if (name) |n| try added.append(gpa, .{ .device = @intCast(d), .param = .{ .name = n, .value = v * metre } });
+            if (names[2]) |n| if (try spacing(gpa, store, &holes, s.od.items, &gates, marker, gate, window, &s)) |v| {
+                try added.append(gpa, .{ .device = @intCast(d), .param = .{ .name = n, .value = v * metre } });
+            };
             if (well_layer == null) continue;
             const scref: f64 = @floatFromInt(row.well.?.scref);
             try well_sorted.meetingInto(gpa, store, window, &s.near);
             const spans = gate.spans();
-            const lo: f64 = @floatFromInt(spans[0][0]);
-            const hi: f64 = @floatFromInt(spans[0][1]);
-            const alo: f64 = @floatFromInt(spans[1][0]);
-            const ahi: f64 = @floatFromInt(spans[1][1]);
-            // SC1, SC3: the edges of length W across the channel's ends;
-            // SC2, SC4: the edges of length L beside it.
+            const first = gate.slices[0];
+            const last = gate.slices[gate.slices.len - 1];
+            // SC1, SC3: the edges of length W across the channel's ends,
+            // each slice's own; SC2, SC4: the edges of length L beside it.
             const h = along_x;
+            const near = s.near.items;
             const sc = [4]f64{
-                try wellDistance(gpa, store, s.near.items, h, lo, -1.0, spans[1], max, &s),
-                try wellDistance(gpa, store, s.near.items, !h, alo, -1.0, spans[0], max, &s),
-                try wellDistance(gpa, store, s.near.items, h, hi, 1.0, spans[1], max, &s),
-                try wellDistance(gpa, store, s.near.items, !h, ahi, 1.0, spans[0], max, &s),
+                try wellDistance(gpa, store, &holes, near, h, .low, gate, -1.0, spans[1], max, &s),
+                try wellDistance(gpa, store, &holes, near, !h, .{ .fixed = @floatFromInt(spans[1][0]) }, gate, -1.0, .{ first.lo, first.hi }, max, &s),
+                try wellDistance(gpa, store, &holes, near, h, .high, gate, 1.0, spans[1], max, &s),
+                try wellDistance(gpa, store, &holes, near, !h, .{ .fixed = @floatFromInt(spans[1][1]) }, gate, 1.0, .{ last.lo, last.hi }, max, &s),
             };
-            const w = ahi - alo;
-            const l = hi - lo;
-            const integrals = wpe(.{ sc[0] * metre, sc[1] * metre, sc[2] * metre, sc[3] * metre }, w * metre, l * metre, scref * metre);
-            for (names[2..], integrals) |name, v| if (name) |n| try added.append(gpa, .{ .device = @intCast(d), .param = .{ .name = n, .value = v } });
+            const integrals = wpe(.{ sc[0] * metre, sc[1] * metre, sc[2] * metre, sc[3] * metre }, gate.width() * metre, gate.length() * metre, scref * metre);
+            for (names[3..], integrals) |name, v| if (name) |n| try added.append(gpa, .{ .device = @intCast(d), .param = .{ .name = n, .value = v } });
         }
     }
     if (added.items.len == 0) return;
@@ -246,126 +197,90 @@ fn layerOf(layers: *const LayerTable, strings: *const StrTable, store: *const Ge
     return if (store.isUncomputed(layer)) null else layer;
 }
 
-/// The intervals along x (`horizontal`) or y where the line at `at` on the
-/// other axis lies inside some polygon, merged and ascending, into
-/// `s.merged`. `at` is never a vertex coordinate (a strip's middle).
-fn lineIntervals(gpa: Allocator, store: *const GeometryStore, polys: []const PolyId, horizontal: bool, at: f64, s: *Scratch) Allocator.Error!void {
-    s.spans.clearRetainingCapacity();
-    for (polys) |poly| {
-        const r = store.polyVerts(poly);
-        const along = if (horizontal) r.xs else r.ys;
-        const across = if (horizontal) r.ys else r.xs;
-        s.crossings.clearRetainingCapacity();
-        for (0..along.len) |i| {
-            const j = (i + 1) % along.len;
-            const a0: f64 = @floatFromInt(along[i]);
-            const c0: f64 = @floatFromInt(across[i]);
-            const a1: f64 = @floatFromInt(along[j]);
-            const c1: f64 = @floatFromInt(across[j]);
-            if ((c0 < at) != (c1 < at)) try s.crossings.append(gpa, a0 + (at - c0) * (a1 - a0) / (c1 - c0));
-        }
-        std.mem.sortUnstable(f64, s.crossings.items, {}, lessF64);
-        var k: usize = 0;
-        while (k + 1 < s.crossings.items.len) : (k += 2) try s.spans.append(gpa, .{ s.crossings.items[k], s.crossings.items[k + 1] });
-    }
-    std.mem.sortUnstable([2]f64, s.spans.items, {}, lessFirst);
-    s.merged.clearRetainingCapacity();
-    for (s.spans.items) |sp| {
-        if (s.merged.items.len > 0 and sp[0] <= s.merged.items[s.merged.items.len - 1][1]) {
-            const last = &s.merged.items[s.merged.items.len - 1];
-            last[1] = @max(last[1], sp[1]);
-        } else try s.merged.append(gpa, sp);
-    }
-}
-
-/// The strips the span `lo..hi` falls into at every vertex coordinate of
-/// `polys` inside it: `(middle, width)` each, into `s.strips`.
-fn strips(gpa: Allocator, store: *const GeometryStore, polys: []const PolyId, horizontal: bool, span: [2]i64, s: *Scratch) Allocator.Error!void {
-    s.cuts.clearRetainingCapacity();
-    try s.cuts.appendSlice(gpa, &span);
-    for (polys) |poly| {
-        const r = store.polyVerts(poly);
-        for (if (horizontal) r.ys else r.xs) |c| if (c > span[0] and c < span[1]) try s.cuts.append(gpa, c);
-    }
-    std.mem.sortUnstable(i64, s.cuts.items, {}, std.sort.asc(i64));
-    s.strips.clearRetainingCapacity();
-    for (s.cuts.items[0 .. s.cuts.items.len - 1], s.cuts.items[1..]) |a, b| {
-        if (a == b) continue;
-        try s.strips.append(gpa, .{ @as(f64, @floatFromInt(a + b)) / 2.0, @floatFromInt(b - a) });
-    }
-}
-
-/// `marker` as one axis-aligned rectangle, or null.
-fn rectangle(store: *const GeometryStore, marker: PolyId) ?Bbox {
-    const r = store.polyVerts(marker);
-    const b = store.polyBbox(marker);
-    for (r.xs, r.ys) |x, y| if ((x != b.xlo and x != b.xhi) or (y != b.ylo and y != b.yhi)) return null;
-    return if (r.xs.len == 4 and b.xlo < b.xhi and b.ylo < b.yhi) b else null;
-}
-
-/// The channel's direction: the axis along which the OD runs on past the
-/// gate on both sides, and not the other; null when not one axis.
-fn channel(gpa: Allocator, store: *const GeometryStore, od: []const PolyId, bbox: Bbox, s: *Scratch) Allocator.Error!?bool {
-    const cx = @as(f64, @floatFromInt(bbox.xlo + bbox.xhi)) / 2.0;
-    const cy = @as(f64, @floatFromInt(bbox.ylo + bbox.yhi)) / 2.0;
-    var beyond: [2]bool = undefined;
-    for ([_]bool{ true, false }, &beyond) |horizontal, *out| {
-        const centre = if (horizontal) cy else cx;
-        const along = if (horizontal) cx else cy;
-        const lo: f64 = @floatFromInt(if (horizontal) bbox.xlo else bbox.ylo);
-        const hi: f64 = @floatFromInt(if (horizontal) bbox.xhi else bbox.yhi);
-        try lineIntervals(gpa, store, od, horizontal, centre, s);
-        out.* = for (s.merged.items) |m| (if (m[0] <= along and along <= m[1] and m[0] < lo and m[1] > hi) break true) else false;
-    }
-    if (beyond[0] and !beyond[1]) return true;
-    if (!beyond[0] and beyond[1]) return false;
-    return null;
-}
-
 /// `SA` and `SB`, smaller first, in database units, each strip's distance
-/// capped at `max`; null where a strip of the gate is not inside the OD.
-fn stress(gpa: Allocator, store: *const GeometryStore, od: []const PolyId, gate: Gate, max: f64, s: *Scratch) Allocator.Error!?[2]f64 {
+/// from its own slice's edge capped at `max`; null where a strip of the
+/// gate is not inside the OD.
+fn stress(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, od: []const PolyId, gate: Gate, max: f64, s: *Scratch) Allocator.Error!?[2]f64 {
     const sp = gate.spans();
-    const lo: f64 = @floatFromInt(sp[0][0]);
-    const hi: f64 = @floatFromInt(sp[0][1]);
-    const length: f64 = @floatFromInt(sp[0][1] - sp[0][0]);
-    const width: f64 = @floatFromInt(sp[1][1] - sp[1][0]);
+    const length = gate.length();
+    const width = gate.width();
     var inverse_low: f64 = 0.0;
     var inverse_high: f64 = 0.0;
-    try strips(gpa, store, od, gate.along_x, sp[1], s);
+    try scan.strips(gpa, store, od, gate.along_x, sp[1], gate.slices, s);
     const owned = try gpa.dupe([2]f64, s.strips.items);
     defer gpa.free(owned);
     for (owned) |st| {
-        try lineIntervals(gpa, store, od, gate.along_x, st[0], s);
+        const slice = gate.sliceAt(st[0]);
+        const lo: f64 = @floatFromInt(slice.lo);
+        const hi: f64 = @floatFromInt(slice.hi);
+        try scan.lineIntervals(gpa, store, holes, od, gate.along_x, st[0], s);
         const iv = for (s.merged.items) |m| (if (m[0] <= lo and hi <= m[1]) break m) else return null;
         const low = @min(lo - iv[0], max);
         const high = @min(iv[1] - hi, max);
-        inverse_low += st[1] / width / (low + length / 2.0);
-        inverse_high += st[1] / width / (high + length / 2.0);
+        inverse_low += st[1] / width / (low + (hi - lo) / 2.0);
+        inverse_high += st[1] / width / (high + (hi - lo) / 2.0);
     }
     const low = 1.0 / inverse_low - length / 2.0;
     const high = 1.0 / inverse_high - length / 2.0;
     return .{ @min(low, high), @max(low, high) };
 }
 
-/// The distance from the gate edge at `edge` outward (`toward` ±1 along
-/// `horizontal`'s axis) to the first well edge: the width-weighted median
-/// over the edge's strips, each capped at `max`.
-fn wellDistance(gpa: Allocator, store: *const GeometryStore, well: []const PolyId, horizontal: bool, edge: f64, toward: f64, span: [2]i64, max: f64, s: *Scratch) Allocator.Error!f64 {
-    try strips(gpa, store, well, horizontal, span, s);
+/// `SD` in database units: on the line through the middle of the gate's
+/// widest slice, the gap to the nearest other gate in the same stretch of
+/// OD, the smaller side's; null with no neighbour (none within `window`).
+fn spacing(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, od: []const PolyId, gates: *const Sorted, own: PolyId, gate: Gate, window: Bbox, s: *Scratch) Allocator.Error!?f64 {
+    var widest = gate.slices[0];
+    for (gate.slices[1..]) |sl| if (sl.to - sl.from > widest.to - widest.from) {
+        widest = sl;
+    };
+    const at = @as(f64, @floatFromInt(widest.from + widest.to)) / 2.0;
+    const lo: f64 = @floatFromInt(widest.lo);
+    const hi: f64 = @floatFromInt(widest.hi);
+    try scan.lineIntervals(gpa, store, holes, od, gate.along_x, at, s);
+    const iv = for (s.merged.items) |m| (if (m[0] <= lo and hi <= m[1]) break m) else return null;
+    try gates.meetingInto(gpa, store, window, &s.near);
+    var kept: usize = 0;
+    for (s.near.items) |p| if (p != own) {
+        s.near.items[kept] = p;
+        kept += 1;
+    };
+    s.near.shrinkRetainingCapacity(kept);
+    try scan.lineIntervals(gpa, store, null, s.near.items, gate.along_x, at, s);
+    var gap = std.math.inf(f64);
+    for (s.merged.items) |m| {
+        if (m[0] >= hi and m[1] <= iv[1]) gap = @min(gap, m[0] - hi);
+        if (m[1] <= lo and m[0] >= iv[0]) gap = @min(gap, lo - m[1]);
+    }
+    return if (std.math.isInf(gap)) null else gap;
+}
+
+/// The distance from the gate edge `edge` outward (`toward` ±1 along
+/// `horizontal`'s axis) to the first well edge, a hole's included: the
+/// width-weighted median over the edge's strips, each capped at `max`.
+fn wellDistance(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, well: []const PolyId, horizontal: bool, edge: Edge, gate: Gate, toward: f64, span: [2]i64, max: f64, s: *Scratch) Allocator.Error!f64 {
+    try scan.strips(gpa, store, well, horizontal, span, if (edge == .fixed) &.{} else gate.slices, s);
     const owned = try gpa.dupe([2]f64, s.strips.items);
     defer gpa.free(owned);
     s.seen.clearRetainingCapacity();
     for (owned) |st| {
-        try lineIntervals(gpa, store, well, horizontal, st[0], s);
+        const from: f64 = switch (edge) {
+            .fixed => |at| at,
+            .low => @floatFromInt(gate.sliceAt(st[0]).lo),
+            .high => @floatFromInt(gate.sliceAt(st[0]).hi),
+        };
+        try scan.lineIntervals(gpa, store, holes, well, horizontal, st[0], s);
         var first = std.math.inf(f64);
         for (s.merged.items) |m| for (m) |end| {
-            const d = (end - edge) * toward;
+            const d = (end - from) * toward;
             if (d > 0.0) first = @min(first, d);
         };
         try s.seen.append(gpa, .{ @min(first, max), st[1] });
     }
-    std.mem.sortUnstable([2]f64, s.seen.items, {}, lessFirst);
+    std.mem.sortUnstable([2]f64, s.seen.items, {}, struct {
+        fn less(_: void, a: [2]f64, b: [2]f64) bool {
+            return a[0] < b[0];
+        }
+    }.less);
     var total: f64 = -0.0;
     for (s.seen.items) |x| total += x[1];
     var covered: f64 = 0.0;
@@ -374,14 +289,6 @@ fn wellDistance(gpa: Allocator, store: *const GeometryStore, well: []const PolyI
         if (covered * 2.0 >= total) return x[0];
     }
     return max;
-}
-
-fn lessF64(_: void, a: f64, b: f64) bool {
-    return a < b;
-}
-
-fn lessFirst(_: void, a: [2]f64, b: [2]f64) bool {
-    return a[0] < b[0];
 }
 
 // ---- tests ----

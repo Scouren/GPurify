@@ -297,12 +297,16 @@ post-layout reference that states them is compared. The keys come in any order, 
   Where that edge is not straight, the effective distance from BSIM4's \\( 1/(SA + L/2) \\)
   averaged over the gate's width. They are compared as a pair, smaller first, since BSIM4's stress
   model reads only their inverse sum.
+- `sd`: the gap along the channel to the nearest other gate in the same stretch of active area,
+  the smaller side's; none without a neighbour within `max`.
 - With `well`: `sca`, `scb` and `scc`, the well-proximity integrals, from the median distance
   between each gate edge and the first well edge beyond it, with the model's `scref`.
 
 A distance past `max` reads as `max`. `od` and `max` are required, `well` and `scref` go together,
-and the model must be a `mos`. The gate must be one rectangle inside the active area, or nothing
-is measured. Every value here is the deck's to state; no foundry value is built in.
+and the model must be a `mos`. The gate must be rectilinear and one run along its channel at
+every point of its width, inside the active area, or nothing is measured; a gate that is no
+rectangle is measured slice by slice, its length by BSIM's slice sum. A hole in the active area
+or the well is an edge like any other. Every value here is the deck's to state; no foundry value is built in.
 
 ## Netlist scale
 
