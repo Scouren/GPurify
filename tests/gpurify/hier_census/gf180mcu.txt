@@ -1,10 +1,10 @@
 rules 272, per cell 110; flat: 162 (flat kind on drawn layers 11, flat kind on a derived layer 24, local kind on a derived layer 127)
 deck level: none
 angle flat drawn ACUTE
-edge_enclosure flat derived ESD.4a
 edge_enclosure flat derived ESD.6
 edge_enclosure flat derived LRES.6
 edge_enclosure flat derived PRES.6
+edge_enclosure_euclidean flat derived ESD.4a
 edge_min_length flat derived DF.11
 edge_min_length flat derived DF.2a_3.3V
 edge_min_length flat derived DF.2a_5V
