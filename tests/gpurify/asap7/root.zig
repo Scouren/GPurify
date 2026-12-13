@@ -59,6 +59,20 @@ fn editedCdl(a: Allocator, cell: []const u8, from: []const u8, to: []const u8) !
     return std.mem.replaceOwned(u8, a, text, from, to);
 }
 
+/// The shipped asap7 deck with `extra` after every `fins FIN`, and `w`
+/// compared rather than ignored.
+fn finnedDeck(a: Allocator, extra: []const u8) ![]const u8 {
+    const with = try std.fmt.allocPrint(a, "fins FIN{s}\n", .{extra});
+    var text = try std.mem.replaceOwned(u8, a, gpurify.pdks.asap7, "fins FIN\n", with);
+    try testing.expectEqual(@as(usize, 8), std.mem.count(u8, text, with));
+    for ([_][]const u8{ "nmos_rvt", "nmos_lvt", "nmos_slvt", "nmos_sram", "pmos_rvt", "pmos_lvt", "pmos_slvt", "pmos_sram" }) |model| {
+        const line = try std.fmt.allocPrint(a, "lvs ignore_parameter \"{s}\" w\n", .{model});
+        try testing.expectEqual(@as(usize, 1), std.mem.count(u8, text, line));
+        text = try std.mem.replaceOwned(u8, a, text, line, "");
+    }
+    return text;
+}
+
 fn hasParameterMismatch(found: []const check.lvs.verdict.Discrepancy) bool {
     for (found) |d| if (d == .parameter_mismatch) return true;
     return false;
@@ -128,6 +142,63 @@ test "nfin is compared exactly, while w is left out" {
     try staged(a, tmp.dir, cell, try editedCdl(a, cell, "VSS nmos_rvt w=162.00n", "VSS nmos_rvt w=170.00n"));
     const width = try lvsOf(a, tmp.dir, cell, "ref.cdl", "asap7");
     try testing.expect(width.outputs.lvs.?.verdict == .match);
+}
+
+test "with fin_pitch every cell's w compares: nfin times the 27 nm fin pitch" {
+    // Oracle: the cell library's own schematics, which state every
+    // transistor's w as its nfin times 27 nm (asap7sc7p5t_28's CDL; the
+    // FIN layer is drawn at a 108-unit pitch, 27 nm at 0.25 nm a unit): with
+    // `fin_pitch 27nm` and w no longer ignored, every fixture cell still
+    // matches, and a schematic w off by 5 % now mismatches.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "pitch.deck", .data = try finnedDeck(a, " fin_pitch 27nm") });
+    var dir = try fixtures();
+    defer dir.close(io);
+    for (cells) |cell| {
+        try staged(a, tmp.dir, cell, try editedCdl(a, cell, ".ENDS", ".ENDS"));
+        const r = try lvsOf(a, tmp.dir, cell, "ref.cdl", "pitch.deck");
+        errdefer std.debug.print("{s}: {any}\n", .{ cell, r.outputs.lvs.?.found.items });
+        try testing.expect(r.outputs.lvs.?.verdict == .match);
+    }
+    const cell = "INVx2_ASAP7_75t_R";
+    try staged(a, tmp.dir, cell, try editedCdl(a, cell, "VSS nmos_rvt w=162.00n", "VSS nmos_rvt w=170.00n"));
+    const width = try lvsOf(a, tmp.dir, cell, "ref.cdl", "pitch.deck");
+    try testing.expect(width.outputs.lvs.?.verdict == .mismatch);
+    try testing.expect(hasParameterMismatch(width.outputs.lvs.?.found.items));
+}
+
+test "INVx1's fin junctions are the hand-worked BSIM-CMG terms" {
+    // Oracle: closed form from the fixture's drawn shapes (read with
+    // KLayout, 0.25 nm a unit): each transistor's ACTIVE spans x 184..464
+    // under a gate at 284..364, so each side runs 100 units, 25 nm, away
+    // from it, and the side's region is 324 tall; three FIN strips 28
+    // units (7 nm) wide cross it. FreePDK3's definitions: asej = 3 x 7 x 25
+    // = 525 nm2 and psej = 3 x (2 x 25 + 7) = 171 nm, the same on the
+    // drain, on both transistors. A schematic stating them matches; one
+    // stating 560 nm2 (7 % off) mismatches.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "fins.deck", .data = try finnedDeck(a, " measure edges fin_width 7nm fin_pitch 27nm") });
+    const cell = "INVx1_ASAP7_75t_R";
+    const terms = " asej=5.25e-16 adej=5.25e-16 psej=1.71e-07 pdej=1.71e-07";
+    const sized = "mos_rvt w=81.0n l=20n nfin=3";
+    const cdl = try std.mem.replaceOwned(u8, a, try editedCdl(a, cell, ".ENDS", ".ENDS"), sized, sized ++ terms);
+    try testing.expectEqual(@as(usize, 2), std.mem.count(u8, cdl, terms));
+    try staged(a, tmp.dir, cell, cdl);
+    const right = try lvsOf(a, tmp.dir, cell, "ref.cdl", "fins.deck");
+    errdefer std.debug.print("{any}\n", .{right.outputs.lvs.?.found.items});
+    try testing.expect(right.outputs.lvs.?.verdict == .match);
+    try staged(a, tmp.dir, cell, try std.mem.replaceOwned(u8, a, cdl, "nfin=3 asej=5.25e-16", "nfin=3 asej=5.6e-16"));
+    const off = try lvsOf(a, tmp.dir, cell, "ref.cdl", "fins.deck");
+    try testing.expect(off.outputs.lvs.?.verdict == .mismatch);
+    try testing.expect(hasParameterMismatch(off.outputs.lvs.?.found.items));
 }
 
 test "AOI21x1's split fingers match only with split gates" {

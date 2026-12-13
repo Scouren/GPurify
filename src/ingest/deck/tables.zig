@@ -379,6 +379,13 @@ pub const DeviceValue = struct {
     /// right-angle bend of its body counts, 0 < c <= 1; null is Hall's
     /// 0.559 (measure/resistor.zig).
     corner_squares: ?f64 = null,
+    /// `fin_width`, a finned `mos` under `measure edges`: the width of one
+    /// fin, in grid units, > 0; with it the transistor gets the BSIM-CMG
+    /// junction terms `asej`, `adej`, `psej`, `pdej` (measure/finfet.zig).
+    fin_width: ?Dbu = null,
+    /// `fin_pitch`, a finned `mos`: fin to fin, in grid units, > 0; with it
+    /// the transistor's `w` is its fins times the pitch.
+    fin_pitch: ?Dbu = null,
 };
 
 /// How a recogniser measures its devices, the `device` statement's

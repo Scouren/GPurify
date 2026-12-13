@@ -180,6 +180,16 @@ pub fn device(p: *Parser) PErr!void {
             fins = try p.layerWord();
             continue;
         }
+        if (eql(key.name, "fin_width") or eql(key.name, "fin_pitch")) {
+            if (kind != .mos) return p.fail(key.span, "`{s}` is a mos's value, not {s} {s}'s", .{ key.name, article(wordOf(kind)), wordOf(kind) });
+            const into = if (eql(key.name, "fin_width")) &value.fin_width else &value.fin_pitch;
+            if (into.* != null) return p.fail(key.span, "`{s}` is given twice", .{key.name});
+            const stated = try p.value();
+            const len = try convert.length(p, stated, key.name);
+            if (len <= 0) return p.fail(stated.span(), "`{s}` must be positive", .{key.name});
+            into.* = len;
+            continue;
+        }
         // A transistor is an n- or a p-channel switch, never both.
         if ((eql(key.name, "on_gate_min") and value.on_gate_max_mv != null) or (eql(key.name, "on_gate_max") and value.on_gate_min_mv != null)) {
             return p.fail(key.span, "a transistor takes on_gate_min (n-channel) or on_gate_max (p-channel), not both", .{});
@@ -196,7 +206,7 @@ pub fn device(p: *Parser) PErr!void {
         };
         const slot = for (slots) |s| {
             if (eql(s[0], key.name)) break s;
-        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max or fins (a mos), or measure", .{key.name});
+        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max, fins, fin_width or fin_pitch (a mos), or measure", .{key.name});
         if (slot[3] != kind) {
             const owner = wordOf(slot[3]);
             const own = wordOf(kind);
@@ -211,6 +221,10 @@ pub fn device(p: *Parser) PErr!void {
         if (slot[1] == &value.corner_squares and !(number > 0 and number <= 1)) return p.fail(stated.span(), "`corner` must be more than 0 and at most 1 square", .{});
         slot[1].* = number;
     }
+    // A fin's width and pitch size the fins `fins` counts; the junctions
+    // read the diffusion regions `measure edges` builds.
+    if (fins == null and (value.fin_width != null or value.fin_pitch != null)) return p.failTok(p.peek(), "`fin_width` and `fin_pitch` size the fins of a `fins` layer; this row names none", .{});
+    if (value.fin_width != null and measure != .edges) return p.failTok(p.peek(), "`fin_width` needs `measure edges`: the junctions are the source's and drain's regions", .{});
     try p.out.devices.append(p.arena, .{ .kind = kind, .marker = marker, .model = model, .terminals = terminals, .value = value, .fins = fins, .measure = measure orelse .box });
 }
 
