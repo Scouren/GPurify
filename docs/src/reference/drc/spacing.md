@@ -218,7 +218,8 @@ width also sets a minimum run.
 **How GPurify measures it.** The widths head both the rows and the columns. A width applies to a
 shape strictly wider than it, when the pair's run exceeds that width's `prl` (`none` asks for no
 run). The pair needs the cell at the last width that applies to each shape, measured between the
-parts that wide.
+parts that wide. A pair out of line runs negatively, by minus its smaller axis gap, so a negative
+`prl` holds diagonal neighbours less than its magnitude out of line.
 
 ![Two met2 wires 0.30 µm wide and 0.22 µm apart against the 0.25 µm cell for two widths over 0.25 µm](../../diagrams/drc-027.svg)
 
@@ -258,12 +259,17 @@ across the gap.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `width` | list of lengths | The widths heading both rows and columns, from 0, rising. |
-| `prl` | list of lengths or `none` | Per width, the run the pair must exceed for it to apply; the first is `none`. |
+| `prl` | list of lengths or `none` | Per width, the run the pair must exceed for it to apply; the first is `none`, the rest never fall and may be negative. |
 | `space` | rows of lengths | A symmetric table, every cell positive, no cell falling along its row. |
 
-**Status and limits.** Partial. A negative `PRL` and the LEF58 `SPACINGTABLE` qualifiers
+**Status and limits.** Partial. A negative `PRL` is read as a negative run: LEF 5.8 reads it as in
+`PARALLELRUNLENGTH`, whose text never defines a negative run, and minus the smaller axis gap is the
+run that keeps "exceeds" monotone across the diagonal. OpenROAD's TritonRoute differs: it applies a
+row to a diagonal pair whatever the row's negative `PRL` (a pair 160 by 120 out of line is held by a
+row with `PRL -0.1`, which this rule does not hold; `tests/xcheck/tritonroute.differences.tsv`
+records the case). The LEF58 `SPACINGTABLE` qualifiers
 `WRONGDIRECTION`, `SAMEMASK`, `EXCEPTEOL` and `EXCEPTWITHIN` are not checked: no public text defines
-them.
+them, and TritonRoute parses `LEF58_SPACINGTABLE PARALLELRUNLENGTH` without checking it.
 
 **Sources.** LEF/DEF 5.8 `SPACINGTABLE TWOWIDTHS`; LEF58 `SPACINGTABLE`; OpenROAD TritonRoute.
 
@@ -387,7 +393,8 @@ midway between the end and the wire. `examined` counts line ends.
 
 **Status and limits.** Partial. The qualifiers follow the LEF/DEF 5.7 text where it defines them,
 and OpenROAD TritonRoute where it does not. `TWOSIDES` and the pairing of two ends by the widened
-span follow the text, which differs from TritonRoute. Not checked: `OTHERENDWIDTH`,
+span follow the text, which differs from TritonRoute; `tests/xcheck/tritonroute.differences.tsv`
+records both, each on a case `drt::check_drc` runs. Not checked: `OTHERENDWIDTH`,
 `EQUALRECTWIDTH`, `EXACTWIDTH`, `SAMEMASK`, `EXCEPTEXACTWIDTH`, `FILLCONCAVECORNER`, `WITHCUT`,
 `TOCONCAVECORNER`, `TONOTCHLENGTH`, the `ENDTOEND` cut spaces and wrong-direction extension, the
 wrong-direction `WITHIN`, the parallel edge's PRL, `SAMEMETAL`, `NONEOLCORNERONLY` and

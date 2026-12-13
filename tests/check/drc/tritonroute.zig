@@ -1,0 +1,184 @@
+//! OpenROAD's router DRC (TritonRoute, `drt::check_drc`) as the second
+//! checker of the LEF spacing kinds: per case, one LEF layer rule and the
+//! deck row that states it, on a few rectangles each its own net, and the
+//! verdict (flagged or clean) of each side. Every case where the two
+//! differ is a line of tests/xcheck/tritonroute.differences.tsv with its
+//! cause; an unrecorded difference, or a recorded one that is gone,
+//! fails. Built only with `-Dcomparison-tests=true`; it fails, never
+//! skips, when `openroad` is not on `PATH`.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const paths = @import("paths");
+const testgen = @import("testgen");
+const common = @import("common.zig");
+const io = testing.io;
+
+const ledger = "tests/xcheck/tritonroute.differences.tsv";
+
+/// One comparison: the LEF statements inside `LAYER M1` (after its fixed
+/// header), the deck row `r` that states them, and rectangles on M1 as
+/// `[net, xlo, ylo, xhi, yhi]` in nanometres.
+const Case = struct { name: []const u8, lef: []const u8, deck: []const u8, rects: []const [5]i64 };
+
+const two_widths_lef =
+    \\  SPACINGTABLE TWOWIDTHS
+    \\    WIDTH 0.0 0.15 0.20 0.50 1.00
+    \\    WIDTH 0.25 PRL -0.1 0.20 0.25 0.50 1.00
+    \\    WIDTH 1.5 PRL 1.5 0.50 0.50 0.60 1.00
+    \\    WIDTH 3.0 PRL 3.0 1.00 1.00 1.00 1.20 ;
+    \\
+;
+const two_widths_deck = "rule r two_width_table(met1; width: [0nm, 250nm, 1500nm, 3000nm], prl: [none, -100nm, 1500nm, 3000nm], " ++
+    "space: [[150nm, 200nm, 500nm, 1000nm], [200nm, 250nm, 500nm, 1000nm], [500nm, 500nm, 600nm, 1000nm], [1000nm, 1000nm, 1000nm, 1200nm]])\n";
+const two_sides_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.1 ENDOFLINE 0.11 WITHIN 0.05 MINLENGTH 0.3 TWOSIDES ;\" ;\n";
+const min_length_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.1 ENDOFLINE 0.11 WITHIN 0.05 MINLENGTH 0.3 ;\" ;\n";
+const end_to_end_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.1 ENDOFLINE 0.11 WITHIN 0.05 ENDTOEND 0.15 ;\" ;\n";
+/// A line end 100 wide at y = 0 whose left side runs 1000 and whose right
+/// side, past a jog, runs 200; a wide bar 60 above it.
+const jogged_end = [_][5]i64{ .{ 0, 0, -1000, 100, 0 }, .{ 0, 100, -1000, 400, -200 }, .{ 1, -500, 60, 600, 400 } };
+
+const cases = [_]Case{
+    // Two 300-wide wires; the pair 160 apart in x and 50, 120 or (in
+    // line) -220 apart in y. A run of -50 exceeds the 250 row's -100.
+    .{ .name = "two_widths.diagonal_50", .lef = two_widths_lef, .deck = two_widths_deck, .rects = &.{ .{ 0, 0, 0, 1000, 300 }, .{ 1, 1160, 350, 2160, 650 } } },
+    .{ .name = "two_widths.diagonal_120", .lef = two_widths_lef, .deck = two_widths_deck, .rects = &.{ .{ 0, 0, 0, 1000, 300 }, .{ 1, 1160, 420, 2160, 720 } } },
+    .{ .name = "two_widths.in_line_220", .lef = two_widths_lef, .deck = two_widths_deck, .rects = &.{ .{ 0, 0, 0, 1000, 300 }, .{ 1, 0, 520, 1000, 820 } } },
+    .{ .name = "eol.min_length_two_sides", .lef = two_sides_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: none, side_length: (length: 300nm, maximum: false, two_sides: true), opposite_width: none, parallel_more: none, end_prl: none, wrong_dir: none, extension: none, enclose_cut: none) >= 100nm\n", .rects = &jogged_end },
+    .{ .name = "eol.min_length", .lef = min_length_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: none, side_length: (length: 300nm, maximum: false, two_sides: false), opposite_width: none, parallel_more: none, end_prl: none, wrong_dir: none, extension: none, enclose_cut: none) >= 100nm\n", .rects = &jogged_end },
+    // Two ends 120 apart, in line or 30 off line (inside WITHIN 0.05).
+    .{ .name = "eol.end_to_end_in_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 0, 120, 100, 1000 } } },
+    .{ .name = "eol.end_to_end_off_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 130, 120, 230, 1000 } } },
+};
+
+// ---- private ----
+
+/// Whether the deck row flags the case.
+fn ours(a: Allocator, case: Case) !bool {
+    var boxes: std.ArrayList([4]i64) = .empty;
+    for (case.rects) |r| try boxes.append(a, r[1..5].*);
+    var layout = try common.met1(boxes.items);
+    defer layout.deinit();
+    var r = try common.run(try common.newDeck(a, &.{"met1"}, case.deck), &layout);
+    defer r.deinit();
+    const row = r.row("r");
+    if (row.outcome != .ran) {
+        std.debug.print("{s}: the deck row did not run: {any}\n", .{ case.name, row.outcome });
+        return error.TestUnexpectedResult;
+    }
+    return row.findings.len > 0;
+}
+
+/// Whether TritonRoute flags the case: the LEF and DEF written to a fresh
+/// directory, `drt::check_drc` run on them, its report read.
+fn theirs(a: Allocator, case: Case) !bool {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var lef: std.Io.Writer.Allocating = .init(a);
+    try lef.writer.print(
+        \\VERSION 5.8 ;
+        \\BUSBITCHARS "[]" ;
+        \\DIVIDERCHAR "/" ;
+        \\UNITS
+        \\  DATABASE MICRONS 1000 ;
+        \\END UNITS
+        \\MANUFACTURINGGRID 0.001 ;
+        \\LAYER M1
+        \\  TYPE ROUTING ;
+        \\  DIRECTION VERTICAL ;
+        \\  PITCH 0.2 ;
+        \\  WIDTH 0.05 ;
+        \\{s}END M1
+        \\LAYER V1
+        \\  TYPE CUT ;
+        \\  SPACING 0.05 ;
+        \\  WIDTH 0.05 ;
+        \\END V1
+        \\LAYER M2
+        \\  TYPE ROUTING ;
+        \\  DIRECTION HORIZONTAL ;
+        \\  PITCH 0.2 ;
+        \\  WIDTH 0.05 ;
+        \\  SPACING 0.05 ;
+        \\END M2
+        \\END LIBRARY
+        \\
+    , .{case.lef});
+    var def: std.Io.Writer.Allocating = .init(a);
+    const w = &def.writer;
+    var nets: u32 = 0;
+    for (case.rects) |r| nets = @max(nets, @as(u32, @intCast(r[0])) + 1);
+    try w.print("VERSION 5.8 ;\nDIVIDERCHAR \"/\" ;\nBUSBITCHARS \"[]\" ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 1000 ;\n" ++
+        "DIEAREA ( -20000 -20000 ) ( 20000 20000 ) ;\nGCELLGRID X -20000 DO 41 STEP 1000 ;\nGCELLGRID Y -20000 DO 41 STEP 1000 ;\nNETS {d} ;\n", .{nets});
+    for (0..nets) |n| {
+        try w.print("- n{d}\n", .{n});
+        var first = true;
+        for (case.rects) |r| if (r[0] == n) {
+            try w.print("  {s} M1 ( {d} {d} ) RECT ( 0 0 {d} {d} )\n", .{ if (first) "+ ROUTED" else "  NEW", r[1], r[2], r[3] - r[1], r[4] - r[2] });
+            first = false;
+        };
+        try w.writeAll("  ;\n");
+    }
+    try w.writeAll("END NETS\nEND DESIGN\n");
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.lef", .data = lef.written() });
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.def", .data = def.written() });
+    try tmp.dir.writeFile(io, .{ .sub_path = "run.tcl", .data = "read_lef t.lef\nread_def t.def\ndrt::check_drc -output_file drc.rpt\nexit\n" });
+    var diag: testgen.oracle.Diagnostic = .{};
+    const stdout = try testgen.oracle.run(a, io, tmp.dir, &.{ "openroad", "-no_splash", "-exit", "run.tcl" }, 300, &diag);
+    if (std.mem.indexOf(u8, stdout, "ERROR") != null) {
+        std.debug.print("{s}: openroad reported an error:\n{s}\n", .{ case.name, stdout });
+        return error.TestUnexpectedResult;
+    }
+    const rpt = try tmp.dir.readFileAlloc(io, "drc.rpt", a, .unlimited);
+    return std.mem.indexOf(u8, rpt, "violation type:") != null;
+}
+
+fn verdict(flagged: bool) []const u8 {
+    return if (flagged) "flagged" else "clean";
+}
+
+/// The first three columns of a ledger line: what is compared.
+fn key(line: []const u8) []const u8 {
+    var tabs: usize = 0;
+    for (line, 0..) |ch, i| if (ch == '\t') {
+        tabs += 1;
+        if (tabs == 3) return line[0..i];
+    };
+    return line;
+}
+
+// ---- tests ----
+
+test "LEF spacing kinds: TritonRoute gives the same verdict but where the ledger says" {
+    // Oracle: OpenROAD's router DRC on the same LEF rule and shapes, an
+    // implementation that shares nothing with GPurify's; each recorded
+    // difference names the reading that causes it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var found: std.ArrayList([]const u8) = .empty;
+    for (cases) |case| {
+        const g = try ours(a, case);
+        const t = try theirs(a, case);
+        if (g != t) try found.append(a, try std.fmt.allocPrint(a, "{s}\t{s}\t{s}", .{ case.name, verdict(g), verdict(t) }));
+    }
+    const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ paths.root, ledger });
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, path, a, .unlimited);
+    var recorded: std.ArrayList([]const u8) = .empty;
+    var lines = std.mem.tokenizeScalar(u8, text, '\n');
+    while (lines.next()) |line| if (line[0] != '#') try recorded.append(a, key(line));
+    assert(recorded.items.len <= cases.len);
+    var same = recorded.items.len == found.items.len;
+    if (same) for (recorded.items, found.items) |r, f| {
+        same = same and std.mem.eql(u8, r, f);
+    };
+    if (!same) {
+        std.debug.print("{s} differs from what TritonRoute and GPurify give (case, ours, theirs):\n", .{ledger});
+        for (found.items) |f| std.debug.print("  {s}\n", .{f});
+        return error.TestUnexpectedResult;
+    }
+}
