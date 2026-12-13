@@ -32,7 +32,8 @@
 //! - `pub const Millivolts`, `pub const Microamps`, `pub const Ohms`
 //! - `pub const nowhere: Point`, `pub const no_layer: LayerId`, `pub const no_shape: PolyId`
 //! - `pub fn ruleId(strings: *const StrTable, name: []const u8) StrId`
-//! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`
+//! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`,
+//!   `pub const Property = struct { name: StrId, value: Measurement }`
 //! - `pub const MarkerShape = enum(u8) { edge_pair, edge, box, polygon }`, `MarkerShape.fits(s, points: usize) bool`,
 //!   `pub const Marker = struct { shape: MarkerShape, points: []const Point }`
 //! - `pub const Violations = struct`, `deinit`, `len(v: *const Violations) u32`,
@@ -44,6 +45,7 @@
 //!   `setLoad(v: *Violations, gpa: Allocator, row: u32, load: Load) Allocator.Error!void`,
 //!   `labelsOf(v: *const Violations, row: u32) ?[2]StrId`,
 //!   `setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void`,
+//!   `addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void`,
 //!   `markerOf(v: *const Violations, row: u32) ?Marker`,
 //!   `setMarker(v: *Violations, gpa: Allocator, row: u32, marker: Marker) Allocator.Error!void`,
 //!   `pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void`,
@@ -240,6 +242,9 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
+/// A named value a `measure` rule attaches to its finding (catalog
+/// DRC-115, D54): a length, an area, a count or a ratio.
+pub const Property = struct { name: StrId, value: Measurement };
 /// What a finding's marker draws, in grid units, as KLayout's report
 /// database and the ASCII results format carry it (gap report F02).
 pub const MarkerShape = enum(u8) {
@@ -296,6 +301,10 @@ pub const Violations = struct {
     /// catalog LVS-005).
     label_row: std.ArrayList(u32) = .empty,
     labels: std.ArrayList([2]StrId) = .empty,
+    /// Sparse properties: row `prop_row[i]` carries `props[i]`; a row may
+    /// carry several, kept in the order they were added.
+    prop_row: std.ArrayList(u32) = .empty,
+    props: std.ArrayList(Property) = .empty,
     /// Sparse markers (gap report F02): row `marker_row[k]`, strictly ascending,
     /// draws `marker_shape[k]` through `marker_points` from
     /// `marker_start[k]` to the next marker's start (the last to the end).
@@ -409,6 +418,16 @@ pub const Violations = struct {
         v.label_row.appendAssumeCapacity(row);
     }
 
+    /// Adds property `p` to row `row`, after the row's earlier ones.
+    pub fn addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void {
+        assert(row < v.len());
+        assert(p.value.isFinite());
+        try v.prop_row.ensureUnusedCapacity(gpa, 1);
+        try v.props.ensureUnusedCapacity(gpa, 1);
+        v.prop_row.appendAssumeCapacity(row);
+        v.props.appendAssumeCapacity(p);
+    }
+
     /// Row `row`'s marker, or null for a row that records only its point.
     /// `O(log markers)`.
     pub fn markerOf(v: *const Violations, row: u32) ?Marker {
@@ -438,13 +457,14 @@ pub const Violations = struct {
         v.marker_points.appendSliceAssumeCapacity(marker.points);
     }
 
-    /// Appends row `row` of `other`, its fix hint, attribution, labels and
-    /// marker included.
+    /// Appends row `row` of `other`, its fix hint, attribution, labels,
+    /// marker and properties included.
     pub fn pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void {
         try v.push(gpa, other.get(row));
         if (other.fixOf(row)) |fix| try v.setFix(gpa, v.len() - 1, fix);
         if (other.loadOf(row)) |load| try v.setLoad(gpa, v.len() - 1, load);
         if (other.labelsOf(row)) |names| try v.setLabels(gpa, v.len() - 1, names);
+        for (other.prop_row.items, other.props.items) |r, p| if (r == row) try v.addProperty(gpa, v.len() - 1, p);
         if (other.markerOf(row)) |marker| try v.setMarker(gpa, v.len() - 1, marker);
     }
 
@@ -461,6 +481,8 @@ pub const Violations = struct {
         try v.load.ensureUnusedCapacity(gpa, other.load.items.len);
         try v.label_row.ensureUnusedCapacity(gpa, other.label_row.items.len);
         try v.labels.ensureUnusedCapacity(gpa, other.labels.items.len);
+        try v.prop_row.ensureUnusedCapacity(gpa, other.prop_row.items.len);
+        try v.props.ensureUnusedCapacity(gpa, other.props.items.len);
         try v.marker_row.ensureUnusedCapacity(gpa, other.marker_row.items.len);
         try v.marker_shape.ensureUnusedCapacity(gpa, other.marker_shape.items.len);
         try v.marker_start.ensureUnusedCapacity(gpa, other.marker_start.items.len);
@@ -479,10 +501,12 @@ pub const Violations = struct {
         v.load.appendSliceAssumeCapacity(other.load.items);
         for (other.label_row.items) |r| v.label_row.appendAssumeCapacity(base + r);
         v.labels.appendSliceAssumeCapacity(other.labels.items);
+        for (other.prop_row.items) |r| v.prop_row.appendAssumeCapacity(base + r);
+        v.props.appendSliceAssumeCapacity(other.props.items);
     }
 
     /// Drops every row from `new_len` on, with their fix hints,
-    /// attributions and labels.
+    /// attributions, labels and properties.
     pub fn truncate(v: *Violations, new_len: u32) void {
         assert(new_len <= v.len());
         inline for (row_columns) |name| @field(v, name).shrinkRetainingCapacity(new_len);
@@ -513,6 +537,15 @@ pub const Violations = struct {
         }
         v.label_row.shrinkRetainingCapacity(pairs);
         v.labels.shrinkRetainingCapacity(pairs);
+        var props: usize = 0;
+        for (v.prop_row.items, v.props.items) |r, p| {
+            if (r >= new_len) continue;
+            v.prop_row.items[props] = r;
+            v.props.items[props] = p;
+            props += 1;
+        }
+        v.prop_row.shrinkRetainingCapacity(props);
+        v.props.shrinkRetainingCapacity(props);
         // Markers ascend by row: the dropped ones are a suffix.
         const marks = std.sort.lowerBound(u32, v.marker_row.items, new_len, orderU32);
         if (marks < v.marker_row.items.len) v.marker_points.shrinkRetainingCapacity(v.marker_start.items[marks]);
@@ -549,6 +582,7 @@ pub const Violations = struct {
         for (v.fix_row.items) |*r| r.* = inverse[r.*];
         for (v.load_row.items) |*r| r.* = inverse[r.*];
         for (v.label_row.items) |*r| r.* = inverse[r.*];
+        for (v.prop_row.items) |*r| r.* = inverse[r.*];
         if (marker_of.len > 0) try v.permuteMarkers(gpa, perm, marker_of);
     }
 
@@ -698,7 +732,8 @@ pub const SkipReason = enum(u8) {
     empty_layer,
     /// The deck is staged and an earlier stage found an error.
     earlier_stage,
-    /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`).
+    /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`,
+    /// `--recipe`).
     /// The one reason that does not fail the run: the rule was never asked
     /// for, and it never counts as clean.
     not_selected,

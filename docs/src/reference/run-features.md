@@ -78,6 +78,10 @@ error, every rule of every later stage reports `skipped`, with nothing examined 
 A warning does not stop the run. DRC stops at its first stage with an error. ERC runs every stage,
 and GPurify withdraws the results of the stages after the first one with an error.
 
+A deck can also name subsets of its rules with [`recipe`](deck/recipes.md) lines; a run that
+selects one (`--recipe <name>`) checks only its rules and reports every other rule
+`not selected`.
+
 **In the deck.**
 
 ```text
@@ -300,12 +304,13 @@ and repeats dropped. A violation on a layer the rule did not declare, outside th
 value that is not finite refuses the rule and discards its violations. The same program can give
 its runs decks built in code, each named as the shipped decks are.
 
-**In the deck.** A DRC rule over shapes, holes or pairs of shapes is written in the deck itself as a
+**In the deck.** A DRC rule over shapes, holes, pairs of shapes, edges, density windows or a whole
+layer is written in the deck itself as a
 `measure` rule, with no code (see [Measure rules](deck/measure.md)). Any other custom rule is
 code, not deck text.
 
 **Status and limits.** Partial. Custom ERC rules are not supported, in code or in the deck. A
-`measure` rule reads shapes, holes and pairs of shapes only (see
+`measure` rule reads shapes, holes, pairs of shapes, edges, density windows and whole layers only (see
 [DRC-115](drc/dfm.md#drc-115-equation-based-drc)), and there is no scripting language. Open issue:
 [FLOW-006: User-programmable rules](https://github.com/OpenFAT/GPurify/issues/14).
 

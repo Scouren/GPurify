@@ -177,6 +177,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     // line refuses it unless --top or --cell names one.
     var top: @FieldType(gpurify.Inputs, "top") = .only;
     var area_um: ?[4]f64 = null;
+    var recipe: ?[]const u8 = null;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
 
@@ -267,6 +268,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .cell => top = .{ .cell = v },
             .rule => try rules.append(arena, v),
             .@"skip-rule" => try skip_rules.append(arena, v),
+            .recipe => recipe = v,
             .area => area_um = areaOf(v) orelse
                 return usage(arena, message, "--area wants x0,y0,x1,y1 in um with x0 < x1 and y0 < y1, got {s}", .{v}),
             // A switch returned above: it takes no value.
@@ -363,7 +365,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe },
         .format = format,
         .command = .check,
         .backend = backend,

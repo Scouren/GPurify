@@ -64,6 +64,7 @@ OASIS, so its output must be named `*.oas`.
 | `--cell` | cell name | None | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`, nor with `--dump-layers`. |
 | `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
 | `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
+| `--recipe` | recipe name | every rule | `drc`, `erc`, `all` | Runs the deck recipe of this name: its rules alone. `--rule` and `--skip-rule` narrow it. See [Recipes](deck/recipes.md). |
 | `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
@@ -134,7 +135,12 @@ run; an ERC rule not selected runs with its table and its findings are withdrawn
 and the rules not selected are then withdrawn. Every rule not selected is reported as `not
 selected` in the rule records and counted on its own summary line (`N rules not selected`). It
 does not fail the run, and it is never counted clean. `lvs` and `pex` have no deck rules to select.
-The deck language has no rule groups yet, so there is no group form.
+
+`--recipe <name>` selects a deck [recipe](deck/recipes.md), a named set of the deck's rules: every
+rule it does not hold is not selected. `--rule` and `--skip-rule` then narrow the recipe's rules:
+`--skip-rule` leaves one of them out, and `--rule` names the ones to keep, each of which the
+recipe must hold; a `--rule` outside the recipe is refused, as is a recipe the deck does not state
+(E3404). A `--skip-rule` outside the recipe changes nothing.
 
 ### Selecting an area
 

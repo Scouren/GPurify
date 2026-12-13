@@ -91,6 +91,11 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
     for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
     for (hier.cell.items, hier.cell_treatment.items) |pattern, t| try out.print(arena, "hierarchy cell {s} {t}\n", .{ try p.quoted(pattern), t });
+    for (doc.recipes.items) |r| {
+        try out.print(arena, "recipe {s} {{", .{r.name});
+        for (r.patterns) |pattern| try out.print(arena, " {s}", .{pattern});
+        try out.appendSlice(arena, " }\n");
+    }
     try print_pattern.patterns(&p, &doc.patterns, &out);
     try models(&p, &out);
     return out.items;

@@ -272,6 +272,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     };
 
     out.provenance.deck_includes = out.deck.deck.includes;
+    out.provenance.deck_layermaps = out.deck.deck.layermaps;
     // The checked cell's subtree; the hierarchy alone when nothing reads
     // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };

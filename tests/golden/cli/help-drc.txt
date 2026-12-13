@@ -11,6 +11,7 @@ options:
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.
   --rule <name>                        Runs this deck rule and no other one not named. Repeat for more.
   --skip-rule <name>                   Does not run this deck rule. Repeat for more.
+  --recipe <name>                      Runs the deck recipe of this name: its rules alone. --rule and --skip-rule narrow it.
   --area <x0,y0,x1,y1>                 Reports only the findings that touch this window, corners in um on the layout's grid.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.

@@ -41,6 +41,7 @@ const cases = [_]Case{
     .{ .flag = .cell, .line = drc, .value = "leaf" },
     .{ .flag = .rule, .line = drc, .value = "m1.1" },
     .{ .flag = .@"skip-rule", .line = drc, .value = "m1.2" },
+    .{ .flag = .recipe, .line = drc, .value = "quick" },
     .{ .flag = .area, .line = drc, .value = "0,-1,1.5,2" },
     .{ .flag = .backend, .line = drc, .value = "cpu" },
     .{ .flag = .threads, .line = drc, .value = "4" },

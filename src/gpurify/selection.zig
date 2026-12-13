@@ -6,9 +6,11 @@
 //! tables whole, so its deselected rules run and are then withdrawn; so
 //! does every rule of a staged deck, whose later stages run only when the
 //! earlier ones, selected or not, are clean).
+//! A deck recipe (D56) lowers onto the same selection (`outsideRecipe`).
 //! Read once per rule, never per shape.
 //!
 //! Contents:
+//! - `pub fn outsideRecipe(run_arena: Allocator, loaded: *const Loaded, recipe: []const StrId, deselected: []const StrId) Allocator.Error![]const StrId`
 //! - `pub fn without(run_arena: Allocator, loaded: *const Loaded, deselected: []const StrId) Allocator.Error!*const Loaded`
 //! - `pub fn recordUnrun(run_arena: Allocator, loaded: *const Loaded, deselected: []const StrId, out: *Outputs) Allocator.Error!void`
 //! - `pub fn withhold(run_arena: Allocator, deselected: []const StrId, out: *Outputs) Allocator.Error!void`
@@ -23,6 +25,24 @@ const report = check.report;
 const RuleRun = report.RuleRun;
 const Loaded = @import("load.zig").Loaded;
 const Outputs = @import("run.zig").Outputs;
+
+/// `deselected` and every deck rule `recipe` (one recipe's rules,
+/// `Recipes.find`) does not hold, ascending and each once: the rules a run
+/// under that recipe does not run, `--rule` and `--skip-rule` narrowing it.
+pub fn outsideRecipe(run_arena: Allocator, loaded: *const Loaded, recipe: []const StrId, deselected: []const StrId) Allocator.Error![]const StrId {
+    assert(isAscending(deselected));
+    var ids: std.ArrayList(StrId) = .empty;
+    try ids.appendSlice(run_arena, deselected);
+    for (loaded.deck.provenance.items) |p| if (std.mem.findScalar(StrId, recipe, p.id) == null) try ids.append(run_arena, p.id);
+    std.mem.sortUnstable(StrId, ids.items, {}, idLess);
+    var n: usize = 0;
+    for (ids.items) |id| if (n == 0 or ids.items[n - 1] != id) {
+        ids.items[n] = id;
+        n += 1;
+    };
+    assert(isAscending(ids.items[0..n]));
+    return ids.items[0..n];
+}
 
 /// `loaded` with the deselected DRC, custom and measure rules removed from
 /// its rule lists; everything else (tables, store, strings) is shared. The
@@ -95,6 +115,10 @@ fn contains(sorted: []const StrId, id: StrId) bool {
 
 fn order(key: StrId, item: StrId) std.math.Order {
     return std.math.order(@backingInt(key), @backingInt(item));
+}
+
+fn idLess(_: void, a: StrId, b: StrId) bool {
+    return @backingInt(a) < @backingInt(b);
 }
 
 fn isAscending(ids: []const StrId) bool {

@@ -10,6 +10,8 @@ const paths = @import("paths");
 const gpurify = @import("gpurify");
 const check = @import("check");
 const geom = @import("geom");
+const ingest = @import("ingest");
+const testgen = @import("testgen");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -30,6 +32,9 @@ const expressed = [_]Pair{
     .{ .kind = "min_spacing", .builtin = "rule r space(met1) >= 100nm", .language = "rule r measure(pairs(met1; within: 100nm), require: space >= 100nm)" },
     .{ .kind = "min_spacing_diff", .builtin = "rule r space(met1, met2) >= 100nm", .language = "rule r measure(pairs(met1, met2; within: 100nm), require: space >= 100nm)" },
     .{ .kind = "prl_spacing", .builtin = "rule r prl_space(met1; prl: 500nm) >= 200nm", .language = "rule r measure(pairs(met1, manhattan; within: 200nm), where: run >= 500nm, require: space >= 200nm)" },
+    .{ .kind = "min_edge_length", .builtin = "rule r edge_length(met1) >= 100nm\nrule s edge_length(poly) >= 300nm", .language = "rule r measure(edges(met1), require: length >= 100nm)\nrule s measure(edges(poly), require: length >= 300nm)" },
+    .{ .kind = "density", .builtin = "rule r density(met1; window: 2000nm, step: 2000nm) >= 0.3\nrule s density(met1; window: 2000nm, step: 1000nm) <= 0.8", .language = "rule r measure(windows(met1; window: 2000nm, step: 2000nm), require: density >= 0.3)\nrule s measure(windows(met1; window: 2000nm, step: 1000nm), require: density <= 0.8)" },
+    .{ .kind = "total_area", .builtin = "rule r total_area(met1) <= 1000000nm2", .language = "rule r measure(layer(met1, manhattan), require: area <= 1000000nm2)" },
 };
 
 /// Every other DRC kind and what the language would need to state it.
@@ -42,11 +47,10 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "allowed_width", "a widths source and a value-in-list test" },
     .{ "cut_class", "a widths source over cuts and a value-in-list test" },
     .{ "metal_width_via", "a widths source joined to the cuts under it" },
-    .{ "min_edge_length", "an edges source (straight runs)" },
-    .{ "min_step", "an edges source with each edge's neighbours" },
-    .{ "min_step_adjacent", "an edges source with each edge's neighbours" },
-    .{ "span_length", "an edges source of facing spans" },
-    .{ "exact_pitch", "an edges source of facing spans" },
+    .{ "min_step", "edges has no column for a run's neighbouring runs" },
+    .{ "min_step_adjacent", "edges has no column for a run's neighbouring runs" },
+    .{ "span_length", "a source of facing edge pairs (spans across a figure)" },
+    .{ "exact_pitch", "a source of facing edge pairs (spans across a figure)" },
     .{ "convex_corner_spacing", "a corners source" },
     .{ "projection_spacing", "a projection-gap column of pairs" },
     .{ "eol_spacing", "an end-of-line classification of a pair's edges" },
@@ -62,13 +66,11 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "eol_extension_spacing", "an end-of-line classification and a table lookup" },
     .{ "stack_spacing", "net columns of pairs" },
     .{ "net_spacing", "net columns of pairs" },
-    .{ "density", "a window source and a sum over rows" },
-    .{ "global_density", "a sum over rows (the die)" },
-    .{ "density_balance", "a window source and a sum over rows" },
-    .{ "cover_density", "a window source and a sum over rows" },
+    .{ "global_density", "layer counts its figures as examined where global_density counts one, and cannot clip to a boundary layer" },
+    .{ "density_balance", "windows over two layers; a window neither covers is examined but not judged" },
+    .{ "cover_density", "windows over two layers and a limit looked up in a band table" },
     .{ "region_density", "a sum over the rows inside each region figure" },
-    .{ "count", "a count over rows (the die)" },
-    .{ "total_area", "a sum over rows (the die)" },
+    .{ "count", "layer counts its figures as examined where count counts at least one" },
     .{ "critical_area", "a critical-area source" },
     .{ "mean_critical_area", "a critical-area source" },
     .{ "dfm_score", "a sum over rows and per-check scoring" },
@@ -88,7 +90,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "edge_width", "an edge-layer source" },
     .{ "edge_facing_space", "an edge-layer source" },
     .{ "off_grid", "a vertices source" },
-    .{ "angle", "an edges source with each edge's angle" },
+    .{ "angle", "edges has no angle column, and angle reads drawn polygons, not merged figures" },
     .{ "min_interior_angle", "a corners source with each corner's angle" },
     .{ "polygon_validity", "a drawn-polygon validity source" },
     .{ "origin", "a cell-origin source" },
@@ -160,8 +162,8 @@ test "each claimed kind in the language reports the same bytes as the kind" {
     defer names_arena.deinit();
     const names = try fixtureNames(names_arena.allocator(), root);
     try testing.expect(names.len >= 90);
-    var findings: usize = 0;
     inline for (expressed) |pair| {
+        var findings: usize = 0;
         const decks = [_]gpurify.NamedDeck{
             .{ .name = "builtin", .build = Deck(layers ++ pair.builtin ++ "\n").build },
             .{ .name = "language", .build = Deck(layers ++ pair.language ++ "\n").build },
@@ -179,9 +181,10 @@ test "each claimed kind in the language reports the same bytes as the kind" {
             }
             findings += std.mem.count(u8, want, "\"measured\"");
         }
+        // The fixtures exercise each claimed kind: it reports findings.
+        if (findings == 0) std.debug.print("{s}: no fixture reports a finding\n", .{pair.kind});
+        try testing.expect(findings > 0);
     }
-    // The fixtures exercise the claimed kinds: some report findings.
-    try testing.expect(findings > 0);
 }
 
 test "every DRC kind is either expressed or names the primitive it lacks" {
@@ -202,4 +205,51 @@ test "every DRC kind is either expressed or names the primitive it lacks" {
     std.mem.sortUnstable([]const u8, all.items, {}, lessText);
     try testing.expectEqual(all.items.len, names.items.len);
     for (all.items, names.items) |x, y| try testing.expectEqualStrings(x, y);
+}
+
+test "a measure rule's properties reach the JSON report as the test recomputes them" {
+    // Oracle: hand-placed, isolated met1 rectangles under 1 um2: each is
+    // one finding, and its properties recomputed here from the rectangle
+    // the finding's point lies in: its sides in nm, their ratio (printed
+    // to six places, so held to 5e-7) and its hole count plus one. The
+    // report is read back with std.json, not with the writer's code.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text = "grid 1nm\nlayer met1 = gds(7, 0)\nrule p measure(figures(met1), require: area >= 1um2, property: w = width, h = height, ratio = width / height, n = holes + 1)\n";
+    const rects = [_][4]i64{ .{ 0, 0, 300, 100 }, .{ 1000, 0, 1200, 700 }, .{ 2000, 0, 2050, 50 } };
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(gpa);
+    var diag: ingest.deck.Diag = .{};
+    const parsed = try ingest.deck.parseDeck(a, gpa, text, try .init(1000), &strings, &diag);
+    var builder: geom.GeometryStoreBuilder = .{};
+    for (rects) |r| _ = try builder.push(a, parsed.layers.id(&strings, "met1").?, &.{ r[0], r[2], r[2], r[0] }, &.{ r[1], r[1], r[3], r[3] });
+    var store: geom.GeometryStore = .empty;
+    var order: std.ArrayList(u32) = .empty;
+    try builder.finish(a, @intCast(parsed.layers.len()), &store, &order);
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeStore(a, &store, &parsed.layers, "top", &bytes);
+    try tmp.dir.writeFile(io, .{ .sub_path = "in.gds", .data = bytes.items });
+    const decks = [_]gpurify.NamedDeck{.{ .name = "p", .build = Deck(text).build }};
+    const json = try reportOf(a, tmp.dir, &decks, "p", "in.gds");
+    const root = try std.json.parseFromSliceLeaky(std.json.Value, a, json, .{});
+    const found = root.object.get("violations").?.array.items;
+    try testing.expectEqual(rects.len, found.len);
+    for (found) |f| {
+        const x = f.object.get("at").?.object.get("x").?.float;
+        const r = for (rects) |r| {
+            if (x > @as(f64, @floatFromInt(r[0])) and x < @as(f64, @floatFromInt(r[2]))) break r;
+        } else return error.TestUnexpectedResult;
+        const props = (f.object.get("properties") orelse return error.TestUnexpectedResult).object;
+        const w: f64 = @floatFromInt(r[2] - r[0]);
+        const h: f64 = @floatFromInt(r[3] - r[1]);
+        try testing.expectEqualStrings("length", props.get("w").?.object.get("kind").?.string);
+        try testing.expectEqual(w, props.get("w").?.object.get("value").?.float);
+        try testing.expectEqual(h, props.get("h").?.object.get("value").?.float);
+        try testing.expectApproxEqAbs(w / h, props.get("ratio").?.object.get("value").?.float, 5e-7);
+        try testing.expectEqual(@as(i64, 1), props.get("n").?.object.get("value").?.integer);
+        try testing.expectEqualSlices(u8, "w", props.keys()[0]);
+    }
 }
