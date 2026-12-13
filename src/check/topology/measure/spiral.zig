@@ -303,7 +303,7 @@ fn expectRatio(want: Dbu, got: Ratio) !void {
 
 /// A spiral of `sides` as a test draws it (`drawnN`).
 fn drawn(a: Allocator, sides: Sides, first_deg: f64, turns: u32, d: Dbu, w: Dbu, s: Dbu) Allocator.Error!Ring {
-    return drawnN(a, @intFromEnum(sides), first_deg, turns, d, w, s);
+    return drawnN(a, @backingInt(sides), first_deg, turns, d, w, s);
 }
 
 /// A regular `n`-sided spiral of `turns` turns, inward counter-clockwise,
