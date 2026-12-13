@@ -53,6 +53,9 @@
 //! - `admittance`: `Graph`, `mul`, `reciprocal`, node elimination (admittance.zig)
 //! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
 //! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
+//! - `select`: `keepNetsInto`, a network kept to some nets (select.zig)
+//! - `scale`: `Factors`, `scale`, what-if RC scaling (scale.zig)
+//! - `gpdb`: `Database`, `readInto`, the multi-corner parasitic database read back (gpdb.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
 
 const stack = @import("stack.zig");
@@ -78,6 +81,12 @@ pub const reduce = @import("reduce.zig");
 pub const admittance = @import("admittance.zig");
 pub const elimination = @import("elimination.zig");
 pub const pi_model = @import("pi_model.zig");
+/// A network kept to some of its nets (P34).
+pub const select = @import("select.zig");
+/// What-if RC scaling (P38).
+pub const scale = @import("scale.zig");
+/// The GPDB reader (P40).
+pub const gpdb = @import("gpdb.zig");
 pub const compare = @import("compare.zig");
 pub const foreign = @import("foreign.zig");
 pub const spef = @import("spef/root.zig");
@@ -127,6 +136,9 @@ test {
     _ = admittance;
     _ = elimination;
     _ = pi_model;
+    _ = select;
+    _ = scale;
+    _ = gpdb;
     _ = compare;
     _ = foreign;
     _ = spef;

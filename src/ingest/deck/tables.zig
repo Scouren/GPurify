@@ -11,6 +11,8 @@
 //! - `pub const PexModels`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
+//! - `pub const Selection`, `Selection.any(s: Selection) bool`
+//! - `pub const ScaleRow`, `ScaleRow.keys`
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
@@ -226,6 +228,47 @@ pub const PexModels = struct {
     substrate: ?SubstrateModel = null,
     /// The `pex_reduce` lines (PEX-008, P32, P33).
     reduction: Reduction = .{},
+    /// The `pex_select` lines (P34).
+    select: Selection = .{},
+    /// `pex_exclude <marker layer>`, zero or more (P34): every other
+    /// layer's shapes inside the marker are erased before extraction.
+    exclude: std.ArrayList([]const u8) = .empty,
+    /// The `pex_scale` lines in deck order (P38), each applied in turn.
+    scale: std.ArrayList(ScaleRow) = .empty,
+    /// `pex_partial` (P36): a netlist of a layout LVS did not pass, or of
+    /// one with black boxes, must-connect joins or a label short or open,
+    /// is named in the layout's own terms instead of refused.
+    partial: bool = false,
+};
+
+/// One `pex_scale` line: what-if factors on the extracted values, on every
+/// net or on the named nets.
+pub const ScaleRow = struct {
+    /// Resistance (and substrate resistance), every capacitance, the
+    /// coupling capacitance on top of that, and inductance (and mutual
+    /// inductance); 1 for a factor the line does not state.
+    factors: [4]f64 = @splat(1.0),
+    /// `nets "<net>" ..`: only elements on these nets (a coupling when
+    /// either of its nets is one); empty: every net.
+    nets: []const []const u8 = &.{},
+
+    /// The keywords of `factors`, in order.
+    pub const keys = [4][]const u8{ "resistance", "capacitance", "coupling", "inductance" };
+};
+
+/// Which nets the PEX outputs keep, one field per `pex_select` form; the
+/// default keeps every net, and two forms keep their union.
+pub const Selection = struct {
+    /// `pex_select nets "<net>" ..`: the nets of these names.
+    nets: std.ArrayList([]const u8) = .empty,
+    /// `pex_select active`: every net a device terminal sits on or a label
+    /// names.
+    active: bool = false,
+
+    /// Whether any `pex_select` line was stated.
+    pub fn any(s: Selection) bool {
+        return s.active or s.nets.items.len != 0;
+    }
 };
 
 /// How the extracted network is thinned past its extraction type: one

@@ -61,7 +61,7 @@ OASIS, so its output must be named `*.oas`.
 | `--sweep` | `start:stop:per-decade` | None | `pex` with `--loop` | Log-spaced frequencies from `start` to `stop` Hz, `per-decade` (1 to 100) to a decade, both ends included. |
 | `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. Each process corner's goes to the same name with the corner before the extension. |
 | `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. Each process corner's goes to the same name with the corner before the extension (`t.s2p`, `t.cworst.s2p`). |
-| `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
+| `--format` | `text`, `json`, `spef`, `dspf`, `spice`, `gpdb`, `rail` | `text` | see below | What standard output carries. |
 | `--from` | `svrf`, `pvl`, `pxl` | None | `deck` | Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck on standard output. Standard error names each statement left out, `file:line: code: what`. See [Foreign decks](deck/svrf.md). |
 | `--precision` | whole number, 1 or more | the deck's own `PRECISION` or `input_scale` | `deck` with `--from` | Database units per um, for a deck that states none. The translated deck's grid is one such unit. |
 | `--partial` | none | | `deck` with `--from` | Writes the GPurify deck even when statements were left out, and exits 0. Without it, a statement refused exits 1 with standard output empty. |
@@ -196,6 +196,8 @@ the window. Waived findings are filtered the same way.
 | `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). |
 | `dspf` | `pex`, `all` | A DSPF file with an instance section. |
 | `spice` | `pex`, `all` | A `.subckt` of the extracted network and devices, for a simulator. |
+| `gpdb` | `pex`, `all` | The nominal and every corner's network in one binary [parasitic database](pex/database.md). |
+| `rail` | `erc`, `all` | The supply grid ERC solves for IR drop, as a SPICE deck a rail-analysis tool reads ([supply grid export](pex/rail.md)). |
 
 [Report format](report.md) describes `text` and `json`. With `--format dspf` or `spice` and a
 `--reference`, the run also does LVS, so that the netlist is named in the reference's terms.

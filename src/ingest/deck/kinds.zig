@@ -443,6 +443,10 @@ pub const kinds: []const Kind = &.{
     // Wide spacing measured from the wide part and what is attached to it
     // within `attached` (sky130 m1.3a).
     drc("wide_space", .ge, "attached_wide_spacing", &.{0}, limit, &.{ p("width", "width_threshold", .length), p("attached", "attached", .length) }),
+    // With LEF `INFLUENCE value RANGE stubMinWidth stubMaxWidth`: only what
+    // lies in a maximal rectangle whose narrow side is in the range (both
+    // ends included) is held, besides the wide part itself.
+    drc("wide_space", .ge, "attached_wide_spacing", &.{0}, limit, &.{ p("width", "width_threshold", .length), p("attached", "attached", .length), p("stub", "", .{ .group = &.{ p("min", "stub_min", .length), p("max", "stub_max", .length) } }) }),
     // Space between facing edges by the length class of each (ASAP7 M1.S.1
     // to M1.S.5): a square, symmetric table of cells, one row and column per
     // class threshold.
@@ -463,7 +467,7 @@ pub const kinds: []const Kind = &.{
     // (`LEF58_EOLKEEPOUT eolWidth EXTENSION backward side forward`).
     drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length) }),
     // With `EXCEPTWITHIN withinLow withinHigh` and `CORNERONLY`.
-    drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length), opt("except_within", "", .{ .group = keep_out_except }), p("corner_only", "corner_only", .bool) }),
+    drc("eol_keep_out", .absent, "eol_keep_out", &.{0}, null, &.{ p("eol_width", "eol_width", .length), p("backward", "backward", .length), p("side", "side", .length), p("forward", "forward", .length), opt("except_within", "", .{ .group = &.{ p("low", "within_low", .length), p("high", "within_high", .length) } }), p("corner_only", "corner_only", .bool) }),
     // Too little space from an end of line extended by its width's row
     // (`LEF58_EOLEXTENSIONSPACING spacing {ENDOFLINE eolWidth EXTENSION
     // extension [ENDTOEND endToEndExtension]} ... [MINLENGTH minLength
@@ -711,8 +715,6 @@ const eol_side_length: []const Param = &.{ p("length", "side_length", .length), 
 const eol_min_length: []const Param = &.{ p("length", "side_length", .length), p("two_sides", "side_length_two_sides", .bool) };
 /// `PARALLELEDGE [SUBTRACTEOLWIDTH] .. [MINLENGTH minLength]`.
 const eol_parallel_more: []const Param = &.{ p("subtract_eol_width", "par_subtract_eol_width", .bool), opt("min_length", "par_min_length", .length) };
-/// `LEF58_EOLKEEPOUT ... EXCEPTWITHIN withinLow withinHigh`.
-const keep_out_except: []const Param = &.{ p("low", "within_low", .length), p("high", "within_high", .length) };
 /// `ENDPRLSPACING endPrlSpace PRL endPrl`.
 const eol_end_prl: []const Param = &.{ p("space", "end_prl_space", .length), p("prl", "end_prl", .length) };
 /// `WRONGDIRSPACING wrongDirSpace`, with the layer's preferred direction.

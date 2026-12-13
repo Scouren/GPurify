@@ -420,4 +420,22 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     if (r.ticer_fs) |fs| try out.print(a, "pex_reduce ticer {s}fs\n", .{try p.number(fs)});
     if (r.pi) try out.appendSlice(a, "pex_reduce pi\n");
+    const s = d.pex_models.select;
+    if (s.nets.items.len != 0) {
+        try out.appendSlice(a, "pex_select nets");
+        for (s.nets.items) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
+    if (s.active) try out.appendSlice(a, "pex_select active\n");
+    for (d.pex_models.exclude.items) |l| try out.print(a, "pex_exclude {s}\n", .{l});
+    if (d.pex_models.partial) try out.appendSlice(a, "pex_partial\n");
+    for (d.pex_models.scale.items) |row| {
+        try out.appendSlice(a, "pex_scale");
+        // A line of factors of 1 changes nothing; it prints as one.
+        if (std.mem.allEqual(f64, &row.factors, 1.0)) try out.appendSlice(a, " resistance 1");
+        for (tables.ScaleRow.keys, row.factors) |k, f| if (f != 1.0) try out.print(a, " {s} {s}", .{ k, try p.number(f) });
+        if (row.nets.len != 0) try out.appendSlice(a, " nets");
+        for (row.nets) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
 }

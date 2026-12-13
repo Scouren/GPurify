@@ -174,6 +174,10 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "temperature")) return pex.temperature(p, span);
     if (eql(w, "extraction")) return pex.extraction(p, span);
     if (eql(w, "pex_reduce")) return pex.pexReduce(p);
+    if (eql(w, "pex_select")) return pex.pexSelect(p);
+    if (eql(w, "pex_exclude")) return pex.pexExclude(p);
+    if (eql(w, "pex_partial")) return pex.pexPartial(p);
+    if (eql(w, "pex_scale")) return pex.pexScale(p);
     if (eql(w, "resistance")) return pex.resistance(p, span);
     if (eql(w, "corner")) return pex.corner(p);
     if (eql(w, "sensitivity")) return pex.sensitivity(p);

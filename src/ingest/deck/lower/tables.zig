@@ -178,7 +178,8 @@ fn buildWaivers(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error
 }
 
 /// The models, checked: each `pex_tsv` a via cut once, each substrate port
-/// and `pex_fill` layer a conductor, each fill layer once.
+/// and `pex_fill` layer a conductor, each fill layer once, each
+/// `pex_exclude` marker a declared layer.
 fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerTable, connectivity: tables.Connectivity) Error!void {
     for (models.tsv.items, 0..) |tsv, at| {
         const id = try c.layerOf(layers, tsv.layer, "pex_tsv");
@@ -189,6 +190,7 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         const id = try c.layerOf(layers, layer, "pex_substrate");
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("pex_substrate port {s}: not a `connect conductors` layer, so it holds no net", .{layer});
     };
+    for (models.exclude.items) |marker| _ = try c.layerOf(layers, marker, "pex_exclude");
     for (models.fill.items, 0..) |fill, at| {
         const id = try c.layerOf(layers, fill.layer, "pex_fill");
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("pex_fill {s}: not a `connect conductors` layer, so it holds no net", .{fill.layer});
