@@ -1,0 +1,274 @@
+************************************************************************
+*
+* Copyright 2024 IHP PDK Authors
+* 
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+* 
+*    https://www.apache.org/licenses/LICENSE-2.0
+* 
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*
+************************************************************************
+*
+* Excerpt for GPurify's pattern tests (tests/check/erc/pattern_foundry.zig),
+* verbatim lines 59-308 of ihp-sg13g2/libs.ref/sg13g2_io/cdl/sg13g2_io.cdl
+* at IHP-Open-PDK commit 5e6d592e4002946a4616f798c357f0f3c06cf3b6
+* (sha256 of the whole file 7a30e902099e8a8f85e0ae853167904df3793357a793a7b4dc82237b72b3eec4):
+* the cells sg13g2_IOPadVdd places, the IHP license header above.
+*
+************************************************************************
+* Library Name: sg13g2_io
+* Cell Name:    sg13g2_Clamp_N43N43D4R
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT sg13g2_Clamp_N43N43D4R gate iovss pad
+*.PININFO gate:I iovss:B pad:B
+MN0<1> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<2> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<3> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<4> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<5> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<6> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<7> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<8> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<9> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<10> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<11> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<12> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<13> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<14> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<15> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<16> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<17> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<18> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<19> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<20> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<21> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<22> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<23> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<24> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<25> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<26> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<27> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<28> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<29> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<30> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<31> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<32> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<33> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<34> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<35> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<36> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<37> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<38> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<39> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<40> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<41> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<42> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<43> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<44> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<45> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<46> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<47> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<48> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<49> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<50> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<51> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<52> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<53> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<54> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<55> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<56> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<57> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<58> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<59> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<60> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<61> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<62> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<63> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<64> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<65> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<66> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<67> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<68> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<69> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<70> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<71> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<72> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<73> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<74> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<75> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<76> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<77> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<78> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<79> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<80> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<81> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<82> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<83> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<84> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<85> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<86> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<87> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<88> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<89> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<90> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<91> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<92> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<93> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<94> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<95> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<96> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<97> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<98> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<99> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<100> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<101> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<102> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<103> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<104> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<105> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<106> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<107> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<108> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<109> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<110> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<111> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<112> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<113> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<114> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<115> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<116> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<117> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<118> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<119> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<120> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<121> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<122> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<123> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<124> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<125> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<126> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<127> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<128> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<129> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<130> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<131> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<132> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<133> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<134> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<135> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<136> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<137> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<138> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<139> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<140> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<141> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<142> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<143> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<144> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<145> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<146> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<147> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<148> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<149> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<150> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<151> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<152> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<153> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<154> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<155> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<156> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<157> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<158> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<159> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<160> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<161> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<162> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<163> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<164> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<165> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<166> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<167> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<168> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<169> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<170> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<171> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+MN0<172> pad gate iovss sub! sg13_hv_nmos m=1 w=4.4u l=600.0n ng=1
+XR0 iovss sub! ptap1 A=65.61p P=32.4u
+DD0 sub! gate dantenna m=1 w=480n l=480n a=230.4f p=1.92u
+.ENDS
+
+************************************************************************
+* Library Name: sg13g2_io
+* Cell Name:    sg13g2_RCClampResistor
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT sg13g2_RCClampResistor pin1 pin2
+*.PININFO pin1:B pin2:B
+RR15 net15 net16 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR20 net20 net21 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR23 net23 net24 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR17 net17 net18 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR16 net16 net17 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR25 net25 pin2 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR22 net22 net23 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR19 net19 net20 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR24 net24 net25 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR21 net21 net22 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR18 net18 net19 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR5 net5 net6 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR8 net8 net9 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR11 net11 net12 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR14 net14 net15 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR2 net2 net3 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR1 net1 net2 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR13 net13 net14 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR10 net10 net11 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR7 net7 net8 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR4 net4 net5 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR12 net12 net13 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR9 net9 net10 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1 
+RR6 net6 net7 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR3 net3 net4 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+RR0 pin1 net1 5.239K $SUB=sub! $[rppd] l=20u w=1u b=0 m=1
+.ENDS
+
+************************************************************************
+* Library Name: sg13g2_io
+* Cell Name:    sg13g2_RCClampInverter
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT sg13g2_RCClampInverter out in iovss supply
+*.PININFO in:I out:O iovss:B supply:B
+MN1 iovss in iovss sub! sg13_hv_nmos m=1 w=63.000u l=9.5u ng=7
+MN3 out in iovss sub! sg13_hv_nmos m=1 w=54.000u l=500.0n ng=6
+MN0 iovss in iovss sub! sg13_hv_nmos m=1 w=63.000u l=9.5u ng=7
+MN2 out in iovss sub! sg13_hv_nmos m=1 w=54.000u l=500.0n ng=6
+XR0 iovss sub! ptap1 A=68.973p P=33.22u
+MP0 out in supply supply sg13_hv_pmos m=1 w=350.000u l=500.0n ng=50
+.ENDS
+
+************************************************************************
+* Library Name: sg13g2_io
+* Cell Name:    sg13g2_IOPadVdd
+* View Name:    schematic
+************************************************************************
+
+.SUBCKT sg13g2_IOPadVdd vdd vss iovdd iovss
+*.PININFO iovdd:B iovss:B vdd:B vss:B
+XI1 net3 iovss vdd / sg13g2_Clamp_N43N43D4R
+XI4 vdd net1 / sg13g2_RCClampResistor
+XR1 iovss sub! ptap1 A=1.97n P=177.54u
+XR0 vss sub! ptap1 A=24.01p P=19.6u
+XI3 net3 net1 iovss vdd / sg13g2_RCClampInverter
+.ENDS

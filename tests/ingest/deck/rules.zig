@@ -643,6 +643,12 @@ test "a text selection needs a drawn layer and a pattern" {
     try oneError("layer x = met1 and met2\nlayer y = met1.with_text(x, \"A\")\n", "`x` is derived; text is drawn on a GDS layer");
     try oneError("layer y = met1.with_text(met2, VDD)\n", "expected a text pattern in quotes");
     try oneError("layer y = met1.with_text(met2, \"\")\n", "an empty pattern matches no text");
+    // `any_case` after the pattern, and no other word.
+    var blind = try ok("layer label = gds(68, 5)\nlayer iso = met1.with_text(label, \"isolbox\", any_case)\n");
+    defer blind.deinit();
+    try testing.expect(blind.d().layers.op(blind.layer("iso")).?.with_text.any_case);
+    try testing.expect(!o.d().layers.op(vdd).?.with_text.any_case);
+    try oneError("layer y = met1.with_text(met2, \"A\", nocase)\n", "expected `any_case` after the pattern");
 }
 
 test "a cell selection built in code is held to the parser's rules" {

@@ -37,8 +37,9 @@ pub const mu0: f64 = 4e-7 * std.math.pi;
 pub const default_face_fraction: f64 = 0.5;
 
 /// Pieces a side at most: doubling from the face, 12 layers a face span
-/// 4095 face pieces, so the rule holds for sides up to about 8000 face
-/// pieces (4000 skin depths); past that the middle piece grows.
+/// 4095 face pieces, so the rule holds for sides under 20478 face pieces
+/// (about 10000 skin depths at the default fraction), where it would add a
+/// 13th; from there the 12 layers stay and the middle piece grows.
 pub const pieces_max: u32 = 25;
 
 /// The skin depth `1/√(π f µ₀ σ)`, metres, at `frequency_hz` in a conductor
@@ -139,4 +140,25 @@ test "the rule's pieces for the documented sides" {
     try std.testing.expect(@abs(out[5] - 0.8) < 1e-12 and out[0] == out[12]);
     try std.testing.expectEqual(1, piecesInto(0.5, 0.25, &out));
     try std.testing.expectEqual(0.5, out[0]);
+}
+
+test "the rule stops at twelve layers a face and the middle takes the rest" {
+    // Oracle: hand-worked from the rule in face pieces: 12 layers span
+    // 4095 a face; a 13th needs 2 (4095 + 4096) + 4096 = 20478, so a side
+    // of 20477 is cut by the rule alone into 25 with a 12287 middle and one
+    // of 20478 by the cap into 25 with a 12288 middle; a 1 mm side with
+    // 10 nm faces (1e5 face pieces, 15 layers uncapped) is 10 nm .. 20.48 um
+    // a face and a 918.1 um middle.
+    var out: [pieces_max]f64 = undefined;
+    for ([_][2]f64{ .{ 20477, 12287 }, .{ 20478, 12288 } }) |c| {
+        try std.testing.expectEqual(25, piecesInto(c[0], 1.0, &out));
+        try std.testing.expectEqual(c[1], out[12]);
+        try std.testing.expectEqual(2048.0, out[11]);
+    }
+    try std.testing.expectEqual(25, piecesInto(1000.0, 0.01, &out));
+    for (0..12) |k| {
+        const want = 0.01 * std.math.pow(f64, 2.0, @floatFromInt(k));
+        try std.testing.expect(@abs(out[k] - want) < 1e-12 and out[24 - k] == out[k]);
+    }
+    try std.testing.expect(@abs(out[12] - 918.1) < 1e-9);
 }

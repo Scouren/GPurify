@@ -89,8 +89,9 @@ pub const DerivedOp = union(enum) {
     /// `vertical` (`true`) or `horizontal` edges.
     oriented: bool,
     /// `with_text` (`keep`) or `without_text`: shapes of operand 0 holding a
-    /// `TEXT` drawn on operand 1 matching pattern `text`.
-    with_text: struct { keep: bool, text: u32 },
+    /// `TEXT` drawn on operand 1 matching pattern `text`, ASCII letters in
+    /// either case when `any_case`.
+    with_text: struct { keep: bool, text: u32, any_case: bool = false },
     /// Each `TEXT` on operand 0 lying on no shape of operand 1, as a one-unit box.
     texts_outside,
     /// KLayout `extended` on an edge layer: one box per edge.

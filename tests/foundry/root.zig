@@ -52,6 +52,7 @@ const value_ledgers = [_][]const u8{
 };
 
 test {
+    _ = @import("pins.zig");
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
