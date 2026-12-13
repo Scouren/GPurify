@@ -22,7 +22,8 @@
 //!    `keepDeclaredParams`; both sides `dropIgnoredParams`,
 //!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs
 //!    split_gates`, `reduceWith` (with gates.zig and stacks.zig under `lvs
-//!    recognize_gates`), `stateCount`, `portSeedsInto`, `refineInto`,
+//!    recognize_gates`), `stateCount`, `portSeedsInto`, `userNamesInto`
+//!    and `equivalenceSeedsInto` (names.zig), `refineInto`,
 //!    `interpretInto`, models aside, `reportRoles`;
 //! 8. on a mismatch, `unpairedInstancesInto` and `recordUnpairedInstances`,
 //!    then `recordDiscrepancies` (records.zig).
@@ -39,7 +40,7 @@
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
 //! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox.zig, checks.zig, records.zig, gates.zig
-//! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`
+//! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`; names.zig `userNamesInto`, `equivalenceSeedsInto`
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
 pub const verdict = @import("verdict.zig");
@@ -49,6 +50,7 @@ pub const gates = @import("gates.zig");
 pub const stacks = @import("stacks.zig");
 pub const filter = @import("filter.zig");
 pub const trace = @import("trace.zig");
+pub const names = @import("names.zig");
 pub const controls = @import("controls.zig");
 pub const retain = @import("retain.zig");
 pub const prepare = @import("prepare.zig");

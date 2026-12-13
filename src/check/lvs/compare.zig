@@ -19,6 +19,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const StrId = @import("geom").StrId;
+const StrTable = @import("geom").StrTable;
 const LvsControls = @import("ingest").deck.LvsControls;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
@@ -30,6 +31,7 @@ const conventions = @import("conventions.zig");
 const retain = @import("retain.zig");
 const filter = @import("filter.zig");
 const trace = @import("trace.zig");
+const names_mod = @import("names.zig");
 const controls_mod = @import("controls.zig");
 const split = @import("split.zig");
 const reduce = @import("reduce/root.zig");
@@ -51,6 +53,9 @@ pub const CompareOptions = struct {
     /// replaces it for one parameter of one model. Netgen measures against
     /// the mean, so its `2 tol / (2 - tol)` is this `tol`.
     param_tolerance: f64 = 0.02,
+    /// The run's strings, which `lvs non_user_name` patterns match net
+    /// names in; required when the deck states one.
+    strings: ?*const StrTable = null,
     /// Which parameters are `W`, `L`, `nf`, `m`, the diffusions...
     params: ParamNames = .{},
 };
@@ -110,6 +115,9 @@ const Work = struct {
     ref_rows: std.ArrayList(u32) = .empty,
     kept: std.ArrayList(u32) = .empty,
     seeds: std.ArrayList(u32) = .empty,
+    /// Every net name, while the graphs carry only the users' (L23).
+    layout_names: std.ArrayList(?StrId) = .empty,
+    ref_names: std.ArrayList(?StrId) = .empty,
     partition: Partition = .{},
 
     fn deinit(w: *Work, gpa: Allocator) void {
@@ -196,20 +204,41 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (controls.ports_by_name or controls.same_nets.len != 0) {
         try controls_mod.portSeedsInto(gpa, &w.layout, &w.reference, w.ports.items, controls.same_nets, &w.seeds);
     }
+    // Refinement reads the users' names only; equivalence points seed with
+    // them (L23). The names come back for the report.
+    const users_only = controls.non_user_name.len != 0;
+    if (users_only) {
+        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, options.strings, &w.layout_names);
+        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, options.strings, &w.ref_names);
+    }
+    if (controls.equivalence_points) {
+        try names_mod.equivalenceSeedsInto(gpa, &w.layout, &w.reference, @intCast(w.ports.items.len + controls.same_nets.len), &w.seeds);
+    }
     // `lvs subtypes loose`: one kind's models start in one class (L28).
     const loose = controls.subtypes == .loose;
-    if (!try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, loose, &w.partition)) {
+    const settled = try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, loose, &w.partition);
+    if (users_only) swapNames(&w);
+    if (!settled) {
         out.verdict = .{ .inconclusive = .round_limit };
         return;
     }
     out.verdict = try interpretInto(gpa, &w.layout, &w.reference, &w.partition, options.param_tolerance, names, controls, &out.found, &out.reference_mate);
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
-        try modelsAside(gpa, &w, options, controls, out);
+        try modelsAside(gpa, &w, options, controls, users_only, out);
     }
     if (out.verdict == .mismatch) controls_mod.reportRoles(out.found.items, &w.reference, controls);
 }
 
 // ---- private ----
+
+/// Trades the working graphs' net names with the saved ones: the users'
+/// for every one, or back.
+fn swapNames(w: *Work) void {
+    assert(w.layout_names.items.len == w.layout.netCount());
+    assert(w.ref_names.items.len == w.reference.netCount());
+    std.mem.swap(std.ArrayList(?StrId), &w.layout.net_name, &w.layout_names);
+    std.mem.swap(std.ArrayList(?StrId), &w.reference.net_name, &w.ref_names);
+}
 
 /// `rows` (each working device's given row) through a drop that kept
 /// working rows `kept`.
@@ -260,10 +289,13 @@ fn unpairedOnBothSides(found: []const Discrepancy) bool {
 /// different models, those pairs replace the report, each a
 /// `model_mismatch` (catalog LVS-013, KLayout's "identified but have
 /// different device classes"). Either way the verdict is a mismatch.
-fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, out: *Traced) Allocator.Error!void {
+fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
     var partition: Partition = .{};
     defer partition.deinit(gpa);
-    if (!try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, options.params, controls, w.seeds.items, true, &partition)) return;
+    if (users_only) swapNames(w);
+    const settled = try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, options.params, controls, w.seeds.items, true, &partition);
+    if (users_only) swapNames(w);
+    if (!settled) return;
     var found: std.ArrayList(Discrepancy) = .empty;
     defer found.deinit(gpa);
     const v = try interpretInto(gpa, &w.layout, &w.reference, &partition, options.param_tolerance, options.params, controls, &found, null);

@@ -28,10 +28,11 @@ const body =
     \\lvs merge capacitor parallel c = max(c) * count() + sqrt(min(c))
     \\lvs trace "nfet" w wd relative 2% absolute 5nm
     \\lvs trace resistor r rval
+    \\lvs trace mos m m relative 0
     \\lvs subtypes loose
     \\lvs filter "cmim" short
     \\lvs filter resistor open reference
-    \\lvs non_user_name "net*" "_?"
+    \\lvs non_user_name "net*" "_?" "n#"
     \\lvs equivalence_points
     \\lvs filter_unused k p q reference
     \\lvs filter_unused u
@@ -83,7 +84,8 @@ test "lvs compare controls lower as stated" {
     try testing.expectEqual(@as(u8, 6), rule.program[9].lhs);
     try testing.expectEqual(@as(u8, 8), rule.program[9].rhs);
 
-    try testing.expectEqual(2, lvs.trace.len);
+    try testing.expectEqual(3, lvs.trace.len);
+    try testing.expect(lvs.trace[2].bounded and lvs.trace[2].relative == 0 and lvs.trace[2].absolute == 0);
     try testing.expectEqual(o.id("wd"), lvs.trace[0].layout);
     try testing.expect(near(0.02, lvs.trace[0].relative) and near(5e-9, lvs.trace[0].absolute));
     try testing.expect(lvs.trace[0].bounded and !lvs.trace[1].bounded);
@@ -92,7 +94,7 @@ test "lvs compare controls lower as stated" {
         .{ .target = .{ .model = o.id("cmim") }, .as = .short, .sides = .both },
         .{ .target = .{ .kind = .resistor }, .as = .open, .sides = .reference },
     }, lvs.filter);
-    try fx.expectStrings(&.{ "net*", "_?" }, lvs.non_user_name);
+    try fx.expectStrings(&.{ "net*", "_?", "n#" }, lvs.non_user_name);
     try testing.expect(lvs.equivalence_points);
     try testing.expectEqualSlices(deck.UnusedFilter, &.{.u}, lvs.filter_unused);
     try testing.expectEqualSlices(deck.UnusedFilter, &.{ .k, .p, .q }, lvs.filter_unused_reference);
@@ -141,10 +143,11 @@ test "lvs compare controls refuse what they cannot mean" {
         .{ "lvs trace mos w wd relative 1% relative 2%\n", "given twice" },
         .{ "lvs trace mos foo bar absolute 1nm\n", "relative tolerance only" },
         .{ "lvs trace mos w wd\nlvs trace mos w wx\n", "already traced" },
-        .{ "lvs trace mos m mult\n", "counts devices" },
+        .{ "lvs trace mos m mult relative 0.1\n", "agrees only exactly" },
         .{ "lvs subtypes loose\nlvs subtypes strict\n", "already stated" },
         .{ "lvs filter mos closed\n", "open or short" },
-        .{ "lvs non_user_name \"a[b]\"\n", "`*` and `?` only" },
+        .{ "lvs non_user_name \"a[b]\"\n", "`*`, `?` and `#` only" },
+        .{ "lvs non_user_name \"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"\n", "at most 127 characters" },
         .{ "lvs non_user_name \"n*\" \"n*\"\n", "already a non-user name" },
         .{ "lvs non_user_name\n", "one net-name pattern or more" },
         .{ "lvs equivalence_points\nlvs equivalence_points\n", "already on" },

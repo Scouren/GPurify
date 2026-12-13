@@ -124,6 +124,7 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     const tolerance = deck.lvs.default_tolerance orelse return "the deck states no `lvs tolerance default`, so no parameter tolerance is the deck's";
     var compare = options;
     compare.params = paramNames(strings);
+    compare.strings = strings;
     compare.param_tolerance = tolerance;
 
     // Each black box is one device on its pins; what it holds is left out

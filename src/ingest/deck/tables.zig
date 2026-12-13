@@ -26,7 +26,7 @@
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
 //! - re-exported from compare_controls.zig: `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`,
-//!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
+//!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `max_name_pattern`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
 //! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
@@ -581,7 +581,8 @@ pub const LvsControls = struct {
     /// `lvs filter` rows (report id L27).
     filter: []const LvsFilter = &.{},
     /// `lvs non_user_name "<pattern>" ...`: net names a tool generated,
-    /// which seed no pairing and break no tie (report id L23).
+    /// which seed no pairing and break no tie (report id L23). `*` matches
+    /// any run, `?` one character, `#` a run of digits, none included.
     non_user_name: []const []const u8 = &.{},
     /// `lvs equivalence_points`: every layout label naming a reference net
     /// seeds the pairing with it (report id L23).
@@ -598,6 +599,7 @@ pub const MergeOp = compare_controls.MergeOp;
 pub const MergeNode = compare_controls.MergeNode;
 pub const LvsMerge = compare_controls.LvsMerge;
 pub const max_merge_nodes = compare_controls.max_merge_nodes;
+pub const max_name_pattern = compare_controls.max_name_pattern;
 pub const LvsTrace = compare_controls.LvsTrace;
 pub const Subtypes = compare_controls.Subtypes;
 pub const FilterAs = compare_controls.FilterAs;

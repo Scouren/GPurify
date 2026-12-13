@@ -16,7 +16,7 @@
 //! - `pub const LvsTarget`, `LvsTarget.covers(t: LvsTarget, kind: DeviceKind, model: StrId) bool`, `LvsTarget.rank(t: LvsTarget) u8`
 //! - `pub const ReduceMode`, `pub const LvsReduce`, `pub const ParamFraction`, `pub const ReductionPriority`
 //! - `pub const MergeMode`, `pub const MergeOp`, `MergeOp.arity(op: MergeOp) u2`, `MergeOp.word(op: MergeOp) []const u8`,
-//!   `pub const MergeNode`, `pub const LvsMerge`, `pub const max_merge_nodes`
+//!   `pub const MergeNode`, `pub const LvsMerge`, `pub const max_merge_nodes`, `pub const max_name_pattern`
 //! - `pub const LvsTrace`, `pub const Subtypes`
 //! - `pub const FilterAs`, `pub const FilterSides`, `FilterSides.has(s: FilterSides, layout: bool) bool`, `pub const LvsFilter`
 
@@ -118,6 +118,10 @@ pub const MergeNode = struct { op: MergeOp, lhs: u8 = 0, rhs: u8 = 0, name: StrI
 
 /// The most nodes one merge rule holds: `MergeNode` indexes children by u8.
 pub const max_merge_nodes = 64;
+
+/// The longest `lvs non_user_name` pattern: a matcher keeps one bit per
+/// pattern position, and a name pattern is short.
+pub const max_name_pattern = 127;
 
 /// One `lvs merge <target> <mode> <param> = <expression>`: the value a merge
 /// of `mode` writes for `param` (report id L25; IC Validator's merge

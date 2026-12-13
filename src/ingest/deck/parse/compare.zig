@@ -147,7 +147,8 @@ pub fn statement(p: *Parser, control: parser.Ident) PErr!void {
             const at = p.peek();
             const pattern = try p.quoted("a net-name pattern in quotes");
             if (pattern.len == 0) return p.failTok(at, "an empty pattern matches no name", .{});
-            if (std.mem.indexOfAny(u8, pattern, "[]{}\\") != null) return p.failTok(at, "a name pattern takes `*` and `?` only", .{});
+            if (std.mem.indexOfAny(u8, pattern, "[]{}\\") != null) return p.failTok(at, "a name pattern takes `*`, `?` and `#` only", .{});
+            if (pattern.len > tables.max_name_pattern) return p.failTok(at, "a name pattern is at most {d} characters", .{tables.max_name_pattern});
             for (src.non_user_name.items) |stated| if (eql(stated, pattern)) return p.failTok(at, "\"{s}\" is already a non-user name", .{pattern});
             try src.non_user_name.append(p.arena, pattern);
         }
@@ -221,13 +222,13 @@ fn reduce(p: *Parser) PErr!void {
 }
 
 /// `lvs trace <target> <reference param> <layout param> [relative r]
-/// [absolute a]`; with neither part the run's default bound applies.
+/// [absolute a]`; with neither part the run's default bound applies. `m`
+/// takes none but zero.
 fn trace(p: *Parser) PErr!void {
     const target = try readTarget(p);
     const ref_word = try p.ident("the reference's parameter name");
     const reference = try lower(p, ref_word.name);
     const layout = try lower(p, (try p.ident("the layout's parameter name")).name);
-    if (eql(reference, "m")) return p.fail(ref_word.span, "`m` counts devices, and is no property to trace", .{});
     for (p.out.lvs.trace.items) |row| if (std.meta.eql(row.target, target) and eql(row.reference, reference)) {
         return p.fail(ref_word.span, "`{s}` of this target is already traced", .{reference});
     };
@@ -247,6 +248,10 @@ fn trace(p: *Parser) PErr!void {
             if (absolute != null) return p.fail(key.span, "`absolute` is given twice", .{});
             absolute = amount;
         } else return p.fail(key.span, "unknown trace part `{s}`; expected relative or absolute", .{key.name});
+    }
+    // A count agrees only exactly (F99): Calibre decks trace `m m 0`.
+    if (eql(reference, "m") and ((relative orelse 0) != 0 or (absolute orelse 0) != 0)) {
+        return p.fail(ref_word.span, "`m` counts devices and agrees only exactly, so its trace takes no tolerance but zero", .{});
     }
     try p.out.lvs.trace.append(p.arena, .{ .target = target, .reference = reference, .layout = layout, .bounded = relative != null or absolute != null, .relative = relative orelse 0, .absolute = absolute orelse 0 });
 }
