@@ -320,6 +320,12 @@ fn spectreCard(b: *Build, card: []const Tok, env: *const Env) Error!void {
     if (positional.len == 0) return b.fail(error.Unsupported, head);
     const master = positional[positional.len - 1];
     const key = try b.key(master.text);
+    // A PDK primitive instanced as a subcircuit is a device when the deck
+    // names it, as an `X` card's is (catalog LVS-067).
+    if (b.findModel(b.deck.items, key)) |m| {
+        const t = try lexer.splitTerminals(m.kind, positional, head, b.diag);
+        return b.device(head, m.kind, t[0], null, master, split.pairs, .spectre, env, b.scale);
+    }
     if (b.findDef(key)) |def| return place(b, head, def, positional[0 .. positional.len - 1], null, split.pairs, env, .spectre);
     // A `model` card's name is the model; a primitive master names none, so
     // the instance is the deck's one recogniser of its kind (F97).

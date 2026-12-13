@@ -5,8 +5,8 @@
 //! then every definition gets a row with its default parameters, in file
 //! order, and the rows are written in turn (`card.zig`), an instance that
 //! overrides a parameter appending a row of its own for each distinct set
-//! of values (a variant, named as its definition). An `X` card calling a
-//! deck device model is that device (catalog LVS-067); a two-pin card or
+//! of values (a variant, named as its definition). An `X` card or Spectre instance
+//! calling a deck device model is that device (catalog LVS-067); a two-pin card or
 //! Spectre primitive naming no model is the deck's one recogniser of its
 //! kind (testing-plan F86, F97). Ported from crates/ingest/src/netlist.rs
 //! (`Build`, `read_dialect`, `spice::read`, `spectre::read`); parameters
