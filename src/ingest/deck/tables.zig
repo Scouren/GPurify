@@ -528,6 +528,13 @@ pub const LvsControls = struct {
     /// The names a colon label gave, ascending, each once: written by the
     /// run's load from the layout's labels, empty without `virtual_colon`.
     colon_names: []const StrId = &.{},
+    /// `lvs port_text`: the text layers whose labels make a layout net a
+    /// port, by layer name (catalog LVS-022; report id L07). Empty: every
+    /// labelled net is a port.
+    port_text: []const StrId = &.{},
+    /// The names a label on a `port_text` layer gave, ascending, each once:
+    /// written by the run's load from the layout's labels.
+    port_names: []const StrId = &.{},
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.

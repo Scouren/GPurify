@@ -1,0 +1,16 @@
+\documentclass[border=0pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{circuitikz}[font=\small]
+  % Two met1 pads: A labelled on the plain text layer and the pin text
+  % layer, B on the plain text layer only.
+  \node[font=\bfseries] at (2.0,3.2) {Layout};
+  \draw[layer a] (0,1.6) rectangle (4.0,2.2);
+  \node at (0.5,1.9) {A};
+  \node at (3.3,1.9) {\textit{pin} A};
+  \draw[layer a] (0,0) rectangle (4.0,0.6);
+  \node at (0.5,0.3) {B};
+  \node[caption,align=left] at (8.0,1.9) {\texttt{lvs port\_text met1\_pin}:\\A is a port};
+  \node[violation label] at (8.0,0.3) {B is no port: reference port B unpaired};
+\end{circuitikz}
+\end{document}

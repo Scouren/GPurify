@@ -147,6 +147,50 @@ Both runs exit 0.
 
 **Sources.** KLayout LVS `connect_implicit` and `connect_explicit` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); LEF/DEF 5.8 `LEF58_MUSTJOINALLPORTS`; Siemens Calibre `VIRTUAL CONNECT COLON` and `VIRTUAL CONNECT NAME`.
 
+### LVS-022: Port text layers
+
+**What it catches.** A pad or pin label drawn on the wrong text layer. Signoff decks keep the texts that make the layout's ports on layers of their own (a pin text layer), apart from the texts that only name nets for debugging. A port label on the plain text layer is then no port, and a check of port names reports the reference port unpaired.
+
+**How GPurify measures it.** `lvs port_text <layer> ...` names the text layers whose labels are ports. A label on one of them makes every net its name labels a port of the layout; a label on any other text layer names its net but makes no port. Without the statement every labelled net is a port, as before. Under `lvs ports_by_name` ([LVS-016](compare.md#lvs-016-pin-or-port-mismatch)) a reference port pairs only with a layout port of its name, so a reference port whose name the layout writes only as plain text is `lvs.unpaired_net`. Without `ports_by_name` names only break ties, and the port layers change no verdict.
+
+![Two met1 pads: A labelled on the plain text layer and on the pin text layer, B on the plain text layer only; under port_text only A is a port](../../diagrams/lvs-022.svg)
+
+**In the deck.**
+
+```text
+lvs port_text <text layer> ...
+```
+
+```text
+connect label met1_text names met1
+connect label met1_pin names met1
+lvs port_text met1_pin
+lvs ports_by_name
+```
+
+See [LVS controls](../deck/lvs-controls.md#ports-and-nets-paired-by-name).
+
+**Example violation.** Two met1 pads, `A` labelled on `met1_text` and on `met1_pin`, `B` on `met1_text` alone, compared with a reference whose top cell has the ports `A` and `B`:
+
+```sh
+gpurify lvs pads.gds --deck pads.deck --reference top.spice
+```
+
+```text
+violations: 2
+  lvs.unpaired_net error at (0 nm, 0 nm) measured 1 against limit 0
+  lvs.unpaired_net error at (0 nm, 0 nm) measured 1 against limit 0
+lvs: mismatch, 2 discrepancies:
+  layout net 1 (B) has no partner
+  reference net 1 (B) has no partner
+```
+
+`B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
+
+**Status and limits.** Partial. Port text layers only. A name is a port wherever a port text gives it, on every net it labels. Not offered: port polygon layers (Calibre's `PORT LAYER POLYGON`), and the port policy switches `LVS IGNORE PORTS`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`, which concern per-cell ports where the comparison is flat; Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port.
+
+**Sources.** Siemens Calibre `PORT LAYER TEXT`, `PORT LAYER POLYGON`, `LVS IGNORE PORTS`, `LVS CHECK PORT NAMES`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`.
+
 ### LVS-003: Soft connections through well or substrate
 
 **What it catches.** A net held together only through a high-resistance layer, such as two supply straps that meet only through an n-well. The well carries no current worth the name, so the two straps are in effect apart, and a design that relies on the well to join them has an open its LVS would otherwise hide.

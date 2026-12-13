@@ -16,6 +16,7 @@ lvs permute "cmim" top bottom
 lvs ignore "sky130_fd_pr__decap"
 lvs ignore_shorted "nfet"
 lvs ports_by_name
+lvs port_text met1_pin
 lvs range "nfet" w >= 420nm <= 100um
 lvs topology relaxed
 lvs connect_implicit "VDD*"
@@ -223,8 +224,15 @@ is a mismatch. Black boxes never merge in parallel. See
 
 ```text
 lvs ports_by_name
+lvs port_text <text layer> ...
 lvs same_nets "<layout label>" "<reference net>"
 ```
+
+**`lvs port_text`** names the text layers whose labels are ports, as Calibre's `PORT LAYER TEXT`
+does. Each must be the text layer of a `connect label` row, and is stated once. A label on such a
+layer makes the net it names a port of the layout; a label on any other text layer still names its
+net, but makes no port. Without the statement every labelled net is a port. See
+[LVS-022](../lvs/extraction.md#lvs-022-port-text-layers).
 
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are

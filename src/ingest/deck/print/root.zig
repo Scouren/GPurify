@@ -214,6 +214,7 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.power.items.len > 0) try out.print(a, "lvs power {s}\n", .{try p.quotedAll(s.power.items, " ")});
     if (s.ground.items.len > 0) try out.print(a, "lvs ground {s}\n", .{try p.quotedAll(s.ground.items, " ")});
     if (s.abort_on_supply_error) try out.appendSlice(a, "lvs abort_on_supply_error\n");
+    if (s.port_text.items.len > 0) try out.print(a, "lvs port_text {s}\n", .{try std.mem.join(a, " ", s.port_text.items)});
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
     for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});

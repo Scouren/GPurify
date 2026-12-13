@@ -116,6 +116,7 @@ test {
     _ = @import("gpurify/lvs_conn.zig");
     _ = @import("gpurify/lvs_supply.zig");
     _ = @import("gpurify/lvs_virtual.zig");
+    _ = @import("gpurify/lvs_ports.zig");
     _ = @import("gpurify/lay_patterning.zig");
     _ = @import("gpurify/lay_sadp.zig");
     _ = @import("gpurify/lay_selections.zig");

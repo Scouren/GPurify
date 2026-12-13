@@ -39,7 +39,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         if (layers.isDerived(layer)) return c.malformed("boundary {s}: a derived layer; the die outline is drawn", .{name});
         break :blk layer;
     } else null;
-    const lvs = try lower_lvs.buildLvs(c, &doc.lvs, doc.devices.items, &layers);
+    const lvs = try lower_lvs.buildLvs(c, &doc.lvs, doc.devices.items, &layers, connectivity.label_layer);
     const temperature_law: ?tables.TemperatureLaw = if (doc.temperature) |t| blk: {
         const rows = try c.arena.alloc(tables.TemperatureRow, doc.pex.items.len);
         for (doc.pex.items, rows) |pex, *row| {

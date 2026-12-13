@@ -15,6 +15,7 @@
 //! - `pub fn mustConnect(name: StrId, strings: *const StrTable, controls: *const LvsControls) bool`
 //! - `pub fn quietJoin(name: StrId, controls: *const LvsControls) bool`
 //! - `pub fn joinMustConnect(gpa: Allocator, g: *Graph, controls: *const LvsControls, strings: *const StrTable) Allocator.Error!void`
+//! - `pub fn keepPorts(g: *Graph, names: []const StrId) void`
 //! - `pub fn restoreRows(rows: []u32, kept: []const u32) void`
 //! - `pub fn dropIgnoredParams(gpa: Allocator, g: *Graph, controls: *const LvsControls) Allocator.Error!void`
 //! - private `IgnoreCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
@@ -182,6 +183,22 @@ pub fn joinMustConnect(gpa: Allocator, g: *Graph, controls: *const LvsControls, 
     }
     g.port_net.shrinkRetainingCapacity(ports);
     try graph.transposeInto(gpa, g, kept);
+}
+
+/// Keeps as ports only the nets labelled with one of `names` (ascending),
+/// as `lvs port_text` makes the nets its layers' labels name the ports
+/// (catalog LVS-022). The other nets keep their names.
+pub fn keepPorts(g: *Graph, names: []const StrId) void {
+    var kept: usize = 0;
+    for (g.port_net.items) |n| {
+        const name = g.net_name.items[n] orelse continue;
+        const at = std.sort.lowerBound(StrId, names, name, orderId);
+        if (at == names.len or names[at] != name) continue;
+        g.port_net.items[kept] = n;
+        kept += 1;
+    }
+    std.debug.assert(kept <= g.port_net.items.len);
+    g.port_net.shrinkRetainingCapacity(kept);
 }
 
 /// Rewrites rows of a graph a drop filtered as rows of the graph it was

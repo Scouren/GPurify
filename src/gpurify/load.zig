@@ -216,6 +216,7 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
     if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(load_arena, &out.provenance, strings);
+    try portNamesInto(load_arena, &out.deck.deck, &out.provenance, strings);
     try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     return out;
 }
@@ -285,6 +286,16 @@ pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, dia
 
 // ---- private ----
 
+/// Under `lvs port_text`, the names its layers' labels give, into the
+/// deck's `port_names` (catalog LVS-022); nothing otherwise.
+fn portNamesInto(arena: Allocator, deck: *ingest.deck.Deck, provenance: *const ingest.Provenance, strings: *const StrTable) Allocator.Error!void {
+    if (deck.lvs.port_text.len == 0) return;
+    const layers = try arena.alloc(geom.LayerId, deck.lvs.port_text.len);
+    // Lowering refused a port text layer the deck does not declare.
+    for (deck.lvs.port_text, layers) |name, *layer| layer.* = deck.layers.id(strings, strings.resolve(name)).?;
+    deck.lvs.port_names = try ingest.portNames(arena, provenance, layers);
+}
+
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
     const deck_in = try deckIn(arena, io, dir, inputs.deck, decks, diag);
 
@@ -334,6 +345,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         diag.stage = .labels;
         // Colon labels lose their colon before they bind (catalog LVS-002).
         if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(arena, &out.provenance, &out.strings);
+        try portNamesInto(arena, &out.deck.deck, &out.provenance, &out.strings);
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 

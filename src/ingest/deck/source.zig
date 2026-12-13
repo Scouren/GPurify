@@ -212,6 +212,9 @@ pub const LvsSrc = struct {
     /// `lvs virtual_connect colon` and `lvs virtual_connect report`.
     virtual_colon: bool = false,
     virtual_report: bool = false,
+    /// `lvs port_text <layer> ...`: text layers whose labels are ports,
+    /// each once.
+    port_text: std.ArrayList([]const u8) = .empty,
     lde: std.ArrayList(LdeSrc) = .empty,
     /// `lvs multiplier_name "<param>"`, each lowercase and once.
     multiplier_name: std.ArrayList([]const u8) = .empty,

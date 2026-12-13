@@ -104,12 +104,15 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     };
 }
 
-/// The layout's LVS graph: the extraction projected, its layout-dependent
+/// The layout's LVS graph: the extraction projected, its ports those the
+/// deck's port text layers name when it states any, its layout-dependent
 /// effects added. Device row `k` is `DeviceId` `k`.
 pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *lvs.Graph) Allocator.Error!void {
     const deck = &loaded.deck.deck;
     const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
     try lvs.fromLayoutInto(scratch, &extracted.nets, &extracted.devices, &extracted.ports, &loaded.strings, loaded.grid, out);
+    // Under `lvs port_text` a port is a net a port text names (LVS-022).
+    if (deck.lvs.port_text.len > 0) lvs.keepPorts(out, deck.lvs.port_names);
     try lvs.addLdeParams(scratch, out, design, deck.lvs.lde, &deck.layers, &loaded.strings, loaded.grid);
 }
 
