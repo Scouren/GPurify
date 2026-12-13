@@ -50,6 +50,7 @@ pub fn layersOf(rule: Rule) Layers {
         .cut_class => |r| one(r.layer),
         .edge_facing_space => |r| one(r.layer),
         .allowed_width => |r| one(r.layer),
+        .width_table => |r| one(r.layer),
         .min_step => |r| one(r.layer),
         .min_step_adjacent => |r| one(r.layer),
         .forbidden_spacing => |r| one(r.layer),

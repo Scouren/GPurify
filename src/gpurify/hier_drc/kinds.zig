@@ -148,6 +148,10 @@ pub fn route(kind: Kind) Route {
         // of the pair's; `examined` counts edge pairs within reach
         // (check/drc/edge/euclidean.zig).
         .enclosure_euclidean => .reach,
+        // Each merged figure's maximal rectangles, held one by one;
+        // `examined` counts the rectangles held, a sum over figures
+        // (check/drc/width widthTable).
+        .width_table => .figure,
     };
 }
 

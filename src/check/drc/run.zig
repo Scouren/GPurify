@@ -161,6 +161,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .notch => |r| width.facing(c, r.layer, r.limit, .notch),
         .cut_class => |r| width.cutClass(c, r),
         .allowed_width => |r| width.allowedWidth(c, r),
+        .width_table => |r| width.widthTable(c, r),
         .protrusion_width => |r| width.protrusionWidth(c, r),
         .min_step => |r| width_step.minStep(c, r),
         .min_step_adjacent => |r| width_step.minStepAdjacent(c, r),

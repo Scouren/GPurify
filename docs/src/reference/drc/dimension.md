@@ -249,6 +249,13 @@ widths.
 measures it, and compares it exactly with the list. With `open_last: true`, the last width and
 anything wider also pass. A shape off the list reports its width against the nearest listed width.
 
+A width table that names a direction (`horizontal` or `vertical`) reads each shape as wires instead:
+every largest rectangle that fits inside the shape and runs that way, at least as long along it as
+across it, is one wire. A square runs both ways. Each wire's width is its side across the direction,
+and each wire is judged on its own, as LEF/DEF 5.8 Figure 1-32 judges an L's two arms. The list
+gives the legal widths (`allowed`, the last one open with `open_last: true`) or the illegal ones
+(`excluded`). A wire off the list reports its width against the nearest listed width, at its centre.
+
 ![A resistor 0.50 µm wide against the allowed widths 0.35, 0.69, 1.41, 2.85 and 5.73 µm](../../diagrams/drc-015.svg)
 
 **In the deck.**
@@ -256,6 +263,9 @@ anything wider also pass. A shape off the list reports its width against the nea
 ```text
 rule <id> width(<layer>; allowed: [<length>, ...])
 rule <id> width(<layer>; allowed: [<length>, ...], open_last: <bool>)
+rule <id> width(<layer>, horizontal|vertical; allowed: [<length>, ...])
+rule <id> width(<layer>, horizontal|vertical; allowed: [<length>, ...], open_last: <bool>)
+rule <id> width(<layer>, horizontal|vertical; excluded: [<length>, ...])
 ```
 
 ```text
@@ -285,11 +295,24 @@ the resistor.
 |---|---|---|
 | `allowed` | list of lengths | The legal widths. |
 | `open_last` | `true` or `false` | With `true`, the last width and any wider one are legal, as LEF58 `WIDTHTABLE` reads it. |
+| `horizontal`, `vertical` | modifier | Read the shape as wires running that way, each judged on its own. |
+| `excluded` | list of lengths | With a direction: the illegal widths; every other width is legal. |
 
-**Status and limits.** Partial. A shape with parts of several widths is judged by its narrowest part.
-LEF58 `WIDTHTABLE`'s split of a shape into rectangles, its `WRONGDIRECTION` and `ORTHOGONAL` forms,
-and ASAP7 M4.W.3 and M4.W.4 (no even multiple of the minimum width) are not checked: no public
-source defines them.
+LEF58 `WIDTHTABLE w1 ... wn` on a horizontal layer is `width(L, horizontal; allowed: [w1, ...,
+wn], open_last: true)`; with `WRONGDIRECTION` it is the same row with `vertical`. ASAP7 M4.W.3 (no
+even multiple of the 24 nm minimum width) is:
+
+```text
+rule M4.W.3 width(M4, horizontal; excluded: [48nm, 96nm, 144nm, 192nm, 240nm, 288nm, 336nm, 384nm, 432nm, 480nm])
+```
+
+**Status and limits.** Partial. Without a direction, a shape with parts of several widths is judged
+by its narrowest part. With one, a piece shorter along the direction than across it is no wire and
+is not held: an ASAP7 M4 stub 44 nm long and 48 nm wide passes M4.W.3, which the KLayout deck flags
+(that deck in turn passes such a wire 481 nm or longer). A layer with 45° edges is refused.
+`WIDTHTABLE ... ORTHOGONAL` is not checked: no public text defines it, and OpenROAD TritonRoute
+reads only its first width. ASAP7 M4.W.4 to M7.W.4 are not checked: the KLayout deck does not code
+them and the DRM names no width to hold.
 
 **Sources.** SkyWater SKY130 rules rpm.1b to rpm.1f; ASAP7 rules M4.W.3 and M4.W.4; LEF58
 `WIDTHTABLE`.

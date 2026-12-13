@@ -46,6 +46,10 @@ const influence_deck = "rule r influence_space(met1; width: [1500nm], within: [5
 const influence2_lef = prl_table ++ "  SPACINGTABLE INFLUENCE\n    WIDTH 1.5 WITHIN 0.5 SPACING 0.5\n    WIDTH 3.0 WITHIN 1.0 SPACING 1.0 ;\n";
 const influence2_deck = "rule r influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])\n";
 
+const width_table_lef = "  PROPERTY LEF58_WIDTHTABLE \"WIDTHTABLE 0.10 0.20 0.40 ;\" ;\n";
+const width_table_deck = "rule r width(met1, vertical; allowed: [100nm, 200nm, 400nm], open_last: true)\n";
+const wrong_dir_table_lef = "  PROPERTY LEF58_WIDTHTABLE \"WIDTHTABLE 0.10 0.20 0.40 WRONGDIRECTION ;\" ;\n";
+
 /// A line end 100 wide at y = 0 whose left side runs 1000 and whose right
 /// side, past a jog, runs 200; a wide bar 60 above it.
 const jogged_end = [_][5]i64{ .{ 0, 0, -1000, 100, 0 }, .{ 0, 100, -1000, 400, -200 }, .{ 1, -500, 60, 600, 400 } };
@@ -72,6 +76,11 @@ const cases = [_]Case{
     // Stubs 800 apart on a plate exactly 3000 wide, then 3001 wide.
     .{ .name = "influence.second_row_at_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3000 }, .{ 0, 2000, 3000, 2200, 4000 }, .{ 0, 3000, 3000, 3200, 4000 } } },
     .{ .name = "influence.second_row_past_width", .lef = influence2_lef, .deck = influence2_deck, .rects = &.{ .{ 0, 0, 0, 10000, 3001 }, .{ 0, 2000, 3001, 2200, 4001 }, .{ 0, 3000, 3001, 3200, 4001 } } },
+    // A vertical wire 100 wide (M1 runs vertically) carrying a stretch 280
+    // or 420 wide; a horizontal wire 280 wide under WRONGDIRECTION.
+    .{ .name = "width_table.stretch_280", .lef = width_table_lef, .deck = width_table_deck, .rects = &.{ .{ 0, 0, 0, 100, 3000 }, .{ 0, -90, 1000, 190, 2000 } } },
+    .{ .name = "width_table.stretch_420", .lef = width_table_lef, .deck = width_table_deck, .rects = &.{ .{ 0, 0, 0, 100, 3000 }, .{ 0, -160, 1000, 260, 2000 } } },
+    .{ .name = "width_table.wrong_direction_280", .lef = wrong_dir_table_lef, .deck = "rule r width(met1, horizontal; allowed: [100nm, 200nm, 400nm], open_last: true)\n", .rects = &.{.{ 0, 0, 0, 3000, 280 }} },
     .{ .name = "eol.end_to_end_off_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 130, 120, 230, 1000 } } },
 };
 

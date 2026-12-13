@@ -229,6 +229,13 @@ pub const kinds: []const Kind = &.{
     // widths are exact width values, except for the last one, which is equal
     // to or greater than the value"): `open_last: true`.
     drc("width", .absent, "allowed_width", &.{0}, null, &.{ p("allowed", "width", .length_list), p("open_last", "open_last", .bool) }),
+    // LEF58 `WIDTHTABLE` (`[WRONGDIRECTION]`, the wires across the layer's
+    // direction) and ASAP7 M4.W.3: each maximal rectangle running that way
+    // held by its width across, one of `allowed` (the last open with
+    // `open_last: true`) or none of `excluded`:
+    // `width(M4, horizontal; excluded: [48nm, 96nm])`.
+    over(drc("width", .absent, "width_table", &.{0}, null, &width_table), .{ .modifier = "horizontal", .fixed = &.{.{ "vertical", false }} }),
+    over(drc("width", .absent, "width_table", &.{0}, null, &width_table), .{ .modifier = "vertical", .fixed = &.{.{ "vertical", true }} }),
     drc("notch", .ge, "notch", &.{0}, limit, &.{}),
     drc("space", .ge, "min_spacing", &.{0}, limit, &.{}),
     drc("space", .ge, "min_spacing_diff", &.{ 0, 1 }, limit, &.{}),
@@ -601,6 +608,7 @@ pub const kinds: []const Kind = &.{
 /// LEF `SAMEMASK` and `LEF58_SPACING ENDOFLINE ... PARALLELSAMEMASK`:
 /// conditions on mask colours, which the spacing-table and end-of-line kinds
 /// do not read. Omittable; stated `true`, the row is refused by name at load.
+const width_table = [3]Param{ omitted("allowed", "width", .length_list), omitted("excluded", "excluded", .length_list), omitted("open_last", "open_last", .bool) };
 const same_mask: Param = .{ .name = "same_mask", .engine = "same_mask", .dim = .bool, .none = true, .omit = true };
 const parallel_same_mask: Param = .{ .name = "parallel_same_mask", .engine = "parallel_same_mask", .dim = .bool, .none = true, .omit = true };
 

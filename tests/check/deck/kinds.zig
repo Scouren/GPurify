@@ -41,6 +41,9 @@ const text =
     \\rule rd.max region_density(m, r) <= 0.5
     \\rule aw width(m; allowed: [350nm, 690nm])
     \\rule aw.open width(thin; allowed: [100nm, 150nm], open_last: true)
+    \\rule wt width(m, horizontal; allowed: [100nm, 200nm], open_last: true)
+    \\rule wt.wrong width(m, vertical; allowed: [100nm, 140nm])
+    \\rule wt.excl width(m, horizontal; excluded: [48nm, 96nm])
     \\rule ia.m interior_angle(m) >= 87deg
     \\rule ia interior_angle() >= 90deg
     \\rule vd.m valid(m)
@@ -154,6 +157,9 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("rd.max", row(.region_density, .{ .layer = l("m"), .region = l("r") }, .{ .limit = 0.5, .maximum = true }));
     try b.rule("aw", row(.allowed_width, .{ .layer = l("m") }, .{ .width = &.{ 350, 690 } }));
     try b.rule("aw.open", row(.allowed_width, .{ .layer = l("thin") }, .{ .width = &.{ 100, 150 }, .open_last = true }));
+    try b.rule("wt", row(.width_table, .{ .layer = l("m") }, .{ .vertical = false, .width = &.{ 100, 200 }, .open_last = true }));
+    try b.rule("wt.wrong", row(.width_table, .{ .layer = l("m") }, .{ .vertical = true, .width = &.{ 100, 140 } }));
+    try b.rule("wt.excl", row(.width_table, .{ .layer = l("m") }, .{ .vertical = false, .excluded = &.{ 48, 96 } }));
     try b.rule("ia.m", row(.min_interior_angle, .{ .layer = l("m") }, .{ .limit = 87.0 }));
     try b.rule("ia", row(.min_interior_angle, .{}, .{ .limit = 90.0 }));
     try b.rule("vd.m", row(.polygon_validity, .{ .layer = l("m") }, .{}));

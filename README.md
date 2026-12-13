@@ -107,7 +107,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 86 design-rule kinds and 69 electrical-rule kinds.
+There are 87 design-rule kinds and 69 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
@@ -119,7 +119,7 @@ Four decks ship in `pdks/`:
 | `ihp_sg13g2` | 75 | 467 | 12 |
 | `gf180mcu` | 57 | 338 | 31 |
 | `sky130` | 74 | 302 | 30 |
-| `asap7` (also `generic_finfet`) | 54 | 244 | 8 |
+| `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the
 OpenROAD-flow-scripts ASAP7 standard cells against their CDL. Its middle of
@@ -150,7 +150,7 @@ Against other tools:
 | Tool | Status |
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
-| KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 193 paired rules, two that differ |
+| KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 197 paired rules, two that differ |
 | KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 107 rules agree and 2 differ, gf180mcu 196 and 52, ihp_sg13g2 326 and 9 |
 | JKU PEX bench | The shipped decks' PEX against the hand-computed values of iic-jku's PEX bench (ground, overlap and sidewall C, sheet R, n cuts in parallel) at the bench's 0.05 %, row by row against [tests/xcheck/pex_bench.tsv](tests/xcheck/pex_bench.tsv): sky130 27 rows agree and 12 differ, gf180mcu 26 and 12, ihp_sg13g2 13 and 33; every difference is a closed form without fringe or a stack the bench reads otherwise, with our value recorded |
 | Magic | A sky130 differential pair extracted by both, simulated in the same ngspice bench on sky130_fd_pr's tt models (Magic's tech file and the models from pinned checkouts, `tests/foundry/fetch.sh`): equal gain, bandwidth within 5.1 % (Magic extracts no wire resistance) |

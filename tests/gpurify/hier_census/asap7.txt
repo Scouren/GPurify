@@ -1,4 +1,4 @@
-rules 240, per cell 205 (by the flat store's derived ids 0); flat: 35 (flat kind on drawn layers 19, flat kind on a derived layer 4, local kind on a derived layer 12)
+rules 244, per cell 209 (by the flat store's derived ids 0); flat: 35 (flat kind on drawn layers 19, flat kind on a derived layer 4, local kind on a derived layer 12)
 deck level: none
 angle flat drawn GEOMETRY.NONORTHOGONAL
 convex_corner_spacing flat drawn M4.S.3

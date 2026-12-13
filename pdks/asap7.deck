@@ -339,6 +339,13 @@ rule M4.W.5 width(M4.edges().vertical()) >= 44nm
 rule M4.S.2 facing_space(M4.edges().vertical()) >= 40nm
 rule M5.W.5 width(M5.edges().horizontal()) >= 44nm
 rule M5.S.2 facing_space(M5.edges().horizontal()) >= 40nm
+# M4.W.3 "M4 vertical width may not be an even integer multiple of its
+# minimum width" (24): each wire, a maximal rectangle running along the
+# track, is held by its width across it; M5 is M4 turned 90 degrees. The
+# KLayout deck pairs a wire's ends only under 481 nm apart, so it misses a
+# longer wire (tests/xcheck/asap7.tsv). M4.W.4 is not coded there either.
+rule M4.W.3 width(M4, horizontal; excluded: [48nm, 96nm, 144nm, 192nm, 240nm, 288nm, 336nm, 384nm, 432nm, 480nm])
+rule M5.W.3 width(M5, vertical; excluded: [48nm, 96nm, 144nm, 192nm, 240nm, 288nm, 336nm, 384nm, 432nm, 480nm])
 # M4.S.3 and M4.S.4, tip to tip between lines on adjacent tracks, 40: lines
 # on adjacent tracks are W.1 apart (24, under 40), so the larger axis gap of
 # their facing corners is the tip gap. The KLayout deck splits one condition
@@ -547,7 +554,8 @@ rule SRAM.ACTIVE.AUX.2 forbidden(ACTIVE.outside(SRAMDRC).interacting(SRAMDRC))
 #     13.5 nm, off the 1 nm grid.
 #   GATE.S.3 (another GATE within one pitch): a neighbour count, not a pitch.
 #     ACTIVE.W.2, SDT.W.3: width in multiples of 27 nm.
-#   M4-M7 .W.3/.W.4 (odd multiples of track width), .AUX.1/.AUX.2 (track grid),
+#   M4-M7 .W.4 (the KLayout deck: "not coded"; the DRM's wording names no
+#     width to hold), .AUX.1/.AUX.2 (track grid),
 #     GATE.AUX.2 (GATE discontinuity drawn with GCUT), V0.LIG.AUX.2, M4.AUX.4,
 #     ACTIVE.AUX.3 (no vertical notch: a notch alone is not selectable):
 #     alignment and track conditions.
@@ -627,6 +635,9 @@ rule M6.S.2 facing_space(M6.edges().vertical()) >= 40nm
 rule M6.S.3 corner_space(M6; corner_to_corner: false, except_eol: none) >= 40nm
 rule M7.W.5 width(M7.edges().horizontal()) >= 44nm
 rule M7.S.2 facing_space(M7.edges().horizontal()) >= 40nm
+# M6.W.3 and M7.W.3 as M4's, on the 32 nm minimum width.
+rule M6.W.3 width(M6, horizontal; excluded: [64nm, 128nm, 192nm, 256nm, 320nm, 384nm, 448nm, 512nm, 576nm, 640nm])
+rule M7.W.3 width(M7, vertical; excluded: [64nm, 128nm, 192nm, 256nm, 320nm, 384nm, 448nm, 512nm, 576nm, 640nm])
 # V4.M5.AUX.2 for V4-V5 (3.15) and V6.M7.AUX.2 for V6-V7 (3.17).
 for (v, below, above, w, s) in lele_vias {
     rule {v}.{above}.AUX.2 full_width(v, above)

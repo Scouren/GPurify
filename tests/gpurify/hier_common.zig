@@ -30,7 +30,7 @@ const io = testing.io;
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
 /// per hierarchical kind (a minimum area with LEF58_AREA's exceptions, an
 /// enclosure meeting one of several overhang pairs, both enclosure halos, forbidden, wide, attached and corner spacing,
-/// angle and the Euclidean enclosure both ways among them), then rules on
+/// angle, a width table and the Euclidean enclosure both ways among them), then rules on
 /// derived layers
 /// computed cell by cell (one per operation `need.localDerived` takes,
 /// then layers made from those, two and three deep, then edge layers and
@@ -90,6 +90,7 @@ pub const test_deck =
     \\rule a.corner corner_space(a) >= 45nm
     \\rule a.wide_attached wide_space(a; width: 100nm, attached: 30nm) >= 60nm
     \\rule a.angle angle(a; allowed: [0deg, 90deg])
+    \\rule a.width_table width(a, horizontal; allowed: [50nm, 100nm], open_last: true)
     \\rule ab.space space(ab) >= 30nm
     \\rule anb.width width(a_not_b) >= 40nm
     \\rule aov.space space(a_or_v) >= 50nm

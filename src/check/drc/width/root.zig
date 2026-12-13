@@ -7,7 +7,8 @@
 //! facing pair; a diagonal neck and a slanted layer keep their point), the
 //! rest by the offending figure's outer boundary. Ported from crates/check/src/drc/rules/width.rs
 //! (`facing`, `max_width`, `cut_size`, `cut_class`, `allowed_width`,
-//! `protrusion_width`).
+//! `protrusion_width`); `width_table` (LEF58 `WIDTHTABLE`, D06) is
+//! GPurify's own, marked by the offending maximal rectangle.
 //!
 //! Contents:
 //! - `pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, gap: Gap) Error!Verdict`
@@ -15,6 +16,7 @@
 //! - `pub fn cutSize(c: *const Ctx, r: CutSize) Error!Verdict`
 //! - `pub fn cutClass(c: *const Ctx, r: CutClass) Error!Verdict`
 //! - `pub fn allowedWidth(c: *const Ctx, r: AllowedWidth) Error!Verdict`
+//! - `pub fn widthTable(c: *const Ctx, r: WidthTable) Error!Verdict`
 //! - `pub fn protrusionWidth(c: *const Ctx, r: ProtrusionWidth) Error!Verdict`
 //! - `pub const edges` (edges.zig): `minEdgeLength`
 //! - `pub const step` (step.zig): `minStep`, `minStepAdjacent`
@@ -38,6 +40,7 @@ const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const ran = scratch.ran;
 const diagonal = @import("../diagonal.zig");
+const max_rects = @import("../max_rects.zig");
 pub const edges = @import("edges.zig");
 pub const step = @import("step.zig");
 
@@ -201,6 +204,52 @@ pub fn allowedWidth(c: *const Ctx, r: rows.AllowedWidth) Error!Verdict {
         try c.markRing(figures.get(@intCast(idx)).outer());
     }
     return ran(figures.len());
+}
+
+/// LEF58 `WIDTHTABLE` (with `WRONGDIRECTION`, the wires across the
+/// layer's direction) and ASAP7 M4.W.3: each maximal rectangle of a merged
+/// figure that runs the row's way (at least as long that way as across; a
+/// square runs both ways) is a wire, its width its side across, held to
+/// the list as `r.list` reads it. One violation per offending rectangle,
+/// at its centre, on the lowest drawn row under its figure, measuring the
+/// width against the nearest listed width (the smaller on a tie; for
+/// `.excluded`, the listed width it equals); marked by the rectangle.
+/// `examined` counts the rectangles held.
+pub fn widthTable(c: *const Ctx, r: rows.WidthTable) Error!Verdict {
+    if (!try scratch.mergedOwners(c, r.layer)) return report.refused;
+    const s = c.s;
+    const widths = c.rs.widths.get(r.widths);
+    std.debug.assert(widths.len > 0);
+    const figures = &s.p.layer_out;
+    try geom.rects.decomposeInto(c.gpa, figures, &s.rects, &s.rect_start);
+    std.debug.assert(s.rect_start.items.len == s.owners.items.len + 1);
+    var maximal: std.ArrayList(Bbox) = .empty;
+    defer maximal.deinit(c.gpa);
+    var examined: u64 = 0;
+    for (s.owners.items, 0..) |owner, idx| {
+        maximal.clearRetainingCapacity();
+        try max_rects.maximalInto(c.gpa, s.rects.items[s.rect_start.items[idx]..s.rect_start.items[idx + 1]], &maximal);
+        for (maximal.items) |m| {
+            const along = if (r.vertical) m.height() else m.width();
+            const across = if (r.vertical) m.width() else m.height();
+            if (along < across) continue;
+            examined += 1;
+            const listed = std.mem.indexOfScalar(Dbu, widths, across) != null;
+            const legal = switch (r.list) {
+                .exact => listed,
+                .open_last => listed or across >= widths[widths.len - 1],
+                .excluded => !listed,
+            };
+            if (legal) continue;
+            var nearest = widths[0];
+            for (widths) |w| if (@abs(w - across) < @abs(nearest - across)) {
+                nearest = w;
+            };
+            try c.finding(r.layer, rects.centre(m), .length(across), .length(nearest), owner);
+            try c.markBox(m);
+        }
+    }
+    return ran(examined);
 }
 
 /// LEF `PROTRUSIONWIDTH width1 LENGTH 0 WIDTH width2` (`limit`, `wide`):

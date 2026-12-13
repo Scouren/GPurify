@@ -211,6 +211,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             break :blk .{ .region_density = .{ .layer = l[0], .region = l[1], .limit = try r.ratio("limit"), .sense = try r.sense() } };
         },
         .allowed_width => shapes.allowedWidth(c),
+        .width_table => shapes.widthTable(c),
         .min_interior_angle => .{ .min_interior_angle = .{ .layer = try optLayer(r), .limit = try r.ratio("limit") } },
         .polygon_validity => .{ .polygon_validity = .{ .layer = try optLayer(r) } },
         .min_step => shapes.minStep(c),

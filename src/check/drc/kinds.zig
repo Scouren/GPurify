@@ -99,6 +99,7 @@ pub const Kind = enum(u8) {
     edge_enclosure_euclidean,
     enclosure_euclidean,
     influence_spacing,
+    width_table,
 
     /// The name a deck row resolves to.
     pub fn name(k: Kind) []const u8 {
@@ -118,13 +119,15 @@ pub fn byName(name: []const u8) ?Kind {
 
 test "the kind list is Rust's 83 names in variant order, then GPurify's own" {
     // Oracle: crates/check/src/deck/rules.rs `DRC_KINDS`, first, last and
-    // length; `edge_enclosure_euclidean` and `enclosure_euclidean` (D01) and
-    // `influence_spacing` (D12) are the kinds added after it.
-    try std.testing.expectEqual(@as(u32, 86), count);
+    // length; `edge_enclosure_euclidean` and `enclosure_euclidean` (D01),
+    // `influence_spacing` (D12) and `width_table` (D06) are the kinds added
+    // after it.
+    try std.testing.expectEqual(@as(u32, 87), count);
     try std.testing.expectEqual(Kind.min_width, byName("min_width").?);
-    try std.testing.expectEqualStrings("exact_pitch", @as(Kind, @fromBackingInt(@intCast(count - 4))).name());
-    try std.testing.expectEqualStrings("edge_enclosure_euclidean", @as(Kind, @fromBackingInt(@intCast(count - 3))).name());
-    try std.testing.expectEqualStrings("enclosure_euclidean", @as(Kind, @fromBackingInt(@intCast(count - 2))).name());
-    try std.testing.expectEqualStrings("influence_spacing", @as(Kind, @fromBackingInt(@intCast(count - 1))).name());
+    try std.testing.expectEqualStrings("exact_pitch", @as(Kind, @fromBackingInt(@intCast(count - 5))).name());
+    try std.testing.expectEqualStrings("edge_enclosure_euclidean", @as(Kind, @fromBackingInt(@intCast(count - 4))).name());
+    try std.testing.expectEqualStrings("enclosure_euclidean", @as(Kind, @fromBackingInt(@intCast(count - 3))).name());
+    try std.testing.expectEqualStrings("influence_spacing", @as(Kind, @fromBackingInt(@intCast(count - 2))).name());
+    try std.testing.expectEqualStrings("width_table", @as(Kind, @fromBackingInt(@intCast(count - 1))).name());
     try std.testing.expectEqual(null, byName("antenna"));
 }
