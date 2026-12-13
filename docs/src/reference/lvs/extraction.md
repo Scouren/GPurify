@@ -440,3 +440,56 @@ violations: 3
 **Status and limits.** Partial. Every level or the top cell alone; a depth counted in levels (Calibre's `TEXT DEPTH n`) is not offered. The rest of the text policy is not offered: all-numeric names, colon and semicolon handling in names, replacement of illegal characters, and merging same-named open nets with a rule for which name survives.
 
 **Sources.** Siemens Calibre `TEXT DEPTH PRIMARY|ALL`.
+
+## Supplies
+
+### LVS-021: Power and ground names
+
+**What it catches.** A power net joined to a ground net: a layout net that carries a power name and a ground name, such as a `GND` text dropped on the `VDD` rail. Such a short makes every device on both rails a mismatch, so a signoff deck names its supplies and flags the short first, and can stop the run there. It also catches a supply name no layout net carries: a missing or misspelt rail label.
+
+**How GPurify measures it.** With `lvs power` or `lvs ground` in the deck, every label binding is examined. A net labelled with a power name and a ground name is one `lvs.supply_error` row, placed on the lowest shape carrying each name (the first of each list, by name, when there are several), measured 2 names against 1, its labels the two names. A list no layout net carries is one row on no shape, measured 0 against 1, the power list's row before the ground list's. Names match labels exactly. With neither list the row does not run. `lvs abort_on_supply_error` refuses the LVS stage before the comparison when a row was found; without it the comparison runs and the rows fail the run.
+
+![Two met1 rails labelled VDD and VSS, with a GND text dropped on the VDD rail: the rail carries a power and a ground name, a supply error](../../diagrams/lvs-021.svg)
+
+**In the deck.**
+
+```text
+lvs power "<net>" ...
+lvs ground "<net>" ...
+lvs abort_on_supply_error
+```
+
+```text
+lvs power "VDD"
+lvs ground "VSS" "GND"
+lvs abort_on_supply_error
+```
+
+See [LVS controls](../deck/lvs-controls.md#power-and-ground-names).
+
+**Example violation.** Two met1 rails, labelled `VDD` and `VSS`, with a `GND` text on the `VDD` rail, under a deck stating `lvs power "VDD"` and `lvs ground "VSS" "GND"`, compared with a reference whose top cell has the ports `VDD` and `VSS`:
+
+```sh
+gpurify lvs rails.gds --deck rails.deck --reference top.spice
+```
+
+```text
+rules:
+...
+  lvs.supply_error: ran, examined 3 shapes, found 1 violations
+...
+  lvs.supply_error error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels VDD and GND
+lvs: match
+```
+
+The rail carries `VDD` and `GND`, so it is one net with a power and a ground name. The same short is also `lvs.net_seed_conflict` and its short isolation rows. With `lvs abort_on_supply_error` added, the comparison is not made:
+
+```text
+summary:
+  ...
+  lvs: refused, a supply error, and the deck aborts on one (lvs abort_on_supply_error)
+```
+
+**Status and limits.** Partial. The layout is checked flat, so supply handling per cell (Calibre's `LVS CELL SUPPLY`, a cell's own supply pins checked inside the cell) is not offered. Names match exactly, with no case folding or wildcards, and the reference netlist's supplies are not checked. The rows run with `gpurify lvs` and `gpurify all` given a reference, not with `gpurify drc` alone.
+
+**Sources.** Siemens Calibre `LVS POWER NAME`, `LVS GROUND NAME`, `LVS ABORT ON SUPPLY ERROR` and `LVS CELL SUPPLY`.

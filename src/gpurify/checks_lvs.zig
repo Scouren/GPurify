@@ -54,6 +54,14 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);
     try lvs.checkDeviceCounts(scratch, design, deck.lvs.count, strings, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
+    // A supply error under `lvs abort_on_supply_error` stops before the
+    // comparison (catalog LVS-021).
+    if (deck.lvs.abort_on_supply_error) {
+        const supply_error = report.ruleId(strings, "lvs.supply_error");
+        if (std.mem.indexOfScalar(StrId, violations.rule.items, supply_error) != null) {
+            return .{ .refused = "a supply error, and the deck aborts on one (lvs abort_on_supply_error)" };
+        }
+    }
 
     var ref_graph: lvs.Graph = .{};
     var traced: lvs.Traced = .{};

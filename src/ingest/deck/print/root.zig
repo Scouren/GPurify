@@ -211,6 +211,9 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         try out.print(a, "lvs filter_unused {s}\n", .{try std.mem.join(a, " ", names.items)});
     }
     if (s.supply.items.len > 0) try out.print(a, "lvs supply {s}\n", .{try p.quotedAll(s.supply.items, " ")});
+    if (s.power.items.len > 0) try out.print(a, "lvs power {s}\n", .{try p.quotedAll(s.power.items, " ")});
+    if (s.ground.items.len > 0) try out.print(a, "lvs ground {s}\n", .{try p.quotedAll(s.ground.items, " ")});
+    if (s.abort_on_supply_error) try out.appendSlice(a, "lvs abort_on_supply_error\n");
     for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});
     for (s.range.items) |row| {
         try out.print(a, "lvs range {s} {s}", .{ try p.quoted(row.model), row.param });

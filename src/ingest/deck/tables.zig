@@ -512,6 +512,14 @@ pub const LvsControls = struct {
     blackbox: []const []const u8 = &.{},
     filter_unused: []const UnusedFilter = &.{},
     supply: []const StrId = &.{},
+    /// `lvs power` and `lvs ground`: the names of the power and of the
+    /// ground nets. Each is a supply as `supply` is, and a layout net
+    /// carrying both kinds, or a list no layout net carries, is a supply
+    /// error (`lvs.supply_error`, catalog LVS-021; report id L08).
+    power: []const StrId = &.{},
+    ground: []const StrId = &.{},
+    /// `lvs abort_on_supply_error`: a supply error refuses the comparison.
+    abort_on_supply_error: bool = false,
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.

@@ -127,6 +127,9 @@ test "a deck with lvs statements survives printing" {
         \\lvs blackbox "esd_?"
         \\lvs filter_unused u ae c
         \\lvs supply "VDD" "VSS"
+        \\lvs power "VPWR" "AVDD"
+        \\lvs ground "VGND"
+        \\lvs abort_on_supply_error
         \\
     ;
     var c = try roundTripText("lvs", text);
@@ -146,6 +149,9 @@ test "a deck with lvs statements survives printing" {
         "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"",
         "lvs filter_unused u ae c",
         "lvs supply \"VDD\" \"VSS\"",
+        "lvs power \"VPWR\" \"AVDD\"",
+        "lvs ground \"VGND\"",
+        "lvs abort_on_supply_error",
         "lvs lde \"nfet\" od diff max 5000nm well cap scref 950nm",
         "device inductor res model \"spiral\" terminals [poly, poly] inductance 2e0nH",
     });

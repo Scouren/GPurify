@@ -249,7 +249,10 @@ fn supply(g: *const Graph, controls: *const LvsControls, net: ?u32) bool {
     const n = net orelse return false;
     if (n >= g.netCount()) return false;
     const name = g.net_name.items[n] orelse return false;
-    return std.mem.indexOfScalar(StrId, controls.supply, name) != null;
+    for ([_][]const StrId{ controls.supply, controls.power, controls.ground }) |list| {
+        if (std.mem.indexOfScalar(StrId, list, name) != null) return true;
+    }
+    return false;
 }
 
 fn explicitGroup(controls: *const LvsControls, name: StrId) ?u32 {

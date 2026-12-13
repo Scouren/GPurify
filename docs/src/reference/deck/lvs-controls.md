@@ -30,6 +30,9 @@ lvs lde "nfet" od diff max 10um well nwell scref 950nm
 lvs blackbox "sram_*"
 lvs filter_unused ae af ag c u
 lvs supply "VDD" "VSS"
+lvs power "VPWR"
+lvs ground "VGND"
+lvs abort_on_supply_error
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -172,6 +175,25 @@ once, as drawn, and the reference is not filtered. Give the options in one state
 **`lvs supply`** names the power and ground nets the `c` option reads, by layout label, as
 Calibre's `LVS POWER NAME` and `LVS GROUND NAME` together. `filter_unused c` needs at least one.
 Several `lvs supply` lines add up; a name is stated once.
+
+## Power and ground names
+
+```text
+lvs power "<net>" ...
+lvs ground "<net>" ...
+lvs abort_on_supply_error
+```
+
+**`lvs power`** and **`lvs ground`** name the power and ground nets by layout label, as Calibre's
+`LVS POWER NAME` and `LVS GROUND NAME` do. Several lines add up; a name is stated once across both
+lists. With either stated, LVS reports a net labelled with a power name and a ground name, and a
+list no layout net carries, as `lvs.supply_error`
+([LVS-021](../lvs/extraction.md#lvs-021-power-and-ground-names)). `filter_unused c` reads these
+names as supplies, as it reads `lvs supply`.
+
+**`lvs abort_on_supply_error`**, as Calibre's `LVS ABORT ON SUPPLY ERROR YES`, refuses the LVS
+stage before the comparison when such a row was found. Without it the comparison runs and the
+rows fail the run. It is stated once.
 
 ## Black boxes
 

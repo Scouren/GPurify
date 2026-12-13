@@ -181,6 +181,33 @@ test "lvs blackbox and filter_unused lower as stated" {
     try lvsMalformed(nfet, "lvs blackbox \"n*\"\n", "matches the device model \"nfet\"");
 }
 
+test "lvs power, ground and abort_on_supply_error lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-021): `lvs power` and `lvs ground` keep their names in deck
+    // order across statements, each name once in the two lists together;
+    // `lvs abort_on_supply_error` is a flag stated once; `filter_unused c`
+    // reads power and ground names as supplies.
+    var o = try okWith(nfet, "lvs power \"VDD\" \"VPWR\"\nlvs ground \"VSS\"\nlvs power \"AVDD\"\nlvs abort_on_supply_error\nlvs filter_unused c\n");
+    defer o.deinit();
+    const power = o.d().lvs.power;
+    try testing.expectEqual(3, power.len);
+    for ([_][]const u8{ "VDD", "VPWR", "AVDD" }, power) |w, g| try testing.expectEqualStrings(w, o.strings.resolve(g));
+    try testing.expectEqual(1, o.d().lvs.ground.len);
+    try testing.expectEqualStrings("VSS", o.strings.resolve(o.d().lvs.ground[0]));
+    try testing.expect(o.d().lvs.abort_on_supply_error);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expect(!none.d().lvs.abort_on_supply_error and none.d().lvs.power.len == 0);
+    const cases = [_][2][]const u8{
+        .{ "lvs power\n", "power names one net or more" },
+        .{ "lvs ground\n", "ground names one net or more" },
+        .{ "lvs power \"VDD\" \"VDD\"\n", "already a power or ground name" },
+        .{ "lvs power \"VDD\"\nlvs ground \"VDD\"\n", "already a power or ground name" },
+        .{ "lvs abort_on_supply_error\nlvs abort_on_supply_error\n", "already aborts" },
+    };
+    for (cases) |c| try lvsError(nfet, c[0], c[1]);
+}
+
 test "lvs thresholds and same_nets lower as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md):
     // `lvs max_res` in ohms (2 kohm is 2000) and `lvs min_caps` in aF (1.5 fF

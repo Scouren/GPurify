@@ -10,6 +10,7 @@
 //!
 //! Contents:
 //! - `pub fn checkLayout(gpa: Allocator, layout: *const Graph, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn checkSupplies(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkNetSeedConflicts(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
@@ -54,11 +55,55 @@ const full_widths = [8]u32{ 4, 3, 2, 2, 2, 2, 0, 0 };
 /// - `lvs.terminal_count` (LVS-004): a terminal count the kind does not
 ///   allow (MOS 3 or 4, BJT 3, two-pin kinds 2), measured against the full
 ///   count; refused when the terminal CSR is not one run per device.
+/// - `lvs.supply_error` (LVS-021), only under `lvs power` or `lvs ground`:
+///   `checkSupplies`.
 pub fn checkLayout(gpa: Allocator, layout: *const Graph, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
     try checkFloatingNets(gpa, design, ports, report.ruleId(strings, "lvs.floating_net"), out, runs);
     try checkLabelConflicts(gpa, design, ports, strings, controls, out, runs);
     try checkNetSeedConflicts(gpa, design, ports, strings, out, runs);
     try checkTopology(gpa, layout, design, strings, out, runs);
+    try checkSupplies(gpa, design, ports, strings, controls, out, runs);
+}
+
+/// The `lvs.supply_error` row, run only when the deck names power or
+/// ground nets (`lvs power`, `lvs ground`): a layout net labelled with a
+/// power name and a ground name, a row on the lowest polygon carrying each
+/// (the first of each in `StrId` order), measured 2 against 1 and carrying
+/// the two names; a list no layout net carries, a row on no shape
+/// measured 0 against 1, the power list's before the ground list's.
+/// Examines every label binding.
+pub fn checkSupplies(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+    if (controls.power.len == 0 and controls.ground.len == 0) return;
+    const rule = report.ruleId(strings, "lvs.supply_error");
+    const before = out.len();
+    const nets = ports.net.items;
+    const names = ports.name.items;
+    var seen = [2]bool{ false, false };
+    var at: usize = 0;
+    while (at < nets.len) {
+        var end = at;
+        // The first power and the first ground row of this net.
+        var rail = [2]?usize{ null, null };
+        while (end < nets.len and nets[end] == nets[at]) : (end += 1) {
+            for ([_][]const StrId{ controls.power, controls.ground }, 0..) |list, k| {
+                if (rail[k] == null and std.mem.indexOfScalar(StrId, list, names[end]) != null) rail[k] = end;
+            }
+        }
+        for (rail, &seen) |r, *s| s.* = s.* or r != null;
+        if (rail[0] != null and rail[1] != null) {
+            const p = rail[0].?;
+            const g = rail[1].?;
+            try out.push(gpa, onFirstShape(design.store, graphViolation(rule, ports.poly.items[p], ports.poly.items[g], 2, 1)));
+            try out.setLabels(gpa, out.len() - 1, .{ names[p], names[g] });
+        }
+        std.debug.assert(end > at);
+        at = end;
+    }
+    for ([_][]const StrId{ controls.power, controls.ground }, seen) |list, found| {
+        if (list.len == 0 or found) continue;
+        try out.push(gpa, graphViolation(rule, report.no_shape, report.no_shape, 0, 1));
+    }
+    try report.recordRun(gpa, runs, out, before, rule, .ran, ports.len());
 }
 
 /// The `lvs.net_seed_conflict` row alone: several labels on one net, a short

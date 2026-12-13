@@ -33,7 +33,7 @@
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
 //! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`; records.zig `rule_ids`, `UnpairedInstance`
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`; records.zig `rule_ids`, `UnpairedInstance`
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
 //! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox.zig, checks.zig, records.zig, gates.zig
@@ -73,6 +73,7 @@ pub const fromReferenceInto = project.fromReferenceInto;
 pub const addLdeParams = lde.addLdeParams;
 pub const checkLayout = checks.checkLayout;
 pub const checkNetSeedConflicts = checks.checkNetSeedConflicts;
+pub const checkSupplies = checks.checkSupplies;
 pub const isolateShorts = shorts.isolateShorts;
 pub const isolateOpens = shorts.isolateOpens;
 pub const checkParamRanges = records.checkParamRanges;

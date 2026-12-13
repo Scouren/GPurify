@@ -113,6 +113,9 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     try s.blackbox.appendSlice(arena, controls.blackbox);
     try s.filter_unused.appendSlice(arena, controls.filter_unused);
     for (controls.supply) |id| try s.supply.append(arena, strings.resolve(id));
+    for (controls.power) |id| try s.power.append(arena, strings.resolve(id));
+    for (controls.ground) |id| try s.ground.append(arena, strings.resolve(id));
+    s.abort_on_supply_error = controls.abort_on_supply_error;
     for (controls.lde) |row| try s.lde.append(arena, .{
         .model = strings.resolve(row.model),
         .od = strings.resolve(row.od),

@@ -52,10 +52,13 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     }
     lvs.blackbox = declared.blackbox.items;
     lvs.filter_unused = declared.filter_unused.items;
-    if (std.mem.indexOfScalar(tables.UnusedFilter, lvs.filter_unused, .c) != null and declared.supply.items.len == 0) {
+    if (std.mem.indexOfScalar(tables.UnusedFilter, lvs.filter_unused, .c) != null and declared.supply.items.len + declared.power.items.len + declared.ground.items.len == 0) {
         return c.malformed("lvs filter_unused c holds a gate to the supply nets, and no lvs supply names one", .{});
     }
     lvs.supply = try internAll(c, declared.supply.items);
+    lvs.power = try internAll(c, declared.power.items);
+    lvs.ground = try internAll(c, declared.ground.items);
+    lvs.abort_on_supply_error = declared.abort_on_supply_error;
     lvs.relaxed = declared.topology == true;
     lvs.connect_implicit = declared.connect_implicit.items;
     const explicit = try c.arena.alloc([]const StrId, declared.connect_explicit.items.len);

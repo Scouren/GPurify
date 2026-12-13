@@ -215,6 +215,7 @@
 //! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed | DRC-086, LVS-005 |
 //! | `lvs.open_piece` | `lvs.isolateOpens` | one piece of a label drawn on several nets | LVS-005 |
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
+//! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...

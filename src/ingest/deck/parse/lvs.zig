@@ -72,6 +72,14 @@ pub fn lvs(p: *Parser) PErr!void {
         if (try src.addSupply(p.arena, names.items)) |why| return p.failTok(t, "{s}", .{why});
         return;
     }
+    if (eql(c, "power") or eql(c, "ground")) {
+        var names: std.ArrayList([]const u8) = .empty;
+        while (p.peek().tok == .str) try names.append(p.scratch, try p.quoted("a net name in quotes"));
+        const t = p.peek();
+        if (try src.addRail(p.arena, eql(c, "ground"), names.items)) |why| return p.failTok(t, "{s}", .{why});
+        return;
+    }
+    if (eql(c, "abort_on_supply_error")) return flagOnce(p, control.span, &src.abort_on_supply_error, "the run already aborts on a supply error");
     if (eql(c, "blackbox")) {
         const t = p.peek();
         const pattern = try p.quoted("a cell-name pattern in quotes");
@@ -121,7 +129,7 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
 }
 
 // ---- private ----
