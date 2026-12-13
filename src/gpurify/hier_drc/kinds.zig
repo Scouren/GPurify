@@ -107,15 +107,20 @@ pub fn route(kind: Kind) Route {
         // Wide-dependent spacing whose wide part grows by `attached`
         // within its own figure (spacing/root.zig).
         .attached_wide_spacing => .reach,
-        .edge_min_length => .flat_unproven,
-        .edge_spacing => .flat_unproven,
-        .edge_enclosure => .flat_unproven,
+        // Edge-layer kinds (edge/root.zig): an edge layer is derived, its
+        // edges those of merged figures, computed per frame
+        // (`need.localDerived`), and a finding names no shape. A length is
+        // one edge's own; the others pair edges, or an edge with a strip,
+        // within the limit; `examined` counts edges or pairs within reach.
+        .edge_min_length => .figure,
+        .edge_spacing => .reach,
+        .edge_enclosure => .reach,
         .count => .flat_global,
         .aspect_ratio => .flat_unproven,
         .total_area => .flat_global,
         .cut_class => .flat_unproven,
-        .edge_width => .flat_unproven,
-        .edge_facing_space => .flat_unproven,
+        .edge_width => .reach,
+        .edge_facing_space => .reach,
         .region_density => .flat_global,
         .allowed_width => .flat_unproven,
         .min_interior_angle => .flat_unproven,
@@ -134,9 +139,9 @@ pub fn route(kind: Kind) Route {
         .span_length => .flat_unproven,
         .convex_corner_spacing => .flat_unproven,
         .exact_pitch => .flat_unproven,
-        // Reads an edge layer, always derived, and edge layers are not
-        // computed per cell yet (`need.localDerived`).
-        .edge_enclosure_euclidean => .flat_unproven,
+        // An edge-layer kind as above: each edge against the outer layer's
+        // merged edges within the limit, any figure's (euclidean.zig).
+        .edge_enclosure_euclidean => .reach,
         // Pairs of edges within the limit, one merged figure of the subject
         // layer against the other's; shielding edges lie within the limit
         // of the pair's; `examined` counts edge pairs within reach
@@ -166,6 +171,12 @@ pub fn haloOf(rule: Rule) ?Dbu {
             .attached_wide_spacing => |r| r.limit,
             .corner_to_corner => |r| r.limit,
             .enclosure_euclidean => |r| r.limit,
+            // Edge pairs within the limit (`nearPairsInto`), an edge's strip
+            // or the outer figures within the limit of it.
+            .edge_spacing => |r| r.limit,
+            .edge_width => |r| r.limit,
+            .edge_facing_space => |r| r.limit,
+            .edge_enclosure, .edge_enclosure_euclidean => |r| r.limit,
             else => unreachable,
         },
         .flat_global, .flat_nets, .flat_unproven => return null,
