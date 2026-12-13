@@ -1,0 +1,628 @@
+# The statements icv/FreePDK3_main.drc.rs (pxl, pinned in svrf_sources.tsv as freepdk3)
+# translates with a refusal (E code) or a note (N code): file, line, code,
+# statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
+# against the deck by statement kind; rewrite with -Dupdate-goldens=true.
+FreePDK3_main.drc.rs	00013	E3808	include <icv.rh>
+FreePDK3_main.drc.rs	00014	E3808	include "string.rh"
+FreePDK3_main.drc.rs	00016	N3851	error_options
+FreePDK3_main.drc.rs	00018	E3809	#if d_ENV_ERROR_LIMITATION == dx_UNLIMITED
+FreePDK3_main.drc.rs	00031	E3803	out_color1 : string
+FreePDK3_main.drc.rs	00032	E3803	out_color2 : string
+FreePDK3_main.drc.rs	00034	E3803	color_balance_func_M : function
+FreePDK3_main.drc.rs	00117	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00119	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00121	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00123	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00125	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00127	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00129	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00131	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00133	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00135	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00137	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00139	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00141	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00143	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00145	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00147	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.drc.rs	00154	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+Include/FreePDK3.act.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.act.drc.rs	00015	E3804	external1 ... extension
+Include/FreePDK3.act.drc.rs	00020	E3804	internal1 ... extension
+Include/FreePDK3.act.drc.rs	00026	E3804	external1 ... direction
+Include/FreePDK3.act.drc.rs	00027	E3804	external1 ... direction
+Include/FreePDK3.act.drc.rs	00031	E3804	external2 ... extension
+Include/FreePDK3.act.drc.rs	00035	E3803	not_rectangles
+Include/FreePDK3.act.drc.rs	00040	E3803	angle_edge
+Include/FreePDK3.act.drc.rs	00041	E3807	rule check rACT_7: layer gACT_lineend
+Include/FreePDK3.antenna.drc.rs	00009	E3803	nar_funcs_e : newtype
+Include/FreePDK3.antenna.drc.rs	00013	E3803	nar_void_func_s : newtype
+Include/FreePDK3.antenna.drc.rs	00017	E3803	nar_void_func_h : newtype
+Include/FreePDK3.antenna.drc.rs	00019	E3803	nar_constrained_area_s : newtype
+Include/FreePDK3.antenna.drc.rs	00027	E3803	nar_constrained_areas_h : newtype
+Include/FreePDK3.antenna.drc.rs	00029	E3801	net_area_ratio (character `?`)
+Include/FreePDK3.antenna.drc.rs	00106	E3803	net_area_ratio
+Include/FreePDK3.bpr.drc.rs	00010	E3803	internal1
+Include/FreePDK3.bpr.drc.rs	00011	E3807	rule check rBPR_1: layer gGRBPR1_check
+Include/FreePDK3.bpr.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.bpr.drc.rs	00022	E3804	external1 ... direction
+Include/FreePDK3.bpr.drc.rs	00027	E3803	not_rectangles
+Include/FreePDK3.dummy.drc.rs	00012	E3803	internal1
+Include/FreePDK3.dummy.drc.rs	00013	E3807	rule check rDUMMY_1: layer gGRDUMMY1_check
+Include/FreePDK3.dummy.drc.rs	00018	E3804	internal1 ... extension
+Include/FreePDK3.dummy.drc.rs	00024	E3804	external1 ... extension
+Include/FreePDK3.dummy.drc.rs	00029	E3803	not_rectangles
+Include/FreePDK3.dummy.drc.rs	00037	E3803	angle_edge
+Include/FreePDK3.dummy.drc.rs	00038	E3803	and_edge
+Include/FreePDK3.gate.drc.rs	00013	E3803	internal1
+Include/FreePDK3.gate.drc.rs	00014	E3807	rule check rGATE_1: layer gGRGATE1_check
+Include/FreePDK3.gate.drc.rs	00019	E3804	external1 ... extension
+Include/FreePDK3.gate.drc.rs	00020	E3804	external2 ... extension
+Include/FreePDK3.gate.drc.rs	00025	E3803	not_rectangles
+Include/FreePDK3.gate.drc.rs	00030	E3803	enclose
+Include/FreePDK3.gate.drc.rs	00036	E3804	internal1 ... extension
+Include/FreePDK3.gate.drc.rs	00041	E3804	external1 ... direction
+Include/FreePDK3.gate.drc.rs	00053	E3804	external2 ... connectivity
+Include/FreePDK3.gcon.drc.rs	00011	E3803	internal1
+Include/FreePDK3.gcon.drc.rs	00012	E3807	rule check rGCON_1: layer gGRGCON1_check
+Include/FreePDK3.gcon.drc.rs	00017	E3803	internal1
+Include/FreePDK3.gcon.drc.rs	00018	E3807	rule check rGCON_2: layer gGRGCON2_check
+Include/FreePDK3.gcon.drc.rs	00022	E3804	not_interacting ... include_touch
+Include/FreePDK3.gcon.drc.rs	00029	E3803	enclose
+Include/FreePDK3.gcon.drc.rs	00034	E3804	external1 ... extension
+Include/FreePDK3.gcon.drc.rs	00039	E3804	external1 ... extension
+Include/FreePDK3.gcon.drc.rs	00044	E3804	external2 ... extension
+Include/FreePDK3.gcon.drc.rs	00049	E3804	external2 ... connectivity
+Include/FreePDK3.gcon.drc.rs	00054	E3804	external2 ... extension
+Include/FreePDK3.gcon.drc.rs	00064	E3803	not_rectangles
+Include/FreePDK3.gcon.drc.rs	00081	E3804	interacting ... include_touch
+Include/FreePDK3.gcut.drc.rs	00011	E3803	internal1
+Include/FreePDK3.gcut.drc.rs	00012	E3807	rule check rGCUT_1: layer gGRGCUT1_check
+Include/FreePDK3.gcut.drc.rs	00017	E3804	internal1 ... extension
+Include/FreePDK3.gcut.drc.rs	00023	E3804	external1 ... extension
+Include/FreePDK3.gcut.drc.rs	00028	E3804	external2 ... extension
+Include/FreePDK3.gcut.drc.rs	00033	E3803	not_rectangles
+Include/FreePDK3.gcut.drc.rs	00037	E3803	angle_edge
+Include/FreePDK3.gcut.drc.rs	00038	E3803	and_edge
+Include/FreePDK3.gcut.drc.rs	00043	E3803	not_cutting
+Include/FreePDK3.gcut.drc.rs	00055	E3804	interacting ... include_touch
+Include/FreePDK3.gcut.drc.rs	00060	E3804	external1 ... extension
+Include/FreePDK3.m0a.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m0a.drc.rs	00016	E3804	external2 ... extension
+Include/FreePDK3.m0a.drc.rs	00021	E3803	angle_edge
+Include/FreePDK3.m0a.drc.rs	00022	E3803	angle_edge
+Include/FreePDK3.m0a.drc.rs	00023	E3803	enclose_error
+Include/FreePDK3.m0a.drc.rs	00029	E3804	internal1 ... extension
+Include/FreePDK3.m0a.drc.rs	00034	E3804	external1 ... extension
+Include/FreePDK3.m0a.drc.rs	00039	E3803	not_rectangles
+Include/FreePDK3.m0a.drc.rs	00045	E3804	internal1 ... direction
+Include/FreePDK3.m0a.drc.rs	00059	E3803	not_cutting
+Include/FreePDK3.m0a.drc.rs	00064	E3806	rule check rM0A_9: 0.0003225 um2 is off the database grid
+Include/FreePDK3.m0b.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m0b.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m0b.drc.rs	00021	E3804	internal1 ... extension
+Include/FreePDK3.m0b.drc.rs	00026	E3804	external1 ... extension
+Include/FreePDK3.m0b.drc.rs	00031	E3803	not_rectangles
+Include/FreePDK3.m0b.drc.rs	00036	E3803	angle_edge
+Include/FreePDK3.m0b.drc.rs	00037	E3803	angle_edge
+Include/FreePDK3.m0b.drc.rs	00038	E3803	enclose_error
+Include/FreePDK3.m1.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m1.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m1.drc.rs	00020	E3803	wide
+Include/FreePDK3.m1.drc.rs	00021	E3803	wide
+Include/FreePDK3.m1.drc.rs	00024	E3803	wide
+Include/FreePDK3.m1.drc.rs	00025	E3803	wide
+Include/FreePDK3.m1.drc.rs	00026	E3803	wide
+Include/FreePDK3.m1.drc.rs	00028	E3807	m1_w_045_135 = ...: layer m1_w_045
+Include/FreePDK3.m1.drc.rs	00029	E3807	m1_w_135_405 = ...: layer m1_w_135
+Include/FreePDK3.m1.drc.rs	00034	E3807	m1_045 = ...: layer m1_w_045_135
+Include/FreePDK3.m1.drc.rs	00037	E3803	external2
+Include/FreePDK3.m1.drc.rs	00039	E3803	external1
+Include/FreePDK3.m1.drc.rs	00040	E3807	rule check rM1_4: layer mLAYER_1_1
+Include/FreePDK3.m1.drc.rs	00045	E3807	m1_135 = ...: layer m1_w_135_405
+Include/FreePDK3.m1.drc.rs	00048	E3803	external2
+Include/FreePDK3.m1.drc.rs	00050	E3803	external1
+Include/FreePDK3.m1.drc.rs	00051	E3807	rule check rM1_5: layer mLAYER_1_3
+Include/FreePDK3.m1.drc.rs	00058	E3803	external2
+Include/FreePDK3.m1.drc.rs	00060	E3803	external1
+Include/FreePDK3.m1.drc.rs	00061	E3807	rule check rM1_6: layer mLAYER_1_5
+Include/FreePDK3.m1.drc.rs	00067	E3803	external1_error
+Include/FreePDK3.m1.drc.rs	00068	E3803	two_color
+Include/FreePDK3.m1.drc.rs	00069	E3807	rule check rM1_7: layer m1_conflict
+Include/FreePDK3.m1.drc.rs	00070	E3803	gds_library
+Include/FreePDK3.m1.drc.rs	00071	E3803	write_gds
+Include/FreePDK3.m1.drc.rs	00076	E3803	density
+Include/FreePDK3.m10.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m10.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m10.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m10.drc.rs	00022	E3807	rule check rM10_3: layer m10_w_4000
+Include/FreePDK3.m10.drc.rs	00025	E3803	wide
+Include/FreePDK3.m10.drc.rs	00026	E3803	wide
+Include/FreePDK3.m10.drc.rs	00027	E3803	wide
+Include/FreePDK3.m10.drc.rs	00029	E3807	m10_w_240_720 = ...: layer m10_w_240
+Include/FreePDK3.m10.drc.rs	00030	E3807	m10_w_720_2160 = ...: layer m10_w_720
+Include/FreePDK3.m10.drc.rs	00035	E3807	m10_240 = ...: layer m10_w_240_720
+Include/FreePDK3.m10.drc.rs	00036	E3803	external2
+Include/FreePDK3.m10.drc.rs	00037	E3803	external1
+Include/FreePDK3.m10.drc.rs	00038	E3807	rule check rM10_4: layer mLAYER_10_1
+Include/FreePDK3.m10.drc.rs	00043	E3807	m10_720 = ...: layer m10_w_720_2160
+Include/FreePDK3.m10.drc.rs	00044	E3803	external2
+Include/FreePDK3.m10.drc.rs	00045	E3803	external1
+Include/FreePDK3.m10.drc.rs	00046	E3807	rule check rM10_5: layer mLAYER_10_3
+Include/FreePDK3.m10.drc.rs	00051	E3803	external2
+Include/FreePDK3.m10.drc.rs	00052	E3803	external1
+Include/FreePDK3.m10.drc.rs	00053	E3807	rule check rM10_6: layer mLAYER_10_5
+Include/FreePDK3.m11.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m11.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m11.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m11.drc.rs	00022	E3807	rule check rM11_3: layer m11_w_4000
+Include/FreePDK3.m11.drc.rs	00025	E3803	wide
+Include/FreePDK3.m11.drc.rs	00026	E3803	wide
+Include/FreePDK3.m11.drc.rs	00027	E3803	wide
+Include/FreePDK3.m11.drc.rs	00029	E3807	m11_w_240_720 = ...: layer m11_w_240
+Include/FreePDK3.m11.drc.rs	00030	E3807	m11_w_720_2160 = ...: layer m11_w_720
+Include/FreePDK3.m11.drc.rs	00035	E3807	m11_240 = ...: layer m11_w_240_720
+Include/FreePDK3.m11.drc.rs	00036	E3803	external2
+Include/FreePDK3.m11.drc.rs	00037	E3803	external1
+Include/FreePDK3.m11.drc.rs	00038	E3807	rule check rM11_4: layer mLAYER_11_1
+Include/FreePDK3.m11.drc.rs	00043	E3807	m11_720 = ...: layer m11_w_720_2160
+Include/FreePDK3.m11.drc.rs	00044	E3803	external2
+Include/FreePDK3.m11.drc.rs	00045	E3803	external1
+Include/FreePDK3.m11.drc.rs	00046	E3807	rule check rM11_5: layer mLAYER_11_3
+Include/FreePDK3.m11.drc.rs	00051	E3803	external2
+Include/FreePDK3.m11.drc.rs	00052	E3803	external1
+Include/FreePDK3.m11.drc.rs	00053	E3807	rule check rM11_6: layer mLAYER_11_5
+Include/FreePDK3.m12.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m12.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m12.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m12.drc.rs	00022	E3807	rule check rM12_3: layer m12_w_8000
+Include/FreePDK3.m12.drc.rs	00025	E3803	wide
+Include/FreePDK3.m12.drc.rs	00026	E3803	wide
+Include/FreePDK3.m12.drc.rs	00027	E3803	wide
+Include/FreePDK3.m12.drc.rs	00029	E3807	m12_w_480_1440 = ...: layer m12_w_480
+Include/FreePDK3.m12.drc.rs	00030	E3807	m12_w_1440_4320 = ...: layer m12_w_1440
+Include/FreePDK3.m12.drc.rs	00035	E3807	m12_480 = ...: layer m12_w_480_1440
+Include/FreePDK3.m12.drc.rs	00036	E3803	external2
+Include/FreePDK3.m12.drc.rs	00037	E3803	external1
+Include/FreePDK3.m12.drc.rs	00038	E3807	rule check rM12_4: layer mLAYER_12_1
+Include/FreePDK3.m12.drc.rs	00043	E3807	m12_1440 = ...: layer m12_w_1440_4320
+Include/FreePDK3.m12.drc.rs	00044	E3803	external2
+Include/FreePDK3.m12.drc.rs	00045	E3803	external1
+Include/FreePDK3.m12.drc.rs	00046	E3807	rule check rM12_5: layer mLAYER_12_3
+Include/FreePDK3.m12.drc.rs	00051	E3803	external2
+Include/FreePDK3.m12.drc.rs	00052	E3803	external1
+Include/FreePDK3.m12.drc.rs	00053	E3807	rule check rM12_6: layer mLAYER_12_5
+Include/FreePDK3.m13.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m13.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m13.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m13.drc.rs	00022	E3807	rule check rM13_3: layer m13_w_8000
+Include/FreePDK3.m13.drc.rs	00025	E3803	wide
+Include/FreePDK3.m13.drc.rs	00026	E3803	wide
+Include/FreePDK3.m13.drc.rs	00027	E3803	wide
+Include/FreePDK3.m13.drc.rs	00029	E3807	m13_w_480_1440 = ...: layer m13_w_480
+Include/FreePDK3.m13.drc.rs	00030	E3807	m13_w_1440_4320 = ...: layer m13_w_1440
+Include/FreePDK3.m13.drc.rs	00035	E3807	m13_480 = ...: layer m13_w_480_1440
+Include/FreePDK3.m13.drc.rs	00036	E3803	external2
+Include/FreePDK3.m13.drc.rs	00037	E3803	external1
+Include/FreePDK3.m13.drc.rs	00038	E3807	rule check rM13_4: layer mLAYER_13_1
+Include/FreePDK3.m13.drc.rs	00043	E3807	m13_1440 = ...: layer m13_w_1440_4320
+Include/FreePDK3.m13.drc.rs	00044	E3803	external2
+Include/FreePDK3.m13.drc.rs	00045	E3803	external1
+Include/FreePDK3.m13.drc.rs	00046	E3807	rule check rM13_5: layer mLAYER_13_3
+Include/FreePDK3.m13.drc.rs	00051	E3803	external2
+Include/FreePDK3.m13.drc.rs	00052	E3803	external1
+Include/FreePDK3.m13.drc.rs	00053	E3807	rule check rM13_6: layer mLAYER_13_5
+Include/FreePDK3.m2.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m2.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m2.drc.rs	00019	E3803	wide
+Include/FreePDK3.m2.drc.rs	00020	E3803	wide
+Include/FreePDK3.m2.drc.rs	00024	E3803	internal1
+Include/FreePDK3.m2.drc.rs	00025	E3807	rule check rM2_3: layer m2_w_750
+Include/FreePDK3.m2.drc.rs	00028	E3803	wide
+Include/FreePDK3.m2.drc.rs	00029	E3803	wide
+Include/FreePDK3.m2.drc.rs	00030	E3803	wide
+Include/FreePDK3.m2.drc.rs	00032	E3807	m2_w_045_135 = ...: layer m2_w_045
+Include/FreePDK3.m2.drc.rs	00033	E3807	m2_w_135_405 = ...: layer m2_w_135
+Include/FreePDK3.m2.drc.rs	00038	E3807	m2_045 = ...: layer m2_w_045_135
+Include/FreePDK3.m2.drc.rs	00039	E3803	external2
+Include/FreePDK3.m2.drc.rs	00040	E3803	external1
+Include/FreePDK3.m2.drc.rs	00041	E3807	rule check rM2_4: layer mLAYER_2_1
+Include/FreePDK3.m2.drc.rs	00046	E3807	m2_135 = ...: layer m2_w_135_405
+Include/FreePDK3.m2.drc.rs	00047	E3803	external2
+Include/FreePDK3.m2.drc.rs	00048	E3803	external1
+Include/FreePDK3.m2.drc.rs	00049	E3807	rule check rM2_5: layer mLAYER_2_3
+Include/FreePDK3.m2.drc.rs	00054	E3803	external2
+Include/FreePDK3.m2.drc.rs	00055	E3803	external1
+Include/FreePDK3.m2.drc.rs	00056	E3807	rule check rM2_6: layer mLAYER_2_5
+Include/FreePDK3.m2.drc.rs	00061	E3803	external1_error
+Include/FreePDK3.m2.drc.rs	00062	E3803	two_color
+Include/FreePDK3.m2.drc.rs	00063	E3807	rule check rM2_7: layer m2_conflict
+Include/FreePDK3.m2.drc.rs	00064	E3803	gds_library
+Include/FreePDK3.m2.drc.rs	00065	E3803	write_gds
+Include/FreePDK3.m2.drc.rs	00070	E3803	density
+Include/FreePDK3.m3.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m3.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m3.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m3.drc.rs	00022	E3807	rule check rM3_3: layer m3_w_750
+Include/FreePDK3.m3.drc.rs	00025	E3803	wide
+Include/FreePDK3.m3.drc.rs	00026	E3803	wide
+Include/FreePDK3.m3.drc.rs	00027	E3803	wide
+Include/FreePDK3.m3.drc.rs	00029	E3807	m3_w_045_135 = ...: layer m3_w_045
+Include/FreePDK3.m3.drc.rs	00030	E3807	m3_w_135_405 = ...: layer m3_w_135
+Include/FreePDK3.m3.drc.rs	00035	E3807	m3_045 = ...: layer m3_w_045_135
+Include/FreePDK3.m3.drc.rs	00036	E3803	external2
+Include/FreePDK3.m3.drc.rs	00037	E3803	external1
+Include/FreePDK3.m3.drc.rs	00038	E3807	rule check rM3_4: layer mLAYER_3_1
+Include/FreePDK3.m3.drc.rs	00043	E3807	m3_135 = ...: layer m3_w_135_405
+Include/FreePDK3.m3.drc.rs	00044	E3803	external2
+Include/FreePDK3.m3.drc.rs	00045	E3803	external1
+Include/FreePDK3.m3.drc.rs	00046	E3807	rule check rM3_5: layer mLAYER_3_3
+Include/FreePDK3.m3.drc.rs	00051	E3803	external2
+Include/FreePDK3.m3.drc.rs	00052	E3803	external1
+Include/FreePDK3.m3.drc.rs	00053	E3807	rule check rM3_6: layer mLAYER_3_5
+Include/FreePDK3.m3.drc.rs	00059	E3803	external1_error
+Include/FreePDK3.m3.drc.rs	00060	E3803	two_color
+Include/FreePDK3.m3.drc.rs	00061	E3807	rule check rM3_7: layer m3_conflict
+Include/FreePDK3.m3.drc.rs	00062	E3803	gds_library
+Include/FreePDK3.m3.drc.rs	00063	E3803	write_gds
+Include/FreePDK3.m3.drc.rs	00068	E3803	density
+Include/FreePDK3.m4.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m4.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m4.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m4.drc.rs	00022	E3807	rule check rM4_3: layer m4_w_1200
+Include/FreePDK3.m4.drc.rs	00025	E3803	wide
+Include/FreePDK3.m4.drc.rs	00026	E3803	wide
+Include/FreePDK3.m4.drc.rs	00027	E3803	wide
+Include/FreePDK3.m4.drc.rs	00029	E3807	m4_w_072_216 = ...: layer m4_w_072
+Include/FreePDK3.m4.drc.rs	00030	E3807	m4_w_216_648 = ...: layer m4_w_216
+Include/FreePDK3.m4.drc.rs	00035	E3807	m4_072 = ...: layer m4_w_072_216
+Include/FreePDK3.m4.drc.rs	00036	E3803	external2
+Include/FreePDK3.m4.drc.rs	00037	E3803	external1
+Include/FreePDK3.m4.drc.rs	00038	E3807	rule check rM4_4: layer mLAYER_4_1
+Include/FreePDK3.m4.drc.rs	00043	E3807	m4_216 = ...: layer m4_w_216_648
+Include/FreePDK3.m4.drc.rs	00044	E3803	external2
+Include/FreePDK3.m4.drc.rs	00045	E3803	external1
+Include/FreePDK3.m4.drc.rs	00046	E3807	rule check rM4_5: layer mLAYER_4_3
+Include/FreePDK3.m4.drc.rs	00051	E3803	external2
+Include/FreePDK3.m4.drc.rs	00052	E3803	external1
+Include/FreePDK3.m4.drc.rs	00053	E3807	rule check rM4_6: layer mLAYER_4_5
+Include/FreePDK3.m5.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m5.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m5.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m5.drc.rs	00022	E3807	rule check rM5_3: layer m5_w_1200
+Include/FreePDK3.m5.drc.rs	00025	E3803	wide
+Include/FreePDK3.m5.drc.rs	00026	E3803	wide
+Include/FreePDK3.m5.drc.rs	00027	E3803	wide
+Include/FreePDK3.m5.drc.rs	00029	E3807	m5_w_072_216 = ...: layer m5_w_072
+Include/FreePDK3.m5.drc.rs	00030	E3807	m5_w_216_648 = ...: layer m5_w_216
+Include/FreePDK3.m5.drc.rs	00035	E3807	m5_072 = ...: layer m5_w_072_216
+Include/FreePDK3.m5.drc.rs	00036	E3803	external2
+Include/FreePDK3.m5.drc.rs	00037	E3803	external1
+Include/FreePDK3.m5.drc.rs	00038	E3807	rule check rM5_4: layer mLAYER_5_1
+Include/FreePDK3.m5.drc.rs	00043	E3807	m5_216 = ...: layer m5_w_216_648
+Include/FreePDK3.m5.drc.rs	00044	E3803	external2
+Include/FreePDK3.m5.drc.rs	00045	E3803	external1
+Include/FreePDK3.m5.drc.rs	00046	E3807	rule check rM5_5: layer mLAYER_5_3
+Include/FreePDK3.m5.drc.rs	00051	E3803	external2
+Include/FreePDK3.m5.drc.rs	00052	E3803	external1
+Include/FreePDK3.m5.drc.rs	00053	E3807	rule check rM5_6: layer mLAYER_5_5
+Include/FreePDK3.m6.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m6.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m6.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m6.drc.rs	00022	E3807	rule check rM6_3: layer m6_w_1200
+Include/FreePDK3.m6.drc.rs	00025	E3803	wide
+Include/FreePDK3.m6.drc.rs	00026	E3803	wide
+Include/FreePDK3.m6.drc.rs	00027	E3803	wide
+Include/FreePDK3.m6.drc.rs	00029	E3807	m6_w_072_216 = ...: layer m6_w_072
+Include/FreePDK3.m6.drc.rs	00030	E3807	m6_w_216_648 = ...: layer m6_w_216
+Include/FreePDK3.m6.drc.rs	00035	E3807	m6_072 = ...: layer m6_w_072_216
+Include/FreePDK3.m6.drc.rs	00036	E3803	external2
+Include/FreePDK3.m6.drc.rs	00037	E3803	external1
+Include/FreePDK3.m6.drc.rs	00038	E3807	rule check rM6_4: layer mLAYER_6_1
+Include/FreePDK3.m6.drc.rs	00043	E3807	m6_216 = ...: layer m6_w_216_648
+Include/FreePDK3.m6.drc.rs	00044	E3803	external2
+Include/FreePDK3.m6.drc.rs	00045	E3803	external1
+Include/FreePDK3.m6.drc.rs	00046	E3807	rule check rM6_5: layer mLAYER_6_3
+Include/FreePDK3.m6.drc.rs	00051	E3803	external2
+Include/FreePDK3.m6.drc.rs	00052	E3803	external1
+Include/FreePDK3.m6.drc.rs	00053	E3807	rule check rM6_6: layer mLAYER_6_5
+Include/FreePDK3.m7.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m7.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m7.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m7.drc.rs	00022	E3807	rule check rM7_3: layer m7_w_2000
+Include/FreePDK3.m7.drc.rs	00025	E3803	wide
+Include/FreePDK3.m7.drc.rs	00026	E3803	wide
+Include/FreePDK3.m7.drc.rs	00027	E3803	wide
+Include/FreePDK3.m7.drc.rs	00029	E3807	m7_w_120_360 = ...: layer m7_w_120
+Include/FreePDK3.m7.drc.rs	00030	E3807	m7_w_360_1080 = ...: layer m7_w_360
+Include/FreePDK3.m7.drc.rs	00035	E3807	m7_120 = ...: layer m7_w_120_360
+Include/FreePDK3.m7.drc.rs	00036	E3803	external2
+Include/FreePDK3.m7.drc.rs	00037	E3803	external1
+Include/FreePDK3.m7.drc.rs	00038	E3807	rule check rM7_4: layer mLAYER_7_1
+Include/FreePDK3.m7.drc.rs	00043	E3807	m7_360 = ...: layer m7_w_360_1080
+Include/FreePDK3.m7.drc.rs	00044	E3803	external2
+Include/FreePDK3.m7.drc.rs	00045	E3803	external1
+Include/FreePDK3.m7.drc.rs	00046	E3807	rule check rM7_5: layer mLAYER_7_3
+Include/FreePDK3.m7.drc.rs	00051	E3803	external2
+Include/FreePDK3.m7.drc.rs	00052	E3803	external1
+Include/FreePDK3.m7.drc.rs	00053	E3807	rule check rM7_6: layer mLAYER_7_5
+Include/FreePDK3.m7.drc.rs	00059	E3803	external1_error
+Include/FreePDK3.m7.drc.rs	00060	E3803	two_color
+Include/FreePDK3.m7.drc.rs	00061	E3807	rule check rM7_7: layer m7_conflict
+Include/FreePDK3.m7.drc.rs	00062	E3803	gds_library
+Include/FreePDK3.m7.drc.rs	00063	E3803	write_gds
+Include/FreePDK3.m7.drc.rs	00071	E3803	density
+Include/FreePDK3.m8.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m8.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m8.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m8.drc.rs	00022	E3807	rule check rM8_3: layer m8_w_2000
+Include/FreePDK3.m8.drc.rs	00025	E3803	wide
+Include/FreePDK3.m8.drc.rs	00026	E3803	wide
+Include/FreePDK3.m8.drc.rs	00027	E3803	wide
+Include/FreePDK3.m8.drc.rs	00029	E3807	m8_w_120_360 = ...: layer m8_w_120
+Include/FreePDK3.m8.drc.rs	00030	E3807	m8_w_360_1080 = ...: layer m8_w_360
+Include/FreePDK3.m8.drc.rs	00035	E3807	m8_120 = ...: layer m8_w_120_360
+Include/FreePDK3.m8.drc.rs	00036	E3803	external2
+Include/FreePDK3.m8.drc.rs	00037	E3803	external1
+Include/FreePDK3.m8.drc.rs	00038	E3807	rule check rM8_4: layer mLAYER_8_1
+Include/FreePDK3.m8.drc.rs	00043	E3807	m8_360 = ...: layer m8_w_360_1080
+Include/FreePDK3.m8.drc.rs	00044	E3803	external2
+Include/FreePDK3.m8.drc.rs	00045	E3803	external1
+Include/FreePDK3.m8.drc.rs	00046	E3807	rule check rM8_5: layer mLAYER_8_3
+Include/FreePDK3.m8.drc.rs	00051	E3803	external2
+Include/FreePDK3.m8.drc.rs	00052	E3803	external1
+Include/FreePDK3.m8.drc.rs	00053	E3807	rule check rM8_6: layer mLAYER_8_5
+Include/FreePDK3.m8.drc.rs	00059	E3803	external1_error
+Include/FreePDK3.m8.drc.rs	00060	E3803	two_color
+Include/FreePDK3.m8.drc.rs	00061	E3807	rule check rM8_7: layer m8_conflict
+Include/FreePDK3.m8.drc.rs	00062	E3803	gds_library
+Include/FreePDK3.m8.drc.rs	00063	E3803	write_gds
+Include/FreePDK3.m8.drc.rs	00071	E3803	density
+Include/FreePDK3.m9.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.m9.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.m9.drc.rs	00021	E3803	internal1
+Include/FreePDK3.m9.drc.rs	00022	E3807	rule check rM9_3: layer m9_w_2000
+Include/FreePDK3.m9.drc.rs	00025	E3803	wide
+Include/FreePDK3.m9.drc.rs	00026	E3803	wide
+Include/FreePDK3.m9.drc.rs	00027	E3803	wide
+Include/FreePDK3.m9.drc.rs	00029	E3807	m9_w_120_360 = ...: layer m9_w_120
+Include/FreePDK3.m9.drc.rs	00030	E3807	m9_w_360_1080 = ...: layer m9_w_360
+Include/FreePDK3.m9.drc.rs	00035	E3807	m9_120 = ...: layer m9_w_120_360
+Include/FreePDK3.m9.drc.rs	00036	E3803	external2
+Include/FreePDK3.m9.drc.rs	00037	E3803	external1
+Include/FreePDK3.m9.drc.rs	00038	E3807	rule check rM9_4: layer mLAYER_9_1
+Include/FreePDK3.m9.drc.rs	00043	E3807	m9_360 = ...: layer m9_w_360_1080
+Include/FreePDK3.m9.drc.rs	00044	E3803	external2
+Include/FreePDK3.m9.drc.rs	00045	E3803	external1
+Include/FreePDK3.m9.drc.rs	00046	E3807	rule check rM9_5: layer mLAYER_9_3
+Include/FreePDK3.m9.drc.rs	00051	E3803	external2
+Include/FreePDK3.m9.drc.rs	00052	E3803	external1
+Include/FreePDK3.m9.drc.rs	00053	E3807	rule check rM9_6: layer mLAYER_9_5
+Include/FreePDK3.m9.drc.rs	00059	E3803	external1_error
+Include/FreePDK3.m9.drc.rs	00060	E3803	two_color
+Include/FreePDK3.m9.drc.rs	00061	E3807	rule check rM9_7: layer m9_conflict
+Include/FreePDK3.m9.drc.rs	00062	E3803	gds_library
+Include/FreePDK3.m9.drc.rs	00063	E3803	write_gds
+Include/FreePDK3.m9.drc.rs	00068	E3803	density
+Include/FreePDK3.nimpim.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00012	E3804	internal1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00013	E3804	external1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00014	E3804	external1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00015	E3804	external1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00022	E3804	internal1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00023	E3804	internal1 ... extension
+Include/FreePDK3.nimpim.drc.rs	00028	E3803	not_enclosed_by
+Include/FreePDK3.nimpim.drc.rs	00033	E3803	not_enclosed_by
+Include/FreePDK3.nimpim.drc.rs	00045	E3804	interacting ... include_touch
+Include/FreePDK3.nw.drc.rs	00010	E3804	internal1 ... extension
+Include/FreePDK3.nw.drc.rs	00014	E3804	internal1 ... extension
+Include/FreePDK3.nw.drc.rs	00022	E3803	angle_edge
+Include/FreePDK3.nw.drc.rs	00027	E3803	enclose
+Include/FreePDK3.rdl.drc.rs	00011	E3804	internal1 ... extension
+Include/FreePDK3.rdl.drc.rs	00016	E3804	external1 ... extension
+Include/FreePDK3.v0a.drc.rs	00010	E3803	not_aspect_ratio
+Include/FreePDK3.v0a.drc.rs	00014	E3803	aspect_ratio
+Include/FreePDK3.v0a.drc.rs	00019	E3804	external1 ... extension
+Include/FreePDK3.v0a.drc.rs	00020	E3804	external1 ... extension
+Include/FreePDK3.v0a.drc.rs	00025	E3803	external_corner1
+Include/FreePDK3.v0a.drc.rs	00035	E3803	angle_edge
+Include/FreePDK3.v0a.drc.rs	00036	E3803	angle_edge
+Include/FreePDK3.v0a.drc.rs	00037	E3803	enclose_error
+Include/FreePDK3.v0a.drc.rs	00038	E3803	and_edge
+Include/FreePDK3.v0a.drc.rs	00044	E3803	grow
+Include/FreePDK3.v0a.drc.rs	00045	E3807	rule check rV0A_7: layer gCHECK_2i
+Include/FreePDK3.v0a.drc.rs	00046	E3807	rule check rV0A_7: layer gCHECK_2i
+Include/FreePDK3.v0a.drc.rs	00053	E3803	angle_edge
+Include/FreePDK3.v0a.drc.rs	00054	E3803	angle_edge
+Include/FreePDK3.v0a.drc.rs	00055	E3803	enclose_error
+Include/FreePDK3.v0a.drc.rs	00057	E3803	and_edge
+Include/FreePDK3.v0a.drc.rs	00062	E3803	angle_edge
+Include/FreePDK3.v0a.drc.rs	00063	E3803	angle_edge
+Include/FreePDK3.v0a.drc.rs	00064	E3803	enclose_error
+Include/FreePDK3.v0a.drc.rs	00070	E3804	external2 ... connectivity
+Include/FreePDK3.v0a.drc.rs	00075	E3804	external2 ... connectivity
+Include/FreePDK3.v0a.drc.rs	00081	E3804	interacting ... include_touch
+Include/FreePDK3.v0a.drc.rs	00082	E3804	interacting ... include_touch
+Include/FreePDK3.v0b.drc.rs	00011	E3803	not_rectangles
+Include/FreePDK3.v0b.drc.rs	00016	E3803	internal1
+Include/FreePDK3.v0b.drc.rs	00017	E3807	rule check rV0B_2: layer gGRV0B2_check
+Include/FreePDK3.v0b.drc.rs	00022	E3803	internal1
+Include/FreePDK3.v0b.drc.rs	00023	E3807	rule check rV0B_3: layer gGRV0B3_check
+Include/FreePDK3.v0b.drc.rs	00028	E3804	external1 ... extension
+Include/FreePDK3.v0b.drc.rs	00033	E3804	external1 ... extension
+Include/FreePDK3.v0b.drc.rs	00038	E3803	external_corner1
+Include/FreePDK3.v0b.drc.rs	00051	E3803	angle_edge
+Include/FreePDK3.v0b.drc.rs	00052	E3803	angle_edge
+Include/FreePDK3.v0b.drc.rs	00053	E3803	enclose_error
+Include/FreePDK3.v0b.drc.rs	00062	E3803	angle_edge
+Include/FreePDK3.v0b.drc.rs	00063	E3803	and_edge
+Include/FreePDK3.v0b.drc.rs	00070	E3803	angle_edge
+Include/FreePDK3.v0b.drc.rs	00071	E3803	and_edge
+Include/FreePDK3.v0b.drc.rs	00078	E3803	angle_edge
+Include/FreePDK3.v0b.drc.rs	00079	E3803	angle_edge
+Include/FreePDK3.v0b.drc.rs	00080	E3803	enclose_error
+Include/FreePDK3.v1.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v1.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v1.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v1.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v1.drc.rs	00041	E3803	angle_edge
+Include/FreePDK3.v1.drc.rs	00042	E3803	angle_edge
+Include/FreePDK3.v1.drc.rs	00043	E3803	enclose_error
+Include/FreePDK3.v1.drc.rs	00049	E3803	angle_edge
+Include/FreePDK3.v1.drc.rs	00050	E3803	angle_edge
+Include/FreePDK3.v1.drc.rs	00051	E3803	enclose_error
+Include/FreePDK3.v10.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v10.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v10.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v10.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v10.drc.rs	00033	E3803	angle_edge
+Include/FreePDK3.v10.drc.rs	00034	E3803	angle_edge
+Include/FreePDK3.v10.drc.rs	00035	E3803	enclose_error
+Include/FreePDK3.v10.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v10.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v10.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.v11.drc.rs	00011	E3803	not_rectangles
+Include/FreePDK3.v11.drc.rs	00016	E3803	internal1
+Include/FreePDK3.v11.drc.rs	00017	E3807	rule check rV11_2: layer gGRV11_1_check
+Include/FreePDK3.v11.drc.rs	00018	E3803	internal1
+Include/FreePDK3.v11.drc.rs	00019	E3807	rule check rV11_2: layer gGRV11_2_check
+Include/FreePDK3.v11.drc.rs	00024	E3804	external1 ... extension
+Include/FreePDK3.v11.drc.rs	00029	E3804	external1 ... extension
+Include/FreePDK3.v11.drc.rs	00047	E3803	angle_edge
+Include/FreePDK3.v11.drc.rs	00048	E3803	angle_edge
+Include/FreePDK3.v11.drc.rs	00049	E3803	enclose_error
+Include/FreePDK3.v11.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v11.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v11.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.v12.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v12.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v12.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v12.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v12.drc.rs	00033	E3803	angle_edge
+Include/FreePDK3.v12.drc.rs	00034	E3803	angle_edge
+Include/FreePDK3.v12.drc.rs	00035	E3803	enclose_error
+Include/FreePDK3.v12.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v12.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v12.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.v2.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v2.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v2.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v2.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v2.drc.rs	00033	E3803	angle_edge
+Include/FreePDK3.v2.drc.rs	00034	E3803	angle_edge
+Include/FreePDK3.v2.drc.rs	00035	E3803	enclose_error
+Include/FreePDK3.v2.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v2.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v2.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.v3.drc.rs	00011	E3803	not_rectangles
+Include/FreePDK3.v3.drc.rs	00016	E3803	internal1
+Include/FreePDK3.v3.drc.rs	00017	E3807	rule check rV3_2: layer gGRV3_1_check
+Include/FreePDK3.v3.drc.rs	00018	E3803	internal1
+Include/FreePDK3.v3.drc.rs	00019	E3807	rule check rV3_2: layer gGRV3_2_check
+Include/FreePDK3.v3.drc.rs	00024	E3804	external1 ... extension
+Include/FreePDK3.v3.drc.rs	00029	E3804	external1 ... extension
+Include/FreePDK3.v3.drc.rs	00047	E3803	angle_edge
+Include/FreePDK3.v3.drc.rs	00048	E3803	angle_edge
+Include/FreePDK3.v3.drc.rs	00049	E3803	enclose_error
+Include/FreePDK3.v3.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v3.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v3.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.v4.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v4.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v4.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v4.drc.rs	00023	E3804	external1 ... extension
+Include/FreePDK3.v4.drc.rs	00039	E3803	angle_edge
+Include/FreePDK3.v4.drc.rs	00040	E3803	angle_edge
+Include/FreePDK3.v4.drc.rs	00041	E3803	enclose_error
+Include/FreePDK3.v4.drc.rs	00061	E3803	angle_edge
+Include/FreePDK3.v4.drc.rs	00062	E3803	angle_edge
+Include/FreePDK3.v4.drc.rs	00063	E3803	enclose_error
+Include/FreePDK3.v5.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v5.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v5.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v5.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v5.drc.rs	00040	E3803	angle_edge
+Include/FreePDK3.v5.drc.rs	00041	E3803	angle_edge
+Include/FreePDK3.v5.drc.rs	00042	E3803	enclose_error
+Include/FreePDK3.v5.drc.rs	00048	E3803	angle_edge
+Include/FreePDK3.v5.drc.rs	00049	E3803	angle_edge
+Include/FreePDK3.v5.drc.rs	00050	E3803	enclose_error
+Include/FreePDK3.v6.drc.rs	00011	E3803	not_rectangles
+Include/FreePDK3.v6.drc.rs	00016	E3803	internal1
+Include/FreePDK3.v6.drc.rs	00017	E3807	rule check rV6_2: layer gGRV6_1_check
+Include/FreePDK3.v6.drc.rs	00018	E3803	internal1
+Include/FreePDK3.v6.drc.rs	00019	E3807	rule check rV6_2: layer gGRV6_2_check
+Include/FreePDK3.v6.drc.rs	00024	E3804	external1 ... extension
+Include/FreePDK3.v6.drc.rs	00029	E3804	external1 ... extension
+Include/FreePDK3.v6.drc.rs	00040	E3803	angle_edge
+Include/FreePDK3.v6.drc.rs	00041	E3803	angle_edge
+Include/FreePDK3.v6.drc.rs	00042	E3803	enclose_error
+Include/FreePDK3.v6.drc.rs	00048	E3803	angle_edge
+Include/FreePDK3.v6.drc.rs	00049	E3803	and_edge
+Include/FreePDK3.v6.drc.rs	00054	E3803	angle_edge
+Include/FreePDK3.v6.drc.rs	00055	E3803	and_edge
+Include/FreePDK3.v6.drc.rs	00060	E3803	angle_edge
+Include/FreePDK3.v6.drc.rs	00061	E3803	angle_edge
+Include/FreePDK3.v6.drc.rs	00062	E3803	enclose_error
+Include/FreePDK3.v7.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v7.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v7.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v7.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v7.drc.rs	00040	E3803	angle_edge
+Include/FreePDK3.v7.drc.rs	00041	E3803	angle_edge
+Include/FreePDK3.v7.drc.rs	00042	E3803	enclose_error
+Include/FreePDK3.v7.drc.rs	00048	E3803	angle_edge
+Include/FreePDK3.v7.drc.rs	00049	E3803	angle_edge
+Include/FreePDK3.v7.drc.rs	00050	E3803	enclose_error
+Include/FreePDK3.v8.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.v8.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.v8.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.v8.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.v8.drc.rs	00033	E3803	angle_edge
+Include/FreePDK3.v8.drc.rs	00034	E3803	angle_edge
+Include/FreePDK3.v8.drc.rs	00035	E3803	enclose_error
+Include/FreePDK3.v8.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v8.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v8.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.v9.drc.rs	00011	E3803	not_rectangles
+Include/FreePDK3.v9.drc.rs	00016	E3803	internal1
+Include/FreePDK3.v9.drc.rs	00017	E3807	rule check rV9_2: layer gGRV9_1_check
+Include/FreePDK3.v9.drc.rs	00018	E3803	internal1
+Include/FreePDK3.v9.drc.rs	00019	E3807	rule check rV9_2: layer gGRV9_2_check
+Include/FreePDK3.v9.drc.rs	00024	E3804	external1 ... extension
+Include/FreePDK3.v9.drc.rs	00029	E3804	external1 ... extension
+Include/FreePDK3.v9.drc.rs	00047	E3803	angle_edge
+Include/FreePDK3.v9.drc.rs	00048	E3803	angle_edge
+Include/FreePDK3.v9.drc.rs	00049	E3803	enclose_error
+Include/FreePDK3.v9.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.v9.drc.rs	00056	E3803	angle_edge
+Include/FreePDK3.v9.drc.rs	00057	E3803	enclose_error
+Include/FreePDK3.vbpr.drc.rs	00010	E3803	not_rectangles
+Include/FreePDK3.vbpr.drc.rs	00015	E3803	internal1
+Include/FreePDK3.vbpr.drc.rs	00016	E3807	rule check rVBPR_2: layer gGRVBPR2_check
+Include/FreePDK3.vbpr.drc.rs	00020	E3803	internal1
+Include/FreePDK3.vbpr.drc.rs	00021	E3807	rule check rVBPR_3: layer gGRVBPR3_check
+Include/FreePDK3.vbpr.drc.rs	00027	E3803	angle_edge
+Include/FreePDK3.vbpr.drc.rs	00028	E3803	angle_edge
+Include/FreePDK3.vbpr.drc.rs	00029	E3803	enclose_error
+Include/FreePDK3.vbpr.drc.rs	00035	E3803	angle_edge
+Include/FreePDK3.vbpr.drc.rs	00036	E3803	and_edge
+Include/FreePDK3.vbpr.drc.rs	00042	E3804	external1 ... extension
+Include/FreePDK3.vbpr.drc.rs	00047	E3804	external1 ... extension
+Include/FreePDK3.vbpr.drc.rs	00051	E3804	external2 ... extension
+Include/FreePDK3.vbpr.drc.rs	00056	E3804	interacting ... include_touch
+Include/FreePDK3.vbpr.drc.rs	00057	E3804	interacting ... include_touch
+Include/FreePDK3.vrdl.drc.rs	00011	E3803	not_aspect_ratio
+Include/FreePDK3.vrdl.drc.rs	00016	E3803	aspect_ratio
+Include/FreePDK3.vrdl.drc.rs	00021	E3804	external1 ... extension
+Include/FreePDK3.vrdl.drc.rs	00022	E3804	external1 ... extension
+Include/FreePDK3.vrdl.drc.rs	00038	E3803	angle_edge
+Include/FreePDK3.vrdl.drc.rs	00039	E3803	angle_edge
+Include/FreePDK3.vrdl.drc.rs	00040	E3803	enclose_error
+Include/FreePDK3.vrdl.drc.rs	00046	E3803	angle_edge
+Include/FreePDK3.vrdl.drc.rs	00047	E3803	angle_edge
+Include/FreePDK3.vrdl.drc.rs	00048	E3803	enclose_error
+Include/FreePDK3.vrdl.drc.rs	00054	E3803	angle_edge
+Include/FreePDK3.vrdl.drc.rs	00055	E3803	angle_edge
+Include/FreePDK3.vrdl.drc.rs	00056	E3803	enclose_error
