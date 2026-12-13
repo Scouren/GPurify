@@ -133,6 +133,7 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
                 .count => |v| .{ .count = v },
                 .length_share => |s| .{ .length = @as(f64, @floatFromInt(s.length)) / @as(f64, @floatFromInt(s.ways)) },
                 .area_share => |s| .{ .area = @as(f64, @floatFromInt(s.area)) / @as(f64, @floatFromInt(s.ways)) },
+                .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)) },
             });
         }
         try out.param_start.append(arena, @intCast(out.param_name.items.len));

@@ -154,8 +154,26 @@ pub fn device(p: *Parser) PErr!void {
     const terminals = try p.layerList();
     var value: tables.DeviceValue = .{};
     var fins: ?[]const u8 = null;
+    var measure: ?tables.DeviceGeometry = null;
     while (!p.lineEnd()) {
         const key = try p.ident("a device value");
+        if (eql(key.name, "measure")) {
+            // Each kind measures one way; a diode and a cell none.
+            const own: ?tables.DeviceGeometry = switch (kind) {
+                .mos => .edges,
+                .resistor => .path,
+                .capacitor => .plate,
+                .bjt => .emitters,
+                .inductor => .spiral,
+                .diode, .cell => null,
+            };
+            const want = own orelse return p.fail(key.span, "{s} {s} has no `measure`", .{ article(wordOf(kind)), wordOf(kind) });
+            if (measure != null) return p.fail(key.span, "`measure` is given twice", .{});
+            const how = try p.ident(@tagName(want));
+            if (!eql(how.name, @tagName(want))) return p.fail(how.span, "unknown measure `{s}` for {s} {s}; expected {t}", .{ how.name, article(wordOf(kind)), wordOf(kind), want });
+            measure = want;
+            continue;
+        }
         if (eql(key.name, "fins")) {
             if (kind != .mos) return p.fail(key.span, "`fins` is a mos's value, not {s} {s}'s", .{ article(wordOf(kind)), wordOf(kind) });
             if (fins != null) return p.fail(key.span, "`fins` is given twice", .{});
@@ -174,10 +192,11 @@ pub fn device(p: *Parser) PErr!void {
             .{ "inductance", &value.inductance_nh, .inductance, .inductor },
             .{ "on_gate_min", &value.on_gate_min_mv, .voltage, .mos },
             .{ "on_gate_max", &value.on_gate_max_mv, .voltage, .mos },
+            .{ "corner", &value.corner_squares, .fraction, .resistor },
         };
         const slot = for (slots) |s| {
             if (eql(s[0], key.name)) break s;
-        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max or fins (a mos)", .{key.name});
+        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max or fins (a mos), or measure", .{key.name});
         if (slot[3] != kind) {
             const owner = wordOf(slot[3]);
             const own = wordOf(kind);
@@ -188,9 +207,11 @@ pub fn device(p: *Parser) PErr!void {
         // A decimal past f64's range reads as infinite: no value at all.
         if (!std.math.isFinite(number)) return p.fail(stated.span(), "`{s}` is too large a number", .{key.name});
         if (slot[1].* != null) return p.fail(key.span, "`{s}` is given twice", .{key.name});
+        // A bend counts some part of a square, never none.
+        if (slot[1] == &value.corner_squares and !(number > 0 and number <= 1)) return p.fail(stated.span(), "`corner` must be more than 0 and at most 1 square", .{});
         slot[1].* = number;
     }
-    try p.out.devices.append(p.arena, .{ .kind = kind, .marker = marker, .model = model, .terminals = terminals, .value = value, .fins = fins });
+    try p.out.devices.append(p.arena, .{ .kind = kind, .marker = marker, .model = model, .terminals = terminals, .value = value, .fins = fins, .measure = measure orelse .box });
 }
 
 /// `matching "<model>" pair|single <key> <value> ..`: a device model's

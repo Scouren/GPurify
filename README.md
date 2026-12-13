@@ -97,7 +97,7 @@ which says what a `partial` or `missing` row lacks.
 | DRC | 56 | 6 | 44 | 0 |
 | LVS | 33 | 1 | 15 | 1 |
 | ERC | 64 | 4 | 14 | 0 |
-| PEX | 8 | 0 | 9 | 0 |
+| PEX | 9 | 0 | 8 | 0 |
 | Flow | 2 | 0 | 8 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
@@ -151,11 +151,11 @@ Against other tools:
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
 | KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 193 paired rules, two that differ |
-| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 107 rules agree and 2 differ, gf180mcu 197 and 51, ihp_sg13g2 326 and 9 |
+| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 107 rules agree and 2 differ, gf180mcu 196 and 52, ihp_sg13g2 326 and 9 |
 | JKU PEX bench | The shipped decks' PEX against the hand-computed values of iic-jku's PEX bench (ground, overlap and sidewall C, sheet R, n cuts in parallel) at the bench's 0.05 %, row by row against [tests/xcheck/pex_bench.tsv](tests/xcheck/pex_bench.tsv): sky130 27 rows agree and 12 differ, gf180mcu 26 and 12, ihp_sg13g2 13 and 33; every difference is a closed form without fringe or a stack the bench reads otherwise, with our value recorded |
 | Magic | A sky130 differential pair extracted by both, simulated in the same ngspice bench on sky130_fd_pr's tt models (Magic's tech file and the models from pinned checkouts, `tests/foundry/fetch.sh`): equal gain, bandwidth within 5.1 % (Magic extracts no wire resistance) |
 | FastCap | The field solve's Maxwell matrices against FastCap 2.0 on plates, a wire, coupled wires, crossing buses and combs at three sizes, held to FastCap's own discretisation error (Richardson over three panel sizes) against [tests/xcheck/fastcap.tsv](tests/xcheck/fastcap.tsv): 4 of 58 entries agree; ours is 1.0 % to 3.6 % smaller in magnitude, mean 1.1 % (plates) to 2.2 % (combs), worst the size-1 comb's coupling. See [How GPurify compares with other tools](docs/src/explanation/against-other-tools.md) |
-| FastHenry | The inductance solve against FastHenry 3.0 on straight wires, parallel pairs and a spiral at three sizes against [tests/xcheck/fasthenry.tsv](tests/xcheck/fasthenry.tsv): R and mutual L agree to FastHenry's print; self L within 0.004 % to 0.2 % (Grover's closed form); the spiral differs by 48 % to 62 % because GPurify places its port at the far outer corner |
+| FastHenry | The inductance solve against FastHenry 3.0 on straight wires, parallel pairs, an L bend and a spiral at three sizes against [tests/xcheck/fasthenry.tsv](tests/xcheck/fasthenry.tsv): wires and pairs agree to its print, the bend and spiral differ by the corner model (FastHenry's one square against GPurify's 0.617); loops through a return at 1 MHz to 10 GHz against [tests/xcheck/fasthenry_loops.tsv](tests/xcheck/fasthenry_loops.tsv): a strip over a return strip to 0.01 %, a pair over a ground strip and a spiral over a return plane (FastHenry's `g`, to its own 1.8 % and 5.1 %) within 3 % and 5 %, the pair's resistance 1.9 % high from GPurify's coarse return grid |
 | Netgen | Every LVS fixture: GPurify's extracted netlist against the same schematic in Netgen 1.5, beside GPurify's own LVS, against [tests/xcheck/netgen.tsv](tests/xcheck/netgen.tsv): all 16 verdicts and all device and net counts agree (6 match, 10 mismatch in both) |
 | Yosys | Cell and net counts per module of the structural Verilog LVS cases against Yosys against [tests/xcheck/yosys.tsv](tests/xcheck/yosys.tsv): 15 of 16 agree; an unconnected output port is a net of its own in GPurify and no net in Yosys |
 | OpenROAD | Not compared: OpenRCX needs a placed and routed LEF/DEF design and a calibrated extraction rules file, which the test data lacks |

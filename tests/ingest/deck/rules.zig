@@ -328,6 +328,36 @@ test "an inductor states its inductance" {
     try oneError("device inductor met2 model \"l\" terminals [met2, met2] inductance 1fF\n", "inductance");
 }
 
+test "each kind measures its own way only where its row says measure" {
+    // Oracle: the device grammar of docs/src/reference/deck/devices.md
+    // (Values a device states): `measure` names the one way each kind
+    // measures (mos edges, resistor path, capacitor plate, bjt emitters,
+    // inductor spiral), given once; a row without it measures by its box; a
+    // resistor's `corner` is a fraction of a square, more than none.
+    var o = try ok(
+        \\device mos diff model "nfet" terminals [poly, diff, diff] measure edges
+        \\device mos li model "pfet" terminals [poly, li, li]
+        \\device resistor poly model "r" terminals [li, li] measure path corner 0.5
+        \\device capacitor poly model "c" terminals [li, diff] measure plate
+        \\device bjt poly model "q" terminals [li, diff, li] measure emitters
+        \\device inductor li model "l" terminals [poly, diff] measure spiral
+        \\
+    );
+    defer o.deinit();
+    try testing.expectEqualSlices(ingest.deck.DeviceGeometry, &.{ .edges, .box, .path, .plate, .emitters, .spiral }, o.d().devices.measure);
+    try testing.expectEqual(0.5, o.d().devices.value[2].corner_squares.?);
+    const wrong = [_][2][]const u8{
+        .{ "device resistor poly model \"r\" terminals [li, li] measure edges\n", "unknown measure `edges` for a resistor; expected path" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure edges measure edges\n", "`measure` is given twice" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure box\n", "unknown measure `box` for a mos; expected edges" },
+        .{ "device diode diff model \"d\" terminals [poly, diff] measure path\n", "a diode has no `measure`" },
+        .{ "device capacitor poly model \"c\" terminals [li, diff] corner 0.5\n", "`corner` is a resistor's value, not a capacitor's" },
+        .{ "device resistor poly model \"r\" terminals [li, li] corner 0\n", "`corner` must be more than 0 and at most 1 square" },
+        .{ "device resistor poly model \"r\" terminals [li, li] corner 1.5\n", "`corner` must be more than 0 and at most 1 square" },
+    };
+    for (wrong) |w| try oneError(w[0], w[1]);
+}
+
 test "a mos gate condition lowers in millivolts and takes one polarity" {
     // Oracle: the device grammar of docs/src/reference/deck/devices.md (Values
     // a device states) and the units by hand: 1 V is 1000 mV, -0.5 V is

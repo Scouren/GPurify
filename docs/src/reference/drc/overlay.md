@@ -359,7 +359,9 @@ point lies midway along that end cap. The first runs 130 nm past both sides and 
 
 **Status and limits.** Implemented. A bent gate measures 0, which matches every foundry: bent
 gates are not allowed, and [DRC-052](#drc-052-gate-shape-rules) reports the bend itself. A layer
-with a 45° edge is refused.
+with a 45° edge is refused: a gate with a 45° edge has no axis whose facing edges all lie on `B`,
+and the foundry decks' edge-pair reading is a different measurement (see
+[DRC-037](spacing.md#drc-037-bent-and-45-features)).
 
 **Sources.** SkyWater SKY130 rules poly.7 and poly.8
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2
@@ -404,7 +406,8 @@ violations: 1
 
 The two masks share a strip from 200 nm to 206 nm, a 6 nm overlap under the 10 nm limit.
 
-**Status and limits.** Implemented. A layer with a 45° edge is refused.
+**Status and limits.** Implemented. A shared area with 45° edges is measured as `width` measures
+it, compared exactly and reported rounded down; edges at any other angle are refused.
 
 **Sources.** IHP SG13G2 rule pSD.e ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK));
 GlobalFoundries GF180MCU rule NP.5a ([design manual](https://gf180mcu-pdk.readthedocs.io/));
@@ -676,7 +679,9 @@ finding names no shape.
 
 **Status and limits.** Partial. The edge `enclosure` measures straight out from each edge, so it
 misses a gap that opens only diagonally past an edge's end, and can pass a layout a sign-off
-deck would flag.
+deck would flag. 45° edges are measured: `length` is Euclidean, `space` pairs every two edges
+whose lines are not perpendicular (two 45° apart where they face each other), and `enclosure` reads the strip square to a 45° edge; each value is compared exactly and
+reported rounded down. Edges at any other angle are refused.
 
 **Sources.** SkyWater SKY130 rules difftap.4 to difftap.7 and licon.5b
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2
@@ -727,7 +732,8 @@ violations: 2
 The poly over the L-shaped diff covers its inner corner at (2500 nm, 500 nm). The L-shaped poly
 turns on the diff at (550 nm, 150 nm).
 
-**Status and limits.** Implemented. A layer with a 45° edge is refused.
+**Status and limits.** Implemented. Only a right-angle concave corner is read: a 45° turn is no
+bend (GF180MCU PL.6 names "90 degree bends"). Edges at any other angle are refused.
 
 **Sources.** SkyWater SKY130 rules poly.10 and poly.11
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

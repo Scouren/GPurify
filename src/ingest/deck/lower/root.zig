@@ -313,6 +313,7 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
     var model: std.ArrayList(StrId) = .empty;
     var value: std.ArrayList(tables.DeviceValue) = .empty;
     var fins: std.ArrayList(?LayerId) = .empty;
+    var measure: std.ArrayList(tables.DeviceGeometry) = .empty;
     try terminal_start.append(c.arena, 0);
     for (declared) |device| {
         const user = try std.fmt.allocPrint(c.arena, "device {s}", .{device.model});
@@ -324,8 +325,9 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
         try terminal_start.append(c.arena, @intCast(terminal.items.len));
         try value.append(c.arena, device.value);
         try fins.append(c.arena, if (device.fins) |name| try devicePolygons(c, layers, name, user) else null);
+        try measure.append(c.arena, device.measure);
     }
-    return .{ .kind = kind.items, .marker = marker.items, .terminal_start = terminal_start.items, .terminal = terminal.items, .model = model.items, .value = value.items, .fins = fins.items };
+    return .{ .kind = kind.items, .marker = marker.items, .terminal_start = terminal_start.items, .terminal = terminal.items, .model = model.items, .value = value.items, .fins = fins.items, .measure = measure.items };
 }
 
 fn devicePolygons(c: Ctx, layers: *const LayerTable, name: []const u8, user: []const u8) Error!LayerId {
