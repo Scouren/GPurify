@@ -4,9 +4,11 @@
 //! exactly (`geom.relation`). In: two layers validated at any angle. Out: one
 //! violation per inner polygon enclosed less than the limit (unhosted: 0).
 //! A wire band holds an inner polygon by the outer layer's wide parts
-//! (`wide45.partInto`). Full width refuses (it cuts layers into
-//! rectangles), as do a band with a length or an extra cut, and opposite
-//! and adjacent off a rectilinear inner layer in an octilinear host. Ported from crates/check/src/drc/rules/overlay.rs
+//! (`wide45.partInto`). Opposite and adjacent read every edge of an inner
+//! shape with a 45-degree edge: KLayout's rectangle error filters, which
+//! excuse an opposite pair or one side, pass only rectangles. Full width
+//! refuses (it cuts layers into rectangles), as do a band with a length or
+//! an extra cut, and opposite and adjacent off the octilinear. Ported from crates/check/src/drc/rules/overlay.rs
 //! (`enclosure_octilinear`, `octilinear_reading`, `rev`, `nearest_mid`).
 //!
 //! Contents:
@@ -48,7 +50,7 @@ pub fn enclosureOctilinear(c: *const Ctx, outer: LayerId, inner_layer: LayerId, 
     const drawn = try s.validated.getAny(gpa, c.store, inner_layer) orelse return report.refused;
     const straight_out = mode == .opposite or mode == .adjacent;
     const octilinear = hosts.isOctilinear() and drawn.isOctilinear();
-    if (mode == .full_width or !wire.widthsOnly() or (straight_out and !(drawn.isRectilinear() and octilinear))) return report.refused;
+    if (mode == .full_width or !wire.widthsOnly() or (straight_out and !octilinear)) return report.refused;
     // The wire band: the outer layer's parts at least `from` and `below`
     // wide, each read as `wide45.partInto` reads that layer.
     var from_part: ValidatedLayer = .empty;
@@ -132,15 +134,9 @@ fn octilinearReading(inner: []const Seg, host: []const Seg, mode: Mode, octiline
             };
             return best;
         },
-        .non_coincident => {
-            var best: ?Reading = null;
-            for (inner) |e| {
-                const f_best = least(host, e, .non_coincident, octilinear) orelse continue;
-                if (best == null or f_best.r < best.?.twice) best = .{ .twice = f_best.r, .at = nearestMid(e, f_best.f) };
-            }
-            return best;
-        },
+        .non_coincident => return everyEdge(inner, host, mode, octilinear),
         .opposite => {
+            if (slanted(inner)) return everyEdge(inner, host, mode, octilinear);
             // Per axis, the least reading of the edges facing along it.
             var axis: [2]?Reading = .{ null, null };
             for (inner) |e| {
@@ -153,6 +149,7 @@ fn octilinearReading(inner: []const Seg, host: []const Seg, mode: Mode, octiline
             return if (x.twice >= y.twice) x else y;
         },
         .adjacent => {
+            if (slanted(inner)) return everyEdge(inner, host, mode, octilinear);
             var best: ?Reading = null;
             const n = inner.len;
             for (0..n) |i| {
@@ -171,6 +168,25 @@ fn octilinearReading(inner: []const Seg, host: []const Seg, mode: Mode, octiline
         },
         .full_width => return null,
     }
+}
+
+/// Whether a ring has an edge off the axes.
+fn slanted(ring: []const Seg) bool {
+    for (ring) |e| if (e.a.x != e.b.x and e.a.y != e.b.y) return true;
+    return false;
+}
+
+/// The least reading over every inner edge, each against its nearest host
+/// edge under `mode`. Opposite and adjacent read a shape with a 45-degree
+/// edge so: it has no opposite pair or corner side to excuse, as KLayout's
+/// rectangle error filters pass only rectangles.
+fn everyEdge(inner: []const Seg, host: []const Seg, mode: Mode, octilinear: bool) ?Reading {
+    var best: ?Reading = null;
+    for (inner) |e| {
+        const found = least(host, e, mode, octilinear) orelse continue;
+        if (best == null or found.r < best.?.twice) best = .{ .twice = found.r, .at = nearestMid(e, found.f) };
+    }
+    return best;
 }
 
 /// The least reading of inner edge `e` against any host edge, and that edge.
