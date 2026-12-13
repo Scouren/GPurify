@@ -22,6 +22,8 @@ const width = common.width;
 const P = common.P;
 const T = common.T;
 const gpa = testing.allocator;
+/// A stack's gates' role: a parallel group's stay `gate`.
+const stacked = lvs.gates.stacked_gate;
 
 /// `as`, `sa`: a diffusion and a stress name, either making a transistor
 /// not plain.
@@ -77,13 +79,13 @@ fn wantGraph(nets: u32, devices: []const struct { StrId, []const T }, ports: []c
 test "a series stack on two gates is one device with both gates" {
     // Oracle: the definition, NAND2's pull-down. nmos A (gate 0) from 2 to
     // the internal node 3, nmos B (gate 1) from 3 to 4, bulk 5: one device,
-    // gates 0 and 1, ends 2 and 4, bulk 5; net 3 consumed and the nets
+    // stacked gates 0 and 1, ends 2 and 4, bulk 5; net 3 consumed and the nets
     // above shift down one. Without the control nothing merges.
     var src = try graphOf(6, &.{ .{ nch, 0, 2, 3, 5, &size }, .{ nch, 1, 3, 4, 5, &size } }, &.{2});
     defer src.deinit(gpa);
     var r = try gated(&src);
     defer r.deinit();
-    var want = try wantGraph(5, &.{.{ nch, &.{ .{ .gate, 0 }, .{ .gate, 1 }, .{ .source, 2 }, .{ .drain, 3 }, .{ .bulk, 4 } } }}, &.{2});
+    var want = try wantGraph(5, &.{.{ nch, &.{ .{ stacked, 0 }, .{ stacked, 1 }, .{ .source, 2 }, .{ .drain, 3 }, .{ .bulk, 4 } } }}, &.{2});
     defer want.deinit(gpa);
     try common.expectGraphEql(&want, &r.g);
     try testing.expectEqual(@as(u32, 1), r.merges.len());
@@ -107,7 +109,7 @@ test "a three stack drawn out of order is one device" {
     defer r.deinit();
     var b = common.GraphBuilder.init(6);
     defer b.deinit();
-    _ = try b.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .gate, 1 }, .{ .gate, 2 }, .{ .source, 3 }, .{ .drain, 5 }, .{ .bulk, 4 } });
+    _ = try b.device(.mos, nch, &.{ .{ stacked, 0 }, .{ stacked, 1 }, .{ stacked, 2 }, .{ .source, 3 }, .{ .drain, 5 }, .{ .bulk, 4 } });
     var want = try b.finish();
     defer want.deinit(gpa);
     try common.expectGraphEql(&want, &r.g);
@@ -279,9 +281,48 @@ test "a nand2 reduces to one stack and one parallel pair" {
     try expectMerge(&r.merges, 0, .parallel, pch, &.{ 2, 3 });
     try expectMerge(&r.merges, 1, .series, nch, &.{ 0, 1 });
     var want = try wantGraph(5, &.{
-        .{ nch, &.{ .{ .gate, 0 }, .{ .gate, 1 }, .{ .source, 3 }, .{ .drain, 2 }, .{ .bulk, 3 } } },
+        .{ nch, &.{ .{ stacked, 0 }, .{ stacked, 1 }, .{ .source, 3 }, .{ .drain, 2 }, .{ .bulk, 3 } } },
         .{ pch, &.{ .{ .gate, 0 }, .{ .gate, 1 }, .{ .source, 4 }, .{ .drain, 2 }, .{ .bulk, 4 } } },
     }, &.{ 0, 1, 2, 3, 4 });
     defer want.deinit(gpa);
     try common.expectGraphEql(&want, &r.g);
+}
+
+test "a nand2 never matches a nor2" {
+    // Oracle: the definition: a NAND's pull-down is a stack and its pull-up
+    // a parallel group; a NOR's the other way. Same devices, sizes, inputs
+    // and output, all four ports paired by name: under `recognize_gates`
+    // the two reduce to one nmos and one pmos on the same nets each, and
+    // only the gates' roles (`stacked_gate` against `gate`) keep them apart.
+    // A false match before the stack's gates had a role of their own.
+    const cell = struct {
+        fn f(nand: bool) !Graph {
+            // Nets: 0 A, 1 B, 2 Y, 3 vss, 4 vdd, 5 the stack's middle.
+            var b = common.GraphBuilder.init(6);
+            defer b.deinit();
+            const stack: StrId = if (nand) nch else pch;
+            const fan: StrId = if (nand) pch else nch;
+            const stack_rail: u32 = if (nand) 3 else 4;
+            const fan_rail: u32 = if (nand) 4 else 3;
+            _ = try b.deviceWithParams(.mos, stack, &mosTerminals(.{ stack, 0, 2, 5, stack_rail, &size }), &size);
+            _ = try b.deviceWithParams(.mos, stack, &mosTerminals(.{ stack, 1, 5, stack_rail, stack_rail, &size }), &size);
+            _ = try b.deviceWithParams(.mos, fan, &mosTerminals(.{ fan, 0, 2, fan_rail, fan_rail, &size }), &size);
+            _ = try b.deviceWithParams(.mos, fan, &mosTerminals(.{ fan, 1, fan_rail, 2, fan_rail, &size }), &size);
+            for (0..5) |n| {
+                try b.nameNet(@intCast(n), id(@intCast(100 + n)));
+                try b.port(@intCast(n));
+            }
+            return b.finish();
+        }
+    }.f;
+    var nand = try cell(true);
+    defer nand.deinit(gpa);
+    var nor = try cell(false);
+    defer nor.deinit(gpa);
+    var same = try common.compareWith(&nand, &nand, .{}, &.{ .recognize_gates = true, .ports_by_name = true });
+    defer same.deinit(gpa);
+    try common.expectMatch(&same);
+    var r = try common.compareWith(&nand, &nor, .{}, &.{ .recognize_gates = true, .ports_by_name = true });
+    defer r.deinit(gpa);
+    try common.expectNotMatch(&r);
 }

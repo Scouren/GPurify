@@ -4,7 +4,8 @@
 //! so every condition is what must hold before a merge. Ported from
 //! crates/check/src/lvs/reduce.rs (`reduce`, `reduce_with`,
 //! `fold_multiplier`); the passes are plan.zig and emit.zig,
-//! the laws law.zig, logic gates gates.zig.
+//! the laws law.zig, logic gates gates.zig, complex-gate stack order
+//! stacks.zig.
 //!
 //! A merge keeps what it combines, by the device's law:
 //!
@@ -27,10 +28,12 @@
 //! multiplied by its `m`, which is dropped; an `m` of 1 is dropped
 //! everywhere. Each pass applies one law to the whole graph, parallel first;
 //! passes repeat until neither merges, then (with `gates`) one gate pass,
-//! and the laws again. The deck's rows (rules.zig) switch a law off per
-//! kind or model, hold named parameters to a tolerance instead of bit
-//! equality (a gated parameter no law sums takes the group's mean), program
-//! a merged value, turn on the semi-series law, and put series first.
+//! and the laws again; at the fixed point (with `gates`) each complex
+//! gate's stacks are rewired into one order. The deck's rows (rules.zig)
+//! switch a law off per kind or model, hold named parameters to a
+//! tolerance instead of bit equality (a gated parameter no law sums takes
+//! the group's mean), program a merged value, turn on the semi-series law,
+//! and put series first.
 //!
 //! Contents:
 //! - `pub const ParamNames`, `pub const MergeKind`
@@ -54,6 +57,7 @@ const plan_mod = @import("plan.zig");
 const Plan = plan_mod.Plan;
 const emitInto = @import("emit.zig").emitInto;
 const gates = @import("../gates.zig");
+const stacks = @import("../stacks.zig");
 
 pub const ParamNames = law.ParamNames;
 
@@ -185,7 +189,10 @@ pub fn reduceWith(gpa: Allocator, src: *const Graph, names: ParamNames, out: *Gr
             second
         else if (names.gates) {
             // Logic-gate reduction, once nothing else merges; its groups come
-            // ascending by lowest row, as a plan's do.
+            // ascending by lowest row, as a plan's do. A complex gate's
+            // stacks go into one order first (stacks.zig), so a stack's
+            // identical members sit together whatever order they were drawn in.
+            _ = try stacks.orderStacks(gpa, &work);
             const kind = (try gates.passInto(gpa, &work, names, &spare, &groups.start, &groups.rows)) orelse break;
             try next.clear(gpa);
             for (0..groups.start.items.len - 1) |gi| {
@@ -213,6 +220,8 @@ pub fn reduceWith(gpa: Allocator, src: *const Graph, names: ParamNames, out: *Gr
         try emitInto(gpa, &work, &plan, names, &spare);
         std.mem.swap(Graph, &work, &spare);
     }
+    // A complex gate's stacks in one order (stacks.zig): no device merges.
+    if (names.gates) _ = try stacks.orderStacks(gpa, &work);
     std.mem.swap(Graph, out, &work);
 }
 
