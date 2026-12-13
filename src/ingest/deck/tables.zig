@@ -368,6 +368,10 @@ pub const DeviceValue = struct {
     inductance_nh: ?f64 = null,
     on_gate_min_mv: ?f64 = null,
     on_gate_max_mv: ?f64 = null,
+    /// `corner`, a resistor under `measure path`: the squares one
+    /// right-angle bend of its body counts, 0 < c <= 1; null is Hall's
+    /// 0.559 (measure/resistor.zig).
+    corner_squares: ?f64 = null,
 };
 
 /// How a recogniser measures its devices, the `device` statement's
@@ -381,6 +385,21 @@ pub const DeviceGeometry = enum(u8) {
     /// over `w`, and each diffusion the whole region its touching pieces
     /// make (KLayout's `DeviceExtractorMOS3Transistor`).
     edges,
+    /// `measure path`, a `resistor` only: `l` the body's centre path
+    /// between its two terminals' faces, each right-angle bend counted as
+    /// the row's `corner` squares, `w` the mean face (catalog LVS-061).
+    path,
+    /// `measure plate`, a `capacitor` only: `w` and `l` the plate's sides,
+    /// shorter first, where the marker is a rectangle (catalog LVS-062).
+    plate,
+    /// `measure emitters`, a `bjt` only: the emitter count `ne`, the
+    /// emitters' total area and perimeter, and the base's and the
+    /// collector's regions (catalog LVS-064).
+    emitters,
+    /// `measure spiral`, an `inductor` only: the spiral's turns, outer and
+    /// inner diameter, trace width and spacing, and its inductance by
+    /// Mohan's closed forms (catalog LVS-065).
+    spiral,
 };
 
 /// The device families, in the deck as `mos`, `bjt`, `resistor`,

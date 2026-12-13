@@ -18,8 +18,9 @@
 //!   gets no diffusion measures.
 //!
 //! Contents:
-//! - `pub const Mos = struct { width, length, source, drain }`
-//! - `pub const Measurer = struct`, `deinit`, `measureLayer`, `serve`, `settle`, `mos`
+//! - `pub const Side = struct { root, shared, figure }`, `pub const Mos = struct { width, length, source, drain }`
+//! - `pub const Measurer = struct`, `deinit`, `measureLayer`, `serve`, `settle`, `loadMarker`, `side`, `mos`
+//! - `pub fn lengthOver(num: DbuArea, den: u32) DeviceMeasure`: a whole length where it divides, else a ratio
 //! - `pub fn areaAndPerimeter(store: *const GeometryStore, holes: *const Holes, poly: PolyId) struct { area: DbuArea, perimeter: Dbu }`
 
 const std = @import("std");
@@ -38,6 +39,10 @@ const DeviceMeasure = @import("../device.zig").DeviceMeasure;
 const region = @import("region.zig");
 const Regions = region.Regions;
 
+/// A terminal's region: its root row, the edge length it shares with the
+/// loaded marker, and its merged figure.
+pub const Side = struct { root: PolyId, shared: Dbu, figure: region.Figure };
+
 /// One transistor's measures; null where the geometry does not give one.
 pub const Mos = struct {
     width: ?DeviceMeasure = null,
@@ -55,14 +60,20 @@ pub const Measurer = struct {
     /// `settle` runs, so a region's count is the length of its run.
     served: std.ArrayList(PolyId) = .empty,
     scratch: region.Scratch = .{},
+    /// A spiral's crossings of one axis (spiral.zig).
+    crossings: std.ArrayList(Dbu) = .empty,
     gate: ValidatedLayer = .empty,
     sides: [2]ValidatedLayer = .{ .empty, .empty },
     rows: std.ArrayList(PolyId) = .empty,
+    /// A bipolar's emitter regions, each once (bjt.zig).
+    picked: std.ArrayList(PolyId) = .empty,
 
     pub fn deinit(m: *Measurer, gpa: Allocator) void {
+        m.picked.deinit(gpa);
         m.regions.deinit(gpa);
         m.served.deinit(gpa);
         m.scratch.deinit(gpa);
+        m.crossings.deinit(gpa);
         m.gate.deinit(gpa);
         for (&m.sides) |*s| s.deinit(gpa);
         m.rows.deinit(gpa);
@@ -87,25 +98,39 @@ pub const Measurer = struct {
         std.mem.sortUnstable(PolyId, m.served.items, {}, lessPoly);
     }
 
+    /// Loads `marker` as the figure later `side` calls share edges with,
+    /// into `m.gate`; false when its ring does not validate.
+    pub fn loadMarker(m: *Measurer, gpa: Allocator, store: *const GeometryStore, holes: *const Holes, marker: PolyId) Allocator.Error!bool {
+        return region.regionInto(gpa, store, holes, &.{marker}, &m.scratch, &m.gate);
+    }
+
+    /// The region `shape` belongs to merged into `m.sides[k]`, its figure,
+    /// and the edge length it shares with the loaded marker; null when a
+    /// ring does not validate. Asserts `shape` is on a measured layer.
+    pub fn side(m: *Measurer, gpa: Allocator, store: *const GeometryStore, holes: *const Holes, shape: PolyId, k: u1) Allocator.Error!?Side {
+        const root = m.regions.rootOf(shape);
+        assert(root != region.none);
+        m.rows.clearRetainingCapacity();
+        for (m.regions.membersOf(root)) |key| try m.rows.append(gpa, Regions.rowOf(key));
+        if (!try region.regionInto(gpa, store, holes, m.rows.items, &m.scratch, &m.sides[k])) return null;
+        const shared = if (m.gate.len() == 0) 0 else region.sharedLength(&m.gate, &m.sides[k]);
+        assert(shared >= 0);
+        return .{ .root = root, .shared = shared, .figure = region.figureOf(&m.sides[k]) };
+    }
+
     /// The measures of the transistor whose gate is `marker` and whose
     /// source and drain shapes are `sides` (rows of measured layers, each
     /// served). `settle` must have run.
     pub fn mos(m: *Measurer, gpa: Allocator, store: *const GeometryStore, holes: *const Holes, marker: PolyId, sides: [2]PolyId) Allocator.Error!Mos {
-        if (!try region.regionInto(gpa, store, holes, &.{marker}, &m.scratch, &m.gate)) return .{};
-        const roots = [2]PolyId{ m.regions.rootOf(sides[0]), m.regions.rootOf(sides[1]) };
-        for (roots) |r| assert(r != region.none);
-        const distinct = roots[0] != roots[1];
-        var shared: [2]Dbu = .{ 0, 0 };
-        var figures: [2]region.Figure = undefined;
-        for (0..@as(usize, if (distinct) 2 else 1)) |k| {
-            m.rows.clearRetainingCapacity();
-            for (m.regions.membersOf(roots[k])) |key| try m.rows.append(gpa, Regions.rowOf(key));
-            if (!try region.regionInto(gpa, store, holes, m.rows.items, &m.scratch, &m.sides[k])) return .{};
-            shared[k] = region.sharedLength(&m.gate, &m.sides[k]);
-            figures[k] = region.figureOf(&m.sides[k]);
-        }
+        if (!try m.loadMarker(gpa, store, holes, marker)) return .{};
+        const first = try m.side(gpa, store, holes, sides[0], 0) orelse return .{};
+        const distinct = m.regions.rootOf(sides[1]) != first.root;
+        // One region on both sides is measured once and shares both edges.
+        const second = if (distinct) try m.side(gpa, store, holes, sides[1], 1) orelse return .{} else first;
+        const roots = [2]PolyId{ first.root, second.root };
+        const figures = [2]region.Figure{ first.figure, second.figure };
+        const shared = [2]Dbu{ first.shared, if (distinct) second.shared else 0 };
         var out: Mos = .{};
-        // One region on both sides shares both edges with the gate at once.
         const total = shared[0] + shared[1];
         const sided = if (distinct) shared[0] > 0 and shared[1] > 0 else total > 0;
         if (sided and total <= std.math.maxInt(u32)) {
@@ -162,15 +187,15 @@ pub fn areaAndPerimeter(store: *const GeometryStore, holes: *const Holes, poly: 
     return .{ .area = @divTrunc(doubled, 2), .perimeter = perimeter };
 }
 
-// ---- private ----
-
 /// `num / den` units as a whole `length` where it divides, else a ratio.
-fn lengthOver(num: DbuArea, den: u32) DeviceMeasure {
+pub fn lengthOver(num: DbuArea, den: u32) DeviceMeasure {
     assert(den > 0);
     assert(num >= 0);
     if (@rem(num, den) == 0) return .{ .length = @intCast(@divExact(num, den)) };
     return .{ .length_ratio = .{ .num = num, .den = den } };
 }
+
+// ---- private ----
 
 fn lessPoly(_: void, a: PolyId, b: PolyId) bool {
     return @backingInt(a) < @backingInt(b);
@@ -190,4 +215,7 @@ test "a length that divides is whole, one that does not is kept as a ratio" {
 
 test {
     _ = region;
+    _ = @import("resistor.zig");
+    _ = @import("bjt.zig");
+    _ = @import("spiral.zig");
 }

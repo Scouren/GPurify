@@ -14,6 +14,7 @@ test {
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
     _ = @import("check/topology_measure.zig");
+    _ = @import("check/topology_passives.zig");
     _ = @import("check/drc/width_rules.zig");
     _ = @import("check/drc/spacing_rules.zig");
     _ = @import("check/drc/spacing_deck.zig");

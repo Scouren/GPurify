@@ -76,6 +76,11 @@ once, and only on its own kind:
 | `on_gate_max` | `mos` | voltage | A p-channel switch: on while its gate can fall to this voltage or less |
 | `fins` | `mos` | a layer | The fin layer: the transistor is sized by its fin count, `nfin` |
 | `measure` | `mos` | `edges` | Measure `w` and `l` from the gate's edges and each diffusion as one connected region ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
+| `measure` | `resistor` | `path` | Measure `w` and `l` along the body's drawn path, between the faces it shares with its two ends ([LVS-061](../lvs/devices.md#lvs-061-resistor-value-width-and-length)) |
+| `measure` | `capacitor` | `plate` | Measure `w` and `l` as the sides of a rectangular plate ([LVS-062](../lvs/devices.md#lvs-062-capacitor-value-area-and-perimeter)) |
+| `measure` | `bjt` | `emitters` | Count the emitters as `ne`, sum their `ae` and `pe`, and measure the base (`ab`, `pb`) and the collector over it (`ac`, `pc`) ([LVS-064](../lvs/devices.md#lvs-064-bipolar-emitter-area-and-perimeter)) |
+| `measure` | `inductor` | `spiral` | Measure a square, hexagonal or octagonal spiral's turns, diameters, trace width and spacing, and its inductance by two closed forms ([LVS-065](../lvs/devices.md#lvs-065-inductor-value)) |
+| `corner` | `resistor` | squares | Under `measure path`, the squares a bend's corner counts for; 0.559 when not given |
 
 ### Gate conditions
 
