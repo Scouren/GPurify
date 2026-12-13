@@ -27,7 +27,7 @@
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig)
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
-//!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
+//!   `deriveLayersInto`, `deriveLayerInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
 //!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
@@ -65,6 +65,7 @@ pub const layout = struct {
     pub const max_hierarchy_depth = counting.max_hierarchy_depth;
     pub const max_flat_polygons = counting.max_flat_polygons;
     pub const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
+    pub const deriveLayerInto = @import("derive_layers.zig").deriveLayerInto;
     pub const blackBoxesInto = @import("black_boxes.zig").blackBoxesInto;
     pub const withBoxes = edit.withBoxes;
     pub const withBoxesIn = edit.withBoxesIn;

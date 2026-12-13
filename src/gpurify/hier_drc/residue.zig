@@ -9,6 +9,11 @@
 //! them and the renaming is monotone: a finding that names "the lower id"
 //! names the same ring in both runs.
 //!
+//! A rule on derived layers has them computed in the residue store from
+//! their operands (`ingest.layout.deriveLayerInto`) before the kernel
+//! runs; a finding's shape on one is named by its figure's least vertex
+//! (`cells.DerivedKey`), its flat number found when it is placed.
+//!
 //! Contents:
 //! - `pub const Found = struct { rows: Rows, examined: u64 }`, `pub const Trial = struct { examined: u64, found: u64 }`
 //! - `pub fn check(e: *Eval, blocks: []const Block) Error!Found`
@@ -21,6 +26,7 @@ const geom = @import("geom");
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const Rows = geom.hier.Rows;
+const ingest = @import("ingest");
 const check_ = @import("check");
 const report = check_.report;
 const no_shape = report.no_shape;
@@ -79,6 +85,7 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
     var store: geom.GeometryStore = .empty;
     var perm: std.ArrayList(u32) = .empty;
     try builder.finish(e.arena, @intCast(e.store_layers), &store, &perm);
+    for (e.derived) |l| try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
     var out: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try check_.drc.runWith(e.arena, e.device, null, e.one, &store, null, .{ .markers = e.markers }, &out, &runs);
@@ -98,9 +105,12 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
             const shape = @field(v, name);
             if (shape != no_shape) {
                 const layer = store.polyLayer(shape);
-                const k = std.mem.findScalar(LayerId, e.layers, layer) orelse return error.FallBack;
-                const local = @backingInt(shape) - store.polysOnLayer(layer).start;
-                @field(v, name) = @fromBackingInt(frame_ids[k].items[local]);
+                if (std.mem.findScalar(LayerId, e.layers, layer)) |k| {
+                    const local = @backingInt(shape) - store.polysOnLayer(layer).start;
+                    @field(v, name) = @fromBackingInt(frame_ids[k].items[local]);
+                } else if (std.mem.findScalar(LayerId, e.derived, layer) != null) {
+                    @field(v, name) = try derivedKey(e, &store, shape);
+                } else return error.FallBack;
                 layers[side] = layer;
             }
         }
@@ -141,6 +151,29 @@ pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32 {
 }
 
 // ---- private ----
+
+/// Names `shape`, a ring of a derived layer of `store`, by its figure's
+/// least vertex and its place after the figure's outer ring (derived
+/// layers store each outer, then its holes): a row of `Eval.derived_keys`.
+fn derivedKey(e: *Eval, store: *const geom.GeometryStore, shape: PolyId) Error!PolyId {
+    const rows = store.polysOnLayer(store.polyLayer(shape));
+    var outer: u32 = @backingInt(shape);
+    assert(outer >= rows.start and outer < rows.end);
+    while (true) {
+        const ring = store.polyVerts(@fromBackingInt(outer));
+        if (geom.ops.area2(ring.xs, ring.ys) > 0) break;
+        // A hole follows its outer, which is on the same layer.
+        assert(outer > rows.start);
+        outer -= 1;
+    }
+    const ring = store.polyVerts(@fromBackingInt(outer));
+    var least: [2]i64 = .{ ring.xs[0], ring.ys[0] };
+    for (ring.xs, ring.ys) |x, y| {
+        if (x < least[0] or (x == least[0] and y < least[1])) least = .{ x, y };
+    }
+    try e.derived_keys.append(e.arena, .{ .x = least[0], .y = least[1], .ring = @backingInt(shape) - outer });
+    return @fromBackingInt(@as(u32, @intCast(e.derived_keys.items.len - 1)));
+}
 
 fn truncate(e: *Eval, len: u32) void {
     e.found.shrinkRetainingCapacity(len);
