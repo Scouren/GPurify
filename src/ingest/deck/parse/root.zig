@@ -176,6 +176,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "waive")) return statements_mod.waive(p);
     if (eql(w, "boundary")) return statements_mod.boundary(p, span);
     if (eql(w, "netlist_scale")) return statements_mod.netlistScale(p, span);
+    if (eql(w, "netlist_positional_wl")) return statements_mod.netlistPositionalWl(p, span);
     if (eql(w, "ignore")) return statements_mod.ignore(p);
     if (eql(w, "lvs")) return lvs.lvs(p);
     if (eql(w, "fill")) return statements_mod.fill(p);
@@ -186,7 +187,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
     if (eql(w, "layout")) return parse_layout.layout(p);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

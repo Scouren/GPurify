@@ -3,7 +3,7 @@
 //! device's pins either way round) merged into one group, so fingers drawn
 //! apart are one part. Per group its canonical nets, members, and summed
 //! width, finger count and area (null when a member lacks one), and its
-//! least and greatest length; per net the groups on it, a MOS bulk aside,
+//! least and greatest length; per net the groups on it, a body aside,
 //! whose count is the net's degree. In: the recognised devices, or plain
 //! rows (a test's). Out: the group and incidence columns.
 //!
@@ -22,6 +22,7 @@ const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
 const StrId = geom.StrId;
 const DeviceKind = @import("ingest").deck.DeviceKind;
+const pat = @import("ingest").deck.pattern;
 const device_ = @import("../../topology/device.zig");
 const Design = @import("../head.zig").Design;
 
@@ -30,7 +31,8 @@ pub const none: u32 = std.math.maxInt(u32);
 
 /// One device as the graph reads it: its nets in role order (a MOS gate,
 /// source, drain, then bulk if any; a bipolar base, emitter, collector; a
-/// two-pin device its pins; a cell its pins) and its measures.
+/// two-pin device its pins, a resistor's or capacitor's body last if any;
+/// a cell its pins) and its measures.
 pub const Device = struct {
     kind: DeviceKind,
     model: StrId,
@@ -56,7 +58,7 @@ pub const Netlist = struct {
     nf: std.ArrayList(?u32) = .empty,
     area: std.ArrayList(?DbuArea) = .empty,
     /// Per net, CSR: the groups with a terminal on it (once per terminal,
-    /// a MOS bulk aside).
+    /// a body aside).
     on_start: std.ArrayList(u32) = .empty,
     on: std.ArrayList(u32) = .empty,
 
@@ -80,13 +82,13 @@ pub const Netlist = struct {
         return nl.member.items[nl.member_start.items[group]..nl.member_start.items[group + 1]];
     }
 
-    /// The groups on net `net`, once per terminal there (a bulk aside).
+    /// The groups on net `net`, once per terminal there (a body aside).
     pub fn groupsOn(nl: *const Netlist, net: u32) []const u32 {
         if (net + 1 >= nl.on_start.items.len) return &.{};
         return nl.on.items[nl.on_start.items[net]..nl.on_start.items[net + 1]];
     }
 
-    /// Net `net`'s degree: its terminals over every group, bulks aside.
+    /// Net `net`'s degree: its terminals over every group, bodies aside.
     pub fn degree(nl: *const Netlist, net: u32) u32 {
         return @intCast(nl.groupsOn(net).len);
     }
@@ -130,14 +132,14 @@ pub fn buildInto(gpa: Allocator, devices: []const Device, net_count: u32, out: *
     // Incidence, CSR by net.
     try out.on_start.appendNTimes(gpa, 0, net_count + 1);
     for (0..out.len()) |g| for (out.termsOf(@intCast(g)), 0..) |net, pos| {
-        if (isBulk(out.kind.items[g], pos) or net >= net_count) continue;
+        if (pat.isBody(out.kind.items[g], pos) or net >= net_count) continue;
         out.on_start.items[net + 1] += 1;
     };
     for (0..net_count) |n| out.on_start.items[n + 1] += out.on_start.items[n];
     try out.on.resize(gpa, out.on_start.items[net_count]);
     const fill = try arena.dupe(u32, out.on_start.items);
     for (0..out.len()) |g| for (out.termsOf(@intCast(g)), 0..) |net, pos| {
-        if (isBulk(out.kind.items[g], pos) or net >= net_count) continue;
+        if (pat.isBody(out.kind.items[g], pos) or net >= net_count) continue;
         out.on.items[fill[net]] = @intCast(g);
         fill[net] += 1;
     };
@@ -176,16 +178,12 @@ pub fn fromDesignInto(gpa: Allocator, design: Design, out: *Netlist) Allocator.E
 
 // ---- private ----
 
-fn isBulk(kind: DeviceKind, pos: usize) bool {
-    return kind == .mos and pos == 3;
-}
-
 /// `d`'s nets in canonical order.
 fn canonical(arena: Allocator, d: Device) Allocator.Error![]const u32 {
     const nets = try arena.dupe(u32, d.nets);
     switch (d.kind) {
         .mos => if (nets.len >= 3 and nets[1] > nets[2]) std.mem.swap(u32, &nets[1], &nets[2]),
-        .resistor, .capacitor, .inductor => if (nets.len == 2 and nets[0] > nets[1]) std.mem.swap(u32, &nets[0], &nets[1]),
+        .resistor, .capacitor, .inductor => if (nets.len >= 2 and nets[0] > nets[1]) std.mem.swap(u32, &nets[0], &nets[1]),
         .diode, .bjt, .cell => {},
     }
     return nets;

@@ -1,0 +1,31 @@
+\documentclass[border=0pt]{standalone}
+\input{preamble}
+% One netlist line: node name #1 at height #2, text #3.
+\newcommand{\nl}[3]{\node[anchor=west,font=\ttfamily\footnotesize,inner sep=1pt] (#1) at (0,#2) {#3};}
+\begin{document}
+\begin{circuitikz}[font=\small]
+  \node[font=\bfseries,anchor=west] at (0,5.0) {Reference netlist, W and L swapped};
+  \nl{c0}{4.4}{.subckt inv A Y VDD VSS}
+  \nl{c1}{3.9}{M1 Y A VSS VSS nfet W=0.15u L=1u}
+  \nl{c2}{3.4}{M2 Y A VDD VDD pfet W=0.15u L=2u}
+  \nl{c3}{2.9}{.ends}
+  \draw[marker] (-0.1,3.15) rectangle (5.6,4.15);
+  \node[caption,anchor=north west,align=left] at (-0.1,2.6) {Under \texttt{lvs reverse\_wl} each card's W is read as\\ its length and its L as its width.};
+
+  \node[font=\bfseries] at (10.4,5.6) {Drawn};
+  \node[pmos] (p) at (10.4,3.2) {};
+  \node[right=2pt,align=left] at (p.east) {pfet\\ w \SI{2}{\micro\metre}, l \SI{0.15}{\micro\metre}};
+  \draw (p.S) -- ++(0,0.3) node[vcc] {VDD};
+  \node[nmos] (n) at (10.4,1.0) {};
+  \node[right=2pt,align=left] at (n.east) {nfet\\ w \SI{1}{\micro\metre}, l \SI{0.15}{\micro\metre}};
+  \draw (p.D) -- (n.D);
+  \draw (p.D) ++(0,-0.35) -- ++(1.6,0) node[right] {Y};
+  \draw (n.S) node[ground] {} node[right=4pt,yshift=-6pt] {VSS};
+  \draw (p.G) -- ++(-0.6,0) coordinate (a) -- (a |- n.G) -- (n.G);
+  \draw (a |- p.G) node[left] {A};
+
+  \nl{r0}{-0.6}{M1 Y A VSS VSS nfet W=0.15u L=1u \textrm{without the line}}
+  \draw[violation] (-0.15,-0.95) rectangle (7.9,-0.25);
+  \node[violation label,anchor=north west] at (-0.15,-1.1) {w \SI{0.15}{\micro\metre} and l \SI{1}{\micro\metre} against the drawn \SI{1}{\micro\metre} and \SI{0.15}{\micro\metre}};
+\end{circuitikz}
+\end{document}

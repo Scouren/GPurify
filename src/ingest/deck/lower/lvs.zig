@@ -2,7 +2,8 @@
 //! no `device` statement declares is refused: it would change nothing,
 //! silently. Models are interned in statement-kind order (permute, ignore,
 //! ignore_shorted, supply, connect_explicit, thresholds, lde, count,
-//! same_nets, range, asymmetric, ignore_parameter, tolerance), as Rust does.
+//! same_nets, range, asymmetric, ignore_parameter, tolerance), as Rust does,
+//! then the reference conventions and `ignore_pin` (report id L17).
 //! Ported from crates/ingest/src/deck/mod.rs (`build_lvs`).
 //!
 //! Contents:
@@ -29,8 +30,8 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         try known(c, devices, row.model, "permute");
         const kind = kindOf(devices, row.model);
         const names = tables.pinNames(kind);
-        const a = try pinPosition(c, names, row.model, row.a);
-        const b = try pinPosition(c, names, row.model, row.b);
+        const a = try pinPosition(c, "permute", names, row.model, row.a);
+        const b = try pinPosition(c, "permute", names, row.model, row.b);
         if (a == b) return c.malformed("lvs permute: \"{s}\" permutes `{s}` with itself", .{ row.model, names[a] });
         const channel = kind == .mos and @min(a, b) == 1 and @max(a, b) == 2;
         if (channel and contains(declared.asymmetric.items, row.model)) return c.malformed("lvs permute: \"{s}\" is asymmetric, so its source and drain do not permute", .{row.model});
@@ -119,10 +120,45 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         out.* = .{ .model = model, .param = try c.strings.intern(c.gpa, row.param), .relative = row.relative, .absolute = row.absolute * to_si, .stated = row.absolute };
     }
     lvs.tolerance = tolerance;
+    try conventions(c, declared, &lvs);
+    const ignore_pin = try c.arena.alloc(tables.IgnoredPin, declared.ignore_pin.items.len);
+    for (declared.ignore_pin.items, ignore_pin) |row, *out| {
+        try known(c, devices, row.a, "ignore_pin");
+        const kind = kindOf(devices, row.a);
+        const position = try pinPosition(c, "ignore_pin", tables.pinNames(kind), row.a, row.b);
+        // An end that trades places with another is no one pin to leave out.
+        const traded = switch (kind) {
+            .mos => position == 1 or position == 2,
+            .resistor, .inductor => position < 2,
+            .bjt, .capacitor, .diode, .cell => false,
+        };
+        const model = try c.strings.intern(c.gpa, row.a);
+        const permuted = for (lvs.permute) |p| {
+            if (p.model == model and (p.a == position or p.b == position)) break true;
+        } else false;
+        if (traded or permuted) return c.malformed("lvs ignore_pin: `{s}` of \"{s}\" trades places with another pin, so it is no one pin to leave out", .{ row.b, row.a });
+        out.* = .{ .model = model, .position = position };
+    }
+    lvs.ignore_pin = ignore_pin;
     return lvs;
 }
 
 // ---- private ----
+
+/// The reference conventions (report id L17), each interning the names the
+/// comparison rewrites, which a netlist stating none never interned.
+fn conventions(c: Ctx, declared: *const LvsSrc, lvs: *LvsControls) Error!void {
+    lvs.multiplier_name = try internAll(c, declared.multiplier_name.items);
+    if (lvs.multiplier_name.len > 0) _ = try c.strings.intern(c.gpa, "m");
+    lvs.reverse_wl = declared.reverse_wl;
+    lvs.implied_diffusion_nm = declared.implied_diffusion_nm;
+    if (lvs.reverse_wl or lvs.implied_diffusion_nm != null) {
+        for ([_][]const u8{ "w", "l" }) |n| _ = try c.strings.intern(c.gpa, n);
+    }
+    if (lvs.implied_diffusion_nm != null) {
+        for ([_][]const u8{ "as", "ad", "ps", "pd" }) |n| _ = try c.strings.intern(c.gpa, n);
+    }
+}
 
 fn known(c: Ctx, devices: []const DeviceSource, model: []const u8, control: []const u8) Error!void {
     for (devices) |d| if (std.mem.eql(u8, d.model, model)) return;
@@ -144,10 +180,10 @@ fn contains(list: []const []const u8, item: []const u8) bool {
     return false;
 }
 
-fn pinPosition(c: Ctx, names: []const []const u8, model: []const u8, pin: []const u8) Error!u8 {
+fn pinPosition(c: Ctx, control: []const u8, names: []const []const u8, model: []const u8, pin: []const u8) Error!u8 {
     for (names, 0..) |n, at| if (std.mem.eql(u8, n, pin)) return @intCast(at);
     const joined = try std.mem.join(c.arena, ", ", names);
-    return c.malformed("lvs permute: \"{s}\" has no pin `{s}`; its pins are {s}", .{ model, pin, joined });
+    return c.malformed("lvs {s}: \"{s}\" has no pin `{s}`; its pins are {s}", .{ control, model, pin, joined });
 }
 
 fn internAll(c: Ctx, names: []const []const u8) Error![]const StrId {

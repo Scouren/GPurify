@@ -46,11 +46,14 @@ naming a pattern with a part no model fits is refused when the deck is read.
 - **Parts.** Each part is a device of a kind, its model one the quoted glob matches (`*` any run of
   characters, `?` one, the whole name) among the deck's `device` rows of that kind, and its
   terminals' nets in the kind's order ([Devices](devices.md)): a `mos` lists gate, source, drain
-  and optionally bulk. A MOS's source and drain, and a resistor's, capacitor's or inductor's two
-  pins, match either way round; a diode's and a bipolar's do not.
+  and optionally bulk; a `resistor` or `capacitor` lists its two ends and optionally its body (the
+  well or substrate a PDK model's third pin names). A body is matched only when the part names one,
+  and a part without one matches a device with one. A MOS's source and drain, and a resistor's,
+  capacitor's or inductor's two ends, match either way round, the body staying put; a diode's and a
+  bipolar's do not.
 - **Outer and own nets.** The nets in the parentheses after the name are outer: they may carry any
   other devices. Every other net is the pattern's own: in a match it carries exactly the pattern's
-  terminals there and nothing else (a MOS bulk aside). An own net listed after `open` carries at
+  terminals there and nothing else (a body aside). An own net listed after `open` carries at
   least the pattern's terminals and may carry more: write `open (g)` for a clamp gate that also
   holds an antenna diode or a pull-down. Only a net outside a chain may be open. Two pattern nets
   never match one net.

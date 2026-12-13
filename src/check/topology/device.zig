@@ -211,7 +211,10 @@ pub fn roleAt(kind: DeviceKind, position: u8) TerminalRole {
     const named: []const TerminalRole = switch (kind) {
         .mos => &.{ .gate, .source, .drain, .bulk },
         .bjt => &.{ .base, .emitter, .collector },
-        .resistor, .capacitor, .diode, .inductor, .cell => &.{},
+        // A PDK resistor's or capacitor's third pin is its body (report id
+        // L15): a bulk, never one of its ends.
+        .resistor, .capacitor => &.{ .{ .pin = 0 }, .{ .pin = 1 }, .bulk },
+        .diode, .inductor, .cell => &.{},
     };
     return if (position < named.len) named[position] else .{ .pin = position };
 }
@@ -328,9 +331,10 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
                 measured = measured or kind == .mos;
             },
             .emitter => measured = measured or kind == .bjt,
-            .gate, .bulk, .base, .collector, .pin => {},
+            // A resistor's ends: its current runs between them.
+            .pin => votes_axis = votes_axis or kind == .resistor,
+            .gate, .bulk, .base, .collector => {},
         };
-        votes_axis = votes_axis or kind == .resistor;
         const ti = try terminalIndex(gpa, store, nets, layer, measured, w);
         if (params.readsRegions(how, measured, roleAt(kind, @intCast(w.positions.items[0])))) try w.measurer.measureLayer(gpa, store, &nets.holes, &ti.index, layer);
         const emitter_layer = how == .emitters and std.mem.indexOfScalar(usize, w.positions.items, 1) != null;

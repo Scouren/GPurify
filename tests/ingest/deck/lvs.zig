@@ -287,3 +287,65 @@ test "an lvs default tolerance is one fraction" {
     try fx.oneError("lvs tolerance default relative 150%\n", "a fraction: 0 to 1");
     try fx.oneError("lvs tolerance default absolute 5nm\n", "expected `relative`");
 }
+
+test "lvs netlist conventions and ignored pins lower as stated, and print back" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // Netlist conventions, Ignored pins): multiplier names lowercased in
+    // order, 0.5 um is 500 nm, a transistor's `bulk` is position 3 and a
+    // bipolar's `substrate` 3; each refusal the page names is refused. The
+    // printed source parses back to itself (law: round trip).
+    const devices = nfet ++ "device bjt met3 model \"npn\" terminals [met1, met2, met3]\ndevice resistor met1 model \"rpoly\" terminals [met1, met1]\ndevice capacitor met2 model \"cmim\" terminals [met2, met1]\n";
+    const body =
+        \\lvs multiplier_name "MULT"
+        \\lvs multiplier_name "mf"
+        \\lvs reverse_wl
+        \\lvs implied_mos_area 0.5um
+        \\lvs ignore_pin "nfet" bulk
+        \\lvs ignore_pin "npn" substrate
+        \\netlist_positional_wl
+        \\
+    ;
+    var o = try okWith(devices, body);
+    defer o.deinit();
+    const lvs = o.d().lvs;
+    try testing.expectEqualSlices(@import("geom").StrId, &.{ o.id("mult"), o.id("mf") }, lvs.multiplier_name);
+    try testing.expect(lvs.reverse_wl);
+    try testing.expect(o.d().devices.netlist_positional_wl);
+    try testing.expectEqual(@as(?f64, 500.0), lvs.implied_diffusion_nm);
+    try testing.expectEqualSlices(deck.IgnoredPin, &.{
+        .{ .model = o.id("nfet"), .position = 3 },
+        .{ .model = o.id("npn"), .position = 3 },
+    }, lvs.ignore_pin);
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "lvs multiplier_name \"m\"\n", "the multiplier already" },
+        .{ "lvs multiplier_name \"mult\"\nlvs multiplier_name \"MULT\"\n", "already a multiplier name" },
+        .{ "lvs multiplier_name mult\n", "a parameter name in quotes" },
+        .{ "lvs reverse_wl\nlvs reverse_wl\n", "already reversed" },
+        .{ "lvs implied_mos_area 0nm\n", "must be positive" },
+        .{ "lvs implied_mos_area 1ohm\n", "a length" },
+        .{ "lvs implied_mos_area 1um\nlvs implied_mos_area 2um\n", "already stated" },
+        .{ "lvs ignore_pin \"nfet\" bulk\nlvs ignore_pin \"nfet\" bulk\n", "already ignored" },
+        .{ "netlist_positional_wl\nnetlist_positional_wl\n", "already stated" },
+    }) |c| try lvsError(devices, c[0], c[1]);
+    for ([_][]const u8{
+        "lvs ignore_pin \"nfet\" drain\n",
+        "lvs ignore_pin \"rpoly\" end_a\n",
+        "lvs ignore_pin \"nfet\" body\n",
+        "lvs ignore_pin \"pfet\" bulk\n",
+        "lvs permute \"cmim\" top bottom\nlvs ignore_pin \"cmim\" top\n",
+    }) |b| try lvsMalformed(devices, b, "");
+
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: deck.Diag = .{};
+    const text = try std.mem.concat(a, u8, &.{ fx.head, devices, body });
+    const src = try deck.parseSource(a, gpa, text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &src, try .init(1000), &why);
+    for ([_][]const u8{ "lvs multiplier_name \"mult\"", "lvs reverse_wl", "lvs implied_mos_area 5e2nm", "lvs ignore_pin \"npn\" substrate", "netlist_positional_wl" }) |line| {
+        try testing.expect(std.mem.indexOf(u8, printed, line) != null);
+    }
+    const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expect(@import("../deep.zig").same(src, again));
+}

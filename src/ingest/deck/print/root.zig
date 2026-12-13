@@ -87,6 +87,7 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     for (doc.waivers.items) |w| try out.print(arena, "waive {s} {s}\n", .{ w.rule, w.layer });
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
     if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm\n", .{try p.number(nm)});
+    if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
     if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
     if (doc.text_depth) |d| try out.print(arena, "layout text_depth {t}\n", .{d});
     const hier = &doc.hierarchy;
@@ -241,6 +242,10 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         try out.append(a, '\n');
     }
     for (s.same_nets.items) |row| try out.print(a, "lvs same_nets {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
+    for (s.multiplier_name.items) |n| try out.print(a, "lvs multiplier_name {s}\n", .{try p.quoted(n)});
+    if (s.reverse_wl) try out.appendSlice(a, "lvs reverse_wl\n");
+    if (s.implied_diffusion_nm) |nm| try out.print(a, "lvs implied_mos_area {s}nm\n", .{try p.number(nm)});
+    for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
 }
 
 /// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`,

@@ -74,7 +74,8 @@ pub fn measuredInto(gpa: Allocator, store: *const GeometryStore, holes: *const H
     assert(in.area >= 0);
     switch (in.kind) {
         .resistor => {
-            assert(in.shapes.len == 2);
+            // The two ends, then a PDK resistor's body, which the path ignores.
+            assert(in.shapes.len == 2 or in.shapes.len == 3);
             if (in.shapes[0] == region.none or in.shapes[1] == region.none) return;
             const p = try resistor.path(m, gpa, store, holes, in.marker, .{ in.shapes[0], in.shapes[1] }, in.corner_milli);
             if (p.width) |v| try push(gpa, out, .width, v);

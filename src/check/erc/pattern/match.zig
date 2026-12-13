@@ -2,7 +2,8 @@
 //! device graph's groups, one group per part and one net per pattern net,
 //! both one-to-one; a part fits a group of its kind and one of its models,
 //! a MOS's source and drain and a two-pin device's pins (a diode's aside)
-//! either way round, a MOS bulk only when the part names one. A pattern's
+//! either way round, a body (a MOS bulk, a resistor's or capacitor's third
+//! pin) only when the part names one. A pattern's
 //! own net must hold exactly its pattern degree of terminals (nothing else
 //! touches it), an open one at least that many; an outer net may hold
 //! more, and may be pinned to a net or to a supply role. Matches are kept
@@ -179,6 +180,7 @@ const Search = struct {
         const nets = s.nl.termsOf(g);
         const fits = switch (kind) {
             .mos => nets.len == terms.len or (terms.len == 3 and nets.len == 4),
+            .resistor, .capacitor => nets.len == terms.len or (terms.len == 2 and nets.len == 3),
             else => nets.len == terms.len,
         };
         if (!fits) return;
@@ -286,12 +288,13 @@ pub fn matchesInto(gpa: Allocator, nl: *const Netlist, lib: *const Library, vari
 // ---- private ----
 
 /// The group's terminal position of a part's terminal `j`: a MOS's source
-/// and drain, or a two-pin device's pins, crossed when `swapped`.
+/// and drain, or a two-pin device's ends, crossed when `swapped`; a body
+/// stays put.
 fn position(kind: DeviceKind, j: usize, swapped: bool) usize {
     if (!swapped) return j;
     return switch (kind) {
         .mos => if (j == 1) 2 else if (j == 2) 1 else j,
-        .resistor, .capacitor, .inductor => 1 - j,
+        .resistor, .capacitor, .inductor => if (j < 2) 1 - j else j,
         .diode, .bjt, .cell => j,
     };
 }

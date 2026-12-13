@@ -274,8 +274,11 @@ awaiting audit, `done` merged and green.
 | 2 | E-TOPO | done (af52536, 8624b72, and the round 3 merge): patterns with open nets and per-PDK clamp patterns found in IHP's and GF's I/O netlists, with_text any_case, IHP antenna compared, gf180 MDN.17 both rings, MDP.17a/c and LVESD.3a/3b/4b/4c/8b/8c (E39). Open: the DRM's HV/LV double-ring guideline (no rule id), ring bias, LVESD.1/2/5b/6b/6c/7a/11-13 and the HV ESD tables |
 | 2 | L-SHORT | done (6d58688): every route between two shorted names (up to 16, then a lower bound), the fewest shapes that break them all with vias preferred, single fixes when one route is all there is, each route's steps with a Place column, opens as pieces and least-gap links, and `--short-net/-ignore/-cut/-window/-order/-labels`; a hand-drawn four-route short gives 4 routes and the expected cut under each option (open: the selection narrows the analysis, not the extraction) |
 | 2 | L-MEAS | parts done (0da881b, ed37d56): MOS W and L from the gate's edges, resistor path length, capacitor plate, bipolar emitters, spiral L by Mohan's forms (L12, L13); finned MOS w from fin_pitch and BSIM-CMG junction terms (L14); LDE sd, stepped gates by slice sum, OD and well holes (L18). Open: parallel merges do not sum the junction terms; diagonal and U-shaped gates get no LDE; no FastHenry check of the spiral |
-| 2 | D-A1 | parts done (b7aae33, 1f4dee3): 45-degree geometry in edge length/space/width/enclosure, cut size, overlap, bend, and Euclidean edge enclosure (gf180 ESD.4a agrees). Part 2 wip: min_extension, wire-band enclosure, wide_space, via_map |
-| 2 | P-CORNER | wip (launched 13 Dec 2026) |
+| 2 | D-A1 | parts 1 and 2 done (b7aae33, 1f4dee3, e208acd): 45-degree geometry in edge length/space/width/enclosure, cut size, overlap, bend, Euclidean edge and polygon enclosure, and the wide part by gf180's sized chain (wire band, wide_space, via_map). gf180 refusals 157 -> 65 lines; still refused: CO.6a opposite enclosure with a chamfered inner shape, self-crossing Poly2 (PRES/LRES), and the kinds listed in spacing.md |
+| 2 | P-CORNER | round 2 in audit: corners with temperature, bias, shift, per-corner files, triplet, sensitivity, per-corner loops, SPEF/DSPF port node (OpenROAD reads every wire capacitance) |
+| 2 | L-DEV | in audit: netlist conventions and ignored pins (L17), Spectre device-model instances (L16 part), passive body pins (L15 part) |
+| 2 | L-CONN | in audit: via stacks (L04), duplicate cells (L09), text depth (L06 part); L01, L05, L07, L08 next |
+| 2 | E-ANT | in audit: E34 to E37, E38 as a library call |
 | 2 | L-RPT | wip (launched 13 Dec 2026) |
 | 2 | the rest | - |
 | 3 | all | - |

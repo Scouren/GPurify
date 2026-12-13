@@ -1,4 +1,4 @@
-rules 280, per cell 233 (by the flat store's derived ids 123); flat: 47 (flat kind on drawn layers 11, flat kind on a derived layer 24, local kind on a derived layer 12)
+rules 280, per cell 228 (by the flat store's derived ids 122); flat: 52 (flat kind on drawn layers 12, flat kind on a derived layer 28, local kind on a derived layer 12)
 deck level: none
 angle flat drawn ACUTE
 edge_enclosure flat derived ESD.6
@@ -14,6 +14,11 @@ edge_min_length flat derived PL.2_5V_p
 edge_width flat derived ESD.pl
 edge_width flat derived NAT.4
 edge_width flat derived NAT.5
+enclosure_euclidean flat derived DF.6_3.3V
+enclosure_euclidean flat derived DF.6_5V
+enclosure_euclidean flat derived SB.6
+enclosure_euclidean flat derived SB.7
+enclosure_euclidean flat drawn PL.4
 forbidden local derived DN.3
 forbidden local derived LVESD.3b
 forbidden local derived LVESD.4b
@@ -92,7 +97,6 @@ min_enclosure local ids PP.10
 min_enclosure local ids PP.5a
 min_enclosure local ids PP.9
 min_enclosure local ids PRES.5
-min_extension local ids DF.6_5V
 min_extension local ids SB.9
 min_spacing local ids DF.3a_5V
 min_spacing local ids DF.3c_3.3V
