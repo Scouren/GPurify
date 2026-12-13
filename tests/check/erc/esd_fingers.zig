@@ -94,3 +94,41 @@ test "finger count and total finger width bound a transistor's merged fingers" {
     });
     try fixture.checkAll(out.items);
 }
+
+test "a length bound reads a merged part's least or greatest finger length" {
+    // Oracle: hand-computed from the drawn gates: two fingers of one nfet
+    // (G, VSS, D), 200 nm and 300 nm long, are one part. `l >= 250nm`
+    // reads its least length, 200 nm, and misses; `l <= 250nm` its
+    // greatest, 300 nm, and misses; `l >= 150nm` and `l <= 350nm` hold.
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const vss, const gn, const d = .{ 1, 2, 3 };
+    const labels = [_][]const u8{ "VDD", "VSS", "G", "D" };
+    const parts = [_]Part{
+        .{ .kind = .nfet, .g = gn, .a = vss, .b = d, .l = 200 },
+        .{ .kind = .nfet, .g = gn, .a = d, .b = vss, .l = 300 },
+    };
+    const deck = drawn_.process ++
+        \\pattern long_min(g, s, d) [mos "nfet" (g, s, d) l >= 250nm]
+        \\pattern long_max(g, s, d) [mos "nfet" (g, s, d) l <= 250nm]
+        \\pattern in_range(g, s, d) [mos "nfet" (g, s, d) l >= 150nm l <= 350nm]
+        \\rule at_least pattern_bounds(; patterns: ["long_min"])
+        \\rule at_most pattern_bounds(; patterns: ["long_max"])
+        \\rule both pattern_bounds(; patterns: ["in_range"])
+        \\
+    ;
+    var out: std.ArrayList(Fixture) = .empty;
+    try pc.everyPlacement(arena, &out, .{
+        .name = "erc/pattern_bounds/finger_lengths",
+        .deck = deck,
+        .layout = (try drawn_.draw(arena, &labels, &parts)).layout,
+        .intent = try drawn_.railIntent(arena),
+        .expect = &.{
+            .{ .id = "at_least", .findings = &.{pc.length(200)}, .examined = 1 },
+            .{ .id = "at_most", .findings = &.{pc.length(300)}, .examined = 1 },
+            .{ .id = "both", .examined = 1 },
+        },
+    });
+    try fixture.checkAll(out.items);
+}

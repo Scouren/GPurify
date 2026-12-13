@@ -303,7 +303,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "nmoscl_2", .model = "nmoscl_2", .terminals = &.{ "ntap", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "nmoscl_4", .model = "nmoscl_4", .terminals = &.{ "ntap", "ptap" } });
     try b.derived("ant_nact_nw", l("nact").not(l("gatpoly")).group().@"and"(l("nwell").@"or"(l("pwell_block")).group()));
-    try b.derived("ant_isolbox", l("nbulay").overlapping(l("recog_diode")).overlapping(l("ant_nact_nw")).@"or"(l("recog_diode").overlapping(l("nbulay")).overlapping(l("ant_nact_nw"))).group().notInteracting(l("nbulay").@"and"(l("recog_diode")).group().@"and"(l("nwell")).group().@"and"(l("nsd_block"))).group().withText(l("text"), "isolbox"));
+    try b.derived("ant_isolbox", l("nbulay").overlapping(l("recog_diode")).overlapping(l("ant_nact_nw")).@"or"(l("recog_diode").overlapping(l("nbulay")).overlapping(l("ant_nact_nw"))).group().notInteracting(l("nbulay").@"and"(l("recog_diode")).group().@"and"(l("nwell")).group().@"and"(l("nsd_block"))).group().withTextAnyCase(l("text"), "isolbox"));
     try b.rule("Ant.h", row(.forbidden, .{ .layer = l("nact").not(l("gatpoly")).group().@"and"(l("recog_diode")).group().not(l("recog_esd")).group().notInteracting(l("ant_isolbox")).group().@"and"(l("nwell")) }, .{}));
     try b.rule("Ant.i", row(.forbidden, .{ .layer = l("pact").not(l("gatpoly")).group().@"and"(l("recog_diode")).group().not(l("recog_esd")).group().not(l("nwell").@"or"(l("pwell_block")).group()) }, .{}));
     try b.rule("Gat.f", row(.forbidden, .{ .layer = l("gate").nonRectangles() }, .{}));

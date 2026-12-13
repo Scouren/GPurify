@@ -95,6 +95,7 @@ test {
     _ = @import("check/erc/pattern_match.zig");
     _ = @import("check/erc/pattern_kinds.zig");
     _ = @import("check/erc/esd_fingers.zig");
+    _ = @import("check/erc/pattern_foundry.zig");
     _ = @import("check/erc/ported_latchup.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");

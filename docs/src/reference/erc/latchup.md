@@ -686,8 +686,12 @@ so `HV.ring.n` measures 0 rings against 1.
 `guard_ring_bias` ([ERC-D3](#erc-d3-guard-ring-or-well-tied-to-the-correct-rail)).
 
 **Status and limits.** Expressible. The rows check each ring on its own: nothing checks that the
-p-ring lies inside the n-ring. The spacing rules between isolated high-voltage pockets in
-TR18.0-02 section 3.3 are not written.
+p-ring lies inside the n-ring. The shipped GF180MCU deck carries the p-ring half as MDN.17, a
+`warning` `guard_ring` row: the 10 V LDNMOS (its NCOMP, Poly2 under Dualgate and MVSD, all under
+LDMOS_XTOR) in the hole of a PCOMP ring, as the foundry's KLayout `ldnmos.rb` writes it. The
+foundry deck states no outer n-ring rule, so the deck has none. The cross-check runs GPurify's DRC
+only, so the ledger marks MDN.17 not compared. The spacing rules between isolated high-voltage
+pockets in TR18.0-02 section 3.3 are not written.
 
 **Sources.** [GlobalFoundries GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_man.html)
 section 14.3.4; [ESDA TR18.0-02-20, latch-up EDA](https://www.esda.org/store/standards/product/307/esd-tr18-0-02-20/)
