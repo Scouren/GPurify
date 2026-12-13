@@ -13,6 +13,9 @@ test {
     _ = @import("check/topology_devices.zig");
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
+    _ = @import("check/topology_measure.zig");
+    _ = @import("check/topology_passives.zig");
+    _ = @import("check/topology_finfet.zig");
     _ = @import("check/drc/width_rules.zig");
     _ = @import("check/drc/spacing_rules.zig");
     _ = @import("check/drc/spacing_deck.zig");
@@ -21,6 +24,10 @@ test {
     _ = @import("check/drc/density_rules.zig");
     _ = @import("check/drc/grid_rules.zig");
     _ = @import("check/drc/edge_rules.zig");
+    _ = @import("check/drc/edge_octilinear.zig");
+    _ = @import("check/drc/edge_euclidean.zig");
+    _ = @import("check/drc/region_euclidean.zig");
+    _ = @import("check/drc/wide45.zig");
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
     _ = @import("check/drc/facing_rules.zig");
@@ -36,7 +43,12 @@ test {
     _ = @import("check/lvs/controls.zig");
     _ = @import("check/lvs/gates.zig");
     _ = @import("check/lvs/checks.zig");
-    _ = @import("check/lvs/lde.zig");
+    _ = @import("check/lvs/shorts/graph.zig");
+    _ = @import("check/lvs/shorts.zig");
+    _ = @import("check/lvs/shorts/cert.zig");
+    _ = @import("check/lvs/opens.zig");
+    _ = @import("check/lvs/lde/laws.zig");
+    _ = @import("check/lvs/lde/shapes.zig");
     _ = @import("check/lvs/measures.zig");
     _ = @import("check/lvs/oracle/root.zig");
     _ = @import("check/lvs/exhaustive.zig");
@@ -46,6 +58,8 @@ test {
     _ = @import("check/deck/printer.zig");
     _ = @import("check/deck/query.zig");
     _ = @import("check/deck/custom.zig");
+    _ = @import("check/deck/measure.zig");
+    _ = @import("check/deck/sources.zig");
     _ = @import("check/deck/builder.zig");
     _ = @import("check/deck/twins.zig");
     _ = @import("check/deck/kinds.zig");
@@ -62,6 +76,8 @@ test {
     _ = @import("check/drc/determinism.zig");
     _ = @import("check/drc/octilinear.zig");
     _ = @import("check/drc/drc_octilinear.zig");
+    _ = @import("check/drc/shape_octilinear.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
     _ = @import("check/drc/drc_kinds/root.zig");
     _ = @import("check/drc/sky130_rules.zig");
     _ = @import("check/drc/pdk_decks.zig");
@@ -79,6 +95,12 @@ test {
     _ = @import("check/erc/supply_rules.zig");
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
+    _ = @import("check/erc/power_cells.zig");
+    _ = @import("check/erc/path_devices.zig");
+    _ = @import("check/erc/pattern_match.zig");
+    _ = @import("check/erc/pattern_kinds.zig");
+    _ = @import("check/erc/esd_fingers.zig");
+    _ = @import("check/erc/pattern_foundry.zig");
     _ = @import("check/erc/ported_latchup.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");
@@ -88,6 +110,10 @@ test {
     _ = @import("check/erc/dynamic_and_thermal.zig");
     _ = @import("check/erc/intent_gate.zig");
     _ = @import("check/erc/antenna_and_density.zig");
+    _ = @import("check/erc/antenna_hints.zig");
+    _ = @import("check/erc/antenna_wells.zig");
+    _ = @import("check/erc/antenna_repair.zig");
+    _ = @import("check/erc/antenna_technology.zig");
     _ = @import("check/erc/closed_form/root.zig");
     _ = @import("check/erc/ported_antenna/root.zig");
     _ = @import("check/erc/ported_density.zig");
@@ -109,4 +135,7 @@ test {
     _ = @import("check/erc/exhaustive_em.zig");
     _ = @import("check/erc/simulated_currents.zig");
     _ = @import("check/erc/exhaustive_reliability.zig");
+    _ = @import("check/erc/multi_feed_laws.zig");
+    _ = @import("check/erc/multi_feed_rails.zig");
+    if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
 }

@@ -1,6 +1,8 @@
 //! extract suite, ported from crates/extract/tests/field and the field
 //! solver's parts of tests/exhaustive/pex.rs. `-Dgpu-tests=true` adds the
-//! CPU-vs-GPU differentials, which fail without a driver.
+//! CPU-vs-GPU differentials, which fail without a driver;
+//! `-Dcomparison-tests=true` the field solvers against FastCap and
+//! FastHenry, which fail without the tools.
 const paths = @import("paths");
 
 test {
@@ -10,6 +12,7 @@ test {
     _ = @import("extract/mesh.zig");
     _ = @import("extract/capacitance/root.zig");
     _ = @import("extract/henry.zig");
+    _ = @import("extract/loops.zig");
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");
@@ -20,7 +23,11 @@ test {
     _ = @import("extract/substrate/root.zig");
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");
-    _ = @import("extract/frw/root.zig");
-    if (paths.comparison_tests) _ = @import("extract/frw/fastcap.zig");
+    _ = @import("extract/frw.zig");
     if (paths.gpu_tests) _ = @import("extract/gpu.zig");
+    if (paths.comparison_tests) {
+        _ = @import("extract/fastcap.zig");
+        _ = @import("extract/fasthenry.zig");
+        _ = @import("extract/frw_fastcap.zig");
+    }
 }

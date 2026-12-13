@@ -1,7 +1,8 @@
 //! Every check kind the deck language spells, as data: one row per kind (and
 //! per comparison, where the comparison picks the engine kind). A new engine
 //! kind is one row here. In: nothing (comptime tables). Out: `kinds`, the
-//! unit table, the `pex` keys, and which engine slots take edge layers.
+//! unit table and the `pex` keys (edge_slots.zig: which engine slots take
+//! edge layers).
 //! Ported from crates/ingest/src/deck/kinds.rs; the rows are the Rust rows,
 //! translated mechanically and in the same order (order decides ties).
 //!
@@ -10,7 +11,6 @@
 //! - `pub const Unit`, `pub const units: []const Unit`
 //! - `pub const kinds: []const Kind`
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
-//! - `pub const EdgeKind`, `pub const edge_kinds: []const EdgeKind`, `pub fn edgeSlots(engine: []const u8) []const ?bool`
 //! - `pub fn dimName(dim: Dim) []const u8`
 
 const std = @import("std");
@@ -100,6 +100,8 @@ pub const Dim = union(enum) {
     fraction_list,
     /// `[a, b, ..]`, bare whole numbers; one engine param per element.
     count_list,
+    /// `[a, b, ..]`, bare numbers; one engine param per element.
+    scalar_list,
     /// `[a, b, ..]`, areas, in square grid units.
     area_list,
     /// `[[a, b, ..], ..]`, rows of lengths; one engine param per cell, row by row.
@@ -125,6 +127,9 @@ pub const Param = struct {
     dim: Dim,
     /// `none` is legal and leaves the engine param absent.
     none: bool = false,
+    /// The row may leave it out, which reads as `none`: a parameter added
+    /// to a kind after decks were written with it.
+    omit: bool = false,
 };
 
 /// The comparison a kind is written with.
@@ -220,7 +225,7 @@ pub const units: []const Unit = &.{
 
 /// The PEX keys, each given at most once per `pex` statement, and every one
 /// but the `optional_pex_keys` required.
-pub const pex_keys = [8]struct { []const u8, Dim }{
+pub const pex_keys = [9]struct { []const u8, Dim }{
     .{ "thickness", .length },
     .{ "height", .length },
     .{ "sheet", .resistance },
@@ -229,27 +234,12 @@ pub const pex_keys = [8]struct { []const u8, Dim }{
     .{ "fringe_cap", .cap_per_length },
     .{ "tc1", .per_kelvin },
     .{ "tc2", .per_kelvin2 },
+    .{ "dielectric_tc", .per_kelvin },
 };
 
-/// The `pex_keys` a row may leave out: a dielectric the process does not
-/// state (stated, it must be positive), and the temperature coefficients,
-/// which a row gives together and exactly when the deck states a `temperature`.
-pub const optional_pex_keys = [3][]const u8{ "dielectric", "tc1", "tc2" };
-
-/// An engine kind whose layer arguments may be edge layers, and what each
-/// engine layer slot takes: `true` edges, `false` polygons, null either.
-pub const EdgeKind = struct { engine: []const u8, slots: []const ?bool };
-
-/// Every other kind refuses an edge layer when the deck is read. A kind named
-/// `edge_*` takes only edges, so a polygon argument picks its polygon twin.
-pub const edge_kinds: []const EdgeKind = &.{
-    .{ .engine = "forbidden", .slots = &.{null} },
-    .{ .engine = "edge_min_length", .slots = &.{true} },
-    .{ .engine = "edge_spacing", .slots = &.{ true, true } },
-    .{ .engine = "edge_enclosure", .slots = &.{ true, false } },
-    .{ .engine = "edge_width", .slots = &.{true} },
-    .{ .engine = "edge_facing_space", .slots = &.{true} },
-};
+/// The `pex_keys` a row may leave out: the dielectric, and the temperature
+/// coefficients (`tc1` and `tc2` together, exactly with a `temperature`).
+pub const optional_pex_keys = [4][]const u8{ "dielectric", "tc1", "tc2", "dielectric_tc" };
 
 /// Every kind row, DRC then ERC, in the Rust table order: among rows alike
 /// but for their named arguments, the first wins a tie.
@@ -527,6 +517,13 @@ pub const kinds: []const Kind = &.{
     drc("space", .ge, "edge_spacing", &.{0}, limit, &.{}),
     drc("space", .ge, "edge_spacing", &.{ 0, 1 }, limit, &.{}),
     drc("enclosure", .ge, "edge_enclosure", &.{ 0, 1 }, limit, &.{}),
+    // KLayout's `enclosed(euclidian)` on edges, pair by pair (gf180mcu ESD.4a).
+    over(drc("enclosure", .ge, "edge_enclosure_euclidean", &.{ 0, 1 }, limit, &.{}), .{ .modifier = "euclidean" }),
+    // The same on two layers' shapes, shielded: shape by shape of the inner
+    // layer (gf180mcu PL.4, SB.6, SB.7), or of the outer as KLayout's
+    // `enclosing` (DF.6).
+    over(drc("enclosure", .ge, "enclosure_euclidean", &.{ 1, 0 }, limit, &.{}), .{ .modifier = "euclidean", .fixed = &.{.{ "by_outer", false }} }),
+    over(drc("enclosure", .ge, "enclosure_euclidean", &.{ 1, 0 }, limit, &.{}), .{ .modifier = "euclidean_outer", .fixed = &.{.{ "by_outer", true }} }),
     // Edges facing each other across their shapes' material (back to back), as
     // a channel's length and width (sky130 poly.1b, difftap.2) or a width in
     // one direction (ASAP7 M4.W.1 on `met4.edges().horizontal()`).
@@ -538,8 +535,14 @@ pub const kinds: []const Kind = &.{
     // (`LEF58_SPACING ... WRONGDIRECTION PRL`).
     drc("facing_space", .ge, "edge_facing_space", &.{0}, limit, &.{p("prl", "prl", .length)}),
     // ERC.
-    erc("antenna", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), opt("diode", "diode_layer", .layer), opt("diode_area", "diode_area", .area), opt("diode_min", "diode_min", .area) }),
-    erc("antenna_electrical", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), p("cut_factor", "cut_factor", .scalar), opt("diode", "diode_layer", .layer), p("diode_credit", "diode_credit", .scalar), p("diode_bonus", "diode_bonus", .scalar), p("area_minus_diode", "area_minus_diode", .scalar), p("gate_plus_diode", "gate_plus_diode", .scalar), opt("diode_reduce", "diode_reduce_area", .{ .area_table = "diode_reduce" }), opt("diode_max_ratio", "diode_max_ratio_area", .{ .area_table = "diode_max_ratio" }), opt("exempt", "exempt_layer", .layer) }),
+    erc("antenna", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), opt("diode", "diode_layer", .layer), opt("diode_area", "diode_area", .area), opt("diode_min", "diode_min", .area), oxide }),
+    erc("antenna_electrical", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), p("cut_factor", "cut_factor", .scalar), opt("diode", "diode_layer", .layer), p("diode_credit", "diode_credit", .scalar), p("diode_bonus", "diode_bonus", .scalar), p("area_minus_diode", "area_minus_diode", .scalar), p("gate_plus_diode", "gate_plus_diode", .scalar), opt("diode_reduce", "diode_reduce_area", .{ .area_table = "diode_reduce" }), opt("diode_max_ratio", "diode_max_ratio_area", .{ .area_table = "diode_max_ratio" }), opt("exempt", "exempt_layer", .layer), oxide }),
+    // Path-based plasma damage over the well/diode graph (ERC-A16): the
+    // gate, well and junction layers, the last two conductors.
+    // A technology no public rule set covers (ERC-A18): SOI, FinFET, bonded
+    // wafers. The limits are the deck's; `none` refuses the row.
+    erc("antenna_technology", &.{ 0, 1 }, true, &.{ p("technology", "technology", .{ .word = &.{ "soi", "finfet", "bonded" } }), opt("max_ratio", "max_ratio", .scalar), opt("gate_factor", "gate_factor", .scalar) }),
+    erc("antenna_well", &.{ 0, 1, 2 }, false, &.{ p("measure", "measure", .{ .word = &.{ "imbalance", "isolated", "unintended_diode" } }), p("max_ratio", "max_ratio", .scalar) }),
     erc("conditional_tie", &.{ 0, 1, 2, 3 }, false, &.{ p("within", "within", .length), p("spacing", "spacing", .length_list), p("max_distance", "max_distance", .length_list) }),
     erc("density_cmp", &.{0}, false, &.{ p("window", "window_x", .{ .length_pair = "window_y" }), p("step", "step_x", .{ .length_pair = "step_y" }), opt("min", "min_density", .fraction), opt("max", "max_density", .fraction), opt("max_delta", "max_neighbour_delta", .fraction), p("partial_windows", "include_partial_windows", .bool), opt("cmp", "", .{ .group = cmp_model }) }),
     erc("electromigration", &.{0}, true, &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), p("blech_limit", "blech_limit", .current), p("reference_temperature", "reference_temperature", .temperature), p("activation_energy", "activation_energy_ev", .energy), p("current_exponent", "current_exponent", .scalar) }),
@@ -556,12 +559,20 @@ pub const kinds: []const Kind = &.{
     // injection stress (JESD78).
     erc("esd_path", &.{ 0, 1 }, false, esd_path),
     erc("esd_topological", &.{0}, false, &.{p("clamps", "clamp", .models)}),
+    erc("esd_stage", &.{0}, false, &.{p("patterns", "pattern", .names)}),
+    erc("rail_clamp", &.{}, false, &.{p("patterns", "pattern", .names)}),
+    erc("pattern_bounds", &.{}, false, &.{p("patterns", "pattern", .names)}),
     erc("floating_gate", &.{}, false, &.{p("labels_are_ports", "labels_are_ports", .bool)}),
     erc("floating_well", &.{ 0, 1 }, false, &.{}),
     erc("fanout", &.{}, false, &.{p("max", "max_gates", .count)}),
+    erc("fanout", &.{}, false, &.{p("max_area", "max_area", .area)}),
+    erc("fanout", &.{}, false, &.{ p("max_load", "max_load", .scalar), opt("weight_models", "weight_model", .models), opt("weights", "weight", .scalar_list) }),
     erc("net_type", &.{}, false, &.{ opt("net", "net", .names), opt("path", "path", .names), opt("break", "break", .names), opt("exclude", "exclude", .names) }),
     erc("gate_path", &.{}, false, &.{ p("ground", "ground", .bool), p("max_devices", "max_devices", .count) }),
     erc("supply_path", &.{}, false, &.{ p("both", "both", .bool), p("labels_are_ports", "labels_are_ports", .bool) }),
+    erc("net_type", &.{}, false, &.{ opt("net", "net", .names), opt("path", "path", .names), opt("break", "break", .names), opt("exclude", "exclude", .names), p("through", "through", .names), opt("min_width", "min_width", .length), opt("pin_models", "pin_model", .models), opt("pin_pairs", "pin_pair", .count_list) }),
+    erc("gate_path", &.{}, false, &.{ p("ground", "ground", .bool), p("max_devices", "max_devices", .count), p("through", "through", .names), opt("min_width", "min_width", .length), opt("pin_models", "pin_model", .models), opt("pin_pairs", "pin_pair", .count_list) }),
+    erc("supply_path", &.{}, false, &.{ p("both", "both", .bool), p("labels_are_ports", "labels_are_ports", .bool), p("through", "through", .names), opt("min_width", "min_width", .length), opt("pin_models", "pin_model", .models), opt("pin_pairs", "pin_pair", .count_list) }),
     erc("combinational_loop", &.{}, false, &.{}),
     erc("floating_supply", &.{}, false, &.{}),
     erc("power_switch", &.{}, false, &.{p("models", "model", .models)}),
@@ -602,6 +613,12 @@ pub const kinds: []const Kind = &.{
     // powered transistor with a floating gate, not an isolation cell (ERC-F7).
     erc("undriven_gate", &.{}, false, &.{}),
     erc("missing_isolation", &.{}, false, &.{opt("isolation", "isolation", .models)}),
+    // The power intent's cells and strategies on the right supplies
+    // (ERC-F14): the intent states every parameter.
+    erc("retention_supply", &.{}, false, &.{}),
+    erc("isolation_supply", &.{}, false, &.{}),
+    erc("always_on_supply", &.{}, false, &.{}),
+    erc("domain_supply", &.{}, false, &.{}),
     // The field across the dielectric between two nets' shapes (JEP159A,
     // IC Validator): lateral on one layer, through the stack between two.
     erc("dielectric_field", &.{0}, false, &.{p("max_field", "max_field", .field)}),
@@ -611,6 +628,10 @@ pub const kinds: []const Kind = &.{
     over(erc("voltage_space", &.{0}, false, voltage_space), .{ .engine = "voltage_spacing" }),
     over(erc("voltage_space", &.{ 0, 1 }, false, voltage_space), .{ .engine = "voltage_spacing" }),
 };
+
+/// An antenna row's gate oxide model (LEF `ANTENNAMODEL`): which of a
+/// pin's per-model gate areas and ratios the row counts; left out, OXIDE1.
+const oxide: Param = .{ .name = "oxide", .engine = "oxide", .dim = .{ .word = &.{ "oxide1", "oxide2", "oxide3", "oxide4" } }, .none = true, .omit = true };
 
 const limit: ?Param = p("", "limit", .length);
 const area: ?Param = p("", "limit", .area);
@@ -628,11 +649,7 @@ const voltage_space: []const Param = &.{ p("voltage", "voltage", .voltage_list),
 /// `current` (IHP SG13G2 §2.15's IMAX beside JMAX).
 const em_narrow: []const Param = &.{ p("width", "narrow_width", .length), p("current", "narrow_current", .current) };
 /// The current-density limits of `em_current_density`, `em_rms` and `em_peak`.
-const em_density: []const Param = &.{
-    p("max_density", "max_density", .current_per_width),
-    p("max_current_per_cut", "max_current_per_cut", .current),
-    opt("narrow", "", .{ .group = em_narrow }),
-};
+const em_density: []const Param = &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), opt("narrow", "", .{ .group = em_narrow }) };
 /// The AC current-density table of `em_rms` and `em_peak`: LEF's
 /// `ACCURRENTDENSITY {PEAK | RMS} FREQUENCY .. WIDTH .. TABLEENTRIES ..`,
 /// one row of densities per frequency, one cell per width.
@@ -706,12 +723,6 @@ const eol_wrong_dir: []const Param = &.{ p("space", "wrong_dir_space", .length),
 const eol_enclose_cut: []const Param = &.{ p("cut", "enclose_cut_layer", .layer), p("within", "enclose_cut_within", .length), p("space", "enclose_cut_space", .length), p("all_cuts", "enclose_cut_all", .bool) };
 const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length) };
 
-/// The slots `engine` takes layers in; empty for a kind that takes polygons only.
-pub fn edgeSlots(engine: []const u8) []const ?bool {
-    for (edge_kinds) |k| if (std.mem.eql(u8, k.engine, engine)) return k.slots;
-    return &.{};
-}
-
 /// How a dimension reads in an error.
 pub fn dimName(dim: Dim) []const u8 {
     return switch (dim) {
@@ -754,6 +765,7 @@ pub fn dimName(dim: Dim) []const u8 {
         .voltage_list => "a list of voltages",
         .fraction_list => "a list of fractions",
         .count_list => "a list of counts",
+        .scalar_list => "a list of numbers",
         .area_list => "a list of areas",
         .area_table => "a list of (area, number) points",
         .opt_length_list => "a list of lengths or none",

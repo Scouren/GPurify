@@ -4,7 +4,7 @@
 
 ## Before you start
 
-- Your layout is a GDS file. `enhance` does not edit a DEF layout.
+- Your layout is a GDSII or OASIS file. `enhance` does not edit a DEF layout. It writes OASIS when the output name ends in `.oas` or `.oasis`, and must for an OASIS layout.
 - You have your own copy of the deck. The shipped decks carry no `via_redundancy` rule and no `widen` line, so copy the deck file from the repository (`pdks/sky130.deck` for `--deck sky130`) and add them. A copy of `pdks/sky130.deck` with no lines added gives the same report as `--deck sky130`.
 - The straps you want widened carry a text label with their net name, on a label layer the deck connects to the metal.
 

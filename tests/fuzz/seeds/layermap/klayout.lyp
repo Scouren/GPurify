@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-properties>
+ <properties>
+  <visible>true</visible>
+  <name>met1.drawing</name>
+  <source>68/20@1</source>
+ </properties>
+ <properties>
+  <name>met1.pin</name>
+  <source>68/16@1</source>
+ </properties>
+ <properties>
+  <name/>
+  <source>poly 66/20@1</source>
+ </properties>
+ <!-- a group: its own source is a wildcard -->
+ <properties>
+  <name>grp</name>
+  <source>*/*@*</source>
+  <group-members>
+   <name>via</name>
+   <source>70/0@1</source>
+  </group-members>
+ </properties>
+ <name/>
+</layer-properties>

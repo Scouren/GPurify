@@ -1,15 +1,16 @@
 //! The foundry-ledger cross-checks, one test per shipped foundry deck: the
 //! foundry's own KLayout deck and GPurify's shipped deck on the foundry's
 //! test structures and standard cells, held to `tests/xcheck/<deck>.tsv`
-//! (compare.zig). Ported from tests/foundry/main.rs (`foundry_deck_*`,
-//! `checkout`, `need`, `files`). Built only with `-Dcomparison-tests=true`;
-//! it fails, never skips, without `klayout` on PATH or without a checkout.
+//! (compare.zig). Ported from tests/foundry/main.rs (`foundry_deck_*`;
+//! its `checkout`, `need` and `files` are pins.zig's, `files` as
+//! `gdsUnder`). Built only with `-Dcomparison-tests=true`; it fails, never
+//! skips, without `klayout` on PATH or without a checkout.
 //!
 //! The inputs are the repositories tests/foundry/pdks.tsv pins, checked
 //! out sparse by `tests/foundry/fetch.sh <root>` as
 //! `<root>/<name>-<commit>`, `<root>` the build's `-Dfoundry-root`
-//! (default `$HOME/.cache/gpurify/foundry`). A checkout at another commit
-//! fails like a missing one.
+//! (default `$HOME/.cache/gpurify/foundry`), found by pins.zig. A checkout
+//! at another commit fails like a missing one.
 //!
 //! Contents: tests only.
 
@@ -17,12 +18,15 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const testing = std.testing;
-const paths = @import("paths");
 const klayout = @import("klayout.zig");
 const Layout = klayout.Layout;
 const Run = klayout.Run;
 const compare = @import("compare.zig");
 const Problems = @import("ledger.zig").Problems;
+const pins = @import("pins.zig");
+const checkout = pins.checkout;
+const need = pins.need;
+const gdsUnder = pins.gdsUnder;
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -37,10 +41,11 @@ const gf180_other = [_][]const u8{
     "density-MT30_7_fail",
 };
 
-/// IHP unit cells of tables the shipped deck has no rule for, or ERC
-/// (antenna), and metalslits and pad, whose rule texts run along a row
-/// instead of down the PASS and FAIL columns: not run.
-const ihp_other = [_][]const u8{ "antenna", "copperpillar", "solderbump", "schottkydiode", "npnsubstratetie", "metalslits", "pad" };
+/// IHP unit cells of tables the shipped deck has no rule for, and
+/// metalslits and pad, whose rule texts run along a row instead of down the
+/// PASS and FAIL columns: not run. The antenna cell runs antenna.drc alone;
+/// its ERC rows are not compared, its DRC rows (Ant.g, Ant.h, Ant.i) are.
+const ihp_other = [_][]const u8{ "copperpillar", "solderbump", "schottkydiode", "npnsubstratetie", "metalslits", "pad" };
 
 // ---- private ----
 
@@ -58,68 +63,9 @@ fn gfRun(a: Allocator, script: []const u8, tables: []const u8) ![]const Run {
     return a.dupe(Run, &.{.{ .script = script, .switches = switches }});
 }
 
-/// The checkout of pinned repository `name`: `<foundry_root>/<name>-<commit>`
-/// at that commit, or an error naming the path and the command to fetch it.
-fn checkout(a: Allocator, name: []const u8) ![]const u8 {
-    const pins = try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/tests/foundry/pdks.tsv", .{paths.root}), a, .unlimited);
-    var lines = std.mem.tokenizeScalar(u8, pins, '\n');
-    const row = while (lines.next()) |line| {
-        if (line[0] == '#') continue;
-        var f = std.mem.splitScalar(u8, line, '\t');
-        if (std.mem.eql(u8, f.next().?, name)) break f;
-    } else {
-        std.debug.print("tests/foundry/pdks.tsv pins no {s}\n", .{name});
-        return error.TestUnpinned;
-    };
-    var f = row;
-    const url = f.next().?;
-    const commit = f.next().?;
-    assert(commit.len == 40);
-    const dir = try std.fmt.allocPrint(a, "{s}/{s}-{s}", .{ paths.foundry_root, name, commit });
-    const head = std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/.git/HEAD", .{dir}), a, .limited(256)) catch "";
-    if (!std.mem.eql(u8, std.mem.trim(u8, head, " \n"), commit)) {
-        std.debug.print("{s} is missing or not at {s}: fetch it with `tests/foundry/fetch.sh {s} {s}` (a sparse clone of {s}), or point -Dfoundry-root at a root holding it\n", .{ dir, commit, paths.foundry_root, name, url });
-        return error.TestMissingCheckout;
-    }
-    return dir;
-}
-
-/// `<dir>/<rel>`, which must exist.
-fn need(a: Allocator, dir: []const u8, rel: []const u8) ![]const u8 {
-    const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ dir, rel });
-    std.Io.Dir.cwd().access(io, path, .{}) catch {
-        std.debug.print("the foundry checkout lacks {s}\n", .{path});
-        return error.TestMissingFile;
-    };
-    return path;
-}
-
-/// Every `.gds` under `dir`, absolute, sorted; none is an error.
-fn files(a: Allocator, dir: []const u8) ![]const []const u8 {
-    var root = try std.Io.Dir.cwd().openDir(io, dir, .{ .iterate = true });
-    defer root.close(io);
-    var walker = try root.walk(a);
-    defer walker.deinit();
-    var out: std.ArrayList([]const u8) = .empty;
-    while (try walker.next(io)) |e| {
-        if (e.kind != .file or !std.mem.endsWith(u8, e.basename, ".gds")) continue;
-        try out.append(a, try std.fmt.allocPrint(a, "{s}/{s}", .{ dir, e.path }));
-    }
-    std.mem.sort([]const u8, out.items, {}, lessText);
-    if (out.items.len == 0) {
-        std.debug.print("no .gds file under {s}\n", .{dir});
-        return error.TestNoLayouts;
-    }
-    return out.items;
-}
-
 fn isIn(list: []const []const u8, name: []const u8) bool {
     for (list) |x| if (std.mem.eql(u8, x, name)) return true;
     return false;
-}
-
-fn lessText(_: void, x: []const u8, y: []const u8) bool {
-    return std.mem.order(u8, x, y) == .lt;
 }
 
 test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
@@ -133,7 +79,7 @@ test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
     const pv = try checkout(a, "gf180mcu_fd_pv");
     const script = try need(a, pv, "klayout/drc/gf180mcu.drc");
     var layouts: std.ArrayList(Layout) = .empty;
-    for (try files(a, try need(a, pv, "klayout/drc/testing/unit"))) |gds| {
+    for (try gdsUnder(a, try need(a, pv, "klayout/drc/testing/unit"))) |gds| {
         const stem = std.fs.path.stem(gds);
         if (isIn(&gf180_other, stem)) continue;
         const table = stem[0 .. std.mem.indexOfScalar(u8, stem, '-') orelse stem.len];
@@ -148,7 +94,7 @@ test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
     }
     const sc = try checkout(a, "gf180mcu_fd_sc_mcu7t5v0");
     // A sheet of cells is no die: density is compared on its own units.
-    try layouts.append(a, .{ .name = "gf180mcu_fd_sc_mcu7t5v0", .gds = "", .style = .cells, .cells = try files(a, try need(a, sc, "cells")), .runs = try gfRun(a, script, "all,-density") });
+    try layouts.append(a, .{ .name = "gf180mcu_fd_sc_mcu7t5v0", .gds = "", .style = .cells, .cells = try gdsUnder(a, try need(a, sc, "cells")), .runs = try gfRun(a, script, "all,-density") });
     try held(a, "gf180mcu", layouts.items);
 }
 
@@ -169,8 +115,9 @@ test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
     const common = [_][2][]const u8{ .{ "run_mode", "flat" }, .{ "drc_json", json }, .{ "log", log } };
     const main_deck = try need(a, drc, "ihp-sg13g2.drc");
     const maximal: Run = .{ .script = try need(a, drc, "rule_decks/sg13g2_maximal.drc"), .switches = &common };
+    const antenna: Run = .{ .script = try need(a, drc, "rule_decks/antenna.drc"), .switches = &common };
     var layouts: std.ArrayList(Layout) = .empty;
-    for (try files(a, try need(a, drc, "testing/testcases/unit"))) |gds| {
+    for (try gdsUnder(a, try need(a, drc, "testing/testcases/unit"))) |gds| {
         const stem = std.fs.path.stem(gds);
         // IHP's density cells stack one top cell per rule at the origin, a
         // run per cell; their rows are not compared.
@@ -184,11 +131,10 @@ test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
             .{ "no_pin", "true" },                                                     .{ "no_offgrid", if (std.mem.eql(u8, table, "offgrid")) "false" else "true" },
             .{ "no_angle", if (std.mem.eql(u8, table, "angle")) "false" else "true" },
         } });
-        const runs = try a.dupe(Run, &.{ .{ .script = main_deck, .switches = switches }, maximal });
+        const runs = if (std.mem.eql(u8, stem, "antenna")) try a.dupe(Run, &.{antenna}) else try a.dupe(Run, &.{ .{ .script = main_deck, .switches = switches }, maximal });
         try layouts.append(a, .{ .name = stem, .gds = gds, .style = .ihp, .runs = runs });
     }
     const main_table = try std.mem.concat(a, [2][]const u8, &.{ &common, &.{.{ "tables", "main" }} });
-    const antenna: Run = .{ .script = try need(a, drc, "rule_decks/antenna.drc"), .switches = &common };
     const sheet_runs = try a.dupe(Run, &.{ .{ .script = main_deck, .switches = main_table }, maximal, antenna });
     const lib = try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds");
     try layouts.append(a, .{ .name = "sg13g2_stdcell", .gds = "", .style = .cells, .cells = try a.dupe([]const u8, &.{lib}), .runs = sheet_runs });
@@ -211,7 +157,7 @@ test "foundry ledger: sky130 against sky130_klayout_pdk's sky130A_mr.drc" {
     } };
     const runs = try a.dupe(Run, &.{run});
     const violators = try need(a, try checkout(a, "open_pdks"), "sky130/klayout/test_violators.gds");
-    const hd = try files(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells"));
+    const hd = try gdsUnder(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells"));
     try held(a, "sky130", &.{
         .{ .name = "test_violators", .gds = violators, .style = .whole, .runs = runs },
         .{ .name = "sky130_fd_sc_hd", .gds = "", .style = .cells, .cells = hd, .runs = runs },

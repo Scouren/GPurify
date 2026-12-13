@@ -2,7 +2,10 @@
 //! figure), max width, exact cut size, cut classes, allowed widths and
 //! protrusion width. In: one layer of the store. Out: one violation per
 //! offending merged figure, on the lowest drawn row under it. Exact on the
-//! whole input domain. Ported from crates/check/src/drc/rules/width.rs
+//! whole input domain. Each finding is marked (gap report F02): min width
+//! and notch by the two sides measured across (a rectilinear layer's
+//! facing pair; a diagonal neck and a slanted layer keep their point), the
+//! rest by the offending figure's outer boundary. Ported from crates/check/src/drc/rules/width.rs
 //! (`facing`, `max_width`, `cut_size`, `cut_class`, `allowed_width`,
 //! `protrusion_width`).
 //!
@@ -34,6 +37,7 @@ const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const ran = scratch.ran;
+const diagonal = @import("../diagonal.zig");
 pub const edges = @import("edges.zig");
 pub const step = @import("step.zig");
 
@@ -77,7 +81,10 @@ pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, gap: Gap) Error!Verdict
             if (best == null or neck.gap < best.?.gap) best = neck;
         };
         const found = best orelse continue;
-        if (found.gap < limit) try c.finding(layer, found.at, .length(found.gap), .length(limit), owner);
+        if (found.gap >= limit) continue;
+        try c.finding(layer, found.at, .length(found.gap), .length(limit), owner);
+        // The two sides measured across; a diagonal neck keeps its point.
+        try c.markPair(poly, if (gap == .width) .width else .notch, geom.mulWide(found.gap, found.gap));
     }
     return ran(polys);
 }
@@ -102,18 +109,22 @@ pub fn maxWidth(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
     try rects.ownersOfInto(c.gpa, figures, &s.p.rects_a, &s.owners);
     for (s.owners.items, 0..) |owner, idx| {
         // Every validated polygon has a facing pair across its own material.
-        const found = (try geom.width.narrowestFacing(c.gpa, figures.get(@intCast(idx)), .width, &s.facing)).?;
+        const region = figures.get(@intCast(idx));
+        const found = (try geom.width.narrowestFacing(c.gpa, region, .width, &s.facing)).?;
         try c.finding(r.layer, found.at, .length(found.gap), .length(r.limit), owner);
+        try c.markRing(region.outer());
     }
     return ran(polys);
 }
 
 /// Exact cut size: every merged figure a `width x height` rectangle, either
 /// way round. A wrong side reports that side against its target; a
-/// non-rectangle with the right box its area against `width * height`.
-/// `examined` counts figures.
+/// non-rectangle with the right box its area against `width * height`. A
+/// figure with a 45-degree edge is no rectangle: its box's sides, else its
+/// exact area (half-integer, floored), as for any other. `examined` counts
+/// figures.
 pub fn cutSize(c: *const Ctx, r: rows.CutSize) Error!Verdict {
-    if (!try scratch.mergedOwners(c, r.layer)) return report.refused;
+    if (!try diagonal.mergedOwners(c, r.layer)) return report.refused;
     const short = @min(r.width, r.height);
     const long = @max(r.width, r.height);
     const figures = &c.s.p.layer_out;
@@ -135,6 +146,7 @@ pub fn cutSize(c: *const Ctx, r: rows.CutSize) Error!Verdict {
             break :blk .{ .area(@divTrunc(twice, 2)), .area(geom.mulWide(short, long)) };
         } else continue;
         try c.finding(r.layer, rects.centre(b), measured, limit, owner);
+        try c.markRing(poly.outer());
     }
     return ran(figures.len());
 }
@@ -156,6 +168,7 @@ pub fn cutClass(c: *const Ctx, r: rows.CutClass) Error!Verdict {
         } else false;
         if (isRectangle(poly) and known) continue;
         try c.finding(r.layer, rects.centre(b), .count(0), .count(1), owner);
+        try c.markRing(poly.outer());
     }
     return ran(figures.len());
 }
@@ -185,6 +198,7 @@ pub fn allowedWidth(c: *const Ctx, r: rows.AllowedWidth) Error!Verdict {
         };
         const first = s.rects.items[s.rect_start.items[idx]];
         try c.finding(r.layer, rects.centre(first), .length(width), .length(nearest), owner);
+        try c.markRing(figures.get(@intCast(idx)).outer());
     }
     return ran(figures.len());
 }
@@ -220,13 +234,18 @@ pub fn protrusionWidth(c: *const Ctx, r: rows.ProtrusionWidth) Error!Verdict {
         const part = attached.get(@intCast(idx));
         const width = isqrt(try geom.width.narrowestWidth2(gpa, part, &s.facing));
         try c.finding(r.layer, rects.centre(part.bbox()), .length(width), .length(r.limit), owner);
+        try c.markRing(part.outer());
     }
     return ran(figures.len());
 }
 
 // ---- private ----
 
-/// An outer ring of four vertices and no hole.
+/// An outer ring of four vertices, each a corner of its box, and no hole.
 fn isRectangle(poly: Polygon) bool {
-    return poly.outer().xs.len == 4 and poly.ringCount() == 1;
+    const ring = poly.outer();
+    const b = poly.bbox();
+    if (ring.xs.len != 4 or poly.ringCount() != 1) return false;
+    for (ring.xs, ring.ys) |x, y| if ((x != b.xlo and x != b.xhi) or (y != b.ylo and y != b.yhi)) return false;
+    return true;
 }

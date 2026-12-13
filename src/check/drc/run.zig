@@ -3,12 +3,18 @@
 //! `out` refilled with the rules' violations in rule order (not yet
 //! canonical; see `Violations.sortCanonical`) and `runs` with exactly one
 //! `RuleRun` per rule. A rule on an uncomputed derived layer is refused, a
-//! warning rule's findings are warnings, and each layer's validation is
-//! dropped after the last rule that reads it. Ported from
+//! warning rule's findings are warnings, each layer's validation is
+//! dropped after the last rule that reads it, and every other buffer of
+//! the scratch after each rule (`Scratch.release`). Asked for markers
+//! (`runWith`), each finding carries the one its kind draws (markers.zig);
+//! `run` computes and stores none. Ported from
 //! crates/check/src/drc/ruleset.rs (`RuleSet::run_with_nets`, `dfm_scored`).
 //!
 //! Contents:
 //! - `pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
+//! - `pub const Request = struct { markers: bool }`
+//! - `pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
+//! - `pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -26,6 +32,7 @@ const RuleSet = @import("rule_set.zig").RuleSet;
 const Rule = @import("rows.zig").Rule;
 const Kind = @import("kinds.zig").Kind;
 const layersOf = @import("rule_layers.zig").layersOf;
+const markers = @import("markers.zig");
 const scratch = @import("scratch.zig");
 const Scratch = scratch.Scratch;
 const Ctx = scratch.Ctx;
@@ -46,7 +53,7 @@ const area = @import("area/root.zig");
 const area_density = @import("area/root.zig").density;
 const area_critical = @import("area/root.zig").critical;
 const grid = @import("grid.zig");
-const edge = @import("edge.zig");
+const edge = @import("edge/root.zig");
 const presence = @import("presence.zig");
 const overlay_strips = @import("overlay/root.zig").strips;
 const overlay_enclosure = @import("overlay/root.zig").enclosure;
@@ -58,19 +65,29 @@ const via_stack = @import("via_stack.zig");
 const via_connectors = @import("via_connectors.zig");
 const patterning = @import("patterning/root.zig");
 
+/// What a run computes beyond its findings, decided once per run.
+pub const Request = struct {
+    /// Each finding's marker geometry (`Violations.markerOf`); off, the
+    /// marker table stays empty and no marker search runs.
+    markers: bool = false,
+};
+
+/// `runWith` without markers: findings and rule records only.
+pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    return runWith(gpa, device, resident, rs, store, poly_net, .{}, out, runs);
+}
+
 /// Runs every rule of `rs` over `store`. `out` and `runs` are cleared
 /// first. `poly_net` is the extraction's net column (`NetTable.netColumn`)
 /// or null, which a net rule records as refused. Each layer is validated at
 /// most once per call. `resident` is the run's device copy of `store` for
 /// the pair-distance kernel (null: per-call uploads).
-pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     out.truncate(0);
     runs.clearRetainingCapacity();
     if (poly_net) |nets| assert(nets.len == store.polyCount());
     var s: Scratch = .{ .p = .{ .device = device, .resident = resident } };
     defer s.deinit(gpa);
-    // Layers `0..drawn` are drawn; the rest are the deck's derived ones.
-    const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
     // The last rule reading each layer; its validation is dropped after it.
     var last_use: std.ArrayList(u32) = .empty;
     defer last_use.deinit(gpa);
@@ -83,27 +100,53 @@ pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const
         };
     }
     for (0..rs.len()) |at| {
-        const rule = rs.get(@intCast(at));
-        const before = out.len();
-        const c: Ctx = .{ .gpa = gpa, .store = store, .rule = rs.id.items[at], .s = &s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net };
-        const read = layersOf(rule);
-        // A rule on a derived layer that could not be computed refuses; the
-        // rest run (N-H12-1).
-        const uncomputed = for (read.main) |maybe| {
-            if (maybe) |l| if (store.isUncomputed(l)) break true;
-        } else false;
-        const verdict = if (uncomputed) report.refused else try dispatch(&c, rule);
-        if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
-        try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
-        // A rule over every layer (`angle` with none, `off_grid`,
-        // `via_stack`) declares none; any other reports only on its own.
-        if (read.main[0] != null) for (out.layer.items[before..]) |l| {
-            assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);
-        };
+        try runRule(gpa, &s, rs, @intCast(at), store, poly_net, request, out, runs);
+        const read = layersOf(rs.get(@intCast(at)));
         for (read.main ++ read.more) |maybe| if (maybe) |l| {
             if (last_use.items[@backingInt(l)] == at) s.p.validated.forget(gpa, l);
         };
+        s.release(gpa);
     }
+}
+
+/// Rule `at` of `rs` over `store`, on `s`, appended to `out` and `runs`
+/// (one `RuleRun`): `runWith`'s step, and a rule scheduler's job, which
+/// gives each worker its own `s`. Leaves `s` holding the rule's buffers
+/// and validated layers; the caller releases them. Asserts `at` names a
+/// rule and `poly_net`, when given, has one net per store row.
+pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    assert(at < rs.len());
+    if (poly_net) |nets| assert(nets.len == store.polyCount());
+    const runs_before = runs.items.len;
+    // Layers `0..drawn` are drawn; the rest are the deck's derived ones.
+    const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
+    const rule = rs.get(at);
+    const before = out.len();
+    const c: Ctx = .{ .gpa = gpa, .store = store, .rule = rs.id.items[at], .s = s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net, .markers = request.markers };
+    const read = layersOf(rule);
+    // A rule on a derived layer that could not be computed refuses; the
+    // rest run (N-H12-1).
+    const uncomputed = for (read.main) |maybe| {
+        if (maybe) |l| if (store.isUncomputed(l)) break true;
+    } else false;
+    const marked = out.marker_row.items.len;
+    const verdict = if (uncomputed) report.refused else try dispatch(&c, rule);
+    // Each finding's marker (gap report F02), by what its kind draws.
+    switch (markers.sourceOf(std.meta.activeTag(rule))) {
+        .pair => |want| if (request.markers) try markers.markPairs(gpa, store, out, before, want),
+        .own => {},
+        .point => assert(out.marker_row.items.len == marked),
+    }
+    // Unasked, no kind marks anything.
+    if (!request.markers) assert(out.marker_row.items.len == marked);
+    if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
+    try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
+    // A rule over every layer (`angle` with none, `off_grid`,
+    // `via_stack`) declares none; any other reports only on its own.
+    if (read.main[0] != null) for (out.layer.items[before..]) |l| {
+        assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);
+    };
+    assert(runs.items.len == runs_before + 1);
 }
 
 // ---- private ----
@@ -142,6 +185,8 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .span_length => |r| facing_span.spanLength(c, r),
         .convex_corner_spacing => |r| facing_span.convexCornerSpacing(c, r),
         .exact_pitch => |r| facing_span.exactPitch(c, r),
+        .edge_enclosure_euclidean => |r| edge.euclidean.edges(c, r),
+        .enclosure_euclidean => |r| edge.euclidean.regions(c, r),
         .min_enclosure => |r| overlay_enclosure.enclosure(c, r.outer, r.inner, r.limit, r.wire, .every_side),
         .noncoincident_enclosure => |r| overlay_enclosure.enclosure(c, r.outer, r.inner, r.limit, .any, .non_coincident),
         .full_width => |r| overlay_enclosure.enclosure(c, r.outer, r.inner, 0, .any, .full_width),

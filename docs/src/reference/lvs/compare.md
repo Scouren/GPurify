@@ -594,3 +594,195 @@ passed.
 **Status and limits.** Implemented. No known limits.
 
 **Sources.** GPurify-specific.
+
+## The LVS report
+
+The stdout report lists every LVS finding as an error row. `--lvs-report <file>` also writes the
+report a designer reads to fix a mismatch: the settings the comparison ran under, how many devices
+each side had before and after merging, and each difference said once, in the cell it lies in. The
+file is text, or JSON when its name ends `.json`; both carry the same sections in the same order.
+It is written only when the comparison concluded, match or mismatch.
+
+```sh
+gpurify lvs top.gds --deck example.deck --reference top.spice --lvs-report top.lvs.txt
+```
+
+### LVS-080: Structured LVS report
+
+**What it catches.** A mismatch the error rows alone do not explain: a setting that was not the one
+you meant, devices one side merged and the other did not, a model filtered away, or a list of
+differences too long to read.
+
+**How GPurify measures it.** The report's sections, always in this order:
+
+1. **Header and verdict.** The input files, the reference's top cell, `match` or `mismatch`. An
+   [early](#lvs-082-early-lvs) run says so on the verdict line.
+2. **Settings.** Every compare control with its value and where the value came from: `deck`,
+   `flag` or `default`. An unset control is listed with its default, so two reports compare line
+   by line.
+3. **Counts.** For each side and device model: the devices given, those `lvs ignore` and the value
+   limits left out, those `lvs filter_unused` left out, those parallel merges removed, those series
+   merges removed, and those compared. Given, less the four columns, is compared. Then each side's
+   devices, nets and pins.
+4. **Cells.** The reference's cells below its top, with how many placements each has.
+5. **Matching.** How many devices and nets paired.
+6. **Shorts and opens.** The shorted label pairs, those between two `lvs supply` nets first, and
+   the row count of each short and open check.
+7. **Discrepancies.** One block per kind of difference with how many were found. A block lists at
+   most 50 entries and says how many more it did not list.
+
+**Example.** `TOP` places the cell `INV` twice, as `X1` and `X2`, and the cell `PASS` once, as `X3`.
+The schematic's `INV` makes its nmos 3 µm wide; the layout draws both 1 µm wide. The layout also
+draws `X1`'s pmos 2 µm wide where the schematic has 1 µm. The report, settings section cut:
+
+```text
+lvs report
+layout: three_cell.gds (compared flat)
+reference: three_cell.spice, top TOP
+verdict: mismatch
+
+settings:
+  mode = full (default)
+  max_rounds = 1000 (default)
+  tolerance default = 0.02 (deck)
+  ...
+  report limit per class = 50 (default)
+  report placements per entry = 8 (default)
+
+counts:
+  side       model                given  ignored  filtered  parallel  series  compared
+  layout     nmos                     3        0         0         0       0         3
+  layout     pmos                     2        0         0         0       0         2
+  reference  nmos                     3        0         0         0       0         3
+  reference  pmos                     2        0         0         0       0         2
+  (parallel and series: devices each law removed)
+  layout: 5 devices, 6 nets, 6 pins; compared 5 devices, 6 nets
+  reference: 5 devices, 6 nets, 6 pins; compared 5 devices, 6 nets
+
+cells (reference; the layout is compared flat):
+  INV: 2 placements, 2 devices each
+  PASS: 1 placement, 1 device each
+
+matching:
+  devices: 5 of 5 paired
+  nets: 6 of 6 paired
+
+shorts and opens:
+  lvs.net_seed_conflict: 0 rows
+
+discrepancies:
+  lvs.parameter_mismatch: 3 found, 2 entries
+    in cell INV, all 2 placements (X1, X2): M0: w: layout 1e-6, reference 3e-6
+    in cell INV, 1 of 2 placements, context-dependent (X1): M1: w: layout 2e-6, reference 1e-6
+```
+
+Parameter values are in SI units: `w` in metres.
+
+**Status and limits.** Partial. The layout is reported flat: its cells are not compared as cells
+yet, so a layout-only difference is listed at the top. The cross-reference databases and their
+query are [LVS-083](#lvs-083-the-cross-reference-databases).
+
+**Sources.** Calibre `LVS REPORT` and `LVS REPORT MAXIMUM`; Netgen's `comp.out`; KLayout's
+`LayoutVsSchematic` report.
+
+### LVS-081: Fix once
+
+**What it catches.** The same mistake reported once per placement. A wrong width in a cell placed
+200 times is one fix, not 200.
+
+**How GPurify measures it.** A difference on the reference side belongs to the innermost reference
+cell holding every device it names. Differences of the same kind, cell, name in the cell and detail
+are one entry, which says how many of the cell's placements show it:
+
+- `all 2 placements (X1, X2)`: every placement shows it. Fix the cell.
+- `1 of 2 placements, context-dependent (X1)`: only those placements show it. The cell may be
+  right, and what surrounds those placements wrong.
+
+An entry lists at most 8 placement paths and counts the rest. In the example above the nmos width
+is one entry for both placements of `INV`; the pmos width, wrong only in `X1`, is its own entry.
+
+**Status and limits.** Partial. The layout is compared flat, so an unpaired layout device or net,
+or a class imbalance, is one entry at the top rather than one per layout cell.
+
+**Sources.** Calibre's hierarchical `LVS REPORT`; Netgen's hierarchical comparison.
+
+### LVS-082: Early LVS
+
+**What it catches.** Wrong connections between blocks, before the blocks are finished. A floorplan
+whose blocks are empty or still changing can be checked for the wiring between them.
+
+**How GPurify measures it.** `--early` treats every placed cell, in the layout and in the
+reference, as a [black box](equivalence.md): compared by its name and its pins, whatever it holds.
+The top's own devices are compared without their parameters and without bulk connections. Shorts
+between two `lvs supply` nets are isolated first. The verdict line reads `lvs (early):`, and the
+lines after it name every check the run left out:
+
+```text
+lvs (early): match
+lvs (early) left out:
+  the devices inside every subcircuit: each placement is compared as a box, by its name and its pins
+  device parameters
+  substrate and well (bulk) connections
+```
+
+A block whose contents differ from the schematic still matches. A top-level transistor of another
+width still matches. Two pins of a placement swapped mismatch.
+
+**Status and limits.** Partial. The JSON stdout report does not say the run was early; the
+`--lvs-report` JSON does, in its `mode` and `left_out` keys.
+
+**Sources.** Calibre `LVS BOX`; Netgen `model blackbox`; KLayout `blank_circuit`.
+
+### LVS-083: The cross-reference databases
+
+**What it catches.** Nothing new: it keeps the comparison. A mismatch is fixed by finding its net
+or device in the layout, and finding it again after the run has ended is what these files are for.
+
+**How GPurify measures it.** Two files in KLayout's own formats, which its netlist browser opens
+and cross-probes:
+
+- `--l2n <file>`: the extracted layout netlist. Every net with its label and its polygons on each
+  layer; every device with its model, its parameters (lengths in um, areas in um², as KLayout's
+  device classes name them), its location (the lower-left corner of its marker) and the shape of
+  each terminal.
+- `--lvsdb <file>`: the same, then the reference netlist, then the pairing: each layout net, pin
+  and device with its schematic partner and the pair's status. `match`: paired and no difference
+  names the pair. `mismatch`: paired, and a terminal, parameter or model difference names it.
+  `nomatch`: compared, with no partner. `skipped`: never compared (`lvs ignore`,
+  `lvs filter_unused`, or inside a black box).
+
+```sh
+gpurify lvs top.gds --deck example.deck --reference top.spice --lvsdb top.lvsdb
+```
+
+The query reads the file alone and runs nothing:
+
+```sh
+gpurify lvs --xref top.lvsdb --xref-net LVS_INV_n4 --xref-device M0
+```
+
+```text
+net LVS_INV_n4: schematic net Y (match)
+device M0: layout device $1 at (0.2, 0), box (0.2, 0) to (0.25, 0.2) um (mismatch)
+```
+
+- `--xref-net <net>`: what this layout net is in the schematic. A net is named by its label, or
+  by `$` and its id in the file for an unlabelled one.
+- `--xref-device <name>`: where this schematic device is in the layout: its partner's location
+  and the box of its terminal shapes, in um. A device inside a subcircuit is named with its
+  placement's path, `X1.M0`.
+- `--xref-shapes <net>`: the layout shapes of this net, each with its layer and its points in um.
+
+Each question may repeat. `--format json` writes one object with `nets`, `devices`, `shapes` and
+`missing`. A name the file does not hold is answered as such and the exit code is 1. An `.l2n`
+holds no pairs, so it answers `--xref-shapes` only.
+
+**Status and limits.** Partial. Both circuits are written flat: the layout's cells are not
+written as cells, and a hierarchical schematic is written flattened, so no subcircuit pairs are
+listed. A terminal's shape is the bounding box of its net's first polygon at the device, clipped
+to the device's marker, not the exact terminal geometry. KLayout reads both files back with the
+same circuits, counts, pairs, statuses and shapes per net; KLayout's own LVS on the same pairs is
+not compared yet.
+
+**Sources.** Calibre's SVDB and its Query Server; KLayout's `LayoutToNetlist` and
+`LayoutVsSchematic` databases (the L2N and LVSDB formats).

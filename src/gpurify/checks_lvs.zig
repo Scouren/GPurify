@@ -11,9 +11,9 @@
 //! places a simulator's terminal currents through (catalog ERC-E14).
 //!
 //! Contents:
-//! - `pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *lvs.Graph) Allocator.Error!void`
-//! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8`
+//! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8`
 //! - `pub fn paramNames(strings: *const StrTable) ParamNames`
 
 const std = @import("std");
@@ -31,8 +31,13 @@ const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
+const shorts = @import("shorts.zig");
+const lvs_result = @import("lvs_result/root.zig");
 
-pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, out: *Outputs) Allocator.Error!StageStatus {
+/// Runs the layout checks and the comparison, in `how.mode`, into `out`;
+/// with `how.report`, also fills `out.lvs_report` from a comparison that
+/// concluded (lvs_result/root.zig).
+pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
     const reference = if (loaded.reference) |*r| r else return .{ .skipped = "no reference netlist was supplied, so no comparison was made" };
     const strings = &loaded.strings;
     const deck = &loaded.deck.deck;
@@ -44,27 +49,46 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try lvs.checkLayout(scratch, &layout, design, &extracted.ports, strings, &deck.lvs, &violations, &runs);
+    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
+    try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);
     try lvs.checkDeviceCounts(scratch, design, deck.lvs.count, strings, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
 
     var ref_graph: lvs.Graph = .{};
     var traced: lvs.Traced = .{};
-    if (try compareInto(scratch, run_arena, loaded, extracted, options, &layout, &ref_graph, &traced)) |why| {
+    out.lvs_mode = how.mode;
+    if (try compareInto(scratch, run_arena, loaded, extracted, options, how.mode, &layout, &ref_graph, &traced)) |why| {
         if (traced.verdict == .inconclusive) out.lvs = traced;
         return .{ .refused = why };
     }
     out.lvs = traced;
+    if (traced.verdict == .mismatch) {
+        // The instances a mismatch left whole and unpaired, named by the
+        // flattening's placements (catalog LVS-017).
+        try lvs.records.unpairedInstancesInto(run_arena, traced.found.items, traced.reference_row_start.items, traced.reference_row.items, reference.placements.items, &out.lvs_unpaired);
+        try lvs.records.recordUnpairedInstances(run_arena, out.lvs_unpaired.items, strings, &out.violations);
+        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, strings, &out.violations);
+    }
+    if (how.report and traced.verdict != .inconclusive) {
+        const in: lvs_result.Inputs = .{
+            .loaded = loaded,
+            .extracted = extracted,
+            .options = options,
+            .mode = how.mode,
+            .top = (try reference.top(scratch)).?,
+            .layout = &layout,
+            .reference = &ref_graph,
+            .traced = &traced,
+            .unpaired = out.lvs_unpaired.items,
+            .violations = &out.violations,
+            .runs = out.runs.items,
+        };
+        out.lvs_report = .{};
+        try lvs_result.buildInto(run_arena, scratch, in, &out.lvs_report.?);
+    }
     return switch (traced.verdict) {
-        .match => .ran,
-        .mismatch => {
-            // The instances a mismatch left whole and unpaired, named by the
-            // flattening's placements (catalog LVS-017).
-            try lvs.records.unpairedInstancesInto(run_arena, traced.found.items, traced.reference_row_start.items, traced.reference_row.items, reference.placements.items, &out.lvs_unpaired);
-            try lvs.records.recordUnpairedInstances(run_arena, out.lvs_unpaired.items, strings, &out.violations);
-            try lvs.records.recordDiscrepancies(run_arena, traced.found.items, strings, &out.violations);
-            return .ran;
-        },
+        .match, .mismatch => .ran,
         .inconclusive => |why| .{ .refused = switch (why) {
             .round_limit => "the comparison did not conclude: RoundLimit",
             .ambiguous_top => "the comparison did not conclude: AmbiguousTop",
@@ -86,7 +110,8 @@ pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const 
 /// projected into `ref_graph`, into `traced` (its tables in `run_arena`).
 /// Returns why no comparison could be made, or null; no unique top also
 /// sets `traced.verdict` inconclusive. `loaded.reference` is non-null.
-pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8 {
+/// An `early` comparison compares no parameter and no bulk terminal.
+pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8 {
     const reference = &loaded.reference.?;
     const deck = &loaded.deck.deck;
     const strings = &loaded.strings;
@@ -116,6 +141,10 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     // open, which `checkLayout` reported.
     try lvs.joinMustConnect(scratch, layout, &deck.lvs, strings);
     try lvs.fromReferenceInto(scratch, reference, top, ref_graph);
+    if (mode == .early) {
+        try lvs_result.early.strip(scratch, layout);
+        try lvs_result.early.strip(scratch, ref_graph);
+    }
     try lvs.compareTraced(run_arena, layout, ref_graph, compare, &deck.lvs, traced);
     return null;
 }

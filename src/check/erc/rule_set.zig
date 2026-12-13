@@ -26,6 +26,7 @@ const electrical = @import("electrical/root.zig").tables;
 const esd = @import("esd/root.zig").tables;
 const latchup = @import("latchup/root.zig").tables;
 const domain = @import("domain/root.zig").tables;
+const pattern = @import("pattern/root.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -56,10 +57,16 @@ pub const RuleSet = struct {
     connectivity: Connectivity = .{},
     /// The deck's layer heights, nm (a view): `em_thermal`'s heat paths.
     height_nm: []const f64 = &.{},
+    /// Each layer's name, by `LayerId` (a view): what an antenna hint
+    /// names a diode's joining layer by.
+    layer_names: []const geom.StrId = &.{},
+    /// The deck patterns the pattern kinds' rows name, expanded once.
+    patterns: pattern.library.Library = .{},
 
     pub fn deinit(rs: *RuleSet, gpa: Allocator) void {
         inline for (@typeInfo(Tables).@"struct".field_names) |k| deinitTable(gpa, &@field(rs.tables, k));
         rs.order.deinit(gpa);
+        rs.patterns.deinit(gpa);
         rs.gates.deinit(gpa);
     }
 
@@ -89,7 +96,7 @@ pub const RuleSet = struct {
     /// The etch stack the antenna rows cut their stage nets from.
     pub fn stack(rs: *const RuleSet) antenna.Stack {
         const c = rs.connectivity;
-        return .{ .conductors = c.conductors, .via_cut = c.via_cut, .via_connects = c.via_connects, .intra_layer_touch = c.intra_layer_touch, .gates = rs.gates.items };
+        return .{ .conductors = c.conductors, .via_cut = c.via_cut, .via_connects = c.via_connects, .intra_layer_touch = c.intra_layer_touch, .gates = rs.gates.items, .names = rs.layer_names };
     }
 };
 
@@ -149,9 +156,15 @@ pub fn TableOf(comptime k: Kind) type {
         .tie_high_low => supply.TieHighLowTable,
         .unconnected_pin => topology.UnconnectedPinTable,
         .undriven_gate => domain.UndrivenGateTable,
+        .retention_supply, .isolation_supply, .always_on_supply, .domain_supply => domain.PowerIntentTable,
         .voltage_spacing => domain.VoltageSpacingTable,
         .well_bias => domain.WellBiasTable,
         .well_sharing => domain.WellSharingTable,
+        .esd_stage => pattern.tables.EsdStageTable,
+        .rail_clamp => pattern.tables.RailClampTable,
+        .pattern_bounds => pattern.tables.PatternBoundsTable,
+        .antenna_well => antenna.AntennaWellTable,
+        .antenna_technology => antenna.AntennaTechnologyTable,
     };
 }
 

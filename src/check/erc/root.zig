@@ -13,19 +13,17 @@
 //! - `head`: `Design`, `RuleHead`, `Record`
 //! - `facts`: `RoleMask`, `NetFacts`, `IntentMap`, `StateMap`, `NetTypes`, `classifyNetsInto`, `resolveIntentInto`, `resolveStatesInto`, `resolveNetTypesInto`
 //! - `voltage`: `NetVoltage`, `isChannel`, `propagateInto`
-//! - `power_grid`: `PowerGrid`, `NetNetworks`, `PowerSolution`, `Solved`, `Power`, `PowerError`, `PowerDiag`, `Process`, `EdgeKind`,
-//!   `TerminalCurrents`, `Loads`, `Pick`; `power_attribution`: `Probe`, `dominantLoad`
-//! - `power_chain`, `power_taps`, `power_links`: the chain model, taps, conductors and edges
-//! - `power_extract`: `extractInto`, `Stress`, `StressGrid`, `extractStressInto`, `discardedBudget`
-//! - `power_nets`: `extractNetsInto`, `extractPointsInto`
-//! - `power_solve`: `SolveScratch`, `solveInto`; `power_transient`: `Stimulus`, `transientInto`; `power_probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`
-//! - the kind tables, each its family's `tables`: `topology.tables`, `supply.tables`, `antenna.tables`, `electrical.tables`, `esd.tables`, `latchup.tables`, `domain.tables`
+//! - `power` (power/): the supply grid, its extraction and its solves, and the power intent over the devices;
+//!   `power_grid`, `power_extract`, `power_nets`, `power_solve`, `power_transient`, `power_probe`, `power_intent`:
+//!   aliases of its parts, as the suites name them
+//! - the kind tables, each its family's `tables`: `topology.tables`, `supply.tables`, `antenna.tables`, `electrical.tables`, `esd.tables`, `latchup.tables`, `domain.tables`, `pattern.tables`
 //! - `rule_set`: `RuleSet`, `Tables`, `TableOf`, `Slot`, `deinitTable`; `scratch`: `Scratch`
 //! - the helpers families share: `clamp_reach` (`clampRails`, `clampReachInto`, `reverseBiased`), `rings`
 //!   (`narrowRingsInto`, `encloses`, `regionDist2`, `padNetsInto`), `em_allowed` (`allowedCurrent`)
-//! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`: the kind builders; `validate` (validate/)
+//! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`, `build_pattern`: the kind builders; `validate` (validate/)
 //! - the families: `topology` (topology/), `matching`, `domain` (domain/, with `domain.devices`), `supply` (supply/), `antenna` (antenna/),
-//!   `electrical` (electrical/), `reliability`, `esd` (esd/), `latchup` (latchup/); each folder holds its family's parts
+//!   `electrical` (electrical/), `reliability`, `esd` (esd/), `latchup` (latchup/), `pattern` (pattern/: the circuit-pattern
+//!   kinds, their library, device graph and matcher); each folder holds its family's parts
 //! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
 //! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `check`, `fromDeck`, `TerminalCurrents`
 
@@ -33,16 +31,7 @@ pub const kinds = @import("kinds.zig");
 pub const head = @import("head.zig");
 pub const facts = @import("facts.zig");
 pub const voltage = @import("voltage.zig");
-pub const power_grid = @import("power_grid.zig");
-pub const power_chain = @import("power_chain.zig");
-pub const power_taps = @import("power_taps.zig");
-pub const power_links = @import("power_links.zig");
-pub const power_extract = @import("power_extract.zig");
-pub const power_nets = @import("power_nets.zig");
-pub const power_solve = @import("power_solve.zig");
-pub const power_transient = @import("power_transient.zig");
-pub const power_probe = @import("power_probe.zig");
-pub const power_attribution = @import("power_attribution.zig");
+pub const power = @import("power/root.zig");
 pub const rule_set = @import("rule_set.zig");
 pub const scratch = @import("scratch.zig");
 pub const clamp_reach = @import("clamp_reach.zig");
@@ -53,6 +42,7 @@ pub const build_stage = @import("build_stage.zig");
 pub const build_esd = @import("build_esd.zig");
 pub const build_layout = @import("build_layout.zig");
 pub const build_domain = @import("build_domain.zig");
+pub const build_pattern = @import("build_pattern.zig");
 pub const validate = @import("validate/root.zig");
 pub const compile = @import("compile.zig");
 pub const topology = @import("topology/root.zig");
@@ -64,9 +54,17 @@ pub const electrical = @import("electrical/root.zig");
 pub const reliability = @import("reliability.zig");
 pub const esd = @import("esd/root.zig");
 pub const latchup = @import("latchup/root.zig");
+pub const pattern = @import("pattern/root.zig");
 pub const run_ = @import("run.zig");
 pub const check_ = @import("check.zig");
 
+pub const power_grid = power.grid;
+pub const power_extract = power.extract;
+pub const power_nets = power.nets;
+pub const power_solve = power.solve;
+pub const power_transient = power.transient;
+pub const power_probe = power.probe;
+pub const power_intent = power.intent;
 pub const Kind = kinds.Kind;
 pub const TerminalCurrents = power_grid.TerminalCurrents;
 pub const RuleSet = rule_set.RuleSet;
@@ -82,16 +80,7 @@ test {
     _ = head;
     _ = facts;
     _ = voltage;
-    _ = power_grid;
-    _ = power_chain;
-    _ = power_taps;
-    _ = power_links;
-    _ = power_extract;
-    _ = power_nets;
-    _ = power_solve;
-    _ = power_transient;
-    _ = power_probe;
-    _ = power_attribution;
+    _ = power;
     _ = rule_set;
     _ = build_domain;
     _ = compile;
@@ -104,4 +93,5 @@ test {
     _ = reliability;
     _ = domain;
     _ = esd;
+    _ = pattern;
 }

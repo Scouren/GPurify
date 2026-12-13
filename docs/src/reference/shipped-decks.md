@@ -39,9 +39,10 @@ rules the periphery table leaves unclear.
 - Antenna ratios (table Ig), electromigration limits per metal and via, and the operating voltage
   of each transistor family.
 - Connectivity from the wells to `met5`, with the substrate as a net.
-- 26 device models: the 1.8 V and 5 V transistors and their low- and high-threshold variants,
-  the ESD transistors, poly, diffusion and local-interconnect resistors, varactors, MiM
-  capacitors and the p-well diodes.
+- 26 device models in 30 `device` statements (each n-channel transistor model is recognised
+  twice, over the substrate and over an isolated p-well): the 1.8 V and 5 V transistors and their
+  low- and high-threshold variants, the ESD transistors, poly, diffusion and local-interconnect
+  resistors, varactors, MiM capacitors and the p-well diodes.
 - A parasitic stack for every conductor and contact, from diffusion to `met5`.
 - Resistor mismatch coefficients for the precision poly resistors.
 
@@ -143,9 +144,11 @@ the OpenROAD-flow-scripts RC settings and OpenRCX extraction rules.
 - Resistance for the middle of line (the gate, `LIG`, `LISD`, the diffusion and their contacts):
   no public source gives one. PEX on a layout that draws them is refused, naming the layer, and so
   is the IR-drop solve.
-- Directional rules at their stricter limit: the deck language has no direction, so a pair of
-  horizontal and vertical limits is one rule at the smaller limit. It flags only real violations
-  and misses the stricter direction.
+- Directional spacing between two layers, extension and net spacing at their stricter limit: the
+  deck language gives these no direction, so such a pair of horizontal and vertical limits is one
+  rule at the smaller limit. It flags only real violations and misses the stricter direction. A
+  directional width, spacing between one layer's edges, enclosure or pitch is checked at both
+  limits, the stricter one on chosen edges (`width(L.edges().vertical())`).
 - Track and alignment rules, multi-patterning colour spacing, the 13.5 nm SRAM rules (off the
   1 nm grid), and antenna, density, electromigration, reliability, ESD and latch-up limits, which
   the manual does not state.

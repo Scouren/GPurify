@@ -67,6 +67,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("mos_cap_mk", .{ 166, 5 });
     try b.layer("drc_bjt", .{ 127, 5 });
     try b.layer("esd_mk", .{ 24, 5 });
+    try b.layer("lvs_source", .{ 100, 8 });
     try b.layer("ldmos_xtor", .{ 226, 0 });
     try b.layer("plfuse", .{ 125, 5 });
     try b.layer("otp_mk", .{ 173, 5 });
@@ -201,6 +202,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("cap_pmos_03v3_b_g", l("pgate").not(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
     try b.derived("cap_nmos_06v0_b_g", l("ngate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).inside(l("nwell")));
     try b.derived("cap_pmos_06v0_b_g", l("pgate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
+    try b.derived("cap_nmos_03v3_g", l("ngate").not(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
+    try b.derived("cap_pmos_03v3_g", l("pgate").not(l("dualgate")).group().interacting(l("mos_cap_mk")).inside(l("nwell")));
+    try b.derived("cap_nmos_06v0_g", l("ngate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
+    try b.derived("cap_pmos_06v0_g", l("pgate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).inside(l("nwell")));
     try b.derived("npolyf_u_r", l("poly2").@"and"(l("nplus")).@"and"(l("sab")).@"and"(l("res_mk")));
     try b.derived("ppolyf_u_r", l("poly2").@"and"(l("pplus")).@"and"(l("sab")).@"and"(l("res_mk")).group().notInteracting(l("resistor")));
     try b.derived("npolyf_s_r", l("poly2").@"and"(l("nplus")).@"and"(l("res_mk")).group().notInteracting(l("sab")));
@@ -256,8 +261,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("DF.4e_5V", row(.min_enclosure, .{ .inner = l("pcomp_dn_hv"), .outer = l("dnwell") }, .{ .limit = 1100 }));
     try b.rule("DF.5_3.3V", row(.min_enclosure, .{ .inner = l("pcomp_lvp"), .outer = l("lvpwell_in_dn") }, .{ .limit = 120 }));
     try b.rule("DF.5_5V", row(.min_enclosure, .{ .inner = l("pcomp_lvp_hv"), .outer = l("lvpwell_in_dn") }, .{ .limit = 160 }));
-    try b.rule("DF.6_3.3V", row(.min_extension, .{ .layer = l("comp"), .reference = l("poly2") }, .{ .limit = 240 }));
-    try b.rule("DF.6_5V", row(.min_extension, .{ .layer = l("comp_hv_noext"), .reference = l("poly2") }, .{ .limit = 400 }));
+    try b.rule("DF.6_3.3V", row(.enclosure_euclidean, .{ .inner = l("poly2"), .outer = l("comp").interacting(l("gate")) }, .{ .limit = 240, .by_outer = true }));
+    try b.rule("DF.6_5V", row(.enclosure_euclidean, .{ .inner = l("poly2"), .outer = l("comp_hv_noext").interacting(l("gate")) }, .{ .limit = 400, .by_outer = true }));
     try b.rule("DF.7_3.3V", row(.min_spacing_diff, .{ .a = l("pcomp_dn_nolvp"), .b = l("lvpwell_in_dn") }, .{ .limit = 430 }));
     try b.rule("DF.7_5V", row(.min_spacing_diff, .{ .a = l("pcomp_dn_nolvp_hv"), .b = l("lvpwell_in_dn") }, .{ .limit = 600 }));
     try b.rule("DF.8_3.3V", row(.min_enclosure, .{ .inner = l("ncomp_lvp"), .outer = l("lvpwell_in_dn") }, .{ .limit = 430 }));
@@ -289,7 +294,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("PL.2_5V_p", row(.edge_min_length, .{ .edges = l("pgate").@"and"(l("dualgate")).group().edges().@"and"(l("comp").edges()) }, .{ .limit = 500 }));
     try b.rule("PL.3a", row(.min_spacing, .{ .layer = l("poly2") }, .{ .limit = 240 }));
     try b.rule("PL.3a.notch", row(.notch, .{ .layer = l("poly2") }, .{ .limit = 240 }));
-    try b.rule("PL.4", row(.min_extension, .{ .layer = l("poly2"), .reference = l("comp") }, .{ .limit = 220 }));
+    try b.rule("PL.4", row(.enclosure_euclidean, .{ .inner = l("comp"), .outer = l("poly2") }, .{ .limit = 220, .by_outer = false }));
     try b.rule("PL.5a_3.3V", row(.min_spacing_diff, .{ .a = l("poly2_field"), .b = l("comp") }, .{ .limit = 100 }));
     try b.rule("PL.5a_5V", row(.min_spacing_diff, .{ .a = l("poly2_field"), .b = l("comp_hv") }, .{ .limit = 300 }));
     try b.rule("PL.8", row(.global_density, .{ .layer = l("poly2_fill") }, .{ .limit = 0.14, .maximum = false }));
@@ -318,8 +323,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("SB.4", row(.min_spacing_diff, .{ .a = l("sab_main"), .b = l("contact") }, .{ .limit = 150 }));
     try b.rule("SB.5a", row(.min_spacing_diff, .{ .a = l("sab_off_pf"), .b = l("pf_nosab") }, .{ .limit = 300 }));
     try b.rule("SB.5b", row(.min_spacing_diff, .{ .a = l("sab_off_gate"), .b = l("gate_nosab") }, .{ .limit = 280 }));
-    try b.rule("SB.6", row(.min_extension, .{ .layer = l("sab"), .reference = l("comp") }, .{ .limit = 220 }));
-    try b.rule("SB.7", row(.min_extension, .{ .layer = l("comp"), .reference = l("sab") }, .{ .limit = 220 }));
+    try b.rule("SB.6", row(.enclosure_euclidean, .{ .inner = l("comp").interacting(l("sab")), .outer = l("sab") }, .{ .limit = 220, .by_outer = false }));
+    try b.rule("SB.7", row(.enclosure_euclidean, .{ .inner = l("sab"), .outer = l("comp").interacting(l("sab")) }, .{ .limit = 220, .by_outer = false }));
     try b.rule("SB.9", row(.min_extension, .{ .layer = l("sab_main"), .reference = l("poly2") }, .{ .limit = 220 }));
     try b.rule("SB.10", row(.min_extension, .{ .layer = l("poly2"), .reference = l("sab") }, .{ .limit = 220 }));
     try b.rule("SB.11", row(.overlap, .{ .a = l("sab_main"), .b = l("comp") }, .{ .limit = 220 }));

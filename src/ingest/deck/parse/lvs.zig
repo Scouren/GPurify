@@ -103,7 +103,25 @@ pub fn lvs(p: *Parser) PErr!void {
         return src.same_nets.append(p.arena, .{ .a = layout, .b = reference });
     }
     if (eql(c, "asymmetric")) return modelOnce(p, control.span, &src.asymmetric, "\"{s}\" is already asymmetric");
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused or supply", .{c});
+    if (eql(c, "multiplier_name")) return multiplierName(p);
+    if (eql(c, "reverse_wl")) return flagOnce(p, control.span, &src.reverse_wl, "w and l are already reversed");
+    if (eql(c, "implied_mos_area")) {
+        const v = try p.value();
+        const nm = (try convert.quantity(p, v, .length, "implied_mos_area")).toF64();
+        if (!(nm > 0.0)) return p.fail(v.span(), "implied_mos_area is a diffusion length, and must be positive", .{});
+        if (src.implied_diffusion_nm != null) return p.fail(control.span, "`implied_mos_area` is already stated", .{});
+        src.implied_diffusion_nm = nm;
+        return;
+    }
+    if (eql(c, "ignore_pin")) {
+        const model = try p.model();
+        const pin = try p.ident("a pin name");
+        for (src.ignore_pin.items) |row| if (eql(row.a, model) and eql(row.b, pin.name)) {
+            return p.fail(pin.span, "pin `{s}` of \"{s}\" is already ignored", .{ pin.name, model });
+        };
+        return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
+    }
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
 }
 
 // ---- private ----
@@ -228,6 +246,17 @@ fn ignoreParameter(p: *Parser) PErr!void {
         return p.fail(word.span, "`{s}` is already ignored", .{param});
     };
     try p.out.lvs.ignore_parameter.append(p.arena, .{ .a = model, .b = param });
+}
+
+/// `lvs multiplier_name "<param>"`: a parameter name, lowercase, once,
+/// never `m` (which is the multiplier already).
+fn multiplierName(p: *Parser) PErr!void {
+    const t = p.peek();
+    const name = try lower(p, try p.quoted("a parameter name in quotes"));
+    if (name.len == 0) return p.failTok(t, "a multiplier name is a parameter name", .{});
+    if (eql(name, "m")) return p.failTok(t, "`m` is the multiplier already", .{});
+    for (p.out.lvs.multiplier_name.items) |n| if (eql(n, name)) return p.failTok(t, "\"{s}\" is already a multiplier name", .{name});
+    try p.out.lvs.multiplier_name.append(p.arena, name);
 }
 
 /// The kind an absolute tolerance on `param` is written as.

@@ -1,6 +1,6 @@
 exit 0
 --- stdout
-*SPEF "IEEE 1481-1998"
+*SPEF "IEEE 1481-1999"
 *DESIGN "tests/fixtures/pex/PEX_WIRE_R.gds"
 *DATE ""
 *VENDOR "gpurify"
@@ -20,11 +20,11 @@ exit 0
 *CONN
 *P PEX_R_n0 B
 *CAP
-1 PEX_R_n0:0 0.240174
+1 PEX_R_n0 0.240174
 *RES
-1 PEX_R_n0:0 PEX_R_n0:1 1.000000
+1 PEX_R_n0 PEX_R_n0:1 1.000000
 *INDUC
-1 PEX_R_n0:0 PEX_R_n0:1 0.985668
+1 PEX_R_n0 PEX_R_n0:1 0.989364
 *END
 
 --- stderr

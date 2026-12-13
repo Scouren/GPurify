@@ -12,9 +12,11 @@
 //! - `pub const Header = struct`
 //! - `pub const Error = error{ Unrepresentable, UnnamedNet, SplitLabel, ShortedLabels } || std.Io.Writer.Error || std.mem.Allocator.Error`
 //! - `pub const Diagnostic = struct`
+//! - `pub fn writeState(w: *std.Io.Writer, comment: []const u8, head: *const Header) std.Io.Writer.Error!void`
 
 const std = @import("std");
-const StrId = @import("geom").StrId;
+const geom = @import("geom");
+const StrId = geom.StrId;
 
 /// Run metadata: everything that may differ between two otherwise identical
 /// runs. Written as given, escaped only in JSON.
@@ -32,6 +34,15 @@ pub const Header = struct {
     /// The reference netlist's path, as the caller spelled it; null without
     /// one. SPICE's header names it.
     reference_path: ?[]const u8 = null,
+    /// The process corner a parasitic file holds (P21); null for the
+    /// nominal stack, whose file says nothing of it.
+    corner: ?[]const u8 = null,
+    /// The temperature the file's values are read at, in kelvin; null
+    /// writes no temperature line.
+    temperature_k: ?f64 = null,
+    /// What the values do not follow (a layer whose permittivity a corner's
+    /// temperature does not move), one comment line each.
+    notes: []const []const u8 = &.{},
 };
 
 /// Why a writer refused; the `Diagnostic` names what.
@@ -62,3 +73,18 @@ pub const Diagnostic = struct {
     /// labels, a slice of the port table's name column.
     labels: []const StrId = &.{},
 };
+
+/// The header's process state as comment lines, each opened by `comment`
+/// (`//` in SPEF, `*` in DSPF and SPICE): `corner <name>`, `temperature
+/// <K> K`, then `note: <text>` per note; nothing for a field not set.
+pub fn writeState(w: *std.Io.Writer, comment: []const u8, head: *const Header) std.Io.Writer.Error!void {
+    std.debug.assert(comment.len > 0);
+    if (head.corner) |name| try w.print("{s} corner {s}\n", .{ comment, name });
+    if (head.temperature_k) |k| {
+        std.debug.assert(k > 0.0);
+        try w.print("{s} temperature ", .{comment});
+        try geom.float.display(w, k);
+        try w.writeAll(" K\n");
+    }
+    for (head.notes) |note| try w.print("{s} note: {s}\n", .{ comment, note });
+}

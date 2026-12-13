@@ -131,6 +131,10 @@ const Walk = struct {
     }
 };
 
+/// Where each net of the hierarchy lands in the flat netlist: `net` per
+/// net row, `global` per global net (null until one is met).
+const Maps = struct { net: []u32, global: []?u32 };
+
 /// `top` with every instance below it expanded; see `flattenTopWith`.
 pub fn flattenTop(gpa: Allocator, n: *const Netlist, top: SubcktId, strings: *StrTable, diag: *Diagnostic) Error!Netlist {
     return flattenTopWith(gpa, n, top, &.{}, strings, diag);
@@ -177,9 +181,16 @@ pub fn flattenTopWith(gpa: Allocator, n: *const Netlist, top: SubcktId, black_bo
     }
     for (n.portsOf(top)) |port| try out.port_net.append(gpa, @fromBackingInt(map[@backingInt(port)]));
     try out.subckt_port_start.append(gpa, @intCast(out.port_net.items.len));
+    // A global net is the top's net of its name, made when first met below.
+    const globals = try gpa.alloc(?u32, n.global_net.items.len);
+    defer gpa.free(globals);
+    @memset(globals, null);
+    for (h.netsOf(top)) |net| if (globalRow(n, n.net_name.items[net])) |g| {
+        globals[g] = map[net];
+    };
     var path: std.ArrayList(u8) = .empty;
     defer path.deinit(gpa);
-    try expand(gpa, n, top, &h, map, &path, strings, &out);
+    try expand(gpa, n, top, &h, .{ .net = map, .global = globals }, &path, strings, &out);
     try out.subckt_device_start.append(gpa, @intCast(out.device_model.items.len));
     return out;
 }
@@ -226,11 +237,22 @@ fn flatSize(gpa: Allocator, n: *const Netlist, top: SubcktId, h: *const Hierarch
     return std.math.add(u64, h.netsOf(top).len, below.count) catch std.math.maxInt(u64);
 }
 
-/// Appends `cell`'s devices on nets mapped by `map`, then each instance in
-/// it, recursively, under `path`. An instance writes only its callee's rows
-/// of `map`, and no subcircuit is on the chain twice, so one map serves
-/// every placement. Recursion depth is bounded by `flatSize`'s depth cap.
-fn expand(gpa: Allocator, n: *const Netlist, cell: SubcktId, h: *const Hierarchy, map: []u32, path: *std.ArrayList(u8), strings: *StrTable, out: *Netlist) Error!void {
+/// The row of `name` in `n.global_net`, or null when it is no global net.
+fn globalRow(n: *const Netlist, name: StrId) ?usize {
+    return std.sort.binarySearch(StrId, n.global_net.items, name, orderId);
+}
+
+fn orderId(want: StrId, item: StrId) std.math.Order {
+    return std.math.order(@backingInt(want), @backingInt(item));
+}
+
+/// Appends `cell`'s devices on nets mapped by `maps.net`, then each
+/// instance in it, recursively, under `path`. An instance writes only its
+/// callee's rows of the map, and no subcircuit is on the chain twice, so
+/// one map serves every placement. Recursion depth is bounded by
+/// `flatSize`'s depth cap.
+fn expand(gpa: Allocator, n: *const Netlist, cell: SubcktId, h: *const Hierarchy, maps: Maps, path: *std.ArrayList(u8), strings: *StrTable, out: *Netlist) Error!void {
+    const map = maps.net;
     const devices = n.devicesOf(cell);
     for (devices[0]..devices[1]) |device| {
         const d: u32 = @intCast(device);
@@ -257,9 +279,19 @@ fn expand(gpa: Allocator, n: *const Netlist, cell: SubcktId, h: *const Hierarchy
         }
         // Ports first: each takes the caller's net the instance passes.
         for (n.portsOf(callee), passed) |port, net| map[@backingInt(port)] = map[@backingInt(net)];
-        // Every other net of the callee is new, named under the path.
+        // Every other net of the callee is new, named under the path, but
+        // a global net, which is the top's of its name.
         for (h.netsOf(callee)) |net| {
             if (h.on_port[net]) continue;
+            if (globalRow(n, n.net_name.items[net])) |g| {
+                if (maps.global[g] == null) {
+                    maps.global[g] = @intCast(out.net_name.items.len);
+                    try out.net_name.append(gpa, n.net_name.items[net]);
+                    try out.net_subckt.append(gpa, @fromBackingInt(0));
+                }
+                map[net] = maps.global[g].?;
+                continue;
+            }
             map[net] = @intCast(out.net_name.items.len);
             const named = try std.fmt.allocPrint(gpa, "{s}.{s}", .{ path.items, strings.resolve(n.net_name.items[net]) });
             defer gpa.free(named);
@@ -269,7 +301,7 @@ fn expand(gpa: Allocator, n: *const Netlist, cell: SubcktId, h: *const Hierarchy
         const at = out.placements.items.len;
         const first: u32 = @intCast(out.device_model.items.len);
         try out.placements.append(gpa, .{ .path = try strings.intern(gpa, path.items), .cell = n.subckt_name.items[@backingInt(callee)], .devices = .{ first, first } });
-        try expand(gpa, n, callee, h, map, path, strings, out);
+        try expand(gpa, n, callee, h, maps, path, strings, out);
         out.placements.items[at].devices[1] = @intCast(out.device_model.items.len);
     }
 }

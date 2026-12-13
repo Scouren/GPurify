@@ -26,6 +26,7 @@ const verdict = @import("verdict.zig");
 const Verdict = verdict.Verdict;
 const Discrepancy = verdict.Discrepancy;
 const prepare = @import("prepare.zig");
+const conventions = @import("conventions.zig");
 const retain = @import("retain.zig");
 const controls_mod = @import("controls.zig");
 const split = @import("split.zig");
@@ -97,6 +98,7 @@ pub const Traced = struct {
 /// `compareTraced`'s working tables, dead on return.
 const Work = struct {
     ports: std.ArrayList(StrId) = .empty,
+    conventional: Graph = .{},
     declared: Graph = .{},
     measured: Graph = .{},
     layout: Graph = .{},
@@ -128,9 +130,16 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     var w: Work = .{};
     defer w.deinit(gpa);
 
+    // The reference as its writer's conventions say to read it: what it
+    // declares from here on, rows and nets as given (report id L17).
+    const read_as: *const Graph = if (conventions.readsConventions(controls)) conventional: {
+        w.conventional = try reference.clone(gpa);
+        try conventions.applyConventions(gpa, &w.conventional, controls, names);
+        break :conventional &w.conventional;
+    } else reference;
     // The reference's own ports, before a label makes another net a port.
-    if (controls.ports_by_name) try controls_mod.portNamesInto(gpa, reference, &w.ports);
-    w.declared = try reference.clone(gpa);
+    if (controls.ports_by_name) try controls_mod.portNamesInto(gpa, read_as, &w.ports);
+    w.declared = try read_as.clone(gpa);
     try identityInto(gpa, reference.netCount(), &w.declared.net_origin);
     try prepare.dropUnextractedBulk(gpa, layout, &w.declared);
     const ref_dropped = try retain.dropIgnoredDevices(gpa, &w.declared, controls, values, &w.ref_kept);
@@ -142,9 +151,11 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     // a threshold reads the layout's own value, so devices go before measures.
     const filtered = try retain.filterUnused(gpa, &w.measured, controls, &w.filter_kept);
     const ignored = try retain.dropIgnoredDevices(gpa, &w.measured, controls, values, &w.ignore_kept);
-    try prepare.keepDeclaredParams(gpa, reference, &w.measured);
+    try prepare.keepDeclaredParams(gpa, read_as, &w.measured);
     try retain.dropIgnoredParams(gpa, &w.measured, controls);
     try retain.dropIgnoredParams(gpa, &w.declared, controls);
+    try conventions.dropIgnoredPins(gpa, &w.measured, controls);
+    try conventions.dropIgnoredPins(gpa, &w.declared, controls);
     try controls_mod.assignRoles(gpa, &w.measured, controls);
     try controls_mod.assignRoles(gpa, &w.declared, controls);
     if (controls.split_gates) {

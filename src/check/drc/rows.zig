@@ -20,7 +20,7 @@
 //!   `RedundantVia`, `MinimumCut`, `ViaStack`, `MetalWidthVia`, `StackSpacing`, `MaxCutSpacing`,
 //!   `ViaArraySpacing`, `CutSpacing`, `LayerTable`, `MultiPatterning`, `AnchoredPatterning`,
 //!   `Sadp`, `SadpLineEnd`, `MustContain`, `MustBeInside`, `NetSpacing`, `EdgeSpacing`,
-//!   `EdgeEnclosure`, `Count`, `AspectRatio`, `EdgeFacingSpace`, `RegionDensity`, `AllowedWidth`,
+//!   `EdgeEnclosure`, `EuclideanEnclosure`, `Count`, `AspectRatio`, `EdgeFacingSpace`, `RegionDensity`, `AllowedWidth`,
 //!   `ViaRedundancy`, `DfmScore`, `CutAreaChange`, `MeanCriticalArea`, `CoverDensity`,
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
@@ -91,6 +91,9 @@ pub const MustBeInside = struct { inner: LayerId, outer: LayerId };
 pub const NetSpacing = struct { layer: LayerId, other: ?LayerId, same_net: bool, limit: Dbu };
 pub const EdgeSpacing = struct { a: LayerId, b: ?LayerId, limit: Dbu };
 pub const EdgeEnclosure = struct { edges: LayerId, outer: LayerId, limit: Dbu };
+/// KLayout's Euclidean region enclosure; `by_outer` takes the outer
+/// layer shape by shape (`outer.enclosing(inner)`), else the inner.
+pub const EuclideanEnclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu, by_outer: bool };
 pub const Count = struct { layer: LayerId, limit: u32, sense: LimitSense };
 pub const AspectRatio = struct { layer: LayerId, limit: f64 };
 pub const EdgeFacingSpace = struct { layer: LayerId, limit: Dbu, prl: Dbu };
@@ -273,6 +276,8 @@ pub const Rule = union(Kind) {
     span_length: LayerTable,
     convex_corner_spacing: ConvexCornerSpacing,
     exact_pitch: ExactPitch,
+    edge_enclosure_euclidean: EdgeEnclosure,
+    enclosure_euclidean: EuclideanEnclosure,
 };
 
 /// The row type of kind `k`.

@@ -1,0 +1,28 @@
+# Ledger: GPurify's structural-Verilog reader against Yosys 0.69 (report
+# F29) on the LVS-075 Verilog tops tests/gpurify/yosys.zig writes: per
+# module, its instances and its nets as each reads them, held by
+# tests/foundry/values.zig, keyed case module count.
+#   case    the LVS-075 fixture (tests/gpurify/lvs_verilog.zig)
+#   module  TOP or BLK
+#   count   cells: instances; nets: distinct nets (Yosys: signal bits)
+#   status  agrees: ours equals Yosys's
+#           differs: ours does not; ours stays `ours`
+#   ours    our count for a differs row; - for agrees
+#   note    why ours differs
+case	module	count	status	ours	note
+by_name_and_in_order	BLK	cells	agrees	-	
+by_name_and_in_order	BLK	nets	agrees	-	
+by_name_and_in_order	TOP	cells	agrees	-	
+by_name_and_in_order	TOP	nets	agrees	-	
+bus_and_assign	BLK	cells	agrees	-	
+bus_and_assign	BLK	nets	agrees	-	
+bus_and_assign	TOP	cells	agrees	-	
+bus_and_assign	TOP	nets	agrees	-	
+second_input_moved	BLK	cells	agrees	-	
+second_input_moved	BLK	nets	agrees	-	
+second_input_moved	TOP	cells	agrees	-	
+second_input_moved	TOP	nets	agrees	-	
+first_output_open	BLK	cells	agrees	-	
+first_output_open	BLK	nets	agrees	-	
+first_output_open	TOP	cells	agrees	-	
+first_output_open	TOP	nets	differs	6	GPurify's reader makes an open port a net of its own, named instance.port (src/ingest/verilog/root.zig); Yosys leaves the port unconnected, with no signal bit, so it counts one net fewer

@@ -7,6 +7,7 @@
 //! Contents:
 //! - `pub fn minEdgeLength(c: *const Ctx, r: LayerLimit) Error!Verdict`
 //! - `pub fn heading(a: Point, b: Point) [2]i64`
+//! - `pub fn straightRunsInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList([2]Point)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -64,13 +65,11 @@ pub fn heading(a: Point, b: Point) [2]i64 {
     return .{ @divTrunc(dx, g), @divTrunc(dy, g) };
 }
 
-// ---- private ----
-
 /// Every straight run of a polygon's boundary, holes included, into `out`:
 /// consecutive edges of a ring running one way are one run, and a ring that
 /// leaves a straight edge at a point it also touches (a tip on the edge)
 /// and comes back continues that edge, as KLayout reads it.
-fn straightRunsInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList([2]Point)) Allocator.Error!void {
+pub fn straightRunsInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList([2]Point)) Allocator.Error!void {
     var pieces: std.ArrayList([2]Point) = .empty;
     defer pieces.deinit(gpa);
     for (0..poly.ringCount()) |k| {

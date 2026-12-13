@@ -13,6 +13,8 @@
 //! - `pub const Stack = struct`, `pub const MacroPinAntenna = struct`, `pub const PinValue = struct`
 //! - `pub const CmpModel = struct`, `pub const AreaPoint = struct { area: DbuArea, value: f64 }`
 //! - `pub const AntennaTable`, `AntennaElectricalTable`, `DensityCmpTable`
+//! - `pub const WellMeasure = enum(u8) { imbalance, isolated, unintended_diode }`, `pub const AntennaWellTable`
+//! - `pub const Technology = enum(u8) { soi, finfet, bonded }`, `pub const AntennaTechnologyTable`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -21,6 +23,7 @@ const DbuArea = geom.DbuArea;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const AntennaKind = @import("ingest").lefdef.AntennaKind;
+const Oxide = @import("ingest").lefdef.Oxide;
 const RuleHead = @import("../head.zig").RuleHead;
 
 /// What a row counts as collecting area, one measure for all its
@@ -44,14 +47,19 @@ pub const Stack = struct {
     intra_layer_touch: bool = false,
     /// The gate terminal layer (the first) of every `device mos` row.
     gates: []const LayerId = &.{},
+    /// Each layer's name by `LayerId`, or empty: a hint names the layer a
+    /// router's diode joins on by it.
+    names: []const geom.StrId = &.{},
 };
 
 /// One `ANTENNA*` statement of a pin: its kind, the layer it names (or
-/// every layer), its value (µm² or a ratio).
-pub const PinValue = struct { kind: AntennaKind, layer: ?LayerId, value: f64 };
+/// every layer), its value (square database units or a ratio), and the
+/// oxide model a gate area or ratio was stated under.
+pub const PinValue = struct { kind: AntennaKind, layer: ?LayerId, value: f64, oxide: Oxide = .oxide1 };
 
-/// A placed macro pin's LEF antenna data (LEF/DEF 5.8 Appendix C), on its
-/// polygon's net.
+/// A placed pin's antenna data on its polygon's net (LEF/DEF 5.8 Appendix
+/// C): a macro pin's LEF values (what lies inside the block), or a DEF
+/// `PINS` entry's top-down values (what lies beyond the design's pin).
 pub const MacroPinAntenna = struct {
     poly: PolyId,
     values: []const PinValue,
@@ -79,6 +87,55 @@ pub const AntennaTable = struct {
     diode: std.ArrayList(?LayerId) = .empty,
     diode_area: std.ArrayList(?DbuArea) = .empty,
     diode_min: std.ArrayList(?DbuArea) = .empty,
+    /// The oxide model whose pin gate areas and ratios the row counts.
+    oxide: std.ArrayList(Oxide) = .empty,
+};
+
+/// What an `antenna_well` row measures over the well/diode graph, each
+/// against the gate area of a gate group with no junction in its own well
+/// (well.zig).
+pub const WellMeasure = enum(u8) {
+    /// The area of another well a junction on the gate's net sits in.
+    imbalance,
+    /// The area of the gate's own well, its net driven only from outside it.
+    isolated,
+    /// The area of the junctions on the gate's net that sit in other wells.
+    unintended_diode,
+};
+
+/// `antenna_well` rows: the gate, well and junction layers (the last two
+/// conductors), what the row measures and its limit.
+pub const AntennaWellTable = struct {
+    head: RuleHead = .{},
+    gate: std.ArrayList(LayerId) = .empty,
+    well: std.ArrayList(LayerId) = .empty,
+    junction: std.ArrayList(LayerId) = .empty,
+    measure: std.ArrayList(WellMeasure) = .empty,
+    max_ratio: std.ArrayList(f64) = .empty,
+};
+
+/// The process an `antenna_technology` row is for: no public rule set gives
+/// its antenna limits, so the deck states them.
+pub const Technology = enum(u8) {
+    /// Silicon on insulator: junctions sit on buried oxide, no diode drains.
+    soi,
+    /// FinFET: the gate's effective area is the drawn one times `gate_factor`.
+    finfet,
+    /// Wafers bonded face to face: no diode is credited across the bond.
+    bonded,
+};
+
+/// `antenna_technology` rows: the gate and collector layers (CSR), the
+/// technology and the deck's values, null where it wrote `none`.
+pub const AntennaTechnologyTable = struct {
+    head: RuleHead = .{},
+    gate: std.ArrayList(LayerId) = .empty,
+    collector_start: std.ArrayList(u32) = .empty,
+    collector: std.ArrayList(LayerId) = .empty,
+    collector_measure: std.ArrayList(AntennaMeasure) = .empty,
+    technology: std.ArrayList(Technology) = .empty,
+    max_ratio: std.ArrayList(?f64) = .empty,
+    gate_factor: std.ArrayList(?f64) = .empty,
 };
 
 /// `antenna_electrical` rows: as `antenna`, with the diode credit terms
@@ -101,6 +158,7 @@ pub const AntennaElectricalTable = struct {
     diode_max_ratio: std.ArrayList(AreaPoint) = .empty,
     exempt: std.ArrayList(?LayerId) = .empty,
     max_ratio: std.ArrayList(f64) = .empty,
+    oxide: std.ArrayList(Oxide) = .empty,
 };
 
 /// `density_cmp` rows: the layer, window and step, the bounds, and the

@@ -19,7 +19,7 @@
 //! wide.
 //!
 //! Contents:
-//! - `pub const scripts`: `deckText`, `klayoutScript`, `readLyrdb` (synth/scripts.zig)
+//! - `pub const scripts`: `deckText`, `localDeckText`, `klayoutScript`, `klayoutLocalScript`, `readLyrdb` (synth/scripts.zig)
 //! - `pub const answer`: `Kind`, the deck's limits, `Found`, `markerOf`, `expectedNames`,
 //!   `foundNames` (synth/answer.zig)
 //! - `pub const Spec = struct { seed, shapes, wide_fill }`, `pub const pitch`

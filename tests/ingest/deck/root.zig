@@ -163,6 +163,14 @@ test "every shipped deck parses, prints, and reads back to the same deck" {
 test {
     _ = @import("rules.zig");
     _ = @import("lvs.zig");
+    _ = @import("connect.zig");
+    _ = @import("layout.zig");
     _ = @import("errors.zig");
     _ = @import("matching.zig");
+    _ = @import("measure.zig");
+    _ = @import("include.zig");
+    _ = @import("hierarchy.zig");
+    _ = @import("recipe.zig");
+    _ = @import("layermap.zig");
+    _ = @import("pattern.zig");
 }

@@ -22,6 +22,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const testing = std.testing;
 const paths = @import("paths");
+const oracle = @import("testgen").oracle;
 const io = testing.io;
 
 /// How `xcheck.rb` finds a layout's structures (its header says each).
@@ -203,26 +204,18 @@ fn helper(arena: Allocator) Allocator.Error![]const u8 {
     return std.fmt.allocPrint(arena, "{s}/tests/foundry/xcheck.rb", .{paths.root});
 }
 
-/// `klayout -b -r script args...` in `dir`; a failed or overlong run is an
-/// error after printing its output's tail.
+/// `klayout -b -r script args...` in `dir`, through the one tool runner
+/// (`testgen.oracle.run`: a missing, failed or overlong run is an error
+/// after printing its output, and both streams stay in `dir`).
 fn klayout(arena: Allocator, script: []const u8, args: []const []const u8, dir: []const u8) !void {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "klayout", "-b", "-r", script });
     try argv.appendSlice(arena, args);
     var cwd = try std.Io.Dir.cwd().openDir(io, dir, .{});
     defer cwd.close(io);
-    const ran = std.process.run(arena, io, .{
-        .argv = argv.items,
-        .cwd = .{ .dir = cwd },
-        .timeout = .{ .duration = .{ .raw = .fromSeconds(limit_s), .clock = .awake } },
-    }) catch |err| {
-        std.debug.print("klayout {s}: {t} (is klayout on PATH? run inside nix develop .#comparison)\n", .{ script, err });
-        return err;
-    };
-    if (ran.term != .exited or ran.term.exited != 0) {
-        std.debug.print("klayout {s} {s}:\n{s}\n{s}\n", .{ script, try std.mem.join(arena, " ", args), ran.stdout[ran.stdout.len -| 2000..], ran.stderr[ran.stderr.len -| 2000..] });
-        return error.TestKLayoutFailed;
-    }
+    var diag: oracle.Diagnostic = .{};
+    _ = try oracle.run(arena, io, cwd, argv.items, limit_s, &diag);
+    assert(diag.term != null);
 }
 
 /// Four integer fields: x1 y1 x2 y2.

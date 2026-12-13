@@ -146,7 +146,7 @@ pub fn checkMatching(r: Record, design: Design, t: *const MatchingTable) Allocat
 fn lengthParam(params: @import("../topology/device.zig").Params, want: @import("../topology/device.zig").DeviceParam) ?Dbu {
     for (params.names, params.measures) |name, m| if (name == want) switch (m) {
         .length => |l| return l,
-        .area, .count, .area_share, .length_share => {},
+        .area, .count, .area_share, .length_share, .length_ratio => {},
     };
     return null;
 }

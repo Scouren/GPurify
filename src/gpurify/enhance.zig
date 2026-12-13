@@ -2,7 +2,7 @@
 //! enhance` adds a second cut beside each single-cut via that has room for
 //! one, and widens power straps, as the deck configures them, and keeps
 //! only the edits that add no DRC finding. In: a GDSII layout and its deck.
-//! Out: the layout's GDSII with the kept edits added (`enhanceGds`).
+//! Out: the layout's GDSII or OASIS with the kept edits added (`enhanceGds`).
 //! Ported from src/engine/enhance.rs.
 //!
 //! Candidates: for each `via_redundancy` rule on drawn layers, the cut its
@@ -73,7 +73,7 @@ const Key = struct { rule: StrId, x: i64, y: i64 };
 
 const Checked = struct { loaded: Loaded, extracted: Extracted, outputs: Outputs };
 
-/// `inputs.layout`'s GDSII (in `arena`) with the deck's enhancements that
+/// `inputs.layout`'s GDSII or OASIS (in `arena`) with the deck's enhancements that
 /// add no DRC finding, and how many of each it kept.
 ///
 /// ponytail: each round reloads and rechecks the whole layout; check rounds
@@ -82,20 +82,21 @@ pub fn enhanceGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir,
     diag.load = .{ .stage = .layout, .path = inputs.layout };
     const bytes = try ingest.gds.readGdsBytes(gpa, io, dir, inputs.layout);
     defer gpa.free(bytes);
-    var first: std.heap.ArenaAllocator = .init(gpa);
-    defer first.deinit();
-    const base = try checked(gpa, first.allocator(), io, dir, inputs, bytes, decks, diag);
-    const before = try findings(first.allocator(), &base.loaded, &base.outputs);
+    // The input's check lives in the caller's arena, where its diagnostic's
+    // names (a refused top cell's roots, a deck's message) must outlive
+    // this call; each round's check is freed before the next.
+    const base = try checked(gpa, arena, io, dir, inputs, bytes, decks, diag);
+    const before = try findings(arena, &base.loaded, &base.outputs);
     const nets = base.extracted.nets.netCount();
-    const reach = try incremental.reach(first.allocator(), &base.loaded.deck, &base.loaded.strings);
-    const all = try candidates(first.allocator(), &base.loaded, &base.extracted);
-    const kept = try first.allocator().alloc(bool, all.len);
+    const reach = try incremental.reach(arena, &base.loaded.deck, &base.loaded.strings);
+    const all = try candidates(arena, &base.loaded, &base.extracted);
+    const kept = try arena.alloc(bool, all.len);
     @memset(kept, true);
     while (true) {
         var boxes: std.ArrayList(StreamBox) = .empty;
         defer boxes.deinit(gpa);
         for (all, kept) |c, k| if (k) try boxes.appendSlice(gpa, c.boxes);
-        const edited = try ingest.layout.withBoxes(arena, bytes, boxes.items, &diag.load.gds);
+        const edited = try ingest.layout.withBoxesIn(arena, bytes, inputs.top.name(), boxes.items, &diag.load.gds);
         var round: std.heap.ArenaAllocator = .init(gpa);
         defer round.deinit();
         const r = round.allocator();

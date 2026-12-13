@@ -84,8 +84,10 @@ Gate a merge on a clean check, and keep the report as a machine-readable file fo
    changed.
 
 > [!WARNING]
-> The JSON report has no summary section: it does not say that a whole check was skipped, as LVS
-> is under `all` without a reference. Gate on the exit code, not on an empty `violations` list.
+> A whole check that was skipped or refused, as LVS is under `all` without a reference, has no
+> entry in `runs`; only the report's `summary` says so. `jq -c '.summary.lvs' all.json` gives
+> `{"status":"skipped","why":"no reference netlist was supplied, so no comparison was made"}`.
+> Gate on the exit code, not on an empty `violations` list.
 
 ## Related
 

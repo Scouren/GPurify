@@ -209,8 +209,17 @@ devices, or not at all, and nets whose types and connections break a rule you wr
 from its rail charges slowly and floats under leakage. Net types let you write checks such as "no
 pad net may reach a transistor gate", the class of rule Calibre PERC programs.
 
-**How GPurify measures it.** A path is the set of nets joined through MOS source and drain pins and
-resistor pins. Gates, bulks, capacitors and diodes do not join a path.
+**How GPurify measures it.** By default a path is the set of nets joined through MOS source and
+drain pins and resistor pins; gates, bulks, capacitors and diodes do not join it. A row that writes
+`through` names the device kinds that join a path instead: `mos` (source and drain), `bjt`
+(emitter and collector), and `resistor`, `capacitor`, `diode` and `inductor` (their two pins). A
+capacitor listed is a short; unlisted, an open. `pin_models` with `pin_pairs` add pins a model's
+devices join whatever their kind, two terminal positions per model in its `device` statement's
+order, so a subcircuit or a device declared conductive joins a path too. With `min_width`, a
+device whose `w` is below the value joins nothing, so every device on a path has at least that
+width. A device with no `w` joins nothing under `min_width`: GPurify measures `w` on MOS and
+resistors only. These options are the same on `supply_path`
+([ERC-G9](classic.md#erc-g9-nets-with-no-path-to-power-or-ground)).
 
 `gate_path` counts, for each net with a MOS gate on it, the fewest devices a path passes from the
 nearest declared ground (with `ground: true`) or power supply (with `ground: false`). A gate net
@@ -230,6 +239,12 @@ in `exclude`. A finding measures 1 against 0, at the net's lowest shape.
 ```text
 rule <id> gate_path(; ground: true | false, max_devices: <count>)
 rule <id> net_type(; net: <types> | none, path: <types> | none, break: <types> | none, exclude: <types> | none)
+```
+
+To choose the devices a path crosses, either rule adds four arguments:
+
+```text
+rule <id> gate_path(; ground: true | false, max_devices: <count>, through: ["mos", "resistor", "diode", ..], min_width: <length> | none, pin_models: ["model", ..] | none, pin_pairs: [<position>, <position>, ..] | none)
 ```
 
 A list of types is written in quotes, `["pad", "gate"]`. Names after a `"!"` must be absent:
@@ -337,6 +352,10 @@ is a pad net too, but its path through the inverter's channels to the supplies h
 | `path` | types or `none` | `net_type`: what the types on the net's path must meet. |
 | `break` | types or `none` | `net_type`: a net meeting this ends a path. |
 | `exclude` | types or `none` | `net_type`: types of a break net that do not count toward the path. |
+| `through` | device kinds in quotes | The kinds whose devices join a path: `mos`, `bjt`, `resistor`, `capacitor`, `diode`, `inductor`. Left out, MOS and resistors. |
+| `min_width` | length or `none` | A device narrower than this, or with no `w`, joins no path. |
+| `pin_models` | models or `none` | Models whose devices join the pins `pin_pairs` names. |
+| `pin_pairs` | counts or `none` | Two terminal positions (from 0, the `device` statement's order) per `pin_models` entry. |
 
 In the intent file, a `net_types` entry gives a `type` and either `nets`, a list of label patterns,
 or `models` with `pins`. A pattern may be `lvsPower` or `lvsGround`, the declared power or ground
@@ -346,9 +365,10 @@ every pin. Source and drain follow extraction order, so list both `s` and `d`. A
 that starts with `"!"` means every model but those. A `type_sets` entry gives a `set` and its
 member `types`. At most 64 types and sets may be declared together.
 
-**Status and limits.** Partial. Paths run only through MOS source and drain pins and resistor
-pins; you cannot define them through other device types or pins. Device property constraints,
-per-cell types and checks, and checks on a device's pins against net types are not modelled. Both
+**Status and limits.** Partial. Paths run through the device kinds and model pin pairs a row lists,
+and `min_width` is the one device property constraint on a path (a width; no other property is
+read). Per-cell types and checks, and checks on a device's pins against net types
+(`-pinNetType`), are not modelled. Both
 rules are skipped without `--intent`; `gate_path` is skipped when the intent declares no supply,
 and `net_type` when it declares no net type.
 
@@ -363,8 +383,12 @@ transistors.
 switches slowly and with poor slopes, which costs timing margin and raises short-circuit power in
 every stage it drives.
 
-**How GPurify measures it.** GPurify counts the MOS gate terminals on each net and flags a net with
-more than `max`. The finding sits at the net's lowest shape and measures the gate count.
+**How GPurify measures it.** GPurify weighs the MOS gates on each net one of three ways and flags
+a net above the row's limit. With `max`, it counts the gate terminals. With `max_area`, it sums
+each gate's width times its length (`w` times `l`); the row is refused when a gate has no `w` or
+`l`, as a finned transistor has no `w`. With `max_load`, it sums a weight per gate: the weight
+`weights` gives the gate's model in `weight_models`, or 1 for a model not listed. The finding sits
+at the net's lowest shape and measures the count, the area or the load.
 
 ![Net A feeds three inverters, six gates in all, against a maximum of 4](../../diagrams/erc-h4.svg)
 
@@ -372,6 +396,8 @@ more than `max`. The finding sits at the net's lowest shape and measures the gat
 
 ```text
 rule <id> fanout(; max: <count>)
+rule <id> fanout(; max_area: <area>)
+rule <id> fanout(; max_load: <number>, weight_models: ["model", ..] | none, weights: [<number>, ..] | none)
 ```
 
 ```text
@@ -419,9 +445,14 @@ Net `A`, reported at its first input pad, drives 6 gates against a maximum of 4.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `max` | count, at least 1 | The most MOS gates a net may drive. |
+| `max_area` | area, above 0 | The most summed gate area (`w` times `l`) a net may drive. |
+| `max_load` | number, above 0 | The most summed per-model gate weight a net may drive. |
+| `weight_models` | models or `none` | The models `weights` weighs; any other model weighs 1. |
+| `weights` | numbers, 0 or more, or `none` | One weight per `weight_models` entry. |
 
-**Status and limits.** Implemented. The load is a count of gates: gate area, wire capacitance and
-the driver's strength are not weighed.
+**Status and limits.** Implemented. The load is a count of gates, their summed gate area, or a
+per-model weight table the deck states. Wire capacitance and the driver's strength are not weighed:
+they are timing questions, outside a netlist rule.
 
 **Sources.** Synopsys IC Validator (public product material); GlobalFoundries GF180MCU design
 manual section 14.1.4.1.

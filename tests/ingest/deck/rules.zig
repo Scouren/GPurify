@@ -328,6 +328,79 @@ test "an inductor states its inductance" {
     try oneError("device inductor met2 model \"l\" terminals [met2, met2] inductance 1fF\n", "inductance");
 }
 
+test "each kind measures its own way only where its row says measure" {
+    // Oracle: the device grammar of docs/src/reference/deck/devices.md
+    // (Values a device states): `measure` names the one way each kind
+    // measures (mos edges, resistor path, capacitor plate, bjt emitters,
+    // inductor spiral), given once; a row without it measures by its box; a
+    // resistor's `corner` is a fraction of a square, more than none.
+    var o = try ok(
+        \\device mos diff model "nfet" terminals [poly, diff, diff] measure edges
+        \\device mos li model "pfet" terminals [poly, li, li]
+        \\device resistor poly model "r" terminals [li, li] measure path corner 0.5
+        \\device capacitor poly model "c" terminals [li, diff] measure plate
+        \\device bjt poly model "q" terminals [li, diff, li] measure emitters
+        \\device inductor li model "l" terminals [poly, diff] measure spiral
+        \\
+    );
+    defer o.deinit();
+    try testing.expectEqualSlices(ingest.deck.DeviceGeometry, &.{ .edges, .box, .path, .plate, .emitters, .spiral }, o.d().devices.measure);
+    try testing.expectEqual(0.5, o.d().devices.value[2].corner_squares.?);
+    const wrong = [_][2][]const u8{
+        .{ "device resistor poly model \"r\" terminals [li, li] measure edges\n", "unknown measure `edges` for a resistor; expected path" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure edges measure edges\n", "`measure` is given twice" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure box\n", "unknown measure `box` for a mos; expected edges" },
+        .{ "device diode diff model \"d\" terminals [poly, diff] measure path\n", "a diode has no `measure`" },
+        .{ "device capacitor poly model \"c\" terminals [li, diff] corner 0.5\n", "`corner` is a resistor's value, not a capacitor's" },
+        .{ "device resistor poly model \"r\" terminals [li, li] corner 0\n", "`corner` must be more than 0 and at most 1 square" },
+        .{ "device resistor poly model \"r\" terminals [li, li] corner 1.5\n", "`corner` must be more than 0 and at most 1 square" },
+    };
+    for (wrong) |w| try oneError(w[0], w[1]);
+}
+
+test "a finned mos states its fin width and pitch on the grid, with fins and, for the width, measure edges" {
+    // Oracle: the device grammar of docs/src/reference/deck/devices.md
+    // (Values a device states) and the grid by hand: 10 nm and 30 nm, on the
+    // 5 nm deck grid, are 10 and 30 units of the 1 nm layout; each is a
+    // mos's, positive, given once, sizes the fins of a `fins` layer, and the
+    // width reads the diffusions `measure edges` builds.
+    var o = try ok(
+        \\device mos diff model "nfet" terminals [poly, diff, diff] fins li measure edges fin_width 10nm fin_pitch 30nm
+        \\device mos li model "pfet" terminals [poly, li, li] fin_pitch 30nm fins diff
+        \\
+    );
+    defer o.deinit();
+    try testing.expectEqualSlices(ingest.deck.DeviceValue, &.{ .{ .fin_width = 10, .fin_pitch = 30 }, .{ .fin_pitch = 30 } }, o.d().devices.value);
+    const wrong = [_][2][]const u8{
+        .{ "device resistor poly model \"r\" terminals [li, li] fin_width 10nm\n", "`fin_width` is a mos's value, not a resistor's" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] fins li measure edges fin_width 0nm\n", "`fin_width` must be positive" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] fins li fin_pitch -30nm\n", "`fin_pitch` must be positive" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] fins li fin_pitch 30nm fin_pitch 30nm\n", "`fin_pitch` is given twice" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] fins li measure edges fin_width 7nm\n", "not a multiple of the grid" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure edges fin_width 10nm\n", "this row names none" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] fin_pitch 30nm\n", "this row names none" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] fins li fin_width 10nm\n", "`fin_width` needs `measure edges`" },
+    };
+    for (wrong) |w| try oneError(w[0], w[1]);
+}
+
+test "a finned row's fin width and pitch print and read back" {
+    // Oracle: law (round trip): `print` is the parser's inverse, so the
+    // printed row states the same lengths, and its text reads back to them.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text = "grid 1nm\nlayer g = gds(1, 0)\nlayer f = gds(2, 0)\nlayer s = gds(3, 0)\ndevice mos g model \"n\" terminals [g, s, s] fins f measure edges fin_width 7nm fin_pitch 27nm\n";
+    var diag: ingest.deck.Diag = .{};
+    const src = try ingest.deck.parseSource(a, gpa, text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try ingest.deck.print(a, &src, try .init(1000), &why);
+    try testing.expect(std.mem.indexOf(u8, printed, " fin_width 7nm fin_pitch 27nm") != null);
+    const again = try ingest.deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expectEqual(src.devices.items[0].value, again.devices.items[0].value);
+}
+
 test "a mos gate condition lowers in millivolts and takes one polarity" {
     // Oracle: the device grammar of docs/src/reference/deck/devices.md (Values
     // a device states) and the units by hand: 1 V is 1000 mV, -0.5 V is
@@ -570,6 +643,12 @@ test "a text selection needs a drawn layer and a pattern" {
     try oneError("layer x = met1 and met2\nlayer y = met1.with_text(x, \"A\")\n", "`x` is derived; text is drawn on a GDS layer");
     try oneError("layer y = met1.with_text(met2, VDD)\n", "expected a text pattern in quotes");
     try oneError("layer y = met1.with_text(met2, \"\")\n", "an empty pattern matches no text");
+    // `any_case` after the pattern, and no other word.
+    var blind = try ok("layer label = gds(68, 5)\nlayer iso = met1.with_text(label, \"isolbox\", any_case)\n");
+    defer blind.deinit();
+    try testing.expect(blind.d().layers.op(blind.layer("iso")).?.with_text.any_case);
+    try testing.expect(!o.d().layers.op(vdd).?.with_text.any_case);
+    try oneError("layer y = met1.with_text(met2, \"A\", nocase)\n", "expected `any_case` after the pattern");
 }
 
 test "a cell selection built in code is held to the parser's rules" {

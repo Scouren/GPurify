@@ -10,6 +10,7 @@
 //! - `pub fn assertRoundTrip(what: []const u8, c: *Compiled) !void`, `pub fn assertSame(a: *const CompiledDeck, b: *const CompiledDeck) !void`
 //! - `pub fn assertBuildEqualsText(what: []const u8, text: []const u8, build: fn (*DeckBuilder) anyerror!void) !void`
 //! - `pub fn assertSameSource(what: []const u8, arena: Allocator, a: *const CompiledDeck, b: *const CompiledDeck, strings: *const StrTable) !void`
+//! - `pub const Ran = struct`, `pub fn runMeasures(arena: Allocator, rules: []const u8, layout: *const Layout) ![]const Ran`
 
 const std = @import("std");
 const testing = std.testing;
@@ -20,6 +21,18 @@ const paths = @import("paths");
 const deck = check.deck;
 const Allocator = std.mem.Allocator;
 const gpa = testing.allocator;
+const testgen = @import("testgen");
+const drc_common = @import("../drc/common.zig");
+const Layout = drc_common.Layout;
+const report = check.report;
+
+/// One `measure` rule's run: its record and its findings.
+pub const Ran = struct {
+    run: report.RuleRun,
+    found: []const report.Violation,
+    /// Each finding's properties, in the order its rule added them.
+    props: []const []const report.Property,
+};
 
 /// A compiled deck and the arena and strings it lives in.
 pub const Compiled = struct {
@@ -163,6 +176,47 @@ pub fn assertSameSource(what: []const u8, arena: Allocator, a: *const deck.Compi
     try assertSame(a, b);
 }
 
+/// Parses `rules` (after met1 and met2 on a 1 nm grid), draws `layout`, and
+/// runs the deck's `measure` rules alone: each rule's record and findings.
+pub fn runMeasures(arena: Allocator, rules: []const u8, layout: *const Layout) ![]const Ran {
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(gpa);
+    var diag: check.deck.compile.Diag = .{};
+    const text = try drc_common.deck(arena, rules);
+    const parsed = ingest.deck.parseDeck(arena, gpa, text, try .init(1000), &strings, &diag.deck) catch |e| {
+        for (diag.deck.diagnostics) |d| std.debug.print("deck: {s}\n", .{d.message});
+        return e;
+    };
+    var lb = testgen.shapes.LayoutBuilder.init(@intCast(parsed.layers.len()));
+    defer lb.deinit(gpa);
+    for (layout.layer.items, layout.xs.items, layout.ys.items) |name, xs, ys| _ = try lb.push(gpa, @backingInt(parsed.layers.id(&strings, name).?), xs, ys);
+    var store: geom.GeometryStore = .empty;
+    defer store.deinit(gpa);
+    var ids: testgen.shapes.Ids = .{};
+    defer ids.deinit(gpa);
+    try lb.finish(gpa, &store, &ids);
+    var compiled = try check.deck.compile.fromDeck(gpa, parsed, try .init(1000), &strings, &diag);
+    defer compiled.deinit(gpa);
+    var out: report.Violations = .{};
+    defer out.deinit(gpa);
+    var runs: std.ArrayList(report.RuleRun) = .empty;
+    defer runs.deinit(gpa);
+    try check.deck.measure.run(gpa, .cpu, null, compiled.measures.items, compiled.deck.measures.exprs.slice(), &compiled.drc, &store, null, &out, &runs);
+    const result = try arena.alloc(Ran, runs.items.len);
+    for (result, runs.items) |*r, rr| {
+        var found: std.ArrayList(report.Violation) = .empty;
+        var props: std.ArrayList([]const report.Property) = .empty;
+        for (0..out.len()) |k| if (out.rule.items[k] == rr.rule) {
+            try found.append(arena, out.get(@intCast(k)));
+            var mine: std.ArrayList(report.Property) = .empty;
+            for (out.prop_row.items, out.props.items) |row, p| if (row == k) try mine.append(arena, p);
+            try props.append(arena, mine.items);
+        };
+        r.* = .{ .run = rr, .found = found.items, .props = props.items };
+    }
+    return result;
+}
+
 // ---- private ----
 
 /// Deep equality; a list compares its items, never its capacity.
@@ -202,5 +256,7 @@ fn sameColumn(a: anytype, b: @TypeOf(a)) !void {
         try testing.expectEqualSlices(check.report.Severity, a.severity.items, b.severity.items);
         return;
     }
+    // A nested set of columns (a path row's conducting devices).
+    if (!@hasField(@TypeOf(a), "items")) return same(a, b);
     try same(a.items, b.items);
 }

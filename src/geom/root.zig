@@ -32,6 +32,7 @@
 //! - `width`: `narrowestFacing`, `narrowestWidth`, `narrowestWidth2`, `narrowestNeck`, `narrowestPair2`, `narrowestPairAny`, `polyEdges`
 //! - `boolean`: `unionInto`, `intersectionInto`, `subtractionInto`, `canonicalRingsInto`
 //! - `derive`: sizing, selections, holes, extents and edge layers (derive/)
+//! - `hier`: `HierStore`, `CellId`, `Place`, `finish`: a layout kept as cells (hier/)
 //! - aliases: `Point`, `Seg`, `Ring`, `GeometryStore`, `GeometryStoreBuilder`,
 //!   `ValidatedLayer`, `Polygon`
 
@@ -56,6 +57,7 @@ pub const relation = @import("relation.zig");
 pub const width = @import("width.zig");
 pub const boolean = @import("boolean/root.zig");
 pub const derive = @import("derive/root.zig");
+pub const hier = @import("hier/root.zig");
 
 pub const Dbu = dbu.Dbu;
 pub const DbuArea = dbu.DbuArea;
@@ -119,4 +121,5 @@ test {
     _ = width;
     _ = boolean;
     _ = derive;
+    _ = hier;
 }

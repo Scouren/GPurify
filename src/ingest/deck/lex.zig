@@ -13,12 +13,14 @@ const Diagnostic = @import("diagnostic.zig").Diagnostic;
 
 pub const Tok = enum(u8) {
     ident,
-    /// The word after `rule` or `waive`, `{name}` interpolation left in.
+    /// The word after `rule` or `waive`, `{name}` interpolation left in;
+    /// each blank-separated word between a `recipe` line's braces.
     rule_id,
     /// A number and its unit; the unit starts at `Token.unit_at`.
     num,
     str,
-    /// One of `( ) [ ] { } , ; : = - . > < >= <= ==`.
+    /// One of `( ) [ ] { } , ; : = - . > < >= <= ==`, or an expression
+    /// operator `+ * / !=` (docs/src/reference/deck/measure.md).
     punct,
     newline,
     eof,
@@ -88,9 +90,18 @@ pub fn lex(arena: Allocator, source: []const u8, errors: *std.ArrayList(Diagnost
                     while (at < source.len and (isIdent(source[at]) or source[at] == '{' or source[at] == '}')) at += 1;
                     if (at > id) try push(arena, &out, .rule_id, id, at);
                 }
+                // A recipe statement only: `recipe` first on its line, not a
+                // name of that spelling inside another statement.
+                const first = out.items.len == 1 or out.items[out.items.len - 2].tok == .newline;
+                if (first and std.mem.eql(u8, word, "recipe")) at = try recipeLine(arena, source, at, &out);
             },
-            '>', '<', '=', '(', ')', '[', ']', '{', '}', ',', ';', ':', '-', '.' => {
-                if ((c == '>' or c == '<' or c == '=') and at + 1 < source.len and source[at + 1] == '=') {
+            '>', '<', '=', '!', '(', ')', '[', ']', '{', '}', ',', ';', ':', '-', '.', '+', '*', '/' => {
+                if (c == '!' and !(at + 1 < source.len and source[at + 1] == '=')) {
+                    at += 1;
+                    try errors.append(arena, .{ .message = "unexpected character", .start = @intCast(start), .end = @intCast(at) });
+                    continue;
+                }
+                if ((c == '>' or c == '<' or c == '=' or c == '!') and at + 1 < source.len and source[at + 1] == '=') {
                     at += 2;
                 } else {
                     switch (c) {
@@ -120,6 +131,34 @@ fn isIdent(c: u8) bool {
     return std.ascii.isAlphanumeric(c) or c == '_' or c == '.';
 }
 
+/// After `recipe` first on a line: its name, then within `{` and `}` on the same line
+/// each blank-separated word as a rule id (a glob may hold `*` and `?`).
+/// Returns where lexing goes on; a line without its braces is left to the
+/// parser's error.
+fn recipeLine(arena: Allocator, source: []const u8, from: usize, out: *std.ArrayList(Token)) Allocator.Error!usize {
+    var at = from;
+    while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
+    const name = at;
+    while (at < source.len and isIdent(source[at])) at += 1;
+    if (at > name) try push(arena, out, .ident, name, at);
+    while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
+    if (at >= source.len or source[at] != '{') return at;
+    try push(arena, out, .punct, at, at + 1);
+    at += 1;
+    while (at < source.len) {
+        while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
+        if (at >= source.len or source[at] == '\n' or source[at] == '#') return at;
+        if (source[at] == '}') {
+            try push(arena, out, .punct, at, at + 1);
+            return at + 1;
+        }
+        const word = at;
+        while (at < source.len and std.mem.indexOfScalar(u8, " \t\r\n#}", source[at]) == null) at += 1;
+        try push(arena, out, .rule_id, word, at);
+    }
+    return at;
+}
+
 fn push(arena: Allocator, out: *std.ArrayList(Token), tok: Tok, start: usize, end: usize) Allocator.Error!void {
     try out.append(arena, .{ .tok = tok, .start = @intCast(start), .end = @intCast(end) });
 }
@@ -143,6 +182,24 @@ fn digits(s: []const u8, start: usize) usize {
 }
 
 // ---- tests ----
+
+test "an expression's operators are punctuation, a lone `!` is not" {
+    // Oracle: docs/src/reference/deck/measure.md (Expressions), by hand:
+    // `a+2*b/c!=d` is seven tokens, the operators punctuation; `!` alone is
+    // an unexpected character, as before the operators existed.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var errors: std.ArrayList(Diagnostic) = .empty;
+    const src = "a + 2 * b / c != d";
+    const toks = try lex(arena.allocator(), src, &errors);
+    try std.testing.expectEqual(0, errors.items.len);
+    const want = [_][]const u8{ "a", "+", "2", "*", "b", "/", "c", "!=", "d" };
+    for (want, toks[0..want.len]) |w, t| try std.testing.expectEqualStrings(w, src[t.start..t.end]);
+    try std.testing.expectEqual(Tok.punct, toks[7].tok);
+    _ = try lex(arena.allocator(), "a ! b", &errors);
+    try std.testing.expectEqual(1, errors.items.len);
+    try std.testing.expectEqual(2, errors.items[0].start);
+}
 
 test "a number keeps its unit and an exponent needs digits" {
     // Oracle: docs/src/reference/deck/README.md (Values, Units), by hand: `2eV`

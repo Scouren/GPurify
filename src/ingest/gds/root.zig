@@ -1,5 +1,7 @@
 //! GDSII reader: a record stream → one `Library`, the hierarchy intact.
-//! In: GDSII bytes (plain, or gzip through `readGdsBytes`). Out: SoA tables
+//! In: GDSII bytes, read through a window of the file (`readFile`,
+//! `Library.read`; plain or gzip) or held whole (`Library.parse`), or OASIS bytes,
+//! which `Library.parse` hands to `../oasis/root.zig` by their magic. Out: SoA tables
 //! of cells, elements, references, texts and one pair of coordinate columns,
 //! every string interned into the run's `StrTable` in file order. Nothing is
 //! scaled: coordinates stay in the file's database units, and `grid` states
@@ -10,7 +12,7 @@
 //! `grid`, `Xform`).
 //!
 //! Contents:
-//! - `pub const Error`, `pub const Diagnostic`
+//! - `pub const Error`, `pub const Diagnostic`, `pub const Format`
 //! - `pub const Xform`, `Xform.identity`, `Xform.linear(x: Xform) [4]i64`,
 //!   `Xform.apply(x: Xform, px: i64, py: i64) ?[2]i64`,
 //!   `Xform.compose(parent: Xform, child: Xform) ?Xform`
@@ -18,10 +20,19 @@
 //!   `pub const Text`
 //! - `pub const Library`, `Library.deinit(lib: *Library, gpa: Allocator) void`,
 //!   `Library.parse(gpa: Allocator, bytes: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library`,
-//!   `Library.grid(lib: *const Library, diag: *Diagnostic) Error!Grid`
+//!   `Library.read(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library`,
+//!   `Library.grid(lib: *const Library, diag: *Diagnostic) Error!Grid`,
+//!   `Library.resolve(lib: *Library, gpa: Allocator, duplicates: Duplicates, diag: *Diagnostic) Error!void`
+//! - `pub const Duplicates`
+//! - `pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library`
 //! - `pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8`
 //! - `pub const fixture` (fixture.zig): GDSII bytes for tests, never for a run
-//! - `pub const edit` (edit.zig): `withBoxes`, `StreamBox`
+//! - `pub const edit` (edit.zig): `withBoxes`, `withBoxesIn`, `StreamBox`
+//! - `pub const records` (records.zig), `pub const elements` (elements.zig): the record
+//!   decoders and element builders, shared with the OASIS reader and writer
+//! - `pub const stream` (stream.zig): the record loop over a window, `Layout` (gzip), `Buffers`
+//! - `pub const window` (window.zig): an index of the file, and the shapes of one window of it
+//! - `pub const duplicate_cells` (duplicate_cells.zig): a kept library's duplicate cells settled by a policy
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -30,17 +41,22 @@ const geom = @import("geom");
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const Grid = geom.Grid;
-const rec = @import("records.zig");
-const elements = @import("elements.zig");
+pub const records = @import("records.zig");
+pub const elements = @import("elements.zig");
 pub const fixture = @import("fixture.zig");
+const oasis = @import("../oasis/root.zig");
 const testing = std.testing;
 pub const edit = @import("edit.zig");
+pub const stream = @import("stream.zig");
+pub const window = @import("window.zig");
+pub const duplicate_cells = @import("duplicate_cells.zig");
 
 /// Why a layout could not be read; the `Diagnostic` says where. Every member
 /// is a refusal: approximating a transform moves geometry and moves verdicts.
 pub const Error = error{
-    /// The bytes, after any gunzip, do not open with a GDSII `HEADER` record
-    /// (OASIS is not read).
+    /// The bytes, after any gunzip, open with neither a GDSII `HEADER`
+    /// record nor the OASIS magic, or an OASIS `START` names a version other
+    /// than 1.0.
     UnknownFormat,
     /// The stream ends inside a record or before `ENDLIB`, a record's length
     /// is under 4 or odd, a payload is shorter than its type needs, or a
@@ -87,6 +103,13 @@ pub const Error = error{
     /// A shape or text on a stream pair the deck neither declares nor
     /// ignores, under `UnknownLayers.reject`. `diag.stream`.
     UnknownLayer,
+    /// OASIS only: an integer past what its field holds (a layer or
+    /// datatype past 65535, a count past 2³² − 1, any integer past 64
+    /// bits). Read, never wrapped. `diag.record` and `diag.offset`.
+    ValueOutOfRange,
+    /// OASIS only: the `END` record's CRC32 or CHECKSUM32 is not the one
+    /// its bytes give. `diag.offset` is the `END` record's.
+    ChecksumMismatch,
     /// The file could not be read or un-gzipped.
     Io,
     OutOfMemory,
@@ -109,7 +132,13 @@ pub const Diagnostic = struct {
     count: u64 = 0,
     /// The undeclared layer/datatype pair (`UnknownLayer`).
     stream: [2]u16 = .{ 0, 0 },
+    /// Which format `record` and `offset` are in: a GDSII tag, or an OASIS
+    /// record id at an offset of the file (a `CBLOCK`'s, for a record in one).
+    format: Format = .gds,
 };
+
+/// The layout file formats the reader takes, told apart by their first bytes.
+pub const Format = enum(u8) { gds, oasis };
 
 /// An exact instance transform: integral magnification, optional reflection
 /// about X, a quarter turn, a translation. Closed under composition since
@@ -157,6 +186,16 @@ pub const Xform = struct {
             .dy = d[1],
         };
     }
+};
+
+/// What a reader does with two structures of one name.
+pub const Duplicates = enum {
+    /// `DuplicateCell`: every reader's reading unless its caller asks.
+    refuse,
+    /// Every definition kept, each reference pointed at the first. The
+    /// caller settles them (`duplicate_cells.settle`) before anything reads the
+    /// hierarchy.
+    keep,
 };
 
 /// One structure, as ranges into the library's element, reference and text
@@ -236,81 +275,25 @@ pub const Library = struct {
         lib.ys.deinit(gpa);
     }
 
-    /// Reads the record stream in one pass: every record is consumed,
-    /// skipped, or refused; bytes after `ENDLIB` (block padding) are ignored.
-    /// Glyph records on a `TEXT` and properties are accepted and discarded.
-    /// Cell names, `TEXT`s, `SNAME`s and `PROPVALUE`s are interned in file
-    /// order. On error, `strings` may have gained names.
+    /// Reads `bytes`, held whole, in one pass (OASIS bytes: `oasis.parse`
+    /// with its default limits): every record is consumed, skipped, or
+    /// refused; bytes after `ENDLIB` (block padding) are ignored. Glyph
+    /// records on a `TEXT` and properties are accepted and discarded. Cell
+    /// names, `TEXT`s, `SNAME`s and `PROPVALUE`s are interned in file order.
+    /// On error, `strings` may have gained names. The whole input is the
+    /// window `stream.records` reads through; `read` streams a file instead.
     pub fn parse(gpa: Allocator, bytes: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library {
-        var lib: Library = .{};
-        errdefer lib.deinit(gpa);
-        var scratch: elements.Scratch = .{};
-        defer scratch.deinit(gpa);
-        const r: elements.Reader = .{ .gpa = gpa, .bytes = bytes, .strings = strings, .diag = diag, .lib = &lib, .scratch = &scratch };
-        var open: ?u32 = null;
-        var at: usize = 0;
-        while (true) {
-            const record = try rec.record(bytes, at, diag);
-            switch (record.tag) {
-                .endlib => break,
-                // Coordinates stay database units; `UNITS` only names their size.
-                .units => {
-                    if (record.payload.len < 8) return rec.truncated(diag, at);
-                    lib.metres_per_dbu = try rec.real(record.payload[8..], at, diag);
-                },
-                .header, .bgnlib, .libname, .reflibs, .fonts, .generations, .attrtable, .format, .mask, .endmasks, .libdirsize, .srfname, .libsecur => {},
-                .bgnstr => {
-                    if (open != null) return rec.unsupported(diag, record.tag, at);
-                    open = rows(lib.cells.len);
-                    // Named by STRNAME; a structure without one is refused at ENDSTR.
-                    try lib.cells.append(gpa, .{
-                        .name = no_name,
-                        .elem_start = rows(lib.elems.len),
-                        .elem_end = rows(lib.elems.len),
-                        .ref_start = rows(lib.refs.len),
-                        .ref_end = rows(lib.refs.len),
-                        .text_start = rows(lib.texts.len),
-                        .text_end = rows(lib.texts.len),
-                    });
-                },
-                .strname => {
-                    const index = open orelse return rec.unsupported(diag, record.tag, at);
-                    lib.cells.items(.name)[index] = try strings.intern(gpa, rec.ascii(record.payload));
-                },
-                .endstr => {
-                    const index = open orelse return rec.unsupported(diag, record.tag, at);
-                    open = null;
-                    if (lib.cells.items(.name)[index] == no_name) return rec.unsupported(diag, .bgnstr, at);
-                    lib.cells.items(.elem_end)[index] = rows(lib.elems.len);
-                    lib.cells.items(.ref_end)[index] = rows(lib.refs.len);
-                    lib.cells.items(.text_end)[index] = rows(lib.texts.len);
-                },
-                .boundary, .box, .path, .sref, .aref, .text => {
-                    if (open == null) return rec.unsupported(diag, record.tag, at);
-                    at = switch (record.tag) {
-                        .boundary, .box => try r.boundary(record.next, at, record.tag),
-                        .path => try r.path(record.next, at),
-                        .sref, .aref => try r.reference(record.next, at, record.tag == .aref),
-                        .text => try r.text(record.next, at),
-                        // else: the enclosing prong lists exactly these six
-                        else => unreachable,
-                    };
-                    continue;
-                },
-                // A NODE has no shape and no name: nothing to record.
-                .node => {
-                    at = try rec.skipElement(bytes, record.next, diag);
-                    continue;
-                },
-                // else: the tag set is open; every record not listed is refused
-                else => return rec.unsupported(diag, record.tag, at),
-            }
-            at = record.next;
-        }
-        if (open != null) return rec.truncated(diag, at);
-        try resolveRefs(gpa, &lib, diag);
-        assertTables(&lib);
-        return lib;
+        if (oasis.isOasis(bytes)) return oasis.parse(gpa, bytes, .{}, strings, diag);
+        var reader: std.Io.Reader = .fixed(bytes);
+        var src: stream.Source = .{ .reader = &reader };
+        return stream.records(gpa, &src, strings, diag);
+    }
+
+    /// The library `reader` delivers, read through its buffer as a window,
+    /// never whole (`stream.read`): what `readGdsBytes` then `parse` give,
+    /// at the same offsets.
+    pub fn read(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library {
+        return stream.read(gpa, reader, .refuse, strings, diag);
     }
 
     /// The layout's grid from its `UNITS` record: database units per
@@ -330,37 +313,58 @@ pub const Library = struct {
             return error.UnsupportedUnits;
         };
     }
+
+    /// Refuses two cells of one name (`DuplicateCell`) unless `duplicates`
+    /// keeps them, then points every reference at the cell it names, the
+    /// first of a kept name's (`MissingCell`); asserts the tables' ranges.
+    /// What `parse` ends with, for a reader of another format.
+    pub fn resolve(lib: *Library, gpa: Allocator, duplicates: Duplicates, diag: *Diagnostic) Error!void {
+        try resolveRefs(gpa, lib, duplicates, diag);
+        assertTables(lib);
+    }
 };
 
-/// The name of a cell whose `STRNAME` has not been read yet.
-const no_name: StrId = @fromBackingInt(std.math.maxInt(u32));
+/// The layout in `dir`'s file `sub_path`, streamed (`Library.read`, two
+/// cells of one name as `duplicates` says): the file open, `scratch`
+/// holding the `stream.Buffers`, until it returns. `Io` when the file
+/// cannot be opened. The library is `gpa`'s.
+pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library {
+    const buffers = try scratch.create(stream.Buffers);
+    defer scratch.destroy(buffers);
+    const file = dir.openFile(io, sub_path, .{}) catch return error.Io;
+    defer file.close(io);
+    var file_reader = file.reader(io, &buffers.file);
+    var layout: stream.Layout = undefined;
+    const reader = try layout.open(&file_reader.interface, buffers);
+    return stream.read(gpa, reader, duplicates, strings, diag);
+}
 
-/// A GDSII file's bytes, gunzipped when the file is gzip: every member of a
-/// multi-member gzip, so a concatenated file is never read partially. The
-/// caller owns the result. `Io` when the file cannot be read or
-/// decompressed, `UnknownFormat` when the bytes do not open with a `HEADER`.
+/// A GDSII or OASIS file's bytes, gunzipped when the file is gzip: every
+/// member of a multi-member gzip, so a concatenated file is never read
+/// partially. The caller owns the result: for an edit, which writes the
+/// bytes back; a run reads the file with `readFile`. `Io` when the file
+/// cannot be read or decompressed, `UnknownFormat` when the bytes open
+/// with neither a `HEADER` nor the OASIS magic: the format is told by its
+/// bytes, never by the file's name.
 pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8 {
-    const raw = dir.readFileAlloc(io, sub_path, gpa, .unlimited) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return error.Io,
+    const buffers = try gpa.create(stream.Buffers);
+    defer gpa.destroy(buffers);
+    const file = dir.openFile(io, sub_path, .{}) catch return error.Io;
+    defer file.close(io);
+    var file_reader = file.reader(io, &buffers.file);
+    var layout: stream.Layout = undefined;
+    const reader = try layout.open(&file_reader.interface, buffers);
+    const bytes = reader.allocRemaining(gpa, .unlimited) catch |err| return switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.ReadFailed, error.StreamTooLong => error.Io,
     };
-    const bytes = if (std.mem.startsWith(u8, raw, &.{ 0x1f, 0x8b })) blk: {
-        defer gpa.free(raw);
-        break :blk try gunzip(gpa, raw);
-    } else raw;
-    // A GDSII `HEADER` record: length 6, type 0, data type 2.
-    if (!std.mem.startsWith(u8, bytes, &.{ 0x00, 0x06, 0x00, 0x02 })) {
+    if (!std.mem.startsWith(u8, bytes, &stream.gds_header) and !oasis.isOasis(bytes)) {
         gpa.free(bytes);
         return error.UnknownFormat;
     }
     return bytes;
 }
 // ---- private ----
-
-/// A table length as the `u32` rows are indexed by.
-fn rows(len: usize) u32 {
-    return @intCast(len);
-}
 
 fn mulOrNull(a: i64, b: i64) ?i64 {
     const m = @mulWithOverflow(a, b);
@@ -377,10 +381,10 @@ fn addAll(terms: []const i64) ?i64 {
     return sum;
 }
 
-/// Refuses two structures of one name, then points every reference at the
-/// cell it names. Cells sorted by (name, row) make both a neighbour test and
-/// a binary search.
-fn resolveRefs(gpa: Allocator, lib: *Library, diag: *Diagnostic) Error!void {
+/// Refuses two structures of one name unless `duplicates` keeps them, then
+/// points every reference at the first cell it names. Cells sorted by
+/// (name, row) make both a neighbour test and a binary search.
+fn resolveRefs(gpa: Allocator, lib: *Library, duplicates: Duplicates, diag: *Diagnostic) Error!void {
     const names = lib.cells.items(.name);
     const by_name = try gpa.alloc(u32, names.len);
     defer gpa.free(by_name);
@@ -393,7 +397,7 @@ fn resolveRefs(gpa: Allocator, lib: *Library, diag: *Diagnostic) Error!void {
         }
     }.less);
     for (by_name[0..by_name.len -| 1], by_name[@min(1, by_name.len)..]) |a, b| {
-        if (names[a] == names[b]) {
+        if (names[a] == names[b] and duplicates == .refuse) {
             diag.cell = names[a];
             return error.DuplicateCell;
         }
@@ -431,30 +435,13 @@ fn assertTables(lib: *const Library) void {
     for (lib.refs.items(.child)) |child| assert(child < lib.cells.len);
 }
 
-/// All of a gzip stream, member after member.
-fn gunzip(gpa: Allocator, compressed: []const u8) Error![]u8 {
-    var out: std.Io.Writer.Allocating = .init(gpa);
-    defer out.deinit();
-    var rest = compressed;
-    while (rest.len > 0) {
-        if (!std.mem.startsWith(u8, rest, &.{ 0x1f, 0x8b })) return error.Io;
-        var input: std.Io.Reader = .fixed(rest);
-        var inflate: std.compress.flate.Decompress = .init(&input, .gzip, &.{});
-        _ = inflate.reader.streamRemaining(&out.writer) catch |err| switch (err) {
-            error.WriteFailed => return error.OutOfMemory,
-            error.ReadFailed => return error.Io,
-        };
-        if (input.seek == 0) return error.Io;
-        rest = rest[input.seek..];
-    }
-    return out.toOwnedSlice() catch error.OutOfMemory;
-}
-
 // ---- tests ----
 
 test {
-    _ = rec;
+    _ = records;
     _ = elements;
+    _ = stream;
+    _ = window;
     _ = @import("keyhole.zig");
     _ = edit;
 }

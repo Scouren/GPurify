@@ -18,10 +18,15 @@ const ParamSource = source.ParamSource;
 const print_layers = @import("layers.zig");
 const Printer = print_layers.Printer;
 const PrintError = print_layers.PrintError;
+const print_measure = @import("measure.zig");
 
 /// One rule statement.
 pub fn rule(p: *const Printer, r: RuleSource) PrintError![]const u8 {
     if (!isRuleId(r.id)) return p.unprintable("rule id `{s}` holds a character no rule statement can write", .{r.id});
+    const warning = for (r.params) |prm| {
+        if (eql(prm.name, "warning") and prm.value == .value and prm.value.value == .flag and prm.value.value.flag) break true;
+    } else false;
+    if (eql(r.kind, "measure")) return print_measure.measureRule(p, r, warning);
     const kind = try kindOf(p, r);
     const fixed = kind.layers.len;
     // Deck argument `slot` is the engine's layer `at` where `layers[at] == slot`.
@@ -32,10 +37,11 @@ pub fn rule(p: *const Printer, r: RuleSource) PrintError![]const u8 {
     for (deck) |layer| try positional.append(p.arena, if (print_layers.hidden(layer)) try p.expr(try p.row(layer)) else layer);
     if (kind.modifier) |m| try positional.append(p.arena, m);
     var named: std.ArrayList([]const u8) = .empty;
-    for (kind.params) |prm| try named.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try value(p, r, prm) }));
-    const warning = for (r.params) |prm| {
-        if (eql(prm.name, "warning") and prm.value == .value and prm.value.value == .flag and prm.value.value.flag) break true;
-    } else false;
+    for (kind.params) |prm| {
+        // An omittable parameter left out is printed left out.
+        if (prm.omit and (try stated(p, r, prm.engine)).len == 0) continue;
+        try named.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try value(p, r, prm) }));
+    }
     var text: std.ArrayList(u8) = .empty;
     try text.print(p.arena, "rule {s}{s} {s}({s}", .{ r.id, if (warning) " warning" else "", kind.name, try std.mem.join(p.arena, ", ", positional.items) });
     if (named.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", named.items)});
@@ -160,7 +166,7 @@ fn value(p: *const Printer, r: RuleSource, prm: Param) PrintError![]const u8 {
             if (other.len == 0) return p.unprintable("rule {s}: {s} has no {s}", .{ r.id, r.kind, prm.engine });
             return std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try one(p, r, prm, values[0]), try one(p, r, prm, other[0]) });
         },
-        .angle_list, .length_list, .voltage_list, .fraction_list, .opt_length_list, .frequency_list, .count_list, .area_list => return listOf(p, r, prm, values),
+        .angle_list, .length_list, .voltage_list, .fraction_list, .opt_length_list, .frequency_list, .count_list, .area_list, .scalar_list => return listOf(p, r, prm, values),
         .length_pair_list, .area_table => |second| {
             const others = try stated(p, r, second);
             if (values.len != others.len) return p.unprintable("rule {s}: {s} has no {s}", .{ r.id, r.kind, prm.engine });
@@ -247,7 +253,7 @@ fn one(p: *const Printer, r: RuleSource, prm: Param, v: ParamSource) PrintError!
         .cap_per_area => "aF/um2",
         .cap_per_length => "aF/um",
         .angle => "deg",
-        .fraction, .fraction_list, .scalar => "",
+        .fraction, .fraction_list, .scalar, .scalar_list => "",
         else => return wrong(p, r, prm), // else: no other dimension holds a ratio
     };
     return std.fmt.allocPrint(p.arena, "{s}{s}", .{ try p.number(val.ratio), unit });

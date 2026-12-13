@@ -86,6 +86,9 @@ const text =
     \\rule cs.none corner_space(m; corner_to_corner: false, except_eol: none) >= 100nm
     \\rule pv pitch(m, vertical) == 27nm
     \\rule ph pitch(m, horizontal) == 54nm
+    \\rule ee enclosure(m.edges(), r, euclidean) >= 40nm
+    \\rule eer enclosure(v, m, euclidean) >= 40nm
+    \\rule eero enclosure(v, m, euclidean_outer) >= 40nm
     \\rule ps space(m, r, projection) >= 235nm
     \\rule en.band enclosure(v, m; width: 400nm, below: 1000nm) >= 30nm
     \\rule en.op enclosure(v, m, opposite; below: 340nm) >= 60nm
@@ -216,6 +219,9 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("cs.none", row(.convex_corner_spacing, .{ .layer = l("m") }, .{ .corner_to_corner = false, .limit = 100 }));
     try b.rule("pv", row(.exact_pitch, .{ .layer = l("m") }, .{ .vertical = true, .limit = 27 }));
     try b.rule("ph", row(.exact_pitch, .{ .layer = l("m") }, .{ .vertical = false, .limit = 54 }));
+    try b.rule("ee", row(.edge_enclosure_euclidean, .{ .edges = l("m").edges(), .outer = l("r") }, .{ .limit = 40 }));
+    try b.rule("eer", row(.enclosure_euclidean, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 40, .by_outer = false }));
+    try b.rule("eero", row(.enclosure_euclidean, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 40, .by_outer = true }));
     try b.rule("ps", row(.projection_spacing, .{ .a = l("m"), .b = l("r") }, .{ .limit = 235 }));
     try b.rule("en.band", row(.min_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 30, .wire_width = 400, .wire_below = 1000 }));
     try b.rule("en.op", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .min_one_side = 60, .wire_below = 340 }));

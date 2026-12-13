@@ -30,6 +30,7 @@ const stage = @import("build_stage.zig");
 const esd = @import("build_esd.zig");
 const layout = @import("build_layout.zig");
 const domain = @import("build_domain.zig");
+const build_pattern = @import("build_pattern.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -73,6 +74,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
     }
     rs.connectivity = d.connectivity;
     rs.height_nm = d.stack.height_nm;
+    rs.layer_names = d.layers.names.items;
     const dev = d.devices;
     for (dev.kind, 0..) |k, i| if (k == .mos and dev.terminal_start[i] < dev.terminal.len) {
         try rs.gates.append(gpa, dev.terminal[dev.terminal_start[i]]);
@@ -144,6 +146,10 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .missing_level_shifter => domain.missingLevelShifter(c),
         .domain_crossing => stage.noLayers(c, &c.rs.tables.domain_crossing.head),
         .undriven_gate => stage.noLayers(c, &c.rs.tables.undriven_gate.head),
+        .retention_supply => stage.noLayers(c, &c.rs.tables.retention_supply.head),
+        .isolation_supply => stage.noLayers(c, &c.rs.tables.isolation_supply.head),
+        .always_on_supply => stage.noLayers(c, &c.rs.tables.always_on_supply.head),
+        .domain_supply => stage.noLayers(c, &c.rs.tables.domain_supply.head),
         .missing_isolation => domain.missingIsolation(c),
         .hv_tag => domain.hvTag(c),
         .dielectric_field => domain.dielectricField(c),
@@ -151,6 +157,11 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .power_switch => domain.powerSwitch(c),
         .hot_carrier => domain.hotCarrier(c),
         .well_sharing => domain.wellSharing(c),
+        .esd_stage => build_pattern.esdStage(c),
+        .rail_clamp => build_pattern.railClamp(c),
+        .pattern_bounds => build_pattern.patternBounds(c),
+        .antenna_well => stage.antennaWell(c),
+        .antenna_technology => stage.antennaTechnology(c),
     };
 }
 

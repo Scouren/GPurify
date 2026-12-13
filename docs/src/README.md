@@ -1,6 +1,6 @@
 # GPurify
 
-GPurify is a physical verification tool for integrated circuits. It reads a layout (GDS, or DEF
+GPurify is a physical verification tool for integrated circuits. It reads a layout (GDSII or OASIS, or DEF
 with its LEFs) and a deck describing the process, and checks the layout four ways: design rules
 (DRC), electrical rules (ERC), layout against schematic (LVS) and parasitic extraction (PEX). It
 runs on the CPU, or on a CUDA or HIP GPU, and gives the same report on either.

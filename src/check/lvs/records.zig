@@ -9,7 +9,7 @@
 //! `check_device_counts`, `graph_violation`, `on_first_shape`).
 //!
 //! Contents:
-//! - `pub const rule_ids: [16][]const u8`, `pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
+//! - `pub const rule_ids: [25][]const u8`, `pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
 //! - `pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: *const StrTable, out: *Violations) Allocator.Error!void`
 //! - `pub const UnpairedInstance = struct { placement: u32, devices: u32 }`
 //! - `pub fn unpairedInstancesInto(gpa: Allocator, found: []const Discrepancy, row_start: []const u32, rows_of: []const u32, placements: []const Placement, out: *std.ArrayList(UnpairedInstance)) Allocator.Error!void`
@@ -47,13 +47,17 @@ const Discrepancy = @import("verdict.zig").Discrepancy;
 /// Every rule id LVS reports under, in interning order. The first six and
 /// `lvs.model_mismatch` are `Discrepancy` variants', the next five
 /// `checkLayout`'s, then `lvs.param_range` (`checkParamRanges`),
-/// `lvs.short_path` (with `lvs.net_seed_conflict`), `lvs.unpaired_instance`
-/// and `lvs.device_count`.
-pub const rule_ids = [16][]const u8{
-    "lvs.unpaired_device",   "lvs.unpaired_net",    "lvs.terminal_mismatch", "lvs.parameter_mismatch",
-    "lvs.undeclared_param",  "lvs.class_imbalance", "lvs.floating_net",      "lvs.label_conflict",
-    "lvs.net_seed_conflict", "lvs.terminal_net",    "lvs.terminal_count",    "lvs.param_range",
-    "lvs.model_mismatch",    "lvs.short_path",      "lvs.unpaired_instance", "lvs.device_count",
+/// `lvs.short_path` (with `lvs.net_seed_conflict`), `lvs.unpaired_instance`,
+/// `lvs.device_count`, then the short and open isolation's nine
+/// (`shorts.Kind`, in its order).
+pub const rule_ids = [25][]const u8{
+    "lvs.unpaired_device",   "lvs.unpaired_net",       "lvs.terminal_mismatch", "lvs.parameter_mismatch",
+    "lvs.undeclared_param",  "lvs.class_imbalance",    "lvs.floating_net",      "lvs.label_conflict",
+    "lvs.net_seed_conflict", "lvs.terminal_net",       "lvs.terminal_count",    "lvs.param_range",
+    "lvs.model_mismatch",    "lvs.short_path",         "lvs.unpaired_instance", "lvs.device_count",
+    "lvs.short_routes",      "lvs.short_articulation", "lvs.short_bridge",      "lvs.short_cut",
+    "lvs.short_route",       "lvs.short_uncuttable",   "lvs.short_deferred",    "lvs.open_piece",
+    "lvs.open_gap",
 };
 
 /// One reference instance a mismatch left without a partner (catalog
@@ -255,8 +259,8 @@ fn measuredValue(strings: *const StrTable, devices: *const device_mod.DeviceTabl
 
 /// Whether `measure` breaks `limit` (the least legal value when `least`),
 /// with the `(measured, limit)` pair reported; `incomparable` when the two
-/// are of different kinds. A share of `ways` is compared exactly, its bound
-/// scaled by `ways`.
+/// are of different kinds. A share of `ways` (a ratio over `den`) is
+/// compared exactly, its bound scaled by `ways` (`den`).
 fn outOfBounds(measure: DeviceMeasure, limit: LvsLimit, least: bool) Judged {
     const v: i128, const l: i128, const scale: u32 = switch (measure) {
         .length => |m| switch (limit) {
@@ -279,6 +283,10 @@ fn outOfBounds(measure: DeviceMeasure, limit: LvsLimit, least: bool) Judged {
             .area => |b| .{ m.area, b, m.ways },
             .length, .count => return .incomparable,
         },
+        .length_ratio => |m| switch (limit) {
+            .length => |b| .{ m.num, b, m.den },
+            .area, .count => return .incomparable,
+        },
     };
     const bound = if (scale == 0) l else l * scale;
     if (!(if (least) v < bound else v > bound)) return .inside;
@@ -288,7 +296,7 @@ fn outOfBounds(measure: DeviceMeasure, limit: LvsLimit, least: bool) Judged {
             .length => .{ .length(@intCast(v)), .length(@intCast(l)) },
             .area => .{ .area(v), .area(l) },
             .count => .{ .count(@intCast(v)), .count(@intCast(l)) },
-            .length_share, .area_share => unreachable, // else: shares returned above
+            .length_share, .area_share, .length_ratio => unreachable, // else: shares and ratios returned above
         },
     };
 }

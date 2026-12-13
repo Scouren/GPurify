@@ -12,7 +12,7 @@
 //! - `pub const NetFacts = struct`, `deinit`, `isDeviceConnected(f: *const NetFacts, net: NetId) bool`
 //! - `pub fn classifyNetsInto(gpa: Allocator, nets: *const NetTable, devices: *const DeviceTable, out: *NetFacts) Allocator.Error!void`
 //! - `pub const IntentMap = struct`, `deinit`, `supply(m, net: NetId) ?SupplyOf`, `nominalVoltage(m, net) ?Millivolts`,
-//!   `heldAt(m, row: usize) Millivolts`, `limitsOf(m, net) NetLimits`, `isUsable(m) bool`,
+//!   `heldAt(m, row: usize) Millivolts`, `feedsOf(m, row: usize) [2]u32`, `limitsOf(m, net) NetLimits`, `isUsable(m) bool`,
 //!   `inState(m, gpa: Allocator, state: *const StateMap) Allocator.Error!IntentMap`,
 //!   `withBudget(m, gpa: Allocator, comptime pick: Budget) Allocator.Error!IntentMap`, `pub const Budget`, `pub const SupplyOf`
 //! - `pub const StateMap = struct`, `deinit`
@@ -33,6 +33,7 @@ const DomainId = intent_.DomainId;
 const NetLimits = intent_.NetLimits;
 const SupplyRole = intent_.SupplyRole;
 const Millivolts = intent_.Millivolts;
+const Feed = intent_.Feed;
 const net_ = @import("../topology/net.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
@@ -121,11 +122,17 @@ pub const IntentMap = struct {
     supply_domain: std.ArrayList(DomainId) = .empty,
     /// The domain's nominal, whatever the role.
     supply_voltage: std.ArrayList(Millivolts) = .empty,
+    /// Each supply row's feeds, a run of `feed`; an empty run is fed at
+    /// its default point. The column may be empty while `feed` is.
+    supply_feed: std.ArrayList([2]u32) = .empty,
     limit_net: std.ArrayList(NetId) = .empty,
     limit: std.ArrayList(NetLimits) = .empty,
+    /// The intent's feeds, every supply's (a view of the `DesignIntent`,
+    /// which must outlive the map).
+    feed: []const Feed = &.{},
 
     pub fn deinit(m: *IntentMap, gpa: Allocator) void {
-        inline for (.{ "supply_net", "supply_role", "supply_domain", "supply_voltage", "limit_net", "limit" }) |f| @field(m, f).deinit(gpa);
+        inline for (.{ "supply_net", "supply_role", "supply_domain", "supply_voltage", "supply_feed", "limit_net", "limit" }) |f| @field(m, f).deinit(gpa);
     }
 
     pub fn supply(m: *const IntentMap, net: NetId) ?SupplyOf {
@@ -148,6 +155,20 @@ pub const IntentMap = struct {
         };
     }
 
+    /// Supply row `row`'s declared feeds, the run `[from, to)` of `feed`,
+    /// in file order.
+    pub fn feedsOf(m: *const IntentMap, row: usize) [2]u32 {
+        if (m.supply_feed.items.len == 0) {
+            assert(m.feed.len == 0);
+            return .{ 0, 0 };
+        }
+        assert(m.supply_feed.items.len == m.supply_net.items.len);
+        const run = m.supply_feed.items[row];
+        assert(run[0] <= run[1]);
+        assert(run[1] <= m.feed.len);
+        return run;
+    }
+
     /// The limits declared for a net; all null means *not checked*.
     pub fn limitsOf(m: *const IntentMap, net: NetId) NetLimits {
         const row = findNet(m.limit_net.items, net) orelse return .{};
@@ -165,14 +186,14 @@ pub const IntentMap = struct {
     /// its voltage (exactly 0 mV a ground, else power of domain 0). Limits
     /// are not carried. The caller owns the result.
     pub fn inState(m: *const IntentMap, gpa: Allocator, state: *const StateMap) Allocator.Error!IntentMap {
-        const Row = struct { net: NetId, role: SupplyRole, domain: DomainId, volts: Millivolts };
+        const Row = struct { net: NetId, role: SupplyRole, domain: DomainId, volts: Millivolts, feeds: [2]u32 = .{ 0, 0 } };
         var rows: std.ArrayList(Row) = .empty;
         defer rows.deinit(gpa);
         for (m.supply_net.items, 0..) |net, row| {
             const off = findNet(state.off.items, net) != null;
             const held = std.mem.indexOfScalar(NetId, state.input_net.items, net) != null;
             if (off or held) continue;
-            try rows.append(gpa, .{ .net = net, .role = m.supply_role.items[row], .domain = m.supply_domain.items[row], .volts = m.supply_voltage.items[row] });
+            try rows.append(gpa, .{ .net = net, .role = m.supply_role.items[row], .domain = m.supply_domain.items[row], .volts = m.supply_voltage.items[row], .feeds = m.feedsOf(row) });
         }
         for (state.input_net.items, state.input_mv.items) |net, volts| {
             const role: SupplyRole = if (volts.raw == 0.0) .ground else .power;
@@ -183,13 +204,14 @@ pub const IntentMap = struct {
                 return @backingInt(a.net) < @backingInt(b.net);
             }
         }.less);
-        var out: IntentMap = .{ .declared = true };
+        var out: IntentMap = .{ .declared = true, .feed = m.feed };
         errdefer out.deinit(gpa);
         for (rows.items) |r| {
             try out.supply_net.append(gpa, r.net);
             try out.supply_role.append(gpa, r.role);
             try out.supply_domain.append(gpa, r.domain);
             try out.supply_voltage.append(gpa, r.volts);
+            try out.supply_feed.append(gpa, r.feeds);
         }
         return out;
     }
@@ -199,12 +221,13 @@ pub const IntentMap = struct {
     /// limit: the loads `power_extract.extractInto` spreads for an AC
     /// current rule. A net `pick` gives nothing carries no load.
     pub fn withBudget(m: *const IntentMap, gpa: Allocator, comptime pick: Budget) Allocator.Error!IntentMap {
-        var out: IntentMap = .{ .declared = m.declared };
+        var out: IntentMap = .{ .declared = m.declared, .feed = m.feed };
         errdefer out.deinit(gpa);
         try out.supply_net.appendSlice(gpa, m.supply_net.items);
         try out.supply_role.appendSlice(gpa, m.supply_role.items);
         try out.supply_domain.appendSlice(gpa, m.supply_domain.items);
         try out.supply_voltage.appendSlice(gpa, m.supply_voltage.items);
+        try out.supply_feed.appendSlice(gpa, m.supply_feed.items);
         for (m.limit_net.items, m.limit.items) |net, limits| {
             const current = @field(limits, @tagName(pick)) orelse continue;
             try out.limit_net.append(gpa, net);
@@ -306,6 +329,7 @@ pub fn resolveIntentInto(gpa: Allocator, intent: ?*const DesignIntent, ports: *c
     out.* = .{};
     const i = intent orelse return;
     out.declared = !i.isEmpty();
+    out.feed = i.feed;
     // ponytail: a declared supply the layout never labelled is silently
     // absent; reporting it needs a way to enumerate the intent's names.
     for (0..nets.netCount()) |n| {
@@ -316,6 +340,7 @@ pub fn resolveIntentInto(gpa: Allocator, intent: ?*const DesignIntent, ports: *c
             try out.supply_role.append(gpa, s.role);
             try out.supply_domain.append(gpa, s.domain);
             try out.supply_voltage.append(gpa, i.domainVoltage(s.domain));
+            try out.supply_feed.append(gpa, i.feedsOf(name));
         }
         const limits = i.limits(name);
         if (limits.max_drop != null or limits.max_drop_fraction != null or limits.max_overvoltage != null or

@@ -86,14 +86,15 @@ before the rule-by-rule work that would otherwise be written twice:
 |---|---|---|---|---|
 | IO-OASIS | F01, S06, L34 | `src/ingest/oasis*.zig`, an OASIS writer in `export/` | round trip GDS to OASIS to GDS equal shape sets; KLayout-converted files read back equal; fuzzing | |
 | IO-STREAM | S05, S15 | `src/ingest/gds*.zig`, `src/gpurify/export/` | whole-file reader and in-memory report as the reference: equal bytes | |
-| IO-NETLIST | L30, F03 | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
+| IO-NETLIST | L30, F03 (the readers; the deck statement that takes a layer map is LANG-DRC's) | `src/ingest/` netlist readers, layer map | hand-written decks per statement; Netgen reading the same netlist gives the same counts | |
 | IO-INTENT | E05, F04 | `src/ingest/upf*.zig`, ERC intent binding | IEEE 1801 examples; the JSON intent file that says the same thing gives the same report | |
 | OUT-RDB | F02, F19, F21 | `src/gpurify/export/rdb*.zig` | KLayout loads the file and reports the same marker count and geometry (comparison shell); format spec examples | |
 | LANG-CORE | D50, D55, D57 | `src/ingest/deck/expr*.zig`, `src/check/deck/` | each built-in kind re-expressed in the language gives the same report as the compiled kind | |
-| LANG-DRC | D54, D56 | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
+| LANG-DRC | D54, D56, and F03's deck statement (layers taken from a layer-map file through `ingest.layermap`) | deck properties, rule selection and recipes | property round trip; a selected subset equals the full run filtered | LANG-CORE |
 | CLI | S12, F17 (help, option syntax) | `src/cli/`; a `--top` cell option, and a layout with several roots refused unless one is named (V-BENCH found GPurify flattens them all silently where KLayout refuses) | golden help text; area or cell selection equals the full run filtered | |
-| HIER-1 | S01, S03, D58 | `src/geom/` hierarchical store, per-cell evaluation | flat run: same report bytes on every fixture and on generated arrays | |
-| HIER-2 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-1 |
+| HIER-1 | S01, S03 and D58, each in part | `src/geom/` hierarchical store, per-cell evaluation of the local DRC kinds | flat run: same report bytes on every fixture and on generated arrays | |
+| HIER-2 | the rest of S01 and S03: a hierarchical run that never builds the flat store (the 2^28 cap and the load memory go), interacting arrays evaluated by pitch, more kinds and local derived layers on the per-cell route | `src/geom/hier/`, `src/gpurify/hier_drc/` | flat run wherever it fits; past the cap, the generator's injected answer and KLayout deep; memory bounded by a test | HIER-1 |
+| HIER-3 | S04, D59 | per-rule mode choice, gray boxes, interface DRC | flat run; a gray-boxed block plus its own run equals the full run | HIER-2 |
 | PAR | S08 | rule-level and region-level thread pool | 1 job and N jobs give the same bytes | PERF-FLAT |
 | PERF-FLAT | no report id: the memory and time cliffs V-BENCH measured (4.3 KB per shape and a peak that sums over rules; one wide shape slows width, enclosure and area rules about 19 times; time grows faster than the shape count) | `src/check/rects.zig`, the DRC stage's allocator in `src/gpurify/run.zig`, the scratch types | every golden byte-identical; the old lookup as the reference in a randomised differential; `bench-e2e` before and after, reaching 10^7 shapes on this machine | V-BENCH |
 
@@ -142,8 +143,8 @@ ERC.
 | E-ESD | E13, E14*, E15 | ngspice transient on the same network with the same device model | E-GRID1 |
 | E-3D | E17, E18 | dense nodal solve on small assemblies | E-ESD |
 | E-LATCH | E19 | hand-built guard-ring fixtures per ESDA check | |
-| E-GRID1 | E21, E24, E25 | dense nodal solve; superposition of single-feed solves | |
-| E-GRID2 | E22, E23 | ngspice transient on a small RLC grid | E-GRID1 |
+| E-GRID1 | E21 (E24 and E25 moved to E-GRID2) | dense nodal solve; superposition of single-feed solves | |
+| E-GRID2 | E22, E23, E24, E25 | ngspice transient on a small RLC grid | E-GRID1 |
 | E-THERMAL | E26*, E27, E28 | closed-form 1D and 2D heat conduction | E-GRID1 |
 | E-NOISE | E29, E30, P31 | dense solve of the substrate network | P-SUB |
 | E-EMFILE | E31*, E32*, E33* | synthetic rule files; fail-closed with no values | |
@@ -211,6 +212,7 @@ PEX.
 | DECKS | F30, L19, E20, P24 | each PDK's own KLayout and Magic decks through V-LEDGER | V-LEDGER, most of wave 2 |
 | SAFETY | F31 | the validation suite itself; the known-defect list generated from named markers | all waves |
 | IMPORT | F32 | a KLayout results file imported and differenced against GPurify's own run | OUT-RDB |
+| V-TOOLS-2 | F29 (the rest) | OpenROAD compared (OpenRCX on pinned LEF/DEF with its rules file, the antenna checker, fill); Netgen on the public designs V-BENCH-2 brings in | V-TOOLS, V-BENCH-2 |
 | V-BENCH-2 | S23 (the rest) | named public designs; LVS and PEX end to end; Magic, Netgen and OpenRCX beside KLayout; sizes from 10^7 shapes up | PERF-FLAT, HIER-1, V-TOOLS |
 | REL | F17 (binaries, packages, releases) | the release job: every target built, the bundle smoked | all waves |
 
@@ -232,6 +234,11 @@ PEX.
   without your go-ahead.
 - **GPU verification.** Wave 4's GPU packages need a machine with a CUDA or
   HIP driver for the differentials and the benchmark.
+- **P-FRW's FastCap comparison.** The package's agent reported that the
+  permission check refused one test run (`test-extract` with the comparison
+  tools and the filters `FastCap` and `splitting`), at a time the disk was
+  nearly full. Its FastCap tests, docs and two asserts are written and have
+  never run; they stay out of the branch until you say whether to run them.
 
 ## Status
 
@@ -243,17 +250,55 @@ awaiting audit, `done` merged and green.
 | 0 | V-BASE | done: the full CPU suite is green on the untouched tree (290 s, Debug, 4 cores); the default-flags device compile passes with CUDA compiled out (no GPU here) |
 | 0 | V-STYLE | done (98ba85f): `check_style.py src tests tools` exits 0; no golden changed; the 1749 declared test names unchanged |
 | 0 | V-BENCH | done for its first part (3b31921): the generator, the default-suite tests, `zig build bench-e2e` beside KLayout flat, tiled and deep, and `docs/src/explanation/scale.md` with the measured numbers. Open, moved to V-BENCH-2: named public designs, LVS and PEX, the other tools, sizes past 10^6 (memory stops the sweep at 3 x 10^6 here) |
-| 0 | V-LEDGER | audit: sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks with no ledger row changed; sent back with six findings (a silent fallback on any error, refusals not recorded by name, rules the open decks lack never measured on the standard cells, three wording and path fixes) |
-| 0 | V-TOOLS, V-CI | - (after V-LEDGER) |
-| 1 | IO-OASIS | wip |
-| 1 | OUT-RDB, LANG-CORE, HIER-1, PERF-FLAT, IO-NETLIST | wip (started 11 Dec 2026) |
-| 1 | PAR | - (after PERF-FLAT) |
-| 1 | CLI, IO-STREAM | - (after IO-OASIS) |
-| 1 | IO-INTENT, LANG-DRC, HIER-2 | - |
-| 2 | all | - |
+| 0 | V-LEDGER | done (fb15c4f): sky130, gf180mcu and ihp_sg13g2 held to the PDKs' own KLayout decks, no ledger row changed (sky130 107 agree and 2 differ, gf180mcu 197 and 51, ihp_sg13g2 326 and 9); three name-list records added: differences, refusals (157 lines, all gf180mcu: D-A1's work list) and what the rules the open decks lack do on the standard cells |
+| 0 | V-CI | done (a56e4ba): nightly jobs for the comparisons, the end-to-end benchmark and the GPU differentials (the last written without a GPU and never run); the comparison run judged by test names against `tests/xcheck/known_failures.tsv` (today the Magic differential, which needs a built sky130A and ESPice); the style checker in the merge gate; the doc statements that contradicted the code corrected. No job has run on a hosted runner yet |
+| 0 | V-TOOLS | done (d681874): Netgen, FastCap, FastHenry, Yosys and the JKU PEX bench held as ledgers under `tests/xcheck/`; the Magic differential runs on pinned inputs in ngspice and passes, so `tests/xcheck/known_failures.tsv` names no test. The ledgers' differs rows are work lists (below). Open, moved to V-TOOLS-2: OpenROAD is not compared; Netgen runs the 16 LVS fixtures only |
+| 1 | IO-OASIS | done (see the merge commit): reader, writer, fill and enhance output, KLayout compared both ways. Open: CIRCLE is refused (the store has no curves: D-A2); shape repetitions expand at read (HIER-1 keeps them); the writer emits no CBLOCK or strict tables |
+| 1 | IO-NETLIST | done (ea08707, second round 939b5a7): SPICE, CDL, Spectre and Verilog constructs, includes read from disk, the layer-map readers, held to Netgen and KLayout. The second round refuses a non-finite intermediate where it arises, bounds include expansion in total, and adds fuzz targets for the Verilog and layer-map readers. Open: no deck statement calls the layer-map reader (LANG-DRC); an open output port is its own net in ours and not in Yosys (the one `differs` row of `yosys.tsv`) |
+| 1 | HIER-1 | done for its first part (02b8b5e): fourteen local kinds run per cell with the flat run's bytes; at 949,817 flat shapes the check takes 2.2 s against 7.2 s and peaks at 1.97 GB against 4.06 GB. Open, moved to HIER-2: the flat store is still built at load, so the cap and the load memory stay; interacting arrays are expanded. A second round adds an allocator parameter, OASIS and DEF differentials and shorter tests. Second round merged: the hierarchy is built once per run, OASIS and DEF inputs are held to the flat run, and a double free on allocation failure in `GeometryStoreBuilder.finish` (flat runs had it too) is fixed |
+| 1 | OUT-RDB | done (bcffb89, third round): each DRC finding can carry the geometry it measured, on request only; a KLayout `.lyrdb` and an ASCII results database that KLayout reads back as written; a violation heat map; a derived-layer dump in the input's format. The audit's own fault found a test hole (a corner-to-corner marker at a non-square distance) and the merge closes it. Open: 39 kinds, measure and custom rules and a 45-degree width keep a point as their marker; `--rdb` refuses several top cells until CLI adds `--top` |
+| 1 | LANG-CORE | done (39f998c): `measure` rules as typed expression programs over figures, holes and pairs (seven built-in kinds re-expressed with the built-in kinds' report bytes; the other 76 named with the primitive each lacks), deck `include`, and `hierarchy` controls that are stored and refused unless flat. Open: the 76 kinds (LANG-DRC); a deck's `hierarchy hierarchical` refuses even under `--hierarchy hierarchical` (HIER-2); the deck JSON dump refuses measure rules and hierarchy controls; a deck handed over as bytes cannot include |
+| 1 | PERF-FLAT | done (bcc78d6): at 949,817 flat shapes the DRC peak is 477 MB (was 4,061 MB; re-measured in the audit), against KLayout flat's 783 MB as the package measured it; overlap lookup through a box tree (one wide shape no longer slows a run about 19 times); the sweep reaches ten million shapes. Second round reported 11 Dec 2026, audit pending: the memory-guard hole closed, the load arena exact, a boolean merge's transient cut (409 MB at 949,817 and 4,039 MB at ten million against KLayout flat's 4,325 MB, as the package measured it); round 2 done (30a8638): custom, measure and integration checks compute on the freeing allocator too, 406 MB peak at 949,817 shapes on 1 and 4 threads (open: no memory-bound test for custom rules and the integration checks) |
+| 1 | IO-INTENT | done (18ca178): UPF (31 commands) and CPF read through the one intent builder, so UPF, CPF and JSON spellings of one intent give one report; four cell-role ERC kinds (retention, isolation, always-on and domain supply). Open: includes bounded in depth and not in total; cell roles are model globs; a retention register's own supply pin and an isolation clamp value are not checked; UPF semantics come from public material, not the standard's text; no second tool reads the same UPF here |
+| 1 | PAR | done (973cd52): a stage's DRC, custom and measure rules on one thread budget, merged in deck order with the sequential path as the reference (167 layouts x 9 schedules give its bytes); local rules over 100,000 rows split into regions of whole halo clusters. Open: no wall-clock speed-up measured on this shared machine (3.3x at 4 cores is a projection); peak memory at 4 threads 688 MB against 409 at one, with no test bounding split rules; hierarchical DRC still sequential; one worker on a GPU backend |
+| 1 | CLI | done (03dd7d1): `--top` and `--cell` (a layout with several root cells is now refused by name, where it was flattened whole and silently), `--rule` and `--skip-rule` (a rule not selected reads "not selected", never clean), `--area` (every rule runs whole, findings filtered to the window), `--help`, `--version`, `--option=value`, one option table behind the parser, the help and the reference page. Open, in a second round: selection on ERC rules and staged decks is implemented but no test fails when it does nothing; `fill` and `enhance` take no `--top`; the printed version differs from `build.zig.zon`. Open, moved: `--exclude-cell` (HIER-3), clipping the input to the window (IO-STREAM, TILE) Second round merged (see the merge commit): selection held on the ERC corpus and on staged decks, `--top` for fill, enhance and layer dumps, one version from `build.zig.zon`, the count of violations outside an `--area` window in the summary, and a crash on `enhance` with several top cells fixed |
+| 1 | IO-STREAM | S05 done for GDSII (merged, see the IO-STREAM merge): a 64 KiB window, gzip by member, refusals at their file offsets, held to a frozen copy of the pre-stream loop; the read-step transient goes, the run's peak (the checks' scratch) does not move; a window reader for TILE. S15 in part: text and JSON stream to stdout, every refusal decided before the first byte. Open: OASIS read whole; findings still held whole (no spill); RDB and lyrdb rendered whole |
+| 1 | LANG-DRC | done (4c0f915): `recipe` statements and `--recipe` (narrowed by `--rule`/`--skip-rule`, E3404 for a recipe the deck lacks), `layermap "file"` (.lyp, .lyt, plain table), measure sources `edges`, `windows` and `layer`, `property:` values on findings in the JSON report; layer area, perimeter, figure count, edge lengths and window densities equal KLayout's on a hand drawing (open: `gpurify deck` refuses decks with recipes; text report and results database do not carry properties) |
+| 1 | HIER-2 | done (c18fd23): a hierarchical DRC run builds no flat store when nothing reads it, each reason for building it named on stderr; the deck's whole-run `hierarchy` line, with the command line winning; flat and hierarchical gave the same bytes by hand with `--rdb`, `--area`, `--cell`, OASIS and labels. As the package measured it: four local rules to 3 x 10^8 flat shapes in 9 to 10 MB (KLayout deep about 420 MB); six rules at 949,817 shapes in 2.1 s and 386 MB against 6.0 to 6.6 s and 479 MB flat. That is the best case: every shipped deck has a rule that still builds the flat store. The audit's own three faults (the slanted-layer reason, the custom-rule reason, the hierarchy agreement check) were caught by no test: HIER-2B starts there |
+| 1 | HIER-2B | parts 0 (f6e9716) and 1 (facc3bb) done: spacing over interacting arrays by pitch (S03), 10^8 quiet elements in 7 MB, border elements through the residue. Part 2 (95efa60) done: seven more kinds per cell (wide-dependent spacing, corner-to-corner and others) with their halos, derived layers evaluated per cell with least-vertex ids (steps 1 and 3). Next: min_spacing_diff back on the any-angle path after D-A1 part 2; step 2 (rank count without the flat store) deferred. Round 3 (cc5faf1): min_spacing_diff and enclosure_euclidean per cell (census per cell 233). Round 4 wip: edge layers per cell |
+| 1 | HIER-3 | - (after HIER-2B) |
+| 2 | P-FRW | done for its committed part (2055ac5): a floating-random-walk capacitance solve with a standard error per term, `pex --random-walk`, and a fix for overlapping faces counted twice; held to closed forms and to the boundary-element solve. Open: its FastCap comparison tests, docs and two asserts are written in the agent's worktree and have never run (one test run was refused by the permission check; your decision, below); the per-term errors are not written to reports or netlists |
+| 2 | E-GRID1 | done for E21 (4436a86): several feeds on one supply net, held to a dense nodal solve, to superposition and to ngspice. Open, moved to E-GRID2: the rest of E24 (current sources from a switching-activity file; today a plain current table) and E25 |
+| 2 | P-IND | done (36d33f9, 9ca7c8b): exact self inductance, ports, loop inductance with a return, skin subdivision with a passive ladder, Touchstone after reciprocity and passivity; `pex --loop/--return/--frequency/--sweep/--ladder/--touchstone` (PEX-004 implemented); the brick mutual's axial series; 21 FastHenry rows over ground planes. Open: loop R over a wide plane 1.9 % high (the return grid's 2 cells); loops on the nominal stack only (P-CORNER); a via is one filament; the sweep's snap-to-stop branch untested |
+| 2 | P-BEM | reported (de6d885), not merged: its slow PEX_NEG goldens need a ReleaseSafe regeneration that the permission check refused; waits on the user |
+| 2 | E-TOPO | done (af52536, 8624b72, and the round 3 merge): patterns with open nets and per-PDK clamp patterns found in IHP's and GF's I/O netlists, with_text any_case, IHP antenna compared, gf180 MDN.17 both rings, MDP.17a/c and LVESD.3a/3b/4b/4c/8b/8c (E39). Open: the DRM's HV/LV double-ring guideline (no rule id), ring bias, LVESD.1/2/5b/6b/6c/7a/11-13 and the HV ESD tables |
+| 2 | L-SHORT | done (6d58688): every route between two shorted names (up to 16, then a lower bound), the fewest shapes that break them all with vias preferred, single fixes when one route is all there is, each route's steps with a Place column, opens as pieces and least-gap links, and `--short-net/-ignore/-cut/-window/-order/-labels`; a hand-drawn four-route short gives 4 routes and the expected cut under each option (open: the selection narrows the analysis, not the extraction) |
+| 2 | L-MEAS | parts done (0da881b, ed37d56): MOS W and L from the gate's edges, resistor path length, capacitor plate, bipolar emitters, spiral L by Mohan's forms (L12, L13); finned MOS w from fin_pitch and BSIM-CMG junction terms (L14); LDE sd, stepped gates by slice sum, OD and well holes (L18). Open: parallel merges do not sum the junction terms; diagonal and U-shaped gates get no LDE; no FastHenry check of the spiral |
+| 2 | D-A1 | parts 1 and 2 done (b7aae33, 1f4dee3, e208acd): 45-degree geometry in edge length/space/width/enclosure, cut size, overlap, bend, Euclidean edge and polygon enclosure, and the wide part by gf180's sized chain (wire band, wide_space, via_map). gf180 refusals 157 -> 65 lines; still refused: CO.6a opposite enclosure with a chamfered inner shape, self-crossing Poly2 (PRES/LRES), and the kinds listed in spacing.md |
+| 2 | P-CORNER | done (0b9f657): corners with temperature, bias, shift, per-corner files, triplet/envelope and sensitivity SPEF, per-corner loops, port node named after its net (OpenROAD reads every wire capacitance). Open: *SC syntax unchecked against the standard text; eight ReleaseSafe PEX_NEG goldens stale (user decision) |
+| 2 | L-DEV | done in part (7eb8028): netlist conventions and ignored pins (L17), Spectre device-model instances (L16 part), passive body pins also in ERC patterns (L15 part). Open: L21 pattern-based extraction, cells recognised by name with params, by drawn topology, HV/extended-drain MOS, resistor families, MIM/varactor w,l,m |
+| 2 | L-CONN | done in part (f2282aa): via stacks (L04), duplicate cell policy for GDSII and OASIS (L09), text depth (L06 part). Round 4 wip: L07, L08, L01; then L05 and the rest of L06 |
+| 2 | E-ANT | done in part (f0eb103): E34 to E37; E38 repair edits as a library call. Open: E38 CLI/deck hookup, OpenROAD ledger (OpenROAD refuses DEF pin antenna data) |
+| 2 | L-RPT | wip (launched 13 Dec 2026) |
+| 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |
 | 5 | all | - |
+
+### Work lists the comparison ledgers hold
+
+Each `differs` row under `tests/xcheck/` is a measured difference from
+another tool, held at its recorded value until the package below closes it
+and deletes the row.
+
+| Ledger | Differs | Finding | Package |
+|---|---|---|---|
+| `fastcap.tsv` | 54 of 58 | the field solve reads 1.0 to 3.6 % under FastCap's extrapolated value on every class | P-BEM |
+| `fasthenry.tsv` | 12 of 33 | bars and pairs agree; bends and the spiral differ by the corner model (the spiral 0.2 to 3.6 %) | P-IND round 2 |
+| `fasthenry_loops.tsv` | 3 of 12 | a strip over its return agrees at 1 and 100 MHz; at 10 GHz R is 0.01 % and one L 0.002 % off (our skin cut is coarser than FastHenry's extrapolation) | P-IND round 2 |
+| `pex_bench.tsv` | 12, 12 and 33 of 39, 38 and 46 (sky130A, gf180mcuD, ihp-sg13g2) | rule-based values against JKU's hand-computed bench | P-PAT, P-STACK |
+| `yosys.tsv` | 1 of 16 | an open output port is its own net in ours | IO-NETLIST's next round |
+| `netgen.tsv` | 0 of 64 | none on the 16 LVS fixtures | V-TOOLS-2 widens it |
 
 ### What the first packages measured
 

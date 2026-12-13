@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const DeckSource`, `DrawnLayer`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
-//! - `pub const CornerSource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
+//! - `pub const CornerSource`, `CornerState`, `SensitivitySource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
 //! - `pub const ConnectivitySource`, `ViaSource`, `LabelSource`, `DeviceSource`, `MatchingSource`, `StackSource`
 //! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`,
 //!   `LvsSrc.defaultTolerance(s: *LvsSrc, fraction: f64) ?[]const u8`,
@@ -23,6 +23,10 @@ const tables = @import("tables.zig");
 const DerivedOp = @import("layers.zig").DerivedOp;
 const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
+const Measures = @import("measure.zig").Measures;
+const HierarchySource = @import("hierarchy.zig").HierarchySource;
+const RecipeSource = @import("recipe.zig").RecipeSource;
+const Patterns = @import("pattern.zig").Patterns;
 
 /// A whole deck by name, in statement order.
 pub const DeckSource = struct {
@@ -50,6 +54,12 @@ pub const DeckSource = struct {
     lvs: LvsSrc = .{},
     extraction: ?tables.Extraction = null,
     corners: std.ArrayList(CornerSource) = .empty,
+    /// The `corner <name> temperature|bias|shift` lines (P19, P20, P22).
+    corner_states: std.ArrayList(CornerState) = .empty,
+    /// Every corner name in the order a `corner` line first names it.
+    corner_names: std.ArrayList([]const u8) = .empty,
+    /// The `sensitivity` lines (P23).
+    sensitivities: std.ArrayList(SensitivitySource) = .empty,
     /// The `stage` lines, each with the ids of the rules written after it.
     stages: std.ArrayList(StageSource) = .empty,
     waivers: std.ArrayList(WaiverSource) = .empty,
@@ -57,9 +67,26 @@ pub const DeckSource = struct {
     boundary: ?[]const u8 = null,
     /// `netlist_scale <length>`, nm.
     netlist_scale_nm: ?f64 = null,
+    /// `netlist_positional_wl`.
+    netlist_positional_wl: bool = false,
     pex_models: tables.PexModels = .{},
     edits: tables.Edits = .{},
     reports: tables.Reports = .{},
+    /// The `measure` rules' programs (D50, D55); each rule's row is in `rules`.
+    measures: Measures = .{},
+    /// The `hierarchy` statements, as written.
+    hierarchy: HierarchySource = .{},
+    /// The `recipe` statements, as written (D56).
+    recipes: std.ArrayList(RecipeSource) = .empty,
+    /// The layer-map files the `layermap` lines read, in reading order;
+    /// their rows are already in `layers`.
+    layermaps: std.ArrayList([]const u8) = .empty,
+    /// The `pattern` statements, as written.
+    patterns: Patterns = .{},
+    /// `layout duplicate_cells <policy>`; null when the deck states none.
+    duplicate_cells: ?tables.DuplicateCells = null,
+    /// `layout text_depth <top|all>`; null when the deck states none.
+    text_depth: ?tables.TextDepth = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
@@ -70,6 +97,26 @@ pub const WaiverSource = struct { rule: []const u8, layer: []const u8 };
 
 /// One `corner` line: `corner <corner> <layer> <key> <value> ..`.
 pub const CornerSource = struct { corner: []const u8, layer: []const u8, values: tables.CornerValues };
+
+/// One `corner <corner> temperature <T>`, `corner <corner> bias <layer>
+/// <width change>` or `corner <corner> shift <layer> <dx> <dy>` line;
+/// lengths in grid units of the layout grid.
+pub const CornerState = struct {
+    corner: []const u8,
+    state: union(enum) {
+        /// Kelvin.
+        temperature_k: f64,
+        /// Each edge of the layer moves out by `per_side` (in by a negative one).
+        bias: struct { layer: []const u8, per_side: Dbu },
+        /// The layer moves by `(dx, dy)`.
+        shift: struct { layer: []const u8, dx: Dbu, dy: Dbu },
+    },
+};
+
+/// One `sensitivity <layer> <parameter> step <step>` line: `step` in nm
+/// for a length (`width`: the whole width change, both edges), a ratio for
+/// `dielectric`.
+pub const SensitivitySource = struct { layer: []const u8, parameter: tables.SensitivityParameter, step: f64 };
 
 /// One derived layer: `name = layers[0] op layers[1] ..`.
 pub const DerivedSource = struct {
@@ -112,8 +159,15 @@ pub const ConnectivitySource = struct {
     labels: std.ArrayList(LabelSource) = .empty,
 };
 
-/// `connect via <layer> [<a>, <b>]`.
-pub const ViaSource = struct { layer: []const u8, connects: [2][]const u8 };
+/// `connect via <layer> [<a>, <b>, <below>...]`: the cut joins `a` to `b`,
+/// and to each layer of `below` where it lies outside `b` and every layer
+/// of `below` before it (catalog LVS-007).
+pub const ViaSource = struct {
+    layer: []const u8,
+    connects: [2][]const u8,
+    /// Lower layers past `connects[1]`, in order; empty for a plain via.
+    below: []const []const u8 = &.{},
+};
 /// `connect label <layer> names <conductor>`.
 pub const LabelSource = struct { layer: []const u8, names: []const u8 };
 
@@ -127,6 +181,8 @@ pub const DeviceSource = struct {
     value: tables.DeviceValue = .{},
     /// `fins <layer>`: a `mos` sized by the fins under its channel.
     fins: ?[]const u8 = null,
+    /// `measure edges`.
+    measure: tables.DeviceGeometry = .box,
 };
 
 /// One `matching` statement: `matching "<model>" pair|single <key> <value> ..`.
@@ -143,6 +199,10 @@ pub const StackSource = struct {
     dielectric_k: f64 = 0,
     /// `(tc1 per K, tc2 per K²)`, together or not at all.
     tc: ?[2]f64 = null,
+    /// `dielectric_tc`, per K: the permittivity's first-order temperature
+    /// coefficient, which moves the row's `dielectric`, `area_cap` and
+    /// `fringe_cap` together (P19); null for one that does not move.
+    dielectric_tc: ?f64 = null,
 };
 
 /// The `lvs` statements as written, models unresolved.
@@ -175,6 +235,13 @@ pub const LvsSrc = struct {
     filter_unused: std.ArrayList(UnusedFilter) = .empty,
     supply: std.ArrayList([]const u8) = .empty,
     lde: std.ArrayList(LdeSrc) = .empty,
+    /// `lvs multiplier_name "<param>"`, each lowercase and once.
+    multiplier_name: std.ArrayList([]const u8) = .empty,
+    reverse_wl: bool = false,
+    /// `lvs implied_mos_area <length>`, nm.
+    implied_diffusion_nm: ?f64 = null,
+    /// `(model, pin)`, the pin as written.
+    ignore_pin: std.ArrayList(NamePair) = .empty,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.

@@ -52,9 +52,11 @@
 //! - `devices`: `kind` (`mos`, `bjt`, `resistor`, `capacitor`, `diode`,
 //!   `inductor`), `model`, `marker`, `terminals` (mos gate, source, drain
 //!   [, bulk]; bjt base, emitter, collector [, bulk]; two-pin kinds pin 0,
-//!   pin 1), `fins`, then the stated values `sheet_ohm_sq`,
+//!   pin 1), `fins`, `measure` (`box`, `edges`, `path`, `plate`, `emitters`
+//!   or `spiral`), then the stated values `sheet_ohm_sq`,
 //!   `area_cap_af_um2`, `fringe_cap_af_um`, `inductance_nh`,
-//!   `on_gate_min_mv`, `on_gate_max_mv`.
+//!   `on_gate_min_mv`, `on_gate_max_mv`, `corner_squares`, `fin_width`,
+//!   `fin_pitch` (grid units).
 //! - `matching`: `model`, `basis` (`pair` or `single`), and `coefficients`
 //!   as stated: `avt_v_m`, `abeta_m`, `ar_m`, `svt_v_per_m`, `ka_m`.
 //! - `lvs`: every `lvs` control, under its `LvsControls` field name;
@@ -93,12 +95,13 @@
 //!   pair coefficients `matching` answers, or `null`).
 //!
 //! Not written: stages, waivers, the boundary layer, ignored stream pairs,
-//! the `pex_*` models, layout edits and reports.
+//! the `pex_*` models, layout edits, reports and the `layout` controls.
 //!
 //! Contents:
 //! - `pub const format = "gpurify-deck/1"`
 //! - `pub const Error` (answers.zig)
 //! - `pub fn writeDeck(w: *std.Io.Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void`
+//! - `pub fn unrepresented(cd: *const CompiledDeck) ?[]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -129,15 +132,29 @@ pub const format = "gpurify-deck/1";
 
 pub const Error = answers.Error;
 
+/// The statement of `cd` the dump has no place for, as a phrase for the
+/// refusal ("a `recipe` statement"), or null. `writeDeck` refuses a deck
+/// that has one.
+pub fn unrepresented(cd: *const CompiledDeck) ?[]const u8 {
+    const d = &cd.deck;
+    if (d.hierarchy.count() > 0) return "a `hierarchy` control";
+    if (d.recipes.len() > 0) return "a `recipe` statement";
+    if (d.patterns.count() > 0) return "a `pattern` statement";
+    return null;
+}
+
 /// Writes `cd` as the deck dump, `name` as its `deck`. `scratch` holds
 /// the answers' query lists until return. Asserts `cd.grid` is 1 nm and
 /// `name` is not empty.
-/// `Unrepresentable`: a non-finite value, or a rule parameter whose unit
-/// the kind table does not state; the output so far is partial.
+/// `Unrepresentable`: a non-finite value, a rule parameter whose unit
+/// the kind table does not state, a `measure` rule, or a statement
+/// `unrepresented` names (the format has no place for any of them); the
+/// output so far is partial.
 pub fn writeDeck(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void {
     assert(cd.grid.dbu_per_um == 1000);
     assert(name.len > 0);
     const d = &cd.deck;
+    if (unrepresented(cd) != null) return error.Unrepresentable;
     try w.print("{{\"format\":\"{s}\",\"deck\":", .{format});
     try writeString(w, name);
     try w.writeAll(",\"grid_nm\":");
@@ -197,6 +214,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
             .with_text => |x| {
                 try w.writeAll(",\"text\":");
                 try writeString(w, t.text(x.text));
+                if (x.any_case) try w.writeAll(",\"any_case\":true");
             },
             .in_cells => {
                 try w.writeAll(",\"cells\":");
@@ -350,7 +368,7 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .voltage_per_length => "V/m",
         .frequency, .frequency_list => "MHz",
         .angle, .angle_list => "deg",
-        .fraction, .fraction_list, .scalar, .count, .count_list, .area_table => "1",
+        .fraction, .fraction_list, .scalar, .scalar_list, .count, .count_list, .area_table => "1",
         .length, .area, .bool, .layer, .length_pair, .models, .names, .group, .nets, .length_list, .area_list, .length_rows, .length_pair_list, .word, .opt_length_list => null,
     };
 }
@@ -385,6 +403,7 @@ fn devices(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!
         try w.writeAll(",\"fins\":");
         const fins: ?LayerId = if (i < t.fins.len) t.fins[i] else null;
         try optInt(w, if (fins) |f| @backingInt(f) else null);
+        try w.print(",\"measure\":\"{t}\"", .{if (i < t.measure.len) t.measure[i] else .box});
         const v: ingest_deck.DeviceValue = if (i < t.value.len) t.value[i] else .{};
         try w.writeAll(",\"sheet_ohm_sq\":");
         try optNumber(w, v.sheet_ohm_sq);
@@ -398,6 +417,12 @@ fn devices(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!
         try optNumber(w, v.on_gate_min_mv);
         try w.writeAll(",\"on_gate_max_mv\":");
         try optNumber(w, v.on_gate_max_mv);
+        try w.writeAll(",\"corner_squares\":");
+        try optNumber(w, v.corner_squares);
+        try w.writeAll(",\"fin_width\":");
+        try optInt(w, v.fin_width);
+        try w.writeAll(",\"fin_pitch\":");
+        try optInt(w, v.fin_pitch);
         try w.writeByte('}');
     }
     try close(w, t.kind.len);
@@ -661,7 +686,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\],
         \\"connectivity":{"conductors":[1,0],"vias":[{"cut":2,"connects":[1,0]}],"touch_within_layer":false,"global":[],"labels":[]},
         \\"devices":[
-        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null}
+        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null,"fin_width":null,"fin_pitch":null}
         \\],
         \\"matching":[
         \\{"model":"nfet","basis":"pair","coefficients":{"avt_v_m":0.000000005,"abeta_m":null,"ar_m":null,"svt_v_per_m":null,"ka_m":null}}

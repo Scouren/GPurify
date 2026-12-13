@@ -28,6 +28,7 @@ const TerminalRole = device_mod.TerminalRole;
 const NetTable = @import("../topology/net.zig").NetTable;
 const PortTable = @import("../topology/port.zig").PortTable;
 const graph = @import("graph.zig");
+const spiral = @import("../topology/measure/spiral.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
 
@@ -54,6 +55,21 @@ pub fn spiceParamName(param: DeviceParam) []const u8 {
         .drain_perimeter => "pd",
         .emitter_area => "ae",
         .emitter_perimeter => "pe",
+        .emitters => "ne",
+        .base_area => "ab",
+        .base_perimeter => "pb",
+        .collector_area => "ac",
+        .collector_perimeter => "pc",
+        .quarter_turns => "nturns",
+        .sides => "nsides",
+        .outer_diameter => "dout",
+        .inner_diameter => "din",
+        .trace_width => "w",
+        .spacing => "s",
+        .source_junction_area => "asej",
+        .drain_junction_area => "adej",
+        .source_junction_perimeter => "psej",
+        .drain_junction_perimeter => "pdej",
     };
 }
 
@@ -66,7 +82,10 @@ pub fn spiceParamName(param: DeviceParam) []const u8 {
 /// and a capacitor's `c = area_cap·area + fringe_cap·perim`, and an
 /// inductor's `ind`, follow from the measures and the recogniser's
 /// `DeviceValue` under the same rule; a coefficient the deck omits is not
-/// computed. `devices` and `ports` must come from `nets`.
+/// computed. A spiral measured under `measure spiral` adds its inductance
+/// by Mohan et al.'s modified-Wheeler and current-sheet forms,
+/// `ind_wheeler` and `ind_sheet`, and with the deck's `ind` their
+/// difference `ind_delta = ind_sheet - ind`; `nturns` in turns. `devices` and `ports` must come from `nets`.
 pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const DeviceTable, ports: *const PortTable, strings: *const StrTable, grid: ?Grid, out: *Graph) Allocator.Error!void {
     inline for (@typeInfo(Graph).@"struct".field_names) |f| @field(out, f).clearRetainingCapacity();
     const net_count = nets.netCount();
@@ -91,14 +110,17 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
         var l: ?f64 = null;
         var area: ?f64 = null;
         var perim: ?f64 = null;
+        // A spiral's sides, turns and diameters, for its inductance.
+        var coil: [4]?f64 = .{ null, null, null, null };
         const params = devices.paramsOf(@fromBackingInt(@intCast(d)));
         for (params.names, params.measures) |name, measure| {
             const value: f64 = switch (measure) {
-                .count => |c| @floatFromInt(c),
+                .count => |c| @as(f64, @floatFromInt(c)) / @as(f64, if (name == .quarter_turns) 4 else 1),
                 .length => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v)) * s else continue,
                 .area => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v)) * s * s else continue,
                 .length_share => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v.length)) * s / @as(f64, @floatFromInt(v.ways)) else continue,
                 .area_share => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v.area)) * s * s / @as(f64, @floatFromInt(v.ways)) else continue,
+                .length_ratio => |v| if (metre_per_dbu) |s| @as(f64, @floatFromInt(v.num)) * s / @as(f64, @floatFromInt(v.den)) else continue,
             };
             switch (name) {
                 .width => w = value,
@@ -106,6 +128,12 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
                 .area => area = value,
                 .perimeter => perim = value,
                 .fins, .fingers, .source_area, .drain_area, .source_perimeter, .drain_perimeter, .emitter_area, .emitter_perimeter => {},
+                .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter, .trace_width, .spacing => {},
+                .source_junction_area, .drain_junction_area, .source_junction_perimeter, .drain_junction_perimeter => {},
+                .sides => coil[0] = value,
+                .quarter_turns => coil[1] = value,
+                .outer_diameter => coil[2] = value,
+                .inner_diameter => coil[3] = value,
             }
             if (strings.get(spiceParamName(name))) |id| try out.param.append(gpa, .{ .name = id, .value = value });
         }
@@ -118,7 +146,13 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
         const c: ?f64 = if (area_term == null and fringe_term == null) null else (area_term orelse 0.0) + (fringe_term orelse 0.0);
         // nH to henries; every device of the recogniser has it.
         const ind: ?f64 = if (law.inductance_nh) |nh| nh * 1e-9 else null;
-        for ([_]struct { []const u8, ?f64 }{ .{ "r", r }, .{ "c", c }, .{ "ind", ind } }) |row| {
+        // Mohan et al. 1999 from the drawn spiral, beside the deck's value.
+        const forms: [2]?f64 = if (coil[0] != null and coil[1] != null and coil[2] != null and coil[3] != null and coil[3].? > 0) .{
+            spiral.wheeler(@fromBackingInt(@intCast(@as(u8, @intFromFloat(coil[0].?)))), coil[1].?, coil[2].?, coil[3].?),
+            spiral.currentSheet(@fromBackingInt(@intCast(@as(u8, @intFromFloat(coil[0].?)))), coil[1].?, coil[2].?, coil[3].?),
+        } else .{ null, null };
+        const delta: ?f64 = if (ind != null and forms[1] != null) forms[1].? - ind.? else null;
+        for ([_]struct { []const u8, ?f64 }{ .{ "r", r }, .{ "c", c }, .{ "ind", ind }, .{ "ind_wheeler", forms[0] }, .{ "ind_sheet", forms[1] }, .{ "ind_delta", delta } }) |row| {
             if (strings.get(row[0])) |id| if (row[1]) |v| try out.param.append(gpa, .{ .name = id, .value = v });
         }
         try out.device_param_start.append(gpa, @intCast(out.param.items.len));
@@ -206,6 +240,8 @@ fn comparable(kind: DeviceKind, role: TerminalRole) TerminalRole {
 
 /// A SPICE card position to its role: drain-first MOS, collector-first BJT.
 fn cardRole(kind: DeviceKind, position: usize) TerminalRole {
+    // A PDK resistor's or capacitor's body, as `roleAt` has it.
+    if ((kind == .resistor or kind == .capacitor) and position == 2) return .bulk;
     const named: []const TerminalRole = switch (kind) {
         .mos => &.{ .drain, .gate, .source, .bulk },
         .bjt => &.{ .collector, .base, .emitter },

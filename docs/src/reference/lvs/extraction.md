@@ -197,9 +197,29 @@ The marker binds 2 of the 3 terminals its line lists, so it is no transistor; it
 
 ### LVS-005: Short isolation and localisation
 
-**What it catches.** Two labelled nets joined by the layout: a short between, say, an input and ground. A short merges two nets into one, so the comparison reports a mismatch spread over every device on both. This check names the two labels and the path of shapes that joins them, so you can find the bridge.
+**What it catches.** Two labelled nets joined by the layout: a short between, say, an input and ground. A short merges two nets into one, so the comparison reports a mismatch spread over every device on both. This check names the two labels, every route of shapes that joins them, and the fewest shapes whose removal would part them, so you can find the bridge. It also isolates opens: one label split over several nets, with each piece and the gaps that would join them.
 
 **How GPurify measures it.** Two or more labels on one net is `lvs.net_seed_conflict`, one row per pair of names, on the lowest shape carrying each. The `lvs.short_path` rows follow: the fewest shapes joining the two labelled ones, one row per step from one shape to the next, numbered by the step against the step count. A cut joins the shapes it lands on and is no step itself. When several paths are equally short, one is reported, always the same one. Two labels on one shape give one path row, measured 1 against 1.
+
+Then every route is isolated, per pair of names on the net, in name order. In this analysis a via cut is a shape of its own, so a route can be broken at a via. Routes are counted when they share no shape that may be cut (Menger's theorem: the most such routes equals the fewest shapes that break them all). The analysis gives these rows:
+
+| Report id | One row per | Measured against |
+|---|---|---|
+| `lvs.short_routes` | pair of names | the routes found against the cap (16). `17` means the search stopped at the cap with another route left: at least 17. `0` means no route lies inside the selection. |
+| `lvs.short_articulation` | shape on every route (only when one route is all there is): removing it alone parts the names | 1 against 1 |
+| `lvs.short_bridge` | join on every route: parting its two shapes alone parts the names | 1 against 1 |
+| `lvs.short_cut` | shape of the fewest that break every route, when there are two or more routes and they are within the cap. Among the smallest such sets, the one with the most vias, nearest the first name. | its place against the cut's size: `shape 1 of a 2-shape cut` |
+| `lvs.short_route` | step of each route, when there are two or more | the route and the step: `route 2 of 3, step 4 of 5` |
+| `lvs.short_uncuttable` | step of a route no allowed cut breaks: the labelled shapes touch, or every shape between them is fixed | the step against the step count, as `route 1 of 1, step 2 of 3`; both names on one shape is one row, 1 against 1 |
+| `lvs.short_deferred` | net with pairs held back: past 16 pairs on a net, or behind the supplies with `--short-order supplies` | the pairs held against the pairs selected |
+| `lvs.open_piece` | piece of a split label (LVS with a reference), on its lowest labelled shape | its place against the piece count |
+| `lvs.open_gap` | least-gap link joining two pieces | the gap, whole grid units, against the reach (10 um) |
+
+The text report writes a placed row's place in the words shown in the table, where other rows say `measured X against limit Y`. The JSON report adds a `place` key: `{"route":2,"routes":3,"step":4,"steps":5}` for a step, `{"cut_shape":1,"cut_size":2}` for a cut shape. A short's rows are listed together, pair by pair of names, then route by route and step by step, so a route reads from one label to the other. The run table's `examined` count for these ids counts pairs of names, though the line says shapes: the run table has one unit for every id.
+
+A shape on a global layer (such as the substrate) is never cut. An `lvs.open_gap` link joins two shapes on layers the deck can connect: one conductor where shapes touch, or the two layers of a via. A gap of 0 across layers is a missing via. The links chosen are the least-gap set that joins every piece (a minimum spanning tree). A group of pieces with nothing else within the reach gets a row naming no second shape, measured the reach. Open rows are warnings when the deck makes the name must-connect, as `lvs.label_conflict` rows are. With `--rdb`, the rows carry markers: a cut or single-fix shape is its outline, a bridge is the box where the two shapes meet, a route step is an edge between the two shapes' box centres, a gap is its two nearest edges, and a piece is the box over its labelled shapes.
+
+The command line narrows the analysis by net, layer, window and supplies first, and adds temporary labels for a locator run ([Short isolation](../cli.md#short-isolation)). Netgen and Magic do not isolate shorts, so no comparison stands behind these rows. Their oracles are an exhaustive enumeration on every graph of up to 12 shapes, and a certificate on random layouts: the routes are real and share no shape, and removing the cut parts the names.
 
 ![The inverter's input strap A and its VSS strap joined by a met1 bridge on the left; the four steps of the short path numbered from VSS to A](../../diagrams/lvs-005.svg)
 
@@ -215,7 +235,7 @@ gpurify drc short_a_vss.gds --deck example.deck
 rules:
   lvs.net_seed_conflict: ran, examined 4 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 4 violations
-violations: 5
+...
   lvs.net_seed_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 30 and shape 31
   lvs.short_path error layer met1 at (-1000 nm, 3450 nm) measured 3 against limit 4 on shape 34 and shape 35
   lvs.short_path error layer met1 at (-850 nm, 3450 nm) measured 2 against limit 4 on shape 36 and shape 34
@@ -223,9 +243,16 @@ violations: 5
   lvs.short_path error layer met1 at (-850 nm, 4050 nm) measured 4 against limit 4 on shape 35 and shape 31
 ```
 
-`VSS` (shape 30) and `A` (shape 31) are one net. The path runs in four steps: from the VSS strap to its extension (shape 36), to the bridge (shape 34), to the A extension (shape 35), to the A strap. Step 3 starts at the bridge at x = −1000 nm.
+`VSS` (shape 30) and `A` (shape 31) are one net. The path runs in four steps: from the VSS strap to its extension (shape 36), to the bridge (shape 34), to the A extension (shape 35), to the A strap. Step 3 starts at the bridge at x = −1000 nm. The isolation's rows, left out above, follow. The path is the only route. Its three middle shapes are each a single fix (`lvs.short_articulation`), and its four joins are each a single fix (`lvs.short_bridge`).
 
-**Status and limits.** Partial. The path is the shortest one, not every route between the two labels. Opens are not isolated: a reference net split over several layout nets shows only as `lvs.label_conflict` where the pieces are labelled, never as a path. See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
+**Status and limits.** Partial. The selection (`--short-net`, `--short-ignore`, `--short-cut`, `--short-window`, `--short-order`) limits the analysis, not the extraction: every run still extracts the whole layout's nets before it isolates anything, and keeps nothing between runs, so a locator loop with temporary labels pays the full extraction each time. Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extracts in 243 ms and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates in 662 ms. Extracting only the connectivity the selection needs is not done. Other limits:
+
+- A hierarchical DRC run given `--short-labels` builds the flat layout, because the labels bind to its shapes; it says so on standard error.
+- The routes are counted by the shapes they share. Two routes through one wide shape count as one, and the cut takes that shape whole.
+- Opens are isolated only when LVS runs with a reference, as `lvs.label_conflict` is.
+- Opens are found only through labels. A reference net split over unlabelled layout nets is a comparison mismatch, not an open row.
+
+See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
 
 **Sources.** Siemens Calibre `LVS ISOLATE SHORTS` and `LVS ISOLATE OPENS`; Synopsys IC Validator ShortFinder; Cadence Pegasus short isolation.
 
@@ -259,3 +286,157 @@ The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no lab
 **Status and limits.** Implemented. No known limits.
 
 **Sources.** KLayout LVS ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref.html)); Netgen ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)).
+
+## Connectivity
+
+### LVS-007: Via stacks with shielding
+
+**What it catches.** A contact drawn over gate poly that also lies over the diffusion under the gate. Written as two pairwise vias, met1 to poly and met1 to diffusion, the contact would join the gate to the diffusion and short them, though the poly sits between the contact and the diffusion. Signoff decks write one statement for the contact with its lower layers in order, so an upper lower layer shields the ones below it.
+
+**How GPurify measures it.** `connect via <cut> [<upper>, <lower>, ...]` joins the upper layer to the first lower layer wherever the cut lands on it, and to each later lower layer only where the cut lies outside every lower layer listed before it. The shield is by area: a cut half on poly and half on bare diffusion reaches both. GPurify reads the stack as one pairwise via per lower layer, each through the part of the cut outside the earlier ones, so nets, short isolation, PEX and every net-aware rule see the same joins.
+
+![A contact on gate poly over diffusion, under a met1 pad: with the stack the pad joins the poly only, written pairwise it shorts the poly G to the diffusion D](../../diagrams/lvs-007.svg)
+
+**In the deck.**
+
+```text
+connect via <cut> [<upper>, <lower>, <lower>, ...]
+```
+
+```text
+connect via cont [met1, poly, diff]
+```
+
+See [Connectivity](../deck/connectivity.md#via-stacks).
+
+**Example violation.** A diffusion labelled `D` crossed by a poly labelled `G`, with a contact on the poly over the diffusion under a met1 pad. Written as two pairwise vias:
+
+```text
+connect via cont [met1, poly]
+connect via cont [met1, diff]
+```
+
+```sh
+gpurify drc gate_contact.gds --deck pairs.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
+...
+  lvs.net_seed_conflict error layer diff at (0 nm, 0 nm) measured 2 against limit 1 on shape 1 and shape 3 labels D and G
+...
+```
+
+The met1 pad joins the poly and the diffusion, so `D` and `G` are one net. With the stack in their place:
+
+```sh
+gpurify drc gate_contact.gds --deck stack.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+violations: 0
+```
+
+The poly shields the diffusion under the contact, so `D` and `G` stay apart and the run exits 0.
+
+**Status and limits.** Implemented. A reading by priority per cut shape, where a cut joins only the first lower layer it touches wherever else it lies, is not offered.
+
+**Sources.** Siemens Calibre `CONNECT ... BY` with several lower layers, as the FreePDK45 deck writes `connect metal1 poly psrcdrn nsrcdrn by contact` ([FreePDK45 Calibre deck](https://github.com/mflowgen/freepdk-45nm/blob/master/calibre-lvs.rule)); Synopsys IC Validator `incremental_connect` with `SHIELDED_OVERLAP` ([FreePDK3 runset](https://github.com/ncsu-eda/FreePDK3/blob/main/icv/FreePDK3_main.lvs.rs)).
+
+### LVS-008: Duplicate cell definitions
+
+**What it catches.** A layout file that defines one cell name twice, most often two libraries merged by concatenation, where each copy of a standard cell came with its own definition. Which definition a placement of the name places is not stated by the file, so the nets and shapes a check sees depend on a guess. GPurify refuses such a layout unless the deck says which definition to read.
+
+**How GPurify measures it.** The reader keeps every definition until the deck is compiled, then settles each name defined more than once by the deck's policy: `refuse` (the default) refuses the layout with `DuplicateCell` naming the cell; `first` reads the first definition in the file; `last` the last one, where it stands; `merge` one cell holding every definition's shapes, placements and texts in file order. A dropped definition takes its placements with it. The policy holds for every check of the run, GDSII and OASIS alike, and the run names the cells it settled on standard error.
+
+![LEAF defined twice, a small square then a large one, and TOP placing LEAF: first reads the small square, last the large one, merge both](../../diagrams/lvs-008.svg)
+
+**In the deck.**
+
+```text
+layout duplicate_cells <refuse|first|last|merge>
+```
+
+```text
+layout duplicate_cells first
+```
+
+See [Layout reading](../deck/layout.md#duplicate-cells).
+
+**Example violation.** A layout defining `LEAF` twice, first as a 100 nm square, then as a 400 nm square at x = 1000 nm; `TOP` places `LEAF` at the origin. A deck with a 150 nm width rule and a 0.2 um² area rule on met1, without a `layout` line:
+
+```sh
+gpurify drc dup.gds --deck none.deck
+```
+
+```text
+error: layout dup.gds: DuplicateCell
+...
+```
+
+With `layout duplicate_cells last` the run reads the 400 nm square, wide enough and under the area:
+
+```sh
+gpurify drc dup.gds --deck last.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+  met1.a: ran, examined 1 shapes, found 1 violations
+violations: 1
+  met1.a error layer met1 at (1200 nm, 200 nm) measured 160000 nm^2 against limit 200000 nm^2 on shape 0
+...
+note: layout: cells defined more than once, read by `layout duplicate_cells last`: LEAF
+```
+
+Under `first` the run reads the 100 nm square and finds both rules broken; under `merge` it reads both squares and finds three violations.
+
+**Status and limits.** Implemented. One policy holds for every duplicated name; a policy per cell name, and a check that the definitions are identical before reading either, are not offered.
+
+**Sources.** Siemens Calibre `LAYOUT ALLOW DUPLICATE CELL`; KLayout `LoadLayoutOptions.cell_conflict_resolution` (`SkipNewCell`, `OverwriteCell`, `AddToCell`) ([KLayout API](https://www.klayout.de/doc/code/class_LoadLayoutOptions.html)).
+
+### LVS-009: Text depth
+
+**What it catches.** A design whose net names are written inside its cells: a pin text in a standard cell or a macro that names the net of the top-level wire it lands on. Read from the top cell alone, such texts name nothing, and a short between two such names goes unseen; read at every level, they name the nets they land on.
+
+**How GPurify measures it.** `layout text_depth all` places every cell's text where the cell's placements put it, so a text in a cell placed ten times is ten labels, each binding to the shape it lies on as a top-cell text does. `top`, the default, places the top cell's text alone. Two names on one net are then a short (`lvs.net_seed_conflict`), one name on two nets an open.
+
+![A met1 wire labelled X in the top cell and a cell LEAF labelled Y placed on its end: with text_depth all the wire carries X and Y, a short](../../diagrams/lvs-009.svg)
+
+**In the deck.**
+
+```text
+layout text_depth <top|all>
+```
+
+```text
+layout text_depth all
+```
+
+See [Layout reading](../deck/layout.md#text-depth).
+
+**Example violation.** A met1 wire labelled `X` in the top cell, with a cell `LEAF` of one met1 square labelled `Y` placed on the wire's end. With the deck's default the run reads `X` alone and exits 0; with `layout text_depth all`:
+
+```sh
+gpurify drc td.gds --deck all.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 2 shapes, found 0 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
+  lvs.short_path: ran, examined 1 shapes, found 1 violations
+...
+violations: 3
+  lvs.net_seed_conflict error layer met1 at (-800 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels Y and X
+...
+```
+
+**Status and limits.** Partial. Every level or the top cell alone; a depth counted in levels (Calibre's `TEXT DEPTH n`) is not offered. The rest of the text policy is not offered: all-numeric names, colon and semicolon handling in names, replacement of illegal characters, and merging same-named open nets with a rule for which name survives.
+
+**Sources.** Siemens Calibre `TEXT DEPTH PRIMARY|ALL`.

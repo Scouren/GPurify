@@ -295,8 +295,10 @@ pub fn segSegNear2(p: Seg, q: Seg) SegNear {
         if (c.near.d2 < best.near.d2) best = c;
     }
     if (best.near.d2 > 0 and segmentsIntersect(p, q)) {
-        // A proper crossing, reported at the nearer ends' middle.
-        const mid: Point = .{ .x = midpoint(best.end.x, best.near.at2.x), .y = midpoint(best.end.y, best.near.at2.y) };
+        // A proper crossing, reported at the nearer ends' middle, floored:
+        // rounding toward zero would mark a crossing below the origin 1 dbu
+        // off the same crossing moved above it (a cell frame against the die).
+        const mid: Point = .{ .x = @divFloor(best.end.x + best.near.at2.x, 2), .y = @divFloor(best.end.y + best.near.at2.y, 2) };
         return .{ .d2 = 0, .on_p2 = mid, .on_q2 = mid };
     }
     if (best.from_p) return .{ .d2 = best.near.d2, .on_p2 = best.end, .on_q2 = best.near.at2 };
@@ -386,4 +388,20 @@ test "wide arithmetic matches i128 and powers of two" {
     try std.testing.expectEqual(Twice{ .floor = 2, .inexact = true }, twiceRatio(5, 4));
     try std.testing.expectEqual(std.math.Order.gt, cmpProducts(1 << 100, 3, 1 << 101, 1));
     try std.testing.expectEqual(std.math.Order.lt, cmpProducts(-(1 << 100), 3, 1 << 101, 1));
+}
+
+test "segSegNear2: a crossing's middle floors, so moving both segments moves it alike" {
+    // Oracle: by hand. p runs y = x from (-10,-10) to (0,0); q runs x = -5
+    // from y = -6 to y = -2 and crosses p at (-5,-5). q's lower end is the
+    // nearer, 1/√2 off p with its foot at (-5.5,-5.5): doubled (-10,-12)
+    // and (-11,-11), whose middle is (-10.5,-11.5), floored (-11,-12).
+    // Metamorphic: the same pair moved by (100,100) gives (189,188), the
+    // doubled middle moved by (200,200); rounding toward zero gave (-10,-11).
+    const p: Seg = .{ .a = .{ .x = -10, .y = -10 }, .b = .{ .x = 0, .y = 0 } };
+    const q: Seg = .{ .a = .{ .x = -5, .y = -6 }, .b = .{ .x = -5, .y = -2 } };
+    const n = segSegNear2(p, q);
+    try std.testing.expectEqual(@as(i128, 0), n.d2);
+    try std.testing.expectEqual(Point{ .x = -11, .y = -12 }, n.on_p2);
+    const moved = segSegNear2(.{ .a = .{ .x = 90, .y = 90 }, .b = .{ .x = 100, .y = 100 } }, .{ .a = .{ .x = 95, .y = 94 }, .b = .{ .x = 95, .y = 98 } });
+    try std.testing.expectEqual(Point{ .x = n.on_p2.x + 200, .y = n.on_p2.y + 200 }, moved.on_p2);
 }

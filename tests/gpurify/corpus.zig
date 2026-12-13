@@ -391,6 +391,7 @@ fn outcomeName(o: report_.Outcome) []const u8 {
             .not_in_deck => "Skipped(NotInDeck)",
             .empty_layer => "Skipped(EmptyLayer)",
             .earlier_stage => "Skipped(EarlierStage)",
+            .not_selected => "Skipped(NotSelected)",
         },
     };
 }

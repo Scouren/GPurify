@@ -15,6 +15,7 @@
 //!   `Parser.expect(p: *Parser, word: []const u8) PErr!Token`, `Parser.found(p: *Parser, t: Token) Allocator.Error![]const u8`,
 //!   `Parser.ident(p: *Parser, what: []const u8) PErr!Ident`, `pub const Ident`,
 //!   `Parser.fail(p: *Parser, span: Span, comptime fmt: []const u8, args: anytype) PErr`,
+//!   `Parser.failCode(p: *Parser, span: Span, code: Code, comptime fmt: []const u8, args: anytype) PErr`,
 //!   `Parser.failTok(p: *Parser, t: Token, comptime fmt: []const u8, args: anytype) PErr`,
 //!   `Parser.recover(p: *Parser) void`, `Parser.lineEnd(p: *const Parser) bool`,
 //!   `Parser.keyed(p: *Parser, statement: []const u8, keys: []const []const u8, what: []const u8, expected: []const u8, reader: anytype) PErr!void`,
@@ -27,6 +28,7 @@
 //!   `Parser.layerName(p: *Parser, v: Val) PErr![]const u8`, `Parser.anyLayerName(p: *Parser, v: Val) PErr![]const u8`,
 //!   `Parser.isEdgeLayer(p: *const Parser, name: []const u8) bool`,
 //!   `Parser.forward(p: *Parser, name: []const u8, used: u32) Allocator.Error!?[]const u8`,
+//!   `Parser.lineOf(p: *const Parser, offset: u32) Line`, `pub const Line`, `Line.format(l: Line, w: *std.Io.Writer) std.Io.Writer.Error!void`,
 //!   `Parser.wrong(p: *Parser, v: Val, want: []const u8, label: []const u8) PErr`,
 //!   `Parser.namedArgs(p: *Parser) PErr![]const Named`
 
@@ -37,7 +39,11 @@ const Grid = geom.Grid;
 const lex = @import("lex.zig");
 const Token = lex.Token;
 const Diagnostic = @import("diagnostic.zig").Diagnostic;
+const Code = @import("diagnostic.zig").Code;
 const DeckSource = @import("source.zig").DeckSource;
+const include = @import("include.zig");
+const layermap = @import("../layermap.zig");
+const assert = std.debug.assert;
 const units = @import("units.zig");
 const Dec = units.Dec;
 
@@ -102,6 +108,18 @@ pub const Named = struct { name: []const u8, span: Span, value: Val };
 /// A `let` or `for` binding.
 pub const Binding = struct { name: []const u8, value: Val };
 
+/// A line of the deck, in the file that holds it (empty: the deck file);
+/// prints `line N` or `line N of <file>`.
+pub const Line = struct {
+    line: usize,
+    file: []const u8,
+
+    pub fn format(l: Line, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        try w.print("line {d}", .{l.line});
+        if (l.file.len > 0) try w.print(" of {s}", .{l.file});
+    }
+};
+
 /// An identifier token's text and span.
 pub const Ident = struct { name: []const u8, span: Span };
 
@@ -139,7 +157,17 @@ pub const Parser = struct {
     /// Where each `matching` statement's model is written, by `out.matching`
     /// row: a second statement for the model names the first one's line.
     matching_at: std.ArrayList(u32) = .empty,
+    /// Where each `hierarchy rule` id is written, by `out.hierarchy.rule` row.
+    hierarchy_at: std.ArrayList(Span) = .empty,
+    /// Where each `recipe` entry is written, every recipe's in turn.
+    recipe_at: std.ArrayList(Span) = .empty,
+    /// Every row the deck's `layermap` lines read, in reading order.
+    map: layermap.Map = .{},
     out: DeckSource = .{},
+    /// The deck's files and where each run of `src` comes from (include.zig);
+    /// one file and one segment for a deck without `include`.
+    files: []const include.DeckFile = &.{},
+    segments: []const include.Segment = &.{},
 
     pub fn init(arena: Allocator, scratch: Allocator, src: []const u8, toks: []const Token, layout: Grid, errors: std.ArrayList(Diagnostic)) Allocator.Error!Parser {
         var p: Parser = .{ .arena = arena, .scratch = scratch, .src = src, .toks = toks, .layout = layout, .errors = errors };
@@ -212,9 +240,14 @@ pub const Parser = struct {
     /// Records an error at `span`, prefixed with the rule being parsed, once:
     /// a `for` body reports an error once, not once per element.
     pub fn fail(p: *Parser, span: Span, comptime fmt: []const u8, args: anytype) PErr {
+        return p.failCode(span, .none, fmt, args);
+    }
+
+    /// `fail`, with the error's stable code (diagnostic.zig's `Code`).
+    pub fn failCode(p: *Parser, span: Span, code: Code, comptime fmt: []const u8, args: anytype) PErr {
         const body = try std.fmt.allocPrint(p.arena, fmt, args);
         const message = if (p.context.len == 0) body else try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ p.context, body });
-        const d: Diagnostic = .{ .message = message, .start = span.start, .end = span.end };
+        const d: Diagnostic = .{ .message = message, .code = code, .start = span.start, .end = span.end };
         const seen = for (p.errors.items) |e| {
             if (e.start == d.start and e.end == d.end and std.mem.eql(u8, e.message, d.message)) break true;
         } else false;
@@ -345,6 +378,8 @@ pub const Parser = struct {
             .word => |w| {
                 if (p.layers.contains(w.name)) return w.name;
                 if (try p.forward(w.name, w.span.start)) |message| return p.fail(w.span, "{s}", .{message});
+                const maps = p.out.layermaps.items;
+                if (maps.len > 0) return p.failCode(w.span, .E3503, "`{s}` is neither declared nor in the layer map {s}", .{ w.name, try std.mem.join(p.scratch, ", ", maps) });
                 return p.fail(w.span, "unknown layer `{s}`", .{w.name});
             },
             else => return p.fail(v.span(), "expected a layer, got {s}", .{try v.shown(p.scratch)}),
@@ -359,8 +394,17 @@ pub const Parser = struct {
     pub fn forward(p: *Parser, name: []const u8, used: u32) Allocator.Error!?[]const u8 {
         const declared = p.ahead.get(name) orelse return null;
         if (declared < used) return null;
-        const line = std.mem.count(u8, p.src[0..declared], "\n") + 1;
-        return try std.fmt.allocPrint(p.scratch, "`{s}` is used before its declaration on line {d}", .{ name, line });
+        return try std.fmt.allocPrint(p.scratch, "`{s}` is used before its declaration on {f}", .{ name, p.lineOf(declared) });
+    }
+
+    /// Where `offset` of `src` is written, to print: `line N`, then
+    /// ` of <file>` when an included file holds it.
+    pub fn lineOf(p: *const Parser, offset: u32) Line {
+        if (p.segments.len == 0) return .{ .line = std.mem.count(u8, p.src[0..offset], "\n") + 1, .file = "" };
+        const at = include.place(p.segments, offset);
+        const file = p.files[at.file].text.?;
+        assert(at.at <= file.len);
+        return .{ .line = std.mem.count(u8, file[0..at.at], "\n") + 1, .file = if (at.file == 0) "" else p.files[at.file].name };
     }
 
     /// `label needs want, got <value>`, or the forward-use message for a word

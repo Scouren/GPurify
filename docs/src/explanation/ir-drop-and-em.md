@@ -32,14 +32,35 @@ substrate, carries no modelled current.
 
 ## The feed point
 
-Each net is held at its supply voltage at one point: the centre of its shape on the highest layer,
-by the `pex` heights, and among those the shape with the largest bounding box. A ground is held at
-0 V. Supply current enters from the top metal in most designs, so this is usually the pad or the top
-strap.
+Without `feeds` in its intent, each net is held at its supply voltage at one point: the centre of its
+shape on the highest layer, by the `pex` heights, and among those the shape with the largest bounding
+box. A ground is held at 0 V. Supply current enters from the top metal in most designs, so this is
+usually the pad or the top strap.
 
 One feed point is a simplification. A rail fed from several pads, or from a mesh of straps, reads more
 drop, and more current near the feed, than it really has. The error is on the safe side, but it can be
-large. To check one region at a time, label the supply on the strap that feeds it.
+large.
+
+A supply that lists its pads or bumps as [`feeds`](../reference/design-intent.md#feeds) is fed at all
+of them at once. Each feed taps the supply's shape under its point (the highest layer, then the largest
+box). An ideal feed holds its tap at its voltage; a feed with a series resistance is a source behind
+that resistance, so its tap sags with the current it delivers, and a pad at a lower voltage than its
+neighbours can take current back. Kirchhoff's law at each tap gives the current through each feed,
+which `ir_drop` checks against the feed's `max_current_ua`. The feeds' currents add up to what the
+loads draw.
+
+A piece of the supply that no feed lands on has no voltage the solve could give it. It is left out of
+the network and each grid rule reports it once, as 0 feeds against 1.
+
+### How precise the solve is
+
+The solve stops when the residual of Kirchhoff's law, \\( r = b - A v \\), is \\( 10^{-10} \\) of the
+residual at its starting point, every node at its nominal voltage. The grid matrix \\( A \\) is a
+Laplacian with each feed's conductance on its tap's diagonal, so every entry of \\( A^{-1} \\), the
+transfer resistance between two nodes, is zero or positive, and the error in any node voltage is at most
+\\( \lVert A^{-1} \rVert_\infty \lVert r \rVert_2 \\), the largest row sum of transfer resistances times
+the residual. With every feed at the nominal the starting residual is the loads, so for loads of
+equal size the error is at most \\( 10^{-10} \sqrt{N} \\) of the worst drop on an \\( N \\)-node grid.
 
 ## Where the current comes from
 
@@ -204,7 +225,7 @@ static drop. No timing windows spread the loads apart, so the result errs high.
 
 ## What is not modelled
 
-- More than one feed point per net.
+- More than one feed point per net, unless its intent lists `feeds`.
 - Package, bump and wire inductance: no \\( L \, di/dt \\) in the dynamic drop.
 - Heat from neighbouring wires, heat carried along a line to cooler vias, and resistance rising with
   temperature.

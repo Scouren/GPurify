@@ -4,12 +4,13 @@
 //! `load_bytes`, `load_from`, `is_def`, `intern_report_ids`, `LoadError`).
 //!
 //! Order fixes every `StrId`: the layout's names, then the deck's, the
-//! reference's, the intent's, the report rule ids and the current file's
-//! instance and terminal names (last, so a run without one is unchanged
-//! by it). The layout's grid is
+//! reference's, the intent's, the report rule ids, the current file's
+//! instance and terminal names and the temporary labels' names (last, so
+//! a run without them is unchanged by them). The layout's grid is
 //! read before the deck is compiled, because every deck length is converted
 //! onto it. Everything `Loaded` holds lives in the caller's `load_arena`;
-//! file bytes and the parsed GDSII library die in `gpa` before `load` returns.
+//! the layout file is read through a window in `gpa`, freed before `load`
+//! returns (`ingest.gds.readFile`), and never held whole.
 //!
 //! Contents:
 //! - `pub const Inputs = struct`, `pub const Loaded = struct`
@@ -22,13 +23,17 @@
 //! - `pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die`
 //! - `pub fn loadDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, grid: Grid, decks: []const NamedDeck, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck`
 //! - `pub fn isDef(layout: []const u8) bool`
+//! - `pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, diag: *ingest.gds.Diagnostic) Error!ingest.gds.Library`
 //! - `pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
+//! - `pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Grid = geom.Grid;
 const StrTable = geom.StrTable;
+const StrId = geom.StrId;
 const GeometryStore = geom.GeometryStore;
 const ingest = @import("ingest");
 const lefdef = ingest.lefdef;
@@ -37,6 +42,9 @@ const compile = check.deck.compile;
 const CompiledDeck = compile.CompiledDeck;
 const reference_ = @import("reference.zig");
 const integration = @import("integration.zig");
+const short_labels = @import("short_labels.zig");
+const hier_drc = @import("hier_drc/root.zig");
+const top_cell = @import("top_cell.zig");
 
 /// What a run was asked to work on: paths under the caller's `dir`.
 pub const Inputs = struct {
@@ -47,6 +55,8 @@ pub const Inputs = struct {
     lef: []const []const u8 = &.{},
     /// The deck file, or the name of a `NamedDeck` the binary carries.
     deck: []const u8,
+    /// How the reference is read: macros, tie nets, bus notation, case.
+    netlist: ingest.netlist.Options = .{},
     /// At most one SPICE or Spectre netlist and any number of structural
     /// Verilog files (`.v`), read together. Empty: LVS is skipped.
     reference: []const []const u8 = &.{},
@@ -56,6 +66,19 @@ pub const Inputs = struct {
     /// grid rules then read those currents, placed through LVS, in place of
     /// the intent's budgets. Needs `reference`.
     currents: ?[]const u8 = null,
+    /// Temporary labels (short_labels.zig): seeds for short isolation in
+    /// this run only.
+    short_labels: ?[]const u8 = null,
+    /// What the run will check, so load may leave out the flat store when
+    /// nothing reads it (`hier_drc.need.flatNeed`); null always builds it.
+    request: ?hier_drc.need.Request = null,
+    /// The cell whose subtree is checked (top_cell.zig): by default every
+    /// root, flattened together; the command line asks for `.only`, which
+    /// refuses a layout with several.
+    top: top_cell.Top = .every,
+    /// Early LVS (catalog LVS-082): every placed cell is a black box, as
+    /// if the deck said `lvs blackbox "*"`, on both sides.
+    every_cell_a_box: bool = false,
 };
 
 /// Everything read from disk; every slice lives in the load arena.
@@ -79,6 +102,26 @@ pub const Loaded = struct {
     currents: ?ingest.currents.Currents = null,
     /// The DEF and its LEFs, when the layout is a DEF.
     design: ?lefdef.Design,
+    /// The parsed library `store` was flattened from, hierarchy intact, for
+    /// the hierarchical DRC path; null when the layout came another way.
+    library: ?ingest.gds.Library = null,
+    /// `Inputs.short_labels` bound to shapes, ascending by shape; seen by
+    /// short isolation alone.
+    short_labels: []const ingest.provenance.Label = &.{},
+    /// The layout as cells, when load left out the flat store: non-null
+    /// exactly then, and `store` and `provenance` are empty.
+    hierarchy: ?geom.hier.HierStore = null,
+    /// Why load built the flat store although `Inputs.request` asked;
+    /// null when it did not, or was not asked.
+    flat_need: ?hier_drc.need.Need = null,
+    /// The hierarchy load read to decide `flat_need`, kept when it built
+    /// the flat store all the same, so a hierarchical DRC reads it instead
+    /// of reading it again (`hier_drc.agrees` asserts it counts to `store`).
+    read_hierarchy: ?geom.hier.HierStore = null,
+    /// The cell names the layout defines more than once, in string order,
+    /// each read as the deck's `layout duplicate_cells` says; empty when
+    /// none is, or the layout is a DEF.
+    duplicate_cells: []const StrId = &.{},
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -111,19 +154,25 @@ pub const Diagnostic = struct {
     intent: ingest.intent.Diagnostic = .{},
     currents: ingest.currents.Diagnostic = .{},
     lefdef: lefdef.Diagnostic = .{},
+    /// The cell selection's refusal (`SeveralRoots`, `UnknownCell`, `NotARoot`).
+    top: top_cell.Diagnostic = .{},
     /// The label that landed on no shape (`Unplaced`).
     label: ingest.provenance.PlacedLabel = undefined,
+    /// The temporary labels' line at fault (`BadShortLabel`), from 1.
+    line: u32 = 0,
 };
 
 /// Every reader's refusals, plus: a file that cannot be read
 /// (`Unreadable`), two non-Verilog reference netlists (`SeveralNetlists`,
-/// `path` the second), and a DEF unit that is not a grid (`BadUnits`).
+/// `path` the second), a DEF unit that is not a grid (`BadUnits`), the
+/// top cell's selection (`top_cell.Error`), and a temporary label
+/// malformed (`BadShortLabel`) or on no shape (`Unplaced`).
 pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
-    ingest.intent.Error || ingest.currents.Error || lefdef.Error || ingest.LabelError ||
-    error{ Unreadable, SeveralNetlists, BadUnits };
+    ingest.intent.Error || ingest.currents.Error || lefdef.Error || short_labels.Error ||
+    top_cell.Error || error{ Unreadable, SeveralNetlists, BadUnits };
 
 /// The deck to compile: a carried one, or file text named `path`.
-const DeckIn = struct { builtin: ?DeckFn, text: []const u8, path: []const u8 };
+const DeckIn = struct { builtin: ?DeckFn, files: []const ingest.deck.DeckFile, path: []const u8 };
 
 /// Reads every input (module doc), the layout from `inputs.layout`.
 pub fn load(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -147,15 +196,23 @@ pub fn loadDie(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Di
 
 /// Reads GDSII `gds` and the deck text `deck` (named `deck_file` in its
 /// diagnostic) into `strings`, layout names first: flattened through the
-/// deck, layers derived, labels bound.
+/// deck, layers derived, labels bound. A die is one design: a layout with
+/// several top cells is refused (`SeveralRoots`, `diag.top` naming them),
+/// as the command line refuses one.
 pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die {
     diag.* = .{ .stage = .layout };
-    const lib = try ingest.gds.Library.parse(load_arena, gds, strings, &diag.gds);
-    var out: Die = .{ .grid = try lib.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
-    out.deck = try compileDeck(load_arena, .{ .builtin = null, .text = deck, .path = deck_file }, out.grid, strings, diag);
+    var parsed = try parseKeeping(load_arena, gds, strings, &diag.gds);
+    var out: Die = .{ .grid = try parsed.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
+    // One text: an `include` in it names a file not read (`loadDie` and
+    // its callers hand the deck as bytes).
+    const files = [_]ingest.deck.DeckFile{.{ .name = deck_file, .text = deck }};
+    out.deck = try compileDeck(load_arena, .{ .builtin = null, .files = &files, .path = deck_file }, out.grid, strings, diag);
     diag.* = .{ .stage = .layout };
+    var settled: std.ArrayList(StrId) = .empty;
+    try ingest.gds.duplicate_cells.settle(load_arena, &parsed, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
+    const lib = try top_cell.select(load_arena, &parsed, strings, .only, &diag.top);
     var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
+    try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
     try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
@@ -185,6 +242,46 @@ pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void 
     _ = try strings.intern(gpa, check.erc.check_.budget_unused_id);
 }
 
+/// `out.hierarchy` from `lib` when `request`'s run reads no flat store
+/// (`hier_drc.need.flatNeed`), else the reason in `out.flat_need`. A
+/// layout the hierarchical reader refuses, or a root label it would, is
+/// left to the flattener, which reports its own error if it has one.
+/// `out.deck` is compiled and `out.design` set; `load` calls it before
+/// flattening, and a caller timing the phases apart calls it the same way.
+pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void {
+    assert(out.hierarchy == null);
+    const need = hier_drc.need;
+    const def = out.design != null;
+    out.flat_need = need.deckNeed(request, &out.deck, def);
+    if (out.flat_need != null) return;
+    var hs: geom.hier.HierStore = .empty;
+    var diag: ingest.gds.Diagnostic = .{};
+    const layers = &out.deck.deck.layers;
+    const read = if (ingest.layout.hierarchyInto(arena, lib, layers, .reject, &hs, &diag)) |_| true else |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => false,
+    };
+    const labelled = ingest.layout.rootLabelsOn(arena, lib, layers, .reject, out.deck.deck.connectivity.label_layer, &diag) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => true,
+    };
+    out.flat_need = need.flatNeed(request, &out.deck, def, if (read) &hs else null, labelled);
+    if (out.flat_need == null) {
+        out.hierarchy = hs;
+    } else if (read) out.read_hierarchy = hs else hs.deinit(arena);
+    assert((out.hierarchy == null) != (out.flat_need == null));
+}
+
+/// A layout held whole, read as `ingest.gds.Library.parse` reads it
+/// except that cells of one name are kept for the deck to settle
+/// (`ingest.gds.duplicate_cells.settle`).
+pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, diag: *ingest.gds.Diagnostic) Error!ingest.gds.Library {
+    if (ingest.oasis.isOasis(bytes)) return ingest.oasis.parse(arena, bytes, .{ .duplicates = .keep }, strings, diag);
+    var reader: std.Io.Reader = .fixed(bytes);
+    var src: ingest.gds.stream.Source = .{ .reader = &reader, .duplicates = .keep };
+    return ingest.gds.stream.records(arena, &src, strings, diag);
+}
+
 // ---- private ----
 
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -193,30 +290,51 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     var out: Loaded = .{ .strings = .empty, .grid = undefined, .deck = undefined, .store = .empty, .provenance = .{}, .reference = null, .intent = null, .design = null };
     // ponytail: the parsed library interns into `strings`, so it shares the
     // load arena and outlives its last read; a second table if that matters.
-    const lib = if (gds == null and isDef(inputs.layout))
+    const parsed = if (gds == null and isDef(inputs.layout))
         try readDefLayout(gpa, arena, io, dir, inputs, deck_in, &out, diag)
     else blk: {
-        const owned = if (gds == null) try readGds(gpa, io, dir, inputs.layout, diag) else null;
-        defer if (owned) |b| gpa.free(b);
         diag.* = .{ .stage = .layout, .path = inputs.layout };
-        // Layout strings are interned before the deck's, which fixes every StrId.
-        const lib = try ingest.gds.Library.parse(arena, gds orelse owned.?, &out.strings, &diag.gds);
+        // Layout strings are interned before the deck's, which fixes every
+        // StrId. A file is streamed through a window, never held whole.
+        // Duplicate cells are kept until the deck says how to read them.
+        var lib = if (gds) |bytes|
+            try parseKeeping(arena, bytes, &out.strings, &diag.gds)
+        else
+            try ingest.gds.readFile(gpa, arena, io, dir, inputs.layout, .keep, &out.strings, &diag.gds);
         out.grid = try lib.grid(&diag.gds);
         out.deck = try compileDeck(arena, deck_in, out.grid, &out.strings, diag);
+        diag.* = .{ .stage = .layout, .path = inputs.layout };
+        var settled: std.ArrayList(StrId) = .empty;
+        try ingest.gds.duplicate_cells.settle(arena, &lib, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
+        out.duplicate_cells = settled.items;
         break :blk lib;
     };
 
-    // Flatten, derive, black boxes, labels.
+    if (inputs.every_cell_a_box) out.deck.deck.lvs.blackbox = &.{"*"};
+    out.provenance.deck_includes = out.deck.deck.includes;
+    out.provenance.deck_layermaps = out.deck.deck.layermaps;
+    // The checked cell's subtree; the hierarchy alone when nothing reads
+    // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
-    const layers = &out.deck.deck.layers;
-    var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenInto(arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
-    try ingest.layout.deriveLayersInto(arena, &out.store, layers, &out.provenance, &out.strings, tags.items);
-    try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
-    diag.stage = .labels;
-    try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
+    const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
+    if (inputs.request) |request| {
+        // Temporary labels bind to the flat store's shapes.
+        var asked = request;
+        asked.short_labels = inputs.short_labels != null;
+        try loadHierarchy(arena, &lib, asked, &out);
+    }
+    out.library = lib;
+    if (out.hierarchy == null) {
+        // Flatten, derive, black boxes, labels.
+        diag.* = .{ .stage = .layout, .path = inputs.layout };
+        const layers = &out.deck.deck.layers;
+        try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds);
+        try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
+        diag.stage = .labels;
+        try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
+    }
 
-    if (inputs.reference.len != 0) out.reference = try readReference(arena, io, dir, inputs.reference, &out.deck.deck, &out.strings, diag);
+    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -226,20 +344,33 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         diag.* = .{ .stage = .currents, .path = path };
         out.currents = try ingest.currents.readCurrents(arena, arena, io, dir, path, &out.strings, &diag.currents);
     }
+    if (inputs.short_labels) |path| {
+        const text = try readFile(arena, io, dir, path, .labels, diag);
+        diag.* = .{ .stage = .labels, .path = path };
+        const d = &out.deck.deck;
+        out.short_labels = try short_labels.bindInto(arena, text, out.grid, &d.layers, &d.connectivity, &out.store, &out.strings, &diag.line, &diag.label);
+    }
     return out;
 }
 
 /// A carried deck named `deck`, else the text of the file `deck`.
 fn deckIn(arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!DeckIn {
     const builtin: ?DeckFn = for (decks) |d| (if (std.mem.eql(u8, d.name, deck)) break d.build) else null;
-    const text: []const u8 = if (builtin == null) try readFile(arena, io, dir, deck, .deck, diag) else "";
-    return .{ .builtin = builtin, .text = text, .path = deck };
+    if (builtin != null) return .{ .builtin = builtin, .files = &.{}, .path = deck };
+    // The deck file, then each file its `include` lines name; one that
+    // cannot be read is the parser's coded error at the line naming it.
+    var files = try ingest.deck.Files.init(arena, deck, try readFile(arena, io, dir, deck, .deck, diag));
+    while (try files.next(arena)) |path| {
+        const text = dir.readFileAlloc(io, path, arena, .unlimited) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else null;
+        try files.provide(arena, path, text);
+    }
+    return .{ .builtin = null, .files = files.list.items, .path = deck };
 }
 
 fn compileDeck(arena: Allocator, d: DeckIn, grid: Grid, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck {
     diag.* = .{ .stage = .deck, .path = d.path };
     if (d.builtin) |build| return build(arena, arena, grid, strings, &diag.deck);
-    return compile.compile(arena, arena, d.text, grid, strings, &diag.deck);
+    return compile.compileFiles(arena, arena, d.files, grid, strings, &diag.deck);
 }
 
 fn readFile(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, stage: Stage, diag: *Diagnostic) Error![]const u8 {
@@ -285,7 +416,7 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
 /// unique top it is kept, and LVS reports that instead of guessing.
-fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
+fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
     var verilog: std.ArrayList([]const u8) = .empty;
@@ -300,11 +431,18 @@ fn readReference(arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const [
             diag.* = .{ .stage = .reference, .path = path };
             return error.SeveralNetlists;
         }
-        netlist = .{ .text = text, .spectre_by_name = std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre") };
+        // The netlist and every file it includes, paths relative to `dir`.
+        const dialect = reference_.dialectOf(text, std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre"));
+        diag.* = .{ .stage = .reference, .path = path };
+        netlist = .{ .files = try ingest.netlist.gather(arena, gpa, io, dir, .{ .path = path, .text = text }, dialect, &diag.netlist), .dialect = dialect };
         netlist_path = path;
     }
     diag.* = .{ .stage = .reference, .path = if (netlist != null) netlist_path else paths[0] };
-    const read = try reference_.readReferences(arena, netlist, verilog.items, &d.devices, strings, &diag.netlist);
+    // An error in an included file names that file.
+    errdefer if (diag.netlist.path().len != 0) {
+        diag.path = arena.dupe(u8, diag.netlist.path()) catch diag.path;
+    };
+    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
 }

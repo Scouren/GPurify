@@ -2,7 +2,7 @@
 //! check's Gompute kernel root.
 //!
 //! Files import only files above them in this order (a test in
-//! tests/check.zig greps for back edges): report → rects → proximity/ →
+//! tests/check.zig greps for back edges): report → marker → rects → proximity/ →
 //! topology/ → drc/ → erc/ → lvs/ → deck/.
 //!
 //! # Rule reference
@@ -73,7 +73,9 @@
 //! | `inside(inner, outer)` | `must_be_inside` | `drc.Rule.must_be_inside` | an inner shape not entirely inside outer | DRC-007, DRC-048 |
 //! | `length(E) >= len` | `edge_min_length` | `drc.Rule.edge_min_length` | an edge on an edge layer shorter than the limit | DRC-021, DRC-051 |
 //! | `space(E[, F]) >= len` | `edge_spacing` | `drc.Rule.edge_spacing` | parallel edges on edge layers too close | DRC-051 |
-//! | `enclosure(E, L) >= len` | `edge_enclosure` | `drc.Rule.edge_enclosure` | an edge whose outside is not covered by L for the limit | DRC-051 |
+//! | `enclosure(E, L) >= len` | `edge_enclosure` | `drc.Rule.edge_enclosure` | an edge whose outside is not covered by L for the limit | DRC-051, ERC-C11 |
+//! | `enclosure(E, L, euclidean) >= len` | `edge_enclosure_euclidean` | `drc.Rule.edge_enclosure_euclidean` | an edge of L's boundary facing an edge from outside it closer than the limit, Euclidean (KLayout `enclosed(euclidian)`) | DRC-051 |
+//! | `enclosure(inner, outer, euclidean) >= len`, `enclosure(inner, outer, euclidean_outer) >= len` | `enclosure_euclidean` | `drc.Rule.enclosure_euclidean` | an edge pair of an inner and an outer shape closer than the limit, Euclidean, taken shape by shape (inner, or outer for `euclidean_outer`) and shielded (KLayout `enclosed`/`enclosing(euclidian)`) | DRC-045 |
 //! | `count(L) >= n`, `count(L) <= n` | `count` | `drc.Rule.count` | too few or too many shapes on `L` in the whole layout | DRC-091, DRC-095 |
 //! | `size(L; allowed: [w x h, ..])` | `cut_class` | `drc.Rule.cut_class` | a cut whose size is none of the listed classes | DRC-014 |
 //! | `min_step(L; max_edges: n \| corner: .., length_sum: ..) >= len` | `min_step` | `drc.Rule.min_step` | a run of short edges LEF `MINSTEP` rejects: too many in a row, or at a corner or step | DRC-020 |
@@ -113,8 +115,10 @@
 //!
 //! | Deck | Kind | Checked by | Flags | Catalog |
 //! |---|---|---|---|---|
-//! | `antenna(gate, collectors..; max_ratio, sidewall, diode, diode_area, diode_min)` | `antenna` | `erc.RuleSet.tables.antenna` | collector area above `max_ratio` times the gate area, a gate on a `diode` net skipped; with `diode_area` a fix hint, the diode that clears it | ERC-A1, ERC-A2, ERC-A3, ERC-A4, ERC-A8, ERC-A9, ERC-A11, ERC-A12, ERC-A13, ERC-A14, ERC-A15 |
+//! | `antenna(gate, collectors..; max_ratio, sidewall, diode, diode_area, diode_min, oxide)` | `antenna` | `erc.RuleSet.tables.antenna` | collector area above `max_ratio` times the gate area, a gate on a `diode` net skipped; with `diode_area` a fix hint, the diode that clears it | ERC-A1, ERC-A2, ERC-A3, ERC-A4, ERC-A8, ERC-A9, ERC-A11, ERC-A12, ERC-A13, ERC-A14, ERC-A15 |
 //! | `antenna_electrical(gate, collectors..; ..)` | `antenna_electrical` | `erc.RuleSet.tables.antenna_electrical` | the cumulative ratio, with diode credit; a fix hint, the least diode that clears it | ERC-A4, ERC-A5, ERC-A6, ERC-A7, ERC-A8, ERC-A9, ERC-A12, ERC-A13, ERC-A14, ERC-A15 |
+//! | `antenna_technology(gate, collectors..; technology, max_ratio, gate_factor)` | `antenna_technology` | `erc.RuleSet.tables.antenna_technology` | for SOI, FinFET or bonded wafers, the cumulative ratio over `gate_factor` times the gate area, no diode credited, above the deck's `max_ratio`; refused without the deck's values | ERC-A18 |
+//! | `antenna_well(gate, well, junction; measure, max_ratio)` | `antenna_well` | `erc.RuleSet.tables.antenna_well` | a gate group with no junction in its own well whose net discharges into another well: that well's area (`imbalance`), its own well's (`isolated`) or those junctions' (`unintended_diode`) above `max_ratio` times its gate area | ERC-A16 |
 //! | `conditional_tie(region, tap, well, other; within, spacing, max_distance)` | `conditional_tie` | `erc.RuleSet.tables.conditional_tie` | a region too far from a tap for the band its neighbours' well spacing puts it in | ERC-D1a |
 //! | `density_cmp(L; window, step, ..)` | `density_cmp` | `erc.RuleSet.tables.density_cmp` | metal density, or CMP thickness, out of range | DRC-071, DRC-113, ERC-B1 |
 //! | `electromigration(layers..; ..)` | `electromigration` | `erc.RuleSet.tables.electromigration` | a wire or cut above its rated current at temperature | ERC-E4, ERC-E5, ERC-E6 |
@@ -147,6 +151,13 @@
 //! | `fanout(; max)` | `fanout` | `erc.RuleSet.tables.fanout` | a net driving more than `max` transistor gates | ERC-H4 |
 //! | `supply_path(; both, labels_are_ports)` | `supply_path` | `erc.RuleSet.tables.supply_path` | a net whose path through MOS channels and resistors reaches no supply, or with `both` misses power or ground; with `labels_are_ports` a path stops at a labelled net | ERC-G9 |
 //! | `power_switch(; models)` | `power_switch` | `erc.RuleSet.tables.power_switch` | a power switch not joining an always-on supply to a switched one, or whose control floats in a power state | ERC-F14 |
+//! | `retention_supply()` | `retention_supply` | `erc.RuleSet.tables.retention_supply` | a retention strategy's supply, save or restore off while its power domain is off | ERC-F14 |
+//! | `isolation_supply()` | `isolation_supply` | `erc.RuleSet.tables.isolation_supply` | an isolation strategy's supply or enable off while its power domain is off | ERC-F14 |
+//! | `always_on_supply()` | `always_on_supply` | `erc.RuleSet.tables.always_on_supply` | an always-on cell on a switched supply | ERC-F14 |
+//! | `domain_supply()` | `domain_supply` | `erc.RuleSet.tables.domain_supply` | a cell of a power domain on a supply other than the domain's primary ones | ERC-F14 |
+//! | `esd_stage(pad; patterns)` | `esd_stage` | `erc.RuleSet.tables.esd_stage` | a pad net that is no listed pattern's `pad` net | ERC-C1 |
+//! | `rail_clamp(; patterns)` | `rail_clamp` | `erc.RuleSet.tables.rail_clamp` | a supply pair with no listed clamp pattern between its power and ground | ERC-C1 |
+//! | `pattern_bounds(; patterns)` | `pattern_bounds` | `erc.RuleSet.tables.pattern_bounds` | a matched part outside its pattern's `w`, `l`, `nf` or `area` bound | ERC-C1, ERC-C11 |
 //! | `matching(group; tolerance)` | `matching` | `erc.RuleSet.tables.matching` | a matched group's unit of another model or size, a channel across the others, or a device off the group's common centroid | ERC-H2 |
 //! | `floating_supply()` | `floating_supply` | `erc.RuleSet.tables.floating_supply` | a piece of a declared supply cut off from the piece its grid is fed through | ERC-E9 |
 //! | `combinational_loop()` | `combinational_loop` | `erc.RuleSet.tables.combinational_loop` | a cycle of channel-connected components, each driving the next through a gate | ERC-G8 |
@@ -197,6 +208,15 @@
 //! | `lvs.short_path` | `lvs.checkNetSeedConflicts` | a step of the path a short between two labels runs along | DRC-086, LVS-005 |
 //! | `lvs.device_count` | `lvs.checkDeviceCounts` | more or fewer devices of a model than the deck allows | LVS-068 |
 //! | `lvs.unpaired_instance` | `lvs.recordUnpairedInstances` | a reference instance none of whose devices paired, the outermost such | LVS-017 |
+//! | `lvs.short_routes` | `lvs.isolateShorts` | how many routes sharing no cuttable shape join two labels on one net | DRC-086, LVS-005 |
+//! | `lvs.short_articulation` | `lvs.isolateShorts` | a shape on every route of a short: removing it alone separates the labels | DRC-086, LVS-005 |
+//! | `lvs.short_bridge` | `lvs.isolateShorts` | a join on every route of a short: parting its two shapes alone separates the labels | DRC-086, LVS-005 |
+//! | `lvs.short_cut` | `lvs.isolateShorts` | a shape of the fewest whose removal separates the labels, vias preferred | DRC-086, LVS-005 |
+//! | `lvs.short_route` | `lvs.isolateShorts` | a step of one of the routes of a short | DRC-086, LVS-005 |
+//! | `lvs.short_uncuttable` | `lvs.isolateShorts` | a step of a route of a short no allowed cut breaks | DRC-086, LVS-005 |
+//! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed | DRC-086, LVS-005 |
+//! | `lvs.open_piece` | `lvs.isolateOpens` | one piece of a label drawn on several nets | LVS-005 |
+//! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...
@@ -204,7 +224,7 @@
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
-//!   `taps` (`untiedPoints*`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `taps` (`untiedPoints*`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
 //!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
@@ -213,8 +233,11 @@
 //!   (`CustomRule`, `CustomCtx`, `Findings`, `runCustom`), `rules` (`row`, `specs`, `RuleRow`), `expr`
 //!   (`Expr`, `layer`, `Bound`); aliases `CompiledDeck`, `DeckBuilder`, `RuleRow`
 //! - `lvs`: layout versus schematic (lvs/root.zig: `Graph`, `compareTraced`, `checkLayout`, ...)
+//! - `marker`: `Want`, `Found`, `Search`, `edgePair`, `edgePairNear`, `ringInto` (marker.zig)
 //! - `rects`: `LayerRects`, `SortedRects`, owners, `polyDist2`, `segDist2`, `Holes`, `inMaterial`, ...
 pub const report = @import("report.zig");
+/// The edge pair a finding's distance was measured across (gap report F02).
+pub const marker = @import("marker.zig");
 pub const rects = @import("rects.zig");
 pub const proximity = @import("proximity/root.zig");
 pub const drc = @import("drc/root.zig");
@@ -230,6 +253,8 @@ pub const deck = struct {
     pub const custom = @import("deck/custom.zig");
     pub const rules = @import("deck/rules.zig");
     pub const expr = @import("deck/expr.zig");
+    /// The `measure` rules: their sources, programs and spine.
+    pub const measure = @import("deck/measure/root.zig");
     pub const CompiledDeck = compile.CompiledDeck;
     pub const DeckBuilder = builder.DeckBuilder;
     pub const RuleRow = rules.RuleRow;
@@ -243,6 +268,8 @@ pub const topology = struct {
     pub const channel = @import("topology/channel.zig");
     pub const port = @import("topology/port.zig");
     pub const taps = @import("topology/taps.zig");
+    /// Device parameters measured from the drawn geometry (`measure edges`).
+    pub const measure = @import("topology/measure/root.zig");
     pub const NetId = net.NetId;
     pub const NetTable = net.NetTable;
     pub const extractNetsInto = net.extractNetsInto;
@@ -283,6 +310,7 @@ test {
     // Every pub body analyzed, called by a test yet or not.
     refAll(@This());
     _ = report;
+    _ = marker;
     _ = rects;
     _ = proximity;
     _ = proximity.distance;
@@ -293,6 +321,7 @@ test {
     _ = topology.channel;
     _ = topology.port;
     _ = topology.taps;
+    _ = topology.measure;
     _ = drc;
     _ = erc;
     _ = deck.compile;
@@ -302,5 +331,6 @@ test {
     _ = deck.custom;
     _ = deck.rules;
     _ = deck.expr;
+    _ = deck.measure;
     _ = lvs;
 }

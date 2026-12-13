@@ -1,10 +1,12 @@
-//! The layout fuzz targets' oracles: raw bytes → the GDSII reader, a
-//! hierarchy decoded from the bytes, a LEF/DEF pair, a bitmap DRC case →
-//! each target's law, an error naming the input when broken. Ported from
-//! fuzz/oracles.rs (`gds`, `gds_structured`, `lefdef`, `drc_e2e`).
+//! The layout fuzz targets' oracles: raw bytes → the GDSII reader, the
+//! OASIS reader, a hierarchy decoded from the bytes, a LEF/DEF pair, a
+//! bitmap DRC case → each target's law, an error naming the input when
+//! broken. Ported from fuzz/oracles.rs (`gds`, `gds_structured`, `lefdef`,
+//! `drc_e2e`); `oasis` is GPurify's own.
 //!
 //! Contents:
 //! - `pub fn gds(gpa: Allocator, data: []const u8) !void`
+//! - `pub fn oasis(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn gdsStructured(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn lefdef(gpa: Allocator, data: []const u8) !void`
 //! - `pub fn drcE2e(gpa: Allocator, data: []const u8) !void`
@@ -111,6 +113,9 @@ const Total = struct {
 /// coordinate in 32 bits, every ring, holes slit in, in one record) reads
 /// back to the same store, holes and derived layers included.
 pub fn gds(gpa: Allocator, data: []const u8) !void {
+    // `Library.parse` reads OASIS too, whose repetitions expand while
+    // reading: the OASIS oracle reads them under the fuzz budget.
+    if (ingest.oasis.isOasis(data)) return oasis(gpa, data);
     var state: std.heap.ArenaAllocator = .init(gpa);
     defer state.deinit();
     const arena = state.allocator();
@@ -135,6 +140,43 @@ pub fn gds(gpa: Allocator, data: []const u8) !void {
     var round: Flat = .{};
     round.read(arena, &reread, &deck2.layers, &again, .reject) catch |err| return ensure(false, "a written store does not flatten: {t}", .{err});
     try ensure(sameStore(&flat.store, &round.store), "parse -> write -> parse changed the store", .{});
+}
+
+/// `oasis.parse` on arbitrary bytes, the OASIS magic put in front unless
+/// they open with it (the fuzzer rarely finds 13 exact bytes).
+///
+/// Oracle: a typed error, never a crash, a hang or a leak; repetitions
+/// expanded within `flatBudget`, counted before anything is expanded, so
+/// memory follows the input's length; and a layout that flattens and can
+/// be written back reads back to the same store through the GDSII writer,
+/// the OASIS writer and the OASIS reader (round trip).
+pub fn oasis(gpa: Allocator, data: []const u8) !void {
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    const arena = state.allocator();
+    const bytes = if (ingest.oasis.isOasis(data)) data else try std.mem.concat(arena, u8, &.{ ingest.oasis.magic, data });
+    var strings: StrTable = .empty;
+    defer strings.deinit(gpa);
+    var diag: ingest.gds.Diagnostic = .{};
+    var lib = ingest.oasis.parse(gpa, bytes, .{ .max_expanded = flatBudget(bytes.len) }, &strings, &diag) catch return;
+    defer lib.deinit(gpa);
+    _ = lib.grid(&diag) catch {};
+    const deck = try parseDeck(arena, gpa, gds_deck, 1000, &strings);
+    const polygons = ingest.layout.flatPolygons(gpa, &lib, &diag) catch return;
+    if (polygons > flatBudget(bytes.len)) return;
+    var flat: Flat = .{};
+    defer flat.deinit(gpa);
+    flat.read(gpa, &lib, &deck.layers, &strings, .drop) catch return;
+
+    var written: std.ArrayList(u8) = .empty;
+    testgen.gds.writeStore(arena, &flat.store, &deck.layers, "TOP", &written) catch return;
+    const converted = ingest.oasis.fromGds(arena, written.items, &diag) catch |err| return ensure(false, "a written store does not convert to OASIS: {t}", .{err});
+    var again: StrTable = .empty;
+    const reread = ingest.oasis.parse(arena, converted, .{}, &again, &diag) catch |err| return ensure(false, "the OASIS of a written store does not parse: {t}", .{err});
+    const deck2 = try parseDeck(arena, arena, gds_deck, 1000, &again);
+    var round: Flat = .{};
+    round.read(arena, &reread, &deck2.layers, &again, .reject) catch |err| return ensure(false, "the OASIS of a written store does not flatten: {t}", .{err});
+    try ensure(sameStore(&flat.store, &round.store), "parse -> write GDSII -> OASIS -> parse changed the store", .{});
 }
 
 /// An arbitrary hierarchy written with the test GDS writer and read back.

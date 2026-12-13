@@ -245,6 +245,8 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
             try v.length(r.limit);
         },
         .exact_pitch => |r| try v.length(r.pitch),
+        .edge_enclosure_euclidean => |r| try v.length(r.limit),
+        .enclosure_euclidean => |r| try v.length(r.limit),
         .spacing_table => |r| if (r.table >= rs.spacing_space.len() or !rs.spacingTable(r.table).isValid()) return v.badTable(),
     }
 }

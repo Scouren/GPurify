@@ -17,7 +17,7 @@
 //! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun) std.Io.Writer.Error!void`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
-//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy) std.Io.Writer.Error!void`
+//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) std.Io.Writer.Error!void`
 //! - `pub fn writeSummary(w: *std.Io.Writer, summary: Summary) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -40,6 +40,7 @@ const Verdict = lvs.verdict.Verdict;
 const Discrepancy = lvs.verdict.Discrepancy;
 const float = geom.float;
 const assert = std.debug.assert;
+const lvs_result = @import("../lvs_result/root.zig");
 
 /// Whether a stage ran; a skip or refusal carries its reason.
 pub const StageStatus = union(enum) {
@@ -66,6 +67,15 @@ pub const Summary = struct {
     warnings: u32,
     rules_clean: u32,
     rules_skipped: u32,
+    /// Rules the command line did not select (`skipped: not_selected`):
+    /// neither clean nor skipped, and printed only when there are any.
+    rules_not_selected: u32 = 0,
+    /// The window, `x0, y0, x1, y1` in um, outside which findings are not
+    /// reported (`gpurify --area`); null for the whole layout.
+    area_um: ?[4]f64 = null,
+    /// With `area_um`: the violations the rules found outside the window,
+    /// not listed (the rules ran on the whole layout).
+    violations_outside_area: u32 = 0,
 
     /// The pass criterion: no errors, no skipped rule, and no selected stage
     /// skipped or refused; warnings and stages not selected do not fail it.
@@ -89,11 +99,12 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Wr
         switch (run.outcome) {
             .ran => try w.writeAll("ran"),
             .refused => try w.writeAll("refused"),
-            .skipped => |why| try w.print("skipped, {s}", .{switch (why) {
-                .no_design_intent => "no design intent was supplied",
-                .not_in_deck => "the deck does not configure this rule",
-                .empty_layer => "the layer it names holds no geometry",
-                .earlier_stage => "an earlier stage of the deck found errors; fix those first",
+            .skipped => |why| try w.print("{s}", .{switch (why) {
+                .no_design_intent => "skipped, no design intent was supplied",
+                .not_in_deck => "skipped, the deck does not configure this rule",
+                .empty_layer => "skipped, the layer it names holds no geometry",
+                .earlier_stage => "skipped, an earlier stage of the deck found errors; fix those first",
+                .not_selected => "not selected",
             }}),
         }
         try w.print(", examined {d} shapes, found {d} violations\n", .{ run.examined, run.violations });
@@ -106,7 +117,9 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Wr
 /// inner one (`x#1`, `<rule id>@k`). A row on no layer (`report.no_layer`,
 /// an LVS or system finding) has no `layer` clause, and a row on no shape
 /// (`report.no_shape`) no `on shape` clause. A short's row names its two
-/// labels (`labels VDD and VSS`). `layers` is the run's deck's
+/// labels (`labels VDD and VSS`), and a row placed among its short's
+/// rows says where in place of its measured and limit (`route 2 of 3,
+/// step 4 of 5`; `report.Place`). `layers` is the run's deck's
 /// table; a run with no one deck (a system) passes an empty one. Asserts
 /// that every row's layer is in `layers` or is `report.no_layer`.
 pub fn writeViolations(w: *Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) Writer.Error!void {
@@ -142,10 +155,12 @@ pub fn writeMerges(w: *Writer, strings: *const StrTable, placements: []const Pla
 /// or `mismatch, <n> discrepancies:` then one indented sentence per entry
 /// of `found` (already error rows above). Devices and nets are their
 /// netlist's indices; every name prints bare as `strings` resolves it, and
-/// a net with no name as `unnamed`.
-pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy) Writer.Error!void {
+/// a net with no name as `unnamed`. An `early` comparison (catalog
+/// LVS-082) says so on the verdict line, `lvs (early): `, and after it
+/// names every check it left out.
+pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) Writer.Error!void {
     const v = verdict orelse return;
-    try w.writeAll("lvs: ");
+    try w.writeAll(if (early) "lvs (early): " else "lvs: ");
     switch (v) {
         .match => try w.writeAll("match\n"),
         .inconclusive => |why| try w.print("inconclusive, {s}\n", .{switch (why) {
@@ -159,9 +174,13 @@ pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, fou
             for (found) |d| try writeDiscrepancy(w, strings, d);
         },
     }
+    if (!early) return;
+    try w.writeAll("lvs (early) left out:\n");
+    for (lvs_result.early_left_out) |what| try w.print("  {s}\n", .{what});
 }
 
-/// The stage lines, then skipped before clean before the count.
+/// The stage lines, the area when there is one, then skipped (and not
+/// selected, when any) before clean before the count.
 pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
     try w.writeAll("summary:\n");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
@@ -174,7 +193,21 @@ pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
             .refused => |why| try w.print("refused, {s}\n", .{why}),
         }
     }
-    try w.print("  {d} rules skipped\n  {d} rules clean\n", .{ summary.rules_skipped, summary.rules_clean });
+    if (summary.area_um) |a| {
+        try w.writeAll("  area: findings that touch (");
+        try float.display(w, a[0]);
+        try w.writeAll(", ");
+        try float.display(w, a[1]);
+        try w.writeAll(")-(");
+        try float.display(w, a[2]);
+        try w.writeAll(", ");
+        try float.display(w, a[3]);
+        try w.writeAll(") um\n");
+        try w.print("  {d} violations outside the area, not listed; every rule ran on the whole layout\n", .{summary.violations_outside_area});
+    }
+    try w.print("  {d} rules skipped\n", .{summary.rules_skipped});
+    if (summary.rules_not_selected > 0) try w.print("  {d} rules not selected\n", .{summary.rules_not_selected});
+    try w.print("  {d} rules clean\n", .{summary.rules_clean});
     try w.print("  {d} violations: {d} errors, {d} warnings\n", .{ summary.violations, summary.errors, summary.warnings });
 }
 
@@ -195,10 +228,16 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         try float.display(w, grid.toLength(r.at.x).raw);
         try w.writeAll(" nm, ");
         try float.display(w, grid.toLength(r.at.y).raw);
-        try w.writeAll(" nm) measured ");
-        try writeMeasurement(w, grid, r.measured);
-        try w.writeAll(" against limit ");
-        try writeMeasurement(w, grid, r.limit);
+        const place = v.placeOf(row);
+        if (place == .none) {
+            try w.writeAll(" nm) measured ");
+            try writeMeasurement(w, grid, r.measured);
+            try w.writeAll(" against limit ");
+            try writeMeasurement(w, grid, r.limit);
+        } else {
+            try w.writeAll(" nm) ");
+            try place.write(w, r.measured.exact(), r.limit.exact());
+        }
         if (r.shape_a != report.no_shape) try w.print(" on shape {d}", .{@backingInt(r.shape_a)});
         if (r.shape_b != report.no_shape) try w.print(" and shape {d}", .{@backingInt(r.shape_b)});
         if (v.labelsOf(row)) |names| try w.print(" labels {s} and {s}", .{ strings.resolve(names[0]), strings.resolve(names[1]) });
@@ -320,7 +359,7 @@ test "a run renders to this exact text" {
     try writeRuns(&out.writer, &strings, &runs);
     try writeViolations(&out.writer, &strings, &layers, grid, &violations, &waived);
     try writeMerges(&out.writer, &strings, &.{}, &.{}, &no_merges, &no_merges);
-    try writeVerdict(&out.writer, &strings, null, &.{});
+    try writeVerdict(&out.writer, &strings, null, &.{}, false);
     try writeSummary(&out.writer, summary);
     try std.testing.expectEqualStrings(
         \\rules:
@@ -387,9 +426,9 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
     var out: Writer.Allocating = .init(gpa);
     defer out.deinit();
     try writeMerges(&out.writer, &strings, &placements, &unpaired, &layout_merges, &reference_merges);
-    try writeVerdict(&out.writer, &strings, .mismatch, &found);
-    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{});
-    try writeVerdict(&out.writer, &strings, .match, &.{});
+    try writeVerdict(&out.writer, &strings, .mismatch, &found, false);
+    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{}, false);
+    try writeVerdict(&out.writer, &strings, .match, &.{}, false);
     try std.testing.expectEqualStrings(
         \\lvs unpaired instances:
         \\  X1.X2 (inv): none of its 2 devices has a partner in the layout

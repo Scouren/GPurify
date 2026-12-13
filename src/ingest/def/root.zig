@@ -27,6 +27,8 @@ const lef_file = @import("../lef/root.zig");
 const Lef = lef_file.Lef;
 const Ndr = lef_file.Ndr;
 const LayerWidth = lef_file.LayerWidth;
+const pin_antenna = lef_file.antenna;
+const PinAntenna = pin_antenna.PinAntenna;
 const items = @import("net.zig");
 
 /// One `ROW`: `num` sites of `site` from `origin`, `step` apart.
@@ -77,12 +79,15 @@ pub const ViaAt = struct {
 
 /// One `PINS` entry, its shapes already placed. A port with no placement
 /// has no shapes (5.8: "the PINS statement describes logical pins, without
-/// placement or physical information").
+/// placement or physical information"). `antenna` holds its
+/// `ANTENNAPIN*` statements, the top-down values of what lies beyond the
+/// pin, each under the `ANTENNAMODEL` before it.
 pub const DefPin = struct {
     name: []const u8,
     net: []const u8,
     shapes: []const Shape,
     vias: []const ViaAt,
+    antenna: []const PinAntenna = &.{},
 };
 
 /// One wire segment of a net's routing, centre line and rule resolved: from
@@ -401,8 +406,14 @@ fn pin(arena: Allocator, lx: *Lexer, vias: []const NamedVia, lef: *const Lef) Er
     var port_shapes: std.ArrayList(Shape) = .empty;
     var port_vias: std.ArrayList(ViaAt) = .empty;
     var placed: ?Placement = null;
+    var statements: std.ArrayList(PinAntenna) = .empty;
+    var oxide: pin_antenna.Oxide = .oxide1;
     while (try items.nextOption(lx)) |key| {
-        if (is(key, "NET")) {
+        if (pin_antenna.def_words.get(key)) |kind| {
+            try pin_antenna.keepLast(arena, &statements, try pin_antenna.statement(lx, kind, oxide, .def));
+        } else if (is(key, "ANTENNAMODEL")) {
+            oxide = try pin_antenna.model(lx);
+        } else if (is(key, "NET")) {
             net = try lx.next();
         } else if (is(key, "PORT")) {
             try closePort(arena, &port_shapes, &port_vias, placed, &shapes, &placed_vias);
@@ -427,7 +438,7 @@ fn pin(arena: Allocator, lx: *Lexer, vias: []const NamedVia, lef: *const Lef) Er
     }
     try closePort(arena, &port_shapes, &port_vias, placed, &shapes, &placed_vias);
     if (net.len == 0) return lx.fail("pin {s} has no + NET", .{name});
-    return .{ .name = name, .net = net, .shapes = shapes.items, .vias = placed_vias.items };
+    return .{ .name = name, .net = net, .shapes = shapes.items, .vias = placed_vias.items, .antenna = statements.items };
 }
 
 /// Moves a finished port's shapes and vias to its placement, or drops them

@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const ModelLimitTable`, `WellBiasTable`, `MissingLevelShifterTable`, `DomainCrossingTable`, `VoltageSpacingTable`,
 //!   `DielectricFieldTable`, `HvTagTable`, `UndrivenGateTable`, `MissingIsolationTable`, `PowerSwitchTable`,
-//!   `HotCarrierTable`, `WellSharingTable`
+//!   `HotCarrierTable`, `WellSharingTable`, `PowerIntentTable`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -79,6 +79,12 @@ pub const HvTagTable = struct {
 
 /// `undriven_gate` rows: the head alone.
 pub const UndrivenGateTable = struct {
+    head: RuleHead = .{},
+};
+
+/// `retention_supply`, `isolation_supply`, `always_on_supply` and
+/// `domain_supply` rows: the head alone (the intent states the rest).
+pub const PowerIntentTable = struct {
     head: RuleHead = .{},
 };
 

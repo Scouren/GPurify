@@ -14,12 +14,14 @@
 //! - `pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const DbuArea = geom.DbuArea;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const AntennaKind = @import("ingest").lefdef.AntennaKind;
+const Oxide = @import("ingest").lefdef.Oxide;
 const report = @import("../../report.zig");
 const Measurement = report.Measurement;
 const NetId = @import("../../topology/net.zig").NetId;
@@ -33,6 +35,7 @@ const MacroPinAntenna = antenna.MacroPinAntenna;
 const AntennaMeasure = antenna.AntennaMeasure;
 const AreaPoint = antenna.AreaPoint;
 const stage_ = @import("stage.zig");
+const hint = @import("hint.zig");
 const Figures = stage_.Figures;
 
 /// LEF's partial ratio of one collector layer on a gate's node:
@@ -63,6 +66,8 @@ pub const Row = struct {
     exempt: ?LayerId = null,
     /// Null for an `antenna` row.
     par: ?Par = null,
+    /// Whose pin gate areas and ratios the row counts.
+    oxide: Oxide = .oxide1,
 };
 
 /// One gate's ratio under an electrical row whose ratio does not move with
@@ -151,6 +156,10 @@ const Work = struct {
     exempt_on: std.ArrayList(i128) = .empty,
     collect: std.ArrayList(i128) = .empty,
     mine: std.ArrayList(i128) = .empty,
+    own: std.ArrayList(i128) = .empty,
+    excluded: std.ArrayList(i128) = .empty,
+    car: std.ArrayList(f64) = .empty,
+    terms: hint.Terms = .{},
     order: std.ArrayList(usize) = .empty,
 
     fn deinit(w: *Work) void {
@@ -158,7 +167,8 @@ const Work = struct {
         for (w.collected.items) |*f| f.deinit(w.gpa);
         w.diodes.deinit(w.gpa);
         w.exempts.deinit(w.gpa);
-        inline for (.{ "collected", "read_layer", "read_measure", "gate_pins", "etched", "stages", "ratio", "key", "diode_area", "exempted", "net_of", "here", "layers", "gate_area", "on_net", "exempt_on", "collect", "mine", "order" }) |f| @field(w, f).deinit(w.gpa);
+        w.terms.deinit(w.gpa);
+        inline for (.{ "collected", "read_layer", "read_measure", "gate_pins", "etched", "stages", "ratio", "key", "diode_area", "exempted", "net_of", "here", "layers", "gate_area", "on_net", "exempt_on", "collect", "mine", "own", "excluded", "car", "order" }) |f| @field(w, f).deinit(w.gpa);
     }
 
     fn run(w: *Work, r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64 {
@@ -167,7 +177,7 @@ const Work = struct {
         // With no gate there is nothing to measure, whatever the collectors
         // hold (a collector that cannot merge refuses only a row reading it).
         if (!try stage_.mergedInto(gpa, design, row.gate, scratch, &w.gates)) return null;
-        for (pins) |pin| for (pin.values) |v| if (v.kind == .gate and v.value > 0.0) {
+        for (pins) |pin| for (pin.values) |v| if (v.kind == .gate and v.oxide == row.oxide and v.value > 0.0) {
             try w.gate_pins.append(gpa, pin);
             break;
         };
@@ -200,6 +210,11 @@ const Work = struct {
         std.mem.sortUnstable(?usize, w.stages.items, {}, lessStage);
         w.stages.shrinkRetainingCapacity(dedupStages(w.stages.items));
         const stages = w.stages.items;
+        assert(stages.len > 0);
+        assert(stages.len <= std.math.maxInt(u16));
+        // A ratio that moves with the diode keeps its terms, so a hint can
+        // sum them again with a diode added (hint.zig).
+        const moving = if (row.par) |p| p.minus != 0.0 or p.plus != 0.0 or p.reduce.len != 0 else false;
 
         // Per gate (the figures, then the pins' gates): the summed ratio, its
         // net at each stage (stage-major), the diode area at the row's stage.
@@ -239,16 +254,17 @@ const Work = struct {
             }
             for (gate_net[n..], w.gate_pins.items) |*net, pin| {
                 net.* = net_of[@backingInt(pin.poly)];
-                if (net.* != .none) gate_area[@backingInt(net.*)] += stage_.joined(pin, .gate, stack, stage);
+                if (net.* != .none) gate_area[@backingInt(net.*)] += stage_.joined(pin, .gate, row.oxide, stack, stage);
             }
             // The doubled diode area on each net as this stage stands.
             if (row.diode != null) try w.diodes.areaPerNetInto(gpa, net_of, count, &w.on_net) else try zeroed(gpa, &w.on_net, count);
             if (row.diode != null) for (pins) |pin| {
                 const pn = net_of[@backingInt(pin.poly)];
-                if (pn != .none) w.on_net.items[@backingInt(pn)] += stage_.joined(pin, .diff, stack, stage);
+                if (pn != .none) w.on_net.items[@backingInt(pn)] += stage_.joined(pin, .diff, row.oxide, stack, stage);
             };
             if (row.exempt != null and last) try w.exempts.areaPerNetInto(gpa, net_of, count, &w.exempt_on) else try zeroed(gpa, &w.exempt_on, count);
             try zeroed(gpa, &w.collect, count);
+            try zeroed(gpa, &w.excluded, total);
             const on_net = w.on_net.items;
             for (w.here.items) |c| {
                 const figures = &w.collected.items[c];
@@ -271,23 +287,45 @@ const Work = struct {
                 };
                 for (pins) |pin| {
                     const pn = net_of[@backingInt(pin.poly)];
-                    if (pn != .none) mine[@backingInt(pn)] += @as(i128, @intFromFloat(@round(2.0 * stage_.pinValue(pin, partial, read[c]))));
+                    if (pn != .none) mine[@backingInt(pn)] += pinArea2(pin, partial, row.oxide, read[c]);
                 }
+                // A pin's CAR on a layer counts the metal at or below it
+                // inside the block (LEF 5.8, ANTENNAMAXAREACAR), so its own
+                // partial area there: that gate leaves it out of this
+                // layer's term instead of counting it twice.
+                try zeroed(gpa, &w.own, w.gate_pins.items.len);
+                const own = w.own.items;
+                w.car.clearRetainingCapacity();
+                try w.car.appendNTimes(gpa, 0.0, w.gate_pins.items.len);
                 if (cumulative) for (w.gate_pins.items, 0..) |pin, i| {
-                    if (gate_net[n + i] != .none) ratio[n + i] += stage_.pinValue(pin, car, read[c]);
+                    if (gate_net[n + i] == .none) continue;
+                    w.car.items[i] = stage_.pinValue(pin, car, row.oxide, read[c]);
+                    ratio[n + i] += w.car.items[i];
+                    if (stage_.states(pin, car, row.oxide, read[c])) own[i] = pinArea2(pin, partial, row.oxide, read[c]);
                 };
                 const par = row.par orelse {
                     for (w.collect.items, mine) |*sum, a| sum.* += a;
+                    for (w.excluded.items[n..], own) |*sum, a| sum.* += a;
                     continue;
                 };
                 const factor = if (cut) par.cut_factor else 1.0;
                 for (gate_net, 0..) |net, g| {
-                    // A layer with nothing on the gate's net is no node of it.
-                    if (net == .none or mine[@backingInt(net)] == 0) continue;
+                    if (net == .none) continue;
                     const at = @backingInt(net);
+                    const area = mine[at] - (if (g < n) 0 else own[g - n]);
+                    if (moving) try w.terms.push(gpa, .{
+                        .gate_index = @intCast(g),
+                        .stage = @intCast(s),
+                        .car = if (g < n) 0.0 else w.car.items[g - n],
+                        .area = factor * @as(f64, @floatFromInt(area)),
+                        .gate = @floatFromInt(gate_area[at]),
+                        .diode = on_net[at],
+                    });
+                    // A layer with nothing on the gate's net is no node of it.
+                    if (area == 0) continue;
                     const diff: f64 = @floatFromInt(on_net[at]);
                     const reduce = if (par.reduce.len == 0) 1.0 else pwl(par.reduce, @divTrunc(on_net[at], 2));
-                    const numerator = factor * @as(f64, @floatFromInt(mine[at])) * reduce - par.minus * diff;
+                    const numerator = factor * @as(f64, @floatFromInt(area)) * reduce - par.minus * diff;
                     const denominator = @as(f64, @floatFromInt(gate_area[at])) + par.plus * diff;
                     ratio[g] = @max(ratio[g] + numerator / denominator, 0.0);
                 }
@@ -295,7 +333,7 @@ const Work = struct {
             for (gate_net, 0..) |net, g| {
                 if (net == .none) continue;
                 const at = @backingInt(net);
-                if (row.par == null) ratio[g] += @as(f64, @floatFromInt(w.collect.items[at])) / @as(f64, @floatFromInt(gate_area[at]));
+                if (row.par == null) ratio[g] += @as(f64, @floatFromInt(w.collect.items[at] - w.excluded.items[g])) / @as(f64, @floatFromInt(gate_area[at]));
                 if (last) {
                     w.diode_area.items[g] = on_net[at];
                     w.exempted.items[g] = w.exempt_on.items[at] > 0;
@@ -303,6 +341,7 @@ const Work = struct {
             }
         }
 
+        if (moving) try w.terms.index(gpa, total);
         // Gates on a net at the row's stage, grouped by their net at every
         // stage, the row's stage first.
         const top = stages.len - 1;
@@ -332,7 +371,21 @@ const Work = struct {
                 if (@backingInt(p) < @backingInt(poly)) poly = p;
             }
             try r.out.push(gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
-            if (judged.fix) |fix| try r.out.setFix(gpa, r.out.len() - 1, Measurement.area(fix));
+            const at_row = r.out.len() - 1;
+            if (!moving) {
+                if (judged.fix) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+                continue;
+            }
+            const diode = @divTrunc(w.diode_area.items[first], 2);
+            if (hint.leastDiode(&w.terms, group, row.par.?, judge, diode, 0)) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+            // Where a router wires the diode on a higher layer, it joins
+            // the net only from that layer's stage: the area it then needs.
+            if (stages.len < 2 or stack.names.len == 0) continue;
+            for (stages, 0..) |stage, from| {
+                const layer = stack.conductors[stage orelse continue];
+                const need = hint.leastDiode(&w.terms, group, row.par.?, judge, diode, from) orelse continue;
+                try r.out.addProperty(gpa, at_row, .{ .name = stack.names[@backingInt(layer)], .value = Measurement.area(need) });
+            }
         }
         return examined;
     }
@@ -414,6 +467,12 @@ pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row:
 
 fn isCut(stack: Stack, layer: LayerId) bool {
     return std.mem.indexOfScalar(LayerId, stack.via_cut, layer) != null;
+}
+
+/// A pin's `kind` area on `layer` under `oxide`, doubled square database
+/// units.
+fn pinArea2(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, layer: LayerId) i128 {
+    return @intFromFloat(@round(2.0 * stage_.pinValue(pin, kind, oxide, layer)));
 }
 
 fn zeroed(gpa: Allocator, list: *std.ArrayList(i128), count: usize) Allocator.Error!void {

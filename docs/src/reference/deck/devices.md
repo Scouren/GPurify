@@ -28,14 +28,22 @@ does not take is an error at its line.
 | `mos` | gate, source, drain, and optionally bulk |
 | `bjt` | base, emitter, collector, and optionally substrate |
 | `diode` | anode, cathode |
-| `capacitor` | top plate, bottom plate |
-| `resistor` | two ends |
+| `capacitor` | top plate, bottom plate, and optionally body |
+| `resistor` | two ends, and optionally body |
 | `inductor` | two ends |
+
+A body is the substrate or well a PDK's resistor or capacitor model ties to its third pin, as
+sky130's `res_high_po_0p35` (`r0 r1 b`) and `cap_var_lvt` (`c0 c1 b`) do. It compares like a
+transistor's bulk: it never trades places with an end, and a reference call's body is dropped when
+no layout device of its kind has one, so a deck that does not draw it still matches. A reference
+calls such a model with three nets (`XR1 a b sub rpoly_3`); a primitive `R` or `C` card's third
+token is its value, so it cannot name a body.
 
 LVS lets a transistor's source and drain trade places, and a resistor's or an inductor's two ends.
 A diode and a capacitor are polar: a reversed diode is a mismatch, and so is a capacitor with its
 plates swapped, unless an [`lvs permute`](lvs-controls.md#interchangeable-pins) line makes them
-interchangeable. A bipolar's emitter and collector never trade places.
+interchangeable. A bipolar's emitter and collector never trade places. A transistor's bulk is
+dropped from the reference in the same way when no layout transistor has one.
 
 The model name is what LVS compares against the reference netlist's device. A reference resistor,
 capacitor, diode or inductor card that names no model is matched to the deck's one `device` of that
@@ -75,6 +83,14 @@ once, and only on its own kind:
 | `on_gate_min` | `mos` | voltage | An n-channel switch: on while its gate can reach this voltage or more |
 | `on_gate_max` | `mos` | voltage | A p-channel switch: on while its gate can fall to this voltage or less |
 | `fins` | `mos` | a layer | The fin layer: the transistor is sized by its fin count, `nfin` |
+| `measure` | `mos` | `edges` | Measure `w` and `l` from the gate's edges and each diffusion as one connected region ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
+| `measure` | `resistor` | `path` | Measure `w` and `l` along the body's drawn path, between the faces it shares with its two ends ([LVS-061](../lvs/devices.md#lvs-061-resistor-value-width-and-length)) |
+| `measure` | `capacitor` | `plate` | Measure `w` and `l` as the sides of a rectangular plate ([LVS-062](../lvs/devices.md#lvs-062-capacitor-value-area-and-perimeter)) |
+| `measure` | `bjt` | `emitters` | Count the emitters as `ne`, sum their `ae` and `pe`, and measure the base (`ab`, `pb`) and the collector over it (`ac`, `pc`) ([LVS-064](../lvs/devices.md#lvs-064-bipolar-emitter-area-and-perimeter)) |
+| `measure` | `inductor` | `spiral` | Measure a square, hexagonal or octagonal spiral's turns, diameters, trace width and spacing, and its inductance by two closed forms ([LVS-065](../lvs/devices.md#lvs-065-inductor-value)) |
+| `corner` | `resistor` | squares | Under `measure path`, the squares a bend's corner counts for; 0.559 when not given |
+| `fin_pitch` | `mos` with `fins` | a length | Fin to fin: the transistor's `w` is its fins times the pitch |
+| `fin_width` | `mos` with `fins` and `measure edges` | a length | One fin's width: the transistor gets the BSIM-CMG junction terms `asej`, `adej`, `psej` and `pdej` ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
 
 ### Gate conditions
 
@@ -92,7 +108,13 @@ propagation, as Siemens's white paper 81822 states it.
 
 A FinFET's size is its fin count, not a width. Name the fin layer with `fins`, and each transistor
 of the row is sized by the fin shapes under its marker, touching pieces counted once. Such a
-transistor measures no `w`.
+transistor measures no `w`, unless the row gives `fin_pitch`: then `w` is its fins times the
+pitch, as a FinFET schematic states it. With `fin_width` and `measure edges`, it also gets the
+junction terms of a bulk FinFET's source and drain.
+
+```text
+device mos NMOS_RVT model "nmos_rvt" terminals [GATE_FET, SD, SD] fins FIN measure edges fin_width 7nm fin_pitch 27nm
+```
 
 ```text
 device mos NMOS_RVT model "nmos_rvt" terminals [GATE_FET, SD, SD] fins FIN
@@ -110,18 +132,20 @@ under the card's name for it, within the [`lvs tolerance`](lvs-controls.md#toler
 
 | Name | Devices | Measured |
 |---|---|---|
-| `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs toward the first source or drain (a resistor's first end). Exact for a straight rectangle; a bent resistor body reads its bounding box. |
+| `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs toward the first source or drain (a resistor's first end). Exact for a straight rectangle; a bent resistor body reads its bounding box. A `mos` with `measure edges` reads `w` as the mean of the edges its gate shares with source and drain, and `l` as the gate's area over `w`. |
 | `nf` | `mos` | 1: a marker is one channel, and fingers in parallel add up. |
 | `nfin` | `mos` with `fins` | The fin shapes under the marker, touching pieces counted once. Fingers in parallel add up, `m` multiplies it, and it is compared exactly. |
 | `area`, `perim` | every kind | The marker's area, less any hole in it, and its perimeter, a hole's edge included. A resistor, capacitor or diode card may also write them `A` and `P`, or the perimeter `pj`. |
 | `as`, `ad`, `ps`, `pd` | `mos` | The area and perimeter of the source's and the drain's shape on its terminal layer, the edge along the channel included. A diffusion between two fingers is shared evenly by the transistors it serves, so fingers in parallel add up to it. |
 | `ae`, `pe` | `bjt` | The area and perimeter of the emitter's shape on the second terminal layer. |
+| `asej`, `adej`, `psej`, `pdej` | `mos` with `fins`, `fin_width` and `measure edges` | Each fin's strip in the source and in the drain: area `nfin × fin_width × lfin`, perimeter `nfin × (2 lfin + fin_width)`, where `lfin` is half the diffusion's perimeter less twice its edge along the gate. A diffusion two gates share is split evenly and has no end term. |
 | `r` | `resistor` with `sheet` | `sheet × l / w` |
 | `c` | `capacitor` with `area_cap` or `fringe_cap` | `area_cap × area + fringe_cap × perim`, of the terms given |
 | `ind` | `inductor` with `inductance` | The inductance the deck states. A reference `L` card's value is compared as `ind`, never as a length. |
 
 A source, drain or emitter is measured only where it is one shape that no other shape of its
-layer touches; drawn in pieces, it is not measured. A value the deck does not give is not
+layer touches; drawn in pieces, it is not measured, except a `mos` source or drain under
+`measure edges`, which is the whole connected diffusion. A value the deck does not give is not
 computed, and never taken as zero: a reference card that states it is reported as
 `lvs.undeclared_param`. Nothing measures a capacitor's `w` and `l`.
 

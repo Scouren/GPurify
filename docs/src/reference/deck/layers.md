@@ -129,6 +129,7 @@ E holds the whole of a second, small `sel` shape.
 | `.non_rectangles()`, `.non_squares()` | The other shapes. Two rectangles that meet only at a corner are one shape, which is neither. |
 | `.with_text(T, "pattern")` | The shapes holding a text on drawn layer `T` that matches the pattern. A text on a shape's edge counts. |
 | `.without_text(T, "pattern")` | The shapes holding no such text. |
+| `.with_text(T, "pattern", any_case)` | As `.with_text`, the pattern's ASCII letters matching either case (`"isolbox"` matches `ISOLBOX`). `.without_text` takes it too. |
 | `T.texts_outside(L)` | Each text on drawn layer `T` that lies on no shape of `L`, neither on its material nor on its edge, as a box one grid unit across at the text. |
 | `.in_cells("pattern", ...)` | The shapes of a drawn layer placed under a cell whose name matches one of the patterns: the cell the shape is drawn in, or any cell above it, the top cell included. Shapes are taken as drawn, before they merge. |
 | `.not_in_cells("pattern", ...)` | The other shapes of the drawn layer. With `.in_cells` of the same patterns, it splits the layer in two. |
@@ -195,6 +196,11 @@ between them. Results keep their vertices on the grid.
 - `.sized(len)` moves a 45° edge by `len` in x and in y, which is `len·√2` along its normal, so
   every result stays on the grid. KLayout moves every edge `len` along its normal, so the two
   differ on angled edges.
+- `.sized(d, 0)` and `.sized(0, d)` are KLayout's one-axis sizing exactly: KLayout too moves every
+  edge not along the axis by `d` along it (a Minkowski sum with a segment), so a chain of one-axis
+  steps, as gf180mcu's deck writes its wide metal, gives the same shapes in both tools. They differ
+  where a one-unit step joins a vertical edge to a 45° edge: KLayout draws one slanted edge across
+  it, GPurify keeps the step.
 - `.with_length` measures an angled edge exactly, and `.inside_part` and `.outside_part` end a part
   at the last grid point inside it.
 

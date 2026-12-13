@@ -46,11 +46,16 @@
 # layout that draws them is refused naming the layer, rather than reading
 # a perfect wire, and so is the IR-drop solve on any layout.
 #
-# Many DRM rules are directional (a horizontal and a vertical limit). The
-# deck language has no direction, so such a pair is written as one rule at
-# the smaller limit, under the id of the rule that owns that limit: it only
-# flags real violations, and misses the stricter direction. Each such row
-# says so, and the stricter half is under "needs: directional" below.
+# Many DRM rules are directional (a horizontal and a vertical limit). A
+# width, a spacing between one layer's facing edges, an enclosure or a pitch
+# takes a direction from chosen edges (`width(L.edges().vertical())`): such
+# a pair is one rule at the smaller limit, under the id of the rule that
+# owns that limit, and one at the stricter limit on the edges it measures
+# (the chosen-edge rules at the end). A spacing between two layers, an
+# extension and a net spacing have no direction in the deck language: such
+# a pair is the one rule at the smaller limit, which only flags real
+# violations and misses the stricter direction. Each such row says so, and
+# the stricter half is under "needs: ... directional" below.
 
 # The DRM states no manufacturing grid. 1 nm is the resolution this tool
 # loads shipped decks at; the DRM's 13.5 nm SRAM rules are off it and are

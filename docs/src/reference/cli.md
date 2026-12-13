@@ -8,15 +8,15 @@ Every GPurify command, its arguments and options, their defaults, and the exit c
 gpurify <drc|erc|lvs|pex|all> <layout> --deck <deck> [options]
 gpurify lib <layout> --deck <deck> --spec <spec.json> --output-dir <dir> [options]
 gpurify xor <layout> <other> --deck <deck> [options]
-gpurify <fill|enhance> <layout> <output.gds> --deck <deck> [options]
+gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck> [options]
 gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
 gpurify deck <deck> [--format json]
+gpurify --help | gpurify <command> --help | gpurify --version
 ```
 
-The command comes first. Options and file arguments follow in any order. Every option that takes
-a value takes it as the next argument (`--deck sky130`, not `--deck=sky130`), and an empty value
-is refused. GPurify has no `--help`; run it with no arguments to list the commands.
+The command comes first. Options and file arguments follow in any order. [Option
+syntax](#option-syntax) says how an option takes its value.
 
 ## Commands
 
@@ -29,14 +29,17 @@ is refused. GPurify has no `--help`; run it with no arguments to list the comman
 | `all` | `<layout>` | Runs DRC, ERC, LVS and PEX. A check whose input is missing is skipped, which fails the run. |
 | `lib` | `<layout>` | Writes a macro's Liberty files under `--output-dir`, as its spec asks. Runs no check. |
 | `xor` | `<layout> <other>` | Reports every region where a drawn layer of the two layouts differs. |
-| `fill` | `<layout> <output.gds>` | Writes the layout with density fill from the deck's `fill` lines, then runs DRC on the file it wrote. |
-| `enhance` | `<layout> <output.gds>` | Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote. |
+| `fill` | `<layout> <output.gds\|output.oas>` | Writes the layout with density fill from the deck's `fill` lines, then runs DRC on the file it wrote. |
+| `enhance` | `<layout> <output.gds\|output.oas>` | Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote. |
 | `system` | `<system.json>` | Checks several dies, placed and bonded as the system file says, against one system netlist. |
 | `compare` | `<reference> <candidate>` | Compares two parasitic netlists (SPEF or DSPF) net by net. |
 | `deck` | `<deck>` | Compiles a deck without a layout and writes it as JSON: layers, rules, connectivity, devices, LVS and PEX settings, and each layer's worked-out limits. [Dump a deck as JSON](../how-to/dump-a-deck.md) reads one. |
 
-A layout is a GDS file, or a DEF file when its name ends in `.def`. `fill`, `enhance` and `lib`
-take GDS only.
+A layout is a GDSII or OASIS file, plain or gzip-compressed, or a DEF file when its name ends in
+`.def`. GDSII and OASIS are told apart by their first bytes, never by the file name. `fill`,
+`enhance` and `lib` take GDSII or OASIS only. `fill` and `enhance` write OASIS when the output
+name ends in `.oas` or `.oasis` (any case), and GDSII otherwise; an OASIS layout is written as
+OASIS, so its output must be named `*.oas`.
 
 ## Options
 
@@ -44,17 +47,142 @@ take GDS only.
 |---|---|---|---|---|
 | `--deck` | file or shipped name | None, required | every command but `system`, `compare` and `deck` | The deck: a path, or `sky130`, `gf180mcu`, `ihp_sg13g2` or `asap7` (also `generic_finfet`). A shipped name wins over a file of that name. |
 | `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (only with `--currents`) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
+| `--define` | `NAME` or `NAME=VALUE` | None | any command given `--reference`, but `system` | Defines a Verilog macro before the reference is read, so `` `ifdef USE_POWER_PINS `` selects the powered ports. Repeat for more. See [Netlists](lvs/netlists.md#reading-options). |
+| `--tie-low`, `--tie-high` | net name | None | as `--define` | The supply net a Verilog constant's 0 bits (`1'b0`) or 1 bits connect to. A constant whose bit has no tie net is refused. |
+| `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
+| `--bus` | `square`, `angle` | `square` | as `--define` | How a Verilog bus bit is named: `d[3]` or `d<3>`, to meet the cell library's pins. |
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
-| `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`) for the electromigration and IR-drop rules. Requires `--reference`. |
+| `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--random-walk` | relative error, 0.0001 to 0.5 | None | `pex`, with `--quasistatic` | Solve the `--quasistatic` nets' capacitance by floating random walk until every term's standard error is below this fraction, instead of by boundary elements. Refused if the walk budget runs out first. |
+| `--loop` | net name | None | `pex` | Solve this signal net's loop inductance through the `--return` nets: its resistance and inductance at each `--frequency`, the skin effect included. Repeat for more signals; two or more are coupled ports. See [Loop inductance](pex/inductance.md#loop-inductance-from-the-command-line). |
+| `--return` | net name | None | `pex` with `--loop` (required) | A net the `--loop` current returns on. Each signal end must have a return within 100 um. Repeat for more. |
+| `--frequency` | frequency in Hz | 1 MHz | `pex` with `--loop` | A frequency of the loop solve. Repeat for more; with `--sweep`, the two lists merge. |
+| `--sweep` | `start:stop:per-decade` | None | `pex` with `--loop` | Log-spaced frequencies from `start` to `stop` Hz, `per-decade` (1 to 100) to a decade, both ends included. |
+| `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. Each process corner's goes to the same name with the corner before the extension. |
+| `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. Each process corner's goes to the same name with the corner before the extension (`t.s2p`, `t.cworst.s2p`). |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
-| `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |
+| `-o` | file | None | `pex` and `all` with `--format spef`, `dspf` or `spice` | Also writes each process corner, alone, to `<file>.<corner>`: one physical state per file. |
+| `--triplet` | `<min>,<typ>,<max>` | None | `pex` and `all` with `--format spef` | Writes these three corners' own values as each `min:typ:max` triplet (`nominal` names the nominal stack). Without it, a triplet is the envelope over every corner. |
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
 | `--spec` | file | None | `lib` (required), `compare` | `lib`: the macro spec. `compare`: a JSON file stating the tolerance, `{"tolerance": 5}` in percent. |
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
+| `--top` | cell name | the layout's one top cell | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor`, `fill`, `enhance` | The top cell to check, one no other cell places. Required when the layout has several. `fill` and `enhance` write their edit into it. See [Top cell](#top-cell). |
+| `--cell` | cell name | None | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`, nor with `--dump-layers`. |
+| `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
+| `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
+| `--recipe` | recipe name | every rule | `drc`, `erc`, `all` | Runs the deck recipe of this name: its rules alone. `--rule` and `--skip-rule` narrow it. See [Recipes](deck/recipes.md). |
+| `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
+| `--short-net` | label text | every name | `drc`, `erc`, `lvs`, `pex`, `all` | Isolates only the shorts naming this net, and only its opens. Repeat for more. See [Short isolation](#short-isolation). |
+| `--short-ignore` | deck layer name | None | as `--short-net` | Leaves this layer's shapes out of the short analysis. Repeat for more. |
+| `--short-cut` | deck layer name | any layer but a global one | as `--short-net` | The cut may use only shapes on these layers. Repeat for more. |
+| `--short-window` | `x0,y0,x1,y1` in um | the whole layout | as `--short-net` | The short analysis looks only at shapes meeting this box. |
+| `--short-order` | `supplies`, `names` | `names` | as `--short-net` | `supplies`: the shorts naming a deck `lvs supply` net first; the others are counted, not analysed. |
+| `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
+| `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
+| `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |
+| `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
+| `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
+| `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
+| `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
+| `--lvs-report` | file | None | `lvs`, `all` with `--reference` | Also writes the LVS report: the settings in force, device counts per model before and after each reduction, the reference's cells, matching counts, shorts and opens, and the discrepancies grouped per cell. JSON when the file name ends `.json`, text otherwise. See [The LVS report](lvs/compare.md#the-lvs-report). |
+| `--early` | none | | `lvs`, `all` with `--reference` | Compares every placed cell as a block, by its name and its pins, and the connections between blocks; device parameters and bulk connections are not compared, and the verdict line says `early`. See [Early LVS](lvs/compare.md#lvs-082-early-lvs). |
+| `--l2n` | file | None | `lvs`, `all` with `--reference` | Also writes the extracted layout netlist with every net's shapes and every device's terminal shapes as KLayout's L2N database, which its netlist browser opens. See [The cross-reference databases](lvs/compare.md#lvs-083-the-cross-reference-databases). |
+| `--lvsdb` | file | None | `lvs`, `all` with `--reference` | Also writes KLayout's LVS database: the `--l2n` content, the reference netlist, and each net, pin and device pair with its status (`match`, `mismatch`, `nomatch`, `skipped`). See [The cross-reference databases](lvs/compare.md#lvs-083-the-cross-reference-databases). |
+| `--xref` | file | None | `lvs` | Answers from this `.lvsdb` (or `.l2n`) alone and runs nothing: `gpurify lvs --xref run.lvsdb --xref-net out`. Takes only the `--xref-*` questions and `--format text\|json`; exit 1 when a name asked is not in the database. |
+| `--xref-net` | net | None | `lvs` with `--xref` | What this layout net is in the schematic: its partner and the pair's status. A label, or `$id` for an unlabelled net. Repeatable. |
+| `--xref-device` | name | None | `lvs` with `--xref` | Where this schematic device is in the layout: its layout partner's place and box in um, and the status. A device in a subcircuit is named with its placement's path, `X1.M0`. Repeatable. |
+| `--xref-shapes` | net | None | `lvs` with `--xref` | The layout shapes of this net, each with its layer and its points in um. Repeatable. |
+| `--help`, `-h` | none | | every command | Prints the commands, or with a command its options, to standard output and exits 0. See [Help and version](#help-and-version). |
+| `--version` | none | | alone | Prints `gpurify <version>` and exits 0. |
+
+### Option syntax
+
+An option's value is the next argument (`--deck sky130`) or follows an `=` in the same argument
+(`--deck=sky130`). `-o` is the one short option with a value, and takes it only as the next
+argument. An empty value is refused. An option that takes one value is refused when it is given
+twice, in either spelling; it never keeps the last one. `--reference`, `--define`, `--quasistatic`,
+`--loop`, `--return`, `--frequency`, `--lef`, `--rule`, `--skip-rule`, `--short-net`,
+`--short-ignore` and `--short-cut` repeat. `--` ends the options: every argument after it is a
+file, even one that starts with `-`. `compare` and `deck` read their options the same way.
+
+### Help and version
+
+`gpurify --help` (or `-h`) lists the commands. `gpurify <command> --help` lists the options that
+command takes, from the same table the parser reads, so it never names an option the command
+refuses. Help may come anywhere after the command, before `--`, and wins over everything else on
+the line. `gpurify --version` prints the version the build carries, the one every report header
+names: the package version in `build.zig.zon`, which the build embeds. Help and the version go to standard output and exit 0; a command line that is refused
+still prints its error on standard error and exits 1.
+
+### Top cell
+
+A layout's top cells are the cells no other cell places. A layout with one is checked from it.
+A layout with several names no one design, so every check of it is refused, naming the first eight
+top cells and counting the rest, until `--top` names the one to check:
+
+```text
+error: layout chip.gds has 3 top cells (core, pads, test_a); name the one to check with --top <cell>
+```
+
+Only `--top`'s cell and what it places, at any depth, are read: the other top cells' shapes are
+not checked, as a file holding that subtree alone would be checked. `--cell` checks any cell
+that way, one other cells place included, in its own coordinates. `--top` refuses a cell another
+cell places, and both refuse a name no cell has. `--rdb` names the selected cell as the
+database's top cell. `xor` selects the same cell in both layouts. Before this option existed a
+layout with several top cells was checked with every top cell flattened together; such a run is
+now refused.
+
+`fill` and `enhance` take `--top`, not `--cell`. They check the named top cell's subtree as above
+and write the whole file back with their shapes added to that cell alone: the other top cells and
+every cell they place are written as they were, and the report is the DRC run of the written file
+with the same `--top`. `--cell` is refused, because a cell other cells place has no one place in
+the file for the edit: every placement would take it. `--dump-layers` follows the same rule: with
+`--top` the derived layers go into that cell, and with `--cell` it is refused.
+
+A `system` die is one design, and the system file names a layout file, not a cell, so `--top` has
+no place there: a die whose layout has several top cells is refused, naming the die and its top
+cells. Give the die a layout file whose one top cell is the die.
+
+### Selecting rules
+
+`--rule` and `--skip-rule` take rule ids as the deck states them (`gpurify deck <deck>` lists
+them). A name the deck has no rule of, or a rule of a check the command does not run (an ERC rule
+under `drc`), is refused after the layout is read and before any check runs. A DRC rule not selected is not
+run; an ERC rule not selected runs with its table and its findings are withdrawn; in a deck with
+`stage`s every rule runs, so a later stage is held back exactly when a whole run holds it back,
+and the rules not selected are then withdrawn. Every rule not selected is reported as `not
+selected` in the rule records and counted on its own summary line (`N rules not selected`). It
+does not fail the run, and it is never counted clean. `lvs` and `pex` have no deck rules to select.
+
+`--recipe <name>` selects a deck [recipe](deck/recipes.md), a named set of the deck's rules: every
+rule it does not hold is not selected. `--rule` and `--skip-rule` then narrow the recipe's rules:
+`--skip-rule` leaves one of them out, and `--rule` names the ones to keep, each of which the
+recipe must hold; a `--rule` outside the recipe is refused, as is a recipe the deck does not state
+(E3404). A `--skip-rule` outside the recipe changes nothing.
+
+### Selecting an area
+
+`--area x0,y0,x1,y1` takes the window's corners in um, `x0 < x1` and `y0 < y1`. A corner must lie
+on the layout's grid; it is read as typed, so `1.001` is 1001 units of a 1 nm grid. Every rule runs
+on the whole layout, then the report keeps the findings that touch the window: a finding whose
+marker (its edge pair, polygon or box, as `--rdb` writes it) shares a point with the closed window,
+or, for a finding with no marker, whose location lies in it. A finding at the window's edge is the
+finding the whole run reports, measured on the whole layout. The `rules:` lines keep the whole
+run's counts, so a rule whose findings all lie outside the window still reads `found <n>
+violations` and is not clean. The summary names the window, `area: findings that touch (x0,
+y0)-(x1, y1) um`, and counts the rest: `<n> violations outside the area, not listed; every rule
+ran on the whole layout`. The `violations` count and the exit code are those of the findings in
+the window. Waived findings are filtered the same way.
+
+| Check | Kinds | `--area` |
+|---|---|---|
+| DRC | width, spacing, enclosure, area and every other local rule | Runs whole, findings filtered by marker. |
+| DRC | density, antenna, connectivity-dependent rules, `measure` and custom rules | Runs whole, findings filtered by marker or location. The numbers are the whole run's: a density window or an antenna ratio is never recomputed on the clipped layout. |
+| ERC | every rule | Refused: an ERC finding about a net or a missing input has no place in the layout to filter by. |
+| LVS, PEX | the comparison, the extraction | Refused: neither is a list of findings at places. |
 
 ### Formats
 
@@ -62,7 +190,7 @@ take GDS only.
 |---|---|---|
 | `text` | every command but `lib` and `compare` | The text report. |
 | `json` | every command but `lib` and `compare` | The JSON report. |
-| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners. |
+| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). |
 | `dspf` | `pex`, `all` | A DSPF file with an instance section. |
 | `spice` | `pex`, `all` | A `.subckt` of the extracted network and devices, for a simulator. |
 
@@ -93,10 +221,76 @@ A few options have moved into the files that state them, and GPurify names where
 | `--accuracy` | The `lib` spec's `accuracy` field. |
 | `--tolerance` | The `compare` spec's `tolerance` field. |
 
-The grid is the layout's own (the GDS `UNITS` record, or the DEF's `UNITS DISTANCE MICRONS`),
+The grid is the layout's own (the GDSII `UNITS` record, the OASIS `START` record, or the DEF's `UNITS DISTANCE MICRONS`),
 and the temperature and the extra report lines are in the deck. No option sets them.
 
-## Output
+### Marker outputs
+
+`--rdb`, `--heatmap` and `--dump-layers` write files beside the report. They never change
+standard output or the exit code. One thread and many write the same bytes, and so do
+`--hierarchy flat` and `--hierarchy hierarchical`. Only `--rdb` makes the run work out the
+markers; without it no marker is computed.
+
+`--rdb` writes one category per rule the run checked, clean rules included; a rule not selected
+is not one. Each category is described by the rule's engine kind and layers, such as
+`min_width(met1)`. Each finding is one item in the checked top cell (`--top` or `--cell`'s, else
+the layout's one top cell, or a DEF's `DESIGN`), and its value is the finding's marker.
+
+| Marker | Findings | `lyrdb` value | `ascii` record |
+|---|---|---|---|
+| Edge pair | spacing, enclosure, extension and width-like gaps | `edge-pair: (x,y;x,y)/(x,y;x,y)` | `e <n> 2` with two edges |
+| Polygon | a figure: area, a too-wide shape, a hole, a cut | `polygon: (x,y;...)` | `p <n> <vertices>` |
+| Box | a density window, the die for a count or total | `box: (x,y;x,y)` | `p <n> 4` |
+| Point | any other finding, at its location, and every finding of a `measure` or custom rule | `edge: (x,y;x,y)`, zero length | `e <n> 1`, zero length |
+
+A pair is kept only when its gap equals the reported measurement. `lyrdb` coordinates are in um,
+exact on a power-of-ten grid. `ascii` coordinates are grid units, with the grid's units per um on
+the first line after the top cell's name. Each `lyrdb` item also carries
+`text: 'measured <value>, limit <value>'`. Waived findings are not written.
+
+`--heatmap` writes `{"unit":"nm","window","origin","columns","rows","violations","cells","rules"}`.
+Each cell is `{"column","row","violations"}`, counted from `origin`, the lower-left corner of the
+die and every finding. Only windows with findings are listed. Each rule's cells follow its
+`{"rule","violations"}`. With `--rdb` in `lyrdb` format, the database also gets a
+`gpurify.heatmap` category, one box per window with findings.
+
+`--dump-layers` copies the layout and adds each derived layer to its top cell (`--top`'s, when
+given) as disjoint rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
+or `.oasis` (any case), GDSII otherwise, and an OASIS layout's dump must be named `*.oas`. Derived layer `k` goes on layer `first + k`, datatype 0, where `first` is one
+above every layer number the layout or the deck uses. The map lists one `layer/datatype : name`
+line per derived layer, KLayout's layer-map syntax. An edge layer has no area, so the map lists it
+as a `#` comment and nothing is written for it. A derived layer that is not rectilinear is
+refused, because rectangles cannot draw it exactly.
+
+### Short isolation
+
+A short is two label names on one net. Every run reports it as `lvs.net_seed_conflict` and
+traces one path along it (`lvs.short_path`). It then lists every route of the short
+(`lvs.short_routes`, `lvs.short_route`, `lvs.short_cut` and the other ids in
+[LVS-005](lvs/extraction.md#lvs-005-short-isolation-and-localisation)). An open is one name on
+several nets. LVS with a reference also reports each piece and the gaps that would join them
+(`lvs.open_piece`, `lvs.open_gap`).
+
+The `--short-*` options narrow this analysis. They never change which nets are shorted, because
+the nets are extracted from the whole layout either way. Instead they limit the graph each short
+is analysed on: the named nets, the shapes meeting the window, and the layers not ignored.
+
+- A route that leaves the window is not seen.
+- A net, layer or window the run cannot honour is refused, and the analysis examines nothing.
+  This covers a name no label carries, a layer the deck does not name, and a box off the
+  layout's range.
+
+`--short-labels FILE` adds labels for this run's short analysis alone. No port, net name, open or
+comparison sees them. Each line is `NAME LAYER X Y`, with the point in um and the layer named as
+the deck names it; `#` starts a comment. A malformed line is refused with its line number. So is
+a point on no shape of its layer.
+
+To find a short, move a temporary label along a suspect route and run again. A label placed on
+one side of the culprit splits the short's routes in two. The analysis keeps no cache between
+runs: it takes about twice as long as the net extraction it reads, which every run repeats.
+Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extracts in 243 ms
+and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates
+in 662 ms, past the route cap.
 
 The report goes to standard output. GPurify builds the whole report before writing its first
 byte, so a run that fails leaves standard output empty.
@@ -106,7 +300,8 @@ Standard error carries:
 - errors, each starting `error: `, followed by indented lines that locate the problem,
 - warnings, each starting `warning: `,
 - what `fill` and `enhance` added, as `wrote <file>: ...`,
-- each corner file `-o` wrote, as `wrote <file>: corner <name>`.
+- each corner file `-o` wrote, as `wrote <file>: corner <name>`,
+- each marker file written, as `wrote <file>`.
 
 `lib` writes one line per file it wrote to standard output, as `<accuracy>: wrote <path>`.
 

@@ -144,7 +144,7 @@ A wire 200 nm from a 4 µm plate breaks the 280 nm limit. The point is midway ac
 | `width` | length | A part is wide where a square this size fits, so a part exactly this wide is wide. |
 
 **Status and limits.** Implemented. For a foundry rule written "wider than 3 µm", write the next grid
-step, `width: 3005nm` on a 5 nm grid. A width and run-length table is `space_table`, described under
+step, `width: 3005nm` on a 5 nm grid. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](#drc-037-bent-and-45-features)); an odd `w` is refused. A 45° layer with `attached:` is refused. A width and run-length table is `space_table`, described under
 [DRC-026](#drc-026-parallel-run-length-spacing).
 
 **Sources.** SkyWater SKY130 rules m1.3b and m3.3c; IHP SG13G2 rules M1.e and M1.f; GlobalFoundries
@@ -787,9 +787,16 @@ breaks its limit. A 45° bend narrows the wire's perpendicular width, and foundr
 limits for it.
 
 **How GPurify measures it.** `width`, `notch`, `space`, `area`, `hole_area` and `edge_length`
-measure 45° shapes exactly: a distance to a 45° edge is compared exactly and reported floored. A
-corner sharper than 90° has a width of 0. `angle` checks that every edge runs at an allowed angle.
-Every other check refuses a layer with an edge that is not horizontal or vertical.
+measure 45° shapes exactly, and so do the checks the table below lists. A corner sharper than 90°
+has a width of 0. `angle` checks that every edge runs at an allowed angle. Every other check
+refuses a layer with an edge that is not horizontal or vertical.
+
+One rounding rule holds for every check that measures a 45° edge. A length or a gap that is not a
+whole number of database units, such as a diagonal gap of `98/√2`, is compared with the limit
+exactly, as a square in integers, and reported rounded down to the database unit. An area with a
+45° edge can be half a square unit; it is carried as twice the area in integers, compared exactly
+and reported rounded down. A gap just under the limit, such as 69.3 against 70, is a finding
+reported as 69; one just over is clean.
 
 ![A metal1 wire 0.20 µm wide bending through a 45° segment only 0.14 µm wide](../../diagrams/drc-037.svg)
 
@@ -822,9 +829,46 @@ The 45° segment of a 200 nm wire is 200/√2 ≈ 141.4 nm wide, floored to 141 
 > A rule refused on a layer with angled edges looked at nothing. Read the refused count before the
 > violation count.
 
+**What each check means on a 45° edge.** The checks of the first part of this table measure a
+layer with 45° edges; those of the second part still refuse it. "Ledger" counts the lines of the
+gf180mcu foundry comparison (`tests/xcheck/gf180mcu.refused.tsv`) that measuring the check removed,
+or that it still holds refused: 157 lines before, 65 after; sky130 and IHP have none.
+
+| Check | On a 45° edge | Definition from | Ledger |
+|---|---|---|---|
+| `length` on an edge layer | The edge's Euclidean length. | KLayout `with_length` and the edge length of its edge-pair checks; LEF/DEF 5.8 `DIAGMINEDGELENGTH`. | 12 removed (PL.2_3.3V; four fail structures narrow only inside the channel and differ, as the row records) |
+| `space` on edge layers | Edge to edge, Euclidean, between any two edges whose lines are not perpendicular: two parallel edges and two 45° apart are measured, a horizontal and a vertical edge or a rising and a falling one are not. Two edges 45° apart are measured over the parts that face each other across the 45° angle their lines make; two whose nearest ends turn away from each other, across the 135° angle, are not. | KLayout `space(euclidian)` on edges, whose default ignore angle of 90° drops only perpendicular pairs, and which pairs two edges 45° apart only where they face each other. | 0 |
+| `width`, `facing_space` on edge layers | Square across between two parallel edges whose shapes face toward (width) or away from (space) each other; the parallel run length is how far the two edges overlap along their common direction. Two edges 45° apart are not measured: a parallel run length exists only between parallel edges. | KLayout `width` and `space` with `projection` and an ignore angle under 45°; LEF58 `WRONGDIRSPACING ... PRL`. | 0 |
+| `enclosure` on an edge layer | How far `L` covers the strip straight out from the edge, square to it, along the edge's whole length. | KLayout `enclosed(projection)` on parallel edges (gf180mcu ESD.6); the strip is DRC-051's reading. | 5 removed (ESD.4a, ESD.6) |
+| `enclosure(E, L, euclidean)` | Edge to edge, Euclidean, between an edge and each edge of `L`'s boundary that runs within 90° of the same way and faces it from outside: two edges 45° apart over the parts on those sides, so a 45° chamfer past an edge's end is measured. | KLayout `enclosed(euclidian)` on edges (gf180mcu ESD.4a, which now agrees). | 0 |
+| `size` (exact cut size) | A cut with a 45° edge is no rectangle: its box is compared first, then its exact area against the rectangle's. | The PDK's rule text: one cut size, a square or a rectangle (gf180mcu CO.1). | 2 removed (CO.1) |
+| `overlap` | The shared area's narrowest width, as `width` measures a 45° shape. | KLayout `overlap(euclidian)` (gf180mcu ESD.4b). | 2 removed (ESD.4b) |
+| `bend`, `covers_corner` | Only a right-angle concave corner is a bend; a 45° turn is none. | gf180mcu PL.6 "90 degree bends" and its deck's `corners(90)`. | 3 removed (PL.6) |
+| `enclosure(A, B, euclidean)` and `euclidean_outer` on shapes | Edge to edge, Euclidean, between an edge of `A` and an edge of `B` running the other way outside it, over the parts within the limit of each other, one subject shape at a time, unless another edge crosses the whole gap: the foundry decks' reading of extension, the same on 45° and axis edges. | KLayout `enclosed`/`enclosing(euclidian)` on polygons, its code ported (gf180mcu PL.4, SB.6, SB.7, DF.6). | 28 removed (PL.4, SB.6, SB.7, DF.6) |
+| `enclosure` with a wire band (`width:` or `below:`), `wide_space`, `via_map` | The wide part as gf180mcu's deck takes it (M*.2b): the layer merged, `sized(-w/2, 0).sized(0, -w/2).sized(w/2, 0).sized(0, w/2)`, `and` the layer. KLayout's one-axis `sized(d, 0)` moves every edge that is not horizontal `d` along x and leaves horizontal ones in place (its `compute_normals`): the Minkowski sum with a segment, which GPurify's `.sized(d, 0)` is, exactly. A 45° wire is wide only where its extent across x exceeds `2w`, and a part exactly `w` wide erodes away. A layer without a 45° edge keeps its own reading (an axis `w` square fits, exactly `w` counts). The rule text reads a 45° width as Euclidean: gf180mcu's M*.2b fail structures, a 45° square 10.05 µm across beside a small shape, are wide by the text, and the chain leaves nothing of the square, so both tools miss them (`differs`, with that cause). | gf180mcu's deck (`sized` chain), KLayout's sizing code | 40 removed (V*.3c, V*.4b, M*.2b); 6 held (CO.6a: opposite on chamfered contacts) |
+| `extension` | Refused. GPurify reads a gate straight out along an axis every facing edge of which lies on `B`; a gate with a 45° edge has no such axis. | none that fits the gate reading | 0 |
+| Maximum width, `full_width`, maximum enclosure, `enclosure` with a 45° inner shape and `asymmetric` or `adjacent`, end-of-line, run-length, corner and table spacings, net spacing, `density`, cheesing, tap distance, multi-patterning | Refused: not built. | | 0 |
+
+KLayout checks the first part of the table as a second tool: under `-Dcomparison-tests=true`,
+`tests/check/drc/klayout_45.zig` runs `length`, `space`, `width`, `facing_space` with and without
+a run length, the edge `enclosure` and its `euclidean` form, the `euclidean` enclosure of shapes both ways, the wide-part `sized` chain, `overlap`, the cut `size` and `bend` on 400 random structures
+of 45° and axis shapes, and compares each rule's values per structure with the same rule in
+KLayout's operations. Edge `enclosure` runs against KLayout's box straight out from the edge
+(`extended_out`), which states the strip; KLayout's `enclosed` has no metric that does. The
+`euclidean` forms run against `enclosed` and `enclosing(euclidian)` themselves, on merged layers, and differ on no structure. The `sized` chain runs against KLayout's (`wsz`, and `wch` with the `and`) and differs on one structure, recorded: KLayout joins a vertical edge to a 45° edge across a one-unit step by one slanted edge, where GPurify keeps the step. Each
+structure where the two differ is a line of `tests/xcheck/octilinear.differences.tsv` with its
+cause: 53 where `space` pairs two edges on one line end to end, which KLayout never pairs (the
+same reading as on axis layouts), and one where KLayout rounds a 39.6 nm width across a 45°
+shape to 40 nm and GPurify reports it under a 40 nm limit.
+
+The other 59 refused gf180mcu lines (PRES.1 to PRES.7 and LRES.1 to LRES.7) come from polygons on
+the resistor layouts' Poly2 whose boundary crosses itself, not from 45° edges: with those polygons
+removed, PRES.6 and LRES.6 measure.
+
 **Status and limits.** Partial. Edges at angles other than 45° are measured by `width`, `notch`,
-`space`, `area`, `hole_area` and `edge_length` too. Every other geometric check is refused on a
-non-rectilinear layer. See [issue 21](https://github.com/OpenFAT/GPurify/issues/21).
+`space`, `area`, `hole_area` and `edge_length` too. The checks the table lists as refused still
+refuse a layer with a 45° edge, and every check but those named here refuses a layer with an edge
+at any other angle. See [issue 21](https://github.com/OpenFAT/GPurify/issues/21).
 
 **Sources.** IHP SG13G2 rules M1.g, Mn.g and Gat.g; GlobalFoundries GF180MCU rules PL.7 and MT30.4;
 SkyWater SKY130 rule via.14a.

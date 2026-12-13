@@ -18,10 +18,10 @@ The words these pages use, each with one meaning.
 | ERC | Electrical rule checking: antenna, floating gates and wells, voltage stress, electromigration, IR drop and other electrical rules. |
 | examined | The count of items a rule looked at: shapes, pairs of shapes, edges or windows, by rule. |
 | field solve | Computing a net's capacitance and inductance from the electric and magnetic field, for nets named with `--quasistatic`. |
-| grid | The layout's database unit, from its GDS `UNITS` record. Every coordinate is a whole number of grid steps. |
+| grid | The layout's database unit, from its GDSII `UNITS` or OASIS `START` record. Every coordinate is a whole number of grid steps. |
 | label | A text element in the layout that names the net of the shape it sits on. |
 | layer | A named layer in the deck, drawn (`gds(L, D)`) or derived from others (`and`, `not`). |
-| layout | The GDS (or DEF) file a run checks. |
+| layout | The GDSII or OASIS (or DEF) file a run checks. |
 | LVS | Layout versus schematic: comparing the devices and nets extracted from the layout with the reference netlist. |
 | net | A set of shapes joined through conductors and vias, named by a label or by GPurify. |
 | PEX | Parasitic extraction: the resistance, capacitance and inductance of the layout's nets. |

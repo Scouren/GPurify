@@ -3,9 +3,10 @@
 //! and each mode reads the edge pairs the foundries' KLayout decks check,
 //! exactly (`geom.relation`). In: two layers validated at any angle. Out: one
 //! violation per inner polygon enclosed less than the limit (unhosted: 0).
-//! Full width and a wire band refuse (both cut layers into rectangles), as
-//! do opposite and adjacent off a rectilinear inner layer in an octilinear
-//! host. Ported from crates/check/src/drc/rules/overlay.rs
+//! A wire band holds an inner polygon by the outer layer's wide parts
+//! (`wide45.partInto`). Full width refuses (it cuts layers into
+//! rectangles), as do a band with a length or an extra cut, and opposite
+//! and adjacent off a rectilinear inner layer in an octilinear host. Ported from crates/check/src/drc/rules/overlay.rs
 //! (`enclosure_octilinear`, `octilinear_reading`, `rev`, `nearest_mid`).
 //!
 //! Contents:
@@ -31,6 +32,7 @@ const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const strips = @import("strips.zig");
 const Mode = strips.Mode;
+const wide45 = @import("../wide45.zig");
 
 /// A reading as twice its square, and where to report it.
 const Reading = struct { twice: i128, at: Point };
@@ -38,7 +40,7 @@ const Reading = struct { twice: i128, at: Point };
 /// The least reading of an edge against a host edge, and that edge.
 const Least = struct { r: i128, f: Seg };
 
-/// See the file header. `examined` counts inner polygons.
+/// See the file header. `examined` counts the inner polygons the band holds.
 pub fn enclosureOctilinear(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu, wire: rows.WireBand, mode: Mode) Error!Verdict {
     const gpa = c.gpa;
     const s = &c.s.p;
@@ -46,8 +48,20 @@ pub fn enclosureOctilinear(c: *const Ctx, outer: LayerId, inner_layer: LayerId, 
     const drawn = try s.validated.getAny(gpa, c.store, inner_layer) orelse return report.refused;
     const straight_out = mode == .opposite or mode == .adjacent;
     const octilinear = hosts.isOctilinear() and drawn.isOctilinear();
-    const any_band = wire.from != 0 or wire.below != null or !wire.widthsOnly();
-    if (mode == .full_width or any_band or (straight_out and !(drawn.isRectilinear() and octilinear))) return report.refused;
+    if (mode == .full_width or !wire.widthsOnly() or (straight_out and !(drawn.isRectilinear() and octilinear))) return report.refused;
+    // The wire band: the outer layer's parts at least `from` and `below`
+    // wide, each read as `wide45.partInto` reads that layer.
+    var from_part: ValidatedLayer = .empty;
+    defer from_part.deinit(gpa);
+    var below_part: ValidatedLayer = .empty;
+    defer below_part.deinit(gpa);
+    const has_from = wire.from > 0;
+    const has_below = wire.below != null;
+    if (has_from and !try wide45.partInto(gpa, hosts, wire.from, &from_part)) return report.refused;
+    if (has_below and !try wide45.partInto(gpa, hosts, wire.below.?, &below_part)) return report.refused;
+    var one: ValidatedLayer = .empty;
+    defer one.deinit(gpa);
+    var examined: u64 = 0;
     const merged = &s.layer_out;
     try geom.derive.mergeInto(gpa, hosts, merged);
     const covered = try gpa.alloc(bool, drawn.len());
@@ -66,6 +80,12 @@ pub fn enclosureOctilinear(c: *const Ctx, outer: LayerId, inner_layer: LayerId, 
     defer host_edges.deinit(gpa);
     for (0..drawn.len()) |poly| {
         const shape = drawn.get(@intCast(poly));
+        if (has_from or has_below) {
+            try drawn.copyPolygonInto(gpa, @intCast(poly), &one);
+            if (has_from and !try wide45.covers(gpa, &from_part, &one)) continue;
+            if (has_below and try wide45.covers(gpa, &below_part, &one)) continue;
+        }
+        examined += 1;
         const host = if (covered[poly]) home[poly] else null;
         var reading: Reading = .{ .twice = 0, .at = rects.centre(shape.bbox()) };
         var host_row: PolyId = report.no_shape;
@@ -78,7 +98,7 @@ pub fn enclosureOctilinear(c: *const Ctx, outer: LayerId, inner_layer: LayerId, 
         if (reading.twice >= limit2) continue;
         try c.push(.{ .rule = c.rule, .layer = inner_layer, .severity = .@"error", .at = reading.at, .measured = .length(geom.ops.isqrt(strips.saturate(@divTrunc(reading.twice, 2)))), .limit = .length(limit), .shape_a = shape.provenance(), .shape_b = host_row });
     }
-    return scratch.ran(drawn.len());
+    return scratch.ran(examined);
 }
 
 // ---- private ----

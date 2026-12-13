@@ -23,8 +23,11 @@
 //!   `Netlist.blackBoxPorts(n: *const Netlist, row: u32) []const StrId`,
 //!   `Netlist.top(n: *const Netlist, gpa: Allocator) Allocator.Error!?SubcktId`,
 //!   `Netlist.topIn(n: *const Netlist, gpa: Allocator, first: u32, end: u32) Allocator.Error!?SubcktId`
-//! - `pub const read` (read.zig): `readSpice`, `readSpectre`
+//! - `pub const Options`, `pub const Case`, `pub const BusNotation`, `pub const Define`, `pub const Dialect` (lex.zig)
+//! - `Diagnostic.path(d: *const Diagnostic) []const u8`, `Diagnostic.setPath(d: *Diagnostic, text: []const u8) void`
+//! - `pub const read` (read.zig): `readSpice`, `readSpectre`, `readFiles`
 //! - `pub const flatten` (flatten.zig): `flattenTop`, `flattenTopWith`
+//! - `pub const source` (source.zig): `File`, `expand`, `resolve`; `pub const disk` (disk.zig): `gather`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -33,6 +36,9 @@ const StrId = geom.StrId;
 const DeviceKind = @import("../deck/tables.zig").DeviceKind;
 pub const read = @import("read.zig");
 pub const flatten = @import("flatten.zig");
+pub const source = @import("source.zig");
+pub const disk = @import("disk.zig");
+pub const Dialect = @import("lex.zig").Dialect;
 
 /// The most devices, nets and instances a reference may flatten to: a
 /// layout's flat polygon cap (2^28), since every device and net of a layout
@@ -73,14 +79,56 @@ pub const Error = error{
     TooLarge,
     /// A black box with more than `max_cell_pins` ports: token, `got`.
     TooManyPins,
+    /// An expression naming a parameter no scope defines; the token is the
+    /// expression.
+    UndefinedParam,
+    /// An expression that is not one, or has no finite value.
+    BadExpression,
+    /// An include of a file the table does not hold (it could not be read).
+    MissingInclude,
+    /// A file that includes itself through its includes; the token names it.
+    CyclicInclude,
     OutOfMemory,
 };
+
+/// How a netlist is read where its text leaves a choice. Every field's
+/// default reads as the reader always has.
+pub const Options = struct {
+    /// Whether two names that differ only in case are one net, cell or
+    /// model: `.insensitive` joins them under the first spelling met
+    /// (a deck model's spelling for a model), SPICE's own rule.
+    case: Case = .sensitive,
+    /// Verilog: the macros `ifdef` tests and `` `NAME `` expands, as a
+    /// command line's `+define+NAME=value`.
+    defines: []const Define = &.{},
+    /// Verilog: the nets a constant `0` and `1` bit connect to, global
+    /// nets of the whole netlist; null refuses the constant.
+    tie_low: ?[]const u8 = null,
+    tie_high: ?[]const u8 = null,
+    /// Verilog: how a bus bit is named, `d[3]` or `d<3>`; a library port
+    /// written either way is that bit.
+    bus: BusNotation = .square,
+};
+
+/// `Options.case`.
+pub const Case = enum { sensitive, insensitive };
+
+/// `Options.bus`.
+pub const BusNotation = enum { square, angle };
+
+/// One Verilog macro: `name` and its text, empty for a bare `define`.
+pub const Define = struct { name: []const u8, value: []const u8 = "" };
 
 /// Where and on what a read failed. Texts are copied in, truncated past
 /// their buffers, so the diagnostic outlives the source.
 pub const Diagnostic = struct {
     /// 1-based line; a continued card reports the line the token is on.
     line: u32 = 0,
+    /// The row of the file `line` is in, among the files read; 0 is the
+    /// netlist given. `path` names it once the read returns.
+    file: u16 = 0,
+    path_len: u16 = 0,
+    path_buf: [240]u8 = undefined,
     got: u32 = 0,
     want: u32 = 0,
     count: u64 = 0,
@@ -97,6 +145,18 @@ pub const Diagnostic = struct {
     /// `NoModel`'s account of what the deck has.
     pub fn has(d: *const Diagnostic) []const u8 {
         return d.has_buf[0..d.has_len];
+    }
+
+    /// The path of the file `line` is in; empty for the netlist given.
+    pub fn path(d: *const Diagnostic) []const u8 {
+        return d.path_buf[0..d.path_len];
+    }
+
+    /// Records the path of the file `line` is in.
+    pub fn setPath(d: *Diagnostic, text: []const u8) void {
+        const n = @min(text.len, d.path_buf.len);
+        @memcpy(d.path_buf[0..n], text[0..n]);
+        d.path_len = @intCast(n);
     }
 
     /// Records `line` and the token text.
@@ -170,6 +230,10 @@ pub const Netlist = struct {
     net_subckt: std.ArrayList(SubcktId) = .empty,
     /// What `flattenTop` expanded, a placement before the ones inside it.
     placements: std.ArrayList(Placement) = .empty,
+    /// The global nets (SPICE `.global`, Spectre `global`, Verilog's tie
+    /// nets), sorted by id: one net of that name wherever it is named, the
+    /// top's when flattened.
+    global_net: std.ArrayList(StrId) = .empty,
     /// Each subcircuit `flattenTopWith` kept whole, once, in first-placed
     /// order, and its port names in port order (CSR).
     black_box_cell: std.ArrayList(StrId) = .empty,
@@ -177,7 +241,7 @@ pub const Netlist = struct {
     black_box_port: std.ArrayList(StrId) = .empty,
 
     pub fn deinit(n: *Netlist, gpa: Allocator) void {
-        inline for (.{ "subckt_name", "subckt_port_start", "port_net", "subckt_device_start", "device_model", "device_kind", "device_name", "device_terminal_start", "terminal_net", "device_param_start", "param", "instance_of", "instance_subckt", "instance_name", "instance_net_start", "instance_net", "net_name", "net_subckt", "placements", "black_box_cell", "black_box_port_start", "black_box_port" }) |f| @field(n, f).deinit(gpa);
+        inline for (.{ "subckt_name", "subckt_port_start", "port_net", "subckt_device_start", "device_model", "device_kind", "device_name", "device_terminal_start", "terminal_net", "device_param_start", "param", "instance_of", "instance_subckt", "instance_name", "instance_net_start", "instance_net", "net_name", "net_subckt", "global_net", "placements", "black_box_cell", "black_box_port_start", "black_box_port" }) |f| @field(n, f).deinit(gpa);
     }
 
     pub fn subcktCount(n: *const Netlist) u32 {
@@ -222,6 +286,15 @@ pub const Netlist = struct {
         defer gpa.free(instantiated);
         @memset(instantiated, false);
         for (n.instance_of.items) |callee| instantiated[@backingInt(callee)] = true;
+        // A parameterised subcircuit's variants share its name: one placed
+        // places them all (`read.zig`).
+        const placed = try gpa.alloc(StrId, n.instance_of.items.len);
+        defer gpa.free(placed);
+        for (n.instance_of.items, placed) |callee, *name| name.* = n.subckt_name.items[@backingInt(callee)];
+        std.mem.sortUnstable(StrId, placed, {}, lessId);
+        for (n.subckt_name.items, instantiated) |name, *seen| {
+            if (std.sort.binarySearch(StrId, placed, name, orderId) != null) seen.* = true;
+        }
         // A subcircuit named as a card's model is that device's definition,
         // called as a device rather than placed (catalog LVS-067).
         const models = try gpa.dupe(StrId, n.device_model.items);
@@ -259,4 +332,6 @@ fn orderId(want: StrId, item: StrId) std.math.Order {
 
 test {
     _ = @import("lex.zig");
+    _ = @import("expr.zig");
+    _ = @import("source.zig");
 }
