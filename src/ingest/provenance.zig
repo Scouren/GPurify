@@ -76,6 +76,9 @@ pub const Provenance = struct {
     /// The files the deck's `include` lines read, in the order first read;
     /// borrowed from the deck, which owns them.
     deck_includes: []const []const u8 = &.{},
+    /// The layer-map files the deck's `layermap` lines read, in reading
+    /// order; borrowed from the deck, which owns them.
+    deck_layermaps: []const []const u8 = &.{},
 
     pub fn deinit(p: *Provenance, gpa: Allocator) void {
         p.labelled.deinit(gpa);

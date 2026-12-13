@@ -5,8 +5,9 @@
 //! `runs` as `check.drc.run` fills them, one run per rule in deck order.
 //!
 //! Which rule takes which path is `need.ruleNeed`'s: its kind local
-//! (`kinds.route`), every layer it reads drawn and free of slanted edges;
-//! the evaluation must also prove the flat answer (`cells`). Otherwise it
+//! (`kinds.route`), every layer it reads drawn and, unless the kind
+//! measures any angle alike (`kinds.anyAngle`), free of slanted edges; the
+//! evaluation must also prove the flat answer (`cells`). Otherwise it
 //! runs flat, with every other flat rule, in one `check.drc.run` over the
 //! flat store. The hierarchy is built once per run (`prepare`, or by load
 //! when it leaves out the flat store: `need.flatNeed` is the condition).
@@ -153,8 +154,8 @@ pub fn modeOf(option: ?Mode, deck: *const ingest.deck.hierarchy.Hierarchy) Mode 
 /// `loaded`'s hierarchy, once per run. False when there is none to use,
 /// and every rule then runs flat: no library; a DEF, which its reader
 /// flattens into one cell before the library is made, so there is nothing
-/// to reuse; a library the hierarchical load refuses; or cells that do not
-/// count to the flat store on some drawn layer.
+/// to reuse; or a library the hierarchical load refuses. A hierarchy read
+/// counts to the flat store (`agrees`, asserted).
 pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool {
     const lib = if (loaded.library) |*l| l else return false;
     if (loaded.design != null) return false;
@@ -163,12 +164,16 @@ pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.
         error.OutOfMemory => return error.OutOfMemory,
         else => return false,
     };
-    return agrees(loaded, hs);
+    assert(agrees(loaded, hs));
+    return true;
 }
 
 /// Whether finished `hs` counts to `loaded.store` on every drawn layer
-/// and has its layer count: `prepare`'s last test, and the one a
-/// hierarchy read at load (`Loaded.read_hierarchy`) passes before use.
+/// and has its layer count. A contract, never a branch: the hierarchical
+/// reader and the flattener read one library with one count
+/// (`ingest.flat_count`) and one element rule, and every row the flat
+/// store adds after flattening is on a derived layer. `prepare` and a
+/// hierarchical DRC over `Loaded.read_hierarchy` assert it.
 pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool {
     assert(hs.layer_start.items.len == @as(usize, hs.layer_count) + 1);
     const store = &loaded.store;

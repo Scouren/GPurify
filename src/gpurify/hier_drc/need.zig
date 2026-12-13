@@ -12,6 +12,8 @@
 //!   and PEX read the flat store;
 //! - the caller reads no flat layout after the run: a heat map takes the
 //!   die from it (`designExtent`), a derived-layer dump copies it;
+//! - no temporary short labels are given: they bind to the flat layout's
+//!   shapes (`short_labels.bindInto`);
 //! - the layout is GDSII or OASIS: a DEF's reader flattens it into one
 //!   cell, and its integration checks read the design;
 //! - the deck has no custom or `measure` rule (both read the flat store),
@@ -24,10 +26,16 @@
 //!   every run, whatever is selected);
 //! - the hierarchical reader accepts the layout;
 //! - every DRC rule runs per cell (`ruleNeed`): a local kind
-//!   (`kinds.route`), reading only drawn layers free of slanted edges.
+//!   (`kinds.route`), reading only drawn layers, free of slanted edges
+//!   unless the kind measures any angle alike (`kinds.anyAngle`).
+//!
+//! Every `Why` is reachable from `load`, and the reasons table in
+//! tests/gpurify/hier_flatless.zig holds a case for each, checked at
+//! compile time. A custom rule reaches it through a deck the binary
+//! carries (`NamedDeck`, built with `DeckBuilder.custom`).
 //!
 //! Contents:
-//! - `pub const Request = struct { others, mode, layout_out }`, `pub const Why = enum`, `pub const Need = struct`,
+//! - `pub const Request = struct { others, mode, layout_out, short_labels }`, `pub const Why = enum`, `pub const Need = struct`,
 //!   `Need.write(n: Need, w: *Writer, rs: *const RuleSet, strings: *const StrTable) Writer.Error!void`
 //! - `pub const RuleLayers = struct`, `RuleLayers.slice(l: *const RuleLayers) []const LayerId`
 //! - `pub fn flatNeed(request: Request, deck: *const CompiledDeck, def: bool, hs: ?*const HierStore, root_labelled: bool) ?Need`
@@ -61,6 +69,9 @@ pub const Request = struct {
     /// The caller reads the flat layout after the run (a heat map's die,
     /// a derived-layer dump).
     layout_out: bool = false,
+    /// Temporary short labels are given (`Inputs.short_labels`); load
+    /// sets it from its inputs.
+    short_labels: bool = false,
 };
 
 /// Why a run builds the flat store; each names what reads it.
@@ -68,6 +79,7 @@ pub const Why = enum(u8) {
     flat_mode,
     other_checks,
     layout_output,
+    short_labels,
     def_layout,
     custom_rule,
     measure_rule,
@@ -79,7 +91,6 @@ pub const Why = enum(u8) {
     flat_kind,
     derived_layer,
     slanted_layer,
-    no_layer,
 
     /// The reason, as the run prints it after "flattening: ".
     fn text(why: Why) []const u8 {
@@ -87,6 +98,7 @@ pub const Why = enum(u8) {
             .flat_mode => "the run is flat",
             .other_checks => "ERC, LVS or PEX is selected, and each reads the flat layout",
             .layout_output => "a heat map or a derived-layer dump is asked for, and each reads the flat layout",
+            .short_labels => "temporary short labels are given, and they bind to the flat layout's shapes",
             .def_layout => "the layout is a DEF, which its reader flattens",
             .custom_rule => "the deck has a custom rule, which reads the flat layout",
             .measure_rule => "the deck has a measure rule, which reads the flat layout",
@@ -98,7 +110,6 @@ pub const Why = enum(u8) {
             .flat_kind => "its kind runs on the flat layout",
             .derived_layer => "it reads a derived layer",
             .slanted_layer => "it reads a layer with a slanted edge",
-            .no_layer => "it reads no layer",
         };
     }
 };
@@ -153,6 +164,7 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
     if (root.modeOf(request.mode, &d.hierarchy) == .flat) return .{ .why = .flat_mode };
     if (request.others) return .{ .why = .other_checks };
     if (request.layout_out) return .{ .why = .layout_output };
+    if (request.short_labels) return .{ .why = .short_labels };
     if (def) return .{ .why = .def_layout };
     if (deck.custom.items.len != 0) return .{ .why = .custom_rule };
     if (deck.measures.items.len != 0) return .{ .why = .measure_rule };
@@ -162,25 +174,29 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
 }
 
 /// Why rule `at` of `rs` runs on the flat store, or null when it runs per
-/// cell of `hs`, its layers then in `layers`: a local kind, at least one
-/// layer, every one drawn (below the first derived layer) and free of
-/// slanted edges, which the kernels' layer-wide rectilinear tests read.
+/// cell of `hs`, its layers then in `layers`: a local kind, every layer
+/// drawn (below the first derived layer), and free of slanted edges unless
+/// the kind measures at any angle alike (`kinds.anyAngle`): the other
+/// kernels choose their method by the whole layer's angles, which one
+/// cell's shapes do not show.
 pub fn ruleNeed(rs: *const RuleSet, at: u32, hs: *const HierStore, layers: *RuleLayers) ?Why {
     assert(at < rs.len());
     const rule = rs.get(at);
     if (kinds.haloOf(rule) == null) return .flat_kind;
     const drawn = drawnLayers(rs, hs.layer_count);
+    const any_angle = kinds.anyAngle(std.meta.activeTag(rule));
     layers.len = 0;
     const read = layersOf(rule);
     for (read.main ++ read.more) |maybe| if (maybe) |l| {
         if (std.mem.findScalar(LayerId, layers.slice(), l) != null) continue;
         if (@backingInt(l) >= drawn) return .derived_layer;
-        if (hs.isSlanted(l)) return .slanted_layer;
+        if (!any_angle and hs.isSlanted(l)) return .slanted_layer;
         assert(layers.len < max_layers);
         layers.ids[layers.len] = l;
         layers.len += 1;
     };
-    if (layers.len == 0) return .no_layer;
+    // Every per-cell kind's row names its main layer (`layersOf`).
+    assert(layers.len != 0);
     std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
     return null;
 }

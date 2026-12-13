@@ -19,9 +19,12 @@
 //! byte, a start and its points. Its rows ascend strictly, so a lookup is a
 //! binary search and every table operation keeps the order without a sort.
 //!
+//! The canonical order's key lives in canonical.zig; `sortCanonical`
+//! applies the permutation it gives to every column and side table.
+//!
 //! Contents:
 //! - `pub const Severity = enum(u8) { warning, @"error" }`
-//! - `pub const Kind = enum(u8)`, `pub const LimitSense = enum(u8) { minimum, maximum }`
+//! - `pub const Kind = enum(u8)`, `Kind.isFloat(k: Kind) bool`, `pub const LimitSense = enum(u8) { minimum, maximum }`
 //! - `pub const Measurement = struct`, `Measurement.length(v: Dbu) Measurement`,
 //!   `area(v: DbuArea)`, `ratio(v: f64)`, `count(v: u32)`, `voltage(v: Millivolts)`,
 //!   `current(v: Microamps)`, `resistance(v: Ohms)`,
@@ -32,7 +35,10 @@
 //! - `pub const Millivolts`, `pub const Microamps`, `pub const Ohms`
 //! - `pub const nowhere: Point`, `pub const no_layer: LayerId`, `pub const no_shape: PolyId`
 //! - `pub fn ruleId(strings: *const StrTable, name: []const u8) StrId`
-//! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`
+//! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`,
+//!   `pub const Property = struct { name: StrId, value: Measurement }`
+//! - `pub const Place = union(enum(u8)) { none, step, cut }`,
+//!   `Place.write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void`
 //! - `pub const MarkerShape = enum(u8) { edge_pair, edge, box, polygon }`, `MarkerShape.fits(s, points: usize) bool`,
 //!   `pub const Marker = struct { shape: MarkerShape, points: []const Point }`
 //! - `pub const Violations = struct`, `deinit`, `len(v: *const Violations) u32`,
@@ -44,7 +50,10 @@
 //!   `setLoad(v: *Violations, gpa: Allocator, row: u32, load: Load) Allocator.Error!void`,
 //!   `labelsOf(v: *const Violations, row: u32) ?[2]StrId`,
 //!   `setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void`,
-//!   `markerOf(v: *const Violations, row: u32) ?Marker`,
+//!   `addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void`,
+//!   `placeOf(v: *const Violations, row: u32) Place`,
+//!   `setPlace(v: *Violations, row: u32, place: Place) void`,
+//!   `markerOf(v: *const Violations, row: u32) ?Marker`, `markerAt(v: *const Violations, k: usize) Marker`,
 //!   `setMarker(v: *Violations, gpa: Allocator, row: u32, marker: Marker) Allocator.Error!void`,
 //!   `pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void`,
 //!   `extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void`,
@@ -65,6 +74,7 @@ const PolyId = geom.PolyId;
 const Point = geom.Point;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const canonical = @import("canonical.zig");
 
 /// How bad a finding is. Ordered, `warning < error`, so the max over a run
 /// is its worst.
@@ -94,7 +104,8 @@ pub const Kind = enum(u8) {
     /// Ohms, `f64`.
     resistance,
 
-    fn isFloat(k: Kind) bool {
+    /// Whether the payload is an `f64`'s bits rather than an exact value.
+    pub fn isFloat(k: Kind) bool {
         return switch (k) {
             .length, .area, .count => false,
             .ratio, .voltage, .current, .resistance => true,
@@ -240,6 +251,9 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
+/// A named value a `measure` rule attaches to its finding (catalog
+/// DRC-115, D54): a length, an area, a count or a ratio.
+pub const Property = struct { name: StrId, value: Measurement };
 /// What a finding's marker draws, in grid units, as KLayout's report
 /// database and the ASCII results format carry it (gap report F02).
 pub const MarkerShape = enum(u8) {
@@ -267,10 +281,36 @@ pub const MarkerShape = enum(u8) {
 /// the table's and is invalidated by the table's next write.
 pub const Marker = struct { shape: MarkerShape, points: []const Point };
 
+/// Where a short isolation row sits among its short's rows (catalog
+/// LVS-005): the writers print it, and the canonical order lists a short's
+/// routes route by route and step by step, and its cut shape by shape.
+pub const Place = union(enum(u8)) {
+    none,
+    /// A step of route `route` of the `routes` listed, from 1; the row's
+    /// `measured` is the step, its `limit` the route's steps.
+    step: struct { route: u16, routes: u16 },
+    /// A shape of the short's minimum cut; `measured` is its place in the
+    /// cut, from 1, and `limit` the cut's size.
+    cut,
+
+    /// The place in words, with the row's counts `measured` and `limit`:
+    /// `route 2 of 3, step 4 of 5`, `shape 1 of a 2-shape cut`. Asserts a
+    /// place and counts from 1.
+    pub fn write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void {
+        assert(p != .none);
+        assert(measured >= 1 and measured <= limit);
+        switch (p) {
+            .none => unreachable,
+            .step => |s| try w.print("route {d} of {d}, step {d} of {d}", .{ s.route, s.routes, measured, limit }),
+            .cut => try w.print("shape {d} of a {d}-shape cut", .{ measured, limit }),
+        }
+    }
+};
+
 /// Every violation from a run, SoA. Invariant: every row column holds `len()`
-/// rows; `fix_row`, `load_row` and `label_row` ascend only until the next
-/// `setFix`, `setLoad` or `setLabels`, and name rows below `len()`. Read the columns directly; write
-/// through the methods.
+/// rows; `fix_row` and `load_row` ascend only until the next `setFix` or
+/// `setLoad`, `label_row` ascends strictly, and all name rows below
+/// `len()`. Read the columns directly; write through the methods.
 pub const Violations = struct {
     rule: std.ArrayList(StrId) = .empty,
     layer: std.ArrayList(LayerId) = .empty,
@@ -291,11 +331,18 @@ pub const Violations = struct {
     /// ERC-E14).
     load_row: std.ArrayList(u32) = .empty,
     load: std.ArrayList(Load) = .empty,
-    /// Sparse label pairs: row `label_row[i]` is about a short between the
-    /// two labels `labels[i]` (`lvs.net_seed_conflict`, `lvs.short_path`;
-    /// catalog LVS-005).
+    /// Label pairs: row `label_row[i]`, strictly ascending, is about a
+    /// short between the two labels `labels[i]` (`lvs.net_seed_conflict`,
+    /// `lvs.short_path` and the short isolation rows; catalog LVS-005).
+    /// Every row of a long route carries one, so both ways are logarithmic.
     label_row: std.ArrayList(u32) = .empty,
     labels: std.ArrayList([2]StrId) = .empty,
+    /// The labelled row's place among its short's rows; `.none` for most.
+    label_place: std.ArrayList(Place) = .empty,
+    /// Sparse properties: row `prop_row[i]` carries `props[i]`; a row may
+    /// carry several, kept in the order they were added.
+    prop_row: std.ArrayList(u32) = .empty,
+    props: std.ArrayList(Property) = .empty,
     /// Sparse markers (gap report F02): row `marker_row[k]`, strictly ascending,
     /// draws `marker_shape[k]` through `marker_points` from
     /// `marker_start[k]` to the next marker's start (the last to the end).
@@ -389,24 +436,59 @@ pub const Violations = struct {
     }
 
     /// Row `row`'s two shorted labels, or null for most rows.
-    /// ponytail: a linear scan, as `fixOf`.
+    /// `O(log labels)`.
     pub fn labelsOf(v: *const Violations, row: u32) ?[2]StrId {
-        for (v.label_row.items, v.labels.items) |r, l| if (r == row) return l;
-        return null;
+        const k = std.sort.binarySearch(u32, v.label_row.items, row, orderU32) orelse return null;
+        return v.labels.items[k];
     }
 
     /// Attaches (or replaces) row `row`'s two shorted labels. Asserts the
-    /// row exists and the labels differ.
+    /// row exists and the labels differ. `O(log labels)` for a row past
+    /// every labelled one (the row just pushed), a shift otherwise.
     pub fn setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void {
         assert(row < v.len());
         assert(names[0] != names[1]);
-        for (v.label_row.items, v.labels.items) |r, *l| if (r == row) {
-            l.* = names;
+        const at = std.sort.lowerBound(u32, v.label_row.items, row, orderU32);
+        if (at < v.label_row.items.len and v.label_row.items[at] == row) {
+            v.labels.items[at] = names;
             return;
-        };
+        }
         try v.label_row.ensureUnusedCapacity(gpa, 1);
-        try v.labels.append(gpa, names);
-        v.label_row.appendAssumeCapacity(row);
+        try v.labels.ensureUnusedCapacity(gpa, 1);
+        try v.label_place.ensureUnusedCapacity(gpa, 1);
+        v.label_row.insertAssumeCapacity(at, row);
+        v.labels.insertAssumeCapacity(at, names);
+        v.label_place.insertAssumeCapacity(at, .none);
+        assert(v.label_row.items.len == v.labels.items.len);
+        assert(v.label_place.items.len == v.labels.items.len);
+    }
+
+    /// Row `row`'s place among its short's rows; `.none` for a row with no
+    /// labels or none set. `O(log labels)`.
+    pub fn placeOf(v: *const Violations, row: u32) Place {
+        const k = std.sort.binarySearch(u32, v.label_row.items, row, orderU32) orelse return .none;
+        return v.label_place.items[k];
+    }
+
+    /// Sets labelled row `row`'s place. Asserts the row has labels (a place
+    /// is within a short) and a step's route is one of the routes.
+    pub fn setPlace(v: *Violations, row: u32, place: Place) void {
+        const k = std.sort.binarySearch(u32, v.label_row.items, row, orderU32).?;
+        switch (place) {
+            .step => |s| assert(s.route >= 1 and s.route <= s.routes),
+            .none, .cut => {},
+        }
+        v.label_place.items[k] = place;
+    }
+
+    /// Adds property `p` to row `row`, after the row's earlier ones.
+    pub fn addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void {
+        assert(row < v.len());
+        assert(p.value.isFinite());
+        try v.prop_row.ensureUnusedCapacity(gpa, 1);
+        try v.props.ensureUnusedCapacity(gpa, 1);
+        v.prop_row.appendAssumeCapacity(row);
+        v.props.appendAssumeCapacity(p);
     }
 
     /// Row `row`'s marker, or null for a row that records only its point.
@@ -415,6 +497,16 @@ pub const Violations = struct {
         assert(row < v.len());
         const k = markerIndex(v, row) orelse return null;
         return v.markerAt(k);
+    }
+
+    /// Marker `k` of the side table, `k` counted in row order (the marker
+    /// of row `marker_row[k]`). `O(1)`.
+    pub fn markerAt(v: *const Violations, k: usize) Marker {
+        assert(k < v.marker_row.items.len);
+        const start = v.marker_start.items[k];
+        const end = if (k + 1 < v.marker_start.items.len) v.marker_start.items[k + 1] else v.marker_points.items.len;
+        assert(start < end);
+        return .{ .shape = v.marker_shape.items[k], .points = v.marker_points.items[start..end] };
     }
 
     /// Attaches row `row`'s marker; the points are copied. Asserts the row
@@ -438,13 +530,17 @@ pub const Violations = struct {
         v.marker_points.appendSliceAssumeCapacity(marker.points);
     }
 
-    /// Appends row `row` of `other`, its fix hint, attribution, labels and
-    /// marker included.
+    /// Appends row `row` of `other`, its fix hint, attribution, labels,
+    /// marker and properties included.
     pub fn pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void {
         try v.push(gpa, other.get(row));
         if (other.fixOf(row)) |fix| try v.setFix(gpa, v.len() - 1, fix);
         if (other.loadOf(row)) |load| try v.setLoad(gpa, v.len() - 1, load);
-        if (other.labelsOf(row)) |names| try v.setLabels(gpa, v.len() - 1, names);
+        if (other.labelsOf(row)) |names| {
+            try v.setLabels(gpa, v.len() - 1, names);
+            v.setPlace(v.len() - 1, other.placeOf(row));
+        }
+        for (other.prop_row.items, other.props.items) |r, p| if (r == row) try v.addProperty(gpa, v.len() - 1, p);
         if (other.markerOf(row)) |marker| try v.setMarker(gpa, v.len() - 1, marker);
     }
 
@@ -461,6 +557,9 @@ pub const Violations = struct {
         try v.load.ensureUnusedCapacity(gpa, other.load.items.len);
         try v.label_row.ensureUnusedCapacity(gpa, other.label_row.items.len);
         try v.labels.ensureUnusedCapacity(gpa, other.labels.items.len);
+        try v.label_place.ensureUnusedCapacity(gpa, other.label_place.items.len);
+        try v.prop_row.ensureUnusedCapacity(gpa, other.prop_row.items.len);
+        try v.props.ensureUnusedCapacity(gpa, other.props.items.len);
         try v.marker_row.ensureUnusedCapacity(gpa, other.marker_row.items.len);
         try v.marker_shape.ensureUnusedCapacity(gpa, other.marker_shape.items.len);
         try v.marker_start.ensureUnusedCapacity(gpa, other.marker_start.items.len);
@@ -479,10 +578,13 @@ pub const Violations = struct {
         v.load.appendSliceAssumeCapacity(other.load.items);
         for (other.label_row.items) |r| v.label_row.appendAssumeCapacity(base + r);
         v.labels.appendSliceAssumeCapacity(other.labels.items);
+        v.label_place.appendSliceAssumeCapacity(other.label_place.items);
+        for (other.prop_row.items) |r| v.prop_row.appendAssumeCapacity(base + r);
+        v.props.appendSliceAssumeCapacity(other.props.items);
     }
 
     /// Drops every row from `new_len` on, with their fix hints,
-    /// attributions and labels.
+    /// attributions, labels and properties.
     pub fn truncate(v: *Violations, new_len: u32) void {
         assert(new_len <= v.len());
         inline for (row_columns) |name| @field(v, name).shrinkRetainingCapacity(new_len);
@@ -505,14 +607,25 @@ pub const Violations = struct {
         v.load_row.shrinkRetainingCapacity(loads);
         v.load.shrinkRetainingCapacity(loads);
         var pairs: usize = 0;
-        for (v.label_row.items, v.labels.items) |r, l| {
+        for (v.label_row.items, v.labels.items, v.label_place.items) |r, l, p| {
             if (r >= new_len) continue;
             v.label_row.items[pairs] = r;
             v.labels.items[pairs] = l;
+            v.label_place.items[pairs] = p;
             pairs += 1;
         }
         v.label_row.shrinkRetainingCapacity(pairs);
         v.labels.shrinkRetainingCapacity(pairs);
+        v.label_place.shrinkRetainingCapacity(pairs);
+        var props: usize = 0;
+        for (v.prop_row.items, v.props.items) |r, p| {
+            if (r >= new_len) continue;
+            v.prop_row.items[props] = r;
+            v.props.items[props] = p;
+            props += 1;
+        }
+        v.prop_row.shrinkRetainingCapacity(props);
+        v.props.shrinkRetainingCapacity(props);
         // Markers ascend by row: the dropped ones are a suffix.
         const marks = std.sort.lowerBound(u32, v.marker_row.items, new_len, orderU32);
         if (marks < v.marker_row.items.len) v.marker_points.shrinkRetainingCapacity(v.marker_start.items[marks]);
@@ -522,9 +635,10 @@ pub const Violations = struct {
         if (marks > 0) assert(v.marker_row.items[marks - 1] < new_len);
     }
 
-    /// Establishes the canonical order: rule id, layer, `at.y`, `at.x`,
-    /// `shape_a`, `shape_b` (no shape first, as Rust's `None`), then every
-    /// remaining field. The key is total, so the order depends only on the
+    /// Establishes the canonical order: rule id, then a placed row's short
+    /// (its labels' ids), route and step (`Place`; unplaced rows first),
+    /// layer, `at.y`, `at.x`, `shape_a`, `shape_b` (no shape first, as
+    /// Rust's `None`), then every remaining field. The key is total, so the order depends only on the
     /// set of rows, not on input order or thread count. Rule ids compare as
     /// interned ids, so the order also depends on the string table. Rows
     /// equal on every field but their marker order by the marker (none
@@ -534,13 +648,14 @@ pub const Violations = struct {
         const n = v.len();
         const perm = try gpa.alloc(u32, n);
         defer gpa.free(perm);
-        for (perm, 0..) |*p, i| p.* = @intCast(i);
+        const pairs = try gpa.alloc(LabelPair, v.label_row.items.len);
+        defer gpa.free(pairs);
         // Row to marker, dense, only when some row has one.
         const marker_of = try gpa.alloc(u32, if (v.marker_row.items.len > 0) n else 0);
         defer gpa.free(marker_of);
-        @memset(marker_of, no_marker);
+        @memset(marker_of, canonical.no_marker);
         for (v.marker_row.items, 0..) |r, k| marker_of[r] = @intCast(k);
-        std.mem.sortUnstable(u32, perm, SortCtx{ .v = v, .marker_of = marker_of }, SortCtx.less);
+        try canonical.order(gpa, v, marker_of, perm);
         inline for (row_columns) |name| try permute(gpa, perm, &@field(v, name));
         // A hint follows its row: new row of old row r is inverse[r].
         const inverse = try gpa.alloc(u32, n);
@@ -548,7 +663,14 @@ pub const Violations = struct {
         for (perm, 0..) |old, new| inverse[old] = @intCast(new);
         for (v.fix_row.items) |*r| r.* = inverse[r.*];
         for (v.load_row.items) |*r| r.* = inverse[r.*];
-        for (v.label_row.items) |*r| r.* = inverse[r.*];
+        for (pairs, v.label_row.items, v.labels.items, v.label_place.items) |*p, r, l, place| p.* = .{ .row = inverse[r], .names = l, .place = place };
+        std.mem.sortUnstable(LabelPair, pairs, {}, LabelPair.before);
+        for (pairs, v.label_row.items, v.labels.items, v.label_place.items) |p, *r, *l, *place| {
+            r.* = p.row;
+            l.* = p.names;
+            place.* = p.place;
+        }
+        for (v.prop_row.items) |*r| r.* = inverse[r.*];
         if (marker_of.len > 0) try v.permuteMarkers(gpa, perm, marker_of);
     }
 
@@ -561,54 +683,16 @@ pub const Violations = struct {
         inline for (row_columns) |name| try @field(v, name).ensureUnusedCapacity(gpa, n);
     }
 
-    /// `marker_of`'s entry for a row with no marker.
-    const no_marker = std.math.maxInt(u32);
+    /// A label pair with its row, sorted by the (distinct) rows.
+    const LabelPair = struct {
+        row: u32,
+        names: [2]StrId,
+        place: Place,
 
-    /// The sort's context: the table, and each row's marker (`no_marker`
-    /// for none; empty when no row has one).
-    const SortCtx = struct {
-        v: *const Violations,
-        marker_of: []const u32,
-
-        /// Strict weak order on rows by the canonical key, then the marker,
-        /// then the row index, so equal rows keep arrival order and the
-        /// unstable sort is stable.
-        fn less(ctx: SortCtx, a: u32, b: u32) bool {
-            const ka = rowKey(ctx.v, a);
-            const kb = rowKey(ctx.v, b);
-            inline for (ka, kb) |x, y| if (x != y) return x < y;
-            if (ctx.marker_of.len > 0) switch (ctx.markerOrder(ctx.marker_of[a], ctx.marker_of[b])) {
-                .lt => return true,
-                .gt => return false,
-                .eq => {},
-            };
-            return a < b;
-        }
-
-        fn markerOrder(ctx: SortCtx, ma: u32, mb: u32) std.math.Order {
-            if (ma == mb) return .eq;
-            if (ma == no_marker) return .lt;
-            if (mb == no_marker) return .gt;
-            const a = ctx.v.markerAt(ma);
-            const b = ctx.v.markerAt(mb);
-            if (a.shape != b.shape) return std.math.order(@backingInt(a.shape), @backingInt(b.shape));
-            if (a.points.len != b.points.len) return std.math.order(a.points.len, b.points.len);
-            for (a.points, b.points) |p, q| {
-                if (p.x != q.x) return std.math.order(p.x, q.x);
-                if (p.y != q.y) return std.math.order(p.y, q.y);
-            }
-            return .eq;
+        fn before(_: void, a: LabelPair, b: LabelPair) bool {
+            return a.row < b.row;
         }
     };
-
-    /// Marker `k` of the side table.
-    fn markerAt(v: *const Violations, k: usize) Marker {
-        assert(k < v.marker_row.items.len);
-        const start = v.marker_start.items[k];
-        const end = if (k + 1 < v.marker_start.items.len) v.marker_start.items[k + 1] else v.marker_points.items.len;
-        assert(start < end);
-        return .{ .shape = v.marker_shape.items[k], .points = v.marker_points.items[start..end] };
-    }
 
     fn markerIndex(v: *const Violations, row: u32) ?usize {
         return std.sort.binarySearch(u32, v.marker_row.items, row, orderU32);
@@ -626,7 +710,7 @@ pub const Violations = struct {
         try next.marker_points.ensureTotalCapacityPrecise(gpa, v.marker_points.items.len);
         for (perm, 0..) |old, new| {
             const k = marker_of[old];
-            if (k == no_marker) continue;
+            if (k == canonical.no_marker) continue;
             const m = v.markerAt(k);
             next.marker_row.appendAssumeCapacity(@intCast(new));
             next.marker_shape.appendAssumeCapacity(m.shape);
@@ -636,23 +720,6 @@ pub const Violations = struct {
         assert(next.marker_row.items.len == v.marker_row.items.len);
         assert(next.marker_points.items.len == v.marker_points.items.len);
         inline for (marker_columns) |name| std.mem.swap(@TypeOf(@field(v, name)), &@field(v, name), &@field(next, name));
-    }
-
-    fn rowKey(v: *const Violations, row: u32) [11]i128 {
-        const kind = v.kind.items[row];
-        return .{
-            @backingInt(v.rule.items[row]),
-            @backingInt(v.layer.items[row]),
-            v.at.items[row].y,
-            v.at.items[row].x,
-            @backingInt(v.shape_a.items[row]),
-            shapeKey(v.shape_b.items[row]),
-            @backingInt(v.severity.items[row]),
-            @backingInt(kind),
-            valueKey(kind, v.measured.items[row]),
-            @backingInt(kind),
-            valueKey(kind, v.limit.items[row]),
-        };
     }
 };
 
@@ -698,7 +765,8 @@ pub const SkipReason = enum(u8) {
     empty_layer,
     /// The deck is staged and an earlier stage found an error.
     earlier_stage,
-    /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`).
+    /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`,
+    /// `--recipe`).
     /// The one reason that does not fail the run: the rule was never asked
     /// for, and it never counts as clean.
     not_selected,
@@ -724,20 +792,6 @@ pub fn recordRun(gpa: Allocator, runs: *std.ArrayList(RuleRun), out: *const Viol
 
 fn orderU32(key: u32, item: u32) std.math.Order {
     return std.math.order(key, item);
-}
-
-/// No shape before every shape, as Rust's `Option::None < Some`.
-fn shapeKey(p: PolyId) i128 {
-    return if (p == no_shape) -1 else @backingInt(p);
-}
-
-/// A total order over a payload: the exact value, or an `f64`'s bits mapped
-/// to IEEE-754 total order.
-fn valueKey(kind: Kind, raw: i128) i128 {
-    if (!kind.isFloat()) return raw;
-    const bits: u64 = @intCast(raw);
-    const smear = 0 -% (bits >> 63);
-    return bits ^ (smear | (1 << 63));
 }
 
 /// `column[i] = old[perm[i]]`.

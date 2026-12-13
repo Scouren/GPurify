@@ -36,6 +36,10 @@ test {
     _ = @import("check/lvs/controls.zig");
     _ = @import("check/lvs/gates.zig");
     _ = @import("check/lvs/checks.zig");
+    _ = @import("check/lvs/shorts/graph.zig");
+    _ = @import("check/lvs/shorts.zig");
+    _ = @import("check/lvs/shorts/cert.zig");
+    _ = @import("check/lvs/opens.zig");
     _ = @import("check/lvs/lde.zig");
     _ = @import("check/lvs/measures.zig");
     _ = @import("check/lvs/oracle/root.zig");
@@ -47,6 +51,7 @@ test {
     _ = @import("check/deck/query.zig");
     _ = @import("check/deck/custom.zig");
     _ = @import("check/deck/measure.zig");
+    _ = @import("check/deck/sources.zig");
     _ = @import("check/deck/builder.zig");
     _ = @import("check/deck/twins.zig");
     _ = @import("check/deck/kinds.zig");

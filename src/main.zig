@@ -325,6 +325,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     const window = if (area) |a| select.windowOf(arena, out.loaded.grid, a, &why) catch |e| return selectRefusal(e, why, err) else null;
     var run_options = cli_.options;
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
+    select.checkRecipe(arena, &out.loaded, run_options.recipe, cli_.selection.rules, &why) catch |e| return selectRefusal(e, why, err);
     // Without a flat store there is nothing to extract, and nothing reads it.
     out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
         try errors.writeRun(err, e, &diag);
@@ -593,6 +594,8 @@ test {
     _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/select.zig");
+    _ = @import("cli/tests/shorts.zig");
+    _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
 }
 

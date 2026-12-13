@@ -40,6 +40,7 @@ const LayerTable = @import("layers.zig").LayerTable;
 const Dim = @import("kinds.zig").Dim;
 const Measures = @import("measure.zig").Measures;
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
+const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
@@ -93,6 +94,12 @@ pub const Deck = struct {
     /// The `hierarchy` statements: how rules and cells are to be processed.
     /// This build checks flat; a run refuses a deck asking for more.
     hierarchy: Hierarchy = .{},
+    /// The `recipe` statements, each expanded to its rules (D56).
+    recipes: Recipes = .{},
+    /// The layer-map files the `layermap` lines read, by path, in reading
+    /// order (a `.lyt` then the `.lyp` it names); their rows are drawn
+    /// layers in `layers`.
+    layermaps: []const []const u8 = &.{},
     /// The `pattern` statements, as written: the circuits the ERC pattern
     /// kinds look for.
     patterns: Patterns = .{},
