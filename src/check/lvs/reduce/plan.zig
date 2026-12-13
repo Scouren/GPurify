@@ -14,6 +14,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const StrId = @import("geom").StrId;
 const assert = std.debug.assert;
 const TerminalRole = @import("../../topology/device.zig").TerminalRole;
 const graph = @import("../graph.zig");
@@ -23,6 +24,7 @@ const law = @import("law.zig");
 const ParamNames = law.ParamNames;
 const Law = law.Law;
 const Sig = law.Sig;
+const rules = @import("rules.zig");
 
 /// Which law a merge applied.
 pub const MergeKind = enum {
@@ -131,8 +133,8 @@ pub fn planInto(gpa: Allocator, src: *const Graph, names: ParamNames, mode: Merg
     try prepare(gpa, src, names, plan);
     plan.mode = mode;
     switch (mode) {
-        .parallel => try joinParallel(gpa, src, plan),
-        .series => try joinSeries(gpa, src, plan),
+        .parallel => try joinParallel(gpa, src, names, plan),
+        .series => try joinSeries(gpa, src, names, plan),
     }
     // A parallel group needs no validation: its members share the head's
     // every terminal key (testing-plan F57).
@@ -140,7 +142,7 @@ pub fn planInto(gpa: Allocator, src: *const Graph, names: ParamNames, mode: Merg
     switch (mode) {
         .parallel => {},
         .series => {
-            dissolveInvalid(src, plan);
+            dissolveInvalid(src, names, plan);
             try orderByGroup(gpa, plan);
         },
     }
@@ -188,6 +190,9 @@ fn prepare(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Al
     try plan.key_start.append(gpa, 0);
     try plan.parallel_sig_start.append(gpa, 0);
     try plan.series_sig_start.append(gpa, 0);
+    // What a merge need not agree on bit for bit, per device.
+    var blank: std.ArrayList(?StrId) = .empty;
+    defer blank.deinit(gpa);
     for (0..devices) |di| {
         const device: u32 = @intCast(di);
         const t = src.terminalsOf(device);
@@ -209,10 +214,17 @@ fn prepare(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Al
         const whole = diffusions == 0 or diffusions == names.diffusion.len;
         const counts = !wide and device_law == null and names.multiplier != null;
         const cell = kind == .cell;
-        try plan.parallel_ok.append(gpa, bound and !cell and ((wide and whole) or device_law != null or counts));
+        // The deck's `lvs reduce` and `lvs merge` rows (rules.zig).
+        const model = src.device_model.items[device];
+        const r = names.rules;
+        const parallel_on = r.on(kind, model, .parallel) and r.eligible(kind, model, .parallel, params);
+        try plan.parallel_ok.append(gpa, parallel_on and bound and !cell and ((wide and whole) or device_law != null or counts));
         const counted = if (!wide and device_law == null) names.multiplier else null;
         const sums = if (device_law) |l| l.sums() else law.parallelSums(wide, names);
-        try law.signatureInto(gpa, params, &sums, counted, &plan.parallel_sig);
+        blank.clearRetainingCapacity();
+        try blank.appendSlice(gpa, &sums);
+        try r.blankInto(gpa, kind, model, .parallel, &blank);
+        try law.signatureInto(gpa, params, blank.items, counted, &plan.parallel_sig);
         try plan.parallel_sig_start.append(gpa, @intCast(plan.parallel_sig.items.len));
 
         // A relaxed resistor or capacitor stating its value merges in
@@ -220,13 +232,21 @@ fn prepare(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Al
         const passive: ?law.Sums = if (device_law) |l| (if (t.roles.len == 2) l.seriesSums(kind, names) else null) else null;
         var stressed = false;
         for (names.stress) |s| stressed = stressed or law.states(params, s);
+        const series_on = r.on(kind, model, .series) and r.eligible(kind, model, .series, params);
+        blank.clearRetainingCapacity();
+        try r.blankInto(gpa, kind, model, .series, &blank);
         if (passive) |sums_series| {
-            try plan.series_ok.append(gpa, bound);
-            if (bound) try law.signatureInto(gpa, params, &sums_series, null, &plan.series_sig);
-        } else {
-            const ok = law.states(params, names.length) and bound and diffusions == 0 and !stressed and !law.seriesPassive(kind);
+            const ok = bound and series_on;
             try plan.series_ok.append(gpa, ok);
-            if (ok) try law.signatureInto(gpa, params, &.{names.length}, null, &plan.series_sig);
+            try blank.appendSlice(gpa, &sums_series);
+            if (ok) try law.signatureInto(gpa, params, blank.items, null, &plan.series_sig);
+        } else {
+            const ok = law.states(params, names.length) and bound and diffusions == 0 and !stressed and !law.seriesPassive(kind) and series_on;
+            try plan.series_ok.append(gpa, ok);
+            // Semi-series: widths need not agree (rules.semiSeries).
+            const semi = r.on(kind, model, .semi_series) and law.states(params, names.width);
+            try blank.appendSlice(gpa, &.{ names.length, if (semi) names.width else null });
+            if (ok) try law.signatureInto(gpa, params, blank.items, null, &plan.series_sig);
         }
         try plan.series_sig_start.append(gpa, @intCast(plan.series_sig.items.len));
     }
@@ -235,16 +255,27 @@ fn prepare(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Al
 /// Joins every run of devices whose whole terminal map and signature agree,
 /// row as final tie-break; an unmergeable device is skipped, never splitting
 /// the run it sits in.
-fn joinParallel(gpa: Allocator, src: *const Graph, plan: *Plan) Allocator.Error!void {
+fn joinParallel(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Allocator.Error!void {
     plan.order.clearRetainingCapacity();
     for (0..src.deviceCount()) |d| try plan.order.append(gpa, @intCast(d));
     const ctx: ParallelCtx = .{ .src = src, .plan = plan };
     std.mem.sortUnstable(u32, plan.order.items, ctx, ParallelCtx.less);
     const order = plan.order.items;
+    var members: std.ArrayList(u32) = .empty;
+    defer members.deinit(gpa);
     var at: usize = 0;
     while (at < order.len) {
         var end = at + 1;
         while (end < order.len and ctx.order(order[at], order[end]) == .eq) end += 1;
+        // A gated run joins in groups within the tolerance (rules.chunk).
+        const gate = names.rules.gate(src.device_kind.items[order[at]], src.device_model.items[order[at]], .parallel);
+        if (gate.len > 0) {
+            members.clearRetainingCapacity();
+            for (order[at..end]) |device| if (plan.parallel_ok.items[device]) try members.append(gpa, device);
+            rules.chunk(src, gate, members.items, plan.root.items);
+            at = end;
+            continue;
+        }
         var anchor: u32 = no_net;
         for (order[at..end]) |device| {
             if (!plan.parallel_ok.items[device]) continue;
@@ -257,7 +288,7 @@ fn joinParallel(gpa: Allocator, src: *const Graph, plan: *Plan) Allocator.Error!
 /// Joins every pair of devices meeting at a net nothing else reaches. Every
 /// condition reads the graph as given, so all joins are decided before any
 /// is made, which folds a chain of three in one pass.
-fn joinSeries(gpa: Allocator, src: *const Graph, plan: *Plan) Allocator.Error!void {
+fn joinSeries(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Allocator.Error!void {
     for (0..src.netCount()) |ni| {
         const net: u32 = @intCast(ni);
         const on = src.terminalsOn(net);
@@ -269,6 +300,7 @@ fn joinSeries(gpa: Allocator, src: *const Graph, plan: *Plan) Allocator.Error!vo
         if (plan.is_port.items[net]) continue;
         // Two terminals of one device: a shorted device, nothing to join.
         if (first == second) continue;
+        if (!gatedTogether(src, names, &.{ first, second })) continue;
         if (law.seriesPassive(src.device_kind.items[first])) {
             if (passivePair(src, plan, net, first, second, on.roles)) {
                 graph.join(plan.root.items, first, second);
@@ -340,13 +372,13 @@ fn orderByGroup(gpa: Allocator, plan: *Plan) Allocator.Error!void {
 /// Breaks up every series group that would not be one well-formed device:
 /// pairwise joins close transitively (three tied-gate transistors in a ring
 /// are three legal pairs and no device).
-fn dissolveInvalid(src: *const Graph, plan: *Plan) void {
+fn dissolveInvalid(src: *const Graph, names: ParamNames, plan: *Plan) void {
     markConsumed(plan);
     const order = plan.order.items;
     var at: usize = 0;
     while (at < order.len) {
         const end = runEnd(plan, at);
-        if (end - at > 1 and !groupIsSound(src, plan, order[at..end])) {
+        if (end - at > 1 and !(groupIsSound(src, plan, order[at..end]) and gatedTogether(src, names, order[at..end]))) {
             for (order[at..end]) |device| plan.root.items[device] = device;
         }
         at = end;
@@ -359,6 +391,16 @@ fn runEnd(plan: *const Plan, at: usize) usize {
     var end = at + 1;
     while (end < order.len and plan.root.items[order[end]] == plan.root.items[order[at]]) end += 1;
     return end;
+}
+
+/// Whether every member of a series group lies within the series gate of
+/// its first (`lvs reduce ... series tolerance`): pairs alone would chain.
+fn gatedTogether(src: *const Graph, names: ParamNames, group: []const u32) bool {
+    assert(group.len > 1);
+    const head = group[0];
+    const gate = names.rules.gate(src.device_kind.items[head], src.device_model.items[head], .series);
+    for (group[1..]) |d| if (!rules.within(gate, src.paramsOf(head), src.paramsOf(d))) return false;
+    return true;
 }
 
 /// One series group is one device: same kind and model, same non-channel

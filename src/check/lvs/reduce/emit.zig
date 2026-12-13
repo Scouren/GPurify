@@ -10,6 +10,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const StrId = @import("geom").StrId;
+const MergeMode = @import("ingest").deck.MergeMode;
 const TerminalRole = @import("../../topology/device.zig").TerminalRole;
 const graph = @import("../graph.zig");
 const Graph = graph.Graph;
@@ -19,6 +20,7 @@ const ParamNames = law.ParamNames;
 const Law = law.Law;
 const plan_mod = @import("plan.zig");
 const Plan = plan_mod.Plan;
+const rules = @import("rules.zig");
 
 const Terminal = struct {
     role: TerminalRole,
@@ -111,6 +113,16 @@ fn mergeParams(gpa: Allocator, src: *const Graph, plan: *const Plan, names: Para
     // A device with no `W` keeps its count in `m`, summed with a missing one
     // read as 1, and written last.
     const counted: ?StrId = if (plan.mode == .parallel and !wide and parallel_law == null) names.multiplier else null;
+    // The deck's rows: a rule's value first, then the semi-series law, then
+    // a gated parameter no law sums, which takes the group's mean.
+    const model = src.device_model.items[head];
+    const r = names.rules;
+    const merge_mode: MergeMode = if (plan.mode == .parallel) .parallel else .series;
+    const gate = r.gate(kind, model, if (plan.mode == .parallel) .parallel else .series);
+    const semi: ?[2]f64 = if (plan.mode == .series and kind == .mos and names.width != null and names.length != null and r.on(kind, model, .semi_series))
+        rules.semiSeries(src, group, names.width.?, names.length.?)
+    else
+        null;
     for (head_params) |p| {
         if (law.is(counted, p.name)) continue;
         var in_sum = false;
@@ -128,6 +140,15 @@ fn mergeParams(gpa: Allocator, src: *const Graph, plan: *const Plan, names: Para
                 }
             }
             total = if (harmonic_here) 1.0 / acc else acc;
+        }
+        if (r.rule(kind, model, merge_mode, p.name)) |program| {
+            total = rules.evaluate(program, src, group);
+        } else if (semi != null and (law.is(names.width, p.name) or law.is(names.length, p.name))) {
+            total = if (law.is(names.width, p.name)) semi.?[0] else semi.?[1];
+        } else if (!in_sum) {
+            for (gate) |g| if (g.param == p.name) {
+                total = rules.mean(src, group, p.name);
+            };
         }
         try out.param.append(gpa, .{ .name = p.name, .value = total });
     }

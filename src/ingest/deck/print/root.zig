@@ -232,10 +232,12 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.ports_by_name) try out.appendSlice(a, "lvs ports_by_name\n");
     if (s.recognize_gates) try out.appendSlice(a, "lvs recognize_gates\n");
     if (s.split_gates) try out.appendSlice(a, "lvs split_gates\n");
-    if (s.filter_unused.items.len > 0) {
+    const both = std.mem.eql(tables.UnusedFilter, s.filter_unused.items, s.filter_unused_reference.items);
+    for ([2][]const tables.UnusedFilter{ s.filter_unused.items, s.filter_unused_reference.items }, [2][]const u8{ "", " reference" }, 0..) |options, side, at| {
+        if (options.len == 0 or (both and at == 1)) continue;
         var names: std.ArrayList([]const u8) = .empty;
-        for (s.filter_unused.items) |o| try names.append(a, o.name());
-        try out.print(a, "lvs filter_unused {s}\n", .{try std.mem.join(a, " ", names.items)});
+        for (options) |o| try names.append(a, o.name());
+        try out.print(a, "lvs filter_unused {s}{s}\n", .{ try std.mem.join(a, " ", names.items), if (both) " both" else side });
     }
     if (s.supply.items.len > 0) try out.print(a, "lvs supply {s}\n", .{try p.quotedAll(s.supply.items, " ")});
     for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});
@@ -273,6 +275,77 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.reverse_wl) try out.appendSlice(a, "lvs reverse_wl\n");
     if (s.implied_diffusion_nm) |nm| try out.print(a, "lvs implied_mos_area {s}nm\n", .{try p.number(nm)});
     for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
+    try compareLines(p, out);
+}
+
+/// The compare-control `lvs` statements (parse/compare.zig).
+fn compareLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
+    const s = &p.source.lvs;
+    const a = p.arena;
+    for (s.reduce.items) |row| {
+        try out.print(a, "lvs reduce {s} {t}{s}", .{ try target(p, row.target), row.mode, if (row.on) "" else " off" });
+        if (row.gate.len > 0) try out.appendSlice(a, " tolerance");
+        for (row.gate) |g| try out.print(a, " {s} {s}", .{ g.param, try p.number(g.relative) });
+        try out.append(a, '\n');
+    }
+    if (s.reduction_priority) |r| try out.print(a, "lvs reduction_priority {t}\n", .{r});
+    for (s.merge.items) |row| {
+        std.debug.assert(row.program.len > 0);
+        try out.print(a, "lvs merge {s} {t} {s} = ", .{ try target(p, row.target), row.mode, row.param });
+        try expression(p, out, row.program, @intCast(row.program.len - 1));
+        try out.append(a, '\n');
+    }
+    for (s.trace.items) |row| {
+        try out.print(a, "lvs trace {s} {s} {s}", .{ try target(p, row.target), row.reference, row.layout });
+        if (row.bounded and (row.relative > 0.0 or row.absolute == 0.0)) try out.print(a, " relative {s}", .{try p.number(row.relative)});
+        if (row.bounded and row.absolute > 0.0) {
+            const unit = tables.absoluteUnit(row.reference) orelse return p.unprintable("`{s}` takes no absolute tolerance", .{row.reference});
+            try out.print(a, " absolute {s}{s}", .{ try p.number(row.absolute), unit.unit });
+        }
+        try out.append(a, '\n');
+    }
+    if (s.subtypes) |t| try out.print(a, "lvs subtypes {t}\n", .{t});
+    for (s.filter.items) |row| try out.print(a, "lvs filter {s} {t} {t}\n", .{ try target(p, row.target), row.as, row.sides });
+    if (s.non_user_name.items.len > 0) try out.print(a, "lvs non_user_name {s}\n", .{try p.quotedAll(s.non_user_name.items, " ")});
+    if (s.equivalence_points) try out.appendSlice(a, "lvs equivalence_points\n");
+}
+
+fn target(p: *const Printer, t: source.TargetSrc) PrintError![]const u8 {
+    return switch (t) {
+        .model => |m| p.quoted(m),
+        .kind => |k| @tagName(k),
+    };
+}
+
+/// A merge rule's node `at` in infix, each operation in parentheses so
+/// the text reads back to the same postfix program.
+fn expression(p: *const Printer, out: *std.ArrayList(u8), program: []const source.MergeNodeSrc, at: u8) PrintError!void {
+    std.debug.assert(at < program.len);
+    const n = program[at];
+    std.debug.assert(n.op.arity() == 0 or n.lhs < at);
+    const a = p.arena;
+    switch (n.op) {
+        .number => try out.appendSlice(a, try p.number(n.value)),
+        .param => try out.appendSlice(a, n.name),
+        .count => try out.appendSlice(a, "count()"),
+        .neg => {
+            try out.appendSlice(a, "(-");
+            try expression(p, out, program, n.lhs);
+            try out.append(a, ')');
+        },
+        .sqrt, .sum, .smallest, .largest => {
+            try out.print(a, "{s}(", .{n.op.word()});
+            try expression(p, out, program, n.lhs);
+            try out.append(a, ')');
+        },
+        .add, .sub, .mul, .div => {
+            try out.append(a, '(');
+            try expression(p, out, program, n.lhs);
+            try out.print(a, " {s} ", .{n.op.word()});
+            try expression(p, out, program, n.rhs);
+            try out.append(a, ')');
+        },
+    }
 }
 
 /// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`,

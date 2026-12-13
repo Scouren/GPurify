@@ -25,6 +25,8 @@
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
+//! - re-exported from compare_controls.zig: `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`,
+//!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
 //! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
@@ -43,6 +45,7 @@ const Measures = @import("measure.zig").Measures;
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
+const compare_controls = @import("compare_controls.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const flatten = @import("../flatten.zig");
 
@@ -562,7 +565,44 @@ pub const LvsControls = struct {
     /// `lvs ignore_pin "<model>" <pin>`: pins neither side compares on the
     /// model's devices (report id L17).
     ignore_pin: []const IgnoredPin = &.{},
+    /// `lvs filter_unused ... reference`: the unused-device options judged
+    /// on the reference (report id L27); `filter_unused` is the layout's.
+    filter_unused_reference: []const UnusedFilter = &.{},
+    /// `lvs reduce` rows (report ids L20, L25).
+    reduce: []const LvsReduce = &.{},
+    /// `lvs reduction_priority` (report id L25).
+    reduction_priority: ReductionPriority = .parallel,
+    /// `lvs merge` rules (report id L25).
+    merge: []const LvsMerge = &.{},
+    /// `lvs trace` rows (report id L28).
+    trace: []const LvsTrace = &.{},
+    /// `lvs subtypes` (report id L28).
+    subtypes: Subtypes = .strict,
+    /// `lvs filter` rows (report id L27).
+    filter: []const LvsFilter = &.{},
+    /// `lvs non_user_name "<pattern>" ...`: net names a tool generated,
+    /// which seed no pairing and break no tie (report id L23).
+    non_user_name: []const []const u8 = &.{},
+    /// `lvs equivalence_points`: every layout label naming a reference net
+    /// seeds the pairing with it (report id L23).
+    equivalence_points: bool = false,
 };
+
+pub const LvsTarget = compare_controls.LvsTarget;
+pub const ReduceMode = compare_controls.ReduceMode;
+pub const LvsReduce = compare_controls.LvsReduce;
+pub const ParamFraction = compare_controls.ParamFraction;
+pub const ReductionPriority = compare_controls.ReductionPriority;
+pub const MergeMode = compare_controls.MergeMode;
+pub const MergeOp = compare_controls.MergeOp;
+pub const MergeNode = compare_controls.MergeNode;
+pub const LvsMerge = compare_controls.LvsMerge;
+pub const max_merge_nodes = compare_controls.max_merge_nodes;
+pub const LvsTrace = compare_controls.LvsTrace;
+pub const Subtypes = compare_controls.Subtypes;
+pub const FilterAs = compare_controls.FilterAs;
+pub const FilterSides = compare_controls.FilterSides;
+pub const LvsFilter = compare_controls.LvsFilter;
 
 pub const ModelParam = struct { model: StrId, param: StrId };
 /// A pin `lvs ignore_pin` leaves out: its position in the model's terminal
@@ -572,16 +612,23 @@ pub const IgnoredPin = struct { model: StrId, position: u8 };
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
 
-/// One `lvs filter_unused` pattern (US 8,751,985 B1 col. 7).
+/// One `lvs filter_unused` pattern (US 8,751,985 B1 col. 7). `k`, `p`
+/// and `q` are GPurify's own definitions of Calibre's path-to-pad options,
+/// which no public source defines (report id L27): `k` a device with no
+/// conducting path to a pad, `p` a transistor whose gate has none, `q` the
+/// stated options again until nothing more leaves.
 pub const UnusedFilter = enum {
     ae,
     af,
     ag,
     c,
     u,
+    k,
+    p,
+    q,
 
     /// Every option, in the order the deck spells them.
-    pub const all = [_]UnusedFilter{ .ae, .af, .ag, .c, .u };
+    pub const all = [_]UnusedFilter{ .ae, .af, .ag, .c, .u, .k, .p, .q };
 
     pub fn name(f: UnusedFilter) []const u8 {
         return @tagName(f);

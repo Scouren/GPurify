@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub fn dropIgnoredDevices(gpa: Allocator, g: *Graph, controls: *const LvsControls, values: [2]?StrId, kept: *std.ArrayList(u32)) Allocator.Error!bool`
 //! - `pub fn filterUnused(gpa: Allocator, g: *Graph, controls: *const LvsControls, kept: *std.ArrayList(u32)) Allocator.Error!bool`
+//! - `pub fn filterUnusedBy(gpa: Allocator, g: *Graph, controls: *const LvsControls, options: []const UnusedFilter, kept: *std.ArrayList(u32)) Allocator.Error!bool`
 //! - `pub fn retainDevices(gpa: Allocator, g: *Graph, kept: []const u32) Allocator.Error!void`
 //! - `pub fn mustConnect(name: StrId, strings: *const StrTable, controls: *const LvsControls) bool`
 //! - `pub fn joinMustConnect(gpa: Allocator, g: *Graph, controls: *const LvsControls, strings: *const StrTable) Allocator.Error!void`
@@ -20,6 +21,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
@@ -30,6 +32,8 @@ const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const Param = graph.Param;
 const no_net = graph.no_net;
+const UnusedFilter = ingest.deck.UnusedFilter;
+const filter = @import("filter.zig");
 
 const IgnoreCtx = struct {
     controls: *const LvsControls,
@@ -58,22 +62,56 @@ pub fn dropIgnoredDevices(gpa: Allocator, g: *Graph, controls: *const LvsControl
     return true;
 }
 
-/// Drops every layout transistor an `lvs filter_unused` option matches
-/// (catalog LVS-048; Calibre's `LVS FILTER UNUSED OPTION ... LAYOUT`, US
-/// 8,751,985 B1 col. 7), with the nets only they reached. One pass: each is
-/// judged on the graph as drawn. Returns whether anything was dropped.
+/// Drops every layout device the deck's `lvs filter_unused` options match:
+/// `filterUnusedBy` with the layout's options.
 pub fn filterUnused(gpa: Allocator, g: *Graph, controls: *const LvsControls, kept: *std.ArrayList(u32)) Allocator.Error!bool {
+    return filterUnusedBy(gpa, g, controls, controls.filter_unused, kept);
+}
+
+/// Drops every device an `lvs filter_unused` option of `options` matches
+/// (catalog LVS-048; Calibre's `LVS FILTER UNUSED OPTION`, US 8,751,985 B1
+/// col. 7, for `ae af ag c u`; `k p q` GPurify's own, report id L27), with
+/// the nets only they reached. Each device is judged on the graph as given;
+/// with `q`, again on what is left, until nothing more goes. Returns
+/// whether anything was dropped; then `kept` holds the rows kept.
+pub fn filterUnusedBy(gpa: Allocator, g: *Graph, controls: *const LvsControls, options: []const UnusedFilter, kept: *std.ArrayList(u32)) Allocator.Error!bool {
     kept.clearRetainingCapacity();
-    if (controls.filter_unused.len == 0) return false;
-    const is_port = try gpa.alloc(bool, g.netCount());
-    defer gpa.free(is_port);
-    @memset(is_port, false);
-    for (g.port_net.items) |n| is_port[n] = true;
-    for (0..g.deviceCount()) |d| {
-        if (!unused(g, @intCast(d), controls, is_port)) try kept.append(gpa, @intCast(d));
+    if (options.len == 0) return false;
+    const again = std.mem.indexOfScalar(UnusedFilter, options, .q) != null;
+    const given = g.deviceCount();
+    // Each current device's row in the graph given.
+    var rows: std.ArrayList(u32) = .empty;
+    defer rows.deinit(gpa);
+    for (0..given) |d| try rows.append(gpa, @intCast(d));
+    var survivors: std.ArrayList(u32) = .empty;
+    defer survivors.deinit(gpa);
+    var dropped = false;
+    // Each round that continues drops a device: at most `given` rounds.
+    for (0..@as(usize, given) + 1) |_| {
+        const nets = g.netCount();
+        const is_port = try gpa.alloc(bool, 3 * @as(usize, nets));
+        defer gpa.free(is_port);
+        @memset(is_port[0..nets], false);
+        for (g.port_net.items) |n| is_port[n] = true;
+        // `k` and `p` read paths to a pad: a port or a supply net.
+        const pad = is_port[nets .. 2 * nets];
+        const reach = is_port[2 * nets ..];
+        for (pad, 0..) |*r, n| r.* = is_port[n] or supply(g, controls, @intCast(n));
+        try filter.padReachInto(gpa, g, pad, reach);
+        survivors.clearRetainingCapacity();
+        for (0..g.deviceCount()) |d| {
+            if (!unused(g, @intCast(d), controls, options, is_port[0..nets], reach)) try survivors.append(gpa, @intCast(d));
+        }
+        if (survivors.items.len == g.deviceCount()) break;
+        try retainDevices(gpa, g, survivors.items);
+        for (survivors.items, 0..) |r, at| rows.items[at] = rows.items[r];
+        rows.shrinkRetainingCapacity(survivors.items.len);
+        dropped = true;
+        if (!again) break;
     }
-    if (kept.items.len == g.deviceCount()) return false;
-    try retainDevices(gpa, g, kept.items);
+    if (!dropped) return false;
+    try kept.appendSlice(gpa, rows.items);
+    assert(kept.items.len == g.deviceCount());
     return true;
 }
 
@@ -215,10 +253,16 @@ fn stated(params: []const Param, name: ?StrId) ?f64 {
     return null;
 }
 
-/// Whether an `lvs filter_unused` option matches `device`, a MOS.
-fn unused(g: *const Graph, device: u32, controls: *const LvsControls, is_port: []const bool) bool {
-    if (g.device_kind.items[device] != .mos) return false;
+/// Whether an option of `options` matches `device`. `reach`: per net,
+/// whether it reaches a pad through conducting devices.
+fn unused(g: *const Graph, device: u32, controls: *const LvsControls, options: []const UnusedFilter, is_port: []const bool, reach: []const bool) bool {
     const t = g.terminalsOf(device);
+    // `k`: no terminal reaches a pad, a device of any kind but a black box.
+    const stranded = for (t.nets) |n| (if (n != no_net and reach[n]) break false) else true;
+    if (g.device_kind.items[device] != .mos) {
+        const cell = g.device_kind.items[device] == .cell;
+        return !cell and stranded and std.mem.indexOfScalar(UnusedFilter, options, .k) != null;
+    }
     const ends = graph.channelEnds(g, device);
     var gate: ?u32 = null;
     for (t.nets, t.roles) |n, role| if (role == .gate and gate == null) {
@@ -226,13 +270,16 @@ fn unused(g: *const Graph, device: u32, controls: *const LvsControls, is_port: [
     };
     const source = ends[0];
     const drain = ends[1];
-    for (controls.filter_unused) |option| {
+    for (options) |option| {
         const hit = switch (option) {
             .ae => floats(g, is_port, gate) and floats(g, is_port, source) and floats(g, is_port, drain),
             .af => source != null and drain != null and source.? == drain.?,
             .ag => for (t.nets) |n| (if (n != t.nets[0]) break false) else true,
             .c => supply(g, controls, gate) and (floats(g, is_port, source) or floats(g, is_port, drain)),
             .u => floats(g, is_port, source) and floats(g, is_port, drain),
+            .k => stranded,
+            .p => if (gate) |n| n == no_net or !reach[n] else false,
+            .q => false,
         };
         if (hit) return true;
     }
@@ -246,6 +293,7 @@ fn floats(g: *const Graph, is_port: []const bool, net: ?u32) bool {
 }
 
 fn supply(g: *const Graph, controls: *const LvsControls, net: ?u32) bool {
+    if (controls.supply.len == 0) return false;
     const n = net orelse return false;
     if (n >= g.netCount()) return false;
     const name = g.net_name.items[n] orelse return false;

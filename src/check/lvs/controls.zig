@@ -13,7 +13,7 @@
 //! - `pub fn assignRoles(gpa: Allocator, g: *Graph, controls: *const LvsControls) Allocator.Error!void`
 //! - `pub fn reportRoles(found: []Discrepancy, reference: *const Graph, controls: *const LvsControls) void`
 //! - `pub const Bound = struct`, `agree(b: Bound, a: f64, b: f64) bool`
-//! - `pub fn bound(controls: *const LvsControls, default: f64, model: StrId, param: StrId) Bound`
+//! - `pub fn bound(controls: *const LvsControls, default: f64, kind: DeviceKind, model: StrId, param: StrId) Bound`
 //! - `pub fn portNamesInto(gpa: Allocator, reference: *const Graph, out: *std.ArrayList(StrId)) Allocator.Error!void`
 //! - `pub fn portSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, names: []const StrId, same_nets: []const SameNets, out: *std.ArrayList(u32)) Allocator.Error!void`
 
@@ -168,14 +168,22 @@ pub fn reportRoles(found: []Discrepancy, reference: *const Graph, controls: *con
     };
 }
 
-/// The bound on `param` of `model`: the deck's `lvs tolerance` row, whose
-/// parts replace the run's, or the run's relative `default` alone.
+/// The bound on `param` of a device of `kind` and `model`: the deck's `lvs
+/// tolerance` row, whose parts replace the run's; else the most specific
+/// bounded `lvs trace` row naming `param` as the reference's (report id
+/// L28); else the run's relative `default` alone.
 ///
 /// ponytail: a linear scan per parameter; a deck states a handful of rows.
-pub fn bound(controls: *const LvsControls, default: f64, model: StrId, param: StrId) Bound {
+pub fn bound(controls: *const LvsControls, default: f64, kind: DeviceKind, model: StrId, param: StrId) Bound {
     for (controls.tolerance) |row| {
         if (row.model == model and row.param == param) return .{ .relative = row.relative, .absolute = row.absolute };
     }
+    var best: ?*const deck.LvsTrace = null;
+    for (controls.trace) |*row| {
+        if (row.reference != param or !row.target.covers(kind, model)) continue;
+        if (best == null or row.target.rank() > best.?.target.rank()) best = row;
+    }
+    if (best) |row| if (row.bounded) return .{ .relative = row.relative, .absolute = row.absolute };
     return .{ .relative = default, .absolute = 0.0 };
 }
 

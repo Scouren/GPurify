@@ -27,6 +27,7 @@ const StrId = geom.StrId;
 const DeviceKind = @import("ingest").deck.DeviceKind;
 const TerminalRole = @import("../../topology/device.zig").TerminalRole;
 const Param = @import("../graph.zig").Param;
+const Rules = @import("rules.zig").Rules;
 
 /// Which interned parameter names mean what to a merge. A name absent from
 /// both netlists is null. The default names nothing, and then nothing
@@ -57,6 +58,9 @@ pub const ParamNames = struct {
     gates: bool = false,
     /// Netgen's `property topology relaxed` (the deck's `lvs topology relaxed`).
     relaxed: bool = false,
+    /// The deck's `lvs reduce`, `lvs merge` and `lvs reduction_priority`
+    /// rows (rules.zig); none by default.
+    rules: Rules = .{},
 
     /// The name at the channel's other end: `ad` for `as`, `pd` for `ps` and
     /// back; any other name itself. Null where that name is no name of the run.

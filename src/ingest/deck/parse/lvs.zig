@@ -21,6 +21,7 @@ const kinds = @import("../kinds.zig");
 const Dim = kinds.Dim;
 const convert = @import("../convert.zig");
 const source = @import("../source.zig");
+const compare = @import("compare.zig");
 
 /// One `lvs` control.
 pub fn lvs(p: *Parser) PErr!void {
@@ -54,15 +55,21 @@ pub fn lvs(p: *Parser) PErr!void {
     }
     if (eql(c, "filter_unused")) {
         var options: std.ArrayList(tables.UnusedFilter) = .empty;
+        var sides: tables.FilterSides = .layout;
         while (p.peek().tok == .ident) {
             const word = try p.ident("a filter option");
+            const side: ?tables.FilterSides = std.meta.stringToEnum(tables.FilterSides, word.name);
+            if (side) |s| {
+                sides = s;
+                break;
+            }
             const option = for (tables.UnusedFilter.all) |o| {
                 if (eql(o.name(), word.name)) break o;
-            } else return p.fail(word.span, "unknown filter option `{s}`; expected ae, af, ag, c or u", .{word.name});
+            } else return p.fail(word.span, "unknown filter option `{s}`; expected ae, af, ag, c, u, k, p or q, then layout, reference or both", .{word.name});
             try options.append(p.scratch, option);
         }
         const t = p.peek();
-        if (try src.filterUnused(p.arena, options.items)) |why| return p.failTok(t, "{s}", .{why});
+        if (try src.filterUnused(p.arena, options.items, sides)) |why| return p.failTok(t, "{s}", .{why});
         return;
     }
     if (eql(c, "supply")) {
@@ -121,7 +128,8 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
+    if (compare.handles(c)) return compare.statement(p, control);
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name or equivalence_points", .{c});
 }
 
 // ---- private ----

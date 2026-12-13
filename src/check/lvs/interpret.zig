@@ -94,7 +94,7 @@ pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
     for (layout_mate[0..ld], 0..) |mate, node| {
         if (mate == unpaired) continue;
         const pair: [2]u32 = .{ @intCast(node), mate };
-        const same_model = try compareIdentity(gpa, layout, reference, pair, found);
+        const same_model = try compareIdentity(gpa, layout, reference, pair, controls.subtypes == .loose, found);
         try compareTerminals(gpa, layout, reference, pair, layout_mate, &scratch, found);
         // Two models' parameters are not one model's to compare.
         if (same_model) {
@@ -110,13 +110,15 @@ pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
 // ---- private ----
 
 /// A pair must agree on kind and model. One kind, two models: a
-/// `model_mismatch` (only a refinement with models aside pairs those); two
-/// kinds: both unpaired. Returns whether the models agree.
-fn compareIdentity(gpa: Allocator, layout: *const Graph, reference: *const Graph, pair: [2]u32, found: *std.ArrayList(Discrepancy)) Allocator.Error!bool {
+/// `model_mismatch` (only a refinement with models aside pairs those),
+/// unless `loose` (`lvs subtypes loose`, report id L28) lets one kind's
+/// models stand in for each other; two kinds: both unpaired. Returns
+/// whether the parameters are one model's to compare.
+fn compareIdentity(gpa: Allocator, layout: *const Graph, reference: *const Graph, pair: [2]u32, loose: bool, found: *std.ArrayList(Discrepancy)) Allocator.Error!bool {
     const lm = layout.device_model.items[pair[0]];
     const rm = reference.device_model.items[pair[1]];
     const same_kind = layout.device_kind.items[pair[0]] == reference.device_kind.items[pair[1]];
-    if (same_kind and lm == rm) return true;
+    if (same_kind and (lm == rm or loose)) return true;
     if (same_kind) {
         try found.append(gpa, .{ .model_mismatch = .{ .layout_device = pair[0], .ref_device = pair[1], .layout_model = lm, .ref_model = rm } });
         return false;
@@ -236,7 +238,7 @@ fn compareParams(gpa: Allocator, layout: *const Graph, reference: *const Graph, 
         }
         i += 1;
         j += 1;
-        const within = bound(controls, names.tolerance(b.name, tolerance), model, b.name);
+        const within = bound(controls, names.tolerance(b.name, tolerance), reference.device_kind.items[pair[1]], model, b.name);
         if (!within.agree(a.value, b.value)) {
             try found.append(gpa, .{ .parameter_mismatch = .{ .layout_device = pair[0], .ref_device = pair[1], .param = a.name, .layout_value = a.value, .ref_value = b.value } });
         }

@@ -3,7 +3,8 @@
 //! silently. Models are interned in statement-kind order (permute, ignore,
 //! ignore_shorted, supply, connect_explicit, thresholds, lde, count,
 //! same_nets, range, asymmetric, ignore_parameter, tolerance), as Rust does,
-//! then the reference conventions and `ignore_pin` (report id L17).
+//! then the reference conventions and `ignore_pin` (report id L17), then
+//! the compare controls (compare.zig).
 //! Ported from crates/ingest/src/deck/mod.rs (`build_lvs`).
 //!
 //! Contents:
@@ -21,6 +22,7 @@ const DeviceSource = source.DeviceSource;
 const Error = @import("../diagnostic.zig").Error;
 const Ctx = @import("root.zig").Ctx;
 const globMatches = @import("../../glob.zig").globMatches;
+const buildCompare = @import("compare.zig").buildCompare;
 
 /// Resolves the `lvs` statements against the deck's devices and layers.
 pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, layers: *const LayerTable) Error!LvsControls {
@@ -140,6 +142,7 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         out.* = .{ .model = model, .position = position };
     }
     lvs.ignore_pin = ignore_pin;
+    try buildCompare(c, declared, devices, &lvs);
     return lvs;
 }
 

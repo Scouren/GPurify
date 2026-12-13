@@ -42,6 +42,7 @@ test {
     _ = @import("check/lvs/reduce.zig");
     _ = @import("check/lvs/controls.zig");
     _ = @import("check/lvs/gates.zig");
+    _ = @import("check/lvs/rules.zig");
     _ = @import("check/lvs/checks.zig");
     _ = @import("check/lvs/shorts/graph.zig");
     _ = @import("check/lvs/shorts.zig");
