@@ -52,10 +52,12 @@ fn readPlain(cells: []const fixture.Cell, strings: *StrTable) !Library {
     return Library.parse(gpa, bytes, strings, &diag);
 }
 
-/// Every table of `got` equals `want`'s, a name compared by its text and a
-/// reference by the name of the cell it resolves to.
+/// Every table of `got` equals `want`'s, a name compared by its text, a
+/// reference by the name of the cell it resolves to, the units by the grid
+/// they give.
 fn expectSame(want: *const Library, got: *const Library, strings: *const StrTable) !void {
-    try testing.expectEqual(want.metres_per_dbu, got.metres_per_dbu);
+    var diag: gds.Diagnostic = .{};
+    try testing.expectEqual(try want.grid(&diag), try got.grid(&diag));
     try testing.expectEqual(want.cells.len, got.cells.len);
     for (0..want.cells.len) |row| {
         const w = want.cells.get(row);
@@ -107,6 +109,96 @@ fn expectSettles(cells: []const fixture.Cell, policy: Policy, plain: []const fix
     try expectSame(&want, &got, &strings);
     try testing.expectEqual(names.len, settled.items.len);
     for (names, settled.items) |n, id| try testing.expectEqualStrings(n, strings.resolve(id));
+}
+
+/// An OASIS unsigned integer (SEMI P39): seven bits a byte, least
+/// significant first.
+fn oasU(out: *std.ArrayList(u8), v: u64) !void {
+    var rest = v;
+    while (rest >= 0x80) : (rest >>= 7) try out.append(gpa, @as(u8, @truncate(rest)) | 0x80);
+    try out.append(gpa, @truncate(rest));
+}
+
+/// An OASIS signed integer: the magnitude shifted up, the sign in bit 0.
+fn oasS(out: *std.ArrayList(u8), v: i64) !void {
+    try oasU(out, (@abs(v) << 1) | @intFromBool(v < 0));
+}
+
+/// An OASIS string: its length, then its bytes.
+fn oasString(out: *std.ArrayList(u8), text: []const u8) !void {
+    try oasU(out, text.len);
+    try out.appendSlice(gpa, text);
+}
+
+/// A `RECTANGLE` (info SWHXYRDL: W, H, X, Y, D, L) of the box from
+/// `(x, y)`, `w` by `h`.
+fn oasRect(out: *std.ArrayList(u8), layer: u64, x: i64, y: i64, w: u64, h: u64) !void {
+    try oasU(out, 20);
+    try out.append(gpa, 0x40 | 0x20 | 0x10 | 0x08 | 0x02 | 0x01);
+    try oasU(out, layer);
+    try oasU(out, 0);
+    try oasU(out, w);
+    try oasU(out, h);
+    try oasS(out, x);
+    try oasS(out, y);
+}
+
+/// The layout `twice` (LEAF, TOP, LEAF again, SUB), spelled as OASIS
+/// records from SEMI P39, independently of GPurify's OASIS writer (which
+/// reads its input through the GDSII reader, so refuses a duplicate):
+/// `START` (version 1.0, 1000 units per micrometre, table offsets in
+/// `START`), one `CELL` by name per structure, `END` padded to 256 bytes
+/// without validation.
+fn twiceOasis() ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    try out.appendSlice(gpa, "%SEMI-OASIS\r\n");
+    try oasU(&out, 1);
+    try oasString(&out, "1.0");
+    try oasU(&out, 0);
+    try oasU(&out, 1000);
+    for (0..13) |_| try oasU(&out, 0);
+    // LEAF: square a.
+    try oasU(&out, 14);
+    try oasString(&out, "LEAF");
+    try oasRect(&out, 1, 0, 0, 100, 100);
+    // TOP: LEAF at the origin (PLACEMENT, info CNXYRAAF: C, X, Y).
+    try oasU(&out, 14);
+    try oasString(&out, "TOP");
+    try oasU(&out, 17);
+    try out.append(gpa, 0x80 | 0x20 | 0x10);
+    try oasString(&out, "LEAF");
+    try oasS(&out, 0);
+    try oasS(&out, 0);
+    // LEAF again: square b, SUB at x 7, text P on 1/5 at (10, 10).
+    try oasU(&out, 14);
+    try oasString(&out, "LEAF");
+    try oasRect(&out, 1, 1000, 0, 400, 400);
+    try oasU(&out, 17);
+    try out.append(gpa, 0x80 | 0x20 | 0x10);
+    try oasString(&out, "SUB");
+    try oasS(&out, 7);
+    try oasS(&out, 0);
+    try oasU(&out, 19);
+    try out.append(gpa, 0x40 | 0x10 | 0x08 | 0x02 | 0x01);
+    try oasString(&out, "P");
+    try oasU(&out, 1);
+    try oasU(&out, 5);
+    try oasS(&out, 10);
+    try oasS(&out, 10);
+    // SUB: square c on layer 2.
+    try oasU(&out, 14);
+    try oasString(&out, "SUB");
+    try oasRect(&out, 2, 0, 0, 50, 50);
+    // END: record id, a padding string, validation scheme 0: 256 bytes.
+    const end_at = out.items.len;
+    try oasU(&out, 2);
+    const pad = 256 - 1 - 2 - 1;
+    try oasU(&out, pad);
+    try out.appendNTimes(gpa, 0, pad);
+    try oasU(&out, 0);
+    std.debug.assert(out.items.len - end_at == 256);
+    return out.toOwnedSlice(gpa);
 }
 
 // ---- tests ----
@@ -178,5 +270,44 @@ test "refuse settles as the reader refuses, and a layout without duplicates is l
     const once = [_]fixture.Cell{ twice[0], twice[1], twice[3] };
     for ([_]Policy{ .refuse, .first, .last, .merge }) |policy| {
         try expectSettles(&once, policy, &once, &.{});
+    }
+}
+
+test "an OASIS layout defining a cell twice is kept and settled as the GDSII one is" {
+    // Oracle: the GDSII reader on the same layout (`twice`), the OASIS
+    // bytes spelled here from SEMI P39 record by record: the OASIS reader
+    // refuses it by default with the same cell named, and keeping it then
+    // settling by each policy gives the GDSII reader's settled tables.
+    var strings: StrTable = .empty;
+    defer strings.deinit(gpa);
+    const oas = try twiceOasis();
+    defer gpa.free(oas);
+    var gds_diag: gds.Diagnostic = .{};
+    const gds_bytes = try fixture.library(gpa, &twice, 1e-9);
+    defer gpa.free(gds_bytes);
+    try testing.expectError(error.DuplicateCell, Library.parse(gpa, gds_bytes, &strings, &gds_diag));
+    var oas_diag: gds.Diagnostic = .{};
+    try testing.expectError(error.DuplicateCell, ingest.oasis.parse(gpa, oas, .{}, &strings, &oas_diag));
+    try testing.expectEqualStrings(strings.resolve(gds_diag.cell.?), strings.resolve(oas_diag.cell.?));
+    for ([_]Policy{ .first, .last, .merge, .refuse }) |policy| {
+        var diag: gds.Diagnostic = .{};
+        var want = try readKeeping(&twice, &strings, &diag);
+        defer want.deinit(gpa);
+        var got = try ingest.oasis.parse(gpa, oas, .{ .duplicates = .keep }, &strings, &diag);
+        defer got.deinit(gpa);
+        var settled: std.ArrayList(geom.StrId) = .empty;
+        defer settled.deinit(gpa);
+        if (policy == .refuse) {
+            var want_diag: gds.Diagnostic = .{};
+            try testing.expectError(error.DuplicateCell, gds.duplicate_cells.settle(gpa, &want, policy, &settled, &want_diag));
+            var got_diag: gds.Diagnostic = .{};
+            try testing.expectError(error.DuplicateCell, gds.duplicate_cells.settle(gpa, &got, policy, &settled, &got_diag));
+            try testing.expectEqualStrings(strings.resolve(want_diag.cell.?), strings.resolve(got_diag.cell.?));
+            continue;
+        }
+        try gds.duplicate_cells.settle(gpa, &want, policy, &settled, &diag);
+        try gds.duplicate_cells.settle(gpa, &got, policy, &settled, &diag);
+        try expectSame(&want, &got, &strings);
+        try testing.expectEqual(2, settled.items.len);
     }
 }
