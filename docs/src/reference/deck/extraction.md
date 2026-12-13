@@ -14,7 +14,7 @@ corner <name> bias <conductor> <width change>
 corner <name> shift <conductor> <dx> <dy>
 sensitivity <layer> width|thickness|height|dielectric step <h>
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
-pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time>
+pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time> | pi
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
 pex_tsv <cut layer> length <len> liner <len> liner_k <k>
@@ -225,6 +225,7 @@ pex_reduce coupling_ratio <fraction>
 pex_reduce r_only
 pex_reduce series [max_resistance <res>]
 pex_reduce ticer <time>
+pex_reduce pi
 ```
 
 ```text
@@ -243,6 +244,7 @@ total capacitance. The methods run in the order of the table, whatever order the
 | `r_only` | Eliminates every node with no capacitance and at most 8 neighbours. Resistance between the nodes that stay is exact. | `r`, `rc` or `rcc` |
 | `series [max_resistance <R>]` | Merges two resistors that meet at a node with nothing else resistive into one, when the merged resistor is at most `R`. With no `max_resistance`, merges every such pair. The node's capacitance goes to the two ends in proportion to their conductances. | `r`, `rc` or `rcc` |
 | `ticer <time>` | Eliminates every node whose capacitance over its conductance is at most `time` (fs, ps or ns), with at most 8 neighbours, by TICER. | `rc` or `rcc` |
+| `pi` | Changes no node. SPEF writes each net a device terminal sits on as a reduced `*R_NET`: its pi model and each terminal's Elmore delay ([PEX-010](../pex/output.md#pex-010-spef-output)). | `rc`, no `corner` or `sensitivity` |
 
 A node is never eliminated when it is a labelled net's port, carries a device terminal, or belongs to
 a net with inductance or a substrate connection. A node next to a non-positive resistance also
@@ -256,7 +258,9 @@ same nodes in the same order, so their networks still line up with the nominal's
 
 A method the extraction type gives nothing to work on is refused: `r_only`, `series` and `ticer`
 with `c` or `cc`, which keep no resistance; `ticer` with `r`, which keeps no capacitance; and
-`coupling_ratio` with any type that keeps no coupling.
+`coupling_ratio` with any type that keeps no coupling; `pi` with any type but `rc`, since a pi
+model holds no coupling, and `pi` beside `corner` or `sensitivity` lines, since the pi models are
+the nominal stack's.
 
 ## Metal fill
 

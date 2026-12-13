@@ -29,7 +29,6 @@ const subckt_build = @import("subckt_build.zig");
 /// refused, naming the network that could not follow the nominal's order.
 pub fn reduceOutputs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!?[]const u8 {
     const reduction = loaded.deck.deck.pex_models.reduction;
-    if (reduction.pi) return "pex_reduce pi: no writer emits reduced (`*R_NET`) nets yet, so the pi models would go nowhere";
     if (!reduction.changesNetwork()) return null;
     const nominal = if (out.parasitics) |*n| n else return null;
     const keep = try scratch.alloc(bool, nominal.nodeCount());

@@ -36,11 +36,15 @@
 //! of the IEEE 1481-2009 sensitivity extension; a reader without it can
 //! drop every `*SC` field to read the nominal values.
 //!
+//! With a table of reduced nets (`writeSpefReduced`, P32) each net in it is
+//! an `*R_NET` (rnet.zig) in place of its `*D_NET`, in the same net order.
+//!
 //! Contents:
 //! - `pub fn writeSpef(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeSpefCorners(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeSpefTriplet(w: *std.Io.Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub const Parameter = struct { name, step }`
+//! - `pub fn writeSpefReduced(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, reduced: rnet.Writing, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeSpefSensitivity(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
@@ -61,6 +65,7 @@ const Error = header.Error;
 const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
 const envelope = @import("envelope.zig");
+const rnet = @import("rnet.zig");
 
 /// A sensitivity as `*VARIATION_PARAMETERS` names it: a name with no
 /// space, and the step its derivative was differenced by.
@@ -85,6 +90,8 @@ const Ctx = struct {
     /// one's derivatives aligned with `values[0]`.
     parameters: []const Parameter = &.{},
     derivatives: []const *const ParasiticNetwork = &.{},
+    /// The nets a `writeSpefReduced` file writes as `*R_NET`.
+    reduced: ?rnet.Writing = null,
 };
 
 /// Writes `network`, net `n`'s port node `pin_node[n]` (one per net the
@@ -130,6 +137,15 @@ pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNe
     try envelope.alignInto(gpa, &slots, &three, diag);
     assert(three[0].elementCount() == three[2].elementCount());
     try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag, .triplet = names }, gpa, head);
+}
+
+/// Writes `network` as `writeSpef` does, but each net of `reduced.table`
+/// as its `*R_NET` (rnet.zig, `reducedInto` over this network and
+/// `pin_node`). Refuses as `writeSpef` refuses, and a load's device name
+/// that a pin name cannot hold.
+pub fn writeSpefReduced(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, reduced: rnet.Writing, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
+    try net.checkCanonical(network, diag);
+    try writeValues(.{ .w = w, .values = &.{network}, .ports = ports, .strings = strings, .pin_node = pin_node, .diag = diag, .reduced = reduced }, gpa, head);
 }
 
 /// Writes `nominal` as `writeSpef` does, with every `*CAP` and `*RES`
@@ -232,6 +248,20 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
     while (node < nets.len) {
         const node_end = net.netRunEnd(nets, node);
         const id = nets[node];
+        var element_end = element;
+        while (element_end < network.elementCount() and @backingInt(network.from.items[element_end]) < node_end) element_end += 1;
+        var mirror_end = mirror;
+        while (mirror_end < incoming.items.len and incoming.items[mirror_end] >> 32 <= id) mirror_end += 1;
+        defer {
+            node = node_end;
+            element = element_end;
+            mirror = mirror_end;
+        }
+        if (c.reduced) |r| if (r.table.find(id)) |row| {
+            assert(mirror_end == mirror); // a reduced net holds no coupling
+            try rnet.writeBlock(w, r, row, c.ports, c.strings, c.diag);
+            continue;
+        };
         try w.writeAll("*D_NET ");
         try net.writeNetName(w, id, c.ports, c.strings, c.diag);
         try w.writeByte(' ');
@@ -243,11 +273,6 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
         try w.writeAll("\n*CONN\n*P ");
         try net.writeNetName(w, id, c.ports, c.strings, c.diag);
         try w.writeAll(" B\n");
-
-        var element_end = element;
-        while (element_end < network.elementCount() and @backingInt(network.from.items[element_end]) < node_end) element_end += 1;
-        var mirror_end = mirror;
-        while (mirror_end < incoming.items.len and incoming.items[mirror_end] >> 32 <= id) mirror_end += 1;
 
         try section(c, element, element_end, incoming.items[mirror..mirror_end], .cap);
         try section(c, element, element_end, &.{}, .res);
@@ -263,9 +288,6 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
             try elementLine(c, row, .from_first);
         };
         try w.writeAll("*END\n\n");
-        node = node_end;
-        element = element_end;
-        mirror = mirror_end;
     }
     // A row no net claimed points outside the node columns.
     if (element != network.elementCount()) {

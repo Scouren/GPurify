@@ -33,7 +33,8 @@
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
-//!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `rnet`: `Reduced`, `Writing`, `reducedInto`, `writeBlock` (SPEF's `*R_NET`)
 //!   - `variation`: `writeTable`, the sensitivity table
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
@@ -124,6 +125,7 @@ pub const @"export" = struct {
     pub const network = @import("export/network.zig");
     pub const envelope = @import("export/envelope.zig");
     pub const spef = @import("export/spef.zig");
+    pub const rnet = @import("export/rnet.zig");
     pub const dspf = @import("export/dspf.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");

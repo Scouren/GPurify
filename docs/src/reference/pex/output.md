@@ -40,7 +40,7 @@ corner and sensitivity eliminates the nominal's nodes in the nominal's order.
 
 ```text
 extraction r|c|cc|rc|rcc [coupling_threshold <capacitance>] [coupling_halo <thicknesses>]
-pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time>
+pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time> | pi
 ```
 
 ```text
@@ -94,6 +94,7 @@ appears twice as a capacitor to ground, once on each of its nets. The 1.024556 f
 | `pex_reduce r_only` | none | Eliminates every node with no capacitance and at most 8 neighbours; resistance between the nodes that stay is exact. Not with `c` or `cc`. |
 | `pex_reduce series` | `[max_resistance <res>]` | Merges two series resistors at a node with nothing else resistive, when the merged resistor is at most the maximum (no maximum: always). Not with `c` or `cc`. |
 | `pex_reduce ticer` | time | Eliminates every node whose capacitance over conductance is at most this, by TICER. With `rc` and `rcc` only. |
+| `pex_reduce pi` | none | SPEF writes each net a device terminal sits on as a reduced `*R_NET` ([PEX-010](#pex-010-spef-output)). With `rc` only, no corners or sensitivities. |
 
 **Status and limits.** Implemented. Without an `extraction` line, or without `coupling_halo` on
 it, GPurify refuses the run, because no lateral reach suits every process:
@@ -279,9 +280,46 @@ so it is 0.125 Ω × (10.01 / 0.15 − 9.99 / 0.13) / 20 nm = −0.0632 Ω per n
 A derivative is the value's change per nm of `width`, `thickness` or `height`, or per unit of
 `dielectric`: Ω or fF per unit, by the central difference over the line's step.
 
+With `pex_reduce pi` in the deck, SPEF writes a net as a reduced net (`*R_NET`) when a device
+terminal sits on it. The net is then a pi model seen from its port: `C2` at the port, `R1`, then
+`C1`, matching the first three moments of the net's admittance (O'Brien and Savarino). Under
+`*LOADS` comes one `*RC` line per device terminal, `<device>:<pin>`, with the Elmore delay from the
+port in ns. The port is the driver, because GPurify knows no pin's direction. `*CELL` therefore
+names no library cell and reads `PORT`. A net with no device terminal, inductance, a path to ground
+or a pi model that needs a negative value stays a `*D_NET`. So does a net that holds coupling. The
+devices take the names DSPF gives them, the reference's when there is one. For the corpus inverter
+(`tests/fixtures/lvs/LVS_CLEAN_MATCH.gds`, `params.deck` with `extraction rc coupling_halo 10` and
+`pex_reduce pi`), the drains' net and the gates' net are:
+
+```text
+*R_NET LVS_INV_n4 0.090698
+*DRIVER LVS_INV_n4
+*CELL PORT
+*C2_R1_C1 0.06476496846645902 48.638776179832114 0.025933230756468983
+*LOADS
+*RC M0:d 0.00000088166858193592
+*RC M1:d 0.0000014865542270858614
+*END
+
+*R_NET LVS_INV_n5 0.097740
+*DRIVER LVS_INV_n5
+*CELL PORT
+*C2_R1_C1 0.09774 0 0
+*LOADS
+*RC M0:g 0
+*RC M1:g 0
+*END
+```
+
+The gates' net has no resistance between its port and its terminals, so its pi model is its
+capacitance alone and both delays are 0. OpenROAD reads these blocks back: `sta::find_pi_elmore`
+and `sta::find_elmore` return the same pi model and delays to single precision
+(`tests/xcheck/openroad_spef.tsv`, file `rnet`).
+
 **In the deck.** Nothing to write beyond the parasitic stack and the `extraction` line (see
 [Resistance extraction](resistance.md#pex-001-sheet-and-via-resistance)). Run with `--format spef`
-or `--format dspf`.
+or `--format dspf`. `pex_reduce pi` turns on reduced nets; it needs `extraction rc` and refuses
+process corners and sensitivities, since the pi models are the nominal stack's.
 
 **Example output.** Net `a` is a met1 wire 10 µm × 0.14 µm with a landing pad, one via cut, and a
 met2 wire. Net `b` is a met1 wire 8 µm long, 0.14 µm beside it:
@@ -350,7 +388,7 @@ named the port node `<net>:0` like any other, so no element touched the port and
 no wire capacitance at all; DSPF had the same fault, and ngspice found no capacitance at a DSPF
 net's name. SPEF has no element for mutual inductance
 or for a resistance between two nets, so these are comments: `// mutual a b 6.409104` and
-`// substrate t1 t2 1775788.233788`. GPurify writes no reduced (`*R_NET`) nets.
+`// substrate t1 t2 1775788.233788`.
 
 SPEF names each net by its label, so GPurify refuses a file it cannot name honestly: a net with no
 label, a net with two labels (a short), or one label on two separate nets. The refusal names the

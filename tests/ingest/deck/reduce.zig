@@ -17,11 +17,14 @@ test "a pex_reduce line names one method, each at most once" {
     defer none.deinit();
     try testing.expectEqual(deck.Reduction{}, none.d().pex_models.reduction);
     try testing.expect(!none.d().pex_models.reduction.changesNetwork());
-    var all = try fx.ok("extraction rcc coupling_halo 10\npex_reduce coupling_ratio 0.05\npex_reduce r_only\npex_reduce series max_resistance 2kohm\npex_reduce ticer 1.5ps\npex_reduce pi\n");
+    var all = try fx.ok("extraction rcc coupling_halo 10\npex_reduce coupling_ratio 0.05\npex_reduce r_only\npex_reduce series max_resistance 2kohm\npex_reduce ticer 1.5ps\n");
     defer all.deinit();
     const r = all.d().pex_models.reduction;
     try testing.expectEqual(0.05, r.coupling_ratio);
-    try testing.expect(r.r_only and r.pi and r.changesNetwork());
+    try testing.expect(r.r_only and !r.pi and r.changesNetwork());
+    var pi = try fx.ok("extraction rc coupling_halo 10\npex_reduce pi\n");
+    defer pi.deinit();
+    try testing.expect(pi.d().pex_models.reduction.pi and !pi.d().pex_models.reduction.changesNetwork());
     try testing.expectEqual(2000.0, r.series_max_ohm.?);
     try testing.expectEqual(1500.0, r.ticer_fs.?);
     var bare = try fx.ok("pex_reduce series\npex_reduce ticer 0.002ns\n");
@@ -45,11 +48,17 @@ test "a pex_reduce line names one method, each at most once" {
 test "a pex_reduce method the extraction type leaves nothing for is refused" {
     // Oracle: the statement's definition: node elimination needs
     // resistance (not `c` or `cc`), a time constant or a pi model needs
-    // capacitance (not `r`), a coupling ratio needs coupling (`cc`, `rcc`).
+    // capacitance (not `r`), a coupling ratio needs coupling (`cc`, `rcc`);
+    // a pi model holds no coupling and is the nominal stack's (`rc` only,
+    // no corner or sensitivity).
     try fx.malformed("extraction cc coupling_halo 10\npex_reduce ticer 1ps\n", "keeps one node per net");
     try fx.malformed("extraction c coupling_halo 10\npex_reduce r_only\n", "keeps one node per net");
     try fx.malformed("extraction r\npex_reduce pi\n", "`extraction r` keeps none");
     try fx.malformed("extraction rc coupling_halo 10\npex_reduce coupling_ratio 0.1\n", "keeps no coupling");
+    try fx.malformed("extraction rcc coupling_halo 10\npex_reduce pi\n", "it needs `extraction rc`, not `rcc`");
+    const stack = "connect conductors [met1]\npex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um tc1 3e-3/K tc2 1e-6/K2\ntemperature 25C nominal 25C\n";
+    try fx.malformed(stack ++ "extraction rc coupling_halo 10\npex_reduce pi\ncorner hot temperature 125C\n", "for the nominal stack only");
+    try fx.malformed(stack ++ "extraction rc coupling_halo 10\npex_reduce pi\nsensitivity met1 width step 20nm\n", "for the nominal stack only");
     var fine = try fx.ok("extraction r\npex_reduce r_only\npex_reduce series\n");
     defer fine.deinit();
 }

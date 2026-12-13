@@ -49,6 +49,7 @@
 //! - `admittance`: `Graph`, `mul`, `reciprocal`, node elimination (admittance.zig)
 //! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
 //! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
+//! - `spef_rnet`: `ReducedRead`, `readReducedInto`, a SPEF file's `*R_NET` blocks (spef_rnet.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
 
 const stack = @import("stack.zig");
@@ -71,6 +72,7 @@ pub const reduce = @import("reduce.zig");
 pub const admittance = @import("admittance.zig");
 pub const elimination = @import("elimination.zig");
 pub const pi_model = @import("pi_model.zig");
+pub const spef_rnet = @import("spef_rnet.zig");
 pub const compare = @import("compare.zig");
 pub const foreign = @import("foreign.zig");
 pub const spef = @import("spef.zig");
@@ -116,6 +118,7 @@ test {
     _ = admittance;
     _ = elimination;
     _ = pi_model;
+    _ = spef_rnet;
     _ = compare;
     _ = foreign;
     _ = spef;

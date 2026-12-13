@@ -34,7 +34,6 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const StrTable = geom.StrTable;
-const DeviceKind = @import("ingest").deck.DeviceKind;
 const PortTable = @import("check").topology.PortTable;
 const network_mod = @import("extract").network;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
@@ -128,7 +127,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
                 try w.writeAll("*|I (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" {s} ", .{c.device_name.items[t[0]]});
-                try writePin(w, c.device_kind.items[t[0]], t[1]);
+                try subckt.writePin(w, c.device_kind.items[t[0]], t[1]);
                 try w.print(" B 0 L{d})\n", .{layer});
             }
         }
@@ -160,16 +159,4 @@ fn terminalsByNodeInto(gpa: Allocator, s: *const Subckt, start: []u32, out: *std
             slot.* += 1;
         };
     }
-}
-
-/// A terminal's pin name: `d g s b` on a MOS card, `c b e s` on a BJT's,
-/// else its position from 1.
-fn writePin(w: *Writer, kind: DeviceKind, position: u32) Writer.Error!void {
-    const named: []const u8 = switch (kind) {
-        .mos => "dgsb",
-        .bjt => "cbes",
-        .resistor, .capacitor, .diode, .inductor, .cell => "",
-    };
-    if (position < named.len) return w.writeByte(named[position]);
-    try w.print("{d}", .{position + 1});
 }

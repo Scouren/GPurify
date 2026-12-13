@@ -257,13 +257,18 @@ test "a deck with pex_reduce lines survives printing" {
         \\pex_reduce coupling_ratio 0.05
         \\pex_reduce series max_resistance 2kohm
         \\pex_reduce ticer 1.5ps
-        \\pex_reduce pi
         \\
     ;
     var c = try roundTripText("pex_reduce", text);
     defer c.deinit();
     try testing.expectEqual(1500.0, c.cd.deck.pex_models.reduction.ticer_fs.?);
-    try expectContains(try printOf(&c), &.{ "pex_reduce coupling_ratio 5e-2\n", "pex_reduce series max_resistance 2e3ohm\n", "pex_reduce ticer 1.5e3fs\n", "pex_reduce pi\n" });
+    try expectContains(try printOf(&c), &.{ "pex_reduce coupling_ratio 5e-2\n", "pex_reduce series max_resistance 2e3ohm\n", "pex_reduce ticer 1.5e3fs\n" });
+    const stack = text[0..std.mem.find(u8, text, "extraction").?];
+    const pi_text = try std.mem.concat(testing.allocator, u8, &.{ stack, "extraction rc coupling_halo 10\npex_reduce r_only\npex_reduce pi\n" });
+    defer testing.allocator.free(pi_text);
+    var p = try roundTripText("pex_reduce_pi", pi_text);
+    defer p.deinit();
+    try expectContains(try printOf(&p), &.{ "pex_reduce r_only\n", "pex_reduce pi\n" });
 }
 
 test "a deck with pex models survives printing" {

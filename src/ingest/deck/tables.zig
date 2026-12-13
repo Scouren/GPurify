@@ -212,7 +212,9 @@ pub const Reduction = struct {
     /// capacitance over its conductance) is at or under this many
     /// femtoseconds is eliminated; null: none.
     ticer_fs: ?f64 = null,
-    /// `pex_reduce pi`: SPEF writes every net as a `*R_NET` pi model.
+    /// `pex_reduce pi`: SPEF writes each net a device terminal sits on as
+    /// a `*R_NET`, its pi model and each load's Elmore delay (`extraction
+    /// rc` only, no corners or sensitivities).
     pi: bool = false,
 
     /// Whether any line eliminates nodes or grounds couplings.
