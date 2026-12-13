@@ -7,7 +7,11 @@
 //! `cells` (the reference's, with placements), `matching`, `shorts and
 //! opens`, `discrepancies` (per class, each entry once in its cell with
 //! the placements that show it, at most `max_listed_per_class` entries
-//! and `max_listed_paths` paths, the rest counted). Nothing here reads a
+//! and `max_listed_paths` paths, the rest counted). A comparison made
+//! cell by cell (`lvs hierarchical`) prints the header, `settings`, then
+//! `cell pairs` (`cell_pairs` in JSON) in place of the flat sections; a
+//! hierarchical deck compared flat says why in its header
+//! (`compared_flat_because`). Nothing here reads a
 //! map's order, so the bytes do not depend on the thread count (gap
 //! report L31; catalog LVS-080).
 //!
@@ -33,7 +37,10 @@ pub const Header = struct { layout: []const u8, reference: []const u8 };
 /// The text form.
 pub fn writeText(w: *Writer, header: Header, r: *const Report, strings: *const StrTable) Writer.Error!void {
     assert(r.models.side.items.len == r.models.compared.items.len);
-    try w.print("lvs report\nlayout: {s} (compared flat)\nreference: {s}, top {s}\n", .{ header.layout, header.reference, strings.resolve(r.reference_top) });
+    const by_cell = r.cell_pairs.len() > 0;
+    // Only a deck asking for the cell-by-cell comparison says how it ran.
+    const how = if (by_cell) " (compared cell by cell)" else if (r.flat_because != null) " (compared flat: " else "";
+    try w.print("lvs report\nlayout: {s}{s}{s}{s}\nreference: {s}, top {s}\n", .{ header.layout, how, r.flat_because orelse "", if (r.flat_because != null) ")" else "", header.reference, strings.resolve(r.reference_top) });
     try w.print("verdict: {s}{s}\n", .{ verdictName(r), if (r.mode == .early) " (early: blocks and top-level connectivity only)" else "" });
 
     try w.writeAll("\nsettings:\n");
@@ -44,6 +51,7 @@ pub fn writeText(w: *Writer, header: Header, r: *const Report, strings: *const S
         try w.writeAll("\nleft out (early):\n");
         for (lvs_result.early_left_out) |what| try w.print("  {s}\n", .{what});
     }
+    if (by_cell) return cellPairsText(w, r, strings);
 
     try w.writeAll("\ncounts:\n  side       model                given  ignored  filtered  parallel  series  compared\n");
     const m = &r.models;
@@ -100,7 +108,13 @@ pub fn writeJson(w: *Writer, header: Header, r: *const Report, strings: *const S
     try writeString(w, header.reference);
     try w.writeAll(",\"top\":");
     try writeString(w, strings.resolve(r.reference_top));
-    try w.print(",\"verdict\":\"{s}\",\"mode\":\"{t}\",\"settings\":[", .{ verdictName(r), r.mode });
+    try w.print(",\"verdict\":\"{s}\",\"mode\":\"{t}\",", .{ verdictName(r), r.mode });
+    if (r.flat_because) |why| {
+        try w.writeAll("\"compared_flat_because\":");
+        try writeString(w, why);
+        try w.writeByte(',');
+    }
+    try w.writeAll("\"settings\":[");
     for (r.settings.name.items, r.settings.value.items, r.settings.source.items, 0..) |name, value, source, k| {
         try w.writeAll(if (k == 0) "{\"name\":" else ",{\"name\":");
         try writeString(w, name);
@@ -113,6 +127,7 @@ pub fn writeJson(w: *Writer, header: Header, r: *const Report, strings: *const S
         if (k > 0) try w.writeByte(',');
         try writeString(w, what);
     };
+    if (r.cell_pairs.len() > 0) return cellPairsJson(w, r, strings);
     try w.writeAll("],\"counts\":[");
     const m = &r.models;
     for (0..m.len()) |k| {
@@ -168,6 +183,42 @@ pub fn writeJson(w: *Writer, header: Header, r: *const Report, strings: *const S
 }
 
 // ---- private ----
+
+/// The text form's cell pairs section, parents first, the last section of
+/// a comparison made cell by cell.
+fn cellPairsText(w: *Writer, r: *const Report, strings: *const StrTable) Writer.Error!void {
+    const c = &r.cell_pairs;
+    try w.writeAll("\ncell pairs (layout cell = reference subcircuit, parents first):\n");
+    for (0..c.len()) |k| {
+        try w.print("  {s} = {s}: {t}{s}; placed {d} time{s}; devices {d} layout, {d} reference; {d} placement{s} kept whole\n", .{
+            strings.resolve(c.layout.items[k]), strings.resolve(c.reference.items[k]),
+            c.verdict.items[k],                 if (c.holds_failing.items[k]) ", holds a failing cell compared by its pins" else "",
+            c.placements.items[k],              if (c.placements.items[k] == 1) "" else "s",
+            c.layout_devices.items[k],          c.reference_devices.items[k],
+            c.kept.items[k],                    plural(c.kept.items[k]),
+        });
+        for (c.foundOf(@intCast(k))) |line| try w.print("    {s}\n", .{line});
+    }
+}
+
+/// The JSON form's cell pairs, closing the object.
+fn cellPairsJson(w: *Writer, r: *const Report, strings: *const StrTable) Writer.Error!void {
+    const c = &r.cell_pairs;
+    try w.writeAll("],\"cell_pairs\":[");
+    for (0..c.len()) |k| {
+        try w.writeAll(if (k == 0) "{\"layout\":" else ",{\"layout\":");
+        try writeString(w, strings.resolve(c.layout.items[k]));
+        try w.writeAll(",\"reference\":");
+        try writeString(w, strings.resolve(c.reference.items[k]));
+        try w.print(",\"verdict\":\"{t}\",\"holds_failing\":{},\"placements\":{d},\"layout_devices\":{d},\"reference_devices\":{d},\"kept\":{d},\"found\":[", .{ c.verdict.items[k], c.holds_failing.items[k], c.placements.items[k], c.layout_devices.items[k], c.reference_devices.items[k], c.kept.items[k] });
+        for (c.foundOf(@intCast(k)), 0..) |line, at| {
+            if (at > 0) try w.writeByte(',');
+            try writeString(w, line);
+        }
+        try w.writeAll("]}");
+    }
+    try w.writeAll("]}\n");
+}
 
 fn plural(n: u32) []const u8 {
     return if (n == 1) "" else "s";

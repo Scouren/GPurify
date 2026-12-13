@@ -137,6 +137,8 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     s.max_res = controls.max_res;
     s.min_caps = controls.min_caps;
     for (controls.same_nets) |row| try s.same_nets.append(arena, .{ .a = strings.resolve(row.layout), .b = strings.resolve(row.reference) });
+    s.hierarchical = controls.hierarchical;
+    for (controls.same_cells) |row| try s.same_cells.append(arena, .{ .a = row.layout, .b = row.reference });
     for (controls.count) |row| try s.count.append(arena, .{ .model = strings.resolve(row.model), .min = row.min, .max = row.max });
     for (controls.multiplier_name) |id| try s.multiplier_name.append(arena, strings.resolve(id));
     s.reverse_wl = controls.reverse_wl;

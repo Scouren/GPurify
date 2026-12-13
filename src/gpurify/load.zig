@@ -96,6 +96,11 @@ pub const Loaded = struct {
     /// The reference netlist, flattened below its unique top; non-null
     /// exactly when `Inputs.reference` is non-empty.
     reference: ?ingest.netlist.Netlist,
+    /// The reference as read, hierarchy kept, and its unique top: what a
+    /// hierarchical comparison (`lvs hierarchical`) pairs with the layout's
+    /// cells. Non-null exactly when `reference` is and its top is unique.
+    reference_cells: ?ingest.netlist.Netlist = null,
+    reference_top: ?ingest.netlist.SubcktId = null,
     /// Non-null exactly when `Inputs.intent` is.
     intent: ?ingest.intent.DesignIntent,
     /// Non-null exactly when `Inputs.currents` is.
@@ -349,7 +354,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 
-    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
+    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, &out, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -430,8 +435,9 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// Spectre netlist (`.scs`/`.spectre` decide the dialect only when no
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
-/// unique top it is kept, and LVS reports that instead of guessing.
-fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
+/// unique top it is kept, and LVS reports that instead of guessing. The
+/// read hierarchy and its top go to `out.reference_cells`.
+fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, out: *Loaded, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
     var verilog: std.ArrayList([]const u8) = .empty;
@@ -459,5 +465,7 @@ fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     };
     const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
+    out.reference_cells = read.netlist;
+    out.reference_top = top;
     return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
 }

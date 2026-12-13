@@ -10,6 +10,7 @@
 //! drawing alone.
 //!
 //! Contents:
+//! - the quarter-turn regression
 //! - `pub const deck`, `pub const Spec = struct`, `pub const Planted = struct`
 //! - `pub const Cell = struct`, `pub const Dev = struct`, `pub const Pad = struct`
 //! - `pub const Design = struct`, `pub fn generate(arena: Allocator, spec: Spec) !Design`
@@ -211,7 +212,11 @@ fn rect(arena: Allocator, c: *Cell, layer: u16, b: [4]i64) !void {
 /// `p` turned by a GDSII orientation: reflected about x, then quarter turns.
 fn orient(reflect: bool, q: u2, p: [2]i64) [2]i64 {
     var v: [2]i64 = .{ p[0], if (reflect) -p[1] else p[1] };
-    for (0..q) |_| v = .{ -v[1], v[0] };
+    // A copy first: `v = .{ -v[1], v[0] }` writes v[0] before reading it.
+    for (0..q) |_| {
+        const was = v;
+        v = .{ -was[1], was[0] };
+    }
     return v;
 }
 
@@ -340,4 +345,20 @@ fn find(root: []u32, n: u32) u32 {
     var at = n;
     while (root[at] != at) at = root[at];
     return at;
+}
+
+// ---- tests ----
+
+test "a quarter turn moves (x, y) to (-y, x), and four come back" {
+    // Oracle: the rotation matrix [[0, -1], [1, 0]] worked by hand, and
+    // the reflection about x before it (GDSII's order). A turn that wrote
+    // x before reading it put every pad of a turned placement on the
+    // diagonal, and the reference no longer described the layout.
+    try std.testing.expectEqual([2]i64{ -2, 1 }, orient(false, 1, .{ 1, 2 }));
+    try std.testing.expectEqual([2]i64{ -1, -2 }, orient(false, 2, .{ 1, 2 }));
+    try std.testing.expectEqual([2]i64{ 2, 1 }, orient(true, 1, .{ 1, 2 }));
+    var v: [2]i64 = .{ 3, -7 };
+    for (0..4) |_| v = orient(false, 1, v);
+    try std.testing.expectEqual([2]i64{ 3, -7 }, v);
+    try std.testing.expectEqual([4]i64{ -1100, -100, 600, 1000 }, orientBox(false, 1, .{ -100, -600, 1000, 1100 }));
 }

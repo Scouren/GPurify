@@ -21,7 +21,7 @@
 //! - `pub const Connectivity`, `pub const Waiver`
 //! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
-//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `UnusedFilter`,
+//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `SameCells`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
@@ -585,6 +585,13 @@ pub const LvsControls = struct {
     /// `lvs ignore_pin "<model>" <pin>`: pins neither side compares on the
     /// model's devices (report id L17).
     ignore_pin: []const IgnoredPin = &.{},
+    /// `lvs hierarchical`: the comparison is made cell pair by cell pair,
+    /// the layout extracted per cell (report ids L22, S02; catalog
+    /// LVS-010). Default flat.
+    hierarchical: bool = false,
+    /// `lvs same_cells "<layout cell>" "<reference subcircuit>"`: pairs the
+    /// two for the hierarchical comparison, before pairing by name.
+    same_cells: []const SameCells = &.{},
 };
 
 pub const ModelParam = struct { model: StrId, param: StrId };
@@ -594,6 +601,9 @@ pub const IgnoredPin = struct { model: StrId, position: u8 };
 /// Two interchangeable pins of a model, positions in its terminal order.
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
+/// One `lvs same_cells` statement: a layout cell and a reference
+/// subcircuit, by name.
+pub const SameCells = struct { layout: []const u8, reference: []const u8 };
 
 /// One `lvs filter_unused` pattern (US 8,751,985 B1 col. 7).
 pub const UnusedFilter = enum {

@@ -417,3 +417,48 @@ test "lvs netlist conventions and ignored pins lower as stated, and print back" 
     const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
     try testing.expect(@import("../deep.zig").same(src, again));
 }
+
+test "lvs hierarchical and same_cells lower as stated, and print back" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // Hierarchical comparison): the switch defaults off, each pair keeps
+    // its names in deck order, a cell named twice and a repeated switch
+    // are refused. The printed source parses back to itself (law: round
+    // trip).
+    var plain = try okWith(nfet, "");
+    defer plain.deinit();
+    try testing.expect(!plain.d().lvs.hierarchical);
+    const body =
+        \\lvs hierarchical
+        \\lvs same_cells "inv_x1" "INV"
+        \\lvs same_cells "nand2" "NAND2_X1"
+        \\
+    ;
+    var o = try okWith(nfet, body);
+    defer o.deinit();
+    const lvs = o.d().lvs;
+    try testing.expect(lvs.hierarchical);
+    try testing.expectEqual(2, lvs.same_cells.len);
+    try testing.expectEqualStrings("inv_x1", lvs.same_cells[0].layout);
+    try testing.expectEqualStrings("INV", lvs.same_cells[0].reference);
+    try testing.expectEqualStrings("NAND2_X1", lvs.same_cells[1].reference);
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "lvs hierarchical\nlvs hierarchical\n", "already hierarchical" },
+        .{ "lvs same_cells \"a\" \"B\"\nlvs same_cells \"a\" \"C\"\n", "one same_cells statement" },
+        .{ "lvs same_cells \"a\" \"B\"\nlvs same_cells \"c\" \"B\"\n", "one same_cells statement" },
+        .{ "lvs same_cells a \"B\"\n", "a layout cell name in quotes" },
+    }) |c| try lvsError(nfet, c[0], c[1]);
+
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: deck.Diag = .{};
+    const text = try std.mem.concat(a, u8, &.{ fx.head, nfet, body });
+    const src = try deck.parseSource(a, gpa, text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &src, try .init(1000), &why);
+    for ([_][]const u8{ "lvs hierarchical\n", "lvs same_cells \"inv_x1\" \"INV\"\n", "lvs same_cells \"nand2\" \"NAND2_X1\"\n" }) |line| {
+        try testing.expect(std.mem.indexOf(u8, printed, line) != null);
+    }
+    const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expect(@import("../deep.zig").same(src, again));
+}

@@ -19,6 +19,33 @@ compared with the layout device by device. A missing block is a mismatch like an
 report names each reference instance none of whose devices found a partner (see
 [LVS-017](#lvs-017-subcircuit-instance-unpaired)).
 
+Under `lvs hierarchical` GPurify compares cell by cell instead
+([Hierarchical comparison](../deck/lvs-controls.md#hierarchical-comparison)). Each layout cell is
+extracted once and paired with a reference subcircuit: the tops with each other, then by
+`lvs same_cells` rows, then by name. Pairs are compared children first; a parent compares each
+placement of a paired child as one device on its pins, which pins being the position of the
+reference port the child's own comparison paired each pin's net with. A cell or subcircuit with no
+partner, and a pair placed a different number of times on the two sides, is compared inside its
+parent. The report then lists every pair, parents first, with its verdict, how many times it is
+placed in all, its device counts and its discrepancies under the reference's names in that
+subcircuit. A random design whose leaf `LEAF0`, placed six times in all, draws its transistor 700 nm
+wide where its subcircuit says 500 nm reports:
+
+```text
+cell pairs (layout cell = reference subcircuit, parents first):
+  TOP = TOP: match, holds a failing cell compared by its pins; placed 1 time; devices 0 layout, 0 reference; 3 placements kept whole
+  MID1 = MID1: match, holds a failing cell compared by its pins; placed 1 time; devices 0 layout, 0 reference; 3 placements kept whole
+  MID0 = MID0: match, holds a failing cell compared by its pins; placed 2 times; devices 0 layout, 0 reference; 3 placements kept whole
+  LEAF1 = LEAF1: match; placed 3 times; devices 3 layout, 3 reference; 0 placements kept whole
+  LEAF0 = LEAF0: mismatch; placed 6 times; devices 1 layout, 1 reference; 0 placements kept whole
+    lvs.parameter_mismatch: reference M0, w: layout 6.999999999999999e-7, reference 5.000000000000001e-7
+```
+
+The error is reported once, in the pair that holds it, not once per placement.
+Its parents match, comparing each placement of `LEAF0` by its pins, and say they hold it. The
+report's header reads `(compared cell by cell)`, or `(compared flat: <why>)` when the deck asks for
+the hierarchical comparison and the run falls back to the flat one.
+
 ![Reference hierarchy with an inverter X1 and a resistor block X2; the layout draws only the inverter, so X2's resistor and nets P and Q have no partner](../../diagrams/lvs-010.svg)
 
 **In the deck.** Nothing to write in the deck beyond its `device` lines. Run LVS with a reference
@@ -56,15 +83,23 @@ lvs: Mismatch([UnpairedDevice { side: Reference, device: 2, model: "rpoly" }, Un
 The inverter pairs; the resistor of instance `X2` and its nets `P` and `Q` have no partner in the
 layout.
 
-**Status and limits.** Partial. The comparison is flat: GPurify does not match the layout cell by
-cell, and it prints no list of which layout cell corresponds to which reference subcircuit. Matching
-per cell needs the layout extracted per cell, with the nets that cross a cell boundary as its pins;
-the layout is flattened on reading. A reference that calls itself, directly or through other
-subcircuits, is refused. So is one nested more than 1024 levels deep, and one that flattens to more
-than 2²⁸ devices, nets and instances. Flattening takes time in proportion to what it places.
+**Status and limits.** Partial. The comparison is flat unless the deck states
+`lvs hierarchical`. Cell by cell, it gives the flat comparison's verdict on the random hierarchies
+and fixtures it is tested on. An error in one cell fails that cell's pair, and only its ancestors
+are marked as holding it. A parameter error is reported once in the pair that holds it, where the
+flat comparison reports it once per placement; other errors are not held to the flat
+comparison's list of discrepancies, only to its verdict. Many deck
+statements, and inputs listed under
+[Hierarchical comparison](../deck/lvs-controls.md#hierarchical-comparison), send the run back to
+the flat comparison, and the report says why. Load still flattens the layout and the reference for
+the run's other checks, so the 2²⁸ limit below still applies to a run; only the comparison itself
+reads each cell once. A reference that calls itself, directly or through other subcircuits, is
+refused. So is one nested more than 1024 levels deep, and one that flattens to more than 2²⁸
+devices, nets and instances. Flattening takes time in proportion to what it places.
 
 **Sources.** KLayout LVS `align` and `same_circuits`
-(<https://www.klayout.de/doc/about/lvs_ref_netter.html>); Netgen `flatten` and `equate classes`
+(<https://www.klayout.de/doc/about/lvs_ref_netter.html>); Netgen `flatten`, `equate classes` and
+its hierarchical comparison
 (<http://opencircuitdesign.com/netgen/reference.html>).
 
 ### LVS-011: Device class only on one side
@@ -423,10 +458,14 @@ lvs: Mismatch([UnpairedDevice { side: Reference, device: 2, model: "rpoly" }, Un
 
 `X2` of cell `bias` is named, not `XR` inside it: it is the outermost instance with no device paired.
 
-**Status and limits.** Partial. Instances are not paired as units. An instance with only some of its
-devices unpaired is not named. The layout is flattened on reading, so it has no instances to name.
-Where a missing block changes its neighbours' nets, their devices are unpaired too, so an instance
-beside the missing one is named with it.
+**Status and limits.** Partial. In the flat comparison, instances are not paired as units: an
+instance with only some of its devices unpaired is not named, and where a missing block changes its
+neighbours' nets their devices are unpaired too, so an instance beside the missing one is named
+with it. Under `lvs hierarchical` each placement of a paired cell is one device in its parent's
+comparison, paired whole or reported as an unpaired device of the subcircuit's name, and the cell
+pair table names the failing subcircuit (see
+[LVS-010](#lvs-010-circuit-without-partner)); an instance there is named by its subcircuit, not
+its path.
 
 **Sources.** KLayout LVS subcircuit mismatch (<https://www.klayout.de/doc/about/lvs_ref_netter.html>);
 Netgen (<http://opencircuitdesign.com/netgen/reference.html>).

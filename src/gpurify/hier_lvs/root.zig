@@ -11,13 +11,19 @@
 //! 3. per cell, children first, `extractCell` (cells.zig): `touch.resolve`
 //!    expands what cannot stay whole and finds the children's shapes the
 //!    cell meets (`query.collect`), then the flat extraction runs on the
-//!    cell's store and its nets join the children's at each element.
+//!    cell's store and its nets join the children's at each element;
+//! 4. `compareInto` (compare.zig): the cells paired with the reference's
+//!    subcircuits (pairs.zig), the unbalanced ones inlined (plan.zig),
+//!    each compared pair's graphs (layout_graph.zig, reference_graph.zig)
+//!    compared bottom up.
 //!
 //! Contents:
 //! - `pub const Extraction = struct`, `pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, top: CellId, deck: *const Deck, strings: *const StrTable, out: *Extraction, diag: *Diagnostic) Error!void`
 //! - `pub fn topLabelsInto(arena: Allocator, lib: *const Library, top: CellId, layers: *const LayerTable, out: *std.ArrayList(PlacedLabel)) Allocator.Error!void`
+//! - `pub fn compareFlatReason(controls: *const LvsControls, netlist: *const Netlist) ?[]const u8`
 //! - re-exports: `Rules`, `Class`, `flatReason` (layers.zig); `Work`, `Ref` (work.zig);
-//!   `Circuit`, `Join`, `no_net`, `Error`, `Diagnostic` (cells.zig); `query`, `touch`
+//!   `Circuit`, `Join`, `no_net`, `Error`, `Diagnostic` (cells.zig); `query`, `touch`;
+//!   `Compared`, `CompareInputs`, `CompareError`, `compareInto` (compare.zig); `pairs`, `plan`, `cellgraph`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,11 +38,17 @@ const Deck = ingest.deck.Deck;
 const LayerTable = ingest.deck.LayerTable;
 const Library = ingest.gds.Library;
 const PlacedLabel = ingest.provenance.PlacedLabel;
+const LvsControls = ingest.deck.LvsControls;
+const Netlist = ingest.netlist.Netlist;
 const layers_ = @import("layers.zig");
 const work = @import("work.zig");
 const cells = @import("cells.zig");
 pub const query = @import("query.zig");
 pub const touch = @import("touch.zig");
+pub const pairs = @import("pairs.zig");
+pub const plan = @import("plan.zig");
+pub const cellgraph = @import("cellgraph.zig");
+const compare = @import("compare.zig");
 
 pub const Rules = layers_.Rules;
 pub const Class = layers_.Class;
@@ -48,6 +60,10 @@ pub const Join = cells.Join;
 pub const no_net = cells.no_net;
 pub const Error = cells.Error;
 pub const Diagnostic = cells.Diagnostic;
+pub const Compared = compare.Compared;
+pub const CompareInputs = compare.Inputs;
+pub const CompareError = compare.Error;
+pub const compareInto = compare.compareInto;
 
 /// A layout extracted cell by cell. `circuits[c]` is cell `c`'s, done for
 /// each cell of `order` (the top's subtree as the working hierarchy left
@@ -102,6 +118,21 @@ pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, 
     assert(out.order[out.order.len - 1] == top);
 }
 
+/// The `lvs` statement or reference construct that reads across cells
+/// what a cell-by-cell comparison would read within one, so the run
+/// compares flat; null when none does. `flatReason` answers for the
+/// extraction.
+pub fn compareFlatReason(controls: *const LvsControls, netlist: *const Netlist) ?[]const u8 {
+    if (netlist.global_net.items.len != 0) return "the reference states a global net, one net across every subcircuit";
+    if (controls.ports_by_name or controls.same_nets.len != 0) return "`lvs ports_by_name` and `lvs same_nets` pair the top's nets by name";
+    if (controls.port_text.len != 0) return "`lvs port_text` names the top's ports by text layer";
+    if (controls.connect_implicit.len != 0 or controls.connect_explicit.len != 0 or controls.virtual_colon) return "a must-connect statement joins nets by their labels across the layout";
+    if (controls.recognize_gates or controls.split_gates) return "`lvs recognize_gates` and `lvs split_gates` read transistor chains across cells";
+    if (controls.filter_unused.len != 0) return "`lvs filter_unused` judges a transistor by what its nets reach across cells";
+    if (controls.ignore_shorted.len != 0) return "`lvs ignore_shorted` judges a device by nets its parents may join";
+    return null;
+}
+
 /// The texts `top` itself draws, on deck layers, in its frame: the labels
 /// the flattener places under `layout text_depth top`.
 pub fn topLabelsInto(arena: Allocator, lib: *const Library, top: CellId, layers: *const LayerTable, out: *std.ArrayList(PlacedLabel)) Allocator.Error!void {
@@ -121,4 +152,10 @@ test {
     _ = query;
     _ = touch;
     _ = cells;
+    _ = pairs;
+    _ = plan;
+    _ = cellgraph;
+    _ = compare;
+    _ = @import("layout_graph.zig");
+    _ = @import("reference_graph.zig");
 }

@@ -34,7 +34,10 @@ test {
     _ = @import("gpurify/hier_arrays.zig");
     _ = @import("gpurify/hier_census.zig");
     _ = @import("gpurify/hier_derived_order.zig");
+    _ = @import("gpurify/hier_lvs_gen.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
+    _ = @import("gpurify/hier_lvs_compare.zig");
+    _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");

@@ -254,6 +254,10 @@ pub const LvsSrc = struct {
     implied_diffusion_nm: ?f64 = null,
     /// `(model, pin)`, the pin as written.
     ignore_pin: std.ArrayList(NamePair) = .empty,
+    /// `lvs hierarchical`.
+    hierarchical: bool = false,
+    /// `(layout cell, reference subcircuit)`, each name in one row at most.
+    same_cells: std.ArrayList(NamePair) = .empty,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.

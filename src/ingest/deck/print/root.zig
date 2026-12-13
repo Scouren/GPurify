@@ -280,6 +280,8 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.reverse_wl) try out.appendSlice(a, "lvs reverse_wl\n");
     if (s.implied_diffusion_nm) |nm| try out.print(a, "lvs implied_mos_area {s}nm\n", .{try p.number(nm)});
     for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
+    if (s.hierarchical) try out.appendSlice(a, "lvs hierarchical\n");
+    for (s.same_cells.items) |row| try out.print(a, "lvs same_cells {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
 }
 
 /// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`,

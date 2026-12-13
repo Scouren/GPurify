@@ -129,6 +129,15 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.same_nets.append(p.arena, .{ .a = layout, .b = reference });
     }
+    if (eql(c, "hierarchical")) return flagOnce(p, control.span, &src.hierarchical, "the comparison is already hierarchical");
+    if (eql(c, "same_cells")) {
+        const layout = try p.quoted("a layout cell name in quotes");
+        const reference = try p.quoted("a reference subcircuit name in quotes");
+        for (src.same_cells.items) |row| if (eql(row.a, layout) or eql(row.b, reference)) {
+            return p.fail(control.span, "each cell is paired by one same_cells statement at most", .{});
+        };
+        return src.same_cells.append(p.arena, .{ .a = layout, .b = reference });
+    }
     if (eql(c, "asymmetric")) return modelOnce(p, control.span, &src.asymmetric, "\"{s}\" is already asymmetric");
     if (eql(c, "multiplier_name")) return multiplierName(p);
     if (eql(c, "reverse_wl")) return flagOnce(p, control.span, &src.reverse_wl, "w and l are already reversed");
@@ -148,7 +157,7 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, hierarchical or same_cells", .{c});
 }
 
 // ---- private ----

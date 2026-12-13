@@ -104,6 +104,10 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         out.* = .{ .layout = layout, .reference = try c.strings.intern(c.gpa, row.b) };
     }
     lvs.same_nets = same_nets;
+    lvs.hierarchical = declared.hierarchical;
+    const same_cells = try c.arena.alloc(tables.SameCells, declared.same_cells.items.len);
+    for (declared.same_cells.items, same_cells) |row, *out| out.* = .{ .layout = row.a, .reference = row.b };
+    lvs.same_cells = same_cells;
     const range = try c.arena.alloc(tables.LvsRange, declared.range.items.len);
     for (declared.range.items, range) |row, *out| {
         try known(c, devices, row.model, "range");

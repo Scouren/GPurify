@@ -40,6 +40,8 @@ lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
 lvs ignore_pin "nfet_b" bulk
+lvs hierarchical
+lvs same_cells "inv_x1" "INV"
 netlist_positional_wl
 netlist_scale 1um
 ```
@@ -219,6 +221,44 @@ per pattern. A pattern may not match a `device` model.
 A pin pairs only with the port of its name, so a pin with no matching port, or a port with no pin,
 is a mismatch. Black boxes never merge in parallel. See
 [issue 9](https://github.com/OpenFAT/GPurify/issues/9) for what black boxes do not cover yet.
+
+## Hierarchical comparison
+
+```text
+lvs hierarchical
+lvs same_cells "<layout cell>" "<reference subcircuit>"
+```
+
+**`lvs hierarchical`** compares the layout cell by cell instead of flat, as KLayout's `align` and
+Netgen's hierarchical mode do. Each layout cell is extracted once, its nets that cross its edge
+becoming its pins, and is compared with the reference subcircuit it is paired with, children
+before parents. A parent then compares each placement of a paired child as one device on the
+nets its pins land on, so a cell placed a million times is compared once. The report lists each
+pair with its verdict, how often it is placed and what its comparison found (see
+[LVS-010](../lvs/compare.md#lvs-010-circuit-without-partner)). It is stated once. Without it the
+comparison is flat.
+
+The cells pair in this order: the layout's top with the reference's top, whatever their names;
+then each `lvs same_cells` row; then a layout cell and a subcircuit of the same name, where no
+other cell or subcircuit has it. A cell or subcircuit without a partner is compared as part of its
+parent. A pair placed a different number of times on the two sides (the extraction expands a
+placement whose shapes interact with its neighbours, or the reference places a block the layout
+draws flat) is compared as part of its parents too, one pair at a time from the top, until the
+counts agree.
+
+**`lvs same_cells`** pairs the layout cell of the first name with the reference subcircuit of the
+second, as KLayout's `same_circuits` and Netgen's `equate classes` do. Each cell and each
+subcircuit is named by one row at most. It needs `lvs hierarchical` to have an effect.
+
+The comparison runs flat instead, and the report's header says why, when the deck or inputs ask
+for something it cannot honour cell by cell: an early comparison; no `lvs tolerance default`; a
+reference with a global net or no unique top subcircuit; a layout that is not a cell library (a
+DEF) or has several top cells; a global layer; `layout text_depth` below the top; a derived layer
+that reads texts or the cells above its shapes; or one of `lvs ports_by_name`, `lvs same_nets`,
+`lvs port_text`, `lvs connect_implicit`, `lvs connect_explicit`, `lvs virtual_connect colon`,
+`lvs recognize_gates`, `lvs split_gates`, `lvs filter_unused`, `lvs ignore_shorted`,
+`lvs blackbox` and `lvs lde`, each of which reads nets or devices across cells. A cell placing a paired child with more than 256 used pins sends the
+run flat as well.
 
 ## Ports and nets paired by name
 

@@ -49,6 +49,7 @@ const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
+const hier_lvs = @import("hier_lvs/root.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
@@ -185,6 +186,12 @@ pub const Outputs = struct {
     lvs_report: ?lvs_result.Report = null,
     /// The mode the comparison ran in.
     lvs_mode: lvs_result.Mode = .full,
+    /// The comparison cell pair by cell pair, under `lvs hierarchical`;
+    /// null when the run compared flat.
+    lvs_cells: ?*const hier_lvs.Compared = null,
+    /// Why a deck stating `lvs hierarchical` was compared flat all the
+    /// same; null otherwise.
+    lvs_flat_because: ?[]const u8 = null,
     /// Analytical with any field-solved nets laid over it, reduced to the
     /// deck's extraction type; non-null only when PEX ran.
     parasitics: ?ParasiticNetwork = null,
