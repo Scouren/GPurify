@@ -19,6 +19,7 @@
 //! - `synth`: `generate`, `transformed`, `writeGds`, `Spec`, `Synth`, `Transform`, `scripts`, `answer`:
 //!   synthetic layouts with a known DRC report, for `bench-e2e` (testgen/synth/root.zig)
 //! - `hier`: `generate`, `Spec`: random cell hierarchies for the hierarchical DRC (testgen/hier.zig)
+//! - `Counting`: an allocator that counts live, peak and requested bytes (testgen/counting.zig)
 
 pub const Rng = @import("testgen/rng.zig").Rng;
 pub const prop = @import("testgen/prop.zig");
@@ -32,6 +33,7 @@ pub const violation = @import("testgen/violation.zig");
 pub const oracle = @import("testgen/oracle.zig");
 pub const synth = @import("testgen/synth/root.zig");
 pub const hier = @import("testgen/hier.zig");
+pub const Counting = @import("testgen/counting.zig").Counting;
 pub const assertClose = assertions.assertClose;
 pub const assertCloseRelative = assertions.assertCloseRelative;
 pub const assertRuleRan = assertions.assertRuleRan;
