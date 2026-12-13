@@ -26,6 +26,7 @@ const DerivedOp = layers_mod.DerivedOp;
 const source = @import("../source.zig");
 const DeckSource = source.DeckSource;
 const kinds = @import("../kinds.zig");
+const edge_slots = @import("../edge_slots.zig");
 const diagnostic = @import("../diagnostic.zig");
 const Error = diagnostic.Error;
 const Diag = diagnostic.Diag;
@@ -217,7 +218,7 @@ fn buildRules(c: Ctx, declared: []const source.RuleSource, layers: *const LayerT
         if ((try seen.getOrPut(c.arena, rule.id)).found_existing) return c.malformed("duplicate rule id `{s}`", .{rule.id});
         const id = try c.strings.intern(c.gpa, rule.id);
         // Which slots take edges: a kind not listed takes polygons only.
-        const slots = kinds.edgeSlots(rule.kind);
+        const slots = edge_slots.edgeSlots(rule.kind);
         const layer_start = layer_ref.items.len;
         for (rule.layers, 0..) |name, at| {
             const layer = try c.layerOf(layers, name, rule.id);

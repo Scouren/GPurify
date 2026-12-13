@@ -21,6 +21,7 @@ const Val = parser.Val;
 const Named = parser.Named;
 const Token = @import("../lex.zig").Token;
 const kinds = @import("../kinds.zig");
+const edge_slots = @import("../edge_slots.zig");
 const Kind = kinds.Kind;
 const Cmp = kinds.Cmp;
 const source = @import("../source.zig");
@@ -53,7 +54,7 @@ pub fn rule(p: *Parser) PErr!void {
         break :blk .{ .cmp = which, .span = .{ .start = c.start, .end = c.end }, .value = try p.value() };
     } else null;
     const kind = try pick(p, name, &positional, if (cmp) |x| .{ x.cmp, x.span } else null, named.items);
-    const slots = kinds.edgeSlots(kind.engine);
+    const slots = edge_slots.edgeSlots(kind.engine);
     var layers: std.ArrayList([]const u8) = .empty;
     const values = try p.scratch.alloc(Val, kind.layers.len + if (kind.more) positional.items.len - kind.layers.len else 0);
     for (kind.layers, 0..) |slot, at| values[at] = positional.items[slot];
@@ -219,7 +220,7 @@ fn pick(p: *Parser, name: parser.Ident, positional: *std.ArrayList(Val), cmp: ?s
     const edges = positional.items.len > 0 and positional.items[0] == .word and p.isEdgeLayer(positional.items[0].word.name);
     var fitting: std.ArrayList(*const Kind) = .empty;
     for (rows.items) |k| {
-        const fits = if (edges) kinds.edgeSlots(k.engine).len > 0 else !std.mem.startsWith(u8, k.engine, "edge_");
+        const fits = if (edges) edge_slots.edgeSlots(k.engine).len > 0 else !std.mem.startsWith(u8, k.engine, "edge_");
         if (fits) try fitting.append(p.scratch, k);
     }
     if (fitting.items.len > 0) rows = fitting;

@@ -1,7 +1,8 @@
 //! Every check kind the deck language spells, as data: one row per kind (and
 //! per comparison, where the comparison picks the engine kind). A new engine
 //! kind is one row here. In: nothing (comptime tables). Out: `kinds`, the
-//! unit table, the `pex` keys, and which engine slots take edge layers.
+//! unit table and the `pex` keys (edge_slots.zig: which engine slots take
+//! edge layers).
 //! Ported from crates/ingest/src/deck/kinds.rs; the rows are the Rust rows,
 //! translated mechanically and in the same order (order decides ties).
 //!
@@ -10,7 +11,6 @@
 //! - `pub const Unit`, `pub const units: []const Unit`
 //! - `pub const kinds: []const Kind`
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
-//! - `pub const EdgeKind`, `pub const edge_kinds: []const EdgeKind`, `pub fn edgeSlots(engine: []const u8) []const ?bool`
 //! - `pub fn dimName(dim: Dim) []const u8`
 
 const std = @import("std");
@@ -237,21 +237,6 @@ pub const pex_keys = [8]struct { []const u8, Dim }{
 /// state (stated, it must be positive), and the temperature coefficients,
 /// which a row gives together and exactly when the deck states a `temperature`.
 pub const optional_pex_keys = [3][]const u8{ "dielectric", "tc1", "tc2" };
-
-/// An engine kind whose layer arguments may be edge layers, and what each
-/// engine layer slot takes: `true` edges, `false` polygons, null either.
-pub const EdgeKind = struct { engine: []const u8, slots: []const ?bool };
-
-/// Every other kind refuses an edge layer when the deck is read. A kind named
-/// `edge_*` takes only edges, so a polygon argument picks its polygon twin.
-pub const edge_kinds: []const EdgeKind = &.{
-    .{ .engine = "forbidden", .slots = &.{null} },
-    .{ .engine = "edge_min_length", .slots = &.{true} },
-    .{ .engine = "edge_spacing", .slots = &.{ true, true } },
-    .{ .engine = "edge_enclosure", .slots = &.{ true, false } },
-    .{ .engine = "edge_width", .slots = &.{true} },
-    .{ .engine = "edge_facing_space", .slots = &.{true} },
-};
 
 /// Every kind row, DRC then ERC, in the Rust table order: among rows alike
 /// but for their named arguments, the first wins a tie.
@@ -529,6 +514,8 @@ pub const kinds: []const Kind = &.{
     drc("space", .ge, "edge_spacing", &.{0}, limit, &.{}),
     drc("space", .ge, "edge_spacing", &.{ 0, 1 }, limit, &.{}),
     drc("enclosure", .ge, "edge_enclosure", &.{ 0, 1 }, limit, &.{}),
+    // KLayout's `enclosed(euclidian)` on edges, pair by pair (gf180mcu ESD.4a).
+    over(drc("enclosure", .ge, "edge_enclosure_euclidean", &.{ 0, 1 }, limit, &.{}), .{ .modifier = "euclidean" }),
     // Edges facing each other across their shapes' material (back to back), as
     // a channel's length and width (sky130 poly.1b, difftap.2) or a width in
     // one direction (ASAP7 M4.W.1 on `met4.edges().horizontal()`).
@@ -721,12 +708,6 @@ const eol_wrong_dir: []const Param = &.{ p("space", "wrong_dir_space", .length),
 /// [ALLCUTS]`, the cut layer named.
 const eol_enclose_cut: []const Param = &.{ p("cut", "enclose_cut_layer", .layer), p("within", "enclose_cut_within", .length), p("space", "enclose_cut_space", .length), p("all_cuts", "enclose_cut_all", .bool) };
 const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length) };
-
-/// The slots `engine` takes layers in; empty for a kind that takes polygons only.
-pub fn edgeSlots(engine: []const u8) []const ?bool {
-    for (edge_kinds) |k| if (std.mem.eql(u8, k.engine, engine)) return k.slots;
-    return &.{};
-}
 
 /// How a dimension reads in an error.
 pub fn dimName(dim: Dim) []const u8 {

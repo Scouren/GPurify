@@ -232,6 +232,10 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             .limit = try r.length("limit"),
         } },
         .exact_pitch => .{ .exact_pitch = .{ .layer = try r.one(), .vertical = try r.flag("vertical"), .pitch = try r.length("limit") } },
+        .edge_enclosure_euclidean => blk: {
+            const l = try r.two();
+            break :blk .{ .edge_enclosure_euclidean = .{ .edges = l[0], .outer = l[1], .limit = try r.length("limit") } };
+        },
     };
 }
 

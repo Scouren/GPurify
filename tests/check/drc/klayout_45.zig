@@ -39,12 +39,13 @@ const rules =
     \\rule fs facing_space(e1) >= 50nm
     \\rule fsp facing_space(e1; prl: 20nm) >= 50nm
     \\rule enc enclosure(e1, met2) >= 41nm
+    \\rule ence enclosure(e1, met2, euclidean) >= 41nm
     \\rule ov overlap(met1, met2) >= 40nm
     \\rule cs size(cut) == 100nm x 100nm
     \\rule bd bend(met1, met2)
     \\
 ;
-const rule_ids = [_][]const u8{ "len", "sp", "w", "fs", "fsp", "enc", "ov", "cs", "bd" };
+const rule_ids = [_][]const u8{ "len", "sp", "w", "fs", "fsp", "enc", "ence", "ov", "cs", "bd" };
 /// Rules whose findings are compared by count, not value.
 const counted = [_][]const u8{ "enc", "bd" };
 

@@ -147,7 +147,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("V4.4b", row(.asymmetric_enclosure, .{ .inner = l("via4"), .outer = l("metal5") }, .{ .min_one_side = 60, .wire_below = 340 }));
     try b.rule("V5.3c", row(.asymmetric_enclosure, .{ .inner = l("via5"), .outer = l("metal5") }, .{ .min_one_side = 60, .wire_below = 340 }));
     try b.rule("V5.4b", row(.asymmetric_enclosure, .{ .inner = l("via5"), .outer = l("metaltop") }, .{ .min_one_side = 60, .wire_below = 340 }));
-    try b.rule("ESD.4a", row(.edge_enclosure, .{ .edges = l("ncomp").interacting(l("esd")).edges().notInteracting(l("pcomp")), .outer = l("esd") }, .{ .limit = 240 }));
+    try b.rule("ESD.4a", row(.edge_enclosure_euclidean, .{ .edges = l("ncomp").interacting(l("esd")).edges().notInteracting(l("pcomp")), .outer = l("esd") }, .{ .limit = 240 }));
     try b.rule("ESD.6", row(.edge_enclosure, .{ .edges = l("gate").edges().@"and"(l("poly2").edges()).group().interacting(l("esd")), .outer = l("esd") }, .{ .limit = 450 }));
     try b.rule("ESD.pl", row(.edge_width, .{ .edges = l("gate").interacting(l("poly2").overlapping(l("dualgate")).interacting(l("esd"))).edges().@"and"(l("poly2").edges()) }, .{ .limit = 800 }));
     try b.rule("NAT.4", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).group().notInteracting(l("v5_xtor")).notInteracting(l("dualgate")).edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
