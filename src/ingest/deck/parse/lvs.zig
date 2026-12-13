@@ -98,6 +98,7 @@ pub fn lvs(p: *Parser) PErr!void {
         if (!any) return p.failTok(t, "port_text names one text layer or more", .{});
         return;
     }
+    if (eql(c, "must_join_all_ports")) return flagOnce(p, control.span, &src.must_join_all_ports, "must-join ports are already checked");
     if (eql(c, "abort_on_supply_error")) return flagOnce(p, control.span, &src.abort_on_supply_error, "the run already aborts on a supply error");
     if (eql(c, "blackbox")) {
         const t = p.peek();
@@ -148,7 +149,7 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area or ignore_pin", .{c});
 }
 
 // ---- private ----

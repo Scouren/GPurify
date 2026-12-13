@@ -36,6 +36,7 @@ lvs ground "VGND"
 lvs abort_on_supply_error
 lvs virtual_connect colon
 lvs virtual_connect report
+lvs must_join_all_ports
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -251,6 +252,7 @@ lvs connect_implicit "<label pattern>"
 lvs connect_explicit "<label>" "<label>" ...
 lvs virtual_connect colon
 lvs virtual_connect report
+lvs must_join_all_ports
 ```
 
 **`lvs connect_implicit`** declares must-connect nets, as KLayout's `connect_implicit` does: layout
@@ -267,6 +269,12 @@ colon (`VDD:`) as the name without it (`VDD`), and makes that name must-connect:
 labels, with or without the colon, is one net for the comparison. Its open is not reported unless
 **`lvs virtual_connect report`** is stated too (Calibre's `VIRTUAL CONNECT REPORT YES`); then it is an
 `lvs.label_conflict` warning. `report` needs `colon`. Each is stated once.
+
+**`lvs must_join_all_ports`** checks the LEF 5.8 `LEF58_MUSTJOINALLPORTS` macro property on a DEF
+layout: every port of a pin of such a macro must lie on one net once the DEF routing is drawn. A
+pin whose ports lie on two nets or more is one `lvs.must_join` row, measured the net count against
+1. Ports of a macro without the property stay separate, as without the statement. A GDSII or OASIS
+layout carries no LEF, so the row is refused there. Stated once; off by default.
 
 ## Merging by value
 

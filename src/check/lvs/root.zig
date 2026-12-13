@@ -33,7 +33,7 @@
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
 //! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`; records.zig `rule_ids`, `UnpairedInstance`
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`; records.zig `rule_ids`, `UnpairedInstance`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
@@ -75,6 +75,7 @@ pub const addLdeParams = lde.addLdeParams;
 pub const checkLayout = checks.checkLayout;
 pub const checkNetSeedConflicts = checks.checkNetSeedConflicts;
 pub const checkSupplies = checks.checkSupplies;
+pub const checkMustJoin = checks.checkMustJoin;
 pub const isolateShorts = shorts.isolateShorts;
 pub const isolateOpens = shorts.isolateOpens;
 pub const checkParamRanges = records.checkParamRanges;

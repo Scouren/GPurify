@@ -561,6 +561,10 @@ pub const LvsControls = struct {
     /// report id L01). `virtual_report`: the joins it makes are reported.
     virtual_colon: bool = false,
     virtual_report: bool = false,
+    /// `lvs must_join_all_ports`: the ports of each pin of a LEF macro
+    /// stating `LEF58_MUSTJOINALLPORTS` must lie on one layout net
+    /// (`lvs.must_join`, catalog LVS-002; report id L01).
+    must_join_all_ports: bool = false,
     /// The names a colon label gave, ascending, each once: written by the
     /// run's load from the layout's labels, empty without `virtual_colon`.
     colon_names: []const StrId = &.{},

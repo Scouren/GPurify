@@ -70,6 +70,7 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         out.* = try c.strings.intern(c.gpa, name);
     }
     lvs.port_text = port_text;
+    lvs.must_join_all_ports = declared.must_join_all_ports;
     lvs.virtual_colon = declared.virtual_colon;
     lvs.virtual_report = declared.virtual_report;
     lvs.relaxed = declared.topology == true;

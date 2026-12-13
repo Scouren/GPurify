@@ -218,6 +218,7 @@
 //! | `lvs.open_piece` | `lvs.isolateOpens` | one piece of a label drawn on several nets | LVS-005 |
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |
+//! | `lvs.must_join` | `lvs.checkMustJoin` | a pin of a LEF macro stating LEF58_MUSTJOINALLPORTS whose ports lie on two nets or more | LVS-002 |
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...

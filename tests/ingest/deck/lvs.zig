@@ -249,6 +249,18 @@ test "lvs port_text lowers as stated" {
     try lvsMalformed(labels, "lvs port_text met1\n", "no `connect label` row reads its text");
 }
 
+test "lvs must_join_all_ports lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-002): a flag, stated once, off when unstated.
+    var o = try okWith(nfet, "lvs must_join_all_ports\n");
+    defer o.deinit();
+    try testing.expect(o.d().lvs.must_join_all_ports);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expect(!none.d().lvs.must_join_all_ports);
+    try lvsError(nfet, "lvs must_join_all_ports\nlvs must_join_all_ports\n", "already checked");
+}
+
 test "lvs thresholds and same_nets lower as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md):
     // `lvs max_res` in ohms (2 kohm is 2000) and `lvs min_caps` in aF (1.5 fF

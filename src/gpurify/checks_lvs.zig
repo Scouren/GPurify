@@ -32,6 +32,7 @@ const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
 const shorts = @import("shorts.zig");
+const must_join = @import("must_join.zig");
 const lvs_result = @import("lvs_result/root.zig");
 
 /// Runs the layout checks and the comparison, in `how.mode`, into `out`;
@@ -49,6 +50,7 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try lvs.checkLayout(scratch, &layout, design, &extracted.ports, strings, &deck.lvs, &violations, &runs);
+    try must_join.checkMustJoin(scratch, loaded, extracted, &violations, &runs);
     try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);

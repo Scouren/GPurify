@@ -1,11 +1,13 @@
-//! The two LEF58 properties the LEF reader keeps, read out of their quoted
-//! values: a library's `LEF58_CELLEDGESPACINGTABLE` and a macro's
-//! `LEF58_EDGETYPE` (the forms OpenROAD's parser reads). In: the property's
+//! The LEF58 properties the LEF reader keeps, read out of their quoted
+//! values: a library's `LEF58_CELLEDGESPACINGTABLE`, a macro's
+//! `LEF58_EDGETYPE` (the forms OpenROAD's parser reads) and its
+//! `LEF58_MUSTJOINALLPORTS` (catalog LVS-002). In: the property's
 //! value token. Out: rows appended to the library or the macro. Ported from
 //! crates/ingest/src/lefdef/lef.rs (`library_property`, `edge_types`).
 //!
 //! Contents:
 //! - `pub fn libraryProperty(arena: Allocator, lx: *const Lexer, dbu: i64, lef: *Lef, name: []const u8, value: []const u8) Error!void`
+//! - `pub fn mustJoinAllPorts(lx: *const Lexer, value: []const u8) Error!bool`
 //! - `pub fn edgeTypes(arena: Allocator, lx: *const Lexer, dbu: i64, value: []const u8, out: *std.ArrayList(EdgeType)) Error!void`
 
 const std = @import("std");
@@ -18,6 +20,14 @@ const Lef = lef_file.Lef;
 const EdgeType = lef_file.EdgeType;
 const EdgeSide = lef_file.EdgeSide;
 const EdgeSpan = lef_file.EdgeSpan;
+
+/// Reads a macro's `LEF58_MUSTJOINALLPORTS` value, `"MUSTJOINALLPORTS ;"`:
+/// true, or refused when the value says anything else.
+pub fn mustJoinAllPorts(lx: *const Lexer, value: []const u8) Error!bool {
+    var words = std.mem.tokenizeAny(u8, unquote(value), " \t\r\n\x0b\x0c;");
+    if (!eql(words.next(), "MUSTJOINALLPORTS") or words.next() != null) return lx.fail("LEF58_MUSTJOINALLPORTS is not \"MUSTJOINALLPORTS ;\"", .{});
+    return true;
+}
 
 /// Reads `LEF58_CELLEDGESPACINGTABLE`, `CELLEDGESPACINGTABLE [NODEFAULT]
 /// { EDGETYPE type type [options] spacing }… ;`; any other property is
