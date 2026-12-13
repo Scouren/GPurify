@@ -12,9 +12,12 @@
 //! - `pub const Line = struct`, `Line.of(r: Bbox) Line`, `project(l, x: i64, y: i64) i64`, `key(l, along: i64, layer: u16) NodeKey`
 //! - `pub const crowding_cells: u32`, `pub const cell_growth: f64`
 //! - `pub fn cellLinesInto(gpa: Allocator, edges: []const i64, step: f64, out: *std.ArrayList(f64)) Allocator.Error!void`
-//! - `pub const CellGrid = struct`, `deinit`, `build(gpa: Allocator, rects: []const Bbox, first: u32) Allocator.Error!CellGrid`,
+//! - `pub const Refine = struct { xs, ys, step }`, `Refine.none`
+//! - `pub const CellGrid = struct`, `deinit`, `build(gpa: Allocator, rects: []const Bbox, first: u32, refine: Refine) Allocator.Error!CellGrid`,
 //!   `cellAt(grid, x2: i64, y2: i64) ?u32`,
 //!   `filamentsInto(grid, gpa, scale: f64, thickness: f64, sigma: f64, nodes: []const Vec3, set: *FilamentSet) Allocator.Error!void`,
+//!   `edgeCellsInto(grid, gpa, rect: Bbox, key: NodeKey, out: *std.ArrayList(u32)) Allocator.Error!void`,
+//!   `contactInto(grid, gpa, along_x: bool, at: f64, lo: f64, hi: f64, node: u32, scale: f64, thickness: f64, sigma: f64, nodes: []const Vec3, set: *FilamentSet) Allocator.Error!u32`,
 //!   `terminalInto(grid, gpa, rect: Bbox, key: NodeKey, node: u32, scale: f64, thickness: f64, sigma: f64, nodes: []const Vec3, set: *FilamentSet) Allocator.Error!void`
 
 const std = @import("std");
@@ -84,6 +87,18 @@ pub const crowding_cells: u32 = 4;
 /// corners, along a straight run where the current is uniform again.
 pub const cell_growth: f64 = 1.5;
 
+/// Grid lines a return conductor takes from the signals over it: every
+/// signal rectangle's edges (database units) and the cell size there, so
+/// the return current gathering under a signal is resolved. `.none` adds
+/// nothing.
+pub const Refine = struct {
+    xs: []const i64 = &.{},
+    ys: []const i64 = &.{},
+    step: f64 = std.math.inf(f64),
+
+    pub const none: Refine = .{};
+};
+
 /// A gridded region, coordinates in database units. Cell `(i, j)` is node
 /// `cell[i * (ys.len - 1) + j]` when inside the region, `none` otherwise;
 /// nodes number from `first` in `centres` order.
@@ -104,8 +119,10 @@ pub const CellGrid = struct {
 
     /// The grid of the region of `rects` (disjoint, rectilinear), its nodes
     /// numbered from `first`. The cell size near every edge is the narrowest
-    /// rectangle's short side over `crowding_cells`.
-    pub fn build(gpa: Allocator, rects: []const Bbox, first: u32) Allocator.Error!CellGrid {
+    /// rectangle's short side over `crowding_cells`, or `refine.step` where
+    /// smaller; `refine`'s lines strictly inside the region's bounding box
+    /// are edges too.
+    pub fn build(gpa: Allocator, rects: []const Bbox, first: u32, refine: Refine) Allocator.Error!CellGrid {
         var c: CellGrid = .{ .first = first };
         errdefer c.deinit(gpa);
         var narrowest: i64 = std.math.maxInt(i64);
@@ -119,7 +136,12 @@ pub const CellGrid = struct {
             try ey.appendSlice(gpa, &.{ r.ylo, r.yhi });
         }
         if (rects.len == 0) narrowest = 1;
-        const step = @as(f64, @floatFromInt(@max(narrowest, 1))) / @as(f64, crowding_cells);
+        var box: Bbox = .empty;
+        for (rects) |r| box = box.merge(r);
+        for (refine.xs) |x| if (box.xlo < x and x < box.xhi) try ex.append(gpa, x);
+        for (refine.ys) |y| if (box.ylo < y and y < box.yhi) try ey.append(gpa, y);
+        const step = @min(@as(f64, @floatFromInt(@max(narrowest, 1))) / @as(f64, crowding_cells), refine.step);
+        assert(step > 0.0);
         try cellLinesInto(gpa, sortedDistinct(ex.items), step, &c.xs);
         try cellLinesInto(gpa, sortedDistinct(ey.items), step, &c.ys);
         const nx = c.xs.items.len - 1;
@@ -177,13 +199,11 @@ pub const CellGrid = struct {
         }
     }
 
-    /// A port terminal: `node`, at the end `key` of rectangle `rect`'s centre
-    /// line (doubled units), joined to every cell of the rectangle along that
-    /// end's edge by a filament from the edge to the cell's centre, as wide
-    /// as the cell: the edge is one equipotential contact, as a wire's end is.
-    pub fn terminalInto(c: *const CellGrid, gpa: Allocator, rect: Bbox, key: NodeKey, node: u32, scale: f64, thickness: f64, sigma: f64, nodes: []const Vec3, set: *FilamentSet) Allocator.Error!void {
+    /// The cells of rectangle `rect` along its end `key` (doubled units), as
+    /// flat indices `i * (ys.len - 1) + j`, appended to `out` in index order:
+    /// every cell inside the rectangle with a side on that end's edge.
+    pub fn edgeCellsInto(c: *const CellGrid, gpa: Allocator, rect: Bbox, key: NodeKey, out: *std.ArrayList(u32)) Allocator.Error!void {
         const line = Line.of(rect);
-        const z = nodes[node][2];
         const edge = @as(f64, @floatFromInt(if (line.along_x) key.x else key.y)) / 2.0;
         const xlo: f64 = @floatFromInt(rect.xlo);
         const xhi: f64 = @floatFromInt(rect.xhi);
@@ -192,25 +212,78 @@ pub const CellGrid = struct {
         const xs = c.xs.items;
         const ys = c.ys.items;
         const ny = ys.len - 1;
+        const before = out.items.len;
         for (0..xs.len - 1) |i| {
             for (0..ny) |j| {
                 const cell = c.cell.items[i * ny + j];
                 if (cell == none) continue;
                 const centre = c.centres.items[cell - c.first];
-                const cx = centre[0];
-                const cy = centre[1];
-                const in_rect = xlo < cx and cx < xhi and ylo < cy and cy < yhi;
+                const in_rect = xlo < centre[0] and centre[0] < xhi and ylo < centre[1] and centre[1] < yhi;
                 // Grid lines and edges are whole units: a quarter is equality.
                 const touches = if (line.along_x)
                     @abs(xs[i] - edge) < 0.25 or @abs(xs[i + 1] - edge) < 0.25
                 else
                     @abs(ys[j] - edge) < 0.25 or @abs(ys[j + 1] - edge) < 0.25;
-                if (!(in_rect and touches)) continue;
-                const width = if (line.along_x) ys[j + 1] - ys[j] else xs[i + 1] - xs[i];
-                const from: Vec3 = if (line.along_x) .{ edge * scale, cy * scale, z } else .{ cx * scale, edge * scale, z };
-                try set.push(gpa, from, nodes[cell], width * scale, thickness, sigma, node, cell);
+                if (in_rect and touches) try out.append(gpa, @intCast(i * ny + j));
             }
         }
+        // A rectangle of a gridded region holds at least one cell per edge.
+        assert(out.items.len > before);
+    }
+
+    /// A contact strip: `node` on the line `x = at` (`along_x`) or `y = at`,
+    /// database units, joined by a filament from the line to the centre of
+    /// every cell with a side on it whose centre lies strictly between `lo`
+    /// and `hi` across, as wide as the cell; returns how many. A line
+    /// through a region's middle joins the cells on both sides, as a short
+    /// dropped onto a plane spreads both ways.
+    pub fn contactInto(c: *const CellGrid, gpa: Allocator, along_x: bool, at: f64, lo: f64, hi: f64, node: u32, scale: f64, thickness: f64, sigma: f64, nodes: []const Vec3, set: *FilamentSet) Allocator.Error!u32 {
+        assert(lo < hi);
+        const xs = c.xs.items;
+        const ys = c.ys.items;
+        const ny = ys.len - 1;
+        const z = nodes[node][2];
+        var count: u32 = 0;
+        for (0..xs.len - 1) |i| {
+            for (0..ny) |j| {
+                const cell = c.cell.items[i * ny + j];
+                if (cell == none) continue;
+                const centre = c.centres.items[cell - c.first];
+                const across = if (along_x) centre[1] else centre[0];
+                const touches = if (along_x) @abs(xs[i] - at) < 0.25 or @abs(xs[i + 1] - at) < 0.25 else @abs(ys[j] - at) < 0.25 or @abs(ys[j + 1] - at) < 0.25;
+                if (!(touches and lo < across and across < hi)) continue;
+                const width = if (along_x) ys[j + 1] - ys[j] else xs[i + 1] - xs[i];
+                const from: Vec3 = if (along_x) .{ at * scale, centre[1] * scale, z } else .{ centre[0] * scale, at * scale, z };
+                try set.push(gpa, from, nodes[cell], width * scale, thickness, sigma, node, cell);
+                count += 1;
+            }
+        }
+        return count;
+    }
+
+    /// A port terminal: `node`, at the end `key` of rectangle `rect`'s centre
+    /// line (doubled units), joined to every cell of the rectangle along that
+    /// end's edge by a filament from the edge to the cell's centre, as wide
+    /// as the cell: the edge is one equipotential contact, as a wire's end is.
+    pub fn terminalInto(c: *const CellGrid, gpa: Allocator, rect: Bbox, key: NodeKey, node: u32, scale: f64, thickness: f64, sigma: f64, nodes: []const Vec3, set: *FilamentSet) Allocator.Error!void {
+        var cells: std.ArrayList(u32) = .empty;
+        defer cells.deinit(gpa);
+        try c.edgeCellsInto(gpa, rect, key, &cells);
+        const line = Line.of(rect);
+        const z = nodes[node][2];
+        const edge = @as(f64, @floatFromInt(if (line.along_x) key.x else key.y)) / 2.0;
+        const ny = c.ys.items.len - 1;
+        const before = set.len();
+        for (cells.items) |flat| {
+            const i = flat / ny;
+            const j = flat % ny;
+            const cell = c.cell.items[flat];
+            const centre = c.centres.items[cell - c.first];
+            const width = if (line.along_x) c.ys.items[j + 1] - c.ys.items[j] else c.xs.items[i + 1] - c.xs.items[i];
+            const from: Vec3 = if (line.along_x) .{ edge * scale, centre[1] * scale, z } else .{ centre[0] * scale, edge * scale, z };
+            try set.push(gpa, from, nodes[cell], width * scale, thickness, sigma, node, cell);
+        }
+        assert(set.len() == before + cells.items.len);
     }
 };
 

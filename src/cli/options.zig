@@ -64,7 +64,14 @@ pub const Flag = enum {
     cell,
     rule,
     @"skip-rule",
+    recipe,
     area,
+    @"short-net",
+    @"short-ignore",
+    @"short-cut",
+    @"short-window",
+    @"short-order",
+    @"short-labels",
     backend,
     threads,
     hierarchy,
@@ -102,14 +109,21 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .lef = .{ .value = "<file>", .repeat = .many, .takes = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor }), .help = "A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one)." },
     .spec = .{ .value = "<file>", .takes = on(&.{ .lib, .compare }), .help = "lib: the macro spec. compare: the tolerance, {\"tolerance\": 5} in percent." },
     .@"output-dir" = .{ .value = "<dir>", .takes = on(&.{.lib}), .help = "Where lib writes its Liberty files." },
-    .top = .{ .value = "<cell>", .takes = selecting, .help = "The top cell to check, one no other cell places. Needed when the layout has several." },
+    .top = .{ .value = "<cell>", .takes = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor, .fill, .enhance }), .help = "The top cell to check, one no other cell places. Needed when the layout has several." },
     .cell = .{ .value = "<cell>", .takes = selecting, .help = "Checks this cell, top or not, and what it places, as its own top." },
     .rule = .{ .value = "<name>", .repeat = .many, .takes = on(&.{ .drc, .erc, .all }), .help = "Runs this deck rule and no other one not named. Repeat for more." },
     .@"skip-rule" = .{ .value = "<name>", .repeat = .many, .takes = on(&.{ .drc, .erc, .all }), .help = "Does not run this deck rule. Repeat for more." },
+    .recipe = .{ .value = "<name>", .takes = on(&.{ .drc, .erc, .all }), .help = "Runs the deck recipe of this name: its rules alone. --rule and --skip-rule narrow it." },
     .area = .{ .value = "<x0,y0,x1,y1>", .takes = on(&.{.drc}), .help = "Reports only the findings that touch this window, corners in um on the layout's grid." },
+    .@"short-net" = .{ .value = "<net>", .repeat = .many, .takes = checking, .help = "Isolates only the shorts naming this net. Repeat for more." },
+    .@"short-ignore" = .{ .value = "<layer>", .repeat = .many, .takes = checking, .help = "Leaves this layer's shapes out of short isolation. Repeat for more." },
+    .@"short-cut" = .{ .value = "<layer>", .repeat = .many, .takes = checking, .help = "Cuts a short's routes only on this layer. Repeat for more." },
+    .@"short-window" = .{ .value = "<x0,y0,x1,y1>", .takes = checking, .help = "Isolates shorts on the shapes that meet this window, corners in um." },
+    .@"short-order" = .{ .value = "<names|supplies>", .takes = checking, .help = "supplies: the shorts naming a deck supply first, the rest held back. Default names." },
+    .@"short-labels" = .{ .value = "<file>", .takes = checking, .help = "Temporary labels, NAME LAYER X Y in um, that seed short isolation alone." },
     .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
     .threads = .{ .value = "<count>", .takes = but(&.{ .compare, .deck }), .help = "CPU worker threads, 1 to 65535. Default one per CPU." },
-    .hierarchy = .{ .value = "<flat|hierarchical>", .takes = on(&.{ .drc, .all }), .help = "How DRC runs the deck. Default flat; the report is the same." },
+    .hierarchy = .{ .value = "<flat|hierarchical>", .takes = on(&.{ .drc, .all }), .help = "How DRC runs the deck. Default: the deck's hierarchy line, else flat. The report is the same." },
     .rdb = .{ .value = "<file>", .takes = checking, .help = "Also writes every finding with its marker shape as a results database." },
     .@"rdb-format" = .{ .value = "<lyrdb|ascii>", .takes = checking, .help = "The --rdb file's format. Default lyrdb." },
     .heatmap = .{ .value = "<file>", .takes = checking, .help = "Also writes the number of violations per window over the die, as JSON." },
@@ -122,7 +136,8 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
 /// The commands that check one layout and so write marker files.
 const checking = on(&.{ .drc, .erc, .lvs, .pex, .all });
 
-/// The commands that load one layout's cell (`--top`, `--cell`).
+/// The commands that check one cell of one layout as its own top
+/// (`--cell`); `--top` adds `fill` and `enhance`, which write into it.
 const selecting = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor });
 
 /// The commands that read a reference netlist as a design (`--define` and

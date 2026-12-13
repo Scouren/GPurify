@@ -55,7 +55,10 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
     };
     var text: Writer.Allocating = .init(arena);
     gpurify.@"export".deck.writeDeck(&text.writer, arena, &cd, &strings, name) catch |e| switch (e) {
-        error.Unrepresentable => return fail(err, "deck {s}: a value the dump cannot represent (non-finite, or a parameter of no stated unit)", .{name}),
+        error.Unrepresentable => {
+            const what = gpurify.@"export".deck.unrepresented(&cd) orelse return fail(err, "deck {s}: a value the dump cannot represent (non-finite, or a parameter of no stated unit)", .{name});
+            return fail(err, "deck {s}: the dump has no place for {s}", .{ name, what });
+        },
         error.OutOfMemory => return fail(err, "out of memory", .{}),
         error.WriteFailed => return fail(err, "out of memory", .{}),
     };

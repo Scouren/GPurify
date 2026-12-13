@@ -73,7 +73,14 @@ pub fn writeLyrdb(gpa: Allocator, w: *Writer, report: *const Report, heat: ?*con
             try w.writeAll("    <value>");
             try value(w, marker, report.grid.dbu_per_um);
             const r = v.get(row);
-            try w.print("</value>\n    <value>text: 'measured {f}, limit {f}'</value>\n   </values>\n  </item>\n", .{ r.measured, r.limit });
+            const place = v.placeOf(row);
+            if (place == .none) {
+                try w.print("</value>\n    <value>text: 'measured {f}, limit {f}'</value>\n   </values>\n  </item>\n", .{ r.measured, r.limit });
+            } else {
+                try w.writeAll("</value>\n    <value>text: '");
+                try place.write(w, r.measured.exact(), r.limit.exact());
+                try w.writeAll("'</value>\n   </values>\n  </item>\n");
+            }
         }
     }
     if (heat) |h| for (h.cell.items, h.total.items) |cell, n| {

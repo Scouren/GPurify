@@ -4,6 +4,7 @@ test {
     _ = @import("gpurify");
     _ = @import("gpurify/export.zig");
     _ = @import("gpurify/rdb.zig");
+    _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rdb/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
@@ -15,12 +16,16 @@ test {
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/include.zig");
     _ = @import("gpurify/hierarchy.zig");
+    _ = @import("gpurify/recipe.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
+    _ = @import("gpurify/hier_flatless.zig");
+    _ = @import("gpurify/hier_metamorphic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");

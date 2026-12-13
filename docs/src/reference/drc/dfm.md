@@ -360,7 +360,8 @@ such as a space that grows with the run length and the widths of both wires. Cal
 states such rules as expressions.
 
 **How GPurify measures it.** A `measure` rule in the deck picks items from a source (each shape,
-each hole, or each pair of shapes within a distance), computes an expression over their measured
+each hole, each pair of shapes within a distance, each straight edge, each density window, or the
+whole layer), computes an expression over their measured
 values, and reports each item whose `require` comparison is false. The deck is typed when it
 loads: a length compared with an area is an error at its line, not a wrong answer. The rule is
 evaluated 128 items at a time in double precision, and is refused, never clean, when a compared
@@ -383,14 +384,16 @@ rule M1.PRL measure(pairs(met1, manhattan; within: 200nm),
 
 **Example violation.** A measure rule reports in the same lines as any rule, under its id, with
 its `require` comparison's left side as the measured value and its right side as the limit. The
-seven built-in checks the language restates (minimum area, minimum hole area, cheesing, aspect
-ratio, spacing on one and two layers, and run-length spacing) give the built-in rule's report byte
-for byte on every DRC fixture.
+ten built-in checks the language restates (minimum area, minimum hole area, cheesing, aspect
+ratio, spacing on one and two layers, run-length spacing, minimum edge length, windowed density
+and total area) give the built-in rule's report byte for byte on every DRC fixture.
 
-**Status and limits.** Partial. The language measures shapes, holes and pairs of shapes. It has
-no source yet for the widths of one shape, edges and end-of-line runs, corners, enclosure or
-extension between layers, density windows or nets, so most eqDRC forms still need a custom rule in
-code. `gpurify deck` cannot dump a deck holding a `measure` rule. Many table-driven cases need
+**Status and limits.** Partial. The language measures shapes, holes, pairs of shapes, edges,
+density windows of one layer and whole-layer sums. It has no source yet for the widths of one
+shape, pairs of facing edges and end-of-line runs, corners, enclosure or extension between
+layers, two-layer densities or nets, so most eqDRC forms still need a custom rule in code. A rule
+can attach named values to its findings (`property:`); the JSON report carries them, the text
+report and the KLayout results database do not yet, and a later rule cannot read them. `gpurify deck` cannot dump a deck holding a `measure` rule. Many table-driven cases need
 neither: see the spacing tables on the spacing checks page.
 
 **Sources.** Siemens Calibre eqDRC (fact sheet 82854-F).

@@ -60,14 +60,21 @@ OASIS, so its output must be named `*.oas`.
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
 | `--spec` | file | None | `lib` (required), `compare` | `lib`: the macro spec. `compare`: a JSON file stating the tolerance, `{"tolerance": 5}` in percent. |
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
-| `--top` | cell name | the layout's one top cell | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | The top cell to check, one no other cell places. Required when the layout has several. See [Top cell](#top-cell). |
-| `--cell` | cell name | None | as `--top` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`. |
+| `--top` | cell name | the layout's one top cell | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor`, `fill`, `enhance` | The top cell to check, one no other cell places. Required when the layout has several. `fill` and `enhance` write their edit into it. See [Top cell](#top-cell). |
+| `--cell` | cell name | None | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`, nor with `--dump-layers`. |
 | `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
 | `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
+| `--recipe` | recipe name | every rule | `drc`, `erc`, `all` | Runs the deck recipe of this name: its rules alone. `--rule` and `--skip-rule` narrow it. See [Recipes](deck/recipes.md). |
 | `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
+| `--short-net` | label text | every name | `drc`, `erc`, `lvs`, `pex`, `all` | Isolates only the shorts naming this net, and only its opens. Repeat for more. See [Short isolation](#short-isolation). |
+| `--short-ignore` | deck layer name | None | as `--short-net` | Leaves this layer's shapes out of the short analysis. Repeat for more. |
+| `--short-cut` | deck layer name | any layer but a global one | as `--short-net` | The cut may use only shapes on these layers. Repeat for more. |
+| `--short-window` | `x0,y0,x1,y1` in um | the whole layout | as `--short-net` | The short analysis looks only at shapes meeting this box. |
+| `--short-order` | `supplies`, `names` | `names` | as `--short-net` | `supplies`: the shorts naming a deck `lvs supply` net first; the others are counted, not analysed. |
+| `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
-| `--hierarchy` | `flat`, `hierarchical` | `flat` | `drc`, `all` | How DRC runs the deck. `hierarchical` checks the local rules once per cell and orientation and places the findings; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
+| `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
 | `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |
 | `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
@@ -81,10 +88,10 @@ OASIS, so its output must be named `*.oas`.
 An option's value is the next argument (`--deck sky130`) or follows an `=` in the same argument
 (`--deck=sky130`). `-o` is the one short option with a value, and takes it only as the next
 argument. An empty value is refused. An option that takes one value is refused when it is given
-twice, in either spelling; it never keeps the last one. `--reference`, `--define`,
-`--quasistatic`, `--lef`, `--rule` and `--skip-rule` repeat. `--` ends the options: every argument
-after it is a file, even one that starts with `-`. `compare` and `deck` read their options the same
-way.
+twice, in either spelling; it never keeps the last one. `--reference`, `--define`, `--quasistatic`,
+`--lef`, `--rule`, `--skip-rule`, `--short-net`, `--short-ignore` and `--short-cut` repeat. `--`
+ends the options: every argument after it is a file, even one that starts with `-`. `compare` and
+`deck` read their options the same way.
 
 ### Help and version
 
@@ -92,7 +99,7 @@ way.
 command takes, from the same table the parser reads, so it never names an option the command
 refuses. Help may come anywhere after the command, before `--`, and wins over everything else on
 the line. `gpurify --version` prints the version the build carries, the one every report header
-names. Help and the version go to standard output and exit 0; a command line that is refused
+names: the package version in `build.zig.zon`, which the build embeds. Help and the version go to standard output and exit 0; a command line that is refused
 still prints its error on standard error and exits 1.
 
 ### Top cell
@@ -113,6 +120,17 @@ database's top cell. `xor` selects the same cell in both layouts. Before this op
 layout with several top cells was checked with every top cell flattened together; such a run is
 now refused.
 
+`fill` and `enhance` take `--top`, not `--cell`. They check the named top cell's subtree as above
+and write the whole file back with their shapes added to that cell alone: the other top cells and
+every cell they place are written as they were, and the report is the DRC run of the written file
+with the same `--top`. `--cell` is refused, because a cell other cells place has no one place in
+the file for the edit: every placement would take it. `--dump-layers` follows the same rule: with
+`--top` the derived layers go into that cell, and with `--cell` it is refused.
+
+A `system` die is one design, and the system file names a layout file, not a cell, so `--top` has
+no place there: a die whose layout has several top cells is refused, naming the die and its top
+cells. Give the die a layout file whose one top cell is the die.
+
 ### Selecting rules
 
 `--rule` and `--skip-rule` take rule ids as the deck states them (`gpurify deck <deck>` lists
@@ -123,7 +141,12 @@ run; an ERC rule not selected runs with its table and its findings are withdrawn
 and the rules not selected are then withdrawn. Every rule not selected is reported as `not
 selected` in the rule records and counted on its own summary line (`N rules not selected`). It
 does not fail the run, and it is never counted clean. `lvs` and `pex` have no deck rules to select.
-The deck language has no rule groups yet, so there is no group form.
+
+`--recipe <name>` selects a deck [recipe](deck/recipes.md), a named set of the deck's rules: every
+rule it does not hold is not selected. `--rule` and `--skip-rule` then narrow the recipe's rules:
+`--skip-rule` leaves one of them out, and `--rule` names the ones to keep, each of which the
+recipe must hold; a `--rule` outside the recipe is refused, as is a recipe the deck does not state
+(E3404). A `--skip-rule` outside the recipe changes nothing.
 
 ### Selecting an area
 
@@ -132,9 +155,12 @@ on the layout's grid; it is read as typed, so `1.001` is 1001 units of a 1 nm gr
 on the whole layout, then the report keeps the findings that touch the window: a finding whose
 marker (its edge pair, polygon or box, as `--rdb` writes it) shares a point with the closed window,
 or, for a finding with no marker, whose location lies in it. A finding at the window's edge is the
-finding the whole run reports, measured on the whole layout. Rules whose findings all lie outside
-the window count as clean, and the summary names the window: `area: findings that touch (x0,
-y0)-(x1, y1) um`. Waived findings are filtered the same way.
+finding the whole run reports, measured on the whole layout. The `rules:` lines keep the whole
+run's counts, so a rule whose findings all lie outside the window still reads `found <n>
+violations` and is not clean. The summary names the window, `area: findings that touch (x0,
+y0)-(x1, y1) um`, and counts the rest: `<n> violations outside the area, not listed; every rule
+ran on the whole layout`. The `violations` count and the exit code are those of the findings in
+the window. Waived findings are filtered the same way.
 
 | Check | Kinds | `--area` |
 |---|---|---|
@@ -213,15 +239,43 @@ die and every finding. Only windows with findings are listed. Each rule's cells 
 `{"rule","violations"}`. With `--rdb` in `lyrdb` format, the database also gets a
 `gpurify.heatmap` category, one box per window with findings.
 
-`--dump-layers` copies the layout and adds each derived layer to its top cell as disjoint
-rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
+`--dump-layers` copies the layout and adds each derived layer to its top cell (`--top`'s, when
+given) as disjoint rectangles. The file is written as `fill` writes its output: OASIS when its name ends in `.oas`
 or `.oasis` (any case), GDSII otherwise, and an OASIS layout's dump must be named `*.oas`. Derived layer `k` goes on layer `first + k`, datatype 0, where `first` is one
 above every layer number the layout or the deck uses. The map lists one `layer/datatype : name`
 line per derived layer, KLayout's layer-map syntax. An edge layer has no area, so the map lists it
 as a `#` comment and nothing is written for it. A derived layer that is not rectilinear is
 refused, because rectangles cannot draw it exactly.
 
-## Output
+### Short isolation
+
+A short is two label names on one net. Every run reports it as `lvs.net_seed_conflict` and
+traces one path along it (`lvs.short_path`). It then lists every route of the short
+(`lvs.short_routes`, `lvs.short_route`, `lvs.short_cut` and the other ids in
+[LVS-005](lvs/extraction.md#lvs-005-short-isolation-and-localisation)). An open is one name on
+several nets. LVS with a reference also reports each piece and the gaps that would join them
+(`lvs.open_piece`, `lvs.open_gap`).
+
+The `--short-*` options narrow this analysis. They never change which nets are shorted, because
+the nets are extracted from the whole layout either way. Instead they limit the graph each short
+is analysed on: the named nets, the shapes meeting the window, and the layers not ignored.
+
+- A route that leaves the window is not seen.
+- A net, layer or window the run cannot honour is refused, and the analysis examines nothing.
+  This covers a name no label carries, a layer the deck does not name, and a box off the
+  layout's range.
+
+`--short-labels FILE` adds labels for this run's short analysis alone. No port, net name, open or
+comparison sees them. Each line is `NAME LAYER X Y`, with the point in um and the layer named as
+the deck names it; `#` starts a comment. A malformed line is refused with its line number. So is
+a point on no shape of its layer.
+
+To find a short, move a temporary label along a suspect route and run again. A label placed on
+one side of the culprit splits the short's routes in two. The analysis keeps no cache between
+runs: it takes about twice as long as the net extraction it reads, which every run repeats.
+Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extracts in 243 ms
+and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates
+in 662 ms, past the route cap.
 
 The report goes to standard output. GPurify builds the whole report before writing its first
 byte, so a run that fails leaves standard output empty.

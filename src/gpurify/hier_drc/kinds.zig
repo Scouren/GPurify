@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Route = enum`, `pub fn route(kind: Kind) Route`
-//! - `pub fn haloOf(rule: Rule) ?Dbu`
+//! - `pub fn haloOf(rule: Rule) ?Dbu`, `pub fn anyAngle(kind: Kind) bool`
 //! - `pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -51,7 +51,9 @@ pub fn route(kind: Kind) Route {
         .corner_to_corner => .flat_unproven,
         .wide_dependent_spacing => .flat_unproven,
         .min_area => .figure,
-        .min_enclosed_area => .flat_unproven,
+        // Holes of one merged figure, at the hole's box centre; `examined`
+        // counts holes, a sum over figures (check/drc/area minEnclosedArea).
+        .min_enclosed_area => .figure,
         .cheesing => .flat_unproven,
         .density => .flat_global,
         .global_density => .flat_global,
@@ -143,6 +145,22 @@ pub fn haloOf(rule: Rule) ?Dbu {
     };
     assert(h >= 0);
     return h;
+}
+
+/// Whether a per-cell kind's kernel measures at any angle with one method
+/// for the whole layer, so a cell's verdict on a layer with slanted edges
+/// elsewhere is the flat run's. The other kernels choose per layer: min
+/// width and notch measure a rectilinear layer by facing pairs and a
+/// slanted one by `narrowestPair2`, which report different points; area
+/// owns figures by rectangles or by point; enclosure switches to its
+/// octilinear form; the rest refuse a slanted layer. A cell that holds
+/// no slant would choose otherwise than the flat run (`need.ruleNeed`).
+pub fn anyAngle(kind: Kind) bool {
+    assert(route(kind) == .figure or route(kind) == .reach);
+    return switch (kind) {
+        .min_spacing, .min_spacing_diff => true,
+        else => false,
+    };
 }
 
 /// The table, one line per kind in kind order: `name route`.

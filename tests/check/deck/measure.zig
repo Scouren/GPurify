@@ -18,12 +18,7 @@ const RuleRun = report.RuleRun;
 const program = check.deck.measure.program;
 const columns = ingest.deck.measure.columns;
 const gpa = testing.allocator;
-
-/// One rule's run: its record and its findings.
-const Ran = struct {
-    run: RuleRun,
-    found: []const report.Violation,
-};
+const runMeasures = @import("common.zig").runMeasures;
 
 /// A random expression, as a tree the test evaluates itself.
 const Op = enum { lit, col, neg, abs, sqrt, add, sub, mul, div, min, max, sel, lt, le, gt, ge, eq, ne, @"and", @"or", not };
@@ -197,41 +192,6 @@ fn b(v: bool) f64 {
 
 fn sameValue(x: f64, y: f64) bool {
     return x == y or (std.math.isNan(x) and std.math.isNan(y));
-}
-
-/// Parses `rules` (after met1 and met2 on a 1 nm grid), draws `layout`, and
-/// runs the deck's `measure` rules alone: each rule's record and findings.
-fn runMeasures(arena: Allocator, rules: []const u8, layout: *const Layout) ![]const Ran {
-    var strings: geom.StrTable = .empty;
-    defer strings.deinit(gpa);
-    var diag: check.deck.compile.Diag = .{};
-    const text = try common.deck(arena, rules);
-    const parsed = ingest.deck.parseDeck(arena, gpa, text, try .init(1000), &strings, &diag.deck) catch |e| {
-        for (diag.deck.diagnostics) |d| std.debug.print("deck: {s}\n", .{d.message});
-        return e;
-    };
-    var lb = testgen.shapes.LayoutBuilder.init(@intCast(parsed.layers.len()));
-    defer lb.deinit(gpa);
-    for (layout.layer.items, layout.xs.items, layout.ys.items) |name, xs, ys| _ = try lb.push(gpa, @backingInt(parsed.layers.id(&strings, name).?), xs, ys);
-    var store: geom.GeometryStore = .empty;
-    defer store.deinit(gpa);
-    var ids: testgen.shapes.Ids = .{};
-    defer ids.deinit(gpa);
-    try lb.finish(gpa, &store, &ids);
-    var compiled = try check.deck.compile.fromDeck(gpa, parsed, try .init(1000), &strings, &diag);
-    defer compiled.deinit(gpa);
-    var out: Violations = .{};
-    defer out.deinit(gpa);
-    var runs: std.ArrayList(RuleRun) = .empty;
-    defer runs.deinit(gpa);
-    try check.deck.measure.run(gpa, .cpu, null, compiled.measures.items, compiled.deck.measures.exprs.slice(), &compiled.drc, &store, null, &out, &runs);
-    const result = try arena.alloc(Ran, runs.items.len);
-    for (result, runs.items) |*r, rr| {
-        var found: std.ArrayList(report.Violation) = .empty;
-        for (0..out.len()) |k| if (out.rule.items[k] == rr.rule) try found.append(arena, out.get(@intCast(k)));
-        r.* = .{ .run = rr, .found = found.items };
-    }
-    return result;
 }
 
 test "a figure below its area is one finding at its centre" {

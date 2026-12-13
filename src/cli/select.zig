@@ -3,7 +3,7 @@
 //! loaded deck and grid, and after the run its outputs. Out: the deck rule
 //! ids the run is not to run (`RunOptions.deselected`), the window on the
 //! grid, and the outputs with every finding that does not touch the window
-//! withdrawn, rule counts and all. A name the deck does not define, or one
+//! withdrawn (the rule records keep the whole run's counts). A name the deck does not define, or one
 //! the command checks no domain of, and a window off the grid are refused
 //! before any check runs.
 //!
@@ -16,8 +16,9 @@
 //! Contents:
 //! - `pub const Error = error{ Refused, OutOfMemory }`
 //! - `pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpurify.Checks, selection: args.Selection, why: *[]const u8) Error![]const StrId`
+//! - `pub fn checkRecipe(arena: Allocator, loaded: *const gpurify.Loaded, recipe: ?[]const u8, rules: []const []const u8, why: *[]const u8) Error!void`
 //! - `pub fn windowOf(arena: Allocator, grid: Grid, area_um: [4]f64, why: *[]const u8) Error!Bbox`
-//! - `pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!void`
+//! - `pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -67,6 +68,22 @@ pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpu
     return out.items;
 }
 
+/// Refuses a `--recipe` the deck does not state (E3404) and a `--rule`
+/// its recipe does not hold: the recipe's rules run, and `--rule` and
+/// `--skip-rule` narrow them, never widen them (`RunOptions.recipe`).
+/// Call after `deselectedOf`, which refuses a name the deck has no rule of.
+pub fn checkRecipe(arena: Allocator, loaded: *const gpurify.Loaded, recipe: ?[]const u8, rules: []const []const u8, why: *[]const u8) Error!void {
+    const name = recipe orelse return;
+    const held = loaded.deck.deck.recipes.find(&loaded.strings, name) orelse
+        return refuse(arena, why, "--recipe {s}: E3404: the deck states no recipe `{s}`", .{ name, name });
+    for (rules) |rule| {
+        const id = loaded.strings.get(rule) orelse unreachable; // deselectedOf refused it
+        if (std.mem.findScalar(StrId, held, id) == null)
+            return refuse(arena, why, "--rule {s}: the recipe `{s}` does not hold it, and --rule narrows a recipe", .{ rule, name });
+    }
+    assert(held.len > 0 or rules.len == 0);
+}
+
 /// The `--area` corners on `grid`, or refused naming the corner that is
 /// off it or out of range. A corner is on the grid when it lies within
 /// `grid_slack` of a grid point: a decimal in um is read into a binary
@@ -92,26 +109,24 @@ pub fn windowOf(arena: Allocator, grid: Grid, area_um: [4]f64, why: *[]const u8)
 }
 
 /// Withdraws from `out.violations` and `out.waived` every finding that does
-/// not touch `window` (module doc), each withdrawn violation off its rule's
-/// count. The rows keep their canonical order; the caller summarizes again.
-pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!void {
+/// not touch `window` (module doc) and returns how many violations it
+/// withdrew. The rule records keep the whole run's counts (each rule ran on
+/// the whole layout, so one whose findings all lie outside is not clean);
+/// the rows keep their canonical order; the caller summarizes again.
+pub fn keepWindow(arena: Allocator, out: *gpurify.Outputs, window: Bbox) Allocator.Error!u32 {
     assert(!window.isEmpty());
-    for ([_]*@TypeOf(out.violations){ &out.violations, &out.waived }, [_]bool{ true, false }) |table, counted| {
+    const before = out.violations.len();
+    for ([_]*@TypeOf(out.violations){ &out.violations, &out.waived }) |table| {
         var kept: @TypeOf(out.violations) = .{};
         for (0..table.len()) |r| {
             const row: u32 = @intCast(r);
-            if (touches(table, row, window)) {
-                try kept.pushRow(arena, table, row);
-                continue;
-            }
-            if (counted) for (out.runs.items) |*run| if (run.rule == table.rule.items[row]) {
-                run.violations -|= 1;
-                break;
-            };
+            if (touches(table, row, window)) try kept.pushRow(arena, table, row);
         }
         assert(kept.len() <= table.len());
         table.* = kept;
     }
+    assert(out.violations.len() <= before);
+    return before - out.violations.len();
 }
 
 // ---- private ----

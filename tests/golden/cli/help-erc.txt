@@ -19,6 +19,13 @@ options:
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.
   --rule <name>                        Runs this deck rule and no other one not named. Repeat for more.
   --skip-rule <name>                   Does not run this deck rule. Repeat for more.
+  --recipe <name>                      Runs the deck recipe of this name: its rules alone. --rule and --skip-rule narrow it.
+  --short-net <net>                    Isolates only the shorts naming this net. Repeat for more.
+  --short-ignore <layer>               Leaves this layer's shapes out of short isolation. Repeat for more.
+  --short-cut <layer>                  Cuts a short's routes only on this layer. Repeat for more.
+  --short-window <x0,y0,x1,y1>         Isolates shorts on the shapes that meet this window, corners in um.
+  --short-order <names|supplies>       supplies: the shorts naming a deck supply first, the rest held back. Default names.
+  --short-labels <file>                Temporary labels, NAME LAYER X Y in um, that seed short isolation alone.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
   --rdb <file>                         Also writes every finding with its marker shape as a results database.
