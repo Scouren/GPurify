@@ -112,6 +112,23 @@ A name that labels no net, or a layer the field cannot mesh, is refused before a
 - A right-angle bend reads 0.62 squares at its corner, against Hall's 0.559 for the exact current
   path and 1 square for the centre line.
 
+With `--random-walk <target>` the capacitance comes from a floating random walk instead (see
+[How parasitics are modelled](../../explanation/parasitics.md#boundary-elements-or-random-walk)):
+every term to the stated relative standard error, a coupling under a thousandth of its net's own
+capacitance reported below resolution with a bound, and the run refused if the walk budget runs
+out first or the two estimates of one coupling differ by more than six standard errors. Measured:
+
+- Two dielectric layers in each gap of a plate between grounded planes match the layers in series
+  within five standard errors at a 1 % target, for either ordering of the permittivities.
+- An isolated cube matches Hwang and Mascagni's 0.66067813 × 4πε₀a within five standard errors.
+- Two wires over the substrate agree with the boundary-element solve within five standard errors
+  plus the boundary elements' own change between 250 nm and 125 nm panels.
+- Over 64 seeds the reported errors pass a chi-square test of their coverage.
+
+The walk refuses a selected net with no shape in the field (a net of junctions only), which the
+boundary-element solve accepts. The per-term errors and below-resolution bounds are not yet written
+to the report or the netlists: the netlists carry the mean of each coupling's two estimates.
+
 A differential against FastCap and FastHenry themselves is not part of this release's checks. The
 solve leaves out the polarisation beyond its window, and it models no conformal dielectric and no
 dielectric beside a wire that differs from the one above and below. Where the dielectric changes

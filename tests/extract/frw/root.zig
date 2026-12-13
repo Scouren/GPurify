@@ -204,6 +204,32 @@ test "a budget too small for the target stops every row early, unresolved, with 
     try testing.expect(report.worst > 1e-4);
 }
 
+test "splitting a conductor into abutting or overlapping boxes leaves its capacitance" {
+    // Oracle: a metamorphic relation: one bar [0,2]×[0,1]×[0,1] drawn as one
+    // box, as two abutting cubes, and as two overlapping boxes is one
+    // conductor, so the three solves (independent walks) agree within their
+    // joint error. The two-box Gaussian surfaces have coplanar faces that
+    // overlap, which must count once.
+    const drawings = [_][]const [2][3]f64{
+        &.{.{ .{ 0, 0, 0 }, .{ 2, 1, 1 } }},
+        &.{ .{ .{ 0, 0, 0 }, .{ 1, 1, 1 } }, .{ .{ 1, 0, 0 }, .{ 2, 1, 1 } } },
+        &.{ .{ .{ 0, 0, 0 }, .{ 1.5, 1, 1 } }, .{ .{ 0.5, 0, 0 }, .{ 2, 1, 1 } } },
+    };
+    var value: [3]f64 = undefined;
+    var sigma: [3]f64 = undefined;
+    for (drawings, &value, &sigma) |boxes, *v, *e| {
+        var s: frw.Scene = .empty;
+        defer s.deinit(gpa);
+        for (boxes) |b| try s.addBox(gpa, 0, b[0], b[1]);
+        var result: frw.Result = .empty;
+        defer result.deinit(gpa);
+        _ = try solve(&s, .{ .target = 0.02, .threads = 4 }, &result);
+        v.* = result.value(0, 0);
+        e.* = result.sigma(0, 0);
+    }
+    for (1..3) |k| try testing.expect(@abs(value[k] - value[0]) <= z * @sqrt(sigma[k] * sigma[k] + sigma[0] * sigma[0]));
+}
+
 test "the isolated unit cube in open space: 0.66067813·4πε₀" {
     // Oracle: Hwang and Mascagni's value, by an independent walk-on-spheres
     // method to 1e-8; the capture distance's bias (1e-5) is far below.
