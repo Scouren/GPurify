@@ -166,7 +166,8 @@ fn switchesInto(arena: Allocator, pl: *Plan, s: Switches) Allocator.Error!void {
 /// subcircuit. The hierarchy is acyclic (the reader refuses a cycle).
 fn flatDevices(pl: *const Plan, s: SubcktId, memo: []?u64) u64 {
     if (memo[@backingInt(s)]) |done| return done;
-    var sum: u64 = pl.netlist.devicesOf(s).len;
+    const devices = pl.netlist.devicesOf(s);
+    var sum: u64 = devices[1] - devices[0];
     for (pl.instancesOf(s)) |i| sum +|= flatDevices(pl, pl.netlist.instance_of.items[i], memo);
     memo[@backingInt(s)] = sum;
     return sum;

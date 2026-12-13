@@ -12,7 +12,7 @@
 //!
 //! Contents:
 //! - `pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out: *Loaded) Allocator.Error!?[]const u8`
-//! - `pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!?StageStatus`
 
 const std = @import("std");
@@ -32,7 +32,10 @@ const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
-const paramNames = @import("checks_lvs.zig").paramNames;
+const checks_lvs = @import("checks_lvs.zig");
+const paramNames = checks_lvs.paramNames;
+const Extracted = @import("extracted.zig").Extracted;
+const shorts = @import("shorts.zig");
 
 /// The layout's hierarchy to compare, or why the run compares flat.
 const Cells = union(enum) { cells: *const geom.hier.HierStore, flat: []const u8 };
@@ -64,14 +67,31 @@ pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out:
 }
 
 /// LVS's comparison alone on a layout load read by cell
-/// (`Inputs.lvs_by_cell`): `compareCells`, or refused with why it would
-/// compare flat, which reads the flat layout load left out.
-pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
+/// (`Inputs.lvs_by_cell`; `extracted` is empty): every layout check the
+/// deck and its defaults enable (those `checks_lvs.checkLayout` records
+/// on a layout with nothing extracted) is a refused rule run, then
+/// `compareCells`. The stage is refused, naming those checks, or why the
+/// comparison would be flat, which reads the flat layout load left out.
+pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
     assert(loaded.hierarchy != null);
     assert(loaded.reference != null);
-    if (try compareCells(scratch, run_arena, loaded, options, how, out)) |status| return status;
-    const why = out.lvs_flat_because.?;
-    return .{ .refused = try std.fmt.allocPrint(run_arena, "the layout was read cell by cell, without the flat layout a flat comparison reads, and the comparison must be flat: {s}", .{why}) };
+    assert(extracted.devices.len() == 0);
+    var layout: lvs.Graph = .{};
+    try checks_lvs.layoutGraph(scratch, loaded, extracted, &layout);
+    var violations: check.report.Violations = .{};
+    var runs: std.ArrayList(check.report.RuleRun) = .empty;
+    try checks_lvs.checkLayout(scratch, loaded, extracted, &layout, selection, markers, &violations, &runs);
+    assert(violations.len() == 0);
+    var names: std.ArrayList(u8) = .empty;
+    for (runs.items, 0..) |*r, k| {
+        r.* = .{ .rule = r.rule, .outcome = .refused, .examined = 0, .violations = 0 };
+        try names.print(run_arena, "{s}{s}", .{ if (k == 0) "" else ", ", loaded.strings.resolve(r.rule) });
+    }
+    try run_.appendStage(run_arena, out, &violations, runs.items);
+    const status = try compareCells(scratch, run_arena, loaded, options, how, out) orelse
+        return .{ .refused = try std.fmt.allocPrint(run_arena, "the layout was read cell by cell, without the flat layout a flat comparison reads, and the comparison must be flat: {s}", .{out.lvs_flat_because.?}) };
+    if (runs.items.len == 0 or status != .ran) return status;
+    return .{ .refused = try std.fmt.allocPrint(run_arena, "{s} need the flat extraction; read by cell", .{names.items}) };
 }
 
 /// Compares `loaded` cell pair by cell pair into `out`: `out.lvs` holds the

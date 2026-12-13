@@ -85,7 +85,9 @@ pub const Inputs = struct {
     /// layout's hierarchy into `Loaded.hierarchy` and keeps the reference
     /// as read, building neither flat store nor flat reference, so neither
     /// 2^28 cap applies. The run then selects LVS alone and runs its
-    /// comparison only: the layout checks read the flat extraction. Where
+    /// comparison only: each layout check, which reads the flat
+    /// extraction, is a refused rule run, and the stage is refused naming
+    /// them (`lvs_by_cell.compareAlone`). Where
     /// the deck or the layout asks for what the comparison cannot do cell
     /// by cell (`lvs_by_cell.byCellReason`), load reads flat as without it
     /// and `Loaded.by_cell_because` says why.

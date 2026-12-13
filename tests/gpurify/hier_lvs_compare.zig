@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - the verdict differential, clean and planted
+//! - `lvs flatten_small`: the compared pairs by name against the threshold
 //! - the report's cell pair table and its flat fallback
 //! - nested arrays past the flat reader's 2^28 cap, compared in bounded memory
 //! - `pub fn compareBoth(arena: Allocator, b: *const Both) !Compared`
@@ -228,6 +229,51 @@ test "the report lists every pair parents first, the planted leaf failing, and s
     try testing.expect(std.mem.indexOf(u8, flat_text.written(), "cell pairs") == null);
 }
 
+test "lvs flatten_small compares inside its parents exactly the cells under the threshold, with the flat verdict" {
+    // Oracle: the generator's own hierarchy, counted independently of the
+    // reference reader: a cell's flat transistors are its own plus its
+    // children's, element by element. Under `lvs flatten_small n` the
+    // compared pairs are, by name, the top and every cell of at least n
+    // flat transistors (no overlapping implants, so nothing else is
+    // inlined); the verdict is the flat comparison's with and without
+    // the switch, clean and with a flavour error planted in LEAF0.
+    var thresholds: u32 = 0;
+    for (0..4) |seed| for ([_]bool{ false, true }) |planted| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        const spec: gen.Spec = .{ .seed = seed, .overlaps = false, .planted = if (planted) .{ .leaf = 0, .what = .flavour } else null };
+        const d = try gen.generate(arena, spec);
+        const flat_count = try arena.alloc(u64, d.cells.len);
+        for (d.cells, flat_count) |*c, *n| {
+            n.* = c.devs.items.len;
+            for (c.elem_child.items) |child| n.* += flat_count[child];
+        }
+        var cuts: std.ArrayList(u64) = .empty;
+        try cuts.append(arena, 0);
+        for (flat_count) |n| for ([_]u64{ n, n + 1 }) |cut| {
+            if (std.mem.indexOfScalar(u64, cuts.items, cut) == null) try cuts.append(arena, cut);
+        };
+        const base = try extract_test.loadBoth(arena, spec, "");
+        const flat = try flatVerdict(arena, &base);
+        for (cuts.items) |cut| {
+            const extra = if (cut == 0) "" else try std.fmt.allocPrint(arena, "lvs flatten_small {d}\n", .{cut});
+            const b = try extract_test.loadBoth(arena, spec, extra);
+            const c = try compareBoth(arena, &b);
+            try testing.expectEqual(flat.verdict, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+            var want: std.ArrayList([]const u8) = .empty;
+            for (d.cells, flat_count, 0..) |*cell, n, i| {
+                if (i == d.cells.len - 1 or n >= cut) try want.append(arena, cell.name);
+            }
+            const got = try comparedNames(arena, &b, &c);
+            std.mem.sort([]const u8, want.items, {}, lessName);
+            try testing.expectEqualDeep(@as([]const []const u8, want.items), got);
+            thresholds += 1;
+        }
+    };
+    try testing.expect(thresholds >= 32);
+}
+
 test "nested arrays whose flat expansion passes 2^28 transistors compare cell by cell in bounded memory" {
     // Oracle: arithmetic on the drawing, and the flat reader. A bit of two
     // transistors placed 2 x 2 in L1, L1 2 x 2 in L2, and so on to L14:
@@ -334,4 +380,19 @@ fn placementsOf(arena: Allocator, c: *const hier_lvs.Compared, row: u32) !u64 {
         times[c.rowOf(q)] += times[r];
     };
     return times[row];
+}
+
+/// The layout cell names of `c`'s compared pairs, sorted.
+fn comparedNames(arena: Allocator, b: *const Both, c: *const hier_lvs.Compared) ![]const []const u8 {
+    const names = b.loaded.library.?.cells.items(.name);
+    var out: std.ArrayList([]const u8) = .empty;
+    for (c.pairs.layout.items, 0..) |id, p| {
+        if (c.rowOf(@intCast(p)) != std.math.maxInt(u32)) try out.append(arena, b.loaded.strings.resolve(names[@backingInt(id)]));
+    }
+    std.mem.sort([]const u8, out.items, {}, lessName);
+    return out.items;
+}
+
+fn lessName(_: void, x: []const u8, y: []const u8) bool {
+    return std.mem.order(u8, x, y) == .lt;
 }

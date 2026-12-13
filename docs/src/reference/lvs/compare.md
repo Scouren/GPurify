@@ -102,9 +102,10 @@ statements, and inputs listed under
 the flat comparison, and the report says why. Load flattens the layout and the reference for the
 run's other checks, so the 2²⁸ limit below applies to such a run, unless the caller asks for LVS's
 comparison alone read by cell (`Inputs.lvs_by_cell`): load then reads the layout's hierarchy and
-keeps the reference as read, so a design whose flat expansion passes 2²⁸ compares; the layout
-checks (floating nets, label conflicts, shorts and opens, ranges and counts), which read the flat
-extraction, do not run then. A reference that calls itself, directly or through other subcircuits, is
+keeps the reference as read, so a design whose flat expansion passes 2²⁸ compares. The layout
+checks (floating nets, label conflicts, shorts and opens, ranges and counts) read the flat
+extraction: each the deck enables is then reported as a refused rule, and the LVS stage is refused
+naming them ("… need the flat extraction; read by cell"), so such a run never passes. A reference that calls itself, directly or through other subcircuits, is
 refused. So is one nested more than 1024 levels deep, and one that flattens to more than 2²⁸
 devices, nets and instances. Flattening takes time in proportion to what it places.
 

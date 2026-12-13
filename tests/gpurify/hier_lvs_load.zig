@@ -35,6 +35,18 @@ fn verdictOf(r: *const gpurify.Run) std.meta.Tag(lvs.Verdict) {
     return r.outputs.lvs.?.verdict;
 }
 
+/// The rule names of `r`'s rule runs, sorted.
+fn runNames(arena: Allocator, r: *const gpurify.Run) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (r.outputs.runs.items) |run| try out.append(arena, r.loaded.strings.resolve(run.rule));
+    std.mem.sort([]const u8, out.items, {}, struct {
+        fn less(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.order(u8, x, y) == .lt;
+        }
+    }.less);
+    return out.items;
+}
+
 // ---- tests ----
 
 test "read by cell, a random hierarchy gets the verdict and the pair table of the run that flattens" {
@@ -67,6 +79,34 @@ test "read by cell, a random hierarchy gets the verdict and the pair table of th
         for (a.traced, b.traced) |x, y| try testing.expectEqual(@as(std.meta.Tag(lvs.Verdict), y.verdict), @as(std.meta.Tag(lvs.Verdict), x.verdict));
         if (!overlaps) try testing.expectEqual(.match, verdictOf(&by));
     };
+}
+
+test "read by cell, every layout check the deck enables is a refused rule run by name, and the stage says why" {
+    // Oracle: the run that flattens, which runs the layout checks: the
+    // rule runs it records for LVS are, by name, the ones the run read by
+    // cell refuses, each refused and examining nothing, floating nets
+    // among them; the stage is refused naming them, and the comparison's
+    // verdict is the same.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const d = try gen.generate(arena, .{ .seed = 3, .overlaps = false });
+    const bytes = try gen.layout(arena, &d);
+    const spice = try gen.spice(arena, &d);
+    const by = try runLvs(arena, bytes, spice, "lvs hierarchical\n", true);
+    const usual = try runLvs(arena, bytes, spice, "lvs hierarchical\n", false);
+    const refused = try runNames(arena, &by);
+    try testing.expectEqualDeep(try runNames(arena, &usual), refused);
+    for (by.outputs.runs.items) |r| try testing.expectEqual(.refused, std.meta.activeTag(r.outcome));
+    try testing.expect(by.outputs.runs.items.len > 0);
+    var floating = false;
+    for (refused) |name| floating = floating or std.mem.eql(u8, name, "lvs.floating_net");
+    try testing.expect(floating);
+    const why = by.summary.lvs.refused;
+    try testing.expect(std.mem.indexOf(u8, why, "lvs.floating_net") != null);
+    try testing.expect(std.mem.endsWith(u8, why, "need the flat extraction; read by cell"));
+    try testing.expectEqual(verdictOf(&usual), verdictOf(&by));
+    try testing.expect(!by.summary.passed());
 }
 
 test "read by cell, nested arrays past 2^28 transistors compare through the run in bounded memory" {
