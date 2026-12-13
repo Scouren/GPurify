@@ -49,6 +49,8 @@ const Variant = struct {
     tied: bool = false,
     /// A second 1 µm² gate on the net in W1.
     second_gate: bool = false,
+    /// A second junction on the gate's net, in a third well W3.
+    third_well: bool = false,
 };
 
 /// The first gate's centre: the marker of its group.
@@ -94,6 +96,14 @@ fn layout(arena: Allocator, v: Variant) !Layout {
         .{ -800, 2400, 0, 3000 },
         .{ -1000, -1000, 0, 0 },
     }) |layer, r| try pa.rect(arena, &l, layer, r);
+    // W3 (16000..20000, 0..4000), 16 µm², holding a junction (17000..18500,
+    // 2000..3000), 1.5 µm², contacted to the strap run on to x 18000.
+    if (v.third_well) for ([_][]const u8{ "well", "diff", "met1", "cont" }, [_]pa.Rect{
+        .{ 16000, 0, 20000, 4000 },
+        .{ 17000, 2000, 18500, 3000 },
+        .{ 12500, 2400, 18000, 2800 },
+        .{ 17650, 2500, 17850, 2700 },
+    }) |layer, r| try pa.rect(arena, &l, layer, r);
     return l;
 }
 
@@ -136,6 +146,20 @@ test "a gate whose net discharges only into another well reads that well's area,
     try expectRatios(&o, "unprotected", .{}, .{ 25, 20, 2 });
     try expectRatios(&o, "two_gates", .{ .second_gate = true }, .{ 12.5, 10, 1 });
     try expectRatios(&o, "substrate", .{ .substrate = true }, .{ 25, null, 2 });
+    try fixture.checkAll(o.list.items);
+}
+
+// Oracle: hand-worked areas (the header's): the gate's net reaches a 2 µm²
+// junction in W2 (25 µm²) and a 1.5 µm² junction in W3 (16 µm²), none in
+// its own W1 (20 µm²): unintended_diode sums them, (2 + 1.5) / 1 = 3.5;
+// imbalance takes the larger well, 25 / 1; isolated W1, 20 / 1. Swept
+// below, at and above: just below 3.5 the summed junctions violate where
+// the larger junction alone (2) would not.
+test "an unprotected gate's unintended diodes are the sum of its net's junctions in other wells" {
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    var o: pa.Out = .{ .arena = arena_state.allocator() };
+    try expectRatios(&o, "two_wells", .{ .third_well = true }, .{ 25, 20, 3.5 });
     try fixture.checkAll(o.list.items);
 }
 
