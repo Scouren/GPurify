@@ -5,7 +5,7 @@
 //! - `Inputs`, `Loaded`, `DeckFn`, `NamedDeck`, `LoadError`, `LoadDiagnostic`, `load`, `loadBytes`,
 //!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
-//! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
+//! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout`, `deriveByNet` (extracted.zig)
 //! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
@@ -95,6 +95,7 @@ pub const ExtractError = extracted.Error;
 pub const ExtractDiagnostic = extracted.Diagnostic;
 pub const extract = extracted.extract;
 pub const extractLayout = extracted.extractLayout;
+pub const deriveByNet = extracted.deriveByNet;
 
 pub const Checks = run_.Checks;
 pub const RunOptions = run_.RunOptions;

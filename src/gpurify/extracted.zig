@@ -12,9 +12,11 @@
 //! - `pub const Error`, `pub const Diagnostic`
 //! - `pub fn extract(extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted`
 //! - `pub fn extractLayout(extract_arena: Allocator, store: *const GeometryStore, deck: *const Deck, provenance: *const Provenance, diag: *Diagnostic) Error!Extracted`
+//! - `pub fn deriveByNet(arena: Allocator, loaded: *Loaded, extracted: *Extracted) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const GeometryStore = geom.GeometryStore;
 const ingest = @import("ingest");
@@ -45,6 +47,25 @@ pub const Diagnostic = topology.channel.ChannelDiagnostic;
 /// `extractLayout` over a `Loaded`.
 pub fn extract(extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted {
     return extractLayout(extract_arena, &loaded.store, &loaded.deck.deck, &loaded.provenance, diag);
+}
+
+/// The second derivation: every layer of the deck selected by net, or
+/// made from one (`LayerTable.netStart` on), computed into `loaded.store`
+/// from the nets and names `extracted` holds, which then covers the new
+/// rows (on no net). `arena` is the one `loaded.store` and `extracted`
+/// live in. Nothing to do for a deck with none, or a load that left out
+/// the flat store: those layers stay marked uncomputed, so a rule reading
+/// one refuses rather than pass on nothing.
+pub fn deriveByNet(arena: Allocator, loaded: *Loaded, extracted: *Extracted) Allocator.Error!void {
+    const deck = &loaded.deck.deck;
+    if (deck.layers.netStart() == deck.layers.len() or loaded.hierarchy != null) return;
+    assert(extracted.nets.poly_net.items.len == loaded.store.polyCount());
+    var picks: topology.picks.Picks = .{};
+    defer picks.deinit(arena);
+    try topology.picks.netPicksInto(arena, &loaded.store, deck, &loaded.strings, &extracted.nets, &extracted.ports, &picks);
+    try ingest.layout.deriveNetLayersInto(arena, &loaded.store, &deck.layers, &loaded.provenance, &loaded.strings, picks.view());
+    try topology.picks.coverInto(arena, &loaded.store, &extracted.nets);
+    assert(extracted.nets.poly_net.items.len == loaded.store.polyCount());
 }
 
 /// Channels refused, nets, devices, ports, in that order.

@@ -42,6 +42,7 @@ const parse_recipe = @import("recipe.zig");
 const parse_layermap = @import("layermap.zig");
 const parse_pattern = @import("pattern.zig");
 const parse_layout = @import("layout.zig");
+const parse_layers = @import("layers.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -101,6 +102,7 @@ fn parseWith(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: 
     p.files = files;
     try statements(&p, joined.toks.len - 1);
     try statements_mod.checkIgnored(&p);
+    try parse_layers.checkNetSelections(&p);
     try parse_hierarchy.checkRules(&p);
     try parse_recipe.checkRules(&p);
     if (p.errors.items.len > 0) {

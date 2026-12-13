@@ -14,7 +14,7 @@
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
 //! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
-//! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `max_cell_selections`
+//! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `Patterns`, `max_cell_selections`
 //! - source.zig: `DeckSource`, `DerivedSource`, `RuleSource`, `ParamSource`, `NamedSource`, `ConnectivitySource`, `DeviceSource`, `MatchingSource`, `StackSource`, `CornerSource`, `LvsSrc`
 
 const tables = @import("tables.zig");
@@ -108,6 +108,7 @@ pub const pinNames = tables.pinNames;
 pub const LayerTable = layers.LayerTable;
 pub const DerivedOp = layers.DerivedOp;
 pub const Range = layers.Range;
+pub const Patterns = layers.Patterns;
 pub const max_cell_selections = layers.max_cell_selections;
 
 pub const DeckSource = source.DeckSource;

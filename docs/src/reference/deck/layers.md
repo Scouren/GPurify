@@ -153,6 +153,46 @@ and `.not_in_cells` operations.
 `.with_rect` and `.without_rect` refuse a layer with an edge that is neither horizontal nor
 vertical: the rules reading such a layer report `refused`.
 
+### Selection by net
+
+A conductor's shapes can be selected by the net they are on. These layers are derived after net
+extraction, from the nets the `connect` statements make
+([Connectivity](connectivity.md)), and every rule can read them.
+
+| Operation | Result |
+|---|---|
+| `.nets("pattern", ...)` | The shapes of the layer on a net one of whose names matches one of the patterns. A net's names are the texts of the labels on it (`connect label`); a net with no label matches no pattern, `"*"` included. |
+| `.not_nets("pattern", ...)` | The other shapes of the layer, those on unnamed nets included. With `.nets` of the same patterns, it splits the layer in two. |
+| `.nets_touching(L)` | The shapes of the layer on a net one of whose shapes, on any conductor or global layer, shares a point with a shape of `L`. Sharing only a corner counts. |
+| `.nets_not_touching(L)` | The other shapes of the layer. |
+| `.supply_nets()` | The shapes of the layer on a net one of whose names is an `lvs supply` name, exactly ([LVS controls](lvs-controls.md)). |
+| `.signal_nets()` | The other shapes of the layer, those on unnamed nets included. |
+
+The layer before the dot is a layer `connect conductors` or `connect global` lists; shapes are
+taken as drawn, before they merge, as `.in_cells` takes them. Net-name patterns are written as
+text patterns are (above), and refuse `[`, `]`, `{`, `}` and `\`.
+
+```text
+layer vdd_m1  = met1.nets("VDD", "VPWR*")
+layer pad_net = met2.nets_touching(pad)
+layer supply  = met1.supply_nets()
+rule vdd.w width(vdd_m1) >= 1um
+```
+
+A layer selected by net, and every layer made from one, takes an id after every other derived
+layer, whatever order the deck declares them in. Extraction reads the layers the `connect` and
+`device` statements name, so those may not be selected by net, and a deck that names one there is
+refused. A run that does not extract (the Liberty and system flows, incremental DRC) leaves these
+layers empty and marked, and a rule reading one reports `refused`. Under
+`hierarchy hierarchical`, a rule reading one runs flat.
+
+| Code | Refused |
+|---|---|
+| E3601 | A `connect` or `device` statement naming a layer selected by net, or made from one. |
+| E3602 | A selection by net on a layer that carries no net: not a conductor or global layer. |
+| E3603 | `.nets_touching(L)` or `.nets_not_touching(L)` where `L` is itself selected by net. |
+| E3604 | `.supply_nets()` or `.signal_nets()` in a deck with no `lvs supply` names. |
+
 ### Edge layers
 
 `.edges()` turns a polygon layer into an edge layer: the boundary segments of its shapes, each

@@ -32,6 +32,7 @@ const diagnostic = @import("../diagnostic.zig");
 const Error = diagnostic.Error;
 const Diag = diagnostic.Diag;
 const lower_tables = @import("tables.zig");
+const lower_nets = @import("nets.zig");
 
 /// What every lowering step allocates with and reports through.
 pub const Ctx = struct {
@@ -65,15 +66,17 @@ pub const Ctx = struct {
 pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: *StrTable, diag: *Diag) Error!Deck {
     const c: Ctx = .{ .arena = arena, .gpa = gpa, .strings = strings, .diag = diag };
     var layers = try buildLayers(c, doc.layers.items);
-    // First: any later section may name a derived layer.
-    for (doc.derived.items) |row| {
-        if (layers.id(strings, row.name) != null) return c.malformed("layer {s} is declared twice", .{row.name});
-        const operands = try arena.alloc(LayerId, row.layers.len);
-        for (row.layers, operands) |name, *o| o.* = try c.layerOf(&layers, name, row.name);
-        if (operands.len == 0) return c.malformed("layer {s}: an operation needs a layer", .{row.name});
-        try checkOperands(c, &layers, row, operands);
-        try layers.pushDerived(arena, try strings.intern(gpa, row.name), row.op, operands);
-    }
+    // First: any later section may name a derived layer. Rows derived
+    // after extraction take the last ids, after the hidden cuts
+    // connectivity adds, so the second pass derives a suffix.
+    const net_rows = try lower_nets.netRows(c, doc, &layers);
+    var early: ?tables.Connectivity = null;
+    if (net_rows) |by_net| {
+        try lower_nets.refuseCycle(c, doc, by_net);
+        try pushDerived(c, doc, &layers, by_net, false);
+        early = try buildConnectivity(c, &doc.connectivity, &layers);
+        try pushDerived(c, doc, &layers, by_net, true);
+    } else try pushDerived(c, doc, &layers, null, false);
     try layers.texts.appendSlice(arena, doc.texts.items);
     const texts = std.math.lossyCast(u32, doc.texts.items.len);
     for (doc.derived.items) |row| switch (row.op) {
@@ -108,7 +111,8 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
         .value, .layer => {},
     };
     const rules = try buildRules(c, doc.rules.items, &layers);
-    const connectivity = try buildConnectivity(c, &doc.connectivity, &layers);
+    const connectivity = early orelse try buildConnectivity(c, &doc.connectivity, &layers);
+    if (net_rows != null) try lower_nets.checkSelections(c, doc, &layers, connectivity);
     try checkNetted(c, doc, &layers, connectivity);
     var devices = try buildDevices(c, doc.devices.items, &layers);
     devices.netlist_scale_nm = doc.netlist_scale_nm;
@@ -117,6 +121,22 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
 }
 
 // ---- private ----
+
+/// Pushes the derived rows in declaration order: all of them when
+/// `by_net` is null, else those whose `by_net` entry equals `want`.
+fn pushDerived(c: Ctx, doc: *const DeckSource, layers: *LayerTable, by_net: ?[]const bool, want: bool) Error!void {
+    if (by_net) |net| assert(net.len == doc.derived.items.len);
+    assert(by_net != null or !want);
+    for (doc.derived.items, 0..) |row, i| {
+        if (by_net) |net| if (net[i] != want) continue;
+        if (layers.id(c.strings, row.name) != null) return c.malformed("layer {s} is declared twice", .{row.name});
+        const operands = try c.arena.alloc(LayerId, row.layers.len);
+        for (row.layers, operands) |name, *o| o.* = try c.layerOf(layers, name, row.name);
+        if (operands.len == 0) return c.malformed("layer {s}: an operation needs a layer", .{row.name});
+        try checkOperands(c, layers, row, operands);
+        try layers.pushDerived(c.arena, try c.strings.intern(c.gpa, row.name), row.op, operands);
+    }
+}
 
 fn lessPair(_: void, a: [2]u16, b: [2]u16) bool {
     return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]);
@@ -175,7 +195,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
             if (layers.isEdges(o) != edges) return c.malformed("layer {s}: cannot combine an edge layer with a polygon layer", .{row.name});
         },
         .part, .with_length, .oriented, .extended => if (!edges) return c.malformed("layer {s}: the operation needs an edge layer, not polygons", .{row.name}),
-        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
+        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
         .interacting, .in_cells => {},
     }
     const takes_argument = switch (row.op) {

@@ -83,6 +83,7 @@ pub fn layer(p: *Parser) PErr!void {
         try unbound(p, name.name, name.span);
         const expr = try parse_layers.layerExpr(p);
         if (parse_layers.edgesOf(p, expr)) try p.edge_layers.put(p.scratch, name.name, {});
+        if (parse_layers.byNet(p, expr)) try p.net_layers.put(p.scratch, name.name, {});
         const fold = switch (expr) {
             .layer => return p.fail(name.span, "a derived layer needs an operator (and, or, not) or an operation (`.sized(..)`)", .{}),
             .op, .group, .call => |f| f,
@@ -121,15 +122,19 @@ pub fn checkIgnored(p: *Parser) std.mem.Allocator.Error!void {
 pub fn connect(p: *Parser) PErr!void {
     const what = try p.ident("conductors, touch_within_layer, global, via or label");
     const c = &p.out.connectivity;
-    if (eql(what.name, "conductors")) {
-        try c.conductors.appendSlice(p.arena, try p.layerList());
-    } else if (eql(what.name, "touch_within_layer")) {
+    const read: []const []const u8 = if (eql(what.name, "conductors")) blk: {
+        const listed = try p.layerList();
+        try c.conductors.appendSlice(p.arena, listed);
+        break :blk listed;
+    } else if (eql(what.name, "touch_within_layer")) blk: {
         if (p.touch) return p.fail(what.span, "touch_within_layer is already stated", .{});
         p.touch = true;
         c.intra_layer_touch = true;
-    } else if (eql(what.name, "global")) {
+        break :blk &.{};
+    } else if (eql(what.name, "global")) blk: {
         try c.global.append(p.arena, try p.layerWord());
-    } else if (eql(what.name, "via")) {
+        break :blk c.global.items[c.global.items.len - 1 ..];
+    } else if (eql(what.name, "via")) blk: {
         const cut = try p.layerWord();
         const list_at = p.peek();
         const joined = try p.layerList();
@@ -139,11 +144,16 @@ pub fn connect(p: *Parser) PErr!void {
             for (joined[0..at]) |before| if (eql(before, name)) return p.failTok(list_at, "{s} is listed twice", .{name});
         };
         try c.vias.append(p.arena, .{ .layer = cut, .connects = .{ joined[0], joined[1] }, .below = joined[2..] });
-    } else if (eql(what.name, "label")) {
+        break :blk try std.mem.concat(p.scratch, []const u8, &.{ &.{cut}, joined });
+    } else if (eql(what.name, "label")) blk: {
         const text = try p.layerWord();
         _ = try p.expect("names");
         try c.labels.append(p.arena, .{ .layer = text, .names = try p.layerWord() });
+        const row = c.labels.items[c.labels.items.len - 1];
+        break :blk try p.scratch.dupe([]const u8, &.{ row.layer, row.names });
     } else return p.fail(what.span, "unknown connect `{s}`; expected conductors, touch_within_layer, global, via or label", .{what.name});
+    // Extraction reads every layer a connect line names (E3601).
+    try parse_layers.refuseByNet(p, read, .{ .start = what.span.start, .end = p.toks[p.pos - 1].end }, "connect");
 }
 
 pub fn device(p: *Parser) PErr!void {
@@ -156,6 +166,10 @@ pub fn device(p: *Parser) PErr!void {
     const model = try p.model();
     _ = try p.expect("terminals");
     const terminals = try p.layerList();
+    // Extraction recognises devices from these layers (E3601).
+    const read_at: Span = .{ .start = word.span.start, .end = p.toks[p.pos - 1].end };
+    try parse_layers.refuseByNet(p, &.{marker}, read_at, "device");
+    try parse_layers.refuseByNet(p, terminals, read_at, "device");
     var value: tables.DeviceValue = .{};
     var fins: ?[]const u8 = null;
     var measure: ?tables.DeviceGeometry = null;
@@ -182,6 +196,7 @@ pub fn device(p: *Parser) PErr!void {
             if (kind != .mos) return p.fail(key.span, "`fins` is a mos's value, not {s} {s}'s", .{ article(wordOf(kind)), wordOf(kind) });
             if (fins != null) return p.fail(key.span, "`fins` is given twice", .{});
             fins = try p.layerWord();
+            try parse_layers.refuseByNet(p, &.{fins.?}, key.span, "device");
             continue;
         }
         if (eql(key.name, "fin_width") or eql(key.name, "fin_pitch")) {

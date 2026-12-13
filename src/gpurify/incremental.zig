@@ -17,9 +17,10 @@
 //! seed's. A local rule runs again on the dirty clusters alone and keeps
 //! every previous finding outside their zones. The rest run on the whole
 //! layout: the density and whole-design kinds, the net, stack, pattern and
-//! colouring kinds, a rule on a layer derived from texts or cell names, and
-//! a local rule that did not run (before or on its dirty part). As
-//! `drc.run` with no nets: no stages, waivers or custom rules.
+//! colouring kinds, a rule on a layer derived from texts, cell names or the
+//! nets, and a local rule that did not run (before or on its dirty part). As
+//! `drc.run` with no nets: no stages, waivers or custom rules, and a layer
+//! selected by net stays uncomputed, so a rule reading one refuses.
 //!
 //! Contents:
 //! - `pub const DrcState = struct { store, violations, runs }`
@@ -255,13 +256,13 @@ pub fn recheck(scratch: Allocator, arena: Allocator, deck: *const CompiledDeck, 
 /// reach H, in grid units.
 fn localRules(scratch: Allocator, deck: *const CompiledDeck, strings: *const StrTable) Allocator.Error!Local {
     const layers = &deck.deck.layers;
-    // A layer computed from texts or cell names, which a store built in
-    // memory does not hold.
+    // A layer computed from texts, cell names or the nets, which a store
+    // built in memory does not hold.
     const labelled = try scratch.alloc(bool, layers.len());
     for (labelled, 0..) |*l, at| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(at)));
         l.* = if (layers.op(layer)) |op| switch (op) {
-            .with_text, .texts_outside, .in_cells => true,
+            .with_text, .texts_outside, .in_cells, .nets, .nets_touching, .supply_nets => true,
             else => false,
         } else false;
         for (layers.operands(layer)) |o| l.* = l.* or labelled[@backingInt(o)];

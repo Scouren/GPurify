@@ -1,13 +1,16 @@
 //! Derived layers: a store holding drawn layers only, the deck's
 //! `LayerTable`, the placed labels and the rows' cell tags → every derived
 //! layer computed through geom's derive operations and appended to the
-//! store, one forward pass in id order (operands only name lower ids). A
-//! layer that cannot be computed is left empty and marked, so only the rules
-//! that read it refuse. Ported from crates/ingest/src/layout.rs
+//! store, one forward pass in id order (operands only name lower ids). The
+//! layers that read the nets (`LayerTable.netStart` on) wait for a second
+//! pass after extraction. A layer that cannot be computed is left empty and
+//! marked, so only the rules that read it refuse. Ported from crates/ingest/src/layout.rs
 //! (`derive_layers`, `derive_layers_into`, `on_material`).
 //!
 //! Contents:
 //! - `pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void`
+//! - `pub const NetPicks`
+//! - `pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, picks: NetPicks) Allocator.Error!void`
 //! - `pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void`
 
 const std = @import("std");
@@ -31,6 +34,14 @@ const LayerTable = layers_mod.LayerTable;
 const DerivedOp = layers_mod.DerivedOp;
 const Provenance = @import("provenance.zig").Provenance;
 const glob = @import("glob.zig");
+
+/// What each selection by net keeps, from the extracted nets: for the
+/// layer `netStart() + k`, `rows[start[k]..start[k + 1]]`, its receiver's
+/// store rows, ascending; empty for a layer that only reads one.
+pub const NetPicks = struct {
+    start: []const u32,
+    rows: []const PolyId,
+};
 
 const Fail = error{Uncomputed} || derive.Error;
 
@@ -66,6 +77,32 @@ const Pass = struct {
         try d.len.append(d.gpa, @intCast(ring.xs.len));
         try d.xs.appendSlice(d.gpa, ring.xs);
         try d.ys.appendSlice(d.gpa, ring.ys);
+    }
+
+    /// Derived layer `layer` (not a cell or net selection) computed from
+    /// the store and appended; marked when it cannot be computed.
+    fn computedInto(d: *Pass, layer: LayerId) Allocator.Error!void {
+        const op = d.layers.op(layer).?;
+        const operands = d.layers.operands(layer);
+        assert(op != .in_cells and !op.selectsByNet());
+        d.clearRings();
+        const edge_layer = d.layers.isEdges(layer);
+        const computed = if (edge_layer) d.edgeLayer(op, operands) else d.polygonLayer(op, operands);
+        computed catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Uncomputed, error.NotRectilinear, error.OutOfRange, error.Invalid => {
+                try d.store.markUncomputed(d.gpa, layer);
+                d.folded.clear();
+                d.edges.clearRetainingCapacity();
+            },
+        };
+        if (edge_layer) return d.store.appendEdges(d.gpa, layer, d.edges.items);
+        // Outer first, then its holes: validation's ring order.
+        for (0..d.folded.len()) |p| {
+            const polygon = d.folded.get(@intCast(p));
+            for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));
+        }
+        try d.store.appendLayer(d.gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
     }
 
     /// Layer `id` validated at any angle into `out`; a defect (an
@@ -121,7 +158,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells => unreachable,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
@@ -148,7 +185,8 @@ const Pass = struct {
             },
             .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
-            .edges, .part, .with_length, .oriented, .in_cells => unreachable,
+            // A cell selection and a selection by net copy rows instead.
+            .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
@@ -178,7 +216,7 @@ const Pass = struct {
             .texts_outside => try d.textsOutside(operands[0], b),
             .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text), t.any_case),
             // `polygonLayer` handles these, or never routes them here.
-            .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells => unreachable,
+            .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
@@ -227,29 +265,33 @@ const Pass = struct {
     }
 };
 
-/// Computes every derived layer of `layers` into `store`, in id order.
-/// `store` was finished with `layers.len()` layers and holds shapes on drawn
-/// layers only. `provenance.placed` are the texts `with_text` and
-/// `texts_outside` read, named in `strings`. `cell_tags[row]` is a stored
-/// row's `in_cells` tag (`flatten.flattenInto`); a row past its end, as in a
-/// store built in memory, is in no cell. A layer that cannot be computed (an
-/// operand that was not, `sized` past the domain, an invalid operand) is
-/// marked (`GeometryStore.markUncomputed`), never an error.
+/// Computes every derived layer of `layers` into `store`, in id order, up
+/// to `layers.netStart()`; each layer from there on reads the nets, so it
+/// is left empty and marked until `deriveNetLayersInto` computes it after
+/// extraction. `store` was finished with `layers.len()` layers and holds
+/// shapes on drawn layers only. `provenance.placed` are the texts
+/// `with_text` and `texts_outside` read, named in `strings`.
+/// `cell_tags[row]` is a stored row's `in_cells` tag
+/// (`flatten.flattenInto`); a row past its end, as in a store built in
+/// memory, is in no cell. A layer that cannot be computed (an operand that
+/// was not, `sized` past the domain, an invalid operand) is marked
+/// (`GeometryStore.markUncomputed`), never an error.
 pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void {
     assert(store.layerCount() == layers.len());
     var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.placed.slice(), .strings = strings };
     defer d.deinit();
     var selection: u6 = 0;
-    for (layers.derived_start..layers.len()) |i| {
+    const first_net = layers.netStart();
+    assert(first_net >= layers.derived_start and first_net <= layers.len());
+    for (layers.derived_start..first_net) |i| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
         const op = layers.op(layer).?;
-        const operands = layers.operands(layer);
         d.clearRings();
         // The receiver's rows as drawn, unmerged: a tag belongs to a drawn ring.
         if (op == .in_cells) {
             const bit = @as(u64, 1) << selection;
             selection +%= 1;
-            const rows = store.polysOnLayer(operands[0]);
+            const rows = store.polysOnLayer(layers.operands(layer)[0]);
             for (rows.start..rows.end) |row| {
                 const tagged = row < cell_tags.len and cell_tags[row] & bit != 0;
                 if (tagged == op.in_cells.keep) try d.pushRing(store.polyVerts(@fromBackingInt(@intCast(row))));
@@ -257,25 +299,46 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
             try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
             continue;
         }
-        const edge_layer = layers.isEdges(layer);
-        const computed = if (edge_layer) d.edgeLayer(op, operands) else d.polygonLayer(op, operands);
-        computed catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.Uncomputed, error.NotRectilinear, error.OutOfRange, error.Invalid => {
-                try store.markUncomputed(gpa, layer);
-                d.folded.clear();
-                d.edges.clearRetainingCapacity();
-            },
-        };
-        if (edge_layer) {
-            try store.appendEdges(gpa, layer, d.edges.items);
+        try d.computedInto(layer);
+    }
+    // Fail closed for a caller that never extracts: every rule reading one refuses.
+    for (first_net..layers.len()) |i| try store.markUncomputed(gpa, @fromBackingInt(@as(u16, @intCast(i))));
+}
+
+/// The second pass: every layer of `layers` from `netStart()` on, in id
+/// order, into `store` as `deriveLayersInto` left it (those layers empty
+/// and marked). A selection by net copies its receiver's rows `picks`
+/// lists, as stored; any other layer is computed as the first pass
+/// computes it, reading the same `provenance` and `strings`. A selection
+/// whose operand was not computed is marked again, as is any layer that
+/// cannot be computed.
+pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, picks: NetPicks) Allocator.Error!void {
+    const first = layers.netStart();
+    assert(store.layerCount() == layers.len());
+    assert(picks.start.len == layers.len() - first + 1);
+    assert(picks.start[picks.start.len - 1] == picks.rows.len);
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.placed.slice(), .strings = strings };
+    defer d.deinit();
+    for (first..layers.len(), picks.start[0 .. picks.start.len - 1], picks.start[1..]) |i, lo, hi| {
+        const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+        assert(store.isUncomputed(layer) and store.polysOnLayer(layer).len() == 0);
+        store.clearUncomputed(layer);
+        const op = layers.op(layer).?;
+        if (!op.selectsByNet()) {
+            try d.computedInto(layer);
             continue;
         }
-        // Outer first, then its holes: validation's ring order.
-        for (0..d.folded.len()) |p| {
-            const polygon = d.folded.get(@intCast(p));
-            for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));
-        }
+        d.clearRings();
+        const operands = layers.operands(layer);
+        const read = for (operands) |o| {
+            if (store.isUncomputed(o)) break false;
+        } else true;
+        if (read) {
+            for (picks.rows[lo..hi]) |row| {
+                assert(store.polyLayer(row) == operands[0]);
+                try d.pushRing(store.polyVerts(row));
+            }
+        } else try store.markUncomputed(gpa, layer);
         try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
     }
 }
@@ -291,7 +354,7 @@ pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const Lay
     const op = layers.op(layer).?;
     assert(!layers.isEdges(layer));
     assert(switch (op) {
-        .in_cells, .with_text, .texts_outside, .edges, .part, .with_length, .oriented => false,
+        .in_cells, .with_text, .texts_outside, .edges, .part, .with_length, .oriented, .nets, .nets_touching, .supply_nets => false,
         else => true,
     });
     const none: std.MultiArrayList(@import("provenance.zig").PlacedLabel) = .empty;

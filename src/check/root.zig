@@ -267,6 +267,8 @@ pub const topology = struct {
     pub const card = @import("topology/card.zig");
     pub const channel = @import("topology/channel.zig");
     pub const port = @import("topology/port.zig");
+    /// Selection by net: the rows each layer selected by net keeps.
+    pub const picks = @import("topology/picks.zig");
     pub const taps = @import("topology/taps.zig");
     /// Device parameters measured from the drawn geometry (`measure edges`).
     pub const measure = @import("topology/measure/root.zig");

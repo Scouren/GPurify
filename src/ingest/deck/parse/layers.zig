@@ -10,6 +10,9 @@
 //! - `pub const LExpr`, `pub const Fold`
 //! - `pub fn layerExpr(p: *Parser) PErr!LExpr`
 //! - `pub fn edgesOf(p: *const Parser, e: LExpr) bool`
+//! - `pub fn byNet(p: *const Parser, e: LExpr) bool`
+//! - `pub fn refuseByNet(p: *Parser, names: []const []const u8, span: Span, statement: []const u8) PErr!void`
+//! - `pub fn checkNetSelections(p: *Parser) std.mem.Allocator.Error!void`
 //! - `pub fn lowerOperands(p: *Parser, name: []const u8, operands: []const LExpr, count: *u32) PErr![]const []const u8`
 
 const std = @import("std");
@@ -21,6 +24,7 @@ const PErr = parser.PErr;
 const Span = parser.Span;
 const DerivedOp = @import("../layers.zig").DerivedOp;
 const max_cell_selections = @import("../layers.zig").max_cell_selections;
+const Patterns = @import("../layers.zig").Patterns;
 const kinds = @import("../kinds.zig");
 const convert = @import("../convert.zig");
 
@@ -64,6 +68,47 @@ pub fn edgesOf(p: *const Parser, e: LExpr) bool {
             at = next;
         },
     };
+}
+
+/// Whether a layer expression reads the nets: it selects by net, or reads
+/// a layer that does (`Parser.net_layers`).
+pub fn byNet(p: *const Parser, e: LExpr) bool {
+    return switch (e) {
+        .layer => |name| p.net_layers.contains(name),
+        .op, .group, .call => |f| f.op.selectsByNet() or for (f.operands) |o| {
+            if (byNet(p, o)) break true;
+        } else false,
+    };
+}
+
+/// Refuses (E3601) a statement extraction reads, `statement` at `span`,
+/// that names one of `names` derived from the nets: the nets would then
+/// depend on themselves.
+pub fn refuseByNet(p: *Parser, names: []const []const u8, span: Span, statement: []const u8) PErr!void {
+    for (names) |name| if (p.net_layers.contains(name)) {
+        return p.failCode(span, .E3601, "`{s}` reads layer `{s}`, which is selected by net; extraction makes the nets from it, so it cannot depend on them", .{ statement, name });
+    };
+}
+
+/// Every selection by net reads a conductor (E3602), and a `supply_nets`
+/// or `signal_nets` the deck's `lvs supply` names (E3604): run once every
+/// statement is read, because either may be stated later.
+pub fn checkNetSelections(p: *Parser) std.mem.Allocator.Error!void {
+    const c = &p.out.connectivity;
+    for (p.net_selections.items) |sel| {
+        const netted = for (c.conductors.items) |n| {
+            if (eql(n, sel.receiver)) break true;
+        } else for (c.global.items) |n| {
+            if (eql(n, sel.receiver)) break true;
+        } else false;
+        const err = if (!netted)
+            p.failCode(sel.span, .E3602, "`{s}` is not a conductor, so its shapes carry no net to select by; list it in `connect conductors`", .{sel.receiver})
+        else if (sel.supply and p.out.lvs.supply.items.len == 0)
+            p.failCode(sel.span, .E3604, "the deck names no supply net; state them with `lvs supply`", .{})
+        else
+            continue;
+        if (err == error.OutOfMemory) return error.OutOfMemory;
+    }
 }
 
 /// Operand names for a row; a nested chain becomes a hidden derived layer
@@ -245,6 +290,27 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
         argument = .{ .layer = texts };
     } else if (oneOf(op, &.{ "in_cells", "not_in_cells" })) {
         derived = try inCells(p, receiver, op, span);
+    } else if (oneOf(op, &.{ "nets", "not_nets" })) {
+        try netReceiver(p, receiver, op, span, false);
+        derived = .{ .nets = try netPatterns(p, op) };
+        takes = false;
+    } else if (oneOf(op, &.{ "nets_touching", "nets_not_touching" })) {
+        try netReceiver(p, receiver, op, span, false);
+        _ = try p.expect("(");
+        const at = p.peek();
+        const other = try layerExpr(p);
+        const close = try p.expect(")");
+        if (edgesOf(p, other)) return p.failTok(at, "`.{s}` takes a polygon layer", .{op});
+        if (byNet(p, other)) return p.failCode(.{ .start = at.start, .end = close.start }, .E3603, "`.{s}` reads the nets, so its layer must be derived before them, not from a selection by net", .{op});
+        derived = .{ .nets_touching = eql(op, "nets_touching") };
+        takes = false;
+        argument = other;
+    } else if (oneOf(op, &.{ "supply_nets", "signal_nets" })) {
+        try netReceiver(p, receiver, op, span, true);
+        _ = try p.expect("(");
+        _ = try p.expect(")");
+        derived = .{ .supply_nets = eql(op, "supply_nets") };
+        takes = false;
     } else return p.fail(span, "unknown layer operation `.{s}`", .{op});
     if (takes) |want| if (want != edges) {
         return p.fail(span, "`.{s}` needs {s}, not {s}", .{ op, if (want) "an edge layer" else "a polygon layer", if (want) "polygons" else "edges" });
@@ -294,6 +360,32 @@ fn inCells(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!Derived
     if (p.cell_selections >= max_cell_selections) return p.fail(span, "a deck holds at most {d} `.in_cells` and `.not_in_cells` selections", .{max_cell_selections});
     p.cell_selections += 1;
     return .{ .in_cells = .{ .keep = eql(op, "in_cells"), .first = first, .count = count } };
+}
+
+/// A selection by net reads a named layer, checked a conductor once the
+/// deck is read (`checkNetSelections`).
+fn netReceiver(p: *Parser, receiver: LExpr, op: []const u8, span: Span, supply: bool) PErr!void {
+    if (receiver != .layer) return p.fail(span, "`.{s}` selects a conductor's shapes by their net; apply it to a layer `connect conductors` lists", .{op});
+    try p.net_selections.append(p.scratch, .{ .receiver = receiver.layer, .span = span, .supply = supply });
+}
+
+/// `("pattern", ..)`: the net-name patterns of a `nets` or `not_nets`.
+fn netPatterns(p: *Parser, op: []const u8) PErr!Patterns {
+    _ = try p.expect("(");
+    const first: u32 = @intCast(p.out.texts.items.len);
+    while (true) {
+        const t = p.peek();
+        const pattern = try p.quoted("a net-name pattern in quotes");
+        if (pattern.len == 0) return p.failTok(t, "an empty pattern matches no net", .{});
+        // KLayout reads these as classes, alternatives and escapes; refused
+        // rather than matched differently.
+        if (std.mem.indexOfAny(u8, pattern, "[]{}\\") != null) return p.failTok(t, "a net-name pattern takes `*` and `?` only; `[`, `]`, `{{`, `}}` and `\\` are refused", .{});
+        try p.out.texts.append(p.arena, pattern);
+        if (!p.eat(",")) break;
+    }
+    _ = try p.expect(")");
+    const count: u32 = @as(u32, @intCast(p.out.texts.items.len)) - first;
+    return .{ .keep = eql(op, "nets"), .first = first, .count = count };
 }
 
 /// `(cmp value {, cmp value})`: at most one bound each side, or one `==`;

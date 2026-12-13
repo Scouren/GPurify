@@ -35,6 +35,8 @@ test {
     _ = @import("gpurify/hier_census.zig");
     _ = @import("gpurify/hier_derived_order.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
+    _ = @import("gpurify/net_select.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/net_select_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");

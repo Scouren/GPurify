@@ -236,6 +236,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
     // Without a flat store there is nothing to extract, and nothing reads it.
     out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+    try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
     out.outputs = .{};
     out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
     return out;

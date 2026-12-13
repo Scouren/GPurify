@@ -348,6 +348,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
+    try gpurify.deriveByNet(arena, &out.loaded, &out.extracted);
     out.outputs = .{};
     out.summary = gpurify.runChecks(env.gpa, arena, &out.loaded, &out.extracted, run_options, &out.outputs) catch |e| {
         try errors.writeRun(err, e, &diag);
