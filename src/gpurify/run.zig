@@ -242,6 +242,8 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     var out: Run = undefined;
     // Load may leave out the flat store when this run never reads it.
     var asked = inputs;
+    // By cell, the run checks LVS alone (`Inputs.lvs_by_cell`).
+    assert(!inputs.lvs_by_cell or std.meta.eql(options.checks, Checks{ .lvs = true }));
     asked.request = requestOf(options);
     asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);

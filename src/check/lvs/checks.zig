@@ -12,6 +12,7 @@
 //! - `pub fn checkLayout(gpa: Allocator, layout: *const Graph, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkSupplies(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkMustJoin(gpa: Allocator, design: Design, polys: []const PolyId, start: []const u32, strings: *const StrTable, refused: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn checkSoftConflicts(gpa: Allocator, design: Design, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkNetSeedConflicts(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
@@ -65,6 +66,29 @@ pub fn checkLayout(gpa: Allocator, layout: *const Graph, design: Design, ports: 
     try checkNetSeedConflicts(gpa, design, ports, strings, out, runs);
     try checkTopology(gpa, layout, design, strings, out, runs);
     try checkSupplies(gpa, design, ports, strings, controls, out, runs);
+}
+
+/// The `lvs.soft_conflict` row (catalog LVS-003), run only when the deck
+/// states a `connect soft_via`: a lower piece two nets or more reach
+/// through soft cuts, one row each, measured the nets against 1. Under
+/// `lvs soft_check lower` (the default) the row sits on the piece's shape
+/// under the winning cut and names the losing net's upper shape; under
+/// `upper`, on the losing net's upper shape, naming the winner's.
+/// Examines every piece a soft cut reaches.
+pub fn checkSoftConflicts(gpa: Allocator, design: Design, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+    const rule = report.ruleId(strings, "lvs.soft_conflict");
+    const before = out.len();
+    const conflicts = design.nets.soft_conflicts.items;
+    std.debug.assert(conflicts.len <= design.nets.soft_pieces);
+    for (conflicts) |c| {
+        std.debug.assert(c.nets >= 2);
+        const at, const other = switch (controls.soft_check) {
+            .lower => .{ c.piece, c.loser },
+            .upper => .{ c.loser, c.winner },
+        };
+        try out.push(gpa, onFirstShape(design.store, graphViolation(rule, at, other, c.nets, 1)));
+    }
+    try report.recordRun(gpa, runs, out, before, rule, .ran, design.nets.soft_pieces);
 }
 
 /// The `lvs.supply_error` row, run only when the deck names power or

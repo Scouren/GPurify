@@ -6,7 +6,8 @@
 //! Contents:
 //! - the differential over random hierarchies (hier_lvs_gen.zig)
 //! - an array past the flat loader's 2^28 cap, extracted in bounded memory
-//! - `pub const Both = struct`, `pub fn loadBoth(arena: Allocator, spec: gen.Spec, extra: []const u8) !Both`
+//! - `pub const Both = struct`, `pub fn loadBoth(arena: Allocator, spec: gen.Spec, extra: []const u8) !Both`,
+//!   `pub fn loadParts(arena: Allocator, bytes: []const u8, spice: []const u8, extra: []const u8) !Both`
 
 const std = @import("std");
 const testing = std.testing;
@@ -35,13 +36,21 @@ pub const Both = struct {
 /// `spec`'s design written, loaded through the run's loader with `extra`
 /// after the generator's deck, extracted flat and cell by cell.
 pub fn loadBoth(arena: Allocator, spec: gen.Spec, extra: []const u8) !Both {
+    const design = try gen.generate(arena, spec);
+    var b = try loadParts(arena, try gen.layout(arena, &design), try gen.spice(arena, &design), extra);
+    b.design = design;
+    return b;
+}
+
+/// GDSII `bytes` and SPICE `spice` loaded as `loadBoth` loads a design,
+/// under the generator's deck and `extra`; `design` holds no cells.
+pub fn loadParts(arena: Allocator, bytes: []const u8, spice: []const u8, extra: []const u8) !Both {
     var b: Both = undefined;
-    b.design = try gen.generate(arena, spec);
-    const bytes = try gen.layout(arena, &b.design);
+    b.design = .{ .cells = &.{} };
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = try std.mem.concat(arena, u8, &.{ gen.deck, extra }) });
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.spice", .data = try gen.spice(arena, &b.design) });
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.spice", .data = spice });
     var diag: gpurify.LoadDiagnostic = .{};
     b.loaded = try gpurify.loadBytes(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck", .reference = &.{"t.spice"} }, bytes, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;

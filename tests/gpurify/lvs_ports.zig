@@ -154,3 +154,20 @@ test "every port fixture holds" {
     try fixturesInto(arena.allocator(), &fixtures);
     try harness.checkAll(fixtures.items);
 }
+
+test "a hierarchical comparison under a port switch compares flat and says why" {
+    // Oracle: the statements' definitions (docs/src/reference/deck/
+    // lvs-controls.md): `ignore_ports` and `globals_are_ports` set the top
+    // cell's ports, which a cell-by-cell comparison pairs by its own rule,
+    // so either sends the run flat, naming the switch.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const c = try lf.polar(arena, Dev.mos(.n, 0, 1, 2));
+    for ([_][]const u8{ "lvs ignore_ports\n", "lvs globals_are_ports\n" }) |extra| {
+        const f = try ported(arena, "hierarchical", try std.mem.concat(arena, u8, &.{ extra, "lvs hierarchical\n" }), try circuit.draw(arena, &c), try circuit.spice(arena, &c));
+        const r = try harness.run(arena, &f);
+        try testing.expect(r.outputs.lvs_cells == null);
+        try testing.expect(std.mem.indexOf(u8, r.outputs.lvs_flat_because.?, "ignore_ports") != null);
+    }
+}
