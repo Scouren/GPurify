@@ -160,6 +160,34 @@ test "a deck with no precision and none given writes no text and says why" {
     try std.testing.expectEqual(foreign.Code.E3806, t.notes[0].code);
 }
 
+test "an encrypted block is refused by name and none of its lines is read" {
+    // Oracle: spec example (docs/src/reference/deck/svrf.md, Preprocessor
+    // and includes): an encrypted block is refused on its opening line and
+    // never read, so the readable statement planted inside it is not
+    // translated; the statement after its end is.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\PRECISION 1000
+        \\LAYER m1 11
+        \\#DECRYPT
+        \\m1.w { INTERNAL m1 < 0.1 }
+        \\#ENDCRYPT
+        \\m1.s { EXTERNAL m1 < 0.1 }
+        \\
+    ;
+    const t = try one(a, .svrf, src, .{});
+    try std.testing.expectEqualStrings("3 E3810 #DECRYPT\n", try noteLines(a, t.notes));
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer m1 = gds(11, 0)
+        \\rule m1.s space(m1) >= 0.1um
+        \\rule m1.s.notch notch(m1) >= 0.1um
+        \\
+    , t.text.?);
+}
+
 test "an SVRF layer may be named before the statement that declares it" {
     // Oracle: spec example. The FreePDK45 Calibre LVS deck (mflowgen
     // freepdk-45nm calibre-lvs.rule) states `TEXT LAYER metal1 ...` on line
