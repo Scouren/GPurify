@@ -26,8 +26,8 @@ const gpa = testing.allocator;
 
 /// Four patterns without a chain, two of them again with an own net open,
 /// the models the netlists draw from, a chain with its two-stage form
-/// written out, a resistor and a capacitor with a body pin, and a
-/// resistor without one.
+/// written out, a resistor and a capacitor with a body pin, a resistor
+/// without one, and two resistors in series through an own net.
 const deck_text =
     \\grid 1nm
     \\layer diff = gds(1, 0)
@@ -53,6 +53,7 @@ const deck_text =
     \\pattern rbody(a, y, ground) [resistor "*" (a, y, ground)]
     \\pattern cbody(a, y, ground) [capacitor "*" (a, y, ground)]
     \\pattern rends(a, y) [resistor "*" (a, y)]
+    \\pattern rser(a, b) [resistor "*" (a, m), resistor "*" (m, b)]
     \\
 ;
 
@@ -550,4 +551,31 @@ test "a passive's body pin stays its body when the ends trade places" {
     try expectSame(&.{ "R|2|3", "R|3|2", "S|1|2", "S|2|1" }, try matched(arena, &e, try e.pattern("rends"), &devs, 4), "rends");
     const fingers = [_]Dev{ devs[0], .{ .name = 'R', .model = 2, .nets = &.{ 3, 2, 1 } } };
     try expectSame(&.{ "RR|2|3|1", "RR|3|2|1" }, try matched(arena, &e, try e.pattern("rbody"), &fingers, 4), "rbody fingers");
+}
+
+test "a body on a pattern's own net is not one of its terminals" {
+    // Oracle: hand-derived from "a body is not counted on an own net".
+    // rser is P and Q in series through own net m, pattern degree 2. Nets:
+    // P (2, 4), Q (4, 3), so m = 4 and its two ends are P's and Q's.
+    // With T (5, 6) whose body is on 4, or Q's own body on 4, net 4 still
+    // holds two terminals: rser matches PQ once per direction, a = 2 and
+    // b = 3 or the reverse. Control: U (4, 6) puts a real end on 4, which
+    // then holds three terminals: an own net carries exactly the
+    // pattern's, so no match.
+    var e: Env = undefined;
+    try e.init();
+    defer e.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const p: Dev = .{ .name = 'P', .model = 2, .nets = &.{ 2, 4 } };
+    const q: Dev = .{ .name = 'Q', .model = 2, .nets = &.{ 4, 3 } };
+    const rser = try e.pattern("rser");
+    const both = [_][]const u8{ "PQ|2|3", "PQ|3|2" };
+    const third_body = [_]Dev{ p, q, .{ .name = 'T', .model = 2, .nets = &.{ 5, 6, 4 } } };
+    try expectSame(&both, try matched(arena, &e, rser, &third_body, 7), "a third resistor's body on m");
+    const own_body = [_]Dev{ p, .{ .name = 'Q', .model = 2, .nets = &.{ 4, 3, 4 } } };
+    try expectSame(&both, try matched(arena, &e, rser, &own_body, 7), "Q's own body on m");
+    const third_end = [_]Dev{ p, q, .{ .name = 'U', .model = 2, .nets = &.{ 4, 6 } } };
+    try expectSame(&.{}, try matched(arena, &e, rser, &third_end, 7), "a third resistor's end on m");
 }
