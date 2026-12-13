@@ -25,10 +25,10 @@
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig)
-//! - `layout`: `flattenInto`, `flattenScratchInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
+//! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
+//!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 
@@ -58,7 +58,7 @@ pub const Provenance = provenance.Provenance;
 /// Flattening a parsed `gds.Library` into a `GeometryStore`, and its edits.
 pub const layout = struct {
     pub const flattenInto = flatten.flattenInto;
-    pub const flattenScratchInto = flatten.flattenScratchInto;
+    pub const layoutInto = flatten.layoutInto;
     pub const UnknownLayers = flatten.UnknownLayers;
     pub const LabelDepth = flatten.LabelDepth;
     pub const flatPolygons = counting.flatPolygons;
@@ -67,6 +67,7 @@ pub const layout = struct {
     pub const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
     pub const blackBoxesInto = @import("black_boxes.zig").blackBoxesInto;
     pub const withBoxes = edit.withBoxes;
+    pub const withBoxesIn = edit.withBoxesIn;
     pub const StreamBox = edit.StreamBox;
     pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
     pub const rootLabelsOn = @import("hierarchy.zig").rootLabelsOn;

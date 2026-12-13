@@ -72,6 +72,9 @@ pub const Summary = struct {
     /// The window, `x0, y0, x1, y1` in um, outside which findings are not
     /// reported (`gpurify --area`); null for the whole layout.
     area_um: ?[4]f64 = null,
+    /// With `area_um`: the violations the rules found outside the window,
+    /// not listed (the rules ran on the whole layout).
+    violations_outside_area: u32 = 0,
 
     /// The pass criterion: no errors, no skipped rule, and no selected stage
     /// skipped or refused; warnings and stages not selected do not fail it.
@@ -192,6 +195,7 @@ pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
         try w.writeAll(", ");
         try float.display(w, a[3]);
         try w.writeAll(") um\n");
+        try w.print("  {d} violations outside the area, not listed; every rule ran on the whole layout\n", .{summary.violations_outside_area});
     }
     try w.print("  {d} rules skipped\n", .{summary.rules_skipped});
     if (summary.rules_not_selected > 0) try w.print("  {d} rules not selected\n", .{summary.rules_not_selected});

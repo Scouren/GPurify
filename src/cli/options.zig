@@ -102,7 +102,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .lef = .{ .value = "<file>", .repeat = .many, .takes = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor }), .help = "A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one)." },
     .spec = .{ .value = "<file>", .takes = on(&.{ .lib, .compare }), .help = "lib: the macro spec. compare: the tolerance, {\"tolerance\": 5} in percent." },
     .@"output-dir" = .{ .value = "<dir>", .takes = on(&.{.lib}), .help = "Where lib writes its Liberty files." },
-    .top = .{ .value = "<cell>", .takes = selecting, .help = "The top cell to check, one no other cell places. Needed when the layout has several." },
+    .top = .{ .value = "<cell>", .takes = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor, .fill, .enhance }), .help = "The top cell to check, one no other cell places. Needed when the layout has several." },
     .cell = .{ .value = "<cell>", .takes = selecting, .help = "Checks this cell, top or not, and what it places, as its own top." },
     .rule = .{ .value = "<name>", .repeat = .many, .takes = on(&.{ .drc, .erc, .all }), .help = "Runs this deck rule and no other one not named. Repeat for more." },
     .@"skip-rule" = .{ .value = "<name>", .repeat = .many, .takes = on(&.{ .drc, .erc, .all }), .help = "Does not run this deck rule. Repeat for more." },
@@ -122,7 +122,8 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
 /// The commands that check one layout and so write marker files.
 const checking = on(&.{ .drc, .erc, .lvs, .pex, .all });
 
-/// The commands that load one layout's cell (`--top`, `--cell`).
+/// The commands that check one cell of one layout as its own top
+/// (`--cell`); `--top` adds `fill` and `enhance`, which write into it.
 const selecting = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor });
 
 /// The commands that read a reference netlist as a design (`--define` and

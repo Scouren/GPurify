@@ -8,7 +8,7 @@
 //! flattened together, for callers that check a whole library of cells.
 //!
 //! Contents:
-//! - `pub const Top = union(enum) { every, only, root: []const u8, cell: []const u8 }`
+//! - `pub const Top = union(enum) { every, only, root: []const u8, cell: []const u8 }`, `Top.name(t: Top) ?[]const u8`
 //! - `pub const Error = error{ SeveralRoots, UnknownCell, NotARoot, OutOfMemory }`
 //! - `pub const Diagnostic = struct { roots, cell, placed_by }`
 //! - `pub fn select(arena: Allocator, lib: *const Library, strings: *const StrTable, top: Top, diag: *Diagnostic) Error!Library`
@@ -31,6 +31,15 @@ pub const Top = union(enum) {
     root: []const u8,
     /// This cell, root or not (`--cell`), checked as its own top.
     cell: []const u8,
+
+    /// The named cell, or null for `.every` and `.only` (the file's first
+    /// root is then the one checked, or every root is).
+    pub fn name(t: Top) ?[]const u8 {
+        return switch (t) {
+            .every, .only => null,
+            .root, .cell => |n| n,
+        };
+    }
 };
 
 /// `SeveralRoots`: `.only` on a layout with more than one root

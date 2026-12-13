@@ -1,0 +1,31 @@
+# Ledger: GPurify's loop inductance through a return against FastHenry 3.0
+# (reports P27, P28), on the loops tests/extract/fasthenry.zig generates at
+# sizes 1 and 2 (10 and 20 um long): a 1 um strip on a 100 nm layer over a
+# return strip of its own width 100 nm below (loop), 0.1 Ohm/sq each. The
+# far end shorted to the return, the port from the signal's near end to the
+# return's; at 1 MHz, 100 MHz and 10 GHz. Held by tests/foundry/values.zig,
+# keyed class size entry.
+#   class   loop
+#   size    s1, s2: the length in units of 10 um
+#   entry   L<i><j>@<f>, the loop inductance between ports i and j in pH
+#           (i <= j) at f Hz; R<i>@<f>, port i's loop resistance in Ohm
+#   status  agrees: ours is within the class's bound of FastHenry's value,
+#             the bound FastHenry's own largest discretisation uncertainty
+#             in the class (Richardson over 1, 3 and 9 filaments a side),
+#             floored at its six printed digits
+#           differs: ours is not; ours stays within that bound of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+class	size	entry	status	ours	note
+loop	s1	L00@1e6	agrees	-	
+loop	s1	R0@1e6	agrees	-	
+loop	s1	L00@1e8	agrees	-	
+loop	s1	R0@1e8	agrees	-	
+loop	s2	L00@1e6	agrees	-	
+loop	s2	R0@1e6	agrees	-	
+loop	s2	L00@1e8	agrees	-	
+loop	s2	R0@1e8	agrees	-	
+loop	s1	L00@1e10	differs	1.58579	at 10 GHz (skin depth 0.50 um) the skin rule cuts the 1 um strip 3 x 1 and the return's 0.5 um cells 1 x 1, where FastHenry's extrapolation resolves the current crowding toward the strip's edges: R 0.01 % and L 0.002 % low
+loop	s1	R0@1e10	differs	2.00004	at 10 GHz (skin depth 0.50 um) the skin rule cuts the 1 um strip 3 x 1 and the return's 0.5 um cells 1 x 1, where FastHenry's extrapolation resolves the current crowding toward the strip's edges: R 0.01 % and L 0.002 % low
+loop	s2	L00@1e10	agrees	-	
+loop	s2	R0@1e10	differs	4.00008	at 10 GHz (skin depth 0.50 um) the skin rule cuts the 1 um strip 3 x 1 and the return's 0.5 um cells 1 x 1, where FastHenry's extrapolation resolves the current crowding toward the strip's edges: R 0.01 % and L 0.002 % low
