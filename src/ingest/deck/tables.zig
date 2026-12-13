@@ -251,7 +251,8 @@ pub const ProcessCorner = struct {
     /// The corner's own temperature, kelvin; null reads it at the deck's.
     temperature_k: ?f64 = null,
     /// The layers whose capacitance the corner's temperature leaves as at
-    /// the nominal temperature: their rows state no `dielectric_tc`.
+    /// the nominal temperature: their rows state no `dielectric_tc`. In
+    /// the deck's `pex` row order.
     unmoved: []const LayerId = &.{},
     /// Geometry edits, applied to the shapes R and C are read from, never
     /// to connectivity; at most one bias and one shift per layer.

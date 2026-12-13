@@ -3,6 +3,7 @@
 test {
     _ = @import("gpurify");
     _ = @import("gpurify/export.zig");
+    _ = @import("gpurify/corners.zig");
     _ = @import("gpurify/rdb.zig");
     _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");

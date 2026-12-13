@@ -21,6 +21,7 @@
 //! Contents:
 //! - `pub fn alignInto(gpa: Allocator, networks: []const *const ParasiticNetwork, out: []ParasiticNetwork, diag: *Diagnostic) Error!void`
 //! - `pub fn envelopeInto(gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, out: *[3]ParasiticNetwork, diag: *Diagnostic) Error!void`
+//! - `pub fn derivativesInto(gpa: Allocator, nominal: *const ParasiticNetwork, ends: []const [2]*const ParasiticNetwork, steps: []const f64, out: []ParasiticNetwork, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -115,6 +116,38 @@ pub fn envelopeInto(gpa: Allocator, nominal: *const ParasiticNetwork, corners: [
         for (out, [3]f64{ low, first.value.items[row], high }) |*n, raw| try n.push(gpa, from, to, kind, raw);
     }
     assert(out[0].elementCount() == first.elementCount());
+}
+
+/// `out[0]` the nominal aligned on every slot any network holds, and
+/// `out[1 + k]` on the same slots the central difference
+/// `(ends[k][0] − ends[k][1]) / (2·steps[k])`: each value's derivative by
+/// parameter `k`, from its value at `+step` and at `−step`. Refused as
+/// `alignInto` refuses. Asserts one step per pair, each positive and
+/// finite, and `out` one longer than `ends`.
+pub fn derivativesInto(gpa: Allocator, nominal: *const ParasiticNetwork, ends: []const [2]*const ParasiticNetwork, steps: []const f64, out: []ParasiticNetwork, diag: *Diagnostic) Error!void {
+    assert(ends.len == steps.len and out.len == ends.len + 1);
+    for (steps) |h| assert(h > 0.0 and std.math.isFinite(h));
+    const all = try gpa.alloc(*const ParasiticNetwork, 1 + 2 * ends.len);
+    defer gpa.free(all);
+    all[0] = nominal;
+    for (ends, 0..) |pair, k| {
+        all[1 + 2 * k] = pair[0];
+        all[2 + 2 * k] = pair[1];
+    }
+    const aligned = try gpa.alloc(ParasiticNetwork, all.len);
+    defer gpa.free(aligned);
+    @memset(aligned, .empty);
+    defer for (aligned) |*n| n.deinit(gpa);
+    try alignInto(gpa, all, aligned, diag);
+    for (out, 0..) |*n, k| {
+        n.clear();
+        inline for (@typeInfo(ParasiticNetwork).@"struct".field_names) |f| try @field(n, f).appendSlice(gpa, @field(aligned[0], f).items);
+        if (k == 0) continue;
+        const plus = aligned[2 * k - 1].value.items;
+        const minus = aligned[2 * k].value.items;
+        for (n.value.items, plus, minus) |*v, a, b| v.* = (a - b) / (2.0 * steps[k - 1]);
+    }
+    assert(out[0].elementCount() == aligned[0].elementCount());
 }
 
 // ---- private ----

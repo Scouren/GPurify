@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
-//! - `pub const RunOptions = struct`, `pub const Outputs = struct`, `pub const Corner = struct`
+//! - `pub const RunOptions = struct`, `pub const Outputs = struct`, `pub const Corner = struct`, `pub const Variation = struct`
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
@@ -120,6 +120,10 @@ pub const Corner = struct {
     notes: []const []const u8 = &.{},
 };
 
+/// One `sensitivity` line's networks: its parameter moved by `+step`
+/// (`plus`) and by `-step` (`minus`), every other value nominal.
+pub const Variation = struct { sensitivity: ingest.deck.Sensitivity, plus: ParasiticNetwork, minus: ParasiticNetwork };
+
 /// Everything a run produced, in the run arena.
 pub const Outputs = struct {
     /// DRC, ERC and LVS findings, canonical order.
@@ -141,6 +145,8 @@ pub const Outputs = struct {
     waived: Violations = .{},
     /// The same extraction at each process corner, in deck order.
     corners: std.ArrayList(Corner) = .empty,
+    /// Each `sensitivity` line's two networks, in deck order.
+    variations: std.ArrayList(Variation) = .empty,
     /// The nets PEX field-solved, ascending: each is one node and its far
     /// end, not a node per region.
     field_solved: []const u32 = &.{},

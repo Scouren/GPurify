@@ -48,9 +48,11 @@ pub const Request = struct {
 pub const Ran = struct { loaded: *const gpurify.Loaded, extracted: *const gpurify.Extracted, outputs: *const gpurify.Outputs };
 
 /// Writes the nominal network (SPEF: the triplet when there are corners)
-/// to `text`, and each corner to `FILE.<corner>` with `-o`. A refusal goes
-/// to `err` as one `error:` line and returns `Reported`; a corner file
-/// written goes there as `wrote FILE.<corner>: corner <corner>`.
+/// to `text`; with `-o`, each corner to `FILE.<corner>`, and the deck's
+/// sensitivities to `FILE.sensitivity.spef` (SPEF with `*SC`) and
+/// `FILE.sensitivity.tsv` (the table). A refusal goes to `err` as one
+/// `error:` line and returns `Reported`; each file written goes there as
+/// `wrote <path>: <what>`.
 pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer) Failure!void {
     assert(r.format == .spef or r.format == .dspf or r.format == .spice);
     if (r.triplet != null) assert(r.format == .spef);
@@ -74,7 +76,11 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             for (o.corners.items, corners) |*c, *p| p.* = &c.network;
             try refusal(err, r.format, ex.spef.writeSpefCorners(text, arena, network, corners, &ran.extracted.ports, strings, &head, &diag), &diag);
         },
-        .dspf, .spice => try writeOne(arena, r, ran, network, "nominal", &head, &s, text, err),
+        .dspf, .spice => {
+            var state = head;
+            state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
+            try writeOne(arena, r, ran, network, "nominal", &state, &s, text, err);
+        },
         .text, .json => unreachable, // asserted above
     }
     const file = r.output orelse return;
@@ -90,6 +96,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
         r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
         try err.print("wrote {s}: corner {s}\n", .{ path, corner });
     }
+    if (o.variations.items.len > 0) try writeSensitivities(arena, r, ran, network, &head, file, err);
 }
 
 // ---- private ----
@@ -100,6 +107,34 @@ fn networkNamed(ran: Ran, name: []const u8) ?*const ParasiticNetwork {
     if (std.mem.eql(u8, name, "nominal")) return &ran.outputs.parasitics.?;
     for (ran.outputs.corners.items) |*c| if (std.mem.eql(u8, ran.loaded.strings.resolve(c.name), name)) return &c.network;
     return null;
+}
+
+/// The deck's sensitivities to `file.sensitivity.spef` and
+/// `file.sensitivity.tsv`, each parameter named `<layer>_<parameter>`.
+fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const ParasiticNetwork, head: *const ex.Header, file: []const u8, err: *Writer) Failure!void {
+    const variations = ran.outputs.variations.items;
+    assert(variations.len > 0);
+    const deck = &ran.loaded.deck.deck;
+    const parameters = try arena.alloc(ex.spef.Parameter, variations.len);
+    const ends = try arena.alloc([2]*const ParasiticNetwork, variations.len);
+    for (variations, parameters, ends) |*v, *p, *e| {
+        const layer = ran.loaded.strings.resolve(deck.layers.name(v.sensitivity.layer));
+        p.* = .{ .name = try std.fmt.allocPrint(arena, "{s}_{t}", .{ layer, v.sensitivity.parameter }), .step = v.sensitivity.step };
+        e.* = .{ &v.plus, &v.minus };
+    }
+    var diag: ex.Diagnostic = .{};
+    const files = [2]struct { []const u8, []const u8 }{ .{ "spef", "sensitivity SPEF" }, .{ "tsv", "sensitivity table" } };
+    for (files) |f| {
+        var bytes: Writer.Allocating = .init(arena);
+        const written = if (f[0][0] == 's')
+            ex.spef.writeSpefSensitivity(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, head, &diag)
+        else
+            ex.variation.writeTable(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, &diag);
+        try refusal(err, .spef, written, &diag);
+        const path = try std.fmt.allocPrint(arena, "{s}.sensitivity.{s}", .{ file, f[0] });
+        r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+        try err.print("wrote {s}: {s}\n", .{ path, f[1] });
+    }
 }
 
 /// One network in `r.format`, single-valued: SPEF over the labels, DSPF

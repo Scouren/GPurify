@@ -136,20 +136,60 @@ Mascagni and Given, 2004, for the capacitance of the unit cube. Grover, *Inducta
 timing at nominal fails with the thickest, most capacitive metal, or the thinnest, most
 resistive, when its slack is smaller than the spread. Sign-off reads the extraction at the corners, not only at nominal.
 
-**How GPurify measures it.** Each `corner` line gives some of one layer's `pex` values at a named
-corner. Every value it does not give is the nominal row's. GPurify extracts the nominal stack and
-every corner in one run, the same nets the same way, `--quasistatic` included. SPEF writes each
-value as the IEEE 1481 triplet `min:typ:max`: the smallest value at any corner or the nominal, the
-nominal, and the largest. DSPF, which has no triplets, holds the nominal stack. With
-`--format spice -o <file>`, each corner's netlist goes to `<file>.<corner>`, and the nominal one to
-standard output.
+**How GPurify measures it.** A corner is one physical state of the process: a stack, a temperature
+and the drawn shapes as the masks and the etch leave them. Each `corner` line gives one part of a
+named corner: some of one layer's `pex` values, its temperature, a width change (bias) of one
+conductor, or a displacement (shift) of one conductor's mask. Every value it does not give is the
+nominal one. GPurify extracts the nominal stack and every corner in one run, the same nets the same
+way, `--quasistatic` included.
+
+A corner's temperature reads each row's resistance by its `tc1` and `tc2` (PEX-007) and, where the
+row gives a `dielectric_tc`, its permittivity, so its `dielectric`, `area_cap` and `fringe_cap` move as
+\\( \varepsilon(T) = \varepsilon(T_0)(1 + \mathit{dielectric\_tc}\,\Delta T) \\). A row with a
+capacitance and no `dielectric_tc` keeps it at the nominal temperature, and the corner's files say so
+by name (`note: layer met2's capacitance does not move with temperature`). A bias grows (or, negative,
+shrinks) each of the layer's net pieces by half the width change on every side, the KLayout
+`sized(b, b)` of the merged piece, so a straight wire \\( w \\) wide and \\( L \\) long reads
+\\( R = R_s (L + \Delta w)/(w + \Delta w) \\). A shift moves every shape of the layer by its vector,
+so the coupling to the layers above and below and the via landings move with it. Both apply to the
+shapes resistance and capacitance are read from, never to connectivity, which is the drawn layout's:
+an edit that joins two nets is refused, naming the layer, both nets and where they meet, and one
+that opens, erases or reroutes a net (a wire shrunk away, a wire shifted off its via) is refused
+naming the net.
+
+Each corner is the run of a deck whose nominal stack is that corner's: corner `X` writes the same
+network, byte for byte, as a deck with `X`'s values in its `pex` rows at `temperature T nominal T0`
+over a layout drawn with `X`'s bias and shift.
+
+The output keeps every corner one state. With `-o <file>`, each corner goes alone to
+`<file>.<corner>` in the chosen format (SPEF, DSPF or SPICE), its header naming the corner, its
+temperature and its notes. On standard output, SPEF writes each value as the triplet `min:typ:max`:
+by default the envelope, the smallest value at any corner or the nominal, the nominal, and the largest.
+The envelope is not one state: a net's smallest resistance and smallest capacitance may come from
+two corners. `--triplet <min>,<typ>,<max>` writes three named corners into the three slots instead
+(`nominal` names the nominal stack), each slot one corner's own values, as IEEE 1481 reads the
+triplet; a `// triplet` line names them. DSPF and SPICE on standard output are the nominal stack's.
+
+A `sensitivity <layer> <parameter> step <h>` line asks for the derivative of every resistance and
+capacitance by one stated value of one layer: its `width` (a bias of \\( \pm h/2 \\) a side), its
+`thickness`, its `height` or its `dielectric`, every other value held. Each is the central difference
+\\( (v(+h) - v(-h))/2h \\), exact for a value linear or quadratic in the parameter and otherwise
+off by \\( O(h^2) \\). With `-o <file>` they go to `<file>.sensitivity.spef`, the nominal SPEF with
+`*VARIATION_PARAMETERS` and a `*SC` coefficient per value, and to `<file>.sensitivity.tsv`, a table.
+A statistical corner is then the linear combination
+\\( v \approx v_0 + \sum_k (\partial v/\partial p_k)\,\Delta p_k \\), good to second order in the
+moves; GPurify runs no Monte Carlo.
 
 ![A 10 µm met1 wire a and its network, each value a min:typ:max triplet: 7.857:8.929:10.000 Ω along it, 0.859:0.859:0.944 fF to ground](../../diagrams/pex-006.svg)
 
 **In the deck.**
 
 ```text
-corner <name> <layer> [thickness <length>] [height <length>] [sheet <resistance>] [dielectric <k>] [area_cap <aF/um2>] [fringe_cap <aF/um>] [tc1 <1/K> tc2 <1/K2>]
+corner <name> <layer> [thickness <length>] [height <length>] [sheet <resistance>] [dielectric <k>] [area_cap <aF/um2>] [fringe_cap <aF/um>] [tc1 <1/K> tc2 <1/K2>] [dielectric_tc <1/K>]
+corner <name> temperature <T>
+corner <name> bias <conductor> <width change>
+corner <name> shift <conductor> <dx> <dy>
+sensitivity <layer> width|thickness|height|dielectric step <h>
 ```
 
 ```text
@@ -168,6 +208,43 @@ extraction rcc coupling_halo 10
 corner cmax met1 thickness 396nm sheet 0.11ohm area_cap 28.4aF/um2 fringe_cap 44.6aF/um
 corner cmin met1 thickness 324nm sheet 0.14ohm
 ```
+
+A PDK's five corners at two temperatures read as below (the values are illustrative): each name is
+one state, and a state is all its lines together.
+
+```text
+temperature 25C nominal 25C
+pex met1 thickness 360nm height 1376nm sheet 0.125ohm dielectric 3.9 area_cap 25.8aF/um2 fringe_cap 40.5aF/um tc1 3.179e-3/K tc2 3.094e-7/K2 dielectric_tc 1e-4/K
+pex met2 thickness 360nm height 2006nm sheet 0.125ohm dielectric 3.9 area_cap 17.5aF/um2 fringe_cap 37.6aF/um tc1 3.161e-3/K tc2 -7.272e-7/K2 dielectric_tc 1e-4/K
+corner typical_125c temperature 125C
+corner cworst_25c met1 thickness 396nm dielectric 4.2
+corner cworst_25c bias met1 20nm
+corner cworst_125c met1 thickness 396nm dielectric 4.2
+corner cworst_125c bias met1 20nm
+corner cworst_125c temperature 125C
+corner cbest_25c met1 thickness 324nm dielectric 3.6
+corner cbest_25c bias met1 -20nm
+corner cbest_125c met1 thickness 324nm dielectric 3.6
+corner cbest_125c bias met1 -20nm
+corner cbest_125c temperature 125C
+corner rcworst_25c met1 sheet 0.14ohm
+corner rcworst_25c bias met1 -20nm
+corner rcworst_125c met1 sheet 0.14ohm
+corner rcworst_125c bias met1 -20nm
+corner rcworst_125c temperature 125C
+corner rcbest_25c met1 sheet 0.11ohm
+corner rcbest_25c bias met1 20nm
+corner rcbest_125c met1 sheet 0.11ohm
+corner rcbest_125c bias met1 20nm
+corner rcbest_125c temperature 125C
+corner overlay shift met2 10nm 0nm
+sensitivity met1 width step 10nm
+sensitivity met1 thickness step 10nm
+sensitivity met2 height step 10nm
+sensitivity met1 dielectric step 0.05
+```
+
+The nominal stack is the typical corner at 25 °C.
 
 **Example output.** The three nets of the PEX-005 example:
 
@@ -200,22 +277,48 @@ gpurify pex cross.gds --deck corners.deck --format spice -o cross.sp > cross.nom
 ```
 
 This writes `cross.sp.cmax` and `cross.sp.cmin` beside the nominal netlist. `cross.sp.cmin` holds
-`R1 a a#1 10.000000` and `C2 a b 0.922100f`.
+`R1 a a#1 10.000000` and `C2 a b 0.922100f`. With the five-corner deck above,
 
-**Options.** A `corner` line takes the keys of a `pex` line, each optional, at least one given.
+```sh
+gpurify pex chip.gds --deck corners.deck --format spef -o chip.spef > chip.envelope.spef
+gpurify pex chip.gds --deck corners.deck --format spef --triplet cbest_25c,nominal,cworst_125c > chip.spef
+```
+
+the first writes `chip.spef.typical_125c`, `chip.spef.cworst_25c` and so on, one SPEF per corner,
+each headed `// corner cworst_25c` and `// temperature 298.15 K`, then `chip.spef.overlay`, and
+`chip.spef.sensitivity.spef` and `chip.spef.sensitivity.tsv`; standard output is the envelope. The
+second writes each value as `cbest_25c:nominal:cworst_125c`. With `--format dspf` or `spice`, `-o`
+writes the same corners as DSPF or SPICE.
+
+**Options.** A `corner` line takes the keys of a `pex` line, each optional, at least one given, or
+one of `temperature`, `bias` and `shift`.
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `<name>` | identifier | The corner. Lines with one name build one corner. A corner names each layer once. |
+| `<name>` | identifier | The corner. Lines with one name build one corner. A corner names each layer's values once, its temperature once, and each layer's bias and shift once. |
 | `<layer>` | layer | A layer with a `pex` line. |
 | `tc1`, `tc2` | per kelvin, per kelvin squared | The corner's own temperature coefficients for its `sheet`, both or neither. Without them, the row's apply. |
+| `dielectric_tc` | per kelvin | The corner's own temperature coefficient of permittivity for the layer. |
+| `temperature <T>` | temperature | The corner's temperature. The deck must state `temperature <T> nominal <T0>`, the temperature its rows' values are read at. A corner with no `temperature` line is at the deck's operating temperature. |
+| `bias <conductor> <Δw>` | length, even in grid units, not 0 | The total width change: each edge moves out by `Δw/2` (in, when negative). A conductor with a `pex` line, not a `connect global` layer. |
+| `shift <conductor> <dx> <dy>` | two lengths on the grid, not both 0 | The layer's displacement against every other layer. |
+| `sensitivity <layer> <parameter> step <h>` | `width` (length, even in grid units), `thickness`, `height` (length), `dielectric` (number) | One derivative, by the central difference over `±h`. `h` must leave the value positive; `width` needs a conductor. One line per layer and parameter. |
 
-**Status and limits.** Implemented. Every corner is at the deck's one `temperature`: there is no
-per-corner temperature. A corner varies the stack only, with no layout bias per corner. A coupling
-that the coupling reach finds at one corner and not at another reads 0 at the corner without it.
+**Status and limits.** Partial. Done: a corner's stack, temperature (resistance by `tc1`/`tc2`,
+capacitance by `dielectric_tc`), width bias and mask shift, each corner written alone in every
+format, the envelope and the named triplet in SPEF, and the sensitivities as SPEF `*SC` and a
+table. Not done: density corners, a thickness that follows the local pattern density through a
+table (the closed forms and the field solve read one thickness per layer); a bias that depends on
+the drawn width and spacing (one bias per layer and corner); the sensitivity SPEF's columns are
+GPurify's reading of the IEEE 1481-2009 extension, not checked against the standard's text, and
+OpenROAD's `read_spef` stops at them with a syntax error, though it reads each corner's file and
+the triplet (tests/xcheck/openroad_spef.tsv); GPurify's own SPEF reader does not read them either. A coupling that the
+coupling reach finds at one corner and not at another reads 0 at the corner without it.
 
-**Sources.** IEEE 1481 (SPEF), the `min:typ:max` triplet. The Synopsys StarRC datasheet, for
-simultaneous multi-corner extraction. The example's corner values are illustrative.
+**Sources.** IEEE 1481 (SPEF), the `min:typ:max` triplet; IEEE 1481-2009, its process-variation
+extension (`*VARIATION_PARAMETERS`, `*SC`). The Synopsys StarRC datasheet, for simultaneous
+multi-corner extraction. KLayout's `sized`, for the bias. The example's corner values are
+illustrative.
 
 ### PEX-007: Process effects
 
@@ -230,7 +333,8 @@ low without it.
 \\[ R(T) = R(T_0)\left(1 + t_{c1}\,\Delta T + t_{c2}\,\Delta T^2\right), \quad \Delta T = T - T_0 \\]
 
 where \\( t_{c1} \\) and \\( t_{c2} \\) are the row's `tc1` and `tc2`. This is the ngspice resistor
-law, in the coefficients PDKs publish. Only resistance moves with temperature; capacitance does not.
+law, in the coefficients PDKs publish. Capacitance moves only where a row gives a `dielectric_tc`
+(PEX-006); without one it stays at its nominal-temperature value.
 For sky130's met1, \\( t_{c1} = 3.179 \times 10^{-3} \\) /K and \\( t_{c2} = 3.094 \times 10^{-7} \\)
 /K². From 30 °C to 85 °C, \\( \Delta T = 55 \\) K and the factor is
 \\( 1 + 0.17485 + 0.00094 = 1.17578 \\).

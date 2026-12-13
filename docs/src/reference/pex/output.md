@@ -184,8 +184,79 @@ units, which are picohenries.
 
 `--format dspf` writes the same network as DSPF 1.4: one `*|NET` per net, then every element as a
 SPICE card with `f` and `p` suffixes and ground net `0`. A subnode line (`*|S`) carries the deck
-layer, as `L<layer number>`, in place of a position. DSPF has no process corners, so it holds the
-nominal values.
+layer, as `L<layer number>`, in place of a position. DSPF has no triplets, so on standard output
+it holds the nominal values.
+
+With process corners in the deck, `-o <file>` writes each corner alone to `<file>.<corner>`, in
+SPEF or DSPF as asked: every value that corner's own, the file a self-consistent state. After the
+deck line, its header names the state: `// corner cworst_125c`, `// temperature 398.15 K` and one
+`// note:` per layer whose capacitance the corner's temperature leaves at its nominal value; DSPF
+writes the same lines as `*` comments, its `.temp`. Standard output is unchanged: SPEF's triplets,
+DSPF's nominal. A deck with `sensitivity` lines also gets `<file>.sensitivity.spef`, the nominal
+SPEF with `*VARIATION_PARAMETERS` after the units and a `*SC <index>:<derivative> ...` after each
+`*CAP` and `*RES` value, and `<file>.sensitivity.tsv`, the same numbers as a table. For the
+three nets of the [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets) example,
+with the deck's `pex` rows given `tc1`, `tc2` and `dielectric_tc` and these lines added:
+
+```text
+temperature 25C nominal 25C
+corner cworst_125c met1 thickness 396nm dielectric 4.7
+corner cworst_125c bias met1 20nm
+corner cworst_125c temperature 125C
+sensitivity met1 width step 10nm
+```
+
+```sh
+gpurify pex cross.gds --deck corners.deck --format spef -o cross.spef > cross.envelope.spef
+```
+
+`cross.spef.cworst_125c` holds that corner alone:
+
+```text
+// deck corners.deck
+// corner cworst_125c
+// temperature 398.15 K
+// note: layer via's capacitance does not move with temperature: its pex row states no dielectric_tc
+...
+*D_NET a 2.274422
+*CONN
+*P a B
+*CAP
+1 a:0 0.876009
+2 a:0 b:0 1.389791
+3 a:0 c:0 0.008622
+*RES
+1 a:0 a:1 10.340906
+```
+
+`cross.spef.sensitivity.spef` and `cross.spef.sensitivity.tsv` hold the nominal values and their
+derivatives:
+
+```text
+*VARIATION_PARAMETERS
+1 met1_width INTERCONNECT 0 10
+
+*D_NET a 1.889606
+...
+*CAP
+1 a:0 0.858852 *SC 1:0.00042368919999999366
+2 a:0 b:0 1.024556 *SC 1:0.0074587678135027095
+3 a:0 c:0 0.006198 *SC 1:4.427093906399998e-5
+*RES
+1 a:0 a:1 8.928571 *SC 1:-0.06320512820512816
+```
+
+```text
+parameter	step	kind	node	far	nominal	derivative
+met1_width	10	C	a:0	0	0.8588516	0.00042368919999999366
+met1_width	10	R	a:0	a:1	8.928571428571429	-0.06320512820512816
+```
+
+The resistance's derivative is the closed form's: the bias moves every edge, the wire's ends too,
+so it is 0.125 Ω × (10.01 / 0.15 − 9.99 / 0.13) / 20 nm = −0.0632 Ω per nm.
+
+A derivative is the value's change per nm of `width`, `thickness` or `height`, or per unit of
+`dielectric`: Ω or fF per unit, by the central difference over the line's step.
 
 **In the deck.** Nothing to write beyond the parasitic stack and the `extraction` line (see
 [Resistance extraction](resistance.md#pex-001-sheet-and-via-resistance)). Run with `--format spef`
@@ -243,8 +314,15 @@ likewise write an empty network.
 
 **Status and limits.** Implemented. Earlier releases listed a coupling capacitance under one net
 only; each coupling is now listed under both nets, as OpenSTA's reader expects. With process
-corners, every value is a `min:typ:max` triplet (see
-[PEX-006](accuracy.md#pex-006-multi-corner-extraction)). SPEF has no element for mutual inductance
+corners, every value on standard output is a `min:typ:max` triplet: the envelope over the corners,
+or with `--triplet <min>,<typ>,<max>` three named corners' own values, a `// triplet` line naming
+them (see [PEX-006](accuracy.md#pex-006-multi-corner-extraction)); each corner alone goes to its own
+file with `-o`. The sensitivity file's `*VARIATION_PARAMETERS` and `*SC` columns are GPurify's
+reading of the IEEE 1481-2009 extension, not checked against the standard's text. OpenROAD's
+`read_spef` reads each corner's file and the triplet file and stops at `*VARIATION_PARAMETERS` with
+a syntax error; it also reads no wire capacitance from any GPurify SPEF, because it reduces a net
+from its driver pin and no element touches the port node `a`, only `a:0` onward
+(tests/xcheck/openroad_spef.tsv). SPEF has no element for mutual inductance
 or for a resistance between two nets, so these are comments: `// mutual a b 6.409104` and
 `// substrate t1:0 t2:0 1775788.233788`. GPurify writes no reduced (`*R_NET`) nets.
 
@@ -424,7 +502,7 @@ the net's name on the pin node and `<net>#<index>` elsewhere.
 
 **In the deck.** Nothing to write beyond the parasitic stack and the deck's `device` lines. Run with
 `--reference` and `--format spice`; `-o <file>` also writes each process corner to
-`<file>.<corner>`.
+`<file>.<corner>`, headed by its corner, temperature and notes as SPEF's are.
 
 ```sh
 gpurify pex <layout> --deck <deck> --reference <netlist> --format spice -o <file>

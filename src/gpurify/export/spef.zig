@@ -22,10 +22,22 @@
 //! A header naming a corner, a temperature or notes adds a `// corner`,
 //! `// temperature <K> K` and `// note:` line each after the deck's.
 //!
+//! With sensitivities (`writeSpefSensitivity`, P23) the units are followed
+//! by `*VARIATION_PARAMETERS`, one line per parameter, `<index> <name>
+//! INTERCONNECT 0 <step>` (its nominal offset and the step it was
+//! differenced by), and every `*CAP` and `*RES` value by `*SC` and one
+//! `<index>:<derivative>` per parameter: the value's change per unit of the
+//! parameter (fF or Ω per nm of width, thickness or height; per unit of
+//! relative permittivity), by central difference. That is GPurify's reading
+//! of the IEEE 1481-2009 sensitivity extension; a reader without it can
+//! drop every `*SC` field to read the nominal values.
+//!
 //! Contents:
 //! - `pub fn writeSpef(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeSpefCorners(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, corners: []const *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeSpefTriplet(w: *std.Io.Writer, gpa: Allocator, slots: [3]*const ParasiticNetwork, names: [3][]const u8, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub const Parameter = struct { name, step }`
+//! - `pub fn writeSpefSensitivity(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -46,6 +58,10 @@ const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
 const envelope = @import("envelope.zig");
 
+/// A sensitivity as `*VARIATION_PARAMETERS` names it: a name with no
+/// space, and the step its derivative was differenced by.
+pub const Parameter = struct { name: []const u8, step: f64 };
+
 /// One `*D_NET` block's three element sections.
 const Section = enum { cap, res, induc };
 
@@ -59,6 +75,10 @@ const Ctx = struct {
     diag: *Diagnostic,
     /// The three corners a `writeSpefTriplet` file holds, min, typ, max.
     triplet: ?[3][]const u8 = null,
+    /// The sensitivities a `writeSpefSensitivity` file holds, and each
+    /// one's derivatives aligned with `values[0]`.
+    parameters: []const Parameter = &.{},
+    derivatives: []const *const ParasiticNetwork = &.{},
 };
 
 /// Writes `network`. Refused before the first byte: a network out of
@@ -103,6 +123,33 @@ pub fn writeSpefTriplet(w: *Writer, gpa: Allocator, slots: [3]*const ParasiticNe
     try writeValues(.{ .w = w, .values = &.{ &three[0], &three[1], &three[2] }, .ports = ports, .strings = strings, .diag = diag, .triplet = names }, gpa, head);
 }
 
+/// Writes `nominal` as `writeSpef` does, with every `*CAP` and `*RES`
+/// value followed by `*SC` and its derivative by each parameter, the
+/// central difference of `ends[k]` (`+step`, `−step`) over `2·step`
+/// (envelope.zig `derivativesInto`, so a capacitance one end lacks reads 0
+/// there). Refuses as `writeSpefCorners` refuses, and a name with a space.
+pub fn writeSpefSensitivity(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+    assert(parameters.len == ends.len);
+    try net.checkCanonical(nominal, diag);
+    for (ends) |pair| try checkSameNodes(nominal, &pair, diag);
+    for (parameters) |p| if (p.name.len == 0 or std.mem.findScalar(u8, p.name, ' ') != null) {
+        diag.what = "a sensitivity name that is empty or holds a space";
+        return error.Unrepresentable;
+    };
+    const steps = try gpa.alloc(f64, parameters.len);
+    defer gpa.free(steps);
+    for (steps, parameters) |*h, p| h.* = p.step;
+    const out = try gpa.alloc(ParasiticNetwork, ends.len + 1);
+    defer gpa.free(out);
+    @memset(out, .empty);
+    defer for (out) |*n| n.deinit(gpa);
+    try envelope.derivativesInto(gpa, nominal, ends, steps, out, diag);
+    const derivatives = try gpa.alloc(*const ParasiticNetwork, ends.len);
+    defer gpa.free(derivatives);
+    for (derivatives, out[1..]) |*d, *n| d.* = n;
+    try writeValues(.{ .w = w, .values = &.{&out[0]}, .ports = ports, .strings = strings, .diag = diag, .parameters = parameters, .derivatives = derivatives }, gpa, head);
+}
+
 // ---- private ----
 
 /// Refuses `others` unless each is canonical with `first`'s nodes.
@@ -132,6 +179,13 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
     if (c.triplet) |names| try w.print("// triplet {s} {s} {s}\n", .{ names[0], names[1], names[2] });
     try w.writeAll("*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n" ++
         "*T_UNIT 1 NS\n*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n");
+    if (c.parameters.len > 0) try w.writeAll("*VARIATION_PARAMETERS\n");
+    for (c.parameters, 1..) |p, index| {
+        try w.print("{d} {s} INTERCONNECT 0 ", .{ index, p.name });
+        try float.display(w, p.step);
+        try w.writeByte('\n');
+    }
+    if (c.parameters.len > 0) try w.writeByte('\n');
 
     var totals: [3]std.ArrayList(f64) = @splat(.empty);
     defer for (&totals) |*t| t.deinit(gpa);
@@ -254,5 +308,14 @@ fn elementLine(c: Ctx, row: usize, order: enum { from_first, far_first }) Error!
         if (k > 0) try c.w.writeByte(':');
         try float.fixed6(c.w, aligned.value.items[row]);
     }
+    const varies = switch (network.kind.items[row]) {
+        .ground_cap, .coupling_cap, .resistance => c.derivatives.len > 0,
+        .inductance, .mutual_inductance, .substrate_resistance => false,
+    };
+    if (varies) try c.w.writeAll(" *SC");
+    if (varies) for (c.derivatives, 1..) |d, index| {
+        try c.w.print(" {d}:", .{index});
+        try float.debug(c.w, d.value.items[row]);
+    };
     try c.w.writeByte('\n');
 }

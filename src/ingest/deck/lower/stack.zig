@@ -196,7 +196,7 @@ fn permittivityFactor(c: Ctx, name: []const u8, temperature: ?source.Temperature
 }
 
 /// The layers with a capacitance (a dielectric, area or fringe value) and
-/// no `dielectric_tc`, ascending by id, when the corner's own temperature
+/// no `dielectric_tc`, in `pex` row order, when the corner's own temperature
 /// is not the nominal one: their capacitance stays at the nominal
 /// temperature's.
 fn unmovedOf(c: Ctx, doc: *const DeckSource, layers: *const LayerTable, lines: []const source.CornerSource, corner_k: ?f64) Error![]const LayerId {
@@ -210,7 +210,6 @@ fn unmovedOf(c: Ctx, doc: *const DeckSource, layers: *const LayerTable, lines: [
         const capacitive = row.dielectric_k > 0.0 or row.area_cap_af_um2 > 0.0 or row.fringe_cap_af_um > 0.0;
         if (capacitive and row.dielectric_tc == null) try out.append(c.arena, try c.layerOf(layers, pex.layer, "pex"));
     }
-    std.mem.sort(LayerId, out.items, {}, layerLess);
     return out.items;
 }
 
@@ -229,8 +228,4 @@ fn editOf(c: Ctx, layers: *const LayerTable, conn: tables.Connectivity, doc: *co
 
 fn editLess(_: void, a: tables.CornerEdit, b: tables.CornerEdit) bool {
     return @backingInt(a.layer) < @backingInt(b.layer);
-}
-
-fn layerLess(_: void, a: LayerId, b: LayerId) bool {
-    return @backingInt(a) < @backingInt(b);
 }
