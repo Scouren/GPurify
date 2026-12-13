@@ -58,7 +58,7 @@ One line per rule the run selected, in the order the rule ids first appear in th
 | Field | Meaning |
 |---|---|
 | `<rule>` | The rule id from the deck. |
-| `<outcome>` | `ran`, `refused`, or `skipped, <reason>`. |
+| `<outcome>` | `ran`, `refused`, `skipped, <reason>`, or `not selected` for a rule `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left out, which does not fail the run. |
 | `examined <n>` | How many items the rule looked at: shapes for a width or area rule, pairs of shapes within reach for a spacing rule, edges or density windows for others. 0 means the rule found nothing of its kind in the layout. |
 | `found <m>` | How many violations it reported, waived ones not included. |
 
@@ -161,7 +161,7 @@ summary:
 | `area` | Only with `--area`: the window the findings were filtered to ([Selecting an area](cli.md#selecting-an-area)). |
 | `violations outside the area` | Only with `--area`: the violations the rules found outside the window. The rules ran on the whole layout, and their `rules:` lines count these too, so a rule with findings only outside the window is not clean. |
 | `rules skipped` | Rules that did not run, skipped and refused together. |
-| `rules not selected` | Only when `--rule` or `--skip-rule` left some out: the deck rules the run was not asked to check. They are neither skipped nor clean, and do not fail the run. |
+| `rules not selected` | Only when `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left some out: the deck rules the run was not asked to check. They are neither skipped nor clean, and do not fail the run. |
 | `rules clean` | Rules that ran and found no violation. |
 | `violations` | Every violation not waived (with `--area`, those in the window), split into errors and warnings. |
 
@@ -243,12 +243,13 @@ A violation object:
 | `labels` | `[a, b]`, the two labels a short joins. Present only on a row about such a short (`lvs.net_seed_conflict`, `lvs.short_path`). |
 | `fix` | The fix hint, in the form of `measured`. Present only when the rule gives one. |
 | `load` | `{"instance": ..., "terminal": ...}`, the terminal that loads the place most. Present only with `--currents`. |
+| `properties` | `{"<name>": {"kind": ..., "unit": ..., "value": ...}, ...}`, the named values a `measure` rule attaches to its finding (see [Measure rules](deck/measure.md#properties)), in the order the rule names them, each in the form of `measured`. Present only on a finding of a rule that names properties. The text report does not print them yet. |
 
 A run object has `rule`, `domain`, `outcome`, `examined` and `violations`. `domain` is the check
 the rule belongs to: `"drc"`, `"erc"`, `"lvs"` or `"pex"`. `outcome` is `"ran"`, `"refused"`, or
 `"skipped:<reason>"`, where the reason is `no_design_intent`, `not_in_deck`, `empty_layer` or
-`earlier_stage`, or `"not_selected"` for a rule `--rule` or `--skip-rule` left out (in the text
-report, `not selected`).
+`earlier_stage`, or `"not_selected"` for a rule `--rule`, `--skip-rule` or a
+[recipe](deck/recipes.md) left out (in the text report, `not selected`).
 
 The summary object has `drc`, `erc`, `lvs` and `pex`, each `{"status": ...}` with `status` one of
 `"ran"`, `"not_selected"`, `"skipped"` or `"refused"`; a skipped or refused check adds `"why"`, the

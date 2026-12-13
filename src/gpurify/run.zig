@@ -100,6 +100,11 @@ pub const RunOptions = struct {
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
+    /// The deck recipe (D56) to run: its rules, less `deselected`; every
+    /// other deck rule is recorded `skipped: not_selected`. Null: every
+    /// rule. A name the deck does not state refuses the selected checks
+    /// (E3404).
+    recipe: ?[]const u8 = null,
 };
 
 /// One process corner's network, under the corner's name.
@@ -190,6 +195,15 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
         const refused: StageStatus = .{ .refused = why };
         return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
     }
+    // A recipe is a named selection: the deck rules it does not hold join
+    // the deselected ones. One the deck lacks refuses rather than run
+    // every rule or none (fail closed).
+    const deselected = if (options.recipe) |name| try selection.outsideRecipe(run_arena, loaded, loaded.deck.deck.recipes.find(&loaded.strings, name) orelse {
+        const why = try std.fmt.allocPrint(run_arena, "E3404: the deck states no recipe `{s}`", .{name});
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    }, options.deselected) else options.deselected;
     const staged = loaded.deck.deck.stages.name.len != 0;
     // The store's device copy for every DRC kernel call; uploaded by the
     // first call that goes to the GPU, so an all-CPU run uploads nothing.
@@ -199,17 +213,17 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Deselected rules: DRC never runs them, ERC's are withdrawn after it;
     // a staged deck runs every rule, so its hold-back sees what a whole run
     // sees, and withdraws them after it.
-    const prefilter = options.deselected.len != 0 and !staged;
-    const kept = if (prefilter) try selection.without(run_arena, loaded, options.deselected) else loaded;
+    const prefilter = deselected.len != 0 and !staged;
+    const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
-    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, options.deselected, out);
+    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
-    if (!staged) try selection.withhold(run_arena, options.deselected, out);
+    if (!staged) try selection.withhold(run_arena, deselected, out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
-    if (staged) try selection.withhold(run_arena, options.deselected, out);
+    if (staged) try selection.withhold(run_arena, deselected, out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;

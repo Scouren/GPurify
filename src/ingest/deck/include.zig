@@ -5,11 +5,13 @@
 //! `include` line naming it (a path relative to the including file), the
 //! `include` line itself left unread. A file that cannot be read, a cycle, a chain deeper
 //! than `max_depth` and a malformed `include` line are coded diagnostics
-//! at the `include` line, in the file that holds it. The language:
-//! docs/src/reference/deck/include.md.
+//! at the `include` line, in the file that holds it. A `layermap` line's
+//! file (and the `.lyp` a `.lyt` names) is requested the same way and
+//! carried as a `.layermap` file, never spliced: the parser reads it
+//! (parse/layermap.zig). The language: docs/src/reference/deck/include.md.
 //!
 //! Contents:
-//! - `pub const DeckFile`, `pub const max_depth`, `pub const max_files`
+//! - `pub const DeckFile`, `DeckFile.Kind`, `pub const max_depth`, `pub const max_files`
 //! - `pub const Files = struct`, `Files.init`, `Files.next`, `Files.provide`
 //! - `pub const Segment`, `pub const Joined = struct`, `pub fn join(arena: Allocator, files: []const DeckFile, gpa: Allocator, errors: *std.ArrayList(Diagnostic)) Allocator.Error!Joined`
 //! - `pub fn place(segments: []const Segment, offset: u32) struct { file: u32, at: u32 }`
@@ -23,11 +25,20 @@ const Token = lex.Token;
 const diagnostic = @import("diagnostic.zig");
 const Diagnostic = diagnostic.Diagnostic;
 const Code = diagnostic.Code;
+const layermap = @import("../layermap.zig");
 
 /// One file of a deck: its path (the deck file's as the caller names it;
-/// an included one's joined to its includer's directory) and its text, or
-/// null when it could not be read.
-pub const DeckFile = struct { name: []const u8, text: ?[]const u8 };
+/// an included one's joined to its includer's directory), its text, or
+/// null when it could not be read, and whether it is deck text or a
+/// layer map a `layermap` line names.
+pub const DeckFile = struct {
+    name: []const u8,
+    text: ?[]const u8,
+    kind: Kind = .deck,
+
+    /// Deck text, spliced by `include`, or a map a `layermap` line reads.
+    pub const Kind = enum(u8) { deck, layermap };
+};
 
 /// How many `include`s deep a chain may go below the deck file.
 pub const max_depth = 16;
@@ -42,8 +53,9 @@ pub const Files = struct {
     list: std.ArrayList(DeckFile) = .empty,
     /// Files scanned for `include` lines so far.
     scanned: u32 = 0,
-    /// Paths asked for and not yet provided, oldest first.
+    /// Paths asked for and not yet provided, oldest first, and what each is.
     wanted: std.ArrayList([]const u8) = .empty,
+    wanted_kind: std.ArrayList(DeckFile.Kind) = .empty,
 
     /// The deck file `name` with its text.
     pub fn init(arena: Allocator, name: []const u8, text: []const u8) Allocator.Error!Files {
@@ -61,13 +73,18 @@ pub const Files = struct {
             const file = f.list.items[f.scanned];
             f.scanned += 1;
             const text = file.text orelse continue;
+            if (file.kind == .layermap) {
+                try f.propertiesOf(arena, file);
+                continue;
+            }
             var ignored: std.ArrayList(Diagnostic) = .empty;
             const toks = try lex.lex(arena, text, &ignored);
             for (0..toks.len) |i| {
-                const line = includeAt(toks, text, i) orelse continue;
+                const line = includeAt(toks, text, i, "include") orelse includeAt(toks, text, i, "layermap") orelse continue;
                 const path = try relative(arena, file.name, unquote(text, toks[line.path]));
                 if (f.known(path)) continue;
                 try f.wanted.append(arena, path);
+                try f.wanted_kind.append(arena, if (std.mem.eql(u8, text[toks[i].start..toks[i].end], "include")) .deck else .layermap);
             }
         }
         if (f.wanted.items.len == 0 or f.list.items.len >= max_files) return null;
@@ -78,8 +95,23 @@ pub const Files = struct {
     pub fn provide(f: *Files, arena: Allocator, path: []const u8, text: ?[]const u8) Allocator.Error!void {
         assert(f.wanted.items.len > 0 and std.mem.eql(u8, f.wanted.items[0], path));
         _ = f.wanted.orderedRemove(0);
-        try f.list.append(arena, .{ .name = path, .text = text });
+        const kind = f.wanted_kind.orderedRemove(0);
+        try f.list.append(arena, .{ .name = path, .text = text, .kind = kind });
         assert(f.list.items.len <= max_files);
+    }
+
+    /// Asks for the `.lyp` a `.lyt` map names, beside it; a map that does
+    /// not read is left to the parser's error.
+    fn propertiesOf(f: *Files, arena: Allocator, file: DeckFile) Allocator.Error!void {
+        if (layermap.formatOf(file.name) != .lyt) return;
+        var map: layermap.Map = .{};
+        var diag: layermap.Diagnostic = .{};
+        layermap.readInto(arena, file.text.?, .lyt, &map, &diag) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else return;
+        const named = map.properties_file orelse return;
+        const path = try relative(arena, file.name, named);
+        if (f.known(path)) return;
+        try f.wanted.append(arena, path);
+        try f.wanted_kind.append(arena, .layermap);
     }
 
     fn known(f: *const Files, path: []const u8) bool {
@@ -169,6 +201,10 @@ const Joiner = struct {
                 try j.fail(quoted, .E3201, "{s} was not read; a deck reads at most {d} files", .{ path, max_files });
                 continue;
             };
+            if (j.files[k].kind != .deck) {
+                try j.fail(quoted, .E3201, "{s} is read as a layer map, not deck text", .{path});
+                continue;
+            }
             if (j.files[k].text == null) {
                 try j.fail(quoted, .E3201, "cannot read {s}", .{path});
                 continue;
@@ -244,7 +280,7 @@ pub fn join(arena: Allocator, files: []const DeckFile, gpa: Allocator, errors: *
     const lex_errors = try s.alloc([]const Diagnostic, files.len);
     for (files, lexed, lex_errors) |file, *toks, *errs| {
         var own: std.ArrayList(Diagnostic) = .empty;
-        toks.* = if (file.text) |text| try lex.lex(s, text, &own) else &.{};
+        toks.* = if (file.text != null and file.kind == .deck) try lex.lex(s, file.text.?, &own) else &.{};
         errs.* = own.items;
     }
     var j: Joiner = .{ .arena = arena, .files = files, .lexed = lexed, .lex_errors = lex_errors, .errors = errors };
@@ -290,11 +326,11 @@ pub fn relative(arena: Allocator, from: []const u8, path: []const u8) Allocator.
 
 // ---- private ----
 
-/// The `include "path"` statement starting at token `i`, if it is one:
-/// `include` first on its line, then a string.
-fn includeAt(toks: []const Token, text: []const u8, i: usize) ?Line {
+/// The `<word> "path"` statement starting at token `i`, if it is one:
+/// `word` (`include` or `layermap`) first on its line, then a string.
+fn includeAt(toks: []const Token, text: []const u8, i: usize, word: []const u8) ?Line {
     if (toks[i].tok != .ident or (i > 0 and toks[i - 1].tok != .newline)) return null;
-    if (!std.mem.eql(u8, text[toks[i].start..toks[i].end], "include")) return null;
+    if (!std.mem.eql(u8, text[toks[i].start..toks[i].end], word)) return null;
     if (i + 1 >= toks.len or toks[i + 1].tok != .str) return null;
     return .{ .word = i, .path = i + 1 };
 }

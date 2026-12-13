@@ -111,6 +111,51 @@ fn lineLess(_: void, a: []u8, b: []u8) bool {
     return std.mem.lessThan(u8, a, b);
 }
 
+/// Every property of `table` sits on a row whose `at.y` its value encodes:
+/// `w` the row's y as a length, `n` the same as a count, `w` before `n` on
+/// each row; `rows` rows carry the pair.
+fn expectPropertiesOnTheirRows(table: *const Violations, rows: usize) !void {
+    try testing.expectEqual(2 * rows, table.props.items.len);
+    try testing.expectEqual(table.props.items.len, table.prop_row.items.len);
+    var last: ?u32 = null;
+    for (table.prop_row.items, table.props.items) |r, p| {
+        const y = table.at.items[r].y;
+        if (@backingInt(p.name) == 1) {
+            try testing.expectEqual(Measurement.length(y), p.value);
+            last = r;
+        } else {
+            try testing.expectEqual(@as(u32, 2), @backingInt(p.name));
+            try testing.expectEqual(Measurement.count(@intCast(y)), p.value);
+            // The row's `w` came before its `n`.
+            try testing.expectEqual(r, last.?);
+        }
+    }
+}
+
+/// The place, labels and property `pushBoth` gave the row whose `at.y` is
+/// ten times its id: even ids are placed, ids not 1 mod 3 carry a property
+/// worth their y. Every row of `t` must answer so, and `rows` there be.
+fn expectPlaceAndProperties(t: *const Violations, rows: usize) !void {
+    try testing.expectEqual(rows, t.len());
+    var both: usize = 0;
+    for (0..t.len()) |r| {
+        const row: u32 = @intCast(r);
+        const y = t.at.items[r].y;
+        const id: u32 = @intCast(@divExact(y, 10));
+        const place: report.Place = if (id % 2 == 0) .{ .step = .{ .route = @intCast(id / 3 % 2 + 1), .routes = 2 } } else .none;
+        try testing.expectEqual(place, t.placeOf(row));
+        try testing.expectEqual(id % 2 == 0, t.labelsOf(row) != null);
+        var props: u32 = 0;
+        for (t.prop_row.items, t.props.items) |at, p| if (at == row) {
+            props += 1;
+            try testing.expectEqual(Measurement.length(y), p.value);
+        };
+        try testing.expectEqual(@as(u32, @intFromBool(id % 3 != 1)), props);
+        both += @intFromBool(place != .none and props != 0);
+    }
+    try testing.expect(both > 0);
+}
+
 fn freeLines(lines: *std.ArrayList([]u8)) void {
     for (lines.items) |l| gpa.free(l);
     lines.deinit(gpa);
@@ -434,4 +479,84 @@ test "placed rows of one rule list short by short, route by route, step by step"
             try testing.expectEqual(@as(i128, e[2]), table.get(row).measured.exact());
         }
     }
+}
+
+test "a row with both a place and properties keeps both through sort, extend, pushRow and truncate" {
+    // Oracle: model. A row's `at.y` names it, and the place, labels and
+    // property it was given follow from that name alone
+    // (`expectPlaceAndProperties`); every reorder, copy and cut of the table
+    // must still answer so, row by row.
+    const n = 12;
+    var ids: [n]u32 = undefined;
+    for (&ids, 0..) |*id, i| id.* = @intCast(i);
+    var rng = Rng.init(0xb07e);
+    rng.shuffle(u32, &ids);
+    var table: Violations = .{};
+    defer table.deinit(gpa);
+    for (ids) |id| {
+        const y: i64 = @as(i64, id) * 10;
+        try table.push(gpa, .{ .rule = @fromBackingInt(3), .layer = @fromBackingInt(1), .severity = .@"error", .at = point(0, y), .measured = .count(id % 3 + 1), .limit = .count(3), .shape_a = report.no_shape, .shape_b = report.no_shape });
+        const row = table.len() - 1;
+        if (id % 2 == 0) {
+            try table.setLabels(gpa, row, .{ @fromBackingInt(5), @fromBackingInt(6) });
+            table.setPlace(row, .{ .step = .{ .route = @intCast(id / 3 % 2 + 1), .routes = 2 } });
+        }
+        if (id % 3 != 1) try table.addProperty(gpa, row, .{ .name = @fromBackingInt(1), .value = .length(y) });
+    }
+    try expectPlaceAndProperties(&table, n);
+    try table.sortCanonical(gpa);
+    try expectPlaceAndProperties(&table, n);
+    var twice: Violations = .{};
+    defer twice.deinit(gpa);
+    try twice.extend(gpa, &table);
+    try twice.extend(gpa, &table);
+    try expectPlaceAndProperties(&twice, 2 * n);
+    try twice.pushRow(gpa, &table, table.prop_row.items[0]);
+    try expectPlaceAndProperties(&twice, 2 * n + 1);
+    try twice.sortCanonical(gpa);
+    try expectPlaceAndProperties(&twice, 2 * n + 1);
+    twice.truncate(n + 3);
+    try expectPlaceAndProperties(&twice, n + 3);
+}
+
+test "a property follows its row through sort, extend, pushRow and truncate" {
+    // Oracle: law, construct-from-answer. Each property's value encodes its
+    // row's own `at.y`, so whatever reorders or copies the rows (the flat
+    // DRC path copies every finding through `extend`, the run sorts them
+    // canonically), a property read back must agree with the row it sits
+    // on, keep its place among the row's properties, and be counted once.
+    const ys = [_]i64{ 30, 10, 50, 20, 0, 40 };
+    var table: Violations = .{};
+    defer table.deinit(gpa);
+    var rng = Rng.init(0x5eed);
+    var order = ys;
+    rng.shuffle(i64, &order);
+    var carried_ys: std.ArrayList(i64) = .empty;
+    defer carried_ys.deinit(gpa);
+    for (order, 0..) |y, i| {
+        try table.push(gpa, .{ .rule = @fromBackingInt(3), .layer = @fromBackingInt(1), .severity = .@"error", .at = point(0, y), .measured = .count(1), .limit = .count(2), .shape_a = report.no_shape, .shape_b = report.no_shape });
+        if (i % 2 == 1) continue;
+        try carried_ys.append(gpa, y);
+        try table.addProperty(gpa, @intCast(i), .{ .name = @fromBackingInt(1), .value = .length(y) });
+        try table.addProperty(gpa, @intCast(i), .{ .name = @fromBackingInt(2), .value = .count(@intCast(y)) });
+    }
+    try expectPropertiesOnTheirRows(&table, 3);
+    try table.sortCanonical(gpa);
+    try expectPropertiesOnTheirRows(&table, 3);
+    var copy: Violations = .{};
+    defer copy.deinit(gpa);
+    try copy.push(gpa, .{ .rule = @fromBackingInt(9), .layer = @fromBackingInt(1), .severity = .@"error", .at = point(0, 99), .measured = .count(1), .limit = .count(2), .shape_a = report.no_shape, .shape_b = report.no_shape });
+    try copy.extend(gpa, &table);
+    try expectPropertiesOnTheirRows(&copy, 3);
+    const carried = for (table.prop_row.items) |r| (break r) else unreachable;
+    try copy.pushRow(gpa, &table, carried);
+    try expectPropertiesOnTheirRows(&copy, 4);
+    try copy.sortCanonical(gpa);
+    try expectPropertiesOnTheirRows(&copy, 4);
+    // Truncation keeps the properties of the rows it keeps: those whose y
+    // was given properties when built.
+    copy.truncate(3);
+    var kept: usize = 0;
+    for (copy.at.items) |p| kept += @intFromBool(std.mem.indexOfScalar(i64, carried_ys.items, p.y) != null);
+    try expectPropertiesOnTheirRows(&copy, kept);
 }

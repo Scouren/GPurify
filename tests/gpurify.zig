@@ -16,6 +16,7 @@ test {
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/include.zig");
     _ = @import("gpurify/hierarchy.zig");
+    _ = @import("gpurify/recipe.zig");
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");

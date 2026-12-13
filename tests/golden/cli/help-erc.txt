@@ -19,6 +19,7 @@ options:
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.
   --rule <name>                        Runs this deck rule and no other one not named. Repeat for more.
   --skip-rule <name>                   Does not run this deck rule. Repeat for more.
+  --recipe <name>                      Runs the deck recipe of this name: its rules alone. --rule and --skip-rule narrow it.
   --short-net <net>                    Isolates only the shorts naming this net. Repeat for more.
   --short-ignore <layer>               Leaves this layer's shapes out of short isolation. Repeat for more.
   --short-cut <layer>                  Cuts a short's routes only on this layer. Repeat for more.
