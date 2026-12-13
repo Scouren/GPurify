@@ -11,6 +11,7 @@
 #            clean), foundry (must be flagged where the foundry deck flags)
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2, in the layout's database units
+Ant.g	gpurify	flags	antenna	pass	Ant.g	-47550 -272750 14805 -243325
 LBE.b	gpurify	misses	lbe	fail	LBE.b	2202 -334288 1696585 -100043
 LBE.b2	foundry	flags	lbe	pass	LBE.b2	-1550015 -952255 2202 -666228
 MIM.g	gpurify	misses	mim	fail	Mim.g	0 -253655 104550 -178602

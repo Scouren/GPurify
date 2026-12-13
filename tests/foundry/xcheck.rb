@@ -13,7 +13,9 @@
 #           gf180mcu fd_pv regression reads them (run_regression.py);
 #     ihp   one row per rule text on 63/0 in the centre column, its half
 #           left of the column under the PASS header and its half right
-#           under the FAIL header, as IHP's unit cells are drawn;
+#           under the FAIL header, as IHP's unit cells are drawn; a cell
+#           with several PASS headers each with a FAIL header next right of
+#           it (antenna.gds) is that many column groups side by side;
 #     pass, fail
 #           the whole layout is one structure of rule $label;
 #     whole the whole layout, its verdict the foundry deck's (`foundry`).
@@ -69,17 +71,27 @@ def structures(layout, top)
     out
   when "ihp"
     all = texts(layout, top, 63, 0)
-    head = all.select { |n, _| %w[PASS FAIL].include?(n) }.to_h
-    raise "#{$gds}: no PASS and FAIL header on 63/0" unless head["PASS"] && head["FAIL"]
-    split = (head["PASS"].x + head["FAIL"].x) / 2
-    rows = all.reject { |n, p| head.key?(n) || p.y >= head["PASS"].y || (p.x - split).abs > 3000 }
-              .sort_by { |_, p| -p.y }
+    # One column group per PASS header with a FAIL header next right of it
+    # in x (antenna.gds draws three groups side by side; lbe.gds repeats a
+    # header, whose copy pairs with nothing); a group spans to halfway to
+    # its neighbours, the first and last to the layout's edge.
+    heads = all.select { |n, _| %w[PASS FAIL].include?(n) }.uniq { |n, p| [n, p.x, p.y] }.sort_by { |_, p| p.x }
+    pairs = heads.each_cons(2).select { |(a, _), (b, _)| a == "PASS" && b == "FAIL" }.map { |(_, a), (_, b)| [a, b] }
+    raise "#{$gds}: no PASS header with a FAIL header right of it on 63/0" if pairs.empty?
+    passes, fails = pairs.map(&:first), pairs.map(&:last)
     ext = top.bbox
-    rows.each_with_index.flat_map do |(name, p), i|
-      hi = i.zero? ? head["PASS"].y : (rows[i - 1][1].y + p.y) / 2
-      lo = i == rows.size - 1 ? ext.bottom : (rows[i + 1][1].y + p.y) / 2
-      [["pass", name, RBA::Box.new(ext.left, lo, split, hi)],
-       ["fail", name, RBA::Box.new(split, lo, ext.right, hi)]]
+    passes.zip(fails).each_with_index.flat_map do |(pass_at, fail_at), g|
+      split = (pass_at.x + fail_at.x) / 2
+      left = g.zero? ? ext.left : (fails[g - 1].x + pass_at.x) / 2
+      right = g == passes.size - 1 ? ext.right : (fail_at.x + passes[g + 1].x) / 2
+      rows = all.reject { |n, p| %w[PASS FAIL].include?(n) || p.y >= pass_at.y || (p.x - split).abs > 3000 }
+                .sort_by { |_, p| -p.y }
+      rows.each_with_index.flat_map do |(name, p), i|
+        hi = i.zero? ? pass_at.y : (rows[i - 1][1].y + p.y) / 2
+        lo = i == rows.size - 1 ? ext.bottom : (rows[i + 1][1].y + p.y) / 2
+        [["pass", name, RBA::Box.new(left, lo, split, hi)],
+         ["fail", name, RBA::Box.new(split, lo, right, hi)]]
+      end
     end
   when "pass", "fail"
     [[$style, $label, top.bbox]]

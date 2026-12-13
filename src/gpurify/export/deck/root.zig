@@ -55,7 +55,8 @@
 //!   pin 1), `fins`, `measure` (`box`, `edges`, `path`, `plate`, `emitters`
 //!   or `spiral`), then the stated values `sheet_ohm_sq`,
 //!   `area_cap_af_um2`, `fringe_cap_af_um`, `inductance_nh`,
-//!   `on_gate_min_mv`, `on_gate_max_mv`, `corner_squares`.
+//!   `on_gate_min_mv`, `on_gate_max_mv`, `corner_squares`, `fin_width`,
+//!   `fin_pitch` (grid units).
 //! - `matching`: `model`, `basis` (`pair` or `single`), and `coefficients`
 //!   as stated: `avt_v_m`, `abeta_m`, `ar_m`, `svt_v_per_m`, `ka_m`.
 //! - `lvs`: every `lvs` control, under its `LvsControls` field name;
@@ -213,6 +214,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
             .with_text => |x| {
                 try w.writeAll(",\"text\":");
                 try writeString(w, t.text(x.text));
+                if (x.any_case) try w.writeAll(",\"any_case\":true");
             },
             .in_cells => {
                 try w.writeAll(",\"cells\":");
@@ -417,6 +419,10 @@ fn devices(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!
         try optNumber(w, v.on_gate_max_mv);
         try w.writeAll(",\"corner_squares\":");
         try optNumber(w, v.corner_squares);
+        try w.writeAll(",\"fin_width\":");
+        try optInt(w, v.fin_width);
+        try w.writeAll(",\"fin_pitch\":");
+        try optInt(w, v.fin_pitch);
         try w.writeByte('}');
     }
     try close(w, t.kind.len);
@@ -680,7 +686,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\],
         \\"connectivity":{"conductors":[1,0],"vias":[{"cut":2,"connects":[1,0]}],"touch_within_layer":false,"global":[],"labels":[]},
         \\"devices":[
-        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null}
+        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null,"fin_width":null,"fin_pitch":null}
         \\],
         \\"matching":[
         \\{"model":"nfet","basis":"pair","coefficients":{"avt_v_m":0.000000005,"abeta_m":null,"ar_m":null,"svt_v_per_m":null,"ka_m":null}}

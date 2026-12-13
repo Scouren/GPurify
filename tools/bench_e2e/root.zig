@@ -10,7 +10,8 @@
 //! DRC per cell, `gpurify hier` rows), `--local` (the four local rules
 //! only, without the density pair, flat and per cell, KLayout deep only)
 //! and `--markers` (ask the DRC for each finding's marker, as `--rdb`
-//! does). Out: one table on stdout.
+//! does). `--array counted|quiet` sweeps an interacting array instead
+//! (arrays.zig). Out: one table on stdout.
 //!
 //! The sweep stops, saying which limit it hit, at the first size past the
 //! tool's flat cap (GPurify is run and must refuse it, `TooManyPolygons`)
@@ -31,10 +32,13 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const ingest = @import("ingest");
 const gpurify = @import("gpurify");
-const synth = @import("testgen").synth;
+const testgen = @import("testgen");
+const synth = testgen.synth;
+const Tile = testgen.tiles.Tile;
 const answer = synth.answer;
 const pipeline = @import("pipeline.zig");
 const klayout = @import("klayout.zig");
+const arrays = @import("arrays.zig");
 
 /// What the command line asks for.
 const Options = struct {
@@ -48,6 +52,8 @@ const Options = struct {
     hierarchy: bool = false,
     local: bool = false,
     markers: bool = false,
+    /// The interacting array to sweep in place of the synthetic layouts.
+    array: ?Tile = null,
 };
 
 /// The sweep's target flat shape counts.
@@ -69,6 +75,12 @@ pub fn main(init: std.process.Init) !u8 {
     var root = try cwd.openDir(io, options.out, .{});
     defer root.close(io);
 
+    if (options.array) |tile| {
+        try out.print("gpurify bench-e2e: DRC end to end on an interacting array; machine: {d} CPU threads, {d:.1} GB memory available\n", .{ threads, gib(memAvailable(io) orelse 0) });
+        const ok = try arrays.sweep(gpa, io, root, tile, .{ .threads = threads, .max_shapes = options.max_shapes, .reserve_gb = options.reserve_gb, .klayout = options.klayout, .klayout_max_shapes = options.klayout_max_shapes, .available = memAvailable }, out);
+        try out.flush();
+        return if (ok) 0 else 1;
+    }
     try out.print("gpurify bench-e2e: DRC end to end on synthetic layouts (tests/testgen/synth), seed {d}{s}{s}\n", .{ options.seed, if (options.wide_fill) ", dense blocks as one wide square" else "", if (options.markers) ", markers asked for" else "" });
     try out.print("machine: {d} CPU threads, {d:.1} GB memory available; files in {s}\n", .{ threads, gib(memAvailable(io) orelse 0), options.out });
     try out.print("rules: m1 width, m1 space, v1-in-m1 enclosure, m1 area{s}; every report is checked against the injected list\n\n", .{if (options.local) " (--local)" else ", m1 window density min and max"});
@@ -182,6 +194,8 @@ fn parseArgs(argv: []const []const u8) ?Options {
         const value = argv[i];
         if (std.mem.eql(u8, flag, "--out")) {
             o.out = value;
+        } else if (std.mem.eql(u8, flag, "--array")) {
+            o.array = std.meta.stringToEnum(Tile, value) orelse return usage(flag, value);
         } else if (std.mem.eql(u8, flag, "--seed")) {
             o.seed = std.fmt.parseInt(u64, value, 0) catch return usage(flag, value);
         } else if (std.mem.eql(u8, flag, "--reserve-gb")) {
@@ -197,7 +211,7 @@ fn parseArgs(argv: []const []const u8) ?Options {
 }
 
 fn usage(flag: []const u8, why: []const u8) ?Options {
-    std.debug.print("bench-e2e: {s}: {s}\nusage: bench-e2e --out <dir> [--seed n] [--max-shapes n] [--reserve-gb n] [--klayout] [--klayout-max-shapes n] [--wide-fill] [--hierarchy] [--local] [--markers]\n", .{ flag, why });
+    std.debug.print("bench-e2e: {s}: {s}\nusage: bench-e2e --out <dir> [--seed n] [--max-shapes n] [--reserve-gb n] [--klayout] [--klayout-max-shapes n] [--wide-fill] [--hierarchy] [--local] [--markers] [--array counted|quiet]\n", .{ flag, why });
     return null;
 }
 

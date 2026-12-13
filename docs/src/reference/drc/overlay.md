@@ -644,7 +644,10 @@ junction.
 **How GPurify measures it.** The butting edges are an edge layer, `A.edges() and B.edges()`. The
 edge checks then measure them: `length` the length of each edge, `space` the distance between two
 edges, edge to edge and Euclidean, `enclosure` how far `L` covers each edge's outside, measured
-straight out from the edge along its length.
+straight out from the edge along its length. `enclosure(E, L, euclidean)` measures as KLayout's
+`enclosed(euclidian)` does instead: each edge of `L`'s boundary that faces an edge from outside
+it, Euclidean, so also past the edge's ends, one finding per pair; an edge that no edge of `L`
+faces (one outside `L`) is not reported.
 
 ![A tap butting a 200 nm tall diff, the 200 nm butting edge marked, against a 290 nm minimum length](../../diagrams/drc-051.svg)
 
@@ -654,6 +657,7 @@ straight out from the edge along its length.
 rule <id> length(<edges>) >= <length>
 rule <id> space(<edges>[, <edges>]) >= <length>
 rule <id> enclosure(<edges>, <layer>) >= <length>
+rule <id> enclosure(<edges>, <layer>, euclidean) >= <length>
 ```
 
 ```text
@@ -679,7 +683,7 @@ finding names no shape.
 
 **Status and limits.** Partial. The edge `enclosure` measures straight out from each edge, so it
 misses a gap that opens only diagonally past an edge's end, and can pass a layout a sign-off
-deck would flag. 45° edges are measured: `length` is Euclidean, `space` pairs every two edges
+deck would flag; `euclidean` measures that gap (gf180mcu ESD.4a uses it). 45° edges are measured: `length` is Euclidean, `space` pairs every two edges
 whose lines are not perpendicular (two 45° apart where they face each other), and `enclosure` reads the strip square to a 45° edge; each value is compared exactly and
 reported rounded down. Edges at any other angle are refused.
 

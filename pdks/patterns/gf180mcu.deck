@@ -1,0 +1,27 @@
+# ESD circuit patterns for GF180MCU, for the `esd_stage`, `rail_clamp` and
+# `pattern_bounds` rules (catalog ERC-C1): `include` this file into
+# pdks/gf180mcu.deck, or copy a pattern into it. Each model is one the
+# PDK's KLayout LVS extracts and pdks/gf180mcu.deck recognises, from
+# globalfoundries-pdk-libs-gf180mcu_fd_pv klayout/lvs/rule_decks/:
+# nfet_06v0 and pfet_06v0 (the 5 V/6 V I/O transistors) in
+# mos_extraction.lvs, cap_nmos_06v0 in moscap_extraction.lvs, ppolyf_u in
+# res_extraction.lvs. See docs/src/reference/deck/pattern.md.
+
+# The supply clamp of gf180mcu_fd_io__dvdd
+# (globalfoundries-pdk-libs-gf180mcu_fd_io cells/dvdd/gf180mcu_fd_io__dvdd.cdl):
+# ppolyf_u resistors in series from power to the trigger node t (12 of
+# them), a cap_nmos_06v0 from t to ground, three inverters, and the
+# nfet_06v0 shunt from power to ground.
+pattern rc_clamp(power, ground) [
+    chain 1 to 24 (power, t) [
+        resistor "ppolyf_u" (in, out),
+    ],
+    capacitor "cap_nmos_06v0" (t, ground),
+    mos "pfet_06v0" (t, power, a),
+    mos "nfet_06v0" (t, ground, a),
+    mos "pfet_06v0" (a, power, b),
+    mos "nfet_06v0" (a, ground, b),
+    mos "pfet_06v0" (b, power, g),
+    mos "nfet_06v0" (b, ground, g),
+    mos "nfet_06v0" (g, ground, power),
+]

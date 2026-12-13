@@ -258,6 +258,13 @@ layer cap_nmos_03v3_b_g = (ngate not dualgate).interacting(mos_cap_mk).inside(nw
 layer cap_pmos_03v3_b_g = (pgate not dualgate).interacting(mos_cap_mk).outside(nwell)
 layer cap_nmos_06v0_b_g = (ngate and dualgate).interacting(mos_cap_mk).inside(nwell)
 layer cap_pmos_06v0_b_g = (pgate and dualgate).interacting(mos_cap_mk).outside(nwell)
+# The inversion-mode MOS capacitors (no `_b`): an NMOS gate outside the Nwell,
+# a PMOS gate inside it, joined on Poly2 and the S/D COMP (tA, tB) [KL
+# rule_decks/moscap_derivations.lvs, moscap_extraction.lvs]
+layer cap_nmos_03v3_g = (ngate not dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_03v3_g = (pgate not dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_nmos_06v0_g = (ngate and dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_06v0_g = (pgate and dualgate).interacting(mos_cap_mk).inside(nwell)
 layer npolyf_u_r = poly2 and nplus and sab and res_mk
 layer ppolyf_u_r = (poly2 and pplus and sab and res_mk).not_interacting(resistor)
 layer npolyf_s_r = (poly2 and nplus and res_mk).not_interacting(sab)
@@ -625,6 +632,10 @@ device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con,
 device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
 device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
 device capacitor cap_pmos_06v0_b_g model "cap_pmos_06v0_b" terminals [poly2_con, ptap]
+device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
+device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
 device resistor npolyf_u_r model "npolyf_u" terminals [poly2_con, poly2_con]
 device resistor ppolyf_u_r model "ppolyf_u" terminals [poly2_con, poly2_con]
 device resistor npolyf_s_r model "npolyf_s" terminals [poly2_con, poly2_con]
@@ -743,12 +754,14 @@ for (lo_id, hi_id, v, below, above) in via_eol {
     rule {hi_id} enclosure(v, above, opposite; below: 340nm) >= 60nm
 }
 # ESD.4a "extension beyond NCOMP: 0.24", except where the NCOMP butts PCOMP
-# [PV: esd edges not interacting pcomp]; ESD.6 "extension perpendicular to
+# [PV: esd edges not interacting pcomp], Euclidean as [PV] measures it
+# (`enclosed(..., euclidian)`: a 45-degree ESD chamfer past an NCOMP corner
+# counts); ESD.6 "extension perpendicular to
 # Poly2 gate: 0.45", from the gate's sides on Poly2's edges; ESD.pl "minimum
 # gate length of 5V/6V gate NMOS: 0.8", across the gate between its sides on
 # Poly2's edges, for gates of Poly2 overlapping Dualgate and touching the ESD
 # implant [PV esd.rb].
-rule ESD.4a enclosure(ncomp.interacting(esd).edges().not_interacting(pcomp), esd) >= 240nm
+rule ESD.4a enclosure(ncomp.interacting(esd).edges().not_interacting(pcomp), esd, euclidean) >= 240nm
 rule ESD.6 enclosure((gate.edges() and poly2.edges()).interacting(esd), esd) >= 450nm
 rule ESD.pl width(gate.interacting(poly2.overlapping(dualgate).interacting(esd)).edges() and poly2.edges()) >= 800nm
 # NAT.4/NAT.5 "minimum channel length for 3.3V (6.0V) native Vt NMOS: 1.8"
@@ -807,6 +820,14 @@ rule IO.2 warning guard_ring(ncomp_psub, ntap; max_space: none, min_width: 2um, 
 rule IO.3 guard_ring(pcomp_nw, pcomp_psub; max_space: 15um, min_width: none, pad: pad, near: none, within: none, clear: none)
 rule IO.3b latchup_victim(pcomp_nw, ncomp_psub, ptap; within: 10um, max_distance: 5um, pad: pad, bias: none, forward: none)
 rule IO.4 warning guard_ring(pcomp_nw, pcomp_psub; max_space: none, min_width: 2um, pad: pad, near: none, within: none, clear: none)
+# MDN.17 ("recommended", so a warning): the 10 V LDNMOS (its NCOMP, its Poly2
+# under Dualgate and its MVSD, all under LDMOS_XTOR) sits in the hole of an
+# unbroken PCOMP substrate ring, as [KL] rule_decks/ldnmos.rb writes it
+# (mdn17_l1: the LDNMOS not inside pcomp.holes). The rest of the LDMOS
+# section stays out (below); the outer N+ ring of a double ring is in no
+# rule the foundry deck states.
+layer mdn17_ldnmos = (ncomp or ((poly2 or mvsd) and dualgate)) and ldmos_xtor
+rule MDN.17 warning guard_ring(mdn17_ldnmos, pcomp; max_space: none, min_width: none, pad: none, near: none, within: none, clear: none)
 
 # --- Rules not written yet ---
 # needs: same/diff-net spacing. Net spacing takes a conductor, and the wells
@@ -841,12 +862,13 @@ rule IO.4 warning guard_ring(pcomp_nw, pcomp_psub; max_space: none, min_width: 2
 #   SB.14a/14b (square-metric space 0.56um), SB.15a/15b, SB.16, DV.9, NAT.6, NAT.9,
 #   MIMTM.11 (total MIM area on one shared bottom plate: total_area is per chip),
 #   MT30.* (30 kA top metal only), ANT.14/ANT.15 (MIM-area antenna: the victim
-#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP), OTP, eFuse,
+#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, OTP, eFuse,
 #   SRAM and scribe-line sections.
 # Devices not recognised: every diode (np/pn/nwp/dnwpw/dnwps/sc_diode), the
-#   nwell and pwell resistors, the vertical BJTs and the inversion-mode MOS
-#   capacitors take a terminal on a well or the substrate, which is not a net
-#   here; MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
+#   nwell and pwell resistors and the vertical BJTs take a terminal on a well
+#   or the substrate, which is not a net here (the inversion-mode MOS
+#   capacitors do not: [KL] moscap_extraction.lvs joins them on Poly2 and
+#   the S/D COMP, and they are recognised above); MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
 #   does not show; LDMOS source and drain are asymmetric layers.
 # well_bias needs a bulk terminal, which needs wells as nets (as above).
 # No number in the open manual: absolute maximum device voltages (the

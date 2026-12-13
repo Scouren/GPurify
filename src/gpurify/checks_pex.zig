@@ -6,13 +6,15 @@
 //!
 //! Closed forms over every net; the named nets field-solved for
 //! capacitance and inductance and laid over them; device-region, TSV,
-//! substrate and fill effects; reduced to the deck's extraction type. Every
-//! refusal on the way, a non-reciprocal solve included, refuses the stage, a
-//! corner's naming the corner; a refused stage leaves no partial network.
+//! substrate and fill effects; reduced to the deck's extraction type; and
+//! the `--loop` nets' loops through their returns over frequency, on the
+//! nominal stack (checks_loops.zig). Every refusal on the way, a
+//! non-reciprocal solve included, refuses the stage, a corner's naming the
+//! corner; a refused stage leaves no partial network.
 //! The adapters here map check's tables to extract's plain columns.
 //!
 //! Contents:
-//! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn reciprocityRefusal(arena: Allocator, accuracy: Accuracy) Allocator.Error!?[]const u8`
 //! - `pub const walk_reciprocity: f64`, `pub fn walkAccuracyRefusal(arena: Allocator, report: extract.frw.Report, target: f64) Allocator.Error!?[]const u8`
 //! - `pub const no_halo`, `pub fn couplingHalo(extraction: ingest.deck.Extraction) ?f64`
@@ -40,6 +42,7 @@ const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
 const designExtent = @import("checks_erc.zig").designExtent;
 const pex_corners = @import("pex_corners.zig");
+const checks_loops = @import("checks_loops.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -265,7 +268,7 @@ const Pex = struct {
     }
 };
 
-pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus {
     // The names are the user's input, refused before any extraction.
     var selected: std.ArrayList(u32) = .empty;
     for (names) |name| {
@@ -308,7 +311,14 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         }
         try variations.append(run_arena, .{ .sensitivity = s, .plus = two[0], .minus = two[1] });
     }
+    var solved_loops: ?run_.Loops = null;
+    if (loops.signals.len > 0) {
+        const conn = &loaded.deck.deck.connectivity;
+        const henry: extract.henry.Problem = .{ .store = &loaded.store, .nets = &nets, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(&loaded.deck.deck.stack), .grid = loaded.grid };
+        if (!try checks_loops.solveInto(scratch, run_arena, device.threads, henry, loaded, extracted, loops, &solved_loops, &why)) return .{ .refused = why };
+    }
     out.parasitics = nominal;
+    out.loops = solved_loops;
     out.corners = corners;
     out.variations = variations;
     out.field_solved = try run_arena.dupe(u32, unique);

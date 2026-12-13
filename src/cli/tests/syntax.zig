@@ -19,6 +19,7 @@ const Case = struct { flag: Flag, line: []const []const u8, value: []const u8 };
 const drc = &[_][]const u8{ "drc", "t.gds", "--deck", "d" };
 const reading = &[_][]const u8{ "lvs", "t.gds", "--deck", "d", "--reference", "r.v" };
 const pex = &[_][]const u8{ "pex", "t.gds", "--deck", "d" };
+const looped = &[_][]const u8{ "pex", "t.gds", "--deck", "d", "--loop", "s", "--return", "g" };
 
 const cases = [_]Case{
     .{ .flag = .deck, .line = &.{ "drc", "t.gds" }, .value = "d" },
@@ -32,6 +33,12 @@ const cases = [_]Case{
     .{ .flag = .currents, .line = &.{ "erc", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "c.txt" },
     .{ .flag = .quasistatic, .line = pex, .value = "n1" },
     .{ .flag = .@"random-walk", .line = &.{ "pex", "t.gds", "--deck", "d", "--quasistatic", "n1" }, .value = "0.01" },
+    .{ .flag = .loop, .line = &.{ "pex", "t.gds", "--deck", "d", "--return", "g" }, .value = "s" },
+    .{ .flag = .@"return", .line = &.{ "pex", "t.gds", "--deck", "d", "--loop", "s" }, .value = "g" },
+    .{ .flag = .frequency, .line = looped, .value = "1e9" },
+    .{ .flag = .sweep, .line = looped, .value = "1e6:1e9:3" },
+    .{ .flag = .ladder, .line = looped, .value = "l.sp" },
+    .{ .flag = .touchstone, .line = looped, .value = "t.s1p" },
     .{ .flag = .format, .line = pex, .value = "spef" },
     .{ .flag = .o, .line = &.{ "pex", "t.gds", "--deck", "d", "--format", "spice" }, .value = "c.sp" },
     .{ .flag = .triplet, .line = &.{ "pex", "t.gds", "--deck", "d", "--format", "spef" }, .value = "cbest,nominal,cworst" },
