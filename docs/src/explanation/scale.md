@@ -265,9 +265,10 @@ What this shows and what it does not:
   their GDSII is small and reading it costs nothing. A real layout of that size has far more
   distinct geometry.
 - **A real deck still builds the flat layout.** Each shipped deck (asap7, gf180mcu, ihp_sg13g2,
-  sky130) holds density, forbidden-layer and other rules that run on the flat layout, and rules on
-  derived layers. Any one of them makes the run flatten, and the run then has the flat limits above.
-  The run says which rule made it flatten.
+  sky130) holds density and other rules that run on the flat layout, and rules on derived layers
+  ([Which shipped rules still need the flat layout](#which-shipped-rules-still-need-the-flat-layout)).
+  Any one of them makes the run flatten, and the run then has the flat limits above. The run says
+  which rule made it flatten.
 - **The bound without the flat layout is 2³² − 1 shapes,** the shape numbers being 32 bits. The
   10⁹ layout is under it.
 
@@ -284,7 +285,9 @@ Such an array used to be expanded whole: every element joined one residue and th
 checked it. Spacing (one layer or two) is now checked by pitch where no two element boxes touch: the
 array splits into a few rectangles of elements that see the same neighbours within the halo, and one
 window of elements per rectangle is checked once (`src/gpurify/hier_drc/stencil.zig`).
-Elements within the halo of geometry outside the array still join the residue. Width, area and the
+Spacing between two layers runs on the flat layout where a layer it reads has a slanted edge: it
+marks a slanted crossing at a midpoint rounded toward zero, which a cell's frame and the die round
+apart. Elements within the halo of geometry outside the array still join the residue. Width, area and the
 enclosure kinds read whole figures, so an array that interacts under them is still expanded.
 
 Runs on 13 December 2026, the pitch build at commit `0d5b15e` against the expansion build of commit
@@ -325,6 +328,82 @@ What still grows with the element count, and why:
   report and the benchmark's copy of it. That is why the counted tile stops at 10⁷ elements here.
 - **The border.** Elements within the halo of geometry outside the array join the frame's residue,
   with their next neighbours; that is the array's perimeter, not its area. These arrays have none.
+
+### Which shipped rules still need the flat layout
+
+`tests/gpurify/hier_census.zig` lists, for each shipped deck, every rule that cannot run cell by
+cell whatever the layout, by name (`tests/gpurify/hier_census/<deck>.txt`); a rule on a layer with
+slanted edges can also go flat, which depends on the layout and is not counted. Since the
+interacting arrays above, forbidden layers, wide and attached-wide spacing, corner spacing and
+`angle` on one layer run cell by cell, 70 rules in all. Then rules on a derived layer made by
+booleans (`and`, `or`, `not`) and selections (`interacting`, `not_interacting`, `inside`,
+`outside`) of drawn layers, or of layers made so in turn, 359 rules, most of them through a layer
+made from another derived layer. Each residue computes the layers from their drawn operands, and
+a finding's shape gets the number the flat run gives it, found from the figure's least vertex in the
+flat layout, so these rules still need the flat layout for the numbers. A derived figure merges the
+touching figures under it and the flat run pairs figures by their boxes, so placements whose boxes
+touch are isolated as one box.
+
+| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | Of them, derived | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| asap7 | 238 | 111 (47%) | 134 (56%) | 170 (71%) | 36 | 17 | 35 | 16 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 123 | 11 | 24 | 12 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 112 | 21 | 36 | 22 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 88 | 7 | 23 | 11 |
+
+One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
+what is left reads a derived layer: 61 rules of local kinds and 118 of flat kinds across the four
+decks, against 56 rules of flat kinds on drawn layers. Density stays on the flat layout: 37 rules
+across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
+cell by cell would move one rule until derived layers are computed per cell.
+
+## Reading the layout and writing the report
+
+Where the peak goes, at 949,817 and 2,849,817 shapes (the flat run above, one thread, resident
+memory after each step, `zig build bench-e2e` in ReleaseFast on 13 December 2026, before the
+changes below):
+
+| Step | 949,817 shapes | 2,849,817 shapes |
+|---|---:|---:|
+| The layout file | 3.3 KB | 3.3 KB |
+| After reading it (the library, hierarchy intact) | 8 MB | 8 MB |
+| After flattening (the flat store: 96 and 288 MB) | 104 MB | 296 MB |
+| After tracing nets | 123 MB | 353 MB |
+| Peak, during the checks (the largest rule's working memory) | 406 MB | 1,200 MB |
+| The findings and the report text | 8 rows, 1.4 KB | 8 rows, 1.4 KB |
+
+The file and the report are under a thousandth of the peak; the flat store and the largest rule
+are all of it. A flat GDSII file of the same shapes would be about 64 bytes a shape (61 MB at a
+million), held only while it was read and freed before flattening, so it never set the peak
+either.
+
+**The layout is read through a window.** A GDSII file is read record by record through one
+64 KiB buffer (no record passes 65,535 bytes, its length being two bytes), a gzip file member by
+member into a second 64 KiB window, and never held whole. Reading a file of `NODE` elements, which
+keep nothing, peaks at 198,817 allocated bytes at 1 MiB and at 4 MiB alike; reading the same file
+whole peaked at 1,769,612 and 6,488,204 bytes (a test in the default suite counts every allocated
+byte and holds the streamed peak equal at both sizes and under four windows). What it buys a
+run is the read step's transient, the size of the file, not the peak.
+OASIS is still read whole: its name tables may sit at the file's end and its compressed blocks
+inflate in place.
+
+**One window of a layout can be read alone** (`ingest.gds.window`). One pass over the file keeps,
+per cell, its offset, the box of its own shapes and the box of everything it places, and every
+reference. A window then walks the hierarchy from the roots, skips each placement whose box misses
+it (an array's elements by arithmetic on its steps, row by row), and reads each cell it reaches
+once: a seek and a read of that cell's records. W windows over a file of B bytes read B once and
+then, per window, the bytes of the cells they reach, where a pass per window reads W·B. A flat
+file, one cell holding every shape, gains nothing: its one cell is read whole for every window.
+Nothing in a run calls it yet; it is the entry point a tiled run reads a tile with.
+
+**The report is written as it is rendered.** The text and JSON reports go to stdout through its
+64 KiB buffer instead of being rendered whole into memory first, so the report adds no memory of
+its own size. Everything that can refuse is decided before the first byte, so a refused run still
+prints nothing; a stdout that fails midway leaves a prefix and exit 1 (a JSON prefix never
+parses). A results database, heat map or layer dump is written under a temporary name and renamed
+into place. The findings themselves are still held whole until the run ends: waivers, selection,
+`--area` and clustering read the whole findings table, and nothing hands the report a rule's
+findings as the rule finishes.
 
 ## What these numbers do not show
 

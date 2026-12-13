@@ -93,6 +93,7 @@ layer cap_mk = gds(117, 5)
 layer mos_cap_mk = gds(166, 5)
 layer drc_bjt = gds(127, 5)
 layer esd_mk = gds(24, 5)
+layer lvs_source = gds(100, 8)
 layer ldmos_xtor = gds(226, 0)
 layer plfuse = gds(125, 5)
 layer otp_mk = gds(173, 5)
@@ -828,6 +829,37 @@ rule IO.4 warning guard_ring(pcomp_nw, pcomp_psub; max_space: none, min_width: 2
 # rule the foundry deck states.
 layer mdn17_ldnmos = (ncomp or ((poly2 or mvsd) and dualgate)) and ldmos_xtor
 rule MDN.17 warning guard_ring(mdn17_ldnmos, pcomp; max_space: none, min_width: none, pad: none, near: none, within: none, clear: none)
+# MDN.17's second clause (mdn17_l2): an LDNMOS region (LDMOS_XTOR under
+# Dualgate over MVSD) that holds no PCOMP at all.
+rule MDN.17.pcomp warning forbidden(((ldmos_xtor and dualgate).interacting(mvsd)).not_covering(pcomp))
+# The n-ring half, round the LDPMOS ([KL] rule_decks/ldpmos.rb): MDP.17a, the
+# LDPMOS's MVPSD (inside DNWELL, under LDMOS_XTOR) within 40 um of an NCOMP
+# outside DNWELL and Nwell sits in the hole of an NCOMP ring in DNWELL
+# (mdp17a_l1: the separation not interacting ncomp.and(dnwell).holes);
+# MDP.17c, a DNWELL ring (a DNWELL with a hole) holds an NCOMP tap. [DRM]
+# 14.3.4 asks the double ring as a guideline with no rule or value.
+layer mdp17_ldpmos = mvpsd.inside(dnwell).inside(ldmos_xtor)
+layer mdp17_ncomp_out = ncomp.outside(dnwell).outside(nwell)
+layer mdp17_ring = ncomp and dnwell
+rule MDP.17a guard_ring(mdp17_ldpmos, mdp17_ring; max_space: none, min_width: none, pad: none, near: mdp17_ncomp_out, within: 40um, clear: none)
+rule MDP.17c forbidden(dnwell.interacting(dnwell.holes().sized(5nm)).not_covering(ncomp))
+# ESD_MK 3.3 V MOSFETs ([DRM] 14.4.1, table "3.3V LV SAB MOSFET Device
+# Rules"; the foundry KLayout deck states none of them). A finger is one
+# gate (Poly2 over COMP) under ESD_MK and not Dualgate: its narrowest width
+# is the channel length, its bounding box's longer side the finger width.
+# LVS_Source marks the source, so a drain contact is a contact
+# inside the finger's COMP and outside LVS_Source. LVESD.8c (some drain
+# contact within 4 um of the gate) grows the drain contacts by 4 um, square
+# at the corners: a contact inside a COMP the gate crosses lies square to
+# the gate's edge, so the square growth measures the edge distance.
+layer lvesd_gate = (gate and esd_mk) not dualgate
+layer lvesd_dcont = contact.inside(comp.interacting(lvesd_gate)) not lvs_source
+rule LVESD.3a warning width(lvesd_gate) >= 300nm
+rule LVESD.3b forbidden(lvesd_gate.with_width(> 500nm))
+rule LVESD.4b forbidden(lvesd_gate.with_bbox_max(< 20um))
+rule LVESD.4c forbidden(lvesd_gate.with_bbox_max(> 60um))
+rule LVESD.8b space(lvesd_dcont, lvesd_gate) >= 1um
+rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 
 # --- Rules not written yet ---
 # needs: same/diff-net spacing. Net spacing takes a conductor, and the wells
@@ -862,7 +894,7 @@ rule MDN.17 warning guard_ring(mdn17_ldnmos, pcomp; max_space: none, min_width: 
 #   SB.14a/14b (square-metric space 0.56um), SB.15a/15b, SB.16, DV.9, NAT.6, NAT.9,
 #   MIMTM.11 (total MIM area on one shared bottom plate: total_area is per chip),
 #   MT30.* (30 kA top metal only), ANT.14/ANT.15 (MIM-area antenna: the victim
-#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, OTP, eFuse,
+#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, MDP.17a and MDP.17c, OTP, eFuse,
 #   SRAM and scribe-line sections.
 # Devices not recognised: every diode (np/pn/nwp/dnwpw/dnwps/sc_diode), the
 #   nwell and pwell resistors and the vertical BJTs take a terminal on a well

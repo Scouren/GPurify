@@ -1,4 +1,4 @@
-//! The Zig twin of `pdks/gf180mcu.deck`, part 2 of 2 (rules `ANT.9.DG` to `MDN.17`, in
+//! The Zig twin of `pdks/gf180mcu.deck`, part 2 of 2 (rules `ANT.9.DG` to `LVESD.8c`, in
 //! statement order). Translated mechanically from
 //! crates/check/tests/deck/twins/gf180mcu.rs, itself translated from the deck
 //! text by a reader independent of the parser; its `for` loops unrolled
@@ -178,6 +178,20 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("IO.4", row(.guard_ring, .{ .target = l("pcomp_nw"), .ring = l("pcomp_psub") }, .{ .min_width = 2000, .pad = "pad" }).warned());
     try b.derived("mdn17_ldnmos", l("ncomp").@"or"(l("poly2").@"or"(l("mvsd")).group().@"and"(l("dualgate")).group()).group().@"and"(l("ldmos_xtor")));
     try b.rule("MDN.17", row(.guard_ring, .{ .target = l("mdn17_ldnmos"), .ring = l("pcomp") }, .{}).warned());
+    try b.rule("MDN.17.pcomp", row(.forbidden, .{ .layer = l("ldmos_xtor").@"and"(l("dualgate")).group().interacting(l("mvsd")).notCovering(l("pcomp")) }, .{}).warned());
+    try b.derived("mdp17_ldpmos", l("mvpsd").inside(l("dnwell")).inside(l("ldmos_xtor")));
+    try b.derived("mdp17_ncomp_out", l("ncomp").outside(l("dnwell")).outside(l("nwell")));
+    try b.derived("mdp17_ring", l("ncomp").@"and"(l("dnwell")));
+    try b.rule("MDP.17a", row(.guard_ring, .{ .target = l("mdp17_ldpmos"), .ring = l("mdp17_ring") }, .{ .near = "mdp17_ncomp_out", .within = 40000 }));
+    try b.rule("MDP.17c", row(.forbidden, .{ .layer = l("dnwell").interacting(l("dnwell").holes().sized(5)).notCovering(l("ncomp")) }, .{}));
+    try b.derived("lvesd_gate", l("gate").@"and"(l("esd_mk")).group().not(l("dualgate")));
+    try b.derived("lvesd_dcont", l("contact").inside(l("comp").interacting(l("lvesd_gate"))).not(l("lvs_source")));
+    try b.rule("LVESD.3a", row(.min_width, .{ .layer = l("lvesd_gate") }, .{ .limit = 300 }).warned());
+    try b.rule("LVESD.3b", row(.forbidden, .{ .layer = l("lvesd_gate").withWidth(&.{.{ .above = 500 }}) }, .{}));
+    try b.rule("LVESD.4b", row(.forbidden, .{ .layer = l("lvesd_gate").withBboxMax(&.{.{ .below = 20000 }}) }, .{}));
+    try b.rule("LVESD.4c", row(.forbidden, .{ .layer = l("lvesd_gate").withBboxMax(&.{.{ .above = 60000 }}) }, .{}));
+    try b.rule("LVESD.8b", row(.min_spacing_diff, .{ .a = l("lvesd_dcont"), .b = l("lvesd_gate") }, .{ .limit = 1000 }));
+    try b.rule("LVESD.8c", row(.forbidden, .{ .layer = l("lvesd_gate").notInteracting(l("lvesd_dcont").sized(4000)) }, .{}));
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
 }
