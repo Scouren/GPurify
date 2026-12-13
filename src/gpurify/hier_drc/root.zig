@@ -26,6 +26,12 @@
 //! `element × flat count` for the element itself (`element = row·cols +
 //! col`). `cells` keeps these sums per frame (`Eval.bases`).
 //!
+//! A derived layer's rings have no such sum: the flat store holds each
+//! derived polygon layer's figures by least vertex (`x`, then `y`), outer
+//! then holes, so a figure found in a frame is named by its least vertex
+//! there, moved with its finding, and looked up among the flat store's
+//! outers on that layer (`need.localDerived`; the rule needs the store).
+//!
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
 //! - `pub fn modeOf(option: ?Mode, deck: *const ingest.deck.hierarchy.Hierarchy) Mode`
@@ -84,11 +90,17 @@ pub const Trace = struct {
     refused: u32 = 0,
 };
 
+/// A derived layer's outer ring in the flat store: its least vertex and row.
+const Outer = struct { x: i64, y: i64, row: u32 };
+
 /// Places a result tree's findings in the flat layout.
 const Emitter = struct {
     gpa: Allocator,
     e: *const Eval,
     out: *Violations,
+    /// Per derived layer of the rule (`Eval.derived`), its flat outers by
+    /// least vertex.
+    outers: []const []const Outer = &.{},
 
     /// Result `id`'s findings moved by `shift`, frame ids on rule layer `k`
     /// plus `offsets[k]`, then each instance's, recursively.
@@ -101,8 +113,8 @@ const Emitter = struct {
             var v = v0;
             v.at.x += shift[0];
             v.at.y += shift[1];
-            v.shape_a = m.flatId(v.shape_a, layers[0], offsets);
-            v.shape_b = m.flatId(v.shape_b, layers[1], offsets);
+            v.shape_a = m.flatId(v.shape_a, layers[0], offsets, shift);
+            v.shape_b = m.flatId(v.shape_b, layers[1], offsets, shift);
             try m.out.push(m.gpa, v);
             // The marker moves as the point does: copied, then shifted.
             if (marker) |mk| {
@@ -135,10 +147,18 @@ const Emitter = struct {
         }
     }
 
-    fn flatId(m: *const Emitter, shape: PolyId, layer: LayerId, offsets: [max_layers]u32) PolyId {
+    /// A frame id on rule layer `k` plus `offsets[k]`; on a derived layer,
+    /// the flat row of the figure whose least vertex is the key's moved by
+    /// `shift`, plus the ring's place after its outer. The figure is the
+    /// flat run's (the frame held all it touches), so it is there.
+    fn flatId(m: *const Emitter, shape: PolyId, layer: LayerId, offsets: [max_layers]u32, shift: [2]i64) PolyId {
         if (shape == no_shape) return shape;
-        const k = std.mem.findScalar(LayerId, m.e.layers, layer).?;
-        return @fromBackingInt(offsets[k] + @backingInt(shape));
+        if (std.mem.findScalar(LayerId, m.e.layers, layer)) |k| return @fromBackingInt(offsets[k] + @backingInt(shape));
+        const d = std.mem.findScalar(LayerId, m.e.derived, layer).?;
+        const key = m.e.derived_keys.items[@backingInt(shape)];
+        const at: [2]i64 = .{ key.x + shift[0], key.y + shift[1] };
+        const i = std.sort.binarySearch(Outer, m.outers[d], at, orderOuter).?;
+        return @fromBackingInt(m.outers[d][i].row + key.ring);
     }
 };
 
@@ -224,7 +244,7 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     defer found.deinit(gpa);
     if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, eval_backing, device, rs, @intCast(at), h, store, request, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, &loaded.deck.deck.layers, @intCast(at), h, store, request, &found, trace);
         assert(local[at] != null or found.len() == before);
         if (local[at] == null and no_flat) {
             // Fail closed: nothing to fall back to.
@@ -272,21 +292,28 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
 /// run, or null (`found` unchanged) when it must run flat. `store`, when
 /// there is one, holds the same flat ids the hierarchy computes.
-fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, at: u32, hs: *const HierStore, store: ?*const geom.GeometryStore, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, at: u32, hs: *const HierStore, store: ?*const geom.GeometryStore, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
     var read: need.RuleLayers = .{};
-    if (need.ruleNeed(rs, at, hs, &read) != null) return null;
+    if (need.ruleNeed(rs, table, at, hs, &read)) |why| if (why != .derived_ids or store == null) return null;
     const halo = kinds.haloOf(rule).?;
     const layers = read.slice();
+    const derived = read.derivedSlice();
     var arena_state: std.heap.ArenaAllocator = .init(eval_backing);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
+    var outers: [max_layers][]const Outer = undefined;
+    for (derived, 0..) |l, d| {
+        if (store.?.isUncomputed(l)) return null;
+        outers[d] = try outersOf(arena, store.?, l) orelse return null;
+    }
     // The rule alone: views into `rs`'s columns, never grown or freed.
     var one = rs.*;
     one.order = .fromOwnedSlice(rs.order.items[at..][0..1]);
     one.id = .fromOwnedSlice(rs.id.items[at..][0..1]);
     one.severity = .fromOwnedSlice(rs.severity.items[at..][0..1]);
     var e = try Eval.init(arena, hs, device, &one, hs.layer_count, layers, halo);
+    if (derived.len != 0) e.deriving(derived, table);
     e.markers = request.markers;
     const top = e.top() catch |err| switch (err) {
         error.FallBack => return null,
@@ -299,7 +326,7 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
         // The two numberings agree: the hierarchy's sums and the store's rows.
         if (store) |s| assert(offsets[k] == s.polysOnLayer(l).start);
     }
-    var emitter: Emitter = .{ .gpa = gpa, .e = &e, .out = found };
+    var emitter: Emitter = .{ .gpa = gpa, .e = &e, .out = found, .outers = outers[0..derived.len] };
     try emitter.emit(top, .{ 0, 0 }, offsets, 0);
     const result = e.results.items[top];
     if (trace) |t| {
@@ -312,6 +339,30 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     defer r.deinit(gpa);
     try report.recordRun(gpa, &r, found, before, rs.id.items[at], .ran, result.examined);
     return r.items[0];
+}
+
+/// `layer`'s outer rings in `store` by least vertex, or null when the
+/// store does not hold them in that order (the figures could not be
+/// named by it: the rule runs flat).
+fn outersOf(arena: Allocator, store: *const geom.GeometryStore, layer: LayerId) Allocator.Error!?[]const Outer {
+    const rows = store.polysOnLayer(layer);
+    var list: std.ArrayList(Outer) = .empty;
+    for (rows.start..rows.end) |row| {
+        const ring = store.polyVerts(@fromBackingInt(@as(u32, @intCast(row))));
+        if (geom.ops.area2(ring.xs, ring.ys) <= 0) continue;
+        var o: Outer = .{ .x = ring.xs[0], .y = ring.ys[0], .row = @intCast(row) };
+        for (ring.xs, ring.ys) |x, y| {
+            if (x < o.x or (x == o.x and y < o.y)) o = .{ .x = x, .y = y, .row = o.row };
+        }
+        if (list.items.len != 0 and orderOuter(.{ o.x, o.y }, list.items[list.items.len - 1]) != .gt) return null;
+        try list.append(arena, o);
+    }
+    assert(list.items.len <= rows.len());
+    return list.items;
+}
+
+fn orderOuter(at: [2]i64, o: Outer) std.math.Order {
+    return std.mem.order(i64, &at, &[_]i64{ o.x, o.y });
 }
 
 // ---- tests ----

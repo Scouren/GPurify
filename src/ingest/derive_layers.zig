@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void`
+//! - `pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -277,6 +278,38 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         }
         try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
     }
+}
+
+/// One derived polygon layer `layer` of `layers`, computed as
+/// `deriveLayersInto` computes it from the rows `store` holds on its
+/// operands, and appended (no later layer may hold rows yet): the entry
+/// for a store that holds one cell's frame and needs only the layers one
+/// rule reads (the hierarchical DRC's residue). Its operation reads no
+/// text, cell tag or edge layer. A layer that cannot be computed is
+/// marked, as there.
+pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void {
+    const op = layers.op(layer).?;
+    assert(!layers.isEdges(layer));
+    assert(switch (op) {
+        .in_cells, .with_text, .texts_outside, .edges, .part, .with_length, .oriented => false,
+        else => true,
+    });
+    const none: std.MultiArrayList(@import("provenance.zig").PlacedLabel) = .empty;
+    const no_strings: StrTable = .empty;
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = none.slice(), .strings = &no_strings };
+    defer d.deinit();
+    d.polygonLayer(op, layers.operands(layer)) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Uncomputed, error.NotRectilinear, error.OutOfRange, error.Invalid => {
+            try store.markUncomputed(gpa, layer);
+            d.folded.clear();
+        },
+    };
+    for (0..d.folded.len()) |p| {
+        const polygon = d.folded.get(@intCast(p));
+        for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));
+    }
+    try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
 }
 
 // ---- private ----
