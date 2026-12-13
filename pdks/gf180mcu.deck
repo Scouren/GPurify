@@ -93,6 +93,7 @@ layer cap_mk = gds(117, 5)
 layer mos_cap_mk = gds(166, 5)
 layer drc_bjt = gds(127, 5)
 layer esd_mk = gds(24, 5)
+layer lvs_source = gds(100, 8)
 layer ldmos_xtor = gds(226, 0)
 layer plfuse = gds(125, 5)
 layer otp_mk = gds(173, 5)
@@ -258,6 +259,13 @@ layer cap_nmos_03v3_b_g = (ngate not dualgate).interacting(mos_cap_mk).inside(nw
 layer cap_pmos_03v3_b_g = (pgate not dualgate).interacting(mos_cap_mk).outside(nwell)
 layer cap_nmos_06v0_b_g = (ngate and dualgate).interacting(mos_cap_mk).inside(nwell)
 layer cap_pmos_06v0_b_g = (pgate and dualgate).interacting(mos_cap_mk).outside(nwell)
+# The inversion-mode MOS capacitors (no `_b`): an NMOS gate outside the Nwell,
+# a PMOS gate inside it, joined on Poly2 and the S/D COMP (tA, tB) [KL
+# rule_decks/moscap_derivations.lvs, moscap_extraction.lvs]
+layer cap_nmos_03v3_g = (ngate not dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_03v3_g = (pgate not dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_nmos_06v0_g = (ngate and dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_06v0_g = (pgate and dualgate).interacting(mos_cap_mk).inside(nwell)
 layer npolyf_u_r = poly2 and nplus and sab and res_mk
 layer ppolyf_u_r = (poly2 and pplus and sab and res_mk).not_interacting(resistor)
 layer npolyf_s_r = (poly2 and nplus and res_mk).not_interacting(sab)
@@ -627,6 +635,10 @@ device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con,
 device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
 device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
 device capacitor cap_pmos_06v0_b_g model "cap_pmos_06v0_b" terminals [poly2_con, ptap]
+device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
+device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
 device resistor npolyf_u_r model "npolyf_u" terminals [poly2_con, poly2_con]
 device resistor ppolyf_u_r model "ppolyf_u" terminals [poly2_con, poly2_con]
 device resistor npolyf_s_r model "npolyf_s" terminals [poly2_con, poly2_con]
@@ -811,6 +823,45 @@ rule IO.2 warning guard_ring(ncomp_psub, ntap; max_space: none, min_width: 2um, 
 rule IO.3 guard_ring(pcomp_nw, pcomp_psub; max_space: 15um, min_width: none, pad: pad, near: none, within: none, clear: none)
 rule IO.3b latchup_victim(pcomp_nw, ncomp_psub, ptap; within: 10um, max_distance: 5um, pad: pad, bias: none, forward: none)
 rule IO.4 warning guard_ring(pcomp_nw, pcomp_psub; max_space: none, min_width: 2um, pad: pad, near: none, within: none, clear: none)
+# MDN.17 ("recommended", so a warning): the 10 V LDNMOS (its NCOMP, its Poly2
+# under Dualgate and its MVSD, all under LDMOS_XTOR) sits in the hole of an
+# unbroken PCOMP substrate ring, as [KL] rule_decks/ldnmos.rb writes it
+# (mdn17_l1: the LDNMOS not inside pcomp.holes). The rest of the LDMOS
+# section stays out (below); the outer N+ ring of a double ring is in no
+# rule the foundry deck states.
+layer mdn17_ldnmos = (ncomp or ((poly2 or mvsd) and dualgate)) and ldmos_xtor
+rule MDN.17 warning guard_ring(mdn17_ldnmos, pcomp; max_space: none, min_width: none, pad: none, near: none, within: none, clear: none)
+# MDN.17's second clause (mdn17_l2): an LDNMOS region (LDMOS_XTOR under
+# Dualgate over MVSD) that holds no PCOMP at all.
+rule MDN.17.pcomp warning forbidden(((ldmos_xtor and dualgate).interacting(mvsd)).not_covering(pcomp))
+# The n-ring half, round the LDPMOS ([KL] rule_decks/ldpmos.rb): MDP.17a, the
+# LDPMOS's MVPSD (inside DNWELL, under LDMOS_XTOR) within 40 um of an NCOMP
+# outside DNWELL and Nwell sits in the hole of an NCOMP ring in DNWELL
+# (mdp17a_l1: the separation not interacting ncomp.and(dnwell).holes);
+# MDP.17c, a DNWELL ring (a DNWELL with a hole) holds an NCOMP tap. [DRM]
+# 14.3.4 asks the double ring as a guideline with no rule or value.
+layer mdp17_ldpmos = mvpsd.inside(dnwell).inside(ldmos_xtor)
+layer mdp17_ncomp_out = ncomp.outside(dnwell).outside(nwell)
+layer mdp17_ring = ncomp and dnwell
+rule MDP.17a guard_ring(mdp17_ldpmos, mdp17_ring; max_space: none, min_width: none, pad: none, near: mdp17_ncomp_out, within: 40um, clear: none)
+rule MDP.17c forbidden(dnwell.interacting(dnwell.holes().sized(5nm)).not_covering(ncomp))
+# ESD_MK 3.3 V MOSFETs ([DRM] 14.4.1, table "3.3V LV SAB MOSFET Device
+# Rules"; the foundry KLayout deck states none of them). A finger is one
+# gate (Poly2 over COMP) under ESD_MK and not Dualgate: its narrowest width
+# is the channel length, its bounding box's longer side the finger width.
+# LVS_Source marks the source, so a drain contact is a contact
+# inside the finger's COMP and outside LVS_Source. LVESD.8c (some drain
+# contact within 4 um of the gate) grows the drain contacts by 4 um, square
+# at the corners: a contact inside a COMP the gate crosses lies square to
+# the gate's edge, so the square growth measures the edge distance.
+layer lvesd_gate = (gate and esd_mk) not dualgate
+layer lvesd_dcont = contact.inside(comp.interacting(lvesd_gate)) not lvs_source
+rule LVESD.3a warning width(lvesd_gate) >= 300nm
+rule LVESD.3b forbidden(lvesd_gate.with_width(> 500nm))
+rule LVESD.4b forbidden(lvesd_gate.with_bbox_max(< 20um))
+rule LVESD.4c forbidden(lvesd_gate.with_bbox_max(> 60um))
+rule LVESD.8b space(lvesd_dcont, lvesd_gate) >= 1um
+rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 
 # --- Rules not written yet ---
 # needs: same/diff-net spacing. Net spacing takes a conductor, and the wells
@@ -845,12 +896,13 @@ rule IO.4 warning guard_ring(pcomp_nw, pcomp_psub; max_space: none, min_width: 2
 #   SB.14a/14b (square-metric space 0.56um), SB.15a/15b, SB.16, DV.9, NAT.6, NAT.9,
 #   MIMTM.11 (total MIM area on one shared bottom plate: total_area is per chip),
 #   MT30.* (30 kA top metal only), ANT.14/ANT.15 (MIM-area antenna: the victim
-#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP), OTP, eFuse,
+#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, MDP.17a and MDP.17c, OTP, eFuse,
 #   SRAM and scribe-line sections.
 # Devices not recognised: every diode (np/pn/nwp/dnwpw/dnwps/sc_diode), the
-#   nwell and pwell resistors, the vertical BJTs and the inversion-mode MOS
-#   capacitors take a terminal on a well or the substrate, which is not a net
-#   here; MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
+#   nwell and pwell resistors and the vertical BJTs take a terminal on a well
+#   or the substrate, which is not a net here (the inversion-mode MOS
+#   capacitors do not: [KL] moscap_extraction.lvs joins them on Poly2 and
+#   the S/D COMP, and they are recognised above); MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
 #   does not show; LDMOS source and drain are asymmetric layers.
 # well_bias needs a bulk terminal, which needs wells as nets (as above).
 # No number in the open manual: absolute maximum device voltages (the

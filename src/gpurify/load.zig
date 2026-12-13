@@ -9,7 +9,8 @@
 //! a run without them is unchanged by them). The layout's grid is
 //! read before the deck is compiled, because every deck length is converted
 //! onto it. Everything `Loaded` holds lives in the caller's `load_arena`;
-//! file bytes and the parsed GDSII library die in `gpa` before `load` returns.
+//! the layout file is read through a window in `gpa`, freed before `load`
+//! returns (`ingest.gds.readFile`), and never held whole.
 //!
 //! Contents:
 //! - `pub const Inputs = struct`, `pub const Loaded = struct`
@@ -271,11 +272,13 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     const parsed = if (gds == null and isDef(inputs.layout))
         try readDefLayout(gpa, arena, io, dir, inputs, deck_in, &out, diag)
     else blk: {
-        const owned = if (gds == null) try readGds(gpa, io, dir, inputs.layout, diag) else null;
-        defer if (owned) |b| gpa.free(b);
         diag.* = .{ .stage = .layout, .path = inputs.layout };
-        // Layout strings are interned before the deck's, which fixes every StrId.
-        const lib = try ingest.gds.Library.parse(arena, gds orelse owned.?, &out.strings, &diag.gds);
+        // Layout strings are interned before the deck's, which fixes every
+        // StrId. A file is streamed through a window, never held whole.
+        const lib = if (gds) |bytes|
+            try ingest.gds.Library.parse(arena, bytes, &out.strings, &diag.gds)
+        else
+            try ingest.gds.readFile(gpa, arena, io, dir, inputs.layout, &out.strings, &diag.gds);
         out.grid = try lib.grid(&diag.gds);
         out.deck = try compileDeck(arena, deck_in, out.grid, &out.strings, diag);
         break :blk lib;

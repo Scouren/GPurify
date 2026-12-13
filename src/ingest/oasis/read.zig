@@ -498,7 +498,7 @@ fn parseInto(gpa: Allocator, bytes: []const u8, limits: Limits, strings: *StrTab
         .lib = &lib,
         .limits = limits,
         .offsets = offsets,
-        .el = .{ .gpa = gpa, .bytes = bytes, .strings = strings, .diag = diag, .lib = &lib, .scratch = &scratch },
+        .el = .{ .gpa = gpa, .src = null, .strings = strings, .diag = diag, .lib = &lib, .scratch = &scratch },
     };
     defer r.deinit();
     var c: Cursor = .{ .bytes = bytes, .at = magic.len, .diag = diag };

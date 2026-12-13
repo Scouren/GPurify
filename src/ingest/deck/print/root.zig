@@ -145,9 +145,13 @@ fn deviceLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
             .{ "inductance", v.inductance_nh, "nH" },
             .{ "on_gate_min", v.on_gate_min_mv, "mV" },
             .{ "on_gate_max", v.on_gate_max_mv, "mV" },
+            .{ "corner", v.corner_squares, "" },
         };
         for (values) |row| if (row[1]) |x| try out.print(a, " {s} {s}{s}", .{ row[0], try p.number(x), row[2] });
         if (d.fins) |f| try out.print(a, " fins {s}", .{f});
+        if (v.fin_width) |x| try out.print(a, " fin_width {s}", .{try p.dbu(x)});
+        if (v.fin_pitch) |x| try out.print(a, " fin_pitch {s}", .{try p.dbu(x)});
+        if (d.measure != .box) try out.print(a, " measure {t}", .{d.measure});
         try out.append(a, '\n');
     }
 }

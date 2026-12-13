@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Route = enum`, `pub fn route(kind: Kind) Route`
-//! - `pub fn haloOf(rule: Rule) ?Dbu`, `pub fn anyAngle(kind: Kind) bool`
+//! - `pub fn haloOf(rule: Rule) ?Dbu`, `pub fn anyAngle(kind: Kind) bool`, `pub fn pairLocal(kind: Kind) bool`
 //! - `pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -156,8 +156,25 @@ pub fn haloOf(rule: Rule) ?Dbu {
 /// slanted one by `narrowestPair2`, which report different points; area
 /// owns figures by rectangles or by point; enclosure switches to its
 /// octilinear form; the rest refuse a slanted layer. A cell that holds
-/// no slant would choose otherwise than the flat run (`need.ruleNeed`).
+/// no slant would choose otherwise than the flat run (`need.ruleNeed`):
+/// the guard is needed exactly where one layer is slanted in some cells
+/// and rectilinear in others, because the kernels pick their method per
+/// layer.
 pub fn anyAngle(kind: Kind) bool {
+    assert(route(kind) == .figure or route(kind) == .reach);
+    return switch (kind) {
+        .min_spacing, .min_spacing_diff => true,
+        else => false,
+    };
+}
+
+/// Whether a per-cell kind's every finding reads two shapes alone (and
+/// the figures they belong to), and its `examined` counts pairs of shapes:
+/// the candidate pairs within the limit. Then an array whose elements
+/// interact but never touch is evaluated by pitch (`stencil`). Enclosure
+/// with an extra cut reads every cut near one, a figure kind its whole
+/// figure: neither.
+pub fn pairLocal(kind: Kind) bool {
     assert(route(kind) == .figure or route(kind) == .reach);
     return switch (kind) {
         .min_spacing, .min_spacing_diff => true,

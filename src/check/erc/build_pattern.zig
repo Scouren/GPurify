@@ -1,8 +1,10 @@
 //! The circuit-pattern kinds' row builders: `esd_stage`, `rail_clamp` and
 //! `pattern_bounds`. Each names the deck's patterns by name in
 //! `patterns`; a name no `pattern` statement states is a wrong table, and
-//! so is an `esd_stage` pattern with no outer `pad` net or a `rail_clamp`
-//! pattern without outer `power` and `ground`. In: one deck row (`Ctx`).
+//! so is an `esd_stage` pattern with no outer `pad` net, a `rail_clamp`
+//! pattern without outer `power` and `ground`, or a pattern with a part
+//! whose model glob fits no model the deck's `device` statements declare.
+//! In: one deck row (`Ctx`).
 //! Out: its columns, the patterns added to the rule set's library.
 //!
 //! Contents:
@@ -68,6 +70,11 @@ fn named(c: Ctx, needs: Needs) Error![]const u32 {
             .rails => "a `rail_clamp` pattern names outer nets `power` and `ground`",
             .any => unreachable,
         });
+        // A glob no recognised model fits would leave its part, and so the
+        // pattern, unmatchable: every row naming it would read "no match".
+        const first_variant = lib.variantsOf(slot.*)[0];
+        const p_from, const p_to = lib.partsOf(first_variant);
+        for (p_from..p_to) |part| if (lib.modelsOf(@intCast(part)).len == 0) return row.badTable("a pattern part's model glob matches no model a `device` statement of its kind declares");
     }
     assert(out.len == ids.len);
     return out;

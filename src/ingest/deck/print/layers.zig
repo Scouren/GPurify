@@ -130,7 +130,7 @@ pub const Printer = struct {
             .with_text => |w| blk: {
                 if (w.text >= p.source.texts.items.len) return p.unprintable("layer {s}: no text pattern", .{r.name});
                 const pattern = p.source.texts.items[w.text];
-                break :blk p.call(r, if (w.keep) "with_text" else "without_text", try std.fmt.allocPrint(p.arena, "{s}, {s}", .{ try arg(p, r, 1), try p.quoted(pattern) }));
+                break :blk p.call(r, if (w.keep) "with_text" else "without_text", try std.fmt.allocPrint(p.arena, "{s}, {s}{s}", .{ try arg(p, r, 1), try p.quoted(pattern), if (w.any_case) ", any_case" else "" }));
             },
             .in_cells => |c| blk: {
                 const end = @addWithOverflow(c.first, c.count);

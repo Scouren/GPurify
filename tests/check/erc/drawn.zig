@@ -23,8 +23,9 @@ pub const process = pc.diode_process ++
 
 /// A drawn part: a MOS (`g` its gate, `a` its source, `b` its drain) or a
 /// two-pin device (`a` its first pin, `b` its second), `w` its marker's
-/// extent across the channel or body.
-pub const Part = struct { kind: Kind, g: usize = 0, a: usize, b: usize, w: i64 = 1000 };
+/// extent across the channel or body, `l` a MOS gate's length (at most
+/// 1000 nm, at least 200 nm).
+pub const Part = struct { kind: Kind, g: usize = 0, a: usize, b: usize, w: i64 = 1000, l: i64 = 200 };
 
 pub const Kind = enum {
     nfet,
@@ -67,18 +68,21 @@ pub fn drawPads(arena: Allocator, labels: []const []const u8, parts: []const Par
     for (parts, 0..) |p, i| {
         const x0 = @as(i64, @intCast(i)) * pc.pitch;
         const h: i64 = if (p.kind.isMos()) p.w else 1000;
+        // A MOS's drain diffusion starts past its gate, `l` long.
+        const gl: i64 = if (p.kind.isMos()) p.l else 200;
+        std.debug.assert(gl >= 200 and gl <= 1000);
         const left: pc.Rect = .{ x0, 0, x0 + 1000, h };
-        const right: pc.Rect = .{ x0 + 1200, 0, x0 + 2200, h };
+        const right: pc.Rect = .{ x0 + 1000 + gl, 0, x0 + 2000 + gl, h };
         try pc.rect(&l, arena, "diff", left);
         try pc.rect(&l, arena, "diff", right);
         try shapes.appendSlice(arena, &.{ .{ .layer = "diff", .r = left, .net = p.a }, .{ .layer = "diff", .r = right, .net = p.b } });
         try riserOn(&l, arena, &shapes, x0 + 400, 50, p.a);
-        try riserOn(&l, arena, &shapes, x0 + 1600, 50, p.b);
+        try riserOn(&l, arena, &shapes, x0 + 1400 + gl, 50, p.b);
         if (p.kind.isMos()) {
-            const gate: pc.Rect = .{ x0 + 1000, 0, x0 + 1200, p.w + 600 };
+            const gate: pc.Rect = .{ x0 + 1000, 0, x0 + 1000 + gl, p.w + 600 };
             try pc.rect(&l, arena, "poly", gate);
             try shapes.append(arena, .{ .layer = "poly", .r = gate, .net = p.g });
-            try pc.rect(&l, arena, p.kind.marker(), .{ x0 + 1000, 0, x0 + 1200, p.w });
+            try pc.rect(&l, arena, p.kind.marker(), .{ x0 + 1000, 0, x0 + 1000 + gl, p.w });
             try riserOn(&l, arena, &shapes, x0 + 1000, p.w + 400, p.g);
         } else {
             try pc.rect(&l, arena, p.kind.marker(), .{ x0 + 900, 500 - @divExact(p.w, 2), x0 + 1300, 500 + @divExact(p.w, 2) });

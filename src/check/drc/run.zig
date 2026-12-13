@@ -14,6 +14,7 @@
 //! - `pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
 //! - `pub const Request = struct { markers: bool }`
 //! - `pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
+//! - `pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -87,8 +88,6 @@ pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *c
     if (poly_net) |nets| assert(nets.len == store.polyCount());
     var s: Scratch = .{ .p = .{ .device = device, .resident = resident } };
     defer s.deinit(gpa);
-    // Layers `0..drawn` are drawn; the rest are the deck's derived ones.
-    const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
     // The last rule reading each layer; its validation is dropped after it.
     var last_use: std.ArrayList(u32) = .empty;
     defer last_use.deinit(gpa);
@@ -101,37 +100,53 @@ pub fn runWith(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *c
         };
     }
     for (0..rs.len()) |at| {
-        const rule = rs.get(@intCast(at));
-        const before = out.len();
-        const c: Ctx = .{ .gpa = gpa, .store = store, .rule = rs.id.items[at], .s = &s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net, .markers = request.markers };
-        const read = layersOf(rule);
-        // A rule on a derived layer that could not be computed refuses; the
-        // rest run (N-H12-1).
-        const uncomputed = for (read.main) |maybe| {
-            if (maybe) |l| if (store.isUncomputed(l)) break true;
-        } else false;
-        const marked = out.marker_row.items.len;
-        const verdict = if (uncomputed) report.refused else try dispatch(&c, rule);
-        // Each finding's marker (gap report F02), by what its kind draws.
-        switch (markers.sourceOf(std.meta.activeTag(rule))) {
-            .pair => |want| if (request.markers) try markers.markPairs(gpa, store, out, before, want),
-            .own => {},
-            .point => assert(out.marker_row.items.len == marked),
-        }
-        // Unasked, no kind marks anything.
-        if (!request.markers) assert(out.marker_row.items.len == marked);
-        if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
-        try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
-        // A rule over every layer (`angle` with none, `off_grid`,
-        // `via_stack`) declares none; any other reports only on its own.
-        if (read.main[0] != null) for (out.layer.items[before..]) |l| {
-            assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);
-        };
+        try runRule(gpa, &s, rs, @intCast(at), store, poly_net, request, out, runs);
+        const read = layersOf(rs.get(@intCast(at)));
         for (read.main ++ read.more) |maybe| if (maybe) |l| {
             if (last_use.items[@backingInt(l)] == at) s.p.validated.forget(gpa, l);
         };
         s.release(gpa);
     }
+}
+
+/// Rule `at` of `rs` over `store`, on `s`, appended to `out` and `runs`
+/// (one `RuleRun`): `runWith`'s step, and a rule scheduler's job, which
+/// gives each worker its own `s`. Leaves `s` holding the rule's buffers
+/// and validated layers; the caller releases them. Asserts `at` names a
+/// rule and `poly_net`, when given, has one net per store row.
+pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    assert(at < rs.len());
+    if (poly_net) |nets| assert(nets.len == store.polyCount());
+    const runs_before = runs.items.len;
+    // Layers `0..drawn` are drawn; the rest are the deck's derived ones.
+    const drawn: u32 = if (rs.first_derived) |l| @min(@backingInt(l), store.layerCount()) else store.layerCount();
+    const rule = rs.get(at);
+    const before = out.len();
+    const c: Ctx = .{ .gpa = gpa, .store = store, .rule = rs.id.items[at], .s = s, .out = out, .drawn = drawn, .rs = rs, .poly_net = poly_net, .markers = request.markers };
+    const read = layersOf(rule);
+    // A rule on a derived layer that could not be computed refuses; the
+    // rest run (N-H12-1).
+    const uncomputed = for (read.main) |maybe| {
+        if (maybe) |l| if (store.isUncomputed(l)) break true;
+    } else false;
+    const marked = out.marker_row.items.len;
+    const verdict = if (uncomputed) report.refused else try dispatch(&c, rule);
+    // Each finding's marker (gap report F02), by what its kind draws.
+    switch (markers.sourceOf(std.meta.activeTag(rule))) {
+        .pair => |want| if (request.markers) try markers.markPairs(gpa, store, out, before, want),
+        .own => {},
+        .point => assert(out.marker_row.items.len == marked),
+    }
+    // Unasked, no kind marks anything.
+    if (!request.markers) assert(out.marker_row.items.len == marked);
+    if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
+    try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
+    // A rule over every layer (`angle` with none, `off_grid`,
+    // `via_stack`) declares none; any other reports only on its own.
+    if (read.main[0] != null) for (out.layer.items[before..]) |l| {
+        assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);
+    };
+    assert(runs.items.len == runs_before + 1);
 }
 
 // ---- private ----

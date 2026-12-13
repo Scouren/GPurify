@@ -40,6 +40,7 @@ const Xform = gds.Xform;
 const rec = @import("records.zig");
 const Tag = rec.Tag;
 const keyhole = @import("keyhole.zig");
+const Source = @import("stream.zig").Source;
 
 /// Per-element scratch, reused across the stream and freed by `parse`.
 pub const Scratch = struct {
@@ -62,7 +63,9 @@ pub const Scratch = struct {
 /// What every element reader writes to and reports through.
 pub const Reader = struct {
     gpa: Allocator,
-    bytes: []const u8,
+    /// The records the element readers consume; null for a reader of
+    /// another format (OASIS), which calls only `ring` and `stroke`.
+    src: ?*Source,
     strings: *StrTable,
     diag: *Diagnostic,
     lib: *Library,
@@ -78,7 +81,7 @@ pub const Reader = struct {
         var seen_xy = false;
         var at = next;
         const end = while (true) {
-            const record = try rec.record(r.bytes, at, r.diag);
+            const record = try r.src.?.record(at, r.diag);
             switch (record.tag) {
                 .layer => layer = try rec.word(record.payload, at, r.diag),
                 // A BOX's type is the second half of the stream pair.
@@ -111,7 +114,7 @@ pub const Reader = struct {
         var ext: [2]i64 = .{ 0, 0 };
         var at = next;
         const end = while (true) {
-            const record = try rec.record(r.bytes, at, r.diag);
+            const record = try r.src.?.record(at, r.diag);
             switch (record.tag) {
                 .layer => layer = try rec.word(record.payload, at, r.diag),
                 .datatype => datatype = try rec.word(record.payload, at, r.diag),
@@ -209,7 +212,7 @@ pub const Reader = struct {
         var points_seen: usize = 0;
         var at = next;
         const end = while (true) {
-            const record = try rec.record(r.bytes, at, r.diag);
+            const record = try r.src.?.record(at, r.diag);
             const payload = record.payload;
             switch (record.tag) {
                 .sname => name = try r.strings.intern(r.gpa, rec.ascii(payload)),
@@ -268,7 +271,7 @@ pub const Reader = struct {
         var string: ?StrId = null;
         var at = next;
         const end = while (true) {
-            const record = try rec.record(r.bytes, at, r.diag);
+            const record = try r.src.?.record(at, r.diag);
             const payload = record.payload;
             switch (record.tag) {
                 .layer => layer = try rec.word(payload, at, r.diag),

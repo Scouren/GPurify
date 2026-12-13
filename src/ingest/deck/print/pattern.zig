@@ -20,8 +20,11 @@ pub fn patterns(p: *const Printer, t: *const Patterns, out: *std.ArrayList(u8)) 
     for (0..t.count()) |i| {
         const nets = t.netsOf(i);
         const outer = t.outer.items[i];
-        assert(outer <= nets.len);
-        try out.print(arena, "pattern {s}({s}) [\n", .{ t.name.items[i], try std.mem.join(arena, ", ", nets[0..outer]) });
+        const open = t.open.items[i];
+        assert(@as(usize, outer) + open <= nets.len);
+        try out.print(arena, "pattern {s}({s})", .{ t.name.items[i], try std.mem.join(arena, ", ", nets[0..outer]) });
+        if (open > 0) try out.print(arena, " open ({s})", .{try std.mem.join(arena, ", ", nets[outer .. outer + open])});
+        try out.appendSlice(arena, " [\n");
         const from, const to = t.partsOf(i);
         const chain = t.chain.items[i];
         var chain_open = false;

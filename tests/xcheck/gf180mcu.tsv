@@ -413,7 +413,7 @@ LRES.6	LRES.6	LRES.6	agrees
 -	MDN.14	MDN.14	ours_missing	LDMOS section: left out
 -	MDN.15a	MDN.15a	ours_missing	LDMOS section: left out
 -	MDN.15b	MDN.15b	ours_missing	LDMOS section: left out
--	MDN.17	MDN.17	ours_missing	LDMOS section: left out
+MDN.17 MDN.17.pcomp	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning) and its second clause, a forbidden row: the cross-check runs GPurify's DRC only, and does not run the ldnmos unit cells (their other rows are ours_missing)
 -	MDN.2a	MDN.2a	ours_missing	LDMOS section: left out
 -	MDN.2b	MDN.2b	ours_missing	LDMOS section: left out
 -	MDN.3a	MDN.3a	ours_missing	LDMOS section: left out
@@ -443,8 +443,8 @@ LRES.6	LRES.6	LRES.6	agrees
 -	MDP.15	MDP.15	ours_missing	LDMOS section: left out
 -	MDP.16a	MDP.16a	ours_missing	LDMOS section: left out
 -	MDP.16b	MDP.16b	ours_missing	LDMOS section: left out
--	MDP.17a	MDP.17a	ours_missing	LDMOS section: left out
--	MDP.17c	MDP.17c	ours_missing	LDMOS section: left out
+MDP.17a	MDP.17a	MDP.17a	not_comparable	an ERC guard_ring row: the cross-check runs GPurify's DRC only, and does not run the ldpmos unit cells
+MDP.17c	MDP.17c	MDP.17c	not_comparable	the cross-check does not run the ldpmos unit cells (their other rows are ours_missing)
 -	MDP.1a	MDP.1a	ours_missing	LDMOS section: left out
 -	MDP.2	MDP.2	ours_missing	LDMOS section: left out
 -	MDP.3	MDP.3	ours_missing	LDMOS section: left out
@@ -747,3 +747,9 @@ IO.2	IO.2	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no
 IO.3	IO.3	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 IO.3b	IO.3b	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 IO.4	IO.4	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
+LVESD.3a	LVESD.3a	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
+LVESD.3b	LVESD.3b	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
+LVESD.4b	LVESD.4b	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
+LVESD.4c	LVESD.4c	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
+LVESD.8b	LVESD.8b	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
+LVESD.8c	LVESD.8c	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check

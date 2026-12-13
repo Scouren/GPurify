@@ -1,0 +1,42 @@
+# ESD circuit patterns for SkyWater SKY130, for the `esd_stage`,
+# `rail_clamp` and `pattern_bounds` rules (catalog ERC-C1): `include` this
+# file into pdks/sky130.deck, or copy a pattern into it. Each model is one
+# pdks/sky130.deck recognises, named as skywater-pdk-libs-sky130_fd_pr
+# names them under cells/ (cells/esd_nfet_g5v0d10v5/,
+# cells/esd_pfet_g5v0d10v5/, cells/diode_pw2nd_05v5/, cells/nfet_01v8/,
+# cells/pfet_01v8/, ...). See docs/src/reference/deck/pattern.md.
+#
+# The SKY130 I/O library (skywater-pdk-libs-sky130_fd_io, main and
+# branch-0.2.1) ships Verilog, LEF and GDS but no CDL or SPICE netlist of
+# its pads or clamps, so these patterns are not checked against a foundry
+# cell: they hold the circuit shapes of pdks/patterns/esd.deck with the
+# models narrowed by polarity.
+
+# A grounded-gate ESD NMOS: drain on the pad, gate and source on ground.
+pattern ggnmos(pad, ground) [
+    mos "sky130_fd_pr__esd_nfet_g5v0d10v5" (ground, ground, pad),
+]
+
+# A gate-to-power ESD PMOS: drain on the pad, gate and source on power.
+pattern ggpmos(pad, power) [
+    mos "sky130_fd_pr__esd_pfet_g5v0d10v5" (power, power, pad),
+]
+
+# A P-well/N-diffusion diode from ground up to the pad (anode, the P-well,
+# on ground). pdks/sky130.deck recognises no P-diffusion/N-well diode, so
+# the pad's diode up to power has no pattern here.
+pattern pad_diode_ground(pad, ground) [
+    diode "sky130_fd_pr__diode_pw2nd_*" (ground, pad),
+]
+
+# An RC-triggered rail clamp: a resistor and a capacitor set t, one to
+# three inverters (PMOS to power, NMOS to ground) drive the NMOS shunt.
+pattern rc_clamp(power, ground) [
+    resistor "sky130_fd_pr__res_*" (power, t),
+    capacitor "sky130_fd_pr__cap_*" (t, ground),
+    chain 1 to 3 (t, g) [
+        mos "sky130_fd_pr__*pfet_*" (in, power, out),
+        mos "sky130_fd_pr__*nfet_*" (in, ground, out),
+    ],
+    mos "sky130_fd_pr__*nfet_*" (g, ground, power),
+]

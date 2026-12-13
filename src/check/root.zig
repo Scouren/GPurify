@@ -222,7 +222,7 @@
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
-//!   `taps` (`untiedPoints*`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `taps` (`untiedPoints*`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
 //!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
@@ -266,6 +266,8 @@ pub const topology = struct {
     pub const channel = @import("topology/channel.zig");
     pub const port = @import("topology/port.zig");
     pub const taps = @import("topology/taps.zig");
+    /// Device parameters measured from the drawn geometry (`measure edges`).
+    pub const measure = @import("topology/measure/root.zig");
     pub const NetId = net.NetId;
     pub const NetTable = net.NetTable;
     pub const extractNetsInto = net.extractNetsInto;
@@ -317,6 +319,7 @@ test {
     _ = topology.channel;
     _ = topology.port;
     _ = topology.taps;
+    _ = topology.measure;
     _ = drc;
     _ = erc;
     _ = deck.compile;

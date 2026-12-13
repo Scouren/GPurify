@@ -13,6 +13,9 @@ test {
     _ = @import("check/topology_devices.zig");
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
+    _ = @import("check/topology_measure.zig");
+    _ = @import("check/topology_passives.zig");
+    _ = @import("check/topology_finfet.zig");
     _ = @import("check/drc/width_rules.zig");
     _ = @import("check/drc/spacing_rules.zig");
     _ = @import("check/drc/spacing_deck.zig");
@@ -43,7 +46,8 @@ test {
     _ = @import("check/lvs/shorts.zig");
     _ = @import("check/lvs/shorts/cert.zig");
     _ = @import("check/lvs/opens.zig");
-    _ = @import("check/lvs/lde.zig");
+    _ = @import("check/lvs/lde/laws.zig");
+    _ = @import("check/lvs/lde/shapes.zig");
     _ = @import("check/lvs/measures.zig");
     _ = @import("check/lvs/oracle/root.zig");
     _ = @import("check/lvs/exhaustive.zig");
@@ -95,6 +99,7 @@ test {
     _ = @import("check/erc/pattern_match.zig");
     _ = @import("check/erc/pattern_kinds.zig");
     _ = @import("check/erc/esd_fingers.zig");
+    _ = @import("check/erc/pattern_foundry.zig");
     _ = @import("check/erc/ported_latchup.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");

@@ -34,10 +34,16 @@ const deck = @import("ingest").deck;
 const DeviceKind = deck.DeviceKind;
 const DeviceRecognition = deck.DeviceRecognition;
 const DeviceValue = deck.DeviceValue;
+const DeviceGeometry = deck.DeviceGeometry;
 const Holes = @import("../rects.zig").Holes;
 const net = @import("net.zig");
 const NetId = net.NetId;
+const measuring = @import("measure/root.zig");
+const Measurer = measuring.Measurer;
+const Mos = measuring.Mos;
+const params = @import("measure/params.zig");
 const NetTable = net.NetTable;
+const param = @import("param.zig");
 
 /// One recognised device: its row, ascending by marker polygon.
 pub const DeviceId = enum(u32) { _ };
@@ -61,46 +67,8 @@ pub const TerminalRole = union(enum) {
     pin: u8,
 };
 
-/// A measured parameter, and the SPICE name LVS compares it under.
-pub const DeviceParam = enum(u8) {
-    /// `w`: the marker box's extent across the channel or body.
-    width,
-    /// `l`: the extent along it, the axis the first source/drain (a
-    /// resistor's first end) sits off the marker's centre on.
-    length,
-    /// `area`: the marker polygon's, holes out.
-    area,
-    /// `perim`: every ring's length, a diagonal edge rounded down.
-    perimeter,
-    /// `nfin`: a finned MOS's size, the shapes of the deck's `fins` layer
-    /// under the marker, touching ones counted once; it then has no `w`. A
-    /// parallel merge sums it.
-    fins,
-    /// `nf`: 1 per MOS; a parallel merge sums it.
-    fingers,
-    /// `as`: the source polygon's area shared evenly by every MOS it serves.
-    source_area,
-    /// `ad`.
-    drain_area,
-    /// `ps`.
-    source_perimeter,
-    /// `pd`.
-    drain_perimeter,
-    /// `ae`: a bipolar's emitter polygon's area.
-    emitter_area,
-    /// `pe`.
-    emitter_perimeter,
-};
-
-/// A measurement, exact, in layout units; tolerance is the comparator's.
-pub const DeviceMeasure = union(enum) {
-    length: Dbu,
-    area: DbuArea,
-    count: u32,
-    /// An area shared evenly by `ways` devices: each has that fraction.
-    area_share: struct { area: DbuArea, ways: u32 },
-    length_share: struct { length: Dbu, ways: u32 },
-};
+pub const DeviceParam = param.DeviceParam;
+pub const DeviceMeasure = param.DeviceMeasure;
 
 pub const Terminals = struct { nets: []const NetId, roles: []const TerminalRole };
 
@@ -177,13 +145,15 @@ const no_poly: PolyId = @fromBackingInt(std.math.maxInt(u32));
 const Axis = enum(u8) { unknown, x, y };
 
 /// A bound marker: its polygon, recogniser row, offset into `bound`, axis,
-/// and its fin count when the row names a `fins` layer.
+/// its fin count when the row names a `fins` layer, and whether the row
+/// measures (`DeviceGeometry`).
 const Match = struct {
     marker: PolyId,
     row: u32,
     at: u32,
     axis: Axis,
     fins: ?u32,
+    how: DeviceGeometry,
 
     fn lessThan(_: void, a: Match, b: Match) bool {
         return @backingInt(a.marker) < @backingInt(b.marker);
@@ -203,6 +173,9 @@ const Work = struct {
     exact: std.ArrayList(Pair) = .empty,
     bind: std.ArrayList(NetId) = .empty,
     bind_poly: std.ArrayList(PolyId) = .empty,
+    /// Per position, its shape's lowest polygon, lone or not; `no_poly`
+    /// for a surplus shape's net.
+    bind_shape: std.ArrayList(PolyId) = .empty,
     sd_axis: std.ArrayList(Axis) = .empty,
     /// Per marker of the row being bound: the fin shapes under it.
     fin_count: std.ArrayList(u32) = .empty,
@@ -214,7 +187,13 @@ const Work = struct {
     matched: std.ArrayList(Match) = .empty,
     bound: std.ArrayList(NetId) = .empty,
     bound_poly: std.ArrayList(PolyId) = .empty,
+    bound_shape: std.ArrayList(PolyId) = .empty,
+    /// The regions of the layers a `measure` row reads.
+    measurer: Measurer = .{},
     served: std.ArrayList(PolyId) = .empty,
+    /// `(marker, emitter shape)` of every `measure emitters` row, sorted
+    /// by marker before devices are emitted.
+    emitter_pairs: std.ArrayList([2]u32) = .empty,
     /// `(net, device)` per terminal, deduplicated before the index.
     attach: std.ArrayList([2]u32) = .empty,
 
@@ -277,11 +256,15 @@ pub fn recogniseInto(gpa: Allocator, store: *const GeometryStore, nets: *const N
             .source, .drain => {
                 const poly = w.bound_poly.items[m.at + slot - from];
                 if (poly != no_poly) try w.served.append(gpa, poly);
+                const shape = w.bound_shape.items[m.at + slot - from];
+                if (m.how == .edges and shape != no_poly) try w.measurer.serve(gpa, shape);
             },
             .gate, .bulk, .base, .emitter, .collector, .pin => {},
         };
     }
     std.mem.sortUnstable(PolyId, w.served.items, {}, lessPoly);
+    std.mem.sortUnstable([2]u32, w.emitter_pairs.items, {}, params.lessPair);
+    w.measurer.settle();
     for (w.matched.items, 0..) |m, device| try emitDevice(gpa, store, nets, recognition, &w, m, @intCast(device), out);
     try buildReverseIndex(gpa, nets, w.attach.items, out);
 }
@@ -320,12 +303,16 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
     const terminals = terminalsOfRow(recognition, row);
     const width = terminals.len;
     const kind = recognition.kind[row];
+    const how: DeviceGeometry = if (row < recognition.measure.len) recognition.measure[row] else .box;
+    assert(how == .box or how == params.ownGeometry(kind));
     const markers = store.polysOnLayer(recognition.marker[row]);
     if (markers.len() == 0) return;
     try w.bind.resize(gpa, markers.len() * width);
     @memset(w.bind.items, .none);
     try w.bind_poly.resize(gpa, markers.len() * width);
     @memset(w.bind_poly.items, no_poly);
+    try w.bind_shape.resize(gpa, markers.len() * width);
+    @memset(w.bind_shape.items, no_poly);
     try w.sd_axis.resize(gpa, markers.len());
     @memset(w.sd_axis.items, .unknown);
     for (terminals, 0..) |layer, k| {
@@ -345,6 +332,8 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
         };
         votes_axis = votes_axis or kind == .resistor;
         const ti = try terminalIndex(gpa, store, nets, layer, measured, w);
+        if (params.readsRegions(how, measured, roleAt(kind, @intCast(w.positions.items[0])))) try w.measurer.measureLayer(gpa, store, &nets.holes, &ti.index, layer);
+        const emitter_layer = how == .emitters and std.mem.indexOfScalar(usize, w.positions.items, 1) != null;
         try geom.index.crossLayerPairsInto(gpa, store, recognition.marker[row], &ti.index, 0, &w.pairs);
         // Box-only hits must not bind: a spurious low-id pair would win.
         try net.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
@@ -360,7 +349,8 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
             const offset = @backingInt(marker) - markers.start;
             if (votes_axis and w.sd_axis.items[offset] == .unknown) w.sd_axis.items[offset] = channelAxis(store, marker, run[0].b);
             try groupShapes(gpa, store, nets, run, w);
-            try fillPositions(gpa, nets, pieced, w, w.bind.items[offset * width ..][0..width], w.bind_poly.items[offset * width ..][0..width]);
+            if (emitter_layer) for (w.shapes.items) |s| try w.emitter_pairs.append(gpa, .{ @backingInt(marker), @backingInt(s) });
+            try fillPositions(gpa, nets, pieced, w, w.bind.items[offset * width ..][0..width], w.bind_poly.items[offset * width ..][0..width], w.bind_shape.items[offset * width ..][0..width]);
         }
     }
     const fin_layer: ?LayerId = if (kind == .mos and row < recognition.fins.len) recognition.fins[row] else null;
@@ -384,9 +374,11 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
             .at = @intCast(w.bound.items.len),
             .axis = w.sd_axis.items[offset],
             .fins = if (fin_layer != null) w.fin_count.items[offset] else null,
+            .how = how,
         });
         try w.bound.appendSlice(gpa, slots);
         try w.bound_poly.appendSlice(gpa, w.bind_poly.items[offset * width ..][0..width]);
+        try w.bound_shape.appendSlice(gpa, w.bind_shape.items[offset * width ..][0..width]);
     }
 }
 
@@ -447,7 +439,7 @@ fn groupShapes(gpa: Allocator, store: *const GeometryStore, nets: *const NetTabl
 }
 
 /// Fills one marker's positions on one layer from `w.shapes`.
-fn fillPositions(gpa: Allocator, nets: *const NetTable, pieced: []const PolyId, w: *Work, slots: []NetId, polys: []PolyId) Allocator.Error!void {
+fn fillPositions(gpa: Allocator, nets: *const NetTable, pieced: []const PolyId, w: *Work, slots: []NetId, polys: []PolyId, shapes: []PolyId) Allocator.Error!void {
     const positions = w.positions.items;
     if (w.shapes.items.len <= positions.len) {
         // The r-th shape fills the r-th position; too few leave one with no
@@ -455,6 +447,7 @@ fn fillPositions(gpa: Allocator, nets: *const NetTable, pieced: []const PolyId, 
         for (positions[0..w.shapes.items.len], w.shapes.items, w.alone.items) |position, terminal, lone| {
             slots[position] = nets.netOf(terminal);
             polys[position] = if (lone and !containsPoly(pieced, terminal)) terminal else no_poly;
+            shapes[position] = terminal;
         }
         return;
     }
@@ -558,11 +551,21 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
     try out.terminal_net.appendSlice(gpa, nets_of);
     try out.terminal_role.appendSlice(gpa, w.role.items[span_from..][0..span_len]);
     try out.terminal_start.append(gpa, @intCast(out.terminal_net.items.len));
-    // W and L from the marker's box: L along the channel or body, W across.
-    // A finned MOS is sized by its fins and has no W.
-    // ponytail: a bent resistor reads its bounding box; KLayout's W from the
-    // edges shared with its terminals, L = area / W, would fit it.
-    if ((kind == .mos or kind == .resistor) and m.axis != .unknown) {
+    // `measure edges`: the gate's edges shared with its source and drain
+    // (measure/root.zig). Positions 1 and 2 are a MOS's source and drain.
+    const geometry: Mos = if (m.how != .edges) .{} else blk: {
+        assert(kind == .mos and span_len >= 3);
+        const sides = [2]PolyId{ w.bound_shape.items[m.at + 1], w.bound_shape.items[m.at + 2] };
+        if (sides[0] == no_poly or sides[1] == no_poly) break :blk .{};
+        break :blk try w.measurer.mos(gpa, store, &nets.holes, m.marker, sides);
+    };
+    if (m.how == .edges) {
+        if (m.fins == null) if (geometry.width) |v| try pushParam(gpa, out, .width, v);
+        if (geometry.length) |v| try pushParam(gpa, out, .length, v);
+    } else if (m.how == .box and (kind == .mos or kind == .resistor) and m.axis != .unknown) {
+        // W and L from the marker's box: L along the channel or body, W
+        // across. A finned MOS is sized by its fins and has no W; a bent
+        // resistor reads its box (`measure path` reads its centre path).
         const b = store.polyBbox(m.marker);
         const ex = b.xhi - b.xlo;
         const ey = b.yhi - b.ylo;
@@ -570,22 +573,37 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         if (m.fins == null) try pushParam(gpa, out, .width, .{ .length = if (along_x) ey else ex });
         try pushParam(gpa, out, .length, .{ .length = if (along_x) ex else ey });
     }
-    if (m.fins) |count| try pushParam(gpa, out, .fins, .{ .count = count });
+    const value: DeviceValue = if (m.row < recognition.value.len) recognition.value[m.row] else .{};
+    if (m.fins) |count| try params.finnedInto(gpa, out, count, geometry, value);
     if (kind == .mos) try pushParam(gpa, out, .fingers, .{ .count = 1 });
-    const own = areaAndPerimeter(store, &nets.holes, m.marker);
+    const own = measuring.areaAndPerimeter(store, &nets.holes, m.marker);
     try pushParam(gpa, out, .area, .{ .area = own.area });
     try pushParam(gpa, out, .perimeter, .{ .length = own.perimeter });
+    if (m.how != .box and m.how != .edges) try params.measuredInto(gpa, store, &nets.holes, &w.measurer, .{
+        .kind = kind,
+        .marker = m.marker,
+        .shapes = w.bound_shape.items[m.at..][0..span_len],
+        .emitters = params.emittersOf(w.emitter_pairs.items, m.marker),
+        .corner_milli = params.cornerMilli(value),
+        .area = own.area,
+    }, out);
     // A terminal's own area and perimeter, where it is one polygon (F16).
     for (w.role.items[span_from..][0..span_len], 0..) |role, slot| {
         const names: [2]DeviceParam = switch (role) {
             .source => if (kind == .mos) .{ .source_area, .source_perimeter } else continue,
             .drain => if (kind == .mos) .{ .drain_area, .drain_perimeter } else continue,
-            .emitter => if (kind == .bjt) .{ .emitter_area, .emitter_perimeter } else continue,
+            // `measure emitters` gave every emitter's already.
+            .emitter => if (kind == .bjt and m.how != .emitters) .{ .emitter_area, .emitter_perimeter } else continue,
             .gate, .bulk, .base, .collector, .pin => continue,
         };
+        if (m.how == .edges) {
+            const region = if (role == .source) geometry.source else if (role == .drain) geometry.drain else null;
+            if (region) |pair| for (names, pair) |name, v| try pushParam(gpa, out, name, v);
+            continue;
+        }
         const poly = w.bound_poly.items[m.at + slot];
         if (poly == no_poly) continue;
-        const t = areaAndPerimeter(store, &nets.holes, poly);
+        const t = measuring.areaAndPerimeter(store, &nets.holes, poly);
         if (kind == .mos) {
             const lo = std.sort.lowerBound(PolyId, w.served.items, poly, orderPoly);
             const hi = std.sort.upperBound(PolyId, w.served.items, poly, orderPoly);
@@ -598,7 +616,7 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         }
     }
     try out.param_start.append(gpa, @intCast(out.param_name.items.len));
-    try out.value.append(gpa, if (m.row < recognition.value.len) recognition.value[m.row] else .{});
+    try out.value.append(gpa, value);
     for (nets_of) |n| try w.attach.append(gpa, .{ @backingInt(n), device });
 }
 
@@ -609,30 +627,6 @@ fn orderPoly(want: PolyId, item: PolyId) std.math.Order {
 fn pushParam(gpa: Allocator, out: *DeviceTable, name: DeviceParam, measure: DeviceMeasure) Allocator.Error!void {
     try out.param_name.append(gpa, name);
     try out.param_measure.append(gpa, measure);
-}
-
-/// A polygon's area with its holes taken out, and the length of every ring
-/// (an edge of the material), a diagonal edge rounded down.
-fn areaAndPerimeter(store: *const GeometryStore, holes: *const Holes, poly: PolyId) struct { area: DbuArea, perimeter: Dbu } {
-    var doubled: DbuArea = 0;
-    var perimeter: Dbu = 0;
-    const own = [1]PolyId{poly};
-    for ([2][]const PolyId{ &own, holes.holesOf(poly) }, [2]i8{ 1, -1 }) |rows, sign| {
-        for (rows) |r| {
-            const ring = store.polyVerts(r);
-            // `@abs`: a store polygon carries no winding guarantee.
-            doubled += sign * @as(DbuArea, @intCast(@abs(geom.ops.area2(ring.xs, ring.ys))));
-            for (0..ring.xs.len) |i| {
-                const e = geom.ops.ringEdge(ring.xs, ring.ys, i);
-                const dx: DbuArea = e.b.x - e.a.x;
-                const dy: DbuArea = e.b.y - e.a.y;
-                perimeter += geom.ops.isqrt(dx * dx + dy * dy);
-            }
-        }
-    }
-    // Bound holes lie inside their outer and apart from one another.
-    assert(doubled >= 0);
-    return .{ .area = @divTrunc(doubled, 2), .perimeter = perimeter };
 }
 
 /// The devices attached to each net, CSR, each device once per net.

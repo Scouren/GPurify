@@ -67,6 +67,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("mos_cap_mk", .{ 166, 5 });
     try b.layer("drc_bjt", .{ 127, 5 });
     try b.layer("esd_mk", .{ 24, 5 });
+    try b.layer("lvs_source", .{ 100, 8 });
     try b.layer("ldmos_xtor", .{ 226, 0 });
     try b.layer("plfuse", .{ 125, 5 });
     try b.layer("otp_mk", .{ 173, 5 });
@@ -201,6 +202,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("cap_pmos_03v3_b_g", l("pgate").not(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
     try b.derived("cap_nmos_06v0_b_g", l("ngate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).inside(l("nwell")));
     try b.derived("cap_pmos_06v0_b_g", l("pgate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
+    try b.derived("cap_nmos_03v3_g", l("ngate").not(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
+    try b.derived("cap_pmos_03v3_g", l("pgate").not(l("dualgate")).group().interacting(l("mos_cap_mk")).inside(l("nwell")));
+    try b.derived("cap_nmos_06v0_g", l("ngate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).outside(l("nwell")));
+    try b.derived("cap_pmos_06v0_g", l("pgate").@"and"(l("dualgate")).group().interacting(l("mos_cap_mk")).inside(l("nwell")));
     try b.derived("npolyf_u_r", l("poly2").@"and"(l("nplus")).@"and"(l("sab")).@"and"(l("res_mk")));
     try b.derived("ppolyf_u_r", l("poly2").@"and"(l("pplus")).@"and"(l("sab")).@"and"(l("res_mk")).group().notInteracting(l("resistor")));
     try b.derived("npolyf_s_r", l("poly2").@"and"(l("nplus")).@"and"(l("res_mk")).group().notInteracting(l("sab")));

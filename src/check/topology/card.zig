@@ -26,7 +26,9 @@ pub fn cardRank(role: TerminalRole) u8 {
 /// The name a simulator's instance card gives a measure of a device of
 /// `kind`, as the SPICE primitives and PDK models take them: a diode's
 /// perimeter `pj`; null for one no card takes (a MOS's `area` and `perim`,
-/// which its diffusions say, and a bipolar's emitter measures).
+/// which its diffusions say, a bipolar's emitter, base and collector
+/// measures, which no card names alike, and a spiral's geometry, which an
+/// `L` card does not take).
 pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8 {
     return switch (param) {
         .width => "w",
@@ -39,6 +41,11 @@ pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8 {
         .drain_perimeter => "pd",
         .area => if (kind == .mos) null else "area",
         .perimeter => if (kind == .mos) null else if (kind == .diode) "pj" else "perim",
-        .emitter_area, .emitter_perimeter => null,
+        .emitter_area, .emitter_perimeter, .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter => null,
+        .quarter_turns, .sides, .outer_diameter, .inner_diameter, .trace_width, .spacing => null,
+        .source_junction_area => "asej",
+        .drain_junction_area => "adej",
+        .source_junction_perimeter => "psej",
+        .drain_junction_perimeter => "pdej",
     };
 }
