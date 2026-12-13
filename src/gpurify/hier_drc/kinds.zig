@@ -135,6 +135,7 @@ pub fn route(kind: Kind) Route {
         .convex_corner_spacing => .flat_unproven,
         .exact_pitch => .flat_unproven,
         .edge_enclosure_euclidean => .flat_unproven,
+        .enclosure_euclidean => .flat_unproven,
     };
 }
 
