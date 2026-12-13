@@ -14,6 +14,7 @@
 //! - `pub const CmpModel = struct`, `pub const AreaPoint = struct { area: DbuArea, value: f64 }`
 //! - `pub const AntennaTable`, `AntennaElectricalTable`, `DensityCmpTable`
 //! - `pub const WellMeasure = enum(u8) { imbalance, isolated, unintended_diode }`, `pub const AntennaWellTable`
+//! - `pub const Technology = enum(u8) { soi, finfet, bonded }`, `pub const AntennaTechnologyTable`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -111,6 +112,30 @@ pub const AntennaWellTable = struct {
     junction: std.ArrayList(LayerId) = .empty,
     measure: std.ArrayList(WellMeasure) = .empty,
     max_ratio: std.ArrayList(f64) = .empty,
+};
+
+/// The process an `antenna_technology` row is for: no public rule set gives
+/// its antenna limits, so the deck states them.
+pub const Technology = enum(u8) {
+    /// Silicon on insulator: junctions sit on buried oxide, no diode drains.
+    soi,
+    /// FinFET: the gate's effective area is the drawn one times `gate_factor`.
+    finfet,
+    /// Wafers bonded face to face: no diode is credited across the bond.
+    bonded,
+};
+
+/// `antenna_technology` rows: the gate and collector layers (CSR), the
+/// technology and the deck's values, null where it wrote `none`.
+pub const AntennaTechnologyTable = struct {
+    head: RuleHead = .{},
+    gate: std.ArrayList(LayerId) = .empty,
+    collector_start: std.ArrayList(u32) = .empty,
+    collector: std.ArrayList(LayerId) = .empty,
+    collector_measure: std.ArrayList(AntennaMeasure) = .empty,
+    technology: std.ArrayList(Technology) = .empty,
+    max_ratio: std.ArrayList(?f64) = .empty,
+    gate_factor: std.ArrayList(?f64) = .empty,
 };
 
 /// `antenna_electrical` rows: as `antenna`, with the diode credit terms

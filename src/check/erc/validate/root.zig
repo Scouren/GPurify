@@ -71,6 +71,11 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
             for (more.span(a.diode_max_ratio.items, a.diode_max_ratio_start.items, r)) |p| try c.positive("diode_max_ratio", p.value);
         },
         .antenna_well => try c.positive("max_ratio", t.antenna_well.max_ratio.items[r]),
+        .antenna_technology => {
+            const a = &t.antenna_technology;
+            if (a.max_ratio.items[r]) |v| try c.positive("max_ratio", v);
+            if (a.gate_factor.items[r]) |v| try c.positive("gate_factor", v);
+        },
         .density_cmp => {
             const d = &t.density_cmp;
             try c.length("window_x", d.window.items[r][0]);

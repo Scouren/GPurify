@@ -221,6 +221,7 @@ pub const specs = .{
     .rail_clamp = spec(struct {}, struct { pattern: []const []const u8 }),
     .pattern_bounds = spec(struct {}, struct { pattern: []const []const u8 }),
     .antenna_well = spec(struct { gate: Expr, well: Expr, junction: Expr }, struct { measure: u32, max_ratio: f64 }),
+    .antenna_technology = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { technology: u32, max_ratio: ?f64 = null, gate_factor: ?f64 = null }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

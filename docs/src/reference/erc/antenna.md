@@ -9,7 +9,8 @@ Two rule kinds do the work. `antenna` measures the plain ratio. `antenna_electri
 same ratio less the credit a protection diode earns. Both run under `gpurify erc` and need no design
 intent. Every parameter of both kinds is required but `oxide`: write `none` where a value does not
 apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14). A third kind, `antenna_well`,
-follows the charge across wells (ERC-A16).
+follows the charge across wells (ERC-A16), and `antenna_technology` carries a deck's own limits for
+SOI, FinFET and bonded wafers (ERC-A18).
 
 The examples on this page share one stack: diffusion, poly, `li` and two metals, joined by `licon`,
 `mcon` and `via1`. Each transistor has a gate 0.2 µm wide and 1 µm long, so 0.2 µm² of gate area,
@@ -1304,3 +1305,99 @@ On the example above, `PID.1` examines one gate group and reports it at 25 again
 
 **Sources.** Siemens EDA,
 [Path-based antenna design rules reduce PID susceptibility in IC designs](https://resources.sw.siemens.com/en-US/technical-paper-path-based-antenna-design-rules-reduce-pid-susceptibility-in-ic-designs).
+
+## Repair
+
+### ERC-A17: Automatic antenna repair
+
+**What it catches.** Nothing new: it repairs an antenna finding. For the gate a row flags, GPurify
+plans the edits a router would make and writes them as boxes to add and remove, which the caller
+applies to the layout and checks again.
+
+**How GPurify measures it.** Three edits, on drawn rectangles only:
+
+- **Jumper.** The gate's longest wire on a layer is cut by a gap just past the cuts that bring the
+  gate up to it, and the gap is bridged on the layer above with a cut at each side. While the lower
+  layer is etched, the gate sees only the short part on its side; the far part joins it when the
+  layer above is etched.
+- **Layer hop.** The far part of that wire moves to the layer above, joined by one cut at the hop.
+- **Diode.** A square junction of at least the hinted area (ERC-A15) on a corner of the gate's shape
+  on a conductor, joined to it by one cut, drawn on every layer the deck derives the junction from.
+
+An edit is not written when it has no room: a jumper or hop whose new wire on the layer above would
+touch any shape there, or whose gap would take away a cut's landing, and a diode with no corner whose
+junction touches no shape of another layer. An edit never joins two nets.
+
+For example, a 1 µm² gate under 30 µm × 0.4 µm of `met1` reads 12 against 10. A jumper with 0.2 µm
+cuts, 50 nm enclosure and a 0.4 µm gap leaves 0.9 µm × 0.4 µm of `met1` on the gate's side, so it
+reads 0.36, and the far end still joins the gate through `met2`.
+
+**In the deck.** Nothing yet. The edits are a library call (`check.erc.antenna.repair`, with the
+layers, cut size and enclosure as arguments); `gpurify enhance` is where they are to be offered.
+
+**Status and limits.** Partial.
+
+- The command line does not offer the repair yet, and the deck does not name its layers.
+- Only rectangles: the wire to cut, and the conductor shape a diode joins, must each be one
+  rectangle.
+- The repaired layout is checked again for antenna findings and for equal nets in the tests, not for
+  the rest of the deck's DRC: a diode's spacing to other junctions, and the bridge's spacing on the
+  layer above, are the caller's to check.
+- Free space is judged by bounding boxes, so an edit may be refused where it would fit.
+
+**Sources.** OpenROAD `repair_antennas` (diode insertion and jumper); Siemens EDA,
+[Path-based antenna design rules reduce PID susceptibility in IC designs](https://resources.sw.siemens.com/en-US/technical-paper-path-based-antenna-design-rules-reduce-pid-susceptibility-in-ic-designs).
+
+## Other technologies
+
+### ERC-A18: SOI, FinFET and bonded-wafer antenna limits
+
+**What it catches.** A gate whose cumulative antenna ratio is too high on a process the planar rules
+do not describe: silicon on insulator, where junctions sit on buried oxide and drain no charge;
+FinFET, where the gate wraps the fin so its effective area is larger than drawn; and wafers bonded
+face to face, where a diode on one wafer does not protect a gate on the other while it is etched.
+
+**How GPurify measures it.** An `antenna_technology` row measures the cumulative ratio over its
+collectors, stage by stage, as ERC-A3 does, with two differences. The gate area is multiplied by
+`gate_factor`, the deck's ratio of effective to drawn gate area. No diode is credited, so no fix hint
+is given. The limit is `max_ratio`.
+
+No foundry publishes these limits, so GPurify ships none. A row whose deck writes `none` for
+`max_ratio`, or a FinFET row with `gate_factor: none`, is refused: it reports `refused` under its rule
+id and examines nothing, rather than run on a value GPurify would have to guess. For SOI and bonded
+rows, `gate_factor: none` reads as 1.
+
+For example, a 1 µm² gate under 12 µm² of `met1` reads 12. On a FinFET row with `gate_factor: 2`
+it reads 6. A diode on the net changes neither.
+
+**In the deck.**
+
+```text
+rule <id> antenna_technology(<gate>, <collector>, ...; technology: <soi|finfet|bonded>, max_ratio: <n|none>, gate_factor: <n|none>)
+```
+
+```text
+rule FIN.ANT.1 antenna_technology(gate, met1, met2; technology: finfet, max_ratio: none, gate_factor: none)
+```
+
+Written this way, with the foundry's values not yet in hand, the row is refused on every run, so a
+signoff cannot pass it by accident.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `technology` | `soi`, `finfet` or `bonded` | Which process the row is for. |
+| `max_ratio` | number or `none` | The limit. `none` refuses the row. |
+| `gate_factor` | number or `none` | Effective gate area over drawn gate area. `none` refuses a FinFET row and reads as 1 otherwise. |
+
+**Status and limits.** Implemented. The mechanism is complete, but its values must come from the
+foundry: no public rule set states SOI, FinFET or bonded-wafer antenna limits.
+
+- A bonded stack is read as one etch order: list the second wafer's conductors after the bond in
+  `connect conductors`, so they join the gate's net only from that stage on.
+- An SOI process with body-tied protection diodes needs `antenna_electrical` rows for them: this kind
+  credits no diode.
+
+**Sources.** None public. The kind exists so that a deck can carry these rules once the foundry's
+values are known.

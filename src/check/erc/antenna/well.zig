@@ -51,19 +51,6 @@ pub const Row = struct {
     max_ratio: f64,
 };
 
-/// One row over the finished nets: null (refused) when the well or the
-/// junction layer is not a deck conductor or a layer will not validate,
-/// else the gate groups the measure applied to.
-pub fn wellRow(r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64 {
-    assert(row.max_ratio > 0.0);
-    assert(std.math.isFinite(row.max_ratio));
-    var w: Work = .{ .gpa = r.gpa };
-    defer w.deinit();
-    return w.run(r, design, row, stack, scratch);
-}
-
-// ---- private ----
-
 /// One row's working tables, per figure (gates, junctions) or per net.
 const Work = struct {
     gpa: Allocator,
@@ -251,6 +238,19 @@ const ByNet = struct {
         return a < b;
     }
 };
+
+/// One row over the finished nets: null (refused) when the well or the
+/// junction layer is not a deck conductor or a layer will not validate,
+/// else the gate groups the measure applied to.
+pub fn wellRow(r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64 {
+    assert(row.max_ratio > 0.0);
+    assert(std.math.isFinite(row.max_ratio));
+    var w: Work = .{ .gpa = r.gpa };
+    defer w.deinit();
+    return w.run(r, design, row, stack, scratch);
+}
+
+// ---- private ----
 
 fn lessLayer(_: void, a: LayerId, b: LayerId) bool {
     return @backingInt(a) < @backingInt(b);

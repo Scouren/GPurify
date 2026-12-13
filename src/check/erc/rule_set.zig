@@ -164,6 +164,7 @@ pub fn TableOf(comptime k: Kind) type {
         .rail_clamp => pattern.tables.RailClampTable,
         .pattern_bounds => pattern.tables.PatternBoundsTable,
         .antenna_well => antenna.AntennaWellTable,
+        .antenna_technology => antenna.AntennaTechnologyTable,
     };
 }
 

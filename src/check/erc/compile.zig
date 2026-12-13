@@ -161,6 +161,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .rail_clamp => build_pattern.railClamp(c),
         .pattern_bounds => build_pattern.patternBounds(c),
         .antenna_well => stage.antennaWell(c),
+        .antenna_technology => stage.antennaTechnology(c),
     };
 }
 

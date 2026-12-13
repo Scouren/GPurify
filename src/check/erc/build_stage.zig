@@ -1,5 +1,5 @@
 //! The process-stage and electrical kinds' row builders: `antenna`,
-//! `antenna_electrical`, `antenna_well`, `density_cmp`, `electromigration`, `em_rms`,
+//! `antenna_electrical`, `antenna_well`, `antenna_technology`, `density_cmp`, `electromigration`, `em_rms`,
 //! `em_peak`, `em_current_density`, `em_thermal`, `p2p_resistance`, and the
 //! head-only kinds. In: one deck row (`Ctx`). Out: its columns pushed onto
 //! its kind's table, parameters read in Rust's order (which decides the
@@ -7,7 +7,7 @@
 //! (`RuleSet::from_deck`, those arms).
 //!
 //! Contents:
-//! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `antennaWell`, `densityCmp`, `electromigration`,
+//! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `antennaWell`, `antennaTechnology`, `densityCmp`, `electromigration`,
 //!   `emAc(c: Ctx, t: *EmAcTable) Error!void`, `emCurrentDensity`, `emThermal`, `p2pResistance`,
 //!   `noLayers(c: Ctx, h: *RuleHead) Error!void`
 
@@ -95,6 +95,23 @@ pub fn antennaWell(c: Ctx) Error!void {
     try t.junction.append(c.gpa, layers[2]);
     try t.measure.append(c.gpa, @fromBackingInt(@intCast(measure)));
     try t.max_ratio.append(c.gpa, max_ratio);
+}
+
+pub fn antennaTechnology(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layersFrom(2);
+    const technology = try row.count("technology");
+    if (technology >= @typeInfo(antenna_.Technology).@"enum".field_names.len) return row.wrong("technology");
+    const max_ratio = try row.optNumber("max_ratio");
+    const gate_factor = try row.optNumber("gate_factor");
+    const t = &c.rs.tables.antenna_technology;
+    try row.head(c.gpa, &t.head);
+    try t.gate.append(c.gpa, layers[0]);
+    try t.technology.append(c.gpa, @fromBackingInt(@intCast(technology)));
+    try t.max_ratio.append(c.gpa, max_ratio);
+    try t.gate_factor.append(c.gpa, gate_factor);
+    for (layers[1..]) |l| try t.collector_measure.append(c.gpa, cutByArea(c, l, .area));
+    try pushCsr(c.gpa, &t.collector_start, &t.collector, layers[1..]);
 }
 
 pub fn densityCmp(c: Ctx) Error!void {

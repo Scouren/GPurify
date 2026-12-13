@@ -534,6 +534,9 @@ pub const kinds: []const Kind = &.{
     erc("antenna_electrical", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), p("cut_factor", "cut_factor", .scalar), opt("diode", "diode_layer", .layer), p("diode_credit", "diode_credit", .scalar), p("diode_bonus", "diode_bonus", .scalar), p("area_minus_diode", "area_minus_diode", .scalar), p("gate_plus_diode", "gate_plus_diode", .scalar), opt("diode_reduce", "diode_reduce_area", .{ .area_table = "diode_reduce" }), opt("diode_max_ratio", "diode_max_ratio_area", .{ .area_table = "diode_max_ratio" }), opt("exempt", "exempt_layer", .layer), oxide }),
     // Path-based plasma damage over the well/diode graph (ERC-A16): the
     // gate, well and junction layers, the last two conductors.
+    // A technology no public rule set covers (ERC-A18): SOI, FinFET, bonded
+    // wafers. The limits are the deck's; `none` refuses the row.
+    erc("antenna_technology", &.{ 0, 1 }, true, &.{ p("technology", "technology", .{ .word = &.{ "soi", "finfet", "bonded" } }), opt("max_ratio", "max_ratio", .scalar), opt("gate_factor", "gate_factor", .scalar) }),
     erc("antenna_well", &.{ 0, 1, 2 }, false, &.{ p("measure", "measure", .{ .word = &.{ "imbalance", "isolated", "unintended_diode" } }), p("max_ratio", "max_ratio", .scalar) }),
     erc("conditional_tie", &.{ 0, 1, 2, 3 }, false, &.{ p("within", "within", .length), p("spacing", "spacing", .length_list), p("max_distance", "max_distance", .length_list) }),
     erc("density_cmp", &.{0}, false, &.{ p("window", "window_x", .{ .length_pair = "window_y" }), p("step", "step_x", .{ .length_pair = "step_y" }), opt("min", "min_density", .fraction), opt("max", "max_density", .fraction), opt("max_delta", "max_neighbour_delta", .fraction), p("partial_windows", "include_partial_windows", .bool), opt("cmp", "", .{ .group = cmp_model }) }),
