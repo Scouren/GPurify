@@ -118,9 +118,9 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
         reused += both.reused;
         expanded += both.expanded;
     }
-    // 18 local rules per deck; most seeds fall back on none. Both paths of
+    // 20 local rules per deck; most seeds fall back on none. Both paths of
     // the evaluation, reuse and expansion, are taken often.
-    try testing.expect(hierarchical >= seeds * 18 / 2);
+    try testing.expect(hierarchical >= seeds * 20 / 2);
     try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
 }
 
@@ -358,10 +358,10 @@ test "hierarchical DRC gives the same report on one thread and on four" {
 test "the route table sends exactly the local kinds per cell" {
     // Oracle: spec. The kinds the brief names local (width, spacing, notch,
     // area, enclosure, extension, overlap and their variants), the hole
-    // area HIER-2 moved, the kinds HIER-2B moved (forbidden, wide and
-    // corner spacing), and no other take a hierarchical route; the table
-    // prints one line per kind.
-    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner" };
+    // area HIER-2 moved, the kinds HIER-2B moved (forbidden, wide,
+    // attached and corner spacing, angle), and no other take a
+    // hierarchical route; the table prints one line per kind.
+    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle" };
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
     try hier_drc.kinds.writeTable(&out.writer);

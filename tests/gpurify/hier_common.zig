@@ -28,9 +28,10 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
-/// per hierarchical kind (both enclosure halos, forbidden, wide and corner
-/// spacing among them), then rules the table sends flat: one on a derived
-/// layer, a density and an end of line.
+/// per hierarchical kind (both enclosure halos, forbidden, wide, attached
+/// and corner spacing, angle among them), then rules the table sends flat:
+/// one on a derived layer, a density, an end of line and an angle over
+/// every layer.
 pub const test_deck =
     \\grid 1nm
     \\layer a = gds(1, 0)
@@ -56,9 +57,12 @@ pub const test_deck =
     \\rule v.forbidden forbidden(v)
     \\rule a.wide wide_space(a; width: 100nm) >= 70nm
     \\rule a.corner corner_space(a) >= 45nm
+    \\rule a.wide_attached wide_space(a; width: 100nm, attached: 30nm) >= 60nm
+    \\rule a.angle angle(a; allowed: [0deg, 90deg])
     \\rule ab.space space(ab) >= 30nm
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
+    \\rule all.angle angle(; allowed: [0deg, 90deg])
     \\
 ;
 

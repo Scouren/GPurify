@@ -80,7 +80,10 @@ pub fn route(kind: Kind) Route {
         .overlap => .figure,
         .max_distance_to_tap => .flat_nets,
         .off_grid => .flat_unproven,
-        .angle => .flat_unproven,
+        // Each edge of each shape, alone; `examined` counts edges
+        // (grid.zig). Over every drawn layer (no layer named) it stays
+        // flat (`haloOf`).
+        .angle => .figure,
         .redundant_via => .flat_unproven,
         .minimum_cut => .flat_unproven,
         .via_stack => .flat_unproven,
@@ -101,7 +104,9 @@ pub fn route(kind: Kind) Route {
         .must_be_inside => .flat_unproven,
         .net_spacing => .flat_nets,
         .spacing_table => .flat_unproven,
-        .attached_wide_spacing => .flat_unproven,
+        // Wide-dependent spacing whose wide part grows by `attached`
+        // within its own figure (spacing/root.zig).
+        .attached_wide_spacing => .reach,
         .edge_min_length => .flat_unproven,
         .edge_spacing => .flat_unproven,
         .edge_enclosure => .flat_unproven,
@@ -132,20 +137,25 @@ pub fn route(kind: Kind) Route {
     };
 }
 
-/// The rule's halo, or null for a flat kind. `.figure` kinds reach no
-/// farther than their figure (0); `.reach` kinds their row's lengths:
+/// The rule's halo, or null for a flat kind or an `angle` row over every
+/// drawn layer. `.figure` kinds reach no farther than their figure (0);
+/// `.reach` kinds their row's lengths:
 /// spacing its limit (the candidate pairs it counts are the boxes within
 /// it; wide-dependent and corner spacing alike), enclosure the
 /// `EXCEPTEXTRACUT` reach of a neighbouring cut, an extension its limit.
 pub fn haloOf(rule: Rule) ?Dbu {
     const h: Dbu = switch (route(std.meta.activeTag(rule))) {
-        .figure => 0,
+        .figure => switch (rule) {
+            .angle => |r| if (r.layer == null) return null else 0,
+            else => 0,
+        },
         .reach => switch (rule) {
             .min_spacing => |r| r.limit,
             .min_spacing_diff => |r| r.limit,
             .min_enclosure, .asymmetric_enclosure => |r| if (r.wire.extra_cut) |e| e.within else 0,
             .min_extension => |r| r.limit,
             .wide_dependent_spacing => |r| r.limit,
+            .attached_wide_spacing => |r| r.limit,
             .corner_to_corner => |r| r.limit,
             else => unreachable,
         },
@@ -169,12 +179,12 @@ pub fn haloOf(rule: Rule) ?Dbu {
 /// crossing a shape of the other layer is marked at a midpoint rounded
 /// toward zero (`geom.ops.segSegNear2`), which a cell's frame and the
 /// die's round apart where their signs differ. Spacing on one layer never
-/// marks a crossing (crossing shapes are one figure) and `forbidden`
-/// marks a vertex.
+/// marks a crossing (crossing shapes are one figure); `forbidden` and
+/// `angle` mark a vertex.
 pub fn anyAngle(kind: Kind) bool {
     assert(route(kind) == .figure or route(kind) == .reach);
     return switch (kind) {
-        .min_spacing, .forbidden => true,
+        .min_spacing, .forbidden, .angle => true,
         else => false,
     };
 }

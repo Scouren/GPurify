@@ -1,13 +1,6 @@
-rules 418, per cell 220; flat: 198 (flat kind on drawn layers 28, flat kind on a derived layer 36, local kind on a derived layer 134)
+rules 418, per cell 227; flat: 191 (flat kind on drawn layers 21, flat kind on a derived layer 36, local kind on a derived layer 134)
 deck level: none
 angle flat drawn Angle
-angle flat drawn Angle.Cont
-angle flat drawn Angle.TopVia1
-angle flat drawn Angle.TopVia2
-angle flat drawn Angle.Via1
-angle flat drawn Angle.Via2
-angle flat drawn Angle.Via3
-angle flat drawn Angle.Via4
 density flat derived AFil.g2
 density flat derived AFil.g3
 density flat derived M1Fil.h
