@@ -95,19 +95,47 @@ fn layoutInputs(arena: std.mem.Allocator) ![]const Input {
 }
 
 /// The longest whole record `bytes` holds, hopping record lengths from
-/// the start until one is malformed or runs past the end; at least 16,
-/// which holds the format probe. A window this long holds every record a
-/// read can complete.
+/// the start until one is under 4 bytes or runs past the end, an odd
+/// length included; at least 16, which holds the format probe. A window
+/// this long holds every record a read can reach, so a refusal is the
+/// record's own, never the window's.
 fn longestRecord(bytes: []const u8) usize {
     var longest: usize = 16;
     var at: usize = 0;
     while (at + 4 <= bytes.len) {
         const len = std.mem.readInt(u16, bytes[at..][0..2], .big);
-        if (len < 4 or len % 2 != 0 or at + len > bytes.len) break;
+        if (len < 4 or at + len > bytes.len) break;
         longest = @max(longest, len);
         at += len;
     }
     return longest;
+}
+
+/// `bytes` with the record at `at` one byte longer (a zero appended to its
+/// payload, its length odd), the records after it unmoved; in `gpa`.
+fn withOddRecord(bytes: []const u8, at: usize) ![]u8 {
+    const len = std.mem.readInt(u16, bytes[at..][0..2], .big);
+    const out = try gpa.alloc(u8, bytes.len + 1);
+    @memcpy(out[0 .. at + len], bytes[0 .. at + len]);
+    out[at + len] = 0;
+    @memcpy(out[at + len + 1 ..], bytes[at + len ..]);
+    std.mem.writeInt(u16, out[at..][0..2], len + 1, .big);
+    return out;
+}
+
+/// The offset of the first record of `tag` in `bytes`, or of the record
+/// holding byte `inside` when `tag` is null.
+fn recordAt(bytes: []const u8, tag: ?u16, inside: usize) usize {
+    var at: usize = 0;
+    while (at + 4 <= bytes.len) {
+        const len = std.mem.readInt(u16, bytes[at..][0..2], .big);
+        std.debug.assert(len >= 4);
+        if (tag) |t| {
+            if (std.mem.readInt(u16, bytes[at + 2 ..][0..2], .big) == t) return at;
+        } else if (inside < at + len) return at;
+        at += len;
+    }
+    unreachable; // every caller names a record the library has
 }
 
 /// The reference read of the whole bytes: `readGdsBytes`'s format check,
@@ -415,6 +443,46 @@ test "a layout cut short is refused where the whole read refuses it" {
                 return err;
             };
         }
+    }
+}
+
+test "a record of odd length is refused where the whole read refuses it, wherever it falls" {
+    // Oracle: the reference loop (`reference_gds.parse`), and by
+    // construction the format: a record's length is even, so the whole read
+    // refuses an odd one as `Truncated` at that record's own offset (checked
+    // here as the offset the length was changed at). The streamed read and
+    // `Library.parse` refuse it alike, through every window and delivery
+    // size, with the odd record in the library header (`LIBNAME`), in a
+    // structure (`STRNAME`, an element's `XY`), as the last record
+    // (`ENDLIB`), and across the 64 KiB window's first refill.
+    var small: std.ArrayList(u8) = .empty;
+    defer small.deinit(gpa);
+    try testgen.gds.writeLibrary(gpa, &hierarchy, &small);
+    const big = try bigLibrary();
+    defer gpa.free(big);
+    const Case = struct { bytes: []const u8, at: usize };
+    const cases = [_]Case{
+        .{ .bytes = small.items, .at = recordAt(small.items, 0x0206, 0) }, // LIBNAME
+        .{ .bytes = small.items, .at = recordAt(small.items, 0x0606, 0) }, // STRNAME
+        .{ .bytes = small.items, .at = recordAt(small.items, 0x1003, 0) }, // XY
+        .{ .bytes = small.items, .at = recordAt(small.items, 0x0400, 0) }, // ENDLIB
+        .{ .bytes = big, .at = recordAt(big, null, gds.stream.window_bytes) },
+    };
+    for (cases) |c| {
+        const odd = try withOddRecord(c.bytes, c.at);
+        defer gpa.free(odd);
+        var strings: StrTable = .empty;
+        defer strings.deinit(gpa);
+        var diag: gds.Diagnostic = .{};
+        try testing.expectError(error.Truncated, reference.parse(gpa, odd, &strings, &diag));
+        try testing.expectEqual(c.at, diag.offset);
+        const longest = longestRecord(odd);
+        for ([_]usize{ longest, longest + 7, gds.stream.window_bytes }) |window| for (chunks) |chunk| {
+            expectSameRead(odd, window, chunk) catch |err| {
+                std.debug.print("odd record at {d}: window {d}, chunk {any}\n", .{ c.at, window, chunk });
+                return err;
+            };
+        };
     }
 }
 
