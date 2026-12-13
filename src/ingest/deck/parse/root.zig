@@ -41,6 +41,7 @@ const parse_hierarchy = @import("hierarchy.zig");
 const parse_recipe = @import("recipe.zig");
 const parse_layermap = @import("layermap.zig");
 const parse_pattern = @import("pattern.zig");
+const parse_layout = @import("layout.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -184,7 +185,8 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "recipe")) return parse_recipe.recipe(p, span);
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe, layermap, pattern or include", .{w});
+    if (eql(w, "layout")) return parse_layout.layout(p);
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, stage, waive, boundary, netlist_scale, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

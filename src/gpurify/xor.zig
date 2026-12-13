@@ -56,7 +56,10 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     diag.load = .{ .stage = .layout, .path = other };
     const bytes = try ingest.gds.readGdsBytes(gpa, io, dir, other);
     defer gpa.free(bytes);
-    const parsed = try ingest.gds.Library.parse(run_arena, bytes, &loaded.strings, &diag.load.gds);
+    // Cells of one name read as the deck says, as in the first layout.
+    var parsed = try load_.parseKeeping(run_arena, bytes, &loaded.strings, &diag.load.gds);
+    var settled: std.ArrayList(geom.StrId) = .empty;
+    try ingest.gds.duplicate_cells.settle(run_arena, &parsed, loaded.deck.deck.layout.duplicate_cells, &settled, &diag.load.gds);
     const grid = try parsed.grid(&diag.load.gds);
     if (grid.dbu_per_um != loaded.grid.dbu_per_um) {
         diag.grids = .{ loaded.grid.dbu_per_um, grid.dbu_per_um };

@@ -22,8 +22,9 @@
 //!   `Library.parse(gpa: Allocator, bytes: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library`,
 //!   `Library.read(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library`,
 //!   `Library.grid(lib: *const Library, diag: *Diagnostic) Error!Grid`,
-//!   `Library.resolve(lib: *Library, gpa: Allocator, diag: *Diagnostic) Error!void`
-//! - `pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library`
+//!   `Library.resolve(lib: *Library, gpa: Allocator, duplicates: Duplicates, diag: *Diagnostic) Error!void`
+//! - `pub const Duplicates`
+//! - `pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library`
 //! - `pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8`
 //! - `pub const fixture` (fixture.zig): GDSII bytes for tests, never for a run
 //! - `pub const edit` (edit.zig): `withBoxes`, `withBoxesIn`, `StreamBox`
@@ -31,6 +32,7 @@
 //!   decoders and element builders, shared with the OASIS reader and writer
 //! - `pub const stream` (stream.zig): the record loop over a window, `Layout` (gzip), `Buffers`
 //! - `pub const window` (window.zig): an index of the file, and the shapes of one window of it
+//! - `pub const duplicate_cells` (duplicate_cells.zig): a kept library's duplicate cells settled by a policy
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -47,6 +49,7 @@ const testing = std.testing;
 pub const edit = @import("edit.zig");
 pub const stream = @import("stream.zig");
 pub const window = @import("window.zig");
+pub const duplicate_cells = @import("duplicate_cells.zig");
 
 /// Why a layout could not be read; the `Diagnostic` says where. Every member
 /// is a refusal: approximating a transform moves geometry and moves verdicts.
@@ -185,6 +188,16 @@ pub const Xform = struct {
     }
 };
 
+/// What a reader does with two structures of one name.
+pub const Duplicates = enum {
+    /// `DuplicateCell`: every reader's reading unless its caller asks.
+    refuse,
+    /// Every definition kept, each reference pointed at the first. The
+    /// caller settles them (`duplicate_cells.settle`) before anything reads the
+    /// hierarchy.
+    keep,
+};
+
 /// One structure, as ranges into the library's element, reference and text
 /// tables. Invariant (asserted at the end of `parse`): `*_start <= *_end`
 /// within each table.
@@ -280,7 +293,7 @@ pub const Library = struct {
     /// never whole (`stream.read`): what `readGdsBytes` then `parse` give,
     /// at the same offsets.
     pub fn read(gpa: Allocator, reader: *std.Io.Reader, strings: *StrTable, diag: *Diagnostic) Error!Library {
-        return stream.read(gpa, reader, strings, diag);
+        return stream.read(gpa, reader, .refuse, strings, diag);
     }
 
     /// The layout's grid from its `UNITS` record: database units per
@@ -301,19 +314,21 @@ pub const Library = struct {
         };
     }
 
-    /// Refuses two cells of one name (`DuplicateCell`), then points every
-    /// reference at the cell it names (`MissingCell`); asserts the tables'
-    /// ranges. What `parse` ends with, for a reader of another format.
-    pub fn resolve(lib: *Library, gpa: Allocator, diag: *Diagnostic) Error!void {
-        try resolveRefs(gpa, lib, diag);
+    /// Refuses two cells of one name (`DuplicateCell`) unless `duplicates`
+    /// keeps them, then points every reference at the cell it names, the
+    /// first of a kept name's (`MissingCell`); asserts the tables' ranges.
+    /// What `parse` ends with, for a reader of another format.
+    pub fn resolve(lib: *Library, gpa: Allocator, duplicates: Duplicates, diag: *Diagnostic) Error!void {
+        try resolveRefs(gpa, lib, duplicates, diag);
         assertTables(lib);
     }
 };
 
-/// The layout in `dir`'s file `sub_path`, streamed (`Library.read`): the
-/// file open, `scratch` holding the `stream.Buffers`, until it returns.
-/// `Io` when the file cannot be opened. The library is `gpa`'s.
-pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Library {
+/// The layout in `dir`'s file `sub_path`, streamed (`Library.read`, two
+/// cells of one name as `duplicates` says): the file open, `scratch`
+/// holding the `stream.Buffers`, until it returns. `Io` when the file
+/// cannot be opened. The library is `gpa`'s.
+pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library {
     const buffers = try scratch.create(stream.Buffers);
     defer scratch.destroy(buffers);
     const file = dir.openFile(io, sub_path, .{}) catch return error.Io;
@@ -321,7 +336,7 @@ pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir,
     var file_reader = file.reader(io, &buffers.file);
     var layout: stream.Layout = undefined;
     const reader = try layout.open(&file_reader.interface, buffers);
-    return stream.read(gpa, reader, strings, diag);
+    return stream.read(gpa, reader, duplicates, strings, diag);
 }
 
 /// A GDSII or OASIS file's bytes, gunzipped when the file is gzip: every
@@ -366,10 +381,10 @@ fn addAll(terms: []const i64) ?i64 {
     return sum;
 }
 
-/// Refuses two structures of one name, then points every reference at the
-/// cell it names. Cells sorted by (name, row) make both a neighbour test and
-/// a binary search.
-fn resolveRefs(gpa: Allocator, lib: *Library, diag: *Diagnostic) Error!void {
+/// Refuses two structures of one name unless `duplicates` keeps them, then
+/// points every reference at the first cell it names. Cells sorted by
+/// (name, row) make both a neighbour test and a binary search.
+fn resolveRefs(gpa: Allocator, lib: *Library, duplicates: Duplicates, diag: *Diagnostic) Error!void {
     const names = lib.cells.items(.name);
     const by_name = try gpa.alloc(u32, names.len);
     defer gpa.free(by_name);
@@ -382,7 +397,7 @@ fn resolveRefs(gpa: Allocator, lib: *Library, diag: *Diagnostic) Error!void {
         }
     }.less);
     for (by_name[0..by_name.len -| 1], by_name[@min(1, by_name.len)..]) |a, b| {
-        if (names[a] == names[b]) {
+        if (names[a] == names[b] and duplicates == .refuse) {
             diag.cell = names[a];
             return error.DuplicateCell;
         }

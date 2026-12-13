@@ -75,6 +75,8 @@ pub const DeckSource = struct {
     layermaps: std.ArrayList([]const u8) = .empty,
     /// The `pattern` statements, as written.
     patterns: Patterns = .{},
+    /// `layout duplicate_cells <policy>`; null when the deck states none.
+    duplicate_cells: ?tables.DuplicateCells = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };

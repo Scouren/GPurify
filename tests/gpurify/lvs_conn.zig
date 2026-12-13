@@ -1,6 +1,8 @@
 //! The connectivity statements LVS signoff decks use, end to end through
 //! the reader and the engine: a `connect via` stack whose upper lower layers
-//! shield the lower ones (catalog LVS-007, report L04).
+//! shield the lower ones (catalog LVS-007, report L04); a layout that
+//! defines a cell twice, read as `layout duplicate_cells` says (catalog
+//! LVS-008, report L09).
 //!
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void`
@@ -12,6 +14,9 @@ const Depth = harness.Depth;
 const Fixture = harness.Fixture;
 const Layout = harness.Layout;
 const c = @import("drc_common.zig");
+const testing = std.testing;
+const ingest = @import("ingest");
+const gpurify = @import("gpurify");
 
 pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void {
     _ = depth;
@@ -107,9 +112,75 @@ fn viaStackInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     try c.everyPlacementInto(arena, fixtures.items, out);
 }
 
+/// The met1 rules each finding the duplicate-cell layout gives under
+/// `statement` (empty: none), by rule id in report order; `DuplicateCell`
+/// when the run refuses the layout.
+fn duplicateRun(arena: Allocator, statement: []const u8) ![]const []const u8 {
+    // LEAF twice: a 100 nm square, then a 400 nm square at x 1000 nm; TOP
+    // places LEAF at the origin.
+    const fixture = ingest.gds.fixture;
+    const small = fixture.Boundary{ .layer = 1, .datatype = 0, .xs = &.{ 0, 100, 100, 0 }, .ys = &.{ 0, 0, 100, 100 } };
+    const big = fixture.Boundary{ .layer = 1, .datatype = 0, .xs = &.{ 1000, 1400, 1400, 1000 }, .ys = &.{ 0, 0, 400, 400 } };
+    const bytes = try fixture.library(arena, &.{
+        .{ .name = "LEAF", .boundaries = &.{small} },
+        .{ .name = "TOP", .refs = &.{.{ .cell = "LEAF" }} },
+        .{ .name = "LEAF", .boundaries = &.{big} },
+    }, 1e-9);
+    const deck = try std.mem.concat(arena, u8, &.{
+        \\grid 1nm
+        \\layer met1 = gds(1, 0)
+        \\rule met1.w width(met1) >= 150nm
+        \\rule met1.a area(met1) >= 0.2um2
+        \\
+        ,
+        statement,
+    });
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "dup.deck", .data = deck });
+    var diag: gpurify.LoadDiagnostic = .{};
+    const loaded = try gpurify.loadBytes(testing.allocator, arena, testing.io, tmp.dir, .{ .layout = "dup.gds", .deck = "dup.deck" }, bytes, &.{}, &diag);
+    try testing.expectEqual(1, loaded.duplicate_cells.len);
+    try testing.expectEqualStrings("LEAF", loaded.strings.resolve(loaded.duplicate_cells[0]));
+    var ediag: gpurify.ExtractDiagnostic = .none;
+    const extracted = try gpurify.extract(arena, &loaded, &ediag);
+    var out: gpurify.Outputs = .{};
+    _ = try gpurify.runChecks(testing.allocator, arena, &loaded, &extracted, .{ .checks = .{ .drc = true } }, &out);
+    const ids = try arena.alloc([]const u8, out.violations.rule.items.len);
+    for (out.violations.rule.items, ids) |rule, *id| id.* = loaded.strings.resolve(rule);
+    return ids;
+}
+
+// ---- tests ----
+
 test "every via-stack fixture holds" {
     // Oracle: each fixture's nets, worked by hand from the statement's
     // definition (the doc comment of `viaStackInto`), under every symmetry
     // at two translations.
     try c.checkGenerated(fixturesInto);
+}
+
+test "a cell defined twice is read as layout duplicate_cells says, and refused unless it says" {
+    // Oracle: the spec example (docs/src/reference/lvs/extraction.md,
+    // LVS-008), worked by hand: the 100 nm square is under 150 nm wide and
+    // its 10000 nm2 under 0.2 um2; the 400 nm square is wide enough and its
+    // 160000 nm2 is under 0.2 um2. `first` reads the small square, `last`
+    // the big one, `merge` both; no statement, or `refuse`, refuses the
+    // layout as every run did before the statement.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const Case = struct { statement: []const u8, want: []const []const u8 };
+    const cases = [_]Case{
+        .{ .statement = "layout duplicate_cells first\n", .want = &.{ "met1.w", "met1.a" } },
+        .{ .statement = "layout duplicate_cells last\n", .want = &.{"met1.a"} },
+        .{ .statement = "layout duplicate_cells merge\n", .want = &.{ "met1.w", "met1.a", "met1.a" } },
+    };
+    for (cases) |case| {
+        const got = try duplicateRun(arena, case.statement);
+        try testing.expectEqual(case.want.len, got.len);
+        for (case.want, got) |w, g| try testing.expectEqualStrings(w, g);
+    }
+    try testing.expectError(error.DuplicateCell, duplicateRun(arena, ""));
+    try testing.expectError(error.DuplicateCell, duplicateRun(arena, "layout duplicate_cells refuse\n"));
 }

@@ -539,7 +539,7 @@ test "a streamed read holds one window, whatever the file's length" {
         var strings: StrTable = .empty;
         defer strings.deinit(counted);
         var diag: gds.Diagnostic = .{};
-        var lib = try gds.readFile(counted, counted, io, tmp.dir, "nodes.gds", &strings, &diag);
+        var lib = try gds.readFile(counted, counted, io, tmp.dir, "nodes.gds", .refuse, &strings, &diag);
         try testing.expectEqual(1, lib.cells.len);
         lib.deinit(counted);
         peak.* = counting.peak;

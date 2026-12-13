@@ -164,6 +164,7 @@ test {
     _ = @import("rules.zig");
     _ = @import("lvs.zig");
     _ = @import("connect.zig");
+    _ = @import("layout.zig");
     _ = @import("errors.zig");
     _ = @import("matching.zig");
     _ = @import("measure.zig");

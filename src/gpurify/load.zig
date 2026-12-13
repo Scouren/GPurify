@@ -23,6 +23,7 @@
 //! - `pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die`
 //! - `pub fn loadDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, grid: Grid, decks: []const NamedDeck, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck`
 //! - `pub fn isDef(layout: []const u8) bool`
+//! - `pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, diag: *ingest.gds.Diagnostic) Error!ingest.gds.Library`
 //! - `pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
 //! - `pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void`
 
@@ -32,6 +33,7 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const Grid = geom.Grid;
 const StrTable = geom.StrTable;
+const StrId = geom.StrId;
 const GeometryStore = geom.GeometryStore;
 const ingest = @import("ingest");
 const lefdef = ingest.lefdef;
@@ -113,6 +115,10 @@ pub const Loaded = struct {
     /// the flat store all the same, so a hierarchical DRC reads it instead
     /// of reading it again (`hier_drc.agrees` asserts it counts to `store`).
     read_hierarchy: ?geom.hier.HierStore = null,
+    /// The cell names the layout defines more than once, in string order,
+    /// each read as the deck's `layout duplicate_cells` says; empty when
+    /// none is, or the layout is a DEF.
+    duplicate_cells: []const StrId = &.{},
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -192,14 +198,16 @@ pub fn loadDie(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Di
 /// as the command line refuses one.
 pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die {
     diag.* = .{ .stage = .layout };
-    const parsed = try ingest.gds.Library.parse(load_arena, gds, strings, &diag.gds);
-    const lib = try top_cell.select(load_arena, &parsed, strings, .only, &diag.top);
-    var out: Die = .{ .grid = try lib.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
+    var parsed = try parseKeeping(load_arena, gds, strings, &diag.gds);
+    var out: Die = .{ .grid = try parsed.grid(&diag.gds), .deck = undefined, .store = .empty, .provenance = .{} };
     // One text: an `include` in it names a file not read (`loadDie` and
     // its callers hand the deck as bytes).
     const files = [_]ingest.deck.DeckFile{.{ .name = deck_file, .text = deck }};
     out.deck = try compileDeck(load_arena, .{ .builtin = null, .files = &files, .path = deck_file }, out.grid, strings, diag);
     diag.* = .{ .stage = .layout };
+    var settled: std.ArrayList(StrId) = .empty;
+    try ingest.gds.duplicate_cells.settle(load_arena, &parsed, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
+    const lib = try top_cell.select(load_arena, &parsed, strings, .only, &diag.top);
     var tags: std.ArrayList(u64) = .empty;
     try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
@@ -261,6 +269,16 @@ pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: 
     assert((out.hierarchy == null) != (out.flat_need == null));
 }
 
+/// A layout held whole, read as `ingest.gds.Library.parse` reads it
+/// except that cells of one name are kept for the deck to settle
+/// (`ingest.gds.duplicate_cells.settle`).
+pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, diag: *ingest.gds.Diagnostic) Error!ingest.gds.Library {
+    if (ingest.oasis.isOasis(bytes)) return ingest.oasis.parse(arena, bytes, .{ .duplicates = .keep }, strings, diag);
+    var reader: std.Io.Reader = .fixed(bytes);
+    var src: ingest.gds.stream.Source = .{ .reader = &reader, .duplicates = .keep };
+    return ingest.gds.stream.records(arena, &src, strings, diag);
+}
+
 // ---- private ----
 
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -275,12 +293,17 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         diag.* = .{ .stage = .layout, .path = inputs.layout };
         // Layout strings are interned before the deck's, which fixes every
         // StrId. A file is streamed through a window, never held whole.
-        const lib = if (gds) |bytes|
-            try ingest.gds.Library.parse(arena, bytes, &out.strings, &diag.gds)
+        // Duplicate cells are kept until the deck says how to read them.
+        var lib = if (gds) |bytes|
+            try parseKeeping(arena, bytes, &out.strings, &diag.gds)
         else
-            try ingest.gds.readFile(gpa, arena, io, dir, inputs.layout, &out.strings, &diag.gds);
+            try ingest.gds.readFile(gpa, arena, io, dir, inputs.layout, .keep, &out.strings, &diag.gds);
         out.grid = try lib.grid(&diag.gds);
         out.deck = try compileDeck(arena, deck_in, out.grid, &out.strings, diag);
+        diag.* = .{ .stage = .layout, .path = inputs.layout };
+        var settled: std.ArrayList(StrId) = .empty;
+        try ingest.gds.duplicate_cells.settle(arena, &lib, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
+        out.duplicate_cells = settled.items;
         break :blk lib;
     };
 

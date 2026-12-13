@@ -26,6 +26,7 @@
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
 //! - `pub const ProcessStack`
+//! - `pub const LayoutRead`, `pub const DuplicateCells`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
@@ -42,6 +43,7 @@ const Measures = @import("measure.zig").Measures;
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
+const duplicate_cells = @import("../gds/duplicate_cells.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
 /// `lower` from a `DeckSource`. Only meaningful with a layout on the grid it
@@ -106,7 +108,20 @@ pub const Deck = struct {
     /// The files the deck's `include` lines read, by path, in the order
     /// first included; empty for a one-file deck.
     includes: []const []const u8 = &.{},
+    /// The `layout` statements: how the layout file is read.
+    layout: LayoutRead = .{},
 };
+
+/// The `layout` statements: how a run reads the layout file the deck is
+/// checked against.
+pub const LayoutRead = struct {
+    /// `layout duplicate_cells`: which definition of a cell name the file
+    /// defines more than once is read; refused unless stated.
+    duplicate_cells: DuplicateCells = .refuse,
+};
+
+/// Which definition of a cell name defined more than once is read.
+pub const DuplicateCells = duplicate_cells.Policy;
 
 /// The `report` statements: measurements printed after the findings, none
 /// a check. Shared with `DeckSource`, so its lists grow in the deck's arena.

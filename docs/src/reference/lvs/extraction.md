@@ -346,3 +346,56 @@ The poly shields the diffusion under the contact, so `D` and `G` stay apart and 
 **Status and limits.** Implemented. A reading by priority per cut shape, where a cut joins only the first lower layer it touches wherever else it lies, is not offered.
 
 **Sources.** Siemens Calibre `CONNECT ... BY` with several lower layers, as the FreePDK45 deck writes `connect metal1 poly psrcdrn nsrcdrn by contact` ([FreePDK45 Calibre deck](https://github.com/mflowgen/freepdk-45nm/blob/master/calibre-lvs.rule)); Synopsys IC Validator `incremental_connect` with `SHIELDED_OVERLAP` ([FreePDK3 runset](https://github.com/ncsu-eda/FreePDK3/blob/main/icv/FreePDK3_main.lvs.rs)).
+
+### LVS-008: Duplicate cell definitions
+
+**What it catches.** A layout file that defines one cell name twice, most often two libraries merged by concatenation, where each copy of a standard cell came with its own definition. Which definition a placement of the name places is not stated by the file, so the nets and shapes a check sees depend on a guess. GPurify refuses such a layout unless the deck says which definition to read.
+
+**How GPurify measures it.** The reader keeps every definition until the deck is compiled, then settles each name defined more than once by the deck's policy: `refuse` (the default) refuses the layout with `DuplicateCell` naming the cell; `first` reads the first definition in the file; `last` the last one, where it stands; `merge` one cell holding every definition's shapes, placements and texts in file order. A dropped definition takes its placements with it. The policy holds for every check of the run, GDSII and OASIS alike, and the run names the cells it settled on standard error.
+
+![LEAF defined twice, a small square then a large one, and TOP placing LEAF: first reads the small square, last the large one, merge both](../../diagrams/lvs-008.svg)
+
+**In the deck.**
+
+```text
+layout duplicate_cells <refuse|first|last|merge>
+```
+
+```text
+layout duplicate_cells first
+```
+
+See [Layout reading](../deck/layout.md#duplicate-cells).
+
+**Example violation.** A layout defining `LEAF` twice, first as a 100 nm square, then as a 400 nm square at x = 1000 nm; `TOP` places `LEAF` at the origin. A deck with a 150 nm width rule and a 0.2 um² area rule on met1, without a `layout` line:
+
+```sh
+gpurify drc dup.gds --deck none.deck
+```
+
+```text
+error: layout dup.gds: DuplicateCell
+...
+```
+
+With `layout duplicate_cells last` the run reads the 400 nm square, wide enough and under the area:
+
+```sh
+gpurify drc dup.gds --deck last.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+  met1.a: ran, examined 1 shapes, found 1 violations
+violations: 1
+  met1.a error layer met1 at (1200 nm, 200 nm) measured 160000 nm^2 against limit 200000 nm^2 on shape 0
+...
+note: layout: cells defined more than once, read by `layout duplicate_cells last`: LEAF
+```
+
+Under `first` the run reads the 100 nm square and finds both rules broken; under `merge` it reads both squares and finds three violations.
+
+**Status and limits.** Implemented. One policy holds for every duplicated name; a policy per cell name, and a check that the definitions are identical before reading either, are not offered.
+
+**Sources.** Siemens Calibre `LAYOUT ALLOW DUPLICATE CELL`; KLayout `LoadLayoutOptions.cell_conflict_resolution` (`SkipNewCell`, `OverwriteCell`, `AddToCell`) ([KLayout API](https://www.klayout.de/doc/code/class_LoadLayoutOptions.html)).
