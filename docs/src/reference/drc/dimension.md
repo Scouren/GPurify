@@ -371,7 +371,23 @@ each shape below the limit once.
 
 ```text
 rule <id> area(<layer>) >= <area>
+rule <id> area(<layer>; <exceptions>) >= <area>
 ```
+
+**Options.** LEF58 `AREA`'s exceptions, each optional; a figure one of them covers is not held.
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `except_min_width` | length `w` | `EXCEPTMINWIDTH`: a figure no `w` by `w` square fits inside is not held. |
+| `except_edge_length` | length `a` | `EXCEPTEDGELENGTH`: a figure with an edge, holes' edges included, at least `a` long is not held. |
+| `except_edge_length_max` | length `b` | With `except_edge_length`, `EXCEPTEDGELENGTH MIN a MAX b`: the edge is also at most `b` long. |
+| `except_min_size` | list of `w x l` | `EXCEPTMINSIZE`: a figure a `w` by `l` box of the list fits inside, either way round, is not held. |
+| `rect_width` | length `w` | `RECTWIDTH`: a rectangle whose narrower side is above `w` is not held; a figure that is not a rectangle is. |
+| `except_rectangle` | `true` or `false` | `EXCEPTRECTANGLE`: with `true`, no rectangle is held. |
+
+`mask: n` (`MASK`), `except_step: a x b` (`EXCEPTSTEP`) and `trim_layer: L` (`LAYER trimLayer
+OVERLAP`) refuse the rule at load, by name: GPurify reads no mask colours, no public text defines
+`EXCEPTSTEP`'s step, and no trim layer's overlap is read.
 
 ```text
 grid 5nm
@@ -392,8 +408,11 @@ violations: 1
 A 200 nm by 300 nm shape has 0.06 µm² against 0.083 µm². The point is the centre of the shape's
 first rectangle.
 
-**Status and limits.** Implemented. The LEF58 `AREA` exceptions (`EXCEPTMINWIDTH`,
-`EXCEPTRECTANGLE` and the rest) are not modelled.
+**Status and limits.** Partial. The minimum area and the LEF58 `AREA` exceptions in the table
+are implemented; `MASK`, `EXCEPTSTEP` and `LAYER trimLayer OVERLAP` are refused by name, and
+`except_min_width` or `except_min_size` on a layer with a slanted edge refuses the rule. The
+readings of the exceptions are GPurify's, from the LEF58 `AREA` definitions; OpenROAD's router
+checks none of them, so no second tool confirms them.
 
 **Sources.** SkyWater SKY130 rule m1.6; IHP SG13G2 rule M1.d; GlobalFoundries GF180MCU rule Mn.3;
 ASAP7 rule M1.A.1; LEF/DEF 5.8 `AREA` and `LEF58_AREA`; KLayout `with_area`; Magic `area`; OpenROAD

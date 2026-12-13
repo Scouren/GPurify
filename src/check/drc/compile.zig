@@ -108,7 +108,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .prl_spacing => .{ .prl_spacing = .{ .layer = try r.one(), .prl_threshold = try r.length("prl_threshold"), .limit = try r.length("limit") } },
         .corner_to_corner => .{ .corner_to_corner = try layerLimit(r) },
         .wide_dependent_spacing => .{ .wide_dependent_spacing = .{ .layer = try r.one(), .width_threshold = try r.length("width_threshold"), .limit = try r.length("limit") } },
-        .min_area => .{ .min_area = .{ .layer = try r.one(), .limit = try r.area("limit") } },
+        .min_area => shapes.minArea(c),
         .min_enclosed_area => .{ .min_enclosed_area = .{ .layer = try r.one(), .limit = try r.area("limit") } },
         .cheesing => .{ .cheesing = .{ .layer = try r.one(), .max_unslotted = try r.area("max_unslotted") } },
         .density => layers_.density(c),
@@ -127,7 +127,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             const l = try r.two();
             break :blk .{ .full_width = .{ .outer = l[0], .inner = l[1] } };
         },
-        .asymmetric_enclosure => .{ .asymmetric_enclosure = try layers_.enclosure(r, "min_one_side") },
+        .asymmetric_enclosure => layers_.asymmetricEnclosure(c),
         .max_enclosure => .{ .max_enclosure = try plainEnclosure(r, "limit") },
         .adjacent_enclosure => .{ .adjacent_enclosure = try plainEnclosure(r, "min_one_side") },
         .min_extension => blk: {
