@@ -8,7 +8,7 @@
 //! docs/src/reference/deck/svrf.md.
 //!
 //! Contents:
-//! - `pub const Dialect`, `pub const File`, `pub const Code`, `pub const Options`, `pub const Note`,
+//! - `pub const Dialect`, `pub const File`, `pub const Code`, `pub const Dec`, `pub const max_files`, `pub const Options`, `pub const Note`,
 //!   `pub const Translation`, `pub const Result`
 //! - `pub fn translate(arena: Allocator, gpa: Allocator, dialect: Dialect, files: []const File, options: Options) Allocator.Error!Result`
 //! - `pub fn refused(notes: []const Note) usize`
@@ -22,11 +22,14 @@ const lower = @import("lower/root.zig");
 const svrf = @import("svrf/root.zig");
 const pvl = @import("pvl.zig");
 const pxl = @import("pxl.zig");
-const Dec = @import("../deck/units.zig").Dec;
 
 pub const Code = @import("code.zig").Code;
+/// An exact decimal, as `Options.precision` takes it.
+pub const Dec = @import("../deck/units.zig").Dec;
 pub const Dialect = lines.Dialect;
 pub const File = lines.File;
+/// The most files one deck may read, includes counted.
+pub const max_files = lines.max_files;
 
 /// What the caller adds to the deck's own text.
 pub const Options = struct {

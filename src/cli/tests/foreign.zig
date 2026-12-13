@@ -1,0 +1,119 @@
+//! `gpurify deck --from svrf` (report F10) through the command line: the
+//! translation and its include read from disk, each statement left out
+//! named on stderr, exit 1 with stdout empty unless `--partial`, and the
+//! translated deck run by `drc` on a layout whose violations are known.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const gds = @import("testgen").gds;
+const main = @import("../../main.zig");
+const runIn = main.runIn;
+
+/// An SVRF deck in the FreePDK45 Calibre deck's forms, its rule checks in
+/// an included file; DENSITY is a statement the front end refuses.
+const top_svrf =
+    \\PRECISION 1000
+    \\LAYER m1 1
+    \\INCLUDE "rules.svrf"
+    \\DRC RESULTS DATABASE "x.db"
+    \\
+;
+const rules_svrf =
+    \\M1.W {
+    \\@Min width of m1 = 0.04
+    \\INTERNAL m1 < 0.04
+    \\}
+    \\M1.S {
+    \\EXTERNAL m1 < 0.1
+    \\}
+    \\M1.D {
+    \\DENSITY m1 < 0.5
+    \\}
+    \\
+;
+
+// ---- private ----
+
+/// The line of a `drc` text report that states rule `id`'s result.
+fn ruleLine(report: []const u8, id: []const u8) ?[]const u8 {
+    var lines = std.mem.splitScalar(u8, report, '\n');
+    while (lines.next()) |line| {
+        const t = std.mem.trimStart(u8, line, " ");
+        if (std.mem.startsWith(u8, t, id) and t.len > id.len and t[id.len] == ':') return t;
+    }
+    return null;
+}
+
+test "deck --from svrf writes the translation, names what it leaves out, and drc runs it" {
+    // Oracle: spec example and hand-derived geometry. The expected deck is
+    // written by hand from docs/src/reference/deck/svrf.md (one row per
+    // statement); the layout's 20 nm wide m1 bar is under the 40 nm
+    // minimum width once, and the 80 nm gap between the bar and the box is
+    // under the 100 nm minimum space once.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "top.svrf", .data = top_svrf });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "rules.svrf", .data = rules_svrf });
+    const notes =
+        \\top.svrf:4: N3851: DRC RESULTS DATABASE
+        \\rules.svrf:9: E3803: DENSITY
+        \\
+    ;
+    const strict = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf" });
+    try testing.expectEqual(1, strict[0]);
+    try testing.expectEqualStrings("", strict[1]);
+    try testing.expectEqualStrings(notes ++ "error: deck top.svrf: 1 statements not translated; --partial writes the rest\n", strict[2]);
+    const partial = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf", "--partial" });
+    try testing.expectEqual(0, partial[0]);
+    try testing.expectEqualStrings(notes, partial[2]);
+    // `--from=svrf` and `--precision=1000` are the same options.
+    const joined = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from=svrf", "--precision=1000", "--partial" });
+    try testing.expectEqualStrings(partial[1], joined[1]);
+    try testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer m1 = gds(1, 0)
+        \\# Min width of m1 = 0.04
+        \\rule M1.W width(m1) >= 0.04um
+        \\rule M1.S space(m1) >= 0.1um
+        \\rule M1.S.notch notch(m1) >= 0.1um
+        \\
+    , partial[1]);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = partial[1] });
+    const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{ .{ 1, 0, .{ 0, 0, 20, 100 } }, .{ 1, 0, .{ 100, 0, 200, 100 } } } }};
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    const drc = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck" });
+    try testing.expectEqual(1, drc[0]);
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "M1.W").?, "found 1 violations"));
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "M1.S").?, "found 1 violations"));
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "M1.S.notch").?, "found 0 violations"));
+}
+
+test "deck refuses --precision and --partial without --from, and --from with --format" {
+    // Oracle: spec example (docs/src/reference/cli.md, `deck`): the
+    // translation options go with --from alone, and --from writes no JSON.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "top.svrf", .data = top_svrf });
+    for ([_][]const []const u8{
+        &.{ "deck", "top.svrf", "--partial" },
+        &.{ "deck", "top.svrf", "--precision", "1000" },
+        &.{ "deck", "top.svrf", "--from", "svrf", "--format", "json" },
+        &.{ "deck", "top.svrf", "--from", "calibre" },
+        &.{ "deck", "top.svrf", "--from", "svrf", "--precision", "0" },
+    }) |argv| {
+        const got = try runIn(arena, tmp.dir, argv);
+        try testing.expectEqual(1, got[0]);
+        try testing.expectEqualStrings("", got[1]);
+        try testing.expect(std.mem.startsWith(u8, got[2], "error: "));
+    }
+}

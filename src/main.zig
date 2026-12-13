@@ -557,6 +557,7 @@ test {
     _ = select;
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/edit.zig");
+    _ = @import("cli/tests/foreign.zig");
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/loops.zig");

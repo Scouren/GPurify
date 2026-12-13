@@ -70,9 +70,10 @@ const cases = [_]Case{
     .{ .flag = .lvsdb, .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.lvsdb" },
 };
 
-/// The options the `--xref` query reads on its own line (cli/xref.zig,
-/// its syntax tested in cli/tests/xref.zig), never a run's.
-const own_line = [_]Flag{ .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" };
+/// The options read on a line of their own, never a run's: the `--xref`
+/// query's (cli/xref.zig, its syntax tested in cli/tests/xref.zig) and
+/// `deck --from`'s (cli/deck.zig, tested in cli/tests/foreign.zig).
+const own_line = [_]Flag{ .xref, .@"xref-net", .@"xref-device", .@"xref-shapes", .from, .precision };
 
 fn parsed(arena: Allocator, line: []const []const u8, extra: []const []const u8) !args.Cli {
     var argv: std.ArrayList([]const u8) = .empty;

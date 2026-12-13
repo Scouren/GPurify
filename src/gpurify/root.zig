@@ -11,6 +11,7 @@
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
+//! - `foreign_deck`: the SVRF, PVL and PXL front end, `foreign_deck.translate` (ingest/foreign/root.zig)
 //! - `integration`: the DEF integration checks (integration.zig)
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
@@ -53,6 +54,8 @@ const load_ = @import("load.zig");
 const extracted = @import("extracted.zig");
 pub const reference = @import("reference.zig");
 pub const pdks = @import("pdks.zig");
+/// The foreign-deck front end: SVRF, PVL and PXL to GPurify deck text (`gpurify deck --from`).
+pub const foreign_deck = @import("ingest").foreign;
 pub const calibrate = @import("calibrate.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
