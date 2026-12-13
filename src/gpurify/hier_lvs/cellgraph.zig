@@ -74,7 +74,7 @@ pub const Builder = struct {
     /// terminals `(net, pin, role)`.
     cells: std.ArrayList(struct { pair: u32, model: StrId }) = .empty,
     cell_term_start: std.ArrayList(u32) = .empty,
-    cell_term: std.ArrayList(struct { net: u32, pin: u32, role: u8 }) = .empty,
+    cell_term: std.ArrayList(struct { net: u32, pin: u32, role: u16 }) = .empty,
 
     /// A new net of the graph, its own-cell net `of` (or `none`), named.
     pub fn freshNet(b: *Builder, arena: Allocator, of: u32, name: ?StrId) Allocator.Error!u32 {
@@ -113,7 +113,7 @@ pub const Builder = struct {
     /// One placement of pair `pair` kept whole: a cell device of `model`
     /// whose terminal `i` is on graph net `nets[i]`, standing for child pin
     /// `pins[i]`, with pin role `roles[i]` (rewritten later on the layout).
-    pub fn addCell(b: *Builder, arena: Allocator, pair: u32, model: StrId, nets: []const u32, pins: []const u32, roles: []const u8) Allocator.Error!void {
+    pub fn addCell(b: *Builder, arena: Allocator, pair: u32, model: StrId, nets: []const u32, pins: []const u32, roles: []const u16) Allocator.Error!void {
         assert(nets.len == pins.len and pins.len == roles.len);
         if (b.cell_term_start.items.len == 0) try b.cell_term_start.append(arena, 0);
         try b.cells.append(arena, .{ .pair = pair, .model = model });

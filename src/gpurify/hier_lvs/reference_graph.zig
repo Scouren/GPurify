@@ -2,12 +2,13 @@
 //! as the flat comparison projects one subcircuit (`lvs.fromReferenceInto`),
 //! each inlined instance's subcircuit the same way on the nets its ports
 //! land on, and each kept instance one cell device whose terminal `k`, on
-//! the caller's net, is port `k` (role `pin = k`), as `lvs blackbox` keeps
+//! the caller's net, is port `k` (role `pin = k`, or its `lvs swappable`
+//! class's lowest port), as `lvs blackbox` keeps
 //! a cell whole (catalog LVS-033).
 //!
 //! Contents:
 //! - `pub const Error`
-//! - `pub fn referenceInto(arena: Allocator, pl: *const Plan, cache: []?Graph, p: u32, models: []const StrId, own_used: []const bool, marks: []const []bool, out: *CellGraph) Error!void`
+//! - `pub fn referenceInto(arena: Allocator, pl: *const Plan, cache: []?Graph, p: u32, models: []const StrId, swap: []const []const u16, own_used: []const bool, marks: []const []bool, out: *CellGraph) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -25,22 +26,24 @@ const Builder = cellgraph.Builder;
 const none = cellgraph.none;
 
 pub const Error = Allocator.Error || error{
-    /// A kept subcircuit with a port past the 256 a pin role holds.
+    /// A kept subcircuit, or a layout cell, with more pins than
+    /// `max_cell_pins`, what a pin role holds.
     TooManyPins,
 };
 
 /// Pair `p`'s reference graph into `out`; `cache` holds each subcircuit's
 /// projection once. A kept instance of pair `q` is a cell device of model
-/// `models[q]`; `marks[q][k]` is set for each port `k` it keeps. Its ports
+/// `models[q]`, port `k`'s role `swap[q][k]` (`lvs swappable`);
+/// `marks[q][k]` is set for each port `k` it keeps. Its ports
 /// are those `own_used` flags, the top's all.
-pub fn referenceInto(arena: Allocator, pl: *const Plan, cache: []?Graph, p: u32, models: []const StrId, own_used: []const bool, marks: []const []bool, out: *CellGraph) Error!void {
+pub fn referenceInto(arena: Allocator, pl: *const Plan, cache: []?Graph, p: u32, models: []const StrId, swap: []const []const u16, own_used: []const bool, marks: []const []bool, out: *CellGraph) Error!void {
     const n = pl.netlist;
     const s = pl.pairs.reference.items[p];
     const rows = pl.netsOf(s);
     var b: Builder = .{};
     const rank_net = try arena.alloc(u32, rows.len);
     for (rank_net, rows, 0..) |*net, row, rank| net.* = try b.freshNet(arena, @intCast(rank), n.net_name.items[row]);
-    try emit(arena, &b, pl, cache, p, models, s, rank_net);
+    try emit(arena, &b, pl, cache, p, models, swap, s, rank_net);
     var ports: std.ArrayList(u32) = .empty;
     const stated = n.portsOf(s);
     if (p != 0) assert(own_used.len == stated.len);
@@ -54,7 +57,7 @@ pub fn referenceInto(arena: Allocator, pl: *const Plan, cache: []?Graph, p: u32,
 
 /// Subcircuit `s`'s content into `b`, its net of rank `r` on graph net
 /// `rank_net[r]`.
-fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32, models: []const StrId, s: SubcktId, rank_net: []const u32) Error!void {
+fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32, models: []const StrId, swap: []const []const u16, s: SubcktId, rank_net: []const u32) Error!void {
     const n = pl.netlist;
     const slot = &cache[@backingInt(s)];
     if (slot.* == null) {
@@ -65,7 +68,7 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32,
     try b.appendDevices(arena, &slot.*.?, rank_net, @backingInt(s));
     var nets: std.ArrayList(u32) = .empty;
     var pins: std.ArrayList(u32) = .empty;
-    var roles: std.ArrayList(u8) = .empty;
+    var roles: std.ArrayList(u16) = .empty;
     for (pl.instancesOf(s)) |i| {
         const callee = n.instance_of.items[i];
         const q = pl.pairs.of_subckt[@backingInt(callee)];
@@ -73,14 +76,14 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32,
         const ports = n.portsOf(callee);
         assert(on.len == ports.len);
         if (pl.keeps(p, q)) {
-            if (ports.len > std.math.maxInt(u8) + 1) return error.TooManyPins;
+            if (ports.len > ingest.netlist.max_cell_pins) return error.TooManyPins;
             nets.clearRetainingCapacity();
             pins.clearRetainingCapacity();
             roles.clearRetainingCapacity();
             for (on, 0..) |row, k| {
                 try nets.append(arena, rank_net[pl.rank[@backingInt(row)]]);
                 try pins.append(arena, @intCast(k));
-                try roles.append(arena, @intCast(k));
+                try roles.append(arena, swap[q][k]);
             }
             try b.addCell(arena, q, models[q], nets.items, pins.items, roles.items);
             continue;
@@ -91,6 +94,6 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32,
         for (inner) |*net| if (net.* == none) {
             net.* = try b.freshNet(arena, none, null);
         };
-        try emit(arena, b, pl, cache, p, models, callee, inner);
+        try emit(arena, b, pl, cache, p, models, swap, callee, inner);
     }
 }

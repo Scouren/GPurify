@@ -181,6 +181,46 @@ test "lvs blackbox and filter_unused lower as stated" {
     try lvsMalformed(nfet, "lvs blackbox \"n*\"\n", "matches the device model \"nfet\"");
 }
 
+test "lvs blackbox sides and lvs swappable lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // Black boxes and swappable pins; report ids L29, L26): a pattern with
+    // no side boxes both, `layout` and `reference` one each, any other word
+    // is refused; `lvs swappable` keeps its cell and pins, a pin a word, a
+    // number or a quoted name, refusing one pin, a pin twice in a row, and a
+    // pin another row of the cell names.
+    var o = try okWith(nfet, "lvs blackbox \"A\"\nlvs blackbox \"B\" layout\nlvs blackbox \"C\" reference\nlvs swappable \"BUF2\" a b\nlvs swappable \"BUF2\" c 3 \"x.y\"\nlvs swappable \"M\" 1 2\n");
+    defer o.deinit();
+    const c = &o.d().lvs;
+    try fx.expectStrings(&.{ "A", "B", "C" }, c.blackbox);
+    for ([_][2]bool{ .{ true, true }, .{ true, false }, .{ false, true } }, 0..) |want, row| {
+        try testing.expectEqual(want[0], c.boxesOn(row, true));
+        try testing.expectEqual(want[1], c.boxesOn(row, false));
+    }
+    try testing.expectEqual(3, c.swappable.len);
+    const rows = [_]struct { []const u8, []const []const u8 }{ .{ "BUF2", &.{ "a", "b" } }, .{ "BUF2", &.{ "c", "3", "x.y" } }, .{ "M", &.{ "1", "2" } } };
+    for (rows, c.swappable) |want, got| {
+        try testing.expectEqualStrings(want[0], o.strings.resolve(got.cell));
+        try testing.expectEqual(want[1].len, got.pins.len);
+        for (want[1], got.pins) |w, g| try testing.expectEqualStrings(w, o.strings.resolve(g));
+    }
+    // A control built in code with no sides boxes both.
+    const plain: deck.LvsControls = .{ .blackbox = &.{"X"} };
+    try testing.expect(plain.boxesOn(0, true) and plain.boxesOn(0, false));
+    const cases = [_][2][]const u8{
+        .{ "lvs blackbox \"A\" sideways\n", "expected layout, reference or both" },
+        .{ "lvs blackbox \"A\" layout\nlvs blackbox \"A\" reference\n", "already a black box" },
+        .{ "lvs swappable \"M\" a\n", "two pins or more" },
+        .{ "lvs swappable \"M\" a b a\n", "named twice" },
+        .{ "lvs swappable \"M\" a b\nlvs swappable \"M\" c b\n", "already swappable" },
+        .{ "lvs swappable M a b\n", "a cell name in quotes" },
+    };
+    for (cases) |k| try lvsError(nfet, k[0], k[1]);
+    // Another cell's row may name the same pins.
+    var other = try okWith(nfet, "lvs swappable \"M\" a b\nlvs swappable \"N\" a b\n");
+    defer other.deinit();
+    try testing.expectEqual(2, other.d().lvs.swappable.len);
+}
+
 test "lvs power, ground and abort_on_supply_error lower as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
     // catalog LVS-021): `lvs power` and `lvs ground` keep their names in deck

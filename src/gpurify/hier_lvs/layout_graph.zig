@@ -100,7 +100,7 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, circuits: []const Circui
     var at: usize = 0;
     var nets: std.ArrayList(u32) = .empty;
     var pins: std.ArrayList(u32) = .empty;
-    var roles: std.ArrayList(u8) = .empty;
+    var roles: std.ArrayList(u16) = .empty;
     for (pl.work.cells[@backingInt(cell)].refs.items, 0..) |r, k| {
         const q = pl.pairs.of_cell[@backingInt(r.child)];
         const kept = pl.keeps(p, q);

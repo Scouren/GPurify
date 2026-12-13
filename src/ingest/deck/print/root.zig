@@ -259,7 +259,15 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.must_join_all_ports) try out.appendSlice(a, "lvs must_join_all_ports\n");
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
-    for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});
+    for (s.blackbox.items, 0..) |pattern, row| {
+        const side = if (row < s.blackbox_side.items.len) s.blackbox_side.items[row] else .both;
+        try out.print(a, "lvs blackbox {s}{s}{s}\n", .{ try p.quoted(pattern), if (side == .both) "" else " ", if (side == .both) "" else @tagName(side) });
+    }
+    for (s.swappable.items) |row| {
+        try out.print(a, "lvs swappable {s}", .{try p.quoted(row.cell)});
+        for (row.pins) |pin| try out.print(a, " {s}", .{if (isWord(pin)) pin else try p.quoted(pin)});
+        try out.append(a, '\n');
+    }
     for (s.range.items) |row| {
         try out.print(a, "lvs range {s} {s}", .{ try p.quoted(row.model), row.param });
         for ([2]?@import("../tables.zig").LvsLimit{ row.min, row.max }, [2][]const u8{ ">=", "<=" }) |limit, cmp| {
@@ -297,6 +305,13 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.hierarchical) try out.appendSlice(a, "lvs hierarchical\n");
     for (s.same_cells.items) |row| try out.print(a, "lvs same_cells {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
     try compareLines(p, out);
+}
+
+/// Whether `pin` reads back bare in `lvs swappable`: a word or a number.
+fn isWord(pin: []const u8) bool {
+    if (pin.len == 0) return false;
+    for (pin) |ch| if (!(std.ascii.isAlphanumeric(ch) or ch == '_')) return false;
+    return true;
 }
 
 /// The compare-control `lvs` statements (parse/compare.zig).

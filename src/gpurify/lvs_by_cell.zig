@@ -73,7 +73,11 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
     }, compared) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.TooManyPins => {
-            out.lvs_flat_because = "a cell kept whole has more pins than a compared cell holds (256)";
+            out.lvs_flat_because = "a cell kept whole has more pins than a compared cell holds (65536)";
+            return null;
+        },
+        error.UnknownSwappablePin => {
+            out.lvs_flat_because = "an lvs swappable row names a pin that is no port of its cell";
             return null;
         },
     };

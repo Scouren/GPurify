@@ -54,6 +54,14 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         };
     }
     lvs.blackbox = declared.blackbox.items;
+    lvs.blackbox_side = declared.blackbox_side.items;
+    const swappable = try c.arena.alloc(tables.Swappable, declared.swappable.items.len);
+    for (declared.swappable.items, swappable) |row, *out| {
+        const pins = try c.arena.alloc(StrId, row.pins.len);
+        for (row.pins, pins) |name, *id| id.* = try c.strings.intern(c.gpa, name);
+        out.* = .{ .cell = try c.strings.intern(c.gpa, row.cell), .pins = pins };
+    }
+    lvs.swappable = swappable;
     lvs.filter_unused = declared.filter_unused.items;
     if (std.mem.indexOfScalar(tables.UnusedFilter, lvs.filter_unused, .c) != null and declared.supply.items.len + declared.power.items.len + declared.ground.items.len == 0) {
         return c.malformed("lvs filter_unused c holds a gate to the supply nets, and no lvs supply names one", .{});
