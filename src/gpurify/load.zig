@@ -209,7 +209,7 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.gds.duplicate_cells.settle(load_arena, &parsed, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
     const lib = try top_cell.select(load_arena, &parsed, strings, .only, &diag.top);
     var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, .top, &out.store, &out.provenance, &tags, &diag.gds);
+    try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
     try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
@@ -324,7 +324,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         // Flatten, derive, black boxes, labels.
         diag.* = .{ .stage = .layout, .path = inputs.layout };
         const layers = &out.deck.deck.layers;
-        try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, .top, &out.store, &out.provenance, &diag.gds);
+        try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds);
         try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
         diag.stage = .labels;
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);

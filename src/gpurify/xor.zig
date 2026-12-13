@@ -70,7 +70,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     var store: GeometryStore = .empty;
     var provenance: ingest.Provenance = .{};
     var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenInto(run_arena, &lib, &loaded.deck.deck.layers, &loaded.strings, .reject, .top, &store, &provenance, &tags, &diag.load.gds);
+    try ingest.layout.flattenInto(run_arena, &lib, &loaded.deck.deck.layers, &loaded.strings, .reject, loaded.deck.deck.layout.text_depth, &store, &provenance, &tags, &diag.load.gds);
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     try compareInto(scratch.allocator(), run_arena, loaded, &store, &out.outputs);

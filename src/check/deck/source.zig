@@ -65,6 +65,7 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.measures = d.measures;
     doc.patterns = d.patterns;
     doc.duplicate_cells = if (d.layout.duplicate_cells == .refuse) null else d.layout.duplicate_cells;
+    doc.text_depth = if (d.layout.text_depth == .top) null else d.layout.text_depth;
     doc.hierarchy.mode = d.hierarchy.mode;
     for (d.hierarchy.rule, d.hierarchy.rule_mode) |id, m| {
         try doc.hierarchy.rule.append(arena, strings.resolve(id));

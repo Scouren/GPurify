@@ -77,6 +77,8 @@ pub const DeckSource = struct {
     patterns: Patterns = .{},
     /// `layout duplicate_cells <policy>`; null when the deck states none.
     duplicate_cells: ?tables.DuplicateCells = null,
+    /// `layout text_depth <top|all>`; null when the deck states none.
+    text_depth: ?tables.TextDepth = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };

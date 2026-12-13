@@ -355,17 +355,19 @@ test "a deck with layout edits survives printing" {
     try expectRefusals(text, &swaps);
 }
 
-test "a deck with a layout duplicate_cells policy survives printing" {
-    // Oracle: round trip: the policy prints as its statement and reads
-    // back as the same policy (catalog LVS-008).
+test "a deck with layout controls survives printing" {
+    // Oracle: round trip: each control prints as its statement and reads
+    // back as the same value (catalog LVS-008, LVS-009).
     const text =
         \\grid 1nm
         \\layer met1 = gds(68, 20)
         \\layout duplicate_cells merge
+        \\layout text_depth all
         \\
     ;
     var c = try roundTripText("duplicate cells", text);
     defer c.deinit();
     try testing.expectEqual(.merge, c.cd.deck.layout.duplicate_cells);
-    try expectContains(try printOf(&c), &.{"layout duplicate_cells merge\n"});
+    try testing.expectEqual(.all, c.cd.deck.layout.text_depth);
+    try expectContains(try printOf(&c), &.{ "layout duplicate_cells merge\n", "layout text_depth all\n" });
 }

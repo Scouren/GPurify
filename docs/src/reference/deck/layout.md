@@ -5,6 +5,7 @@ stated once.
 
 ```text
 layout duplicate_cells <refuse|first|last|merge>
+layout text_depth <top|all>
 ```
 
 ## Duplicate cells
@@ -35,10 +36,33 @@ layout names its components by instance, and is not affected.
 
 The check entry is [LVS-008](../lvs/extraction.md#lvs-008-duplicate-cell-definitions).
 
+## Text depth
+
+A text names the net of the shape it lies on when its layer is a label layer
+([`connect label`](connectivity.md)). `layout text_depth` says which cells' texts are read:
+
+| Depth | The texts a run reads |
+|---|---|
+| `top` | The top cell's alone: a text inside a placed cell names a net of that cell, not of the design. What a deck without the line does |
+| `all` | Every cell's, each placed where the cell's placements put it, so one text in a cell placed ten times is ten labels |
+
+```text
+layout text_depth all
+```
+
+Under `all`, a cell's pin text joins the label of whatever top-level net it lands on: two names
+on one net are a short (`lvs.net_seed_conflict`), one name on two nets an open. The placed texts
+count with the shapes against the same cap. A hierarchical DRC run reads the flat layout under
+`all`, and says so in its `note: hierarchy` line.
+
+The check entry is [LVS-009](../lvs/extraction.md#lvs-009-text-depth).
+
 ## Errors
 
 | Message | Meaning |
 |---|---|
 | `duplicate_cells is already stated` | A second `layout duplicate_cells` line |
 | ``unknown duplicate_cells policy `<word>` `` | A policy other than `refuse`, `first`, `last` or `merge` |
-| ``unknown layout control `<word>` `` | A `layout` control other than `duplicate_cells` |
+| `text_depth is already stated` | A second `layout text_depth` line |
+| ``unknown text_depth `<word>` `` | A depth other than `top` or `all` |
+| ``unknown layout control `<word>` `` | A `layout` control other than `duplicate_cells` or `text_depth` |

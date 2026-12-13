@@ -2,7 +2,8 @@
 //! the reader and the engine: a `connect via` stack whose upper lower layers
 //! shield the lower ones (catalog LVS-007, report L04); a layout that
 //! defines a cell twice, read as `layout duplicate_cells` says (catalog
-//! LVS-008, report L09).
+//! LVS-008, report L09); a sub-cell's text naming a net under `layout
+//! text_depth all` (catalog LVS-009, report L06).
 //!
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void`
@@ -21,6 +22,7 @@ const gpurify = @import("gpurify");
 pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void {
     _ = depth;
     try viaStackInto(arena, out);
+    try textDepthInto(arena, out);
 }
 
 // ---- private ----
@@ -112,6 +114,58 @@ fn viaStackInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     try c.everyPlacementInto(arena, fixtures.items, out);
 }
 
+/// A met1 wire labelled `X` in the top cell, and a cell `LEAF` of one met1
+/// square labelled `Y`, placed at `(dx, 0)`: on the wire's end at 0.
+fn labelledLeaf(arena: Allocator, dx: i64) !Layout {
+    var leaf: Layout = .{};
+    try leaf.rect(arena, "met1", 0, 0, 200, 200);
+    try leaf.label(arena, "mlbl", 100, 100, "Y");
+    var l: Layout = .{};
+    try l.rect(arena, "met1", -800, 0, 200, 200);
+    try l.label(arena, "mlbl", -700, 100, "X");
+    try l.cell(arena, "LEAF", leaf);
+    try l.place(arena, "LEAF", harness.Symmetry.identity, dx, 0);
+    return l;
+}
+
+/// LVS-009 (report L06): `layout text_depth all` places every cell's text
+/// as a label; the top cell's alone otherwise.
+///
+/// Oracle: the nets worked by hand from the statement's definition
+/// (docs/src/reference/deck/layout.md, Text depth), read through the row a
+/// short between two labelled nets gives (DRC-086):
+/// - LEAF on the wire's end: the wire and the square are one net. With
+///   every cell's text it carries `X` and `Y`, a short in one step; with
+///   the top cell's text alone (unstated, or `top`) only `X`, no short.
+/// - metamorphic: LEAF placed apart, its `Y` names a net of its own, so
+///   `all` reads no short, as `top` does.
+fn textDepthInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
+    const body = "connect conductors [met1]\nconnect label mlbl names met1\nrule w width(met1) >= 100nm\n";
+    const unstated = try c.newDeck(arena, &.{ "met1", "mlbl" }, body);
+    const top = try c.newDeck(arena, &.{ "met1", "mlbl" }, try std.mem.concat(arena, u8, &.{ body, "layout text_depth top\n" }));
+    const all = try c.newDeck(arena, &.{ "met1", "mlbl" }, try std.mem.concat(arena, u8, &.{ body, "layout text_depth all\n" }));
+    const Case = struct { name: []const u8, deck: []const u8, dx: i64, short: bool };
+    const cases = [_]Case{
+        .{ .name = "unstated/touching", .deck = unstated, .dx = 0, .short = false },
+        .{ .name = "top/touching", .deck = top, .dx = 0, .short = false },
+        .{ .name = "all/touching", .deck = all, .dx = 0, .short = true },
+        .{ .name = "all/apart", .deck = all, .dx = 1000, .short = false },
+    };
+    var fixtures: std.ArrayList(Fixture) = .empty;
+    for (cases) |k| {
+        var f: Fixture = .init(try std.fmt.allocPrint(arena, "text_depth/{s}", .{k.name}), &.{ "LVS-009", "DRC-086" }, k.deck, harness.drc);
+        f.layout = try labelledLeaf(arena, k.dx);
+        try f.claim(arena, .clean("w"));
+        if (k.short) {
+            try f.claim(arena, .rule("lvs.net_seed_conflict", &.{.any()}));
+            try f.claim(arena, .rule("lvs.short_path", &.{c.count(1)}));
+            try f.claim(arena, .{ .passes = false });
+        } else try f.claim(arena, .{ .passes = true });
+        try fixtures.append(arena, f);
+    }
+    try c.everyPlacementInto(arena, fixtures.items, out);
+}
+
 /// The met1 rules each finding the duplicate-cell layout gives under
 /// `statement` (empty: none), by rule id in report order; `DuplicateCell`
 /// when the run refuses the layout.
@@ -153,10 +207,10 @@ fn duplicateRun(arena: Allocator, statement: []const u8) ![]const []const u8 {
 
 // ---- tests ----
 
-test "every via-stack fixture holds" {
+test "every via-stack and text-depth fixture holds" {
     // Oracle: each fixture's nets, worked by hand from the statement's
-    // definition (the doc comment of `viaStackInto`), under every symmetry
-    // at two translations.
+    // definition (the doc comments of `viaStackInto` and `textDepthInto`),
+    // under every symmetry at two translations.
     try c.checkGenerated(fixturesInto);
 }
 

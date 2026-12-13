@@ -1,0 +1,16 @@
+\documentclass[border=0pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{circuitikz}[font=\small]
+  % A met1 wire labelled X in the top cell; a cell LEAF, one met1 square
+  % labelled Y, placed on the wire's end.
+  \node[font=\bfseries] at (2.0,3.0) {Layout};
+  \draw[layer a] (0,0) rectangle (4.0,1.0);
+  \node at (0.5,0.5) {X};
+  \draw[dashed] (3.0,-0.3) rectangle (4.3,1.3);
+  \node[above] at (3.65,1.3) {LEAF};
+  \node at (3.5,0.5) {Y};
+  \node[caption,align=left] at (8.0,1.6) {\texttt{layout text\_depth top}:\\the wire is X};
+  \node[violation label] at (8.0,0.2) {\texttt{all}: the wire is X and Y, a short};
+\end{circuitikz}
+\end{document}

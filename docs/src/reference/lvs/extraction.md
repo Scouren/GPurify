@@ -399,3 +399,44 @@ Under `first` the run reads the 100 nm square and finds both rules broken; under
 **Status and limits.** Implemented. One policy holds for every duplicated name; a policy per cell name, and a check that the definitions are identical before reading either, are not offered.
 
 **Sources.** Siemens Calibre `LAYOUT ALLOW DUPLICATE CELL`; KLayout `LoadLayoutOptions.cell_conflict_resolution` (`SkipNewCell`, `OverwriteCell`, `AddToCell`) ([KLayout API](https://www.klayout.de/doc/code/class_LoadLayoutOptions.html)).
+
+### LVS-009: Text depth
+
+**What it catches.** A design whose net names are written inside its cells: a pin text in a standard cell or a macro that names the net of the top-level wire it lands on. Read from the top cell alone, such texts name nothing, and a short between two such names goes unseen; read at every level, they name the nets they land on.
+
+**How GPurify measures it.** `layout text_depth all` places every cell's text where the cell's placements put it, so a text in a cell placed ten times is ten labels, each binding to the shape it lies on as a top-cell text does. `top`, the default, places the top cell's text alone. Two names on one net are then a short (`lvs.net_seed_conflict`), one name on two nets an open.
+
+![A met1 wire labelled X in the top cell and a cell LEAF labelled Y placed on its end: with text_depth all the wire carries X and Y, a short](../../diagrams/lvs-009.svg)
+
+**In the deck.**
+
+```text
+layout text_depth <top|all>
+```
+
+```text
+layout text_depth all
+```
+
+See [Layout reading](../deck/layout.md#text-depth).
+
+**Example violation.** A met1 wire labelled `X` in the top cell, with a cell `LEAF` of one met1 square labelled `Y` placed on the wire's end. With the deck's default the run reads `X` alone and exits 0; with `layout text_depth all`:
+
+```sh
+gpurify drc td.gds --deck all.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 2 shapes, found 0 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
+  lvs.short_path: ran, examined 1 shapes, found 1 violations
+...
+violations: 3
+  lvs.net_seed_conflict error layer met1 at (-800 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels Y and X
+...
+```
+
+**Status and limits.** Partial. Every level or the top cell alone; a depth counted in levels (Calibre's `TEXT DEPTH n`) is not offered. The rest of the text policy is not offered: all-numeric names, colon and semicolon handling in names, replacement of illegal characters, and merging same-named open nets with a rule for which name survives.
+
+**Sources.** Siemens Calibre `TEXT DEPTH PRIMARY|ALL`.

@@ -26,7 +26,7 @@
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
 //! - `pub const ProcessStack`
-//! - `pub const LayoutRead`, `pub const DuplicateCells`
+//! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
@@ -44,6 +44,7 @@ const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
+const flatten = @import("../flatten.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
 /// `lower` from a `DeckSource`. Only meaningful with a layout on the grid it
@@ -118,10 +119,16 @@ pub const LayoutRead = struct {
     /// `layout duplicate_cells`: which definition of a cell name the file
     /// defines more than once is read; refused unless stated.
     duplicate_cells: DuplicateCells = .refuse,
+    /// `layout text_depth`: which cells' texts are placed as labels; the
+    /// top cell's alone unless stated.
+    text_depth: TextDepth = .top,
 };
 
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;
+
+/// Which cells' texts a run places as labels.
+pub const TextDepth = flatten.LabelDepth;
 
 /// The `report` statements: measurements printed after the findings, none
 /// a check. Shared with `DeckSource`, so its lists grow in the deck's arena.
