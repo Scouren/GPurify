@@ -46,6 +46,7 @@ test {
     _ = @import("check/lvs/digest.zig");
     _ = @import("check/lvs/graph.zig");
     _ = @import("check/lvs/compare.zig");
+    _ = @import("check/lvs/deck_mix.zig");
     _ = @import("check/lvs/reduce.zig");
     _ = @import("check/lvs/controls.zig");
     _ = @import("check/lvs/gates.zig");
