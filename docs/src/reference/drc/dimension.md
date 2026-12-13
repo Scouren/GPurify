@@ -369,7 +369,8 @@ next shape, against 40 nm. Each point is halfway between the two edges.
 
 **Status and limits.** Partial. LEF58 wrong-direction spacing with `NONEOL` and `PRL` on a horizontal
 layer is `facing_space(met1.edges().vertical().with_length(>= 150nm); prl: 100nm) >= 120nm`. Its
-`LENGTH` qualifier and a negative `PRL` are not checked: no public text defines them. Two parallel
+`LENGTH` qualifier and a negative `PRL` are not checked: no public text defines them, and OpenROAD
+TritonRoute drops a rule that states either. Two parallel
 45° edges are measured square across, and their run is how far they overlap along their common
 direction; the gap is compared exactly and reported rounded down. Edges at any other angle are
 refused.
