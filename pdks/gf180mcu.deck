@@ -754,12 +754,14 @@ for (lo_id, hi_id, v, below, above) in via_eol {
     rule {hi_id} enclosure(v, above, opposite; below: 340nm) >= 60nm
 }
 # ESD.4a "extension beyond NCOMP: 0.24", except where the NCOMP butts PCOMP
-# [PV: esd edges not interacting pcomp]; ESD.6 "extension perpendicular to
+# [PV: esd edges not interacting pcomp], Euclidean as [PV] measures it
+# (`enclosed(..., euclidian)`: a 45-degree ESD chamfer past an NCOMP corner
+# counts); ESD.6 "extension perpendicular to
 # Poly2 gate: 0.45", from the gate's sides on Poly2's edges; ESD.pl "minimum
 # gate length of 5V/6V gate NMOS: 0.8", across the gate between its sides on
 # Poly2's edges, for gates of Poly2 overlapping Dualgate and touching the ESD
 # implant [PV esd.rb].
-rule ESD.4a enclosure(ncomp.interacting(esd).edges().not_interacting(pcomp), esd) >= 240nm
+rule ESD.4a enclosure(ncomp.interacting(esd).edges().not_interacting(pcomp), esd, euclidean) >= 240nm
 rule ESD.6 enclosure((gate.edges() and poly2.edges()).interacting(esd), esd) >= 450nm
 rule ESD.pl width(gate.interacting(poly2.overlapping(dualgate).interacting(esd)).edges() and poly2.edges()) >= 800nm
 # NAT.4/NAT.5 "minimum channel length for 3.3V (6.0V) native Vt NMOS: 1.8"

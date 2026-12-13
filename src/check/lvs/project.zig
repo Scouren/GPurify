@@ -66,6 +66,10 @@ pub fn spiceParamName(param: DeviceParam) []const u8 {
         .inner_diameter => "din",
         .trace_width => "w",
         .spacing => "s",
+        .source_junction_area => "asej",
+        .drain_junction_area => "adej",
+        .source_junction_perimeter => "psej",
+        .drain_junction_perimeter => "pdej",
     };
 }
 
@@ -125,6 +129,7 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
                 .perimeter => perim = value,
                 .fins, .fingers, .source_area, .drain_area, .source_perimeter, .drain_perimeter, .emitter_area, .emitter_perimeter => {},
                 .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter, .trace_width, .spacing => {},
+                .source_junction_area, .drain_junction_area, .source_junction_perimeter, .drain_junction_perimeter => {},
                 .sides => coil[0] = value,
                 .quarter_turns => coil[1] = value,
                 .outer_diameter => coil[2] = value,

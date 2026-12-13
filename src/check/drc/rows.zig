@@ -273,6 +273,7 @@ pub const Rule = union(Kind) {
     span_length: LayerTable,
     convex_corner_spacing: ConvexCornerSpacing,
     exact_pitch: ExactPitch,
+    edge_enclosure_euclidean: EdgeEnclosure,
 };
 
 /// The row type of kind `k`.

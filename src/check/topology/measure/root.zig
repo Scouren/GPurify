@@ -18,7 +18,8 @@
 //!   gets no diffusion measures.
 //!
 //! Contents:
-//! - `pub const Side = struct { root, shared, figure }`, `pub const Mos = struct { width, length, source, drain }`
+//! - `pub const Side = struct { root, shared, figure }`, `pub const Face = struct { perimeter, shared, ways }`,
+//!   `pub const Mos = struct { width, length, source, drain, faces }`
 //! - `pub const Measurer = struct`, `deinit`, `measureLayer`, `serve`, `settle`, `loadMarker`, `side`, `mos`
 //! - `pub fn lengthOver(num: DbuArea, den: u32) DeviceMeasure`: a whole length where it divides, else a ratio
 //! - `pub fn areaAndPerimeter(store: *const GeometryStore, holes: *const Holes, poly: PolyId) struct { area: DbuArea, perimeter: Dbu }`
@@ -43,6 +44,10 @@ const Regions = region.Regions;
 /// loaded marker, and its merged figure.
 pub const Side = struct { root: PolyId, shared: Dbu, figure: region.Figure };
 
+/// A diffusion as one transistor's junction reads it: the region's whole
+/// perimeter, the edge it shares with the gate, the transistors it serves.
+pub const Face = struct { perimeter: Dbu, shared: Dbu, ways: u32 };
+
 /// One transistor's measures; null where the geometry does not give one.
 pub const Mos = struct {
     width: ?DeviceMeasure = null,
@@ -50,6 +55,8 @@ pub const Mos = struct {
     /// Area, then perimeter, each a share.
     source: ?[2]DeviceMeasure = null,
     drain: ?[2]DeviceMeasure = null,
+    /// Source, then drain, where they are two regions (finfet.zig).
+    faces: ?[2]Face = null,
 };
 
 /// The regions of the measured layers and how many transistors each
@@ -140,13 +147,16 @@ pub const Measurer = struct {
             out.length = lengthOver(gate_area2, @intCast(total));
         }
         if (distinct) {
-            for ([2]*?[2]DeviceMeasure{ &out.source, &out.drain }, roots, figures) |slot, root, f| {
+            var faces: [2]Face = undefined;
+            for ([2]*?[2]DeviceMeasure{ &out.source, &out.drain }, roots, figures, shared, &faces) |slot, root, f, s, *face| {
                 const ways = m.servedCount(root);
                 slot.* = .{
                     .{ .area_share = .{ .area = @divTrunc(f.area2, 2), .ways = ways } },
                     .{ .length_share = .{ .length = f.perimeter, .ways = ways } },
                 };
+                face.* = .{ .perimeter = f.perimeter, .shared = s, .ways = ways };
             }
+            out.faces = faces;
         }
         return out;
     }

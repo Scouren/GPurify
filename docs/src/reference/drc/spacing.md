@@ -839,7 +839,8 @@ or that it still holds refused: 157 lines before, 133 after; sky130 and IHP have
 | `length` on an edge layer | The edge's Euclidean length. | KLayout `with_length` and the edge length of its edge-pair checks; LEF/DEF 5.8 `DIAGMINEDGELENGTH`. | 12 removed (PL.2_3.3V; four fail structures narrow only inside the channel and differ, as the row records) |
 | `space` on edge layers | Edge to edge, Euclidean, between any two edges whose lines are not perpendicular: two parallel edges and two 45° apart are measured, a horizontal and a vertical edge or a rising and a falling one are not. Two edges 45° apart are measured over the parts that face each other across the 45° angle their lines make; two whose nearest ends turn away from each other, across the 135° angle, are not. | KLayout `space(euclidian)` on edges, whose default ignore angle of 90° drops only perpendicular pairs, and which pairs two edges 45° apart only where they face each other. | 0 |
 | `width`, `facing_space` on edge layers | Square across between two parallel edges whose shapes face toward (width) or away from (space) each other; the parallel run length is how far the two edges overlap along their common direction. Two edges 45° apart are not measured: a parallel run length exists only between parallel edges. | KLayout `width` and `space` with `projection` and an ignore angle under 45°; LEF58 `WRONGDIRSPACING ... PRL`. | 0 |
-| `enclosure` on an edge layer | How far `L` covers the strip straight out from the edge, square to it, along the edge's whole length. | KLayout `enclosed(projection)` on parallel edges (gf180mcu ESD.6); the strip is DRC-051's reading. | 5 removed (ESD.4a, ESD.6; one ESD.4a structure flags a chamfer diagonally past a corner and differs) |
+| `enclosure` on an edge layer | How far `L` covers the strip straight out from the edge, square to it, along the edge's whole length. | KLayout `enclosed(projection)` on parallel edges (gf180mcu ESD.6); the strip is DRC-051's reading. | 5 removed (ESD.4a, ESD.6) |
+| `enclosure(E, L, euclidean)` | Edge to edge, Euclidean, between an edge and each edge of `L`'s boundary that runs within 90° of the same way and faces it from outside: two edges 45° apart over the parts on those sides, so a 45° chamfer past an edge's end is measured. | KLayout `enclosed(euclidian)` on edges (gf180mcu ESD.4a, which now agrees). | 0 |
 | `size` (exact cut size) | A cut with a 45° edge is no rectangle: its box is compared first, then its exact area against the rectangle's. | The PDK's rule text: one cut size, a square or a rectangle (gf180mcu CO.1). | 2 removed (CO.1) |
 | `overlap` | The shared area's narrowest width, as `width` measures a 45° shape. | KLayout `overlap(euclidian)` (gf180mcu ESD.4b). | 2 removed (ESD.4b) |
 | `bend`, `covers_corner` | Only a right-angle concave corner is a bend; a 45° turn is none. | gf180mcu PL.6 "90 degree bends" and its deck's `corners(90)`. | 3 removed (PL.6) |
@@ -849,10 +850,11 @@ or that it still holds refused: 157 lines before, 133 after; sky130 and IHP have
 
 KLayout checks the first part of the table as a second tool: under `-Dcomparison-tests=true`,
 `tests/check/drc/klayout_45.zig` runs `length`, `space`, `width`, `facing_space` with and without
-a run length, the edge `enclosure`, `overlap`, the cut `size` and `bend` on 400 random structures
+a run length, the edge `enclosure` and its `euclidean` form, `overlap`, the cut `size` and `bend` on 400 random structures
 of 45° and axis shapes, and compares each rule's values per structure with the same rule in
 KLayout's operations. Edge `enclosure` runs against KLayout's box straight out from the edge
-(`extended_out`), which states the strip; KLayout's `enclosed` has no metric that does. Each
+(`extended_out`), which states the strip; KLayout's `enclosed` has no metric that does. The
+`euclidean` form runs against `enclosed(euclidian)` itself and differs on no structure. Each
 structure where the two differ is a line of `tests/xcheck/octilinear.differences.tsv` with its
 cause: 53 where `space` pairs two edges on one line end to end, which KLayout never pairs (the
 same reading as on axis layouts), and one where KLayout rounds a 39.6 nm width across a 45°

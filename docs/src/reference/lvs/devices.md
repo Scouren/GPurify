@@ -33,6 +33,22 @@ it, so `as`, `ad`, `ps` and `pd` measure a diffusion drawn as abutting rectangle
 A diffusion shared by two fingers is still split evenly. The source and drain must abut the gate,
 as they do when the deck derives them as diffusion not poly.
 
+A FinFET row (`fins`, see [LVS-076](#lvs-076-finfet-size-by-fin-count)) with `fin_pitch` reads `w`
+as its fins times the pitch, the width a FinFET schematic states. With `fin_width` and
+`measure edges` it also gets the source and drain junction terms of a bulk FinFET, the BSIM-CMG
+instance parameters `asej`, `adej`, `psej` and `pdej`, by the definitions of FreePDK3's IC
+Validator runset. Each fin is a strip `fin_width` wide that leaves the gate across the diffusion,
+`lfin` long, half the diffusion's perimeter less twice the edge it shares with the gate (a
+rectangle's extent away from the gate):
+\\[ A_j = n_\mathit{fin}\, w_\mathit{fin}\, l_\mathit{fin}, \qquad P_j = n_\mathit{fin}\,(2\, l_\mathit{fin} + w_\mathit{fin}) \\]
+The perimeter leaves out the edge under the gate. A diffusion two gates share is split evenly
+between them and has no end term, since its fins end under a gate at both ends; FreePDK3 halves
+the longer of a transistor's two sides and drops its end, which agrees where the longer side is
+the shared one. A side that shares no edge with its gate has no junction. ASAP7's `INVx1` reads
+`asej` 525 nm² and `psej` 171 nm on each side of each transistor (three 7 nm fins, 25 nm of
+diffusion). A parallel merge does not yet sum these four terms, so a schematic that states them
+on fingers it draws apart does not match.
+
 ![Reference card W 1 µm, L 0.18 µm beside the drawn nfet, W 1 µm across the gate and L 0.15 µm along it; L is marked as the mismatch](../../diagrams/lvs-060.svg)
 
 **In the deck.**
@@ -623,6 +639,21 @@ as a pair, smaller first, since BSIM4's stress model reads only their inverse su
 GPurify computes `sca`, `scb` and `scc` from the median distances between each gate edge and the
 first well edge beyond it, by the closed forms of Silvaco's application note. A distance past
 `max` reads as `max`.
+
+`sd` is the finger spacing: since each drawn channel is one device, the gap along the channel from
+the gate to the nearest other gate in the same stretch of active area, the smaller side's where
+there is one on each side. A gate with no neighbour within `max` gets no `sd`.
+
+A gate that is not a rectangle is cut into slices across its width, each of one length. Its
+effective width is the slices' widths summed, and its effective length is BSIM's slice sum,
+\\( W/L = \sum_i w_i / l_i \\), as if each slice were a channel in parallel. Each slice reads
+its own distances from its own edges, \\( 1/(SA + L/2) = \sum_i (w_i/W) / (sa_i + l_i/2) \\),
+and the well distances of its ends enter the medians. A gate 150 nm long over 400 nm of its width
+and 200 nm over the other 600 nm has an effective length of 1000 / (400/150 + 600/200), 176.5 nm.
+
+A hole in the active area or in the well is an edge like any other. A hole in the active area
+ends the strips of the gate's width it crosses, so it enters `sa` and `sb`; a hole in the well
+is the first well edge outward from a gate edge it faces, so it enters `sca`, `scb` and `scc`.
 
 ![Reference card sa 0.5 µm and sb 0.7 µm beside the drawn nfet, 0.7 µm of diffusion on each side of the gate; sa is marked as the mismatch](../../diagrams/lvs-074.svg)
 

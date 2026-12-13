@@ -62,6 +62,15 @@ pub const DeviceParam = enum(u8) {
     trace_width,
     /// `s`: the spiral's spacing between neighbouring turns.
     spacing,
+    /// `asej`: a finned MOS's source junction area under `fin_width`, the
+    /// BSIM-CMG instance term (measure/finfet.zig).
+    source_junction_area,
+    /// `adej`.
+    drain_junction_area,
+    /// `psej`: the source junction's perimeter, the gate edge out.
+    source_junction_perimeter,
+    /// `pdej`.
+    drain_junction_perimeter,
 };
 
 /// A measurement, exact, in layout units; tolerance is the comparator's.
