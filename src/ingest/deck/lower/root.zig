@@ -14,6 +14,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
@@ -265,17 +266,44 @@ fn connectLayer(c: Ctx, layers: *const LayerTable, name: []const u8) Error!Layer
 
 /// Connectivity, layers resolved; a label row names a drawn layer and a
 /// conductor.
-fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers: *const LayerTable) Error!tables.Connectivity {
+fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers: *LayerTable) Error!tables.Connectivity {
     const conductors = try c.arena.alloc(LayerId, declared.conductors.items.len);
     for (declared.conductors.items, conductors) |n, *l| l.* = try connectLayer(c, layers, n);
     const global = try c.arena.alloc(LayerId, declared.global.items.len);
     for (declared.global.items, global) |n, *l| l.* = try connectLayer(c, layers, n);
-    const via_cut = try c.arena.alloc(LayerId, declared.vias.items.len);
-    const via_connects = try c.arena.alloc([2]LayerId, declared.vias.items.len);
-    for (declared.vias.items, via_cut, via_connects) |via, *cut, *joins| {
-        cut.* = try connectLayer(c, layers, via.layer);
-        joins.* = .{ try connectLayer(c, layers, via.connects[0]), try connectLayer(c, layers, via.connects[1]) };
+    var rows: usize = 0;
+    var stacked = false;
+    for (declared.vias.items) |via| {
+        rows += 1 + via.below.len;
+        stacked = stacked or via.below.len > 0;
     }
+    const via_cut = try c.arena.alloc(LayerId, rows);
+    const via_connects = try c.arena.alloc([2]LayerId, rows);
+    const via_stack = try c.arena.alloc(u32, if (stacked) rows else 0);
+    var row: u32 = 0;
+    for (declared.vias.items) |via| {
+        const head = row;
+        const cut = try connectLayer(c, layers, via.layer);
+        const upper = try connectLayer(c, layers, via.connects[0]);
+        via_cut[row] = cut;
+        via_connects[row] = .{ upper, try connectLayer(c, layers, via.connects[1]) };
+        if (stacked) via_stack[row] = head;
+        row += 1;
+        // Each lower layer past the first through the cut outside every
+        // lower layer before it: those shield it (catalog LVS-007).
+        for (via.below) |name| {
+            const shield = via_connects[row - 1][1];
+            const hidden = try std.fmt.allocPrint(c.arena, "{s}#{s}/{s}", .{ via.layer, via.connects[0], name });
+            if (layers.id(c.strings, hidden) != null) return c.malformed("connect via {s}: the stack through {s} to {s} is stated twice", .{ via.layer, via.connects[0], name });
+            if (layers.len() >= std.math.maxInt(u16)) return c.malformed("connect via {s}: a deck holds at most {d} layers, hidden cuts included", .{ via.layer, std.math.maxInt(u16) });
+            try layers.pushDerived(c.arena, try c.strings.intern(c.gpa, hidden), .not, &.{ via_cut[row - 1], shield });
+            via_cut[row] = @fromBackingInt(@as(u16, @intCast(layers.len() - 1)));
+            via_connects[row] = .{ upper, try connectLayer(c, layers, name) };
+            via_stack[row] = head;
+            row += 1;
+        }
+    }
+    assert(row == rows);
     for (declared.global.items, global) |name, g| {
         if (std.mem.indexOfScalar(LayerId, conductors, g) != null) return c.malformed("connect global {s}: a global layer is net-only, not a conductor", .{name});
     }
@@ -296,6 +324,7 @@ fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers:
         .conductors = conductors,
         .via_cut = via_cut,
         .via_connects = via_connects,
+        .via_stack = via_stack,
         .intra_layer_touch = declared.intra_layer_touch,
         .global = global,
         .label_layer = label_layer,

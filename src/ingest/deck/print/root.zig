@@ -125,7 +125,11 @@ fn connectivity(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (c.conductors.items.len > 0) try out.print(a, "connect conductors [{s}]\n", .{try std.mem.join(a, ", ", c.conductors.items)});
     if (c.intra_layer_touch) try out.appendSlice(a, "connect touch_within_layer\n");
     for (c.global.items) |g| try out.print(a, "connect global {s}\n", .{g});
-    for (c.vias.items) |v| try out.print(a, "connect via {s} [{s}, {s}]\n", .{ v.layer, v.connects[0], v.connects[1] });
+    for (c.vias.items) |v| {
+        try out.print(a, "connect via {s} [{s}, {s}", .{ v.layer, v.connects[0], v.connects[1] });
+        for (v.below) |lower| try out.print(a, ", {s}", .{lower});
+        try out.appendSlice(a, "]\n");
+    }
     for (c.labels.items) |l| try out.print(a, "connect label {s} names {s}\n", .{ l.layer, l.names });
 }
 

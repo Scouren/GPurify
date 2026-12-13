@@ -151,6 +151,30 @@ test "a deck with lvs statements survives printing" {
     });
 }
 
+test "a deck with a via stack survives printing" {
+    // Oracle: round trip. The stack's hidden cuts are made again from its
+    // one line, not printed as layers of their own (catalog LVS-007).
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer poly = gds(66, 20)
+        \\layer licon = gds(66, 44)
+        \\layer li = gds(67, 20)
+        \\layer mcon = gds(67, 44)
+        \\layer met1 = gds(68, 20)
+        \\connect conductors [diff, poly, li, met1]
+        \\connect via licon [li, poly, diff]
+        \\connect via mcon [li, met1]
+        \\
+    ;
+    var c = try roundTripText("via stack", text);
+    defer c.deinit();
+    try testing.expectEqual(@as(usize, 3), c.cd.deck.connectivity.via_cut.len);
+    const printed = try printOf(&c);
+    try expectContains(printed, &.{ "connect via licon [li, poly, diff]\n", "connect via mcon [li, met1]\n" });
+    try testing.expect(std.mem.indexOf(u8, printed, "#") == null);
+}
+
 test "a deck with corners stages and waivers survives printing" {
     // Oracle: round trip.
     const text =

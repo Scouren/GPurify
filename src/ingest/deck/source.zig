@@ -127,8 +127,15 @@ pub const ConnectivitySource = struct {
     labels: std.ArrayList(LabelSource) = .empty,
 };
 
-/// `connect via <layer> [<a>, <b>]`.
-pub const ViaSource = struct { layer: []const u8, connects: [2][]const u8 };
+/// `connect via <layer> [<a>, <b>, <below>...]`: the cut joins `a` to `b`,
+/// and to each layer of `below` where it lies outside `b` and every layer
+/// of `below` before it (catalog LVS-007).
+pub const ViaSource = struct {
+    layer: []const u8,
+    connects: [2][]const u8,
+    /// Lower layers past `connects[1]`, in order; empty for a plain via.
+    below: []const []const u8 = &.{},
+};
 /// `connect label <layer> names <conductor>`.
 pub const LabelSource = struct { layer: []const u8, names: []const u8 };
 

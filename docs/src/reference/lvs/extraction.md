@@ -286,3 +286,63 @@ The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no lab
 **Status and limits.** Implemented. No known limits.
 
 **Sources.** KLayout LVS ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref.html)); Netgen ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)).
+
+## Connectivity
+
+### LVS-007: Via stacks with shielding
+
+**What it catches.** A contact drawn over gate poly that also lies over the diffusion under the gate. Written as two pairwise vias, met1 to poly and met1 to diffusion, the contact would join the gate to the diffusion and short them, though the poly sits between the contact and the diffusion. Signoff decks write one statement for the contact with its lower layers in order, so an upper lower layer shields the ones below it.
+
+**How GPurify measures it.** `connect via <cut> [<upper>, <lower>, ...]` joins the upper layer to the first lower layer wherever the cut lands on it, and to each later lower layer only where the cut lies outside every lower layer listed before it. The shield is by area: a cut half on poly and half on bare diffusion reaches both. GPurify reads the stack as one pairwise via per lower layer, each through the part of the cut outside the earlier ones, so nets, short isolation, PEX and every net-aware rule see the same joins.
+
+![A contact on gate poly over diffusion, under a met1 pad: with the stack the pad joins the poly only, written pairwise it shorts the poly G to the diffusion D](../../diagrams/lvs-007.svg)
+
+**In the deck.**
+
+```text
+connect via <cut> [<upper>, <lower>, <lower>, ...]
+```
+
+```text
+connect via cont [met1, poly, diff]
+```
+
+See [Connectivity](../deck/connectivity.md#via-stacks).
+
+**Example violation.** A diffusion labelled `D` crossed by a poly labelled `G`, with a contact on the poly over the diffusion under a met1 pad. Written as two pairwise vias:
+
+```text
+connect via cont [met1, poly]
+connect via cont [met1, diff]
+```
+
+```sh
+gpurify drc gate_contact.gds --deck pairs.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
+...
+  lvs.net_seed_conflict error layer diff at (0 nm, 0 nm) measured 2 against limit 1 on shape 1 and shape 3 labels D and G
+...
+```
+
+The met1 pad joins the poly and the diffusion, so `D` and `G` are one net. With the stack in their place:
+
+```sh
+gpurify drc gate_contact.gds --deck stack.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+violations: 0
+```
+
+The poly shields the diffusion under the contact, so `D` and `G` stay apart and the run exits 0.
+
+**Status and limits.** Implemented. A reading by priority per cut shape, where a cut joins only the first lower layer it touches wherever else it lies, is not offered.
+
+**Sources.** Siemens Calibre `CONNECT ... BY` with several lower layers, as the FreePDK45 deck writes `connect metal1 poly psrcdrn nsrcdrn by contact` ([FreePDK45 Calibre deck](https://github.com/mflowgen/freepdk-45nm/blob/master/calibre-lvs.rule)); Synopsys IC Validator `incremental_connect` with `SHIELDED_OVERLAP` ([FreePDK3 runset](https://github.com/ncsu-eda/FreePDK3/blob/main/icv/FreePDK3_main.lvs.rs)).

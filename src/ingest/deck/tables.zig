@@ -330,6 +330,11 @@ pub const Connectivity = struct {
     conductors: []const LayerId = &.{},
     via_cut: []const LayerId = &.{},
     via_connects: []const [2]LayerId = &.{},
+    /// Per via row, the row that heads its `connect via` stack (catalog
+    /// LVS-007): itself for a plain via and a stack's first pair. A later
+    /// row's cut is a hidden derived layer, the stated cut outside the
+    /// stack's earlier lower layers. Empty when the deck states no stack.
+    via_stack: []const u32 = &.{},
     /// Whether shapes on one conductor layer connect by touching.
     intra_layer_touch: bool = false,
     /// Net-only layers, each one net (the substrate); not conductors.
