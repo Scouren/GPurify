@@ -27,8 +27,8 @@ const NamedSource = @import("../source.zig").NamedSource;
 const ParamValue = @import("../tables.zig").ParamValue;
 const convert = @import("../convert.zig");
 
-/// Matches named arguments to `params` by name: every one required, none
-/// unknown. Reports every problem before stopping.
+/// Matches named arguments to `params` by name: every one required but an
+/// omittable one, none unknown. Reports every problem before stopping.
 pub fn named(p: *Parser, given: []const Named, params: []const Param, owner: []const u8, owner_span: Span, out: *std.ArrayList(NamedSource)) PErr!void {
     var failed = false;
     for (given, 0..) |arg, at| {
@@ -52,6 +52,7 @@ pub fn named(p: *Parser, given: []const Named, params: []const Param, owner: []c
         const arg = for (given) |a| {
             if (std.mem.eql(u8, a.name, prm.name)) break a;
         } else {
+            if (prm.omit) continue;
             try noted(p.fail(owner_span, "{s} is missing parameter `{s}`", .{ owner, prm.name }));
             failed = true;
             continue;

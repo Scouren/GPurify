@@ -42,7 +42,9 @@ pub const strips = @import("strips.zig");
 const Side = strips.Side;
 const enc = @import("enclosure.zig");
 const presence = @import("../presence.zig");
+const diagonal = @import("../diagonal.zig");
 const Cut = presence.Cut;
+const wide45 = @import("../wide45.zig");
 pub const octilinear = @import("octilinear.zig");
 pub const enclosure = enc;
 
@@ -55,6 +57,10 @@ const Run = struct { d: Dbu, side: Side, edge: Bbox };
 /// `examined` counts held cuts.
 pub fn metalWidthVia(c: *const Ctx, r: rows.MetalWidthVia) Error!Verdict {
     const gpa = c.gpa;
+    for ([2]geom.LayerId{ r.below, r.above }) |metal| {
+        const any = try c.s.p.validated.getAny(gpa, c.store, metal) orelse return report.refused;
+        if (!any.isRectilinear()) return metalWidthViaSlanted(c, r);
+    }
     var parts: [2][2]SortedRects = .{ .{ .{}, .{} }, .{ .{}, .{} } };
     defer for (&parts) |*p| for (p) |*x| x.deinit(gpa);
     var has: [2][2]bool = undefined;
@@ -185,17 +191,22 @@ pub fn minExtension(c: *const Ctx, r: rows.MinExtension) Error!Verdict {
 
 /// A gate's shape (sky130 poly.10, poly.11): each concave corner of the area
 /// the merged layers share that is a concave corner of `layer` (a bend) or,
-/// with `of_reference`, of `reference`, at the corner. `examined` counts
-/// gates.
+/// with `of_reference`, of `reference`, at the corner. A corner counts when
+/// its two edges meet at a right angle: on 45-degree geometry a 45-degree
+/// bend is no "90 degree bend" (gf180mcu PL.6, sky130 poly.10, and the
+/// gf180mcu deck's `corners(90)`), so only right-angle turns are read.
+/// `examined` counts gates.
 pub fn gateCorner(c: *const Ctx, r: rows.GateCorner) Error!Verdict {
     const gpa = c.gpa;
     const s = c.s;
+    const lines_drawn = try diagonal.octilinearLayer(c, r.layer) orelse return report.refused;
+    const refs_drawn = try diagonal.octilinearLayer(c, r.reference) orelse return report.refused;
     var lines: ValidatedLayer = .empty;
     defer lines.deinit(gpa);
     var refs: ValidatedLayer = .empty;
     defer refs.deinit(gpa);
-    if (!try proximity_inside.mergedInto(gpa, c.store, r.layer, &s.p, &lines)) return report.refused;
-    if (!try proximity_inside.mergedInto(gpa, c.store, r.reference, &s.p, &refs)) return report.refused;
+    try geom.boolean.unionInto(gpa, lines_drawn, &ValidatedLayer.empty, &lines);
+    try geom.boolean.unionInto(gpa, refs_drawn, &ValidatedLayer.empty, &refs);
     var gates: ValidatedLayer = .empty;
     defer gates.deinit(gpa);
     try geom.boolean.intersectionInto(gpa, &lines, &refs, &gates);
@@ -204,14 +215,19 @@ pub fn gateCorner(c: *const Ctx, r: rows.GateCorner) Error!Verdict {
     const of = if (r.of_reference) &refs else &lines;
     for (0..of.len()) |f| try concaveCornersInto(gpa, of.get(@intCast(f)), &corners);
     std.mem.sortUnstable(Point, corners.items, {}, lessPoint);
-    try s.p.rects_a.build(gpa, c.store, r.layer, (try s.p.validated.get(gpa, c.store, r.layer)).?);
-    try s.rects_b.build(gpa, c.store, r.reference, (try s.p.validated.get(gpa, c.store, r.reference)).?);
     var a_rows: std.ArrayList(PolyId) = .empty;
     defer a_rows.deinit(gpa);
     var b_rows: std.ArrayList(PolyId) = .empty;
     defer b_rows.deinit(gpa);
-    try rects.ownersOfInto(gpa, &gates, &s.p.rects_a, &a_rows);
-    try rects.ownersOfInto(gpa, &gates, &s.rects_b, &b_rows);
+    if (lines_drawn.isRectilinear() and refs_drawn.isRectilinear()) {
+        try s.p.rects_a.build(gpa, c.store, r.layer, lines_drawn);
+        try s.rects_b.build(gpa, c.store, r.reference, refs_drawn);
+        try rects.ownersOfInto(gpa, &gates, &s.p.rects_a, &a_rows);
+        try rects.ownersOfInto(gpa, &gates, &s.rects_b, &b_rows);
+    } else {
+        try diagonal.rowsUnderInto(gpa, &gates, lines_drawn, &a_rows);
+        try diagonal.rowsUnderInto(gpa, &gates, refs_drawn, &b_rows);
+    }
     var own: std.ArrayList(Point) = .empty;
     defer own.deinit(gpa);
     for (a_rows.items, b_rows.items, 0..) |a_row, b_row, g| {
@@ -226,11 +242,15 @@ pub fn gateCorner(c: *const Ctx, r: rows.GateCorner) Error!Verdict {
 }
 
 /// Min overlap: each figure of the area the merged layers share, measured as
-/// `min_width` measures a figure, on the lowest drawn row of each layer
-/// under it. `examined` counts the figures.
+/// `min_width` measures a figure (on 45-degree geometry `min_width`'s
+/// octilinear reading, exact and floored), on the lowest drawn row of each
+/// layer under it. `examined` counts the figures.
 pub fn overlap(c: *const Ctx, r: rows.TwoLayers) Error!Verdict {
     const gpa = c.gpa;
     const s = c.s;
+    const any_a = try diagonal.octilinearLayer(c, r.a) orelse return report.refused;
+    const any_b = try diagonal.octilinearLayer(c, r.b) orelse return report.refused;
+    if (!(any_a.isRectilinear() and any_b.isRectilinear())) return overlapOctilinear(c, r, any_a, any_b);
     var merged_a: ValidatedLayer = .empty;
     defer merged_a.deinit(gpa);
     if (!try proximity_inside.mergedInto(gpa, c.store, r.a, &s.p, &merged_a)) return report.refused;
@@ -279,6 +299,69 @@ pub fn maxDistanceToTap(c: *const Ctx, r: rows.MaxDistanceToTap) Error!Verdict {
 }
 
 // ---- private ----
+
+/// `metalWidthVia` where either metal has a 45-degree edge: each band read
+/// by `wide45.partInto`, a cut's box held by the area it shares with them.
+fn metalWidthViaSlanted(c: *const Ctx, r: rows.MetalWidthVia) Error!Verdict {
+    const gpa = c.gpa;
+    var parts: [2][2]ValidatedLayer = .{ .{ .empty, .empty }, .{ .empty, .empty } };
+    defer for (&parts) |*p| for (p) |*x| x.deinit(gpa);
+    var has: [2][2]bool = undefined;
+    for ([2]geom.LayerId{ r.below, r.above }, [2]rows.WireBand{ r.below_band, r.above_band }, 0..) |metal, band, i| {
+        const drawn = (try c.s.p.validated.getAny(gpa, c.store, metal)).?;
+        has[i][0] = band.from > 0;
+        has[i][1] = band.below != null;
+        if (has[i][0] and !try wide45.partInto(gpa, drawn, band.from, &parts[i][0])) return report.refused;
+        if (has[i][1] and !try wide45.partInto(gpa, drawn, band.below.?, &parts[i][1])) return report.refused;
+    }
+    var one: ValidatedLayer = .empty;
+    defer one.deinit(gpa);
+    const cuts = c.store.polysOnLayer(r.cut);
+    var examined: u64 = 0;
+    for (cuts.start..cuts.end) |row| {
+        const poly: PolyId = @fromBackingInt(@intCast(row));
+        const b = c.store.polyBbox(poly);
+        try scratch.boxesLayer(gpa, &.{b}, &one);
+        const held = for (0..2) |i| {
+            // No `from` is no lower bound.
+            const from_ok = !has[i][0] or try wide45.covers(gpa, &parts[i][0], &one);
+            const over = has[i][1] and try wide45.covers(gpa, &parts[i][1], &one);
+            if (!from_ok or over) break false;
+        } else true;
+        if (!held) continue;
+        examined += 1;
+        const w = b.xhi - b.xlo;
+        const h = b.yhi - b.ylo;
+        if ((w == r.width and h == r.height) or (w == r.height and h == r.width)) continue;
+        try c.finding(r.cut, rects.centre(b), .count(0), .count(1), poly);
+    }
+    return scratch.ran(examined);
+}
+
+/// `overlap` where either layer holds a 45-degree edge: the shared figures
+/// measured by `geom.width.narrowestPair2`, each named by the rows under its
+/// interior point.
+fn overlapOctilinear(c: *const Ctx, r: rows.TwoLayers, a: *const ValidatedLayer, b: *const ValidatedLayer) Error!Verdict {
+    const gpa = c.gpa;
+    var merged_a: ValidatedLayer = .empty;
+    defer merged_a.deinit(gpa);
+    try geom.boolean.unionInto(gpa, a, &ValidatedLayer.empty, &merged_a);
+    const shared = &c.s.p.layer_out;
+    try geom.boolean.intersectionInto(gpa, &merged_a, b, shared);
+    var a_rows: std.ArrayList(PolyId) = .empty;
+    defer a_rows.deinit(gpa);
+    var b_rows: std.ArrayList(PolyId) = .empty;
+    defer b_rows.deinit(gpa);
+    try diagonal.rowsUnderInto(gpa, shared, a, &a_rows);
+    try diagonal.rowsUnderInto(gpa, shared, b, &b_rows);
+    for (a_rows.items, b_rows.items, 0..) |a_row, b_row, idx| {
+        const poly = shared.get(@intCast(idx));
+        const found = try geom.width.narrowestPair2(gpa, poly, .width, r.limit) orelse continue;
+        try c.push(.{ .rule = c.rule, .layer = r.a, .severity = .@"error", .at = found.at, .measured = .length(geom.ops.isqrt(@divTrunc(found.d2, 2))), .limit = .length(r.limit), .shape_a = a_row, .shape_b = b_row });
+        try c.markRing(poly.outer());
+    }
+    return scratch.ran(shared.len());
+}
 
 /// `sqrt(d2)` rounded up, so an exceeded limit reads as exceeded.
 fn ceilSqrt(d2: DbuArea) Dbu {
@@ -342,8 +425,9 @@ fn gateExtension(gate: Polygon, line: Polygon, reference: *const SortedRects) st
     return .{ .d = p.d, .at = strips.sideMidpoint(p.edge, p.d, p.side) };
 }
 
-/// Every concave corner of `poly`, holes included, appended to `out`: a
-/// right turn where the material lies on the left of travel.
+/// Every concave right-angle corner of `poly`, holes included, appended to
+/// `out`: a right turn where the material lies on the left of travel, its
+/// two edges perpendicular (every concave corner of a rectilinear figure).
 fn concaveCornersInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList(Point)) Allocator.Error!void {
     for (0..poly.ringCount()) |k| {
         const ring = poly.ring(@intCast(k));
@@ -351,8 +435,13 @@ fn concaveCornersInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList(Point))
         for (0..n) |i| {
             const p = (i + n - 1) % n;
             const q = (i + 1) % n;
-            const turn = geom.mulWide(ring.xs[i] - ring.xs[p], ring.ys[q] - ring.ys[i]) - geom.mulWide(ring.ys[i] - ring.ys[p], ring.xs[q] - ring.xs[i]);
-            if (turn < 0) try out.append(gpa, .{ .x = ring.xs[i], .y = ring.ys[i] });
+            const in_x = ring.xs[i] - ring.xs[p];
+            const in_y = ring.ys[i] - ring.ys[p];
+            const out_x = ring.xs[q] - ring.xs[i];
+            const out_y = ring.ys[q] - ring.ys[i];
+            const turn = geom.mulWide(in_x, out_y) - geom.mulWide(in_y, out_x);
+            const square = geom.mulWide(in_x, out_x) + geom.mulWide(in_y, out_y) == 0;
+            if (turn < 0 and square) try out.append(gpa, .{ .x = ring.xs[i], .y = ring.ys[i] });
         }
     }
 }

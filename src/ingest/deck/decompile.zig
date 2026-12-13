@@ -35,6 +35,8 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
     try doc.ignored.appendSlice(arena, layers.ignored.items);
     for (0..layers.derivedCount()) |k| {
         const id: LayerId = @fromBackingInt(@as(u16, @intCast(layers.derived_start + k)));
+        // A via stack's hidden cut: its `connect via` line makes it again.
+        if (hiddenCut(connectivity, id)) continue;
         try doc.derived.append(arena, .{ .name = strings.resolve(layers.name(id)), .op = layers.op(id).?, .layers = try names(arena, layers, layers.operands(id), strings) });
     }
     try doc.texts.appendSlice(arena, layers.texts.items);
@@ -42,7 +44,16 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
     try c.conductors.appendSlice(arena, try names(arena, layers, connectivity.conductors, strings));
     c.intra_layer_touch = connectivity.intra_layer_touch;
     try c.global.appendSlice(arena, try names(arena, layers, connectivity.global, strings));
-    for (connectivity.via_cut, connectivity.via_connects) |cut, joins| {
+    // A stack's rows after its head are lower layers of the head's line.
+    const head_at = try arena.alloc(u32, connectivity.via_cut.len);
+    for (connectivity.via_cut, connectivity.via_connects, 0..) |cut, joins, row| {
+        const head = if (connectivity.via_stack.len == 0) row else connectivity.via_stack[row];
+        if (head != row) {
+            const v = &c.vias.items[head_at[head]];
+            v.below = try std.mem.concat(arena, []const u8, &.{ v.below, &.{name(layers, joins[1], strings)} });
+            continue;
+        }
+        head_at[row] = @intCast(c.vias.items.len);
         try c.vias.append(arena, .{ .layer = name(layers, cut, strings), .connects = .{ name(layers, joins[0], strings), name(layers, joins[1], strings) } });
     }
     for (connectivity.label_layer, connectivity.label_names) |text, named| {
@@ -57,9 +68,11 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
             .terminals = try names(arena, layers, span, strings),
             .value = if (row < devices.value.len) devices.value[row] else .{},
             .fins = if (row < devices.fins.len) if (devices.fins[row]) |f| name(layers, f, strings) else null else null,
+            .measure = if (row < devices.measure.len) devices.measure[row] else .box,
         });
     }
     doc.netlist_scale_nm = devices.netlist_scale_nm;
+    doc.netlist_positional_wl = devices.netlist_positional_wl;
     for (0..n) |at| {
         if (at >= stack.thickness_nm.len or !(stack.thickness_nm[at] > 0.0)) continue;
         const id: LayerId = @fromBackingInt(@as(u16, @intCast(at)));
@@ -119,10 +132,29 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     s.min_caps = controls.min_caps;
     for (controls.same_nets) |row| try s.same_nets.append(arena, .{ .a = strings.resolve(row.layout), .b = strings.resolve(row.reference) });
     for (controls.count) |row| try s.count.append(arena, .{ .model = strings.resolve(row.model), .min = row.min, .max = row.max });
+    for (controls.multiplier_name) |id| try s.multiplier_name.append(arena, strings.resolve(id));
+    s.reverse_wl = controls.reverse_wl;
+    s.implied_diffusion_nm = controls.implied_diffusion_nm;
+    for (controls.ignore_pin) |row| {
+        const model = strings.resolve(row.model);
+        const kind = for (devices) |d| {
+            if (std.mem.eql(u8, d.model, model)) break d.kind;
+        } else unreachable; // lowering refuses an undeclared model
+        try s.ignore_pin.append(arena, .{ .a = model, .b = tables.pinNames(kind)[row.position] });
+    }
     return s;
 }
 
 // ---- private ----
+
+/// Whether `layer` is the cut of a via stack's row past its head: a
+/// hidden layer lowering makes from the stack's `connect via` line.
+fn hiddenCut(connectivity: tables.Connectivity, layer: LayerId) bool {
+    for (connectivity.via_stack, connectivity.via_cut[0..connectivity.via_stack.len], 0..) |head, cut, row| {
+        if (head != row and cut == layer) return true;
+    }
+    return false;
+}
 
 fn name(layers: *const LayerTable, id: LayerId, strings: *const StrTable) []const u8 {
     return strings.resolve(layers.name(id));

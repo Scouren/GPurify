@@ -49,6 +49,7 @@
   - [Recipes](reference/deck/recipes.md)
   - [Layer maps](reference/deck/layermap.md)
   - [Circuit patterns](reference/deck/pattern.md)
+  - [Layout reading](reference/deck/layout.md)
 - [Design intent file](reference/design-intent.md)
 - [DRC checks](reference/drc/README.md)
   - [Spacing checks](reference/drc/spacing.md)

@@ -6,7 +6,7 @@
 //!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
-//! - `Checks`, `RunOptions`, `Outputs`, `Corner`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
+//! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
@@ -22,13 +22,19 @@
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
+//! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
+//! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
+//! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
+//!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
 //!   - `json`: `writeReport`, `writeString`
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
-//!   - `spef`: `writeSpef`, `writeSpefCorners`; `envelope`: `envelopeInto`
+//!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
+//!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `variation`: `writeTable`, the sensitivity table
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
 //!   - `touchstone`: `write`, `Model`, `Error`: S-parameters, Touchstone v1
@@ -38,7 +44,8 @@
 //!   (also `numbers`, `write`, `circuit`, `spice`, `session`, `measure` (with `measure.static`, `measure.constraint`),
 //!   `assemble`, `field`, `prepare`, `static_caps`, `corner`, `generate_`, `File`, `Accuracy`)
 //! - `Device`, `float` (geom); `foreign`: `Read`, `Error`, `Diagnostic`, `readSpefInto`, `readDspfInto`,
-//!   `ParasiticNetwork`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
+//!   `ParasiticNetwork`, `NodeId`, `Comparison`, `Errors`, `compareInto`, `errors` (extract), for `gpurify compare`
+//! - `henry` (extract's): the `--loop` result's ladders and checks, for the command line's writers
 
 const geom_ = @import("geom");
 const extract_ = @import("extract");
@@ -59,6 +66,10 @@ pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const top_cell = @import("top_cell.zig");
+pub const lvs_result = @import("lvs_result/root.zig");
+pub const xref = @import("xref/root.zig");
+pub const schedule = @import("schedule.zig");
+pub const regions = @import("regions.zig");
 const run_ = @import("run.zig");
 pub const designExtent = @import("checks_erc.zig").designExtent;
 pub const paramNames = @import("checks_lvs.zig").paramNames;
@@ -87,8 +98,11 @@ pub const extractLayout = extracted.extractLayout;
 
 pub const Checks = run_.Checks;
 pub const RunOptions = run_.RunOptions;
+pub const LoopOptions = run_.LoopOptions;
 pub const Outputs = run_.Outputs;
+pub const Loops = run_.Loops;
 pub const Corner = run_.Corner;
+pub const Variation = run_.Variation;
 pub const Summary = run_.Summary;
 pub const StageStatus = run_.StageStatus;
 pub const CheckError = run_.Error;
@@ -106,6 +120,7 @@ pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
     pub const text = @import("export/text.zig");
+    pub const lvs_report = @import("export/lvs_report.zig");
     pub const network = @import("export/network.zig");
     pub const envelope = @import("export/envelope.zig");
     pub const spef = @import("export/spef.zig");
@@ -113,6 +128,7 @@ pub const @"export" = struct {
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
     pub const touchstone = @import("export/touchstone.zig");
+    pub const variation = @import("export/variation.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");
@@ -152,6 +168,10 @@ pub const Device = geom_.Device;
 /// Rust-exact float text (geom's), for report lines the CLI prints.
 pub const float = geom_.float;
 
+/// Extract's inductance solve (`Loops` holds its port matrix and ladders),
+/// for the command line's `--ladder` and `--touchstone` writers.
+pub const henry = extract_.henry;
+
 /// Another tool's parasitic netlists, read and compared net by net
 /// (extract's), as `gpurify compare` does.
 pub const foreign = struct {
@@ -161,6 +181,7 @@ pub const foreign = struct {
     pub const readSpefInto = extract_.spef.readInto;
     pub const readDspfInto = extract_.dspf.readInto;
     pub const ParasiticNetwork = extract_.network.ParasiticNetwork;
+    pub const NodeId = extract_.network.NodeId;
     pub const Comparison = extract_.compare.Comparison;
     pub const Errors = extract_.compare.Errors;
     pub const compareInto = extract_.compare.compareInto;
@@ -186,5 +207,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig") }) |file| refAll(file);
 }

@@ -21,12 +21,40 @@ included, as BSIM4 counts them with `perMod=1`. A diffusion shared by two finger
 between them. `area` and `perim` are the marker's own. GPurify compares only the parameters the
 reference card states.
 
+With `measure edges` on the `device` line, the gate is measured by its edges instead, as KLayout's
+MOS3 and MOS4 extractors do. `w` is the mean of the edge length the gate shares with its source
+and the edge length it shares with its drain, and `l` is the gate's area over `w`:
+\\[ w = \frac{w_s + w_d}{2}, \qquad l = \frac{A_\mathit{gate}}{w} \\]
+A straight gate 1 µm across and 0.15 µm long reads `w` 1 µm and `l` 0.15 µm, as from its box. An
+L-shaped gate 0.15 µm thick whose source side runs 2.1 µm and drain side 1.8 µm reads `w`
+1.95 µm and `l` 0.15 µm, where its box would read 1.1 µm by 1 µm. The source and the drain are
+each the whole connected diffusion on their terminal layer, however many touching pieces draw
+it, so `as`, `ad`, `ps` and `pd` measure a diffusion drawn as abutting rectangles as one shape.
+A diffusion shared by two fingers is still split evenly. The source and drain must abut the gate,
+as they do when the deck derives them as diffusion not poly.
+
+A FinFET row (`fins`, see [LVS-076](#lvs-076-finfet-size-by-fin-count)) with `fin_pitch` reads `w`
+as its fins times the pitch, the width a FinFET schematic states. With `fin_width` and
+`measure edges` it also gets the source and drain junction terms of a bulk FinFET, the BSIM-CMG
+instance parameters `asej`, `adej`, `psej` and `pdej`, by the definitions of FreePDK3's IC
+Validator runset. Each fin is a strip `fin_width` wide that leaves the gate across the diffusion,
+`lfin` long, half the diffusion's perimeter less twice the edge it shares with the gate (a
+rectangle's extent away from the gate):
+\\[ A_j = n_\mathit{fin}\, w_\mathit{fin}\, l_\mathit{fin}, \qquad P_j = n_\mathit{fin}\,(2\, l_\mathit{fin} + w_\mathit{fin}) \\]
+The perimeter leaves out the edge under the gate. A diffusion two gates share is split evenly
+between them and has no end term, since its fins end under a gate at both ends; FreePDK3 halves
+the longer of a transistor's two sides and drops its end, which agrees where the longer side is
+the shared one. A side that shares no edge with its gate has no junction. ASAP7's `INVx1` reads
+`asej` 525 nm² and `psej` 171 nm on each side of each transistor (three 7 nm fins, 25 nm of
+diffusion). A parallel merge does not yet sum these four terms, so a schematic that states them
+on fingers it draws apart does not match.
+
 ![Reference card W 1 µm, L 0.18 µm beside the drawn nfet, W 1 µm across the gate and L 0.15 µm along it; L is marked as the mismatch](../../diagrams/lvs-060.svg)
 
 **In the deck.**
 
 ```text
-device mos <marker> model "<model>" terminals [<gate>, <source/drain>, <source/drain>, [<bulk>]]
+device mos <marker> model "<model>" terminals [<gate>, <source/drain>, <source/drain>, [<bulk>]] [measure edges]
 ```
 
 ```text
@@ -59,9 +87,14 @@ lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "l", 
 The drawn length, 0.15 µm, is 17% short of the card's 0.18 µm. The drain's 0.7 µm² and
 3.4 µm agree, so they are not reported.
 
-**Status and limits.** Partial. `w` and `l` come from the marker's bounding box, so a bent or
-L-shaped gate reads its box. A source or drain drawn in more than one touching piece is not
-measured. `nf` counts drawn channels only: a card's `nf` agrees with the number of fingers merged
+**Status and limits.** Partial. Without `measure edges`, `w` and `l` come from the marker's
+bounding box, so a bent or L-shaped gate reads its box, and a source or drain drawn in more than
+one touching piece is not measured. With it, a gate that shares no edge with its source or its
+drain has no `w` or `l`, so a card that states them is reported as `lvs.undeclared_param`, and a
+gate whose source and drain are one diffusion has no `as`, `ad`, `ps` or `pd`. Magic sizes a gate
+that is not a rectangle its own way and disagrees on a notched gate's `w` and `l`
+(`tests/xcheck/mos_measure.tsv`). Fingers merged in series are refused, not combined. `nf` counts
+drawn channels only: a card's `nf` agrees with the number of fingers merged
 into the device. When the deck lists no bulk terminal, the reference card's bulk is dropped.
 
 **Sources.** KLayout LVS MOS3 and MOS4 device extractors
@@ -75,7 +108,17 @@ into the device. When the deck lists no bulk terminal, the reference card's bulk
 resistance differs. A wrong bias or feedback resistor shifts a circuit's operating point and gain.
 
 **How GPurify measures it.** `w` and `l` are the resistor body's extent across and along the
-current, read from the marker's bounding box. With a `sheet` resistance on the `device` line,
+current, read from the marker's bounding box. With `measure path` on the `device` line they are
+measured along the drawn path instead: `w` is the mean of the two faces the body shares with its
+ends, and
+\\[ l = \frac{A}{w} - k \, w \, (1 - c) \\]
+where \\( A \\) is the body's area, \\( k \\) the number of its inner (reflex) corners and
+\\( c \\) the squares one corner counts for. The default \\( c = 0.559 \\) is Hall's
+conformal-mapping value for the corner square of a bend (Thin Solid Films 1, 1967). KLayout and
+Magic count a corner as a whole square, which is `corner 1`. A body 0.2 µm wide bent once, 1.8 µm
+of area over its width, gives \\( l = 1.8 - 0.2 \cdot 0.441 = 1.7118 \\) µm. A body that is not
+drawn on the axes, has a hole, or does not share a face with two distinct ends measures no `w` or
+`l`. With a `sheet` resistance on the `device` line,
 \\[ r = \mathit{sheet} \cdot \frac{l}{w} \\]
 where \\( l \\) and \\( w \\) are the body's length and width. A 300 Ω sheet over a body 5 µm long
 and 0.5 µm wide gives 300 Ω × 10 = 3 kΩ. A card's positional value (`R1 a b 1k rpoly`) is read as
@@ -86,7 +129,7 @@ and 0.5 µm wide gives 300 Ω × 10 = 3 kΩ. A card's positional value (`R1 a b 
 **In the deck.**
 
 ```text
-device resistor <marker> model "<model>" terminals [<end>, <end>] [sheet <resistance>]
+device resistor <marker> model "<model>" terminals [<end>, <end>] [sheet <resistance>] [measure path] [corner <squares>]
 ```
 
 ```text
@@ -122,9 +165,13 @@ The drawn resistor is 3 kΩ against the card's 2.5 kΩ; its `w` and `l` agree.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `sheet` | resistance per square | The body's sheet resistance. Without it, `r` is not measured, and a card that states `r` is reported as `lvs.undeclared_param`. |
+| `measure path` | | Measure `w` and `l` along the drawn path rather than from the bounding box. |
+| `corner` | squares, more than 0 and at most 1 | Under `measure path`, what one corner of a bend counts for. 0.559 when not given. |
 
-**Status and limits.** Partial. A bent body reads its bounding box, so its `w`, `l` and `r` are
-wrong. Resistors in series merge only under `lvs topology relaxed` (see
+**Status and limits.** Partial. Without `measure path` a bent body reads its bounding box, so its
+`w`, `l` and `r` are wrong. Under it, a body that is not drawn on the axes, or one whose current
+does not run end to end between two faces (a contact in its middle, a branch), measures nothing.
+Resistors in series merge only under `lvs topology relaxed` (see
 [Netlist reduction](reduction.md)).
 
 **Sources.** KLayout LVS resistor extractor (<https://www.klayout.de/doc/about/lvs_ref.html>);
@@ -138,7 +185,10 @@ moves a filter's corner, a loop's stability margin or a sampling network's settl
 **How GPurify measures it.** `area` and `perim` are the marker's area and perimeter, a hole's edge
 included. With `area_cap` and `fringe_cap` on the `device` line,
 \\[ c = \mathit{area\\_cap} \cdot \mathit{area} + \mathit{fringe\\_cap} \cdot \mathit{perim} \\]
-of the terms given. A 5 µm by 5 µm plate at 2 fF/µm² gives 50 fF. A card's `A` and `P` are read as
+of the terms given. A 5 µm by 5 µm plate at 2 fF/µm² gives 50 fF. With `measure plate` on the
+`device` line, a plate that is a rectangle also measures `w`, its shorter side, and `l`, its
+longer one. Any other plate, an L shape or one with a hole, measures only `area` and `perim`, and
+a card that states `w` or `l` is reported as `lvs.undeclared_param`. A card's `A` and `P` are read as
 `area` and `perim`. A card's positional value is read as `c`, and a card that names no model
 is the deck's one capacitor.
 
@@ -147,7 +197,7 @@ is the deck's one capacitor.
 **In the deck.**
 
 ```text
-device capacitor <marker> model "<model>" terminals [<top>, <bottom>] [area_cap <c/area>] [fringe_cap <c/length>]
+device capacitor <marker> model "<model>" terminals [<top>, <bottom>] [area_cap <c/area>] [fringe_cap <c/length>] [measure plate]
 ```
 
 ```text
@@ -184,7 +234,8 @@ The drawn plate gives 50 fF against the card's 40 fF.
 | `area_cap` | capacitance per area | The capacitance of 1 µm² of the marker. |
 | `fringe_cap` | capacitance per length | The capacitance of 1 µm of the marker's edge. |
 
-**Status and limits.** Partial. A capacitor has no `w` or `l`. Without `area_cap` or `fringe_cap`,
+**Status and limits.** Partial. Without `measure plate`, or for a plate that is not a rectangle,
+a capacitor has no `w` or `l`; no tool compared here states a capacitor's sides. Without `area_cap` or `fringe_cap`,
 `c` is not measured, and a card that states it is reported as `lvs.undeclared_param`.
 
 **Sources.** KLayout LVS capacitor extractor (<https://www.klayout.de/doc/about/lvs_ref.html>);
@@ -253,7 +304,12 @@ states. The emitter area sets the collector current at a given base voltage, so 
 reference built from mismatched emitters gives the wrong voltage.
 
 **How GPurify measures it.** `ae` and `pe` are the area and perimeter of the emitter's shape on
-the second terminal layer. `area` and `perim` are the marker's own. Base, emitter and collector are
+the second terminal layer. `area` and `perim` are the marker's own. With `measure emitters` on the
+`device` line, every distinct emitter region under the marker counts once in `ne`, touching
+pieces as one; `ae` and `pe` are the sum over them, as KLayout states a multi-emitter device once
+its single-emitter devices are combined. `ab` and `pb` are the base region's area and perimeter,
+and `ac` and `pc` those of the collector region's overlap with the base: the whole base when the
+collector encloses it. Base, emitter and collector are
 compared as such, and the emitter and collector never trade places.
 
 ![Reference card ae 1.5 µm² beside the drawn pnp, a 1 µm by 1 µm emitter in the n well; ae is marked as the mismatch](../../diagrams/lvs-064.svg)
@@ -261,7 +317,7 @@ compared as such, and the emitter and collector never trade places.
 **In the deck.**
 
 ```text
-device bjt <marker> model "<model>" terminals [<base>, <emitter>, <collector>]
+device bjt <marker> model "<model>" terminals [<base>, <emitter>, <collector>] [measure emitters]
 ```
 
 ```text
@@ -292,8 +348,9 @@ lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "ae",
 
 The drawn emitter is 1 µm² against the card's 1.5 µm²; its 4 µm perimeter agrees.
 
-**Status and limits.** Partial. The emitter count `ne` is not measured, and a bipolar with several
-emitters is one device. An emitter drawn in more than one touching piece is not measured. The
+**Status and limits.** Partial. Without `measure emitters`, the emitter count `ne` is not
+measured, and an emitter drawn in more than one touching piece is not measured. `ne`, `ab`, `pb`,
+`ac` and `pc` are compared with a card that states them but are not written on a SPICE card. The
 shipped `sky130` deck recognises no bipolar.
 
 **Sources.** KLayout LVS BJT3 and BJT4 device extractors
@@ -310,12 +367,28 @@ the line, as a foundry's fixed inductor cell has one value. A reference `L` card
 or `l=` is read as `ind`, never as a length. In parallel, inductors count as `m`; under
 `lvs topology relaxed`, they combine harmonically in parallel and add in series.
 
+With `measure spiral` on the `device` line, the marker is read as a planar spiral, one polygon
+without holes whose leads are on other layers. Its edges name its shape: a square, an octagon
+(45-degree edges) or a hexagon (edges at 30 degrees to vertical flats, or 60 degrees to horizontal
+ones). A line through the centre of its box runs out along each half-axis that meets a flat side
+square on, and crosses the trace once per turn. From those crossings come `nturns` (to a quarter
+turn, a half for a hexagon), `w` (the mean trace width), `s` (the mean gap between neighbouring
+turns), `din` (the hole across the centre) and `dout` (the outermost trace edges across it), each
+the mean over the axes used. From them, the inductance by the two closed forms of Mohan et al.
+(1999), with \\( d_\mathit{avg} = (d_\mathit{out} + d_\mathit{in}) / 2 \\) and
+\\( \rho = (d_\mathit{out} - d_\mathit{in}) / (d_\mathit{out} + d_\mathit{in}) \\):
+\\[ L_\mathit{wheeler} = \frac{K_1 \mu_0 n^2 d_\mathit{avg}}{1 + K_2 \rho}, \qquad
+L_\mathit{sheet} = \frac{\mu_0 n^2 d_\mathit{avg} c_1}{2} \left( \ln \frac{c_2}{\rho} + c_3 \rho + c_4 \rho^2 \right) \\]
+with the paper's coefficients for each shape. They are compared as `ind_wheeler` and `ind_sheet`;
+the deck's `inductance` stays `ind`, and with both, `ind_delta` is `ind_sheet` less `ind`. A
+square coil of 2 turns, 20 µm across with a 10 µm hole, gives 92.05 pH and 91.00 pH.
+
 ![Reference card 3 nH beside the drawn inductor marker between two met1 pads, whose deck value is 2 nH; ind is marked as the mismatch](../../diagrams/lvs-065.svg)
 
 **In the deck.**
 
 ```text
-device inductor <marker> model "<model>" terminals [<end>, <end>] inductance <inductance>
+device inductor <marker> model "<model>" terminals [<end>, <end>] [inductance <inductance>] [measure spiral]
 ```
 
 ```text
@@ -351,12 +424,19 @@ The deck's 2 nH differs from the card's 3 nH.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `inductance` | inductance | The value of every inductor the line recognises. |
+| `measure spiral` | | Measure the spiral's geometry and compute its inductance from it. |
 
-**Status and limits.** Partial. GPurify does not compute an inductance from a spiral's drawn
-geometry, and it does not measure turns, track width, spacing or diameter. The value comes from the
-deck, and no public PDK deck states one.
+**Status and limits.** Partial. Without `measure spiral` the value comes from the deck, and no
+public PDK deck states one. Under it, a spiral of any other shape, one whose centre is not in its
+hole, one drawn with its leads on the marker layer across a half-axis, or a marker with a hole
+measures nothing, and a card that states `nturns`, `dout`, `din`, `w` or `s` is reported as
+`lvs.undeclared_param`. The two forms are the paper's fits, within a few percent of a field solver
+for the coils it tabulates; no field solver is run here. The spiral's geometry is not written on
+an `L` card.
 
 **Sources.** KLayout LVS inductor device class (<https://www.klayout.de/doc/about/lvs_ref.html>);
+S. S. Mohan, M. del Mar Hershenson, S. P. Boyd and T. H. Lee, "Simple accurate expressions for
+planar spiral inductances", IEEE Journal of Solid-State Circuits 34(10), 1999;
 IHP SG13G2 layout rules, section 6.12; Netgen `parallel` and `series` properties
 (<http://opencircuitdesign.com/netgen/reference.html>).
 
@@ -428,9 +508,14 @@ call: a resistor or a fixed cell such as a VPP capacitor or an ESD clamp. Read a
 subcircuit, its body would be flattened into devices the layout never draws, and the comparison
 would fail on every such device.
 
-**How GPurify measures it.** An `X` call whose subcircuit name is a model a `device` line names is
-that device, even where the netlist defines a subcircuit of that name. The subcircuit's body is not
-read, and it is never taken as the top. The call's parameters are compared as a card's are. A fixed
+**How GPurify measures it.** An `X` call or a Spectre instance whose subcircuit name is a model a
+`device` line names is that device, even where the netlist defines a subcircuit of that name. The
+subcircuit's body is not read, and it is never taken as the top. The call's parameters are compared
+as a card's are. A PDK resistor or capacitor model whose third pin is its body, as sky130's
+`res_high_po_0p35` (`r0 r1 b`) and `cap_var_lvt` (`c0 c1 b`) are, is called with three nets; the
+third compares like a transistor's bulk, so the deck's `device` line names the body's layer as a
+third terminal, or the body is dropped when no layout device of that kind has one (see
+[Devices](../deck/devices.md#kinds-and-terminals)). A fixed
 cell recognised by its name is a black box instead, compared by its pins (see
 [Equivalence, swappable pins and black boxes](equivalence.md)).
 
@@ -462,9 +547,9 @@ lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "r", 
 
 `XR1` is compared as an `rpoly` resistor: the drawn 3 kΩ against the call's 2.5 kΩ.
 
-**Status and limits.** Partial. A fixed cell recognised by its name has no parameters compared. A
-Spectre instance of a defined subcircuit is not read as a device model. GPurify does not recognise
-a subcircuit by the topology of its drawn devices. See
+**Status and limits.** Partial. A fixed cell recognised by its name has no parameters compared.
+GPurify does not recognise a subcircuit by the topology of its drawn devices. A resistor with a
+body never merges in series. See
 [issue 10](https://github.com/OpenFAT/GPurify/issues/10).
 
 **Sources.** Magic `subcircuit` and `rsubcircuit` device extraction; KLayout SPICE reader
@@ -559,6 +644,21 @@ as a pair, smaller first, since BSIM4's stress model reads only their inverse su
 GPurify computes `sca`, `scb` and `scc` from the median distances between each gate edge and the
 first well edge beyond it, by the closed forms of Silvaco's application note. A distance past
 `max` reads as `max`.
+
+`sd` is the finger spacing: since each drawn channel is one device, the gap along the channel from
+the gate to the nearest other gate in the same stretch of active area, the smaller side's where
+there is one on each side. A gate with no neighbour within `max` gets no `sd`.
+
+A gate that is not a rectangle is cut into slices across its width, each of one length. Its
+effective width is the slices' widths summed, and its effective length is BSIM's slice sum,
+\\( W/L = \sum_i w_i / l_i \\), as if each slice were a channel in parallel. Each slice reads
+its own distances from its own edges, \\( 1/(SA + L/2) = \sum_i (w_i/W) / (sa_i + l_i/2) \\),
+and the well distances of its ends enter the medians. A gate 150 nm long over 400 nm of its width
+and 200 nm over the other 600 nm has an effective length of 1000 / (400/150 + 600/200), 176.5 nm.
+
+A hole in the active area or in the well is an edge like any other. A hole in the active area
+ends the strips of the gate's width it crosses, so it enters `sa` and `sb`; a hole in the well
+is the first well edge outward from a gate edge it faces, so it enters `sca`, `scb` and `scc`.
 
 ![Reference card sa 0.5 µm and sb 0.7 µm beside the drawn nfet, 0.7 µm of diffusion on each side of the gate; sa is marked as the mismatch](../../diagrams/lvs-074.svg)
 

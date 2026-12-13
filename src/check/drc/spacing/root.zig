@@ -17,6 +17,7 @@
 //! - `pub const ends` (ends.zig): `eolSpacing`, `cornerToCorner`
 //! - `pub const net` (net.zig): `netSpacing`, `stackSpacing`
 //! - `pub const table` (table.zig): spacing by `SPACINGTABLE` (parallel run length, two widths)
+//! - `wide45.zig`: `wideDependent` on a layer with a 45-degree edge
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -39,6 +40,7 @@ const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const runs_ = @import("../runs.zig");
+const wide45 = @import("wide45.zig");
 const parts = @import("../parts.zig");
 pub const ends = @import("ends.zig");
 pub const net = @import("net.zig");
@@ -144,11 +146,16 @@ pub fn prlSpacing(c: *const Ctx, r: rows.PrlSpacing) Error!Verdict {
 
 /// Wide-metal spacing, measured from the wide part of a shape (where a
 /// `threshold` square fits in the merged layer) grown by `attached` within
-/// the shape's own figure. `examined` counts separate pairs where either
+/// the shape's own figure; a layer with a 45-degree edge goes to
+/// `wide45.zig`. `examined` counts separate pairs where either
 /// polygon has a wide part.
 pub fn wideDependent(c: *const Ctx, layer: LayerId, threshold: Dbu, attached: Dbu, limit: Dbu) Error!Verdict {
     const s = &c.s.p;
     const gpa = c.gpa;
+    {
+        const any = try s.validated.getAny(gpa, c.store, layer) orelse return report.refused;
+        if (!any.isRectilinear()) return wide45.wideDependent(c, layer, threshold, attached, limit);
+    }
     if (!try proximity.prepare(gpa, c.store, layer, limit, s)) return report.refused;
     const drawn = (try s.validated.get(gpa, c.store, layer)).?;
     var wide: std.ArrayList(Bbox) = .empty;

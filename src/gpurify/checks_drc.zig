@@ -8,10 +8,13 @@
 //! stages' rules are not run but recorded `skipped: earlier_stage`. The
 //! pair-distance kernel reads the store from the run's `resident` copy.
 //! Under `.hierarchical` the deck's local rules run per cell (`hier_drc`).
+//! Flat, a stage's rules run on the rule scheduler (schedule.zig) unless
+//! `plan` and the device leave it sequential: one thread, deck order,
+//! nothing split, one rule at a time, the reference it is held to.
 //! `request` says whether the findings carry their markers.
 //!
 //! Contents:
-//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
+//! - `pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, plan: schedule.Plan, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -36,6 +39,7 @@ const StageStatus = run_.StageStatus;
 const Error = run_.Error;
 const integration = @import("integration.zig");
 const hier_drc = @import("hier_drc/root.zig");
+const schedule = @import("schedule.zig");
 
 /// Findings and run rows computed on `gpa`, appended to the stage's lists
 /// on `scratch` once the check that made them is done.
@@ -57,7 +61,7 @@ const Found = struct {
 /// Every check computes on `gpa`, which frees each rule's working memory
 /// before the next rule allocates; the stage's own lists, and the findings
 /// copied into them, live in `scratch`.
-pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
+pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: Device, plan: schedule.Plan, mode: hier_drc.Mode, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Error!StageStatus {
     const deck = &loaded.deck;
     var violations: Violations = .{};
     var runs: std.ArrayList(RuleRun) = .empty;
@@ -80,7 +84,7 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
     if (hierarchy) |h| if (loaded.hierarchy == null) assert(hier_drc.agrees(loaded, h));
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
-        try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, plan, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
@@ -109,7 +113,7 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
             for (measures.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, gpa, device, hierarchy, request, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, plan, hierarchy, request, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
@@ -125,7 +129,7 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
 /// draw no markers (their findings keep their points). Every rule, flat or
 /// per cell, custom or measure, computes on `gpa`, and its findings are
 /// copied into `scratch`.
-fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.Plan, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     const nets = extracted.nets.netColumn();
     // Flat or per cell, the rules compute on `gpa`, which frees each
     // rule's working memory (and each per-cell evaluation's arena) as it
@@ -133,6 +137,14 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, hierarchy: ?*co
     // stage ends. Their findings are copied into `scratch`.
     var found: Found = .{};
     defer found.deinit(gpa);
+    const jobs: schedule.Jobs = .{ .rules = rules, .customs = customs, .measures = measures };
+    if (hierarchy == null and !schedule.sequential(device, plan)) {
+        const in: schedule.Inputs = .{ .store = &loaded.store, .nets = &extracted.nets, .poly_net = nets, .grid = loaded.grid, .strings = &loaded.strings, .exprs = loaded.deck.deck.measures.exprs.slice(), .request = request };
+        try schedule.run(gpa, device, plan, jobs, in, &found.violations, &found.runs);
+        violations.truncate(0);
+        runs.clearRetainingCapacity();
+        return found.appendTo(scratch, violations, runs);
+    }
     if (hierarchy) |hs| {
         try hier_drc.run(gpa, gpa, device, resident, rules, loaded, hs, nets, request, &found.violations, &found.runs, null);
     } else try check.drc.runWith(gpa, device, resident, rules, &loaded.store, nets, request, &found.violations, &found.runs);

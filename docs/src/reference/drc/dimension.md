@@ -186,7 +186,8 @@ violations: 1
 A cut 190 nm by 250 nm has its long side 250 nm against 190 nm. The point is the centre of the cut.
 
 **Status and limits.** Implemented. Touching cuts count as one shape, so two abutting squares are one
-slot and fail.
+slot and fail. A cut with a 45° edge is no rectangle: its area, half a unit when a corner is cut by
+one step, is compared exactly and reported rounded down. Edges at any other angle are refused.
 
 **Sources.** IHP SG13G2 rules Cnt.a and V1.a; GlobalFoundries GF180MCU rules CO.1 and Vn.1; SkyWater
 SKY130 rules licon.1, ct.1 and via.1a; LEF58 `CUTCLASS`.
@@ -345,7 +346,10 @@ next shape, against 40 nm. Each point is halfway between the two edges.
 
 **Status and limits.** Partial. LEF58 wrong-direction spacing with `NONEOL` and `PRL` on a horizontal
 layer is `facing_space(met1.edges().vertical().with_length(>= 150nm); prl: 100nm) >= 120nm`. Its
-`LENGTH` qualifier and a negative `PRL` are not checked: no public text defines them.
+`LENGTH` qualifier and a negative `PRL` are not checked: no public text defines them. Two parallel
+45° edges are measured square across, and their run is how far they overlap along their common
+direction; the gap is compared exactly and reported rounded down. Edges at any other angle are
+refused.
 
 **Sources.** ASAP7 rules M4.W.1, M4.W.5, M4.S.1 and M4.S.2; LEF58 `WIDTH WRONGDIRECTION` and
 `SPACING WRONGDIRSPACING`; OpenROAD

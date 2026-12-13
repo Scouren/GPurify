@@ -1,10 +1,12 @@
 //! The parasitic statements: `pex`, `corner`, `temperature`, `pex_fill`,
-//! `pex_device`, `pex_tsv`, `pex_substrate` and `extraction` → their rows of
+//! `pex_device`, `pex_tsv`, `pex_substrate`, `extraction` and
+//! `sensitivity` → their rows of
 //! the `DeckSource`, every value one a process can have
 //! (docs/src/reference/deck/extraction.md). Ported from
 //! crates/ingest/src/deck/parse.rs (`pex`, `corner`, `pex_values`,
 //! `temperature`, `pex_fill`, `pex_device`, `pex_tsv`, `pex_substrate`,
-//! `extraction`, `kelvin`, `pex_keys`).
+//! `extraction`, `kelvin`, `pex_keys`); a corner's `temperature`, `bias`
+//! and `shift` lines and `sensitivity` are new (P19, P20, P22, P23).
 //!
 //! Contents:
 //! - `pub fn pex(p: *Parser) PErr!void`, `pub fn corner(p: *Parser) PErr!void`
@@ -12,6 +14,7 @@
 //! - `pub fn pexFill(p: *Parser) PErr!void`, `pub fn pexDevice(p: *Parser) PErr!void`,
 //!   `pub fn pexTsv(p: *Parser) PErr!void`, `pub fn pexSubstrate(p: *Parser, span: Span) PErr!void`
 //! - `pub fn extraction(p: *Parser, span: Span) PErr!void`
+//! - `pub fn sensitivity(p: *Parser) PErr!void`
 //! - each statement's local `Reader.read`, the `keyed`/`minMax` callback
 
 const std = @import("std");
@@ -22,6 +25,7 @@ const Span = parser.Span;
 const tables = @import("../tables.zig");
 const kinds = @import("../kinds.zig");
 const convert = @import("../convert.zig");
+const source = @import("../source.zig");
 
 /// The `pex_keys` names, joined.
 const pex_key_list = blk: {
@@ -53,14 +57,22 @@ pub fn pex(p: *Parser) PErr!void {
         .area_cap_af_um2 = row[4] orelse 0,
         .fringe_cap_af_um = row[5] orelse 0,
         .tc = if (row[6]) |tc1| .{ tc1, row[7].? } else null,
-        .side_k = row[8] orelse 0,
+        .dielectric_tc = row[8],
+        .side_k = row[9] orelse 0,
     } });
 }
 
 /// `corner <name> <layer> <key> <value> ..`: a layer's `pex` values at a
-/// process corner, at least one; each corner names each layer once.
+/// process corner, at least one; each corner names each layer once. Or
+/// `corner <name> temperature <T>`, `corner <name> bias <layer> <width
+/// change>` (each edge moves half of it), `corner <name> shift <layer>
+/// <dx> <dy>`: the corner's temperature, and its geometry edits.
 pub fn corner(p: *Parser) PErr!void {
     const name = try p.ident("a corner name");
+    for (p.out.corner_names.items) |n| {
+        if (eql(n, name.name)) break;
+    } else try p.out.corner_names.append(p.arena, name.name);
+    for ([_][]const u8{ "temperature", "bias", "shift" }) |word| if (p.is(word)) return cornerState(p, name.name);
     const layer = try p.layerWord();
     const at = p.toks[p.pos - 1];
     for (p.out.corners.items) |line| if (eql(line.corner, name.name) and eql(line.layer, layer)) {
@@ -71,6 +83,32 @@ pub fn corner(p: *Parser) PErr!void {
         if (v != null) break;
     } else return p.failTok(at, "corner `{s}` states nothing for `{s}`; expected {s}", .{ name.name, layer, pex_key_list });
     try p.out.corners.append(p.arena, .{ .corner = name.name, .layer = layer, .values = values });
+}
+
+/// `sensitivity <layer> width|thickness|height|dielectric step <step>`:
+/// differentiate every R and C by the layer's parameter, by central
+/// difference over `±step`; a length step positive and on the grid
+/// (`width`'s half too, since each edge moves half of it), a dielectric
+/// step positive.
+pub fn sensitivity(p: *Parser) PErr!void {
+    const layer = try p.layerWord();
+    const word = try p.ident("width, thickness, height or dielectric");
+    const parameter = std.meta.stringToEnum(tables.SensitivityParameter, word.name) orelse
+        return p.fail(word.span, "unknown sensitivity parameter `{s}`; expected width, thickness, height or dielectric", .{word.name});
+    for (p.out.sensitivities.items) |row| if (eql(row.layer, layer) and row.parameter == parameter) return p.fail(word.span, "sensitivity `{s}` {s} is already stated", .{ layer, word.name });
+    _ = try p.expect("step");
+    const v = try p.value();
+    const step = switch (parameter) {
+        .dielectric => try convert.physical(p, v, .scalar, "step"),
+        .thickness, .height => (try convert.quantity(p, v, .length, "step")).toF64(),
+        .width => blk: {
+            const whole = try convert.length(p, v, "step");
+            if (@rem(whole, 2) != 0) return p.fail(v.span(), "a width step moves each edge half of it, and half of {s} is off the grid", .{try v.shown(p.scratch)});
+            break :blk (try convert.quantity(p, v, .length, "step")).toF64();
+        },
+    };
+    if (!(step > 0.0 and std.math.isFinite(step))) return p.fail(v.span(), "a sensitivity step is positive and finite", .{});
+    try p.out.sensitivities.append(p.arena, .{ .layer = layer, .parameter = parameter, .step = step });
 }
 
 /// `temperature <operating> nominal <nominal>`.
@@ -200,6 +238,41 @@ pub fn extraction(p: *Parser, span: Span) PErr!void {
 
 // ---- private ----
 
+/// `corner <name> temperature <T>`, `bias <layer> <width change>` or
+/// `shift <layer> <dx> <dy>`, the keyword next: each once per corner (per
+/// layer for an edit), a bias moving each edge by a grid multiple.
+fn cornerState(p: *Parser, name: []const u8) PErr!void {
+    const word = try p.ident("temperature, bias or shift");
+    const Tag = std.meta.Tag(@FieldType(source.CornerState, "state"));
+    const tag: Tag = if (eql(word.name, "temperature")) .temperature_k else if (eql(word.name, "bias")) .bias else .shift;
+    const layer: ?[]const u8 = if (tag == .temperature_k) null else try p.layerWord();
+    for (p.out.corner_states.items) |line| if (eql(line.corner, name) and std.meta.activeTag(line.state) == tag) {
+        const again = switch (line.state) {
+            .temperature_k => true,
+            .bias => |b| eql(b.layer, layer.?),
+            .shift => |s| eql(s.layer, layer.?),
+        };
+        if (again) return p.fail(word.span, "corner `{s}` already states its {s}{s}{s}", .{ name, word.name, if (layer == null) "" else " of ", layer orelse "" });
+    };
+    const state: @FieldType(source.CornerState, "state") = switch (tag) {
+        .temperature_k => .{ .temperature_k = try kelvin(p, "temperature") },
+        .bias => blk: {
+            const v = try p.value();
+            const whole = try convert.length(p, v, "bias");
+            if (@rem(whole, 2) != 0) return p.fail(v.span(), "a bias moves each edge half of the width change, and half of {s} is off the grid", .{try v.shown(p.scratch)});
+            if (whole == 0) return p.fail(v.span(), "a bias of 0 changes nothing", .{});
+            break :blk .{ .bias = .{ .layer = layer.?, .per_side = @divExact(whole, 2) } };
+        },
+        .shift => blk: {
+            const dx = try convert.length(p, try p.value(), "shift x");
+            const dy = try convert.length(p, try p.value(), "shift y");
+            if (dx == 0 and dy == 0) return p.fail(word.span, "a shift of (0, 0) changes nothing", .{});
+            break :blk .{ .shift = .{ .layer = layer.?, .dx = dx, .dy = dy } };
+        },
+    };
+    try p.out.corner_states.append(p.arena, .{ .corner = name, .state = state });
+}
+
 fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
@@ -225,7 +298,7 @@ fn pexValues(p: *Parser, layer: []const u8) PErr!tables.CornerValues {
             // below zero. Past f64's range a decimal reads as infinite.
             const finite = std.math.isFinite(number);
             const positive = eql(key, "thickness") or eql(key, "dielectric") or eql(key, "side_dielectric");
-            const signed = eql(key, "tc1") or eql(key, "tc2");
+            const signed = eql(key, "tc1") or eql(key, "tc2") or eql(key, "dielectric_tc");
             const physical = finite and (signed or number > 0.0 or (!positive and number >= 0.0));
             const bound: []const u8 = if (positive) "positive and finite" else if (signed) "finite" else "zero or more, and finite";
             if (!physical) return q.fail(v.span(), "pex `{s}`: {s} must be {s}", .{ r.layer, key, bound });

@@ -286,3 +286,157 @@ The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no lab
 **Status and limits.** Implemented. No known limits.
 
 **Sources.** KLayout LVS ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref.html)); Netgen ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)).
+
+## Connectivity
+
+### LVS-007: Via stacks with shielding
+
+**What it catches.** A contact drawn over gate poly that also lies over the diffusion under the gate. Written as two pairwise vias, met1 to poly and met1 to diffusion, the contact would join the gate to the diffusion and short them, though the poly sits between the contact and the diffusion. Signoff decks write one statement for the contact with its lower layers in order, so an upper lower layer shields the ones below it.
+
+**How GPurify measures it.** `connect via <cut> [<upper>, <lower>, ...]` joins the upper layer to the first lower layer wherever the cut lands on it, and to each later lower layer only where the cut lies outside every lower layer listed before it. The shield is by area: a cut half on poly and half on bare diffusion reaches both. GPurify reads the stack as one pairwise via per lower layer, each through the part of the cut outside the earlier ones, so nets, short isolation, PEX and every net-aware rule see the same joins.
+
+![A contact on gate poly over diffusion, under a met1 pad: with the stack the pad joins the poly only, written pairwise it shorts the poly G to the diffusion D](../../diagrams/lvs-007.svg)
+
+**In the deck.**
+
+```text
+connect via <cut> [<upper>, <lower>, <lower>, ...]
+```
+
+```text
+connect via cont [met1, poly, diff]
+```
+
+See [Connectivity](../deck/connectivity.md#via-stacks).
+
+**Example violation.** A diffusion labelled `D` crossed by a poly labelled `G`, with a contact on the poly over the diffusion under a met1 pad. Written as two pairwise vias:
+
+```text
+connect via cont [met1, poly]
+connect via cont [met1, diff]
+```
+
+```sh
+gpurify drc gate_contact.gds --deck pairs.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
+...
+  lvs.net_seed_conflict error layer diff at (0 nm, 0 nm) measured 2 against limit 1 on shape 1 and shape 3 labels D and G
+...
+```
+
+The met1 pad joins the poly and the diffusion, so `D` and `G` are one net. With the stack in their place:
+
+```sh
+gpurify drc gate_contact.gds --deck stack.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+violations: 0
+```
+
+The poly shields the diffusion under the contact, so `D` and `G` stay apart and the run exits 0.
+
+**Status and limits.** Implemented. A reading by priority per cut shape, where a cut joins only the first lower layer it touches wherever else it lies, is not offered.
+
+**Sources.** Siemens Calibre `CONNECT ... BY` with several lower layers, as the FreePDK45 deck writes `connect metal1 poly psrcdrn nsrcdrn by contact` ([FreePDK45 Calibre deck](https://github.com/mflowgen/freepdk-45nm/blob/master/calibre-lvs.rule)); Synopsys IC Validator `incremental_connect` with `SHIELDED_OVERLAP` ([FreePDK3 runset](https://github.com/ncsu-eda/FreePDK3/blob/main/icv/FreePDK3_main.lvs.rs)).
+
+### LVS-008: Duplicate cell definitions
+
+**What it catches.** A layout file that defines one cell name twice, most often two libraries merged by concatenation, where each copy of a standard cell came with its own definition. Which definition a placement of the name places is not stated by the file, so the nets and shapes a check sees depend on a guess. GPurify refuses such a layout unless the deck says which definition to read.
+
+**How GPurify measures it.** The reader keeps every definition until the deck is compiled, then settles each name defined more than once by the deck's policy: `refuse` (the default) refuses the layout with `DuplicateCell` naming the cell; `first` reads the first definition in the file; `last` the last one, where it stands; `merge` one cell holding every definition's shapes, placements and texts in file order. A dropped definition takes its placements with it. The policy holds for every check of the run, GDSII and OASIS alike, and the run names the cells it settled on standard error.
+
+![LEAF defined twice, a small square then a large one, and TOP placing LEAF: first reads the small square, last the large one, merge both](../../diagrams/lvs-008.svg)
+
+**In the deck.**
+
+```text
+layout duplicate_cells <refuse|first|last|merge>
+```
+
+```text
+layout duplicate_cells first
+```
+
+See [Layout reading](../deck/layout.md#duplicate-cells).
+
+**Example violation.** A layout defining `LEAF` twice, first as a 100 nm square, then as a 400 nm square at x = 1000 nm; `TOP` places `LEAF` at the origin. A deck with a 150 nm width rule and a 0.2 um² area rule on met1, without a `layout` line:
+
+```sh
+gpurify drc dup.gds --deck none.deck
+```
+
+```text
+error: layout dup.gds: DuplicateCell
+...
+```
+
+With `layout duplicate_cells last` the run reads the 400 nm square, wide enough and under the area:
+
+```sh
+gpurify drc dup.gds --deck last.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 1 shapes, found 0 violations
+  met1.a: ran, examined 1 shapes, found 1 violations
+violations: 1
+  met1.a error layer met1 at (1200 nm, 200 nm) measured 160000 nm^2 against limit 200000 nm^2 on shape 0
+...
+note: layout: cells defined more than once, read by `layout duplicate_cells last`: LEAF
+```
+
+Under `first` the run reads the 100 nm square and finds both rules broken; under `merge` it reads both squares and finds three violations.
+
+**Status and limits.** Implemented. One policy holds for every duplicated name; a policy per cell name, and a check that the definitions are identical before reading either, are not offered.
+
+**Sources.** Siemens Calibre `LAYOUT ALLOW DUPLICATE CELL`; KLayout `LoadLayoutOptions.cell_conflict_resolution` (`SkipNewCell`, `OverwriteCell`, `AddToCell`) ([KLayout API](https://www.klayout.de/doc/code/class_LoadLayoutOptions.html)).
+
+### LVS-009: Text depth
+
+**What it catches.** A design whose net names are written inside its cells: a pin text in a standard cell or a macro that names the net of the top-level wire it lands on. Read from the top cell alone, such texts name nothing, and a short between two such names goes unseen; read at every level, they name the nets they land on.
+
+**How GPurify measures it.** `layout text_depth all` places every cell's text where the cell's placements put it, so a text in a cell placed ten times is ten labels, each binding to the shape it lies on as a top-cell text does. `top`, the default, places the top cell's text alone. Two names on one net are then a short (`lvs.net_seed_conflict`), one name on two nets an open.
+
+![A met1 wire labelled X in the top cell and a cell LEAF labelled Y placed on its end: with text_depth all the wire carries X and Y, a short](../../diagrams/lvs-009.svg)
+
+**In the deck.**
+
+```text
+layout text_depth <top|all>
+```
+
+```text
+layout text_depth all
+```
+
+See [Layout reading](../deck/layout.md#text-depth).
+
+**Example violation.** A met1 wire labelled `X` in the top cell, with a cell `LEAF` of one met1 square labelled `Y` placed on the wire's end. With the deck's default the run reads `X` alone and exits 0; with `layout text_depth all`:
+
+```sh
+gpurify drc td.gds --deck all.deck
+```
+
+```text
+rules:
+  met1.w: ran, examined 2 shapes, found 0 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
+  lvs.short_path: ran, examined 1 shapes, found 1 violations
+...
+violations: 3
+  lvs.net_seed_conflict error layer met1 at (-800 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels Y and X
+...
+```
+
+**Status and limits.** Partial. Every level or the top cell alone; a depth counted in levels (Calibre's `TEXT DEPTH n`) is not offered. The rest of the text policy is not offered: all-numeric names, colon and semicolon handling in names, replacement of illegal characters, and merging same-named open nets with a rule for which name survives.
+
+**Sources.** Siemens Calibre `TEXT DEPTH PRIMARY|ALL`.

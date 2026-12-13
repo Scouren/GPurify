@@ -59,6 +59,8 @@ pub fn layersOf(rule: Rule) Layers {
         .pattern_match => |r| one(r.layer),
         .convex_corner_spacing => |r| one(r.layer),
         .exact_pitch => |r| one(r.layer),
+        .edge_enclosure_euclidean => |r| of(r.edges, r.outer, null),
+        .enclosure_euclidean => |r| of(r.outer, r.inner, null),
         .edge_spacing => |r| of(r.a, r.b, null),
         .net_spacing => |r| of(r.layer, r.other, null),
         .density => |r| of(r.layer, r.boundary, null),

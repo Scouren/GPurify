@@ -64,7 +64,9 @@ fn render(arena: Allocator, root: std.Io.Dir, job: Job, device: Device) ![]const
             const corners = try arena.alloc(*const @import("extract").network.ParasiticNetwork, r.outputs.corners.items.len);
             for (r.outputs.corners.items, corners) |*c, *o| o.* = &c.network;
             var wdiag: gpurify.@"export".Diagnostic = .{};
-            try gpurify.@"export".spef.writeSpefCorners(&stdout.writer, run_arena.allocator(), network, corners, &r.extracted.ports, &r.loaded.strings, &header, &wdiag);
+            const pins = try arena.alloc(gpurify.foreign.NodeId, r.extracted.nets.netCount());
+            try gpurify.subckt_build.pinNodesInto(arena, &r.loaded, &r.extracted, &r.outputs, network, pins);
+            try gpurify.@"export".spef.writeSpefCorners(&stdout.writer, run_arena.allocator(), network, corners, &r.extracted.ports, &r.loaded.strings, pins, &header, &wdiag);
         } else {
             stderr = "--format spef asked for a parasitic network, but extraction produced none, and an empty netlist would read as a design with no parasitics\n";
             exit = 1;

@@ -1,6 +1,8 @@
 //! ingest suite: the readers on whole inputs, ported from crates/ingest/tests.
 test {
     _ = @import("ingest/layout.zig");
+    _ = @import("ingest/stream.zig");
+    _ = @import("ingest/duplicate_cells.zig");
     _ = @import("ingest/flatten.zig");
     _ = @import("ingest/mirror.zig");
     _ = @import("ingest/labels.zig");
@@ -12,6 +14,7 @@ test {
     _ = @import("ingest/netlist/root.zig");
     _ = @import("ingest/netlist/params.zig");
     _ = @import("ingest/netlist/dialects.zig");
+    _ = @import("ingest/netlist/devices.zig");
     _ = @import("ingest/verilog.zig");
     _ = @import("ingest/layermap.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/netlist/tools.zig");

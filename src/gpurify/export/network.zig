@@ -6,7 +6,7 @@
 //! `check_canonical`, `check_finite`, `node_place`, `spice_card`,
 //! `mutual_couplings`, `node_name`, `put_net_name`).
 //!
-//! Names are escaped once on write (IEEE 1481-1998 §B.2: `\` before every
+//! Names are escaped once on write (IEEE 1481-1999 §B.2: `\` before every
 //! special character), so extract's readers, which unescape once, read the
 //! label back. The divider `/` and bus delimiters `[` `]` the header
 //! declares are pathname syntax and stay bare; a name holding whitespace
@@ -22,7 +22,7 @@
 //! - `pub fn mutualCouplingsInto(gpa: Allocator, network: *const ParasiticNetwork, out: *std.ArrayList(?Coupling), diag: *Diagnostic) Error!void`
 //! - `pub fn nodePlace(network: *const ParasiticNetwork, node: NodeId, diag: *Diagnostic) Error!struct { net: u32, index: u32 }`
 //! - `pub fn netRunEnd(node_net: []const u32, start: usize) usize`
-//! - `pub fn writeNodeName(w: *std.Io.Writer, network: *const ParasiticNetwork, node: NodeId, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void`
+//! - `pub fn writeNodeName(w: *std.Io.Writer, network: *const ParasiticNetwork, node: NodeId, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, diag: *Diagnostic) Error!void`
 //! - `pub fn writeNetName(w: *std.Io.Writer, net: u32, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void`
 //! - `pub const Spelling = enum { dspf, spice }`, `pub const Names = struct { net_name, spelling, pin_node }`
 //! - `pub fn writeNodeAs(w: *std.Io.Writer, network: *const ParasiticNetwork, node: NodeId, names: Names, diag: *Diagnostic) Error!void`
@@ -58,7 +58,8 @@ pub const Coupling = struct { a: u32, b: u32, k: f64 };
 
 /// How a writer spells a node.
 pub const Spelling = enum {
-    /// `net:index`, every name escaped as SPEF escapes it.
+    /// The net's bare name on its pin node (DSPF's `*|P`), `net:index` on
+    /// any other, every name escaped as SPEF escapes it.
     dspf,
     /// The net's bare name on its pin node, `net#index` on any other; a
     /// name a SPICE card cannot carry is refused.
@@ -66,7 +67,7 @@ pub const Spelling = enum {
 };
 
 /// The names a writer gives nodes, by layout net: its name (null: none, so
-/// `UnnamedNet`) and, spelling SPICE, its pin node (`.ground`: none).
+/// `UnnamedNet`) and its pin node (`.ground`: none).
 pub const Names = struct {
     net_name: []const ?[]const u8,
     spelling: Spelling,
@@ -168,10 +169,12 @@ pub fn netRunEnd(node_net: []const u32, start: usize) usize {
     return end;
 }
 
-/// `net:index`, the name SPEF and DSPF give a node.
-pub fn writeNodeName(w: *Writer, network: *const ParasiticNetwork, node: NodeId, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void {
+/// `net:index`, the name SPEF and DSPF give a node; the bare net name for
+/// the net's port node `pin_node[net]` (none when `pin_node` is empty).
+pub fn writeNodeName(w: *Writer, network: *const ParasiticNetwork, node: NodeId, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, diag: *Diagnostic) Error!void {
     const place = try nodePlace(network, node, diag);
     try writeNetName(w, place.net, ports, strings, diag);
+    if (place.net < pin_node.len and pin_node[place.net] == node) return;
     try w.print(":{d}", .{place.index});
 }
 
@@ -189,7 +192,7 @@ pub fn writeNodeAs(w: *Writer, network: *const ParasiticNetwork, node: NodeId, n
     const place = try nodePlace(network, node, diag);
     try writeNameAs(w, place.net, names, diag);
     switch (names.spelling) {
-        .dspf => try w.print(":{d}", .{place.index}),
+        .dspf => if (place.net >= names.pin_node.len or names.pin_node[place.net] != node) try w.print(":{d}", .{place.index}),
         .spice => if (names.pin_node[place.net] != node) try w.print("#{d}", .{place.index}),
     }
 }

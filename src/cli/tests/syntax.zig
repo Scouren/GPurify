@@ -19,6 +19,7 @@ const Case = struct { flag: Flag, line: []const []const u8, value: []const u8 };
 const drc = &[_][]const u8{ "drc", "t.gds", "--deck", "d" };
 const reading = &[_][]const u8{ "lvs", "t.gds", "--deck", "d", "--reference", "r.v" };
 const pex = &[_][]const u8{ "pex", "t.gds", "--deck", "d" };
+const looped = &[_][]const u8{ "pex", "t.gds", "--deck", "d", "--loop", "s", "--return", "g" };
 
 const cases = [_]Case{
     .{ .flag = .deck, .line = &.{ "drc", "t.gds" }, .value = "d" },
@@ -32,8 +33,15 @@ const cases = [_]Case{
     .{ .flag = .currents, .line = &.{ "erc", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "c.txt" },
     .{ .flag = .quasistatic, .line = pex, .value = "n1" },
     .{ .flag = .@"random-walk", .line = &.{ "pex", "t.gds", "--deck", "d", "--quasistatic", "n1" }, .value = "0.01" },
+    .{ .flag = .loop, .line = &.{ "pex", "t.gds", "--deck", "d", "--return", "g" }, .value = "s" },
+    .{ .flag = .@"return", .line = &.{ "pex", "t.gds", "--deck", "d", "--loop", "s" }, .value = "g" },
+    .{ .flag = .frequency, .line = looped, .value = "1e9" },
+    .{ .flag = .sweep, .line = looped, .value = "1e6:1e9:3" },
+    .{ .flag = .ladder, .line = looped, .value = "l.sp" },
+    .{ .flag = .touchstone, .line = looped, .value = "t.s1p" },
     .{ .flag = .format, .line = pex, .value = "spef" },
     .{ .flag = .o, .line = &.{ "pex", "t.gds", "--deck", "d", "--format", "spice" }, .value = "c.sp" },
+    .{ .flag = .triplet, .line = &.{ "pex", "t.gds", "--deck", "d", "--format", "spef" }, .value = "cbest,nominal,cworst" },
     .{ .flag = .lef, .line = &.{ "drc", "t.def", "--deck", "d" }, .value = "tech.lef" },
     .{ .flag = .spec, .line = &.{ "lib", "t.gds", "--deck", "d", "--output-dir", "o" }, .value = "s.json" },
     .{ .flag = .@"output-dir", .line = &.{ "lib", "t.gds", "--deck", "d", "--spec", "s.json" }, .value = "o" },
@@ -57,7 +65,14 @@ const cases = [_]Case{
     .{ .flag = .heatmap, .line = drc, .value = "h.json" },
     .{ .flag = .@"heatmap-window", .line = &.{ "drc", "t.gds", "--deck", "d", "--heatmap", "h.json" }, .value = "2.5" },
     .{ .flag = .@"dump-layers", .line = drc, .value = "d.gds" },
+    .{ .flag = .@"lvs-report", .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.json" },
+    .{ .flag = .l2n, .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.l2n" },
+    .{ .flag = .lvsdb, .line = &.{ "lvs", "t.gds", "--deck", "d", "--reference", "r.sp" }, .value = "r.lvsdb" },
 };
+
+/// The options the `--xref` query reads on its own line (cli/xref.zig,
+/// its syntax tested in cli/tests/xref.zig), never a run's.
+const own_line = [_]Flag{ .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" };
 
 fn parsed(arena: Allocator, line: []const []const u8, extra: []const []const u8) !args.Cli {
     var argv: std.ArrayList([]const u8) = .empty;
@@ -100,7 +115,10 @@ test "every valued option reads the same as --option value and --option=value" {
         const joined = try parsed(arena, c.line, &.{try std.fmt.allocPrint(arena, "{s}={s}", .{ name, c.value })});
         try testing.expectEqualDeep(apart, joined);
     }
-    for (std.enums.values(Flag)) |f| try testing.expectEqual(options.rows.get(f).value != null, covered.contains(f));
+    for (std.enums.values(Flag)) |f| {
+        const own = std.mem.indexOfScalar(Flag, &own_line, f) != null;
+        try testing.expectEqual(options.rows.get(f).value != null and !own, covered.contains(f));
+    }
 }
 
 test "a single-valued option given twice is refused in either spelling, and a repeatable one keeps both" {

@@ -30,7 +30,8 @@ const devices = @import("../parse/root.zig").statements_mod.devices;
 /// Writes `doc`, read for the layout grid `grid`, as deck text in `arena`:
 /// the grid, drawn layers, ignored pairs, derived layers and rules in
 /// declaration order (each rule where its first inline layer was made),
-/// then connectivity, devices, `matching`, `lvs`, the stack, corners,
+/// then connectivity, devices, `matching`, `lvs`, the stack, corners (a
+/// corner's stack lines, then its temperature and edits), sensitivities,
 /// waivers and the rest. `for` loops and `let` bindings are not reconstructed.
 /// `Unprintable` for what the language cannot state; `why` says what.
 pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const u8) PrintError![]const u8 {
@@ -74,20 +75,18 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
         try out.print(arena, "pex {s} thickness {s}nm height {s}nm sheet {s}ohm area_cap {s}aF/um2 fringe_cap {s}aF/um", .{ row.layer, try p.number(r.thickness_nm), try p.number(r.height_nm), try p.number(r.sheet_res_ohm_sq), try p.number(r.area_cap_af_um2), try p.number(r.fringe_cap_af_um) });
         if (r.dielectric_k != 0.0) try out.print(arena, " dielectric {s}", .{try p.number(r.dielectric_k)});
         if (r.tc) |tc| try out.print(arena, " tc1 {s}/K tc2 {s}/K2", .{ try p.number(tc[0]), try p.number(tc[1]) });
+        if (r.dielectric_tc) |tc| try out.print(arena, " dielectric_tc {s}/K", .{try p.number(tc)});
         if (r.side_k != 0.0) try out.print(arena, " side_dielectric {s}", .{try p.number(r.side_k)});
         try out.append(arena, '\n');
     }
-    const corner_units = [_][]const u8{ "nm", "nm", "ohm", "", "aF/um2", "aF/um", "/K", "/K2", "" };
-    for (doc.corners.items) |line| {
-        try out.print(arena, "corner {s} {s}", .{ line.corner, line.layer });
-        for (kinds.pex_keys, line.values, corner_units) |key, value, unit| {
-            if (value) |v| try out.print(arena, " {s} {s}{s}", .{ key[0], try p.number(v), unit });
-        }
-        try out.append(arena, '\n');
-    }
+    try cornerLines(&p, &out);
+    for (doc.sensitivities.items) |line| try out.print(arena, "sensitivity {s} {t} step {s}{s}\n", .{ line.layer, line.parameter, try p.number(line.step), if (line.parameter == .dielectric) "" else "nm" });
     for (doc.waivers.items) |w| try out.print(arena, "waive {s} {s}\n", .{ w.rule, w.layer });
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
     if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm\n", .{try p.number(nm)});
+    if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
+    if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
+    if (doc.text_depth) |d| try out.print(arena, "layout text_depth {t}\n", .{d});
     const hier = &doc.hierarchy;
     if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
     for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
@@ -103,6 +102,37 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
 }
 
 // ---- private ----
+
+/// Each corner's lines, corners in the order the source first names them:
+/// its stack lines as written, then its temperature, bias and shift lines.
+fn cornerLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
+    const doc = p.source;
+    const arena = p.arena;
+    var names: std.ArrayList([]const u8) = .empty;
+    for (doc.corner_names.items) |n| try addName(arena, &names, n);
+    for (doc.corners.items) |line| try addName(arena, &names, line.corner);
+    for (doc.corner_states.items) |line| try addName(arena, &names, line.corner);
+    const corner_units = [_][]const u8{ "nm", "nm", "ohm", "", "aF/um2", "aF/um", "/K", "/K2", "/K", "" };
+    for (names.items) |name| {
+        for (doc.corners.items) |line| if (std.mem.eql(u8, line.corner, name)) {
+            try out.print(arena, "corner {s} {s}", .{ line.corner, line.layer });
+            for (kinds.pex_keys, line.values, corner_units) |key, value, unit| {
+                if (value) |v| try out.print(arena, " {s} {s}{s}", .{ key[0], try p.number(v), unit });
+            }
+            try out.append(arena, '\n');
+        };
+        for (doc.corner_states.items) |line| if (std.mem.eql(u8, line.corner, name)) switch (line.state) {
+            .temperature_k => |k| try out.print(arena, "corner {s} temperature {s}K\n", .{ line.corner, try p.number(k) }),
+            .bias => |b| try out.print(arena, "corner {s} bias {s} {s}\n", .{ line.corner, b.layer, try p.length(@as(i128, b.per_side) * 2) }),
+            .shift => |m| try out.print(arena, "corner {s} shift {s} {s} {s}\n", .{ line.corner, m.layer, try p.length(m.dx), try p.length(m.dy) }),
+        };
+    }
+}
+
+fn addName(arena: Allocator, names: *std.ArrayList([]const u8), name: []const u8) Allocator.Error!void {
+    for (names.items) |n| if (std.mem.eql(u8, n, name)) return;
+    try names.append(arena, name);
+}
 
 /// Writes `r`, headed by the `stage` lines up to its own (the last stage
 /// for a rule no stage lists); `stage` counts the stages headed so far.
@@ -126,7 +156,11 @@ fn connectivity(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (c.conductors.items.len > 0) try out.print(a, "connect conductors [{s}]\n", .{try std.mem.join(a, ", ", c.conductors.items)});
     if (c.intra_layer_touch) try out.appendSlice(a, "connect touch_within_layer\n");
     for (c.global.items) |g| try out.print(a, "connect global {s}\n", .{g});
-    for (c.vias.items) |v| try out.print(a, "connect via {s} [{s}, {s}]\n", .{ v.layer, v.connects[0], v.connects[1] });
+    for (c.vias.items) |v| {
+        try out.print(a, "connect via {s} [{s}, {s}", .{ v.layer, v.connects[0], v.connects[1] });
+        for (v.below) |lower| try out.print(a, ", {s}", .{lower});
+        try out.appendSlice(a, "]\n");
+    }
     for (c.labels.items) |l| try out.print(a, "connect label {s} names {s}\n", .{ l.layer, l.names });
 }
 
@@ -146,9 +180,13 @@ fn deviceLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
             .{ "inductance", v.inductance_nh, "nH" },
             .{ "on_gate_min", v.on_gate_min_mv, "mV" },
             .{ "on_gate_max", v.on_gate_max_mv, "mV" },
+            .{ "corner", v.corner_squares, "" },
         };
         for (values) |row| if (row[1]) |x| try out.print(a, " {s} {s}{s}", .{ row[0], try p.number(x), row[2] });
         if (d.fins) |f| try out.print(a, " fins {s}", .{f});
+        if (v.fin_width) |x| try out.print(a, " fin_width {s}", .{try p.dbu(x)});
+        if (v.fin_pitch) |x| try out.print(a, " fin_pitch {s}", .{try p.dbu(x)});
+        if (d.measure != .box) try out.print(a, " measure {t}", .{d.measure});
         try out.append(a, '\n');
     }
 }
@@ -232,6 +270,10 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         try out.append(a, '\n');
     }
     for (s.same_nets.items) |row| try out.print(a, "lvs same_nets {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
+    for (s.multiplier_name.items) |n| try out.print(a, "lvs multiplier_name {s}\n", .{try p.quoted(n)});
+    if (s.reverse_wl) try out.appendSlice(a, "lvs reverse_wl\n");
+    if (s.implied_diffusion_nm) |nm| try out.print(a, "lvs implied_mos_area {s}nm\n", .{try p.number(nm)});
+    for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
 }
 
 /// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`,

@@ -48,9 +48,18 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     var doc = try ingest_deck.fromTables(arena, &d.layers, d.connectivity, d.devices, d.stack, temperature, strings);
     doc.lvs = try ingest_deck.fromControls(arena, d.lvs, doc.devices.items, strings);
     for (d.matching) |row| try doc.matching.append(arena, .{ .model = strings.resolve(row.model), .basis = row.basis, .stated = row.stated });
-    for (d.corners) |corner| for (corner.stated) |line| {
-        try doc.corners.append(arena, .{ .corner = strings.resolve(corner.name), .layer = layerName(cd, line.layer, strings), .values = line.values });
-    };
+    for (d.corners) |corner| {
+        const name = strings.resolve(corner.name);
+        try doc.corner_names.append(arena, name);
+        for (corner.stated) |line| try doc.corners.append(arena, .{ .corner = name, .layer = layerName(cd, line.layer, strings), .values = line.values });
+        if (corner.temperature_k) |k| try doc.corner_states.append(arena, .{ .corner = name, .state = .{ .temperature_k = k } });
+        for (corner.edits) |e| {
+            const layer = layerName(cd, e.layer, strings);
+            if (e.bias != 0) try doc.corner_states.append(arena, .{ .corner = name, .state = .{ .bias = .{ .layer = layer, .per_side = e.bias } } });
+            if (e.shift[0] != 0 or e.shift[1] != 0) try doc.corner_states.append(arena, .{ .corner = name, .state = .{ .shift = .{ .layer = layer, .dx = e.shift[0], .dy = e.shift[1] } } });
+        }
+    }
+    for (d.sensitivities) |row| try doc.sensitivities.append(arena, .{ .layer = layerName(cd, row.layer, strings), .parameter = row.parameter, .step = row.step });
     for (d.stages.name, 0..) |name, at| {
         var stage: StageSource = .{ .name = strings.resolve(name) };
         for (d.stages.of_rule) |r| if (r.stage == at) try stage.rules.append(arena, strings.resolve(r.rule));
@@ -64,6 +73,8 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.reports = d.reports;
     doc.measures = d.measures;
     doc.patterns = d.patterns;
+    doc.duplicate_cells = if (d.layout.duplicate_cells == .refuse) null else d.layout.duplicate_cells;
+    doc.text_depth = if (d.layout.text_depth == .top) null else d.layout.text_depth;
     doc.hierarchy.mode = d.hierarchy.mode;
     for (d.hierarchy.rule, d.hierarchy.rule_mode) |id, m| {
         try doc.hierarchy.rule.append(arena, strings.resolve(id));
@@ -80,6 +91,13 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
             for (doc.pex.items) |*pex| if (std.mem.eql(u8, pex.layer, name)) {
                 pex.row.sheet_res_ohm_sq = row.sheet_ohm_sq;
                 pex.row.tc = .{ row.tc1, row.tc2 };
+                // The capacitance at T0 too, where the temperature moves it.
+                if (row.dielectric_tc) |tc| {
+                    pex.row.dielectric_tc = tc;
+                    pex.row.dielectric_k = row.dielectric_k;
+                    pex.row.area_cap_af_um2 = row.area_cap_af_um2;
+                    pex.row.fringe_cap_af_um = row.fringe_cap_af_um;
+                }
             };
         }
     }

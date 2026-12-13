@@ -20,6 +20,8 @@
 //! Contents:
 //! - `pub const Error = error{Refused} || Allocator.Error`
 //! - `pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void`
+//! - `pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
+//!   each labelled net's port node, SPEF's `*P` (export/spef.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -133,11 +135,42 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
                 .count => |v| .{ .count = v },
                 .length_share => |s| .{ .length = @as(f64, @floatFromInt(s.length)) / @as(f64, @floatFromInt(s.ways)) },
                 .area_share => |s| .{ .area = @as(f64, @floatFromInt(s.area)) / @as(f64, @floatFromInt(s.ways)) },
+                .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)) },
             });
         }
         try out.param_start.append(arena, @intCast(out.param_name.items.len));
     }
     try refuseDuplicateDevices(arena, out.device_name.items, why);
+}
+
+/// Each net's port node in `network` (one of `outputs`' networks, or a
+/// corner's, which share its nodes) into `out`, one per layout net: the
+/// node of the region its first label sits on, `.ground` for a net with
+/// no label. Refused as `buildInto` refuses an unplaceable layer.
+pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void {
+    const net_count = extracted.nets.netCount();
+    assert(out.len == net_count);
+    @memset(out, .ground);
+    var labelled: std.ArrayList(u32) = .empty;
+    for (extracted.ports.net.items) |n| {
+        const id = @backingInt(n);
+        if (labelled.items.len == 0 or labelled.items[labelled.items.len - 1] != id) try labelled.append(arena, id);
+    }
+    const sites = try sitesOf(arena, loaded, extracted, labelled.items);
+    const local = try arena.alloc(u32, sites.net.len);
+    var refusal: analytical.Refusal = .{};
+    var nets: extract.NetPolys = .empty;
+    try nets.buildInto(arena, extracted.nets.netColumn(), net_count);
+    analytical.siteNodesInto(arena, &loaded.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.Refused,
+    };
+    const place: Place = .{ .network = network, .field_solved = outputs.field_solved, .lumped = switch (loaded.deck.deck.extraction.kind) {
+        .c, .cc => true,
+        .r, .rc, .rcc => false,
+    } };
+    const pins = local[local.len - labelled.items.len ..];
+    for (labelled.items, pins) |n, l| out[n] = place.nodeOf(n, l);
 }
 
 // ---- private ----
@@ -203,7 +236,7 @@ fn pairedNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
     // A device the deck's `lvs ignore` or `filter_unused` left out of the
     // comparison is still drawn: it keeps its layout name.
     for (device_name, 0..) |*name, d| if (name.* == null) {
-        name.* = try layoutName(arena, extracted.devices.kind.items[d], d);
+        name.* = try layoutName(arena, extracted.devices.kind.items[d], extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
     };
 }
 
@@ -221,7 +254,7 @@ fn labelNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
         name.* = text;
         try out.pin_net.append(arena, @intCast(n));
     }
-    for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, d);
+    for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
 }
 
 /// `n<id>` for every net still unnamed, lengthened with `_` until no other
@@ -300,8 +333,10 @@ fn cardName(arena: Allocator, reference: *const @import("ingest").netlist.Netlis
     return std.fmt.allocPrint(arena, "{c}.{s}.{s}", .{ own[0], at, own });
 }
 
-/// A device's name by family letter and layout index: `M3`, `Q0`.
-fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, d: usize) Allocator.Error![]const u8 {
+/// A device's name by family letter and layout index: `M3`, `Q0`; a
+/// resistor or capacitor with a body (`terminals` 3) is a call of its PDK
+/// model, `XR3`, since a primitive card's third token is its value.
+fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8 {
     const letter: u8 = switch (kind) {
         .mos => 'M',
         .bjt => 'Q',
@@ -311,7 +346,8 @@ fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, d: usiz
         .inductor => 'L',
         .cell => 'X',
     };
-    return std.fmt.allocPrint(arena, "{c}{d}", .{ letter, d });
+    const call = (kind == .resistor or kind == .capacitor) and terminals > 2;
+    return std.fmt.allocPrint(arena, "{s}{c}{d}", .{ if (call) "X" else "", letter, d });
 }
 
 /// Two cards of one name are one instance to a simulator.

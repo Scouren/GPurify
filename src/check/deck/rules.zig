@@ -154,9 +154,11 @@ pub const specs = .{
     .span_length = spec(struct { layer: Expr }, struct { x_spans: []const Dbu, y_spans: []const Dbu, x_except: ?Dbu = null, y_except: ?Dbu = null }),
     .convex_corner_spacing = spec(struct { layer: Expr }, struct { corner_to_corner: bool, except_eol: ?Dbu = null, limit: Dbu }),
     .exact_pitch = spec(struct { layer: Expr }, struct { vertical: bool, limit: Dbu }),
+    .edge_enclosure_euclidean = spec(struct { edges: Expr, outer: Expr }, struct { limit: Dbu }),
+    .enclosure_euclidean = swap(struct { inner: Expr, outer: Expr }, struct { limit: Dbu, by_outer: bool }),
     // ERC
-    .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null }),
-    .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null }),
+    .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null, oxide: ?u32 = null }),
+    .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null, oxide: ?u32 = null }),
     .conditional_tie = spec(struct { region: Expr, tap: Expr, well: Expr, other: Expr }, struct { within: Dbu, spacing: []const Dbu, max_distance: []const Dbu }),
     .density_cmp = spec(struct { layer: Expr }, struct { window_x: Dbu, window_y: Dbu, step_x: Dbu, step_y: Dbu, min_density: ?f64 = null, max_density: ?f64 = null, max_neighbour_delta: ?f64 = null, include_partial_windows: bool, cmp_target_density: ?f64 = null, cmp_thickness_sensitivity: ?Dbu = null, cmp_max_abs_thickness_delta: ?Dbu = null }),
     .dielectric_field = spec(struct { layer: Expr, other: ?Expr = null }, struct { max_field: f64 }),
@@ -219,6 +221,8 @@ pub const specs = .{
     .esd_stage = spec(struct { pad: Expr }, struct { pattern: []const []const u8 }),
     .rail_clamp = spec(struct {}, struct { pattern: []const []const u8 }),
     .pattern_bounds = spec(struct {}, struct { pattern: []const []const u8 }),
+    .antenna_well = spec(struct { gate: Expr, well: Expr, junction: Expr }, struct { measure: u32, max_ratio: f64 }),
+    .antenna_technology = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { technology: u32, max_ratio: ?f64 = null, gate_factor: ?f64 = null }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

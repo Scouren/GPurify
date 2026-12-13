@@ -7,17 +7,18 @@
 //! engine/run.rs `run_lvs`):
 //!
 //! 1. `fromLayoutInto` (project.zig): the extraction as a `Graph`;
-//! 2. `addLdeParams` (lde.zig): BSIM4 `sa`..`scc` per `lvs lde` row;
+//! 2. `addLdeParams` (lde/root.zig, lde/scan.zig): BSIM4 `sa`, `sb`, `sd`, `sca`..`scc` per `lvs lde` row;
 //! 3. `checkLayout` (checks.zig), `checkParamRanges`, `checkDeviceCounts`
 //!    (records.zig): the reference-free rows, after `internRuleIds`;
 //! 4. `addBlackBoxes` (blackbox.zig): each `lvs blackbox` placement one
 //!    `cell` device;
 //! 5. `joinMustConnect` (retain.zig): must-connect nets one net;
 //! 6. `fromReferenceInto` (project.zig): the reference's top subcircuit;
-//! 7. `compareTraced` (compare.zig), itself a spine: `dropUnextractedBulk`,
+//! 7. `compareTraced` (compare.zig), itself a spine: `applyConventions`
+//!    (conventions.zig) on the reference, `dropUnextractedBulk`,
 //!    `dropIgnoredDevices`, `sortStressPair`, `protectLabelled`,
 //!    `filterUnused`, `dropIgnoredDevices`, `keepDeclaredParams`,
-//!    `dropIgnoredParams`, `assignRoles`, `joinSplitGates` both sides
+//!    `dropIgnoredParams`, `dropIgnoredPins`, `assignRoles`, `joinSplitGates` both sides
 //!    under `lvs split_gates`, `reduceWith` both sides,
 //!    `stateCount`, `portSeedsInto`, `refineInto`, `interpretInto`, models
 //!    aside, `reportRoles`;
@@ -34,7 +35,8 @@
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
 //! - checks.zig `checkNetSeedConflicts`; records.zig `rule_ids`, `UnpairedInstance`
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
-//! - controls.zig, retain.zig, prepare.zig, lde.zig, blackbox.zig, checks.zig, records.zig, gates.zig
+//! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
+//! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox.zig, checks.zig, records.zig, gates.zig
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
 pub const verdict = @import("verdict.zig");
@@ -44,10 +46,11 @@ pub const gates = @import("gates.zig");
 pub const controls = @import("controls.zig");
 pub const retain = @import("retain.zig");
 pub const prepare = @import("prepare.zig");
+pub const conventions = @import("conventions.zig");
 pub const refine = @import("refine/root.zig");
 pub const interpret = @import("interpret.zig");
 pub const compare = @import("compare.zig");
-pub const lde = @import("lde.zig");
+pub const lde = @import("lde/root.zig");
 pub const blackbox = @import("blackbox.zig");
 pub const checks = @import("checks.zig");
 pub const records = @import("records.zig");

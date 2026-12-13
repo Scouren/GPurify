@@ -78,6 +78,10 @@ pub const Kind = enum(u8) {
     esd_stage,
     rail_clamp,
     pattern_bounds,
+    // New in this port (catalog ERC-A16): path-based plasma damage.
+    antenna_well,
+    // New in this port (catalog ERC-A18): deck-valued technology antenna.
+    antenna_technology,
 };
 
 /// Every ERC kind's name, in `Kind` order.
@@ -102,11 +106,14 @@ pub fn isKind(name: []const u8) bool {
 
 // ---- tests ----
 
-test "the ERC name table is Rust's 57 kinds, the four power-intent kinds and the three pattern kinds" {
+test "the ERC name table is Rust's 57 kinds, the four power-intent kinds, the three pattern kinds and the two antenna kinds" {
     // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length;
     // then the four ERC-F14 kinds and the three ERC-C1 pattern kinds this
-    // port adds, last.
-    try std.testing.expectEqual(@as(usize, 57 + 4 + 3), names.len);
+    // port adds, then ERC-A16's antenna_well and ERC-A18's
+    // antenna_technology, last.
+    try std.testing.expectEqual(@as(usize, 57 + 4 + 3 + 2), names.len);
+    try std.testing.expectEqualStrings("antenna_well", names[names.len - 2]);
+    try std.testing.expectEqualStrings("antenna_technology", names[names.len - 1]);
     try std.testing.expect(isKind("esd_stage") and isKind("rail_clamp") and isKind("pattern_bounds"));
     try std.testing.expectEqualStrings("well_sharing", names[56]);
     try std.testing.expect(isKind("antenna") and isKind("well_sharing") and isKind("domain_supply"));

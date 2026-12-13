@@ -78,26 +78,62 @@ block:
 
 SPEF's `*L_UNIT 0.000001 UH` makes each inductance a value in picohenries.
 
-**Loops, frequency and S-parameters.** The extraction library also solves a net as a loop through
-the nets that carry its return (a ground plane, a supply strap): each signal's far end is shorted
-to a contact strip on the return conductor under it, the port runs from its near end to the
-contact under that, and the solve finds how the return current spreads in the plane at each
-frequency. A signal end with no return conductor within the search distance is refused with the
-distance to the nearest one, never reported as its partial inductance. Over a list of frequencies
-every filament is cut across its width and thickness for skin and proximity effect: pieces of half
-a skin depth (at the highest frequency) at each face, doubling toward the middle, at most 25 a side.
-The R(f) and L(f) table can be fitted with a SPICE ladder (`R0 + jωL0` and one `R ∥ L` section per
-listed frequency); the fit's error is reported at every listed frequency and a fit off by more than
-1 % at any of them is refused. The multi-port Z(f) is written as Touchstone v1 S-parameters
-(`# Hz S RI R 50`, the reference impedance stated), after a reciprocity check (`Z = Zᵀ` to 1e-9)
-and a passivity check (the smallest eigenvalue of `Re Z` no less than −1e-9 of its largest); a
-model that fails either is refused with its worst frequency and value.
+<a id="loop-inductance-from-the-command-line"></a>**Loops, frequency and S-parameters.** `--loop <net>` solves a signal net as a loop through the
+nets `--return` names (a ground plane, a supply strap): each signal's far end is shorted to a
+contact strip on the return conductor under it, the port runs from its near end to the contact
+under that, and the solve finds how the return current spreads in the plane at each frequency. A
+signal end with no return conductor within 100 µm is refused with the distance to the nearest
+one, never reported as its partial inductance. Over the frequencies `--frequency` and `--sweep`
+give (1 MHz with neither), every filament is cut across its width and thickness for skin and
+proximity effect: pieces of half a skin depth (at the highest frequency) at each face, doubling
+toward the middle, at most 25 a side. The text report ends with each signal's R and L at each
+frequency.
 
-**Status and limits.** Partial. From the command line, `--quasistatic` nets get their partial
-self and mutual inductance and resistance at one frequency, 1 MHz. The loop solve through return
-nets, the frequency sweep with skin and proximity effect, the fitted ladder and the Touchstone
-writer are in the extraction library and its tests (FastHenry 3.0 on the same loops, ngspice on the
-fitted ladder), but no command-line option reaches them yet. The model is quasi-static: radiation,
+```sh
+gpurify pex chip.gds --deck sky130 --loop clk --return vss --frequency 1e6 --frequency 1e9 --frequency 1e10
+gpurify pex chip.gds --deck sky130 --loop clk --return vss --sweep 1e6:1e10:5
+gpurify pex chip.gds --deck sky130 --loop clk --return vss --sweep 1e6:1e10:5 --ladder clk.sp
+gpurify pex chip.gds --deck sky130 --loop d_p --loop d_n --return vss --sweep 1e8:1e10:10 --touchstone pair.s2p
+```
+
+```text
+loops:
+  clk at <f> Hz: R <ohms> ohm, L <henries> H      (one line per net and frequency, ascending)
+```
+
+`--ladder FILE` fits each signal's R(f) and L(f) table with a SPICE subcircuit named after the net,
+pins `a` and `b` (`R0 + jωL0` and one `R ∥ L` section per listed frequency, every element zero or
+positive, so the ladder is passive at every frequency); a fit off by more than 1 % at any listed
+frequency is refused with its errors. `--touchstone FILE` writes the signals' multi-port Z(f) as
+Touchstone v1 S-parameters (`# Hz S RI R 50`), one port per signal, each named in the file's
+comments, after a reciprocity check (`Z = Zᵀ` to 1e-9) and a passivity check (the smallest
+eigenvalue of `Re Z` no less than −1e-9 of its largest); the PEX stage runs both checks on every
+loop solve, so a model that fails either refuses the run with its worst frequency and value. Every
+refusal (a name on no net, a return named as a signal, no return in reach, a ladder past its
+bound, a model not reciprocal or not passive) fails the PEX stage with a line naming the net,
+distance or frequency, exits 1, and writes neither file:
+
+```text
+  pex: refused, loop clk: the nearest return is 520.000 um from an end, past the 100.000 um a return may be
+```
+
+With process corners in the deck, each corner's loops are solved too, on the corner's stack, at its
+temperature and over its biased and shifted shapes: a corner equals the run of a deck whose nominal
+stack is that corner. The report gives each corner's lines under `loops, corner <name>:` after the
+nominal ones, and `--ladder` and `--touchstone` write each corner beside the nominal file, the
+corner's name before the extension so a Touchstone reader still finds its `.sNp`: `pair.s2p` and
+`pair.cworst.s2p`, `clk.sp` and `clk.cworst.sp`. A corner's refusal names the corner, here a
+corner `off` whose `shift met1 300um 0nm` moves the return plate away from signal `sig`:
+
+```text
+  pex: refused, corner off: loop sig: the nearest return is 300.626 um from an end, past the 100.000 um a return may be
+```
+
+**Status and limits.** Implemented. `--quasistatic` nets get their partial self and mutual
+inductance and resistance at 1 MHz; `--loop` nets their loop R and L over frequency through named
+returns, checked against FastHenry 3.0 on the same loops and, for the fitted ladder, ngspice. Loops
+are solved on the nominal stack and on every process corner's, each corner checked equal to a run of
+the deck and layout that are that corner. The model is quasi-static: radiation,
 transmission-line delay and substrate eddy currents are out of its scope, so S-parameters are good
 where the structure is much shorter than a wavelength. A right-angle corner reads 0.62 squares on
 the four-cell grid (Hall's exact value is 0.559), and the return plane is gridded two cells across

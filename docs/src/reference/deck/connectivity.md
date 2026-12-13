@@ -8,6 +8,7 @@ them by the text labels in the layout.
 connect conductors [<layer>, ...]
 connect touch_within_layer
 connect via <cut layer> [<layer>, <layer>]
+connect via <cut layer> [<upper>, <lower>, <lower>, ...]
 connect global <layer>
 connect label <text layer> names <layer>
 ```
@@ -47,6 +48,25 @@ connect via mcon  [li, met1]
 
 Both joined layers are conductors or global layers: a shape on any other layer is on no net, so
 the via joins nothing there.
+
+### Via stacks
+
+`connect via <cut> [<upper>, <lower>, <lower>, ...]`, with three layers or more, is one cut that
+joins the first layer to each of the others in turn, and a lower layer listed earlier shields the
+ones after it: the cut joins `upper` to a lower layer only where it lies outside every lower layer
+listed before that one. A contact that lands on gate poly over diffusion then reaches the poly and
+not the diffusion under it:
+
+```text
+connect via cont [met1, poly, diff]
+```
+
+The shield is by area. A cut that lies partly on poly and partly on bare diffusion joins met1 to
+both, as the two pairwise lines would. Where no two of the lower layers overlap, the stack and its
+pairwise lines give the same nets. A layer appears in a stack once. GPurify reads the stack as one
+pairwise via per lower layer, each through the part of the cut outside the earlier lower layers,
+so every check that reads nets sees the same joins (see
+[LVS-007](../lvs/extraction.md#lvs-007-via-stacks-with-shielding)).
 
 ## Global nets
 

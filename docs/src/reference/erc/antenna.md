@@ -7,7 +7,10 @@ where the process grants it.
 
 Two rule kinds do the work. `antenna` measures the plain ratio. `antenna_electrical` measures the
 same ratio less the credit a protection diode earns. Both run under `gpurify erc` and need no design
-intent. Every parameter of both kinds is required: write `none` where a value does not apply.
+intent. Every parameter of both kinds is required but `oxide`: write `none` where a value does not
+apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14). A third kind, `antenna_well`,
+follows the charge across wells (ERC-A16), and `antenna_technology` carries a deck's own limits for
+SOI, FinFET and bonded wafers (ERC-A18).
 
 The examples on this page share one stack: diffusion, poly, `li` and two metals, joined by `licon`,
 `mcon` and `via1`. Each transistor has a gate 0.2 µm wide and 1 µm long, so 0.2 µm² of gate area,
@@ -100,6 +103,7 @@ ratio has no unit.
 | `diode` | layer or `none` | A gate whose net reaches this layer is left to another row (ERC-A8). |
 | `diode_area` | area or `none` | Diode area per unit of ratio, for the fix hint (ERC-A15). |
 | `diode_min` | area or `none` | The smallest diode the fix hint names. Needs `diode_area`. |
+| `oxide` | `oxide1` to `oxide4`, `none`, or left out | Whose pin gate areas and ratios the row counts (ERC-A14). Left out or `none`: `oxide1`. |
 
 **Status and limits.** Implemented. A row whose gate or collector layer holds a shape with an edge
 that is not horizontal or vertical is refused.
@@ -725,7 +729,10 @@ The diode at (250 nm, 100 nm) has 0.1 µm² against the 0.16 µm² minimum. The 
 `gpurify drc`, not `erc`.
 
 **Status and limits.** Expressible. The size holds per diode, as the IHP manual states it. The
-foundry's own KLayout deck sums a net's diode area and counts it only above 0.16 µm².
+foundry's own KLayout deck sums a net's diode area and counts it only above 0.16 µm², and its Ant.g
+sizes only a diode joined to a gate; the shipped deck sizes every Activ under `recog_diode`. On IHP's
+antenna unit cell the two differ on the PASS column, whose small diodes join no gate: the foundry
+cross-check records it as a difference.
 
 **Sources.** IHP SG13G2 Layout Rules, section 7.1, rule Ant.g.
 
@@ -780,9 +787,9 @@ The n+ diode in the n-well, 1 µm², breaks Ant.h, and the p+ diode in the subst
 **Status and limits.** Expressible. The shipped IHP SG13G2 deck carries Ant.h and Ant.i as the
 foundry's KLayout `antenna.drc` writes them: n+ diode Activ under `recog_diode` (not `recog_esd`) in
 NWell, outside an isolation box labelled `isolbox`; p+ diode Activ under `recog_diode` (not
-`recog_esd`) outside NWell and PWell:block. `antenna.drc` matches the `isolbox` label in any case,
-the shipped deck in lower case only. The cross-check does not run the antenna unit cells, so the two
-rows are not compared with the foundry deck.
+`recog_esd`) outside NWell and PWell:block. Both match the `isolbox` label in any case
+(`.with_text(text, "isolbox", any_case)`). The foundry cross-check runs `antenna.drc` and the
+shipped deck on IHP's antenna unit cell, and both rows agree on its PASS and FAIL columns.
 
 **Sources.** IHP SG13G2 Layout Rules, section 7.1, rules Ant.h and Ant.i.
 
@@ -917,8 +924,8 @@ Each gate reads 100 against its class's limit of 80.
 
 **Options.** As ERC-A1 and ERC-A5, once per class; `gate_plus_diode` carries the class's own factor.
 
-**Status and limits.** Implemented. A macro pin's LEF antenna values for `OXIDE2` to `OXIDE4` are not
-read (ERC-A14).
+**Status and limits.** Implemented. A placed pin's gate areas and ratios stated under `ANTENNAMODEL
+OXIDE2` to `OXIDE4` count in the row whose `oxide` names that model (ERC-A14).
 
 **Sources.** Cadence LEF/DEF 5.8 Language Reference, `ANTENNAMODEL`; GlobalFoundries GF180MCU
 rules ANT.1 to ANT.16, one per gate oxide.
@@ -1003,14 +1010,23 @@ each block as its LEF abstract, so its gates are not drawn. The LEF states them 
 as `ANTENNAGATEAREA` and its kin.
 
 **How GPurify measures it.** When a DEF layout is read with its LEFs, each placed pin with antenna
-data takes part in the rows:
+data takes part in the rows. That is a component's macro pin, whose LEF `PIN` states what lies
+inside the block, and a DEF `PINS` entry, whose `ANTENNAPIN*` values state what lies beyond the
+design's own pin (the top-down values a parent hands a block). Both read the same way:
 
-- `ANTENNAGATEAREA` is gate area on the pin's net from its layer's etch stage on.
+- `ANTENNAGATEAREA` (`ANTENNAPINGATEAREA`) is gate area on the pin's net from its layer's etch stage
+  on.
 - `ANTENNADIFFAREA` is diode area, in a row with a `diode` layer.
 - `ANTENNAPARTIALMETALAREA`, `ANTENNAPARTIALMETALSIDEAREA` and `ANTENNAPARTIALCUTAREA` add to the
   collecting area of the layer they name, beside the pin's drawn shape.
 - In a row of several collectors, `ANTENNAMAXAREACAR`, `ANTENNAMAXSIDEAREACAR` and
-  `ANTENNAMAXCUTCAR` add the ratio the pin's gate already carries inside the block.
+  `ANTENNAMAXCUTCAR` add the ratio the pin's gate already carries inside the block. That ratio counts
+  the metal at or below its layer inside the block, so the pin's own partial area on that layer is
+  already in it: the pin's gate leaves it out of that layer's term and counts it once. Every other
+  gate on the net still counts it.
+- Gate areas and ratios stated after `ANTENNAMODEL OXIDE2` (to `OXIDE4`) belong to that oxide. A row
+  counts the gate areas and ratios of the model its `oxide` names, OXIDE1 when it names none. Areas
+  of metal, cut and diffusion belong to every oxide.
 
 A value stated per layer counts from that layer's stage; GPurify takes the highest stated layer
 standing. A finding on a pin's gate is reported at the pin. In the example, an inverter's pin `A`
@@ -1092,16 +1108,19 @@ Pin `A` of `u1`, at (1100 nm, 1100 nm), reads 22 against the limit of 20.
 
 **Options.** As ERC-A1 and ERC-A5.
 
-**Status and limits.** Partial.
+**Status and limits.** Implemented.
 
-- A DEF `PINS` section's own `ANTENNAPIN*` values, a budget passed down to a block, are not read.
-- `ANTENNAMODEL OXIDE2` to `OXIDE4` values are not read: every row counts a pin's `OXIDE1` values, so
-  a deck with one row per oxide class holds the pin to each class.
-- A LEF CAR value that already counts the pin layer's partial area counts it twice, an over-report.
+- DEF `ANTENNAPIN*` areas are read in µm², as LEF's are.
+- A DEF pin that states antenna data but has no placed shape on a deck conductor refuses the ERC
+  stage, naming the pin, since its values would otherwise be dropped unseen.
 - A GDS layout flattens each block and checks its geometry as drawn; the LEF values play no part.
+- OpenROAD 26Q2 reads none of `ANTENNAPARTIAL*` or `ANTENNAMAX*CAR`, and refuses a DEF pin's
+  antenna data (`Antenna data on pin is unsupported`), so those values are checked against the
+  manual's definitions only.
 
 **Sources.** Cadence LEF/DEF 5.8 Language Reference, `ANTENNAGATEAREA`, `ANTENNADIFFAREA`,
-`ANTENNAPARTIAL*` and `ANTENNAMAX*CAR`, and Appendix C, Examples 1 and 2.
+`ANTENNAPARTIAL*`, `ANTENNAMAX*CAR` and `ANTENNAMODEL`, DEF `PINS` (`ANTENNAPIN*`), and Appendix C,
+Examples 1 and 2.
 
 ### ERC-A15: Fix hint for the required diode area
 
@@ -1118,6 +1137,20 @@ where \\( R \\) is the ratio, \\( L \\) is the limit, \\( B \\) is `diode_bonus`
 `diode_credit`. The hint is that total less the diode the net already has. A `diode_max_ratio` table
 is solved segment by segment. An `antenna` row with `diode_area` gives IHP SG13G2's Ant.g Note 4
 instead: `diode_area` times the ratio, at least `diode_min`.
+
+A row whose ratio moves with the diode (`area_minus_diode`, `gate_plus_diode`, `diode_reduce`, so
+GF180MCU's ANT.16) has no closed form. GPurify keeps each gate's partial-ratio terms as the row sums
+them and sums them again with a diode added, doubling the area until the gate clears and then
+halving down to the least area that does. The hint is the row's own check re-run with the diode in
+place.
+
+A router often wires the diode on a higher layer, and then it joins the net only from that layer's
+etch stage on, too late for the terms below it. On such a row, a cumulative finding also carries one
+property per collector layer, named for the layer: the diode area needed when the diode joins there.
+With `gate_plus_diode: 1`, a 1 µm² gate under 4 µm² of `met1` and 10 µm² of `met2` reads
+\\( 4 + 10 = 14 \\) against 7. A diode \\( D \\) joined on `met1` gives \\( 14 / (1 + D) \\), so
+\\( D \\) = 1 µm². Joined on `met2` only, it gives \\( 4 + 10 / (1 + D) \\), so \\( D \\) = 7/3 µm²,
+2333334 nm² on a 1 nm grid. The properties appear in the JSON report.
 
 In the example of ERC-A5, G2 reads 100 with 1 µm² of diode, \\( K \\) = 10, \\( B \\) = 20 and
 \\( L \\) = 50. It needs (100 − 50 − 20) / 10 = 3 µm² in all, so 2 µm² more. G1 has none and needs
@@ -1175,14 +1208,14 @@ prints the area in nm²: `fix 2000000 nm^2` is 2 µm².
 | `diode_area` | area or `none` | On `antenna`: diode area per unit of ratio (IHP Note 4: `0.02um2`). |
 | `diode_min` | area or `none` | On `antenna`: the smallest hint (IHP Ant.g: `0.16um2`). |
 
-**Status and limits.** Partial.
+**Status and limits.** Implemented.
 
-- A row whose ratio moves with the diode (`area_minus_diode`, `gate_plus_diode`, `diode_reduce`)
-  gives no hint, so GF180MCU's ANT.16 rows give none.
 - A ratio that no diode clears, such as one above a `diode_max_ratio` table's end value with no
-  `diode_credit`, gives no hint.
-- The hint assumes the diode joins the net at or below the lowest etch stage. Where the router puts
-  it is not checked.
+  `diode_credit`, gives no hint. A moving ratio that needs more than \\( 2^{50} \\) square database
+  units gives none either.
+- The `fix` value assumes the diode joins the net at or below the lowest etch stage. The per-layer
+  properties cover a diode joined higher, on a moving row only: a row whose ratio does not move with
+  the diode credits it at the row's highest stage, so the layer it joins on does not change its hint.
 - An `antenna` row's hint should be withheld when the ratio is above the limit that applies once a
   diode is present, such as IHP's Ant.f (500): no diode clears such a gate. GPurify does not yet
   know that limit and prints the hint anyway, so check the paired row before you add the diode.
@@ -1191,3 +1224,180 @@ prints the area in nm²: `fix 2000000 nm^2` is 2 µm².
 [SkyWater SKY130 antenna rules](https://skywater-pdk.readthedocs.io/en/main/rules/antenna.html), EGAR;
 [US 9,142,556 B2](https://patents.google.com/patent/US9142556B2), column 6; Cadence LEF/DEF 5.8
 Language Reference, `ANTENNADIFFAREARATIO PWL`.
+
+## Well and diode paths
+
+### ERC-A16: Path-based plasma damage across wells
+
+**What it catches.** A gate whose net can drain its plasma charge only into a well other than the
+one the gate sits in. With deep n-well and triple-well processes, each isolated well charges on its
+own during the etch, so the gate oxide sees the difference between two wells, not just the charge on
+its metal. Siemens' path-based antenna rules name four cases: multi-well imbalance, isolated wells,
+connectivity waivers and unintended diodes.
+
+**How GPurify measures it.** An `antenna_well` row reads three layers: the gate, a well layer and a
+junction (diffusion) layer, the last two deck conductors. Each well shape is one figure, and wells on
+one net (tied through their taps) are one well node. The substrate, outside every well, is a node of
+its own. Each gate and each junction sits in the node of the well it overlaps. A junction on its own
+well's net is a tap, not a diode, and is left out.
+
+GPurify groups the gates by net and well node. A group is protected, and not examined, when a
+junction on its net sits in its own well node: the charge then leaves through the gate's own body.
+Two wells tied on one net are one node, which is the connectivity waiver. An unprotected group whose
+net reaches a junction in another node is measured, over the group's gate area \\( A_\text{gate} \\):
+
+| `measure` | Ratio |
+|---|---|
+| `imbalance` | the area of the largest other well a junction on the net sits in (the substrate has none) |
+| `isolated` | the area of the gate's own well node; a gate in the substrate is not examined |
+| `unintended_diode` | the area of the junctions on the net that sit in other wells |
+
+A finding sits at the centre of the group's lowest gate shape, as for ERC-A1.
+
+For example, a 1 µm² gate sits in well W1 of 20 µm², and a metal strap joins its poly to a 2 µm²
+junction in well W2 of 25 µm². No junction on the net sits in W1, so the gate reads 25 for
+`imbalance`, 20 for `isolated` and 2 for `unintended_diode`. A second 1 µm² gate on the same net in
+W1 halves each ratio. A junction on the net inside W1, or a tie that puts W1 and W2 on one net,
+leaves nothing to examine.
+
+**In the deck.**
+
+```text
+rule <id> antenna_well(<gate>, <well>, <junction>; measure: <imbalance|isolated|unintended_diode>, max_ratio: <n>)
+```
+
+```text
+grid 1nm
+layer poly = gds(1, 0)
+layer diff = gds(2, 0)
+layer well = gds(3, 0)
+layer wtie = gds(4, 0)
+layer cont = gds(5, 0)
+layer met1 = gds(6, 0)
+layer gate = gds(7, 0)
+connect conductors [diff, well, poly, met1]
+connect touch_within_layer
+connect via cont [diff, met1]
+connect via cont [poly, met1]
+connect via wtie [well, met1]
+device mos gate model "nfet" terminals [poly, diff, diff]
+rule PID.1 antenna_well(gate, well, diff; measure: imbalance, max_ratio: 20)
+```
+
+On the example above, `PID.1` examines one gate group and reports it at 25 against 20.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `measure` | `imbalance`, `isolated` or `unintended_diode` | Which area the row puts over the gate area. |
+| `max_ratio` | number | The limit; a ratio above it is a finding. |
+
+**Status and limits.** Implemented.
+
+- The row reads the finished nets, not each etch stage: two wells tied only on a higher metal count
+  as tied. Write an `antenna` row per stage where the order matters.
+- A row whose well or junction layer is not a deck conductor is refused: without a net there is no
+  tie to read.
+- No foundry publishes path-based limits, so no shipped deck carries this kind. The limits are the
+  deck author's.
+- A gate that overlaps two wells is placed in the one whose net comes first.
+
+**Sources.** Siemens EDA,
+[Path-based antenna design rules reduce PID susceptibility in IC designs](https://resources.sw.siemens.com/en-US/technical-paper-path-based-antenna-design-rules-reduce-pid-susceptibility-in-ic-designs).
+
+## Repair
+
+### ERC-A17: Automatic antenna repair
+
+**What it catches.** Nothing new: it repairs an antenna finding. For the gate a row flags, GPurify
+plans the edits a router would make and writes them as boxes to add and remove, which the caller
+applies to the layout and checks again.
+
+**How GPurify measures it.** Three edits, on drawn rectangles only:
+
+- **Jumper.** The gate's longest wire on a layer is cut by a gap just past the cuts that bring the
+  gate up to it, and the gap is bridged on the layer above with a cut at each side. While the lower
+  layer is etched, the gate sees only the short part on its side; the far part joins it when the
+  layer above is etched.
+- **Layer hop.** The far part of that wire moves to the layer above, joined by one cut at the hop.
+- **Diode.** A square junction of at least the hinted area (ERC-A15) on a corner of the gate's shape
+  on a conductor, joined to it by one cut, drawn on every layer the deck derives the junction from.
+
+An edit is not written when it has no room: a jumper or hop whose new wire on the layer above would
+touch any shape there, or whose gap would take away a cut's landing, and a diode with no corner whose
+junction touches no shape of another layer. An edit never joins two nets.
+
+For example, a 1 µm² gate under 30 µm × 0.4 µm of `met1` reads 12 against 10. A jumper with 0.2 µm
+cuts, 50 nm enclosure and a 0.4 µm gap leaves 0.9 µm × 0.4 µm of `met1` on the gate's side, so it
+reads 0.36, and the far end still joins the gate through `met2`.
+
+**In the deck.** Nothing yet. The edits are a library call (`check.erc.antenna.repair`, with the
+layers, cut size and enclosure as arguments); `gpurify enhance` is where they are to be offered.
+
+**Status and limits.** Partial.
+
+- The command line does not offer the repair yet, and the deck does not name its layers.
+- Only rectangles: the wire to cut, and the conductor shape a diode joins, must each be one
+  rectangle.
+- The repaired layout is checked again for antenna findings and for equal nets in the tests, not for
+  the rest of the deck's DRC: a diode's spacing to other junctions, and the bridge's spacing on the
+  layer above, are the caller's to check.
+- Free space is judged by bounding boxes, so an edit may be refused where it would fit.
+
+**Sources.** OpenROAD `repair_antennas` (diode insertion and jumper); Siemens EDA,
+[Path-based antenna design rules reduce PID susceptibility in IC designs](https://resources.sw.siemens.com/en-US/technical-paper-path-based-antenna-design-rules-reduce-pid-susceptibility-in-ic-designs).
+
+## Other technologies
+
+### ERC-A18: SOI, FinFET and bonded-wafer antenna limits
+
+**What it catches.** A gate whose cumulative antenna ratio is too high on a process the planar rules
+do not describe: silicon on insulator, where junctions sit on buried oxide and drain no charge;
+FinFET, where the gate wraps the fin so its effective area is larger than drawn; and wafers bonded
+face to face, where a diode on one wafer does not protect a gate on the other while it is etched.
+
+**How GPurify measures it.** An `antenna_technology` row measures the cumulative ratio over its
+collectors, stage by stage, as ERC-A3 does, with two differences. The gate area is multiplied by
+`gate_factor`, the deck's ratio of effective to drawn gate area. No diode is credited, so no fix hint
+is given. The limit is `max_ratio`.
+
+No foundry publishes these limits, so GPurify ships none. A row whose deck writes `none` for
+`max_ratio`, or a FinFET row with `gate_factor: none`, is refused: it reports `refused` under its rule
+id and examines nothing, rather than run on a value GPurify would have to guess. For SOI and bonded
+rows, `gate_factor: none` reads as 1.
+
+For example, a 1 µm² gate under 12 µm² of `met1` reads 12. On a FinFET row with `gate_factor: 2`
+it reads 6. A diode on the net changes neither.
+
+**In the deck.**
+
+```text
+rule <id> antenna_technology(<gate>, <collector>, ...; technology: <soi|finfet|bonded>, max_ratio: <n|none>, gate_factor: <n|none>)
+```
+
+```text
+rule FIN.ANT.1 antenna_technology(gate, met1, met2; technology: finfet, max_ratio: none, gate_factor: none)
+```
+
+Written this way, with the foundry's values not yet in hand, the row is refused on every run, so a
+signoff cannot pass it by accident.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `technology` | `soi`, `finfet` or `bonded` | Which process the row is for. |
+| `max_ratio` | number or `none` | The limit. `none` refuses the row. |
+| `gate_factor` | number or `none` | Effective gate area over drawn gate area. `none` refuses a FinFET row and reads as 1 otherwise. |
+
+**Status and limits.** Implemented. The mechanism is complete, but its values must come from the
+foundry: no public rule set states SOI, FinFET or bonded-wafer antenna limits.
+
+- A bonded stack is read as one etch order: list the second wafer's conductors after the bond in
+  `connect conductors`, so they join the gate's net only from that stage on.
+- An SOI process with body-tied protection diodes needs `antenna_electrical` rows for them: this kind
+  credits no diode.
+
+**Sources.** None public. The kind exists so that a deck can carry these rules once the foundry's
+values are known.

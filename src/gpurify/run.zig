@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
-//! - `pub const RunOptions = struct`, `pub const Outputs = struct`, `pub const Corner = struct`
+//! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`, `pub const Variation = struct`
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
@@ -44,9 +44,11 @@ const extracted_ = @import("extracted.zig");
 const Extracted = extracted_.Extracted;
 const text = @import("export/text.zig");
 const checks_drc = @import("checks_drc.zig");
+const schedule = @import("schedule.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
+const lvs_result = @import("lvs_result/root.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
@@ -82,6 +84,9 @@ pub const RunOptions = struct {
     /// relative standard error on every term, instead of by boundary
     /// elements; null for boundary elements.
     random_walk: ?f64 = null,
+    /// Loop inductance of named signal nets through named return nets
+    /// over frequency; no signal solves none.
+    loops: LoopOptions = .{},
     /// The backend DRC's pair distances and PEX's field solve run on.
     device: geom.Device = .cpu,
     /// How the DRC runs the deck: flat, or its local rules per cell
@@ -97,6 +102,10 @@ pub const RunOptions = struct {
     /// `loaded.store`): a hierarchical run then builds it
     /// (`hier_drc.need.Why.layout_output`).
     reads_layout: bool = false,
+    /// How the DRC's workers take a stage's rules (schedule.zig): the
+    /// default is the production schedule; the rest is for tests. The
+    /// report is the same whatever it says.
+    schedule: schedule.Plan = .{},
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
@@ -105,10 +114,57 @@ pub const RunOptions = struct {
     /// rule. A name the deck does not state refuses the selected checks
     /// (E3404).
     recipe: ?[]const u8 = null,
+    /// Fill `Outputs.lvs_report` (lvs_result/root.zig).
+    lvs_report: bool = false,
+    /// The LVS comparison's mode: `early` compares blocks by name and pins
+    /// and the connections between them alone (catalog LVS-082).
+    lvs_mode: lvs_result.Mode = .full,
 };
 
-/// One process corner's network, under the corner's name.
-pub const Corner = struct { name: geom.StrId, network: ParasiticNetwork };
+/// The `--loop` solve (checks_pex.zig): the signal and return nets' label
+/// texts, the frequencies, how far a return may be from each signal end,
+/// and whether to fit each signal's ladder. A name on no net or on
+/// several, no return in reach, a model that is not reciprocal and
+/// passive, or a ladder past its bound refuses PEX by name; nothing falls
+/// back to the 1 MHz partial value.
+pub const LoopOptions = struct {
+    signals: []const []const u8 = &.{},
+    returns: []const []const u8 = &.{},
+    /// Ascending and positive; at least one when there is a signal.
+    frequencies_hz: []const f64 = &.{},
+    /// Metres.
+    search_m: f64 = 100e-6,
+    ladder: bool = false,
+};
+
+/// The `--loop` solve's result: `Z(f)` between the signals' ports, in
+/// ascending net order; each port's net as the user named it; each port's
+/// ladder when `LoopOptions.ladder` asked for it, else none.
+pub const Loops = struct {
+    ports: extract.henry.PortMatrix,
+    names: []const []const u8,
+    ladders: []const extract.henry.ladder.Ladder,
+};
+
+/// One process corner's network, under the corner's name: one physical
+/// state, every value from the corner's stack, temperature and geometry.
+pub const Corner = struct {
+    name: geom.StrId,
+    network: ParasiticNetwork,
+    /// The temperature the corner is read at, in kelvin; null when the
+    /// deck states none.
+    temperature_k: ?f64 = null,
+    /// What the corner's values do not follow, one line each (a layer
+    /// whose permittivity its temperature does not move).
+    notes: []const []const u8 = &.{},
+    /// The `--loop` solve on the corner's stack and shapes; null when no
+    /// loop was asked for.
+    loops: ?Loops = null,
+};
+
+/// One `sensitivity` line's networks: its parameter moved by `+step`
+/// (`plus`) and by `-step` (`minus`), every other value nominal.
+pub const Variation = struct { sensitivity: ingest.deck.Sensitivity, plus: ParasiticNetwork, minus: ParasiticNetwork };
 
 /// Everything a run produced, in the run arena.
 pub const Outputs = struct {
@@ -124,6 +180,11 @@ pub const Outputs = struct {
     /// The reference instances a mismatch left wholly unpaired (rows of
     /// `Loaded.reference.placements`), each also an `lvs.unpaired_instance` row.
     lvs_unpaired: std.ArrayList(lvs.UnpairedInstance) = .empty,
+    /// The structured LVS report (lvs_result/root.zig); non-null when
+    /// `RunOptions.lvs_report` asked for it and the comparison concluded.
+    lvs_report: ?lvs_result.Report = null,
+    /// The mode the comparison ran in.
+    lvs_mode: lvs_result.Mode = .full,
     /// Analytical with any field-solved nets laid over it, reduced to the
     /// deck's extraction type; non-null only when PEX ran.
     parasitics: ?ParasiticNetwork = null,
@@ -131,9 +192,13 @@ pub const Outputs = struct {
     waived: Violations = .{},
     /// The same extraction at each process corner, in deck order.
     corners: std.ArrayList(Corner) = .empty,
+    /// Each `sensitivity` line's two networks, in deck order.
+    variations: std.ArrayList(Variation) = .empty,
     /// The nets PEX field-solved, ascending: each is one node and its far
     /// end, not a node per region.
     field_solved: []const u32 = &.{},
+    /// The `--loop` solve, on the nominal stack; null when none was asked.
+    loops: ?Loops = null,
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -167,6 +232,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     // Load may leave out the flat store when this run never reads it.
     var asked = inputs;
     asked.request = requestOf(options);
+    asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
     // Without a flat store there is nothing to extract, and nothing reads it.
     out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
@@ -216,7 +282,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = deselected.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
@@ -224,9 +290,9 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) try selection.withhold(run_arena, deselected, out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, out }) else .not_selected;
+    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
+    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.

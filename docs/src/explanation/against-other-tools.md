@@ -63,24 +63,44 @@ wires, every value of both tools exceeds its flux-tube lower bound.
 
 The structures are wires on one layer, 1 µm wide and 100 nm thick at 0.1 Ω per square, with no
 return path, at 1 MHz: a straight wire 10 µm, 20 µm and 40 µm long, a pair of parallel wires
-20 µm, 40 µm and 80 µm long at a 3 µm pitch, and a square spiral of five legs. FastHenry is solved
-directly, with no iteration or multipole error, with each segment cut into 1, 3 and 9 filaments
-across its width and its height. Its bound is set no tighter than its six printed digits.
+20 µm, 40 µm and 80 µm long at a 3 µm pitch, an L bend, and a square spiral of five legs. FastHenry
+is solved directly, with no iteration or multipole error, with each segment cut into 1, 3 and 9
+filaments across its width and its height. Its bound is set no tighter than its six printed digits.
 
 | Class | Entries | FastHenry bound | GPurify mean error | GPurify largest error | Largest at |
 |---|---|---|---|---|---|
-| Straight wire | 6 | 0.001% | 0.043% | 0.197% | 10 µm, self inductance |
-| Parallel pair | 15 | 0.001% | 0.011% | 0.060% | 20 µm, self inductance |
-| Spiral | 6 | 0.001% | 55.8% | 61.9% | Largest spiral, self inductance |
+| Straight wire | 6 | 0.001% | 0.000% | 0.000% | 20 µm, self inductance |
+| Parallel pair | 15 | 0.001% | 0.000% | 0.000% | 40 µm, mutual inductance |
+| L bend | 6 | 0.001% | 0.817% | 2.191% | 10 µm, resistance |
+| Spiral | 6 | 0.001% | 1.309% | 3.570% | Smallest spiral, resistance |
 
-Resistances of the straight wire and the pair, and the pair's mutual inductance, agree with
-FastHenry to its printed digits. Self inductance differs by 0.004% to 0.2%, most on the shortest
-wire. GPurify takes a straight bar's self inductance from Grover's closed form, while FastHenry
-integrates the bar's filaments. The two converge as the bar grows long against its width.
+The straight wires and the pairs agree to FastHenry's print: a lone bar's self inductance is the
+exact uniform-current integral on both sides. The bend and the spiral differ at their corners,
+where the two tools model different conductors. FastHenry joins two centre-line segments at the
+corner node, so a corner counts one square of resistance at every filament count. GPurify grids
+the drawn corner, which reads 0.617 squares at four cells (the exact value, Hall's, is 0.559), so
+its resistance is 0.0383 Ω lower per corner, and the spiral's deficit is its four corners'.
 
-The spiral differs because the two tools place its port differently. GPurify places a net's port
-between its two most distant ends, which on a spiral are the wire's start and the far outer
-corner, not the wire's two ends. Its resistance and inductance cover about half the spiral.
+Loops through a return are solved at 1 MHz, 100 MHz and 10 GHz, the signal's far end shorted to
+the return and the port between the near ends. A strip over a return strip of its own width
+agrees to FastHenry's 0.0017%, except at 10 GHz, where the skin cut is 0.01% coarser than
+FastHenry's extrapolation. Over a plane, FastHenry's return is a `g` plane meshed at 2, 4 and 8
+cells a µm (1, 2 and 4 under the spiral, whose finer plane takes 6 GB), with its nodes along each
+contact strip tied together; it converges slowly there, so these classes hold only to its own
+1.8% and 5.1%:
+
+| Class | Entries | FastHenry bound | GPurify mean error | GPurify largest error | Largest at |
+|---|---|---|---|---|---|
+| Strip over a return strip | 12 | 0.0017% | 0.002% | 0.010% | 20 µm, resistance at 10 GHz |
+| Pair over a ground strip | 15 | 1.80% | 1.66% | 2.95% | Mutual inductance at 1 MHz |
+| Spiral over a return plane | 6 | 5.09% | 2.80% | 4.96% | Inductance at 10 GHz |
+
+The spiral's 3% resistance deficit, its corners' as above, sits inside FastHenry's 5.1% there. The
+pair over a ground strip differs in
+resistance and mutual inductance because GPurify cuts a return conductor at two cells a signal
+width, which reads the strip's spreading resistance between the contacts 9.5% high. An independent
+finite-volume solve of the sheet puts the pair's DC loop resistance at 1.28811 Ω; FastHenry's
+extrapolation, 1.29135 ± 0.023 Ω, holds it, and GPurify reads 1.31546 Ω.
 
 ## LVS against Netgen
 
@@ -109,6 +129,18 @@ Each structural Verilog netlist of the Verilog LVS cases is read by GPurify and 
 instance and net counts of every module are compared. 15 of the 16 counts agree. In the case
 whose first output port is left unconnected, GPurify counts one net more: it gives the open port
 a net of its own, while Yosys leaves the port without a net.
+
+## SPEF against OpenROAD's reader, SPICE and DSPF against ngspice
+
+GPurify writes the nominal SPEF, each process corner's, a named triplet, the envelope and the
+sensitivity SPEF for five nets: two wires, a plate across them, a branching net and a net that
+climbs a via, labelled on both layers. OpenROAD's `read_spef` reads each into a design of the same
+nets. Every net's wire capacitance in every file but the sensitivity SPEF equals GPurify's total
+for the net within the file's six decimals, so every element hangs off the port node. Of a
+triplet OpenROAD keeps the first value only. It refuses the sensitivity SPEF at
+`*VARIATION_PARAMETERS`, which its parser does not know. ngspice, driving each net at its port in
+GPurify's SPICE subcircuit and in its DSPF, finds the same totals. Before this check, GPurify named
+a SPEF or DSPF port node like any other node, so OpenROAD and ngspice read no capacitance at all.
 
 ## Not compared
 

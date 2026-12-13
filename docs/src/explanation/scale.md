@@ -140,9 +140,24 @@ Where GPurify is slower or worse:
   Before these changes every rule's working memory was kept until the stage ended, and the peak was
   4.3 KB per shape; a boolean such as the merge then also held its operands, a builder and a store
   of its result at once, 74 bytes a shape more at the peak.
-- **More threads do not help.** Four threads ran no faster than one at any size. GPurify
-  spreads only a few steps over threads, such as the distances between candidate shape pairs, and
-  on this deck the time goes to steps that run on one thread.
+- **More threads did not help on the shared machine.** Four threads ran no faster than one at any
+  size. Before the rule scheduler, the work inside one rule ran on one thread: at a million shapes
+  the parts spread over threads took about 11 ms of the 6.9 s check. The flat DRC stage now runs
+  its rules concurrently on one worker per thread. A large local rule (width, spacing, enclosure,
+  area) is split into regions of whole halo clusters. Each worker reuses one scratch and empties
+  it between tasks. The report is the same bytes at any thread count and any task order, and
+  tests check this.
+
+  The machine was shared with other jobs, and the kernel gave this run about one core whatever its
+  thread count: each task's wall time was 4.5 times its thread CPU time on four threads, against
+  1.2 on one. Wall time therefore shows no speed-up. Thread CPU time at a million shapes was 5.4 s
+  on one thread and 6.0 s on four; clustering the split rules costs the extra 11 %. Scheduling the
+  measured tasks on four free cores gives a critical path of 1.6 s, 3.3 times faster than one
+  thread; this is a projection, not a measurement. The two density rules, about 0.95 s each, are
+  not split and set that bound. Peak memory at a million shapes rose from 409 MB to 688 MB on
+  four threads, because the rules running at once hold their working memory together. With w
+  workers the peak is at most the sum of the w largest rules' working memory. A test in the
+  default suite holds that bound for rules that run whole; it does not yet cover split rules.
 - **The time still grows a little faster than the shape count.** Ten times the shapes took 12 to 13.5
   times as long from 10⁵ to 10⁶, then 2.9 to 3.2 times as long for three times the shapes, and 3.4
   to 4.5 times as long for 3.4 times (under heavier load than the earlier runs, which gave 3.8 to
@@ -244,18 +259,152 @@ What this shows and what it does not:
 
 - **These layouts are the best case.** The tiles do not touch each other, so every cell is checked
   once and each finding is moved to its placements; the work and the memory follow the number of
-  distinct cells, not the shape count. A layout whose arrays touch under a rule (abutting cells
-  under a spacing rule) has those elements expanded and checked together, and then the time and
-  memory grow with the expanded part.
+  distinct cells, not the shape count. Arrays whose elements interact are measured in
+  [Interacting arrays](#interacting-arrays) below.
 - **The numbers here include no file of real size.** These layouts are arrays of a few cells, so
   their GDSII is small and reading it costs nothing. A real layout of that size has far more
   distinct geometry.
 - **A real deck still builds the flat layout.** Each shipped deck (asap7, gf180mcu, ihp_sg13g2,
-  sky130) holds density, forbidden-layer and other rules that run on the flat layout, and rules on
-  derived layers. Any one of them makes the run flatten, and the run then has the flat limits above.
-  The run says which rule made it flatten.
+  sky130) holds density and other rules that run on the flat layout, and rules on derived layers
+  ([Which shipped rules still need the flat layout](#which-shipped-rules-still-need-the-flat-layout)).
+  Any one of them makes the run flatten, and the run then has the flat limits above. The run says
+  which rule made it flatten.
 - **The bound without the flat layout is 2³² − 1 shapes,** the shape numbers being 32 bits. The
   10⁹ layout is under it.
+
+### Interacting arrays
+
+`bench-e2e --array counted|quiet` checks one `n` x `n` array whose neighbouring elements come within
+the spacing halo of each other (`tests/testgen/tiles.zig`): a 20 or 40 nm bar and a 100 nm square
+per element, rules `width >= 40nm` and `space >= 50nm`. The counted tile reports a width and a
+spacing finding per element and a spacing finding per pair of row neighbours, `3n² - n` in all; the
+quiet tile has every gap exactly at the limit, so its elements interact and it reports nothing. Each
+report is checked against that count.
+
+Such an array used to be expanded whole: every element joined one residue and the flat kernel
+checked it. Spacing (one layer or two) is now checked by pitch where no two element boxes touch: the
+array splits into a few rectangles of elements that see the same neighbours within the halo, and one
+window of elements per rectangle is checked once (`src/gpurify/hier_drc/stencil.zig`).
+Spacing between two layers runs on the flat layout where a layer it reads has a slanted edge: it
+marks a slanted crossing at a midpoint rounded toward zero, which a cell's frame and the die round
+apart. Elements within the halo of geometry outside the array still join the residue. Width, area and the
+enclosure kinds read whole figures, so an array that interacts under them is still expanded.
+
+Runs on 13 December 2026, the pitch build at commit `0d5b15e` against the expansion build of commit
+`6270138` (the same sweep, built before the change), load average 5.0 to 8.2, with the
+default 6 GB reserve. Check time and peak memory, 1 thread; 4 threads gave the same to within
+noise. KLayout 0.30.12 deep, 4 threads.
+
+The quiet tile (no findings):
+
+| Elements | Flat, total | Flat peak | Expanded, check | Expanded peak | By pitch, check | By pitch peak | KLayout deep | KLayout deep peak |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 0.001 s | 6 MB | 0.000 s | 6 MB | 0.000 s | 6 MB | 2.0 s | 394 MB |
+| 1,024 | 0.009 s | 8 MB | 0.001 s | 9 MB | 0.000 s | 7 MB | 1.8 s | 394 MB |
+| 10,000 | 0.10 s | 21 MB | 0.011 s | 26 MB | 0.000 s | 7 MB | 2.2 s | 397 MB |
+| 99,856 | 0.65 s | 139 MB | 0.13 s | 195 MB | 0.000 s | 7 MB | 2.4 s | 419 MB |
+| 1,000,000 | 8.4 s | 1,325 MB | 1.9 s | 1,674 MB | 0.000 s | 7 MB | 3.1 s | 635 MB |
+| 9,998,244 | not run: memory | | not run: memory (18.8 GB) | | 0.000 s | 7 MB | 20.4 s | 3,088 MB |
+| 100,000,000 | not run: memory | | not run: memory (188 GB) | | 0.000 s | 7 MB | stopped at 8.8 GB after 68 s | |
+
+The counted tile (`3n² - n` findings):
+
+| Elements | Flat, total | Flat peak | Expanded, check / total | Expanded peak | By pitch, check / total | By pitch peak | KLayout deep | KLayout deep peak |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 0.007 s | 5 MB | 0.000 / 0.005 s | 6 MB | 0.004 / 0.008 s | 6 MB | 1.8 s | 395 MB |
+| 1,024 | 0.008 s | 7 MB | 0.011 / 0.018 s | 10 MB | 0.001 / 0.004 s | 7 MB | 2.2 s | 398 MB |
+| 10,000 | 0.073 s | 19 MB | 0.037 / 0.054 s | 42 MB | 0.014 / 0.042 s | 17 MB | 2.2 s | 411 MB |
+| 99,856 | 1.4 s | 138 MB | 0.40 / 0.54 s | 337 MB | 0.064 / 0.24 s | 103 MB | 4.5 s | 549 MB |
+| 1,000,000 | 9.9 to 11.9 s | 1,326 MB | 3.0 / 4.4 s | 3,184 MB | 0.79 to 0.96 / 2.2 to 2.5 s | 1,029 MB | 30.6 s | 1,886 MB |
+| 9,998,244 | not run: memory (18.6 GB) | | not run: memory (39.4 GB) | | not run: memory (15.2 GB) | | stopped at 8.8 GB | |
+
+What still grows with the element count, and why:
+
+- **Nothing, without findings.** The quiet array's check takes the same few patterns and the same
+  7 MB at 10² and at 10⁸ elements: the evaluation costs its windows, which depend on the stencil's
+  reach (here one element along the row), not on `n`.
+- **The findings.** Each finding is still placed and written once, so with `3n² - n` of them the
+  time and memory follow the report: about 340 bytes a finding at 10⁶ elements, most of it the
+  report and the benchmark's copy of it. That is why the counted tile stops at 10⁷ elements here.
+- **The border.** Elements within the halo of geometry outside the array join the frame's residue,
+  with their next neighbours; that is the array's perimeter, not its area. These arrays have none.
+
+### Which shipped rules still need the flat layout
+
+`tests/gpurify/hier_census.zig` lists, for each shipped deck, every rule that cannot run cell by
+cell whatever the layout, by name (`tests/gpurify/hier_census/<deck>.txt`); a rule on a layer with
+slanted edges can also go flat, which depends on the layout and is not counted. Since the
+interacting arrays above, forbidden layers, wide and attached-wide spacing, corner spacing and
+`angle` on one layer run cell by cell, 70 rules in all. Then rules on a derived layer made by
+booleans (`and`, `or`, `not`) and selections (`interacting`, `not_interacting`, `inside`,
+`outside`) of drawn layers, or of layers made so in turn, 362 rules, most of them through a layer
+made from another derived layer. The Euclidean enclosure (gf180mcu's DF.6, PL.4, SB.6 and SB.7)
+runs cell by cell too, on rectilinear and 45-degree layers alike. Each residue computes the layers from their drawn operands, and
+a finding's shape gets the number the flat run gives it, found from the figure's least vertex in the
+flat layout, so these rules still need the flat layout for the numbers. A derived figure merges the
+touching figures under it and the flat run pairs figures by their boxes, so placements whose boxes
+touch are isolated as one box.
+
+| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | Of them, derived | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| asap7 | 238 | 111 (47%) | 134 (56%) | 170 (71%) | 36 | 17 | 35 | 16 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 126 | 11 | 24 | 12 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 112 | 21 | 36 | 22 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 88 | 7 | 23 | 11 |
+
+One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
+what is left reads a derived layer: 61 rules of local kinds and 118 of flat kinds across the four
+decks, against 56 rules of flat kinds on drawn layers. Density stays on the flat layout: 37 rules
+across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
+cell by cell would move one rule until derived layers are computed per cell.
+
+## Reading the layout and writing the report
+
+Where the peak goes, at 949,817 and 2,849,817 shapes (the flat run above, one thread, resident
+memory after each step, `zig build bench-e2e` in ReleaseFast on 13 December 2026, before the
+changes below):
+
+| Step | 949,817 shapes | 2,849,817 shapes |
+|---|---:|---:|
+| The layout file | 3.3 KB | 3.3 KB |
+| After reading it (the library, hierarchy intact) | 8 MB | 8 MB |
+| After flattening (the flat store: 96 and 288 MB) | 104 MB | 296 MB |
+| After tracing nets | 123 MB | 353 MB |
+| Peak, during the checks (the largest rule's working memory) | 406 MB | 1,200 MB |
+| The findings and the report text | 8 rows, 1.4 KB | 8 rows, 1.4 KB |
+
+The file and the report are under a thousandth of the peak; the flat store and the largest rule
+are all of it. A flat GDSII file of the same shapes would be about 64 bytes a shape (61 MB at a
+million), held only while it was read and freed before flattening, so it never set the peak
+either.
+
+**The layout is read through a window.** A GDSII file is read record by record through one
+64 KiB buffer (no record passes 65,535 bytes, its length being two bytes), a gzip file member by
+member into a second 64 KiB window, and never held whole. Reading a file of `NODE` elements, which
+keep nothing, peaks at 198,817 allocated bytes at 1 MiB and at 4 MiB alike; reading the same file
+whole peaked at 1,769,612 and 6,488,204 bytes (a test in the default suite counts every allocated
+byte and holds the streamed peak equal at both sizes and under four windows). What it buys a
+run is the read step's transient, the size of the file, not the peak.
+OASIS is still read whole: its name tables may sit at the file's end and its compressed blocks
+inflate in place.
+
+**One window of a layout can be read alone** (`ingest.gds.window`). One pass over the file keeps,
+per cell, its offset, the box of its own shapes and the box of everything it places, and every
+reference. A window then walks the hierarchy from the roots, skips each placement whose box misses
+it (an array's elements by arithmetic on its steps, row by row), and reads each cell it reaches
+once: a seek and a read of that cell's records. W windows over a file of B bytes read B once and
+then, per window, the bytes of the cells they reach, where a pass per window reads W·B. A flat
+file, one cell holding every shape, gains nothing: its one cell is read whole for every window.
+Nothing in a run calls it yet; it is the entry point a tiled run reads a tile with.
+
+**The report is written as it is rendered.** The text and JSON reports go to stdout through its
+64 KiB buffer instead of being rendered whole into memory first, so the report adds no memory of
+its own size. Everything that can refuse is decided before the first byte, so a refused run still
+prints nothing; a stdout that fails midway leaves a prefix and exit 1 (a JSON prefix never
+parses). A results database, heat map or layer dump is written under a temporary name and renamed
+into place. The findings themselves are still held whole until the run ends: waivers, selection,
+`--area` and clustering read the whole findings table, and nothing hands the report a rule's
+findings as the rule finishes.
 
 ## What these numbers do not show
 
@@ -266,7 +415,7 @@ What this shows and what it does not:
 - No public design was measured.
 - Flat sizes past ten million shapes were not run, so nothing here says how the flat run behaves
   at 3·10⁷ shapes or more. The hierarchical run past that was measured only on the synthetic layouts
-  above, whose tiles do not interact.
+  above, whose tiles do not interact, and on the one interacting array, which repeats one tile.
 
 ## Related
 

@@ -12,20 +12,21 @@
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
-//! - `pub const ProcessCorner`, `CornerStated`, `CornerValues`
+//! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
 //! - `pub const Extraction`, `ExtractionKind`, `ExtractionKind.keepsCoupling(k: ExtractionKind) bool`
 //! - `pub const RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`,
 //!   `RuleTable.layersOf(t: RuleTable, rule: RuleSpec) []const LayerId`,
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
 //!   `RuleTable.findParam(t: RuleTable, rule: RuleSpec, name: StrId) ?ParamValue`
 //! - `pub const Connectivity`, `pub const Waiver`
-//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`
+//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
-//! - `pub const LvsControls`, `ModelParam`, `Permute`, `SameNets`, `UnusedFilter`,
+//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
 //! - `pub const ProcessStack`
+//! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
@@ -42,6 +43,8 @@ const Measures = @import("measure.zig").Measures;
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
+const duplicate_cells = @import("../gds/duplicate_cells.zig");
+const flatten = @import("../flatten.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
 /// `lower` from a `DeckSource`. Only meaningful with a layout on the grid it
@@ -71,6 +74,8 @@ pub const Deck = struct {
     /// Each process corner's whole stack, in the order the deck first names
     /// them. Empty: the nominal stack alone.
     corners: []const ProcessCorner = &.{},
+    /// The `sensitivity` lines, in deck order (P23).
+    sensitivities: []const Sensitivity = &.{},
     /// The order a staged run checks the rules in.
     stages: Stages = .{},
     /// Each `waive` line: a rule and the layer whose shapes waive it.
@@ -106,7 +111,26 @@ pub const Deck = struct {
     /// The files the deck's `include` lines read, by path, in the order
     /// first included; empty for a one-file deck.
     includes: []const []const u8 = &.{},
+    /// The `layout` statements: how the layout file is read.
+    layout: LayoutRead = .{},
 };
+
+/// The `layout` statements: how a run reads the layout file the deck is
+/// checked against.
+pub const LayoutRead = struct {
+    /// `layout duplicate_cells`: which definition of a cell name the file
+    /// defines more than once is read; refused unless stated.
+    duplicate_cells: DuplicateCells = .refuse,
+    /// `layout text_depth`: which cells' texts are placed as labels; the
+    /// top cell's alone unless stated.
+    text_depth: TextDepth = .top,
+};
+
+/// Which definition of a cell name defined more than once is read.
+pub const DuplicateCells = duplicate_cells.Policy;
+
+/// Which cells' texts a run places as labels.
+pub const TextDepth = flatten.LabelDepth;
 
 /// The `report` statements: measurements printed after the findings, none
 /// a check. Shared with `DeckSource`, so its lists grow in the deck's arena.
@@ -204,8 +228,19 @@ pub const TemperatureLaw = struct {
     rows: []const TemperatureRow,
 };
 
-/// One `pex` row's layer, sheet resistance at `T0` (Ω/sq) and `tc1`, `tc2`.
-pub const TemperatureRow = struct { layer: LayerId, sheet_ohm_sq: f64, tc1: f64, tc2: f64 };
+/// One `pex` row's layer, sheet resistance at `T0` (Ω/sq) and `tc1`, `tc2`;
+/// with a `dielectric_tc`, also its dielectric, area and fringe
+/// capacitance at `T0`, which the stack holds at the operating temperature.
+pub const TemperatureRow = struct {
+    layer: LayerId,
+    sheet_ohm_sq: f64,
+    tc1: f64,
+    tc2: f64,
+    dielectric_tc: ?f64 = null,
+    dielectric_k: f64 = 0,
+    area_cap_af_um2: f64 = 0,
+    fringe_cap_af_um: f64 = 0,
+};
 
 /// A staged deck's stages: a run checks them in order, and once a stage
 /// finds an error the later stages are not checked.
@@ -226,23 +261,45 @@ pub const Stages = struct {
 
 pub const StageOf = struct { rule: StrId, stage: u16 };
 
-/// A process corner: the nominal stack with the corner's stated values in
-/// place of the nominal ones.
+/// A process corner, one physical state: the nominal stack with the
+/// corner's stated values in place of the nominal ones, read at its own
+/// temperature, over the drawn geometry with its edits (P19, P20, P22).
 pub const ProcessCorner = struct {
     name: StrId,
     /// Every layer's row at this corner, indexed as `Deck.stack` is.
     stack: ProcessStack,
     /// The corner's lines as written, so the deck prints exactly.
     stated: []const CornerStated,
+    /// The corner's own temperature, kelvin; null reads it at the deck's.
+    temperature_k: ?f64 = null,
+    /// The layers whose capacitance the corner's temperature leaves as at
+    /// the nominal temperature: their rows state no `dielectric_tc`. In
+    /// the deck's `pex` row order.
+    unmoved: []const LayerId = &.{},
+    /// Geometry edits, applied to the shapes R and C are read from, never
+    /// to connectivity; at most one bias and one shift per layer.
+    edits: []const CornerEdit = &.{},
 };
 
 pub const CornerStated = struct { layer: LayerId, values: CornerValues };
 
+/// One geometry edit of a corner's layer: every edge out by `bias` grid
+/// units (in for a negative one), then the whole layer moved by `shift`.
+pub const CornerEdit = struct { layer: LayerId, bias: Dbu = 0, shift: [2]Dbu = .{ 0, 0 } };
+
 /// A `corner` line's values, in `pex_keys` order: thickness (nm), height
 /// (nm), sheet (Ω/sq at nominal), dielectric, area_cap (aF/µm²), fringe_cap
-/// (aF/µm), tc1 (1/K), tc2 (1/K²), side dielectric; null where the line
-/// states none.
-pub const CornerValues = [9]?f64;
+/// (aF/µm), tc1 (1/K), tc2 (1/K²), dielectric_tc (1/K), side dielectric;
+/// null where the line states none.
+pub const CornerValues = [10]?f64;
+
+/// What a `sensitivity` line differentiates by (P23).
+pub const SensitivityParameter = enum { width, thickness, height, dielectric };
+
+/// One parameter every R and C is differentiated by, by central finite
+/// difference: `step` in nm (`width`: the whole width change, both edges,
+/// so each moves `step / 2`) or, for `dielectric`, in relative permittivity.
+pub const Sensitivity = struct { layer: LayerId, parameter: SensitivityParameter, step: f64 };
 
 /// The `extraction` statement. Without one, every element is kept (`rcc`).
 pub const Extraction = struct {
@@ -331,6 +388,11 @@ pub const Connectivity = struct {
     conductors: []const LayerId = &.{},
     via_cut: []const LayerId = &.{},
     via_connects: []const [2]LayerId = &.{},
+    /// Per via row, the row that heads its `connect via` stack (catalog
+    /// LVS-007): itself for a plain via and a stack's first pair. A later
+    /// row's cut is a hidden derived layer, the stated cut outside the
+    /// stack's earlier lower layers. Empty when the deck states no stack.
+    via_stack: []const u32 = &.{},
     /// Whether shapes on one conductor layer connect by touching.
     intra_layer_touch: bool = false,
     /// Net-only layers, each one net (the substrate); not conductors.
@@ -361,8 +423,16 @@ pub const DeviceRecognition = struct {
     /// shapes under the marker (`nfin`), never a width. One row per
     /// recogniser, null for none; a table built by hand may leave it short.
     fins: []const ?LayerId = &.{},
+    /// How each row measures its devices (`measure`); a table built by
+    /// hand may leave it short, and a missing row is `box`.
+    measure: []const DeviceGeometry = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
+    /// The `netlist_positional_wl` statement: a transistor card's bare
+    /// numbers after its model are `l`, `w`, `ad`, `as`, `pd`, `ps`, `nrd`,
+    /// `nrs` in turn, HSPICE's order (report id L17); without it they are
+    /// an error.
+    netlist_positional_wl: bool = false,
 };
 
 /// The values a `device` statement may give; null is not computed, never zero.
@@ -373,6 +443,45 @@ pub const DeviceValue = struct {
     inductance_nh: ?f64 = null,
     on_gate_min_mv: ?f64 = null,
     on_gate_max_mv: ?f64 = null,
+    /// `corner`, a resistor under `measure path`: the squares one
+    /// right-angle bend of its body counts, 0 < c <= 1; null is Hall's
+    /// 0.559 (measure/resistor.zig).
+    corner_squares: ?f64 = null,
+    /// `fin_width`, a finned `mos` under `measure edges`: the width of one
+    /// fin, in grid units, > 0; with it the transistor gets the BSIM-CMG
+    /// junction terms `asej`, `adej`, `psej`, `pdej` (measure/finfet.zig).
+    fin_width: ?Dbu = null,
+    /// `fin_pitch`, a finned `mos`: fin to fin, in grid units, > 0; with it
+    /// the transistor's `w` is its fins times the pitch.
+    fin_pitch: ?Dbu = null,
+};
+
+/// How a recogniser measures its devices, the `device` statement's
+/// `measure` word (catalog LVS-060).
+pub const DeviceGeometry = enum(u8) {
+    /// No word: `w` and `l` from the marker's box, a terminal measured only
+    /// where it is one polygon no other of its layer touches.
+    box,
+    /// `measure edges`, a `mos` only: `w` the mean of the edge lengths the
+    /// gate shares with its source and with its drain, `l` the gate's area
+    /// over `w`, and each diffusion the whole region its touching pieces
+    /// make (KLayout's `DeviceExtractorMOS3Transistor`).
+    edges,
+    /// `measure path`, a `resistor` only: `l` the body's centre path
+    /// between its two terminals' faces, each right-angle bend counted as
+    /// the row's `corner` squares, `w` the mean face (catalog LVS-061).
+    path,
+    /// `measure plate`, a `capacitor` only: `w` and `l` the plate's sides,
+    /// shorter first, where the marker is a rectangle (catalog LVS-062).
+    plate,
+    /// `measure emitters`, a `bjt` only: the emitter count `ne`, the
+    /// emitters' total area and perimeter, and the base's and the
+    /// collector's regions (catalog LVS-064).
+    emitters,
+    /// `measure spiral`, an `inductor` only: the spiral's turns, outer and
+    /// inner diameter, trace width and spacing, and its inductance by
+    /// Mohan's closed forms (catalog LVS-065).
+    spiral,
 };
 
 /// The device families, in the deck as `mos`, `bjt`, `resistor`,
@@ -439,9 +548,26 @@ pub const LvsControls = struct {
     blackbox: []const []const u8 = &.{},
     filter_unused: []const UnusedFilter = &.{},
     supply: []const StrId = &.{},
+    /// `lvs multiplier_name "<param>"`: reference parameters that count a
+    /// device in parallel as `m` does; a card's count is `m` times each it
+    /// states (report id L17). Lowercase, never `m`.
+    multiplier_name: []const StrId = &.{},
+    /// `lvs reverse_wl`: every reference transistor's `w` and `l` trade
+    /// places, its netlist writer having swapped them (report id L17).
+    reverse_wl: bool = false,
+    /// `lvs implied_mos_area <length>`, nm, positive: a reference transistor
+    /// stating `w` and not `as`, `ad`, `ps` or `pd` has each of a rectangle
+    /// of diffusion this long beside its channel (report id L17).
+    implied_diffusion_nm: ?f64 = null,
+    /// `lvs ignore_pin "<model>" <pin>`: pins neither side compares on the
+    /// model's devices (report id L17).
+    ignore_pin: []const IgnoredPin = &.{},
 };
 
 pub const ModelParam = struct { model: StrId, param: StrId };
+/// A pin `lvs ignore_pin` leaves out: its position in the model's terminal
+/// order, never a MOS source or drain or a resistor's or inductor's end.
+pub const IgnoredPin = struct { model: StrId, position: u8 };
 /// Two interchangeable pins of a model, positions in its terminal order.
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
@@ -538,9 +664,10 @@ pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit {
 pub fn pinNames(kind: DeviceKind) []const []const u8 {
     return switch (kind) {
         .mos => &.{ "gate", "source", "drain", "bulk" },
-        .bjt => &.{ "base", "emitter", "collector" },
-        .resistor, .inductor => &.{ "end_a", "end_b" },
-        .capacitor => &.{ "top", "bottom" },
+        .bjt => &.{ "base", "emitter", "collector", "substrate" },
+        .resistor => &.{ "end_a", "end_b", "body" },
+        .inductor => &.{ "end_a", "end_b" },
+        .capacitor => &.{ "top", "bottom", "body" },
         .diode => &.{ "anode", "cathode" },
         .cell => &.{},
     };

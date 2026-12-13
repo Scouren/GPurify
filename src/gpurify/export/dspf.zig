@@ -6,9 +6,13 @@
 //!
 //! Ground net `0`. The header carries `*|DESIGN` (the layout path),
 //! `*|DATE` only with a timestamp, `*|VERSION`, and the deck path as a
-//! comment. Then per net `*|NET` with its total capacitance and one `*|S`
-//! line per node, its layer standing in for a position the network does
-//! not carry. Then every element as a card, `R`, `C`, `L` and `K` each
+//! comment, then the header's corner, temperature and notes as comments
+//! (`header.writeState`), so a per-corner file says which state it is.
+//! Then per net `*|NET` with its total capacitance, its port node (the
+//! region its label or pin sits on) as `*|P (<net> B 0 L<layer>)` under
+//! the net's own name, so a simulator's net reaches the parasitics, and
+//! one `*|S (<net>:<i> L<layer>)` line per other node, its layer standing
+//! in for a position the network does not carry. Then every element as a card, `R`, `C`, `L` and `K` each
 //! numbered from 1, capacitances in `f` and inductances in `p`; a `K` card
 //! names the two `L` cards it couples and `k = M / √(L₁L₂)`.
 //!
@@ -22,7 +26,7 @@
 //! each device's card on the same node names (`XM1 out:3 inp:1 ...`).
 //!
 //! Contents:
-//! - `pub fn writeDspf(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeDspf(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void`
 //! - `pub fn writeDspfSubckt(w: *std.Io.Writer, gpa: Allocator, network: *const ParasiticNetwork, s: *const Subckt, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
@@ -34,6 +38,7 @@ const DeviceKind = @import("ingest").deck.DeviceKind;
 const PortTable = @import("check").topology.PortTable;
 const network_mod = @import("extract").network;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
+const NodeId = network_mod.NodeId;
 const float = geom.float;
 const header = @import("header.zig");
 const Header = header.Header;
@@ -44,13 +49,14 @@ const Names = net.Names;
 const subckt = @import("subckt.zig");
 const Subckt = subckt.Subckt;
 
-/// Writes `network`, each net named by its label. Refused before the first
+/// Writes `network`, each net named by its label, its port node
+/// `pin_node[net]` (`.ground`: none) a `*|P` under that name. Refused before the first
 /// byte: what `writeSpef` refuses there, and a mutual inductance on a node
 /// no inductance starts at or larger than its two inductances allow.
 /// Refused while writing: an element on a node outside the network, an
 /// unnamed net. `gpa` holds the names, totals, card numbers and couplings
 /// until the write returns.
-pub fn writeDspf(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, head: *const Header, diag: *Diagnostic) Error!void {
+pub fn writeDspf(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     const nets = network.node_net.items;
     try net.checkCanonical(network, diag);
     var start: usize = 0;
@@ -58,22 +64,23 @@ pub fn writeDspf(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, p
     const names = try gpa.alloc(?[]const u8, if (nets.len == 0) 0 else @as(usize, nets[nets.len - 1]) + 1);
     defer gpa.free(names);
     for (names, 0..) |*n, i| n.* = if (ports.nameOf(@fromBackingInt(@intCast(i)))) |id| strings.resolve(id) else null;
-    return writeNamed(w, gpa, network, names, null, head, diag);
+    return writeNamed(w, gpa, network, names, pin_node, null, head, diag);
 }
 
 /// Writes `network` named as `s` names it, its devices DSPF's instances
 /// (module doc); refused as `writeDspf` refuses, but for the labels.
 pub fn writeDspfSubckt(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, s: *const Subckt, head: *const Header, diag: *Diagnostic) Error!void {
     try net.checkCanonical(network, diag);
-    return writeNamed(w, gpa, network, s.net_name.items, s, head, diag);
+    return writeNamed(w, gpa, network, s.net_name.items, s.pin_node.items, s, head, diag);
 }
 
 // ---- private ----
 
-/// The file, nets named by `net_name`, `s`'s devices as instances.
-fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_name: []const ?[]const u8, s: ?*const Subckt, head: *const Header, diag: *Diagnostic) Error!void {
+/// The file, nets named by `net_name`, each port node `pin_node[net]`
+/// a `*|P` under the net's own name, `s`'s devices as instances.
+fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_name: []const ?[]const u8, pin_node: []const NodeId, s: ?*const Subckt, head: *const Header, diag: *Diagnostic) Error!void {
     const nets = network.node_net.items;
-    const names: Names = .{ .net_name = net_name, .spelling = .dspf };
+    const names: Names = .{ .net_name = net_name, .spelling = .dspf, .pin_node = pin_node };
     var couplings: std.ArrayList(?net.Coupling) = .empty;
     defer couplings.deinit(gpa);
     try net.mutualCouplingsInto(gpa, network, &couplings, diag);
@@ -88,6 +95,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
     try w.print("*|DSPF \"1.4\"\n*|DESIGN \"{s}\"\n", .{head.layout_path});
     if (head.timestamp) |stamp| try w.print("*|DATE \"{s}\"\n", .{stamp});
     try w.print("*|VENDOR \"gpurify\"\n*|PROGRAM \"gpurify\"\n*|VERSION \"{s}\"\n* deck {s}\n", .{ head.tool_version, head.deck_path });
+    try header.writeState(w, "*", head);
     try w.writeAll("*|DIVIDER /\n*|DELIMITER :\n*|GROUND_NET 0\n\n");
 
     var totals: std.ArrayList(f64) = .empty;
@@ -105,7 +113,12 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
         for (node..node_end) |row| {
             const layer = @backingInt(network.node_layer.items[row]);
             const here = on.items[on_start[row]..on_start[row + 1]];
-            if (here.len == 0) {
+            const port = nets[row] < pin_node.len and @backingInt(pin_node[nets[row]]) == row;
+            if (port) {
+                try w.writeAll("*|P (");
+                try net.writeNodeAs(w, network, .at(row), names, diag);
+                try w.print(" B 0 L{d})\n", .{layer});
+            } else if (here.len == 0) {
                 try w.writeAll("*|S (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" L{d})\n", .{layer});

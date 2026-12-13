@@ -63,13 +63,16 @@ pub const magic = "%SEMI-OASIS\r\n";
 /// resolves.
 pub const unresolved: StrId = @fromBackingInt(std.math.maxInt(u32));
 
-/// What the reader may expand from repetitions before refusing.
+/// What the reader may expand from repetitions before refusing, and what
+/// it does with two cells of one name.
 pub const Limits = struct {
     /// The most shapes, and separately the most texts, the file's records
     /// expand to: past it, `TooManyPolygons` or `TooManyLabels` with
     /// `diag.count`. The flattener's own cap by default, since a layout
     /// past it is refused there anyway.
     max_expanded: u64 = max_flat_polygons,
+    /// Refused (`DuplicateCell`) unless the caller keeps them to settle.
+    duplicates: gds.Duplicates = .refuse,
 };
 
 /// Where a cell's records end: the record after its last one, at `top` in
@@ -498,14 +501,14 @@ fn parseInto(gpa: Allocator, bytes: []const u8, limits: Limits, strings: *StrTab
         .lib = &lib,
         .limits = limits,
         .offsets = offsets,
-        .el = .{ .gpa = gpa, .bytes = bytes, .strings = strings, .diag = diag, .lib = &lib, .scratch = &scratch },
+        .el = .{ .gpa = gpa, .src = null, .strings = strings, .diag = diag, .lib = &lib, .scratch = &scratch },
     };
     defer r.deinit();
     var c: Cursor = .{ .bytes = bytes, .at = magic.len, .diag = diag };
     try r.start(&c);
     if (!try r.records(&c, null)) unreachable; // the top level reads to END or fails
     try r.resolveNames(&c);
-    try lib.resolve(gpa, diag);
+    try lib.resolve(gpa, limits.duplicates, diag);
     if (offsets) |o| assert(o.cells.items.len == lib.cells.len and o.body <= o.end);
     return lib;
 }

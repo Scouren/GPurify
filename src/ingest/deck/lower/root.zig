@@ -14,6 +14,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
@@ -26,6 +27,7 @@ const DerivedOp = layers_mod.DerivedOp;
 const source = @import("../source.zig");
 const DeckSource = source.DeckSource;
 const kinds = @import("../kinds.zig");
+const edge_slots = @import("../edge_slots.zig");
 const diagnostic = @import("../diagnostic.zig");
 const Error = diagnostic.Error;
 const Diag = diagnostic.Diag;
@@ -110,6 +112,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
     try checkNetted(c, doc, &layers, connectivity);
     var devices = try buildDevices(c, doc.devices.items, &layers);
     devices.netlist_scale_nm = doc.netlist_scale_nm;
+    devices.netlist_positional_wl = doc.netlist_positional_wl;
     return lower_tables.finish(c, doc, layers, rules, connectivity, devices);
 }
 
@@ -217,7 +220,7 @@ fn buildRules(c: Ctx, declared: []const source.RuleSource, layers: *const LayerT
         if ((try seen.getOrPut(c.arena, rule.id)).found_existing) return c.malformed("duplicate rule id `{s}`", .{rule.id});
         const id = try c.strings.intern(c.gpa, rule.id);
         // Which slots take edges: a kind not listed takes polygons only.
-        const slots = kinds.edgeSlots(rule.kind);
+        const slots = edge_slots.edgeSlots(rule.kind);
         const layer_start = layer_ref.items.len;
         for (rule.layers, 0..) |name, at| {
             const layer = try c.layerOf(layers, name, rule.id);
@@ -264,17 +267,44 @@ fn connectLayer(c: Ctx, layers: *const LayerTable, name: []const u8) Error!Layer
 
 /// Connectivity, layers resolved; a label row names a drawn layer and a
 /// conductor.
-fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers: *const LayerTable) Error!tables.Connectivity {
+fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers: *LayerTable) Error!tables.Connectivity {
     const conductors = try c.arena.alloc(LayerId, declared.conductors.items.len);
     for (declared.conductors.items, conductors) |n, *l| l.* = try connectLayer(c, layers, n);
     const global = try c.arena.alloc(LayerId, declared.global.items.len);
     for (declared.global.items, global) |n, *l| l.* = try connectLayer(c, layers, n);
-    const via_cut = try c.arena.alloc(LayerId, declared.vias.items.len);
-    const via_connects = try c.arena.alloc([2]LayerId, declared.vias.items.len);
-    for (declared.vias.items, via_cut, via_connects) |via, *cut, *joins| {
-        cut.* = try connectLayer(c, layers, via.layer);
-        joins.* = .{ try connectLayer(c, layers, via.connects[0]), try connectLayer(c, layers, via.connects[1]) };
+    var rows: usize = 0;
+    var stacked = false;
+    for (declared.vias.items) |via| {
+        rows += 1 + via.below.len;
+        stacked = stacked or via.below.len > 0;
     }
+    const via_cut = try c.arena.alloc(LayerId, rows);
+    const via_connects = try c.arena.alloc([2]LayerId, rows);
+    const via_stack = try c.arena.alloc(u32, if (stacked) rows else 0);
+    var row: u32 = 0;
+    for (declared.vias.items) |via| {
+        const head = row;
+        const cut = try connectLayer(c, layers, via.layer);
+        const upper = try connectLayer(c, layers, via.connects[0]);
+        via_cut[row] = cut;
+        via_connects[row] = .{ upper, try connectLayer(c, layers, via.connects[1]) };
+        if (stacked) via_stack[row] = head;
+        row += 1;
+        // Each lower layer past the first through the cut outside every
+        // lower layer before it: those shield it (catalog LVS-007).
+        for (via.below) |name| {
+            const shield = via_connects[row - 1][1];
+            const hidden = try std.fmt.allocPrint(c.arena, "{s}#{s}/{s}", .{ via.layer, via.connects[0], name });
+            if (layers.id(c.strings, hidden) != null) return c.malformed("connect via {s}: the stack through {s} to {s} is stated twice", .{ via.layer, via.connects[0], name });
+            if (layers.len() >= std.math.maxInt(u16)) return c.malformed("connect via {s}: a deck holds at most {d} layers, hidden cuts included", .{ via.layer, std.math.maxInt(u16) });
+            try layers.pushDerived(c.arena, try c.strings.intern(c.gpa, hidden), .not, &.{ via_cut[row - 1], shield });
+            via_cut[row] = @fromBackingInt(@as(u16, @intCast(layers.len() - 1)));
+            via_connects[row] = .{ upper, try connectLayer(c, layers, name) };
+            via_stack[row] = head;
+            row += 1;
+        }
+    }
+    assert(row == rows);
     for (declared.global.items, global) |name, g| {
         if (std.mem.indexOfScalar(LayerId, conductors, g) != null) return c.malformed("connect global {s}: a global layer is net-only, not a conductor", .{name});
     }
@@ -295,6 +325,7 @@ fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers:
         .conductors = conductors,
         .via_cut = via_cut,
         .via_connects = via_connects,
+        .via_stack = via_stack,
         .intra_layer_touch = declared.intra_layer_touch,
         .global = global,
         .label_layer = label_layer,
@@ -313,6 +344,7 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
     var model: std.ArrayList(StrId) = .empty;
     var value: std.ArrayList(tables.DeviceValue) = .empty;
     var fins: std.ArrayList(?LayerId) = .empty;
+    var measure: std.ArrayList(tables.DeviceGeometry) = .empty;
     try terminal_start.append(c.arena, 0);
     for (declared) |device| {
         const user = try std.fmt.allocPrint(c.arena, "device {s}", .{device.model});
@@ -324,8 +356,9 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
         try terminal_start.append(c.arena, @intCast(terminal.items.len));
         try value.append(c.arena, device.value);
         try fins.append(c.arena, if (device.fins) |name| try devicePolygons(c, layers, name, user) else null);
+        try measure.append(c.arena, device.measure);
     }
-    return .{ .kind = kind.items, .marker = marker.items, .terminal_start = terminal_start.items, .terminal = terminal.items, .model = model.items, .value = value.items, .fins = fins.items };
+    return .{ .kind = kind.items, .marker = marker.items, .terminal_start = terminal_start.items, .terminal = terminal.items, .model = model.items, .value = value.items, .fins = fins.items, .measure = measure.items };
 }
 
 fn devicePolygons(c: Ctx, layers: *const LayerTable, name: []const u8, user: []const u8) Error!LayerId {

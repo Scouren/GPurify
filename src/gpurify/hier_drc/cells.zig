@@ -17,11 +17,29 @@
 //! neighbours. An evaluation that cannot match the flat run (a kernel that
 //! did not run, a coordinate out of the domain) is `error.FallBack`.
 //!
+//! An array whose own elements interact is expanded whole, unless the rule
+//! is pair-local and the array has a stencil (`stencil`): then it is
+//! evaluated by pitch, each pattern of elements reusing one template, and
+//! the elements within the halo of something outside the array (and their
+//! forward neighbours) join the residue, flattened, which keeps the pairs
+//! they own.
+//!
+//! A rule on derived layers (`need.localDerived`) is evaluated over their
+//! drawn operands: those are the layers frames isolate and residues hold,
+//! and each residue computes the derived layers from them before the
+//! kernel runs. A finding's shape on a derived layer is then named by its
+//! figure's least vertex (`DerivedKey`), which the emitter turns into the
+//! flat store's number; such a rule is never evaluated by pitch. A
+//! derived figure merges every touching figure under it, so a group of
+//! touching boxes isolates like one box of their union: the flat kernel's
+//! candidate pairs, and so its `examined`, go by the merged figure's box.
+//!
 //! Contents:
 //! - `pub const max_layers`, `pub const Error`
-//! - `pub const Item = struct`, `pub const Inst = struct`, `pub const Block = struct`, `pub const Result = struct`
-//! - `pub const Eval = struct`, `Eval.init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval`,
-//!   `Eval.top(e: *Eval) Error!u32`, `Eval.ownOf(e, cell: CellId, k: usize) Rows`, `Eval.flatOf(e, cell: CellId, k: usize) u32`
+//! - `pub const Item = struct`, `pub const Inst = struct`, `pub const Block = struct`, `pub const Result = struct`, `pub const DerivedKey = struct`
+//! - `pub const Eval = struct`, `Eval.init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval`, `Eval.deriving(e: *Eval, derived: []const LayerId, table: *const LayerTable) void`,
+//!   `Eval.top(e: *Eval) Error!u32`, `Eval.ownOf(e, cell: CellId, k: usize) Rows`, `Eval.flatOf(e, cell: CellId, k: usize) u32`,
+//!   `Eval.flatten(e: *Eval, it: Item, element: u32, blocks: *std.ArrayList(Block)) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -39,9 +57,12 @@ const Rows = hier.Rows;
 const check = @import("check");
 const Violation = check.report.Violation;
 const RuleSet = check.drc.RuleSet;
+const LayerTable = @import("ingest").deck.LayerTable;
 const lattice = @import("lattice.zig");
 const Lattice = lattice.Lattice;
 const residue = @import("residue.zig");
+const stencil = @import("stencil.zig");
+const kinds = @import("kinds.zig");
 
 /// The most layers a rule reads (`layersOf`: three main, four more).
 pub const max_layers = 7;
@@ -64,10 +85,11 @@ pub const Item = struct {
     base: u32,
 };
 
-/// The isolated elements of one item: every element not in `excluded`
-/// (rows of `Eval.excluded`, ascending element indices `r·cols + c`)
-/// reuses `result`.
-pub const Inst = struct { result: u32, item: Item, excluded: Rows };
+/// The isolated elements of one item: every element of `span` not in
+/// `excluded` (rows of `Eval.excluded`, ascending element indices
+/// `r·cols + c`) reuses `result`. `span` is the whole array, or one
+/// pattern of an array evaluated by pitch (`stencil`).
+pub const Inst = struct { result: u32, item: Item, excluded: Rows, span: lattice.Span };
 
 /// A cell's own rings in a frame's residue, placed by `place`; its first
 /// ring per rule layer at frame id `bases[base..]`.
@@ -83,6 +105,11 @@ pub const Result = struct {
     examined: u64,
     total: u64,
 };
+
+/// A residue finding's shape on a derived layer, in its frame: its
+/// figure's least vertex (`x`, then `y`) and the ring's place after the
+/// figure's outer ring (0 for the outer, then its holes).
+pub const DerivedKey = struct { x: i64, y: i64, ring: u32 };
 
 /// One rule's evaluation; everything lives in `arena`, dropped after the rule.
 pub const Eval = struct {
@@ -103,6 +130,10 @@ pub const Eval = struct {
     /// Per cell: its subtree's box over the rule's layers; empty for none.
     box: []Bbox,
     memo: std.AutoHashMapUnmanaged(Key, u32) = .empty,
+    /// Whether the rule is pair-local (`kinds.pairLocal`): interacting
+    /// arrays are then evaluated by pitch, their templates memoised here.
+    pair_local: bool,
+    templates: std.AutoHashMapUnmanaged(stencil.Key, u32) = .empty,
     results: std.ArrayList(Result) = .empty,
     insts: std.ArrayList(Inst) = .empty,
     bases: std.ArrayList(u32) = .empty,
@@ -120,6 +151,15 @@ pub const Eval = struct {
     /// expanded into a residue, over every frame evaluated.
     reused: u64 = 0,
     expanded: u64 = 0,
+    /// Of the reused, the elements of interacting arrays (`stencil`).
+    stencilled: u64 = 0,
+    /// The derived layers the rule reads, ascending, computed in each
+    /// residue from their operands among `layers` by `table`'s operations;
+    /// empty for a rule on drawn layers alone (`deriving`).
+    derived: []const LayerId = &.{},
+    table: ?*const LayerTable = null,
+    /// A `found` shape on a derived layer is a row here.
+    derived_keys: std.ArrayList(DerivedKey) = .empty,
 
     /// The per-cell tables for `layers` (ascending, 1 to `max_layers`).
     pub fn init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval {
@@ -127,7 +167,7 @@ pub const Eval = struct {
         assert(halo >= 0 and one.len() == 1);
         const n = hs.cellCount();
         const w = layers.len;
-        var e: Eval = .{ .arena = arena, .hs = hs, .device = device, .one = one, .store_layers = store_layers, .layers = layers, .halo = halo, .own = try arena.alloc(Rows, n * w), .flat = try arena.alloc(u32, n * w), .box = try arena.alloc(Bbox, n) };
+        var e: Eval = .{ .arena = arena, .hs = hs, .device = device, .one = one, .store_layers = store_layers, .layers = layers, .halo = halo, .pair_local = kinds.pairLocal(std.meta.activeTag(one.get(0))), .own = try arena.alloc(Rows, n * w), .flat = try arena.alloc(u32, n * w), .box = try arena.alloc(Bbox, n) };
         for (0..n) |c| {
             const cell: CellId = @fromBackingInt(@intCast(c));
             const end = hs.rings(cell).end;
@@ -140,6 +180,18 @@ pub const Eval = struct {
             }
         }
         return e;
+    }
+
+    /// Sets the derived layers the rule reads and those they are made from
+    /// (ascending, at least one), computed in each residue in that order
+    /// from the drawn layers among `layers`; the rule is then not
+    /// evaluated by pitch, whose ownership reads frame ids.
+    pub fn deriving(e: *Eval, derived: []const LayerId, table: *const LayerTable) void {
+        assert(derived.len >= 1 and e.derived.len == 0);
+        for (derived) |l| assert(table.isDerived(l) and std.mem.findScalar(LayerId, e.layers, l) == null);
+        e.derived = derived;
+        e.table = table;
+        e.pair_local = false;
     }
 
     /// Evaluates the roots' frame (the flat layout: every root at the
@@ -167,6 +219,23 @@ pub const Eval = struct {
         return e.flat[@backingInt(cell) * e.layers.len + k];
     }
 
+    /// Element `element` of `it` and everything below it into `blocks`,
+    /// every placement expanded: nothing reused, so every finding inside it
+    /// is a residue's.
+    pub fn flatten(e: *Eval, it: Item, element: u32, blocks: *std.ArrayList(Block)) Error!void {
+        assert(element < @as(u64, it.rows) * it.cols);
+        var items: std.ArrayList(Item) = .empty;
+        try e.expand(it, element, blocks, &items);
+        var levels: u32 = 0;
+        while (items.items.len != 0) : (levels += 1) {
+            // Each round goes one placement level down.
+            assert(levels <= 1024);
+            var next: std.ArrayList(Item) = .empty;
+            for (items.items) |sub| for (0..@as(u64, sub.rows) * sub.cols) |el| try e.expand(sub, @intCast(el), blocks, &next);
+            items = next;
+        }
+    }
+
     // ---- private ----
 
     /// `cell` under `orient` (no translation), once per pair.
@@ -192,30 +261,48 @@ pub const Eval = struct {
     fn evaluateFrame(e: *Eval, blocks: *std.ArrayList(Block), items: *std.ArrayList(Item)) Error!u32 {
         var insts: std.ArrayList(Inst) = .empty;
         var excluded: std.ArrayList(u32) = .empty;
+        // Arrays by pitch whose border joined the residue, and what that
+        // border alone examined and found: their pairs inside the array.
+        var inside: std.ArrayList(stencil.Inside) = .empty;
+        var border: stencil.Border = .{ .alone = 0, .owned = 0 };
         var levels: u32 = 0;
         while (items.items.len != 0) : (levels += 1) {
             // Each round goes one placement level down.
             assert(levels <= 1024);
             var marks: std.ArrayList(std.ArrayList(u32)) = .empty;
-            try e.isolate(blocks.items, items.items, &marks);
+            var plans: std.ArrayList(?stencil.Plan) = .empty;
+            try e.isolate(blocks.items, items.items, &marks, &plans);
             var next: std.ArrayList(Item) = .empty;
-            for (items.items, marks.items) |it, mine| {
+            for (items.items, marks.items, plans.items) |it, mine, plan| {
                 const count = @as(u64, it.rows) * it.cols;
                 assert(mine.items.len <= count);
                 e.reused += count - mine.items.len;
                 e.expanded += mine.items.len;
+                if (plan) |p| {
+                    e.stencilled += count - mine.items.len;
+                    try stencil.instsInto(e, it, p, mine.items, &insts, &excluded);
+                    if (mine.items.len == 0) continue;
+                    const b = try stencil.border(e, it, p, mine.items, blocks);
+                    border.alone += b.alone;
+                    border.owned += b.owned;
+                    try inside.append(e.arena, .{ .item = it, .border = mine.items });
+                    continue;
+                }
                 if (mine.items.len < count) {
                     const child = try e.evaluateCell(it.child, it.first.orientation());
                     const from: u32 = @intCast(excluded.items.len);
                     try excluded.appendSlice(e.arena, mine.items);
-                    try insts.append(e.arena, .{ .result = child, .item = it, .excluded = .{ .start = from, .end = @intCast(excluded.items.len) } });
+                    try insts.append(e.arena, .{ .result = child, .item = it, .excluded = .{ .start = from, .end = @intCast(excluded.items.len) }, .span = .{ .row = .{ 0, it.rows - 1 }, .col = .{ 0, it.cols - 1 } } });
                 }
                 for (mine.items) |element| try e.expand(it, element, blocks, &next);
             }
             items.* = next;
         }
         const found = try residue.check(e, blocks.items);
-        var result: Result = .{ .found = found.rows, .insts = undefined, .examined = found.examined, .total = found.rows.end - found.rows.start };
+        // Of the pairs inside an array by pitch, the border's own stay.
+        const end = if (inside.items.len == 0) found.rows.end else residue.keep(e, found.rows, stencil.Owned{ .e = e, .inside = inside.items });
+        assert(found.examined >= border.alone);
+        var result: Result = .{ .found = .{ .start = found.rows.start, .end = end }, .insts = undefined, .examined = found.examined - border.alone + border.owned, .total = end - found.rows.start };
         const shift: u32 = @intCast(e.excluded.items.len);
         try e.excluded.appendSlice(e.arena, excluded.items);
         const first_inst: u32 = @intCast(e.insts.items.len);
@@ -223,7 +310,7 @@ pub const Eval = struct {
             var moved = inst;
             moved.excluded = .{ .start = inst.excluded.start + shift, .end = inst.excluded.end + shift };
             try e.insts.append(e.arena, moved);
-            const copies = @as(u64, inst.item.rows) * inst.item.cols - (inst.excluded.end - inst.excluded.start);
+            const copies = inst.span.count() - (inst.excluded.end - inst.excluded.start);
             const child = e.results.items[inst.result];
             result.examined +|= copies *| child.examined;
             result.total +|= copies *| child.total;
@@ -264,27 +351,27 @@ pub const Eval = struct {
 
     /// Per item, into `marks`: the elements, ascending, that come within the
     /// halo of something else in the frame (every element when the array's
-    /// own elements do). Boxes are filed in one index: the items once as
+    /// own elements do), and into `plans` its evaluation by pitch, if any:
+    /// then the array's own elements do, and `marks` holds only those
+    /// within the halo of something outside it. Boxes are filed in one index: the items once as
     /// queries, and again with every residue ring as what they may meet.
     /// Everything lives in the rule's arena: no deinit here, which a failed
     /// `finish` (it frees the store itself) would turn into a double free.
-    fn isolate(e: *Eval, blocks: []const Block, items: []const Item, marks: *std.ArrayList(std.ArrayList(u32))) Error!void {
+    fn isolate(e: *Eval, blocks: []const Block, items: []const Item, marks: *std.ArrayList(std.ArrayList(u32)), plans: *std.ArrayList(?stencil.Plan)) Error!void {
         const lats = try e.arena.alloc(Lattice, items.len);
-        var boxes: geom.GeometryStoreBuilder = .empty;
         for (items, lats) |it, *l| {
             const placed = it.first.applyBox(e.box[@backingInt(it.child)]) orelse return error.FallBack;
             l.* = .{ .first = placed, .col = it.col, .row = it.row, .cols = it.cols, .rows = it.rows };
         }
-        for ([_]u16{ 0, 1 }) |layer| for (lats) |l| try pushBox(e.arena, &boxes, layer, l.box());
-        for (blocks) |b| for (0..e.layers.len) |k| {
-            const own = e.ownOf(b.cell, k);
-            for (own.start..own.end) |ring| {
-                try pushBox(e.arena, &boxes, 1, b.place.applyBox(e.hs.ring_bbox.items[ring]) orelse return error.FallBack);
-            }
-        };
-        var store: geom.GeometryStore = .empty;
-        var perm: std.ArrayList(u32) = .empty;
-        try boxes.finish(e.arena, 2, &store, &perm);
+        var store = try e.fileBoxes(lats, blocks, &.{});
+        // A derived layer merges touching figures into one, whose box may
+        // reach what none of their own boxes comes near: such a group's box
+        // meets the items too.
+        if (e.derived.len != 0) {
+            var merged: std.ArrayList(Bbox) = .empty;
+            try lattice.mergedBoxesInto(e.arena, &store, @fromBackingInt(1), &merged);
+            if (merged.items.len != 0) store = try e.fileBoxes(lats, blocks, merged.items);
+        }
         var ix: geom.index.SpatialIndex = .empty;
         try ix.build(e.arena, &store, @fromBackingInt(1));
         var pairs: std.ArrayList(geom.index.Pair) = .empty;
@@ -293,13 +380,20 @@ pub const Eval = struct {
         var spans = try e.arena.alloc(std.ArrayList(lattice.Span), items.len);
         for (spans) |*s| s.* = .empty;
         const all = try e.arena.alloc(bool, items.len);
-        for (lats, all) |l, *a| a.* = lattice.selfNear(l, e.halo);
+        @memset(all, false);
         for (pairs.items) |p| {
             const i = @backingInt(p.a);
             const j = @backingInt(p.b) - others;
             if (j == i or all[i]) continue;
             const span = lattice.nearSpan(lats[i], store.polyBbox(p.b), e.halo) orelse continue;
             if (span.count() == lats[i].count()) all[i] = true else try spans[i].append(e.arena, span);
+        }
+        try plans.resize(e.arena, items.len);
+        for (lats, all, plans.items) |l, *every, *p| {
+            p.* = null;
+            if (every.* or !lattice.selfNear(l, e.halo)) continue;
+            if (e.pair_local) p.* = try stencil.plan(e.arena, l, e.halo);
+            if (p.* == null) every.* = true;
         }
         try marks.resize(e.arena, items.len);
         for (marks.items, lats, all, spans) |*m, l, every, s| {
@@ -315,6 +409,25 @@ pub const Eval = struct {
             std.mem.sortUnstable(u32, m.items, {}, std.sort.asc(u32));
             m.shrinkRetainingCapacity(dedup(m.items));
         }
+    }
+
+    /// The isolation boxes: on layer 0 each item's, on layer 1 each item's
+    /// again, every residue ring's, then `extra`, in that order.
+    fn fileBoxes(e: *Eval, lats: []const Lattice, blocks: []const Block, extra: []const Bbox) Error!geom.GeometryStore {
+        var boxes: geom.GeometryStoreBuilder = .empty;
+        for ([_]u16{ 0, 1 }) |layer| for (lats) |l| try pushBox(e.arena, &boxes, layer, l.box());
+        for (blocks) |b| for (0..e.layers.len) |k| {
+            const own = e.ownOf(b.cell, k);
+            for (own.start..own.end) |ring| {
+                try pushBox(e.arena, &boxes, 1, b.place.applyBox(e.hs.ring_bbox.items[ring]) orelse return error.FallBack);
+            }
+        };
+        for (extra) |box| try pushBox(e.arena, &boxes, 1, box);
+        var store: geom.GeometryStore = .empty;
+        var perm: std.ArrayList(u32) = .empty;
+        try boxes.finish(e.arena, 2, &store, &perm);
+        assert(store.polysOnLayer(@fromBackingInt(0)).len() == lats.len);
+        return store;
     }
 
     /// Element `element` of `it` expanded into the frame: its cell's own

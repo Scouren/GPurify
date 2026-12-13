@@ -1,5 +1,5 @@
 //! The process-stage and electrical kinds' row builders: `antenna`,
-//! `antenna_electrical`, `density_cmp`, `electromigration`, `em_rms`,
+//! `antenna_electrical`, `antenna_well`, `antenna_technology`, `density_cmp`, `electromigration`, `em_rms`,
 //! `em_peak`, `em_current_density`, `em_thermal`, `p2p_resistance`, and the
 //! head-only kinds. In: one deck row (`Ctx`). Out: its columns pushed onto
 //! its kind's table, parameters read in Rust's order (which decides the
@@ -7,7 +7,7 @@
 //! (`RuleSet::from_deck`, those arms).
 //!
 //! Contents:
-//! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `densityCmp`, `electromigration`,
+//! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `antennaWell`, `antennaTechnology`, `densityCmp`, `electromigration`,
 //!   `emAc(c: Ctx, t: *EmAcTable) Error!void`, `emCurrentDensity`, `emThermal`, `p2pResistance`,
 //!   `noLayers(c: Ctx, h: *RuleHead) Error!void`
 
@@ -19,6 +19,8 @@ const RuleHead = @import("head.zig").RuleHead;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
+const Row = @import("build_row.zig").Row;
+const Oxide = @import("ingest").lefdef.Oxide;
 const antenna_ = @import("antenna/root.zig").tables;
 const AntennaMeasure = antenna_.AntennaMeasure;
 const electrical = @import("electrical/root.zig").tables;
@@ -33,12 +35,14 @@ pub fn antenna(c: Ctx) Error!void {
     const diode = try row.optLayer("diode_layer");
     const diode_area = try row.optArea("diode_area");
     const diode_min = try row.optArea("diode_min");
+    const oxide = try oxideOf(row);
     const t = &c.rs.tables.antenna;
     try row.head(c.gpa, &t.head);
     try t.gate.append(c.gpa, layers[0]);
     try t.diode.append(c.gpa, diode);
     try t.diode_area.append(c.gpa, diode_area);
     try t.diode_min.append(c.gpa, diode_min);
+    try t.oxide.append(c.gpa, oxide);
     for (layers[1..]) |l| try t.collector_measure.append(c.gpa, cutByArea(c, l, measure));
     try t.max_ratio.append(c.gpa, max_ratio);
     try pushCsr(c.gpa, &t.collector_start, &t.collector, layers[1..]);
@@ -58,6 +62,7 @@ pub fn antennaElectrical(c: Ctx) Error!void {
     const diode_max = try row.areaTable("diode_max_ratio_area", "diode_max_ratio");
     const cut_factor = try row.number("cut_factor");
     const exempt = try row.optLayer("exempt_layer");
+    const oxide = try oxideOf(row);
     const t = &c.rs.tables.antenna_electrical;
     const gpa = c.gpa;
     try row.head(gpa, &t.head);
@@ -74,6 +79,39 @@ pub fn antennaElectrical(c: Ctx) Error!void {
     try pushCsr(gpa, &t.diode_max_ratio_start, &t.diode_max_ratio, diode_max);
     try t.exempt.append(gpa, exempt);
     try t.max_ratio.append(gpa, max_ratio);
+    try t.oxide.append(gpa, oxide);
+}
+
+pub fn antennaWell(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layers(3);
+    const measure = try row.count("measure");
+    if (measure >= @typeInfo(antenna_.WellMeasure).@"enum".field_names.len) return row.wrong("measure");
+    const max_ratio = try row.number("max_ratio");
+    const t = &c.rs.tables.antenna_well;
+    try row.head(c.gpa, &t.head);
+    try t.gate.append(c.gpa, layers[0]);
+    try t.well.append(c.gpa, layers[1]);
+    try t.junction.append(c.gpa, layers[2]);
+    try t.measure.append(c.gpa, @fromBackingInt(@intCast(measure)));
+    try t.max_ratio.append(c.gpa, max_ratio);
+}
+
+pub fn antennaTechnology(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layersFrom(2);
+    const technology = try row.count("technology");
+    if (technology >= @typeInfo(antenna_.Technology).@"enum".field_names.len) return row.wrong("technology");
+    const max_ratio = try row.optNumber("max_ratio");
+    const gate_factor = try row.optNumber("gate_factor");
+    const t = &c.rs.tables.antenna_technology;
+    try row.head(c.gpa, &t.head);
+    try t.gate.append(c.gpa, layers[0]);
+    try t.technology.append(c.gpa, @fromBackingInt(@intCast(technology)));
+    try t.max_ratio.append(c.gpa, max_ratio);
+    try t.gate_factor.append(c.gpa, gate_factor);
+    for (layers[1..]) |l| try t.collector_measure.append(c.gpa, cutByArea(c, l, .area));
+    try pushCsr(c.gpa, &t.collector_start, &t.collector, layers[1..]);
 }
 
 pub fn densityCmp(c: Ctx) Error!void {
@@ -210,4 +248,13 @@ pub fn noLayers(c: Ctx, h: *RuleHead) Error!void {
 /// layers "do not use side area modelling".
 fn cutByArea(c: Ctx, layer: LayerId, measure: AntennaMeasure) AntennaMeasure {
     return if (std.mem.indexOfScalar(LayerId, c.deck.connectivity.via_cut, layer) != null) .area else measure;
+}
+
+/// The row's `oxide`, the index of its word; OXIDE1 when left out.
+fn oxideOf(row: Row) Error!Oxide {
+    const v = row.r.optional("oxide") orelse return .oxide1;
+    return switch (v) {
+        .count => |at| if (at < 4) @fromBackingInt(@intCast(at)) else row.wrong("oxide"),
+        .length, .ratio, .flag, .area, .layer, .model => row.wrong("oxide"),
+    };
 }

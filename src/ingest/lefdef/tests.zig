@@ -404,7 +404,7 @@ test "a pin's antenna statements read as the reference states them" {
     // statement occurs twice for the same oxide model, the last value
     // specified is used"; ANTENNAMAX*CAR takes `LAYER layerName`), the
     // values copied from Example 1-32's statements: the `OXIDE2` gate area
-    // and ratio skipped, its partial cut area kept.
+    // and ratio kept under `OXIDE2`, its partial cut area under none.
     const f = try Fixture.init();
     defer f.deinit();
     const pin_text =
@@ -432,22 +432,70 @@ test "a pin's antenna statements read as the reference states them" {
     var lef: Lef = .{};
     try lefdef.readLefInto(f.arena(), pin_text, 1000, &lef, &f.diag);
     const got = lef.macros.items[0].pins[0].antenna;
-    const want = [_]struct { lefdef.AntennaKind, f64, ?[]const u8 }{
-        .{ .diff, 1.0, null },
-        .{ .gate, 1.0, null },
-        .{ .max_area_car, 60.0, "m1" },
-        .{ .partial_metal, 10.0, "METAL3" },
-        .{ .partial_cut, 0.1, "VIA34" },
+    const want = [_]struct { lefdef.AntennaKind, f64, ?[]const u8, lefdef.Oxide }{
+        .{ .diff, 1.0, null, .oxide1 },
+        .{ .gate, 1.0, null, .oxide1 },
+        .{ .max_area_car, 60.0, "m1", .oxide1 },
+        .{ .partial_metal, 10.0, "METAL3", .oxide1 },
+        .{ .gate, 3.0, null, .oxide2 },
+        .{ .max_cut_car, 5.0, "VIA34", .oxide2 },
+        .{ .partial_cut, 0.1, "VIA34", .oxide1 },
     };
     try testing.expectEqual(want.len, got.len);
     for (want, got) |w, g| {
         try testing.expectEqual(w[0], g.kind);
         try testing.expectEqual(w[1], g.value);
+        try testing.expectEqual(w[3], g.oxide);
         if (w[2]) |l| try testing.expectEqualStrings(l, g.layer.?) else try testing.expectEqual(null, g.layer);
     }
     const no_layer = try std.mem.replaceOwned(u8, f.arena(), pin_text, "50.0 LAYER m1", "50.0");
     try testing.expectError(error.Invalid, lefdef.readLefInto(f.arena(), no_layer, 1000, &lef, &f.diag));
     try testing.expect(says(&f.diag, "LAYER"));
+}
+
+test "a def pin's top-down antenna statements read under their oxide model" {
+    // Oracle: DEF 5.8, PINS (`+ ANTENNAPINPARTIALMETALAREA value [LAYER
+    // layerName]`, `+ ANTENNAPINDIFFAREA`, `+ ANTENNAMODEL {OXIDE1 | ... |
+    // OXIDE4}`, `+ ANTENNAPINGATEAREA`, `+ ANTENNAPINMAXAREACAR value LAYER
+    // layerName`; the model governs the gate areas and ratios that follow
+    // it), the statements copied in by hand: the partial and diffusion
+    // areas under no model, the gate area and ratio under OXIDE2, the
+    // repeated OXIDE2 gate area the last one written; a ratio with no LAYER
+    // and an unknown model refused.
+    const f = try Fixture.init();
+    defer f.deinit();
+    const body =
+        \\PINS 1 ;
+        \\- p + NET n + DIRECTION INPUT + ANTENNAPINPARTIALMETALAREA 3 LAYER M1
+        \\  + ANTENNAPINDIFFAREA 1.5 + ANTENNAPINGATEAREA 2 LAYER M1
+        \\  + ANTENNAMODEL OXIDE2 + ANTENNAPINGATEAREA 6 LAYER M1 + ANTENNAPINGATEAREA 7 LAYER M1
+        \\  + ANTENNAPINMAXAREACAR 40 LAYER M2
+        \\  + LAYER M1 ( 0 0 ) ( 100 100 ) + PLACED ( 500 500 ) N ;
+        \\END PINS
+    ;
+    const d = try f.def(body);
+    const got = d.pins[0].antenna;
+    const want = [_]struct { lefdef.AntennaKind, f64, ?[]const u8, lefdef.Oxide }{
+        .{ .partial_metal, 3.0, "M1", .oxide1 },
+        .{ .diff, 1.5, null, .oxide1 },
+        .{ .gate, 2.0, "M1", .oxide1 },
+        .{ .gate, 7.0, "M1", .oxide2 },
+        .{ .max_area_car, 40.0, "M2", .oxide2 },
+    };
+    try testing.expectEqual(want.len, got.len);
+    for (want, got) |w, g| {
+        try testing.expectEqual(w[0], g.kind);
+        try testing.expectEqual(w[1], g.value);
+        try testing.expectEqual(w[3], g.oxide);
+        if (w[2]) |l| try testing.expectEqualStrings(l, g.layer.?) else try testing.expectEqual(null, g.layer);
+    }
+    try testing.expectEqual([4]i64{ 500, 500, 600, 600 }, d.pins[0].shapes[0].bbox());
+    const no_layer = try std.mem.replaceOwned(u8, f.arena(), body, "40 LAYER M2", "40");
+    try testing.expectError(error.Invalid, lefdef.readDef(f.arena(), try std.fmt.allocPrint(f.arena(), "VERSION 5.8 ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 1000 ;\n{s}\nEND DESIGN\n", .{no_layer}), &f.lef, &f.diag));
+    try testing.expect(says(&f.diag, "LAYER"));
+    const bad_model = try std.mem.replaceOwned(u8, f.arena(), body, "OXIDE2", "OXIDE5");
+    try testing.expectError(error.Invalid, lefdef.readDef(f.arena(), try std.fmt.allocPrint(f.arena(), "VERSION 5.8 ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 1000 ;\n{s}\nEND DESIGN\n", .{bad_model}), &f.lef, &f.diag));
+    try testing.expect(says(&f.diag, "OXIDE5"));
 }
 
 test "a polygon filling one XY record is written and one vertex more is refused" {

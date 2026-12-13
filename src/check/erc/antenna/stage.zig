@@ -12,7 +12,9 @@
 //! Contents:
 //! - `pub fn standing(stack: Stack, layer: LayerId) ?usize`
 //! - `pub const Stage = struct`, `deinit`, `fill(s, gpa: Allocator, stack: Stack, top: usize) Allocator.Error!void`, `connectivity(s) Connectivity`
-//! - `pub fn joined(pin: MacroPinAntenna, kind: AntennaKind, stack: Stack, stage: ?usize) i128`, `pub fn pinValue(pin: MacroPinAntenna, kind: AntennaKind, layer: LayerId) f64`
+//! - `pub fn joined(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, stack: Stack, stage: ?usize) i128`,
+//!   `pub fn pinValue(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, layer: LayerId) f64`,
+//!   `pub fn states(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, layer: LayerId) bool`
 //! - `pub const Figures = struct`, `deinit`, `len(f) usize`, `rows(f, figure: usize) []const PolyId`, `net(f, figure: usize, net_of: []const NetId) NetId`,
 //!   `areaPerNetInto(f, gpa: Allocator, net_of: []const NetId, count: usize, out: *std.ArrayList(i128)) Allocator.Error!void`
 //! - `pub fn mergedInto(gpa: Allocator, design: Design, layer: LayerId, scratch: *Scratch, out: *Figures) Allocator.Error!bool`
@@ -26,6 +28,7 @@ const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const Connectivity = @import("ingest").deck.Connectivity;
 const AntennaKind = @import("ingest").lefdef.AntennaKind;
+const Oxide = @import("ingest").lefdef.Oxide;
 const rects = @import("../../rects.zig");
 const net_ = @import("../../topology/net.zig");
 const NetId = net_.NetId;
@@ -154,12 +157,12 @@ pub fn standing(stack: Stack, layer: LayerId) ?usize {
 /// A gate or diffusion area joined to the pin when `stage` is etched,
 /// doubled: the value of the highest stated layer standing, else the value
 /// stated for every layer, else 0. With no stages, the value for every
-/// layer, else the largest stated.
-pub fn joined(pin: MacroPinAntenna, kind: AntennaKind, stack: Stack, stage: ?usize) i128 {
+/// layer, else the largest stated. A gate area counts under `oxide` only.
+pub fn joined(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, stack: Stack, stage: ?usize) i128 {
     var layered: ?struct { at: usize, v: f64 } = null;
     var every: ?f64 = null;
     for (pin.values) |pv| {
-        if (pv.kind != kind) continue;
+        if (!counts(pv, kind, oxide)) continue;
         const layer = pv.layer orelse {
             every = pv.value;
             continue;
@@ -173,11 +176,18 @@ pub fn joined(pin: MacroPinAntenna, kind: AntennaKind, stack: Stack, stage: ?usi
     return @intFromFloat(@round(2.0 * value));
 }
 
-/// A value stated for `layer`, else for every layer, else 0.
-pub fn pinValue(pin: MacroPinAntenna, kind: AntennaKind, layer: LayerId) f64 {
-    for (pin.values) |pv| if (pv.kind == kind and pv.layer != null and pv.layer.? == layer) return pv.value;
-    for (pin.values) |pv| if (pv.kind == kind and pv.layer == null) return pv.value;
+/// A value stated for `layer`, else for every layer, else 0; a gate area
+/// or ratio under `oxide` only.
+pub fn pinValue(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, layer: LayerId) f64 {
+    for (pin.values) |pv| if (counts(pv, kind, oxide) and pv.layer != null and pv.layer.? == layer) return pv.value;
+    for (pin.values) |pv| if (counts(pv, kind, oxide) and pv.layer == null) return pv.value;
     return 0.0;
+}
+
+/// Whether the pin states `kind` for `layer` by name, under `oxide`.
+pub fn states(pin: MacroPinAntenna, kind: AntennaKind, oxide: Oxide, layer: LayerId) bool {
+    for (pin.values) |pv| if (counts(pv, kind, oxide) and pv.layer != null and pv.layer.? == layer) return true;
+    return false;
 }
 
 /// `layer` merged into `out`; false when it will not validate rectilinear.
@@ -281,6 +291,12 @@ pub fn stageNetsInto(gpa: Allocator, design: Design, stack: Stack, stage: ?usize
 }
 
 // ---- private ----
+
+/// Whether statement `pv` is of `kind` and, for a kind the oxide model
+/// governs, of `oxide`.
+fn counts(pv: antenna.PinValue, kind: AntennaKind, oxide: Oxide) bool {
+    return pv.kind == kind and (!kind.modelled() or pv.oxide == oxide);
+}
 
 /// The net of every store row on `layer`, a non-conductor: that of the one
 /// conductor among `conductors` (bottom-up) it overlaps with positive area

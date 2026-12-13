@@ -1,0 +1,18 @@
+\documentclass[border=0pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{circuitikz}[font=\small]
+  % LEAF defined twice in one file, TOP placing LEAF. The deck's policy
+  % says which definition the placement reads.
+  \node[font=\bfseries] at (2.0,4.2) {File order};
+  \node[right] at (0,3.4) {1. LEAF};
+  \draw[layer a] (2.2,3.2) rectangle (2.6,3.6);
+  \node[right] at (0,2.6) {2. TOP places LEAF};
+  \node[right] at (0,1.6) {3. LEAF};
+  \draw[layer b] (2.2,1.0) rectangle (3.4,2.2);
+  \node[caption,align=left] at (7.6,3.4) {\texttt{first}: the small square};
+  \node[caption,align=left] at (7.6,2.6) {\texttt{last}: the large square};
+  \node[caption,align=left] at (7.6,1.8) {\texttt{merge}: both squares};
+  \node[violation label] at (7.6,1.0) {no line, or \texttt{refuse}: DuplicateCell};
+\end{circuitikz}
+\end{document}

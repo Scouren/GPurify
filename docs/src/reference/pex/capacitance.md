@@ -226,7 +226,7 @@ R5 t2 t2#1 197.000000
 Each tap reaches the grounded backside through 47.3 kΩ of the 10 Ω·cm top layer. The two taps
 couple through 1.78 MΩ, since the low-resistivity bulk below shunts most of the current to the
 backside. `R2` and `R5` are the taps' own sheet resistance. In SPEF, whose `*RES` joins only nodes
-of one net, the same values are comments, `// substrate t1:0 t2:0 1775788.233788`.
+of one net, the same values are comments, `// substrate t1 t2 1775788.233788`.
 
 **Options.**
 

@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void`
+//! - `pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,7 +30,7 @@ const layers_mod = @import("deck/layers.zig");
 const LayerTable = layers_mod.LayerTable;
 const DerivedOp = layers_mod.DerivedOp;
 const Provenance = @import("provenance.zig").Provenance;
-const globMatches = @import("glob.zig").globMatches;
+const glob = @import("glob.zig");
 
 const Fail = error{Uncomputed} || derive.Error;
 
@@ -175,7 +176,7 @@ const Pass = struct {
             .with_bbox => |r| try derive.withBboxInto(gpa, a, if (r.longer) .longer else .shorter, r.lo, r.hi, out),
             .with_rect => |r| try derive.withRectInto(gpa, a, r.w, r.h, r.keep, out),
             .texts_outside => try d.textsOutside(operands[0], b),
-            .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text)),
+            .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text), t.any_case),
             // `polygonLayer` handles these, or never routes them here.
             .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells => unreachable,
         }
@@ -199,15 +200,18 @@ const Pass = struct {
     }
 
     /// The polygons of `operand` holding (`keep`) or not holding a text on
-    /// `text_layer` matching `pattern`.
+    /// `text_layer` matching `pattern`, case-blind when `any_case`.
     // ponytail: every matching text against every shape; index the points by
     // x if a layer carries thousands of texts.
-    fn withText(d: *Pass, text_layer: LayerId, keep: bool, pattern: []const u8) Fail!void {
+    fn withText(d: *Pass, text_layer: LayerId, keep: bool, pattern: []const u8, any_case: bool) Fail!void {
         var matching: std.ArrayList(Point) = .empty;
         defer matching.deinit(d.gpa);
         const p = d.placed;
         for (p.items(.x), p.items(.y), p.items(.layer), p.items(.name)) |x, y, layer, name| {
-            if (layer == text_layer and globMatches(pattern, d.strings.resolve(name))) try matching.append(d.gpa, .{ .x = x, .y = y });
+            if (layer != text_layer) continue;
+            const text = d.strings.resolve(name);
+            const hit = if (any_case) glob.globMatchesAnyCase(pattern, text) else glob.globMatches(pattern, text);
+            if (hit) try matching.append(d.gpa, .{ .x = x, .y = y });
         }
         const a = &d.operand;
         const flags = try d.gpa.alloc(bool, a.len());
@@ -274,6 +278,38 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         }
         try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
     }
+}
+
+/// One derived polygon layer `layer` of `layers`, computed as
+/// `deriveLayersInto` computes it from the rows `store` holds on its
+/// operands, and appended (no later layer may hold rows yet): the entry
+/// for a store that holds one cell's frame and needs only the layers one
+/// rule reads (the hierarchical DRC's residue). Its operation reads no
+/// text, cell tag or edge layer. A layer that cannot be computed is
+/// marked, as there.
+pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void {
+    const op = layers.op(layer).?;
+    assert(!layers.isEdges(layer));
+    assert(switch (op) {
+        .in_cells, .with_text, .texts_outside, .edges, .part, .with_length, .oriented => false,
+        else => true,
+    });
+    const none: std.MultiArrayList(@import("provenance.zig").PlacedLabel) = .empty;
+    const no_strings: StrTable = .empty;
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = none.slice(), .strings = &no_strings };
+    defer d.deinit();
+    d.polygonLayer(op, layers.operands(layer)) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Uncomputed, error.NotRectilinear, error.OutOfRange, error.Invalid => {
+            try store.markUncomputed(gpa, layer);
+            d.folded.clear();
+        },
+    };
+    for (0..d.folded.len()) |p| {
+        const polygon = d.folded.get(@intCast(p));
+        for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));
+    }
+    try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
 }
 
 // ---- private ----

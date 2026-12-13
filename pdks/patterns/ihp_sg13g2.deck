@@ -1,0 +1,24 @@
+# ESD circuit patterns for IHP SG13G2, for the `esd_stage`, `rail_clamp`
+# and `pattern_bounds` rules (catalog ERC-C1): `include` this file into
+# pdks/ihp_sg13g2.deck, or copy a pattern into it. Each model is one the
+# PDK's KLayout LVS extracts and pdks/ihp_sg13g2.deck recognises:
+# sg13_hv_nmos and sg13_hv_pmos (the 3.3 V I/O transistors) in
+# ihp-sg13g2/libs.tech/klayout/tech/lvs/rule_decks/mos_extraction.lvs, rppd
+# in res_extraction.lvs. See docs/src/reference/deck/pattern.md.
+
+# The supply clamp of sg13g2_IOPadVdd and sg13g2_IOPadIOVdd
+# (ihp-sg13g2/libs.ref/sg13g2_io/cdl/sg13g2_io.cdl): rppd resistors in
+# series from power to the trigger node t (sg13g2_RCClampResistor, 26 of
+# them), an HV NMOS gate as the capacitor from t to ground, one inverter
+# (sg13g2_RCClampInverter), and the HV NMOS shunt from power to ground
+# (sg13g2_Clamp_N43N43D4R). The shunt's gate g also holds an antenna diode
+# (dantenna), so g is open.
+pattern rc_clamp(power, ground) open (g) [
+    chain 1 to 28 (power, t) [
+        resistor "rppd" (in, out),
+    ],
+    mos "sg13_hv_nmos" (t, ground, ground),
+    mos "sg13_hv_pmos" (t, power, g),
+    mos "sg13_hv_nmos" (t, ground, g),
+    mos "sg13_hv_nmos" (g, ground, power),
+]

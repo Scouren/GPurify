@@ -97,9 +97,11 @@ const Case = struct {
         const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "top.deck", .layout_path = "top.def" };
         var wdiag: gpurify.@"export".Diagnostic = .{};
         var spef: std.Io.Writer.Allocating = .init(c.arena());
-        try gpurify.@"export".spef.writeSpef(&spef.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, &header, &wdiag);
+        const pins = try c.arena().alloc(gpurify.foreign.NodeId, r.extracted.nets.netCount());
+        try gpurify.subckt_build.pinNodesInto(c.arena(), &r.loaded, &r.extracted, &r.outputs, network, pins);
+        try gpurify.@"export".spef.writeSpef(&spef.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, pins, &header, &wdiag);
         var dspf: std.Io.Writer.Allocating = .init(c.arena());
-        try gpurify.@"export".dspf.writeDspf(&dspf.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, &header, &wdiag);
+        try gpurify.@"export".dspf.writeDspf(&dspf.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, pins, &header, &wdiag);
         var out: std.ArrayList(struct { u1, f64 }) = .empty;
         for (network.to.items, network.kind.items, network.value.items) |to, k, v| if (k == .substrate_resistance) try out.append(c.arena(), .{ @intFromBool(to == .ground), v });
         return .{ .spef = spef.written(), .dspf = dspf.written(), .resistors = out.items };
@@ -581,8 +583,8 @@ test "a tap over a layered substrate is its series resistance in spef and dspf" 
     try testing.expectEqual(1, s.resistors.len);
     try testing.expect(s.resistors[0][0] == 1);
     try testing.expect(@abs(s.resistors[0][1] - 5200.0) < 1e-9 * 5200.0);
-    try testing.expect(std.mem.indexOf(u8, s.spef, "// substrate vss:0 0 5200") != null);
-    try testing.expect(std.mem.indexOf(u8, s.dspf, "R1 vss:0 0 5200") != null);
+    try testing.expect(std.mem.indexOf(u8, s.spef, "// substrate vss 0 5200") != null);
+    try testing.expect(std.mem.indexOf(u8, s.dspf, "R1 vss 0 5200") != null);
 }
 
 test "two taps on a floating backside are one resistor between their nets" {
@@ -594,9 +596,9 @@ test "two taps on a floating backside are one resistor between their nets" {
     const s = try c.substrate();
     try testing.expectEqual(1, s.resistors.len);
     try testing.expect(s.resistors[0][0] == 0 and s.resistors[0][1] > 0);
-    try testing.expect(std.mem.indexOf(u8, s.spef, "// substrate a:0 b:0 ") != null);
+    try testing.expect(std.mem.indexOf(u8, s.spef, "// substrate a b ") != null);
     var lines = std.mem.splitScalar(u8, s.dspf, '\n');
-    const card = while (lines.next()) |l| (if (l.len > 0 and l[0] == 'R' and std.mem.indexOf(u8, l, " a:0 b:0 ") != null) break true) else false;
+    const card = while (lines.next()) |l| (if (l.len > 0 and l[0] == 'R' and std.mem.indexOf(u8, l, " a b ") != null) break true) else false;
     try testing.expect(card);
 }
 

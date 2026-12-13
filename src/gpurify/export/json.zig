@@ -26,6 +26,7 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, summary: Summary) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
+//! - `pub fn representable(violations: *const Violations, waived: *const Violations) bool`
 
 const std = @import("std");
 const Writer = std.Io.Writer;
@@ -62,7 +63,7 @@ pub const Error = error{Unrepresentable} || Writer.Error;
 /// `report.no_layer`, and that `run_domains` is as long as `runs`.
 pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, summary: Summary) Error!void {
     assert(run_domains.len == runs.len);
-    if (!allFinite(violations) or !allFinite(waived)) return error.Unrepresentable;
+    if (!representable(violations, waived)) return error.Unrepresentable;
     try w.writeAll("{\"header\":{\"tool_version\":");
     try writeString(w, header.tool_version);
     try w.writeAll(",\"deck_path\":");
@@ -139,6 +140,13 @@ pub fn writeString(w: *Writer, text: []const u8) Writer.Error!void {
         else => try w.writeByte(c),
     };
     try w.writeByte('"');
+}
+
+/// Whether `writeReport` can write these tables: every measured value,
+/// limit and fix finite. A caller that must refuse before its own first
+/// byte asks this first.
+pub fn representable(violations: *const Violations, waived: *const Violations) bool {
+    return allFinite(violations) and allFinite(waived);
 }
 
 // ---- private ----

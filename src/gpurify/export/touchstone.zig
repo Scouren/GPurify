@@ -62,26 +62,31 @@ pub fn write(gpa: Allocator, w: *Writer, model: Model, worst: *sparams.Worst) Er
     try w.print("! reference impedance {e} ohm at every port\n", .{model.z0_ohm});
     for (model.names, 1..) |name, k| try w.print("! port {d}: {s}\n", .{ k, name });
     try w.print("# Hz S RI R {e}\n", .{model.z0_ohm});
-    for (model.frequencies_hz, 0..) |f, k| {
-        const block = s[k * n * n ..][0 .. n * n];
-        try w.print("{e}", .{f});
-        if (n == 2) {
-            for ([_]usize{ 0, 2, 1, 3 }) |at| try pair(w, block[at]);
-            try w.writeByte('\n');
-            continue;
-        }
-        for (0..n) |i| {
-            for (0..n) |j| {
-                if (j > 0 and j % 4 == 0) try w.writeByte('\n');
-                try pair(w, block[i * n + j]);
-            }
-            try w.writeByte('\n');
-        }
-    }
+    for (model.frequencies_hz, 0..) |f, k| try record(w, f, s[k * n * n ..][0 .. n * n], n);
     assert(s.len == model.z.len);
 }
 
 // ---- private ----
+
+/// One frequency's record: `f`, then `block` (`n × n`, row-major) as real
+/// and imaginary pairs, two ports in the order `S11 S21 S12 S22`.
+fn record(w: *Writer, f: f64, block: []const Complex, n: usize) Writer.Error!void {
+    assert(block.len == n * n);
+    assert(f >= 0.0);
+    try w.print("{e}", .{f});
+    if (n == 2) {
+        for ([_]usize{ 0, 2, 1, 3 }) |at| try pair(w, block[at]);
+        try w.writeByte('\n');
+        return;
+    }
+    for (0..n) |i| {
+        for (0..n) |j| {
+            if (j > 0 and j % 4 == 0) try w.writeByte('\n');
+            try pair(w, block[i * n + j]);
+        }
+        try w.writeByte('\n');
+    }
+}
 
 fn pair(w: *Writer, c: Complex) Writer.Error!void {
     try w.print(" {e} {e}", .{ c.re, c.im });
@@ -219,4 +224,16 @@ test "a model that is not passive or not reciprocal writes nothing" {
     skew[1].re = 0.75;
     try std.testing.expectError(error.NotReciprocal, write(gpa, &w, .{ .frequencies_hz = &.{1e6}, .z = &skew, .ports = 2, .names = &.{ "a", "b" } }, &worst));
     try std.testing.expectEqual(0, w.buffered().len);
+}
+
+test "a two-port record puts S21 before S12" {
+    // Oracle: spec example (Touchstone 1.1, two-port data line: `S11 S21
+    // S12 S22`), on a non-reciprocal block the writer's own check would
+    // refuse: row-major `S11 = 1, S12 = 2, S21 = 3, S22 = 4` (imaginary
+    // parts tenths) prints 1, 3, 2, 4.
+    const block = [_]Complex{ .{ .re = 1, .im = 0.1 }, .{ .re = 2, .im = 0.2 }, .{ .re = 3, .im = 0.3 }, .{ .re = 4, .im = 0.4 } };
+    var buf: [256]u8 = undefined;
+    var w: Writer = .fixed(&buf);
+    try record(&w, 1e9, &block, 2);
+    try std.testing.expectEqualStrings("1e9 1e0 1e-1 3e0 3e-1 2e0 2e-1 4e0 4e-1\n", w.buffered());
 }

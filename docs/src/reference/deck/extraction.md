@@ -6,9 +6,13 @@ corners, the output's type, metal fill, through-silicon vias, the substrate and 
 inside a transistor. What each extraction computes is on the [PEX checks](../pex/README.md) page.
 
 ```text
-pex <layer> thickness <len> height <len> sheet <res> [dielectric <k>] [side_dielectric <k>] area_cap <c/area> fringe_cap <c/len> [tc1 </K> tc2 </K2>]
+pex <layer> thickness <len> height <len> sheet <res> [dielectric <k>] [side_dielectric <k>] area_cap <c/area> fringe_cap <c/len> [tc1 </K> tc2 </K2>] [dielectric_tc </K>]
 temperature <T> nominal <T0>
 corner <name> <layer> <key> <value> ...
+corner <name> temperature <T>
+corner <name> bias <conductor> <width change>
+corner <name> shift <conductor> <dx> <dy>
+sensitivity <layer> width|thickness|height|dielectric step <h>
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
@@ -36,9 +40,10 @@ One line per layer, its keys in any order, each once:
 | `area_cap` | capacitance per area | Capacitance to the substrate per area. |
 | `fringe_cap` | capacitance per length | Capacitance to the substrate per length of edge. |
 | `tc1`, `tc2` | `/K`, `/K2` | Temperature coefficients of `sheet`, given together, and only with a `temperature` line. |
+| `dielectric_tc` | `/K` | Temperature coefficient of the permittivity: `dielectric`, `area_cap` and `fringe_cap` each scale by `1 + dielectric_tc (T − T0)`. Only with a `temperature` line. |
 
-Every key but `dielectric`, `side_dielectric`, `tc1` and `tc2` is required. A value is one a
-process can have: `thickness` positive, a stated `dielectric` or `side_dielectric` positive, a temperature coefficient of either sign, the
+Every key but `dielectric`, `side_dielectric`, `tc1`, `tc2` and `dielectric_tc` is required. A value is one a process can have:
+`thickness` positive, a stated `dielectric` or `side_dielectric` positive, a temperature coefficient of either sign, the
 rest zero or more. A negative value, or a `dielectric` of 0, is an error at the value. These
 lengths describe the stack, so they are not held to the grid.
 
@@ -93,7 +98,8 @@ but not so far that a resistance reaches zero at the operating temperature.
 Extraction, the power grid and `lib` read the resistance at the operating temperature, and the
 electromigration and reliability rules derate to it. A deck without a `temperature` line reads
 every `sheet` as written; with no `temperature_c` in the [design intent](../design-intent.md)
-either, those rules are refused. Only resistance moves with temperature.
+either, those rules are refused. Capacitance moves with temperature only where a row gives a
+`dielectric_tc`.
 
 ## Process corners
 
@@ -111,13 +117,55 @@ layer's `pex` values at a named corner, in the keys and units of a `pex` line an
 bounds. Every value it does not give is the nominal row's. A corner names each layer at most once,
 states at least one value, and varies only a layer that has a `pex` line.
 
-PEX extracts the nominal stack and every corner, the same nets the same way. SPEF writes each value
-as the `min:typ:max` triplet of IEEE 1481: the smallest value at any corner or the nominal, the
-nominal, and the largest. DSPF, which has no triplets, is the nominal stack's.
+```text
+corner <name> temperature <T>
+corner <name> bias <conductor> <width change>
+corner <name> shift <conductor> <dx> <dy>
+```
 
-Every corner is at the deck's one `temperature`. A corner's `sheet` is the value at the nominal
-temperature, read at the operating one by the corner line's `tc1` and `tc2` if it gives them (both,
-or neither), else by the row's.
+```text
+corner hot temperature 125C
+corner wide bias met1 20nm
+corner overlay shift met2 10nm 0nm
+```
+
+A corner is one state of the process, and these lines give its other parts. `temperature` reads the
+corner's rows at its own temperature rather than the deck's operating one, and needs the deck's
+`temperature` line. `bias` is the total width change of a conductor's shapes: every edge moves out
+by half of it (in, when negative), so it is an even number of grid units, not 0. `shift` moves every
+shape of a conductor by a vector on the grid. Each is stated once per corner (per layer for `bias`
+and `shift`), and only for a conductor with a `pex` line that is not `connect global`.
+
+PEX extracts the nominal stack and every corner, the same nets the same way, a corner's bias and
+shift applied to the shapes its resistance and capacitance are read from, never to connectivity: an
+edit that joins two nets, or opens, erases or reroutes one, refuses PEX by name. SPEF writes each
+value as the `min:typ:max` triplet of IEEE 1481, by default the envelope: the smallest value at any
+corner or the nominal, the nominal, and the largest; `--triplet` puts three named corners in the
+slots instead. DSPF and SPICE on standard output are the nominal stack's, and `-o <file>` writes
+each corner alone to `<file>.<corner>` in any of the three
+([PEX-006](../pex/accuracy.md#pex-006-multi-corner-extraction)).
+
+A corner with no `temperature` line is at the deck's operating temperature. A corner's `sheet` is
+the value at the nominal temperature, read at the corner's temperature by the corner line's `tc1`
+and `tc2` if it gives them (both, or neither), else by the row's; so with `dielectric_tc`.
+
+## Sensitivities
+
+```text
+sensitivity <layer> width|thickness|height|dielectric step <h>
+```
+
+```text
+sensitivity met1 width step 10nm
+sensitivity met2 height step 10nm
+```
+
+Each line asks for the derivative of every resistance and capacitance by one value of one layer,
+every other value held, by the central difference over `±h`: `width` a bias of `±h/2` a side (a
+conductor, `h` an even number of grid units), `thickness` and `height` lengths, `dielectric` a bare
+number. The step must leave the value positive. One line per layer and parameter. With `-o <file>`,
+`gpurify pex` writes them to `<file>.sensitivity.spef` and `<file>.sensitivity.tsv`
+([PEX-006](../pex/accuracy.md#pex-006-multi-corner-extraction)).
 
 ## Extraction type
 
@@ -164,8 +212,8 @@ gpurify pex two_metal.gds --deck pexcc.deck --format spef
 *CONN
 *P A B
 *CAP
-1 A:0 0.302630
-2 A:0 B:0 0.086073
+1 A 0.302630
+2 A B 0.086073
 *RES
 *INDUC
 *END

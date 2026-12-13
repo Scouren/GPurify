@@ -55,8 +55,15 @@ OASIS, so its output must be named `*.oas`.
 | `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--random-walk` | relative error, 0.0001 to 0.5 | None | `pex` with `--quasistatic` | Solve the `--quasistatic` nets' capacitance by floating random walk to this relative standard error, instead of by boundary elements. |
+| `--loop` | net name | None | `pex` | Solve this signal net's loop inductance through the `--return` nets: its resistance and inductance at each `--frequency`, the skin effect included. Repeat for more signals; two or more are coupled ports. See [Loop inductance](pex/inductance.md#loop-inductance-from-the-command-line). |
+| `--return` | net name | None | `pex` with `--loop` (required) | A net the `--loop` current returns on. Each signal end must have a return within 100 um. Repeat for more. |
+| `--frequency` | frequency in Hz | 1 MHz | `pex` with `--loop` | A frequency of the loop solve. Repeat for more; with `--sweep`, the two lists merge. |
+| `--sweep` | `start:stop:per-decade` | None | `pex` with `--loop` | Log-spaced frequencies from `start` to `stop` Hz, `per-decade` (1 to 100) to a decade, both ends included. |
+| `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. Each process corner's goes to the same name with the corner before the extension. |
+| `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. Each process corner's goes to the same name with the corner before the extension (`t.s2p`, `t.cworst.s2p`). |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice` | `text` | see below | What standard output carries. |
-| `-o` | file | None | `pex` and `all` with `--format spice` | Also writes each process corner's netlist to `<file>.<corner>`. |
+| `-o` | file | None | `pex` and `all` with `--format spef`, `dspf` or `spice` | Also writes each process corner, alone, to `<file>.<corner>`: one physical state per file. |
+| `--triplet` | `<min>,<typ>,<max>` | None | `pex` and `all` with `--format spef` | Writes these three corners' own values as each `min:typ:max` triplet (`nominal` names the nominal stack). Without it, a triplet is the envelope over every corner. |
 | `--lef` | file | None | any command on a `.def` layout; `lib` (at most one) | A LEF file the DEF layout reads, technology LEF first, then cell LEFs. Repeat for more. For `lib`, the macro's LEF, whose pins are checked against the spec. |
 | `--spec` | file | None | `lib` (required), `compare` | `lib`: the macro spec. `compare`: a JSON file stating the tolerance, `{"tolerance": 5}` in percent. |
 | `--output-dir` | directory | None | `lib` (required) | Where `lib` writes its Liberty files. |
@@ -80,6 +87,14 @@ OASIS, so its output must be named `*.oas`.
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
 | `--heatmap-window` | length in um | the die's longer side over 32, rounded up | with `--heatmap` | The side of each square window. It must land on the layout's grid. |
 | `--dump-layers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` on a GDSII or OASIS layout | Also writes the layout with every derived layer added, and the layer map at `<file>.map`. |
+| `--lvs-report` | file | None | `lvs`, `all` with `--reference` | Also writes the LVS report: the settings in force, device counts per model before and after each reduction, the reference's cells, matching counts, shorts and opens, and the discrepancies grouped per cell. JSON when the file name ends `.json`, text otherwise. See [The LVS report](lvs/compare.md#the-lvs-report). |
+| `--early` | none | | `lvs`, `all` with `--reference` | Compares every placed cell as a block, by its name and its pins, and the connections between blocks; device parameters and bulk connections are not compared, and the verdict line says `early`. See [Early LVS](lvs/compare.md#lvs-082-early-lvs). |
+| `--l2n` | file | None | `lvs`, `all` with `--reference` | Also writes the extracted layout netlist with every net's shapes and every device's terminal shapes as KLayout's L2N database, which its netlist browser opens. See [The cross-reference databases](lvs/compare.md#lvs-083-the-cross-reference-databases). |
+| `--lvsdb` | file | None | `lvs`, `all` with `--reference` | Also writes KLayout's LVS database: the `--l2n` content, the reference netlist, and each net, pin and device pair with its status (`match`, `mismatch`, `nomatch`, `skipped`). See [The cross-reference databases](lvs/compare.md#lvs-083-the-cross-reference-databases). |
+| `--xref` | file | None | `lvs` | Answers from this `.lvsdb` (or `.l2n`) alone and runs nothing: `gpurify lvs --xref run.lvsdb --xref-net out`. Takes only the `--xref-*` questions and `--format text\|json`; exit 1 when a name asked is not in the database. |
+| `--xref-net` | net | None | `lvs` with `--xref` | What this layout net is in the schematic: its partner and the pair's status. A label, or `$id` for an unlabelled net. Repeatable. |
+| `--xref-device` | name | None | `lvs` with `--xref` | Where this schematic device is in the layout: its layout partner's place and box in um, and the status. A device in a subcircuit is named with its placement's path, `X1.M0`. Repeatable. |
+| `--xref-shapes` | net | None | `lvs` with `--xref` | The layout shapes of this net, each with its layer and its points in um. Repeatable. |
 | `--help`, `-h` | none | | every command | Prints the commands, or with a command its options, to standard output and exits 0. See [Help and version](#help-and-version). |
 | `--version` | none | | alone | Prints `gpurify <version>` and exits 0. |
 
@@ -89,9 +104,9 @@ An option's value is the next argument (`--deck sky130`) or follows an `=` in th
 (`--deck=sky130`). `-o` is the one short option with a value, and takes it only as the next
 argument. An empty value is refused. An option that takes one value is refused when it is given
 twice, in either spelling; it never keeps the last one. `--reference`, `--define`, `--quasistatic`,
-`--lef`, `--rule`, `--skip-rule`, `--short-net`, `--short-ignore` and `--short-cut` repeat. `--`
-ends the options: every argument after it is a file, even one that starts with `-`. `compare` and
-`deck` read their options the same way.
+`--loop`, `--return`, `--frequency`, `--lef`, `--rule`, `--skip-rule`, `--short-net`,
+`--short-ignore` and `--short-cut` repeat. `--` ends the options: every argument after it is a
+file, even one that starts with `-`. `compare` and `deck` read their options the same way.
 
 ### Help and version
 
@@ -175,7 +190,7 @@ the window. Waived findings are filtered the same way.
 |---|---|---|
 | `text` | every command but `lib` and `compare` | The text report. |
 | `json` | every command but `lib` and `compare` | The JSON report. |
-| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners. |
+| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). |
 | `dspf` | `pex`, `all` | A DSPF file with an instance section. |
 | `spice` | `pex`, `all` | A `.subckt` of the extracted network and devices, for a simulator. |
 

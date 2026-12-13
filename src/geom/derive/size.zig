@@ -187,6 +187,7 @@ fn growInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *Va
                 var xs: [6]Dbu = undefined;
                 var ys: [6]Dbu = undefined;
                 const n = try sweptBox(s.a, s.b, dx, dy, &xs, &ys);
+                if (n < 3) continue;
                 _ = try builder.push(gpa, only, xs[0..n], ys[0..n]);
             }
         }
@@ -205,12 +206,15 @@ fn growInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *Va
 /// The edge `p`-`q` swept by the box `[-dx, dx] x [-dy, dy]` (not both 0):
 /// its convex hull, counter-clockwise, into `xs`/`ys`; a box for an axis
 /// edge, else a hexagon (a parallelogram when `dx` or `dy` is 0). Returns
-/// the vertex count; refused past the coordinate domain.
+/// the vertex count, 0 for no area (an axis edge swept along itself, as
+/// `sized(d, 0)` sweeps a horizontal one); refused past the coordinate
+/// domain.
 fn sweptBox(p: Point, q: Point, dx: Dbu, dy: Dbu, xs: *[6]Dbu, ys: *[6]Dbu) Error!usize {
     const l, const r = if (p.x < q.x or (p.x == q.x and p.y <= q.y)) .{ p, q } else .{ q, p };
     var corners: [6][2]i64 = undefined;
     var n: usize = 6;
     if (l.x == r.x or l.y == r.y) {
+        if ((l.y == r.y and dy == 0) or (l.x == r.x and dx == 0)) return 0;
         const x0 = @min(l.x, r.x) - dx;
         const x1 = @max(l.x, r.x) + dx;
         const y0 = @min(l.y, r.y) - dy;

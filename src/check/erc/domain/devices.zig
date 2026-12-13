@@ -229,7 +229,7 @@ fn isOn(switched: []const NetId, net: NetId) bool {
 fn lengthOf(params: device_.Params) ?Dbu {
     for (params.names, params.measures) |name, m| if (name == .length) switch (m) {
         .length => |l| return l,
-        .area, .count, .area_share, .length_share => {},
+        .area, .count, .area_share, .length_share, .length_ratio => {},
     };
     return null;
 }

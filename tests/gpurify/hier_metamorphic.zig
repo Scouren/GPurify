@@ -12,6 +12,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const tiles = @import("hier_tiles.zig");
+const common = @import("hier_common.zig");
 const gpa = testing.allocator;
 
 // ---- private ----
@@ -70,5 +71,24 @@ test "the 2n x 2n array adds exactly the findings of the tiles and pairs it adds
         try testing.expectEqual(want_large.width - want_small.width, large.counts.width - small.counts.width);
         try testing.expectEqual(want_large.space - want_small.space, large.counts.space - small.counts.space);
         try testing.expectEqual(@as(u64, 3) * n * n, large.counts.width - small.counts.width);
+    }
+}
+
+test "the counted tile's array is evaluated by pitch: every element reused, none expanded" {
+    // Oracle: the flat run for the rows, and construction for the path:
+    // the tile's elements interact through the spacing halo and never
+    // touch, and nothing else is in the frame, so the spacing rule reuses
+    // its templates for all n² elements and expands none; the width rule
+    // (halo 0) reuses the cell for each element.
+    for ([_]u16{ 2, 7, 40 }) |n| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const loaded = try common.loadCells(a, try tiles.cellsOf(a, n), tiles.tile_deck);
+        const both = try common.runBoth(a, &loaded, common.cpu(1));
+        try common.expectSame(&loaded.strings, &both);
+        try testing.expectEqual(@as(u32, 2), both.hierarchical());
+        try testing.expectEqual(@as(u64, n) * n, both.stencilled);
+        try testing.expectEqual(@as(u64, 0), both.expanded);
     }
 }

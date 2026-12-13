@@ -30,6 +30,11 @@ lvs lde "nfet" od diff max 10um well nwell scref 950nm
 lvs blackbox "sram_*"
 lvs filter_unused ae af ag c u
 lvs supply "VDD" "VSS"
+lvs multiplier_name "mult"
+lvs reverse_wl
+lvs implied_mos_area 500nm
+lvs ignore_pin "nfet_b" bulk
+netlist_positional_wl
 netlist_scale 1um
 ```
 
@@ -110,9 +115,9 @@ be wired either way.
 | Kind | Pins |
 |---|---|
 | `mos` | `gate`, `source`, `drain`, `bulk` |
-| `bjt` | `base`, `emitter`, `collector` |
-| `resistor` | `end_a`, `end_b` |
-| `capacitor` | `top`, `bottom` |
+| `bjt` | `base`, `emitter`, `collector`, `substrate` |
+| `resistor` | `end_a`, `end_b`, `body` |
+| `capacitor` | `top`, `bottom`, `body` |
 | `diode` | `anode`, `cathode` |
 | `inductor` | `end_a`, `end_b` |
 
@@ -297,12 +302,16 @@ post-layout reference that states them is compared. The keys come in any order, 
   Where that edge is not straight, the effective distance from BSIM4's \\( 1/(SA + L/2) \\)
   averaged over the gate's width. They are compared as a pair, smaller first, since BSIM4's stress
   model reads only their inverse sum.
+- `sd`: the gap along the channel to the nearest other gate in the same stretch of active area,
+  the smaller side's; none without a neighbour within `max`.
 - With `well`: `sca`, `scb` and `scc`, the well-proximity integrals, from the median distance
   between each gate edge and the first well edge beyond it, with the model's `scref`.
 
 A distance past `max` reads as `max`. `od` and `max` are required, `well` and `scref` go together,
-and the model must be a `mos`. The gate must be one rectangle inside the active area, or nothing
-is measured. Every value here is the deck's to state; no foundry value is built in.
+and the model must be a `mos`. The gate must be rectilinear and one run along its channel at
+every point of its width, inside the active area, or nothing is measured; a gate that is no
+rectangle is measured slice by slice, its length by BSIM's slice sum. A hole in the active area
+or the well is an edge like any other. Every value here is the deck's to state; no foundry value is built in.
 
 ## Netlist scale
 
@@ -317,3 +326,56 @@ length (`w`, `l`, `ps`, `pd`, `pe`, `perim`) is multiplied by the scale and a ba
 and the other primitive cards are never scaled. Without the statement a bare value is in metres,
 as SPICE reads it. The `sky130` deck states `netlist_scale 1um`, since its netlists write sizes in
 µm.
+
+## Netlist conventions
+
+```text
+lvs multiplier_name "<param>"
+lvs reverse_wl
+lvs implied_mos_area <length>
+netlist_positional_wl
+```
+
+These say how the reference netlist's writer wrote its devices, so the comparison reads each card
+the way it was meant. Calibre names the same switches `LVS SPICE MULTIPLIER NAME`, `LVS REVERSE WL`
+and `LVS SPICE IMPLIED MOS AREA`, and IC Validator's `spice_multiplier_names` is the first; their
+manuals are not public, so each rule is stated in full here. Without them a card is read as
+written, which is the default. `netlist_positional_wl` is the loose reading Calibre's
+`LVS SPICE STRICT WL` switch turns off; by default GPurify is strict, and sizes are named.
+
+- `lvs multiplier_name "<param>"` names a parameter that counts devices in parallel as `m` does,
+  such as `mult` or `mf` in a foundry's subcircuit models. The name is case-blind and cannot be
+  `m`; each name is stated once, and several may be. A card's count is `m` (1 when unstated) times
+  every multiplier name it states, as ngspice multiplies an instance's `m` into its subcircuit's:
+  `mult=2` is two devices, and `m=2 mult=2` four. The named parameter is not compared otherwise.
+- `lvs reverse_wl` says the writer swapped a transistor's width and length: every reference `mos`
+  card's `w` is read as its length and its `l` as its width. Other kinds are read as written.
+- `lvs implied_mos_area <length>`, at most once and positive, gives a reference transistor that
+  states `w` the diffusions of a rectangle `w` wide and `<length>` long on each side of its
+  channel: `as` and `ad` of `w * length`, `ps` and `pd` of `2 * (w + length)`, the whole edge
+  (BSIM4's `perMod = 1`), as the layout measures a drawn one (catalog LVS-060). A diffusion the
+  card states is kept, and a card without `w` implies nothing. `lvs ignore_parameter` still drops
+  them.
+- `netlist_positional_wl`, at most once, reads the bare numbers after a transistor card's model
+  (`M1 d g s b nch 0.15u 1u`) as its `l`, `w`, `ad`, `as`, `pd`, `ps`, `nrd` and `nrs`, in
+  HSPICE's MOSFET element order. A token there that is no number, or a ninth number, is refused.
+  Without the statement any bare number after the model is refused, since the card's nets are
+  then miscounted. It applies to `M` cards, not to `X` calls or Spectre instances.
+
+The conventions apply to the reference alone, before devices merge, and in this order: the
+positional sizes as the card is read, then the count, the swap, and the implied diffusions from
+the swapped width.
+
+## Ignored pins
+
+```text
+lvs ignore_pin "<model>" <pin>
+```
+
+Leaves one pin of a model's devices out of the comparison on both sides, as IC Validator's
+`optional_pins` with `pin_compared = false` does: a transistor's bulk tied wherever the layout
+puts it, or a bipolar's substrate. The pin's terminal is gone from every device of the model; its
+net stays, with whatever else it reaches, so a net reached only by ignored pins is compared as an
+empty net on both sides. Pins are named as in [Interchangeable pins](#interchangeable-pins). A
+transistor's source or drain, a resistor's or inductor's end, and a pin an `lvs permute` row names
+trade places with another pin and cannot be ignored. Each pair is stated once.

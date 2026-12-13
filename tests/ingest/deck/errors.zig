@@ -378,6 +378,14 @@ test "a side dielectric lowers to its stack column and a corner varies it" {
     try testing.expectEqual(bits(0.0), bits(o.d().stack.side_k[met2]));
     try testing.expectEqual(bits(3.1), bits(o.d().corners[0].stack.side_k[met1]));
     try testing.expectEqual(bits(3.9), bits(o.d().corners[0].stack.dielectric_k[met1]));
+    // A `dielectric_tc` moves the row's own permittivity, 1 + 1e-3/K ·
+    // 100 K = 1.1 times, and leaves the side dielectric, another
+    // material, as stated.
+    var hot = try ok("temperature 130C nominal 30C\n" ++
+        "pex met1 thickness 360nm height 1376nm sheet 0.125ohm dielectric 4 side_dielectric 2.7 area_cap 20aF/um2 fringe_cap 40aF/um tc1 0/K tc2 0/K2 dielectric_tc 1e-3/K\n");
+    defer hot.deinit();
+    try testing.expectApproxEqRel(4.4, hot.d().stack.dielectric_k[hot.at("met1")], 1e-12);
+    try testing.expectEqual(bits(2.7), bits(hot.d().stack.side_k[hot.at("met1")]));
     try oneError("pex met1 thickness 360nm height 1376nm sheet 0.125ohm side_dielectric 0 area_cap 25.8aF/um2 fringe_cap 40.5aF/um\n", "side_dielectric must be positive and finite");
 }
 

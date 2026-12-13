@@ -212,8 +212,8 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
 /// reader refused the layout.
 fn keepsRead(why: Why) bool {
     return switch (why) {
-        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .hierarchy_refused => false,
-        .conducting_channel, .root_label, .flat_kind, .derived_layer, .slanted_layer => true,
+        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .all_level_text, .hierarchy_refused => false,
+        .conducting_channel, .root_label, .flat_kind, .derived_layer, .derived_ids, .slanted_layer => true,
     };
 }
 
@@ -345,13 +345,17 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         .{ .extra = "rule m.area measure(figures(a), require: area >= 0.04um2, message: \"small\")\n", .why = .measure_rule },
         .{ .extra = "waive a.width a\n", .why = .waiver },
         .{ .extra = "lvs blackbox \"CELL\"\n", .why = .black_box },
+        // Every cell's text is placed as a label (catalog LVS-009).
+        .{ .extra = "layout text_depth all\n", .why = .all_level_text },
         .{ .extra = "connect conductors [a, b]\ndevice mos v model \"n\" terminals [b, a, a]\n", .why = .conducting_channel },
         .{ .extra = "connect conductors [a]\nconnect label a names a\n", .cells = &labelled_cells, .why = .root_label },
         // The same label layers, no label in the top: nothing binds.
         .{ .extra = "connect conductors [a]\nconnect label a names a\n", .why = null },
         .{ .cells = &far_cells, .why = .hierarchy_refused },
         .{ .extra = "rule a.eol eol_space(a; eol_width: 45nm) >= 40nm\n", .why = .flat_kind, .text = "rule a.eol: its kind runs on the flat layout" },
-        .{ .extra = "layer ab = a and b\nrule ab.space space(ab) >= 30nm\n", .why = .derived_layer, .text = "rule ab.space: it reads a derived layer" },
+        .{ .extra = "layer ab = a.sized(10nm)\nrule ab.space space(ab) >= 30nm\n", .why = .derived_layer, .text = "rule ab.space: it reads a derived layer" },
+        // Computed cell by cell, but named by the flat store's numbers.
+        .{ .extra = "layer ab = a and b\nrule ab.space space(ab) >= 30nm\n", .why = .derived_ids, .text = "rule ab.space: it reads a derived layer, whose shape numbers come from the flat layout" },
         .{ .cells = &slanted_cells, .why = .slanted_layer, .text = "rule a.width: it reads a layer with a slanted edge" },
     };
     comptime for (std.enums.values(Why)) |w| {

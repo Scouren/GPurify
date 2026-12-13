@@ -17,7 +17,9 @@
 //! decides). `--rdb`, `--heatmap` and `--dump-layers` write a check's
 //! markers, heat map and derived layers beside its report. `--top`,
 //! `--cell`, `--rule`, `--skip-rule` and `--area` select what is checked;
-//! the `--short-*` options what short isolation looks at.
+//! the `--short-*` options what short isolation looks at. `--loop` with
+//! `--return` solves loops over `--frequency` and `--sweep` (loops.zig),
+//! written by `--ladder` and `--touchstone`.
 //!
 //! Contents:
 //! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
@@ -34,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const gpurify = @import("gpurify");
 const options = @import("options.zig");
+const loops = @import("loops.zig");
 const Flag = options.Flag;
 const spelling = options.spelling;
 const testing = std.testing;
@@ -118,11 +121,25 @@ pub const Cli = struct {
     backend: Backend = .auto,
     /// Null: one per CPU.
     threads: ?u16 = null,
-    /// `-o FILE`, `--format spice` only: each process corner's netlist goes
-    /// to `FILE.<corner>`; the nominal one is on stdout either way.
+    /// `-o FILE`, `--format spef`, `dspf` or `spice`: each process corner,
+    /// alone, goes to `FILE.<corner>`; stdout carries what it carries
+    /// without it.
     output: ?[]const u8 = null,
+    /// `--triplet MIN,TYP,MAX`, `--format spef` only: the corners whose own
+    /// values fill SPEF's three slots (`nominal` the nominal stack); null
+    /// writes the envelope over every corner.
+    triplet: ?[3][]const u8 = null,
     markers: Markers = .{},
     selection: Selection = .{},
+    /// `--lvs-report FILE`: the structured LVS report, JSON for a `.json`
+    /// file, else text (cli/lvs_report.zig).
+    lvs_report: ?[]const u8 = null,
+    /// `--l2n FILE` and `--lvsdb FILE`: KLayout's cross-reference
+    /// databases (cli/lvs_report.zig).
+    l2n: ?[]const u8 = null,
+    lvsdb: ?[]const u8 = null,
+    /// `--ladder` and `--touchstone`: where the loop solve is written.
+    loop_files: loops.Files = .{},
 };
 
 /// `Usage`: the command line is malformed; `message` says how.
@@ -156,6 +173,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var layouts: std.ArrayList([]const u8) = .empty;
     var reference: std.ArrayList([]const u8) = .empty;
     var quasistatic: std.ArrayList([]const u8) = .empty;
+    var loop_nets: std.ArrayList([]const u8) = .empty;
+    var return_nets: std.ArrayList([]const u8) = .empty;
+    var frequencies: std.ArrayList(f64) = .empty;
+    var loop_files: loops.Files = .{};
     var lef: std.ArrayList([]const u8) = .empty;
     var rules: std.ArrayList([]const u8) = .empty;
     var skip_rules: std.ArrayList([]const u8) = .empty;
@@ -170,6 +191,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var hierarchy: ?gpurify.hier_drc.Mode = null;
     var random_walk: ?f64 = null;
     var output: ?[]const u8 = null;
+    var triplet: ?[3][]const u8 = null;
     var markers: Markers = .{};
     var rdb_format: ?RdbFormat = null;
     var reading: Reading = .{};
@@ -184,6 +206,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var short_cut: std.ArrayList([]const u8) = .empty;
     var short_labels: ?[]const u8 = null;
     var recipe: ?[]const u8 = null;
+    var lvs_report: ?[]const u8 = null;
+    var l2n: ?[]const u8 = null;
+    var lvsdb: ?[]const u8 = null;
+    var early = false;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
 
@@ -209,6 +235,12 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         const row = options.rows.get(f);
         if (row.value == null) {
             if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
+            if (f == .early) {
+                if (seen.contains(f)) return usage(arena, message, "{s} was given twice", .{name});
+                seen.insert(f);
+                early = true;
+                continue;
+            }
             return usage(arena, message, "{s} is answered alone: gpurify {s}, or gpurify <command> --help", .{ name, name });
         }
         if (row.repeat == .once and seen.contains(f)) return usage(arena, message, "{s} was given twice; it takes one value", .{name});
@@ -228,6 +260,14 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .currents => currents = v,
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
+            .loop => try loop_nets.append(arena, v),
+            .@"return" => try return_nets.append(arena, v),
+            .frequency => try frequencies.append(arena, loops.frequencyOf(v) orelse
+                return usage(arena, message, "--frequency wants a positive frequency in Hz, got {s}", .{v})),
+            .sweep => if (!try loops.sweepInto(arena, v, &frequencies))
+                return usage(arena, message, "--sweep wants start:stop:per-decade, 0 < start <= stop in Hz and 1 to 100 a decade, at most {d} frequencies in all, got {s}", .{ loops.max_frequencies, v }),
+            .ladder => loop_files.ladder = v,
+            .touchstone => loop_files.touchstone = v,
             .@"random-walk" => random_walk = blk: {
                 const target = std.fmt.parseFloat(f64, v) catch 0.0;
                 if (!(target >= 1e-4 and target <= 0.5)) return usage(arena, message, "--random-walk wants the target relative error, from 0.0001 to 0.5, got {s}", .{v});
@@ -239,6 +279,16 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .format => format = std.meta.stringToEnum(Format, v) orelse
                 return usage(arena, message, "unknown --format {s}; expected text, json, spef, dspf or spice", .{v}),
             .o => output = v,
+            .triplet => triplet = blk: {
+                var names: [3][]const u8 = undefined;
+                var parts = std.mem.splitScalar(u8, v, ',');
+                for (&names) |*corner| {
+                    corner.* = parts.next() orelse "";
+                    if (corner.len == 0) return usage(arena, message, "--triplet wants three corner names, min,typ,max, got {s}", .{v});
+                }
+                if (parts.next() != null) return usage(arena, message, "--triplet wants three corner names, min,typ,max, got {s}", .{v});
+                break :blk names;
+            },
             .backend => backend = std.meta.stringToEnum(Backend, v) orelse
                 return usage(arena, message, "unknown --backend {s}; expected auto, cpu, cuda or hip", .{v}),
             .threads => threads = blk: {
@@ -288,8 +338,12 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 .supplies => true,
             },
             .@"short-labels" => short_labels = v,
-            // A switch returned above: it takes no value.
-            .help, .version => unreachable,
+            .@"lvs-report" => lvs_report = v,
+            .l2n => l2n = v,
+            .lvsdb => lvsdb = v,
+            .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" => return usage(arena, message, "{s} belongs to the cross-reference query, which runs nothing: gpurify lvs --xref <file.lvsdb> --xref-net <net>", .{name}),
+            // A switch was answered above: it takes no value.
+            .help, .version, .early => unreachable,
         }
     }
 
@@ -345,13 +399,21 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
     if (random_walk != null and quasistatic.items.len == 0) return usage(arena, message, "--random-walk solves the --quasistatic nets, and none was named", .{});
+    const looped = seen.contains(.@"return") or seen.contains(.frequency) or seen.contains(.sweep) or seen.contains(.ladder) or seen.contains(.touchstone);
+    if (takes.quasistatic and looped and loop_nets.items.len == 0) return usage(arena, message, "--return, --frequency, --sweep, --ladder and --touchstone belong to the --loop solve, and no --loop net was named", .{});
+    if (loop_nets.items.len > 0 and return_nets.items.len == 0) return usage(arena, message, "--loop needs a --return net for its current to return on", .{});
+    if (frequencies.items.len > loops.max_frequencies) return usage(arena, message, "--frequency and --sweep give {d} frequencies, past the {d} one solve takes", .{ frequencies.items.len, loops.max_frequencies });
+    if (loop_nets.items.len > 0 and frequencies.items.len == 0) try frequencies.append(arena, loops.default_frequency_hz);
     if (sub == .lvs and reference.items.len == 0) return usage(arena, message, "lvs requires a reference netlist (--reference)", .{});
+    const compared = lvs_report != null or l2n != null or lvsdb != null;
+    if ((compared or early) and takes.reference and reference.items.len == 0) return usage(arena, message, "--lvs-report, --l2n, --lvsdb and --early are about the comparison with --reference, which was not given", .{});
     reading.defines = defines.items;
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
     if ((format == .spef or format == .dspf or format == .spice) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
-    if (output != null and format != .spice) return usage(arena, message, "-o names where --format spice writes each corner's netlist, and the format is {t}", .{format});
+    if (output != null and format != .spef and format != .dspf and format != .spice) return usage(arena, message, "-o names where --format spef, dspf or spice writes each corner, and the format is {t}", .{format});
+    if (triplet != null and format != .spef) return usage(arena, message, "--triplet names the corners of SPEF's min:typ:max slots, and the format is {t}", .{format});
     if (rdb_format != null and markers.rdb == null) return usage(arena, message, "--rdb-format names the format of --rdb FILE, which was not given", .{});
     markers.rdb_format = rdb_format orelse .lyrdb;
     if (markers.heatmap_window != null and markers.heatmap == null) return usage(arena, message, "--heatmap-window sizes the windows of --heatmap FILE, which was not given", .{});
@@ -376,23 +438,31 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var checks = takes.checks;
     assert(!(seen.contains(.top) and seen.contains(.cell)));
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
+    // Early LVS reports power-to-ground shorts first (catalog LVS-082),
+    // unless --short-order says otherwise.
+    if (early and !seen.contains(.@"short-order")) shorts.supplies_first = true;
     shorts.nets = short_nets.items;
     shorts.ignore_layers = short_ignore.items;
     shorts.cut_layers = short_cut.items;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top, .short_labels = short_labels },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top, .short_labels = short_labels, .every_cell_a_box = early },
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full },
         .format = format,
         .command = .check,
         .backend = backend,
         .threads = threads,
         .output = output,
+        .triplet = triplet,
         .markers = markers,
         .selection = .{ .rules = rules.items, .skip_rules = skip_rules.items, .area_um = area_um },
+        .lvs_report = lvs_report,
+        .l2n = l2n,
+        .lvsdb = lvsdb,
+        .loop_files = loop_files,
     };
     if (sub == .system) {
         if (n == 0) return usage(arena, message, "system needs a system description: system <system.json> --reference <netlist>", .{});
@@ -524,6 +594,22 @@ test "a simulator netlist with a reference also runs LVS for its names" {
     try testing.expectEqual(gpurify.Checks{ .pex = true }, (try parseLine(a, "pex t --deck d --reference r --format spef")).options.checks);
 }
 
+test "spef and dspf send the corners to files too, and --triplet names spef's three slots" {
+    // Oracle: docs/src/reference/pex/output.md (Process corners, P21):
+    // `-o FILE` writes every corner alone to `FILE.<corner>` in any
+    // parasitic format; `--triplet MIN,TYP,MAX` names the three corners
+    // whose values fill SPEF's slots, in order.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const spef = try parseLine(a, "pex t --deck d --format spef --triplet cbest,nominal,cworst -o t.spef");
+    try testing.expectEqualStrings("t.spef", spef.output.?);
+    const names = spef.triplet.?;
+    for ([_][]const u8{ "cbest", "nominal", "cworst" }, names) |want, got| try testing.expectEqualStrings(want, got);
+    try testing.expectEqualStrings("t.dspf", (try parseLine(a, "pex t --deck d --format dspf -o t.dspf")).output.?);
+    try testing.expect((try parseLine(a, "pex t --deck d --format spef")).triplet == null);
+}
+
 test "lib takes its spec, directory and macro lef and runs no check" {
     // Oracle: docs/src/reference/cli.md (Commands, Options): `lib` reads its
     // spec, directory and macro LEF, and runs no check.
@@ -632,6 +718,32 @@ test "the marker outputs read back as given" {
     try testing.expect(!(try parseLine(a, "drc t --deck d")).options.markers);
 }
 
+test "the lvs report and early flags read back as given" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options: --lvs-report, --early): the report's path and the run's
+    // mode read back; early boxes every cell at load and isolates supply
+    // shorts first unless --short-order says otherwise; both need a
+    // reference, and --early takes no value.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cli = try parseLine(a, "lvs t.gds --deck d --reference r.sp --lvs-report r.json --early");
+    try testing.expectEqualStrings("r.json", cli.lvs_report.?);
+    try testing.expect(cli.options.lvs_report);
+    try testing.expectEqual(.early, cli.options.lvs_mode);
+    try testing.expect(cli.inputs.every_cell_a_box);
+    try testing.expect(cli.options.shorts.supplies_first);
+    const plain = try parseLine(a, "lvs t.gds --deck d --reference r.sp");
+    try testing.expect(!plain.options.lvs_report and plain.lvs_report == null);
+    try testing.expectEqual(.full, plain.options.lvs_mode);
+    try testing.expect(!plain.inputs.every_cell_a_box);
+    try testing.expect(!(try parseLine(a, "lvs t --deck d --reference r --early --short-order names")).options.shorts.supplies_first);
+    _ = try refusal(a, "drc t --deck d --early");
+    _ = try refusal(a, "all t --deck d --lvs-report r.txt");
+    _ = try refusal(a, "lvs t --deck d --reference r --early=yes");
+    _ = try refusal(a, "lvs t --deck d --reference r --early --early");
+}
+
 test "every malformed command line is refused with its message" {
     // Oracle: the command line docs/src/reference/cli.md documents (Rust's
     // args.rs table, plus --backend and --threads): each line breaks one rule,
@@ -671,7 +783,12 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --nonsense", "unknown option --nonsense" },
         .{ "drc t --deck d --format gds", "unknown --format gds; expected text, json, spef, dspf or spice" },
         .{ "lvs t --deck d --reference r --format spice", "--format spice is not something this check produces" },
-        .{ "pex t --deck d --format spef -o x", "-o names where --format spice writes each corner's netlist, and the format is spef" },
+        .{ "pex t --deck d -o x", "-o names where --format spef, dspf or spice writes each corner, and the format is text" },
+        .{ "pex t --deck d --format spice --triplet a,b,c", "--triplet names the corners of SPEF's min:typ:max slots, and the format is spice" },
+        .{ "pex t --deck d --format spef --triplet a,b", "--triplet wants three corner names, min,typ,max, got a,b" },
+        .{ "pex t --deck d --format spef --triplet a,b,c,d", "--triplet wants three corner names, min,typ,max, got a,b,c,d" },
+        .{ "pex t --deck d --format spef --triplet a,,c", "--triplet wants three corner names, min,typ,max, got a,,c" },
+        .{ "pex t --deck d --triplet a,b,c", "--triplet names the corners of SPEF's min:typ:max slots, and the format is text" },
         .{ "pex t --deck d --format spice -o", "-o wants a file name" },
         .{ "drc t --deck d --grid 1000", "unknown option --grid" },
         .{ "drc t --deck d --no-strict-layers", "unknown option --no-strict-layers" },
