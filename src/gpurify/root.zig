@@ -22,6 +22,8 @@
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
+//! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
+//!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
@@ -60,6 +62,8 @@ pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const top_cell = @import("top_cell.zig");
+pub const schedule = @import("schedule.zig");
+pub const regions = @import("regions.zig");
 const run_ = @import("run.zig");
 pub const designExtent = @import("checks_erc.zig").designExtent;
 pub const paramNames = @import("checks_lvs.zig").paramNames;

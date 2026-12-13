@@ -44,6 +44,7 @@ const extracted_ = @import("extracted.zig");
 const Extracted = extracted_.Extracted;
 const text = @import("export/text.zig");
 const checks_drc = @import("checks_drc.zig");
+const schedule = @import("schedule.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
@@ -100,6 +101,10 @@ pub const RunOptions = struct {
     /// `loaded.store`): a hierarchical run then builds it
     /// (`hier_drc.need.Why.layout_output`).
     reads_layout: bool = false,
+    /// How the DRC's workers take a stage's rules (schedule.zig): the
+    /// default is the production schedule; the rest is for tests. The
+    /// report is the same whatever it says.
+    schedule: schedule.Plan = .{},
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
@@ -246,7 +251,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = deselected.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
