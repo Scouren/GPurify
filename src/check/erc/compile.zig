@@ -73,6 +73,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
         try validate.validateRow(&rs, kind, rs.head(kind).len() - 1, diag);
     }
     rs.connectivity = d.connectivity;
+    rs.derived_supplies = d.derived_supplies;
     rs.height_nm = d.stack.height_nm;
     rs.layer_names = d.layers.names.items;
     const dev = d.devices;

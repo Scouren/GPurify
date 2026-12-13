@@ -6,7 +6,7 @@
 //! Ported from crates/ingest/src/deck/source.rs (types) and mod.rs (`LvsSrc`).
 //!
 //! Contents:
-//! - `pub const DeckSource`, `DrawnLayer`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
+//! - `pub const DeckSource`, `DrawnLayer`, `DerivedSupplySource`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
 //! - `pub const CornerSource`, `CornerState`, `SensitivitySource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
 //! - `pub const ConnectivitySource`, `ViaSource`, `LabelSource`, `DeviceSource`, `MatchingSource`, `StackSource`
 //! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`,
@@ -65,6 +65,8 @@ pub const DeckSource = struct {
     waivers: std.ArrayList(WaiverSource) = .empty,
     /// `boundary <layer>`.
     boundary: ?[]const u8 = null,
+    /// The `derived_supply` statements, one per net, in deck order.
+    derived_supplies: std.ArrayList(DerivedSupplySource) = .empty,
     /// `netlist_scale <length>`, nm.
     netlist_scale_nm: ?f64 = null,
     /// `netlist_positional_wl`.
@@ -90,6 +92,10 @@ pub const DeckSource = struct {
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
+
+/// One `derived_supply` statement: the net, its range in mV (min <= max),
+/// and the supply it is made from, if stated.
+pub const DerivedSupplySource = struct { net: []const u8, min_mv: f64, max_mv: f64, from: ?[]const u8 = null };
 pub const PexRow = struct { layer: []const u8, row: StackSource };
 pub const Temperature = struct { operating_k: f64, nominal_k: f64 };
 pub const StageSource = struct { name: []const u8, rules: std.ArrayList([]const u8) = .empty };

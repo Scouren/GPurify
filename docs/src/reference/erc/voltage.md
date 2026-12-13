@@ -15,7 +15,10 @@ These checks find devices and wires that see more voltage than they are built fo
 - Gates, bulk terminals and capacitors pass nothing.
 - A transistor whose `device` row states `on_gate_min` conducts only while its gate can reach that voltage or more (an n-channel switch). One that states `on_gate_max` conducts only while its gate can fall to that voltage or less (a p-channel switch). A transistor that states neither always conducts.
 - A gate that no supply reaches, even with every switch on, is driven from outside the layout, so it takes any voltage and its switch conducts. A gate left floating by switches that are off also lets its switch conduct.
-- A conducting channel passes its full range. There is no threshold drop and no body effect.
+- A conducting channel passes its full range, unless its row states the threshold `vth`. Then an n-channel switch passes no higher than its gate's highest voltage less `vth`, and a p-channel switch no lower than its gate's lowest voltage plus `vth`: an n-channel gated at 1.8 V with `vth 0.5V` passes VDD at 3.3 V as 1.3 V. A channel whose ends both lie past that level passes nothing, and the drops add along a chain of gates (a switch gated by a node that is itself one threshold down drops again).
+- With `gamma` and `phi` as well, the threshold rises with the body effect while the source sits above the bulk (below it, for a p-channel): `vth + gamma (sqrt(phi + Vsb) - sqrt(phi))`, the SPICE level-1 form, solved exactly for the source voltage at which the gate is one threshold above it. The bulk taken is the one that drops least (the bulk net's highest voltage for an n-channel, its lowest for a p-channel). A row without a bulk terminal, or whose bulk no supply reaches, has no body effect.
+- A switch whose gate no supply reaches drops nothing, since its gate may sit at any voltage.
+- A `derived_supply` statement names a net an on-chip source holds, such as a charge pump or a regulator output, with the range it holds it to. The net is fixed at that range, like a declared supply, and belongs to no power domain. With `from "<supply>"` the net is held only while that supply is one of the run's supplies (in each power state, while that state keeps it on). A derived supply whose net no label carries is not in the run.
 
 A check examines a device or a pair of nets only when some supply reaches each net it compares. Everything else is left out, and the rule's `examined` count says how many items were judged.
 
@@ -40,6 +43,8 @@ Nothing to write for the propagation itself; it runs whenever a rule reads volta
 ```text
 device mos <marker> model "<model>" terminals [<gate>, <source>, <drain>] on_gate_min <voltage>
 device mos <marker> model "<model>" terminals [<gate>, <source>, <drain>] on_gate_max <voltage>
+device mos <marker> model "<model>" terminals [<gate>, <source>, <drain>, <bulk>] on_gate_min <voltage> vth <voltage> gamma <number> phi <voltage>
+derived_supply "<net>" min <voltage> max <voltage> [from "<supply>"]
 ```
 
 ```text
@@ -112,10 +117,15 @@ In the first run, both inverter transistors see 3.3 V against a 1.95 V limit. In
 |---|---|---|
 | `on_gate_min` | voltage | The transistor conducts only while its gate can reach this voltage or more. |
 | `on_gate_max` | voltage | The transistor conducts only while its gate can fall to this voltage or less. |
+| `vth` | voltage, above 0 | The threshold the channel drops; needs `on_gate_min` or `on_gate_max`, whose polarity sets the direction. |
+| `gamma` | number, above 0, in sqrt(V) | The body-effect coefficient; with `phi`, and only with `vth`. |
+| `phi` | voltage, above 0 | The surface potential (2 phi_F) of the body effect; with `gamma`. |
+| `derived_supply` `min`, `max` | voltage | The range the named net is held to, `min` at most `max`. |
+| `derived_supply` `from` | a supply's net name | Hold the net only while this supply is in the run; not the net itself. |
 
-A row states one of the two, or neither.
+A row states one of `on_gate_min` and `on_gate_max`, or neither. A net is named by one `derived_supply` statement at most.
 
-**Status and limits.** Implemented. The model has no threshold drop and no body effect, and a diode passes voltage both ways. Ranges are worst case: two nets that never sit at their extremes together still count as reaching them, so the check errs toward a false violation. No shipped deck states a gate condition, so with a shipped deck every transistor conducts.
+**Status and limits.** Implemented. The threshold drop and the body effect are those the deck states, at a single corner: the propagation does not sweep the threshold over process or temperature. A diode passes voltage both ways. Ranges are worst case: two nets that never sit at their extremes together still count as reaching them, so the check errs toward a false violation. No shipped deck states a gate condition, so with a shipped deck every transistor conducts.
 
 **Sources.** Siemens white paper 81822 (Calibre PERC), figure 1, conditional voltage propagation; [SkyWater SKY130](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html) rule hv.X.1; US patent 10,796,045 B2 (property-based path tracing); US patent 9,262,574 B2 (voltage-related analysis of layout data).
 

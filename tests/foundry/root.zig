@@ -49,6 +49,7 @@ const value_ledgers = [_][]const u8{
     "tests/xcheck/openroad_spef.tsv",
     "tests/xcheck/passive_measure.tsv",
     "tests/xcheck/pex_bench.tsv",
+    "tests/xcheck/voltage_drop.tsv",
     "tests/xcheck/yosys.tsv",
 };
 

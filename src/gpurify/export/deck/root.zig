@@ -55,8 +55,9 @@
 //!   pin 1), `fins`, `measure` (`box`, `edges`, `path`, `plate`, `emitters`
 //!   or `spiral`), then the stated values `sheet_ohm_sq`,
 //!   `area_cap_af_um2`, `fringe_cap_af_um`, `inductance_nh`,
-//!   `on_gate_min_mv`, `on_gate_max_mv`, `corner_squares`, `fin_width`,
-//!   `fin_pitch` (grid units).
+//!   `on_gate_min_mv`, `on_gate_max_mv`, `corner_squares`, `vth_mv`,
+//!   `body_gamma` (sqrt(V)), `body_phi_mv`, `fin_width`, `fin_pitch` (grid
+//!   units).
 //! - `matching`: `model`, `basis` (`pair` or `single`), and `coefficients`
 //!   as stated: `avt_v_m`, `abeta_m`, `ar_m`, `svt_v_per_m`, `ka_m`.
 //! - `lvs`: every `lvs` control, under its `LvsControls` field name;
@@ -95,7 +96,8 @@
 //!   pair coefficients `matching` answers, or `null`).
 //!
 //! Not written: stages, waivers, the boundary layer, ignored stream pairs,
-//! the `pex_*` models, layout edits, reports and the `layout` controls.
+//! the `pex_*` models, layout edits, reports, the `layout` controls and the
+//! `derived_supply` statements.
 //!
 //! Contents:
 //! - `pub const format = "gpurify-deck/1"`
@@ -419,6 +421,12 @@ fn devices(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!
         try optNumber(w, v.on_gate_max_mv);
         try w.writeAll(",\"corner_squares\":");
         try optNumber(w, v.corner_squares);
+        try w.writeAll(",\"vth_mv\":");
+        try optNumber(w, v.vth_mv);
+        try w.writeAll(",\"body_gamma\":");
+        try optNumber(w, v.body_gamma);
+        try w.writeAll(",\"body_phi_mv\":");
+        try optNumber(w, v.body_phi_mv);
         try w.writeAll(",\"fin_width\":");
         try optInt(w, v.fin_width);
         try w.writeAll(",\"fin_pitch\":");
@@ -686,7 +694,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\],
         \\"connectivity":{"conductors":[1,0],"vias":[{"cut":2,"connects":[1,0]}],"touch_within_layer":false,"global":[],"labels":[]},
         \\"devices":[
-        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null,"fin_width":null,"fin_pitch":null}
+        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null,"vth_mv":null,"body_gamma":null,"body_phi_mv":null,"fin_width":null,"fin_pitch":null}
         \\],
         \\"matching":[
         \\{"model":"nfet","basis":"pair","coefficients":{"avt_v_m":0.000000005,"abeta_m":null,"ar_m":null,"svt_v_per_m":null,"ka_m":null}}

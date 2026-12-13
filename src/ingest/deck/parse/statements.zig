@@ -1,6 +1,6 @@
 //! The deck's one-line statements other than rules, `lvs` and the parasitic
 //! stack: `grid`, `let`, `layer`, `ignore`, `connect`, `device`, `matching`,
-//! `fill`, `widen`, `report`, `waive`, `boundary`, `netlist_scale`, `netlist_positional_wl` → rows of
+//! `fill`, `widen`, `report`, `waive`, `boundary`, `derived_supply`, `netlist_scale`, `netlist_positional_wl` → rows of
 //! the `DeckSource`. Grammar: docs/src/reference/deck/README.md (Statements).
 //! Ported from crates/ingest/src/deck/parse.rs (the statement methods of those
 //! names, `bind`, `unbound`, `check_ignored`, `gds_pair`, `net_name`);
@@ -14,6 +14,7 @@
 //! - `pub fn connect(p: *Parser) PErr!void`, `pub fn device(p: *Parser) PErr!void`, `pub fn matching(p: *Parser) PErr!void`
 //! - `pub fn fill(p: *Parser) PErr!void`, `pub fn widen(p: *Parser) PErr!void`, `pub fn report(p: *Parser) PErr!void`
 //! - `pub fn waive(p: *Parser) PErr!void`, `pub fn boundary(p: *Parser, span: Span) PErr!void`,
+//!   `pub fn derivedSupply(p: *Parser) PErr!void`,
 //!   `pub fn netlistScale(p: *Parser, span: Span) PErr!void`, `pub fn netlistPositionalWl(p: *Parser, span: Span) PErr!void`
 //! - `pub const devices`
 //! - each statement's local `Reader.read`, the `keyed`/`minMax` callback
@@ -27,6 +28,7 @@ const PErr = parser.PErr;
 const Span = parser.Span;
 const Val = parser.Val;
 const tables = @import("../tables.zig");
+const source = @import("../source.zig");
 const DeviceKind = tables.DeviceKind;
 const convert = @import("../convert.zig");
 const Dim = @import("../kinds.zig").Dim;
@@ -207,10 +209,13 @@ pub fn device(p: *Parser) PErr!void {
             .{ "on_gate_min", &value.on_gate_min_mv, .voltage, .mos },
             .{ "on_gate_max", &value.on_gate_max_mv, .voltage, .mos },
             .{ "corner", &value.corner_squares, .fraction, .resistor },
+            .{ "vth", &value.vth_mv, .voltage, .mos },
+            .{ "gamma", &value.body_gamma, .scalar, .mos },
+            .{ "phi", &value.body_phi_mv, .voltage, .mos },
         };
         const slot = for (slots) |s| {
             if (eql(s[0], key.name)) break s;
-        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max, fins, fin_width or fin_pitch (a mos), or measure", .{key.name});
+        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max, vth, gamma, phi, fins, fin_width or fin_pitch (a mos), or measure", .{key.name});
         if (slot[3] != kind) {
             const owner = wordOf(slot[3]);
             const own = wordOf(kind);
@@ -223,8 +228,15 @@ pub fn device(p: *Parser) PErr!void {
         if (slot[1].* != null) return p.fail(key.span, "`{s}` is given twice", .{key.name});
         // A bend counts some part of a square, never none.
         if (slot[1] == &value.corner_squares and !(number > 0 and number <= 1)) return p.fail(stated.span(), "`corner` must be more than 0 and at most 1 square", .{});
+        // A threshold drop and the body effect only ever lower what a
+        // channel passes; a zero or negative one is no drop at all.
+        if ((slot[1] == &value.vth_mv or slot[1] == &value.body_gamma or slot[1] == &value.body_phi_mv) and !(number > 0)) return p.fail(stated.span(), "`{s}` must be positive", .{key.name});
         slot[1].* = number;
     }
+    // The drop's direction is the channel's: n passes a low level whole, p a high one.
+    if (value.vth_mv != null and value.on_gate_min_mv == null and value.on_gate_max_mv == null) return p.failTok(p.peek(), "`vth` needs on_gate_min (an n-channel) or on_gate_max (a p-channel): the threshold drop's direction is the channel's", .{});
+    if ((value.body_gamma == null) != (value.body_phi_mv == null)) return p.failTok(p.peek(), "`gamma` and `phi` state the body effect together", .{});
+    if (value.body_gamma != null and value.vth_mv == null) return p.failTok(p.peek(), "`gamma` and `phi` raise the threshold `vth` states; this row states none", .{});
     // A fin's width and pitch size the fins `fins` counts; the junctions
     // read the diffusion regions `measure edges` builds.
     if (fins == null and (value.fin_width != null or value.fin_pitch != null)) return p.failTok(p.peek(), "`fin_width` and `fin_pitch` size the fins of a `fins` layer; this row names none", .{});
@@ -363,6 +375,37 @@ pub fn boundary(p: *Parser, span: Span) PErr!void {
     const was = p.out.boundary;
     p.out.boundary = on;
     if (was != null) return p.fail(span, "the boundary is already stated", .{});
+}
+
+/// `derived_supply "<net>" min <voltage> max <voltage> [from "<supply>"]`:
+/// a net a circuit the propagation cannot see through holds within a range
+/// (a charge pump's or a regulator's output); `from` names the supply it
+/// is made from, off whenever that one is. One statement per net.
+pub fn derivedSupply(p: *Parser) PErr!void {
+    const at = p.peek();
+    const net = try p.quoted("a net name in quotes");
+    for (p.out.derived_supplies.items) |row| if (eql(row.net, net)) return p.failTok(at, "derived_supply \"{s}\" is already stated", .{net});
+    var row: source.DerivedSupplySource = .{ .net = net, .min_mv = 0, .max_mv = 0 };
+    var seen: [3]bool = @splat(false);
+    while (!p.lineEnd()) {
+        const key = try p.ident("min, max or from");
+        const k: usize = if (eql(key.name, "min")) 0 else if (eql(key.name, "max")) 1 else if (eql(key.name, "from")) 2 else return p.fail(key.span, "unknown derived_supply key `{s}`; expected min, max or from", .{key.name});
+        if (seen[k]) return p.fail(key.span, "`{s}` is given twice", .{key.name});
+        seen[k] = true;
+        if (k == 2) {
+            const from = try p.quoted("a supply name in quotes");
+            if (eql(from, net)) return p.fail(key.span, "a derived supply is not made from itself", .{});
+            row.from = from;
+            continue;
+        }
+        const stated = try p.value();
+        const mv = (try convert.quantity(p, stated, .voltage, key.name)).toF64();
+        if (!std.math.isFinite(mv)) return p.fail(stated.span(), "`{s}` is too large a number", .{key.name});
+        if (k == 0) row.min_mv = mv else row.max_mv = mv;
+    }
+    if (!seen[0] or !seen[1]) return p.failTok(p.peek(), "derived_supply \"{s}\" states its range: min and max", .{net});
+    if (row.min_mv > row.max_mv) return p.failTok(at, "derived_supply \"{s}\": min is above max", .{net});
+    try p.out.derived_supplies.append(p.arena, row);
 }
 
 /// `netlist_scale <length>`, at most once.

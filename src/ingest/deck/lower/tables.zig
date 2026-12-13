@@ -1,7 +1,7 @@
 //! The lowering's second half: once layers, rules, connectivity and devices
 //! are resolved, the parasitic stack and its corners (stack.zig), the stages, waivers,
-//! boundary, `lvs` controls, the cold models and the `matching` statements
-//! → the finished `Deck`. Ported from crates/ingest/src/deck/source.rs
+//! boundary, `lvs` controls, the cold models, the `matching` and the
+//! `derived_supply` statements → the finished `Deck`. Ported from crates/ingest/src/deck/source.rs
 //! (`build_stages`,
 //! `check_pex_models`, `check_edits`, the tail of `lower`) and mod.rs
 //! (`build_lvs`); `buildMatching` is new (UW-ASIC/GPurify#84).
@@ -61,6 +61,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         for (doc.pex_models.device.items[0..at]) |d| if (std.mem.eql(u8, d.model, device.model)) return c.malformed("pex_device \"{s}\": stated twice", .{device.model});
     }
     const matching = try buildMatching(c, doc);
+    const derived_supplies = try buildDerivedSupplies(c, doc);
     try checkMeasures(c, doc);
     // Property names are report strings: interned here, found by name at run time.
     for (doc.measures.properties.items) |prop| _ = try c.strings.intern(c.gpa, prop.name);
@@ -98,6 +99,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .layermaps = doc.layermaps.items,
         .patterns = doc.patterns,
         .layout = .{ .duplicate_cells = doc.duplicate_cells orelse .refuse, .text_depth = doc.text_depth orelse .top },
+        .derived_supplies = derived_supplies,
     };
 }
 
@@ -255,6 +257,24 @@ fn buildMatching(c: Ctx, doc: *const DeckSource) Error![]const tables.MatchingRo
         };
         if (stated == 0) return c.malformed("matching \"{s}\": states nothing", .{row.model});
         o.* = .{ .model = try c.strings.intern(c.gpa, row.model), .basis = row.basis, .stated = row.stated };
+    }
+    return out;
+}
+
+/// Each `derived_supply` statement, its names interned: one per net, a
+/// finite range whose min is at most its max, never made from itself.
+fn buildDerivedSupplies(c: Ctx, doc: *const DeckSource) Error![]const tables.DerivedSupply {
+    const out = try c.arena.alloc(tables.DerivedSupply, doc.derived_supplies.items.len);
+    for (doc.derived_supplies.items, out, 0..) |row, *o, at| {
+        for (doc.derived_supplies.items[0..at]) |e| if (std.mem.eql(u8, e.net, row.net)) return c.malformed("derived_supply \"{s}\": stated twice", .{row.net});
+        if (!(std.math.isFinite(row.min_mv) and std.math.isFinite(row.max_mv) and row.min_mv <= row.max_mv)) return c.malformed("derived_supply \"{s}\": its range is not a finite min at most its max", .{row.net});
+        if (row.from) |f| if (std.mem.eql(u8, f, row.net)) return c.malformed("derived_supply \"{s}\": made from itself", .{row.net});
+        o.* = .{
+            .net = try c.strings.intern(c.gpa, row.net),
+            .min_mv = row.min_mv,
+            .max_mv = row.max_mv,
+            .from = if (row.from) |f| try c.strings.intern(c.gpa, f) else null,
+        };
     }
     return out;
 }

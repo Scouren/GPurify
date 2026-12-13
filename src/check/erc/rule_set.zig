@@ -17,6 +17,7 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const Connectivity = @import("ingest").deck.Connectivity;
+const DerivedSupply = @import("ingest").deck.DerivedSupply;
 const Kind = @import("kinds.zig").Kind;
 const RuleHead = @import("head.zig").RuleHead;
 const topology = @import("topology/root.zig").tables;
@@ -62,6 +63,9 @@ pub const RuleSet = struct {
     layer_names: []const geom.StrId = &.{},
     /// The deck patterns the pattern kinds' rows name, expanded once.
     patterns: pattern.library.Library = .{},
+    /// The deck's `derived_supply` statements (a view): nets every voltage
+    /// row's propagation holds at a stated range.
+    derived_supplies: []const DerivedSupply = &.{},
 
     pub fn deinit(rs: *RuleSet, gpa: Allocator) void {
         inline for (@typeInfo(Tables).@"struct".field_names) |k| deinitTable(gpa, &@field(rs.tables, k));

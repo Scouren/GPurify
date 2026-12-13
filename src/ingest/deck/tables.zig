@@ -6,7 +6,7 @@
 //! arena the deck was lowered into. Ported from crates/ingest/src/deck/mod.rs.
 //!
 //! Contents:
-//! - `pub const Deck`
+//! - `pub const Deck`, `pub const DerivedSupply`
 //! - `pub const Reports`, `P2p`, `Coupling`, `Edits`, `FillSpec`, `WidenSpec`
 //! - `pub const PexModels`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
@@ -113,7 +113,15 @@ pub const Deck = struct {
     includes: []const []const u8 = &.{},
     /// The `layout` statements: how the layout file is read.
     layout: LayoutRead = .{},
+    /// The `derived_supply` statements, one per net, in deck order.
+    derived_supplies: []const DerivedSupply = &.{},
 };
+
+/// One `derived_supply` statement, its names interned: a net held within
+/// `[min_mv, max_mv]` by a circuit the voltage propagation cannot see
+/// through (a charge pump, a regulator), made from supply `from` when
+/// stated. Invariant: `min_mv <= max_mv`, both finite; `from != net`.
+pub const DerivedSupply = struct { net: StrId, min_mv: f64, max_mv: f64, from: ?StrId = null };
 
 /// The `layout` statements: how a run reads the layout file the deck is
 /// checked against.
@@ -443,6 +451,18 @@ pub const DeviceValue = struct {
     inductance_nh: ?f64 = null,
     on_gate_min_mv: ?f64 = null,
     on_gate_max_mv: ?f64 = null,
+    /// `vth`, a `mos` that states `on_gate_min` (n-channel) or
+    /// `on_gate_max` (p-channel): its zero-bias threshold magnitude, mV,
+    /// > 0. With it the voltage propagation passes a high level through an
+    /// n-channel only up to its gate less the threshold, and a low level
+    /// through a p-channel only down to its gate plus it (catalog ERC-F1).
+    vth_mv: ?f64 = null,
+    /// `gamma`, with `vth`: the body-effect coefficient, sqrt(V), > 0
+    /// (SPICE level 1's `GAMMA`): the threshold is
+    /// `vth + gamma (sqrt(phi + Vsb) - sqrt(phi))`.
+    body_gamma: ?f64 = null,
+    /// `phi`, with `gamma`: the surface potential, mV, > 0 (`PHI`).
+    body_phi_mv: ?f64 = null,
     /// `corner`, a resistor under `measure path`: the squares one
     /// right-angle bend of its body counts, 0 < c <= 1; null is Hall's
     /// 0.559 (measure/resistor.zig).

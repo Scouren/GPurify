@@ -90,6 +90,7 @@ test {
     _ = @import("check/erc/effective_resistance_laws.zig");
     _ = @import("check/erc/reference_solve.zig");
     _ = @import("check/erc/reference_voltage.zig");
+    _ = @import("check/erc/voltage_drop.zig");
     _ = @import("check/erc/reference_topology.zig");
     _ = @import("check/erc/topological_rules.zig");
     _ = @import("check/erc/supply_rules.zig");
@@ -138,4 +139,5 @@ test {
     _ = @import("check/erc/multi_feed_laws.zig");
     _ = @import("check/erc/multi_feed_rails.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
+    if (@import("paths").ngspice_tests) _ = @import("check/erc/voltage_drop_ngspice.zig");
 }

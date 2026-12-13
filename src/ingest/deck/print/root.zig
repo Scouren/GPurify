@@ -82,6 +82,11 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     for (doc.sensitivities.items) |line| try out.print(arena, "sensitivity {s} {t} step {s}{s}\n", .{ line.layer, line.parameter, try p.number(line.step), if (line.parameter == .dielectric) "" else "nm" });
     for (doc.waivers.items) |w| try out.print(arena, "waive {s} {s}\n", .{ w.rule, w.layer });
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
+    for (doc.derived_supplies.items) |row| {
+        try out.print(arena, "derived_supply {s} min {s}mV max {s}mV", .{ try p.quoted(row.net), try p.number(row.min_mv), try p.number(row.max_mv) });
+        if (row.from) |f| try out.print(arena, " from {s}", .{try p.quoted(f)});
+        try out.append(arena, '\n');
+    }
     if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm\n", .{try p.number(nm)});
     if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
     if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
@@ -180,6 +185,9 @@ fn deviceLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
             .{ "on_gate_min", v.on_gate_min_mv, "mV" },
             .{ "on_gate_max", v.on_gate_max_mv, "mV" },
             .{ "corner", v.corner_squares, "" },
+            .{ "vth", v.vth_mv, "mV" },
+            .{ "gamma", v.body_gamma, "" },
+            .{ "phi", v.body_phi_mv, "mV" },
         };
         for (values) |row| if (row[1]) |x| try out.print(a, " {s} {s}{s}", .{ row[0], try p.number(x), row[2] });
         if (d.fins) |f| try out.print(a, " fins {s}", .{f});

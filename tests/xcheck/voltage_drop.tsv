@@ -1,0 +1,22 @@
+# Ledger: the voltage propagation's threshold drop and body effect
+# (catalog ERC-F1, report E04) against ngspice's level-1 operating point,
+# on the pass circuits tests/check/erc/voltage_drop_ngspice.zig writes:
+# an n-channel gated below its supply, n-channels with the body effect
+# (gamma 0.4 and 1.0), a p-channel with it, and two n-channels in series,
+# the second gated by the first's output.
+# Held by tests/foundry/values.zig, keyed case tool node.
+#   case    the pass circuit
+#   tool    ngspice (relative tolerance 1e-4: the 1 TOhm load's overdrive
+#             and gmin's leakage)
+#   node    out, out2: the output's propagated level, mV (the high end an
+#             n-channel passes, the low end a p-channel does)
+#   status  agrees: ours is within the tool's tolerance of its value
+#           differs: ours is not; ours stays within that tolerance of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+case	tool	node	status	ours	note
+n_plain	ngspice	out	agrees	-	
+n_body	ngspice	out	agrees	-	
+n_body_strong	ngspice	out	agrees	-	
+p_body	ngspice	out	agrees	-	
+n_chain	ngspice	out2	agrees	-	

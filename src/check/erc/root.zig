@@ -12,7 +12,7 @@
 //! - `kinds`: `Kind`, `names`, `isKind`, `byName`, `count`
 //! - `head`: `Design`, `RuleHead`, `Record`
 //! - `facts`: `RoleMask`, `NetFacts`, `IntentMap`, `StateMap`, `NetTypes`, `classifyNetsInto`, `resolveIntentInto`, `resolveStatesInto`, `resolveNetTypesInto`
-//! - `voltage`: `NetVoltage`, `isChannel`, `propagateInto`
+//! - `voltage`: `NetVoltage`, `DerivedSupplies`, `isChannel`, `propagateInto`, `propagateDerivedInto`, `resolveDerivedInto`, `passHigh`
 //! - `power` (power/): the supply grid, its extraction and its solves, and the power intent over the devices;
 //!   `power_grid`, `power_extract`, `power_nets`, `power_solve`, `power_transient`, `power_probe`, `power_intent`:
 //!   aliases of its parts, as the suites name them
