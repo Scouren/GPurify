@@ -228,10 +228,10 @@ PEX.
 
 ## Needs your decision
 
-- **X-SVRF (F10).** A front end for unencrypted SVRF, PVL and PXL decks is
-  technically closable from public decks, but the languages are vendor
-  property and the report flags it for legal review. It is not started
-  without your go-ahead.
+- **X-SVRF (F10).** Go-ahead given on 13 Dec 2026; launched with binding
+  source rules: public, openly licensed decks only, origin and licence
+  recorded per deck, nothing redistributed that its licence does not allow,
+  encrypted decks refused by name.
 - **GPU verification.** Wave 4's GPU packages need a machine with a CUDA or
   HIP driver for the differentials and the benchmark.
 - **P-FRW's FastCap comparison.** The package's agent reported that the
@@ -283,6 +283,7 @@ awaiting audit, `done` merged and green.
 | 2 | E-VOLT | wip (launched 13 Dec 2026) |
 | 2 | P-OUT | wip (launched 13 Dec 2026) |
 | 2 | L-CMP | wip (launched 13 Dec 2026) |
+| 5 | X-SVRF | wip (launched 13 Dec 2026, after the go-ahead) |
 | 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |
