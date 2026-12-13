@@ -1,7 +1,7 @@
 //! The PEX stage's `pex_reduce` (P33) end to end: a run with the lines
 //! against the same run without them. The layout: net W, six alternating
-//! met1 and met2 segments joined by vias (seven nodes, port on the first),
-//! beside net Q, a met1 wire under W's met2 segments; a hot corner and a
+//! met1 and met2 segments joined by vias, labelled on the first, beside
+//! net Q, a met1 wire 600 nm from it, labelled at its left end; a hot corner and a
 //! width sensitivity, so the corners and the sensitivity ends must follow
 //! the nominal's reduction for the envelope and `*SC` writers to align.
 //!

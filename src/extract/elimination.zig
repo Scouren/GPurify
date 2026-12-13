@@ -176,7 +176,8 @@ pub fn reduce(gpa: Allocator, network: *ParasiticNetwork, keep: []const bool, re
 /// Reduces `network`, which has the nodes of the one `order` came from, by
 /// the same couplings rule and the same eliminations in the same order.
 /// `NotEliminable` when a node of `order` is kept or pinned here, or has no
-/// conductance; `network` is unchanged then.
+/// conductance; `network` then has had its couplings grounded and no node
+/// eliminated.
 pub fn replay(gpa: Allocator, network: *ParasiticNetwork, keep: []const bool, reduction: Reduction, order: []const u32) Error!void {
     assert(keep.len == network.nodeCount());
     if (reduction.coupling_ratio > 0.0) try groundCouplings(gpa, network, reduction.coupling_ratio);

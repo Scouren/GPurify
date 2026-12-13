@@ -21,10 +21,11 @@ stays wherever its resistance does.
 After extraction, the deck's `pex_reduce` lines shrink the network: a coupling threshold relative
 to each net's total capacitance, exact elimination of capacitance-free nodes (`r_only`), merging of
 series resistors, and TICER elimination of nodes whose time constant is under a limit. Every method
-keeps each net's total capacitance and every remaining node's Elmore delay exactly. The second
-moment at a remaining node moves by at most the largest Elmore delay in the network times the sum
-of the eliminated nodes' time constants. The ports and device terminals always stay, and each
-corner and sensitivity eliminates the nominal's nodes in the nominal's order.
+keeps each net's total capacitance. `r_only` keeps the network between the remaining nodes exactly.
+`series` and `ticer` keep every remaining node's Elmore delay exactly, and move its second moment
+by at most the largest Elmore delay in the network times the sum of the eliminated nodes' time
+constants. The ports and device terminals always stay, and each corner and sensitivity eliminates
+the nominal's nodes in the nominal's order.
 
 | Type | Writes |
 |---|---|
