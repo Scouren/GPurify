@@ -29,7 +29,8 @@ const io = testing.io;
 
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
 /// per hierarchical kind (both enclosure halos, forbidden, wide, attached
-/// and corner spacing, angle among them), then rules on derived layers
+/// and corner spacing, angle and the Euclidean enclosure both ways among
+/// them), then rules on derived layers
 /// computed cell by cell (one per operation `need.localDerived` takes,
 /// then layers made from those, two and three deep),
 /// then rules the table sends flat: a density, an end of line and an
@@ -62,6 +63,8 @@ pub const test_deck =
     \\rule v.b.adjacent enclosure(v, b, adjacent) >= 12nm
     \\rule v.a.opposite enclosure(v, a, opposite) >= 20nm
     \\rule v.b.extra_cut enclosure(v, b; width: 100nm, extra_cut: 70nm, other: a) >= 18nm
+    \\rule v.a.euclid enclosure(v, a, euclidean) >= 15nm
+    \\rule v.b.euclid_outer enclosure(v, b, euclidean_outer) >= 12nm
     \\rule b.a.extension extension(b, a) >= 20nm
     \\rule a.b.overlap overlap(a, b) >= 15nm
     \\rule a.hole hole_area(a) >= 20000nm2
