@@ -118,9 +118,9 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
         reused += both.reused;
         expanded += both.expanded;
     }
-    // 15 local rules per deck; most seeds fall back on none. Both paths of
+    // 20 local rules per deck; most seeds fall back on none. Both paths of
     // the evaluation, reuse and expansion, are taken often.
-    try testing.expect(hierarchical >= seeds * 15 / 2);
+    try testing.expect(hierarchical >= seeds * 20 / 2);
     try testing.expect(reused >= 10 * seeds and expanded >= 10 * seeds);
 }
 
@@ -155,6 +155,36 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies with 
         beside += @intFromBool(both.paths[width] == .flat and both.paths[space] == .hierarchical);
     }
     try testing.expect(beside >= seeds / 4);
+}
+
+test "a slanted crossing between two layers in a cell drawn below its origin is marked where the flat run marks it" {
+    // Oracle: spec, worked by hand, and the differential. Cell S draws on
+    // `a` the box (-100, -100)..(-40, -40) cut at 45 degrees from
+    // (-40, -70) to (-70, -40), and on `b` the box (-61, -70)..(-50, -59),
+    // whose corner (-50, -59) lies one unit past the cut; TOP places S at
+    // (1000, 1000). `a.b.space` marks the crossing at the midpoint of that
+    // corner and its foot on the cut, doubled (1900, 1882) and
+    // (1899, 1881) on the die: (949, 940). In S's own frame the same
+    // midpoint rounds toward zero the other way, (-50, -59), so the rule
+    // must not run per cell on the slanted layer.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const gds = testgen.gds;
+    const cut = [_][2]i32{ .{ -100, -100 }, .{ -40, -100 }, .{ -40, -70 }, .{ -70, -40 }, .{ -100, -40 } };
+    const cells = [_]gds.Structure{
+        .{ .name = "S", .rects = &.{.{ 2, 0, .{ -61, -70, -50, -59 } }}, .polys = &.{.{ 1, 0, &cut }} },
+        .{ .name = "TOP", .refs = &.{.{ .cell = "S", .at = .{ 1000, 1000 } }} },
+    };
+    const loaded = try common.loadCells(a, &cells, common.test_deck);
+    const both = try common.runBoth(a, &loaded, .cpu);
+    try common.expectSame(&loaded.strings, &both);
+    var marked: std.ArrayList(geom.Point) = .empty;
+    for (0..both.flat.len()) |row| {
+        const v = both.flat.get(@intCast(row));
+        if (std.mem.eql(u8, loaded.strings.resolve(v.rule), "a.b.space")) try marked.append(a, v.at);
+    }
+    try testing.expectEqualSlices(geom.Point, &.{.{ .x = 949, .y = 940 }}, marked.items);
 }
 
 test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layouts" {
@@ -308,6 +338,36 @@ test "a hole is found once per placement, inside a cell and between placements" 
     try testing.expect(both.reused > 0);
 }
 
+test "a merged derived figure's box reaches a placement none of its pieces comes near" {
+    // Oracle: spec, worked by hand, and the differential. On `a`: cell P
+    // draws (0, 0)..(100, 40), cell Q (0, 0)..(40, 400), cell R
+    // (0, 0)..(40, 40); TOP places P at the origin, Q at (100, 0), where
+    // it touches P, and R at (0, 200): 160 above P and 60 left of Q, past
+    // the 50 of `aov.space` from both. `a_or_v` merges P and Q into one L
+    // whose box (0, 0)..(140, 400) holds R's, so the flat run examines
+    // exactly one pair and finds nothing; the rule must run per cell and
+    // examine that pair too, though R's placement alone is isolated.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const gds = testgen.gds;
+    const cells = [_]gds.Structure{
+        .{ .name = "P", .rects = &.{.{ 1, 0, .{ 0, 0, 100, 40 } }} },
+        .{ .name = "Q", .rects = &.{.{ 1, 0, .{ 0, 0, 40, 400 } }} },
+        .{ .name = "R", .rects = &.{.{ 1, 0, .{ 0, 0, 40, 40 } }} },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "P", .at = .{ 0, 0 } }, .{ .cell = "Q", .at = .{ 100, 0 } }, .{ .cell = "R", .at = .{ 0, 200 } } } },
+    };
+    const loaded = try common.loadCells(a, &cells, common.test_deck);
+    const both = try common.runBoth(a, &loaded, .cpu);
+    try common.expectSame(&loaded.strings, &both);
+    for (loaded.deck.drc.id.items, both.paths, both.flat_runs) |id, path, run| {
+        if (!std.mem.eql(u8, loaded.strings.resolve(id), "aov.space")) continue;
+        try testing.expectEqual(hier_drc.Path.hierarchical, path);
+        try testing.expectEqual(@as(u64, 1), run.examined);
+        try testing.expectEqual(@as(u32, 0), run.violations);
+    }
+}
+
 test "hierarchical DRC gives the same report on one thread and on four" {
     // Oracle: determinism. The same layouts on 1 and 4 CPU workers give
     // identical rows and runs.
@@ -328,9 +388,10 @@ test "hierarchical DRC gives the same report on one thread and on four" {
 test "the route table sends exactly the local kinds per cell" {
     // Oracle: spec. The kinds the brief names local (width, spacing, notch,
     // area, enclosure, extension, overlap and their variants), the hole
-    // area HIER-2 moved, and no other take a hierarchical route; the table
-    // prints one line per kind.
-    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap" };
+    // area HIER-2 moved, the kinds HIER-2B moved (forbidden, wide,
+    // attached and corner spacing, angle), and no other take a
+    // hierarchical route; the table prints one line per kind.
+    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle" };
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
     try hier_drc.kinds.writeTable(&out.writer);

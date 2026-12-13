@@ -12,12 +12,16 @@
 //! - `pub const Span = struct { row: [2]u32, col: [2]u32 }`, `Span.count(s) u64`
 //! - `pub fn selfNear(l: Lattice, halo: Dbu) bool`
 //! - `pub fn nearSpan(l: Lattice, other: Bbox, halo: Dbu) ?Span`
+//! - `pub fn mergedBoxesInto(arena: Allocator, store: *const GeometryStore, layer: LayerId, out: *std.ArrayList(Bbox)) Allocator.Error!void`
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const Bbox = geom.Bbox;
+const LayerId = geom.LayerId;
+const GeometryStore = geom.GeometryStore;
 
 /// Element `(r, c)` covers `first` moved by `c·col + r·row`. Invariant:
 /// `rows, cols >= 1`; `first` not empty.
@@ -114,7 +118,54 @@ pub fn nearSpan(l: Lattice, other: Bbox, halo: Dbu) ?Span {
     return span;
 }
 
+/// Of the boxes on `layer` of `store`, the union box of every group of two
+/// or more that touch, transitively (within 0 on both axes), appended to
+/// `out`. Figures that merge into one figure of a derived layer touch, so
+/// their boxes do, and the merged figure's box lies inside its group's:
+/// a box near the group's may pair with the merged figure, though near
+/// none of the group's own boxes.
+pub fn mergedBoxesInto(arena: Allocator, store: *const GeometryStore, layer: LayerId, out: *std.ArrayList(Bbox)) Allocator.Error!void {
+    const rows = store.polysOnLayer(layer);
+    const n = rows.len();
+    if (n < 2) return;
+    var ix: geom.index.SpatialIndex = .empty;
+    try ix.build(arena, store, layer);
+    var pairs: std.ArrayList(geom.index.Pair) = .empty;
+    try geom.index.candidatePairsInto(arena, store, &ix, 0, &pairs);
+    const parent = try arena.alloc(u32, n);
+    for (parent, 0..) |*p, k| p.* = @intCast(k);
+    for (pairs.items) |p| {
+        const a = root(parent, @backingInt(p.a) - rows.start);
+        const b = root(parent, @backingInt(p.b) - rows.start);
+        parent[@max(a, b)] = @min(a, b);
+    }
+    const box = try arena.alloc(Bbox, n);
+    const size = try arena.alloc(u32, n);
+    @memset(size, 0);
+    for (0..n) |k| {
+        const r = root(parent, @intCast(k));
+        const b = store.polyBbox(@fromBackingInt(rows.start + @as(u32, @intCast(k))));
+        box[r] = if (size[r] == 0) b else box[r].merge(b);
+        size[r] += 1;
+    }
+    const before = out.items.len;
+    for (box, size) |b, count| if (count >= 2) try out.append(arena, b);
+    assert(out.items.len - before <= n / 2);
+}
+
 // ---- private ----
+
+/// The root of `k`'s group, halving the path on the way.
+fn root(parent: []u32, k: u32) u32 {
+    var at = k;
+    var steps: usize = 0;
+    while (parent[at] != at) : (steps += 1) {
+        assert(steps < parent.len);
+        parent[at] = parent[parent[at]];
+        at = parent[at];
+    }
+    return at;
+}
 
 /// The index an axis's offset varies with: one with more than one element
 /// and a non-zero step along the axis.
