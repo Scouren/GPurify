@@ -22,7 +22,7 @@
 //! written by `--ladder` and `--touchstone`.
 //!
 //! Contents:
-//! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
+//! - `pub const Format = enum { text, json, spef, dspf, spice, gpdb, rail }`, `pub const Edit = enum { fill, enhance }`
 //! - `pub const Lib = struct { spec, output_dir, lef }`
 //! - `pub const Command = union(enum) { check, xor, edit, lib, system }`
 //! - `pub const Backend = enum { auto, cpu, cuda, hip }`
@@ -42,7 +42,7 @@ const spelling = options.spelling;
 const testing = std.testing;
 
 /// How to render the result.
-pub const Format = enum { text, json, spef, dspf, spice };
+pub const Format = enum { text, json, spef, dspf, spice, gpdb, rail };
 
 /// A layout edit the deck configures, written to a new GDSII file.
 pub const Edit = enum {
@@ -282,7 +282,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .@"output-dir" => output_dir = v,
             .lef => try lef.append(arena, v),
             .format => format = std.meta.stringToEnum(Format, v) orelse
-                return usage(arena, message, "unknown --format {s}; expected text, json, spef, dspf or spice", .{v}),
+                return usage(arena, message, "unknown --format {s}; expected text, json, spef, dspf, spice, gpdb or rail", .{v}),
             .o => output = v,
             .triplet => triplet = blk: {
                 var names: [3][]const u8 = undefined;
@@ -418,7 +418,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
-    if ((format == .spef or format == .dspf or format == .spice) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
+    if ((format == .spef or format == .dspf or format == .spice or format == .gpdb) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
+    if (format == .rail and !takes.checks.erc) return usage(arena, message, "--format rail is not something this check produces", .{});
     if (output != null and format != .spef and format != .dspf and format != .spice) return usage(arena, message, "-o names where --format spef, dspf or spice writes each corner, and the format is {t}", .{format});
     if (triplet != null and format != .spef) return usage(arena, message, "--triplet names the corners of SPEF's min:typ:max slots, and the format is {t}", .{format});
     if (rdb_format != null and markers.rdb == null) return usage(arena, message, "--rdb-format names the format of --rdb FILE, which was not given", .{});
@@ -788,7 +789,7 @@ test "every malformed command line is refused with its message" {
         .{ "drc t u --deck d", "one layout file, but a second was given: u" },
         .{ "drc t --deck", "--deck wants a value" },
         .{ "drc t --deck d --nonsense", "unknown option --nonsense" },
-        .{ "drc t --deck d --format gds", "unknown --format gds; expected text, json, spef, dspf or spice" },
+        .{ "drc t --deck d --format gds", "unknown --format gds; expected text, json, spef, dspf, spice, gpdb or rail" },
         .{ "lvs t --deck d --reference r --format spice", "--format spice is not something this check produces" },
         .{ "pex t --deck d -o x", "-o names where --format spef, dspf or spice writes each corner, and the format is text" },
         .{ "pex t --deck d --format spice --triplet a,b,c", "--triplet names the corners of SPEF's min:typ:max slots, and the format is spice" },
@@ -816,6 +817,7 @@ test "every malformed command line is refused with its message" {
         .{ "lib t --deck d --spec s --output-dir o --format json", "lib writes its files under --output-dir and takes no --format" },
         .{ "lvs t --deck d", "lvs requires a reference netlist (--reference)" },
         .{ "drc t --deck d --format dspf", "--format dspf is not something this check produces" },
+        .{ "pex t --deck d --format rail", "--format rail is not something this check produces" },
         .{ "drc t --deck d --backend metal", "unknown --backend metal; expected auto, cpu, cuda or hip" },
         .{ "drc t --deck d --threads 0", "--threads wants a count from 1 to 65535, got 0" },
         .{ "drc t --deck d --threads many", "--threads wants a count from 1 to 65535, got many" },
@@ -848,6 +850,16 @@ test "erc reads a current file with its reference" {
     try testing.expectEqualStrings("hot.emir.json", cli.inputs.currents.?);
     try testing.expectEqualStrings("top.spice", cli.inputs.reference[0]);
     try testing.expect(cli.options.checks.erc and !cli.options.checks.lvs);
+}
+
+test "erc and all write the supply grid with --format rail" {
+    // Oracle: the `rail` row of docs/src/reference/cli.md (P39): ERC
+    // builds the supply grid, so a run with ERC takes the format.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "erc t.gds --deck d --intent i.json --format rail", "all t.gds --deck d --intent i.json --format rail" }) |line| {
+        try testing.expectEqual(Format.rail, (try parseLine(arena.allocator(), line)).format);
+    }
 }
 
 test "an empty value is refused" {

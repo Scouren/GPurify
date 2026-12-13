@@ -87,6 +87,8 @@
   - [Inductance extraction](reference/pex/inductance.md)
   - [Accuracy and field solving](reference/pex/accuracy.md)
   - [PEX output formats](reference/pex/output.md)
+  - [Parasitic database (GPDB)](reference/pex/database.md)
+  - [Supply grid export](reference/pex/rail.md)
 - [Run features](reference/run-features.md)
 - [Glossary](reference/glossary.md)
 

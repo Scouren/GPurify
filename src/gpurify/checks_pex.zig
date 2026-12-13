@@ -6,8 +6,11 @@
 //!
 //! Closed forms over every net; the named nets field-solved for
 //! capacitance and inductance and laid over them; device-region, TSV,
-//! substrate and fill effects; reduced to the deck's extraction type and
-//! by its `pex_reduce` lines (pex_reduce.zig); and
+//! substrate and fill effects; reduced to the deck's extraction type,
+//! scaled by its `pex_scale` lines (pex_scale.zig), kept to its
+//! `pex_select` nets (pex_select.zig) and reduced by its
+//! `pex_reduce` lines (pex_reduce.zig), over the shapes its `pex_exclude`
+//! markers leave (pex_exclude.zig); and
 //! the `--loop` nets' loops through their returns over frequency, on the
 //! nominal stack and on each corner's stack and shapes (checks_loops.zig).
 //! Every refusal on the way, a
@@ -46,6 +49,9 @@ const designExtent = @import("checks_erc.zig").designExtent;
 const pex_corners = @import("pex_corners.zig");
 const checks_loops = @import("checks_loops.zig");
 const pex_reduce = @import("pex_reduce.zig");
+const pex_select = @import("pex_select.zig");
+const pex_scale = @import("pex_scale.zig");
+const pex_exclude = @import("pex_exclude.zig");
 const pex_resistance = @import("pex_resistance.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
@@ -306,7 +312,17 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
 
     var nets: extract.NetPolys = .empty;
     try nets.buildInto(scratch, extracted.nets.netColumn(), extracted.nets.netCount());
-    const pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = &loaded.store, .poly_net = extracted.nets.netColumn(), .nets = &nets, .selected = unique, .random_walk = random_walk };
+    var pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = &loaded.store, .poly_net = extracted.nets.netColumn(), .nets = &nets, .selected = unique, .random_walk = random_walk };
+    switch (try pex_exclude.excludedShapes(run_arena, loaded, extracted)) {
+        .none => {},
+        .refused => |why| return .{ .refused = why },
+        .shapes => |s| {
+            pex.store = &s.store;
+            pex.poly_net = s.poly_net.items;
+            pex.nets = &s.nets;
+            out.pex_shapes = s;
+        },
+    }
     const deck = &loaded.deck.deck;
     var why: []const u8 = "";
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
@@ -343,6 +359,8 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     out.corners = corners;
     out.variations = variations;
     out.field_solved = try run_arena.dupe(u32, unique);
+    if (try pex_scale.scaleOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
+    if (try pex_select.selectOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     if (try pex_reduce.reduceOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     return .ran;
 }
