@@ -45,6 +45,8 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     const strings = &loaded.strings;
     const deck = &loaded.deck.deck;
     const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
+    // Loaded by cell, the comparison alone (`Inputs.lvs_by_cell`).
+    if (loaded.hierarchy != null) return lvs_by_cell.compareAlone(scratch, run_arena, loaded, options, how, out);
 
     // The layout graph, then the layout checks.
     var layout: lvs.Graph = .{};

@@ -26,7 +26,10 @@ extracted once and paired with a reference subcircuit: the tops with each other,
 placement of a paired child as one device on its pins, which pins being the position of the
 reference port the child's own comparison paired each pin's net with. A cell or subcircuit with no
 partner, and a pair placed a different number of times on the two sides, is compared inside its
-parent. The report then lists every pair, parents first, with its verdict, how many times it is
+parent; `lvs flatten_small`, `lvs expand_unbalanced`, `lvs flatten_inside` and
+`lvs preserve_cells` change which. A child that fails is compared by its pins in its parents: a
+pin whose port the child's comparison could not pair compares as a pin of any position, so the
+parents still check their own devices and wiring, and only the child's row fails. The report then lists every pair, parents first, with its verdict, how many times it is
 placed in all, its device counts and its discrepancies under the reference's names in that
 subcircuit. A random design whose leaf `LEAF0`, placed six times in all, draws its transistor 700 nm
 wide where its subcircuit says 500 nm reports:
@@ -88,12 +91,20 @@ layout.
 and fixtures it is tested on. An error in one cell fails that cell's pair, and only its ancestors
 are marked as holding it. A parameter error is reported once in the pair that holds it, where the
 flat comparison reports it once per placement; other errors are not held to the flat
-comparison's list of discrepancies, only to its verdict. Many deck
+comparison's list of discrepancies, only to its verdict. Netgen's hierarchical comparison, on
+the same random hierarchies, gives each cell the verdict GPurify's table does but in two cases,
+each recorded with its cause: Netgen flattens a failing child into its parents, which then fail
+with it, where GPurify compares the child by its pins; and a child whose open gate sits on a port
+no parent wires fails in Netgen, which keeps every port, where GPurify leaves that port out, as
+the flat comparison does. Many deck
 statements, and inputs listed under
 [Hierarchical comparison](../deck/lvs-controls.md#hierarchical-comparison), send the run back to
-the flat comparison, and the report says why. Load still flattens the layout and the reference for
-the run's other checks, so the 2²⁸ limit below still applies to a run; only the comparison itself
-reads each cell once. A reference that calls itself, directly or through other subcircuits, is
+the flat comparison, and the report says why. Load flattens the layout and the reference for the
+run's other checks, so the 2²⁸ limit below applies to such a run, unless the caller asks for LVS's
+comparison alone read by cell (`Inputs.lvs_by_cell`): load then reads the layout's hierarchy and
+keeps the reference as read, so a design whose flat expansion passes 2²⁸ compares; the layout
+checks (floating nets, label conflicts, shorts and opens, ranges and counts), which read the flat
+extraction, do not run then. A reference that calls itself, directly or through other subcircuits, is
 refused. So is one nested more than 1024 levels deep, and one that flattens to more than 2²⁸
 devices, nets and instances. Flattening takes time in proportion to what it places.
 
@@ -473,7 +484,8 @@ neighbours' nets their devices are unpaired too, so an instance beside the missi
 with it. Under `lvs hierarchical` each placement of a paired cell is one device in its parent's
 comparison, paired whole or reported as an unpaired device of the subcircuit's name, and the cell
 pair table names the failing subcircuit (see
-[LVS-010](#lvs-010-circuit-without-partner)); an instance there is named by its subcircuit, not
+[LVS-010](#lvs-010-circuit-without-partner)); a placement of a subcircuit that failed is compared
+by its pins, so its parent does not fail with it. An instance there is named by its subcircuit, not
 its path.
 
 **Sources.** KLayout LVS subcircuit mismatch (<https://www.klayout.de/doc/about/lvs_ref_netter.html>);

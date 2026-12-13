@@ -1,0 +1,136 @@
+# Ledger: GPurify's hierarchical LVS against Netgen 1.5's hierarchical
+# comparison, cell by cell, on random hierarchies (tests/gpurify/
+# hier_lvs_gen.zig, no overlapping implants), clean and with one error
+# planted in leaf LEAF0. Netgen compares the generator's description of
+# what it drew with the same reference (tests/gpurify/hier_lvs_netgen.zig
+# writes both); held by tests/foundry/values.zig, keyed case cell verdict.
+#   case    s<seed>_<planted>: clean, width, flavour or open
+#   cell    the layout cell, as the reference subcircuit is named
+#   verdict 1 match, 2 mismatch, 0 not compared (Netgen: its last
+#             comparison of the cell, a match without a property error;
+#             GPurify: the cell pair's row of the cell pair table)
+#   status  agrees: ours equals Netgen's
+#           differs: ours does not; ours stays `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+case	cell	verdict	status	ours	note
+s0_clean	LEAF0	verdict	agrees	-	
+s0_clean	LEAF1	verdict	agrees	-	
+s0_clean	MID0	verdict	agrees	-	
+s0_clean	MID1	verdict	agrees	-	
+s0_clean	TOP	verdict	agrees	-	
+s0_width	LEAF0	verdict	agrees	-	
+s0_width	LEAF1	verdict	agrees	-	
+s0_width	MID0	verdict	agrees	-	
+s0_width	MID1	verdict	agrees	-	
+s0_width	TOP	verdict	agrees	-	
+s0_flavour	LEAF0	verdict	agrees	-	
+s0_flavour	LEAF1	verdict	agrees	-	
+s0_flavour	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s0_flavour	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s0_flavour	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s0_open	LEAF0	verdict	agrees	-	
+s0_open	LEAF1	verdict	agrees	-	
+s0_open	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s0_open	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s0_open	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s1_clean	LEAF0	verdict	agrees	-	
+s1_clean	LEAF1	verdict	agrees	-	
+s1_clean	MID0	verdict	agrees	-	
+s1_clean	MID1	verdict	agrees	-	
+s1_clean	TOP	verdict	agrees	-	
+s1_width	LEAF0	verdict	agrees	-	
+s1_width	LEAF1	verdict	agrees	-	
+s1_width	MID0	verdict	agrees	-	
+s1_width	MID1	verdict	agrees	-	
+s1_width	TOP	verdict	agrees	-	
+s1_flavour	LEAF0	verdict	agrees	-	
+s1_flavour	LEAF1	verdict	agrees	-	
+s1_flavour	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s1_flavour	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s1_flavour	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s1_open	LEAF0	verdict	agrees	-	
+s1_open	LEAF1	verdict	agrees	-	
+s1_open	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s1_open	MID1	verdict	agrees	-	
+s1_open	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s2_clean	LEAF0	verdict	agrees	-	
+s2_clean	LEAF1	verdict	agrees	-	
+s2_clean	MID0	verdict	agrees	-	
+s2_clean	MID1	verdict	agrees	-	
+s2_clean	TOP	verdict	agrees	-	
+s2_width	LEAF0	verdict	agrees	-	
+s2_width	LEAF1	verdict	agrees	-	
+s2_width	MID0	verdict	agrees	-	
+s2_width	MID1	verdict	agrees	-	
+s2_width	TOP	verdict	agrees	-	
+s2_flavour	LEAF0	verdict	agrees	-	
+s2_flavour	LEAF1	verdict	agrees	-	
+s2_flavour	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s2_flavour	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s2_flavour	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s2_open	LEAF0	verdict	agrees	-	
+s2_open	LEAF1	verdict	agrees	-	
+s2_open	MID0	verdict	agrees	-	
+s2_open	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s2_open	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s3_clean	LEAF0	verdict	agrees	-	
+s3_clean	LEAF1	verdict	agrees	-	
+s3_clean	MID0	verdict	agrees	-	
+s3_clean	MID1	verdict	agrees	-	
+s3_clean	TOP	verdict	agrees	-	
+s3_width	LEAF0	verdict	agrees	-	
+s3_width	LEAF1	verdict	agrees	-	
+s3_width	MID0	verdict	agrees	-	
+s3_width	MID1	verdict	agrees	-	
+s3_width	TOP	verdict	agrees	-	
+s3_flavour	LEAF0	verdict	agrees	-	
+s3_flavour	LEAF1	verdict	agrees	-	
+s3_flavour	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s3_flavour	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s3_flavour	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s3_open	LEAF0	verdict	differs	1	the open gate's pad is a port of LEAF0 no parent wires: GPurify leaves such a port out, as the flat comparison does (which matches), and the gate stays alone on a net in both; Netgen keeps every port and finds this one on no device
+s3_open	LEAF1	verdict	agrees	-	
+s3_open	MID0	verdict	agrees	-	
+s3_open	MID1	verdict	agrees	-	
+s3_open	TOP	verdict	agrees	-	
+s4_clean	LEAF0	verdict	agrees	-	
+s4_clean	LEAF1	verdict	agrees	-	
+s4_clean	MID0	verdict	agrees	-	
+s4_clean	MID1	verdict	agrees	-	
+s4_clean	TOP	verdict	agrees	-	
+s4_width	LEAF0	verdict	agrees	-	
+s4_width	LEAF1	verdict	agrees	-	
+s4_width	MID0	verdict	agrees	-	
+s4_width	MID1	verdict	agrees	-	
+s4_width	TOP	verdict	agrees	-	
+s4_flavour	LEAF0	verdict	agrees	-	
+s4_flavour	LEAF1	verdict	agrees	-	
+s4_flavour	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s4_flavour	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s4_flavour	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s4_open	LEAF0	verdict	agrees	-	
+s4_open	LEAF1	verdict	agrees	-	
+s4_open	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s4_open	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s4_open	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s5_clean	LEAF0	verdict	agrees	-	
+s5_clean	LEAF1	verdict	agrees	-	
+s5_clean	MID0	verdict	agrees	-	
+s5_clean	MID1	verdict	agrees	-	
+s5_clean	TOP	verdict	agrees	-	
+s5_width	LEAF0	verdict	agrees	-	
+s5_width	LEAF1	verdict	agrees	-	
+s5_width	MID0	verdict	agrees	-	
+s5_width	MID1	verdict	agrees	-	
+s5_width	TOP	verdict	agrees	-	
+s5_flavour	LEAF0	verdict	agrees	-	
+s5_flavour	LEAF1	verdict	agrees	-	
+s5_flavour	MID0	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s5_flavour	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s5_flavour	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s5_open	LEAF0	verdict	agrees	-	
+s5_open	LEAF1	verdict	agrees	-	
+s5_open	MID0	verdict	agrees	-	
+s5_open	MID1	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)
+s5_open	TOP	verdict	differs	1	Netgen flattens the failing LEAF0 into this cell and compares it again, failing with it; GPurify compares LEAF0 by its pins here, and this cell's own devices and wiring match (step 4)

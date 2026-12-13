@@ -6,7 +6,13 @@
 //! run to the flat comparison, the reason kept in `Outputs.lvs_flat_because`
 //! and the report.
 //!
+//! Under `Inputs.lvs_by_cell` load reads the layout's hierarchy alone
+//! (`hierarchyInto`) and the run compares here without the flat layout
+//! (`compareAlone`).
+//!
 //! Contents:
+//! - `pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out: *Loaded) Allocator.Error!?[]const u8`
+//! - `pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!?StageStatus`
 
 const std = @import("std");
@@ -17,7 +23,10 @@ const ingest = @import("ingest");
 const check = @import("check");
 const lvs = check.lvs;
 const CompareOptions = lvs.CompareOptions;
-const Loaded = @import("load.zig").Loaded;
+const load_ = @import("load.zig");
+const Loaded = load_.Loaded;
+const Inputs = load_.Inputs;
+const Library = ingest.gds.Library;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
@@ -27,6 +36,43 @@ const paramNames = @import("checks_lvs.zig").paramNames;
 
 /// The layout's hierarchy to compare, or why the run compares flat.
 const Cells = union(enum) { cells: *const geom.hier.HierStore, flat: []const u8 };
+
+/// Reads `lib`'s hierarchy into `out.hierarchy` for LVS by cell
+/// (`Inputs.lvs_by_cell`), or returns why load must read flat instead:
+/// what the comparison would refuse before it reads the reference.
+/// `out.deck` is compiled; `out.hierarchy` is null on entry.
+pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out: *Loaded) Allocator.Error!?[]const u8 {
+    assert(inputs.lvs_by_cell);
+    assert(out.hierarchy == null);
+    const deck = &out.deck.deck;
+    if (!deck.lvs.hierarchical) return "the deck does not state `lvs hierarchical`";
+    if (inputs.reference.len == 0) return "no reference netlist was supplied";
+    if (load_.isDef(inputs.layout)) return "the layout is not a cell library (a DEF is drawn flat)";
+    if (inputs.short_labels != null) return "temporary short labels bind to the flat layout's shapes";
+    if (deckReason(deck, inputs.every_cell_a_box)) |why| return why;
+    if (hier_lvs.controlsFlatReason(&deck.lvs)) |why| return why;
+    var hs: geom.hier.HierStore = .empty;
+    var diag: ingest.gds.Diagnostic = .{};
+    ingest.layout.hierarchyInto(arena, lib, &deck.layers, .reject, &hs, &diag) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return "the layout's hierarchy could not be read cell by cell",
+    };
+    if (hs.roots.items.len != 1) return "the layout has several top cells";
+    out.hierarchy = hs;
+    assert(out.store.polyCount() == 0);
+    return null;
+}
+
+/// LVS's comparison alone on a layout load read by cell
+/// (`Inputs.lvs_by_cell`): `compareCells`, or refused with why it would
+/// compare flat, which reads the flat layout load left out.
+pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
+    assert(loaded.hierarchy != null);
+    assert(loaded.reference != null);
+    if (try compareCells(scratch, run_arena, loaded, options, how, out)) |status| return status;
+    const why = out.lvs_flat_because.?;
+    return .{ .refused = try std.fmt.allocPrint(run_arena, "the layout was read cell by cell, without the flat layout a flat comparison reads, and the comparison must be flat: {s}", .{why}) };
+}
 
 /// Compares `loaded` cell pair by cell pair into `out`: `out.lvs` holds the
 /// verdict and every pair's discrepancies (rows of that pair's graphs,
@@ -95,17 +141,23 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
 
 // ---- private ----
 
+/// Why `deck`, or an early comparison, keeps the comparison from going
+/// cell by cell, whatever the inputs; null when nothing does.
+fn deckReason(deck: *const ingest.deck.Deck, early: bool) ?[]const u8 {
+    if (early) return "an early comparison keeps every placed cell a black box";
+    if (deck.lvs.default_tolerance == null) return "the deck states no `lvs tolerance default`";
+    return hier_lvs.flatReason(deck);
+}
+
 /// The layout's hierarchy, the one load read or one read here, or why
 /// the run compares flat.
 fn layoutCells(run_arena: Allocator, loaded: *const Loaded, how: lvs_result.How) Allocator.Error!Cells {
     const deck = &loaded.deck.deck;
-    if (how.mode == .early) return .{ .flat = "an early comparison keeps every placed cell a black box" };
-    if (deck.lvs.default_tolerance == null) return .{ .flat = "the deck states no `lvs tolerance default`" };
-    if (hier_lvs.flatReason(deck)) |why| return .{ .flat = why };
+    if (deckReason(deck, how.mode == .early)) |why| return .{ .flat = why };
     if (loaded.reference_cells == null) return .{ .flat = "the reference has no unique top subcircuit" };
     if (hier_lvs.compareFlatReason(&deck.lvs, &loaded.reference_cells.?)) |why| return .{ .flat = why };
     const lib = if (loaded.library) |*l| l else return .{ .flat = "the layout is not a cell library (a DEF is drawn flat)" };
-    const hs: *const geom.hier.HierStore = if (loaded.read_hierarchy) |*read| read else read: {
+    const hs: *const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (loaded.read_hierarchy) |*read| read else read: {
         const hs = try run_arena.create(geom.hier.HierStore);
         hs.* = .empty;
         var diag: ingest.gds.Diagnostic = .{};

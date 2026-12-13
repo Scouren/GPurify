@@ -9,6 +9,7 @@
 //! - the report's cell pair table and its flat fallback
 //! - nested arrays past the flat reader's 2^28 cap, compared in bounded memory
 //! - `pub fn compareBoth(arena: Allocator, b: *const Both) !Compared`
+//! - `pub const nested_levels`, `pub fn nestedArrays(arena: Allocator) !struct { gds, spice }`
 
 const std = @import("std");
 const testing = std.testing;
@@ -23,6 +24,9 @@ const gen = @import("hier_lvs_gen.zig");
 const extract_test = @import("hier_lvs_extract.zig");
 const Both = extract_test.Both;
 const gpa = testing.allocator;
+
+/// The levels of `nestedArrays`.
+pub const nested_levels = 14;
 
 /// `b`'s layout cell by cell against its reference's hierarchy, under
 /// the options the flat comparison takes from the same deck.
@@ -44,6 +48,38 @@ pub fn compareBoth(arena: Allocator, b: *const Both) !hier_lvs.Compared {
         .grid = b.loaded.grid,
     }, &out);
     return out;
+}
+
+/// A bit of two transistors placed 2 x 2 in L1, L1 2 x 2 in L2, and so on
+/// to L14 (2 * 4^14 = 2^29 transistors): its GDSII bytes and its
+/// reference, every level a subcircuit.
+pub fn nestedArrays(arena: Allocator) !struct { gds: []const u8, spice: []const u8 } {
+    var bit: std.ArrayList(struct { u16, u16, [4]i32 }) = .empty;
+    for ([_]i32{ 0, 1500 }) |x0| {
+        for ([_]struct { u16, [4]i32 }{
+            .{ 1, .{ x0, 0, x0 + 1000, 500 } },          .{ 3, .{ x0 - 100, -100, x0 + 1100, 600 } },
+            .{ 2, .{ x0 + 425, -200, x0 + 575, 1100 } }, .{ 2, .{ x0 + 400, 900, x0 + 600, 1100 } },
+        }) |r| try bit.append(arena, .{ r[0], 0, r[1] });
+    }
+    var cells: [nested_levels + 1]gds.Structure = undefined;
+    var spice: std.ArrayList(u8) = .empty;
+    cells[0] = .{ .name = "BIT", .rects = bit.items };
+    try spice.appendSlice(arena, ".subckt BIT g1 g2\nM0 d1 g1 s1 s1 nmos w=500n l=150n\nM1 d2 g2 s2 s2 nmos w=500n l=150n\n.ends\n");
+    for (1..nested_levels + 1) |k| {
+        const name = try std.fmt.allocPrint(arena, "L{d}", .{k});
+        const step: i32 = @as(i32, 1) << @intCast(k - 1);
+        const refs = try arena.alloc(gds.Placement, 1);
+        refs[0] = .{ .cell = cells[k - 1].name, .array = .{ .cols = 2, .rows = 2, .col_step = .{ 3200 * step, 0 }, .row_step = .{ 0, 1800 * step } } };
+        cells[k] = .{ .name = name, .refs = refs };
+        try spice.print(arena, ".subckt {s}\n", .{name});
+        for (0..4) |i| {
+            if (k == 1) try spice.print(arena, "X{d} a{d} b{d} BIT\n", .{ i, i, i }) else try spice.print(arena, "X{d} {s}\n", .{ i, cells[k - 1].name });
+        }
+        try spice.appendSlice(arena, ".ends\n");
+    }
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    return .{ .gds = bytes.items, .spice = spice.items };
 }
 
 // ---- tests ----
@@ -77,20 +113,22 @@ test "cell by cell, a random hierarchy compares as the flat layout does" {
     try testing.expect(kept >= 128);
 }
 
-test "one error in one leaf: the same verdict as flat, and the table names that leaf and its ancestors alone" {
+test "one error in one leaf: the same verdict as flat, the leaf alone fails, and the table names it and its ancestors alone" {
     // Oracle: the flat comparison's verdict, and the generator's own
     // hierarchy: it planted the error, so it knows which cells hold it.
     // Every row that failed or holds a failing cell is the planted leaf or
-    // a cell placing it; the leaf's row, when it is compared on its own,
-    // failed. A width error is local: where the clean design matches (no
-    // overlapping implants), the drawn transistors in each row's parameter
-    // mismatches, once per flat placement of that row's cell, are those in
-    // the flat comparison's. Drawn transistors, not mismatches: a
-    // reduction may merge several drawn transistors into one compared
-    // device, and the flat graph has merges no cell's own graph has. With
-    // overlaps the clean design may already mismatch flat, and a structural
-    // error hides a parameter one; only the verdicts are held there.
-    for (0..12) |seed| for ([_]@FieldType(gen.Planted, "what"){ .width, .flavour }) |what| for ([_]bool{ false, true }) |overlaps| {
+    // a cell placing it. Where the clean design matches (no overlapping
+    // implants) and flat fails, the leaf's row, compared on its own, fails,
+    // and no other row does: a parent compares a failing child by its pins
+    // (step 4). A width error is local there: the drawn transistors in
+    // each row's parameter mismatches, once per flat placement of that
+    // row's cell, are those in the flat comparison's (drawn transistors,
+    // not mismatches: the flat graph has merges no cell's own graph has).
+    // With overlaps the clean design may already mismatch flat, and a
+    // structural error hides a parameter one; only the verdicts are held.
+    // An open gate contact changes nothing a parent does not route to.
+    var opened: u32 = 0;
+    for (0..12) |seed| for ([_]@FieldType(gen.Planted, "what"){ .width, .flavour, .open }) |what| for ([_]bool{ false, true }) |overlaps| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const arena = arena_state.allocator();
@@ -98,24 +136,60 @@ test "one error in one leaf: the same verdict as flat, and the table names that 
         const b = try extract_test.loadBoth(arena, .{ .seed = seed, .overlaps = overlaps, .planted = .{ .leaf = leaf, .what = what } }, "");
         const flat = try flatVerdict(arena, &b);
         const c = try compareBoth(arena, &b);
-        try testing.expectEqual(.mismatch, flat.verdict);
-        try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+        try testing.expectEqual(flat.verdict, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+        if (what != .open) try testing.expectEqual(.mismatch, flat.verdict);
+        if (what == .open and !overlaps and flat.verdict == .mismatch) opened += 1;
         const holds = try holdersOf(arena, &b.design, leaf);
-        var failed: u32 = 0;
         var flat_params: u64 = 0;
         for (c.plan.order.items, c.traced, c.holds_failing, 0..) |p, t, holding, row| {
             const at = cellIndex(&b, c.pairs.layout.items[p]);
-            if (t.verdict != .match) failed += 1;
             if (t.verdict != .match or holding) try testing.expect(holds[at]);
-            if (at == leaf) try testing.expect(t.verdict != .match);
+            if (at == leaf and flat.verdict == .mismatch and !overlaps) try testing.expect(t.verdict != .match);
+            if (at != leaf and !overlaps) try testing.expectEqual(.match, @as(std.meta.Tag(lvs.Verdict), t.verdict));
             for (t.found.items) |d| if (d == .parameter_mismatch) {
                 const drawn = t.layoutRowsOf(d.parameter_mismatch.layout_device).len;
                 flat_params += drawn * try placementsOf(arena, &c, @intCast(row));
             };
         }
-        try testing.expect(failed >= 1);
         if (what == .width and !overlaps) try testing.expectEqual(flat.params, flat_params);
     };
+    try testing.expect(opened >= 4);
+}
+
+test "a child whose ports every placement joins compares as flat does; one placement apart fails both" {
+    // Oracle: the flat comparison. A transistor whose source and drain a
+    // met1 strap shorts, placed twice; the reference states the short in
+    // the parent, joining the subcircuit's two ports at each instance.
+    // Flat, both sides short them: a match. Cell by cell the subcircuit's
+    // ports are joined as every placement joins them; where one instance
+    // keeps them apart, flat and cell by cell both fail.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const rects = [_]struct { u16, u16, [4]i32 }{
+        .{ 1, 0, .{ 0, 0, 1000, 500 } },      .{ 3, 0, .{ -100, -100, 1100, 600 } },
+        .{ 2, 0, .{ 425, -200, 575, 1100 } }, .{ 2, 0, .{ 400, 900, 600, 1100 } },
+        .{ 8, 0, .{ 100, 200, 200, 300 } },   .{ 8, 0, .{ 800, 200, 900, 300 } },
+        .{ 8, 0, .{ 450, 950, 550, 1050 } },  .{ 10, 0, .{ 50, 150, 250, 350 } },
+        .{ 10, 0, .{ 750, 150, 950, 350 } },  .{ 10, 0, .{ 400, 900, 600, 1100 } },
+        .{ 10, 0, .{ 50, 200, 950, 300 } },
+    };
+    const cells = [_]gds.Structure{
+        .{ .name = "PAIR", .rects = &rects },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "PAIR" }, .{ .cell = "PAIR", .at = .{ 3000, 0 } } } },
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    const head = ".subckt PAIR a g b\nM0 a g b b nmos w=500n l=150n\n.ends\n";
+    for ([_][]const u8{ "X0 n1 g1 n1 PAIR\nX1 n2 g2 n2 PAIR\n", "X0 n1 g1 n1 PAIR\nX1 n2 g2 n3 PAIR\n" }, [_]std.meta.Tag(lvs.Verdict){ .match, .mismatch }) |calls, want| {
+        const spice = try std.mem.concat(arena, u8, &.{ head, ".subckt TOP\n", calls, ".ends\n" });
+        const b = try extract_test.loadParts(arena, bytes.items, spice, "");
+        const flat = try flatVerdict(arena, &b);
+        const c = try compareBoth(arena, &b);
+        try testing.expectEqual(want, flat.verdict);
+        try testing.expectEqual(want, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+        try testing.expectEqual(2, c.traced.len);
+    }
 }
 
 test "the report lists every pair parents first, the planted leaf failing, and says why a run compared flat" {
@@ -164,41 +238,17 @@ test "nested arrays whose flat expansion passes 2^28 transistors compare cell by
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const levels = 14;
-    var bit: std.ArrayList(struct { u16, u16, [4]i32 }) = .empty;
-    for ([_]i32{ 0, 1500 }) |x0| {
-        for ([_]struct { u16, [4]i32 }{
-            .{ 1, .{ x0, 0, x0 + 1000, 500 } },          .{ 3, .{ x0 - 100, -100, x0 + 1100, 600 } },
-            .{ 2, .{ x0 + 425, -200, x0 + 575, 1100 } }, .{ 2, .{ x0 + 400, 900, x0 + 600, 1100 } },
-        }) |r| try bit.append(arena, .{ r[0], 0, r[1] });
-    }
-    var cells: [levels + 1]gds.Structure = undefined;
-    var spice: std.ArrayList(u8) = .empty;
-    cells[0] = .{ .name = "BIT", .rects = bit.items };
-    try spice.appendSlice(arena, ".subckt BIT g1 g2\nM0 d1 g1 s1 s1 nmos w=500n l=150n\nM1 d2 g2 s2 s2 nmos w=500n l=150n\n.ends\n");
-    for (1..levels + 1) |k| {
-        const name = try std.fmt.allocPrint(arena, "L{d}", .{k});
-        const step: i32 = @as(i32, 1) << @intCast(k - 1);
-        const refs = try arena.alloc(gds.Placement, 1);
-        refs[0] = .{ .cell = cells[k - 1].name, .array = .{ .cols = 2, .rows = 2, .col_step = .{ 3200 * step, 0 }, .row_step = .{ 0, 1800 * step } } };
-        cells[k] = .{ .name = name, .refs = refs };
-        try spice.print(arena, ".subckt {s}\n", .{name});
-        for (0..4) |i| {
-            if (k == 1) try spice.print(arena, "X{d} a{d} b{d} BIT\n", .{ i, i, i }) else try spice.print(arena, "X{d} {s}\n", .{ i, cells[k - 1].name });
-        }
-        try spice.appendSlice(arena, ".ends\n");
-    }
-    var bytes: std.ArrayList(u8) = .empty;
-    try gds.writeLibrary(arena, &cells, &bytes);
+    const levels = nested_levels;
+    const nested = try nestedArrays(arena);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = nested.gds });
 
     var strings: geom.StrTable = .empty;
     var ddiag: ingest.deck.Diag = .{};
     const deck = try ingest.deck.parseDeck(arena, arena, gen.deck, try .init(1000), &strings, &ddiag);
     var ndiag: ingest.netlist.Diagnostic = .{};
-    const netlist = try ingest.netlist.readSpice(arena, spice.items, &strings, &deck.devices, &ndiag);
+    const netlist = try ingest.netlist.readSpice(arena, nested.spice, &strings, &deck.devices, &ndiag);
     const top: ingest.netlist.SubcktId = for (netlist.subckt_name.items, 0..) |n, i| {
         if (std.mem.eql(u8, strings.resolve(n), "L14")) break @fromBackingInt(@as(u32, @intCast(i)));
     } else unreachable;

@@ -22,7 +22,8 @@
 //! Contents:
 //! - `pub const Plan = struct`, `Plan.keeps(pl: *const Plan, p: u32, q: u32) bool`,
 //!   `Plan.instancesOf(pl: *const Plan, s: SubcktId) []const u32`, `Plan.netsOf(pl: *const Plan, s: SubcktId) []const u32`
-//! - `pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlist: *const Netlist, out: *Plan) Allocator.Error!void`
+//! - `pub const Switches = struct`
+//! - `pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlist: *const Netlist, switches: Switches, out: *Plan) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -54,12 +55,19 @@ pub const Plan = struct {
     inlined: std.AutoHashMapUnmanaged(u64, void) = .empty,
     /// The pairs compared, each after every pair placing it.
     order: std.ArrayList(u32) = .empty,
+    /// Per pair, from the switches (`Switches`): compared inside its
+    /// parents for being small; keeping nothing placed in it whole; kept
+    /// whole whatever those say.
+    small: []bool = &.{},
+    inside: []bool = &.{},
+    preserved: []bool = &.{},
 
     /// Whether pair `p`'s graphs keep a placement of a cell of pair `q`
     /// whole; never for a cell with no pair.
     pub fn keeps(pl: *const Plan, p: u32, q: u32) bool {
         assert(p < pl.pairs.count());
-        return q != none and !pl.inlined.contains(key(p, q));
+        if (q == none or pl.inlined.contains(key(p, q))) return false;
+        return pl.preserved[q] or !(pl.small[q] or pl.inside[p]);
     }
 
     pub fn instancesOf(pl: *const Plan, s: SubcktId) []const u32 {
@@ -73,11 +81,25 @@ pub const Plan = struct {
     }
 };
 
-/// Balances every pair and lists the compared ones into `out`.
-pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlist: *const Netlist, out: *Plan) Allocator.Error!void {
+/// The deck's hierarchy switches (`LvsControls.flatten_small` and the
+/// rest, ingest/deck/tables.zig), and each pair's layout cell name, which
+/// the patterns match.
+pub const Switches = struct {
+    flatten_small: u32 = 0,
+    expand_unbalanced: bool = true,
+    flatten_inside: []const []const u8 = &.{},
+    preserve_cells: []const []const u8 = &.{},
+    names: []const []const u8,
+};
+
+/// Balances every pair under `switches` and lists the compared ones into
+/// `out`.
+pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlist: *const Netlist, switches: Switches, out: *Plan) Allocator.Error!void {
+    assert(switches.names.len == pairs.count());
     out.* = .{ .pairs = pairs, .work = work, .netlist = netlist };
     const cells = netlist.subcktCount();
     try groupInto(arena, netlist.instance_subckt.items, cells, &out.inst_start, &out.inst);
+    try switchesInto(arena, out, switches);
     try groupInto(arena, netlist.net_subckt.items, cells, &out.net_start, &out.net_row);
     out.rank = try arena.alloc(u32, netlist.net_subckt.items.len);
     for (0..cells) |s| for (out.netsOf(@fromBackingInt(@intCast(s))), 0..) |row, k| {
@@ -93,7 +115,7 @@ pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlis
         const q = pairs.of_cell[@backingInt(cell)];
         if (q != none) height[q] = @intCast(at);
     }
-    for (0..n) |p| {
+    if (switches.expand_unbalanced) for (0..n) |p| {
         // Each round inlines one more pair, the highest unbalanced one:
         // its placements' contents may balance the pairs below it.
         var rounds: u32 = 0;
@@ -107,7 +129,7 @@ pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlis
             if (pick == none) break;
             try out.inlined.put(arena, key(@intCast(p), pick), {});
         } else unreachable;
-    }
+    };
     // From the tops down: a pair is compared when a compared pair keeps it.
     const compared = try arena.alloc(bool, n);
     @memset(compared, false);
@@ -124,6 +146,31 @@ pub fn planInto(arena: Allocator, pairs: *const Pairs, work: *const Work, netlis
 }
 
 // ---- private ----
+
+/// Each pair's small, inside and preserved flags.
+fn switchesInto(arena: Allocator, pl: *Plan, s: Switches) Allocator.Error!void {
+    const n = pl.pairs.count();
+    pl.small = try arena.alloc(bool, n);
+    pl.inside = try arena.alloc(bool, n);
+    pl.preserved = try arena.alloc(bool, n);
+    const flat = try arena.alloc(?u64, pl.netlist.subcktCount());
+    @memset(flat, null);
+    for (pl.small, pl.inside, pl.preserved, s.names, pl.pairs.reference.items, 0..) |*small, *inside, *kept, name, subckt, q| {
+        kept.* = for (s.preserve_cells) |pattern| (if (ingest.globMatches(pattern, name)) break true) else false;
+        inside.* = for (s.flatten_inside) |pattern| (if (ingest.globMatches(pattern, name)) break true) else false;
+        small.* = q != 0 and s.flatten_small > 0 and flatDevices(pl, subckt, flat) < s.flatten_small;
+    }
+}
+
+/// The devices subcircuit `s` holds flattened, saturating; `memo` per
+/// subcircuit. The hierarchy is acyclic (the reader refuses a cycle).
+fn flatDevices(pl: *const Plan, s: SubcktId, memo: []?u64) u64 {
+    if (memo[@backingInt(s)]) |done| return done;
+    var sum: u64 = pl.netlist.devicesOf(s).len;
+    for (pl.instancesOf(s)) |i| sum +|= flatDevices(pl, pl.netlist.instance_of.items[i], memo);
+    memo[@backingInt(s)] = sum;
+    return sum;
+}
 
 fn key(p: u32, q: u32) u64 {
     return (@as(u64, p) << 32) | q;
@@ -196,7 +243,7 @@ fn groupInto(arena: Allocator, owner: []const SubcktId, groups: u32, start: *[]u
 
 // ---- tests ----
 
-test "a pair placed once more on one side is inlined there, and its children then balance" {
+test "a pair placed once more on one side is inlined there, its children then balance, and the switches say otherwise" {
     // Oracle: hand-worked. Layout TOP places A twice and B once (one A
     // expanded by the extraction: its B came up into TOP); reference TOP
     // places A three times; A places B once on both sides. TOP keeps A
@@ -234,9 +281,21 @@ test "a pair placed once more on one side is inlined there, and its children the
         try pairs.reference.append(arena, @fromBackingInt(@intCast(k)));
     }
     var pl: Plan = undefined;
-    try planInto(arena, &pairs, &work, &n, &pl);
+    try planInto(arena, &pairs, &work, &n, .{ .names = &.{ "TOP", "A", "B" } }, &pl);
     try std.testing.expect(!pl.keeps(0, 1));
     try std.testing.expect(pl.keeps(0, 2));
     try std.testing.expect(pl.keeps(1, 2));
     try std.testing.expectEqualSlices(u32, &.{ 0, 2 }, pl.order.items);
+    // Switches. Unbalanced pairs kept: every placement whole.
+    const names: []const []const u8 = &.{ "TOP", "A", "B" };
+    try planInto(arena, &pairs, &work, &n, .{ .expand_unbalanced = false, .names = names }, &pl);
+    try std.testing.expect(pl.keeps(0, 1) and pl.keeps(0, 2) and pl.keeps(1, 2));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 1, 2 }, pl.order.items);
+    // Flattened inside TOP: nothing kept, only TOP compared.
+    try planInto(arena, &pairs, &work, &n, .{ .flatten_inside = &.{"T*"}, .names = names }, &pl);
+    try std.testing.expect(!pl.keeps(0, 1) and !pl.keeps(0, 2));
+    try std.testing.expectEqualSlices(u32, &.{0}, pl.order.items);
+    // A preserved cell stays a placement inside a flattened one.
+    try planInto(arena, &pairs, &work, &n, .{ .expand_unbalanced = false, .flatten_inside = &.{"TOP"}, .preserve_cells = &.{"?"}, .names = names }, &pl);
+    try std.testing.expect(pl.keeps(0, 1) and pl.keeps(0, 2));
 }
