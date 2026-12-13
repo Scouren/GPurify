@@ -31,6 +31,7 @@ const esd = @import("build_esd.zig");
 const layout = @import("build_layout.zig");
 const domain = @import("build_domain.zig");
 const build_pattern = @import("build_pattern.zig");
+const window = @import("build_window.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -163,6 +164,8 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .pattern_bounds => build_pattern.patternBounds(c),
         .antenna_well => stage.antennaWell(c),
         .antenna_technology => stage.antennaTechnology(c),
+        .hot_carrier_stress => window.hotCarrierStress(c),
+        .safe_operating_area => window.safeOperatingArea(c),
     };
 }
 

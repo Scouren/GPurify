@@ -45,6 +45,7 @@ const supply = @import("supply/root.zig");
 const antenna = @import("antenna/root.zig");
 const electrical = @import("electrical/root.zig");
 const reliability = @import("reliability.zig");
+const stress = @import("stress.zig");
 const esd = @import("esd/root.zig");
 const latchup = @import("latchup/root.zig");
 const pattern = @import("pattern/root.zig");
@@ -119,6 +120,8 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try domain_devices.checkPowerSwitch(r, d, in.intent, in.power_intent, in.switched, in.states, &t.power_switch);
     try domain_devices.checkHotCarrier(r, d, in.intent, &t.hot_carrier);
     try domain_devices.checkWellSharing(r, d, &t.well_sharing);
+    try stress.checkHotCarrierStress(r, d, in.intent, in.voltage, &t.hot_carrier_stress);
+    try stress.checkSafeOperatingArea(r, d, in.intent, in.voltage, &t.safe_operating_area);
 
     try supply.checkSupplyShort(r, d, &t.supply_short, scratch);
     try supply.checkSoftConnection(r, d, &t.soft_connection, &rs.connectivity, scratch);

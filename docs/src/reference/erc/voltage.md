@@ -277,6 +277,8 @@ Every transistor has one end on a rail and the other on an output that reaches b
 
 **What it catches.** A minimum-length transistor used in both directions, such as a pass gate between two driven nodes. Current that flows either way stresses both ends of the channel with hot carriers. GF180MCU asks for a longer than minimum channel in that case.
 
+Two more rows check the stress itself, with limits the deck states. `hot_carrier_stress` flags a transistor that can conduct while a high drain-source voltage accelerates its carriers. `safe_operating_area` flags a power transistor whose gate-source and drain-source voltages can leave the region its foundry allows.
+
 **How GPurify measures it.** GPurify looks at each transistor of the listed models whose drawn length is at most `max_length`. It flags one when neither channel end is a supply, and each end still reaches both a power and a ground supply through other transistors' channels with this transistor cut out. Any other transistor joining the same two nets is cut out too. The finding measures the drawn length against `max_length`.
 
 ![Two inverters drive Y1 and Y2; a 200 nm nfet with gate EN joins them and is flagged as used both ways](../../diagrams/erc-f4.svg)
@@ -336,14 +338,36 @@ violations: 1
 
 The pass transistor at (5400 nm, 2500 nm) is 200 nm long, at the 200 nm limit, and each of its ends reaches VDD and VSS through its own inverter. The two inverter n-channel transistors are examined too but have one end on VSS.
 
+**The static stress rows.** Both read the ranges of [ERC-F1](#erc-f1-static-voltage-propagation), with each terminal free to sit anywhere in its range and the source and drain interchangeable, so both orientations are judged. `channel: p` negates every voltage: the limits then bound |Vgs| and |Vds|.
+
+- `hot_carrier_stress` takes the source at its lowest, which gives the gate the most overdrive and the drain the most voltage across. When the gate's highest voltage is then at least `min_vgs` above it, the device can conduct, and its drain's highest voltage less that source is measured against `max_vds`. A device that can never conduct is examined and passes.
+- `safe_operating_area` holds Vds at most a limit of Vgs: straight lines between the knots `(vgs[k], vds[k])`, flat before the first and after the last. GPurify finds the (Vgs, Vds) furthest above the limit exactly: with the drain at its highest, Vds less the limit is piecewise linear in Vgs, so the worst point lies at an end of the reachable Vgs span, where the source stops at its lowest, or at a knot. The finding measures that Vds against the limit at that Vgs.
+
+```text
+rule <id> hot_carrier_stress(; models: [<model>, ..], channel: n|p, max_vds: <voltage>, min_vgs: <voltage>)
+rule <id> safe_operating_area(; models: [<model>, ..], channel: n|p, vgs: [<voltage>, ..], vds: [<voltage>, ..])
+```
+
+```text
+rule hci.n hot_carrier_stress(; models: ["nfet"], channel: n, max_vds: 3.3V, min_vgs: 0.5V)
+rule soa.n safe_operating_area(; models: ["nfet"], channel: n, vgs: [0V, 1V], vds: [6V, 4V])
+```
+
+With VDDH at 5 V, VDD at 1.8 V and an nfet gated by VDD from VSS to VDDH, both rows flag it: 5 V across while conducting is above 3.3 V, and at Vgs 1.8 V, past the last knot, the limit is 4 V. A second nfet gated by VSS never conducts and sits at Vgs 0 V, where the limit is 6 V: both rows examine it and pass it. Without intent both rows report `skipped`.
+
 **Options.**
 
 | Parameter | Value | Meaning |
 |---|---|---|
 | `models` | list of models | The transistor models to check. |
 | `max_length` | length | A transistor this long or shorter counts as minimum length. |
+| `channel` | `n` or `p` | `hot_carrier_stress`, `safe_operating_area`: the transistor's polarity; `p` bounds magnitudes. |
+| `max_vds` | voltage, above 0 | `hot_carrier_stress`: the most drain-source voltage while the device conducts (the hot-carrier voltage). |
+| `min_vgs` | voltage | `hot_carrier_stress`: the gate-source voltage from which the device conducts. |
+| `vgs` | list of voltages, rising strictly | `safe_operating_area`: the boundary's gate-source knots. |
+| `vds` | list of voltages, each above 0 | `safe_operating_area`: the most drain-source voltage at each knot, one per `vgs`. |
 
-**Status and limits.** Partial. GPurify checks the bi-directional case of GF180MCU §14.1.4.1 (e) only. It does not check a static stress condition, which no public source defines, or the case below the maximum supply voltage, which needs a hot-carrier voltage no public source states. At the maximum supply, [ERC-F3](#erc-f3-drain-source-overstress) covers the stress. It does not check speed-critical nets, which need timing data.
+**Status and limits.** Partial. `hot_carrier` checks the bi-directional case of GF180MCU §14.1.4.1 (e). `hot_carrier_stress` and `safe_operating_area` check a static stress condition and a (Vgs, Vds) safe operating area, but no public source states a hot-carrier voltage or an area, so every limit is the deck's and no shipped deck states one. A safe operating area over (Vds, Id) is not checked: static propagation carries no current. The ranges are worst case, so two terminals that never sit at their extremes together still count. GPurify does not check speed-critical nets, which need timing data.
 
 **Sources.** [GlobalFoundries GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_man.html) §14.1.4.1 (e); Siemens white paper 81822 (Calibre PERC), equation 1.
 

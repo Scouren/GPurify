@@ -223,6 +223,8 @@ pub const specs = .{
     .pattern_bounds = spec(struct {}, struct { pattern: []const []const u8 }),
     .antenna_well = spec(struct { gate: Expr, well: Expr, junction: Expr }, struct { measure: u32, max_ratio: f64 }),
     .antenna_technology = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { technology: u32, max_ratio: ?f64 = null, gate_factor: ?f64 = null }),
+    .hot_carrier_stress = spec(struct {}, struct { model: []const []const u8, channel: u32, max_vds: f64, min_vgs: f64 }),
+    .safe_operating_area = spec(struct {}, struct { model: []const []const u8, channel: u32, vgs: []const f64, vds: []const f64 }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

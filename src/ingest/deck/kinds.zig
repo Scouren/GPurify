@@ -600,6 +600,8 @@ pub const kinds: []const Kind = &.{
     erc("gate_oxide", &.{}, false, &.{ p("models", "model", .models), p("max", "max_voltage", .voltage) }),
     erc("drain_source", &.{}, false, &.{ p("models", "model", .models), p("max", "max_voltage", .voltage) }),
     erc("hot_carrier", &.{}, false, &.{ p("models", "model", .models), p("max_length", "max_length", .length) }),
+    erc("hot_carrier_stress", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("max_vds", "max_vds", .voltage), p("min_vgs", "min_vgs", .voltage) }),
+    erc("safe_operating_area", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("vgs", "vgs", .voltage_list), p("vds", "vds", .voltage_list) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),
@@ -644,6 +646,9 @@ const dfm_checks: []const []const u8 = &.{ "space", "width", "enclosure" };
 const step_corners: []const []const u8 = &.{ "outside", "inside", "step" };
 /// A voltage-dependent spacing table: the step voltages and the spacing from
 /// each one up.
+/// A transistor's polarity: `hot_carrier_stress` and `safe_operating_area`.
+const channels: []const []const u8 = &.{ "n", "p" };
+
 const voltage_space: []const Param = &.{ p("voltage", "voltage", .voltage_list), p("space", "space", .length_list) };
 /// A narrow-line current band: a metal line at most `width` wide may carry
 /// `current` (IHP SG13G2 §2.15's IMAX beside JMAX).

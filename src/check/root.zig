@@ -164,6 +164,8 @@
 //! | `gate_path(; ground, max_devices)` | `gate_path` | `erc.RuleSet.tables.gate_path` | a transistor gate whose shortest path to ground (or power) passes more than `max_devices` devices | ERC-H3 |
 //! | `net_type(; net, path, break, exclude)` | `net_type` | `erc.RuleSet.tables.net_type` | a net whose own net types meet `net` and whose path's types meet `path`, over the intent's net types | ERC-H3 |
 //! | `hot_carrier(; models, max_length)` | `hot_carrier` | `erc.RuleSet.tables.hot_carrier` | a minimum-length transistor used in both directions, each side driven high and low without it | ERC-F4 |
+//! | `hot_carrier_stress(; models, channel, max_vds, min_vgs)` | `hot_carrier_stress` | `erc.RuleSet.tables.hot_carrier_stress` | a transistor that can conduct (gate-source at least `min_vgs`) with its drain-source above the deck's hot-carrier voltage | ERC-F4 |
+//! | `safe_operating_area(; models, channel, vgs: [..], vds: [..])` | `safe_operating_area` | `erc.RuleSet.tables.safe_operating_area` | a power transistor whose (Vgs, Vds) can leave the deck's allowed region, Vds above the boundary through the knots | ERC-F4 |
 //! | `floating_well(well, tap)` | `floating_well` | `erc.RuleSet.tables.floating_well` | a well with no tap | DRC-085, ERC-G2 |
 //! | `latchup_victim(aggressor, region, tap; within, max_distance, pad, bias, forward)` | `latchup_victim` | `erc.RuleSet.tables.latchup_victim` | a region near an injecting (pad-connected) junction too far from a tap | ERC-D5 |
 //! | `missing_tie(region, tap; max_distance)` | `missing_tie` | `erc.RuleSet.tables.missing_tie` | a region too far from a tap | ERC-D1 |
