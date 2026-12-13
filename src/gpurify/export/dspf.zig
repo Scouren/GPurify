@@ -11,8 +11,11 @@
 //! Then per net `*|NET` with its total capacitance, its port node (the
 //! region its label or pin sits on) as `*|P (<net> B 0 L<layer>)` under
 //! the net's own name, so a simulator's net reaches the parasitics, and
-//! one `*|S (<net>:<i> L<layer>)` line per other node, its layer standing
-//! in for a position the network does not carry. Then every element as a card, `R`, `C`, `L` and `K` each
+//! one `*|S (<net>:<i> L<layer>)` line per other node an element touches,
+//! its layer standing in for a position the network does not carry; a
+//! node no element touches (one a `pex_reduce` elimination emptied keeps
+//! its row, extract/elimination.zig) is a subnode of nothing and is not
+//! written. Then every element as a card, `R`, `C`, `L` and `K` each
 //! numbered from 1, capacitances in `f` and inductances in `p`; a `K` card
 //! names the two `L` cards it couples and `k = M / √(L₁L₂)`.
 //!
@@ -34,7 +37,6 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const StrTable = geom.StrTable;
-const DeviceKind = @import("ingest").deck.DeviceKind;
 const PortTable = @import("check").topology.PortTable;
 const network_mod = @import("extract").network;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
@@ -91,6 +93,12 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
     var on: std.ArrayList([2]u32) = .empty;
     defer on.deinit(gpa);
     if (s) |c| try terminalsByNodeInto(gpa, c, on_start, &on);
+    // The nodes some element touches; the others get no `*|S`.
+    var wired: std.DynamicBitSetUnmanaged = try .initEmpty(gpa, nets.len);
+    defer wired.deinit(gpa);
+    for (network.from.items, network.to.items) |from, to| for ([2]NodeId{ from, to }) |end| {
+        if (end != .ground) wired.set(@backingInt(end));
+    };
 
     try w.print("*|DSPF \"1.4\"\n*|DESIGN \"{s}\"\n", .{head.layout_path});
     if (head.timestamp) |stamp| try w.print("*|DATE \"{s}\"\n", .{stamp});
@@ -118,7 +126,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
                 try w.writeAll("*|P (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" B 0 L{d})\n", .{layer});
-            } else if (here.len == 0) {
+            } else if (here.len == 0 and wired.isSet(row)) {
                 try w.writeAll("*|S (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" L{d})\n", .{layer});
@@ -128,7 +136,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
                 try w.writeAll("*|I (");
                 try net.writeNodeAs(w, network, .at(row), names, diag);
                 try w.print(" {s} ", .{c.device_name.items[t[0]]});
-                try writePin(w, c.device_kind.items[t[0]], t[1]);
+                try subckt.writePin(w, c.device_kind.items[t[0]], t[1]);
                 try w.print(" B 0 L{d})\n", .{layer});
             }
         }
@@ -160,16 +168,4 @@ fn terminalsByNodeInto(gpa: Allocator, s: *const Subckt, start: []u32, out: *std
             slot.* += 1;
         };
     }
-}
-
-/// A terminal's pin name: `d g s b` on a MOS card, `c b e s` on a BJT's,
-/// else its position from 1.
-fn writePin(w: *Writer, kind: DeviceKind, position: u32) Writer.Error!void {
-    const named: []const u8 = switch (kind) {
-        .mos => "dgsb",
-        .bjt => "cbes",
-        .resistor, .capacitor, .diode, .inductor, .cell => "",
-    };
-    if (position < named.len) return w.writeByte(named[position]);
-    try w.print("{d}", .{position + 1});
 }

@@ -11,6 +11,8 @@ test {
     _ = @import("ingest/oasis/root.zig");
     _ = @import("ingest/provenance.zig");
     _ = @import("ingest/deck/root.zig");
+    _ = @import("ingest/foreign/svrf.zig");
+    if (@import("paths").comparison_tests) _ = @import("ingest/foreign/coverage.zig");
     _ = @import("ingest/netlist/root.zig");
     _ = @import("ingest/netlist/params.zig");
     _ = @import("ingest/netlist/dialects.zig");

@@ -1,0 +1,189 @@
+# The statements icv/FreePDK3_main.lvs.rs (pxl, pinned in svrf_sources.tsv as freepdk3)
+# translates with a refusal (E code) or a note (N code): file, line, code,
+# statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
+# against the deck by statement kind; rewrite with -Dupdate-goldens=true.
+FreePDK3_main.lvs.rs	00011	E3808	include <icv.rh>
+FreePDK3_main.lvs.rs	00023	E3803	layout_case_sensitive : boolean
+FreePDK3_main.lvs.rs	00024	E3803	layout_preserve_case : boolean
+FreePDK3_main.lvs.rs	00025	E3803	run_options_uppercase : boolean
+FreePDK3_main.lvs.rs	00030	E3803	vFIN_WIDTH : const
+FreePDK3_main.lvs.rs	00034	E3803	vWFIN_D : const
+FreePDK3_main.lvs.rs	00036	E3803	vWFIN_S : const
+FreePDK3_main.lvs.rs	00039	E3803	soft_connect_layers : list
+FreePDK3_main.lvs.rs	00040	E3803	abort_on_softchk : boolean
+FreePDK3_main.lvs.rs	00041	E3803	infinity : const
+FreePDK3_main.lvs.rs	00043	E3803	cal_text_layer_item_h : newtype
+FreePDK3_main.lvs.rs	00044	E3803	cal_text_layer_items_h : newtype
+FreePDK3_main.lvs.rs	00046	E3803	attach_text_net_items : cal_text_layer_items_h
+FreePDK3_main.lvs.rs	00047	E3803	connect_text_net_items : cal_text_layer_item_h
+FreePDK3_main.lvs.rs	00048	E3803	presort_text_net_items : list
+FreePDK3_main.lvs.rs	00049	E3803	merge_open_net_names_items : list
+FreePDK3_main.lvs.rs	00051	E3803	user_functions_path : string
+FreePDK3_main.lvs.rs	00052	E3803	vLVS_POWER_NAMES : list
+FreePDK3_main.lvs.rs	00053	E3803	vLVS_GROUND_NAMES : list
+FreePDK3_main.lvs.rs	00057	E3803	collect_text_net_items : published
+FreePDK3_main.lvs.rs	00093	E3803	dev_func_MY_FET_PROPERTIES : function
+FreePDK3_main.lvs.rs	00142	E3803	library(...) outside a rule block
+FreePDK3_main.lvs.rs	00148	E3803	schematic
+FreePDK3_main.lvs.rs	00152	E3803	run_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00158	E3803	compatibility_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00162	N3851	error_options
+FreePDK3_main.lvs.rs	00167	E3803	gds_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00171	E3803	resolution_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00178	E3803	layout_drawn_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00182	E3803	layout_grid_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00187	E3803	text_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00196	E3803	net_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00201	E3803	lvs_options(...) outside a rule block
+FreePDK3_main.lvs.rs	00213	E3803	assign_text
+FreePDK3_main.lvs.rs	00223	E3803	assign_text
+FreePDK3_main.lvs.rs	00227	E3803	assign_text
+FreePDK3_main.lvs.rs	00230	E3803	assign_text
+FreePDK3_main.lvs.rs	00233	E3803	assign_text
+FreePDK3_main.lvs.rs	00236	E3803	assign_text
+FreePDK3_main.lvs.rs	00239	E3803	assign_text
+FreePDK3_main.lvs.rs	00242	E3803	assign_text
+FreePDK3_main.lvs.rs	00245	E3803	assign_text
+FreePDK3_main.lvs.rs	00248	E3803	assign_text
+FreePDK3_main.lvs.rs	00251	E3803	assign_text
+FreePDK3_main.lvs.rs	00254	E3803	assign_text
+FreePDK3_main.lvs.rs	00257	E3803	assign_text
+FreePDK3_main.lvs.rs	00260	E3803	assign_text
+FreePDK3_main.lvs.rs	00263	E3803	assign_text
+FreePDK3_main.lvs.rs	00266	E3803	assign_text
+FreePDK3_main.lvs.rs	00269	E3803	assign_text
+FreePDK3_main.lvs.rs	00275	E3802	connect_text_net_items [ "tBPR" ] = { aBPR , tBPR }
+FreePDK3_main.lvs.rs	00276	E3802	connect_text_net_items [ "tM0A" ] = { aM0A , tM0A }
+FreePDK3_main.lvs.rs	00277	E3802	connect_text_net_items [ "tM0B" ] = { aM0B , tM0B }
+FreePDK3_main.lvs.rs	00278	E3802	connect_text_net_items [ "tM1" ] = { aM1 , tM1 }
+FreePDK3_main.lvs.rs	00279	E3802	connect_text_net_items [ "tM2" ] = { aM2 , tM2 }
+FreePDK3_main.lvs.rs	00280	E3802	connect_text_net_items [ "tM3" ] = { aM3 , tM3 }
+FreePDK3_main.lvs.rs	00281	E3802	connect_text_net_items [ "tM4" ] = { aM4 , tM4 }
+FreePDK3_main.lvs.rs	00282	E3802	connect_text_net_items [ "tM5" ] = { aM5 , tM5 }
+FreePDK3_main.lvs.rs	00283	E3802	connect_text_net_items [ "tM6" ] = { aM6 , tM6 }
+FreePDK3_main.lvs.rs	00284	E3802	connect_text_net_items [ "tM7" ] = { aM7 , tM7 }
+FreePDK3_main.lvs.rs	00285	E3802	connect_text_net_items [ "tM8" ] = { aM8 , tM8 }
+FreePDK3_main.lvs.rs	00286	E3802	connect_text_net_items [ "tM9" ] = { aM9 , tM9 }
+FreePDK3_main.lvs.rs	00287	E3802	connect_text_net_items [ "tM10" ] = { aM10 , tM10 }
+FreePDK3_main.lvs.rs	00288	E3802	connect_text_net_items [ "tM11" ] = { aM11 , tM11 }
+FreePDK3_main.lvs.rs	00289	E3802	connect_text_net_items [ "tM12" ] = { aM12 , tM12 }
+FreePDK3_main.lvs.rs	00290	E3802	connect_text_net_items [ "tM13" ] = { aM13 , tM13 }
+FreePDK3_main.lvs.rs	00291	E3802	connect_text_net_items [ "tRDL" ] = { aRDL , tRDL }
+FreePDK3_main.lvs.rs	00296	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00298	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00300	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00302	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00304	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00306	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00308	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00310	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00312	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00314	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00316	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00318	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00320	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00322	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00324	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00326	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00333	E3804	incremental_connect ... NONE , SHIELDED_OVERLAP } } )
+FreePDK3_main.lvs.rs	00335	E3803	collect_text_net_items
+FreePDK3_main.lvs.rs	00336	E3803	if(...) outside a rule block
+FreePDK3_main.lvs.rs	00344	E3803	cell_extent
+FreePDK3_main.lvs.rs	00346	E3807	gPWELL = ...: layer gBULK
+FreePDK3_main.lvs.rs	00348	E3807	gN_ACTIVE_AREA = ...: layer gPWELL
+FreePDK3_main.lvs.rs	00350	E3807	gN_FIN_AREA = ...: layer gN_ACTIVE_AREA
+FreePDK3_main.lvs.rs	00352	E3807	gNGATE1 = ...: layer gN_FIN_AREA
+FreePDK3_main.lvs.rs	00356	E3807	gNFINS = ...: layer gN_FIN_AREA
+FreePDK3_main.lvs.rs	00358	E3803	soft_connect_layers.push_back(...) outside a rule block
+FreePDK3_main.lvs.rs	00360	E3807	gNWELL = ...: layer gBULK
+FreePDK3_main.lvs.rs	00362	E3807	gP_ACTIVE_AREA = ...: layer gNWELL
+FreePDK3_main.lvs.rs	00364	E3807	gP_FIN_AREA = ...: layer gP_ACTIVE_AREA
+FreePDK3_main.lvs.rs	00366	E3807	gPGATE1 = ...: layer gP_FIN_AREA
+FreePDK3_main.lvs.rs	00370	E3807	gPFINS = ...: layer gP_FIN_AREA
+FreePDK3_main.lvs.rs	00372	E3803	soft_connect_layers.push_back(...) outside a rule block
+FreePDK3_main.lvs.rs	00376	E3807	gVPW = ...: layer gPWELL
+FreePDK3_main.lvs.rs	00378	E3803	soft_connect_layers.push_back(...) outside a rule block
+FreePDK3_main.lvs.rs	00382	E3807	gVNW = ...: layer gNWELL
+FreePDK3_main.lvs.rs	00384	E3803	soft_connect_layers.push_back(...) outside a rule block
+FreePDK3_main.lvs.rs	00386	E3803	if(...) outside a rule block
+FreePDK3_main.lvs.rs	00397	E3803	create_ports
+FreePDK3_main.lvs.rs	00399	E3803	dev_matrix : device_matrix
+FreePDK3_main.lvs.rs	00401	E3803	nmos(...) outside a rule block
+FreePDK3_main.lvs.rs	00403	E3803	pmos(...) outside a rule block
+FreePDK3_main.lvs.rs	00409	E3803	extract_devices
+FreePDK3_main.lvs.rs	00411	E3803	netlist
+FreePDK3_main.lvs.rs	00412	E3803	init_compare_matrix
+FreePDK3_main.lvs.rs	00413	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00414	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00415	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00416	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00417	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00418	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00419	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00420	E3803	filter_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00421	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00422	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00423	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00424	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00425	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00426	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00427	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00428	E3803	merge_parallel(...) outside a rule block
+FreePDK3_main.lvs.rs	00429	E3803	merge_series(...) outside a rule block
+FreePDK3_main.lvs.rs	00430	E3803	merge_series_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00431	E3803	merge_series_off(...) outside a rule block
+FreePDK3_main.lvs.rs	00432	E3803	merge_series(...) outside a rule block
+FreePDK3_main.lvs.rs	00434	E3803	recognize_gate(...) outside a rule block
+FreePDK3_main.lvs.rs	00435	E3803	short_equivalent_nodes(...) outside a rule block
+FreePDK3_main.lvs.rs	00436	E3803	short_equivalent_nodes(...) outside a rule block
+FreePDK3_main.lvs.rs	00438	E3803	compare(...) outside a rule block
+FreePDK3_main.lvs.rs	00448	E3803	init_pex_layer_matrix
+FreePDK3_main.lvs.rs	00449	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00450	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00451	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00452	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00453	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00454	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00455	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00456	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00457	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00458	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00459	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00460	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00461	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00462	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00463	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00464	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00465	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00466	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00467	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00468	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00469	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00470	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00471	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00472	E3803	pex_conducting_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00474	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00475	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00476	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00477	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00478	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00479	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00480	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00481	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00482	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00483	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00484	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00485	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00486	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00487	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00488	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00489	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00490	E3803	pex_via_layer_map(...) outside a rule block
+FreePDK3_main.lvs.rs	00493	E3803	gds_library
+FreePDK3_main.lvs.rs	00494	E3803	pex_library_layer_map_file
+FreePDK3_main.lvs.rs	00495	E3803	spice_netlist_file
+FreePDK3_main.lvs.rs	00496	E3803	pex_cell_extents_file
+FreePDK3_main.lvs.rs	00497	E3803	pex_cell_port_file
+FreePDK3_main.lvs.rs	00498	E3803	pex_process_map_file
+FreePDK3_main.lvs.rs	00499	E3803	pex_runset_report_file
+FreePDK3_main.lvs.rs	00502	E3803	pex_generate_database(...) outside a rule block

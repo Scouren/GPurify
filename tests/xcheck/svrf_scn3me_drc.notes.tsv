@@ -1,0 +1,6 @@
+# The statements technology/scn3me_subm/tech/calibreDRC_scn3me_subm.rul (svrf, pinned in svrf_sources.tsv as openram)
+# translates with a refusal (E code) or a note (N code): file, line, code,
+# statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
+# against the deck by statement kind; rewrite with -Dupdate-goldens=true.
+calibreDRC_scn3me_subm.rul	00004	N3853	LAYOUT USE DATABASE PRECISION
+calibreDRC_scn3me_subm.rul	00024	N3851	DRC INCREMENTAL CONNECT

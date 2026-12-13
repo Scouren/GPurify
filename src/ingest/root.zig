@@ -28,10 +28,11 @@
 //!   `stripColons` (virtual_colon.zig); `portNames` (port_text.zig)
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
-//!   `deriveLayersInto`, `deriveLayerInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
+//!   `deriveLayersInto`, `deriveLayerInto`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
 //!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
+//! - `foreign` (foreign/root.zig): `translate` an SVRF, PVL or PXL deck to GPurify deck text
 
 const flatten = @import("flatten.zig");
 const counting = @import("flat_count.zig");
@@ -40,6 +41,7 @@ const edit = @import("gds/root.zig").edit;
 pub const gds = @import("gds/root.zig");
 pub const oasis = @import("oasis/root.zig");
 pub const deck = @import("deck/deck.zig");
+pub const foreign = @import("foreign/root.zig");
 pub const intent = @import("intent/root.zig");
 pub const upf = @import("upf/root.zig");
 pub const cpf = @import("cpf/root.zig");
@@ -69,6 +71,8 @@ pub const layout = struct {
     pub const max_flat_polygons = counting.max_flat_polygons;
     pub const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
     pub const deriveLayerInto = @import("derive_layers.zig").deriveLayerInto;
+    pub const NetPicks = @import("derive_layers.zig").NetPicks;
+    pub const deriveNetLayersInto = @import("derive_layers.zig").deriveNetLayersInto;
     pub const blackBoxesInto = @import("black_boxes.zig").blackBoxesInto;
     pub const withBoxes = edit.withBoxes;
     pub const withBoxesIn = edit.withBoxesIn;
@@ -122,6 +126,7 @@ test {
     _ = @import("black_boxes.zig");
     _ = @import("intent/root.zig");
     _ = @import("tcl/root.zig");
+    _ = @import("foreign/root.zig");
     _ = @import("upf/root.zig");
     _ = @import("cpf/root.zig");
     _ = @import("currents.zig");

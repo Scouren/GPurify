@@ -21,7 +21,9 @@ connect label <text layer> names <layer>
 (or a global layer) is on a net. A deck may write several `connect conductors` lines; they add up.
 
 A derived layer can be a conductor, and usually is: the source and drain diffusion is
-`diff not poly`, not `diff`. An edge layer cannot.
+`diff not poly`, not `diff`. An edge layer cannot, nor a layer selected by net
+([Selection by net](layers.md#selection-by-net)): the nets are made from the layers every
+`connect` line names, so none of them may depend on the nets (E3601).
 
 ## Touching shapes
 

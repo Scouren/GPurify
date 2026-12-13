@@ -15,9 +15,13 @@
 //! a gate net of its own; parallel: one source/drain pair either way round;
 //! series: a chain through nets only its two neighbours touch and no port,
 //! ending on two distinct nets. Members already merged into a multi-gate
-//! device are not plain, so nesting (an AOI) is not reduced.
+//! device are not plain, so nesting (an AOI) is not merged; stacks.zig
+//! orders it instead. A stack's gates take the role `stacked_gate`, a
+//! parallel group's stay `gate`: one device on the same nets and inputs is
+//! otherwise both a NAND's pull-down and a NOR's.
 //!
 //! Contents:
+//! - `pub const stacked_gate: TerminalRole`, `pub fn isGate(role: TerminalRole) bool`
 //! - `pub fn passInto(gpa: Allocator, g: *const Graph, names: ParamNames, out: *Graph, group_start: *std.ArrayList(u32), group_rows: *std.ArrayList(u32)) Allocator.Error!?MergeKind`
 
 const std = @import("std");
@@ -29,6 +33,12 @@ const law = @import("reduce/root.zig").law;
 const ParamNames = law.ParamNames;
 const Sig = law.Sig;
 const MergeKind = @import("reduce/root.zig").MergeKind;
+const TerminalRole = @import("../topology/device.zig").TerminalRole;
+
+/// The role of a series-merged device's gates: a pin of its own (past the
+/// two an asymmetric transistor's channel takes, below `lvs permute`'s), so
+/// a stack never compares as a parallel group.
+pub const stacked_gate: TerminalRole = .{ .pin = 7 };
 
 /// A plain transistor's nets: gate, source, drain, bulk (`no_net` if none).
 const Plain = struct { gate: u32, source: u32, drain: u32, bulk: u32 };
@@ -197,8 +207,17 @@ pub fn passInto(gpa: Allocator, g: *const Graph, names: ParamNames, out: *Graph,
         try group_rows.appendSlice(gpa, w.group_rows.items[h.from..h.to]);
         try group_start.append(gpa, @intCast(group_rows.items.len));
     }
-    try emit(gpa, g, &w, group_start.items, group_rows.items, out);
+    try emit(gpa, g, &w, kind, group_start.items, group_rows.items, out);
     return kind;
+}
+
+/// Whether `role` is a transistor's gate, a stack's included.
+pub fn isGate(role: TerminalRole) bool {
+    return switch (role) {
+        .gate => true,
+        .pin => |p| p == stacked_gate.pin,
+        .source, .drain, .bulk, .base, .emitter, .collector => false,
+    };
 }
 
 // ---- private ----
@@ -254,7 +273,7 @@ fn sound(w: *const Work, group: []const u32) bool {
 
 /// `g` with each group one device, in group order, and the consumed nets
 /// dropped, the survivors in their order.
-fn emit(gpa: Allocator, g: *const Graph, w: *const Work, start: []const u32, rows: []const u32, out: *Graph) Allocator.Error!void {
+fn emit(gpa: Allocator, g: *const Graph, w: *const Work, kind: MergeKind, start: []const u32, rows: []const u32, out: *Graph) Allocator.Error!void {
     inline for (@typeInfo(Graph).@"struct".field_names) |f| @field(out, f).clearRetainingCapacity();
     const new_net = try gpa.alloc(u32, g.netCount());
     defer gpa.free(new_net);
@@ -291,7 +310,7 @@ fn emit(gpa: Allocator, g: *const Graph, w: *const Work, start: []const u32, row
             std.mem.sortUnstable(u32, gates.items, {}, std.sort.asc(u32));
             for (gates.items) |n| {
                 try out.terminal_net.append(gpa, new_net[n]);
-                try out.terminal_role.append(gpa, .gate);
+                try out.terminal_role.append(gpa, if (kind == .series) stacked_gate else .gate);
             }
             // The chain's two surviving ends; a parallel group's head's.
             var ends: [2]u32 = undefined;

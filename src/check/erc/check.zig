@@ -96,9 +96,12 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
     var net_types: facts.NetTypes = .{};
     defer net_types.deinit(gpa);
     try facts.resolveNetTypesInto(gpa, in.intent, in.ports, d.nets, d.devices, &intent, in.strings, &net_types);
+    var derived: voltage.DerivedSupplies = .{};
+    defer derived.deinit(gpa);
+    try voltage.resolveDerivedInto(gpa, rs.derived_supplies, in.ports, &intent, &derived);
     var reach: NetVoltage = .{};
     defer reach.deinit(gpa);
-    try voltage.propagateInto(gpa, d.nets, d.devices, &intent, &reach);
+    try voltage.propagateDerivedInto(gpa, d.nets, d.devices, &intent, &derived, &reach);
 
     // One propagation per declared power state, its supplies off and its
     // inputs held.
@@ -126,7 +129,8 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
     for (states.items, state_reach) |*s, *v| {
         var supplies = try intent.inState(gpa, s);
         defer supplies.deinit(gpa);
-        try voltage.propagateInto(gpa, d.nets, d.devices, &supplies, v);
+        try voltage.resolveDerivedInto(gpa, rs.derived_supplies, in.ports, &supplies, &derived);
+        try voltage.propagateDerivedInto(gpa, d.nets, d.devices, &supplies, &derived, v);
     }
 
     var diag: PowerDiag = .{};

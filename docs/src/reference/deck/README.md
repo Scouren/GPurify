@@ -227,6 +227,7 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `connect` | Conductors, vias, global nets and labels | [Connectivity](connectivity.md) |
 | `device` | How a device is recognised and measured | [Devices](devices.md) |
 | `matching` | A device model's mismatch coefficients | [Device matching](matching.md) |
+| `derived_supply` | A net an on-chip source holds (a charge pump, a regulator) and its range | [ERC-F1](../erc/voltage.md#erc-f1-static-voltage-propagation) |
 | `lvs` | How LVS compares one model, or the whole netlist | [LVS controls](lvs-controls.md) |
 | `netlist_scale` | The unit of bare sizes in the reference netlist | [LVS controls](lvs-controls.md#netlist-scale) |
 | `pex` | One layer of the metal stack | [Parasitic extraction](extraction.md) |
@@ -246,6 +247,9 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `layermap` | Drawn layers taken from a layer-map file | [Layer maps](layermap.md) |
 | `pattern` | A small circuit the ESD rules look for | [Circuit patterns](pattern.md) |
 | `layout` | How a run reads the layout file: a cell defined twice, the text depth | [Layout reading](layout.md) |
+
+A deck written for Calibre (SVRF), Pegasus (PVL) or IC Validator (PXL) can be translated into this
+language with `gpurify deck --from`: see [Foreign decks](svrf.md).
 
 The checks a `rule` can name are listed on the check pages: [DRC checks](../drc/README.md),
 [ERC checks](../erc/README.md), [LVS checks](../lvs/README.md) and

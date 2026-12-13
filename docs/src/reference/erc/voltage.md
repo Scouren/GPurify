@@ -15,7 +15,10 @@ These checks find devices and wires that see more voltage than they are built fo
 - Gates, bulk terminals and capacitors pass nothing.
 - A transistor whose `device` row states `on_gate_min` conducts only while its gate can reach that voltage or more (an n-channel switch). One that states `on_gate_max` conducts only while its gate can fall to that voltage or less (a p-channel switch). A transistor that states neither always conducts.
 - A gate that no supply reaches, even with every switch on, is driven from outside the layout, so it takes any voltage and its switch conducts. A gate left floating by switches that are off also lets its switch conduct.
-- A conducting channel passes its full range. There is no threshold drop and no body effect.
+- A conducting channel passes its full range, unless its row states the threshold `vth`. Then an n-channel switch passes no higher than its gate's highest voltage less `vth`, and a p-channel switch no lower than its gate's lowest voltage plus `vth`: an n-channel gated at 1.8 V with `vth 0.5V` passes VDD at 3.3 V as 1.3 V. A channel whose ends both lie past that level passes nothing, and the drops add along a chain of gates (a switch gated by a node that is itself one threshold down drops again).
+- With `gamma` and `phi` as well, the threshold rises with the body effect while the source sits above the bulk (below it, for a p-channel): `vth + gamma (sqrt(phi + Vsb) - sqrt(phi))`, the SPICE level-1 form, solved exactly for the source voltage at which the gate is one threshold above it. The bulk taken is the one that drops least (the bulk net's highest voltage for an n-channel, its lowest for a p-channel). A row without a bulk terminal, or whose bulk no supply reaches, has no body effect.
+- A switch whose gate no supply reaches drops nothing, since its gate may sit at any voltage.
+- A `derived_supply` statement names a net an on-chip source holds, such as a charge pump or a regulator output, with the range it holds it to. The net is fixed at that range, like a declared supply, and belongs to no power domain. With `from "<supply>"` the net is held only while that supply is one of the run's supplies (in each power state, while that state keeps it on). A derived supply whose net no label carries is not in the run.
 
 A check examines a device or a pair of nets only when some supply reaches each net it compares. Everything else is left out, and the rule's `examined` count says how many items were judged.
 
@@ -40,6 +43,8 @@ Nothing to write for the propagation itself; it runs whenever a rule reads volta
 ```text
 device mos <marker> model "<model>" terminals [<gate>, <source>, <drain>] on_gate_min <voltage>
 device mos <marker> model "<model>" terminals [<gate>, <source>, <drain>] on_gate_max <voltage>
+device mos <marker> model "<model>" terminals [<gate>, <source>, <drain>, <bulk>] on_gate_min <voltage> vth <voltage> gamma <number> phi <voltage>
+derived_supply "<net>" min <voltage> max <voltage> [from "<supply>"]
 ```
 
 ```text
@@ -112,10 +117,15 @@ In the first run, both inverter transistors see 3.3 V against a 1.95 V limit. In
 |---|---|---|
 | `on_gate_min` | voltage | The transistor conducts only while its gate can reach this voltage or more. |
 | `on_gate_max` | voltage | The transistor conducts only while its gate can fall to this voltage or less. |
+| `vth` | voltage, above 0 | The threshold the channel drops; needs `on_gate_min` or `on_gate_max`, whose polarity sets the direction. |
+| `gamma` | number, above 0, in sqrt(V) | The body-effect coefficient; with `phi`, and only with `vth`. |
+| `phi` | voltage, above 0 | The surface potential (2 phi_F) of the body effect; with `gamma`. |
+| `derived_supply` `min`, `max` | voltage | The range the named net is held to, `min` at most `max`. |
+| `derived_supply` `from` | a supply's net name | Hold the net only while this supply is in the run; not the net itself. |
 
-A row states one of the two, or neither.
+A row states one of `on_gate_min` and `on_gate_max`, or neither. A net is named by one `derived_supply` statement at most.
 
-**Status and limits.** Implemented. The model has no threshold drop and no body effect, and a diode passes voltage both ways. Ranges are worst case: two nets that never sit at their extremes together still count as reaching them, so the check errs toward a false violation. No shipped deck states a gate condition, so with a shipped deck every transistor conducts.
+**Status and limits.** Implemented. The threshold drop and the body effect are those the deck states, at a single corner: the propagation does not sweep the threshold over process or temperature. A diode passes voltage both ways. Ranges are worst case: two nets that never sit at their extremes together still count as reaching them, so the check errs toward a false violation. No shipped deck states a gate condition, so with a shipped deck every transistor conducts.
 
 **Sources.** Siemens white paper 81822 (Calibre PERC), figure 1, conditional voltage propagation; [SkyWater SKY130](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html) rule hv.X.1; US patent 10,796,045 B2 (property-based path tracing); US patent 9,262,574 B2 (voltage-related analysis of layout data).
 
@@ -267,6 +277,8 @@ Every transistor has one end on a rail and the other on an output that reaches b
 
 **What it catches.** A minimum-length transistor used in both directions, such as a pass gate between two driven nodes. Current that flows either way stresses both ends of the channel with hot carriers. GF180MCU asks for a longer than minimum channel in that case.
 
+Two more rows check the stress itself, with limits the deck states. `hot_carrier_stress` flags a transistor that can conduct while a high drain-source voltage accelerates its carriers. `safe_operating_area` flags a power transistor whose gate-source and drain-source voltages can leave the region its foundry allows.
+
 **How GPurify measures it.** GPurify looks at each transistor of the listed models whose drawn length is at most `max_length`. It flags one when neither channel end is a supply, and each end still reaches both a power and a ground supply through other transistors' channels with this transistor cut out. Any other transistor joining the same two nets is cut out too. The finding measures the drawn length against `max_length`.
 
 ![Two inverters drive Y1 and Y2; a 200 nm nfet with gate EN joins them and is flagged as used both ways](../../diagrams/erc-f4.svg)
@@ -326,14 +338,36 @@ violations: 1
 
 The pass transistor at (5400 nm, 2500 nm) is 200 nm long, at the 200 nm limit, and each of its ends reaches VDD and VSS through its own inverter. The two inverter n-channel transistors are examined too but have one end on VSS.
 
+**The static stress rows.** Both read the ranges of [ERC-F1](#erc-f1-static-voltage-propagation), with each terminal free to sit anywhere in its range and the source and drain interchangeable, so both orientations are judged. `channel: p` negates every voltage: the limits then bound |Vgs| and |Vds|.
+
+- `hot_carrier_stress` takes the source at its lowest, which gives the gate the most overdrive and the drain the most voltage across. When the gate's highest voltage is then at least `min_vgs` above it, the device can conduct, and its drain's highest voltage less that source is measured against `max_vds`. A device that can never conduct is examined and passes.
+- `safe_operating_area` holds Vds at most a limit of Vgs: straight lines between the knots `(vgs[k], vds[k])`, flat before the first and after the last. GPurify finds the (Vgs, Vds) furthest above the limit exactly: with the drain at its highest, Vds less the limit is piecewise linear in Vgs, so the worst point lies at an end of the reachable Vgs span, where the source stops at its lowest, or at a knot. The finding measures that Vds against the limit at that Vgs.
+
+```text
+rule <id> hot_carrier_stress(; models: [<model>, ..], channel: n|p, max_vds: <voltage>, min_vgs: <voltage>)
+rule <id> safe_operating_area(; models: [<model>, ..], channel: n|p, vgs: [<voltage>, ..], vds: [<voltage>, ..])
+```
+
+```text
+rule hci.n hot_carrier_stress(; models: ["nfet"], channel: n, max_vds: 3.3V, min_vgs: 0.5V)
+rule soa.n safe_operating_area(; models: ["nfet"], channel: n, vgs: [0V, 1V], vds: [6V, 4V])
+```
+
+With VDDH at 5 V, VDD at 1.8 V and an nfet gated by VDD from VSS to VDDH, both rows flag it: 5 V across while conducting is above 3.3 V, and at Vgs 1.8 V, past the last knot, the limit is 4 V. A second nfet gated by VSS never conducts and sits at Vgs 0 V, where the limit is 6 V: both rows examine it and pass it. Without intent both rows report `skipped`.
+
 **Options.**
 
 | Parameter | Value | Meaning |
 |---|---|---|
 | `models` | list of models | The transistor models to check. |
 | `max_length` | length | A transistor this long or shorter counts as minimum length. |
+| `channel` | `n` or `p` | `hot_carrier_stress`, `safe_operating_area`: the transistor's polarity; `p` bounds magnitudes. |
+| `max_vds` | voltage, above 0 | `hot_carrier_stress`: the most drain-source voltage while the device conducts (the hot-carrier voltage). |
+| `min_vgs` | voltage | `hot_carrier_stress`: the gate-source voltage from which the device conducts. |
+| `vgs` | list of voltages, rising strictly | `safe_operating_area`: the boundary's gate-source knots. |
+| `vds` | list of voltages, each above 0 | `safe_operating_area`: the most drain-source voltage at each knot, one per `vgs`. |
 
-**Status and limits.** Partial. GPurify checks the bi-directional case of GF180MCU §14.1.4.1 (e) only. It does not check a static stress condition, which no public source defines, or the case below the maximum supply voltage, which needs a hot-carrier voltage no public source states. At the maximum supply, [ERC-F3](#erc-f3-drain-source-overstress) covers the stress. It does not check speed-critical nets, which need timing data.
+**Status and limits.** Partial. `hot_carrier` checks the bi-directional case of GF180MCU §14.1.4.1 (e). `hot_carrier_stress` and `safe_operating_area` check a static stress condition and a (Vgs, Vds) safe operating area, but no public source states a hot-carrier voltage or an area, so every limit is the deck's and no shipped deck states one. A safe operating area over (Vds, Id) is not checked: static propagation carries no current. The ranges are worst case, so two terminals that never sit at their extremes together still count. GPurify does not check speed-critical nets, which need timing data.
 
 **Sources.** [GlobalFoundries GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_man.html) §14.1.4.1 (e); Siemens white paper 81822 (Calibre PERC), equation 1.
 

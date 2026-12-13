@@ -12,6 +12,10 @@
 //! alone, every value from its own stack, temperature and geometry, with
 //! its name, temperature and notes in the header.
 //!
+//! With the deck's `pex_reduce pi` (P32), SPEF writes each net a device
+//! terminal sits on as an `*R_NET` (export/rnet.zig), its loads the
+//! terminals under the names DSPF gives them.
+//!
 //! Contents:
 //! - `pub const Failure = error{ Reported, OutOfMemory, WriteFailed }`
 //! - `pub const Request = struct { io, dir, format, output, triplet, inputs, tool_version }`
@@ -78,6 +82,10 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             for (names, &slots) |name, *slot| slot.* = networkNamed(ran, name) orelse
                 return fail(err, "--triplet names corner {s}, and the deck states no corner of that name; nominal names the nominal stack", .{name});
             try refusal(err, r.format, ex.spef.writeSpefTriplet(text, arena, slots, names, &ran.extracted.ports, strings, pins, &head, &diag), &diag);
+        } else if (ran.loaded.deck.deck.pex_models.reduction.pi) {
+            // The deck refuses `pi` beside corners and sensitivities.
+            assert(o.corners.items.len == 0 and o.variations.items.len == 0);
+            try writeReduced(arena, r, ran, network, &s, pins, &head, text, err);
         } else {
             const corners = try arena.alloc(*const ParasiticNetwork, o.corners.items.len);
             for (o.corners.items, corners) |*c, *p| p.* = &c.network;
@@ -157,6 +165,20 @@ fn writeOne(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNet
     };
     if (r.format == .dspf) return refusal(err, .dspf, ex.dspf.writeDspfSubckt(w, arena, network, s, head, &diag), &diag);
     try refusal(err, .spice, ex.netlist.writeSpice(w, arena, network, s, corner, head, &diag), &diag);
+}
+
+/// SPEF with the nets that reduce as `*R_NET`, their loads named through
+/// `s`, built here for `network`.
+fn writeReduced(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, s: *ex.subckt.Subckt, pins: []const NodeId, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
+    var why: []const u8 = "";
+    gpurify.subckt_build.buildInto(arena, ran.loaded, ran.extracted, ran.outputs, r.inputs.layout, network, s, &why) catch |e| switch (e) {
+        error.Refused => return fail(err, "--format spef with pex_reduce pi names each load by its device: {s}", .{why}),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    var table: ex.rnet.Reduced = .{};
+    try ex.rnet.reducedInto(arena, network, pins, s, &table);
+    var diag: ex.Diagnostic = .{};
+    try refusal(err, .spef, ex.spef.writeSpefReduced(w, arena, network, .{ .table = &table, .subckt = s }, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag), &diag);
 }
 
 /// A writer's refusal on stderr, naming what it refused.

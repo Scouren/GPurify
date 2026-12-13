@@ -6,8 +6,9 @@
 //! crates/ingest/src/deck/mod.rs (`LayerTable`, `DerivedOp`).
 //!
 //! Contents:
-//! - `pub const DerivedOp = union(enum)`, `DerivedOp.makesEdges(op: DerivedOp) ?bool`, `pub const Range`
-//! - `pub const max_cell_selections`
+//! - `pub const DerivedOp = union(enum)`, `DerivedOp.makesEdges(op: DerivedOp) ?bool`,
+//!   `DerivedOp.selectsByNet(op: DerivedOp) bool`, `pub const Range`
+//! - `pub const Patterns`, `pub const max_cell_selections`
 //! - `pub const LayerTable`, `LayerTable.derived_stream`,
 //!   `LayerTable.build(arena: Allocator, entries: []const Entry) Allocator.Error!LayerTable`, `pub const Entry`,
 //!   `LayerTable.pushDerived(t: *LayerTable, arena: Allocator, name: StrId, op: DerivedOp, operands: []const LayerId) Allocator.Error!void`,
@@ -21,6 +22,8 @@
 //!   `LayerTable.name(t: *const LayerTable, layer: LayerId) StrId`,
 //!   `LayerTable.op(t: *const LayerTable, layer: LayerId) ?DerivedOp`,
 //!   `LayerTable.operands(t: *const LayerTable, layer: LayerId) []const LayerId`,
+//!   `LayerTable.netStart(t: *const LayerTable) u32`,
+//!   `LayerTable.netPatterns(t: *const LayerTable, derived: DerivedOp) []const []const u8`,
 //!   `LayerTable.derivedCount(t: *const LayerTable) u32`,
 //!   `LayerTable.text(t: *const LayerTable, index: u32) []const u8`,
 //!   `LayerTable.cellSelection(t: *const LayerTable, op: DerivedOp) []const []const u8`
@@ -98,18 +101,44 @@ pub const DerivedOp = union(enum) {
     extended: struct { begin: Dbu, end: Dbu, outside: Dbu, inside: Dbu },
     /// `in_cells` (`keep`) or `not_in_cells`: drawn shapes of operand 0 placed
     /// under a cell matching one of patterns `first..first + count`.
-    in_cells: struct { keep: bool, first: u32, count: u32 },
+    in_cells: Patterns,
+    /// `nets` (`keep`) or `not_nets`: the shapes of conductor operand 0 on
+    /// a net carrying a name (a layout label) that matches one of patterns
+    /// `first..first + count`, or on a net carrying none that does.
+    /// Derived after extraction, as are the next two (`LayerTable.netStart`).
+    nets: Patterns,
+    /// `nets_touching` (`true`) or `nets_not_touching`: the shapes of
+    /// conductor operand 0 on a net one of whose shapes shares a point
+    /// with a shape of operand 1, a layer derived before extraction.
+    nets_touching: bool,
+    /// `supply_nets` (`true`) or `signal_nets`: the shapes of conductor
+    /// operand 0 on a net carrying a name the deck's `lvs supply` lists, or
+    /// on a net carrying none.
+    supply_nets: bool,
 
     /// Whether the result is edges: set when the op decides, null when it
     /// keeps its receiver's kind.
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells => false,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
+
+    /// Whether the op selects by net: it reads the extracted nets, so it
+    /// and every layer made from it are derived after extraction.
+    pub fn selectsByNet(op: DerivedOp) bool {
+        return switch (op) {
+            .nets, .nets_touching, .supply_nets => true,
+            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells => false,
+        };
+    }
 };
+
+/// A selection by name patterns: keep (`keep`) or drop what matches one
+/// of `LayerTable.texts[first..first + count]`.
+pub const Patterns = struct { keep: bool, first: u32, count: u32 };
 
 /// The most `in_cells` and `not_in_cells` selections a deck may hold: each
 /// is one bit of the 64-bit tag a flattened shape carries.
@@ -119,7 +148,8 @@ pub const max_cell_selections = 64;
 /// by name bytes; derived layers follow in declaration order, each computed
 /// only from lower ids. A nested expression's inner operations add hidden
 /// layers (`x#1`), and a layer expression inside a rule one named
-/// `<rule id>@k`. Every list lives in the deck's arena.
+/// `<rule id>@k`. The layers derived after extraction come last
+/// (`netStart`). Every list lives in the deck's arena.
 pub const LayerTable = struct {
     /// `LayerId(i)` is named `names[i]`.
     names: std.ArrayList(StrId) = .empty,
@@ -138,6 +168,9 @@ pub const LayerTable = struct {
     texts: std.ArrayList([]const u8) = .empty,
     /// Stream pairs the deck drops (`ignore gds(L, D)`), sorted; never declared.
     ignored: std.ArrayList([2]u16) = .empty,
+    /// The first layer derived after extraction: one selected by net, or
+    /// made from one (`netStart`). Null when no layer is.
+    net_start: ?u16 = null,
 
     /// The placeholder stream pair of a derived layer.
     pub const derived_stream: [2]u16 = .{ std.math.maxInt(u16), std.math.maxInt(u16) };
@@ -158,11 +191,17 @@ pub const LayerTable = struct {
     }
 
     /// Adds a derived layer above every existing id. Asserts at least one
-    /// operand, each a lower id.
+    /// operand, each a lower id, and that once a layer is derived after
+    /// extraction every later one is too: they are the table's last ids.
     pub fn pushDerived(t: *LayerTable, arena: Allocator, name_id: StrId, derived: DerivedOp, ops: []const LayerId) Allocator.Error!void {
         const next = t.len();
         assert(ops.len > 0);
         for (ops) |o| assert(@backingInt(o) < next);
+        const by_net = derived.selectsByNet() or for (ops) |o| {
+            if (@backingInt(o) >= t.netStart()) break true;
+        } else false;
+        if (t.net_start != null) assert(by_net);
+        if (by_net and t.net_start == null) t.net_start = @intCast(next);
         if (t.operand_start.items.len == 0) try t.operand_start.append(arena, 0);
         try t.names.append(arena, name_id);
         try t.streams.append(arena, derived_stream);
@@ -246,6 +285,21 @@ pub const LayerTable = struct {
         if (i < t.derived_start) return &.{};
         const row = i - t.derived_start;
         return t.operand_ids.items[t.operand_start.items[row]..t.operand_start.items[row + 1]];
+    }
+
+    /// The first id derived after extraction, from the nets (a selection
+    /// by net, or a layer made from one); `len()` when none is. Every id
+    /// from it on is so derived, every id below it before extraction.
+    pub fn netStart(t: *const LayerTable) u32 {
+        const at = t.net_start orelse return t.len();
+        assert(at >= t.derived_start);
+        return at;
+    }
+
+    /// A `nets` op's patterns.
+    pub fn netPatterns(t: *const LayerTable, derived: DerivedOp) []const []const u8 {
+        const sel = derived.nets;
+        return t.texts.items[sel.first..][0..sel.count];
     }
 
     /// How many derived layers follow the drawn ones.

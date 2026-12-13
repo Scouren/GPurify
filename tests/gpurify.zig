@@ -11,6 +11,8 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/xref/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
+    _ = @import("gpurify/pex_reduce.zig");
+    _ = @import("gpurify/pex_rnet.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
@@ -34,8 +36,12 @@ test {
     _ = @import("gpurify/hier_arrays.zig");
     _ = @import("gpurify/hier_census.zig");
     _ = @import("gpurify/hier_derived_order.zig");
+    _ = @import("gpurify/hier_lvs_extract.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
+    _ = @import("gpurify/net_select/root.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/net_select/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/svrf_ledger.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");
     _ = @import("gpurify/test_all.zig");

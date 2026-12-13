@@ -1,0 +1,322 @@
+//! One lowering pass over a `Program`'s statements, in order: drawn
+//! layers to `layer x = gds(...)`, derived layers to `layer x = ...`, a
+//! rule check's checks and outputs to `rule` lines, and the connectivity,
+//! text and group statements gathered for `finish` (lower/finish.zig). A
+//! statement that cannot be stated exactly becomes a note with its reason,
+//! and the pass goes on. Cites docs/src/reference/deck/svrf.md (Lowering).
+//!
+//! Contents:
+//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`
+//! - `pub const Pass`, `Pass.statement`, `Pass.attempt`, `Pass.note`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const program = @import("../program.zig");
+const Program = program.Program;
+const Check = program.Check;
+const StrId = program.StrId;
+const none = program.none;
+const Code = @import("../code.zig").Code;
+const state = @import("state.zig");
+const State = state.State;
+const Layer = state.Layer;
+const Fail = state.Fail;
+const expr = @import("expr.zig");
+
+/// A statement not lowered: refused (an `E` code) or noted (`N`).
+pub const Note = struct { file: u16, line: u32, what: []const u8, code: Code };
+
+/// A `CONNECT`: the first layer joined to each other one, through `via`
+/// or, when null, where they overlap.
+pub const Connect = struct { owner: u32, via: ?[]const u8, layers: []const []const u8 };
+/// A text layer and the layer its texts name; `own` for `TEXT LAYER`.
+pub const Label = struct { owner: u32, text: []const u8, names: []const u8, own: bool };
+/// A rule group: its name and its rule-check names, as written.
+pub const Group = struct { owner: u32, name: []const u8, members: []const u32 };
+
+/// The state of one pass, beyond the text.
+pub const Pass = struct {
+    s: State,
+    /// Statement index → the reason an earlier pass refused it.
+    forced: *const std.AutoHashMapUnmanaged(u32, state.Why),
+    /// Number → (GDS layer, datatype) pairs, from `LAYER MAP`.
+    maps: *const std.AutoHashMapUnmanaged(u32, []const [2]u32),
+    /// (GDS layer << 16 | datatype) → the GPurify layer declaring it.
+    pairs: std.AutoHashMapUnmanaged(u32, []const u8) = .empty,
+    /// GPurify rule ids taken.
+    ids: std.StringHashMapUnmanaged(void) = .empty,
+    /// Lower-cased rule-check name → the rule ids it became.
+    blocks: std.StringHashMapUnmanaged(std.ArrayList([]const u8)) = .empty,
+    notes: std.ArrayList(Note) = .empty,
+    connects: std.ArrayList(Connect) = .empty,
+    labels: std.ArrayList(Label) = .empty,
+    groups: std.ArrayList(Group) = .empty,
+    /// The open rule check: its name, comment, outputs so far, and whether
+    /// it was refused whole.
+    rule: ?StrId = null,
+    comment: u32 = none,
+    outputs: u32 = 0,
+    rule_refused: bool = false,
+
+    /// Appends a note for statement `i`.
+    pub fn note(pass: *Pass, i: u32, what: []const u8, code: Code) Allocator.Error!void {
+        const p = pass.s.prog;
+        assert(i < p.stmts.len);
+        try pass.notes.append(pass.s.arena, .{ .file = p.stmts.items(.file)[i], .line = p.stmts.items(.line)[i], .what = what, .code = code });
+    }
+
+    /// Lowers statement `i`, or notes why not.
+    pub fn statement(pass: *Pass, i: u32) Allocator.Error!void {
+        const done = try pass.attempt(i, true);
+        assert(done);
+    }
+
+    /// Lowers statement `i`, or notes why not; unless `final`, a statement
+    /// that names a layer not declared yet is left for a later attempt
+    /// (false), nothing noted: an SVRF deck may name a layer before the
+    /// statement that declares it.
+    pub fn attempt(pass: *Pass, i: u32, final: bool) Allocator.Error!bool {
+        if (try pass.lowerOrNote(i, final)) return true;
+        assert(!final);
+        return false;
+    }
+
+    fn lowerOrNote(pass: *Pass, i: u32, final: bool) Allocator.Error!bool {
+        const p = pass.s.prog;
+        const row = p.stmts.get(i);
+        if (row.tag == .not_lowered) {
+            try pass.note(i, p.name(@fromBackingInt(@intCast(row.a))), @fromBackingInt(@intCast(row.b)));
+            return true;
+        }
+        if (row.tag == .rule_end) {
+            pass.rule = null;
+            pass.s.local.clearRetainingCapacity();
+            return true;
+        }
+        if (pass.rule != null and pass.rule_refused) return true;
+        if (pass.forced.get(i)) |why| {
+            if (row.tag == .rule_begin) pass.open(row.a, row.b, true);
+            // The k-th check of a rule check keeps its id whichever are refused.
+            if (row.tag == .check or row.tag == .output) pass.outputs += 1;
+            try pass.note(i, why.what, why.code);
+            return true;
+        }
+        pass.lowerOne(i, row) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Refused => {
+                if (!final and pass.s.why.code == .E3807) return false;
+                if (row.tag == .rule_begin) {
+                    if (pass.rule == null) pass.open(row.a, row.b, true) else pass.rule_refused = true;
+                }
+                try pass.note(i, try pass.label(row), pass.s.why.code);
+            },
+        };
+        return true;
+    }
+
+    fn label(pass: *Pass, row: program.Stmt) Allocator.Error![]const u8 {
+        const p = pass.s.prog;
+        const a = pass.s.arena;
+        const why = pass.s.why.what;
+        return switch (row.tag) {
+            .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+            .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+            .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+            .check, .output => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
+            .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
+            .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
+            .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+            .layer_map, .precision, .rule_end, .not_lowered => why,
+        };
+    }
+
+    fn open(pass: *Pass, name: u32, comment: u32, refused: bool) void {
+        assert(pass.rule == null);
+        pass.rule = @fromBackingInt(@intCast(name));
+        pass.comment = comment;
+        pass.outputs = 0;
+        pass.rule_refused = refused;
+    }
+
+    fn lowerOne(pass: *Pass, i: u32, row: program.Stmt) Fail!void {
+        const s = &pass.s;
+        const p = s.prog;
+        switch (row.tag) {
+            .precision, .layer_map, .rule_end, .not_lowered => {},
+            .layer => {
+                var list: std.ArrayList([2]u32) = .empty;
+                for (p.items(row.b)) |n| {
+                    if (pass.maps.get(n)) |mapped| {
+                        try list.appendSlice(s.arena, mapped);
+                    } else {
+                        if (n > std.math.maxInt(u16)) return s.refuse(try std.fmt.allocPrint(s.arena, "layer number {d} with no LAYER MAP", .{n}), .E3804);
+                        try list.append(s.arena, .{ n, 0 });
+                    }
+                }
+                return pass.drawn(i, p.name(@fromBackingInt(@intCast(row.a))), list.items);
+            },
+            .assign => {
+                const flat = p.items(row.b);
+                var list: std.ArrayList([2]u32) = .empty;
+                var k: usize = 0;
+                while (k + 1 < flat.len) : (k += 2) try list.append(s.arena, .{ flat[k], flat[k + 1] });
+                return pass.drawn(i, p.name(@fromBackingInt(@intCast(row.a))), list.items);
+            },
+            .derived => return pass.derived(i, p.name(@fromBackingInt(@intCast(row.a))), @fromBackingInt(@intCast(row.b))),
+            .rule_begin => {
+                const name = p.name(@fromBackingInt(@intCast(row.a)));
+                pass.open(row.a, row.b, false);
+                if (!State.spellable(name, true)) return s.refuse("its name is no GPurify rule id", .E3805);
+                const key = try std.ascii.allocLowerString(s.arena, name);
+                if (pass.blocks.contains(key)) return s.refuse("declared twice", .E3811);
+                try pass.blocks.put(s.arena, key, .empty);
+            },
+            .check, .output => return pass.ruleLine(i, row),
+            .connect => {
+                var layers: std.ArrayList([]const u8) = .empty;
+                for (p.items(row.b)) |id| try layers.append(s.arena, (try pass.conductor(@fromBackingInt(@intCast(id)))).gp);
+                const via: ?[]const u8 = if (row.a == none) null else (try pass.conductor(@fromBackingInt(@intCast(row.a)))).gp;
+                try pass.connects.append(s.arena, .{ .owner = i, .via = via, .layers = layers.items });
+            },
+            .label => {
+                const t = try s.lookup(@fromBackingInt(@intCast(row.a)));
+                const l = try pass.conductor(@fromBackingInt(@intCast(row.b)));
+                try pass.labels.append(s.arena, .{ .owner = i, .text = t.gp, .names = l.gp, .own = row.a == row.b });
+            },
+            .group => try pass.groups.append(s.arena, .{ .owner = i, .name = p.name(@fromBackingInt(@intCast(row.a))), .members = p.items(row.b) }),
+        }
+    }
+
+    fn conductor(pass: *Pass, id: StrId) Fail!Layer {
+        const l = try pass.s.lookup(id);
+        if (l.kind != .polygon) return pass.s.refuse(try std.fmt.allocPrint(pass.s.arena, "{s} is an edge layer", .{pass.s.prog.name(id)}), .E3804);
+        return l;
+    }
+
+    /// A drawn layer over (GDS layer, datatype) pairs: one pair new is the
+    /// layer itself; more, or one declared before, are OR'ed.
+    fn drawn(pass: *Pass, i: u32, name: []const u8, list: []const [2]u32) Fail!void {
+        const s = &pass.s;
+        assert(list.len > 0);
+        if (!State.spellable(name, false)) return s.refuse("its name is no GPurify layer name", .E3805);
+        if (s.global.contains(name)) return s.refuse("declared twice", .E3811);
+        for (list) |pair| if (pair[0] > std.math.maxInt(u16) or pair[1] > std.math.maxInt(u16)) return s.refuse("a GDS number above 65535", .E3804);
+        const key = struct {
+            fn of(pair: [2]u32) u32 {
+                return pair[0] << 16 | pair[1];
+            }
+        }.of;
+        if (list.len == 1 and !pass.pairs.contains(key(list[0]))) {
+            const gp = try s.fresh(name);
+            try s.line(i, "layer {s} = gds({d}, {d})", .{ gp, list[0][0], list[0][1] });
+            try pass.pairs.put(s.arena, key(list[0]), gp);
+            return s.declare(name, .{ .gp = gp, .kind = .polygon }, false);
+        }
+        var parts: std.ArrayList(u8) = .empty;
+        for (list, 0..) |pair, k| {
+            const gp = pass.pairs.get(key(pair)) orelse blk: {
+                const fresh = try s.fresh(try std.fmt.allocPrint(s.arena, "{s}_{d}_{d}", .{ name, pair[0], pair[1] }));
+                try s.line(i, "layer {s} = gds({d}, {d})", .{ fresh, pair[0], pair[1] });
+                try pass.pairs.put(s.arena, key(pair), fresh);
+                break :blk fresh;
+            };
+            if (k > 0) try parts.appendSlice(s.arena, " or ");
+            try parts.appendSlice(s.arena, gp);
+        }
+        const gp = try s.fresh(name);
+        if (list.len == 1) try parts.appendSlice(s.arena, ".sized(0um)");
+        try s.line(i, "layer {s} = {s}", .{ gp, parts.items });
+        return s.declare(name, .{ .gp = gp, .kind = .polygon }, false);
+    }
+
+    /// `name = expression`; inside a rule check the layer is the check's own.
+    fn derived(pass: *Pass, i: u32, name: []const u8, n: program.NodeId) Fail!void {
+        const s = &pass.s;
+        const local = pass.rule != null;
+        if (!State.spellable(name, false)) return s.refuse("its name is no GPurify layer name", .E3805);
+        if ((if (local) &s.local else &s.global).contains(name)) return s.refuse("declared twice", .E3811);
+        var text: std.ArrayList(u8) = .empty;
+        const kind = try expr.print(s, n, &text);
+        // A bare copy: GPurify needs an operation, which changes nothing here.
+        if (s.prog.nodes.items(.tag)[@backingInt(n)] == .layer) {
+            const copy = try s.arena.dupe(u8, text.items);
+            if (kind == .polygon) try text.appendSlice(s.arena, ".sized(0um)") else try text.print(s.arena, " or {s}", .{copy});
+        }
+        const base = if (local) try std.fmt.allocPrint(s.arena, "{s}_{s}", .{ try mangle(s.arena, s.prog.name(pass.rule.?)), name }) else name;
+        const gp = try s.fresh(base);
+        try s.line(i, "layer {s} = {s}", .{ gp, text.items });
+        return s.declare(name, .{ .gp = gp, .kind = kind }, local);
+    }
+
+    /// A check or an output of the open rule check: one `rule` line, two
+    /// for a one-layer space (GPurify measures a notch apart).
+    fn ruleLine(pass: *Pass, i: u32, row: program.Stmt) Fail!void {
+        const s = &pass.s;
+        const p = s.prog;
+        if (pass.rule == null) return s.refuse("a check outside a rule check", .E3802);
+        pass.outputs += 1;
+        const base = p.name(pass.rule.?);
+        const id = if (pass.outputs == 1) base else try std.fmt.allocPrint(s.arena, "{s}.{d}", .{ base, pass.outputs });
+        var lines: [2][]const u8 = .{ "", "" };
+        if (row.tag == .output) {
+            var text: std.ArrayList(u8) = .empty;
+            _ = try expr.print(s, @fromBackingInt(@intCast(row.a)), &text);
+            lines[0] = try std.fmt.allocPrint(s.arena, "forbidden({s})", .{text.items});
+        } else {
+            const items = p.items(row.b);
+            assert(items.len == 3);
+            var a: std.ArrayList(u8) = .empty;
+            const ka = try expr.print(s, @fromBackingInt(@intCast(items[0])), &a);
+            var b: std.ArrayList(u8) = .empty;
+            const kb: ?state.Kind = if (items[1] == none) null else try expr.print(s, @fromBackingInt(@intCast(items[1])), &b);
+            const check: Check = @fromBackingInt(@intCast(row.a));
+            const limit = p.num(@fromBackingInt(@intCast(items[2])));
+            const v = if (check == .area) try s.area(limit) else try s.length(limit);
+            if (check != .space and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
+            lines[0] = switch (check) {
+                .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
+                .space => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
+                .space2 => if (ka == .polygon and kb.? == .polygon) blk: {
+                    // Exterior-facing edges only: where the layers overlap neither has one.
+                    var oa: std.ArrayList(u8) = .empty;
+                    _ = try expr.operand(s, @fromBackingInt(@intCast(items[0])), &oa);
+                    var ob: std.ArrayList(u8) = .empty;
+                    _ = try expr.operand(s, @fromBackingInt(@intCast(items[1])), &ob);
+                    break :blk try std.fmt.allocPrint(s.arena, "space({s}.edges().outside_part({s}), {s}.edges().outside_part({s})) >= {s}", .{ oa.items, ob.items, ob.items, oa.items, v });
+                } else try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .enclosure => blk: {
+                    // The edges of `a` inside `b`, each measured straight out to `b`'s edge.
+                    var inner: std.ArrayList(u8) = .empty;
+                    _ = try expr.operand(s, @fromBackingInt(@intCast(items[0])), &inner);
+                    break :blk try std.fmt.allocPrint(s.arena, "enclosure({s}.edges().inside_part({s}), {s}) >= {s}", .{ inner.items, b.items, b.items, v });
+                },
+                .enclosure_opposite => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, opposite) >= {s}", .{ a.items, b.items, v }),
+                .area => try std.fmt.allocPrint(s.arena, "area({s}) >= {s}", .{ a.items, v }),
+            };
+            if (check == .space and ka == .polygon) lines[1] = try std.fmt.allocPrint(s.arena, "notch({s}) >= {s}", .{ a.items, v });
+        }
+        const ids = [2][]const u8{ id, try std.fmt.allocPrint(s.arena, "{s}.notch", .{id}) };
+        for (lines, ids) |l, rid| if (l.len > 0 and pass.ids.contains(rid)) return s.refuse(try std.fmt.allocPrint(s.arena, "rule id {s} taken twice", .{rid}), .E3811);
+        if (pass.outputs == 1 and pass.comment != none) try s.line(i, "# {s}", .{p.name(@fromBackingInt(@intCast(pass.comment)))});
+        const list = pass.blocks.getPtr(try std.ascii.allocLowerString(s.arena, base)).?;
+        for (lines, ids) |l, rid| if (l.len > 0) {
+            try s.line(i, "rule {s} {s}", .{ rid, l });
+            try pass.ids.put(s.arena, rid, {});
+            try list.append(s.arena, rid);
+        };
+    }
+};
+
+// ---- private ----
+
+/// A rule-check name as part of a layer name: every character GPurify
+/// does not spell in a layer name becomes `_`.
+fn mangle(arena: Allocator, name: []const u8) Allocator.Error![]const u8 {
+    const out = try std.ascii.allocLowerString(arena, name);
+    for (out) |*c| if (!(std.ascii.isAlphanumeric(c.*) or c.* == '_')) {
+        c.* = '_';
+    };
+    if (out.len > 0 and std.ascii.isDigit(out[0])) return std.fmt.allocPrint(arena, "r_{s}", .{out});
+    return out;
+}

@@ -82,6 +82,9 @@ once, and only on its own kind:
 | `inductance` | `inductor` | `pH`, `nH`, `uH` | The inductance every device of the row has, as a foundry's fixed inductor cell has one value |
 | `on_gate_min` | `mos` | voltage | An n-channel switch: on while its gate can reach this voltage or more |
 | `on_gate_max` | `mos` | voltage | A p-channel switch: on while its gate can fall to this voltage or less |
+| `vth` | `mos` | voltage | The threshold a switch's channel drops, with `on_gate_min` or `on_gate_max` ([ERC-F1](../erc/voltage.md#erc-f1-static-voltage-propagation)) |
+| `gamma` | `mos` | a number, sqrt(V) | The body-effect coefficient, with `phi` and `vth` |
+| `phi` | `mos` | voltage | The body effect's surface potential, with `gamma` |
 | `fins` | `mos` | a layer | The fin layer: the transistor is sized by its fin count, `nfin` |
 | `measure` | `mos` | `edges` | Measure `w` and `l` from the gate's edges and each diffusion as one connected region ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
 | `measure` | `resistor` | `path` | Measure `w` and `l` along the body's drawn path, between the faces it shares with its two ends ([LVS-061](../lvs/devices.md#lvs-061-resistor-value-width-and-length)) |
@@ -96,7 +99,10 @@ once, and only on its own kind:
 
 `on_gate_min` and `on_gate_max` tell the ERC voltage rules when a transistor conducts. A
 transistor gives one of the two, or neither, in which case it always conducts. When on, a channel
-passes its full voltage range: there is no threshold drop.
+passes its full voltage range, unless the row states `vth`: then an n-channel passes no higher
+than its gate less `vth`, and a p-channel no lower than its gate plus `vth`. `gamma` and `phi`
+add the body effect, which raises the threshold as the source rises above the bulk
+([ERC-F1](../erc/voltage.md#erc-f1-static-voltage-propagation)).
 
 The gate's reach is the range its net can take from the supplies in the
 [design intent](../design-intent.md), so a switch is on in voltage propagation if its gate can

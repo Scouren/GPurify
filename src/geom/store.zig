@@ -16,6 +16,7 @@
 //!   `polyContainsPoint(s: *const GeometryStore, poly: PolyId, p: Point) bool`,
 //!   `firstVertex(s: *const GeometryStore, poly: PolyId) Point`,
 //!   `markUncomputed(s: *GeometryStore, gpa: Allocator, layer: LayerId) Allocator.Error!void`,
+//!   `clearUncomputed(s: *GeometryStore, layer: LayerId) void`,
 //!   `isUncomputed(s: *const GeometryStore, layer: LayerId) bool`,
 //!   `edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg`,
 //!   `appendEdges(s: *GeometryStore, gpa: Allocator, layer: LayerId, edges: []const Seg) Allocator.Error!void`,
@@ -141,6 +142,14 @@ pub const GeometryStore = struct {
         const at = std.sort.lowerBound(LayerId, s.uncomputed.items, layer, orderLayer);
         if (at < s.uncomputed.items.len and s.uncomputed.items[at] == layer) return;
         try s.uncomputed.insert(gpa, at, layer);
+    }
+
+    /// Lifts `markUncomputed` from `layer` before a later pass computes it
+    /// (a layer derived from the nets, after extraction). Asserts it was marked.
+    pub fn clearUncomputed(s: *GeometryStore, layer: LayerId) void {
+        const at = std.sort.binarySearch(LayerId, s.uncomputed.items, layer, orderLayer).?;
+        _ = s.uncomputed.orderedRemove(at);
+        assert(!s.isUncomputed(layer));
     }
 
     pub fn isUncomputed(s: *const GeometryStore, layer: LayerId) bool {

@@ -617,6 +617,10 @@ Calibre PERC, Synopsys IC Validator and Ansys PathFinder-SC current-density chec
 pulse, the ESD design window. The clamps turn on at a voltage of their own, and that voltage adds to
 the drop across the path's resistance.
 
+The pin is not what fails, though: the protected device does, at its own terminals, and a snapback
+clamp must trigger before it fails and then hold above the supply so it lets go after the pulse.
+`esd_window` checks those three edges of the window with each clamp's own voltages.
+
 **How GPurify measures it.** `esd_path` with `max_voltage` holds the pad's voltage under the forced
 current. With `clamp_voltage`, each conducting clamp holds that voltage in series with its
 on-resistance, as Industry Council White Paper 2 §2.9.3 sums the path:
@@ -659,11 +663,60 @@ violations: 2
 The pad rises to 4932.8 mV against 4500 mV. The same row also states `max_resistance: 2ohm`, so it
 reports the 3.18 Ω path too; that resistance does not include the clamp voltage.
 
-**Options.** As in [ERC-C2](#erc-c2-esd-device-sizing): `max_voltage` and `clamp_voltage`.
+**The protected device's own window.** `esd_window` forces the same current from each pin of the pad
+layer into each supply its clamps reach, with every clamp in series with `clamp_resistance` and, while
+current crosses it, its own model's `holding` voltage. Each device of a `protected` model on the path
+joins the network as an open edge, so its terminals take the path's voltages without carrying
+current. Across every pin and supply, the highest voltage across a protected device's terminals is
+measured against its model's `failure` voltage. A clamp whose `trigger` is above its `holding` snaps
+back, and a row flags it in two cases:
 
-**Status and limits.** Partial. GPurify checks the pin's voltage, not each protected device's own
-terminal voltages. A snapback clamp's trigger voltage before it conducts is not modelled, and one
-`clamp_voltage` serves every clamp of a row.
+- at the clamp, when its `trigger` is at or above the lowest `failure` of a protected device across
+  the same two nets: that device sees the trigger voltage before the clamp turns on;
+- at the clamp, when the propagated operating voltage across its two nets (ERC-F1) is above its
+  `holding`: once on, it stays on after the pulse (ESDA TR18.0-01 §2.1).
+
+```text
+rule <id> esd_window(<pad layer>; clamps: [<model>, ...], current: <current>, clamp_resistance: <resistance>, holding: [<voltage>, ...], trigger: [<voltage>, ...], protected: [<model>, ...], failure: [<voltage>, ...])
+```
+
+`holding` and `trigger` give one voltage per clamp model, `failure` one per protected model. No
+foundry publishes them, so the deck states them; a row without them reports `refused`, and a row
+stating some but not all is a deck error that names what is missing.
+
+```text
+rule esd.window2 esd_window(pad; clamps: ["down", "rail"], current: 1330mA, clamp_resistance: 2ohm, holding: [700mV, 1500mV], trigger: [700mV, 6000mV], protected: ["prot", "prot_up"], failure: [4000mV, 10000mV])
+```
+
+Take a pad strip with a down clamp to VSS at 2 µm, a rail clamp from VSS to VDD at 14 µm, `prot`
+(VSS to the pad) and `prot_up` (the pad to VDD) at 6 µm, every strip 1 µm wide (pad and VDD
+0.0625 Ω/sq, VSS 0.125 Ω/sq). Into VSS, `prot` sees 0.25 Ω of pad, the down clamp and 0.5 Ω of VSS:
+1.33 A × 2.75 Ω + 0.7 V = 4.36 V, against 4 V. Into VDD, the current crosses the rail clamp too and
+`prot_up` sees 1.33 A × 6 Ω + 0.7 V + 1.5 V = 10.18 V, against 10 V. The rail clamp snaps back and holds
+1.5 V, below the 1.8 V between VDD and VSS: flagged as well. An ngspice transient of the same network,
+each clamp a switch that closes at its trigger, agrees to 2 parts in a million
+(`tests/xcheck/esd_window.tsv`).
+
+**Options.** As in [ERC-C2](#erc-c2-esd-device-sizing): `max_voltage` and `clamp_voltage` for
+`esd_path`. For `esd_window`:
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `clamps` | list of models | The clamp models, as in ERC-C2. |
+| `current` | current | The forced current. |
+| `clamp_resistance` | resistance | Every clamp's on-resistance. |
+| `holding` | list of voltages, each above 0 | The voltage each clamp model holds while conducting, one per clamp model. |
+| `trigger` | list of voltages, each at least its `holding` | The voltage each clamp model turns on at; above `holding`, it snaps back. |
+| `protected` | list of models | The models whose terminals are judged. |
+| `failure` | list of voltages, each above 0 | The voltage each protected model fails at, one per protected model. |
+
+**Status and limits.** Partial. `esd_path` checks the pin's voltage with one `clamp_voltage` for every
+clamp of a row; `esd_window` checks each protected device's own terminal voltages, each clamp model's
+holding and trigger voltages, and the holding voltage against the supply. Both solve a static
+network: a clamp conducts at its holding voltage from the start, there is no competitive triggering
+among clamps, no TLP curve and no pulse waveform. A clamp that carries no current holds nothing, so a
+supply floating past it sits at the clamp's far end. The values are the deck's, and no shipped deck
+states them.
 
 **Sources.** ESDA TR18.0-01-25 §2.1; ESDA TR22.0 §4.1 and §8; ESDA, "ESD EDA Checks", Part I Figure 4;
 GF180MCU Design Rule Manual §14.4; Industry Council on ESD Target Levels, White Paper 2 §2.9.3.

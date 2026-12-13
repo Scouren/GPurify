@@ -1,10 +1,13 @@
 # gpurify --help output, written from the option table (src/cli/options.zig) and reviewed against docs/src/reference/cli.md.
-usage: gpurify deck <deck> [--format json]
+usage: gpurify deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]
 
-Compiles a deck without a layout and writes it as JSON.
+Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck.
 
 options:
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --from <svrf|pvl|pxl>                Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck. Standard error names each statement left out.
+  --precision <units>                  With --from: database units per um, for a deck that states none.
+  --partial                            With --from: writes the GPurify deck even when statements were left out, and exits 0.
   --help                               Prints this help and exits. Also -h.
 
 An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

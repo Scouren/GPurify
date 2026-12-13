@@ -17,6 +17,7 @@
 //! - `pub fn esdPath(r: Record, design: Design, intent: *const IntentMap, process: Process, t: *const EsdPathTable, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn solveStress(gpa: Allocator, design: Design, process: Process, stress: Stress, out: *StressGrid, solution: *PowerSolution, scratch: *Scratch, diag: *PowerDiag) !void`
 //! - `pub fn clampDevicesInto(gpa: Allocator, design: Design, intent: *const IntentMap, clamps: []const StrId, path: []const NetId, out: *std.ArrayList(DeviceId)) Allocator.Error!void`
+//! - `pub fn turnOn(gpa: Allocator, stress: *StressGrid, solution: *PowerSolution, held: []const Millivolts, forced: Microamps, scratch: *Scratch) Allocator.Error!bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -75,6 +76,8 @@ pub fn esdPath(r: Record, design: Design, intent: *const IntentMap, process: Pro
     var solution: PowerSolution = .{};
     defer solution.deinit(gpa);
     var diag: PowerDiag = .{};
+    var clamp_held: std.ArrayList(Millivolts) = .empty;
+    defer clamp_held.deinit(gpa);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
         const head: Head = .{ .rule = rule, .severity = severity };
@@ -120,7 +123,9 @@ pub fn esdPath(r: Record, design: Design, intent: *const IntentMap, process: Pro
                 const resistive = solution.node_voltage.items[stress.entry];
                 const ohms = Measurement.resistance(.{ .raw = resistive.raw * 1000.0 / current.raw });
                 if (t.clamp_voltage.items[row]) |v| {
-                    if (!try turnOn(gpa, &stress, &solution, v, current, scratch)) {
+                    clamp_held.clearRetainingCapacity();
+                    try clamp_held.appendNTimes(gpa, v, stress.device.items.len);
+                    if (!try turnOn(gpa, &stress, &solution, clamp_held.items, current, scratch)) {
                         outcome = .refused;
                         break :pins;
                     }
@@ -179,28 +184,24 @@ pub fn solveStress(gpa: Allocator, design: Design, process: Process, stress: pow
     try solveInto(gpa, &out.grid, &scratch.solve, solution, diag);
 }
 
-// ---- private ----
-
-fn push(r: Record, head: Head, layer: geom.LayerId, at: geom.Point, measured: Measurement, limit: Measurement, a: PolyId, b: PolyId) Allocator.Error!void {
-    try r.out.push(r.gpa, .{ .rule = head.rule, .layer = layer, .severity = head.severity, .at = at, .measured = measured, .limit = limit, .shape_a = a, .shape_b = b });
-}
-
-/// Turns every clamp of a solved stress network on: a source of `held` in
-/// series with each clamp's resistance, pointing the way `solution` sends
-/// current through it, solved again into `solution`, whose clamp branch
-/// currents are then each clamp's own. False when the solve fails or a
-/// clamp would carry current backwards (beyond a billionth of `forced`).
-fn turnOn(gpa: Allocator, stress: *StressGrid, solution: *PowerSolution, held: Millivolts, forced: Microamps, scratch: *Scratch) Allocator.Error!bool {
+/// Turns every clamp of a solved stress network on: a source of `held[k]`
+/// (one per device edge, in `stress.device` order) in series with each
+/// clamp's resistance, pointing the way `solution` sends current through
+/// it, solved again into `solution`, whose clamp branch currents are then
+/// each clamp's own. False when the solve fails or a clamp would carry
+/// current backwards (beyond a billionth of `forced`).
+pub fn turnOn(gpa: Allocator, stress: *StressGrid, solution: *PowerSolution, held: []const Millivolts, forced: Microamps, scratch: *Scratch) Allocator.Error!bool {
     // mV / Ω is mA: 1000 µA.
     const ua_per_mv_ohm: f64 = 1_000.0;
     const g = &stress.grid;
+    std.debug.assert(held.len == stress.device.items.len);
     const first = g.edgeCount() - @as(u32, @intCast(stress.device.items.len));
     const Shift = struct { edge: u32, sign: f64, source: f64 };
     var shift: std.ArrayList(Shift) = .empty;
     defer shift.deinit(gpa);
-    for (first..g.edgeCount()) |edge| {
+    for (first..g.edgeCount(), held) |edge, v| {
         const sign: f64 = if (solution.branch_current.items[edge].raw >= 0.0) 1.0 else -1.0;
-        const source = ua_per_mv_ohm * held.raw / g.edge_resistance.items[edge].raw;
+        const source = ua_per_mv_ohm * v.raw / g.edge_resistance.items[edge].raw;
         const from = g.edge_from.items[edge];
         const to = g.edge_to.items[edge];
         const up, const down = if (sign > 0.0) .{ from, to } else .{ to, from };
@@ -220,6 +221,12 @@ fn turnOn(gpa: Allocator, stress: *StressGrid, solution: *PowerSolution, held: M
         solution.branch_current.items[s.edge] = .{ .raw = s.sign * @max(along, 0.0) };
     }
     return true;
+}
+
+// ---- private ----
+
+fn push(r: Record, head: Head, layer: geom.LayerId, at: geom.Point, measured: Measurement, limit: Measurement, a: PolyId, b: PolyId) Allocator.Error!void {
+    try r.out.push(r.gpa, .{ .rule = head.rule, .layer = layer, .severity = head.severity, .at = at, .measured = measured, .limit = limit, .shape_a = a, .shape_b = b });
 }
 
 /// Holds every clamp of a solved pair to `it2` times its size (a

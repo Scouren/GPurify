@@ -1,6 +1,6 @@
 //! Another tool's parasitic netlist as a `ParasiticNetwork`, the part both
 //! readers share. In: the nets, node declarations and elements a SPEF
-//! (spef.zig) or DSPF (dspf.zig) reader collected, names unescaped once.
+//! (spef/root.zig) or DSPF (dspf.zig) reader collected, names unescaped once.
 //! Out: a `Read`, the net names ascending and the network on them (net `i`
 //! is name `i`), in fF, Ω and pH. Ported from crates/extract/src/foreign.rs.
 //!

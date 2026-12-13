@@ -13,6 +13,6 @@ commands:
   enhance   Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote.
   system    Checks several dies, placed and bonded as the system file says, against one system netlist.
   compare   Compares two parasitic netlists (SPEF or DSPF) net by net.
-  deck      Compiles a deck without a layout and writes it as JSON.
+  deck      Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck.
 
 Run gpurify <command> --help for a command's options, gpurify --version for the version.

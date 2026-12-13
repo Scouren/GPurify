@@ -137,6 +137,13 @@ pub const Printer = struct {
                 if (end[1] != 0 or end[0] > p.source.texts.items.len) return p.unprintable("layer {s}: no cell-name pattern", .{r.name});
                 break :blk p.call(r, if (c.keep) "in_cells" else "not_in_cells", try p.quotedAll(p.source.texts.items[c.first..end[0]], ", "));
             },
+            .nets => |c| blk: {
+                const end = @addWithOverflow(c.first, c.count);
+                if (end[1] != 0 or end[0] > p.source.texts.items.len) return p.unprintable("layer {s}: no net-name pattern", .{r.name});
+                break :blk p.call(r, if (c.keep) "nets" else "not_nets", try p.quotedAll(p.source.texts.items[c.first..end[0]], ", "));
+            },
+            .nets_touching => |keep| p.call(r, if (keep) "nets_touching" else "nets_not_touching", try p.operand(try arg(p, r, 1))),
+            .supply_nets => |keep| p.call(r, if (keep) "supply_nets" else "signal_nets", ""),
         };
     }
 

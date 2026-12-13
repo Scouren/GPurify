@@ -8,6 +8,7 @@
 //! - `pub const Value = union(enum) { length, area, count }`
 //! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `paramsOf`
 //! - `pub fn writeCard(w: *std.Io.Writer, network: *const ParasiticNetwork, s: *const Subckt, device: usize, names: Names, diag: *Diagnostic) Error!void`
+//! - `pub fn writePin(w: *std.Io.Writer, kind: DeviceKind, position: u32) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -110,6 +111,18 @@ pub fn writeCard(w: *Writer, network: *const ParasiticNetwork, s: *const Subckt,
     try w.print(" {s}", .{s.device_model.items[device]});
     try writeParams(w, s, device);
     try w.writeByte('\n');
+}
+
+/// A terminal's pin name: `d g s b` on a MOS card, `c b e s` on a BJT's,
+/// else its position from 1 (DSPF's `*|I` lines, SPEF's `*R_NET` loads).
+pub fn writePin(w: *Writer, kind: DeviceKind, position: u32) Writer.Error!void {
+    const named: []const u8 = switch (kind) {
+        .mos => "dgsb",
+        .bjt => "cbes",
+        .resistor, .capacitor, .diode, .inductor, .cell => "",
+    };
+    if (position < named.len) return w.writeByte(named[position]);
+    try w.print("{d}", .{position + 1});
 }
 
 // ---- private ----

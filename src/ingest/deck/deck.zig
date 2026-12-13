@@ -13,9 +13,9 @@
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
-//! - tables.zig: `Deck`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `ProcessStack`, `absoluteUnit`, `pinNames`
-//! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `max_cell_selections`
-//! - source.zig: `DeckSource`, `DerivedSource`, `RuleSource`, `ParamSource`, `NamedSource`, `ConnectivitySource`, `DeviceSource`, `MatchingSource`, `StackSource`, `CornerSource`, `LvsSrc`
+//! - tables.zig: `Deck`, `DerivedSupply`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`, `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`, `max_merge_nodes`, `max_name_pattern`, `ProcessStack`, `absoluteUnit`, `pinNames`
+//! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `Patterns`, `max_cell_selections`
+//! - source.zig: `DeckSource`, `DerivedSource`, `RuleSource`, `ParamSource`, `NamedSource`, `ConnectivitySource`, `DeviceSource`, `MatchingSource`, `DerivedSupplySource`, `StackSource`, `CornerSource`, `LvsSrc`
 
 const tables = @import("tables.zig");
 const layers = @import("layers.zig");
@@ -59,6 +59,7 @@ pub const render = diagnostic.render;
 pub const locate = diagnostic.locate;
 
 pub const Deck = tables.Deck;
+pub const DerivedSupply = tables.DerivedSupply;
 pub const Reports = tables.Reports;
 pub const Edits = tables.Edits;
 pub const FillSpec = tables.FillSpec;
@@ -76,6 +77,7 @@ pub const CornerEdit = tables.CornerEdit;
 pub const Sensitivity = tables.Sensitivity;
 pub const SensitivityParameter = tables.SensitivityParameter;
 pub const Extraction = tables.Extraction;
+pub const Reduction = tables.Reduction;
 pub const ExtractionKind = tables.ExtractionKind;
 pub const RuleSpec = tables.RuleSpec;
 pub const ParamValue = tables.ParamValue;
@@ -101,6 +103,22 @@ pub const LvsCount = tables.LvsCount;
 pub const LvsRange = tables.LvsRange;
 pub const LvsLimit = tables.LvsLimit;
 pub const LvsTolerance = tables.LvsTolerance;
+pub const LvsTarget = tables.LvsTarget;
+pub const ReduceMode = tables.ReduceMode;
+pub const LvsReduce = tables.LvsReduce;
+pub const ParamFraction = tables.ParamFraction;
+pub const ReductionPriority = tables.ReductionPriority;
+pub const MergeMode = tables.MergeMode;
+pub const MergeOp = tables.MergeOp;
+pub const MergeNode = tables.MergeNode;
+pub const LvsMerge = tables.LvsMerge;
+pub const LvsTrace = tables.LvsTrace;
+pub const Subtypes = tables.Subtypes;
+pub const FilterAs = tables.FilterAs;
+pub const FilterSides = tables.FilterSides;
+pub const LvsFilter = tables.LvsFilter;
+pub const max_merge_nodes = tables.max_merge_nodes;
+pub const max_name_pattern = tables.max_name_pattern;
 pub const ProcessStack = tables.ProcessStack;
 pub const absoluteUnit = tables.absoluteUnit;
 pub const pinNames = tables.pinNames;
@@ -108,6 +126,7 @@ pub const pinNames = tables.pinNames;
 pub const LayerTable = layers.LayerTable;
 pub const DerivedOp = layers.DerivedOp;
 pub const Range = layers.Range;
+pub const Patterns = layers.Patterns;
 pub const max_cell_selections = layers.max_cell_selections;
 
 pub const DeckSource = source.DeckSource;
@@ -118,6 +137,7 @@ pub const NamedSource = source.NamedSource;
 pub const ConnectivitySource = source.ConnectivitySource;
 pub const DeviceSource = source.DeviceSource;
 pub const MatchingSource = source.MatchingSource;
+pub const DerivedSupplySource = source.DerivedSupplySource;
 pub const StackSource = source.StackSource;
 pub const CornerSource = source.CornerSource;
 pub const LvsSrc = source.LvsSrc;

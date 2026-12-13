@@ -39,7 +39,7 @@ pub const commands: std.enums.EnumArray(Command, About) = .init(.{
     .enhance = .{ .usage = "enhance <layout> <output.gds|output.oas> --deck <deck> [options]", .about = "Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote." },
     .system = .{ .usage = "system <system.json> --reference <netlist> [options]", .about = "Checks several dies, placed and bonded as the system file says, against one system netlist." },
     .compare = .{ .usage = "compare <reference> <candidate> [--spec <compare.json>]", .about = "Compares two parasitic netlists (SPEF or DSPF) net by net." },
-    .deck = .{ .usage = "deck <deck> [--format json]", .about = "Compiles a deck without a layout and writes it as JSON." },
+    .deck = .{ .usage = "deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]", .about = "Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck." },
 });
 
 /// Every option, in the order help lists them. `o` is spelled `-o`.
@@ -62,6 +62,9 @@ pub const Flag = enum {
     ladder,
     touchstone,
     format,
+    from,
+    precision,
+    partial,
     o,
     triplet,
     lef,
@@ -126,6 +129,9 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .ladder = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net." },
     .touchstone = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments." },
     .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only." },
+    .from = .{ .value = "<svrf|pvl|pxl>", .takes = on(&.{.deck}), .help = "Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck. Standard error names each statement left out." },
+    .precision = .{ .value = "<units>", .takes = on(&.{.deck}), .help = "With --from: database units per um, for a deck that states none." },
+    .partial = .{ .value = null, .takes = on(&.{.deck}), .help = "With --from: writes the GPurify deck even when statements were left out, and exits 0." },
     .o = .{ .value = "<file>", .takes = on(&.{ .pex, .all }), .help = "With --format spef, dspf or spice, also writes each process corner, alone, to <file>.<corner>." },
     .triplet = .{ .value = "<min,typ,max>", .takes = on(&.{ .pex, .all }), .help = "With --format spef, writes these three corners' values (nominal names the nominal) as each min:typ:max triplet." },
     .lef = .{ .value = "<file>", .repeat = .many, .takes = on(&.{ .drc, .erc, .lvs, .pex, .all, .lib, .xor }), .help = "A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one)." },

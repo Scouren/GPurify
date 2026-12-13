@@ -92,7 +92,10 @@ cover KLayout's `rectangles`, `squares`, `covering`, `overlapping` and anisotrop
 rectangle are one rectangle, and two rectangles meeting only at a corner are one shape that is
 neither. `.sized(dx, dy)` grows every shape by `dx` left and right and by `dy` above and below.
 Selection by angle works on edge layers, with `.horizontal()` and `.vertical()`
-([DRC-122](#drc-122-edge-layer-operations)).
+([DRC-122](#drc-122-edge-layer-operations)). Selection by net reads the extracted nets: `.nets("VDD*")` keeps a
+conductor's shapes on a net named by a matching label, `.nets_touching(L)` those on a net with a
+shape that touches `L`, and `.supply_nets()` those on an `lvs supply` net, each with its `not_` or
+`signal_` complement.
 
 ![An L-shaped capm flagged as not a rectangle; a capm grown 140 nm sideways sticks 40 nm past met3](../../diagrams/drc-121.svg)
 
@@ -107,6 +110,12 @@ layer <name> = <layer>.covering(<layer>)
 layer <name> = <layer>.not_covering(<layer>)
 layer <name> = <layer>.overlapping(<layer>)
 layer <name> = <layer>.sized(<dx>, <dy>)
+layer <name> = <conductor>.nets("<pattern>", ...)
+layer <name> = <conductor>.not_nets("<pattern>", ...)
+layer <name> = <conductor>.nets_touching(<layer>)
+layer <name> = <conductor>.nets_not_touching(<layer>)
+layer <name> = <conductor>.supply_nets()
+layer <name> = <conductor>.signal_nets()
 ```
 
 ```text
@@ -143,16 +152,21 @@ side reaches 40 nm past its met3 plate, a 40 nm by 2 µm strip of 80 000 nm².
 | `.covering(L)` / `.not_covering(L)` | layer | The shapes that hold a whole shape of `L`, which may touch the holder's boundary from inside, or the others. |
 | `.overlapping(L)` | layer | The shapes that share area with `L`; touching is not overlapping. |
 | `.sized(dx, dy)` | two lengths | Growth by `dx` along x and `dy` along y. Both negative shrinks; one growing and one shrinking is an error, so chain two `sized` for that. |
+| `.nets(..)` / `.not_nets(..)` | net-name patterns | The conductor's shapes on a net with a label matching a pattern, or the others (unnamed nets included). |
+| `.nets_touching(L)` / `.nets_not_touching(L)` | layer | The conductor's shapes on a net one of whose shapes shares a point with `L`, or the others. |
+| `.supply_nets()` / `.signal_nets()` | none | The conductor's shapes on a net named by `lvs supply`, or the others. |
 
-**Status and limits.** Partial. There is no selection by net: derived layers are computed before
-nets are extracted, and connectivity can read derived layers. A derived layer still carries its
-conductors' nets for net spacing. Selection by angle is horizontal or vertical edges only; there is
-no selection of shapes or edges by any other angle. See
+**Status and limits.** Partial. Selection by angle is horizontal or vertical edges only; there is
+no selection of shapes or edges by any other angle. Selection by net is implemented
+([Selection by net](../deck/layers.md#selection-by-net)): by net name, by a net touching a layer,
+and by supply or signal; those layers are derived in a second pass after extraction, and a rule
+reading one runs flat under `hierarchy hierarchical`. A derived layer also carries its
+conductors' nets for net spacing. See
 [issue 19, selection by shape class, net or angle](https://github.com/OpenFAT/GPurify/issues/19).
 
 **Sources.** SkyWater SKY130 rule capm.7
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); KLayout's
-`rectangles`, `squares`, `covering`, `overlapping` and `sized(dx, dy)`
+`rectangles`, `squares`, `covering`, `overlapping`, `sized(dx, dy)` and `nets`
 ([DRC reference](https://www.klayout.de/doc/about/drc_ref_layer.html)).
 
 ## Edge layers

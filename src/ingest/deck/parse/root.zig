@@ -42,6 +42,7 @@ const parse_recipe = @import("recipe.zig");
 const parse_layermap = @import("layermap.zig");
 const parse_pattern = @import("pattern.zig");
 const parse_layout = @import("layout.zig");
+const parse_layers = @import("layers.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -101,6 +102,7 @@ fn parseWith(arena: Allocator, gpa: Allocator, files: []const DeckFile, layout: 
     p.files = files;
     try statements(&p, joined.toks.len - 1);
     try statements_mod.checkIgnored(&p);
+    try parse_layers.checkNetSelections(&p);
     try parse_hierarchy.checkRules(&p);
     try parse_recipe.checkRules(&p);
     if (p.errors.items.len > 0) {
@@ -171,11 +173,13 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "pex_substrate")) return pex.pexSubstrate(p, span);
     if (eql(w, "temperature")) return pex.temperature(p, span);
     if (eql(w, "extraction")) return pex.extraction(p, span);
+    if (eql(w, "pex_reduce")) return pex.pexReduce(p);
     if (eql(w, "corner")) return pex.corner(p);
     if (eql(w, "sensitivity")) return pex.sensitivity(p);
     if (eql(w, "stage")) return rules.stage(p, span);
     if (eql(w, "waive")) return statements_mod.waive(p);
     if (eql(w, "boundary")) return statements_mod.boundary(p, span);
+    if (eql(w, "derived_supply")) return statements_mod.derivedSupply(p);
     if (eql(w, "netlist_scale")) return statements_mod.netlistScale(p, span);
     if (eql(w, "netlist_positional_wl")) return statements_mod.netlistPositionalWl(p, span);
     if (eql(w, "ignore")) return statements_mod.ignore(p);
@@ -188,7 +192,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
     if (eql(w, "layout")) return parse_layout.layout(p);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, temperature, lvs, extraction, corner, sensitivity, stage, waive, boundary, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_reduce, temperature, lvs, extraction, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

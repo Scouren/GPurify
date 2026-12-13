@@ -19,6 +19,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const StrId = @import("geom").StrId;
+const StrTable = @import("geom").StrTable;
 const LvsControls = @import("ingest").deck.LvsControls;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
@@ -28,6 +29,9 @@ const Discrepancy = verdict.Discrepancy;
 const prepare = @import("prepare.zig");
 const conventions = @import("conventions.zig");
 const retain = @import("retain.zig");
+const filter = @import("filter.zig");
+const trace = @import("trace.zig");
+const names_mod = @import("names.zig");
 const controls_mod = @import("controls.zig");
 const split = @import("split.zig");
 const reduce = @import("reduce/root.zig");
@@ -49,6 +53,9 @@ pub const CompareOptions = struct {
     /// replaces it for one parameter of one model. Netgen measures against
     /// the mean, so its `2 tol / (2 - tol)` is this `tol`.
     param_tolerance: f64 = 0.02,
+    /// The run's strings, which `lvs non_user_name` patterns match net
+    /// names in; required when the deck states one.
+    strings: ?*const StrTable = null,
     /// Which parameters are `W`, `L`, `nf`, `m`, the diffusions...
     params: ParamNames = .{},
 };
@@ -103,10 +110,14 @@ const Work = struct {
     measured: Graph = .{},
     layout: Graph = .{},
     reference: Graph = .{},
-    ref_kept: std.ArrayList(u32) = .empty,
-    filter_kept: std.ArrayList(u32) = .empty,
-    ignore_kept: std.ArrayList(u32) = .empty,
+    /// Each working device's row in the graph given, per side.
+    layout_rows: std.ArrayList(u32) = .empty,
+    ref_rows: std.ArrayList(u32) = .empty,
+    kept: std.ArrayList(u32) = .empty,
     seeds: std.ArrayList(u32) = .empty,
+    /// Every net name, while the graphs carry only the users' (L23).
+    layout_names: std.ArrayList(?StrId) = .empty,
+    ref_names: std.ArrayList(?StrId) = .empty,
     partition: Partition = .{},
 
     fn deinit(w: *Work, gpa: Allocator) void {
@@ -122,6 +133,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     var options = options_in;
     options.params.relaxed = options.params.relaxed or controls.relaxed;
     options.params.gates = options.params.gates or controls.recognize_gates;
+    options.params.rules = .{ .reduce = controls.reduce, .merge = controls.merge, .series_first = controls.reduction_priority == .series };
     out.verdict = .match;
     out.found.clearRetainingCapacity();
     out.reference_mate.clearRetainingCapacity();
@@ -141,17 +153,24 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (controls.ports_by_name) try controls_mod.portNamesInto(gpa, read_as, &w.ports);
     w.declared = try read_as.clone(gpa);
     try identityInto(gpa, reference.netCount(), &w.declared.net_origin);
+    try identityInto(gpa, reference.deviceCount(), &w.ref_rows);
     try prepare.dropUnextractedBulk(gpa, layout, &w.declared);
-    const ref_dropped = try retain.dropIgnoredDevices(gpa, &w.declared, controls, values, &w.ref_kept);
+    // Unused devices are judged as given, before anything else leaves; a
+    // threshold reads a device's own value, so devices go before measures.
+    if (try retain.filterUnusedBy(gpa, &w.declared, controls, controls.filter_unused_reference, &w.kept)) compose(&w.ref_rows, w.kept.items);
+    if (try retain.dropIgnoredDevices(gpa, &w.declared, controls, values, &w.kept)) compose(&w.ref_rows, w.kept.items);
+    if (try filter.filterDevices(gpa, &w.declared, controls, false, &w.kept)) compose(&w.ref_rows, w.kept.items);
     prepare.sortStressPair(&w.declared, names.stress);
     try prepare.protectLabelled(gpa, layout, &w.declared);
     w.measured = try layout.clone(gpa);
     try identityInto(gpa, layout.netCount(), &w.measured.net_origin);
-    // Unused transistors are judged as drawn, before anything else leaves;
-    // a threshold reads the layout's own value, so devices go before measures.
-    const filtered = try retain.filterUnused(gpa, &w.measured, controls, &w.filter_kept);
-    const ignored = try retain.dropIgnoredDevices(gpa, &w.measured, controls, values, &w.ignore_kept);
-    try prepare.keepDeclaredParams(gpa, read_as, &w.measured);
+    try identityInto(gpa, layout.deviceCount(), &w.layout_rows);
+    if (try retain.filterUnused(gpa, &w.measured, controls, &w.kept)) compose(&w.layout_rows, w.kept.items);
+    if (try retain.dropIgnoredDevices(gpa, &w.measured, controls, values, &w.kept)) compose(&w.layout_rows, w.kept.items);
+    if (try filter.filterDevices(gpa, &w.measured, controls, true, &w.kept)) compose(&w.layout_rows, w.kept.items);
+    // The layout's traced names are the reference's from here on (L28).
+    try trace.renameTraced(gpa, &w.measured, controls);
+    try prepare.keepDeclaredParams(gpa, read_as, &w.measured, controls.subtypes == .loose);
     try retain.dropIgnoredParams(gpa, &w.measured, controls);
     try retain.dropIgnoredParams(gpa, &w.declared, controls);
     try conventions.dropIgnoredPins(gpa, &w.measured, controls);
@@ -164,17 +183,12 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     }
     try reduce.reduceWith(gpa, &w.measured, names, &w.layout, &out.layout_merges);
     try reduce.reduceWith(gpa, &w.declared, names, &w.reference, &out.reference_merges);
-    // Merge rows back to the rows given: through the ignore drop, then the filter.
-    if (ignored) retain.restoreRows(out.layout_merges.device.items, w.ignore_kept.items);
-    if (filtered) retain.restoreRows(out.layout_merges.device.items, w.filter_kept.items);
-    if (ref_dropped) retain.restoreRows(out.reference_merges.device.items, w.ref_kept.items);
-    try originInto(gpa, reference.deviceCount(), if (ref_dropped) w.ref_kept.items else null, &out.reference_merges, &out.reference_row_start, &out.reference_row);
+    // Merge rows back to the rows given.
+    retain.restoreRows(out.layout_merges.device.items, w.layout_rows.items);
+    retain.restoreRows(out.reference_merges.device.items, w.ref_rows.items);
+    try originInto(gpa, reference.deviceCount(), w.ref_rows.items, &out.reference_merges, &out.reference_row_start, &out.reference_row);
     assert(out.reference_row_start.items.len == @as(usize, w.reference.deviceCount()) + 1);
-    // The layout's kept rows through both drops: the ignore drop's rows are
-    // rows of the filter's output.
-    if (ignored and filtered) retain.restoreRows(w.ignore_kept.items, w.filter_kept.items);
-    const layout_kept: ?[]const u32 = if (ignored) w.ignore_kept.items else if (filtered) w.filter_kept.items else null;
-    try originInto(gpa, layout.deviceCount(), layout_kept, &out.layout_merges, &out.layout_row_start, &out.layout_row);
+    try originInto(gpa, layout.deviceCount(), w.layout_rows.items, &out.layout_merges, &out.layout_row_start, &out.layout_row);
     assert(out.layout_row_start.items.len == @as(usize, w.layout.deviceCount()) + 1);
     for ([_]*std.ArrayList(u32){ &out.reference_net_origin, &out.layout_net_origin }, [_]*const Graph{ &w.reference, &w.layout }) |origin, g| {
         origin.clearRetainingCapacity();
@@ -190,24 +204,57 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (controls.ports_by_name or controls.same_nets.len != 0) {
         try controls_mod.portSeedsInto(gpa, &w.layout, &w.reference, w.ports.items, controls.same_nets, controls.port_text.len > 0, &w.seeds);
     }
-    if (!try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, false, &w.partition)) {
+    // Refinement reads the users' names only; equivalence points seed with
+    // them (L23). The names come back for the report.
+    const users_only = controls.non_user_name.len != 0;
+    if (users_only) {
+        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, options.strings, &w.layout_names);
+        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, options.strings, &w.ref_names);
+    }
+    if (controls.equivalence_points) {
+        try names_mod.equivalenceSeedsInto(gpa, &w.layout, &w.reference, @intCast(w.ports.items.len + controls.same_nets.len), &w.seeds);
+    }
+    // `lvs subtypes loose`: one kind's models start in one class (L28).
+    const loose = controls.subtypes == .loose;
+    const settled = try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, loose, &w.partition);
+    if (users_only) swapNames(&w);
+    if (!settled) {
         out.verdict = .{ .inconclusive = .round_limit };
         return;
     }
     out.verdict = try interpretInto(gpa, &w.layout, &w.reference, &w.partition, options.param_tolerance, names, controls, &out.found, &out.reference_mate);
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
-        try modelsAside(gpa, &w, options, controls, out);
+        try modelsAside(gpa, &w, options, controls, users_only, out);
     }
     if (out.verdict == .mismatch) controls_mod.reportRoles(out.found.items, &w.reference, controls);
 }
 
 // ---- private ----
 
+/// Trades the working graphs' net names with the saved ones: the users'
+/// for every one, or back.
+fn swapNames(w: *Work) void {
+    assert(w.layout_names.items.len == w.layout.netCount());
+    assert(w.ref_names.items.len == w.reference.netCount());
+    std.mem.swap(std.ArrayList(?StrId), &w.layout.net_name, &w.layout_names);
+    std.mem.swap(std.ArrayList(?StrId), &w.reference.net_name, &w.ref_names);
+}
+
+/// `rows` (each working device's given row) through a drop that kept
+/// working rows `kept`.
+fn compose(rows: *std.ArrayList(u32), kept: []const u32) void {
+    assert(kept.len <= rows.items.len);
+    for (kept, 0..) |r, at| {
+        assert(r >= at);
+        rows.items[at] = rows.items[r];
+    }
+    rows.shrinkRetainingCapacity(kept.len);
+}
+
 /// The given rows each reduced device of one side stands for, CSR into
-/// `start` and `rows`: the `kept` rows (every one of `devices` when null)
-/// grouped by the merges that joined them, in the order `reduceWith` emits
-/// its groups.
-fn originInto(gpa: Allocator, devices: u32, kept: ?[]const u32, merges: *const Merges, start: *std.ArrayList(u32), out: *std.ArrayList(u32)) Allocator.Error!void {
+/// `start` and `rows`: the `kept` rows grouped by the merges that joined
+/// them, in the order `reduceWith` emits its groups.
+fn originInto(gpa: Allocator, devices: u32, kept: []const u32, merges: *const Merges, start: *std.ArrayList(u32), out: *std.ArrayList(u32)) Allocator.Error!void {
     const root = try gpa.alloc(u32, devices);
     defer gpa.free(root);
     for (root, 0..) |*r, d| r.* = @intCast(d);
@@ -216,13 +263,8 @@ fn originInto(gpa: Allocator, devices: u32, kept: ?[]const u32, merges: *const M
         if (rows.len == 0) continue;
         for (rows[1..]) |row| graph.join(root, rows[0], row);
     }
-    const rows = kept orelse root_rows: {
-        const all = try gpa.alloc(u32, devices);
-        for (all, 0..) |*r, d| r.* = @intCast(d);
-        break :root_rows all;
-    };
-    defer if (kept == null) gpa.free(rows);
-    try graph.groupsByRootInto(gpa, root, rows, start, out);
+    assert(kept.len <= devices);
+    try graph.groupsByRootInto(gpa, root, kept, start, out);
 }
 
 /// `0, 1, .., n - 1` into `out`.
@@ -247,10 +289,13 @@ fn unpairedOnBothSides(found: []const Discrepancy) bool {
 /// different models, those pairs replace the report, each a
 /// `model_mismatch` (catalog LVS-013, KLayout's "identified but have
 /// different device classes"). Either way the verdict is a mismatch.
-fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, out: *Traced) Allocator.Error!void {
+fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
     var partition: Partition = .{};
     defer partition.deinit(gpa);
-    if (!try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, options.params, controls, w.seeds.items, true, &partition)) return;
+    if (users_only) swapNames(w);
+    const settled = try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, options.params, controls, w.seeds.items, true, &partition);
+    if (users_only) swapNames(w);
+    if (!settled) return;
     var found: std.ArrayList(Discrepancy) = .empty;
     defer found.deinit(gpa);
     const v = try interpretInto(gpa, &w.layout, &w.reference, &partition, options.param_tolerance, options.params, controls, &found, null);

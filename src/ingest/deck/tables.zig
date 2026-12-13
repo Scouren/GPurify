@@ -6,10 +6,11 @@
 //! arena the deck was lowered into. Ported from crates/ingest/src/deck/mod.rs.
 //!
 //! Contents:
-//! - `pub const Deck`
+//! - `pub const Deck`, `pub const DerivedSupply`
 //! - `pub const Reports`, `P2p`, `Coupling`, `Edits`, `FillSpec`, `WidenSpec`
 //! - `pub const PexModels`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
+//! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
@@ -25,6 +26,8 @@
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
+//! - re-exported from compare_controls.zig: `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`,
+//!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `max_name_pattern`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
 //! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
@@ -43,6 +46,7 @@ const Measures = @import("measure.zig").Measures;
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
+const compare_controls = @import("compare_controls.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const flatten = @import("../flatten.zig");
 
@@ -113,7 +117,15 @@ pub const Deck = struct {
     includes: []const []const u8 = &.{},
     /// The `layout` statements: how the layout file is read.
     layout: LayoutRead = .{},
+    /// The `derived_supply` statements, one per net, in deck order.
+    derived_supplies: []const DerivedSupply = &.{},
 };
+
+/// One `derived_supply` statement, its names interned: a net held within
+/// `[min_mv, max_mv]` by a circuit the voltage propagation cannot see
+/// through (a charge pump, a regulator), made from supply `from` when
+/// stated. Invariant: `min_mv <= max_mv`, both finite; `from != net`.
+pub const DerivedSupply = struct { net: StrId, min_mv: f64, max_mv: f64, from: ?StrId = null };
 
 /// The `layout` statements: how a run reads the layout file the deck is
 /// checked against.
@@ -188,6 +200,38 @@ pub const PexModels = struct {
     tsv: std.ArrayList(TsvModel) = .empty,
     /// `pex_substrate ...`, at most one (PEX-013).
     substrate: ?SubstrateModel = null,
+    /// The `pex_reduce` lines (PEX-008, P32, P33).
+    reduction: Reduction = .{},
+};
+
+/// How the extracted network is thinned past its extraction type: one
+/// field per `pex_reduce` line, each stated at most once. The default
+/// reduces nothing.
+pub const Reduction = struct {
+    /// `pex_reduce coupling_ratio <f>`: a coupling below this fraction of
+    /// each of its two nets' total capacitance is grounded; 0: none.
+    coupling_ratio: f64 = 0,
+    /// `pex_reduce r_only`: every node that carries no capacitance is
+    /// eliminated, which keeps every resistance between the others exactly.
+    r_only: bool = false,
+    /// `pex_reduce series [max_resistance <R>]`: a node between two
+    /// resistors is merged away while the merged resistor stays at or
+    /// under this many ohms (infinite without `max_resistance`); null: no
+    /// series merging.
+    series_max_ohm: ?f64 = null,
+    /// `pex_reduce ticer <time>`: a node whose time constant (its
+    /// capacitance over its conductance) is at or under this many
+    /// femtoseconds is eliminated; null: none.
+    ticer_fs: ?f64 = null,
+    /// `pex_reduce pi`: SPEF writes each net a device terminal sits on as
+    /// a `*R_NET`, its pi model and each load's Elmore delay (`extraction
+    /// rc` only, no corners or sensitivities).
+    pi: bool = false,
+
+    /// Whether any line eliminates nodes or grounds couplings.
+    pub fn changesNetwork(r: Reduction) bool {
+        return r.coupling_ratio > 0 or r.r_only or r.series_max_ohm != null or r.ticer_fs != null;
+    }
 };
 
 pub const FillRow = struct { layer: []const u8, treatment: FillTreatment };
@@ -443,6 +487,18 @@ pub const DeviceValue = struct {
     inductance_nh: ?f64 = null,
     on_gate_min_mv: ?f64 = null,
     on_gate_max_mv: ?f64 = null,
+    /// `vth`, a `mos` that states `on_gate_min` (n-channel) or
+    /// `on_gate_max` (p-channel): its zero-bias threshold magnitude, mV,
+    /// > 0. With it the voltage propagation passes a high level through an
+    /// n-channel only up to its gate less the threshold, and a low level
+    /// through a p-channel only down to its gate plus it (catalog ERC-F1).
+    vth_mv: ?f64 = null,
+    /// `gamma`, with `vth`: the body-effect coefficient, sqrt(V), > 0
+    /// (SPICE level 1's `GAMMA`): the threshold is
+    /// `vth + gamma (sqrt(phi + Vsb) - sqrt(phi))`.
+    body_gamma: ?f64 = null,
+    /// `phi`, with `gamma`: the surface potential, mV, > 0 (`PHI`).
+    body_phi_mv: ?f64 = null,
     /// `corner`, a resistor under `measure path`: the squares one
     /// right-angle bend of its body counts, 0 < c <= 1; null is Hall's
     /// 0.559 (measure/resistor.zig).
@@ -585,7 +641,46 @@ pub const LvsControls = struct {
     /// `lvs ignore_pin "<model>" <pin>`: pins neither side compares on the
     /// model's devices (report id L17).
     ignore_pin: []const IgnoredPin = &.{},
+    /// `lvs filter_unused ... reference`: the unused-device options judged
+    /// on the reference (report id L27); `filter_unused` is the layout's.
+    filter_unused_reference: []const UnusedFilter = &.{},
+    /// `lvs reduce` rows (report ids L20, L25).
+    reduce: []const LvsReduce = &.{},
+    /// `lvs reduction_priority` (report id L25).
+    reduction_priority: ReductionPriority = .parallel,
+    /// `lvs merge` rules (report id L25).
+    merge: []const LvsMerge = &.{},
+    /// `lvs trace` rows (report id L28).
+    trace: []const LvsTrace = &.{},
+    /// `lvs subtypes` (report id L28).
+    subtypes: Subtypes = .strict,
+    /// `lvs filter` rows (report id L27).
+    filter: []const LvsFilter = &.{},
+    /// `lvs non_user_name "<pattern>" ...`: net names a tool generated,
+    /// which seed no pairing and break no tie (report id L23). `*` matches
+    /// any run, `?` one character, `#` a run of digits, none included.
+    non_user_name: []const []const u8 = &.{},
+    /// `lvs equivalence_points`: every layout label naming a reference net
+    /// seeds the pairing with it (report id L23).
+    equivalence_points: bool = false,
 };
+
+pub const LvsTarget = compare_controls.LvsTarget;
+pub const ReduceMode = compare_controls.ReduceMode;
+pub const LvsReduce = compare_controls.LvsReduce;
+pub const ParamFraction = compare_controls.ParamFraction;
+pub const ReductionPriority = compare_controls.ReductionPriority;
+pub const MergeMode = compare_controls.MergeMode;
+pub const MergeOp = compare_controls.MergeOp;
+pub const MergeNode = compare_controls.MergeNode;
+pub const LvsMerge = compare_controls.LvsMerge;
+pub const max_merge_nodes = compare_controls.max_merge_nodes;
+pub const max_name_pattern = compare_controls.max_name_pattern;
+pub const LvsTrace = compare_controls.LvsTrace;
+pub const Subtypes = compare_controls.Subtypes;
+pub const FilterAs = compare_controls.FilterAs;
+pub const FilterSides = compare_controls.FilterSides;
+pub const LvsFilter = compare_controls.LvsFilter;
 
 pub const ModelParam = struct { model: StrId, param: StrId };
 /// A pin `lvs ignore_pin` leaves out: its position in the model's terminal
@@ -595,16 +690,23 @@ pub const IgnoredPin = struct { model: StrId, position: u8 };
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
 
-/// One `lvs filter_unused` pattern (US 8,751,985 B1 col. 7).
+/// One `lvs filter_unused` pattern (US 8,751,985 B1 col. 7). `k`, `p`
+/// and `q` are GPurify's own definitions of Calibre's path-to-pad options,
+/// which no public source defines (report id L27): `k` a device with no
+/// conducting path to a pad, `p` a transistor whose gate has none, `q` the
+/// stated options again until nothing more leaves.
 pub const UnusedFilter = enum {
     ae,
     af,
     ag,
     c,
     u,
+    k,
+    p,
+    q,
 
     /// Every option, in the order the deck spells them.
-    pub const all = [_]UnusedFilter{ .ae, .af, .ag, .c, .u };
+    pub const all = [_]UnusedFilter{ .ae, .af, .ag, .c, .u, .k, .p, .q };
 
     pub fn name(f: UnusedFilter) []const u8 {
         return @tagName(f);

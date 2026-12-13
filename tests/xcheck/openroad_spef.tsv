@@ -5,18 +5,25 @@
 # tests/foundry/values.zig, keyed file net quantity.
 #   file      nominal, a corner (hot, wide), triplet (wide,nominal,hot),
 #             envelope (min:typ:max over nominal, hot, wide) or
-#             sensitivity (the P23 SPEF with *VARIATION_PARAMETERS and *SC)
+#             sensitivity (the P23 SPEF with *VARIATION_PARAMETERS and *SC);
+#             rnet: the corpus inverter (LVS_CLEAN_MATCH, params.deck with
+#             extraction rc and pex_reduce pi) as *R_NET (P32)
 #   net       A, B (met1 wires), C (a met2 plate across them), T (a
 #             branching met1 net), P (met1 up a via to met2, labelled on
-#             both), or - for the whole file
+#             both), or - for the whole file; for rnet, the inverter's
+#             nets LVS_INV_n0, _n1 (sources), _n4 (drains), _n5 (gates)
 #   quantity  read: 1 when OpenROAD reads the file, 0 when its SPEF parser
 #             refuses it (ours is 1: GPurify writes it as SPEF);
 #             wire_cap: the net's capacitance in fF, OpenROAD's reduction
 #             from the port (ours: every capacitance with an end on the
 #             net, the *D_NET total; for a triplet or the envelope, its
-#             first slot, which is the one read_spef keeps)
+#             first slot, which is the one read_spef keeps);
+#             c2, r1, c1: the *R_NET's pi model in fF and ohms, OpenSTA's
+#             find_pi_elmore from the port; elmore:<inst>:<pin>: a load's
+#             delay in fs, OpenSTA's find_elmore
 #   status    agrees: ours is within the tolerance of OpenROAD's
-#             (read exactly, wire_cap 1e-5 relative: the file's 6 digits)
+#             (read exactly, wire_cap 1e-5 relative: the file's 6 digits;
+#             c2, r1, c1 and elmore 1e-6: OpenSTA's single precision)
 #             differs: ours is not; ours stays `ours`
 #   ours      our value for a differs row; - for agrees
 #   note      why ours differs
@@ -52,3 +59,22 @@ envelope	C	wire_cap	agrees	-
 envelope	T	wire_cap	agrees	-	
 envelope	P	wire_cap	agrees	-	
 sensitivity	-	read	differs	1	OpenROAD's SPEF parser has no *VARIATION_PARAMETERS or *SC (IEEE 1481-2009) and stops at the block's first line (STA-1670 syntax error)
+rnet	-	read	agrees	-	
+rnet	LVS_INV_n0	c2	agrees	-	
+rnet	LVS_INV_n0	r1	agrees	-	
+rnet	LVS_INV_n0	c1	agrees	-	
+rnet	LVS_INV_n0	elmore:M0:s	agrees	-	
+rnet	LVS_INV_n1	c2	agrees	-	
+rnet	LVS_INV_n1	r1	agrees	-	
+rnet	LVS_INV_n1	c1	agrees	-	
+rnet	LVS_INV_n1	elmore:M1:s	agrees	-	
+rnet	LVS_INV_n4	c2	agrees	-	
+rnet	LVS_INV_n4	r1	agrees	-	
+rnet	LVS_INV_n4	c1	agrees	-	
+rnet	LVS_INV_n4	elmore:M0:d	agrees	-	
+rnet	LVS_INV_n4	elmore:M1:d	agrees	-	
+rnet	LVS_INV_n5	c2	agrees	-	
+rnet	LVS_INV_n5	r1	agrees	-	
+rnet	LVS_INV_n5	c1	agrees	-	
+rnet	LVS_INV_n5	elmore:M0:g	agrees	-	
+rnet	LVS_INV_n5	elmore:M1:g	agrees	-	

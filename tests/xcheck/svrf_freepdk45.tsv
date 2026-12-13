@@ -1,0 +1,204 @@
+# Ledger F10: the FreePDK45 Calibre deck (mflowgen freepdk-45nm
+# calibre-drc-block.rule), translated by `gpurify deck --from svrf
+# --precision 2000`, against OpenRAM's KLayout deck for the same process
+# (technology/freepdk45/tech/freepdk45.lydrc); both pinned in
+# tests/xcheck/svrf_sources.tsv. tests/gpurify/svrf_ledger.zig holds every
+# row to them under -Dcomparison-tests=true.
+#   ours     the translation's rule ids for one Calibre rule check
+#   foundry  the Calibre rule check's name
+#   check    the KLayout deck's report category for it
+#   status   one of (tests/foundry/ledger.zig `Status`):
+#     agrees          both sides have the rule, and on every layout compared
+#                     both flag it or both leave it clean
+#     differs         both sides have the rule, and on some layout one flags
+#                     it and the other does not;
+#                     tests/xcheck/svrf_freepdk45.differences.tsv names each
+#     ours_missing    the KLayout deck reports `check`, the translation has
+#                     no rule for it (ours is -)
+#     theirs_missing  the translation has the rule, the KLayout deck reports
+#                     no category for it (check is -)
+#     not_comparable  both sides have the rule and the test does not
+#                     compare it; the note says why
+#   note     how it differs, or why one side has no rule
+# Compared on OpenRAM's ten FreePDK45 library cells (technology/freepdk45/
+# gds_lib) and on a width and a spacing structure per drawn layer, each at
+# the Calibre deck's limit and 5 nm under it, every layout on its own.
+# A KLayout category whose name holds spaces (its GRID checks) is keyed
+# with each space written `_`. The Calibre OFFGRID checks (Grid.1 to
+# Grid.26) and NET AREA RATIO checks are refused in translation
+# (tests/xcheck/svrf_freepdk45_drc.notes.tsv). A row not compared on a
+# layout because GPurify refused one of its rules there (an odd polygon
+# on its layer) is a line of tests/xcheck/svrf_freepdk45.refused.tsv.
+ours	foundry	check	status	note
+Well.1	Well.1	WELL.1	agrees	
+Well.2	Well.2	-	theirs_missing	pwell to nwell spacing, 0.225 um; the KLayout deck has its well spacing (WELL.3) commented out
+Well.4	Well.4	WELL.4	agrees	
+Poly.1	Poly.1	POLY.1	agrees	
+Poly.2 Poly.2.notch	Poly.2	-	theirs_missing	gate to gate spacing, 0.14 um (EXTERNAL gate); the KLayout deck's POLY.2 measures poly to active instead (row below)
+-	-	POLY.2	ours_missing	poly to active spacing at 140 nm, projection, written only when it finds one; the Calibre deck has no such rule
+Poly.3	Poly.3	POLY.3	agrees	
+Poly.4	Poly.4	POLY.4	agrees	
+Poly.5	Poly.5	POLY.5	agrees	
+Poly.6 Poly.6.notch	Poly.6	POLY.6	agrees	
+Active.1	Active.1	ACTIVE.1	agrees	
+Active.2 Active.2.notch	Active.2	ACTIVE.2	agrees	
+Active.3	Active.3	ACTIVE.3	agrees	
+Active.4	Active.4	ACTIVE.4	agrees	
+Implant.1	Implant.1	IMPLANT.1	agrees	
+Implant.2	Implant.2	IMPLANT.2	agrees	
+Implant.3 Implant.3.notch	Implant.3	IMPLANT.4	agrees	
+Implant.4	Implant.4	IMPLANT.3	agrees	
+Implant.6	Implant.6	IMPLANT.5	agrees	
+Contact.1	Contact.1	CONTACT.1	agrees	
+Contact.2 Contact.2.notch	Contact.2	CONTACT.2	agrees	
+Contact.3	Contact.3	CONTACT.3	agrees	
+Contact.4	Contact.4	CONTACT.4	agrees	
+Contact.5	Contact.5	CONTACT.5	agrees	
+Contact.6	Contact.6	CONTACT.6	agrees	
+Metal1.1	Metal1.1	METAL1.1	agrees	
+Metal1.2 Metal1.2.notch	Metal1.2	METAL1.2	agrees	
+Metal1.3	Metal1.3	METAL1.3	agrees	
+Metal1.4	Metal1.4	METAL1.4	agrees	
+Via1.1	Via1.1	VIA1.1	agrees	
+Via1.2 Via1.2.notch	Via1.2	VIA1.2	agrees	
+Via1.3	Via1.3	VIA1.3	agrees	
+Via1.4	Via1.4	VIA1.4	agrees	
+Metal2.1	Metal2.1	METAL2.1	agrees	
+Metal2.2 Metal2.2.notch	Metal2.2	METAL2.2	agrees	
+Metal2.3	Metal2.3	METAL2.3	agrees	
+Metal2.4	Metal2.4	METAL2.4	agrees	
+Via2.1	Via2.1	VIA2.1	agrees	
+Via2.2 Via2.2.notch	Via2.2	VIA2.2	agrees	
+Via2.3	Via2.3	VIA2.3	agrees	
+Via2.4	Via2.4	VIA2.4	agrees	
+Metal3.1	Metal3.1	METAL3.1	agrees	
+Metal3.2 Metal3.2.notch	Metal3.2	METAL3.2	agrees	
+Metal3.3	Metal3.3	METAL3.3	agrees	
+Metal3.4	Metal3.4	METAL3.4	agrees	
+Via3.1	Via3.1	VIA3.1	agrees	
+Via3.2 Via3.2.notch	Via3.2	VIA3.2	agrees	
+Via3.3	Via3.3	VIA3.3	agrees	
+Via3.4	Via3.4	VIA3.4	agrees	
+Metal4.1	Metal4.1	METAL4.1	agrees	
+Metal4.2 Metal4.2.notch	Metal4.2	METAL4.2	agrees	
+Metal4.3	Metal4.3	-	theirs_missing	metal4 enclosure of via3 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Via4.1	Via4.1	VIA4.1	agrees	
+Via4.2 Via4.2.notch	Via4.2	VIA4.2	agrees	
+Via4.3	Via4.3	VIA4.3	agrees	
+Via4.4	Via4.4	VIA4.4	agrees	
+Metal5.1	Metal5.1	METAL5.1	agrees	
+Metal5.2 Metal5.2.notch	Metal5.2	METAL5.2	agrees	
+Metal5.3	Metal5.3	-	theirs_missing	metal5 enclosure of via4 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Via5.1	Via5.1	VIA5.1	agrees	
+Via5.2 Via5.2.notch	Via5.2	VIA5.2	agrees	
+Via5.3	Via5.3	VIA5.3	agrees	
+Via5.4	Via5.4	VIA5.4	agrees	
+Metal6.1	Metal6.1	METAL6.1	agrees	
+Metal6.2 Metal6.2.notch	Metal6.2	METAL6.2	agrees	
+Metal6.3	Metal6.3	-	theirs_missing	metal6 enclosure of via5 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Via6.1	Via6.1	VIA6.1	agrees	
+Via6.2 Via6.2.notch	Via6.2	VIA6.2	agrees	
+Via6.3	Via6.3	VIA6.3	agrees	
+Via6.4	Via6.4	VIA6.4	agrees	
+Metal7.1	Metal7.1	METAL7.1	agrees	
+Metal7.2 Metal7.2.notch	Metal7.2	METAL7.2	agrees	
+Metal7.3	Metal7.3	-	theirs_missing	metal7 enclosure of via6 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Via7.1	Via7.1	-	theirs_missing	via7 width; the KLayout deck has no via7 width or spacing
+Via7.2 Via7.2.notch	Via7.2	-	theirs_missing	via7 spacing; the KLayout deck has no via7 width or spacing
+Via7.3	Via7.3	VIA7.3	agrees	
+Via7.4	Via7.4	VIA7.4	agrees	
+Metal8.1	Metal8.1	METAL8.1	agrees	
+Metal8.2 Metal8.2.notch	Metal8.2	METAL8.2	agrees	
+Metal8.3	Metal8.3	-	theirs_missing	metal8 enclosure of via7 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Via8.1	Via8.1	VIA8.1	agrees	
+Via8.2 Via8.2.notch	Via8.2	VIA8.2	agrees	
+Via8.3	Via8.3	VIA8.3	agrees	
+Via8.4	Via8.4	VIA8.4	agrees	
+Metal9.1	Metal9.1	METAL9.1	agrees	
+Metal9.2 Metal9.2.notch	Metal9.2	METAL9.2	agrees	
+Metal9.3	Metal9.3	-	theirs_missing	metal9 enclosure of via8 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Via9.1	Via9.1	VIA9.1	agrees	
+Via9.2 Via9.2.notch	Via9.2	VIA9.2	agrees	
+Via9.3	Via9.3	VIA9.3	agrees	
+Via9.4	Via9.4	VIA9.4	agrees	
+Metal10.1	Metal10.1	METAL10.1	agrees	
+Metal10.2 Metal10.2.notch	Metal10.2	METAL10.2	agrees	
+Metal10.3	Metal10.3	-	theirs_missing	metal10 enclosure of via9 (RECTANGLE ENCLOSURE); the KLayout deck has none
+Metal1.5	Metal1.5	METAL1.5	differs	the Calibre deck keeps the edges of metal1 along its wide parts (COINCIDENT EDGE), so a rail's edge is split where a 65 nm finger leaves it; GPurify's edge space measures the two collinear pieces end to end across the finger, which the KLayout deck (one edge of the sized rail) does not
+Metal1.6	Metal1.6	METAL1.6	agrees	
+Metal1.7	Metal1.7	METAL1.7	agrees	
+Metal1.8	Metal1.8	METAL1.8	agrees	
+Metal1.9	Metal1.9	METAL1.9	agrees	
+Metal2.5	Metal2.5	METAL2.5	agrees	
+Metal2.6	Metal2.6	METAL2.6	agrees	
+Metal2.7	Metal2.7	METAL2.7	agrees	
+Metal2.8	Metal2.8	METAL2.8	agrees	
+Metal2.9	Metal2.9	METAL2.9	agrees	
+Metal3.5	Metal3.5	METAL3.5	agrees	
+Metal3.6	Metal3.6	METAL3.6	agrees	
+Metal3.7	Metal3.7	METAL3.7	agrees	
+Metal3.8	Metal3.8	METAL3.8	agrees	
+Metal3.9	Metal3.9	METAL3.9	agrees	
+Metal4.5	Metal4.5	METAL4.6	agrees	
+Metal4.6	Metal4.6	METAL4.7	agrees	
+Metal4.7	Metal4.7	METAL4.8	agrees	
+Metal4.8	Metal4.8	-	theirs_missing	metal4 spacing above 1.5 um wide; the KLayout deck stops at 900 nm
+Metal5.5	Metal5.5	METAL5.6	agrees	
+Metal5.6	Metal5.6	METAL5.7	agrees	
+Metal5.7	Metal5.7	METAL5.8	agrees	
+Metal5.8	Metal5.8	-	theirs_missing	metal5 spacing above 1.5 um wide; the KLayout deck stops at 900 nm
+Metal6.5	Metal6.5	METAL6.6	agrees	
+Metal6.6	Metal6.6	METAL6.7	agrees	
+Metal6.7	Metal6.7	METAL6.8	agrees	
+Metal6.8	Metal6.8	-	theirs_missing	metal6 spacing above 1.5 um wide; the KLayout deck stops at 900 nm
+Metal7.5	Metal7.5	METAL7.7	agrees	
+Metal7.6	Metal7.6	METAL7.8	agrees	
+Metal7.7	Metal7.7	METAL7.9	agrees	
+Metal8.5	Metal8.5	METAL8.7	agrees	
+Metal8.6	Metal8.6	METAL8.8	agrees	
+Metal8.7	Metal8.7	METAL8.9	agrees	
+Metal9.5	Metal9.5	METAL9.8	agrees	
+Metal9.6	Metal9.6	METAL9.9	agrees	
+Metal10.5	Metal10.5	METAL10.8	agrees	
+Metal10.6	Metal10.6	METAL10.9	agrees	
+-	-	VT.1	ours_missing	Vt adjust layers with the well; the Calibre deck has no such rule
+-	-	METAL9.7	ours_missing	metal9 spacing above 500 nm wide; the Calibre deck starts at 0.9 um
+-	-	METAL10.7	ours_missing	metal10 spacing above 500 nm wide; the Calibre deck starts at 0.9 um
+-	-	METAL1_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal1) is refused in translation (E3803)
+-	-	METAL2_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal2) is refused in translation (E3803)
+-	-	METAL3_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal3) is refused in translation (E3803)
+-	-	METAL4_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal4) is refused in translation (E3803)
+-	-	METAL5_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal5) is refused in translation (E3803)
+-	-	METAL6_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal6) is refused in translation (E3803)
+-	-	METAL7_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal7) is refused in translation (E3803)
+-	-	METAL8_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal8) is refused in translation (E3803)
+-	-	METAL9_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal9) is refused in translation (E3803)
+-	-	METAL10_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal10) is refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_well_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_active_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_vtg_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_vth_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_pplus_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_nplus_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_poly_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_thkox_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_cont_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal1_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via1_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal2_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via2_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal3_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via3_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal4_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via4_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal5_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via5_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal6_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via6_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal7_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via7_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal8_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via8_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal9_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_via9_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	GRID:_vertexes_on_layer_metal10_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)

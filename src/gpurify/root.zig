@@ -5,12 +5,13 @@
 //! - `Inputs`, `Loaded`, `DeckFn`, `NamedDeck`, `LoadError`, `LoadDiagnostic`, `load`, `loadBytes`,
 //!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
-//! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout` (extracted.zig)
+//! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout`, `deriveByNet` (extracted.zig)
 //! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
+//! - `foreign_deck`: the SVRF, PVL and PXL front end, `foreign_deck.translate` (ingest/foreign/root.zig)
 //! - `integration`: the DEF integration checks (integration.zig)
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
@@ -21,6 +22,7 @@
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
+//! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
@@ -33,7 +35,8 @@
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
-//!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `rnet`: `Reduced`, `Writing`, `reducedInto`, `writeBlock` (SPEF's `*R_NET`)
 //!   - `variation`: `writeTable`, the sensitivity table
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
@@ -53,6 +56,8 @@ const load_ = @import("load.zig");
 const extracted = @import("extracted.zig");
 pub const reference = @import("reference.zig");
 pub const pdks = @import("pdks.zig");
+/// The foreign-deck front end: SVRF, PVL and PXL to GPurify deck text (`gpurify deck --from`).
+pub const foreign_deck = @import("ingest").foreign;
 pub const calibrate = @import("calibrate.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
@@ -65,6 +70,7 @@ pub const incremental = @import("incremental.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
+pub const hier_lvs = @import("hier_lvs/root.zig");
 pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
@@ -95,6 +101,7 @@ pub const ExtractError = extracted.Error;
 pub const ExtractDiagnostic = extracted.Diagnostic;
 pub const extract = extracted.extract;
 pub const extractLayout = extracted.extractLayout;
+pub const deriveByNet = extracted.deriveByNet;
 
 pub const Checks = run_.Checks;
 pub const RunOptions = run_.RunOptions;
@@ -124,6 +131,7 @@ pub const @"export" = struct {
     pub const network = @import("export/network.zig");
     pub const envelope = @import("export/envelope.zig");
     pub const spef = @import("export/spef.zig");
+    pub const rnet = @import("export/rnet.zig");
     pub const dspf = @import("export/dspf.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");

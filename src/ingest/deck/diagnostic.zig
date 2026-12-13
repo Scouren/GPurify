@@ -64,6 +64,10 @@ pub const Code = enum(u16) {
     E3502 = 3502,
     E3503 = 3503,
     E3504 = 3504,
+    E3601 = 3601,
+    E3602 = 3602,
+    E3603 = 3603,
+    E3604 = 3604,
     E3701 = 3701,
     E3702 = 3702,
 
@@ -98,6 +102,10 @@ pub const Code = enum(u16) {
             .E3502 => "a layer name or GDS pair given two different ways",
             .E3503 => "a layer neither declared nor in the deck's layer maps",
             .E3504 => "a malformed layermap statement",
+            .E3601 => "extraction reading a layer selected by net",
+            .E3602 => "a selection by net on a layer that carries no net",
+            .E3603 => "a touching selection reading a layer selected by net",
+            .E3604 => "a supply selection in a deck with no `lvs supply` names",
             .E3701 => "a malformed pattern statement",
             .E3702 => "a pattern named twice",
         };

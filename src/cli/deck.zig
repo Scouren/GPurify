@@ -1,4 +1,4 @@
-//! `gpurify deck <deck file | shipped deck name> [--format json]`: one deck
+//! `gpurify deck <deck file | shipped deck name> [--format json | --from ...]`: one deck
 //! compiled with no layout and written as the deck dump
 //! (gpurify/export/deck/root.zig) on stdout. In: the arguments after `deck`.
 //! Out: the dump and exit 0, or on stderr the refusal `drc` gives for the
@@ -7,6 +7,11 @@
 //! The deck compiles on a 1 nm grid, as against a layout whose database
 //! unit is 1 nm, so every length in the dump is a whole nm; a deck whose
 //! own grid is finer than 1 nm is refused, as that layout's run refuses it.
+//!
+//! With `--from svrf|pvl|pxl` the deck is a foreign one (report F10): its
+//! translation (ingest/foreign/root.zig) goes to stdout and each statement
+//! left out to stderr as `file:line: code: what`. Any statement refused
+//! exits 1 with stdout empty, unless `--partial`.
 //!
 //! Contents:
 //! - `pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv: []const []const u8, out: *std.Io.Writer, err: *std.Io.Writer) std.Io.Writer.Error!u8`
@@ -18,7 +23,17 @@ const gpurify = @import("gpurify");
 const errors = @import("errors.zig");
 const options = @import("options.zig");
 
-const usage_line = "deck <deck file | shipped deck name> [--format json]";
+const usage_line = "deck <deck file | shipped deck name> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]";
+
+/// The `--from` options.
+const Foreign = struct {
+    dialect: ?gpurify.foreign_deck.Dialect = null,
+    precision: ?u32 = null,
+    partial: bool = false,
+};
+
+/// The most bytes one foreign deck file may hold.
+const max_file_bytes = 64 << 20;
 
 /// Compiles the deck `argv` names and writes its dump to `out`, or the
 /// refusal to `err`; returns the exit code. Nothing reaches `out` unless
@@ -32,6 +47,8 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
     };
     var i: usize = 0;
     var ended = false;
+    var foreign: Foreign = .{};
+    var format_given = false;
     while (i < argv.len) : (i += 1) {
         const arg = argv[i];
         if (!ended and std.mem.eql(u8, arg, "--")) {
@@ -40,6 +57,19 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
             i += 1;
             if (i == argv.len) return fail(err, "--format wants a value", .{});
             if (!std.mem.eql(u8, argv[i], "json")) return fail(err, "unknown --format {s}; deck writes json", .{argv[i]});
+            format_given = true;
+        } else if (!ended and std.mem.eql(u8, arg, "--from")) {
+            i += 1;
+            if (i == argv.len) return fail(err, "--from wants a value: svrf, pvl or pxl", .{});
+            foreign.dialect = std.meta.stringToEnum(gpurify.foreign_deck.Dialect, argv[i]) orelse return fail(err, "unknown --from {s}; deck reads svrf, pvl or pxl", .{argv[i]});
+        } else if (!ended and std.mem.eql(u8, arg, "--precision")) {
+            i += 1;
+            if (i == argv.len) return fail(err, "--precision wants a value", .{});
+            const units = std.fmt.parseInt(u32, argv[i], 10) catch 0;
+            if (units == 0) return fail(err, "--precision {s}: want a whole number of database units per um, 1 or more", .{argv[i]});
+            foreign.precision = units;
+        } else if (!ended and std.mem.eql(u8, arg, "--partial")) {
+            foreign.partial = true;
         } else if (!ended and std.mem.startsWith(u8, arg, "-")) {
             return fail(err, "unknown option {s}", .{arg});
         } else if (deck != null or arg.len == 0) {
@@ -47,6 +77,11 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
         } else deck = arg;
     }
     const name = deck orelse return fail(err, "deck takes one deck: " ++ usage_line, .{});
+    if (foreign.dialect) |dialect| {
+        if (format_given) return fail(err, "--from writes a GPurify deck; it takes no --format", .{});
+        return translate(arena, io, dir, name, dialect, foreign, out, err);
+    }
+    if (foreign.precision != null or foreign.partial) return fail(err, "--precision and --partial go with --from", .{});
     var strings: @FieldType(gpurify.Loaded, "strings") = .empty;
     var diag: gpurify.LoadDiagnostic = .{};
     const cd = gpurify.loadDeck(arena, io, dir, name, .{ .dbu_per_um = 1000 }, &gpurify.pdks.decks, &strings, &diag) catch |e| {
@@ -67,6 +102,33 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
 }
 
 // ---- private ----
+
+/// Reads the foreign deck `name` and the files it includes, translates it,
+/// and writes the GPurify deck to `out` and each statement left out to `err`.
+fn translate(arena: Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8, dialect: gpurify.foreign_deck.Dialect, how: Foreign, out: *Writer, err: *Writer) Writer.Error!u8 {
+    const foreign = gpurify.foreign_deck;
+    var files: std.ArrayList(foreign.File) = .empty;
+    const first = dir.readFileAlloc(io, name, arena, .limited(max_file_bytes)) catch |e| return fail(err, "deck {s}: {t}", .{ name, e });
+    files.append(arena, .{ .name = name, .text = first }) catch return fail(err, "out of memory", .{});
+    const opts: foreign.Options = .{ .precision = if (how.precision) |p| .{ .m = p, .e = 0 } else null };
+    // Each answer asks for a file not yet read; the front end reads at most `max_files`.
+    const result = while (files.items.len <= foreign.max_files) {
+        const r = foreign.translate(arena, arena, dialect, files.items, opts) catch return fail(err, "out of memory", .{});
+        switch (r) {
+            .done => |t| break t,
+            .need => |path| {
+                const text = dir.readFileAlloc(io, path, arena, .limited(max_file_bytes)) catch null;
+                files.append(arena, .{ .name = path, .text = text }) catch return fail(err, "out of memory", .{});
+            },
+        }
+    } else return fail(err, "deck {s}: more than {d} files", .{ name, foreign.max_files });
+    for (result.notes) |n| try err.print("{s}:{d}: {t}: {s}\n", .{ n.file, n.line, n.code, n.what });
+    const text = result.text orelse return fail(err, "deck {s}: nothing translated", .{name});
+    const left_out = foreign.refused(result.notes);
+    if (left_out > 0 and !how.partial) return fail(err, "deck {s}: {d} statements not translated; --partial writes the rest", .{ name, left_out });
+    try out.writeAll(text);
+    return 0;
+}
 
 fn fail(err: *Writer, comptime fmt: []const u8, a: anytype) Writer.Error!u8 {
     try err.print("error: " ++ fmt ++ "\n", a);

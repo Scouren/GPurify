@@ -14,6 +14,14 @@
 //! (values.zig), keyed `<file> <net | -> <read | wire_cap>`. Built only
 //! with `-Dcomparison-tests=true`; a missing `openroad` fails.
 //!
+//! OpenROAD and SPEF's reduced nets (P32, file `rnet`): the corpus
+//! inverter's `*R_NET` file (pex_rnet.zig) read into a design of its
+//! devices, each a cell named after its model with pins `d g s`, each net
+//! a top-level input that drives it. Per net, OpenSTA's pi model
+//! (`sta::find_pi_elmore` on the port's pin) and per load its Elmore
+//! delay (`sta::find_elmore`) against the values GPurify wrote, to 1e-6
+//! (OpenSTA keeps them in single precision).
+//!
 //! OpenROAD's numbers: `read_lef` (one routing layer), `read_liberty` (one
 //! buffer, unused), `read_verilog` of `top` with one input per net,
 //! `link_design`, `read_spef`, then `report_net -digits 9` per net. It
@@ -40,6 +48,7 @@ const ParasiticNetwork = extract.network.ParasiticNetwork;
 const gpurify = @import("gpurify");
 const oracle = @import("testgen").oracle;
 const harness = @import("harness.zig");
+const pex_rnet = @import("pex_rnet.zig");
 const values = @import("../foundry/values.zig");
 const Problems = @import("../foundry/ledger.zig").Problems;
 const gpa = testing.allocator;
@@ -175,6 +184,106 @@ fn openroadRead(a: Allocator, dir: std.Io.Dir, file: []const u8, spef: []const u
     return caps;
 }
 
+/// The inverter's `*R_NET` file read by OpenROAD (module doc): `rnet - read`,
+/// then per reduced net `c2`, `r1`, `c1` and per load `elmore:<pin>`,
+/// OpenROAD's in fF, Ω and fs against ours.
+fn rnetInto(a: Allocator, measured: *std.ArrayList(values.Measured), report: *std.Io.Writer) !void {
+    const w = try pex_rnet.writtenOf(a);
+    const s = &w.subckt;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var v: std.Io.Writer.Allocating = .init(a);
+    var cell_lef: std.Io.Writer.Allocating = .init(a);
+    var cell_lib: std.Io.Writer.Allocating = .init(a);
+    try v.writer.writeAll("module LVS_INV (");
+    for (w.table.net.items, 0..) |id, k| try v.writer.print("{s}{s}", .{ if (k > 0) ", " else "", s.net_name.items[id].? });
+    try v.writer.writeAll(");\n");
+    for (w.table.net.items) |id| try v.writer.print("  input {s};\n", .{s.net_name.items[id].?});
+    try cell_lef.writer.writeAll("VERSION 5.8 ;\nUNITS\n  DATABASE MICRONS 1000 ;\nEND UNITS\nLAYER met1\n  TYPE ROUTING ;\n  DIRECTION HORIZONTAL ;\n  PITCH 0.34 ;\n  WIDTH 0.14 ;\nEND met1\n");
+    try cell_lib.writer.writeAll("library (cells) {\n  delay_model : table_lookup;\n  time_unit : \"1ns\";\n  voltage_unit : \"1V\";\n  current_unit : \"1mA\";\n  pulling_resistance_unit : \"1kohm\";\n  leakage_power_unit : \"1nW\";\n  capacitive_load_unit (1,ff);\n");
+    for (0..s.deviceCount()) |d| {
+        const model = s.device_model.items[d];
+        try v.writer.print("  {s} {s} (", .{ model, s.device_name.items[d] });
+        for (s.terminalsOf(d).nets, 0..) |n, position| {
+            var pin: std.Io.Writer.Allocating = .init(a);
+            try ex.subckt.writePin(&pin.writer, s.device_kind.items[d], @intCast(position));
+            try v.writer.print("{s}.{s}({s})", .{ if (position > 0) ", " else "", pin.written(), s.net_name.items[n].? });
+        }
+        try v.writer.writeAll(");\n");
+        // One cell per model, its first device's pins.
+        const seen = for (0..d) |e| {
+            if (std.mem.eql(u8, s.device_model.items[e], model)) break true;
+        } else false;
+        if (seen) continue;
+        try cell_lef.writer.print("MACRO {s}\n  CLASS CORE ;\n  SIZE 1 BY 1 ;\n", .{model});
+        try cell_lib.writer.print("  cell ({s}) {{\n    area : 1;\n", .{model});
+        for (0..s.terminalsOf(d).nets.len) |position| {
+            var pin: std.Io.Writer.Allocating = .init(a);
+            try ex.subckt.writePin(&pin.writer, s.device_kind.items[d], @intCast(position));
+            try cell_lef.writer.print("  PIN {s}\n    DIRECTION INOUT ;\n    PORT\n      LAYER met1 ;\n        RECT 0 0 0.1 0.1 ;\n    END\n  END {s}\n", .{ pin.written(), pin.written() });
+            try cell_lib.writer.print("    pin ({s}) {{ direction : input; capacitance : 0; }}\n", .{pin.written()});
+        }
+        try cell_lef.writer.print("END {s}\n", .{model});
+        try cell_lib.writer.writeAll("  }\n");
+    }
+    try v.writer.writeAll("endmodule\n");
+    try cell_lef.writer.writeAll("END LIBRARY\n");
+    try cell_lib.writer.writeAll("}\n");
+    var script: std.Io.Writer.Allocating = .init(a);
+    try script.writer.writeAll("read_lef cells.lef\nread_liberty cells.lib\nread_verilog LVS_INV.v\nlink_design LVS_INV\nread_spef rnet.spef\n");
+    for (w.table.net.items, 0..) |id, row| {
+        const name = s.net_name.items[id].?;
+        try script.writer.print("set drv [sta::get_port_pin [get_ports {{{s}}}]]\nputs \"pi {s} [sta::find_pi_elmore $drv rise max]\"\n", .{ name, name });
+        const loads = w.table.loadsOf(row);
+        for (loads.device, loads.position) |d, position| {
+            var pin: std.Io.Writer.Allocating = .init(a);
+            try ex.subckt.writePin(&pin.writer, s.device_kind.items[d], position);
+            try script.writer.print("puts \"elmore {s} {s}:{s} [sta::find_elmore $drv [get_pins {{{s}/{s}}}] rise max]\"\n", .{ name, s.device_name.items[d], pin.written(), s.device_name.items[d], pin.written() });
+        }
+    }
+    try script.writer.writeAll("exit\n");
+    for ([_][2][]const u8{ .{ "rnet.spef", w.spef }, .{ "LVS_INV.v", v.written() }, .{ "cells.lef", cell_lef.written() }, .{ "cells.lib", cell_lib.written() }, .{ "run.tcl", script.written() } }) |f|
+        try tmp.dir.writeFile(io, .{ .sub_path = f[0], .data = f[1] });
+    var diag: oracle.Diagnostic = .{};
+    const out = oracle.run(a, io, tmp.dir, &.{ "openroad", "-no_splash", "-exit", "run.tcl" }, 600, &diag) catch |err| {
+        std.debug.print("openroad on the R_NET file: {t}\n{s}\n{s}\n", .{ err, diag.stdout, diag.stderr });
+        return err;
+    };
+    try report.print("rnet        read true\n", .{});
+    try measured.append(a, .{ .key = "rnet - read", .want = 1, .tolerance = 1e-9, .got = .{ .value = 1 } });
+    for (w.table.net.items, w.table.pi.items, 0..) |id, pi, row| {
+        const name = s.net_name.items[id].?;
+        const theirs = try numbersAfter(out, try a.print("pi {s} ", .{name}), 3);
+        const ours = [3]f64{ pi.near_ff, pi.res_ohm, pi.far_ff };
+        for ([3][]const u8{ "c2", "r1", "c1" }, ours, theirs, [3]f64{ 1e15, 1, 1e15 }) |q, o, t, scale| {
+            try report.print("  {s} {s} openroad {d} ours {d}\n", .{ name, q, t * scale, o });
+            try measured.append(a, .{ .key = try a.print("rnet {s} {s}", .{ name, q }), .want = t * scale, .tolerance = 1e-6, .got = .{ .value = o } });
+        }
+        const loads = w.table.loadsOf(row);
+        for (loads.device, loads.position, loads.elmore_fs) |d, position, fs| {
+            var pin: std.Io.Writer.Allocating = .init(a);
+            try ex.subckt.writePin(&pin.writer, s.device_kind.items[d], position);
+            const load = try a.print("{s}:{s}", .{ s.device_name.items[d], pin.written() });
+            const t = (try numbersAfter(out, try a.print("elmore {s} {s} ", .{ name, load }), 1))[0] * 1e15;
+            try report.print("  {s} elmore:{s} openroad {d} ours {d}\n", .{ name, load, t, fs });
+            try measured.append(a, .{ .key = try a.print("rnet {s} elmore:{s}", .{ name, load }), .want = t, .tolerance = 1e-6, .got = .{ .value = fs } });
+        }
+    }
+}
+
+/// The `count` numbers after `prefix` on its line of `out`.
+fn numbersAfter(out: []const u8, prefix: []const u8, comptime count: usize) ![count]f64 {
+    var lines = std.mem.splitScalar(u8, out, '\n');
+    while (lines.next()) |line| if (std.mem.startsWith(u8, line, prefix)) {
+        var words = std.mem.tokenizeScalar(u8, line[prefix.len..], ' ');
+        var got: [count]f64 = undefined;
+        for (&got) |*g| g.* = std.fmt.parseFloat(f64, words.next() orelse break) catch break;
+        return got;
+    };
+    std.debug.print("rnet: no `{s}` line of {d} numbers in OpenROAD's output:\n{s}\n", .{ prefix, count, out });
+    return error.TestUnexpectedResult;
+}
+
 fn missing(file: []const u8, n: []const u8, out: []const u8) error{TestUnexpectedResult} {
     std.debug.print("{s}: no wire capacitance for net {s} in OpenROAD's report:\n{s}\n", .{ file, n, out });
     return error.TestUnexpectedResult;
@@ -290,6 +399,8 @@ test "openroad: read_spef reads every per-corner file, each net's wire capacitan
             try measured.append(a, .{ .key = try a.print("{s} {s} wire_cap", .{ c.name, n }), .want = cap, .tolerance = 1e-5, .got = .{ .value = ours } });
         }
     }
+
+    try rnetInto(a, &measured, &report.writer);
 
     try values.judgeInto(a, rel, rows, measured.items, &problems);
     if (problems.items.len != 0) std.debug.print("{s}", .{report.written()});

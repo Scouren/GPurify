@@ -148,10 +148,39 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
         } else unreachable; // lowering refuses an undeclared model
         try s.ignore_pin.append(arena, .{ .a = model, .b = tables.pinNames(kind)[row.position] });
     }
+    try compareControls(arena, controls, strings, &s);
     return s;
 }
 
 // ---- private ----
+
+/// The compare controls (lower/compare.zig's rows), back to names.
+fn compareControls(arena: Allocator, controls: tables.LvsControls, strings: *const StrTable, s: *source.LvsSrc) Allocator.Error!void {
+    try s.filter_unused_reference.appendSlice(arena, controls.filter_unused_reference);
+    for (controls.reduce) |row| {
+        const gate = try arena.alloc(source.GateSrc, row.gate.len);
+        for (row.gate, gate) |g, *o| o.* = .{ .param = strings.resolve(g.param), .relative = g.relative };
+        try s.reduce.append(arena, .{ .target = target(row.target, strings), .mode = row.mode, .on = row.on, .gate = gate });
+    }
+    s.reduction_priority = if (controls.reduction_priority == .parallel) null else controls.reduction_priority;
+    for (controls.merge) |row| {
+        const program = try arena.alloc(source.MergeNodeSrc, row.program.len);
+        for (row.program, program) |n, *o| o.* = .{ .op = n.op, .lhs = n.lhs, .rhs = n.rhs, .name = if (n.op == .param) strings.resolve(n.name) else "", .value = n.value };
+        try s.merge.append(arena, .{ .target = target(row.target, strings), .mode = row.mode, .param = strings.resolve(row.param), .program = program });
+    }
+    for (controls.trace) |row| try s.trace.append(arena, .{ .target = target(row.target, strings), .reference = strings.resolve(row.reference), .layout = strings.resolve(row.layout), .bounded = row.bounded, .relative = row.relative, .absolute = row.stated });
+    s.subtypes = if (controls.subtypes == .strict) null else controls.subtypes;
+    for (controls.filter) |row| try s.filter.append(arena, .{ .target = target(row.target, strings), .as = row.as, .sides = row.sides });
+    try s.non_user_name.appendSlice(arena, controls.non_user_name);
+    s.equivalence_points = controls.equivalence_points;
+}
+
+fn target(t: tables.LvsTarget, strings: *const StrTable) source.TargetSrc {
+    return switch (t) {
+        .model => |m| .{ .model = strings.resolve(m) },
+        .kind => |k| .{ .kind = k },
+    };
+}
 
 /// Whether `layer` is the cut of a via stack's row past its head: a
 /// hidden layer lowering makes from the stack's `connect via` line.

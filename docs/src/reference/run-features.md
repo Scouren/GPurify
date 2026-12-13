@@ -558,3 +558,43 @@ by root cause, as Calibre Vision AI offers, is not done, because those signature
 
 **Sources.** Sibson, "SLINK: an optimally efficient algorithm for the single-link cluster method",
 The Computer Journal 16(1), 1973; Siemens Calibre Vision AI.
+
+## Decks from other verifiers
+
+### FLOW-011: Foreign rule-deck import
+
+**What it catches.** Nothing on its own: it brings a foundry's rules into GPurify. Many process
+design kits ship their rules only as a Calibre, Pegasus or IC Validator deck. Translating such a
+deck, and naming every statement the translation leaves out, lets GPurify check those rules without
+a hand port.
+
+**How GPurify measures it.** `gpurify deck --from` reads an unencrypted SVRF, PVL or PXL deck and
+writes a GPurify deck that GPurify's own deck parser has already read back. Each statement it does
+not translate is a line on standard error with its file, line and code.
+[Foreign decks](deck/svrf.md) lists how each statement is read.
+
+**In the deck.** Nothing to write in the deck.
+
+```sh
+gpurify deck calibre-drc-block.rule --from svrf --precision 2000 --partial > freepdk45.deck
+```
+
+**Example output.**
+
+```text
+calibre-drc-block.rule:4: N3853: LAYOUT USE DATABASE PRECISION
+calibre-drc-block.rule:36: N3851: DRC INCREMENTAL CONNECT
+calibre-drc-block.rule:868: E3803: OFFGRID
+```
+
+The deck's `OFFGRID` check on line 868 is not translated (E3803); the two `N` lines change no
+check.
+
+**Status and limits.** Partial. LVS device and comparison statements, density, antenna, off-grid
+and angle checks, and every option of a dimensional check are refused by name. On the FreePDK45
+Calibre deck, 115 translated rules agree with OpenRAM's KLayout deck for the process and one
+differs, as [Foreign decks](deck/svrf.md#what-it-was-checked-against) describes.
+
+**Sources.** Siemens Calibre SVRF, Cadence Pegasus PVL and Synopsys IC Validator PXL, as the public
+decks of [Foreign decks](deck/svrf.md#what-it-was-checked-against) write them; GPurify-specific
+translation.

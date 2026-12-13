@@ -241,6 +241,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 early = true;
                 continue;
             }
+            // `deck`'s own switch: the takes check below refuses it here.
+            if (f == .partial) {
+                seen.insert(f);
+                continue;
+            }
             return usage(arena, message, "{s} is answered alone: gpurify {s}, or gpurify <command> --help", .{ name, name });
         }
         if (row.repeat == .once and seen.contains(f)) return usage(arena, message, "{s} was given twice; it takes one value", .{name});
@@ -342,8 +347,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .l2n => l2n = v,
             .lvsdb => lvsdb = v,
             .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" => return usage(arena, message, "{s} belongs to the cross-reference query, which runs nothing: gpurify lvs --xref <file.lvsdb> --xref-net <net>", .{name}),
+            // `deck`'s own: the takes check below refuses them here.
+            .from, .precision => {},
             // A switch was answered above: it takes no value.
-            .help, .version, .early => unreachable,
+            .help, .version, .early, .partial => unreachable,
         }
     }
 

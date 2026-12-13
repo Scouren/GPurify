@@ -139,6 +139,7 @@ fn checked(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs
     var out: Checked = undefined;
     out.loaded = try load_.loadBytes(gpa, arena, io, dir, inputs, gds, decks, &diag.load);
     out.extracted = try extracted_.extract(arena, &out.loaded, &diag.extract);
+    try extracted_.deriveByNet(arena, &out.loaded, &out.extracted);
     out.outputs = .{};
     _ = try run_.runChecks(gpa, arena, &out.loaded, &out.extracted, .{ .checks = .{ .drc = true } }, &out.outputs);
     return out;

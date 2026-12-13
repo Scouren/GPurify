@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const PErr`, `pub const max_errors`, `pub const Span`, `pub const Val`, `pub const Named`,
 //!   `Val.span(v: Val) Span`, `Val.at(v: Val, s: Span) Val`, `Val.shown(v: Val, arena: Allocator) Allocator.Error![]const u8`
-//! - `pub const Binding`, `pub const Parser`,
+//! - `pub const Binding`, `pub const NetSelection`, `pub const Parser`,
 //!   `Parser.init(arena: Allocator, scratch: Allocator, src: []const u8, toks: []const Token, layout: Grid, errors: std.ArrayList(Diagnostic)) Allocator.Error!Parser`,
 //!   `Parser.peek(p: *const Parser) Token`, `Parser.peekAt(p: *const Parser, ahead: usize) Token`,
 //!   `Parser.text(p: *const Parser, t: Token) []const u8`, `Parser.bump(p: *Parser) Token`,
@@ -123,6 +123,10 @@ pub const Line = struct {
 /// An identifier token's text and span.
 pub const Ident = struct { name: []const u8, span: Span };
 
+/// A selection by net as written: its receiver, the call's span, and
+/// whether it reads the `lvs supply` names.
+pub const NetSelection = struct { receiver: []const u8, span: Span, supply: bool };
+
 /// The parse in progress. `arena` holds what outlives the parse (the
 /// source copy, `out`, the diagnostics); `scratch` the rest (tokens'
 /// values, bindings, name sets).
@@ -154,6 +158,12 @@ pub const Parser = struct {
     ignored_at: std.ArrayList(struct { pair: [2]u16, span: Span }) = .empty,
     /// `.in_cells` and `.not_in_cells` parsed so far.
     cell_selections: usize = 0,
+    /// Layers derived from the nets (a selection by net, or made from one):
+    /// what extraction may not read (E3601).
+    net_layers: std.StringHashMapUnmanaged(void) = .empty,
+    /// Each selection by net, checked once every statement is read
+    /// (`parse/layers.zig` `checkNetSelections`).
+    net_selections: std.ArrayList(NetSelection) = .empty,
     /// Where each `matching` statement's model is written, by `out.matching`
     /// row: a second statement for the model names the first one's line.
     matching_at: std.ArrayList(u32) = .empty,

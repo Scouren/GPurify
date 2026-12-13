@@ -6,7 +6,7 @@
 //! Ported from crates/ingest/src/deck/source.rs (types) and mod.rs (`LvsSrc`).
 //!
 //! Contents:
-//! - `pub const DeckSource`, `DrawnLayer`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
+//! - `pub const DeckSource`, `DrawnLayer`, `DerivedSupplySource`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
 //! - `pub const CornerSource`, `CornerState`, `SensitivitySource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
 //! - `pub const ConnectivitySource`, `ViaSource`, `LabelSource`, `DeviceSource`, `MatchingSource`, `StackSource`
 //! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`,
@@ -14,7 +14,8 @@
 //!   `LvsSrc.addBlackbox(s: *LvsSrc, arena: Allocator, pattern: []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.addSupply(s: *LvsSrc, arena: Allocator, names: []const []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.addRail(s: *LvsSrc, arena: Allocator, ground: bool, names: []const []const u8) Allocator.Error!?[]const u8`,
-//!   `LvsSrc.filterUnused(s: *LvsSrc, arena: Allocator, options: []const UnusedFilter) Allocator.Error!?[]const u8`
+//!   `LvsSrc.filterUnused(s: *LvsSrc, arena: Allocator, options: []const UnusedFilter, sides: FilterSides) Allocator.Error!?[]const u8`
+//! - `pub const TargetSrc`, `ReduceSrc`, `GateSrc`, `MergeSrc`, `MergeNodeSrc`, `TraceSrc`, `FilterSrc`: the compare controls' rows by name
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -24,6 +25,7 @@ const tables = @import("tables.zig");
 const DerivedOp = @import("layers.zig").DerivedOp;
 const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
+const FilterSides = tables.FilterSides;
 const Measures = @import("measure.zig").Measures;
 const HierarchySource = @import("hierarchy.zig").HierarchySource;
 const RecipeSource = @import("recipe.zig").RecipeSource;
@@ -66,6 +68,8 @@ pub const DeckSource = struct {
     waivers: std.ArrayList(WaiverSource) = .empty,
     /// `boundary <layer>`.
     boundary: ?[]const u8 = null,
+    /// The `derived_supply` statements, one per net, in deck order.
+    derived_supplies: std.ArrayList(DerivedSupplySource) = .empty,
     /// `netlist_scale <length>`, nm.
     netlist_scale_nm: ?f64 = null,
     /// `netlist_positional_wl`.
@@ -91,6 +95,10 @@ pub const DeckSource = struct {
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
+
+/// One `derived_supply` statement: the net, its range in mV (min <= max),
+/// and the supply it is made from, if stated.
+pub const DerivedSupplySource = struct { net: []const u8, min_mv: f64, max_mv: f64, from: ?[]const u8 = null };
 pub const PexRow = struct { layer: []const u8, row: StackSource };
 pub const Temperature = struct { operating_k: f64, nominal_k: f64 };
 pub const StageSource = struct { name: []const u8, rules: std.ArrayList([]const u8) = .empty };
@@ -254,6 +262,17 @@ pub const LvsSrc = struct {
     implied_diffusion_nm: ?f64 = null,
     /// `(model, pin)`, the pin as written.
     ignore_pin: std.ArrayList(NamePair) = .empty,
+    /// `lvs filter_unused ... reference` (report id L27).
+    filter_unused_reference: std.ArrayList(UnusedFilter) = .empty,
+    /// The compare controls (report ids L20, L23, L25, L27, L28).
+    reduce: std.ArrayList(ReduceSrc) = .empty,
+    reduction_priority: ?tables.ReductionPriority = null,
+    merge: std.ArrayList(MergeSrc) = .empty,
+    trace: std.ArrayList(TraceSrc) = .empty,
+    subtypes: ?tables.Subtypes = null,
+    filter: std.ArrayList(FilterSrc) = .empty,
+    non_user_name: std.ArrayList([]const u8) = .empty,
+    equivalence_points: bool = false,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.
@@ -312,18 +331,37 @@ pub const LvsSrc = struct {
         return null;
     }
 
-    /// Sets `lvs filter_unused` to `options`; the reason when refused: none,
-    /// one given twice, or a second statement.
-    pub fn filterUnused(s: *LvsSrc, arena: Allocator, options: []const UnusedFilter) Allocator.Error!?[]const u8 {
-        if (s.filter_unused.items.len > 0) return "the unused filters are already stated";
-        if (options.len == 0) return "filter_unused takes ae, af, ag, c or u, one or more";
+    /// Sets `lvs filter_unused` on `sides` to `options`; the reason when
+    /// refused: none, one given twice, `q` alone, or a side already stated.
+    pub fn filterUnused(s: *LvsSrc, arena: Allocator, options: []const UnusedFilter, sides: FilterSides) Allocator.Error!?[]const u8 {
+        if ((sides.has(true) and s.filter_unused.items.len > 0) or (sides.has(false) and s.filter_unused_reference.items.len > 0)) {
+            return "the unused filters of this side are already stated";
+        }
+        if (options.len == 0) return "filter_unused takes ae, af, ag, c, u, k, p or q, one or more";
         for (options, 0..) |o, at| {
             if (std.mem.indexOfScalar(UnusedFilter, options[0..at], o) != null) return try std.fmt.allocPrint(arena, "`{s}` is given twice", .{o.name()});
         }
-        try s.filter_unused.appendSlice(arena, options);
+        if (options.len == 1 and options[0] == .q) return "q repeats the other options, and none is given";
+        if (sides.has(true)) try s.filter_unused.appendSlice(arena, options);
+        if (sides.has(false)) try s.filter_unused_reference.appendSlice(arena, options);
         return null;
     }
 };
+
+/// A row's target as written: a model in quotes, or a device kind.
+pub const TargetSrc = union(enum) { model: []const u8, kind: tables.DeviceKind };
+/// `lvs reduce`: a target, a law, on or off, the gated parameters.
+pub const ReduceSrc = struct { target: TargetSrc, mode: tables.ReduceMode, on: bool, gate: []const GateSrc };
+/// One gated parameter, lowercase, and its fraction.
+pub const GateSrc = struct { param: []const u8, relative: f64 };
+/// `lvs merge`: a target, a law, the parameter written and its program.
+pub const MergeSrc = struct { target: TargetSrc, mode: tables.MergeMode, param: []const u8, program: []const MergeNodeSrc };
+/// `MergeNode` with its parameter by name.
+pub const MergeNodeSrc = struct { op: tables.MergeOp, lhs: u8 = 0, rhs: u8 = 0, name: []const u8 = "", value: f64 = 0 };
+/// `lvs trace`, the absolute part in the deck's unit (`absoluteUnit`).
+pub const TraceSrc = struct { target: TargetSrc, reference: []const u8, layout: []const u8, bounded: bool, relative: f64, absolute: f64 };
+/// `lvs filter`.
+pub const FilterSrc = struct { target: TargetSrc, as: tables.FilterAs, sides: FilterSides };
 
 /// `lvs tolerance "model" param relative r absolute a`, the absolute part in
 /// the deck's unit (`absoluteUnit`).

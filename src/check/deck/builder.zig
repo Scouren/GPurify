@@ -106,7 +106,7 @@ pub const DeckBuilder = struct {
         b.doc = try source_.sourceOf(arena, base, &frozen);
         for (b.doc.derived.items) |row| try b.patterns.append(arena, switch (row.op) {
             .with_text => |t| b.doc.texts.items[t.text..][0..1],
-            .in_cells => |c| b.doc.texts.items[c.first..][0..c.count],
+            .in_cells, .nets => |c| b.doc.texts.items[c.first..][0..c.count],
             else => &.{},
         });
         for (b.doc.rules.items) |r| try b.slots.append(arena, .{ .kept = r });
@@ -299,7 +299,7 @@ pub const DeckBuilder = struct {
                 t.text = @intCast(b.doc.texts.items.len);
                 try b.doc.texts.append(arena, if (p.len > 0) p[0] else "");
             },
-            .in_cells => |*c| {
+            .in_cells, .nets => |*c| {
                 c.first = @intCast(b.doc.texts.items.len);
                 c.count = @intCast(p.len);
                 try b.doc.texts.appendSlice(arena, p);

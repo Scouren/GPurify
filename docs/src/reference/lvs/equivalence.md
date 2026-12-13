@@ -151,6 +151,10 @@ that name, which need not match or be a port. The two start in a class of their 
 with each other or with nothing: a pair whose wiring disagrees is reported as `lvs.unpaired_net`.
 `lvs ports_by_name` does the same for every port of the reference's top subcircuit and the layout
 net its name labels (see [LVS-016](compare.md#lvs-016-pin-or-port-mismatch)).
+`lvs equivalence_points` does the same for every name both sides give a net, Calibre's equivalence
+points. `lvs non_user_name "<pattern>" ...` marks the names a tool generated (`n#` matches `n`
+followed by digits, `net*` anything starting `net`): they seed no pairing and break no tie, so
+renaming such nets never changes the verdict.
 
 ![Two differential pairs; the layout's INP transistor drives OUTN, where the reference's P transistor drives X, so the same_nets pairs disagree](../../diagrams/lvs-032.svg)
 
@@ -159,6 +163,8 @@ net its name labels (see [LVS-016](compare.md#lvs-016-pin-or-port-mismatch)).
 ```text
 lvs same_nets "<layout label>" "<reference net>"
 lvs ports_by_name
+lvs equivalence_points
+lvs non_user_name "<pattern>" ...
 ```
 
 ```text
@@ -197,10 +203,15 @@ wires `P`'s transistor to `Z` and `N`'s to `X`, the lines hold and the run repor
 
 **Status and limits.** Implemented. Every `same_nets` row is held: KLayout's plain `same_nets`, a
 hint whose disagreement is not an error, has no separate form here. A row whose label names no layout
-net leaves its reference net without a partner, which is a mismatch.
+net leaves its reference net without a partner, which is a mismatch. Equivalence points and
+non-user names are tested against a brute force over every net bijection that keeps the devices and
+maps each user name onto itself (tests/check/lvs/names.zig). The name patterns are GPurify's own
+glob with `#` for a digit run, since Calibre's regular expressions are unpublished beyond the
+manual.
 
 **Sources.** KLayout LVS `same_nets`, `same_nets!` and `consider_net_names`
-(<https://www.klayout.de/doc/about/lvs_ref_netter.html>).
+(<https://www.klayout.de/doc/about/lvs_ref_netter.html>); Siemens Calibre `LVS NON USER NAME NET`
+and equivalence points, as the OpenSERDES Calibre LVS report states them (statement names only).
 
 ## Cells and devices left out
 

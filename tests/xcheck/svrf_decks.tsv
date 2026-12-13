@@ -1,0 +1,21 @@
+# The public decks of tests/xcheck/svrf_sources.tsv the coverage test
+# (tests/ingest/foreign/coverage.zig) translates, each with its golden
+# tests/xcheck/svrf_<deck>.notes.tsv: every statement the translation
+# refuses (E code) or notes (N code), compared line by line by name.
+#   deck       the golden's name
+#   source     a name of svrf_sources.tsv
+#   dir        the directory, in the checkout, the deck is read from (its
+#              includes resolve against it)
+#   entry      the deck's first file, in dir
+#   dialect    svrf, pvl or pxl
+#   precision  database units per um given for a deck that states none, or -
+# deck	source	dir	entry	dialect	precision
+freepdk45_drc	freepdk45_calibre	.	calibre-drc-block.rule	svrf	2000
+freepdk45_lvs	freepdk45_calibre	.	calibre-lvs.rule	svrf	-
+scn3me_drc	openram	technology/scn3me_subm/tech	calibreDRC_scn3me_subm.rul	svrf	1000
+scn3me_lvs	openram	technology/scn3me_subm/tech	calibreLVS_scn3me_subm.rul	svrf	-
+probe3_lvs	probe3	DesignEnablement/Cadence/inputs	lvs.pvl	pvl	-
+smtcell_finfet_lvs	smtcell	input/lvs	FinFET_SH.pvl	pvl	-
+smtcell_cfet_lvs	smtcell	input/lvs	CFET_SH.pvl	pvl	-
+freepdk3_drc	freepdk3	icv	FreePDK3_main.drc.rs	pxl	1000
+freepdk3_lvs	freepdk3	icv	FreePDK3_main.lvs.rs	pxl	1000

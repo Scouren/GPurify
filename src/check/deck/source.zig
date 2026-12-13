@@ -48,6 +48,7 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     var doc = try ingest_deck.fromTables(arena, &d.layers, d.connectivity, d.devices, d.stack, temperature, strings);
     doc.lvs = try ingest_deck.fromControls(arena, d.lvs, doc.devices.items, strings);
     for (d.matching) |row| try doc.matching.append(arena, .{ .model = strings.resolve(row.model), .basis = row.basis, .stated = row.stated });
+    for (d.derived_supplies) |row| try doc.derived_supplies.append(arena, .{ .net = strings.resolve(row.net), .min_mv = row.min_mv, .max_mv = row.max_mv, .from = if (row.from) |f| strings.resolve(f) else null });
     for (d.corners) |corner| {
         const name = strings.resolve(corner.name);
         try doc.corner_names.append(arena, name);

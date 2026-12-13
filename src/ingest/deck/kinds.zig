@@ -582,6 +582,7 @@ pub const kinds: []const Kind = &.{
     erc("floating_supply", &.{}, false, &.{}),
     erc("power_switch", &.{}, false, &.{p("models", "model", .models)}),
     erc("matching", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
+    erc("esd_window", &.{0}, false, &([_]Param{ p("clamps", "clamp", .models), p("current", "current", .current), p("clamp_resistance", "clamp_resistance", .resistance) } ++ esd_values)),
     erc("esd_pin_pair", &.{0}, false, &.{ p("clamps", "clamp", .models), p("current", "current", .current), p("clamp_resistance", "clamp_resistance", .resistance), p("max_resistance", "max_resistance", .resistance) }),
     erc("esd_clamp_resistance", &.{0}, false, &.{ p("clamps", "clamp", .models), p("max_resistance", "max_resistance", .resistance) }),
     erc("forward_diode", &.{0}, false, &.{p("models", "model", .models)}),
@@ -605,6 +606,8 @@ pub const kinds: []const Kind = &.{
     erc("gate_oxide", &.{}, false, &.{ p("models", "model", .models), p("max", "max_voltage", .voltage) }),
     erc("drain_source", &.{}, false, &.{ p("models", "model", .models), p("max", "max_voltage", .voltage) }),
     erc("hot_carrier", &.{}, false, &.{ p("models", "model", .models), p("max_length", "max_length", .length) }),
+    erc("hot_carrier_stress", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("max_vds", "max_vds", .voltage), p("min_vgs", "min_vgs", .voltage) }),
+    erc("safe_operating_area", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("vgs", "vgs", .voltage_list), p("vds", "vds", .voltage_list) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),
@@ -647,6 +650,13 @@ const count: ?Param = p("", "limit", .count);
 const dfm_checks: []const []const u8 = &.{ "space", "width", "enclosure" };
 /// MINSTEP's corner kinds, in the order of the engine's index.
 const step_corners: []const []const u8 = &.{ "outside", "inside", "step" };
+/// `esd_window`'s values, each of which a row may leave out: a row
+/// without them is refused when it runs, since no public source states
+/// one.
+const esd_values = [4]Param{ .{ .name = "holding", .engine = "holding", .dim = .voltage_list, .none = true, .omit = true }, .{ .name = "trigger", .engine = "trigger", .dim = .voltage_list, .none = true, .omit = true }, .{ .name = "protected", .engine = "protected", .dim = .models, .none = true, .omit = true }, .{ .name = "failure", .engine = "failure", .dim = .voltage_list, .none = true, .omit = true } };
+/// A transistor's polarity: `hot_carrier_stress` and `safe_operating_area`.
+const channels: []const []const u8 = &.{ "n", "p" };
+
 /// A voltage-dependent spacing table: the step voltages and the spacing from
 /// each one up.
 const voltage_space: []const Param = &.{ p("voltage", "voltage", .voltage_list), p("space", "space", .length_list) };

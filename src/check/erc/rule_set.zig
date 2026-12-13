@@ -17,6 +17,7 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const Connectivity = @import("ingest").deck.Connectivity;
+const DerivedSupply = @import("ingest").deck.DerivedSupply;
 const Kind = @import("kinds.zig").Kind;
 const RuleHead = @import("head.zig").RuleHead;
 const topology = @import("topology/root.zig").tables;
@@ -27,6 +28,8 @@ const esd = @import("esd/root.zig").tables;
 const latchup = @import("latchup/root.zig").tables;
 const domain = @import("domain/root.zig").tables;
 const pattern = @import("pattern/root.zig");
+const stress = @import("stress.zig");
+const esd_window = @import("esd/window.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -62,6 +65,9 @@ pub const RuleSet = struct {
     layer_names: []const geom.StrId = &.{},
     /// The deck patterns the pattern kinds' rows name, expanded once.
     patterns: pattern.library.Library = .{},
+    /// The deck's `derived_supply` statements (a view): nets every voltage
+    /// row's propagation holds at a stated range.
+    derived_supplies: []const DerivedSupply = &.{},
 
     pub fn deinit(rs: *RuleSet, gpa: Allocator) void {
         inline for (@typeInfo(Tables).@"struct".field_names) |k| deinitTable(gpa, &@field(rs.tables, k));
@@ -165,6 +171,9 @@ pub fn TableOf(comptime k: Kind) type {
         .pattern_bounds => pattern.tables.PatternBoundsTable,
         .antenna_well => antenna.AntennaWellTable,
         .antenna_technology => antenna.AntennaTechnologyTable,
+        .hot_carrier_stress => stress.HotCarrierStressTable,
+        .safe_operating_area => stress.SafeOperatingAreaTable,
+        .esd_window => esd_window.EsdWindowTable,
     };
 }
 

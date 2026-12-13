@@ -14,14 +14,17 @@
 //!    `cell` device;
 //! 5. `joinMustConnect` (retain.zig): must-connect nets one net;
 //! 6. `fromReferenceInto` (project.zig): the reference's top subcircuit;
-//! 7. `compareTraced` (compare.zig), itself a spine: `applyConventions`
-//!    (conventions.zig) on the reference, `dropUnextractedBulk`,
-//!    `dropIgnoredDevices`, `sortStressPair`, `protectLabelled`,
-//!    `filterUnused`, `dropIgnoredDevices`, `keepDeclaredParams`,
-//!    `dropIgnoredParams`, `dropIgnoredPins`, `assignRoles`, `joinSplitGates` both sides
-//!    under `lvs split_gates`, `reduceWith` both sides,
-//!    `stateCount`, `portSeedsInto`, `refineInto`, `interpretInto`, models
-//!    aside, `reportRoles`;
+//! 7. `compareTraced` (compare.zig), itself a spine: on the reference
+//!    `applyConventions` (conventions.zig), `dropUnextractedBulk`,
+//!    `filterUnusedBy`, `dropIgnoredDevices`, `filterDevices` (filter.zig),
+//!    `sortStressPair`, `protectLabelled`; on the layout `filterUnused`,
+//!    `dropIgnoredDevices`, `filterDevices`, `renameTraced` (trace.zig),
+//!    `keepDeclaredParams`; both sides `dropIgnoredParams`,
+//!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs
+//!    split_gates`, `reduceWith` (with gates.zig and stacks.zig under `lvs
+//!    recognize_gates`), `stateCount`, `portSeedsInto`, `userNamesInto`
+//!    and `equivalenceSeedsInto` (names.zig), `refineInto`,
+//!    `interpretInto`, models aside, `reportRoles`;
 //! 8. on a mismatch, `unpairedInstancesInto` and `recordUnpairedInstances`,
 //!    then `recordDiscrepancies` (records.zig).
 //!
@@ -38,12 +41,17 @@
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
 //! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox.zig, checks.zig, records.zig, gates.zig
+//! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`; names.zig `userNamesInto`, `equivalenceSeedsInto`
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
 pub const verdict = @import("verdict.zig");
 pub const split = @import("split.zig");
 pub const reduce = @import("reduce/root.zig");
 pub const gates = @import("gates.zig");
+pub const stacks = @import("stacks.zig");
+pub const filter = @import("filter.zig");
+pub const trace = @import("trace.zig");
+pub const names = @import("names.zig");
 pub const controls = @import("controls.zig");
 pub const retain = @import("retain.zig");
 pub const prepare = @import("prepare.zig");

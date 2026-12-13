@@ -282,7 +282,7 @@ fn agrees(sides: Sides, layout: u32, mate: u32, tolerance: f64) bool {
     for ([_]bool{ false, true }) |crossed| {
         const all = for (theirs) |t| {
             const read = if (crossed) sides.names.across(t.name) else t.name;
-            const within = bound(sides.controls, sides.names.tolerance(t.name, tolerance), model, t.name);
+            const within = bound(sides.controls, sides.names.tolerance(t.name, tolerance), sides.reference.device_kind.items[reference], model, t.name);
             const any = for (mine) |m| (if (read != null and m.name == read.? and within.agree(m.value, t.value)) break true) else false;
             if (!any) break false;
         } else true;

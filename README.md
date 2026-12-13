@@ -95,10 +95,10 @@ which says what a `partial` or `missing` row lacks.
 | Domain | Implemented | Expressible | Partial | Missing |
 |---|---:|---:|---:|---:|
 | DRC | 56 | 6 | 44 | 0 |
-| LVS | 36 | 1 | 22 | 1 |
+| LVS | 36 | 1 | 23 | 0 |
 | ERC | 68 | 4 | 13 | 0 |
 | PEX | 8 | 0 | 9 | 0 |
-| Flow | 2 | 0 | 8 | 0 |
+| Flow | 2 | 0 | 9 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
 with general deck operations. Open work is tracked in
@@ -107,7 +107,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 85 design-rule kinds and 66 electrical-rule kinds.
+There are 85 design-rule kinds and 69 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.

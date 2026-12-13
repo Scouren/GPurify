@@ -1,12 +1,13 @@
 //! The parasitic statements: `pex`, `corner`, `temperature`, `pex_fill`,
-//! `pex_device`, `pex_tsv`, `pex_substrate`, `extraction` and
-//! `sensitivity` → their rows of
+//! `pex_device`, `pex_tsv`, `pex_substrate`, `extraction`, `pex_reduce`
+//! and `sensitivity` → their rows of
 //! the `DeckSource`, every value one a process can have
 //! (docs/src/reference/deck/extraction.md). Ported from
 //! crates/ingest/src/deck/parse.rs (`pex`, `corner`, `pex_values`,
 //! `temperature`, `pex_fill`, `pex_device`, `pex_tsv`, `pex_substrate`,
 //! `extraction`, `kelvin`, `pex_keys`); a corner's `temperature`, `bias`
-//! and `shift` lines and `sensitivity` are new (P19, P20, P22, P23).
+//! and `shift` lines and `sensitivity` are new (P19, P20, P22, P23), and
+//! `pex_reduce` (P32, P33).
 //!
 //! Contents:
 //! - `pub fn pex(p: *Parser) PErr!void`, `pub fn corner(p: *Parser) PErr!void`
@@ -14,6 +15,7 @@
 //! - `pub fn pexFill(p: *Parser) PErr!void`, `pub fn pexDevice(p: *Parser) PErr!void`,
 //!   `pub fn pexTsv(p: *Parser) PErr!void`, `pub fn pexSubstrate(p: *Parser, span: Span) PErr!void`
 //! - `pub fn extraction(p: *Parser, span: Span) PErr!void`
+//! - `pub fn pexReduce(p: *Parser) PErr!void`
 //! - `pub fn sensitivity(p: *Parser) PErr!void`
 //! - each statement's local `Reader.read`, the `keyed`/`minMax` callback
 
@@ -26,6 +28,7 @@ const tables = @import("../tables.zig");
 const kinds = @import("../kinds.zig");
 const convert = @import("../convert.zig");
 const source = @import("../source.zig");
+const Dec = @import("../units.zig").Dec;
 
 /// The `pex_keys` names, joined.
 const pex_key_list = blk: {
@@ -236,6 +239,52 @@ pub fn extraction(p: *Parser, span: Span) PErr!void {
     if (was != null) return p.fail(span, "the extraction type is already stated", .{});
 }
 
+/// `pex_reduce coupling_ratio <fraction> | r_only | series
+/// [max_resistance <R>] | ticer <time> | pi`, each method at most once.
+pub fn pexReduce(p: *Parser) PErr!void {
+    const Method = enum { coupling_ratio, r_only, series, ticer, pi };
+    const word = try p.ident("coupling_ratio, r_only, series, ticer or pi");
+    const method = std.meta.stringToEnum(Method, word.name) orelse
+        return p.fail(word.span, "unknown pex_reduce method `{s}`; expected coupling_ratio, r_only, series, ticer or pi", .{word.name});
+    const r = &p.out.pex_models.reduction;
+    const was = r.*;
+    switch (method) {
+        .coupling_ratio => {
+            const v = try p.value();
+            const f = (try convert.quantity(p, v, .fraction, "coupling_ratio")).toF64();
+            if (!(f > 0.0 and f < 1.0)) return p.fail(v.span(), "coupling_ratio is a fraction of a net's capacitance, above 0 and below 1", .{});
+            r.coupling_ratio = f;
+            if (was.coupling_ratio != 0.0) return p.fail(word.span, "`pex_reduce coupling_ratio` is given twice", .{});
+        },
+        .r_only => {
+            r.r_only = true;
+            if (was.r_only) return p.fail(word.span, "`pex_reduce r_only` is given twice", .{});
+        },
+        .series => {
+            var max: f64 = std.math.inf(f64);
+            if (!p.lineEnd()) {
+                _ = try p.expect("max_resistance");
+                const v = try p.value();
+                max = (try convert.quantity(p, v, .resistance, "max_resistance")).toF64();
+                if (!(max > 0.0 and std.math.isFinite(max))) return p.fail(v.span(), "max_resistance must be positive", .{});
+            }
+            r.series_max_ohm = max;
+            if (was.series_max_ohm != null) return p.fail(word.span, "`pex_reduce series` is given twice", .{});
+        },
+        .ticer => {
+            const v = try p.value();
+            const fs = try femtoseconds(p, v);
+            if (!(fs > 0.0 and std.math.isFinite(fs))) return p.fail(v.span(), "the ticer time constant must be positive", .{});
+            r.ticer_fs = fs;
+            if (was.ticer_fs != null) return p.fail(word.span, "`pex_reduce ticer` is given twice", .{});
+        },
+        .pi => {
+            r.pi = true;
+            if (was.pi) return p.fail(word.span, "`pex_reduce pi` is given twice", .{});
+        },
+    }
+}
+
 // ---- private ----
 
 /// `corner <name> temperature <T>`, `bias <layer> <width change>` or
@@ -335,4 +384,13 @@ fn profile(q: *Parser) PErr![]const [2]f64 {
     }
     if (rows.len == 0) return q.fail(v.span(), "a profile has at least one layer", .{});
     return rows;
+}
+
+/// A time constant in femtoseconds: a number with `fs`, `ps` or `ns`
+/// (the deck's `h` measures lifetimes, not delays).
+fn femtoseconds(p: *Parser, v: parser.Val) PErr!f64 {
+    if (v != .num) return p.wrong(v, "a time in fs, ps or ns", "ticer");
+    const shift: i32 = if (eql(v.num.unit, "fs")) 0 else if (eql(v.num.unit, "ps")) 3 else if (eql(v.num.unit, "ns")) 6 else return p.fail(v.num.span, "ticer needs a time in fs, ps or ns, got {s}{s}", .{ v.num.text, v.num.unit });
+    const d = Dec.parse(v.num.text, v.num.neg) orelse return p.fail(v.num.span, "number too long", .{});
+    return d.shifted(shift).toF64();
 }

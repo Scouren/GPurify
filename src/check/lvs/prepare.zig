@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allocator.Error!void`
-//! - `pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph) Allocator.Error!void`
+//! - `pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, models_aside: bool) Allocator.Error!void`
 //! - `pub fn protectLabelled(gpa: Allocator, layout: *const Graph, reference: *Graph) Allocator.Error!void`
 //! - `pub fn sortStressPair(g: *Graph, stress: [2]?StrId) void`
 //! - `pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!void`
@@ -46,10 +46,11 @@ const Declared = struct {
 
 const KeepCtx = struct {
     declared: []const Declared,
+    models_aside: bool,
 
     pub fn rewrite(c: KeepCtx, gpa: Allocator, g: *const Graph, device: u32, out: *std.ArrayList(Param)) Allocator.Error!void {
         for (g.paramsOf(device)) |p| {
-            if (std.sort.binarySearch(Declared, c.declared, declaredOf(g, device, p.name), Declared.order) != null) try out.append(gpa, p);
+            if (std.sort.binarySearch(Declared, c.declared, declaredOf(g, device, p.name, c.models_aside), Declared.order) != null) try out.append(gpa, p);
         }
     }
 };
@@ -97,15 +98,16 @@ pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allo
 /// on some device of the same kind and model: a reference sizing one model
 /// says nothing about another (testing-plan F22), so such a measure must
 /// not block a merge. Which parameters a pair compares is decided per
-/// device after reduction (F68).
-pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph) Allocator.Error!void {
+/// device after reduction (F68). With `models_aside` (`lvs subtypes
+/// loose`) a kind's models declare for each other.
+pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, models_aside: bool) Allocator.Error!void {
     var declared: std.ArrayList(Declared) = .empty;
     defer declared.deinit(gpa);
     for (0..reference.deviceCount()) |d| {
-        for (reference.paramsOf(@intCast(d))) |p| try declared.append(gpa, declaredOf(reference, @intCast(d), p.name));
+        for (reference.paramsOf(@intCast(d))) |p| try declared.append(gpa, declaredOf(reference, @intCast(d), p.name, models_aside));
     }
     std.mem.sortUnstable(Declared, declared.items, {}, Declared.less);
-    try graph.rewriteParams(gpa, layout, KeepCtx{ .declared = declared.items });
+    try graph.rewriteParams(gpa, layout, KeepCtx{ .declared = declared.items, .models_aside = models_aside });
 }
 
 /// Makes every reference net a layout label names a port of `reference`: a
@@ -150,8 +152,9 @@ pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!
 
 // ---- private ----
 
-fn declaredOf(g: *const Graph, device: u32, name: StrId) Declared {
-    return .{ .kind = graph.kindCode(g.device_kind.items[device]), .model = @backingInt(g.device_model.items[device]), .name = @backingInt(name) };
+fn declaredOf(g: *const Graph, device: u32, name: StrId, models_aside: bool) Declared {
+    const model: u32 = if (models_aside) 0 else @backingInt(g.device_model.items[device]);
+    return .{ .kind = graph.kindCode(g.device_kind.items[device]), .model = model, .name = @backingInt(name) };
 }
 
 /// The kinds of `g`'s devices with a bulk terminal.
