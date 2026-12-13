@@ -1,6 +1,6 @@
 //! The deck's one-line statements other than rules, `lvs` and the parasitic
 //! stack: `grid`, `let`, `layer`, `ignore`, `connect`, `device`, `matching`,
-//! `fill`, `widen`, `report`, `waive`, `boundary`, `netlist_scale` → rows of
+//! `fill`, `widen`, `report`, `waive`, `boundary`, `netlist_scale`, `netlist_positional_wl` → rows of
 //! the `DeckSource`. Grammar: docs/src/reference/deck/README.md (Statements).
 //! Ported from crates/ingest/src/deck/parse.rs (the statement methods of those
 //! names, `bind`, `unbound`, `check_ignored`, `gds_pair`, `net_name`);
@@ -14,7 +14,7 @@
 //! - `pub fn connect(p: *Parser) PErr!void`, `pub fn device(p: *Parser) PErr!void`, `pub fn matching(p: *Parser) PErr!void`
 //! - `pub fn fill(p: *Parser) PErr!void`, `pub fn widen(p: *Parser) PErr!void`, `pub fn report(p: *Parser) PErr!void`
 //! - `pub fn waive(p: *Parser) PErr!void`, `pub fn boundary(p: *Parser, span: Span) PErr!void`,
-//!   `pub fn netlistScale(p: *Parser, span: Span) PErr!void`
+//!   `pub fn netlistScale(p: *Parser, span: Span) PErr!void`, `pub fn netlistPositionalWl(p: *Parser, span: Span) PErr!void`
 //! - `pub const devices`
 //! - each statement's local `Reader.read`, the `keyed`/`minMax` callback
 
@@ -369,6 +369,12 @@ pub fn netlistScale(p: *Parser, span: Span) PErr!void {
     const was = p.out.netlist_scale_nm;
     p.out.netlist_scale_nm = nm;
     if (was != null) return p.fail(span, "the netlist scale is already stated", .{});
+}
+
+/// `netlist_positional_wl`, at most once.
+pub fn netlistPositionalWl(p: *Parser, span: Span) PErr!void {
+    if (p.out.netlist_positional_wl) return p.fail(span, "`netlist_positional_wl` is already stated", .{});
+    p.out.netlist_positional_wl = true;
 }
 
 // ---- private ----

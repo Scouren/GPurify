@@ -240,6 +240,8 @@ fn comparable(kind: DeviceKind, role: TerminalRole) TerminalRole {
 
 /// A SPICE card position to its role: drain-first MOS, collector-first BJT.
 fn cardRole(kind: DeviceKind, position: usize) TerminalRole {
+    // A PDK resistor's or capacitor's body, as `roleAt` has it.
+    if ((kind == .resistor or kind == .capacitor) and position == 2) return .bulk;
     const named: []const TerminalRole = switch (kind) {
         .mos => &.{ .drain, .gate, .source, .bulk },
         .bjt => &.{ .collector, .base, .emitter },

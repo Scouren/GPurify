@@ -21,6 +21,7 @@ const nch = common.nch;
 const npn = common.npn;
 const width = common.width;
 const length = common.length;
+const res = common.res;
 const gpa = testing.allocator;
 
 // ---- private ----
@@ -68,6 +69,30 @@ fn anchoredTwoTerminal(kind: DeviceKind, first: u32, second: u32) !Netlist {
     for (50..54) |k| try n.net_name.append(gpa, id(@intCast(k)));
     try n.net_subckt.appendNTimes(gpa, @fromBackingInt(@intCast(0)), 4);
     return n;
+}
+
+/// A PDK passive of `kind` on `nets` (its two ends, then its body) beside
+/// the transistor `anchoredTwoTerminal` places, both read as reference
+/// cards: the layout's and the schematic's side alike.
+fn bodiedVerdict(kind: DeviceKind, drawn_nets: [3]u32, written_nets: [3]u32) !common.Result {
+    var sides: [2]Graph = .{ .{}, .{} };
+    defer for (&sides) |*g| g.deinit(gpa);
+    for ([2][3]u32{ drawn_nets, written_nets }, &sides) |nets, *g| {
+        var n: Netlist = .{};
+        defer n.deinit(gpa);
+        try n.subckt_name.append(gpa, id(30));
+        try n.subckt_port_start.appendSlice(gpa, &.{ 0, 0 });
+        try n.subckt_device_start.appendSlice(gpa, &.{ 0, 2 });
+        try n.device_model.appendSlice(gpa, &.{ id(40), nch });
+        try n.device_kind.appendSlice(gpa, &.{ kind, .mos });
+        try n.device_terminal_start.appendSlice(gpa, &.{ 0, 3, 7 });
+        for ([_]u32{ nets[0], nets[1], nets[2], 0, 2, 3, 3 }) |t| try n.terminal_net.append(gpa, @fromBackingInt(@intCast(t)));
+        try n.device_param_start.appendSlice(gpa, &.{ 0, 0, 0 });
+        for (50..55) |k| try n.net_name.append(gpa, id(@intCast(k)));
+        try n.net_subckt.appendNTimes(gpa, @fromBackingInt(@intCast(0)), 5);
+        try lvs.fromReferenceInto(gpa, &n, @fromBackingInt(@intCast(0)), g);
+    }
+    return common.compare(&sides[0], &sides[1], common.decisive());
 }
 
 fn referenceVerdict(kind: DeviceKind, swapped: bool) !common.Result {
@@ -730,4 +755,52 @@ test "a match carries its pairing in the rows of the graphs given" {
     try testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3 }, r.layout_net_origin.items);
     try testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3 }, r.reference_net_origin.items);
     try testing.expectEqualSlices(u32, &.{ 1, 0, 2 + 3, 2 + 2, 2 + 0, 2 + 1 }, r.reference_mate.items);
+}
+
+test "a PDK passive's third pin is its body, which never trades places with an end" {
+    // Oracle: the PDK models' pin lists (sky130 `res_high_po_0p35 r0 r1 b`,
+    // `cap_var_lvt c0 c1 b`): the body is a substrate tie, so a resistor's
+    // ends trade places and its body stays (report id L15); a capacitor's
+    // plates are polar and its body stays too. Netgen's sky130 setup
+    // permutes only `r0` and `r1`. Drawn on (0, 1, 4), net 0 the anchoring
+    // gate's: a body moved onto net 0 is a difference; one moved onto net
+    // 1 with an end onto net 4 is the same circuit, nets 1 and 4 renamed.
+    const cases = [_]struct { DeviceKind, [3]u32, bool }{
+        .{ .resistor, .{ 1, 0, 4 }, true },
+        .{ .resistor, .{ 4, 1, 0 }, false },
+        .{ .resistor, .{ 0, 4, 1 }, true },
+        .{ .capacitor, .{ 0, 1, 4 }, true },
+        .{ .capacitor, .{ 1, 0, 4 }, false },
+        .{ .capacitor, .{ 4, 1, 0 }, false },
+    };
+    for (cases) |case| {
+        var r = try bodiedVerdict(case[0], .{ 0, 1, 4 }, case[1]);
+        defer r.deinit(gpa);
+        if (case[2]) try common.expectMatch(&r) else try common.expectNotMatch(&r);
+    }
+}
+
+test "a passive's body says nothing of whether the deck extracts a transistor's bulk" {
+    // Oracle: the rule of docs/src/reference/deck/devices.md (Kinds and
+    // terminals): a reference bulk is dropped when no layout device of its
+    // kind has one. The layout's transistor has no bulk, its resistor a
+    // body; the reference states both, so its transistor's bulk goes and
+    // the circuits match; a body on another net still mismatches.
+    var drawn = common.GraphBuilder.init(5);
+    defer drawn.deinit();
+    _ = try drawn.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 } });
+    _ = try drawn.device(.resistor, res, &.{ .{ .{ .pin = 0 }, 2 }, .{ .{ .pin = 0 }, 3 }, .{ .bulk, 4 } });
+    var layout = try drawn.finish();
+    defer layout.deinit(gpa);
+    for ([_]struct { u32, bool }{ .{ 4, true }, .{ 3, false } }) |case| {
+        var written = common.GraphBuilder.init(5);
+        defer written.deinit();
+        _ = try written.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, 4 } });
+        _ = try written.device(.resistor, res, &.{ .{ .{ .pin = 0 }, 2 }, .{ .{ .pin = 0 }, 3 }, .{ .bulk, case[0] } });
+        var reference = try written.finish();
+        defer reference.deinit(gpa);
+        var r = try common.compare(&layout, &reference, common.decisive());
+        defer r.deinit(gpa);
+        if (case[1]) try common.expectMatch(&r) else try common.expectNotMatch(&r);
+    }
 }

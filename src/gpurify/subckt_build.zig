@@ -236,7 +236,7 @@ fn pairedNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
     // A device the deck's `lvs ignore` or `filter_unused` left out of the
     // comparison is still drawn: it keeps its layout name.
     for (device_name, 0..) |*name, d| if (name.* == null) {
-        name.* = try layoutName(arena, extracted.devices.kind.items[d], d);
+        name.* = try layoutName(arena, extracted.devices.kind.items[d], extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
     };
 }
 
@@ -254,7 +254,7 @@ fn labelNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
         name.* = text;
         try out.pin_net.append(arena, @intCast(n));
     }
-    for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, d);
+    for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
 }
 
 /// `n<id>` for every net still unnamed, lengthened with `_` until no other
@@ -333,8 +333,10 @@ fn cardName(arena: Allocator, reference: *const @import("ingest").netlist.Netlis
     return std.fmt.allocPrint(arena, "{c}.{s}.{s}", .{ own[0], at, own });
 }
 
-/// A device's name by family letter and layout index: `M3`, `Q0`.
-fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, d: usize) Allocator.Error![]const u8 {
+/// A device's name by family letter and layout index: `M3`, `Q0`; a
+/// resistor or capacitor with a body (`terminals` 3) is a call of its PDK
+/// model, `XR3`, since a primitive card's third token is its value.
+fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8 {
     const letter: u8 = switch (kind) {
         .mos => 'M',
         .bjt => 'Q',
@@ -344,7 +346,8 @@ fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, d: usiz
         .inductor => 'L',
         .cell => 'X',
     };
-    return std.fmt.allocPrint(arena, "{c}{d}", .{ letter, d });
+    const call = (kind == .resistor or kind == .capacitor) and terminals > 2;
+    return std.fmt.allocPrint(arena, "{s}{c}{d}", .{ if (call) "X" else "", letter, d });
 }
 
 /// Two cards of one name are one instance to a simulator.

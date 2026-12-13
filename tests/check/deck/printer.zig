@@ -151,6 +151,36 @@ test "a deck with lvs statements survives printing" {
     });
 }
 
+test "a deck with netlist conventions and ignored pins survives printing" {
+    // Oracle: round trip through the decompiler, and the spec's spelling of
+    // each statement (docs/src/reference/deck/lvs-controls.md).
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer poly = gds(66, 20)
+        \\device mos poly model "nfet" terminals [poly, diff, diff, diff]
+        \\device bjt diff model "npn" terminals [poly, diff, poly]
+        \\lvs multiplier_name "mult"
+        \\lvs reverse_wl
+        \\lvs implied_mos_area 0.5um
+        \\lvs ignore_pin "nfet" bulk
+        \\lvs ignore_pin "npn" substrate
+        \\netlist_positional_wl
+        \\
+    ;
+    var c = try roundTripText("conventions", text);
+    defer c.deinit();
+    try testing.expect(c.cd.deck.lvs.reverse_wl);
+    try expectContains(try printOf(&c), &.{
+        "lvs multiplier_name \"mult\"",
+        "lvs reverse_wl",
+        "lvs implied_mos_area 5e2nm",
+        "lvs ignore_pin \"nfet\" bulk",
+        "lvs ignore_pin \"npn\" substrate",
+        "netlist_positional_wl",
+    });
+}
+
 test "a deck with corners stages and waivers survives printing" {
     // Oracle: round trip.
     const text =

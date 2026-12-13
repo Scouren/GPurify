@@ -21,6 +21,7 @@
 //! - `pub fn lex(gpa: Allocator, source: []const u8, file: u16, dialect: Dialect, diag: *Diagnostic) Error!Cards`
 //! - `pub const Pair`, `pub const Split`, `pub fn splitParams(gpa: Allocator, card: []const Tok, diag: *Diagnostic) Error!Split`
 //! - `pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error![2][]const Tok`
+//! - `pub fn splitCallTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error![2][]const Tok`
 //! - `pub fn spectrePrimitive(master: []const u8) ?DeviceKind`
 
 const std = @import("std");
@@ -186,6 +187,18 @@ pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag
         return error.TerminalCount;
     }
     return .{ positional[0 .. positional.len - 1], positional[positional.len - 1 ..] };
+}
+
+/// `splitTerminals` for a call of a deck model (an `X` card or a Spectre
+/// instance): a resistor or capacitor may also name its body, a PDK
+/// model's third pin (`r0 r1 b`, report id L15). A primitive `R` or `C`
+/// card may not, since its third token is its value.
+pub fn splitCallTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error![2][]const Tok {
+    assert(positional.len > 0);
+    const bodied = (kind == .resistor or kind == .capacitor) and positional.len == 4;
+    if (!bodied) return splitTerminals(kind, positional, head, diag);
+    assert(positional.len - 1 == 3);
+    return .{ positional[0..3], positional[3..] };
 }
 
 /// The Spectre primitive masters this subset reads, case-sensitive.
