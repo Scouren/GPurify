@@ -10,7 +10,9 @@
 //! counting pixels and pixel edges with no geometry of the code's; and
 //! metamorphic laws: the eight grid symmetries, the order shapes are drawn
 //! in (source and drain trading places), and a diffusion cut into abutting
-//! or overlapping pieces leave every measure unchanged.
+//! or overlapping pieces leave every measure unchanged; and the
+//! fail-closed rule, a side sharing no edge measuring no w or l, end to
+//! end through LVS.
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,6 +23,7 @@ const StrTable = geom.StrTable;
 const deck = @import("ingest").deck;
 const check = @import("check");
 const topology = check.topology;
+const lvs = check.lvs;
 const DeviceMeasure = topology.device.DeviceMeasure;
 const DeviceParam = topology.device.DeviceParam;
 const LayoutBuilder = @import("testgen").shapes.LayoutBuilder;
@@ -109,6 +112,23 @@ const fingers = [_]Shape{
     rect(.sd, -500, 0, 0, 1000),
     rect(.sd, 150, 0, 650, 1000),
     rect(.sd, 800, 0, 1300, 1000),
+};
+
+/// The straight gate abutting its source while its drain overlaps it by
+/// 50 instead of abutting it: the drain is bound but shares no edge.
+const drain_unshared = [_]Shape{
+    rect(.gate, 0, 0, 150, 1000),
+    rect(.poly, 0, -200, 150, 1200),
+    rect(.sd, -500, 0, 0, 1000),
+    rect(.sd, 100, 0, 650, 1000),
+};
+
+/// The mirror case: the source overlaps the gate, the drain abuts it.
+const source_unshared = [_]Shape{
+    rect(.gate, 0, 0, 150, 1000),
+    rect(.poly, 0, -200, 150, 1200),
+    rect(.sd, -500, 0, 50, 1000),
+    rect(.sd, 150, 0, 650, 1000),
 };
 
 /// The drawing, extracted and recognised under `deck_text`.
@@ -380,6 +400,51 @@ test "two fingers share the diffusion between them evenly" {
             }
         }
         try testing.expectEqual(@as(u32, 1), halves);
+    }
+}
+
+test "a gate that shares no edge with one of its sides gets no w or l, and a card stating them is undeclared" {
+    // Oracle: the fail-closed rule (measure/root.zig): w and l need an
+    // edge shared with each of two distinct sides, and an overlap shares
+    // none (region.sharedLength); then LVS-020: a reference card's w and l
+    // that the layout does not measure are each one lvs.undeclared_param.
+    // The card is the straight gate's own projection (w 1 um, l 150 nm).
+    var card: Run = undefined;
+    const order = try identity(4);
+    defer gpa.free(order);
+    try card.of(deck_text, &straight, order, symmetries[0]);
+    defer card.deinit();
+    const names = [_][]const u8{ "w", "l" };
+    for (names) |n| _ = try card.strings.intern(gpa, n);
+    const ports: topology.PortTable = .{};
+    var reference: lvs.Graph = .{};
+    defer reference.deinit(gpa);
+    try lvs.fromLayoutInto(gpa, &card.nets, &card.devices, &ports, &card.strings, try Grid.init(1000), &reference);
+    for ([_][]const Shape{ &drain_unshared, &source_unshared }) |shapes| {
+        const got = try measured(shapes);
+        try testing.expectEqual(@as(?[2]i128, null), got.w);
+        try testing.expectEqual(@as(?[2]i128, null), got.l);
+        var r: Run = undefined;
+        try r.of(deck_text, shapes, order, symmetries[0]);
+        defer r.deinit();
+        for (names) |n| try testing.expectEqual(card.strings.get(n), try r.strings.intern(gpa, n));
+        var layout: lvs.Graph = .{};
+        defer layout.deinit(gpa);
+        try lvs.fromLayoutInto(gpa, &r.nets, &r.devices, &ports, &r.strings, try Grid.init(1000), &layout);
+        var out: lvs.Traced = .{};
+        defer out.deinit(gpa);
+        try lvs.compare.compareTraced(gpa, &layout, &reference, .{ .max_rounds = 512, .param_tolerance = 1e-6 }, &.{}, &out);
+        var want: [2]lvs.Discrepancy = undefined;
+        for (names, &want) |n, *d| d.* = .{ .undeclared_param = .{ .side = .reference, .layout_device = 0, .ref_device = 0, .param = card.strings.get(n).? } };
+        try testing.expect(out.verdict == .mismatch);
+        try testing.expectEqual(@as(usize, 2), out.found.items.len);
+        for (want) |d| {
+            const hit = for (out.found.items) |f| (if (std.meta.eql(f, d)) break true) else false;
+            if (!hit) {
+                std.debug.print("want {any}\nfound {any}\n", .{ d, out.found.items });
+                return error.TestNotUndeclared;
+            }
+        }
     }
 }
 
