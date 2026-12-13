@@ -5,9 +5,11 @@
 //!
 //! `M = (µ₀/4π)(û₁·û₂) ∬ ds dt / |r₁(s) − r₂(t)|`: exact Hoer–Love brick for
 //! close parallel pairs, centreline closed form for far parallel pairs,
-//! Gauss–Legendre cubature otherwise. A self term is exact for uniform
-//! current: the Hoer–Love brick formula for a bar against itself, the
-//! series in its cross-section's mean distances for a long one (Grover
+//! Gauss–Legendre cubature otherwise; a brick corner far along the axis
+//! is the series in `ρ/u` with the two cross-sections' mean log distance
+//! and moments, where the brick's terms of size `l⁵` would cancel. A self
+//! term is exact for uniform current: the Hoer–Love brick formula for a
+//! bar against itself, the series in its cross-section's mean distances for a long one (Grover
 //! 1946, ch. 3; Gray's and Ghosh's rectangle means), as FastHenry's one
 //! filament is; Grover and Rosa's closed form stays as the textbook check.
 //!
@@ -62,6 +64,40 @@ pub const Filament = struct {
     }
 };
 
+/// A brick pair's corner offsets in j's frame: `q` across the width, `r`
+/// across the thickness, `s` along the axis, each four taken with signs
+/// `+ − + −`; the pair's sides and centre offsets; and the axial offset
+/// past which a corner is a series term.
+const Corners = struct {
+    q: [4]f64,
+    r: [4]f64,
+    s: [4]f64,
+    /// j's width, then m's side along it; j's thickness, then m's.
+    sides: [4]f64,
+    /// m's centre less j's, across the width and the thickness.
+    centres: [2]f64,
+    /// `brick_series_reach` times the largest transverse distance.
+    reach: f64,
+
+    fn init(e: f64, a: f64, d: f64, p: f64, b: f64, c: f64, l3: f64, l1: f64, l2: f64) Corners {
+        assert(a > 0.0 and b > 0.0 and c > 0.0 and d > 0.0);
+        const q = [4]f64{ e - a, e + d - a, e + d, e };
+        const r = [4]f64{ p - b, p + c - b, p + c, p };
+        const qmax = @max(@abs(q[0]), @abs(q[2]));
+        const rmax = @max(@abs(r[0]), @abs(r[2]));
+        const reach = brick_series_reach * @sqrt(qmax * qmax + rmax * rmax);
+        assert(reach > 0.0);
+        return .{
+            .q = q,
+            .r = r,
+            .s = .{ l3 - l1, l3 + l2 - l1, l3 + l2, l3 },
+            .sides = .{ a, d, b, c },
+            .centres = .{ e + 0.5 * (d - a), p + 0.5 * (c - b) },
+            .reach = reach,
+        };
+    }
+};
+
 /// µ₀/4π with the classical µ₀ = 4π×10⁻⁷, as the Grover/Rosa formulas assume.
 const mu0_over_4pi: f64 = 1e-7;
 
@@ -83,6 +119,23 @@ const deg_tol: f64 = 1.1e-4;
 /// sections from 1 : 1 to 100 : 1, the series' truncation `O((ρ/l)⁶)` and
 /// the brick's cancellation both under it.
 const series_lengths: f64 = 10.0;
+
+/// Transverse reaches past which a corner of the mutual brick sum is the
+/// series in `ρ/u` (`axialSeries`): there its truncation, `7⟨ρ¹⁰⟩/(2560
+/// u⁹)`, is under 5e-11 of the term, and the brick primitive's own
+/// cancellation at the reach under 1e-11 for cross-sections to 10 : 1
+/// (measured against a 40-digit evaluation).
+const brick_series_reach: f64 = 6.0;
+
+/// Binomial coefficients `C(n, k)`, `n ≤ 8`, for the moments of `ρ`.
+const binomial: [9][9]f64 = blk: {
+    var table: [9][9]f64 = @splat(@splat(0.0));
+    for (0..9) |n| {
+        table[n][0] = 1.0;
+        for (1..n + 1) |k| table[n][k] = table[n - 1][k - 1] + (if (k < n) table[n - 1][k] else 0.0);
+    }
+    break :blk table;
+};
 
 /// x, y, z summed in that order.
 pub fn dot(a: Vec3, b: Vec3) f64 {
@@ -167,7 +220,10 @@ pub fn mutualQuadrature(f1: Filament, f2: Filament) f64 {
 /// with aligned (or 90°-rotated) cross-section frames (Hoer & Love 1965,
 /// FastHenry joelself.c). Null outside the formula's domain: non-parallel
 /// axes, skewed cross-sections, degenerate tape or line cross-sections,
-/// where the centreline formulas are the correct limits.
+/// where the centreline formulas are the correct limits. A corner of the
+/// sum whose axial offset is past `brick_series_reach` transverse reaches
+/// is the series in `ρ/u` instead (`brickSum`), so long close pairs keep
+/// their digits where the brick primitive's terms of size `l⁵` cancel.
 pub fn mutualBrick(fj: Filament, fm: Filament) ?f64 {
     const zj = fj.dir();
     if (@abs(dot(zj, fm.dir())) < 1.0 - 1e-9) return null;
@@ -182,7 +238,6 @@ pub fn mutualBrick(fj: Filament, fm: Filament) ?f64 {
     const d = if (whperp) fm.t else fm.w;
     const l1 = fj.length();
     const l2 = fm.length();
-    if (a / @max(l1, b) < deg_tol or b / @max(l1, a) < deg_tol or c / @max(l2, d) < deg_tol or d / @max(l2, c) < deg_tol) return null;
     // Corner-origin offsets (joelself.c's numerically fixed form: subtract
     // the big endpoints first, then add the small corner vector).
     const vo = xj * @as(Vec3, @splat(a * 0.5)) + yj * @as(Vec3, @splat(b * 0.5));
@@ -196,7 +251,14 @@ pub fn mutualBrick(fj: Filament, fm: Filament) ?f64 {
         sign = -1.0; // m runs antiparallel to j
         l3 = l3_1;
     }
-    const total = brickToBrick(e, a, d, p, b, c, l3, l1, l2) / (a * b * c * d);
+    const corners = Corners.init(e, a, d, p, b, c, l3, l1, l2);
+    // joelself.c's degeneracy test, with a length past the series reach
+    // counted as that reach: the series, not the brick, carries it there.
+    const m1 = @min(l1, corners.reach);
+    const m2 = @min(l2, corners.reach);
+    if (a / @max(m1, b) < deg_tol or b / @max(m1, a) < deg_tol or c / @max(m2, d) < deg_tol or d / @max(m2, c) < deg_tol) return null;
+    const total = brickSum(corners, a * b * c * d);
+    assert(std.math.isFinite(total));
     return sign * mu0_over_4pi * total;
 }
 
@@ -317,27 +379,151 @@ fn evalEq(x: f64, y: f64, z: f64, ref_len: f64) f64 {
 
 /// joelself.c `brick_to_brick`: the 4×4×4 corner-combination sum.
 fn brickToBrick(e: f64, a: f64, d: f64, p: f64, b: f64, c: f64, l3: f64, l1: f64, l2: f64) f64 {
-    const q = [4]f64{ e - a, e + d - a, e + d, e };
-    const r = [4]f64{ p - b, p + c - b, p + c, p };
-    const s = [4]f64{ l3 - l1, l3 + l2 - l1, l3 + l2, l3 };
+    const k = Corners.init(e, a, d, p, b, c, l3, l1, l2);
     var total: f64 = 0.0;
-    for (q, 0..) |qi, i| {
-        for (r, 0..) |rj, j| {
-            for (s, 0..) |sk, k| {
-                const sign: f64 = if ((i + j + k) % 2 == 0) 1.0 else -1.0;
-                total += sign * evalEq(qi, rj, sk, a);
-            }
+    for (k.s, 0..) |sk, i| total += if (i % 2 == 0) brickAxial(k, sk) else -brickAxial(k, sk);
+    assert(std.math.isFinite(total));
+    return total;
+}
+
+/// `Σᵢⱼ ±evalEq(qᵢ, rⱼ, z)`: `abcd ⟨P(|z|, ρ)⟩` over the two cross-sections,
+/// `P(u, ρ) = u asinh(u/ρ) − √(u² + ρ²)`, plus a constant the axial signs
+/// cancel (both sides are even in `z` with equal second derivatives).
+fn brickAxial(k: Corners, z: f64) f64 {
+    assert(std.math.isFinite(z));
+    var total: f64 = 0.0;
+    for (k.q, 0..) |qi, i| {
+        for (k.r, 0..) |rj, j| {
+            const term = evalEq(qi, rj, z, k.sides[0]);
+            total += if ((i + j) % 2 == 0) term else -term;
         }
     }
+    assert(std.math.isFinite(total));
     return total;
+}
+
+/// The brick sum over `abcd`, `Σₖ ±⟨P(|sₖ|, ρ)⟩`: the brick primitive when
+/// every corner is within `reach`; otherwise a far corner is
+/// `axialSeries`, a near one `brickAxial` less the constant it carries,
+/// read at `reach` where both forms hold.
+fn brickSum(k: Corners, abcd: f64) f64 {
+    assert(abcd > 0.0);
+    var far = false;
+    for (k.s) |sk| far = far or @abs(sk) > k.reach;
+    var total: f64 = 0.0;
+    if (!far) {
+        for (k.s, 0..) |sk, i| total += if (i % 2 == 0) brickAxial(k, sk) else -brickAxial(k, sk);
+        return total / abcd;
+    }
+    const ln_gmd = lnGmdSum(k) / abcd;
+    const moments = rhoMoments(k);
+    const carried = brickAxial(k, k.reach) / abcd - axialSeries(k.reach, ln_gmd, moments);
+    for (k.s, 0..) |sk, i| {
+        const term = if (@abs(sk) > k.reach) axialSeries(@abs(sk), ln_gmd, moments) else brickAxial(k, sk) / abcd - carried;
+        total += if (i % 2 == 0) term else -term;
+    }
+    assert(std.math.isFinite(total));
+    return total;
+}
+
+/// `⟨P(u, ρ)⟩` for `u` past every `ρ`: `u(ln 2u − ⟨ln ρ⟩ − 1) − ⟨ρ²⟩/(4u) +
+/// ⟨ρ⁴⟩/(32u³) − ⟨ρ⁶⟩/(96u⁵) + 5⟨ρ⁸⟩/(1024u⁷)`, `P`'s expansion in `ρ/u`
+/// averaged over the cross-sections.
+fn axialSeries(u: f64, ln_gmd: f64, m: [5]f64) f64 {
+    assert(u > 0.0);
+    const uu = u * u;
+    const out = u * (@log(2.0 * u) - ln_gmd - 1.0) - m[1] / (4.0 * u) +
+        (m[2] / (32.0 * u) - m[3] / (96.0 * u * uu) + 5.0 * m[4] / (1024.0 * uu * uu * u)) / uu;
+    assert(std.math.isFinite(out));
+    return out;
+}
+
+/// `abcd ⟨ln ρ⟩` over the two cross-sections: `gmdPrimitive` at the
+/// corners with signs `+ − + −` each way (Gray's rectangle GMD, two
+/// rectangles).
+fn lnGmdSum(k: Corners) f64 {
+    var total: f64 = 0.0;
+    for (k.q, 0..) |qi, i| {
+        for (k.r, 0..) |rj, j| {
+            const term = gmdPrimitive(qi, rj);
+            total += if ((i + j) % 2 == 0) term else -term;
+        }
+    }
+    assert(std.math.isFinite(total));
+    assert(k.reach > 0.0);
+    return total;
+}
+
+/// `F` with `∂⁴F/∂x²∂y² = ln √(x² + y²)`, up to terms its differences
+/// cancel: `(x³y atan(y/x) + xy³ atan(x/y))/6 − 25x²y²/48 + (6x²y² − x⁴ −
+/// y⁴) ln(x² + y²)/48`.
+fn gmdPrimitive(x: f64, y: f64) f64 {
+    const xx = x * x;
+    const yy = y * y;
+    var out = -25.0 * xx * yy / 48.0;
+    if (x != 0.0 and y != 0.0) out += (xx * x * y * std.math.atan(y / x) + x * yy * y * std.math.atan(x / y)) / 6.0;
+    if (xx + yy > 0.0) out += (6.0 * xx * yy - xx * xx - yy * yy) * @log(xx + yy) / 48.0;
+    assert(std.math.isFinite(out));
+    assert(out == out);
+    return out;
+}
+
+/// `⟨ρ²ⁿ⟩`, `n = 0..4`, `ρ² = X² + Y²` with `X` and `Y` independent.
+fn rhoMoments(k: Corners) [5]f64 {
+    const x = differenceMoments(k.centres[0], k.sides[0], k.sides[1]);
+    const y = differenceMoments(k.centres[1], k.sides[2], k.sides[3]);
+    var out: [5]f64 = undefined;
+    for (0..5) |n| {
+        var acc: f64 = 0.0;
+        for (0..n + 1) |i| acc += binomial[n][i] * x[i] * y[n - i];
+        out[n] = acc;
+    }
+    assert(out[0] == 1.0);
+    assert(out[4] >= 0.0);
+    return out;
+}
+
+/// `⟨X²ⁿ⟩`, `n = 0..4`, of `X = centre + V₂ − V₁`, `V₁` and `V₂` uniform
+/// and centred on sides `s1` and `s2`: binomial sums of positive terms.
+fn differenceMoments(centre: f64, s1: f64, s2: f64) [5]f64 {
+    assert(s1 > 0.0 and s2 > 0.0);
+    var v1: [5]f64 = undefined;
+    var v2: [5]f64 = undefined;
+    var c2n: [5]f64 = undefined;
+    var h1: f64 = 1.0;
+    var h2: f64 = 1.0;
+    var cp: f64 = 1.0;
+    for (0..5) |n| {
+        const odd: f64 = @floatFromInt(2 * n + 1);
+        v1[n] = h1 / odd;
+        v2[n] = h2 / odd;
+        c2n[n] = cp;
+        h1 *= 0.25 * s1 * s1;
+        h2 *= 0.25 * s2 * s2;
+        cp *= centre * centre;
+    }
+    var w: [5]f64 = undefined;
+    var out: [5]f64 = undefined;
+    for (0..5) |n| {
+        var acc_w: f64 = 0.0;
+        for (0..n + 1) |i| acc_w += binomial[2 * n][2 * i] * v2[i] * v1[n - i];
+        w[n] = acc_w;
+        var acc_x: f64 = 0.0;
+        for (0..n + 1) |i| acc_x += binomial[2 * n][2 * i] * c2n[n - i] * w[i];
+        out[n] = acc_x;
+    }
+    assert(out[0] == 1.0);
+    return out;
 }
 
 // ---- tests ----
 
-/// A thin filament: a 1e-9 cross-section is degenerate (`deg_tol`), so these
-/// exercise the centreline paths; the brick tests use fat sections.
+/// A thin filament: a 1e-12 cross-section is a line to 3e-10 at these
+/// millimetre lengths (the brick sum differs from the line closed form by
+/// the section's mean distance over the length); the brick tests use fat
+/// sections.
 fn fil(a: Vec3, b: Vec3) Filament {
-    return .init(a, b, 1e-9, 1e-9);
+    return .init(a, b, 1e-12, 1e-12);
 }
 
 fn offset(wd: Vec3, hd: Vec3, i: usize, j: usize, nsub: f64, w: f64, t: f64) Vec3 {
@@ -471,6 +657,43 @@ test "a long bar's self term holds an independent integral's digits" {
     for (cases) |c| {
         const got = selfInductanceExact(c[0] * 1e-6, 1e-6, 0.1e-6) * 1e12;
         try std.testing.expect(@abs(got - c[1]) / c[1] < 1e-10);
+    }
+}
+
+test "a long close pair's brick mutual holds an independent integral's digits" {
+    // Oracle: independent reference: the Neumann integral reduced to 2-D
+    // over the trapezoid densities of the two cross-sections' differences,
+    // the line pair's mutual in closed form, tanh-sinh at 30 digits (it
+    // meets a 40-digit brick sum to 2e-16), in pH; 1 um x 0.1 um bars side
+    // by side 0, 0.1, 1 and 10 widths apart, a 0.25 um and a 0.5 um skin
+    // piece touching, and a touching pair staggered half a length. To 5e-11,
+    // five times the series form's measured 9e-12; 3e-8 ten widths apart,
+    // where the near corners' brick terms cancel transversely (1.3e-8
+    // measured; `mutual` takes the centreline form there). The brick form
+    // alone lost 1e-7 at 100 um, 1e-3 at 1 mm and all digits at 10 mm.
+    const lengths = [5]f64{ 1, 10, 100, 1000, 10000 };
+    // m's near edge, j's width, m's width (um), m's axial start (lengths).
+    const pairs = [6][4]f64{ .{ 1, 1, 1, 0 }, .{ 1.1, 1, 1, 0 }, .{ 2, 1, 1, 0 }, .{ 11, 1, 1, 0 }, .{ 0.25, 0.25, 0.5, 0 }, .{ 1, 1, 1, 0.5 } };
+    const want = [6][5]f64{
+        .{ 1.1075283869048755e-01, 4.4071159231101706e+00, 8.8378544564015101e+01, 1.3425062267936573e+03, 1.8028431011683620e+04 },
+        .{ 9.8271927723442537e-02, 4.1836394115144362e+00, 8.5974482293150018e+01, 1.3182869931186367e+03, 1.7786059128459168e+04 },
+        .{ 5.1059920441678189e-02, 3.0280210865558925e+00, 7.2936227623301392e+01, 1.1862991422046600e+03, 1.6464562886735956e+04 },
+        .{ 9.0971122432114988e-03, 8.5892742343768524e-01, 4.0161623399700424e+01, 8.4293198047852661e+02, 1.3014749831624880e+04 },
+        .{ 2.2409361960802551e-01, 6.2466686744536579e+00, 1.0784644192541084e+02, 1.5383019946549587e+03, 1.9987509939417454e+04 },
+        .{ 9.8176521032497077e-02, 3.0649774095997682e+00, 5.3637554024243762e+01, 7.6663019454011021e+02, 9.9688866528456456e+03 },
+    };
+    const bounds = [6]f64{ 5e-11, 5e-11, 5e-11, 3e-8, 5e-11, 5e-11 };
+    const u = 1e-6;
+    for (pairs, want, bounds) |g, row, bound| {
+        for (lengths, row) |l_um, pico| {
+            const l = l_um * u;
+            const yj = 0.5 * g[1] * u;
+            const ym = (g[0] + 0.5 * g[2]) * u;
+            const j = Filament.init(.{ 0, yj, 0.05 * u }, .{ l, yj, 0.05 * u }, g[1] * u, 0.1 * u);
+            const m = Filament.init(.{ g[3] * l, ym, 0.05 * u }, .{ g[3] * l + l, ym, 0.05 * u }, g[2] * u, 0.1 * u);
+            const got = (mutualBrick(j, m) orelse return error.TestUnexpectedResult) * 1e12;
+            try std.testing.expect(@abs(got - pico) / pico < bound);
+        }
     }
 }
 
