@@ -261,6 +261,7 @@ across the gap.
 | `width` | list of lengths | The widths heading both rows and columns, from 0, rising. |
 | `prl` | list of lengths or `none` | Per width, the run the pair must exceed for it to apply; the first is `none`, the rest never fall and may be negative. |
 | `space` | rows of lengths | A symmetric table, every cell positive, no cell falling along its row. |
+| `same_mask` | `true` or `false`, optional | LEF `SAMEMASK`; `true` is refused at load (no mask colours are read). |
 
 **Status and limits.** Partial. A negative `PRL` is read as a negative run: LEF 5.8 reads it as in
 `PARALLELRUNLENGTH`, whose text never defines a negative run, and minus the smaller axis gap is the
@@ -269,7 +270,9 @@ row to a diagonal pair whatever the row's negative `PRL` (a pair 160 by 120 out 
 row with `PRL -0.1`, which this rule does not hold; `tests/xcheck/tritonroute.differences.tsv`
 records the case). The LEF58 `SPACINGTABLE` qualifiers
 `WRONGDIRECTION`, `SAMEMASK`, `EXCEPTEOL` and `EXCEPTWITHIN` are not checked: no public text defines
-them, and TritonRoute parses `LEF58_SPACINGTABLE PARALLELRUNLENGTH` without checking it.
+them, and TritonRoute parses `LEF58_SPACINGTABLE PARALLELRUNLENGTH` without checking it. `same_mask: true` (`SAMEMASK`) is refused at load by name
+(`NeedsMasks`): this kind reads no mask colours, so it never reads the row as if the condition were
+absent.
 
 **Sources.** LEF/DEF 5.8 `SPACINGTABLE TWOWIDTHS`; LEF58 `SPACINGTABLE`; OpenROAD TritonRoute.
 
@@ -413,6 +416,7 @@ midway between the end and the wire. `examined` counts line ends.
 | `wrong_dir` | group or `none` | An end along the preferred direction (`horizontal` or vertical) needs `space` (`WRONGDIRSPACING`). |
 | `extension` | length or `none` | Two facing ends pair where their spans, widened by this, overlap (`ENDTOEND ... EXTENSION`). |
 | `enclose_cut` | group or `none` | A pair fails only beside a cut on `cut` less than `within` behind the end and less than `space` from the facing edge; `all_cuts: true` asks it of every such cut (`ENCLOSECUT`, `ALLCUTS`). |
+| `same_mask`, `parallel_same_mask` | `true` or `false`, optional | `SAMEMASK`, `PARALLELSAMEMASK`; `true` is refused at load (no mask colours are read). |
 
 **Status and limits.** Partial. The qualifiers follow the LEF/DEF 5.7 text where it defines them,
 and OpenROAD TritonRoute where it does not. `TWOSIDES` and the pairing of two ends by the widened
@@ -421,7 +425,9 @@ records both, each on a case `drt::check_drc` runs. Not checked: `OTHERENDWIDTH`
 `EQUALRECTWIDTH`, `EXACTWIDTH`, `SAMEMASK`, `EXCEPTEXACTWIDTH`, `FILLCONCAVECORNER`, `WITHCUT`,
 `TOCONCAVECORNER`, `TONOTCHLENGTH`, the `ENDTOEND` cut spaces and wrong-direction extension, the
 wrong-direction `WITHIN`, the parallel edge's PRL, `SAMEMETAL`, `NONEOLCORNERONLY` and
-`PARALLELSAMEMASK`. No public text defines them, and TritonRoute does not check them.
+`PARALLELSAMEMASK`. No public text defines them, and TritonRoute does not check them. `same_mask: true` and `parallel_same_mask: true` (`SAMEMASK`,
+`PARALLELSAMEMASK`) are refused at load by name (`NeedsMasks`): no mask colours are read here (see
+DRC-102 for pre-coloured layers).
 
 **Sources.** LEF/DEF 5.8 `SPACING ENDOFLINE ... PARALLELEDGE ... TWOEDGES`; LEF58 `SPACING
 ENDOFLINE`; ASAP7 rules M1.S.2 to M1.S.5; ISPD 2019 contest; OpenROAD

@@ -56,6 +56,10 @@ pub const Error = error{
     BadTable,
     /// An ERC fraction outside `0 ..= 1`.
     NotAFraction,
+    /// A row states a same-mask condition (LEF `SAMEMASK`,
+    /// `PARALLELSAMEMASK`) true; its kind reads no mask colours, so the
+    /// row is refused, by the parameter's name, rather than read without it.
+    NeedsMasks,
 } || Allocator.Error;
 
 /// What the error names: the row always, the rest as the error says.

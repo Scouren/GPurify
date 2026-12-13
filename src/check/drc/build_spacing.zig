@@ -99,6 +99,7 @@ pub fn tipSpacingTable(c: Ctx) Error!Rule {
 pub fn twoWidthSpacingTable(c: Ctx) Error!Rule {
     const r = c.r;
     const layer = try r.one();
+    try refuseMasks(r, "same_mask");
     const t: @import("tables.zig").ClassTable = .{ .class = try r.list(.length, "width"), .prl = try optLengths(r, "prl"), .space = try r.list(.length, "space") };
     if (!t.isValidTwoWidths()) return r.badTable();
     return .{ .two_width_spacing_table = .{ .layer = layer, .table = try c.rs.addClassTable(c.gpa, t) } };
@@ -130,6 +131,8 @@ pub fn forbiddenSpacing(c: Ctx) Error!Rule {
 pub fn eolWithinSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const layer = try r.one();
+    try refuseMasks(r, "same_mask");
+    try refuseMasks(r, "parallel_same_mask");
     const eol_width = try r.length("eol_width");
     const within = try r.atLeastZero("eol_within");
     const parallel: ?rows.EolParallel = if (r.stated("par_space")) .{
@@ -206,6 +209,14 @@ pub fn influenceSpacing(c: Ctx) Error!Rule {
 }
 
 // ---- private ----
+
+/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
+/// needs mask colours, which these kinds do not read: the row is refused
+/// by the parameter's name, never read as if the condition were absent.
+fn refuseMasks(r: Reader, param: []const u8) Error!void {
+    std.debug.assert(param.len > 0);
+    if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
+}
 
 /// A list of lengths where `none` (the flag false) leaves an entry empty.
 fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
