@@ -938,16 +938,18 @@ if not lvtn_3b_magic {
 }
 ```
 
-Magic's reading gives Magic's own verdicts on the layouts of tests/check/drc/lvtn_reading.zig: an LVT
+Magic's reading gives Magic's own verdicts on the layouts of tests/check/drc/lvtn_cases.zig: an LVT
 gate 300 nm or 414 nm past a standard gate's drain or source edge fails, 415 nm or more passes,
 and one across the gate's width or off its corner passes.
 
-**Status and limits.** Partial. The Magic reading is pinned to verdicts recorded from Magic (8.3.681,
-the sky130A technology file of open_pdks 0ec4fa67), not to a run of Magic inside the test suite;
-the KLayout reading is pinned to the projection metric's definition, since KLayout's sky130 deck
-text is not among the sources this project holds. `pdks/sky130.deck` does not carry lvtn.3b yet:
-adding it needs the foundry ledger run of tests/foundry over the standard cells. A layer with a
-45° edge is refused.
+**Status and limits.** Partial. The Magic reading is held to Magic: under `-Dcomparison-tests`,
+tests/check/drc/lvtn_magic.zig writes each layout to GDS and runs Magic (8.3.681, with the sky130A
+technology file built from the pinned open_pdks 0ec4fa67), whose verdict must equal both the deck's
+and the ledger tests/xcheck/lvtn_3b_magic.tsv, which every build holds the deck to. The KLayout
+reading is pinned to the projection metric's definition: the pinned KLayout sky130 deck
+(sky130_klayout_pdk's sky130A_mr.drc) has no lvtn.3b, so there is no KLayout text to run.
+`pdks/sky130.deck` does not carry lvtn.3b yet: adding it needs the foundry ledger run of
+tests/foundry over the standard cells. A layer with a 45° edge is refused.
 
 **Sources.** SkyWater SKY130 rule lvtn.3b
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); KLayout's
