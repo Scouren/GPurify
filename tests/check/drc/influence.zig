@@ -182,6 +182,20 @@ test "the widest row that reaches a pair sets its space" {
     try testing.expectEqual(@as(usize, 0), thinner.len);
 }
 
+test "a gap equal to a row's space passes and one unit under fails, inside another row's reach" {
+    // Oracle: the LEF text's definition: a violation is a gap strictly
+    // less than SPACING. With two rows the facing search reaches the
+    // larger space (1000), so a gap of exactly the first row's 500 between
+    // stubs on the 2000 wire (only the first row reaches it) is examined
+    // and must pass; 499 fails at 500.
+    for ([_][2]i64{ .{ 499, 1 }, .{ 500, 0 }, .{ 501, 0 } }) |cs| {
+        const g = cs[0];
+        const got = try gaps(&.{ wire, .{ 2000, 2000, 2200, 3000 }, .{ 2200 + g, 2000, 2400 + g, 3000 } }, two_rows);
+        defer gpa.free(got);
+        if (cs[1] == 1) try testing.expectEqualSlices([2]i64, &.{.{ g, 500 }}, got) else try testing.expectEqual(@as(usize, 0), got.len);
+    }
+}
+
 test "random rectangles: every finding equals the brute-force reference" {
     // Oracle: the module doc's brute-force reference, pair by pair over 60
     // random layouts of 14 rectangles that neither touch nor overlap.
