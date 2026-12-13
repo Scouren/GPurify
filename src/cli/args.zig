@@ -16,7 +16,8 @@
 //! `Device` (docs/src/explanation/cpu-and-gpu.md, How `--backend auto`
 //! decides). `--rdb`, `--heatmap` and `--dump-layers` write a check's
 //! markers, heat map and derived layers beside its report. `--top`,
-//! `--cell`, `--rule`, `--skip-rule` and `--area` select what is checked.
+//! `--cell`, `--rule`, `--skip-rule` and `--area` select what is checked;
+//! the `--short-*` options what short isolation looks at.
 //!
 //! Contents:
 //! - `pub const Format = enum { text, json, spef, dspf, spice }`, `pub const Edit = enum { fill, enhance }`
@@ -177,6 +178,12 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     // line refuses it unless --top or --cell names one.
     var top: @FieldType(gpurify.Inputs, "top") = .only;
     var area_um: ?[4]f64 = null;
+    var shorts: @FieldType(gpurify.RunOptions, "shorts") = .{};
+    var short_nets: std.ArrayList([]const u8) = .empty;
+    var short_ignore: std.ArrayList([]const u8) = .empty;
+    var short_cut: std.ArrayList([]const u8) = .empty;
+    var short_labels: ?[]const u8 = null;
+    var recipe: ?[]const u8 = null;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
 
@@ -267,8 +274,20 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .cell => top = .{ .cell = v },
             .rule => try rules.append(arena, v),
             .@"skip-rule" => try skip_rules.append(arena, v),
+            .recipe => recipe = v,
             .area => area_um = areaOf(v) orelse
                 return usage(arena, message, "--area wants x0,y0,x1,y1 in um with x0 < x1 and y0 < y1, got {s}", .{v}),
+            .@"short-net" => try short_nets.append(arena, v),
+            .@"short-ignore" => try short_ignore.append(arena, v),
+            .@"short-cut" => try short_cut.append(arena, v),
+            .@"short-window" => shorts.window = areaOf(v) orelse
+                return usage(arena, message, "--short-window wants x0,y0,x1,y1 in um with x0 < x1 and y0 < y1, got {s}", .{v}),
+            .@"short-order" => shorts.supplies_first = switch (std.meta.stringToEnum(enum { names, supplies }, v) orelse
+                return usage(arena, message, "unknown --short-order {s}; expected names or supplies", .{v})) {
+                .names => false,
+                .supplies => true,
+            },
+            .@"short-labels" => short_labels = v,
             // A switch returned above: it takes no value.
             .help, .version => unreachable,
         }
@@ -357,13 +376,16 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var checks = takes.checks;
     assert(!(seen.contains(.top) and seen.contains(.cell)));
     if ((format == .spice or format == .dspf) and reference.items.len > 0) checks.lvs = true;
+    shorts.nets = short_nets.items;
+    shorts.ignore_layers = short_ignore.items;
+    shorts.cut_layers = short_cut.items;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top, .short_labels = short_labels },
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts },
         .format = format,
         .command = .check,
         .backend = backend,

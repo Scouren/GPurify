@@ -12,6 +12,8 @@
 //!   and PEX read the flat store;
 //! - the caller reads no flat layout after the run: a heat map takes the
 //!   die from it (`designExtent`), a derived-layer dump copies it;
+//! - no temporary short labels are given: they bind to the flat layout's
+//!   shapes (`short_labels.bindInto`);
 //! - the layout is GDSII or OASIS: a DEF's reader flattens it into one
 //!   cell, and its integration checks read the design;
 //! - the deck has no custom or `measure` rule (both read the flat store),
@@ -33,7 +35,7 @@
 //! carries (`NamedDeck`, built with `DeckBuilder.custom`).
 //!
 //! Contents:
-//! - `pub const Request = struct { others, mode, layout_out }`, `pub const Why = enum`, `pub const Need = struct`,
+//! - `pub const Request = struct { others, mode, layout_out, short_labels }`, `pub const Why = enum`, `pub const Need = struct`,
 //!   `Need.write(n: Need, w: *Writer, rs: *const RuleSet, strings: *const StrTable) Writer.Error!void`
 //! - `pub const RuleLayers = struct`, `RuleLayers.slice(l: *const RuleLayers) []const LayerId`
 //! - `pub fn flatNeed(request: Request, deck: *const CompiledDeck, def: bool, hs: ?*const HierStore, root_labelled: bool) ?Need`
@@ -67,6 +69,9 @@ pub const Request = struct {
     /// The caller reads the flat layout after the run (a heat map's die,
     /// a derived-layer dump).
     layout_out: bool = false,
+    /// Temporary short labels are given (`Inputs.short_labels`); load
+    /// sets it from its inputs.
+    short_labels: bool = false,
 };
 
 /// Why a run builds the flat store; each names what reads it.
@@ -74,6 +79,7 @@ pub const Why = enum(u8) {
     flat_mode,
     other_checks,
     layout_output,
+    short_labels,
     def_layout,
     custom_rule,
     measure_rule,
@@ -92,6 +98,7 @@ pub const Why = enum(u8) {
             .flat_mode => "the run is flat",
             .other_checks => "ERC, LVS or PEX is selected, and each reads the flat layout",
             .layout_output => "a heat map or a derived-layer dump is asked for, and each reads the flat layout",
+            .short_labels => "temporary short labels are given, and they bind to the flat layout's shapes",
             .def_layout => "the layout is a DEF, which its reader flattens",
             .custom_rule => "the deck has a custom rule, which reads the flat layout",
             .measure_rule => "the deck has a measure rule, which reads the flat layout",
@@ -157,6 +164,7 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
     if (root.modeOf(request.mode, &d.hierarchy) == .flat) return .{ .why = .flat_mode };
     if (request.others) return .{ .why = .other_checks };
     if (request.layout_out) return .{ .why = .layout_output };
+    if (request.short_labels) return .{ .why = .short_labels };
     if (def) return .{ .why = .def_layout };
     if (deck.custom.items.len != 0) return .{ .why = .custom_rule };
     if (deck.measures.items.len != 0) return .{ .why = .measure_rule };

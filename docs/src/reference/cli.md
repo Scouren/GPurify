@@ -64,7 +64,14 @@ OASIS, so its output must be named `*.oas`.
 | `--cell` | cell name | None | `drc`, `erc`, `lvs`, `pex`, `all`, `lib`, `xor` | Checks this cell and what it places as its own top, whether or not another cell places it. Not with `--top`, nor with `--dump-layers`. |
 | `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
 | `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
+| `--recipe` | recipe name | every rule | `drc`, `erc`, `all` | Runs the deck recipe of this name: its rules alone. `--rule` and `--skip-rule` narrow it. See [Recipes](deck/recipes.md). |
 | `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
+| `--short-net` | label text | every name | `drc`, `erc`, `lvs`, `pex`, `all` | Isolates only the shorts naming this net, and only its opens. Repeat for more. See [Short isolation](#short-isolation). |
+| `--short-ignore` | deck layer name | None | as `--short-net` | Leaves this layer's shapes out of the short analysis. Repeat for more. |
+| `--short-cut` | deck layer name | any layer but a global one | as `--short-net` | The cut may use only shapes on these layers. Repeat for more. |
+| `--short-window` | `x0,y0,x1,y1` in um | the whole layout | as `--short-net` | The short analysis looks only at shapes meeting this box. |
+| `--short-order` | `supplies`, `names` | `names` | as `--short-net` | `supplies`: the shorts naming a deck `lvs supply` net first; the others are counted, not analysed. |
+| `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
 | `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
@@ -81,10 +88,10 @@ OASIS, so its output must be named `*.oas`.
 An option's value is the next argument (`--deck sky130`) or follows an `=` in the same argument
 (`--deck=sky130`). `-o` is the one short option with a value, and takes it only as the next
 argument. An empty value is refused. An option that takes one value is refused when it is given
-twice, in either spelling; it never keeps the last one. `--reference`, `--define`,
-`--quasistatic`, `--lef`, `--rule` and `--skip-rule` repeat. `--` ends the options: every argument
-after it is a file, even one that starts with `-`. `compare` and `deck` read their options the same
-way.
+twice, in either spelling; it never keeps the last one. `--reference`, `--define`, `--quasistatic`,
+`--lef`, `--rule`, `--skip-rule`, `--short-net`, `--short-ignore` and `--short-cut` repeat. `--`
+ends the options: every argument after it is a file, even one that starts with `-`. `compare` and
+`deck` read their options the same way.
 
 ### Help and version
 
@@ -134,7 +141,12 @@ run; an ERC rule not selected runs with its table and its findings are withdrawn
 and the rules not selected are then withdrawn. Every rule not selected is reported as `not
 selected` in the rule records and counted on its own summary line (`N rules not selected`). It
 does not fail the run, and it is never counted clean. `lvs` and `pex` have no deck rules to select.
-The deck language has no rule groups yet, so there is no group form.
+
+`--recipe <name>` selects a deck [recipe](deck/recipes.md), a named set of the deck's rules: every
+rule it does not hold is not selected. `--rule` and `--skip-rule` then narrow the recipe's rules:
+`--skip-rule` leaves one of them out, and `--rule` names the ones to keep, each of which the
+recipe must hold; a `--rule` outside the recipe is refused, as is a recipe the deck does not state
+(E3404). A `--skip-rule` outside the recipe changes nothing.
 
 ### Selecting an area
 
@@ -235,7 +247,35 @@ line per derived layer, KLayout's layer-map syntax. An edge layer has no area, s
 as a `#` comment and nothing is written for it. A derived layer that is not rectilinear is
 refused, because rectangles cannot draw it exactly.
 
-## Output
+### Short isolation
+
+A short is two label names on one net. Every run reports it as `lvs.net_seed_conflict` and
+traces one path along it (`lvs.short_path`). It then lists every route of the short
+(`lvs.short_routes`, `lvs.short_route`, `lvs.short_cut` and the other ids in
+[LVS-005](lvs/extraction.md#lvs-005-short-isolation-and-localisation)). An open is one name on
+several nets. LVS with a reference also reports each piece and the gaps that would join them
+(`lvs.open_piece`, `lvs.open_gap`).
+
+The `--short-*` options narrow this analysis. They never change which nets are shorted, because
+the nets are extracted from the whole layout either way. Instead they limit the graph each short
+is analysed on: the named nets, the shapes meeting the window, and the layers not ignored.
+
+- A route that leaves the window is not seen.
+- A net, layer or window the run cannot honour is refused, and the analysis examines nothing.
+  This covers a name no label carries, a layer the deck does not name, and a box off the
+  layout's range.
+
+`--short-labels FILE` adds labels for this run's short analysis alone. No port, net name, open or
+comparison sees them. Each line is `NAME LAYER X Y`, with the point in um and the layer named as
+the deck names it; `#` starts a comment. A malformed line is refused with its line number. So is
+a point on no shape of its layer.
+
+To find a short, move a temporary label along a suspect route and run again. A label placed on
+one side of the culprit splits the short's routes in two. The analysis keeps no cache between
+runs: it takes about twice as long as the net extraction it reads, which every run repeats.
+Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extracts in 243 ms
+and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates
+in 662 ms, past the route cap.
 
 The report goes to standard output. GPurify builds the whole report before writing its first
 byte, so a run that fails leaves standard output empty.

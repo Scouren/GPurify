@@ -1,12 +1,12 @@
 //! What the run spine does between and after the domains, over `Outputs`:
-//! a staged deck's later stages held back, the net-seed short row, and the
-//! deck's waivers. Ported from src/engine/run.rs (`hold_back_later_stages`,
+//! a staged deck's later stages held back, the net-seed short row and its
+//! isolation, and the deck's waivers. Ported from src/engine/run.rs (`hold_back_later_stages`,
 //! `apply_waivers`, and the `check_net_seed_conflicts` call of
 //! `run_checks`).
 //!
 //! Contents:
 //! - `pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
-//! - `pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!void`
+//! - `pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void`
 //! - `pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
 
 const std = @import("std");
@@ -22,6 +22,7 @@ const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
+const shorts = @import("shorts.zig");
 
 /// A staged deck: the first stage (deck order) whose DRC or ERC rules
 /// report an error is the last one reported. Every rule of a later stage
@@ -52,12 +53,15 @@ pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Ou
     };
 }
 
-/// The `lvs.net_seed_conflict` row for a net carrying two labels.
-pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!void {
+/// The `lvs.net_seed_conflict` row for a net carrying two labels, then the
+/// short isolation over `selection` (shorts.zig), the run's temporary
+/// labels included.
+pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void {
     var violations: Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     const design: check.lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
-    try check.lvs.checkNetSeedConflicts(scratch, design, &extracted.ports, &loaded.strings, &violations, &runs);
+    if (extracted.ports.shortedNet() != null) try check.lvs.checkNetSeedConflicts(scratch, design, &extracted.ports, &loaded.strings, &violations, &runs);
+    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
 }
 

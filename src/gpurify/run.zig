@@ -49,6 +49,7 @@ const checks_erc = @import("checks_erc.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const checks_pex = @import("checks_pex.zig");
 const checks_after = @import("checks_after.zig");
+const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
 
 /// Which checks to run; the default selects none, which passes having
@@ -90,6 +91,8 @@ pub const RunOptions = struct {
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
+    /// What short and open isolation looks at (shorts.zig).
+    shorts: shorts_.Selection = .{},
     /// The caller reads the flat layout after the run (`designExtent`,
     /// `loaded.store`): a hierarchical run then builds it
     /// (`hier_drc.need.Why.layout_output`).
@@ -97,6 +100,11 @@ pub const RunOptions = struct {
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
+    /// The deck recipe (D56) to run: its rules, less `deselected`; every
+    /// other deck rule is recorded `skipped: not_selected`. Null: every
+    /// rule. A name the deck does not state refuses the selected checks
+    /// (E3404).
+    recipe: ?[]const u8 = null,
 };
 
 /// One process corner's network, under the corner's name.
@@ -187,6 +195,15 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
         const refused: StageStatus = .{ .refused = why };
         return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
     }
+    // A recipe is a named selection: the deck rules it does not hold join
+    // the deselected ones. One the deck lacks refuses rather than run
+    // every rule or none (fail closed).
+    const deselected = if (options.recipe) |name| try selection.outsideRecipe(run_arena, loaded, loaded.deck.deck.recipes.find(&loaded.strings, name) orelse {
+        const why = try std.fmt.allocPrint(run_arena, "E3404: the deck states no recipe `{s}`", .{name});
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    }, options.deselected) else options.deselected;
     const staged = loaded.deck.deck.stages.name.len != 0;
     // The store's device copy for every DRC kernel call; uploaded by the
     // first call that goes to the GPU, so an all-CPU run uploads nothing.
@@ -196,25 +213,27 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Deselected rules: DRC never runs them, ERC's are withdrawn after it;
     // a staged deck runs every rule, so its hold-back sees what a whole run
     // sees, and withdraws them after it.
-    const prefilter = options.deselected.len != 0 and !staged;
-    const kept = if (prefilter) try selection.without(run_arena, loaded, options.deselected) else loaded;
+    const prefilter = deselected.len != 0 and !staged;
+    const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
-    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, options.deselected, out);
+    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
-    if (!staged) try selection.withhold(run_arena, options.deselected, out);
+    if (!staged) try selection.withhold(run_arena, deselected, out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
-    if (staged) try selection.withhold(run_arena, options.deselected, out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
+    if (staged) try selection.withhold(run_arena, deselected, out);
+    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.
+    // A run's temporary labels may make a short of their own.
     const layout_checked = options.checks.lvs and loaded.reference != null;
-    if (!layout_checked and extracted.ports.shortedNet() != null) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, out });
+    const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
+    if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
     try tagRuns(run_arena, out, .lvs);
     try checks_after.applyWaivers(run_arena, loaded, out);
     return summarize(run_arena, out, .{ drc, erc, lvs_status, pex });
