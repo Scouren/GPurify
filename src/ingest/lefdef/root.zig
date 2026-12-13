@@ -31,7 +31,7 @@
 //! - `pub const ViaRule`, `ViaRule.cuts(r: *const ViaRule, arena: Allocator) Allocator.Error!?[]const bool`,
 //!   `ViaRule.shapes(r: *const ViaRule, arena: Allocator, out: *std.ArrayList(Shape)) Allocator.Error!void`
 //! - `pub fn flatten(arena: Allocator, def: *const Def, lef: *const Lef, diag: *Diagnostic) Error![]const FlatShape`
-//! - re-exported: `Lef`, `LefLayer`, `LayerKind`, `Macro`, `MacroPin`, `PinAntenna`, `AntennaKind`,
+//! - re-exported: `Lef`, `LefLayer`, `LayerKind`, `Macro`, `MacroPin`, `PinAntenna`, `AntennaKind`, `Oxide`,
 //!   `CellEdgeSpacing`, `EdgeSide`, `EdgeSpan`, `EdgeType`, `readLefInto` (../lef/root.zig);
 //!   `Def`, `Row`, `Track`, `Component`, `ViaAt`, `DefPin`, `Wire`, `Net`, `defUnits`, `readDef` (../def/root.zig);
 //!   `toGds` (gds.zig); `exactUnits` (lex.zig)
@@ -65,6 +65,8 @@ pub const MacroPin = lef_file.MacroPin;
 pub const PinAntenna = lef_file.PinAntenna;
 
 pub const AntennaKind = lef_file.AntennaKind;
+
+pub const Oxide = lef_file.Oxide;
 
 pub const CellEdgeSpacing = lef_file.CellEdgeSpacing;
 

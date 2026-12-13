@@ -9,7 +9,7 @@
 //! Everything a fixture holds lives in the caller's arena.
 //!
 //! Contents:
-//! - `pub const Shape = struct`, `pub const Text = struct`, `pub const Row = struct`, `pub const Found = struct`
+//! - `pub const Shape = struct`, `pub const Text = struct`, `pub const Row = struct`, `pub const Found = struct`, `pub const Prop = struct`
 //! - `pub const Layout = struct`, `rect(l, arena, layer, xlo, ylo, xhi, yhi) !void`, `polygon(l, arena, layer, points) !void`,
 //!   `label(l, arena, layer, x, y, text) !void`, `transformed(l, arena, s: Symmetry, dx, dy) !Layout`
 //! - `pub const Symmetry = struct { turns: u8, mirror: bool }`, `Symmetry.identity`, `apply(s, p: [2]i64) [2]i64`
@@ -173,8 +173,12 @@ pub const Row = struct { id: []const u8, outcome: Outcome, examined: u64 };
 
 /// One finding of a run, names resolved, the marker in nanometres; its
 /// layer's deck name and its limit.
-/// `load`: the simulated instance loading it most, or empty.
-pub const Found = struct { id: []const u8, measured: Measurement, at: [2]i64, layer: []const u8 = "", limit: ?Measurement = null, load: []const u8 = "" };
+/// `load`: the simulated instance loading it most, or empty; `fix` its fix
+/// hint; `props` its named properties, in the order the rule added them.
+pub const Found = struct { id: []const u8, measured: Measurement, at: [2]i64, layer: []const u8 = "", limit: ?Measurement = null, load: []const u8 = "", fix: ?Measurement = null, props: []const Prop = &.{} };
+
+/// One named property of a finding.
+pub const Prop = struct { name: []const u8, value: Measurement };
 
 /// What a run produced, in the caller's arena.
 pub const Ran = struct { rows: []const Row, findings: []const Found };
@@ -365,7 +369,9 @@ pub fn run(arena: Allocator, f: *const Fixture) !Ran {
     for (found, 0..) |*fd, i| {
         const v = out.get(@intCast(i));
         const load = if (out.loadOf(@intCast(i))) |l| try arena.dupe(u8, strings.resolve(l.instance)) else "";
-        fd.* = .{ .id = try arena.dupe(u8, strings.resolve(v.rule)), .measured = v.measured, .at = .{ v.at.x, v.at.y }, .layer = if (@backingInt(v.layer) < cd.deck.layers.len()) try arena.dupe(u8, strings.resolve(cd.deck.layers.name(v.layer))) else "", .limit = v.limit, .load = load };
+        var props: std.ArrayList(Prop) = .empty;
+        for (out.prop_row.items, out.props.items) |r, p| if (r == i) try props.append(arena, .{ .name = try arena.dupe(u8, strings.resolve(p.name)), .value = p.value });
+        fd.* = .{ .id = try arena.dupe(u8, strings.resolve(v.rule)), .measured = v.measured, .at = .{ v.at.x, v.at.y }, .layer = if (@backingInt(v.layer) < cd.deck.layers.len()) try arena.dupe(u8, strings.resolve(cd.deck.layers.name(v.layer))) else "", .limit = v.limit, .load = load, .fix = out.fixOf(@intCast(i)), .props = props.items };
     }
     return .{ .rows = rows, .findings = found };
 }

@@ -37,7 +37,11 @@ pub fn rule(p: *const Printer, r: RuleSource) PrintError![]const u8 {
     for (deck) |layer| try positional.append(p.arena, if (print_layers.hidden(layer)) try p.expr(try p.row(layer)) else layer);
     if (kind.modifier) |m| try positional.append(p.arena, m);
     var named: std.ArrayList([]const u8) = .empty;
-    for (kind.params) |prm| try named.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try value(p, r, prm) }));
+    for (kind.params) |prm| {
+        // An omittable parameter left out is printed left out.
+        if (prm.omit and (try stated(p, r, prm.engine)).len == 0) continue;
+        try named.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try value(p, r, prm) }));
+    }
     var text: std.ArrayList(u8) = .empty;
     try text.print(p.arena, "rule {s}{s} {s}({s}", .{ r.id, if (warning) " warning" else "", kind.name, try std.mem.join(p.arena, ", ", positional.items) });
     if (named.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", named.items)});

@@ -110,6 +110,10 @@ test {
     _ = @import("check/erc/dynamic_and_thermal.zig");
     _ = @import("check/erc/intent_gate.zig");
     _ = @import("check/erc/antenna_and_density.zig");
+    _ = @import("check/erc/antenna_hints.zig");
+    _ = @import("check/erc/antenna_wells.zig");
+    _ = @import("check/erc/antenna_repair.zig");
+    _ = @import("check/erc/antenna_technology.zig");
     _ = @import("check/erc/closed_form/root.zig");
     _ = @import("check/erc/ported_antenna/root.zig");
     _ = @import("check/erc/ported_density.zig");

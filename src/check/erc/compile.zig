@@ -74,6 +74,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
     }
     rs.connectivity = d.connectivity;
     rs.height_nm = d.stack.height_nm;
+    rs.layer_names = d.layers.names.items;
     const dev = d.devices;
     for (dev.kind, 0..) |k, i| if (k == .mos and dev.terminal_start[i] < dev.terminal.len) {
         try rs.gates.append(gpa, dev.terminal[dev.terminal_start[i]]);
@@ -159,6 +160,8 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .esd_stage => build_pattern.esdStage(c),
         .rail_clamp => build_pattern.railClamp(c),
         .pattern_bounds => build_pattern.patternBounds(c),
+        .antenna_well => stage.antennaWell(c),
+        .antenna_technology => stage.antennaTechnology(c),
     };
 }
 

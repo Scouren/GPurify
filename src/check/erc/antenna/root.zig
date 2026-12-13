@@ -12,9 +12,12 @@
 //! Contents:
 //! - `pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t: *const AntennaTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinAntenna, grid: Grid, t: *const AntennaElectricalTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
+//! - `pub fn checkAntennaTechnology(r: Record, design: Design, t: *const AntennaTechnologyTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
+//! - `pub fn checkAntennaWell(r: Record, design: Design, t: *const AntennaWellTable, stack: Stack, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkDensityCmp(r: Record, design: Design, die: Bbox, t: *const DensityCmpTable, scratch: *Scratch) Allocator.Error!void`
-//! - `Plain.of`, `Electrical.of`: the row judges (pub for row.zig's generic call)
+//! - `Plain.of`, `Electrical.of`, `Technology.of`: the row judges (pub for row.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
+//! - `pub const repair` (repair.zig): jumper, layer hop and diode edits for one gate, as a delta the caller applies
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -27,8 +30,11 @@ const Record = head_.Record;
 const Design = head_.Design;
 const Scratch = @import("../scratch.zig").Scratch;
 pub const tables = @import("tables.zig");
+pub const repair = @import("repair.zig");
 const AntennaElectricalTable = tables.AntennaElectricalTable;
 const AntennaTable = tables.AntennaTable;
+const AntennaWellTable = tables.AntennaWellTable;
+const AntennaTechnologyTable = tables.AntennaTechnologyTable;
 const AreaPoint = tables.AreaPoint;
 const DensityCmpTable = tables.DensityCmpTable;
 const MacroPinAntenna = tables.MacroPinAntenna;
@@ -36,6 +42,7 @@ const Stack = tables.Stack;
 const row_ = @import("row.zig");
 const Judged = row_.Judged;
 const density = @import("density.zig");
+const well_ = @import("well.zig");
 
 /// An `antenna` row's judge: a gate with diode area on its net is left to
 /// another row; the fix hint is `diode_area` times the ratio, at least
@@ -73,12 +80,26 @@ const Electrical = struct {
     }
 };
 
+/// An `antenna_technology` row's judge: the ratio over the gate area times
+/// `factor` against the deck's limit; no diode is credited, so none hints.
+const Technology = struct {
+    limit: f64,
+    factor: f64,
+
+    pub fn of(t: Technology, ratio: f64, diode: DbuArea) ?Judged {
+        _ = diode;
+        return .{ .value = ratio / t.factor, .limit = t.limit, .fix = null };
+    }
+};
+
 /// Every row: one ratio per gate group, summed over the row's etch stages.
 /// `examined` counts the gate groups judged, less those the row's `diode`
 /// leaves to another row; a violation sits at the centre of the group's
 /// lowest gate polygon's box. A row with gate shapes refuses when one of
 /// its layers will not validate.
 pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t: *const AntennaTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.oxide.items.len == t.head.rule.items.len);
+    std.debug.assert(t.collector_start.items.len == if (t.head.rule.items.len == 0) @as(usize, 0) else t.head.rule.items.len + 1);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
         const from = t.collector_start.items[row];
@@ -90,6 +111,7 @@ pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t:
             .collectors = t.collector.items[from..to],
             .measures = t.collector_measure.items[from..to],
             .diode = t.diode.items[row],
+            .oxide = t.oxide.items[row],
         }, stack, Plain{ .t = t, .row = row }, scratch);
         try record(r, rule, before, examined);
     }
@@ -99,6 +121,8 @@ pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t:
 /// for a gate with a diode, `diode_max_ratio` read at its area. `grid`
 /// turns the diode's square database units into the µm² its credit is per.
 pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinAntenna, grid: Grid, t: *const AntennaElectricalTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.oxide.items.len == t.head.rule.items.len);
+    std.debug.assert(grid.dbu_per_um > 0);
     const per_um2: f64 = @floatFromInt(grid.dbu_per_um * grid.dbu_per_um);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
@@ -114,7 +138,61 @@ pub fn checkAntennaElectrical(r: Record, design: Design, pins: []const MacroPinA
             .diode = t.diode.items[row],
             .exempt = t.exempt.items[row],
             .par = .{ .cut_factor = t.cut_factor.items[row], .minus = t.area_minus_diode.items[row], .plus = t.gate_plus_diode.items[row], .reduce = reduce },
+            .oxide = t.oxide.items[row],
         }, stack, Electrical{ .t = t, .row = row, .per_um2 = per_um2 }, scratch);
+        try record(r, rule, before, examined);
+    }
+}
+
+/// Every row: the cumulative ratio over its collectors, judged as the
+/// technology's deck values say. Fails closed: a row without `max_ratio`,
+/// or a FinFET row without `gate_factor`, is refused, never run on a value
+/// GPurify would have to guess.
+pub fn checkAntennaTechnology(r: Record, design: Design, t: *const AntennaTechnologyTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.technology.items.len == t.head.rule.items.len);
+    std.debug.assert(t.gate_factor.items.len == t.head.rule.items.len);
+    for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
+        const before = r.out.len();
+        const tech = t.technology.items[row];
+        const limit = t.max_ratio.items[row] orelse {
+            try record(r, rule, before, null);
+            continue;
+        };
+        const factor = t.gate_factor.items[row] orelse if (tech == .finfet) {
+            try record(r, rule, before, null);
+            continue;
+        } else 1.0;
+        const from = t.collector_start.items[row];
+        const to = t.collector_start.items[row + 1];
+        const examined = try row_.antennaRow(r, design, &.{}, .{
+            .rule = rule,
+            .severity = severity,
+            .gate = t.gate.items[row],
+            .collectors = t.collector.items[from..to],
+            .measures = t.collector_measure.items[from..to],
+            .diode = null,
+            .oxide = .oxide1,
+        }, stack, Technology{ .limit = limit, .factor = factor }, scratch);
+        try record(r, rule, before, examined);
+    }
+}
+
+/// Every row over the well/diode graph of the finished nets (well.zig):
+/// refused when its well or junction layer is not a deck conductor.
+pub fn checkAntennaWell(r: Record, design: Design, t: *const AntennaWellTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
+    std.debug.assert(t.measure.items.len == t.head.rule.items.len);
+    std.debug.assert(t.max_ratio.items.len == t.head.rule.items.len);
+    for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
+        const before = r.out.len();
+        const examined = try well_.wellRow(r, design, .{
+            .rule = rule,
+            .severity = severity,
+            .gate = t.gate.items[row],
+            .well = t.well.items[row],
+            .junction = t.junction.items[row],
+            .measure = t.measure.items[row],
+            .max_ratio = t.max_ratio.items[row],
+        }, stack, scratch);
         try record(r, rule, before, examined);
     }
 }

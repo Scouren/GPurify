@@ -131,6 +131,8 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try antenna.checkAntenna(r, d, in.antenna_pins, &t.antenna, rs.stack(), scratch);
     try antenna.checkAntennaElectrical(r, d, in.antenna_pins, grid, &t.antenna_electrical, rs.stack(), scratch);
     try antenna.checkDensityCmp(r, d, in.die, &t.density_cmp, scratch);
+    try antenna.checkAntennaWell(r, d, &t.antenna_well, rs.stack(), scratch);
+    try antenna.checkAntennaTechnology(r, d, &t.antenna_technology, rs.stack(), scratch);
 
     try electrical.checkP2pResistance(r, d, in.networks, &t.p2p_resistance, scratch);
     const ir = in.ir orelse in.power;

@@ -114,13 +114,15 @@ fn unionOf(boxes: []const Bbox) Bbox {
     return out;
 }
 
-/// Every placed macro pin's LEF antenna data on the deck's layers
-/// (ERC-A14): per component pin on a DEF net whose `PIN` states any, the
-/// store polygon its first shape on a deck conductor was drawn as (the one
-/// on that layer with the shape's bbox), areas in square database units.
+/// Every placed pin's antenna data on the deck's layers (ERC-A14): per
+/// component pin on a DEF net whose LEF `PIN` states any, the store polygon
+/// its first shape on a deck conductor was drawn as (the one on that layer
+/// with the shape's bbox); then per DEF `PINS` entry stating top-down
+/// values, its first such shape's polygon. Areas in square database units.
 /// Empty for a GDS layout. `UndefinedLayer` (with `why` in `run_arena`): a
 /// statement on a layer the deck does not define, which would be dropped
-/// unseen.
+/// unseen, or a DEF pin with values and no shape on a deck conductor to
+/// carry them.
 fn antennaPins(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, why: *[]const u8) error{ UndefinedLayer, OutOfMemory }![]const MacroPinAntenna {
     const design = loaded.design orelse return &.{};
     var diag: lefdef.Diagnostic = .{};
@@ -129,7 +131,6 @@ fn antennaPins(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, 
         // `load` drew this design through the same flatten.
         error.Invalid => unreachable,
     };
-    const dbu: f64 = @floatFromInt(loaded.grid.dbu_per_um);
     const deck = &loaded.deck.deck;
     var taken: std.AutoHashMapUnmanaged([2]u32, void) = .empty;
     var wanted: std.ArrayList(Wanted) = .empty;
@@ -145,20 +146,21 @@ fn antennaPins(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, 
         const layer = deck.layers.id(&loaded.strings, f.shape.layer) orelse continue;
         if (std.mem.findScalar(LayerId, deck.connectivity.conductors, layer) == null) continue;
         if (pin.antenna.len == 0) continue;
-        const values = try run_arena.alloc(PinValue, pin.antenna.len);
-        for (pin.antenna, values) |s, *v| {
-            const on: ?LayerId = if (s.layer) |name| deck.layers.id(&loaded.strings, name) orelse {
-                why.* = try std.fmt.allocPrint(run_arena, "LEF macro {s} pin {s} states antenna data on layer {s}, which the deck does not define", .{ model, pin.name, name });
-                return error.UndefinedLayer;
-            } else null;
-            const ratio = switch (s.kind) {
-                .max_area_car, .max_side_area_car, .max_cut_car => true,
-                .partial_metal, .partial_metal_side, .partial_cut, .diff, .gate => false,
-            };
-            v.* = .{ .kind = s.kind, .layer = on, .value = if (ratio) s.value else s.value * (dbu * dbu) };
-        }
+        const owner = try std.fmt.allocPrint(run_arena, "LEF macro {s} pin {s}", .{ model, pin.name });
         try taken.put(scratch, cp, {});
-        try wanted.append(scratch, .{ .layer = layer, .bbox = f.shape.bbox(), .values = values });
+        try wanted.append(scratch, .{ .layer = layer, .bbox = f.shape.bbox(), .values = try pinValues(run_arena, loaded, owner, pin.antenna, why) });
+    }
+    for (design.def.pins) |pin| {
+        if (pin.antenna.len == 0) continue;
+        const owner = try std.fmt.allocPrint(run_arena, "DEF pin {s}", .{pin.name});
+        const shape = for (pin.shapes) |sh| {
+            const layer = deck.layers.id(&loaded.strings, sh.layer) orelse continue;
+            if (std.mem.findScalar(LayerId, deck.connectivity.conductors, layer) != null) break .{ layer, sh.bbox() };
+        } else {
+            why.* = try std.fmt.allocPrint(run_arena, "{s} states antenna data but has no placed shape on a deck conductor to carry it", .{owner});
+            return error.UndefinedLayer;
+        };
+        try wanted.append(scratch, .{ .layer = shape[0], .bbox = shape[1], .values = try pinValues(run_arena, loaded, owner, pin.antenna, why) });
     }
     // Each pin's polygon: sweep each layer's polygons over the pins sorted
     // by (layer, bbox).
@@ -188,6 +190,26 @@ fn antennaPins(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, 
     var out: std.ArrayList(MacroPinAntenna) = .empty;
     for (wanted.items, poly) |w, p| if (p) |row| try out.append(run_arena, .{ .poly = row, .values = w.values });
     return out.items;
+}
+
+/// A pin's statements on the deck's layers, areas from µm² to square
+/// database units; `UndefinedLayer` names `owner` and a layer the deck
+/// does not define.
+fn pinValues(run_arena: Allocator, loaded: *const Loaded, owner: []const u8, statements: []const lefdef.PinAntenna, why: *[]const u8) error{ UndefinedLayer, OutOfMemory }![]const PinValue {
+    const dbu: f64 = @floatFromInt(loaded.grid.dbu_per_um);
+    const values = try run_arena.alloc(PinValue, statements.len);
+    for (statements, values) |s, *v| {
+        const on: ?LayerId = if (s.layer) |name| loaded.deck.deck.layers.id(&loaded.strings, name) orelse {
+            why.* = try std.fmt.allocPrint(run_arena, "{s} states antenna data on layer {s}, which the deck does not define", .{ owner, name });
+            return error.UndefinedLayer;
+        } else null;
+        const ratio = switch (s.kind) {
+            .max_area_car, .max_side_area_car, .max_cut_car => true,
+            .partial_metal, .partial_metal_side, .partial_cut, .diff, .gate => false,
+        };
+        v.* = .{ .kind = s.kind, .layer = on, .value = if (ratio) s.value else s.value * (dbu * dbu), .oxide = s.oxide };
+    }
+    return values;
 }
 
 fn byLayerBbox(wanted: []const Wanted, a: u32, b: u32) bool {
