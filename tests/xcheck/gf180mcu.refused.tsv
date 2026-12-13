@@ -5,7 +5,7 @@
 # It is the by-name work list of the all-angle package (D01): each line is
 # one rule on one structure that GPurify does not measure today.
 # Granularity: one line per (rule, layout, structure), since the three
-# decks measure 157 such lines in all (gf180mcu 157, the others none); a
+# decks measure 133 such lines in all (gf180mcu 133, the others none); a
 # layout GPurify refuses to load at all (error.Geometry on a device's
 # channel layers) adds one `*` line, and its structures holding an odd
 # polygon a line per rule. Sorted; columns:
@@ -18,8 +18,6 @@
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2 of the structure, in the layout's database units
 #            (- for *)
-CO.1	contact	fail	CO.1	299072 710373 300194 713181
-CO.1	contact	fail	CO.1	359006 709745 360032 713175
 CO.6a	contact	fail	CO.6a	295902 586643 296674 589205
 CO.6a	contact	fail	CO.6a	296775 586632 297575 589182
 CO.6a	contact	fail	CO.6a	314294 586588 315010 589106
@@ -36,13 +34,6 @@ DF.6_5V	comp	fail	DF.6_MV	-379915 2178803 -374115 2184603
 DF.6_5V	comp	fail	DF.6_MV	-388715 2178803 -382915 2184603
 DF.6_5V	comp	pass	DF.6_MV	-62115 2178778 -56315 2184578
 DF.6_5V	comp	pass	DF.6_MV	-88715 2178798 -82915 2184598
-ESD.4a	esd	fail	ESD.4a	-40424 172378 -39052 173584
-ESD.4a	esd	fail	ESD.4a	-42722 172725 -41619 174746
-ESD.4a	esd	fail	ESD.4a	-47832 172605 -46925 175414
-ESD.4b	esd	fail	ESD.4b	-53100 171999 -49552 175304
-ESD.4b	esd	fail	ESD.4b	-61498 171717 -56585 176423
-ESD.6	esd	fail	ESD.6	-52620 85255 -48589 88601
-ESD.6	esd	pass	ESD.6	-63951 110543 -48959 116949
 LRES.1	lres	fail	LRES.1	-2830546 170051 -2825342 175255
 LRES.1	lres	fail	LRES.1	-2837946 170051 -2833546 173651
 LRES.1	lres	fail	LRES.1	-2847254 170051 -2840946 174759
@@ -92,18 +83,6 @@ M5.2b	metal5	fail	M5.2b	-674780 445812 -653337 466975
 M5.2b	metal5	fail	M5.2b	-683041 445812 -675380 460509
 M5.2b	metal5	pass	M5.2b	-2674895 445807 -2653432 466980
 M5.2b	metal5	pass	M5.2b	-2683171 445807 -2675495 460519
-PL.2_3.3V	poly2	fail	PL.2_LV	-2679789 283062 -2675475 286028
-PL.2_3.3V	poly2	fail	PL.2_LV	-2679789 335072 -2675475 338038
-PL.2_3.3V	poly2	fail	PL.2_LV	-2684603 283062 -2680289 286028
-PL.2_3.3V	poly2	fail	PL.2_LV	-2684603 335072 -2680289 338038
-PL.2_3.3V	poly2	fail	PL.2_LV	-2689417 283062 -2685103 286028
-PL.2_3.3V	poly2	fail	PL.2_LV	-2689417 335072 -2685103 338038
-PL.2_3.3V	poly2	pass	PL.2_LV	-2579781 283062 -2575453 286028
-PL.2_3.3V	poly2	pass	PL.2_LV	-2579781 335072 -2575453 338038
-PL.2_3.3V	poly2	pass	PL.2_LV	-2584609 283062 -2580281 286028
-PL.2_3.3V	poly2	pass	PL.2_LV	-2584609 335072 -2580281 338038
-PL.2_3.3V	poly2	pass	PL.2_LV	-2589437 283062 -2585109 286028
-PL.2_3.3V	poly2	pass	PL.2_LV	-2589437 335072 -2585109 338038
 PL.4	poly2	fail	PL.4_LV	-3875878 1082966 -3870681 1088383
 PL.4	poly2	fail	PL.4_LV	-3890272 1082966 -3885075 1088383
 PL.4	poly2	fail	PL.4_MV	-3879678 1184976 -3874481 1190393
@@ -112,9 +91,6 @@ PL.4	poly2	pass	PL.4_LV	-1875863 1082959 -1870651 1088391
 PL.4	poly2	pass	PL.4_LV	-1890287 1082959 -1885075 1088391
 PL.4	poly2	pass	PL.4_MV	-1879663 1184969 -1874451 1190401
 PL.4	poly2	pass	PL.4_MV	-1894087 1184969 -1888875 1190401
-PL.6	poly2	pass	PL.6	-2884693 1263512 -2880908 1265878
-PL.6	poly2	pass	PL.6	-2888978 1263512 -2885193 1265878
-PL.6	poly2	pass	PL.6	-2893263 1263512 -2889478 1265878
 PRES.1	pres	fail	PRES.1	273837 48219 279041 53423
 PRES.1	pres	fail	PRES.1	282041 48219 286441 51819
 PRES.1	pres	fail	PRES.1	289441 48219 295749 52927

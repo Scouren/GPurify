@@ -37,6 +37,7 @@ const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const ran = scratch.ran;
+const diagonal = @import("../diagonal.zig");
 pub const edges = @import("edges.zig");
 pub const step = @import("step.zig");
 
@@ -118,10 +119,12 @@ pub fn maxWidth(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
 
 /// Exact cut size: every merged figure a `width x height` rectangle, either
 /// way round. A wrong side reports that side against its target; a
-/// non-rectangle with the right box its area against `width * height`.
-/// `examined` counts figures.
+/// non-rectangle with the right box its area against `width * height`. A
+/// figure with a 45-degree edge is no rectangle: its box's sides, else its
+/// exact area (half-integer, floored), as for any other. `examined` counts
+/// figures.
 pub fn cutSize(c: *const Ctx, r: rows.CutSize) Error!Verdict {
-    if (!try scratch.mergedOwners(c, r.layer)) return report.refused;
+    if (!try diagonal.mergedOwners(c, r.layer)) return report.refused;
     const short = @min(r.width, r.height);
     const long = @max(r.width, r.height);
     const figures = &c.s.p.layer_out;
@@ -238,7 +241,11 @@ pub fn protrusionWidth(c: *const Ctx, r: rows.ProtrusionWidth) Error!Verdict {
 
 // ---- private ----
 
-/// An outer ring of four vertices and no hole.
+/// An outer ring of four vertices, each a corner of its box, and no hole.
 fn isRectangle(poly: Polygon) bool {
-    return poly.outer().xs.len == 4 and poly.ringCount() == 1;
+    const ring = poly.outer();
+    const b = poly.bbox();
+    if (ring.xs.len != 4 or poly.ringCount() != 1) return false;
+    for (ring.xs, ring.ys) |x, y| if ((x != b.xlo and x != b.xhi) or (y != b.ylo and y != b.yhi)) return false;
+    return true;
 }
