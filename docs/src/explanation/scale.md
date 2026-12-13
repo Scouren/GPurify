@@ -280,9 +280,9 @@ either.
 **The layout is read through a window.** A GDSII file is read record by record through one
 64 KiB buffer (no record passes 65,535 bytes, its length being two bytes), a gzip file member by
 member into a second 64 KiB window, and never held whole. Reading a file of `NODE` elements, which
-keep nothing, holds the same bytes at 1 MiB and at 4 MiB, under four windows; reading the same
-file whole holds at least its length (a test in the default suite, counting every allocated
-byte). What it buys a run is the read step's transient, the size of the file, not the peak.
+keep nothing, peaks at 198,817 allocated bytes at 1 MiB and at 4 MiB alike; reading the same file
+whole peaked at 1,769,612 and 6,488,204 bytes (a test in the default suite counts every allocated
+byte and holds the streamed peak equal at both sizes and under four windows). What it buys a run is the read step's transient, the size of the file, not the peak.
 OASIS is still read whole: its name tables may sit at the file's end and its compressed blocks
 inflate in place.
 
