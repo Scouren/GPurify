@@ -41,6 +41,7 @@
 //! - `pub fn flatNeed(request: Request, deck: *const CompiledDeck, def: bool, hs: ?*const HierStore, root_labelled: bool) ?Need`
 //! - `pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need`
 //! - `pub fn ruleNeed(rs: *const RuleSet, at: u32, hs: *const HierStore, layers: *RuleLayers) ?Why`
+//! - `pub fn deckRuleNeed(rs: *const RuleSet, at: u32, drawn: u32) ?Why`
 //! - `pub fn drawnLayers(rs: *const RuleSet, layer_count: u32) u32`
 
 const std = @import("std");
@@ -182,8 +183,8 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
 pub fn ruleNeed(rs: *const RuleSet, at: u32, hs: *const HierStore, layers: *RuleLayers) ?Why {
     assert(at < rs.len());
     const rule = rs.get(at);
-    if (kinds.haloOf(rule) == null) return .flat_kind;
     const drawn = drawnLayers(rs, hs.layer_count);
+    if (deckRuleNeed(rs, at, drawn)) |why| return why;
     const any_angle = kinds.anyAngle(std.meta.activeTag(rule));
     layers.len = 0;
     const read = layersOf(rule);
@@ -198,6 +199,21 @@ pub fn ruleNeed(rs: *const RuleSet, at: u32, hs: *const HierStore, layers: *Rule
     // Every per-cell kind's row names its main layer (`layersOf`).
     assert(layers.len != 0);
     std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
+    return null;
+}
+
+/// The part of `ruleNeed` the layout does not enter: `flat_kind` or
+/// `derived_layer` for rule `at` of `rs` whose first `drawn` layers are
+/// drawn, else null (the rule runs per cell unless a layer it reads is
+/// slanted).
+pub fn deckRuleNeed(rs: *const RuleSet, at: u32, drawn: u32) ?Why {
+    assert(at < rs.len());
+    const rule = rs.get(at);
+    if (kinds.haloOf(rule) == null) return .flat_kind;
+    const read = layersOf(rule);
+    for (read.main ++ read.more) |maybe| if (maybe) |l| {
+        if (@backingInt(l) >= drawn) return .derived_layer;
+    };
     return null;
 }
 

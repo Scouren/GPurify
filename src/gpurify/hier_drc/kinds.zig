@@ -48,8 +48,12 @@ pub fn route(kind: Kind) Route {
         .projection_spacing => .flat_unproven,
         .eol_spacing => .flat_unproven,
         .prl_spacing => .flat_unproven,
-        .corner_to_corner => .flat_unproven,
-        .wide_dependent_spacing => .flat_unproven,
+        // Facing convex corners of two merged figures within the limit;
+        // `examined` counts pairs (spacing/ends.zig).
+        .corner_to_corner => .reach,
+        // Pairs within the limit, each side's wide part read off its own
+        // merged figure; `examined` counts pairs (spacing/root.zig).
+        .wide_dependent_spacing => .reach,
         .min_area => .figure,
         // Holes of one merged figure, at the hole's box centre; `examined`
         // counts holes, a sum over figures (check/drc/area minEnclosedArea).
@@ -90,7 +94,9 @@ pub fn route(kind: Kind) Route {
         .anchored_patterning => .flat_global,
         .sadp => .flat_unproven,
         .sadp_line_end => .flat_unproven,
-        .forbidden => .flat_unproven,
+        // Every shape on the layer, alone; `examined` counts shapes and
+        // edges (presence.zig).
+        .forbidden => .figure,
         .must_contain => .flat_unproven,
         .must_be_inside => .flat_unproven,
         .net_spacing => .flat_nets,
@@ -129,8 +135,8 @@ pub fn route(kind: Kind) Route {
 /// The rule's halo, or null for a flat kind. `.figure` kinds reach no
 /// farther than their figure (0); `.reach` kinds their row's lengths:
 /// spacing its limit (the candidate pairs it counts are the boxes within
-/// it), enclosure the `EXCEPTEXTRACUT` reach of a neighbouring cut, an
-/// extension its limit.
+/// it; wide-dependent and corner spacing alike), enclosure the
+/// `EXCEPTEXTRACUT` reach of a neighbouring cut, an extension its limit.
 pub fn haloOf(rule: Rule) ?Dbu {
     const h: Dbu = switch (route(std.meta.activeTag(rule))) {
         .figure => 0,
@@ -139,6 +145,8 @@ pub fn haloOf(rule: Rule) ?Dbu {
             .min_spacing_diff => |r| r.limit,
             .min_enclosure, .asymmetric_enclosure => |r| if (r.wire.extra_cut) |e| e.within else 0,
             .min_extension => |r| r.limit,
+            .wide_dependent_spacing => |r| r.limit,
+            .corner_to_corner => |r| r.limit,
             else => unreachable,
         },
         .flat_global, .flat_nets, .flat_unproven => return null,
@@ -157,21 +165,30 @@ pub fn haloOf(rule: Rule) ?Dbu {
 /// no slant would choose otherwise than the flat run (`need.ruleNeed`):
 /// the guard is needed exactly where one layer is slanted in some cells
 /// and rectilinear in others, because the kernels pick their method per
-/// layer.
+/// layer. Spacing between two layers is not one of them: a slanted edge
+/// crossing a shape of the other layer is marked at a midpoint rounded
+/// toward zero (`geom.ops.segSegNear2`), which a cell's frame and the
+/// die's round apart where their signs differ. Spacing on one layer never
+/// marks a crossing (crossing shapes are one figure) and `forbidden`
+/// marks a vertex.
 pub fn anyAngle(kind: Kind) bool {
     assert(route(kind) == .figure or route(kind) == .reach);
     return switch (kind) {
-        .min_spacing, .min_spacing_diff => true,
+        .min_spacing, .forbidden => true,
         else => false,
     };
 }
 
 /// Whether a per-cell kind's every finding reads two shapes alone (and
-/// the figures they belong to), and its `examined` counts pairs of shapes:
-/// the candidate pairs within the limit. Then an array whose elements
-/// interact but never touch is evaluated by pitch (`stencil`). Enclosure
-/// with an extra cut reads every cut near one, a figure kind its whole
-/// figure: neither.
+/// the figures they belong to), and its `examined` counts every candidate
+/// pair within the limit, whatever the figures: then an array whose
+/// elements interact but never touch is evaluated by pitch (`stencil`),
+/// whose sum of examined pairs needs a count that only grows with the
+/// geometry. Wide-dependent and corner spacing count the pairs they judge
+/// between merged figures, a count that falls when foreign geometry
+/// bridges two of an element's figures, so they expand element by
+/// element. Enclosure with an extra cut reads every cut near one, a
+/// figure kind its whole figure: neither.
 pub fn pairLocal(kind: Kind) bool {
     assert(route(kind) == .figure or route(kind) == .reach);
     return switch (kind) {
