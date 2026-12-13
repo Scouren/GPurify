@@ -110,6 +110,14 @@ instance and net counts of every module are compared. 15 of the 16 counts agree.
 whose first output port is left unconnected, GPurify counts one net more: it gives the open port
 a net of its own, while Yosys leaves the port without a net.
 
+## SPEF against OpenROAD's reader
+
+GPurify writes the nominal SPEF, each process corner's, a named triplet and the sensitivity SPEF
+for three nets, and OpenROAD's `read_spef` reads each into a design of the same nets. It reads
+every file but the sensitivity SPEF, whose `*VARIATION_PARAMETERS` block its parser does not know.
+It reads no wire capacitance from any of them: it reduces a net from its driver pin, and GPurify's
+SPEF puts every element on the nodes `a:0` onward, none on the port node `a`.
+
 ## Not compared
 
 OpenROAD is not compared. Its parasitic extractor, OpenRCX, needs a placed and routed design in

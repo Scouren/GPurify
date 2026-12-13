@@ -46,6 +46,7 @@ const value_ledgers = [_][]const u8{
     "tests/xcheck/fasthenry.tsv",
     "tests/xcheck/mos_measure.tsv",
     "tests/xcheck/netgen.tsv",
+    "tests/xcheck/openroad_spef.tsv",
     "tests/xcheck/passive_measure.tsv",
     "tests/xcheck/pex_bench.tsv",
     "tests/xcheck/yosys.tsv",
