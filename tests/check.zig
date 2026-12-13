@@ -44,8 +44,8 @@ test {
     _ = @import("check/lvs/shorts.zig");
     _ = @import("check/lvs/shorts/cert.zig");
     _ = @import("check/lvs/opens.zig");
-    _ = @import("check/lvs/lde.zig");
-    _ = @import("check/lvs/lde_shapes.zig");
+    _ = @import("check/lvs/lde/laws.zig");
+    _ = @import("check/lvs/lde/shapes.zig");
     _ = @import("check/lvs/measures.zig");
     _ = @import("check/lvs/oracle/root.zig");
     _ = @import("check/lvs/exhaustive.zig");

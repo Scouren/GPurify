@@ -1,4 +1,4 @@
-//! The scans `lde.zig` measures with: a layer's polygons sorted for a
+//! The scans `root.zig` measures with: a layer's polygons sorted for a
 //! window, the intervals a line crosses inside a layer (holes read as
 //! holes), the strips a span falls into, and a gate cut into slices across
 //! its width (catalog LVS-074). In: the store, a layer's hole bindings, the
@@ -22,7 +22,7 @@ const Bbox = geom.Bbox;
 const GeometryStore = geom.GeometryStore;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
-const Holes = @import("../rects.zig").Holes;
+const Holes = @import("../../rects.zig").Holes;
 
 /// The working lists of one `addLdeParams` call, reused across devices.
 pub const Scratch = struct {

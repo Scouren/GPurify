@@ -20,7 +20,7 @@
 //! outward, capped.
 //!
 //! A gate that is no rectangle is cut into slices across its width, each
-//! of one length `lᵢ` (lde_scan.zig): `W = Σ wᵢ` and BSIM's slice sum
+//! of one length `lᵢ` (scan.zig): `W = Σ wᵢ` and BSIM's slice sum
 //! `W/L = Σ wᵢ/lᵢ` give its effective `W` and `L`; each slice reads its
 //! own distances from its own edges, `1/(SA + L/2) = Σ wᵢ/W · 1/(saᵢ +
 //! lᵢ/2)`, and its end edges' well distances enter `SC1` and `SC3`. A hole
@@ -48,12 +48,12 @@ const StrTable = geom.StrTable;
 const deck = @import("ingest").deck;
 const LvsLde = deck.LvsLde;
 const LayerTable = deck.LayerTable;
-const graph = @import("graph.zig");
+const graph = @import("../graph.zig");
 const Graph = graph.Graph;
 const Param = graph.Param;
-const Design = @import("project.zig").Design;
-const Holes = @import("../rects.zig").Holes;
-const scan = @import("lde_scan.zig");
+const Design = @import("../project.zig").Design;
+const Holes = @import("../../rects.zig").Holes;
+const scan = @import("scan.zig");
 const Scratch = scan.Scratch;
 const Sorted = scan.Sorted;
 const Gate = scan.Gate;
