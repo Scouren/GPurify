@@ -30,6 +30,42 @@ const Ran = struct {
     measured: ?i128,
 };
 
+/// `TAP4`, 4 × 2 µm, stating the property, pins `A` and `B` of two met1
+/// ports each, A's along the bottom and B's along the top.
+const two_pin_lef =
+    \\VERSION 5.8 ;
+    \\UNITS DATABASE MICRONS 1000 ; END UNITS
+    \\LAYER met1 TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END met1
+    \\MACRO TAP4
+    \\  CLASS CORE ;
+    \\  ORIGIN 0 0 ;
+    \\  SIZE 4 BY 2 ;
+    \\  PROPERTY LEF58_MUSTJOINALLPORTS "MUSTJOINALLPORTS ;" ;
+    \\  PIN A
+    \\    PORT
+    \\      LAYER met1 ;
+    \\        RECT 0 0 0.2 0.8 ;
+    \\    END
+    \\    PORT
+    \\      LAYER met1 ;
+    \\        RECT 3.8 0 4 0.8 ;
+    \\    END
+    \\  END A
+    \\  PIN B
+    \\    PORT
+    \\      LAYER met1 ;
+    \\        RECT 0 1.2 0.2 2 ;
+    \\    END
+    \\    PORT
+    \\      LAYER met1 ;
+    \\        RECT 3.8 1.2 4 2 ;
+    \\    END
+    \\  END B
+    \\END TAP4
+    \\END LIBRARY
+    \\
+;
+
 // ---- private ----
 
 /// A 2 × 1 macro, pin `A` two ports: (0, 0)-(0.2, 1) and (1.8, 0)-(2, 1)
@@ -107,6 +143,49 @@ fn runLvs(lef: []const u8, def: []const u8, deck: []const u8) !Ran {
     return out;
 }
 
+/// `u1` (TAP4) at (10, 10) µm, nets `A` and `B` on its pins, each routed
+/// across the macro at its own height when its flag says.
+fn twoPinDef(arena: Allocator, a: bool, b: bool) ![]const u8 {
+    const wire_a = if (a) "\n+ ROUTED met1 ( 10000 10400 ) ( 14000 10400 )" else "";
+    const wire_b = if (b) "\n+ ROUTED met1 ( 10000 11600 ) ( 14000 11600 )" else "";
+    return std.fmt.allocPrint(arena,
+        \\VERSION 5.8 ;
+        \\DESIGN top ;
+        \\UNITS DISTANCE MICRONS 1000 ;
+        \\DIEAREA ( 0 0 ) ( 40000 40000 ) ;
+        \\COMPONENTS 1 ;
+        \\- u1 TAP4 + PLACED ( 10000 10000 ) N ;
+        \\END COMPONENTS
+        \\NETS 2 ;
+        \\- A ( u1 A ){s} ;
+        \\- B ( u1 B ){s} ;
+        \\END NETS
+        \\END DESIGN
+        \\
+    , .{ wire_a, wire_b });
+}
+
+/// The pins `lvs.must_join` reports on the two-pin macro, in row order:
+/// "A" for a row below y 11 µm, "B" above.
+fn pinsFound(arena: Allocator, def: []const u8) ![]const []const u8 {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "top.def", .data = def });
+    try tmp.dir.writeFile(io, .{ .sub_path = "tech.lef", .data = two_pin_lef });
+    try tmp.dir.writeFile(io, .{ .sub_path = "top.deck", .data = deck_head ++ "lvs must_join_all_ports\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "top.spice", .data = ".subckt top A B\n.ends\n" });
+    const inputs: gpurify.Inputs = .{ .layout = "top.def", .deck = "top.deck", .lef = &.{"tech.lef"}, .reference = &.{"top.spice"} };
+    var diag: gpurify.RunDiagnostic = .{};
+    const r = try gpurify.run(gpa, arena, io, tmp.dir, inputs, .{ .checks = .{ .lvs = true } }, &.{}, &diag);
+    var out: std.ArrayList([]const u8) = .empty;
+    for (0..r.outputs.violations.len()) |k| {
+        const v = r.outputs.violations.get(@intCast(k));
+        if (!std.mem.eql(u8, r.loaded.strings.resolve(v.rule), "lvs.must_join")) continue;
+        try out.append(arena, if (v.at.y < 11000) "A" else "B");
+    }
+    return out.items;
+}
+
 // ---- tests ----
 
 test "a must-join pin's ports are checked on one net only under the switch" {
@@ -145,6 +224,29 @@ test "a must-join pin's ports are checked on one net only under the switch" {
     const off = try runLvs(with, try defWith(arena, true, false), deck_head);
     try testing.expectEqual(@as(?u32, null), off.must_join);
     try testing.expectEqual(1, off.label_conflict);
+}
+
+test "two must-join pins of one component are checked each on its own" {
+    // Oracle: LEF/DEF 5.8 (LEF58_MUSTJOINALLPORTS joins every port of each
+    // pin, never one pin to another), worked by hand on the drawing: TAP4's
+    // pin A has ports at y 10.0-10.8 µm and pin B at y 11.2-12.0, each at
+    // x 10.0-10.2 and 13.8-14.0; strap A at y 10.4 touches A's two ports
+    // only, strap B at y 11.6 B's only. A pin is a finding exactly when its
+    // strap is missing, named by the pin its row lies on (y below 11 µm: A).
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const cases = [_]struct { a: bool, b: bool, want: []const []const u8 }{
+        .{ .a = true, .b = true, .want = &.{} },
+        .{ .a = true, .b = false, .want = &.{"B"} },
+        .{ .a = false, .b = true, .want = &.{"A"} },
+        .{ .a = false, .b = false, .want = &.{ "A", "B" } },
+    };
+    for (cases) |c| {
+        const got = try pinsFound(arena, try twoPinDef(arena, c.a, c.b));
+        try testing.expectEqual(c.want.len, got.len);
+        for (c.want, got) |w, g| try testing.expectEqualStrings(w, g);
+    }
 }
 
 test "the must-join switch on a GDS layout is refused by name" {
