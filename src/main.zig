@@ -813,8 +813,8 @@ test "all on asap7 in json carries the text summary and each run's domain" {
     try testing.expectEqual(text[0], json[0]);
     const lvs_why = "no reference netlist was supplied, so no comparison was made";
     const pex_why = "layer LISD: no pex row gives this conductor a positive sheet resistance";
-    try testing.expect(std.mem.indexOf(u8, text[1], "summary:\n  drc: ran\n  erc: ran\n  lvs: skipped, " ++ lvs_why ++ "\n  pex: refused, " ++ pex_why ++ "\n  1 rules skipped\n  241 rules clean\n  0 violations: 0 errors, 0 warnings\n") != null);
-    try testing.expect(std.mem.endsWith(u8, json[1], ",\"summary\":{\"drc\":{\"status\":\"ran\"},\"erc\":{\"status\":\"ran\"},\"lvs\":{\"status\":\"skipped\",\"why\":\"" ++ lvs_why ++ "\"},\"pex\":{\"status\":\"refused\",\"why\":\"" ++ pex_why ++ "\"},\"rules_skipped\":1,\"rules_clean\":241,\"violations\":0,\"errors\":0,\"warnings\":0}}"));
+    try testing.expect(std.mem.indexOf(u8, text[1], "summary:\n  drc: ran\n  erc: ran\n  lvs: skipped, " ++ lvs_why ++ "\n  pex: refused, " ++ pex_why ++ "\n  1 rules skipped\n  243 rules clean\n  0 violations: 0 errors, 0 warnings\n") != null);
+    try testing.expect(std.mem.endsWith(u8, json[1], ",\"summary\":{\"drc\":{\"status\":\"ran\"},\"erc\":{\"status\":\"ran\"},\"lvs\":{\"status\":\"skipped\",\"why\":\"" ++ lvs_why ++ "\"},\"pex\":{\"status\":\"refused\",\"why\":\"" ++ pex_why ++ "\"},\"rules_skipped\":1,\"rules_clean\":243,\"violations\":0,\"errors\":0,\"warnings\":0}}"));
 
     const dump = try runIn(arena, tmp.dir, &.{ "deck", "asap7", "--format", "json" });
     const deck = try std.json.parseFromSliceLeaky(std.json.Value, arena, dump[1], .{});
