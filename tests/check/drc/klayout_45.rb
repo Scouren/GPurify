@@ -31,13 +31,28 @@
 #   ence  enclosed_check(41, euclidian, ignore 90) of each edge against
 #         each edge of met2 alone: one finding per pair, its value the
 #         distance between the two parts KLayout returns
+#   encr  met1.enclosed_check(met2, 41, euclidian, ignore 90), shielded (the
+#         DRC default), both layers merged first: one finding per edge pair
+#         it returns, its value the distance between the pair's two parts.
+#         Merged, as GPurify's layers are: on raw drawn shapes KLayout takes
+#         each drawn shape alone, and the edges of the shapes overlapping it
+#         then shield nothing (3 of these structures)
+#   encro met2.enclosing_check(met1, 41, ...) the same way: the pairs taken
+#         shape by shape of met2, so met2's edges shield and met1's other
+#         shapes' do not
 #   ov    width_check(40, euclidian) of each figure of met1 & met2, a corner
 #         sharper than 90 degrees a pair at 0
 #   cs    each cut figure that is not a 100 x 100 box
 #   bd    each concave 90-degree corner of met1 & met2 that is a concave
 #         90-degree corner of met1
+#   wsz   the area of each polygon of met1 merged, then sized(-20, 0),
+#         sized(0, -20), sized(20, 0), sized(0, 20): the wide-part chain of
+#         gf180mcu's M*.2b deck (`sized(-5.um, 0.um)...`), each step one
+#         axis (KLayout moves every non-horizontal edge `dx` along x, every
+#         non-vertical one `dy` along y: a Minkowski sum with a segment)
+#   wch   the same chain `& met1`, as that deck takes it
 
-Lim = { len: 60, sp: 50, w: 50, fs: 50, prl: 21, enc: 41, ov: 40, cut: 100 }
+Lim = { len: 60, sp: 50, w: 50, fs: 50, prl: 21, enc: 41, ov: 40, cut: 100, half: 20 }
 
 def seg_d2(a, b)
   # Exact squared distance between segments a and b (RBA::Edge), Rational.
@@ -177,6 +192,8 @@ def check(index, layers)
       out << ['ence', found.min] unless found.empty?
     end
   end
+  m1.merged.enclosed_check(m2.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['encr', floor_len(seg_d2(ep.first, ep.second))] }
+  m2.merged.enclosing_check(m1.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['encro', floor_len(seg_d2(ep.first, ep.second))] }
   (m1 & m2).merged.each do |fig|
     fe = RBA::Region.new(fig).edges.each.to_a
     vals = figure_values(RBA::Region.new(fig).width_check(Lim[:ov], false, m::Euclidian, 90, nil, nil), fe)
@@ -190,6 +207,10 @@ def check(index, layers)
     v = if short != Lim[:cut] then short elsif long != Lim[:cut] then long else c.area2 / 2 end
     out << ['cs', v]
   end
+  h = Lim[:half]
+  wide = m1.merged.sized(-h, 0, 2).sized(0, -h, 2).sized(h, 0, 2).sized(0, h, 2)
+  wide.merged.each { |p| out << ['wsz', p.area2 / 2] }
+  (wide & m1).merged.each { |p| out << ['wch', p.area2 / 2] }
   shared = corners90((m1 & m2).merged)
   own = corners90(m1.merged)
   (shared & own).each { out << ['bd', 1] }
