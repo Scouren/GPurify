@@ -1,8 +1,9 @@
 //! Device families in the reference reader (catalog LVS-067, report ids
 //! L15, L16): a deck model called as a device in either dialect, whether or
-//! not the netlist defines a subcircuit of that name, and the body terminal
-//! a PDK's three-pin passive carries. Each construct is checked against the
-//! netlist that states the same devices the way the reader always read.
+//! not the netlist defines a subcircuit of that name; and a transistor's
+//! sizes written by position (catalog LVS-078, report id L17). Each
+//! construct is checked against the netlist that states the same devices
+//! the way the reader always read.
 
 const std = @import("std");
 const testing = std.testing;
@@ -29,11 +30,14 @@ const Flat = struct {
 /// The deck's recognisers, by model and kind.
 const Model = struct { []const u8, DeviceKind };
 
+/// The deck a netlist is read against: its models and reading switches.
+const Deck = struct { models: []const Model, positional_wl: bool = false };
+
 // ---- private ----
 
-/// `text` read in `dialect` against a deck of `models`, flattened from its
-/// one top.
-fn read(text: []const u8, dialect: nl.Dialect, models: []const Model, diag: *nl.Diagnostic) !Flat {
+/// `text` read in `dialect` against `deck`, flattened from its one top.
+fn read(text: []const u8, dialect: nl.Dialect, deck: Deck, diag: *nl.Diagnostic) !Flat {
+    const models = deck.models;
     var strings: StrTable = .empty;
     defer strings.deinit(gpa);
     var kinds: [8]DeviceKind = undefined;
@@ -43,7 +47,7 @@ fn read(text: []const u8, dialect: nl.Dialect, models: []const Model, diag: *nl.
         kinds[k] = m[1];
         ids[k] = try strings.intern(gpa, m[0]);
     }
-    const devices: DeviceRecognition = .{ .kind = kinds[0..models.len], .model = ids[0..models.len] };
+    const devices: DeviceRecognition = .{ .kind = kinds[0..models.len], .model = ids[0..models.len], .netlist_positional_wl = deck.positional_wl };
     var n = try nl.readFiles(gpa, gpa, &.{.{ .path = "t", .text = text }}, dialect, &strings, &devices, .{}, diag);
     defer n.deinit(gpa);
     var f: Flat = .{ .arena = .init(gpa) };
@@ -70,11 +74,11 @@ fn lessText(_: void, a: []const u8, b: []const u8) bool {
 }
 
 /// The two texts read to the same flat devices.
-fn same(a_text: []const u8, a_dialect: nl.Dialect, b_text: []const u8, b_dialect: nl.Dialect, models: []const Model) !void {
+fn same(a_text: []const u8, a_dialect: nl.Dialect, b_text: []const u8, b_dialect: nl.Dialect, deck: Deck) !void {
     var diag: nl.Diagnostic = .{};
-    var a = try read(a_text, a_dialect, models, &diag);
+    var a = try read(a_text, a_dialect, deck, &diag);
     defer a.deinit();
-    var b = try read(b_text, b_dialect, models, &diag);
+    var b = try read(b_text, b_dialect, deck, &diag);
     defer b.deinit();
     if (a.devices.len != b.devices.len) {
         for (a.devices) |l| std.debug.print("  a: {s}\n", .{l});
@@ -85,9 +89,9 @@ fn same(a_text: []const u8, a_dialect: nl.Dialect, b_text: []const u8, b_dialect
 }
 
 /// `text` gives exactly the device lines `want`, sorted.
-fn gives(text: []const u8, dialect: nl.Dialect, models: []const Model, want: []const []const u8) !void {
+fn gives(text: []const u8, dialect: nl.Dialect, deck: Deck, want: []const []const u8) !void {
     var diag: nl.Diagnostic = .{};
-    var f = try read(text, dialect, models, &diag);
+    var f = try read(text, dialect, deck, &diag);
     defer f.deinit();
     if (f.devices.len != want.len) {
         for (f.devices) |l| std.debug.print("  got: {s}\n", .{l});
@@ -123,9 +127,27 @@ test "a Spectre instance of a deck model is that device though the netlist defin
         \\.ends
         \\
     ;
-    try same(scs, .spectre, spice, .spice, &models);
-    try gives(scs, .spectre, &models, &.{
+    try same(scs, .spectre, spice, .spice, .{ .models = &models });
+    try gives(scs, .spectre, .{ .models = &models }, &.{
         "nch mos n2 n3 n1 n1 w=1.00000e-6 l=1.50000e-7",
         "rhigh resistor n1 n2 w=2.00000e-6 l=1.00000e-5",
     });
+}
+
+test "positional transistor sizes read in HSPICE's order only under the deck's switch" {
+    // Oracle: metamorphic, catalog LVS-078 (report L17): under
+    // `netlist_positional_wl` a card's bare numbers are the named card's
+    // `l`, `w`, `ad`, `as` (HSPICE's MOSFET element order); without it, and
+    // with a token that is no number or a ninth number, the card is refused.
+    const models = [_]Model{.{ "nch", .mos }};
+    const positional = ".subckt top n1 n2 n3\nM1 n2 n3 n1 n1 nch 0.15u 1u 0.5p 0.4p\n.ends\n";
+    const named = ".subckt top n1 n2 n3\nM1 n2 n3 n1 n1 nch l=0.15u w=1u ad=0.5p as=0.4p\n.ends\n";
+    try same(positional, .spice, named, .spice, .{ .models = &models, .positional_wl = true });
+    try gives(positional, .spice, .{ .models = &models, .positional_wl = true }, &.{"nch mos n2 n3 n1 n1 l=1.50000e-7 w=1.00000e-6 ad=5.00000e-13 as=4.00000e-13"});
+    var diag: nl.Diagnostic = .{};
+    try testing.expectError(error.TerminalCount, read(positional, .spice, .{ .models = &models }, &diag));
+    for ([_][]const u8{
+        ".subckt top n1 n2 n3\nM1 n2 n3 n1 n1 nch 0.15u big\n.ends\n",
+        ".subckt top n1 n2 n3\nM1 n2 n3 n1 n1 nch 1 2 3 4 5 6 7 8 9\n.ends\n",
+    }) |text| try testing.expectError(error.Unexpected, read(text, .spice, .{ .models = &models, .positional_wl = true }, &diag));
 }

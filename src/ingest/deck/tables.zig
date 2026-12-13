@@ -21,7 +21,7 @@
 //! - `pub const Connectivity`, `pub const Waiver`
 //! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
-//! - `pub const LvsControls`, `ModelParam`, `Permute`, `SameNets`, `UnusedFilter`,
+//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
@@ -365,6 +365,11 @@ pub const DeviceRecognition = struct {
     measure: []const DeviceGeometry = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
+    /// The `netlist_positional_wl` statement: a transistor card's bare
+    /// numbers after its model are `l`, `w`, `ad`, `as`, `pd`, `ps`, `nrd`,
+    /// `nrs` in turn, HSPICE's order (report id L17); without it they are
+    /// an error.
+    netlist_positional_wl: bool = false,
 };
 
 /// The values a `device` statement may give; null is not computed, never zero.
@@ -480,9 +485,26 @@ pub const LvsControls = struct {
     blackbox: []const []const u8 = &.{},
     filter_unused: []const UnusedFilter = &.{},
     supply: []const StrId = &.{},
+    /// `lvs multiplier_name "<param>"`: reference parameters that count a
+    /// device in parallel as `m` does; a card's count is `m` times each it
+    /// states (report id L17). Lowercase, never `m`.
+    multiplier_name: []const StrId = &.{},
+    /// `lvs reverse_wl`: every reference transistor's `w` and `l` trade
+    /// places, its netlist writer having swapped them (report id L17).
+    reverse_wl: bool = false,
+    /// `lvs implied_mos_area <length>`, nm, positive: a reference transistor
+    /// stating `w` and not `as`, `ad`, `ps` or `pd` has each of a rectangle
+    /// of diffusion this long beside its channel (report id L17).
+    implied_diffusion_nm: ?f64 = null,
+    /// `lvs ignore_pin "<model>" <pin>`: pins neither side compares on the
+    /// model's devices (report id L17).
+    ignore_pin: []const IgnoredPin = &.{},
 };
 
 pub const ModelParam = struct { model: StrId, param: StrId };
+/// A pin `lvs ignore_pin` leaves out: its position in the model's terminal
+/// order, never a MOS source or drain or a resistor's or inductor's end.
+pub const IgnoredPin = struct { model: StrId, position: u8 };
 /// Two interchangeable pins of a model, positions in its terminal order.
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
@@ -577,7 +599,7 @@ pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit {
 pub fn pinNames(kind: DeviceKind) []const []const u8 {
     return switch (kind) {
         .mos => &.{ "gate", "source", "drain", "bulk" },
-        .bjt => &.{ "base", "emitter", "collector" },
+        .bjt => &.{ "base", "emitter", "collector", "substrate" },
         .resistor, .inductor => &.{ "end_a", "end_b" },
         .capacitor => &.{ "top", "bottom" },
         .diode => &.{ "anode", "cathode" },

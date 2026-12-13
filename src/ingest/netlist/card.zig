@@ -202,6 +202,12 @@ fn spiceCard(b: *Build, card: []const Tok, ports: []const Tok, env: *const Env) 
     if (valued and positional.len == 4 and c.model == null) return element(b, head, kind, positional[0..2], positional[2], positional[3], pairs, env, &c);
     if (valued and positional.len == 3 and isValue(positional[2])) return element(b, head, kind, positional[0..2], positional[2], c.model, pairs, env, &c);
     if (positional.len == 2 and (valued or kind == .diode)) return element(b, head, kind, positional, null, c.model, pairs, env, &c);
+    if (kind == .mos and b.positional_wl and c.model == null and positional.len > 5) {
+        const sized = try positionalSizes(b, positional[5..]);
+        const named = try std.mem.concat(b.arena, Pair, &.{ sized, pairs });
+        const t = try lexer.splitTerminals(kind, positional[0..5], head, b.diag);
+        return element(b, head, kind, t[0], null, t[1][0], named, env, &c);
+    }
     if (c.model) |m| {
         const with_model = try std.mem.concat(b.arena, Tok, &.{ positional, &.{m} });
         const t = try lexer.splitTerminals(kind, with_model, head, b.diag);
@@ -209,6 +215,22 @@ fn spiceCard(b: *Build, card: []const Tok, ports: []const Tok, env: *const Env) 
     }
     const t = try lexer.splitTerminals(kind, positional, head, b.diag);
     return element(b, head, kind, t[0], null, t[1][0], pairs, env, &c);
+}
+
+/// Under the deck's `netlist_positional_wl`, a transistor card's bare
+/// numbers after its model named in HSPICE's element order (report id
+/// L17); a token that is no value, or more than eight, is refused.
+fn positionalSizes(b: *Build, values: []const Tok) Error![]const Pair {
+    const order = [_][]const u8{ "l", "w", "ad", "as", "pd", "ps", "nrd", "nrs" };
+    assert(values.len > 0);
+    if (values.len > order.len) return b.fail(error.Unexpected, values[order.len]);
+    const out = try b.arena.alloc(Pair, values.len);
+    for (values, order[0..values.len], out) |v, name, *pair| {
+        if (!isValue(v)) return b.fail(error.Unexpected, v);
+        pair.* = .{ .key = .{ .text = name, .line = v.line, .file = v.file }, .value = v };
+    }
+    assert(out.len <= order.len);
+    return out;
 }
 
 /// A device card: `$SUB=` is a bipolar transistor's substrate; a model a

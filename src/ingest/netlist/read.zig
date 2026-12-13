@@ -191,6 +191,7 @@ fn read(b: *Build, files: []const File, dialect: Dialect, devices: *const Device
     std.mem.sort(build.Named, b.deck.items, {}, build.lessNamed);
     dedup(&b.deck);
     b.scale = if (devices.netlist_scale_nm) |nm| nm / 1e9 else null;
+    b.positional_wl = devices.netlist_positional_wl;
     var cards = try source.expand(b.arena, files, dialect, source.max_expanded_tokens, null, b.diag);
     b.cards = &cards;
     var globals: std.ArrayList(Decl) = .empty;
