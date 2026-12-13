@@ -1,0 +1,23 @@
+# Ledger: the ESD design window (catalog ERC-C8, report E12) against an
+# ngspice transient of the same pad network, each clamp a snapback switch
+# (trigger, holding voltage, resistance), as
+# tests/check/erc/esd_window_ngspice.zig writes it: rows win (the down
+# clamp a plain 0.7 V clamp) and trig (it snaps back from 5 V).
+# Held by tests/foundry/values.zig, keyed row tool quantity.
+#   row       the esd_window row
+#   tool      ngspice (relative tolerance 1e-5 settled: the open clamps'
+#               1 MOhm leakage and reltol; 5e-4 for the peak: one time step)
+#   quantity  prot, prot_up: the device's worst settled voltage across over
+#               the two supplies, mV
+#             trigger: the down clamp's trigger against prot's peak while
+#               the current ramps, mV
+#   status  agrees: ours is within the tool's tolerance of its value
+#           differs: ours is not; ours stays within that tolerance of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+row	tool	quantity	status	ours	note
+win	ngspice	prot	agrees	-	
+win	ngspice	prot_up	agrees	-	
+trig	ngspice	prot	agrees	-	
+trig	ngspice	prot_up	agrees	-	
+trig	ngspice	trigger	agrees	-	

@@ -85,4 +85,5 @@ test {
     _ = pins;
     _ = cross;
     _ = exposed;
+    _ = @import("window.zig");
 }

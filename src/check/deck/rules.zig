@@ -225,6 +225,7 @@ pub const specs = .{
     .antenna_technology = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { technology: u32, max_ratio: ?f64 = null, gate_factor: ?f64 = null }),
     .hot_carrier_stress = spec(struct {}, struct { model: []const []const u8, channel: u32, max_vds: f64, min_vgs: f64 }),
     .safe_operating_area = spec(struct {}, struct { model: []const []const u8, channel: u32, vgs: []const f64, vds: []const f64 }),
+    .esd_window = spec(struct { pad: Expr }, struct { clamp: []const []const u8, current: f64, clamp_resistance: f64, holding: []const f64 = &.{}, trigger: []const f64 = &.{}, protected: []const []const u8 = &.{}, failure: []const f64 = &.{} }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

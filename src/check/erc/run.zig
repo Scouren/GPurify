@@ -46,6 +46,7 @@ const antenna = @import("antenna/root.zig");
 const electrical = @import("electrical/root.zig");
 const reliability = @import("reliability.zig");
 const stress = @import("stress.zig");
+const esd_window = @import("esd/window.zig");
 const esd = @import("esd/root.zig");
 const latchup = @import("latchup/root.zig");
 const pattern = @import("pattern/root.zig");
@@ -160,6 +161,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try reliability.checkEsdLatchup(r, d, in.intent, &t.esd_latchup, scratch);
 
     try esd.checkEsdPath(r, d, in.intent, in.process, &t.esd_path, scratch);
+    try esd_window.checkEsdWindow(r, d, in.intent, in.voltage, in.process, &t.esd_window, scratch);
     try esd.checkEsdPinPair(r, d, in.intent, in.process, &t.esd_pin_pair, scratch);
     try esd.checkEsdClampResistance(r, d, in.process, &t.esd_clamp_resistance, scratch);
     try esd.checkEsdGroundCoupling(r, d, in.intent, &t.esd_ground_coupling);

@@ -29,6 +29,7 @@ const latchup = @import("latchup/root.zig").tables;
 const domain = @import("domain/root.zig").tables;
 const pattern = @import("pattern/root.zig");
 const stress = @import("stress.zig");
+const esd_window = @import("esd/window.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -172,6 +173,7 @@ pub fn TableOf(comptime k: Kind) type {
         .antenna_technology => antenna.AntennaTechnologyTable,
         .hot_carrier_stress => stress.HotCarrierStressTable,
         .safe_operating_area => stress.SafeOperatingAreaTable,
+        .esd_window => esd_window.EsdWindowTable,
     };
 }
 

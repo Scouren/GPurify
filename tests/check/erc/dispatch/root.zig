@@ -41,7 +41,7 @@ const intent_gated = [_][]const u8{
     "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
     "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
     "domain_supply",      "esd_stage",        "rail_clamp",         "pattern_bounds",
-} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area" };
+} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window" };
 
 /// The kinds that read the solved supply grid.
 const grid_kinds = [_][]const u8{ "ir_drop", "dynamic_ir_drop", "em_current_density", "electromigration", "em_thermal", "reliability" };
@@ -129,6 +129,7 @@ const every_kind_deck =
     \\rule antenna_well antenna_well(m, a, b; measure: imbalance, max_ratio: 10)
     \\rule antenna_technology antenna_technology(m, a; technology: finfet, max_ratio: 10, gate_factor: 2)
     \\rule hot_carrier_stress hot_carrier_stress(; models: ["nfet"], channel: n, max_vds: 3.3V, min_vgs: 0.5V)
+    \\rule esd_window esd_window(a; clamps: ["nfet"], current: 1A, clamp_resistance: 1ohm, holding: [5V], trigger: [8V], protected: ["nfet"], failure: [10V])
     \\rule safe_operating_area safe_operating_area(; models: ["nfet"], channel: n, vgs: [0V, 5V], vds: [20V, 12V])
     \\
 ;

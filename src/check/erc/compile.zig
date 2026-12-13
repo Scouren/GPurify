@@ -166,6 +166,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .antenna_technology => stage.antennaTechnology(c),
         .hot_carrier_stress => window.hotCarrierStress(c),
         .safe_operating_area => window.safeOperatingArea(c),
+        .esd_window => window.esdWindow(c),
     };
 }
 
