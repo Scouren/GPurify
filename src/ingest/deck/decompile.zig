@@ -118,6 +118,9 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     for (controls.ground) |id| try s.ground.append(arena, strings.resolve(id));
     s.abort_on_supply_error = controls.abort_on_supply_error;
     for (controls.port_text) |id| try s.port_text.append(arena, strings.resolve(id));
+    for (controls.port_polygon) |id| try s.port_polygon.append(arena, strings.resolve(id));
+    s.ignore_ports = controls.ignore_ports;
+    s.globals_are_ports = controls.globals_are_ports;
     s.must_join_all_ports = controls.must_join_all_ports;
     s.virtual_colon = controls.virtual_colon;
     s.virtual_report = controls.virtual_report;

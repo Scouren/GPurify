@@ -248,6 +248,13 @@ pub const LvsSrc = struct {
     /// `lvs port_text <layer> ...`: text layers whose labels are ports,
     /// each once.
     port_text: std.ArrayList([]const u8) = .empty,
+    /// `lvs port_polygon <layer> ...`: layers whose shapes a port text
+    /// must lie in, each once.
+    port_polygon: std.ArrayList([]const u8) = .empty,
+    /// `lvs ignore_ports`.
+    ignore_ports: bool = false,
+    /// `lvs globals_are_ports`.
+    globals_are_ports: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,
     /// `lvs multiplier_name "<param>"`, each lowercase and once.
     multiplier_name: std.ArrayList([]const u8) = .empty,

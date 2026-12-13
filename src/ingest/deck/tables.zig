@@ -572,9 +572,19 @@ pub const LvsControls = struct {
     /// port, by layer name (catalog LVS-022; report id L07). Empty: every
     /// labelled net is a port.
     port_text: []const StrId = &.{},
+    /// `lvs port_polygon`: the layers, by name, whose shapes a port text
+    /// must lie in to make a port (boundary inclusive; catalog LVS-022,
+    /// report id L07). Empty: a port text is a port wherever it lies.
+    port_polygon: []const StrId = &.{},
     /// The names a label on a `port_text` layer gave, ascending, each once:
     /// written by the run's load from the layout's labels.
     port_names: []const StrId = &.{},
+    /// `lvs ignore_ports`: neither side has ports, so none stops a series
+    /// merge (catalog LVS-022, report id L07).
+    ignore_ports: bool = false,
+    /// `lvs globals_are_ports`: each reference `.global` net of the top is
+    /// a port of it (catalog LVS-022, report id L07).
+    globals_are_ports: bool = false,
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.

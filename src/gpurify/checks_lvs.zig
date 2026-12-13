@@ -154,6 +154,13 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     // open, which `checkLayout` reported.
     try lvs.joinMustConnect(scratch, layout, &deck.lvs, strings);
     try lvs.fromReferenceInto(scratch, reference, top, ref_graph);
+    // Port policy (catalog LVS-022): no port on either side, or each
+    // reference `.global` net a port of the top.
+    if (deck.lvs.ignore_ports) {
+        lvs.dropPorts(layout);
+        lvs.dropPorts(ref_graph);
+    }
+    if (deck.lvs.globals_are_ports) try lvs.addGlobalPorts(scratch, ref_graph, reference.global_net.items);
     if (mode == .early) {
         try lvs_result.early.strip(scratch, layout);
         try lvs_result.early.strip(scratch, ref_graph);

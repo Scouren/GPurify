@@ -174,12 +174,19 @@ The two ports are two nets: one row, 2 against 1, and the run exits 1. With a me
 
 **How GPurify measures it.** `lvs port_text <layer> ...` names the text layers whose labels are ports. A label on one of them makes every net its name labels a port of the layout; a label on any other text layer names its net but makes no port. Without the statement every labelled net is a port, as before. Under `lvs ports_by_name` ([LVS-016](compare.md#lvs-016-pin-or-port-mismatch)) a reference port pairs only with a layout port of its name, so a reference port whose name the layout writes only as plain text is `lvs.unpaired_net`. Without `ports_by_name` names only break ties, and the port layers change no verdict.
 
+`lvs port_polygon <layer> ...` names layers whose shapes hold the ports: with it, a port text makes a port only where it lies in one of their shapes, boundary included, and a port text elsewhere names its net but makes no port. It needs `lvs port_text`.
+
+A port also stops a series merge: two transistors in series whose middle net is a port stay two ([LVS-041](reduction.md#lvs-041-series-mos)). `lvs ignore_ports` leaves neither side any port, so such a stack merges, and no pin is counted; it cannot be stated with `ports_by_name`, `port_text` or `globals_are_ports`. `lvs globals_are_ports` makes each `.global` net of the reference a port of its top cell: a stack whose middle is a global net then stays two transistors in the reference, and under `ports_by_name` the global pairs only with the layout net its name labels.
+
 ![Two met1 pads: A labelled on the plain text layer and on the pin text layer, B on the plain text layer only; under port_text only A is a port](../../diagrams/lvs-022.svg)
 
 **In the deck.**
 
 ```text
 lvs port_text <text layer> ...
+lvs port_polygon <layer> ...
+lvs ignore_ports
+lvs globals_are_ports
 ```
 
 ```text
@@ -208,7 +215,7 @@ lvs: mismatch, 2 discrepancies:
 
 `B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
 
-**Status and limits.** Partial. Port text layers only. A name is a port wherever a port text gives it, on every net it labels. Not offered: port polygon layers (Calibre's `PORT LAYER POLYGON`), and the port policy switches `LVS IGNORE PORTS`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`, which concern per-cell ports where the comparison is flat; Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port.
+**Status and limits.** Partial. A name is a port wherever a port text gives it (inside a port polygon, when any is stated), on every net it labels; a port polygon with no port text in it makes no port. The switches act on the top cell's ports only, the comparison being flat: `LVS IGNORE TRIVIAL NAMED PORTS`, which concerns the ports of subcells, is refused by name (`lvs ignore_trivial_named_ports`). Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port, and none of these statements.
 
 **Sources.** Siemens Calibre `PORT LAYER TEXT`, `PORT LAYER POLYGON`, `LVS IGNORE PORTS`, `LVS CHECK PORT NAMES`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`.
 

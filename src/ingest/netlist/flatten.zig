@@ -192,6 +192,8 @@ pub fn flattenTopWith(gpa: Allocator, n: *const Netlist, top: SubcktId, black_bo
     defer path.deinit(gpa);
     try expand(gpa, n, top, &h, .{ .net = map, .global = globals }, &path, strings, &out);
     try out.subckt_device_start.append(gpa, @intCast(out.device_model.items.len));
+    // The globals stay named: `lvs globals_are_ports` reads them (LVS-022).
+    try out.global_net.appendSlice(gpa, n.global_net.items);
     return out;
 }
 

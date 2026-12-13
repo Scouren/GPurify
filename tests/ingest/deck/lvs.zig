@@ -249,6 +249,40 @@ test "lvs port_text lowers as stated" {
     try lvsMalformed(labels, "lvs port_text met1\n", "no `connect label` row reads its text");
 }
 
+test "lvs port polygons and port switches lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-022): `lvs port_polygon` names one layer or more, each
+    // once, and needs a port text layer; `ignore_ports` and
+    // `globals_are_ports` are flags stated once, off when unstated;
+    // `ignore_ports` refuses any statement that names ports; the per-cell
+    // switch `ignore_trivial_named_ports` is refused by name.
+    const labels = "layer pin1 = gds(68, 16)\nlayer box1 = gds(68, 17)\nconnect conductors [met1]\nconnect label pin1 names met1\n";
+    var o = try okWith(labels, "lvs port_text pin1\nlvs port_polygon box1\n");
+    defer o.deinit();
+    try testing.expectEqual(1, o.d().lvs.port_polygon.len);
+    try testing.expectEqualStrings("box1", o.strings.resolve(o.d().lvs.port_polygon[0]));
+    try testing.expect(!o.d().lvs.ignore_ports and !o.d().lvs.globals_are_ports);
+    var f = try okWith(labels, "lvs ignore_ports\n");
+    defer f.deinit();
+    try testing.expect(f.d().lvs.ignore_ports);
+    var g = try okWith(labels, "lvs globals_are_ports\n");
+    defer g.deinit();
+    try testing.expect(g.d().lvs.globals_are_ports);
+    const cases = [_][2][]const u8{
+        .{ "lvs port_polygon\n", "one polygon layer or more" },
+        .{ "lvs port_polygon box1 box1\n", "already a port polygon layer" },
+        .{ "lvs port_polygon nowhere\n", "unknown layer `nowhere`" },
+        .{ "lvs ignore_ports\nlvs ignore_ports\n", "already ignored" },
+        .{ "lvs globals_are_ports\nlvs globals_are_ports\n", "already ports" },
+        .{ "lvs ignore_trivial_named_ports\n", "the comparison is flat" },
+    };
+    for (cases) |c| try lvsError(labels, c[0], c[1]);
+    try lvsMalformed(labels, "lvs port_polygon box1\n", "no lvs port_text names a port text layer");
+    try lvsMalformed(labels, "lvs ignore_ports\nlvs ports_by_name\n", "lvs ports_by_name names ports");
+    try lvsMalformed(labels, "lvs ignore_ports\nlvs port_text pin1\n", "lvs port_text names ports");
+    try lvsMalformed(labels, "lvs ignore_ports\nlvs globals_are_ports\n", "lvs globals_are_ports names ports");
+}
+
 test "lvs must_join_all_ports lowers as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
     // catalog LVS-002): a flag, stated once, off when unstated.

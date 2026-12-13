@@ -70,6 +70,21 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         out.* = try c.strings.intern(c.gpa, name);
     }
     lvs.port_text = port_text;
+    if (declared.port_polygon.items.len > 0 and port_text.len == 0) {
+        return c.malformed("lvs port_polygon: a port polygon holds the port texts that name it, and no lvs port_text names a port text layer", .{});
+    }
+    const port_polygon = try c.arena.alloc(StrId, declared.port_polygon.items.len);
+    for (declared.port_polygon.items, port_polygon) |name, *out| {
+        _ = layers.id(c.strings, name) orelse return c.malformed("lvs port_polygon {s}: unknown layer", .{name});
+        out.* = try c.strings.intern(c.gpa, name);
+    }
+    lvs.port_polygon = port_polygon;
+    if (declared.ignore_ports) {
+        const pairs: ?[]const u8 = if (declared.ports_by_name) "lvs ports_by_name" else if (port_text.len > 0) "lvs port_text" else if (declared.globals_are_ports) "lvs globals_are_ports" else null;
+        if (pairs) |other| return c.malformed("lvs ignore_ports leaves no port, and {s} names ports", .{other});
+    }
+    lvs.ignore_ports = declared.ignore_ports;
+    lvs.globals_are_ports = declared.globals_are_ports;
     lvs.must_join_all_ports = declared.must_join_all_ports;
     lvs.virtual_colon = declared.virtual_colon;
     lvs.virtual_report = declared.virtual_report;

@@ -17,6 +17,7 @@ lvs ignore "sky130_fd_pr__decap"
 lvs ignore_shorted "nfet"
 lvs ports_by_name
 lvs port_text met1_pin
+lvs port_polygon met1_pinbox
 lvs range "nfet" w >= 420nm <= 100um
 lvs topology relaxed
 lvs connect_implicit "VDD*"
@@ -37,6 +38,7 @@ lvs abort_on_supply_error
 lvs virtual_connect colon
 lvs virtual_connect report
 lvs must_join_all_ports
+lvs globals_are_ports
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -226,6 +228,9 @@ is a mismatch. Black boxes never merge in parallel. See
 ```text
 lvs ports_by_name
 lvs port_text <text layer> ...
+lvs port_polygon <layer> ...
+lvs ignore_ports
+lvs globals_are_ports
 lvs same_nets "<layout label>" "<reference net>"
 ```
 
@@ -234,6 +239,22 @@ does. Each must be the text layer of a `connect label` row, and is stated once. 
 layer makes the net it names a port of the layout; a label on any other text layer still names its
 net, but makes no port. Without the statement every labelled net is a port. See
 [LVS-022](../lvs/extraction.md#lvs-022-port-text-layers).
+
+**`lvs port_polygon`** names layers whose shapes hold the ports, as Calibre's `PORT LAYER POLYGON`
+does: a port text then makes a port only where it lies in a shape of one of them, boundary
+included. It needs `lvs port_text`, since a port polygon is named by the port text in it; a port
+polygon with no port text in it makes no port. Each layer is stated once.
+
+**`lvs ignore_ports`**, as Calibre's `LVS IGNORE PORTS YES`, leaves neither side any port: no net is
+held apart from a series merge for being a port, and no pin is counted. It cannot be stated with
+`lvs ports_by_name`, `lvs port_text` or `lvs globals_are_ports`, which name ports.
+
+**`lvs globals_are_ports`**, as Calibre's `LVS GLOBALS ARE PORTS YES`, makes each `.global` net of
+the reference (a Spectre `global`, a Verilog tie net) a port of its top cell, so a series merge
+stops there, and under `ports_by_name` it pairs only with the layout net its name labels.
+
+Calibre's `LVS IGNORE TRIVIAL NAMED PORTS` concerns the ports of subcells; the comparison is flat,
+so `lvs ignore_trivial_named_ports` is refused.
 
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are
