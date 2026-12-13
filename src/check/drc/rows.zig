@@ -24,10 +24,10 @@
 //!   `ViaRedundancy`, `DfmScore`, `CutAreaChange`, `MeanCriticalArea`, `CoverDensity`,
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
-//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`
+//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`
 //! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
-//!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `LineEnds`, `Pair`
+//!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `LineEnds`, `Pair`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -117,6 +117,8 @@ pub const SideLengthTwo = struct { length: Dbu, two_sides: bool };
 pub const KeepOutZone = struct { layer: LayerId, class: Pair, to: ?Pair, end: Pair, side: Pair };
 pub const ConvexCornerSpacing = struct { layer: LayerId, corner_to_corner: bool, except_eol: ?Dbu, limit: Dbu };
 pub const ExactPitch = struct { layer: LayerId, vertical: bool, pitch: Dbu };
+/// `SPACINGTABLE INFLUENCE`: one to four rows, their widths rising.
+pub const InfluenceSpacing = struct { layer: LayerId, rows: [4]?InfluenceRow };
 pub const CutClass = struct { layer: LayerId, classes: u32 };
 pub const PatternMatch = struct { layer: LayerId, pattern: u32 };
 
@@ -187,6 +189,10 @@ pub const Eol58 = struct {
 
 /// One `ENDOFLINE eolWidth EXTENSION ext [ENDTOEND e2e]` row.
 pub const EolExtension = struct { eol_width: Dbu, extension: Dbu, end_to_end: ?Dbu };
+
+/// One `WIDTH width WITHIN distance SPACING spacing` row: two shapes
+/// within `within` of a part at least `width` wide need `space`.
+pub const InfluenceRow = struct { width: Dbu, within: Dbu, space: Dbu };
 
 /// An SADP line-end rule's five lengths.
 pub const LineEnds = struct { adjacent: Dbu, tip: Dbu, overlap: Dbu, corner: Dbu, offset: Dbu };
@@ -278,6 +284,7 @@ pub const Rule = union(Kind) {
     exact_pitch: ExactPitch,
     edge_enclosure_euclidean: EdgeEnclosure,
     enclosure_euclidean: EuclideanEnclosure,
+    influence_spacing: InfluenceSpacing,
 };
 
 /// The row type of kind `k`.

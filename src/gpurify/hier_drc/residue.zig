@@ -11,7 +11,8 @@
 //!
 //! A rule on derived layers has them computed in the residue store from
 //! their operands (`ingest.layout.deriveLayerInto`) before the kernel
-//! runs; a finding's shape on one is named by its figure's least vertex
+//! runs, and a layer the frame cannot compute falls back; a finding's
+//! shape on one is named by its figure's least vertex and ring count
 //! (`cells.DerivedKey`), its flat number found when it is placed.
 //!
 //! Contents:
@@ -85,7 +86,12 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
     var store: geom.GeometryStore = .empty;
     var perm: std.ArrayList(u32) = .empty;
     try builder.finish(e.arena, @intCast(e.store_layers), &store, &perm);
-    for (e.derived) |l| try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
+    // A layer this frame cannot compute fails closed: a frame alone does
+    // not show whether the flat run computes it.
+    for (e.derived) |l| {
+        try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
+        if (store.isUncomputed(l)) return error.FallBack;
+    }
     var out: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try check_.drc.runWith(e.arena, e.device, null, e.one, &store, null, .{ .markers = e.markers }, &out, &runs);
@@ -171,7 +177,14 @@ fn derivedKey(e: *Eval, store: *const geom.GeometryStore, shape: PolyId) Error!P
     for (ring.xs, ring.ys) |x, y| {
         if (x < least[0] or (x == least[0] and y < least[1])) least = .{ x, y };
     }
-    try e.derived_keys.append(e.arena, .{ .x = least[0], .y = least[1], .ring = @backingInt(shape) - outer });
+    // Its holes follow it, up to the next outer or the layer's end.
+    var next = outer + 1;
+    while (next < rows.end) : (next += 1) {
+        const hole = store.polyVerts(@fromBackingInt(next));
+        if (geom.ops.area2(hole.xs, hole.ys) > 0) break;
+    }
+    assert(next > @backingInt(shape));
+    try e.derived_keys.append(e.arena, .{ .x = least[0], .y = least[1], .ring = @backingInt(shape) - outer, .rings = next - outer });
     return @fromBackingInt(@as(u32, @intCast(e.derived_keys.items.len - 1)));
 }
 

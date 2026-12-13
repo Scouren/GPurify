@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub fn checkLayout(gpa: Allocator, layout: *const Graph, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkSupplies(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, controls: *const LvsControls, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn checkMustJoin(gpa: Allocator, design: Design, polys: []const PolyId, start: []const u32, strings: *const StrTable, refused: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkNetSeedConflicts(gpa: Allocator, design: Design, ports: *const PortTable, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
@@ -105,6 +106,36 @@ pub fn checkSupplies(gpa: Allocator, design: Design, ports: *const PortTable, st
         try out.push(gpa, graphViolation(rule, report.no_shape, report.no_shape, 0, 1));
     }
     try report.recordRun(gpa, runs, out, before, rule, .ran, ports.len());
+}
+
+/// The `lvs.must_join` row (catalog LVS-002): each pin's ports, one
+/// polygon each, `polys[start[k]..start[k + 1]]` for pin `k`, must lie on
+/// one layout net, as `LEF58_MUSTJOINALLPORTS` says. A pin whose ports lie
+/// on two nets or more is one row on its first port's polygon and the
+/// first port off that port's net, measured the nets against 1. `refused`
+/// records the row refused, finding nothing (the layout states no such
+/// property: it was not read from LEF). Examines every port.
+pub fn checkMustJoin(gpa: Allocator, design: Design, polys: []const PolyId, start: []const u32, strings: *const StrTable, refused: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+    const rule = report.ruleId(strings, "lvs.must_join");
+    const before = out.len();
+    if (refused) return report.recordRun(gpa, runs, out, before, rule, .refused, 0);
+    std.debug.assert(start.len > 0 and start[start.len - 1] == polys.len);
+    for (start[0 .. start.len - 1], start[1..]) |a, b| {
+        std.debug.assert(b > a);
+        const pin = polys[a..b];
+        const first = design.nets.netOf(pin[0]);
+        // Distinct nets: a port counts when no earlier port shares its net.
+        var nets: u32 = 0;
+        var off: ?PolyId = null;
+        for (pin, 0..) |poly, k| {
+            const net = design.nets.netOf(poly);
+            const seen = for (pin[0..k]) |p| (if (design.nets.netOf(p) == net) break true) else false;
+            if (!seen) nets += 1;
+            if (off == null and net != first) off = poly;
+        }
+        if (off) |o| try out.push(gpa, onFirstShape(design.store, graphViolation(rule, pin[0], o, nets, 1)));
+    }
+    try report.recordRun(gpa, runs, out, before, rule, .ran, polys.len);
 }
 
 /// The `lvs.net_seed_conflict` row alone: several labels on one net, a short

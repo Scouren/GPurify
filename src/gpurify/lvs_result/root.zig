@@ -13,7 +13,7 @@
 //! - `pub const Cells = struct`, `pub const Shorts = struct`, `pub const Report = struct`
 //! - `pub const Inputs = struct`
 //! - `pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report) Allocator.Error!void`
-//! - `pub const pairs`, `counts`, `places`, `settings`, `early` (the tables' files)
+//! - `pub const pairs`, `counts`, `places`, `settings`, `early`, `cell_pairs` (the tables' files)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -37,6 +37,7 @@ pub const counts = @import("counts.zig");
 pub const places = @import("places.zig");
 pub const settings = @import("settings.zig");
 pub const early = @import("early.zig");
+pub const cell_pairs = @import("cell_pairs.zig");
 
 /// A full comparison, or the early one (`--early`): blocks by name and
 /// pins, top-level connectivity, no device parameters, no bulk terminals.
@@ -99,6 +100,11 @@ pub const Report = struct {
     /// Each reference graph row's name with its placement's path,
     /// `X1.M0`; a top-level device by its own name.
     reference_device_name: []const []const u8 = &.{},
+    /// A comparison made cell pair by cell pair (`lvs hierarchical`): one
+    /// row per pair; empty for a flat one, whose sections it replaces.
+    cell_pairs: cell_pairs.CellPairs = .{},
+    /// Why a deck stating `lvs hierarchical` was compared flat.
+    flat_because: ?[]const u8 = null,
 };
 
 /// What `buildInto` reads. `layout` and `reference` are the graphs as the

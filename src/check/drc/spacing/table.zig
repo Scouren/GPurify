@@ -201,7 +201,9 @@ pub fn spacingTable(c: *const Ctx, r: rows.LayerTable) Error!Verdict {
 /// Each separate pair is held, for every row whose width one shape has a
 /// part wider than and every column whose width the other has, where the
 /// figures' run within that cell exceeds both widths' runs (those stated),
-/// to that cell, measured between the two parts. A pair reports once, at
+/// to that cell, measured between the two parts. The run is negative for
+/// a pair out of line (`pairRun`), so a negative `PRL` holds diagonal
+/// neighbours less than its magnitude out of line. A pair reports once, at
 /// its highest failing cell (the nearest of those). `examined` counts
 /// separate pairs.
 pub fn twoWidthTable(c: *const Ctx, r: rows.LayerTable) Error!Verdict {
@@ -228,7 +230,7 @@ pub fn twoWidthTable(c: *const Ctx, r: rows.LayerTable) Error!Verdict {
             for (0..n) |col| {
                 const pb = p.classPart(col, p.polyOf(pair.b)) orelse continue;
                 const need = table.at(row, col);
-                const run = runs_.runWithin(p.runs.items, la, lb, need);
+                const run = pairRun(p.runs.items, la, lb, s.rects_a.of(p.polyOf(pair.a)), s.rects_a.of(p.polyOf(pair.b)), need);
                 const past_r = if (table.prl[row]) |prl| run > prl else true;
                 const past_c = if (table.prl[col]) |prl| run > prl else true;
                 if (!(past_r and past_c)) continue;
@@ -294,6 +296,29 @@ fn wideRunsInto(gpa: Allocator, wide: []const Bbox, other: Polygon, within: Dbu,
         current = sp;
     }
     if (current) |cur| try out.append(gpa, .{ .gap = cur[1], .run = cur[3] - cur[2] });
+}
+
+/// The run of figures `la` and `lb` within `cell`, as a two-width cell
+/// reads it: their facing run at most `cell` apart when there is one; else
+/// minus the smaller axis gap of the least out-of-line pair of their
+/// rectangles `ra`, `rb` under `cell` apart (a diagonal pair runs
+/// negatively, 0 for two corners in line); `minInt` when none is that near.
+fn pairRun(runs: []const runs_.Facing, la: u32, lb: u32, ra: []const Bbox, rb: []const Bbox, cell: Dbu) i64 {
+    std.debug.assert(la != lb);
+    std.debug.assert(cell > 0);
+    const facing = runs_.runWithin(runs, la, lb, cell);
+    if (facing > 0) return facing;
+    const cell2 = geom.mulWide(cell, cell);
+    var best: i64 = std.math.minInt(i64);
+    for (ra) |p| for (rb) |q| {
+        const dx = @max(0, q.xlo - p.xhi, p.xlo - q.xhi);
+        const dy = @max(0, q.ylo - p.yhi, p.ylo - q.yhi);
+        if (geom.mulWide(dx, dx) + geom.mulWide(dy, dy) >= cell2) continue;
+        const over = @max(@min(p.xhi, q.xhi) - @max(p.xlo, q.xlo), @min(p.yhi, q.yhi) - @max(p.ylo, q.ylo));
+        best = @max(best, @min(0, over));
+    };
+    std.debug.assert(best <= 0);
+    return best;
 }
 
 /// The squared distance between parts `pa` of `a` and `pb` of `b`; `whole`

@@ -354,8 +354,9 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         .{ .cells = &far_cells, .why = .hierarchy_refused },
         .{ .extra = "rule a.eol eol_space(a; eol_width: 45nm) >= 40nm\n", .why = .flat_kind, .text = "rule a.eol: its kind runs on the flat layout" },
         .{ .extra = "layer abx = a.sized(10nm)\nrule abx.space space(abx) >= 30nm\n", .why = .derived_layer, .text = "rule abx.space: it reads a derived layer" },
-        // Computed cell by cell, but named by the flat store's numbers.
-        .{ .extra = "layer abx = a and b\nrule abx.space space(abx) >= 30nm\n", .why = .derived_ids, .text = "rule abx.space: it reads a derived layer, whose shape numbers come from the flat layout" },
+        // Computed cell by cell, but a derived polygon layer below it is
+        // not, so its figures' numbers come from the flat store.
+        .{ .extra = "layer s = a.sized(10nm)\nlayer abx = a and b\nrule abx.space space(abx) >= 30nm\n", .why = .derived_ids, .text = "rule abx.space: it reads a derived layer, whose shape numbers come from the flat layout" },
         .{ .cells = &slanted_cells, .why = .slanted_layer, .text = "rule a.width: it reads a layer with a slanted edge" },
     };
     comptime for (std.enums.values(Why)) |w| {

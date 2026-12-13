@@ -408,19 +408,27 @@ fn reports(arena: Allocator, gpa: Allocator, pex: bool, ran: Ran, w: *Writer, wh
         var pairs: std.ArrayList(gpurify.p2p.Pair) = .empty;
         try gpurify.p2p.resistanceInto(arena, arena, loaded, extracted, p.net, p.points, &pairs, why);
         for (pairs.items) |pair| {
-            const a = p.points[pair.i];
-            const b = p.points[pair.j];
             // Rust's `{}` for the points and `{:.6}` for the ohms, exactly.
-            try w.print("p2p {s} (", .{p.net});
-            try float.display(w, um(a[0], per_um));
-            try w.writeAll(", ");
-            try float.display(w, um(a[1], per_um));
-            try w.writeAll(") um to (");
-            try float.display(w, um(b[0], per_um));
-            try w.writeAll(", ");
-            try float.display(w, um(b[1], per_um));
-            try w.writeAll(") um: ");
+            try w.print("p2p {s} ", .{p.net});
+            try point(w, p.points[pair.i], per_um);
+            try w.writeAll(" um to ");
+            try point(w, p.points[pair.j], per_um);
+            try w.writeAll(" um: ");
             try float.fixed6(w, pair.ohms);
+            try w.writeAll(" ohm\n");
+        }
+        if (!p.transfer) continue;
+        var transfer: std.ArrayList(gpurify.p2p.Pair) = .empty;
+        try gpurify.p2p.transferInto(arena, pairs.items, @intCast(p.points.len), &transfer);
+        for (transfer.items) |z| {
+            try w.print("p2p {s} transfer ", .{p.net});
+            try point(w, p.points[z.i], per_um);
+            try w.writeAll(" um to ");
+            try point(w, p.points[z.j], per_um);
+            try w.writeAll(" um from ");
+            try point(w, p.points[0], per_um);
+            try w.writeAll(" um: ");
+            try float.fixed6(w, z.ohms);
             try w.writeAll(" ohm\n");
         }
     }
@@ -434,6 +442,15 @@ fn reports(arena: Allocator, gpa: Allocator, pex: bool, ran: Ran, w: *Writer, wh
         try float.fixed6(w, ff);
         try w.writeAll(" fF\n");
     }
+}
+
+/// `(x, y)` in µm, Rust's `{}` for each.
+fn point(w: *Writer, at: [2]i64, per_um: f64) Writer.Error!void {
+    try w.writeAll("(");
+    try float.display(w, um(at[0], per_um));
+    try w.writeAll(", ");
+    try float.display(w, um(at[1], per_um));
+    try w.writeAll(")");
 }
 
 fn um(d: i64, per_um: f64) f64 {
@@ -815,8 +832,8 @@ test "all on asap7 in json carries the text summary and each run's domain" {
     try testing.expectEqual(text[0], json[0]);
     const lvs_why = "no reference netlist was supplied, so no comparison was made";
     const pex_why = "layer LISD: no pex row gives this conductor a positive sheet resistance";
-    try testing.expect(std.mem.indexOf(u8, text[1], "summary:\n  drc: ran\n  erc: ran\n  lvs: skipped, " ++ lvs_why ++ "\n  pex: refused, " ++ pex_why ++ "\n  1 rules skipped\n  241 rules clean\n  0 violations: 0 errors, 0 warnings\n") != null);
-    try testing.expect(std.mem.endsWith(u8, json[1], ",\"summary\":{\"drc\":{\"status\":\"ran\"},\"erc\":{\"status\":\"ran\"},\"lvs\":{\"status\":\"skipped\",\"why\":\"" ++ lvs_why ++ "\"},\"pex\":{\"status\":\"refused\",\"why\":\"" ++ pex_why ++ "\"},\"rules_skipped\":1,\"rules_clean\":241,\"violations\":0,\"errors\":0,\"warnings\":0}}"));
+    try testing.expect(std.mem.indexOf(u8, text[1], "summary:\n  drc: ran\n  erc: ran\n  lvs: skipped, " ++ lvs_why ++ "\n  pex: refused, " ++ pex_why ++ "\n  1 rules skipped\n  243 rules clean\n  0 violations: 0 errors, 0 warnings\n") != null);
+    try testing.expect(std.mem.endsWith(u8, json[1], ",\"summary\":{\"drc\":{\"status\":\"ran\"},\"erc\":{\"status\":\"ran\"},\"lvs\":{\"status\":\"skipped\",\"why\":\"" ++ lvs_why ++ "\"},\"pex\":{\"status\":\"refused\",\"why\":\"" ++ pex_why ++ "\"},\"rules_skipped\":1,\"rules_clean\":243,\"violations\":0,\"errors\":0,\"warnings\":0}}"));
 
     const dump = try runIn(arena, tmp.dir, &.{ "deck", "asap7", "--format", "json" });
     const deck = try std.json.parseFromSliceLeaky(std.json.Value, arena, dump[1], .{});

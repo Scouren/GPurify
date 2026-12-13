@@ -3,7 +3,8 @@
 //! `Outputs`. Ported from src/engine/run.rs (`run_lvs`, `param_names`).
 //!
 //! The layout-only checks run on the unreduced graph, then both sides are
-//! compared flat, reduced, on the reference's unique top cell. A comparison
+//! compared flat, reduced, on the reference's unique top cell, or cell
+//! pair by cell pair under `lvs hierarchical` (lvs_by_cell.zig). A comparison
 //! that did not conclude refuses the stage; a mismatch ran, its failure
 //! carried by its error rows. Guessing which subcircuit was meant is the
 //! one thing a comparison must never do, so no unique top is inconclusive.
@@ -32,7 +33,9 @@ const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
 const shorts = @import("shorts.zig");
+const must_join = @import("must_join.zig");
 const lvs_result = @import("lvs_result/root.zig");
+const lvs_by_cell = @import("lvs_by_cell.zig");
 
 /// Runs the layout checks and the comparison, in `how.mode`, into `out`;
 /// with `how.report`, also fills `out.lvs_report` from a comparison that
@@ -49,6 +52,7 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try lvs.checkLayout(scratch, &layout, design, &extracted.ports, strings, &deck.lvs, &violations, &runs);
+    try must_join.checkMustJoin(scratch, loaded, extracted, &violations, &runs);
     try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, &violations, &runs);
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);
@@ -63,6 +67,11 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         }
     }
 
+    // Under `lvs hierarchical`, cell pair by cell pair, unless the deck or
+    // the input reads across cells (catalog LVS-010).
+    if (deck.lvs.hierarchical) {
+        if (try lvs_by_cell.compareCells(scratch, run_arena, loaded, options, how, out)) |status| return status;
+    }
     var ref_graph: lvs.Graph = .{};
     var traced: lvs.Traced = .{};
     out.lvs_mode = how.mode;
@@ -94,6 +103,7 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         };
         out.lvs_report = .{};
         try lvs_result.buildInto(run_arena, scratch, in, &out.lvs_report.?);
+        out.lvs_report.?.flat_because = out.lvs_flat_because;
     }
     return switch (traced.verdict) {
         .match, .mismatch => .ran,
@@ -153,6 +163,13 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     // open, which `checkLayout` reported.
     try lvs.joinMustConnect(scratch, layout, &deck.lvs, strings);
     try lvs.fromReferenceInto(scratch, reference, top, ref_graph);
+    // Port policy (catalog LVS-022): no port on either side, or each
+    // reference `.global` net a port of the top.
+    if (deck.lvs.ignore_ports) {
+        lvs.dropPorts(layout);
+        lvs.dropPorts(ref_graph);
+    }
+    if (deck.lvs.globals_are_ports) try lvs.addGlobalPorts(scratch, ref_graph, reference.global_net.items);
     if (mode == .early) {
         try lvs_result.early.strip(scratch, layout);
         try lvs_result.early.strip(scratch, ref_graph);

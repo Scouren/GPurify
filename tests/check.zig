@@ -31,6 +31,9 @@ test {
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
     _ = @import("check/drc/facing_rules.zig");
+    _ = @import("check/drc/two_widths.zig");
+    _ = @import("check/drc/influence.zig");
+    _ = @import("check/drc/same_mask.zig");
     _ = @import("check/drc/allowed_width_rules.zig");
     _ = @import("check/drc/corner_model.zig");
     _ = @import("check/drc/shape_rules.zig");
@@ -82,6 +85,7 @@ test {
     _ = @import("check/drc/drc_octilinear.zig");
     _ = @import("check/drc/shape_octilinear.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
     _ = @import("check/drc/drc_kinds/root.zig");
     _ = @import("check/drc/sky130_rules.zig");
     _ = @import("check/drc/pdk_decks.zig");

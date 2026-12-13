@@ -15,6 +15,7 @@ corner <name> shift <conductor> <dx> <dy>
 sensitivity <layer> width|thickness|height|dielectric step <h>
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
 pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time> | pi
+resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
 pex_tsv <cut layer> length <len> liner <len> liner_k <k>
@@ -267,6 +268,29 @@ with `c` or `cc`, which keep no resistance; `ticer` with `r`, which keeps no cap
 `coupling_ratio` with any type that keeps no coupling; `pi` with any type but `rc`, since a pi
 model holds no coupling, and `pi` beside `corner` or `sensitivity` lines, since the pi models are
 the nominal stack's.
+
+## Resistance model
+
+```text
+resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
+```
+
+Without a `resistance` line, each merged region of a net is one resistor, `sheet × L / W` of the
+rectangle with its area and perimeter, the regions chained. With one, each region's resistance is
+solved between its terminals, the places current enters or leaves it: each pin (a label's anchor on
+the conductor its label layer names, a square `cell` on a side) and each via array landing on it.
+Each terminal is a node, so a via's node sits where it lands. See
+[PEX-001](../pex/resistance.md#pex-001-sheet-and-via-resistance).
+
+`path` follows the current through bends, tees and width steps at the region's own scale. `mesh`
+solves every region on a mesh of pitch `cell`. Under `path`, `plate <ratio>` meshes a region whose
+width over length reaches the ratio (0 to 1), and `nets "<net>" ...` meshes the named nets: a wide plate
+or a power device spreads its current where a path cannot. `cell` is positive in both, and is also
+the side of the square a `report p2p` point contacts.
+
+```text
+resistance path cell 50nm plate 0.5 nets "VDD" "VSS"
+```
 
 ## Metal fill
 

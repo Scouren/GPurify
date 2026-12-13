@@ -218,7 +218,8 @@ width also sets a minimum run.
 **How GPurify measures it.** The widths head both the rows and the columns. A width applies to a
 shape strictly wider than it, when the pair's run exceeds that width's `prl` (`none` asks for no
 run). The pair needs the cell at the last width that applies to each shape, measured between the
-parts that wide.
+parts that wide. A pair out of line runs negatively, by minus its smaller axis gap, so a negative
+`prl` holds diagonal neighbours less than its magnitude out of line.
 
 ![Two met2 wires 0.30 µm wide and 0.22 µm apart against the 0.25 µm cell for two widths over 0.25 µm](../../diagrams/drc-027.svg)
 
@@ -258,12 +259,20 @@ across the gap.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `width` | list of lengths | The widths heading both rows and columns, from 0, rising. |
-| `prl` | list of lengths or `none` | Per width, the run the pair must exceed for it to apply; the first is `none`. |
+| `prl` | list of lengths or `none` | Per width, the run the pair must exceed for it to apply; the first is `none`, the rest never fall and may be negative. |
 | `space` | rows of lengths | A symmetric table, every cell positive, no cell falling along its row. |
+| `same_mask` | `true` or `false`, optional | LEF `SAMEMASK`; `true` is refused at load (no mask colours are read). |
 
-**Status and limits.** Partial. A negative `PRL` and the LEF58 `SPACINGTABLE` qualifiers
+**Status and limits.** Partial. A negative `PRL` is read as a negative run: LEF 5.8 reads it as in
+`PARALLELRUNLENGTH`, whose text never defines a negative run, and minus the smaller axis gap is the
+run that keeps "exceeds" monotone across the diagonal. OpenROAD's TritonRoute differs: it applies a
+row to a diagonal pair whatever the row's negative `PRL` (a pair 160 by 120 out of line is held by a
+row with `PRL -0.1`, which this rule does not hold; `tests/xcheck/tritonroute.differences.tsv`
+records the case). The LEF58 `SPACINGTABLE` qualifiers
 `WRONGDIRECTION`, `SAMEMASK`, `EXCEPTEOL` and `EXCEPTWITHIN` are not checked: no public text defines
-them.
+them, and TritonRoute parses `LEF58_SPACINGTABLE PARALLELRUNLENGTH` without checking it. `same_mask: true` (`SAMEMASK`) is refused at load by name
+(`NeedsMasks`): this kind reads no mask colours, so it never reads the row as if the condition were
+absent.
 
 **Sources.** LEF/DEF 5.8 `SPACINGTABLE TWOWIDTHS`; LEF58 `SPACINGTABLE`; OpenROAD TritonRoute.
 
@@ -310,10 +319,33 @@ wide, so the wire breaks the 280 nm limit there. The point is midway across the 
 | `width` | length | A part is wide where a square this size fits. |
 | `attached` | length | How far from the wide part a stub still counts as wide. |
 
-**Status and limits.** Partial. The stub-width `RANGE` form and the two-stub `SPACINGTABLE INFLUENCE`
-form are not checked. Near a wide corner, the square growth flags a little more than the foundry
-rule does: a false violation, never a missed one. See
-[issue 2](https://github.com/OpenFAT/GPurify/issues/2).
+LEF `SPACINGTABLE INFLUENCE` holds two shapes near a wide wire, such as two stubs leaving it, to the
+row's spacing between them. For each row GPurify finds the parts where a `width` square fits and
+grows them by `within` as a box. Two facing edges, neither lying along a wide part's side, need the
+row's `space` when the box between them shares area with a grown part; the largest such space
+applies. Each pair of facing edges is one violation, so two stubs of one wire are reported too.
+
+```text
+rule <id> influence_space(<layer>; width: [<length>, ...], within: [<length>, ...], space: [<length>, ...])
+```
+
+```text
+grid 5nm
+layer met1 = gds(68, 20)
+rule M1.INF influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])
+```
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `width` | list of lengths | One to four rows, rising: a part is wide where a square this size fits. |
+| `within` | list of lengths | Per row, how far its wide parts reach, as a box. |
+| `space` | list of lengths | Per row, the space two shapes it reaches need between them. |
+
+**Status and limits.** Partial. `SPACINGTABLE INFLUENCE` is `influence_space`; OpenROAD's
+TritonRoute differs on the cases recorded in `tests/xcheck/tritonroute.differences.tsv`. The
+stub-width `RANGE` form of `SPACING RANGE INFLUENCE` is not checked. Near a wide corner,
+`wide_space`'s square growth flags a little more than the foundry rule does: a false violation, never
+a missed one. See [issue 2](https://github.com/OpenFAT/GPurify/issues/2).
 
 **Sources.** SkyWater SKY130 rule m1.3a; LEF/DEF 5.8 `SPACING RANGE INFLUENCE` and
 `SPACINGTABLE INFLUENCE`; OpenROAD TritonRoute.
@@ -384,14 +416,18 @@ midway between the end and the wire. `examined` counts line ends.
 | `wrong_dir` | group or `none` | An end along the preferred direction (`horizontal` or vertical) needs `space` (`WRONGDIRSPACING`). |
 | `extension` | length or `none` | Two facing ends pair where their spans, widened by this, overlap (`ENDTOEND ... EXTENSION`). |
 | `enclose_cut` | group or `none` | A pair fails only beside a cut on `cut` less than `within` behind the end and less than `space` from the facing edge; `all_cuts: true` asks it of every such cut (`ENCLOSECUT`, `ALLCUTS`). |
+| `same_mask`, `parallel_same_mask` | `true` or `false`, optional | `SAMEMASK`, `PARALLELSAMEMASK`; `true` is refused at load (no mask colours are read). |
 
 **Status and limits.** Partial. The qualifiers follow the LEF/DEF 5.7 text where it defines them,
 and OpenROAD TritonRoute where it does not. `TWOSIDES` and the pairing of two ends by the widened
-span follow the text, which differs from TritonRoute. Not checked: `OTHERENDWIDTH`,
+span follow the text, which differs from TritonRoute; `tests/xcheck/tritonroute.differences.tsv`
+records both, each on a case `drt::check_drc` runs. Not checked: `OTHERENDWIDTH`,
 `EQUALRECTWIDTH`, `EXACTWIDTH`, `SAMEMASK`, `EXCEPTEXACTWIDTH`, `FILLCONCAVECORNER`, `WITHCUT`,
 `TOCONCAVECORNER`, `TONOTCHLENGTH`, the `ENDTOEND` cut spaces and wrong-direction extension, the
 wrong-direction `WITHIN`, the parallel edge's PRL, `SAMEMETAL`, `NONEOLCORNERONLY` and
-`PARALLELSAMEMASK`. No public text defines them, and TritonRoute does not check them.
+`PARALLELSAMEMASK`. No public text defines them, and TritonRoute does not check them. `same_mask: true` and `parallel_same_mask: true` (`SAMEMASK`,
+`PARALLELSAMEMASK`) are refused at load by name (`NeedsMasks`): no mask colours are read here (see
+DRC-102 for pre-coloured layers).
 
 **Sources.** LEF/DEF 5.8 `SPACING ENDOFLINE ... PARALLELEDGE ... TWOEDGES`; LEF58 `SPACING
 ENDOFLINE`; ASAP7 rules M1.S.2 to M1.S.5; ISPD 2019 contest; OpenROAD
@@ -523,10 +559,14 @@ is midway across the gap.
 | `length` | list of lengths | The class thresholds, from 0, rising: an edge is in the last class it reaches. |
 | `space` | rows of lengths | One row and one column per class, symmetric. |
 
-**Status and limits.** Partial. ASAP7 M4.S.3, tip to tip on adjacent tracks with no common run, is
-`corner_space(met4; corner_to_corner: false, except_eol: none) >= 40nm`; see
-[DRC-032](#drc-032-corner-spacing). M4.S.4, tip to tip on adjacent tracks that share a run, is not
-checked: the manual leaves it undefined. Edges that meet only at a diagonal do not face.
+**Status and limits.** Implemented. ASAP7 M4.S.3 and M4.S.4, tip to tip on adjacent tracks, are
+one row, `corner_space(met4; corner_to_corner: false, except_eol: none) >= 40nm` (see
+[DRC-032](#drc-032-corner-spacing)): lines on adjacent tracks are 24 nm apart, so the larger axis gap
+of their facing corners is the tip gap. The manual's text and figure leave M4.S.4 undefined; the
+KLayout deck of OpenROAD-flow-scripts reads both rules as the same tip pair and splits them by whether
+the lines grown 48 nm across the track merge through a third line (`notch`, M4.S.4) or stay apart
+(`space`, M4.S.3), which this one row holds together. pdks/asap7.deck carries it for M4 and M6. Edges
+that meet only at a diagonal do not face.
 
 **Sources.** ASAP7 rules M1.S.1 to M1.S.5, M4.S.3 and M4.S.4.
 

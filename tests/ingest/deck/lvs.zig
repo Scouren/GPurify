@@ -249,6 +249,52 @@ test "lvs port_text lowers as stated" {
     try lvsMalformed(labels, "lvs port_text met1\n", "no `connect label` row reads its text");
 }
 
+test "lvs port polygons and port switches lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-022): `lvs port_polygon` names one layer or more, each
+    // once, and needs a port text layer; `ignore_ports` and
+    // `globals_are_ports` are flags stated once, off when unstated;
+    // `ignore_ports` refuses any statement that names ports; the per-cell
+    // switch `ignore_trivial_named_ports` is refused by name.
+    const labels = "layer pin1 = gds(68, 16)\nlayer box1 = gds(68, 17)\nconnect conductors [met1]\nconnect label pin1 names met1\n";
+    var o = try okWith(labels, "lvs port_text pin1\nlvs port_polygon box1\n");
+    defer o.deinit();
+    try testing.expectEqual(1, o.d().lvs.port_polygon.len);
+    try testing.expectEqualStrings("box1", o.strings.resolve(o.d().lvs.port_polygon[0]));
+    try testing.expect(!o.d().lvs.ignore_ports and !o.d().lvs.globals_are_ports);
+    var f = try okWith(labels, "lvs ignore_ports\n");
+    defer f.deinit();
+    try testing.expect(f.d().lvs.ignore_ports);
+    var g = try okWith(labels, "lvs globals_are_ports\n");
+    defer g.deinit();
+    try testing.expect(g.d().lvs.globals_are_ports);
+    const cases = [_][2][]const u8{
+        .{ "lvs port_polygon\n", "one polygon layer or more" },
+        .{ "lvs port_polygon box1 box1\n", "already a port polygon layer" },
+        .{ "lvs port_polygon nowhere\n", "unknown layer `nowhere`" },
+        .{ "lvs ignore_ports\nlvs ignore_ports\n", "already ignored" },
+        .{ "lvs globals_are_ports\nlvs globals_are_ports\n", "already ports" },
+        .{ "lvs ignore_trivial_named_ports\n", "the comparison is flat" },
+    };
+    for (cases) |c| try lvsError(labels, c[0], c[1]);
+    try lvsMalformed(labels, "lvs port_polygon box1\n", "no lvs port_text names a port text layer");
+    try lvsMalformed(labels, "lvs ignore_ports\nlvs ports_by_name\n", "lvs ports_by_name names ports");
+    try lvsMalformed(labels, "lvs ignore_ports\nlvs port_text pin1\n", "lvs port_text names ports");
+    try lvsMalformed(labels, "lvs ignore_ports\nlvs globals_are_ports\n", "lvs globals_are_ports names ports");
+}
+
+test "lvs must_join_all_ports lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-002): a flag, stated once, off when unstated.
+    var o = try okWith(nfet, "lvs must_join_all_ports\n");
+    defer o.deinit();
+    try testing.expect(o.d().lvs.must_join_all_ports);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expect(!none.d().lvs.must_join_all_ports);
+    try lvsError(nfet, "lvs must_join_all_ports\nlvs must_join_all_ports\n", "already checked");
+}
+
 test "lvs thresholds and same_nets lower as stated" {
     // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md):
     // `lvs max_res` in ohms (2 kohm is 2000) and `lvs min_caps` in aF (1.5 fF
@@ -412,6 +458,51 @@ test "lvs netlist conventions and ignored pins lower as stated, and print back" 
     var why: []const u8 = "";
     const printed = try deck.print(a, &src, try .init(1000), &why);
     for ([_][]const u8{ "lvs multiplier_name \"mult\"", "lvs reverse_wl", "lvs implied_mos_area 5e2nm", "lvs ignore_pin \"npn\" substrate", "netlist_positional_wl" }) |line| {
+        try testing.expect(std.mem.indexOf(u8, printed, line) != null);
+    }
+    const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expect(@import("../deep.zig").same(src, again));
+}
+
+test "lvs hierarchical and same_cells lower as stated, and print back" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // Hierarchical comparison): the switch defaults off, each pair keeps
+    // its names in deck order, a cell named twice and a repeated switch
+    // are refused. The printed source parses back to itself (law: round
+    // trip).
+    var plain = try okWith(nfet, "");
+    defer plain.deinit();
+    try testing.expect(!plain.d().lvs.hierarchical);
+    const body =
+        \\lvs hierarchical
+        \\lvs same_cells "inv_x1" "INV"
+        \\lvs same_cells "nand2" "NAND2_X1"
+        \\
+    ;
+    var o = try okWith(nfet, body);
+    defer o.deinit();
+    const lvs = o.d().lvs;
+    try testing.expect(lvs.hierarchical);
+    try testing.expectEqual(2, lvs.same_cells.len);
+    try testing.expectEqualStrings("inv_x1", lvs.same_cells[0].layout);
+    try testing.expectEqualStrings("INV", lvs.same_cells[0].reference);
+    try testing.expectEqualStrings("NAND2_X1", lvs.same_cells[1].reference);
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "lvs hierarchical\nlvs hierarchical\n", "already hierarchical" },
+        .{ "lvs same_cells \"a\" \"B\"\nlvs same_cells \"a\" \"C\"\n", "one same_cells statement" },
+        .{ "lvs same_cells \"a\" \"B\"\nlvs same_cells \"c\" \"B\"\n", "one same_cells statement" },
+        .{ "lvs same_cells a \"B\"\n", "a layout cell name in quotes" },
+    }) |c| try lvsError(nfet, c[0], c[1]);
+
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: deck.Diag = .{};
+    const text = try std.mem.concat(a, u8, &.{ fx.head, nfet, body });
+    const src = try deck.parseSource(a, gpa, text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &src, try .init(1000), &why);
+    for ([_][]const u8{ "lvs hierarchical\n", "lvs same_cells \"inv_x1\" \"INV\"\n", "lvs same_cells \"nand2\" \"NAND2_X1\"\n" }) |line| {
         try testing.expect(std.mem.indexOf(u8, printed, line) != null);
     }
     const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);

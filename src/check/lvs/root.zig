@@ -36,8 +36,9 @@
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
 //! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`; records.zig `rule_ids`, `UnpairedInstance`
-//! - retain.zig `keepPorts`: the ports `lvs port_text` names
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`; records.zig `rule_ids`, `UnpairedInstance`
+//! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,
+//!   `addGlobalPorts`: `lvs ignore_ports`, `lvs globals_are_ports`
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
 //! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox.zig, checks.zig, records.zig, gates.zig
@@ -83,6 +84,7 @@ pub const addLdeParams = lde.addLdeParams;
 pub const checkLayout = checks.checkLayout;
 pub const checkNetSeedConflicts = checks.checkNetSeedConflicts;
 pub const checkSupplies = checks.checkSupplies;
+pub const checkMustJoin = checks.checkMustJoin;
 pub const isolateShorts = shorts.isolateShorts;
 pub const isolateOpens = shorts.isolateOpens;
 pub const checkParamRanges = records.checkParamRanges;
@@ -92,6 +94,8 @@ pub const rule_ids = records.rule_ids;
 pub const addBlackBoxes = blackbox.addBlackBoxes;
 pub const joinMustConnect = retain.joinMustConnect;
 pub const keepPorts = retain.keepPorts;
+pub const dropPorts = retain.dropPorts;
+pub const addGlobalPorts = retain.addGlobalPorts;
 pub const compareTraced = compare.compareTraced;
 pub const reduceWith = reduce.reduceWith;
 pub const recordDiscrepancies = records.recordDiscrepancies;

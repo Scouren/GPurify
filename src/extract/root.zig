@@ -48,6 +48,7 @@
 //! - `tsv`: `Tsv`, `linerCapacitanceFf`, `addInto` (tsv.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
+//! - `resist`: region resistance along the current path and by mesh (resist/root.zig)
 //! - `reduce`: `reduce` (reduce.zig)
 //! - `admittance`: `Graph`, `mul`, `reciprocal`, node elimination (admittance.zig)
 //! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
@@ -85,6 +86,7 @@ pub const fill = @import("fill.zig");
 pub const tsv = @import("tsv.zig");
 pub const device_region = @import("device_region.zig");
 pub const substrate = @import("substrate/root.zig");
+pub const resist = @import("resist/root.zig");
 pub const NetPolys = @import("net_polys.zig").NetPolys;
 pub const NearPairs = @import("field/near.zig").NearPairs;
 
@@ -133,6 +135,7 @@ test {
     _ = tsv;
     _ = device_region;
     _ = substrate;
+    _ = resist;
     _ = @import("closed_form.zig");
     _ = @import("joins.zig");
     _ = @import("net_polys.zig");

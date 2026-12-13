@@ -156,12 +156,17 @@ pub fn refusalText(arena: Allocator, loaded: *const Loaded, extracted: *const Ex
 }
 
 /// The refusal when the edited wire of `net` is not the nominal's: the net
-/// and the edited layers by name.
+/// and the edited layers by name; under a `resistance` line, its terminals.
 pub fn changedText(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, net: u32, edits: []const CornerEdit) Allocator.Error![]const u8 {
     assert(edits.len > 0);
     var layers: std.Io.Writer.Allocating = .init(arena);
     for (edits, 0..) |e, i| layers.writer.print("{s}{s}", .{ if (i == 0) "" else ", ", layerName(loaded, e.layer) }) catch return error.OutOfMemory;
-    return std.fmt.allocPrint(arena, "the edit of layer {s} opens, erases or reroutes net {s}: its nodes or resistors differ from the nominal's, and a corner changes values, never connectivity", .{ layers.written(), try netName(arena, loaded, extracted, net) });
+    const name = try netName(arena, loaded, extracted, net);
+    // Under a `resistance` line the nodes are the terminals: a pin or a
+    // via landing the edit moves on or off a region changes them too.
+    if (loaded.deck.deck.resistance.model != .region)
+        return std.fmt.allocPrint(arena, "the edit of layer {s} moves a pin or via landing of net {s} on or off its region, or opens, erases or reroutes the net: under the deck's resistance line its nodes or resistors differ from the nominal's, and a corner changes values, never where current enters or leaves", .{ layers.written(), name });
+    return std.fmt.allocPrint(arena, "the edit of layer {s} opens, erases or reroutes net {s}: its nodes or resistors differ from the nominal's, and a corner changes values, never connectivity", .{ layers.written(), name });
 }
 
 /// One note per layer whose permittivity `corner`'s temperature leaves as

@@ -13,8 +13,8 @@
 //! fringing, no shielding), so lateral coupling is a lower bound.
 //!
 //! Contents:
-//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid }`
-//! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry } || Allocator.Error`
+//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance }`
+//! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge } || Allocator.Error`
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
 //! - `pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(NodeId), rect: *std.ArrayList(Bbox), refusal: *Refusal) Error!void`
@@ -39,6 +39,7 @@ const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const closed_form = @import("closed_form.zig");
 const joins = @import("joins.zig");
+const resist = @import("resist/spine.zig");
 
 /// What the closed forms read: the store and its nets, the deck's `connect`
 /// lines as plain columns, its stack, its coupling reach and the grid.
@@ -56,6 +57,9 @@ pub const Problem = struct {
     /// `coupling_halo`); two rectangles farther apart do not couple.
     halo: f64,
     grid: Grid,
+    /// How a region's resistance is read: by default the rectangle of its
+    /// area and perimeter, else between its terminals (resist/spine.zig).
+    resistance: resist.Options = .{},
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer
@@ -70,6 +74,12 @@ pub const Error = error{
     /// A net's shapes on the layer are not simple rectilinear rings, so they
     /// cannot be merged into conductors exactly.
     InvalidGeometry,
+    /// A region on the layer has more terminals than
+    /// `resist.max_terminals` for its resistance to be solved between.
+    TooManyTerminals,
+    /// A region on the layer needs more cells than `resist.grid.max_cells`
+    /// for its resistance to be solved at the stated pitch.
+    MeshTooLarge,
 } || Allocator.Error;
 
 pub const Refusal = struct { layer: LayerId = @fromBackingInt(0) };
@@ -99,12 +109,18 @@ pub const no_site: u32 = std.math.maxInt(u32);
 /// net, in net order, with a layer that does not validate; `UndescribedVia`
 /// for the first via row, in deck order, with a cut on both plates and no
 /// resistance per cut. `out` holds no usable network then.
+///
+/// With `problem.resistance` other than `region`, each region's resistance
+/// is solved between its terminals (resist/spine.zig): region `i` is still
+/// node `i`, a net has no closing node, and `TooManyTerminals` or
+/// `MeshTooLarge` may refuse a region after `UndescribedVia`.
 pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void {
     out.clear();
     try refuseUndescribed(gpa, problem, refusal);
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
     try regionsInto(gpa, problem.store, problem.nets, problem.global, &regions, refusal);
+    if (problem.resistance.model != .region) return resist.networkInto(gpa, problem, &regions, out, refusal);
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
     try nodesInto(gpa, &regions, problem.stack, problem.grid, node_of, out);

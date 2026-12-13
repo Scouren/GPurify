@@ -253,6 +253,10 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.ground.items.len > 0) try out.print(a, "lvs ground {s}\n", .{try p.quotedAll(s.ground.items, " ")});
     if (s.abort_on_supply_error) try out.appendSlice(a, "lvs abort_on_supply_error\n");
     if (s.port_text.items.len > 0) try out.print(a, "lvs port_text {s}\n", .{try std.mem.join(a, " ", s.port_text.items)});
+    if (s.port_polygon.items.len > 0) try out.print(a, "lvs port_polygon {s}\n", .{try std.mem.join(a, " ", s.port_polygon.items)});
+    if (s.ignore_ports) try out.appendSlice(a, "lvs ignore_ports\n");
+    if (s.globals_are_ports) try out.appendSlice(a, "lvs globals_are_ports\n");
+    if (s.must_join_all_ports) try out.appendSlice(a, "lvs must_join_all_ports\n");
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
     for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});
@@ -290,6 +294,8 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.reverse_wl) try out.appendSlice(a, "lvs reverse_wl\n");
     if (s.implied_diffusion_nm) |nm| try out.print(a, "lvs implied_mos_area {s}nm\n", .{try p.number(nm)});
     for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
+    if (s.hierarchical) try out.appendSlice(a, "lvs hierarchical\n");
+    for (s.same_cells.items) |row| try out.print(a, "lvs same_cells {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
     try compareLines(p, out);
 }
 
@@ -380,11 +386,19 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     for (d.reports.p2p.items) |r| {
         const points = try a.alloc([]const u8, r.points.len);
         for (r.points, points) |pt, *text| text.* = try std.fmt.allocPrint(a, "({s}, {s})", .{ try p.dbu(pt[0]), try p.dbu(pt[1]) });
-        try out.print(a, "report p2p {s} at [{s}]\n", .{ try p.quoted(r.net), try std.mem.join(a, ", ", points) });
+        try out.print(a, "report p2p {s} at [{s}]{s}\n", .{ try p.quoted(r.net), try std.mem.join(a, ", ", points), if (r.transfer) " transfer" else "" });
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
     for (d.pex_models.device.items) |dev| try out.print(a, "pex_device {s} gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um\n", .{ try p.quoted(dev.model), try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+    if (d.resistance.model != .region) {
+        const r = d.resistance;
+        try out.print(a, "resistance {t} cell {s}", .{ r.model, try p.dbu(r.cell) });
+        if (r.plate_ratio) |ratio| try out.print(a, " plate {s}", .{try p.number(ratio)});
+        if (r.mesh_nets.len > 0) try out.appendSlice(a, " nets");
+        for (r.mesh_nets) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
     if (d.extraction) |e| {
         try out.print(a, "extraction {s}", .{@tagName(e.kind)});
         if (e.coupling_threshold_af != 0.0) try out.print(a, " coupling_threshold {s}aF", .{try p.number(e.coupling_threshold_af)});

@@ -3,6 +3,7 @@ test {
     _ = @import("ingest/layout.zig");
     _ = @import("ingest/stream.zig");
     _ = @import("ingest/duplicate_cells.zig");
+    _ = @import("ingest/lef_must_join.zig");
     _ = @import("ingest/flatten.zig");
     _ = @import("ingest/mirror.zig");
     _ = @import("ingest/labels.zig");

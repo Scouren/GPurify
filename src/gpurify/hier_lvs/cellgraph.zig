@@ -1,0 +1,238 @@
+//! One side of one compared cell pair as the comparison reads it: the
+//! cell's own devices and those of every cell inlined into it, then one
+//! device of kind `cell` per placement of a paired cell kept whole, on the
+//! nets its pins land on (catalog LVS-010, LVS-017). The builders
+//! (layout_graph.zig, reference_graph.zig) append rows; `finish` drops the
+//! pins of a kept placement that reach nothing in the parent, so both
+//! sides compare a placement by the pins its parent uses.
+//!
+//! Six questions:
+//! 1. In/out: projected cells' device rows and placements' pins → a
+//!    `CellGraph`: an `lvs.Graph` and, per cell device, its pair and per
+//!    terminal the child pin it stands for.
+//! 2. How many: devices as the cell and its inlined cells hold, plus one
+//!    per kept placement; terminals as many.
+//! 3. How wide: rows `u32` (an `lvs.Graph`'s), pins `u32` (a layout net
+//!    class or a port position), `none` the sentinel.
+//! 4. Access: appended in order, then read by row.
+//! 5. Lifetime: one LVS stage, in its arena.
+//! 6. Parallel: none; one pair at a time.
+//!
+//! Contents:
+//! - `pub const none`, `pub const CellGraph = struct`, `CellGraph.cellCount(c: *const CellGraph) u32`,
+//!   `CellGraph.pinsOf(c: *const CellGraph, k: u32) [2]u32`
+//! - `pub const Builder = struct`, `Builder.freshNet`, `Builder.appendDevices`, `Builder.addCell`, `Builder.finish`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const geom = @import("geom");
+const StrId = geom.StrId;
+const lvs = @import("check").lvs;
+const Graph = lvs.Graph;
+const no_net = lvs.graph.no_net;
+
+/// No pair, pin or net.
+pub const none: u32 = std.math.maxInt(u32);
+
+/// One side of a compared pair (module doc). Device rows `[0, own)` are
+/// drawn or stated devices; row `own + k` is cell device `k`, whose
+/// terminals are rows `pinsOf(k)` of the graph's terminal columns, `pin`
+/// parallel to them from the first. A pair below the top has one more
+/// row, its own pins (`Builder.finish`).
+pub const CellGraph = struct {
+    g: Graph = .{},
+    own: u32 = 0,
+    cell_pair: std.ArrayList(u32) = .empty,
+    pin: std.ArrayList(u32) = .empty,
+    /// Per graph net, the compared cell's own net it is (a layout net
+    /// class, a reference net rank), `none` for an inlined cell's.
+    net_of: std.ArrayList(u32) = .empty,
+    /// Per own device row: the cell it was drawn or stated in and its row
+    /// there (a `DeviceId`, a netlist device row), for names.
+    origin_cell: std.ArrayList(u32) = .empty,
+    origin_row: std.ArrayList(u32) = .empty,
+
+    pub fn cellCount(c: *const CellGraph) u32 {
+        return @intCast(c.cell_pair.items.len);
+    }
+
+    /// Cell device `k`'s terminal rows, `[from, to)` of the graph's
+    /// terminal columns.
+    pub fn pinsOf(c: *const CellGraph, k: u32) [2]u32 {
+        assert(k < c.cellCount());
+        return .{ c.g.device_terminal_start.items[c.own + k], c.g.device_terminal_start.items[c.own + k + 1] };
+    }
+};
+
+/// Appends a side's rows; `finish` makes the `CellGraph`.
+pub const Builder = struct {
+    out: CellGraph = .{},
+    nets: u32 = 0,
+    net_name: std.ArrayList(?StrId) = .empty,
+    /// Cell devices, kept apart until `finish`: pair, model, and CSR
+    /// terminals `(net, pin, role)`.
+    cells: std.ArrayList(struct { pair: u32, model: StrId }) = .empty,
+    cell_term_start: std.ArrayList(u32) = .empty,
+    cell_term: std.ArrayList(struct { net: u32, pin: u32, role: u8 }) = .empty,
+
+    /// A new net of the graph, its own-cell net `of` (or `none`), named.
+    pub fn freshNet(b: *Builder, arena: Allocator, of: u32, name: ?StrId) Allocator.Error!u32 {
+        const net = b.nets;
+        b.nets += 1;
+        try b.out.net_of.append(arena, of);
+        try b.net_name.append(arena, name);
+        assert(b.out.net_of.items.len == b.nets);
+        return net;
+    }
+
+    /// Appends every device of `src`, its net `n` on graph net
+    /// `net_map[n]` (`no_net` stays), each from `cell`, row by row.
+    pub fn appendDevices(b: *Builder, arena: Allocator, src: *const Graph, net_map: []const u32, cell: u32) Allocator.Error!void {
+        assert(net_map.len == src.netCount());
+        const g = &b.out.g;
+        assert(g.device_kind.items.len == b.out.origin_cell.items.len);
+        if (g.device_terminal_start.items.len == 0) try g.device_terminal_start.append(arena, 0);
+        if (g.device_param_start.items.len == 0) try g.device_param_start.append(arena, 0);
+        try g.device_kind.appendSlice(arena, src.device_kind.items);
+        try g.device_model.appendSlice(arena, src.device_model.items);
+        for (0..src.deviceCount()) |d| {
+            const t = src.terminalsOf(@intCast(d));
+            for (t.nets, t.roles) |n, role| {
+                try g.terminal_net.append(arena, if (n == no_net) no_net else net_map[n]);
+                try g.terminal_role.append(arena, role);
+            }
+            try g.device_terminal_start.append(arena, @intCast(g.terminal_net.items.len));
+            try g.param.appendSlice(arena, src.paramsOf(@intCast(d)));
+            try g.device_param_start.append(arena, @intCast(g.param.items.len));
+            try b.out.origin_cell.append(arena, cell);
+            try b.out.origin_row.append(arena, @intCast(d));
+        }
+    }
+
+    /// One placement of pair `pair` kept whole: a cell device of `model`
+    /// whose terminal `i` is on graph net `nets[i]`, standing for child pin
+    /// `pins[i]`, with pin role `roles[i]` (rewritten later on the layout).
+    pub fn addCell(b: *Builder, arena: Allocator, pair: u32, model: StrId, nets: []const u32, pins: []const u32, roles: []const u8) Allocator.Error!void {
+        assert(nets.len == pins.len and pins.len == roles.len);
+        if (b.cell_term_start.items.len == 0) try b.cell_term_start.append(arena, 0);
+        try b.cells.append(arena, .{ .pair = pair, .model = model });
+        for (nets, pins, roles) |n, p, r| {
+            assert(n < b.nets);
+            try b.cell_term.append(arena, .{ .net = n, .pin = p, .role = r });
+        }
+        try b.cell_term_start.append(arena, @intCast(b.cell_term.items.len));
+    }
+
+    /// The graph, `ports` its port nets: each cell device's terminal on a
+    /// net nothing else reaches and no port is dropped, and a net left
+    /// bare by that is dropped. `used[pair][pin]` is set for each
+    /// terminal kept. With `pins_model`, the cell's pins are one more
+    /// device of that model, the last, one terminal per port, all of one
+    /// role: what a parent connects to a placed cell is then told from what
+    /// it does not, as the flat comparison tells them by the parent's
+    /// devices.
+    pub fn finish(b: *Builder, arena: Allocator, ports: []const u32, used: []const []bool, pins_model: ?StrId) Allocator.Error!CellGraph {
+        const g = &b.out.g;
+        if (g.device_terminal_start.items.len == 0) try g.device_terminal_start.append(arena, 0);
+        if (g.device_param_start.items.len == 0) try g.device_param_start.append(arena, 0);
+        b.out.own = g.deviceCount();
+        const reach = try arena.alloc(u32, b.nets);
+        @memset(reach, 0);
+        for (g.terminal_net.items) |n| if (n != no_net) {
+            reach[n] += 1;
+        };
+        for (b.cell_term.items) |t| reach[t.net] += 1;
+        const port = try arena.alloc(bool, b.nets);
+        @memset(port, false);
+        for (ports) |n| port[n] = true;
+        const lost = try arena.alloc(bool, b.nets);
+        @memset(lost, false);
+        // Cell devices, their dangling pins dropped.
+        for (b.cells.items, 0..) |c, k| {
+            try g.device_kind.append(arena, .cell);
+            try g.device_model.append(arena, c.model);
+            for (b.cell_term.items[b.cell_term_start.items[k]..b.cell_term_start.items[k + 1]]) |t| {
+                if (reach[t.net] == 1 and !port[t.net]) {
+                    lost[t.net] = true;
+                    continue;
+                }
+                try g.terminal_net.append(arena, t.net);
+                try g.terminal_role.append(arena, .{ .pin = t.role });
+                try b.out.pin.append(arena, t.pin);
+                used[c.pair][t.pin] = true;
+            }
+            try g.device_terminal_start.append(arena, @intCast(g.terminal_net.items.len));
+            try g.device_param_start.append(arena, @intCast(g.param.items.len));
+            try b.out.cell_pair.append(arena, c.pair);
+        }
+        if (pins_model) |model| {
+            try g.device_kind.append(arena, .cell);
+            try g.device_model.append(arena, model);
+            for (ports) |n| {
+                try g.terminal_net.append(arena, n);
+                try g.terminal_role.append(arena, .{ .pin = 0 });
+            }
+            try g.device_terminal_start.append(arena, @intCast(g.terminal_net.items.len));
+            try g.device_param_start.append(arena, @intCast(g.param.items.len));
+        }
+        assert(g.deviceCount() == b.out.own + b.out.cellCount() + @intFromBool(pins_model != null));
+        // Nets left bare by a dropped pin go; the rest keep their order.
+        const renumber = try arena.alloc(u32, b.nets);
+        var kept: u32 = 0;
+        for (renumber, lost, 0..) |*r, bare, n| {
+            r.* = if (bare) none else kept;
+            if (bare) continue;
+            b.out.net_of.items[kept] = b.out.net_of.items[n];
+            try g.net_name.append(arena, b.net_name.items[n]);
+            kept += 1;
+        }
+        b.out.net_of.shrinkRetainingCapacity(kept);
+        for (g.terminal_net.items) |*n| if (n.* != no_net) {
+            n.* = renumber[n.*];
+            assert(n.* != none);
+        };
+        for (ports) |n| try g.port_net.append(arena, renumber[n]);
+        try lvs.graph.transposeInto(arena, g, kept);
+        g.assertValid();
+        return b.out;
+    }
+};
+
+// ---- tests ----
+
+test "a placement's pin on a net nothing else reaches is dropped with its net" {
+    // Oracle: hand-worked. One resistor on nets a, b; a cell device with
+    // pins on b (shared with the resistor) and c (nothing else): pin c
+    // goes, and with it net c; a port d with nothing on it stays.
+    const gpa = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var src: Graph = .{};
+    try src.device_kind.append(arena, .resistor);
+    try src.device_model.append(arena, @fromBackingInt(0));
+    try src.device_terminal_start.appendSlice(arena, &.{ 0, 2 });
+    try src.terminal_net.appendSlice(arena, &.{ 0, 1 });
+    try src.terminal_role.appendSlice(arena, &.{ .{ .pin = 0 }, .{ .pin = 0 } });
+    try src.device_param_start.appendSlice(arena, &.{ 0, 0 });
+    try src.net_name.appendSlice(arena, &.{ null, null });
+    try lvs.graph.transposeInto(arena, &src, 2);
+    var b: Builder = .{};
+    var nets: [4]u32 = undefined;
+    for (&nets) |*n| n.* = try b.freshNet(arena, none, null);
+    try b.appendDevices(arena, &src, nets[0..2], 7);
+    try b.addCell(arena, 3, @fromBackingInt(1), &.{ nets[1], nets[2] }, &.{ 10, 11 }, &.{ 0, 1 });
+    var pins: [12]bool = @splat(false);
+    var other: [12]bool = @splat(false);
+    const c = try b.finish(arena, &.{nets[3]}, &.{ &other, &other, &other, &pins }, null);
+    try std.testing.expectEqual(3, c.g.netCount());
+    var want: [12]bool = @splat(false);
+    want[10] = true;
+    try std.testing.expectEqualSlices(bool, &want, &pins);
+    try std.testing.expect(std.mem.allEqual(bool, &other, false));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 1, 1 }, c.g.terminal_net.items);
+    try std.testing.expectEqualSlices(u32, &.{2}, c.g.port_net.items);
+    try std.testing.expectEqual(1, c.own);
+    try std.testing.expectEqualSlices(u32, &.{10}, c.pin.items);
+}

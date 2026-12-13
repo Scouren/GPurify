@@ -116,5 +116,12 @@ pub fn settingsInto(arena: Allocator, controls: *const LvsControls, options: lvs
     try r.row("min_caps", if (controls.min_caps) |v| try r.number(v) else "none", if (controls.min_caps == null) .default else .deck);
     try r.row("report limit per class", try r.print("{d}", .{places.max_listed_per_class}), .default);
     try r.row("report placements per entry", try r.print("{d}", .{places.max_listed_paths}), .default);
+    // Rows a deck comparing flat never states, so its report is unchanged.
+    if (controls.hierarchical) {
+        try r.row("hierarchical", "on", .deck);
+        var cells: std.ArrayList([]const u8) = .empty;
+        for (controls.same_cells) |c| try cells.append(arena, try r.print("{s} {s}", .{ c.layout, c.reference }));
+        try r.texts("same_cells", cells.items);
+    }
     assert(out.name.items.len == out.value.items.len and out.value.items.len == out.source.items.len);
 }

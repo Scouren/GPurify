@@ -118,6 +118,10 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     for (controls.ground) |id| try s.ground.append(arena, strings.resolve(id));
     s.abort_on_supply_error = controls.abort_on_supply_error;
     for (controls.port_text) |id| try s.port_text.append(arena, strings.resolve(id));
+    for (controls.port_polygon) |id| try s.port_polygon.append(arena, strings.resolve(id));
+    s.ignore_ports = controls.ignore_ports;
+    s.globals_are_ports = controls.globals_are_ports;
+    s.must_join_all_ports = controls.must_join_all_ports;
     s.virtual_colon = controls.virtual_colon;
     s.virtual_report = controls.virtual_report;
     for (controls.lde) |row| try s.lde.append(arena, .{
@@ -137,6 +141,8 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     s.max_res = controls.max_res;
     s.min_caps = controls.min_caps;
     for (controls.same_nets) |row| try s.same_nets.append(arena, .{ .a = strings.resolve(row.layout), .b = strings.resolve(row.reference) });
+    s.hierarchical = controls.hierarchical;
+    for (controls.same_cells) |row| try s.same_cells.append(arena, .{ .a = row.layout, .b = row.reference });
     for (controls.count) |row| try s.count.append(arena, .{ .model = strings.resolve(row.model), .min = row.min, .max = row.max });
     for (controls.multiplier_name) |id| try s.multiplier_name.append(arena, strings.resolve(id));
     s.reverse_wl = controls.reverse_wl;

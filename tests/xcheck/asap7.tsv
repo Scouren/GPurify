@@ -36,6 +36,8 @@ V1.M1.EN.1 V1.M1.EN.1.ALL	V1.M1.EN.1	agrees
 M1.S.3	M1.S.3 M1.S.4-5	agrees	
 M2.S.3	M2.S.3 M2.S.4-5	agrees	
 M3.S.3	M3.S.3 M3.S.4-5	agrees	
+M4.S.3	M4.S.3 M4.S.4	agrees	One row holds both: KLayout splits it by whether the lines grown 48 across the track merge
+M6.S.3	M6.S.3 M6.S.4	agrees	One row holds both: KLayout splits it by whether the lines grown 48 across the track merge
 V4.W.1 V4.W.1.max	V4.W.1	agrees	
 V5.W.1 V5.W.1.max	V5.W.1	agrees	
 V6.W.1 V6.W.1.max	V6.W.1	agrees	
@@ -276,8 +278,6 @@ V7.M8.EN.2	-	ours_only
 -	V3.S.4	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	V3.AUX.1	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M4.W.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
--	M4.S.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
--	M4.S.4	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M4.S.5	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M5.W.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M5.S.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
@@ -286,8 +286,6 @@ V7.M8.EN.2	-	ours_only
 -	V4.AUX.1	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	V5.AUX.1	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M6.W.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
--	M6.S.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
--	M6.S.4	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M6.S.5	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M7.W.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason
 -	M7.S.3	theirs_only	Not in pdks/asap7.deck: its `needs` and `Not written` lists give the reason

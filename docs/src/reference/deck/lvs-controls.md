@@ -17,6 +17,7 @@ lvs ignore "sky130_fd_pr__decap"
 lvs ignore_shorted "nfet"
 lvs ports_by_name
 lvs port_text met1_pin
+lvs port_polygon met1_pinbox
 lvs range "nfet" w >= 420nm <= 100um
 lvs topology relaxed
 lvs connect_implicit "VDD*"
@@ -36,10 +37,14 @@ lvs ground "VGND"
 lvs abort_on_supply_error
 lvs virtual_connect colon
 lvs virtual_connect report
+lvs must_join_all_ports
+lvs globals_are_ports
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
 lvs ignore_pin "nfet_b" bulk
+lvs hierarchical
+lvs same_cells "inv_x1" "INV"
 netlist_positional_wl
 netlist_scale 1um
 ```
@@ -236,11 +241,52 @@ A pin pairs only with the port of its name, so a pin with no matching port, or a
 is a mismatch. Black boxes never merge in parallel. See
 [issue 9](https://github.com/OpenFAT/GPurify/issues/9) for what black boxes do not cover yet.
 
+## Hierarchical comparison
+
+```text
+lvs hierarchical
+lvs same_cells "<layout cell>" "<reference subcircuit>"
+```
+
+**`lvs hierarchical`** compares the layout cell by cell instead of flat, as KLayout's `align` and
+Netgen's hierarchical mode do. Each layout cell is extracted once, its nets that cross its edge
+becoming its pins, and is compared with the reference subcircuit it is paired with, children
+before parents. A parent then compares each placement of a paired child as one device on the
+nets its pins land on, so a cell placed a million times is compared once. The report lists each
+pair with its verdict, how often it is placed and what its comparison found (see
+[LVS-010](../lvs/compare.md#lvs-010-circuit-without-partner)). It is stated once. Without it the
+comparison is flat.
+
+The cells pair in this order: the layout's top with the reference's top, whatever their names;
+then each `lvs same_cells` row; then a layout cell and a subcircuit of the same name, where no
+other cell or subcircuit has it. A cell or subcircuit without a partner is compared as part of its
+parent. A pair placed a different number of times on the two sides (the extraction expands a
+placement whose shapes interact with its neighbours, or the reference places a block the layout
+draws flat) is compared as part of its parents too, one pair at a time from the top, until the
+counts agree.
+
+**`lvs same_cells`** pairs the layout cell of the first name with the reference subcircuit of the
+second, as KLayout's `same_circuits` and Netgen's `equate classes` do. Each cell and each
+subcircuit is named by one row at most. It needs `lvs hierarchical` to have an effect.
+
+The comparison runs flat instead, and the report's header says why, when the deck or inputs ask
+for something it cannot honour cell by cell: an early comparison; no `lvs tolerance default`; a
+reference with a global net or no unique top subcircuit; a layout that is not a cell library (a
+DEF) or has several top cells; a global layer; `layout text_depth` below the top; a derived layer
+that reads texts or the cells above its shapes; or one of `lvs ports_by_name`, `lvs same_nets`,
+`lvs port_text`, `lvs connect_implicit`, `lvs connect_explicit`, `lvs virtual_connect colon`,
+`lvs recognize_gates`, `lvs split_gates`, `lvs filter_unused`, `lvs ignore_shorted`,
+`lvs blackbox` and `lvs lde`, each of which reads nets or devices across cells. A cell placing a paired child with more than 256 used pins sends the
+run flat as well.
+
 ## Ports and nets paired by name
 
 ```text
 lvs ports_by_name
 lvs port_text <text layer> ...
+lvs port_polygon <layer> ...
+lvs ignore_ports
+lvs globals_are_ports
 lvs same_nets "<layout label>" "<reference net>"
 ```
 
@@ -249,6 +295,22 @@ does. Each must be the text layer of a `connect label` row, and is stated once. 
 layer makes the net it names a port of the layout; a label on any other text layer still names its
 net, but makes no port. Without the statement every labelled net is a port. See
 [LVS-022](../lvs/extraction.md#lvs-022-port-text-layers).
+
+**`lvs port_polygon`** names layers whose shapes hold the ports, as Calibre's `PORT LAYER POLYGON`
+does: a port text then makes a port only where it lies in a shape of one of them, boundary
+included. It needs `lvs port_text`, since a port polygon is named by the port text in it; a port
+polygon with no port text in it makes no port. Each layer is stated once.
+
+**`lvs ignore_ports`**, as Calibre's `LVS IGNORE PORTS YES`, leaves neither side any port: no net is
+held apart from a series merge for being a port, and no pin is counted. It cannot be stated with
+`lvs ports_by_name`, `lvs port_text` or `lvs globals_are_ports`, which name ports.
+
+**`lvs globals_are_ports`**, as Calibre's `LVS GLOBALS ARE PORTS YES`, makes each `.global` net of
+the reference (a Spectre `global`, a Verilog tie net) a port of its top cell, so a series merge
+stops there, and under `ports_by_name` it pairs only with the layout net its name labels.
+
+Calibre's `LVS IGNORE TRIVIAL NAMED PORTS` concerns the ports of subcells; the comparison is flat,
+so `lvs ignore_trivial_named_ports` is refused.
 
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are
@@ -267,6 +329,7 @@ lvs connect_implicit "<label pattern>"
 lvs connect_explicit "<label>" "<label>" ...
 lvs virtual_connect colon
 lvs virtual_connect report
+lvs must_join_all_ports
 ```
 
 **`lvs connect_implicit`** declares must-connect nets, as KLayout's `connect_implicit` does: layout
@@ -283,6 +346,12 @@ colon (`VDD:`) as the name without it (`VDD`), and makes that name must-connect:
 labels, with or without the colon, is one net for the comparison. Its open is not reported unless
 **`lvs virtual_connect report`** is stated too (Calibre's `VIRTUAL CONNECT REPORT YES`); then it is an
 `lvs.label_conflict` warning. `report` needs `colon`. Each is stated once.
+
+**`lvs must_join_all_ports`** checks the LEF 5.8 `LEF58_MUSTJOINALLPORTS` macro property on a DEF
+layout: every port of a pin of such a macro must lie on one net once the DEF routing is drawn. A
+pin whose ports lie on two nets or more is one `lvs.must_join` row, measured the net count against
+1. Ports of a macro without the property stay separate, as without the statement. A GDSII or OASIS
+layout carries no LEF, so the row is refused there. Stated once; off by default.
 
 ## Merging by value
 

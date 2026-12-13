@@ -31,6 +31,7 @@
 //! - `pub const ViaRule`, `ViaRule.cuts(r: *const ViaRule, arena: Allocator) Allocator.Error!?[]const bool`,
 //!   `ViaRule.shapes(r: *const ViaRule, arena: Allocator, out: *std.ArrayList(Shape)) Allocator.Error!void`
 //! - `pub fn flatten(arena: Allocator, def: *const Def, lef: *const Lef, diag: *Diagnostic) Error![]const FlatShape`
+//! - `pub const JoinPort`, `pub fn mustJoinPorts(arena: Allocator, def: *const Def, lef: *const Lef, diag: *Diagnostic) Error![]const JoinPort`
 //! - re-exported: `Lef`, `LefLayer`, `LayerKind`, `Macro`, `MacroPin`, `PinAntenna`, `AntennaKind`, `Oxide`,
 //!   `CellEdgeSpacing`, `EdgeSide`, `EdgeSpan`, `EdgeType`, `readLefInto` (../lef/root.zig);
 //!   `Def`, `Row`, `Track`, `Component`, `ViaAt`, `DefPin`, `Wire`, `Net`, `defUnits`, `readDef` (../def/root.zig);
@@ -285,6 +286,11 @@ pub const ViaRule = struct {
     }
 };
 
+/// One port of a placed macro pin whose macro states
+/// `LEF58_MUSTJOINALLPORTS`: the component's index, the pin's in its macro,
+/// the port's in its pin, and the port's shapes placed, vias expanded.
+pub const JoinPort = struct { component: u32, pin: u32, port: u32, shapes: []const Shape };
+
 /// A macro's placement: shifted by its origin, turned, moved by `shift`.
 const Place = struct { origin: Pt, orient: Orient, shift: Pt };
 
@@ -361,11 +367,7 @@ pub fn flatten(arena: Allocator, def: *const Def, lef: *const Lef, diag: *Diagno
         const model = for (lef.macros.items) |*m| {
             if (std.mem.eql(u8, m.name, comp.model)) break m;
         } else return f.fail("component {s} is a {s}, which no LEF defines", .{ comp.name, comp.model });
-        // Shifted by ORIGIN, turned, then moved so the turned SIZE box's
-        // lower-left corner is the placement point.
-        const c0 = placement.orient.apply(.{ 0, 0 });
-        const c1 = placement.orient.apply(model.size);
-        const place: Place = .{ .origin = model.origin, .orient = placement.orient, .shift = .{ placement.at[0] - @min(c0[0], c1[0]), placement.at[1] - @min(c0[1], c1[1]) } };
+        const place = placeOf(model, placement.orient, placement.at);
         const comp_index: u32 = @intCast(index);
         for (model.pins, 0..) |pin, pin_index| {
             const key = try std.fmt.allocPrint(arena, "{s}\x00{s}", .{ comp.name, pin.name });
@@ -388,6 +390,46 @@ pub fn flatten(arena: Allocator, def: *const Def, lef: *const Lef, diag: *Diagno
     for (def.fills) |shape| try f.out.append(arena, .{ .shape = shape, .net = null, .origin = .fill });
     for (def.fill_vias) |via| try f.placeVia(via, null, .fill);
     return f.out.items;
+}
+
+/// Every port of every pin with two ports or more, of every placed
+/// component whose macro states `LEF58_MUSTJOINALLPORTS`, in DEF component
+/// order, then pin, then port order; placed as `flatten` places them.
+/// Refuses as `flatten` does.
+pub fn mustJoinPorts(arena: Allocator, def: *const Def, lef: *const Lef, diag: *Diagnostic) Error![]const JoinPort {
+    var f: Flatten = .{ .arena = arena, .def = def, .lef = lef, .diag = diag };
+    var out: std.ArrayList(JoinPort) = .empty;
+    for (def.components, 0..) |comp, index| {
+        const placement = comp.placement orelse continue;
+        const model = for (lef.macros.items) |*m| {
+            if (std.mem.eql(u8, m.name, comp.model)) break m;
+        } else return f.fail("component {s} is a {s}, which no LEF defines", .{ comp.name, comp.model });
+        if (!model.must_join_all_ports) continue;
+        const place = placeOf(model, placement.orient, placement.at);
+        for (model.pins, 0..) |pin, pin_index| {
+            if (pin.portCount() < 2) continue;
+            for (0..pin.portCount()) |k| {
+                f.out = .empty;
+                const shapes = pin.shapes[pin.port_shapes[k]..pin.port_shapes[k + 1]];
+                const vias = pin.vias[pin.port_vias[k]..pin.port_vias[k + 1]];
+                try f.placeAll(place, shapes, vias, null, .pin);
+                const placed = try arena.alloc(Shape, f.out.items.len);
+                for (f.out.items, placed) |s, *p| p.* = s.shape;
+                try out.append(arena, .{ .component = @intCast(index), .pin = @intCast(pin_index), .port = @intCast(k), .shapes = placed });
+            }
+        }
+    }
+    return out.items;
+}
+
+// ---- private ----
+
+/// Shifted by ORIGIN, turned, then moved so the turned SIZE box's
+/// lower-left corner is the placement point.
+fn placeOf(model: *const Macro, orient: Orient, at: Pt) Place {
+    const c0 = orient.apply(.{ 0, 0 });
+    const c1 = orient.apply(model.size);
+    return .{ .origin = model.origin, .orient = orient, .shift = .{ at[0] - @min(c0[0], c1[0]), at[1] - @min(c0[1], c1[1]) } };
 }
 
 // ---- tests ----

@@ -96,6 +96,11 @@ pub const Loaded = struct {
     /// The reference netlist, flattened below its unique top; non-null
     /// exactly when `Inputs.reference` is non-empty.
     reference: ?ingest.netlist.Netlist,
+    /// The reference as read, hierarchy kept, and its unique top: what a
+    /// hierarchical comparison (`lvs hierarchical`) pairs with the layout's
+    /// cells. Non-null exactly when `reference` is and its top is unique.
+    reference_cells: ?ingest.netlist.Netlist = null,
+    reference_top: ?ingest.netlist.SubcktId = null,
     /// Non-null exactly when `Inputs.intent` is.
     intent: ?ingest.intent.DesignIntent,
     /// Non-null exactly when `Inputs.currents` is.
@@ -216,7 +221,7 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
     if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(load_arena, &out.provenance, strings);
-    try portNamesInto(load_arena, &out.deck.deck, &out.provenance, strings);
+    try portNamesInto(load_arena, &out.deck.deck, &out.provenance, &out.store, strings);
     try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     return out;
 }
@@ -286,14 +291,17 @@ pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, dia
 
 // ---- private ----
 
-/// Under `lvs port_text`, the names its layers' labels give, into the
+/// Under `lvs port_text`, the names its layers' labels give, within the
+/// shapes of the `lvs port_polygon` layers when it states any, into the
 /// deck's `port_names` (catalog LVS-022); nothing otherwise.
-fn portNamesInto(arena: Allocator, deck: *ingest.deck.Deck, provenance: *const ingest.Provenance, strings: *const StrTable) Allocator.Error!void {
+fn portNamesInto(arena: Allocator, deck: *ingest.deck.Deck, provenance: *const ingest.Provenance, store: *const geom.GeometryStore, strings: *const StrTable) Allocator.Error!void {
     if (deck.lvs.port_text.len == 0) return;
+    // Lowering refused a port text or polygon layer the deck does not declare.
     const layers = try arena.alloc(geom.LayerId, deck.lvs.port_text.len);
-    // Lowering refused a port text layer the deck does not declare.
     for (deck.lvs.port_text, layers) |name, *layer| layer.* = deck.layers.id(strings, strings.resolve(name)).?;
-    deck.lvs.port_names = try ingest.portNames(arena, provenance, layers);
+    const polygons = try arena.alloc(geom.LayerId, deck.lvs.port_polygon.len);
+    for (deck.lvs.port_polygon, polygons) |name, *layer| layer.* = deck.layers.id(strings, strings.resolve(name)).?;
+    deck.lvs.port_names = try ingest.portNames(arena, provenance, layers, store, polygons);
 }
 
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -345,11 +353,11 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         diag.stage = .labels;
         // Colon labels lose their colon before they bind (catalog LVS-002).
         if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(arena, &out.provenance, &out.strings);
-        try portNamesInto(arena, &out.deck.deck, &out.provenance, &out.strings);
+        try portNamesInto(arena, &out.deck.deck, &out.provenance, &out.store, &out.strings);
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 
-    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, diag);
+    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, &out, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -430,8 +438,9 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// Spectre netlist (`.scs`/`.spectre` decide the dialect only when no
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
-/// unique top it is kept, and LVS reports that instead of guessing.
-fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, diag: *Diagnostic) Error!ingest.netlist.Netlist {
+/// unique top it is kept, and LVS reports that instead of guessing. The
+/// read hierarchy and its top go to `out.reference_cells`.
+fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, out: *Loaded, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
     var verilog: std.ArrayList([]const u8) = .empty;
@@ -459,5 +468,7 @@ fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     };
     const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
+    out.reference_cells = read.netlist;
+    out.reference_top = top;
     return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
 }

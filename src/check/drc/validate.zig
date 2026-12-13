@@ -217,6 +217,15 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
             try v.lengths(&.{ r.eol_width, r.forward });
             if (r.except_within) |w| if (w[1] <= w[0]) return v.refuse(w[1] - w[0]);
         },
+        .influence_spacing => |r| {
+            // One to four rows, stated first, their widths rising strictly.
+            if (r.rows[0] == null) return v.badTable();
+            for (1..4) |i| if (r.rows[i]) |b| {
+                const a = r.rows[i - 1] orelse return v.badTable();
+                if (!(a.width < b.width)) return v.badTable();
+            };
+            for (r.rows) |maybe| if (maybe) |row| try v.lengths(&.{ row.width, row.within, row.space });
+        },
         .eol_extension_spacing => |r| {
             // One to three rows, stated first, their widths rising strictly.
             if (r.rows[0] == null) return v.badTable();

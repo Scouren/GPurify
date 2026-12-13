@@ -92,19 +92,14 @@ pub fn lvs(p: *Parser) PErr!void {
         if (eql(what.name, "report")) return flagOnce(p, what.span, &src.virtual_report, "virtual connects are already reported");
         return p.fail(what.span, "unknown virtual_connect option `{s}`; expected colon or report", .{what.name});
     }
-    if (eql(c, "port_text")) {
-        const t = p.peek();
-        var any = false;
-        while (p.peek().tok == .ident) {
-            const at = p.peek();
-            const layer = try p.layerWord();
-            for (src.port_text.items) |l| if (eql(l, layer)) return p.failTok(at, "{s} is already a port text layer", .{layer});
-            try src.port_text.append(p.arena, layer);
-            any = true;
-        }
-        if (!any) return p.failTok(t, "port_text names one text layer or more", .{});
-        return;
+    if (eql(c, "port_text")) return portLayers(p, &src.port_text, c, "text");
+    if (eql(c, "port_polygon")) return portLayers(p, &src.port_polygon, c, "polygon");
+    if (eql(c, "ignore_ports")) return flagOnce(p, control.span, &src.ignore_ports, "ports are already ignored");
+    if (eql(c, "globals_are_ports")) return flagOnce(p, control.span, &src.globals_are_ports, "global nets are already ports");
+    if (eql(c, "ignore_trivial_named_ports")) {
+        return p.fail(control.span, "lvs ignore_trivial_named_ports concerns the ports of subcells, and the comparison is flat: only the top cell has ports", .{});
     }
+    if (eql(c, "must_join_all_ports")) return flagOnce(p, control.span, &src.must_join_all_ports, "must-join ports are already checked");
     if (eql(c, "abort_on_supply_error")) return flagOnce(p, control.span, &src.abort_on_supply_error, "the run already aborts on a supply error");
     if (eql(c, "blackbox")) {
         const t = p.peek();
@@ -136,6 +131,15 @@ pub fn lvs(p: *Parser) PErr!void {
         };
         return src.same_nets.append(p.arena, .{ .a = layout, .b = reference });
     }
+    if (eql(c, "hierarchical")) return flagOnce(p, control.span, &src.hierarchical, "the comparison is already hierarchical");
+    if (eql(c, "same_cells")) {
+        const layout = try p.quoted("a layout cell name in quotes");
+        const reference = try p.quoted("a reference subcircuit name in quotes");
+        for (src.same_cells.items) |row| if (eql(row.a, layout) or eql(row.b, reference)) {
+            return p.fail(control.span, "each cell is paired by one same_cells statement at most", .{});
+        };
+        return src.same_cells.append(p.arena, .{ .a = layout, .b = reference });
+    }
     if (eql(c, "asymmetric")) return modelOnce(p, control.span, &src.asymmetric, "\"{s}\" is already asymmetric");
     if (eql(c, "multiplier_name")) return multiplierName(p);
     if (eql(c, "reverse_wl")) return flagOnce(p, control.span, &src.reverse_wl, "w and l are already reversed");
@@ -156,7 +160,7 @@ pub fn lvs(p: *Parser) PErr!void {
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
     if (compare.handles(c)) return compare.statement(p, control);
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name or equivalence_points", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical or same_cells", .{c});
 }
 
 // ---- private ----
@@ -168,6 +172,21 @@ fn eql(a: []const u8, b: []const u8) bool {
 fn flagOnce(p: *Parser, span: Span, flag: *bool, comptime twice: []const u8) PErr!void {
     if (flag.*) return p.fail(span, twice, .{});
     flag.* = true;
+}
+
+/// `lvs port_text` or `lvs port_polygon`: one layer or more, each once,
+/// into `list`; `kind` names the layers in the refusals.
+fn portLayers(p: *Parser, list: *std.ArrayList([]const u8), word: []const u8, comptime kind: []const u8) PErr!void {
+    const t = p.peek();
+    var any = false;
+    while (p.peek().tok == .ident) {
+        const at = p.peek();
+        const layer = try p.layerWord();
+        for (list.items) |l| if (eql(l, layer)) return p.failTok(at, "{s} is already a port " ++ kind ++ " layer", .{layer});
+        try list.append(p.arena, layer);
+        any = true;
+    }
+    if (!any) return p.failTok(t, "{s} names one " ++ kind ++ " layer or more", .{word});
 }
 
 /// A model in quotes added to `list`, which names each model once.

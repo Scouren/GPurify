@@ -292,7 +292,7 @@ pub const kinds: []const Kind = &.{
     // between two ends (`LEF58_SPACING ENDOFLINE ... ENDTOEND`).
     drc("eol_space", .ge, "eol_within_spacing", &.{0}, limit, &.{ p("eol_width", "eol_width", .length), p("within", "eol_within", .length), opt("parallel", "", .{ .group = eol_parallel }), opt("end_to_end", "end_to_end", .length) }),
     // With the `LEF58_SPACING ENDOFLINE` qualifiers, each `none` or stated.
-    drc("eol_space", .ge, "eol_within_spacing", &.{0}, limit, &.{ p("eol_width", "eol_width", .length), p("within", "eol_within", .length), opt("parallel", "", .{ .group = eol_parallel }), opt("end_to_end", "end_to_end", .length), opt("side_length", "", .{ .group = eol_side_length }), opt("opposite_width", "opposite_width", .length), opt("parallel_more", "", .{ .group = eol_parallel_more }), opt("end_prl", "", .{ .group = eol_end_prl }), opt("wrong_dir", "", .{ .group = eol_wrong_dir }), opt("extension", "eol_extension", .length), opt("enclose_cut", "", .{ .group = eol_enclose_cut }) }),
+    drc("eol_space", .ge, "eol_within_spacing", &.{0}, limit, &.{ p("eol_width", "eol_width", .length), p("within", "eol_within", .length), opt("parallel", "", .{ .group = eol_parallel }), opt("end_to_end", "end_to_end", .length), opt("side_length", "", .{ .group = eol_side_length }), opt("opposite_width", "opposite_width", .length), opt("parallel_more", "", .{ .group = eol_parallel_more }), opt("end_prl", "", .{ .group = eol_end_prl }), opt("wrong_dir", "", .{ .group = eol_wrong_dir }), opt("extension", "eol_extension", .length), opt("enclose_cut", "", .{ .group = eol_enclose_cut }), same_mask, parallel_same_mask }),
     drc("prl_space", .ge, "prl_spacing", &.{0}, limit, &.{p("prl", "prl_threshold", .length)}),
     drc("corner_space", .ge, "corner_to_corner", &.{0}, limit, &.{}),
     // `LEF58_CORNERSPACING CONVEXCORNER`: the larger axis gap between facing
@@ -491,7 +491,7 @@ pub const kinds: []const Kind = &.{
     drc("tip_space_table", .absent, "tip_spacing_table", &.{0}, null, &.{ p("length", "length", .length_list), p("space", "space", .length_rows) }),
     // Spacing by the widths of both shapes and, per width, a run: LEF
     // `SPACINGTABLE TWOWIDTHS {WIDTH width [PRL runLength] {spacing}...}`.
-    drc("two_width_table", .absent, "two_width_spacing_table", &.{0}, null, &.{ p("width", "width", .length_list), p("prl", "prl", .opt_length_list), p("space", "space", .length_rows) }),
+    drc("two_width_table", .absent, "two_width_spacing_table", &.{0}, null, &.{ p("width", "width", .length_list), p("prl", "prl", .opt_length_list), p("space", "space", .length_rows), same_mask }),
     // Every span (chord) of a shape is a legal length: one of the list, or at
     // least its last (`LEF58_SPANLENGTHTABLE`).
     drc("span_length", .absent, "span_length", &.{0}, null, &.{ p("x", "x_spans", .length_list), p("y", "y_spans", .length_list) }),
@@ -511,6 +511,9 @@ pub const kinds: []const Kind = &.{
     // extension [ENDTOEND endToEndExtension]} ... [MINLENGTH minLength
     // [TWOSIDES]]`): one list element per row.
     drc("eol_extension_space", .ge, "eol_extension_spacing", &.{0}, limit, &.{ p("eol_width", "eol_width", .length_list), p("extension", "extension", .length_list), p("end_to_end", "end_to_end", .opt_length_list), opt("side_length", "", .{ .group = eol_min_length }) }),
+    // `SPACINGTABLE INFLUENCE {WIDTH width WITHIN distance SPACING spacing}...`:
+    // `influence_space(L; width: [..], within: [..], space: [..])`.
+    drc("influence_space", .absent, "influence_spacing", &.{0}, null, &.{ p("width", "width", .length_list), p("within", "within", .length_list), p("space", "space", .length_list) }),
     // Another cut inside a cut class's keep-out zones (`LEF58_KEEPOUTZONE
     // CUTCLASS c1 [TO c2] ENDEXTENSION .. SIDEEXTENSION ..`).
     drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &.{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("end_side", "end_side", .length), p("end_forward", "end_forward", .length), p("side_side", "side_side", .length), p("side_forward", "side_forward", .length) }),
@@ -636,6 +639,12 @@ pub const kinds: []const Kind = &.{
     over(erc("voltage_space", &.{0}, false, voltage_space), .{ .engine = "voltage_spacing" }),
     over(erc("voltage_space", &.{ 0, 1 }, false, voltage_space), .{ .engine = "voltage_spacing" }),
 };
+
+/// LEF `SAMEMASK` and `LEF58_SPACING ENDOFLINE ... PARALLELSAMEMASK`:
+/// conditions on mask colours, which the spacing-table and end-of-line kinds
+/// do not read. Omittable; stated `true`, the row is refused by name at load.
+const same_mask: Param = .{ .name = "same_mask", .engine = "same_mask", .dim = .bool, .none = true, .omit = true };
+const parallel_same_mask: Param = .{ .name = "parallel_same_mask", .engine = "parallel_same_mask", .dim = .bool, .none = true, .omit = true };
 
 /// An antenna row's gate oxide model (LEF `ANTENNAMODEL`): which of a
 /// pin's per-model gate areas and ratios the row counts; left out, OXIDE1.

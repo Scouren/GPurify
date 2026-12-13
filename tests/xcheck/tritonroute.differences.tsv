@@ -1,0 +1,13 @@
+# Ledger: the LEF spacing kinds against OpenROAD's router DRC (TritonRoute,
+# drt::check_drc), case by case, verdict by verdict. tests/check/drc/tritonroute.zig
+# holds every line to it under -Dcomparison-tests; a case missing here gives
+# the same verdict on both sides.
+#   case     the case's name in tritonroute.zig
+#   ours     flagged or clean: the deck row
+#   theirs   flagged or clean: TritonRoute
+#   cause    the reading that makes them differ
+two_widths.diagonal_120	clean	flagged	TritonRoute applies a TWOWIDTHS row with a negative PRL to every diagonal pair; GPurify reads the run of a pair 120 out of line as -120, which does not exceed the row's -100 (LEF 5.8 never defines a negative run)
+eol.min_length_two_sides	clean	flagged	MINLENGTH TWOSIDES: GPurify asks both side edges for the length, as the LEF 5.7 text says; TritonRoute reads PARALLELEDGE's TWOEDGES flag in its place, so one long side suffices (FlexGC_eol.cpp)
+eol.end_to_end_off_line	flagged	clean	ENDTOEND: GPurify pairs two ends by the end's span widened by WITHIN, as the LEF 5.7 text says; TritonRoute pairs them by the unwidened span unless EXTENSION is stated (FlexGC_eol.cpp)
+influence.across_long_axis	flagged	clean	SPACINGTABLE INFLUENCE: GPurify holds two shapes facing either way within reach, as the LEF text draws no axis; TritonRoute holds only pairs facing along the wide wire's long side
+influence.second_row_at_width	flagged	clean	SPACINGTABLE INFLUENCE: GPurify takes a row whose width the wire reaches (a part exactly 3.0 wide is wide for WIDTH 3.0); TritonRoute takes the last row whose width the wire exceeds, so a 3.0 plate reads the 1.5 row

@@ -70,6 +70,7 @@ const text =
     \\rule ko.q eol_keep_out(m; eol_width: 60nm, backward: 0nm, side: 30nm, forward: 90nm, except_within: (low: 10nm, high: 40nm), corner_only: true)
     \\rule ext eol_extension_space(m; eol_width: [110nm, 150nm], extension: [140nm, 120nm], end_to_end: [none, 130nm], side_length: (length: 300nm, two_sides: true)) >= 100nm
     \\rule ext.one eol_extension_space(m; eol_width: [110nm], extension: [140nm], end_to_end: [none], side_length: none) >= 100nm
+    \\rule inf influence_space(m; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])
     \\rule or origin(r)
     \\rule mca critical_area(m; radii: [50nm, 100nm, 200nm], weights: [0.6, 0.3, 0.1]) <= 1um2
     \\rule vr via_redundancy(v, m, m2; pitch: 300nm, space: 100nm) >= 0.9
@@ -201,6 +202,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("ko.q", row(.eol_keep_out, .{ .layer = l("m") }, .{ .eol_width = 60, .backward = 0, .side = 30, .forward = 90, .within_low = 10, .within_high = 40, .corner_only = true }));
     try b.rule("ext", row(.eol_extension_spacing, .{ .layer = l("m") }, .{ .eol_width = &.{ 110, 150 }, .extension = &.{ 140, 120 }, .end_to_end = &.{ null, 130 }, .limit = 100, .side_length = 300, .side_length_two_sides = true }));
     try b.rule("ext.one", row(.eol_extension_spacing, .{ .layer = l("m") }, .{ .eol_width = &.{110}, .extension = &.{140}, .end_to_end = &.{null}, .limit = 100 }));
+    try b.rule("inf", row(.influence_spacing, .{ .layer = l("m") }, .{ .width = &.{ 1500, 3000 }, .within = &.{ 500, 1000 }, .space = &.{ 500, 1000 } }));
     try b.rule("or", row(.origin, .{ .layer = l("r") }, .{}));
     try b.rule("mca", row(.mean_critical_area, .{ .layer = l("m") }, .{ .radii = &.{ 50, 100, 200 }, .weights = &.{ 0.6, 0.3, 0.1 }, .limit = 1_000_000 }));
     try b.rule("vr", row(.via_redundancy, .{ .cut = l("v"), .lower = l("m"), .upper = l("m2") }, .{ .pitch = 300, .space = 100, .limit = 0.9 }));

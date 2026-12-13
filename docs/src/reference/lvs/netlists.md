@@ -204,7 +204,7 @@ error: reference inv_cycle.spice: CyclicHierarchy
 
 The reader names the subcircuit where the cycle closes.
 
-**Status and limits.** Implemented. The comparison is flat, as [LVS-010](compare.md#lvs-010-circuit-without-partner) describes; the hierarchy only names the instances. A hierarchy nested more than 1024 levels deep, or one that flattens to more than 2²⁸ devices, nets and instances, is refused. Both limits are counted before anything is expanded.
+**Status and limits.** Implemented. The comparison is flat, as [LVS-010](compare.md#lvs-010-circuit-without-partner) describes, and the hierarchy only names the instances, unless the deck states `lvs hierarchical`: then each subcircuit is compared with its layout cell as read. A hierarchy nested more than 1024 levels deep, or one that flattens to more than 2²⁸ devices, nets and instances, is refused. Both limits are counted before anything is expanded.
 
 **Sources.** KLayout LVS netlist flattening and `align` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Netgen `flatten` ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)).
 

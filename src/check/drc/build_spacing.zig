@@ -1,14 +1,15 @@
 //! The deck builders of the spacing, facing and patterning kinds that need
 //! more than a line (`anchored_patterning`, `sadp`, `net_spacing`, the
 //! spacing, tip, two-width and span tables, `forbidden_spacing`,
-//! `eol_within_spacing`, `eol_keep_out`, `eol_extension_spacing`). In: one
+//! `eol_within_spacing`, `eol_keep_out`, `eol_extension_spacing`,
+//! `influence_spacing`). In: one
 //! row's `Ctx`. Out: its `Rule`, side tables filed into the set. Ported from
 //! the matching arms of crates/check/src/drc/ruleset.rs `RuleSet::from_deck`.
 //!
 //! Contents:
 //! - `pub fn anchoredPatterning(c: Ctx) Error!Rule`, `sadp`, `netSpacing`, `spacingTable`,
 //!   `tipSpacingTable`, `twoWidthSpacingTable`, `spanLength`, `forbiddenSpacing`,
-//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`
+//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -98,6 +99,7 @@ pub fn tipSpacingTable(c: Ctx) Error!Rule {
 pub fn twoWidthSpacingTable(c: Ctx) Error!Rule {
     const r = c.r;
     const layer = try r.one();
+    try refuseMasks(r, "same_mask");
     const t: @import("tables.zig").ClassTable = .{ .class = try r.list(.length, "width"), .prl = try optLengths(r, "prl"), .space = try r.list(.length, "space") };
     if (!t.isValidTwoWidths()) return r.badTable();
     return .{ .two_width_spacing_table = .{ .layer = layer, .table = try c.rs.addClassTable(c.gpa, t) } };
@@ -129,6 +131,8 @@ pub fn forbiddenSpacing(c: Ctx) Error!Rule {
 pub fn eolWithinSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const layer = try r.one();
+    try refuseMasks(r, "same_mask");
+    try refuseMasks(r, "parallel_same_mask");
     const eol_width = try r.length("eol_width");
     const within = try r.atLeastZero("eol_within");
     const parallel: ?rows.EolParallel = if (r.stated("par_space")) .{
@@ -191,7 +195,28 @@ pub fn eolExtensionSpacing(c: Ctx) Error!Rule {
     return .{ .eol_extension_spacing = .{ .layer = layer, .rows = table, .side_length = side_length, .limit = try r.length("limit") } };
 }
 
+pub fn influenceSpacing(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    const widths = try r.list(.length, "width");
+    const within = try r.list(.length, "within");
+    const space = try r.list(.length, "space");
+    if (widths.len > 4 or within.len != widths.len or space.len != widths.len) return r.badTable();
+    for (widths[0..widths.len -| 1], widths[@min(1, widths.len)..]) |a, b| if (!(a < b)) return r.badTable();
+    var table: [4]?rows.InfluenceRow = @splat(null);
+    for (widths, within, space, 0..) |w, d, s, i| table[i] = .{ .width = w, .within = d, .space = s };
+    return .{ .influence_spacing = .{ .layer = layer, .rows = table } };
+}
+
 // ---- private ----
+
+/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
+/// needs mask colours, which these kinds do not read: the row is refused
+/// by the parameter's name, never read as if the condition were absent.
+fn refuseMasks(r: Reader, param: []const u8) Error!void {
+    std.debug.assert(param.len > 0);
+    if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
+}
 
 /// A list of lengths where `none` (the flag false) leaves an entry empty.
 fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {

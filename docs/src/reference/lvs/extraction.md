@@ -58,6 +58,8 @@ The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the 
 
 `lvs virtual_connect colon` reads a label ending in a colon, such as `VDD:`, as the name without it (`VDD`), and makes that name must-connect: every net labelled `VDD:` or `VDD` is one net for the comparison. The open such a join covers is not reported, unless `lvs virtual_connect report` is stated too: then it is an `lvs.label_conflict` warning, as for `connect_implicit`. A plain `VDD` on two nets with no `VDD:` anywhere is no colon join, and stays an open. The colon is dropped when the label is read, so every row names the net without it.
 
+`lvs must_join_all_ports` reads the LEF 5.8 `LEF58_MUSTJOINALLPORTS` macro property on a DEF layout. Each `PORT` of a LEF pin is a port of its own; with the statement, every port of a pin of a macro stating the property must lie on one net once the DEF routing is drawn. A pin whose ports lie on two nets or more is one `lvs.must_join` row on its first port and the first port off that port's net, measured the net count against 1. A macro without the property is not checked: its ports stay separate shapes, as without the statement. A GDSII or OASIS layout carries no LEF property, so there the row is refused, never clean.
+
 ![Two inverters whose VSS rails are separate met1 pieces, each labelled VSS; a dashed link marks connect_implicit joining them for the comparison](../../diagrams/lvs-002.svg)
 
 **In the deck.**
@@ -67,6 +69,7 @@ lvs connect_implicit "<pattern>"
 lvs connect_explicit "<name>" "<name>" ...
 lvs virtual_connect colon
 lvs virtual_connect report
+lvs must_join_all_ports
 ```
 
 The pattern is a glob over the whole label: `*` matches any run of characters and `?` one. The example adds:
@@ -143,7 +146,25 @@ lvs: match
 
 Both runs exit 0.
 
-**Status and limits.** Partial. The same label on disjoint shapes is never joined without a `connect_implicit`, `connect_explicit` or `virtual_connect colon` line. Only a trailing colon is read: a name with text after its colon (`VDD:1`) is a name of its own, and a reference netlist's colons are not stripped. The LEF 5.8 `MUSTJOINALLPORTS` property is not read. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
+Must-join ports: a 2 × 1 µm LEF macro `TAP2` stating `PROPERTY LEF58_MUSTJOINALLPORTS "MUSTJOINALLPORTS ;"`, whose pin `A` has two met1 ports at its two ends, placed once at (10, 10) µm by a DEF whose net `A` connects the pin and routes nothing. With `lvs must_join_all_ports`:
+
+```sh
+gpurify lvs top.def --deck mj.deck --lef tap.lef --reference top.spice
+```
+
+```text
+rules:
+...
+  lvs.must_join: ran, examined 2 shapes, found 1 violations
+...
+  lvs.must_join error layer met1 at (10000 nm, 10000 nm) measured 2 against limit 1 on shape 0 and shape 1
+...
+lvs: mismatch, 3 discrepancies:
+```
+
+The two ports are two nets: one row, 2 against 1, and the run exits 1. With a met1 strap routed across the macro (`+ ROUTED met1 ( 10000 10500 ) ( 12000 10500 )`), the row is clean, `lvs: match`, and the run exits 0.
+
+**Status and limits.** Partial. The same label on disjoint shapes is never joined without a `connect_implicit`, `connect_explicit` or `virtual_connect colon` line. Only a trailing colon is read: a name with text after its colon (`VDD:1`) is a name of its own, and a reference netlist's colons are not stripped. `LEF58_MUSTJOINALLPORTS` is read from a DEF layout's LEF only; the LEF 5.x pin `MUSTJOIN` statement is not read. See [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
 
 **Sources.** KLayout LVS `connect_implicit` and `connect_explicit` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); LEF/DEF 5.8 `LEF58_MUSTJOINALLPORTS`; Siemens Calibre `VIRTUAL CONNECT COLON` and `VIRTUAL CONNECT NAME`.
 
@@ -153,12 +174,19 @@ Both runs exit 0.
 
 **How GPurify measures it.** `lvs port_text <layer> ...` names the text layers whose labels are ports. A label on one of them makes every net its name labels a port of the layout; a label on any other text layer names its net but makes no port. Without the statement every labelled net is a port, as before. Under `lvs ports_by_name` ([LVS-016](compare.md#lvs-016-pin-or-port-mismatch)) a reference port pairs only with a layout port of its name, so a reference port whose name the layout writes only as plain text is `lvs.unpaired_net`. Without `ports_by_name` names only break ties, and the port layers change no verdict.
 
+`lvs port_polygon <layer> ...` names layers whose shapes hold the ports: with it, a port text makes a port only where it lies in one of their shapes, boundary included, and a port text elsewhere names its net but makes no port. It needs `lvs port_text`.
+
+A port also stops a series merge: two transistors in series whose middle net is a port stay two ([LVS-041](reduction.md#lvs-041-series-mos)). `lvs ignore_ports` leaves neither side any port, so such a stack merges, and no pin is counted; it cannot be stated with `ports_by_name`, `port_text` or `globals_are_ports`. `lvs globals_are_ports` makes each `.global` net of the reference a port of its top cell: a stack whose middle is a global net then stays two transistors in the reference, and under `ports_by_name` the global pairs only with the layout net its name labels.
+
 ![Two met1 pads: A labelled on the plain text layer and on the pin text layer, B on the plain text layer only; under port_text only A is a port](../../diagrams/lvs-022.svg)
 
 **In the deck.**
 
 ```text
 lvs port_text <text layer> ...
+lvs port_polygon <layer> ...
+lvs ignore_ports
+lvs globals_are_ports
 ```
 
 ```text
@@ -187,7 +215,7 @@ lvs: mismatch, 2 discrepancies:
 
 `B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
 
-**Status and limits.** Partial. Port text layers only. A name is a port wherever a port text gives it, on every net it labels. Not offered: port polygon layers (Calibre's `PORT LAYER POLYGON`), and the port policy switches `LVS IGNORE PORTS`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`, which concern per-cell ports where the comparison is flat; Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port.
+**Status and limits.** Partial. A name is a port wherever a port text gives it (inside a port polygon, when any is stated), on every net it labels; a port polygon with no port text in it makes no port. The switches act on the top cell's ports only, the comparison being flat: `LVS IGNORE TRIVIAL NAMED PORTS`, which concerns the ports of subcells, is refused by name (`lvs ignore_trivial_named_ports`). Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port, and none of these statements.
 
 **Sources.** Siemens Calibre `PORT LAYER TEXT`, `PORT LAYER POLYGON`, `LVS IGNORE PORTS`, `LVS CHECK PORT NAMES`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`.
 

@@ -31,9 +31,12 @@
 //!   on a derived layer computed cell by cell (`localDerived`: booleans
 //!   and selections of drawn layers, edges and their booleans and
 //!   selections, or such layers of such layers in turn) runs per cell
-//!   too; one that reads a derived polygon layer names its shapes by the
-//!   flat store's numbers (`derived_ids`), so it still needs the flat
-//!   store. An edge has no number, so a rule on edge layers alone does not.
+//!   too. One that reads a derived polygon layer names its shapes by the
+//!   flat store's numbers, which hold the derived polygon layers' rings
+//!   after the drawn ones, layer by layer: they are counted cell by cell
+//!   when every derived polygon layer up to the one it reads is computed
+//!   so (`chainOf`) over drawn layers free of slanted edges, else the rule
+//!   needs the flat store (`derived_ids`). An edge has no number.
 //!
 //! Every `Why` is reachable from `load`, and the reasons table in
 //! tests/gpurify/hier_flatless.zig holds a case for each, checked at
@@ -50,6 +53,7 @@
 //! - `pub fn ruleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *const HierStore, layers: *RuleLayers) ?Why`
 //! - `pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn: u32) ?Why`
 //! - `pub fn localDerived(table: *const LayerTable, layer: LayerId, drawn: u32) bool`
+//! - `pub fn chainOf(table: *const LayerTable, layer: LayerId, drawn: u32, layers: *RuleLayers) bool`
 //! - `pub fn drawnLayers(rs: *const RuleSet, layer_count: u32) u32`
 
 const std = @import("std");
@@ -155,6 +159,10 @@ pub const RuleLayers = struct {
     len: u8 = 0,
     derived: [max_derived]LayerId = undefined,
     derived_len: u8 = 0,
+    /// The highest derived polygon layer the rule reads: its findings name
+    /// figures there, numbered after every derived polygon layer below it
+    /// (`numberable`). Null for none.
+    top: ?LayerId = null,
 
     pub fn slice(l: *const RuleLayers) []const LayerId {
         return l.ids[0..l.len];
@@ -205,12 +213,13 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
 /// drawn (below the first derived layer), and free of slanted edges unless
 /// the kind measures at any angle alike (`kinds.anyAngle`): the other
 /// kernels choose their method by the whole layer's angles, which one
-/// cell's shapes do not show. `derived_ids` when it also reads derived
-/// layers computed cell by cell (`localDerived`): it runs per cell where
-/// the flat store gives their shapes' numbers, those layers and every
+/// cell's shapes do not show. A rule that also reads derived layers
+/// computed cell by cell (`localDerived`) has those layers and every
 /// derived layer they are made from in `layers.derived`, and the drawn
 /// layers under them among `layers.ids`, which must then be free of
-/// slanted edges whatever the kind.
+/// slanted edges whatever the kind; `derived_ids` when its figures'
+/// numbers cannot be counted cell by cell (module doc): it runs per cell
+/// only where the flat store gives them.
 pub fn ruleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *const HierStore, layers: *RuleLayers) ?Why {
     assert(at < rs.len());
     const rule = rs.get(at);
@@ -226,6 +235,8 @@ pub fn ruleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *cons
     for (layers.derivedSlice()) |l| for (table.operands(l)) |o| {
         if (@backingInt(o) < drawn and hs.isSlanted(o)) return .slanted_layer;
     };
+    // Numbered cell by cell, every lower layer's figures are counted.
+    if (why == null) if (layers.top) |top| if (!numberable(table, top, drawn, hs)) return .derived_ids;
     // Every per-cell kind's row names its main layer (`layersOf`).
     assert(layers.len != 0);
     return why;
@@ -234,10 +245,11 @@ pub fn ruleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *cons
 /// The part of `ruleNeed` the layout does not enter: `flat_kind`, or
 /// `derived_layer` for a derived layer not computed cell by cell (or more
 /// layers under it than a rule evaluates), or `derived_ids` when every
-/// derived layer it reads is (`localDerived`) and one of them is a polygon
-/// layer, for rule `at` of `rs` whose first `drawn` layers of `table` are
-/// drawn; else null (the rule runs per cell unless a layer it reads is
-/// slanted, its edge layers computed there).
+/// derived layer it reads is (`localDerived`) but a derived polygon layer
+/// up to the highest it reads is not, so its figures' numbers come from
+/// the flat store, for rule `at` of `rs` whose first `drawn` layers of
+/// `table` are drawn; else null (the rule runs per cell unless a layer
+/// under it is slanted).
 pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn: u32) ?Why {
     assert(at < rs.len());
     if (kinds.haloOf(rs.get(at)) == null) return .flat_kind;
@@ -248,7 +260,9 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// Whether derived layer `layer` of `table` (its first `drawn` layers
 /// drawn) is computed cell by cell where a rule reads it: a boolean
 /// (`and`, `or`, `not`) or a selection of whole figures (`interacting`,
-/// `not_interacting`, `inside`, `outside`) of polygon layers; or an edge
+/// `not_interacting`, `inside`, `outside`, `overlapping`, `covering`,
+/// `not_covering`: each relates a merged figure only to figures touching
+/// it) of polygon layers; or an edge
 /// layer: a polygon layer's `edges`, an edge boolean, edges touching a
 /// polygon layer or not (`interacting`), the part inside or outside one
 /// (`part`), or one direction (`oriented`); over drawn layers or layers
@@ -260,6 +274,20 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 pub fn localDerived(table: *const LayerTable, layer: LayerId, drawn: u32) bool {
     assert(@backingInt(layer) >= drawn);
     return localUnder(table, layer, drawn, 1);
+}
+
+/// Derived layer `layer`'s chain, as a rule on it alone reads it: the
+/// derived layers it is made from (itself included) and the drawn layers
+/// under them, into `layers`, both ascending. False when it is not
+/// computed cell by cell (`localDerived`) or the chain is longer than a
+/// rule's lists hold.
+pub fn chainOf(table: *const LayerTable, layer: LayerId, drawn: u32, layers: *RuleLayers) bool {
+    layers.* = .{};
+    if (!localDerived(table, layer, drawn) or !addChain(table, layer, drawn, layers)) return false;
+    std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
+    std.mem.sortUnstable(LayerId, layers.derived[0..layers.derived_len], {}, layerLess);
+    assert(layers.derived_len >= 1);
+    return true;
 }
 
 /// How many of the deck's `layer_count` layers are drawn: the derived
@@ -307,8 +335,7 @@ fn idEnd(hs: *const HierStore, l: LayerId) u32 {
 fn collect(table: *const LayerTable, at: u32, rs: *const RuleSet, drawn: u32, layers: *RuleLayers) ?Why {
     layers.len = 0;
     layers.derived_len = 0;
-    // A derived polygon layer the rule reads: its findings name its figures.
-    var numbered = false;
+    layers.top = null;
     const read = layersOf(rs.get(at));
     for (read.main ++ read.more) |maybe| if (maybe) |l| {
         if (@backingInt(l) < drawn) {
@@ -317,11 +344,31 @@ fn collect(table: *const LayerTable, at: u32, rs: *const RuleSet, drawn: u32, la
         }
         if (!localDerived(table, l, drawn)) return .derived_layer;
         if (!addChain(table, l, drawn, layers)) return .derived_layer;
-        numbered = numbered or !table.isEdges(l);
+        // A derived polygon layer the rule reads: its findings name its figures.
+        if (!table.isEdges(l) and (layers.top == null or @backingInt(layers.top.?) < @backingInt(l))) layers.top = l;
     };
     std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
     std.mem.sortUnstable(LayerId, layers.derived[0..layers.derived_len], {}, layerLess);
-    return if (numbered) .derived_ids else null;
+    const top = layers.top orelse return null;
+    return if (numberable(table, top, drawn, null)) null else .derived_ids;
+}
+
+/// Whether the flat numbers of `top`'s figures can be found without the
+/// flat store: the flat store holds the derived polygon layers' rings
+/// after the drawn ones, layer by layer, so every derived polygon layer up
+/// to `top` must be counted, each through its chain (`chainOf`). With
+/// `hs`, the drawn layers under each must also be free of slanted edges,
+/// as a rule's must.
+fn numberable(table: *const LayerTable, top: LayerId, drawn: u32, hs: ?*const HierStore) bool {
+    assert(@backingInt(top) >= drawn and !table.isEdges(top));
+    var chain: RuleLayers = .{};
+    for (drawn..@as(u32, @backingInt(top)) + 1) |i| {
+        const l: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+        if (table.isEdges(l)) continue;
+        if (!chainOf(table, l, drawn, &chain)) return false;
+        if (hs) |h| for (chain.slice()) |o| if (h.isSlanted(o)) return false;
+    }
+    return true;
 }
 
 /// Adds derived layer `l` and, below it, every layer it is made from;
@@ -348,7 +395,7 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         .edges, .@"and", .@"or", .not, .interacting, .part, .oriented => {},
         else => return false,
     } else switch (op) {
-        .@"and", .@"or", .not, .interacting, .inside, .outside => {},
+        .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering => {},
         else => return false,
     }
     for (table.operands(layer)) |o| {

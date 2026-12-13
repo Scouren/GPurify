@@ -4,7 +4,7 @@
 prints a number and passes or fails nothing, and none reaches the JSON, SPEF or DSPF output.
 
 ```text
-report p2p "<net>" at [(<x>, <y>), (<x>, <y>), ...]
+report p2p "<net>" at [(<x>, <y>), (<x>, <y>), ...] [transfer]
 report coupling "<net>" "<net>"
 report cluster <len>
 ```
@@ -15,6 +15,13 @@ report cluster <len>
 effective resistance of the net between every two of the points. Give two points or more, each an
 `(x, y)` pair of lengths on the deck's grid that lies on a conducting shape of the net. Repeat the
 line for more nets.
+
+With `transfer`, it also prints the transfer resistance between every two points after the first,
+`p2p <net> transfer (xi, yi) um to (xj, yj) um from (x0, y0) um: <ohm> ohm`: the voltage at point
+`i` per ampere into point `j`, both returning through the first point. It is `R_0i` when `i = j`,
+and `(R_0i + R_0j − R_ij) / 2` otherwise. Under a deck's `resistance path` or `resistance mesh`
+line (see [Parasitic extraction](extraction.md#resistance-model)), the points are joined through
+each region solved as a sheet, so current spreads across a wide plate.
 
 ## Coupling between two nets
 

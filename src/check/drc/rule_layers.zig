@@ -54,6 +54,7 @@ pub fn layersOf(rule: Rule) Layers {
         .forbidden_spacing => |r| one(r.layer),
         .eol_keep_out => |r| one(r.layer),
         .eol_extension_spacing => |r| one(r.layer),
+        .influence_spacing => |r| one(r.layer),
         .keep_out_zone => |r| one(r.layer),
         .protrusion_width => |r| one(r.layer),
         .pattern_match => |r| one(r.layer),

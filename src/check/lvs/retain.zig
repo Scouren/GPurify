@@ -17,6 +17,8 @@
 //! - `pub fn quietJoin(name: StrId, controls: *const LvsControls) bool`
 //! - `pub fn joinMustConnect(gpa: Allocator, g: *Graph, controls: *const LvsControls, strings: *const StrTable) Allocator.Error!void`
 //! - `pub fn keepPorts(g: *Graph, names: []const StrId) void`
+//! - `pub fn dropPorts(g: *Graph) void`
+//! - `pub fn addGlobalPorts(gpa: Allocator, g: *Graph, globals: []const StrId) Allocator.Error!void`
 //! - `pub fn restoreRows(rows: []u32, kept: []const u32) void`
 //! - `pub fn dropIgnoredParams(gpa: Allocator, g: *Graph, controls: *const LvsControls) Allocator.Error!void`
 //! - private `IgnoreCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
@@ -237,6 +239,29 @@ pub fn keepPorts(g: *Graph, names: []const StrId) void {
     }
     std.debug.assert(kept <= g.port_net.items.len);
     g.port_net.shrinkRetainingCapacity(kept);
+}
+
+/// Leaves `g` no port, as `lvs ignore_ports` does (catalog LVS-022): no
+/// net then stops a series merge or is reported as a pin.
+pub fn dropPorts(g: *Graph) void {
+    g.port_net.clearRetainingCapacity();
+    std.debug.assert(g.port_net.items.len == 0);
+}
+
+/// Makes each net of `g` named one of `globals` (ascending by id) a port,
+/// once, after the ports it has, as `lvs globals_are_ports` makes a
+/// reference's `.global` nets ports of its top (catalog LVS-022).
+pub fn addGlobalPorts(gpa: Allocator, g: *Graph, globals: []const StrId) Allocator.Error!void {
+    if (globals.len == 0) return;
+    const before = g.port_net.items.len;
+    for (g.net_name.items, 0..) |maybe, n| {
+        const name = maybe orelse continue;
+        const at = std.sort.lowerBound(StrId, globals, name, orderId);
+        if (at == globals.len or globals[at] != name) continue;
+        if (std.mem.indexOfScalar(u32, g.port_net.items[0..before], @intCast(n)) != null) continue;
+        try g.port_net.append(gpa, @intCast(n));
+    }
+    std.debug.assert(g.port_net.items.len >= before);
 }
 
 /// Rewrites rows of a graph a drop filtered as rows of the graph it was

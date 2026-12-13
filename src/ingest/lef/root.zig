@@ -8,6 +8,7 @@
 //!   `pub const CellEdgeSpacing`,
 //!   `pub const EdgeSide`, `pub const EdgeSpan`, `pub const EdgeType`, `pub const Macro`,
 //!   `pub const Site`, `pub const LayerWidth`, `pub const Ndr`, `pub const Lef`
+//! - `pub fn portCount(p: MacroPin) usize` (on `MacroPin`): the pin's PORT count
 //! - `pub fn readLefInto(arena: Allocator, text: []const u8, dbu: i64, lef: *Lef, diag: *Diagnostic) Error!void`
 //! - `pub fn generated(arena: Allocator, lx: *const Lexer, rule: ?ViaRule, shapes: *std.ArrayList(Shape)) Error!void`
 //! - re-exported from antenna.zig: `AntennaKind`, `Oxide`, `PinAntenna`; `pub const antenna` (antenna.zig): a pin's
@@ -66,6 +67,17 @@ pub const MacroPin = struct {
     shapes: []const Shape = &.{},
     vias: []const ViaPoint = &.{},
     antenna: []const PinAntenna = &.{},
+    /// Port `k`'s shapes are `shapes[port_shapes[k]..port_shapes[k + 1]]`
+    /// and its vias `vias[port_vias[k]..port_vias[k + 1]]`; one boundary
+    /// more than `PORT` statements. Empty for a pin built without ports.
+    port_shapes: []const u32 = &.{},
+    port_vias: []const u32 = &.{},
+
+    /// How many `PORT` statements the pin has.
+    pub fn portCount(p: MacroPin) usize {
+        std.debug.assert(p.port_shapes.len == p.port_vias.len);
+        return if (p.port_shapes.len == 0) 0 else p.port_shapes.len - 1;
+    }
 };
 
 pub const AntennaKind = antenna.AntennaKind;
@@ -115,6 +127,10 @@ pub const Macro = struct {
     pins: []const MacroPin = &.{},
     obs: []const Shape = &.{},
     obs_vias: []const ViaPoint = &.{},
+    /// `PROPERTY LEF58_MUSTJOINALLPORTS "MUSTJOINALLPORTS ;"`: each pin's
+    /// ports are not joined inside the macro, and the routing must join
+    /// them all (LEF/DEF 5.8, LEF58 macro properties).
+    must_join_all_ports: bool = false,
 };
 
 pub const Site = struct { name: []const u8, size: Pt };
@@ -420,6 +436,7 @@ fn macro(arena: Allocator, lx: *Lexer, dbu: i64) Error!Macro {
                 if (is(key, ";")) break;
                 const value = try lx.next();
                 if (is(key, "LEF58_EDGETYPE")) try props.edgeTypes(arena, lx, dbu, value, &edge_types);
+                if (is(key, "LEF58_MUSTJOINALLPORTS")) out.must_join_all_ports = try props.mustJoinAllPorts(lx, value);
             }
         } else if (is(word, "ORIGIN")) {
             out.origin = try point(lx, dbu);
@@ -450,6 +467,8 @@ fn pin(arena: Allocator, lx: *Lexer, dbu: i64) Error!MacroPin {
     var shapes: std.ArrayList(Shape) = .empty;
     var vias: std.ArrayList(ViaPoint) = .empty;
     var statements: std.ArrayList(PinAntenna) = .empty;
+    var port_shapes: std.ArrayList(u32) = .empty;
+    var port_vias: std.ArrayList(u32) = .empty;
     var oxide: Oxide = .oxide1;
     while (true) {
         const word = try lx.next();
@@ -463,8 +482,14 @@ fn pin(arena: Allocator, lx: *Lexer, dbu: i64) Error!MacroPin {
             oxide = try antenna.model(lx);
             try lx.expect(";");
         } else if (is(word, "PORT")) {
+            try port_shapes.append(arena, @intCast(shapes.items.len));
+            try port_vias.append(arena, @intCast(vias.items.len));
             try geometries(arena, lx, dbu, &shapes, &vias);
         } else if (!is(word, ";")) try lx.skipStatement();
     }
-    return .{ .name = name, .shapes = shapes.items, .vias = vias.items, .antenna = statements.items };
+    if (port_shapes.items.len > 0) {
+        try port_shapes.append(arena, @intCast(shapes.items.len));
+        try port_vias.append(arena, @intCast(vias.items.len));
+    }
+    return .{ .name = name, .shapes = shapes.items, .vias = vias.items, .antenna = statements.items, .port_shapes = port_shapes.items, .port_vias = port_vias.items };
 }

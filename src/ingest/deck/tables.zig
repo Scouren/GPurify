@@ -15,6 +15,7 @@
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
 //! - `pub const Extraction`, `ExtractionKind`, `ExtractionKind.keepsCoupling(k: ExtractionKind) bool`
+//! - `pub const Resistance`, `ResistanceModel`
 //! - `pub const RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`,
 //!   `RuleTable.layersOf(t: RuleTable, rule: RuleSpec) []const LayerId`,
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
@@ -22,7 +23,7 @@
 //! - `pub const Connectivity`, `pub const Waiver`
 //! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
-//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `UnusedFilter`,
+//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `SameCells`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
@@ -75,6 +76,8 @@ pub const Deck = struct {
     temperature: ?Qty(.temperature, .base) = null,
     /// The `extraction` statement: which parasitics PEX writes out.
     extraction: Extraction = .{},
+    /// The `resistance` statement: how PEX reads a region's resistance.
+    resistance: Resistance = .{},
     /// Each process corner's whole stack, in the order the deck first names
     /// them. Empty: the nominal stack alone.
     corners: []const ProcessCorner = &.{},
@@ -155,8 +158,9 @@ pub const Reports = struct {
     cluster: ?Dbu = null,
 };
 
-/// A net and two or more points on it.
-pub const P2p = struct { net: []const u8, points: []const [2]Dbu };
+/// A net and two or more points on it; `transfer` (`report p2p .. transfer`)
+/// also asks for the transfer resistances, the first point the return.
+pub const P2p = struct { net: []const u8, points: []const [2]Dbu, transfer: bool = false };
 /// Two nets whose total coupling capacitance a PEX run reports.
 pub const Coupling = struct { a: []const u8, b: []const u8 };
 
@@ -352,6 +356,32 @@ pub const Extraction = struct {
     coupling_threshold_af: f64 = 0,
     /// `coupling_halo n`; null: no reach stated, so no capacitance extracted.
     coupling_halo: ?f64 = null,
+};
+
+/// The `resistance` statement (catalog PEX-001, PEX-016): how a PEX run
+/// reads each conductor region's resistance. Without one, `region`.
+pub const Resistance = struct {
+    model: ResistanceModel = .region,
+    /// `cell <len>`: the mesh's pitch, and the side of the square a pin or
+    /// a point-to-point point contacts; zero with no statement.
+    cell: Dbu = 0,
+    /// `plate <r>`: under `path`, a region whose width over length (of the
+    /// rectangle with its area and perimeter) reaches `r` is meshed.
+    plate_ratio: ?f64 = null,
+    /// `nets ["..", ..]`: under `path`, these nets are meshed.
+    mesh_nets: []const []const u8 = &.{},
+};
+
+/// How a region's resistance is read.
+pub const ResistanceModel = enum {
+    /// `Rs L / W` of the rectangle with the region's area and perimeter,
+    /// one resistor per region, the regions chained.
+    region,
+    /// The current's path between the region's terminals (pins and via
+    /// landings), by a field solve at the region's own scale.
+    path,
+    /// The same at the deck's `cell` pitch, every region.
+    mesh,
 };
 
 /// An extraction type, as Calibre names them.
@@ -617,6 +647,10 @@ pub const LvsControls = struct {
     /// report id L01). `virtual_report`: the joins it makes are reported.
     virtual_colon: bool = false,
     virtual_report: bool = false,
+    /// `lvs must_join_all_ports`: the ports of each pin of a LEF macro
+    /// stating `LEF58_MUSTJOINALLPORTS` must lie on one layout net
+    /// (`lvs.must_join`, catalog LVS-002; report id L01).
+    must_join_all_ports: bool = false,
     /// The names a colon label gave, ascending, each once: written by the
     /// run's load from the layout's labels, empty without `virtual_colon`.
     colon_names: []const StrId = &.{},
@@ -624,9 +658,19 @@ pub const LvsControls = struct {
     /// port, by layer name (catalog LVS-022; report id L07). Empty: every
     /// labelled net is a port.
     port_text: []const StrId = &.{},
+    /// `lvs port_polygon`: the layers, by name, whose shapes a port text
+    /// must lie in to make a port (boundary inclusive; catalog LVS-022,
+    /// report id L07). Empty: a port text is a port wherever it lies.
+    port_polygon: []const StrId = &.{},
     /// The names a label on a `port_text` layer gave, ascending, each once:
     /// written by the run's load from the layout's labels.
     port_names: []const StrId = &.{},
+    /// `lvs ignore_ports`: neither side has ports, so none stops a series
+    /// merge (catalog LVS-022, report id L07).
+    ignore_ports: bool = false,
+    /// `lvs globals_are_ports`: each reference `.global` net of the top is
+    /// a port of it (catalog LVS-022, report id L07).
+    globals_are_ports: bool = false,
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.
@@ -663,6 +707,13 @@ pub const LvsControls = struct {
     /// `lvs equivalence_points`: every layout label naming a reference net
     /// seeds the pairing with it (report id L23).
     equivalence_points: bool = false,
+    /// `lvs hierarchical`: the comparison is made cell pair by cell pair,
+    /// the layout extracted per cell (report ids L22, S02; catalog
+    /// LVS-010). Default flat.
+    hierarchical: bool = false,
+    /// `lvs same_cells "<layout cell>" "<reference subcircuit>"`: pairs the
+    /// two for the hierarchical comparison, before pairing by name.
+    same_cells: []const SameCells = &.{},
 };
 
 pub const LvsTarget = compare_controls.LvsTarget;
@@ -689,6 +740,9 @@ pub const IgnoredPin = struct { model: StrId, position: u8 };
 /// Two interchangeable pins of a model, positions in its terminal order.
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
+/// One `lvs same_cells` statement: a layout cell and a reference
+/// subcircuit, by name.
+pub const SameCells = struct { layout: []const u8, reference: []const u8 };
 
 /// One `lvs filter_unused` pattern (US 8,751,985 B1 col. 7). `k`, `p`
 /// and `q` are GPurify's own definitions of Calibre's path-to-pad options,

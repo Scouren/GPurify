@@ -56,6 +56,8 @@ pub const DeckSource = struct {
     temperature: ?Temperature = null,
     lvs: LvsSrc = .{},
     extraction: ?tables.Extraction = null,
+    /// The `resistance` statement; the default with none.
+    resistance: tables.Resistance = .{},
     corners: std.ArrayList(CornerSource) = .empty,
     /// The `corner <name> temperature|bias|shift` lines (P19, P20, P22).
     corner_states: std.ArrayList(CornerState) = .empty,
@@ -251,9 +253,18 @@ pub const LvsSrc = struct {
     /// `lvs virtual_connect colon` and `lvs virtual_connect report`.
     virtual_colon: bool = false,
     virtual_report: bool = false,
+    /// `lvs must_join_all_ports`.
+    must_join_all_ports: bool = false,
     /// `lvs port_text <layer> ...`: text layers whose labels are ports,
     /// each once.
     port_text: std.ArrayList([]const u8) = .empty,
+    /// `lvs port_polygon <layer> ...`: layers whose shapes a port text
+    /// must lie in, each once.
+    port_polygon: std.ArrayList([]const u8) = .empty,
+    /// `lvs ignore_ports`.
+    ignore_ports: bool = false,
+    /// `lvs globals_are_ports`.
+    globals_are_ports: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,
     /// `lvs multiplier_name "<param>"`, each lowercase and once.
     multiplier_name: std.ArrayList([]const u8) = .empty,
@@ -273,6 +284,10 @@ pub const LvsSrc = struct {
     filter: std.ArrayList(FilterSrc) = .empty,
     non_user_name: std.ArrayList([]const u8) = .empty,
     equivalence_points: bool = false,
+    /// `lvs hierarchical`.
+    hierarchical: bool = false,
+    /// `(layout cell, reference subcircuit)`, each name in one row at most.
+    same_cells: std.ArrayList(NamePair) = .empty,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.

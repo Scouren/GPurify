@@ -338,8 +338,8 @@ pub fn widen(p: *Parser) PErr!void {
     try p.out.edits.widen.append(p.arena, .{ .layer = on, .net = net, .by = by });
 }
 
-/// `report p2p "<net>" at [(x, y), ..]`, `report coupling "<net>" "<net>"`,
-/// or `report cluster <len>`.
+/// `report p2p "<net>" at [(x, y), ..] [transfer]`, `report coupling
+/// "<net>" "<net>"`, or `report cluster <len>`.
 pub fn report(p: *Parser) PErr!void {
     const word = try p.ident("p2p, coupling or cluster");
     if (eql(word.name, "p2p")) {
@@ -354,7 +354,13 @@ pub fn report(p: *Parser) PErr!void {
             pt.* = .{ try convert.length(p, item.tuple.items[0], "x"), try convert.length(p, item.tuple.items[1], "y") };
         }
         if (points.len < 2) return p.fail(v.span(), "report p2p needs two or more points", .{});
-        try p.out.reports.p2p.append(p.arena, .{ .net = net, .points = points });
+        var transfer = false;
+        if (!p.lineEnd()) {
+            const more = try p.ident("`transfer` or the end of the line");
+            if (!eql(more.name, "transfer")) return p.fail(more.span, "unknown p2p key `{s}`; expected transfer", .{more.name});
+            transfer = true;
+        }
+        try p.out.reports.p2p.append(p.arena, .{ .net = net, .points = points, .transfer = transfer });
     } else if (eql(word.name, "coupling")) {
         const a = try netName(p);
         try p.out.reports.coupling.append(p.arena, .{ .a = a, .b = try netName(p) });

@@ -64,6 +64,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "eol_within_spacing", "an end-of-line classification of a pair's edges" },
     .{ "eol_keep_out", "an end-of-line keep-out region source" },
     .{ "eol_extension_spacing", "an end-of-line classification and a table lookup" },
+    .{ "influence_spacing", "a wide-part region and a table lookup" },
     .{ "stack_spacing", "net columns of pairs" },
     .{ "net_spacing", "net columns of pairs" },
     .{ "global_density", "layer counts its figures as examined where global_density counts one, and cannot clip to a boundary layer" },

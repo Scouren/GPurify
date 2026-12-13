@@ -300,7 +300,8 @@ wire.
 
 **Status and limits.** Partial. sky130 x.22's exemption labels (`poly_float` to `m5_tie`) and its
 `areaid.stdcell` exclusion are not read; write the exclusion as a derived layer. LEF's own
-`LEF58_MUSTJOINALLPORTS` is not read. Implicit joins are tracked in
+`LEF58_MUSTJOINALLPORTS` is checked under LVS (`lvs must_join_all_ports`, LVS-002), not by this
+rule. Implicit joins are tracked in
 [issue 7](https://github.com/OpenFAT/GPurify/issues/7).
 
 **Sources.** SkyWater SKY130 rule x.22; LEF58 `MUSTJOINALLPORTS`.

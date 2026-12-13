@@ -56,6 +56,7 @@ pub fn sourceOf(kind: Kind) Source {
         .eol_within_spacing,
         .eol_keep_out,
         .eol_extension_spacing,
+        .influence_spacing,
         .convex_corner_spacing,
         .cut_spacing,
         .cut_class_spacing,
