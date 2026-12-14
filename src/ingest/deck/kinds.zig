@@ -293,6 +293,13 @@ pub const kinds: []const Kind = &.{
     drc("critical_area", .le, "mean_critical_area", &.{0}, area, &.{ p("radii", "radii", .length_list), p("weights", "weights", .fraction_list) }),
     // `critical_area(met1; radius: 100nm) <= 50um2`.
     drc("critical_area", .le, "critical_area", &.{0}, area, &.{p("radius", "radius", .length)}),
+    // A square defect of side x between `sizes`, Stapper's 1/x^3 size
+    // distribution: the mean area where it shorts two figures or nets, or
+    // opens a wire, `critical_area(met1; fault: opens, per: net, sizes:
+    // [100nm, 1um]) <= 50um2`; its probability of failure, 1 - exp(-mean /
+    // per_defect), `failure_probability(..., per_defect: 1mm2) <= 1%`.
+    drc("critical_area", .le, "defect_area", &.{0}, area, defect),
+    drc("failure_probability", .le, "defect_area", &.{0}, p("", "failure_limit", .fraction), defect ++ &[_]Param{p("per_defect", "per_defect", .area)}),
     // Two masks' coverage balanced per window, an optional third layer the
     // die: `density_balance(m1_c1, m1_c2; window: 10um, step: 5um) >= 0.8`.
     over(drc("density_balance", .ge, "density_balance", &.{ 0, 1 }, density_limit, density), .{ .more = true }),
@@ -306,7 +313,9 @@ pub const kinds: []const Kind = &.{
     over(drc("dfm_score", .ge, "dfm_score", &.{0}, density_limit, &.{ p("check", "check", .{ .word = dfm_checks }), p("required", "required", .length), p("recommended", "recommended", .length), p("rate", "rate", .fraction) }), .{ .more = true }),
     // A deck-supplied pattern found wherever the layer matches it, in any of
     // the eight orientations, with don't-care boxes (pattern-matching DRC).
-    drc("pattern", .absent, "pattern_match", &.{0}, null, &.{ p("window", "window_w", .{ .length_pair = "window_h" }), p("shapes", "shape_x", .{ .length_pair_list = "shape_y" }), opt("ignore", "ignore_x", .{ .length_pair_list = "ignore_y" }) }),
+    // Up to four layers, `on` naming each rectangle's; `outer` boxes range
+    // the edges; `orientation: true` reports which of the eight matched.
+    over(drc("pattern", .absent, "pattern_match", &.{0}, null, &.{ p("window", "window_w", .{ .length_pair = "window_h" }), p("shapes", "shape_x", .{ .length_pair_list = "shape_y" }), opt("ignore", "ignore_x", .{ .length_pair_list = "ignore_y" }), omitted("outer", "outer_x", .{ .length_pair_list = "outer_y" }), omitted("on", "on", .count_list), omitted("orientation", "orientation", .bool) }), .{ .more = true }),
     // A connector's cut area held between two databases drawn as two layers,
     // by its cut count (sky130 ct.irdrop, via.irdrop; every value the deck's).
     drc("cut_area_change", .absent, "cut_area_change", &.{ 0, 1, 2, 3 }, null, &.{ p("cuts", "cuts", .count_list), p("change", "change", .area_list) }),
@@ -600,6 +609,9 @@ pub const kinds: []const Kind = &.{
     erc("sim_dc_path", &.{}, false, &.{ p("max_current", "max_current", .current), p("shunt", "shunt", .resistance) }),
     erc("sim_floating_gate", &.{}, false, &.{ p("start", "start", .voltage), p("time", "time", .duration), p("max_drift", "max_drift", .voltage), p("shunt", "shunt", .resistance) }),
     erc("sim_operating", &.{}, false, &.{ p("models", "model", .models), opt("max_vgs", "max_vgs", .voltage), opt("max_vds", "max_vds", .voltage), p("shunt", "shunt", .resistance) }),
+    // A transistor whose LDE distance, as `lvs lde` measures it, is under a
+    // minimum: `lde_limit(; models: ["nfet"], measure: sa, min: 300nm)`.
+    erc("lde_limit", &.{}, false, &.{ p("models", "model", .models), p("measure", "measure", .{ .word = &.{ "sa", "sb", "sd", "well" } }), p("min", "min", .length) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),
@@ -660,7 +672,8 @@ const density: []const Param = &.{ p("window", "window", .length), p("step", "st
 const density_limit: ?Param = p("", "limit", .fraction);
 const count: ?Param = p("", "limit", .count);
 /// The checks a DFM score reads, in the order of the engine's index.
-const dfm_checks: []const []const u8 = &.{ "space", "width", "enclosure" };
+const dfm_checks: []const []const u8 = &.{ "space", "width", "enclosure", "notch", "corner" };
+const defect: []const Param = &.{ p("fault", "fault", .{ .word = &.{ "shorts", "opens" } }), p("per", "per", .{ .word = &.{ "design", "net" } }), p("sizes", "sizes", .length_list) };
 /// MINSTEP's corner kinds, in the order of the engine's index.
 const step_corners: []const []const u8 = &.{ "outside", "inside", "step" };
 /// `esd_window`'s values, each of which a row may leave out: a row
@@ -755,7 +768,7 @@ const eol_wrong_dir: []const Param = &.{ p("space", "wrong_dir_space", .length),
 /// `ENCLOSECUT [BELOW | ABOVE] encloseDist CUTSPACING cutToMetalSpace
 /// [ALLCUTS]`, the cut layer named.
 const eol_enclose_cut: []const Param = &.{ p("cut", "enclose_cut_layer", .layer), p("within", "enclose_cut_within", .length), p("space", "enclose_cut_space", .length), p("all_cuts", "enclose_cut_all", .bool) };
-const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length) };
+const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length), omitted("planarisation", "cmp_planarisation_length", .length), omitted("kernel", "cmp_kernel", .{ .word = &.{ "elliptic", "gaussian" } }), omitted("max_step", "cmp_max_step", .length), omitted("max_gradient", "cmp_max_gradient", .scalar) };
 
 /// How a dimension reads in an error.
 pub fn dimName(dim: Dim) []const u8 {

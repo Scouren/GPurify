@@ -24,8 +24,9 @@
 //!   `ViaRedundancy`, `DfmScore`, `CutAreaChange`, `MeanCriticalArea`, `CoverDensity`,
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`, `SpanPair`, `Along`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
-//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`
-//! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
+//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`,
+//!   `DefectArea`
+//! - `pub const DfmCheck`, `Fault`, `DefectPer`, `DefectMeasure`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
 //!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
 //!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `CornerRow`, `ExceptSame`,
@@ -36,6 +37,7 @@ const geom = @import("geom");
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
 const LayerId = geom.LayerId;
+const StrId = geom.StrId;
 const LimitSense = @import("../report.zig").LimitSense;
 const Kind = @import("kinds.zig").Kind;
 
@@ -117,6 +119,12 @@ pub const ViaRedundancy = struct { cut: LayerId, lower: LayerId, upper: LayerId,
 pub const DfmScore = struct { check: DfmCheck, layer: LayerId, outer: ?LayerId, required: Dbu, recommended: Dbu, rate: f64, limit: f64 };
 pub const CutAreaChange = struct { pre: LayerId, post: LayerId, lower: LayerId, upper: LayerId, bands: u32 };
 pub const MeanCriticalArea = struct { layer: LayerId, sizes: u32, limit: DbuArea };
+/// `critical_area(L; fault, sizes, per[, per_defect])` (DRC-112, D47):
+/// the mean critical area for `fault` over `1/x³` on `[size_min,
+/// size_max]`, per net or for the design, held to `limit_area`, or its
+/// probability of failure, one defect per `per_defect`, held to
+/// `limit_failure`; `measure` says which.
+pub const DefectArea = struct { layer: LayerId, fault: Fault, per: DefectPer, measure: DefectMeasure, size_min: Dbu, size_max: Dbu, per_defect: DbuArea, limit_area: DbuArea, limit_failure: f64 };
 pub const CoverDensity = struct { layer: LayerId, cover: LayerId, boundary: ?LayerId, window: Dbu, step: Dbu, bands: u32 };
 pub const ProtrusionWidth = struct { layer: LayerId, wide: Dbu, limit: Dbu };
 pub const MinInteriorAngle = struct { layer: ?LayerId, limit: f64 };
@@ -165,7 +173,10 @@ pub const OnTrack = struct { layer: LayerId, vertical: bool, pitch: Dbu, offset:
 /// Every shape of a routing layer with another within `limit`.
 pub const MaxWireSpacing = struct { layer: LayerId, limit: Dbu };
 pub const CutClass = struct { layer: LayerId, classes: u32 };
-pub const PatternMatch = struct { layer: LayerId, pattern: u32 };
+/// A pattern of the set's `pattern` tables on `layer` and up to three
+/// more layers (the pattern's layer 1, 2, 3), its matches carrying their
+/// orientation as the property `orientation` names when it is set.
+pub const PatternMatch = struct { layer: LayerId, others: [3]?LayerId = @splat(null), pattern: u32, orientation: ?StrId = null };
 /// `width(L, horizontal | vertical; allowed: [..] | excluded: [..])`
 /// (LEF58 `WIDTHTABLE`, ASAP7 M4.W.3): the maximal rectangles of each
 /// merged figure that run `vertical` (or horizontally), each held by its
@@ -174,7 +185,17 @@ pub const PatternMatch = struct { layer: LayerId, pattern: u32 };
 pub const WidthTable = struct { layer: LayerId, widths: u32, vertical: bool, list: WidthList };
 
 /// Which check a DFM score reads.
-pub const DfmCheck = enum(u8) { space, width, enclosure };
+pub const DfmCheck = enum(u8) { space, width, enclosure, notch, corner };
+
+/// What a defect does: joins two nets, or cuts a figure in two.
+pub const Fault = enum(u8) { shorts, opens };
+
+/// Whether a defect value is held per net or for the whole design.
+pub const DefectPer = enum(u8) { design, net };
+
+/// What a `defect_area` row holds to its limit: the mean critical area, or
+/// the probability of failure.
+pub const DefectMeasure = enum(u8) { area, failure };
 
 /// How a `width_table` row reads its widths: a width must be one of them
 /// (`exact`), one of them or at least the last (`open_last`, LEF58
@@ -383,6 +404,7 @@ pub const Rule = union(Kind) {
     on_track: OnTrack,
     max_wire_spacing: MaxWireSpacing,
     width_table: WidthTable,
+    defect_area: DefectArea,
 };
 
 /// The row type of kind `k`.

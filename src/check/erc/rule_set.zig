@@ -31,6 +31,7 @@ const pattern = @import("pattern/root.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
 const sim = @import("sim/tables.zig");
+const lde = @import("lde.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -178,6 +179,7 @@ pub fn TableOf(comptime k: Kind) type {
         .sim_dc_path => sim.SimDcPathTable,
         .sim_floating_gate => sim.SimFloatingGateTable,
         .sim_operating => sim.SimOperatingTable,
+        .lde_limit => lde.LdeLimitTable,
     };
 }
 

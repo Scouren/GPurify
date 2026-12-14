@@ -25,11 +25,20 @@ const Pattern = struct {
     ignore: []const Bbox,
 
     fn anchor(p: Pattern) !?[2]i64 {
-        return check.drc.pattern.anchorOf(gpa, p.window, p.shapes, p.ignore);
+        const a = try check.drc.pattern.anchorOf(gpa, p.exact()) orelse return null;
+        return a.at;
     }
 
     fn isValid(p: Pattern) !bool {
-        return check.drc.pattern.isValid(gpa, p.window, p.shapes, p.ignore);
+        return check.drc.pattern.isValid(gpa, p.exact());
+    }
+
+    /// Every rectangle on the first layer, as many as a test states.
+    const on_first: [8]u8 = @splat(0);
+
+    /// The engine's pattern: one layer, every rectangle exact.
+    fn exact(p: Pattern) check.drc.pattern.Pattern {
+        return .{ .window = p.window, .inner = p.shapes, .outer = p.shapes, .on = on_first[0..p.shapes.len], .ignore = p.ignore, .layers = 1 };
     }
 };
 

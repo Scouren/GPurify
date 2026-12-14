@@ -484,11 +484,14 @@ rules:
   via.rv: ran, examined 1 shapes, found 0 violations
 violations: 0
 ...
-wrote enhanced.gds: 1 redundant cuts, 2 strap sides widened
+wrote enhanced.gds: 1 redundant cuts, 2 strap sides widened; via.rv: 0 of 1 vias with two cuts or more, rate 1.0000 before, 1 of 1, rate 1.0000 after
 ```
 
 GPurify adds a second cut 320 nm to the right of the first and widens the strap to 2 µm. The last
-line goes to standard error.
+line goes to standard error. For each `via_redundancy` rule on drawn layers it gives the rule's
+own counts on the input and on the output: the vias, those with two cuts or more, and the
+redundant-via rate. Each kept cut doubles one single-cut via, so the vias with two cuts or more
+rise by the cuts added.
 
 **Options.**
 

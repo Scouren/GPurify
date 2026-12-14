@@ -50,6 +50,7 @@ const esd_window = @import("esd/window.zig");
 const esd = @import("esd/root.zig");
 const sim = @import("sim/root.zig");
 const latchup = @import("latchup/root.zig");
+const lde = @import("lde.zig");
 const pattern = @import("pattern/root.zig");
 
 /// Everything one run reads.
@@ -100,6 +101,8 @@ pub const RunInputs = struct {
     /// What a circuit simulator answered for the simulated kinds' benches
     /// (sim/bench.zig); null refuses those rows (skipped without intent).
     simulated: ?*const sim.Simulated = null,
+    /// The deck's `lvs lde` rows and the distances `lde_limit` compares.
+    lde: lde.Inputs = .{},
 };
 
 /// What `RunInputs.power_intent` reads when a caller states none.
@@ -198,6 +201,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try domain.checkAlwaysOnSupply(r, d, in.intent, in.power_intent, in.switched, &t.always_on_supply);
     try domain.checkDomainSupply(r, d, in.intent, in.power_intent, &t.domain_supply);
     try pattern.checkPatterns(r, d, in.intent, in.power_intent, &rs.patterns, &t.esd_stage, &t.rail_clamp, &t.pattern_bounds);
+    try lde.checkLdeLimit(r, d, in.lde, &t.lde_limit);
 }
 
 // ---- private ----

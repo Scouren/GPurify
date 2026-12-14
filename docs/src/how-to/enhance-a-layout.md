@@ -53,8 +53,10 @@
    On standard error, `enhance` says what it added:
 
    ```text
-   wrote vias_enhanced.gds: 2 redundant cuts, 2 strap sides widened
+   wrote vias_enhanced.gds: 2 redundant cuts, 2 strap sides widened; via.redundant: 0 of 2 vias with two cuts or more, rate 0.5000 before, 2 of 2, rate 1.0000 after
    ```
+
+   For each `via_redundancy` rule, the line gives the vias with two cuts or more and the redundant-via rate, on the input and on the output.
 
    On standard output is the DRC report on the file it wrote:
 

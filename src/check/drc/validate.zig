@@ -195,6 +195,17 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
             try v.length(r.radius);
             try v.area(r.limit);
         },
+        .defect_area => |r| {
+            try v.length(r.size_min);
+            try v.length(r.size_max - r.size_min);
+            switch (r.measure) {
+                .area => try v.area(r.limit_area),
+                .failure => {
+                    try v.area(r.per_defect);
+                    try v.fraction(r.limit_failure);
+                },
+            }
+        },
         .minimum_cut => |r| {
             try v.length(r.width);
             if (r.thin) |t| try v.lengths(&t);

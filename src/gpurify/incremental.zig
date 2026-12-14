@@ -63,7 +63,7 @@ pub const Error = drc.scratch.Error || Allocator.Error;
 
 /// The kinds a finding of which can depend on shapes far from it, or that
 /// report the design as a whole.
-const whole_kinds = [_][]const u8{ "density", "global_density", "density_balance", "cover_density", "count", "total_area", "critical_area", "mean_critical_area", "via_redundancy", "dfm_score", "net_spacing", "origin", "via_stack", "multi_patterning", "anchored_patterning", "pattern_match" };
+const whole_kinds = [_][]const u8{ "density", "global_density", "density_balance", "cover_density", "count", "total_area", "critical_area", "mean_critical_area", "defect_area", "via_redundancy", "dfm_score", "net_spacing", "origin", "via_stack", "multi_patterning", "anchored_patterning", "pattern_match" };
 
 const Local = struct { local: []const bool, reach: i64 };
 

@@ -129,6 +129,19 @@ pub fn densityCmp(c: Ctx) Error!void {
         .thickness_sensitivity = try row.length("cmp_thickness_sensitivity"),
         .max_abs_thickness_delta = try row.length("cmp_max_abs_thickness_delta"),
     } else null;
+    // A planarisation feeds the CMP model: none without one. Its kernel is
+    // Ouma's elliptic one unless the deck says otherwise.
+    const planarise: ?antenna_.Planarise = if (row.r.stated("cmp_planarisation_length")) blk: {
+        if (cmp == null) return row.wrong("cmp_planarisation_length");
+        const kernel = if (row.r.stated("cmp_kernel")) try row.count("cmp_kernel") else 0;
+        if (kernel >= @typeInfo(antenna_.Kernel).@"enum".field_names.len) return row.wrong("cmp_kernel");
+        break :blk .{
+            .length = try row.length("cmp_planarisation_length"),
+            .kernel = @fromBackingInt(@intCast(kernel)),
+            .max_step = try row.optLength("cmp_max_step"),
+            .max_gradient = try row.optNumber("cmp_max_gradient"),
+        };
+    } else null;
     const t = &c.rs.tables.density_cmp;
     const gpa = c.gpa;
     try row.head(gpa, &t.head);
@@ -139,6 +152,7 @@ pub fn densityCmp(c: Ctx) Error!void {
     try t.max_density.append(gpa, max_density);
     try t.max_neighbour_delta.append(gpa, max_delta);
     try t.cmp.append(gpa, cmp);
+    try t.planarise.append(gpa, planarise);
     try t.include_partial_windows.append(gpa, partial);
 }
 

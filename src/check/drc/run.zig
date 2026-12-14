@@ -54,6 +54,7 @@ const density = @import("density.zig");
 const area = @import("area/root.zig");
 const area_density = @import("area/root.zig").density;
 const area_critical = @import("area/root.zig").critical;
+const area_defect = @import("area/root.zig").defect;
 const grid = @import("grid.zig");
 const edge = @import("edge/root.zig");
 const presence = @import("presence.zig");
@@ -232,6 +233,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .cover_density => |r| area_density.coverDensity(c, r),
         .critical_area => |r| area_critical.criticalArea(c, r),
         .mean_critical_area => |r| area_critical.meanCriticalArea(c, r),
+        .defect_area => |r| area_defect.defectArea(c, r),
         .max_cut_spacing => |r| via_cuts.maxCutSpacing(c, r),
         .redundant_via => |r| via_cuts.redundantVia(c, r),
         .via_array_spacing => |r| via_cuts.viaArraySpacing(c, r),

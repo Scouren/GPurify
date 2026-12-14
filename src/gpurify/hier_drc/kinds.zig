@@ -63,6 +63,8 @@ pub fn route(kind: Kind) Route {
         .global_density => .flat_global,
         .critical_area => .flat_unproven,
         .mean_critical_area => .flat_unproven,
+        // Reads nets, and the union over the whole layer (D47).
+        .defect_area => .flat_nets,
         .density_balance => .flat_global,
         .via_redundancy => .flat_unproven,
         .dfm_score => .flat_unproven,

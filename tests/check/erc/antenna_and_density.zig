@@ -151,6 +151,7 @@ fn densityTable(id: geom.StrId, side: i64, min: ?f64, max: ?f64) !at.DensityCmpT
     try t.max_density.append(gpa, max);
     try t.max_neighbour_delta.append(gpa, null);
     try t.cmp.append(gpa, null);
+    try t.planarise.append(gpa, null);
     try t.include_partial_windows.append(gpa, true);
     return t;
 }

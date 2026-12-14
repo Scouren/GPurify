@@ -78,6 +78,7 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
             if (a.max_ratio.items[r]) |v| try c.positive("max_ratio", v);
             if (a.gate_factor.items[r]) |v| try c.positive("gate_factor", v);
         },
+        .lde_limit => try c.length("min", t.lde_limit.min.items[r]),
         .density_cmp => {
             const d = &t.density_cmp;
             try c.length("window_x", d.window.items[r][0]);
@@ -90,6 +91,11 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
             if (d.cmp.items[r]) |m| {
                 try c.fraction("cmp_target_density", m.target_density);
                 try c.length("cmp_max_abs_thickness_delta", m.max_abs_thickness_delta);
+            }
+            if (d.planarise.items[r]) |p| {
+                try c.length("cmp_planarisation_length", p.length);
+                if (p.max_step) |v| try c.length("cmp_max_step", v);
+                if (p.max_gradient) |v| try c.positive("cmp_max_gradient", v);
             }
             // A row bounding nothing would report clean forever.
             if (d.min_density.items[r] == null and d.max_density.items[r] == null and d.max_neighbour_delta.items[r] == null and d.cmp.items[r] == null) return c.missing("max_density");

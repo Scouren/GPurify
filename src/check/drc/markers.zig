@@ -91,6 +91,7 @@ pub fn sourceOf(kind: Kind) Source {
         .cover_density,
         .critical_area,
         .mean_critical_area,
+        .defect_area,
         .overlap,
         => .own,
         .min_edge_length,

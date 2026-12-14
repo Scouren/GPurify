@@ -33,6 +33,7 @@ const domain = @import("build_domain.zig");
 const build_pattern = @import("build_pattern.zig");
 const window = @import("build_window.zig");
 const simulated = @import("build_sim.zig");
+const lde = @import("lde.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -171,6 +172,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .sim_dc_path => simulated.simDcPath(c),
         .sim_floating_gate => simulated.simFloatingGate(c),
         .sim_operating => simulated.simOperating(c),
+        .lde_limit => lde.build(c),
     };
 }
 
