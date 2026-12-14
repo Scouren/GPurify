@@ -43,6 +43,7 @@ pub fn layersOf(rule: Rule) Layers {
         .anchored_patterning => |r| .{ .main = of(r.layer, null, null).main, .more = r.anchors },
         .sadp => |r| one(r.layer),
         .sadp_line_end => |r| one(r.layer),
+        .cut_mask => |r| one(r.layer),
         .forbidden, .origin => |r| one(r.layer),
         .attached_wide_spacing => |r| one(r.layer),
         .count => |r| one(r.layer),

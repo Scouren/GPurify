@@ -2,14 +2,15 @@
 //! more than a line (`anchored_patterning`, `sadp`, `net_spacing`, the
 //! spacing, tip, two-width and span tables, `forbidden_spacing`,
 //! `eol_within_spacing`, `eol_keep_out`, `eol_extension_spacing`,
-//! `influence_spacing`, `corner_spacing`, `on_track`). In: one
+//! `influence_spacing`, `corner_spacing`, `on_track`, `cut_mask`). In: one
 //! row's `Ctx`. Out: its `Rule`, side tables filed into the set. Ported from
 //! the matching arms of crates/check/src/drc/ruleset.rs `RuleSet::from_deck`.
 //!
 //! Contents:
 //! - `pub fn anchoredPatterning(c: Ctx) Error!Rule`, `sadp`, `netSpacing`, `spacingTable`,
 //!   `tipSpacingTable`, `twoWidthSpacingTable`, `spanLength`, `forbiddenSpacing`,
-//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`, `cornerSpacing`, `onTrack`
+//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`, `cornerSpacing`, `onTrack`,
+//!   `cutMask`
 //! - `pub fn fileNetSources(c: Ctx, read: LayerId) Error!void`
 
 const std = @import("std");
@@ -47,6 +48,23 @@ pub fn sadp(c: Ctx) Error!Rule {
     if (width == null and space != null) return r.fail(error.MissingParam, "track_width");
     if (width != null and space == null) return r.fail(error.MissingParam, "track_space");
     return .{ .sadp = .{ .layer = layer, .different = different, .same = same, .track = if (width) |w| .{ w, space.? } else null } };
+}
+
+/// `cut_width`, `cut_length`, `cut_tip`, `cut_side` or `cut_corner`
+/// (D42): the deck row fixes the lines' direction and the one measure it
+/// holds, as a flag named for it; `maximum` only on a length.
+pub fn cutMask(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    var measure: ?rows.CutMeasure = null;
+    inline for (comptime std.enums.values(rows.CutMeasure)) |m| if (try r.optFlag(@tagName(m))) {
+        if (measure != null) return r.fail(error.WrongParamType, @tagName(m));
+        measure = m;
+    };
+    const held = measure orelse return r.fail(error.MissingParam, "width");
+    const maximum = try r.optFlag("maximum");
+    if (maximum and held != .length) return r.fail(error.WrongParamType, "maximum");
+    return .{ .cut_mask = .{ .layer = layer, .vertical = try r.flag("vertical"), .measure = held, .limit = try r.length("limit"), .maximum = maximum } };
 }
 
 /// Files, per derived layer read, the drawn layers it is computed from: a

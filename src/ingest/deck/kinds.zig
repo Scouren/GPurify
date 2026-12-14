@@ -9,12 +9,13 @@
 //! Contents:
 //! - `pub const Dim = union(enum)`, `pub const Param`, `pub const Cmp`, `pub const Fixed`, `pub const Kind`
 //! - `pub const Unit`, `pub const units: []const Unit` (from units.zig)
-//! - `pub const kinds: []const Kind`
+//! - `pub const kinds: []const Kind` (the Rust rows, then multi_patterning.zig's)
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
 //! - `pub fn dimName(dim: Dim) []const u8`
 
 const std = @import("std");
 const units_table = @import("units.zig");
+const multi_patterning = @import("multi_patterning.zig");
 
 /// What a value measures, and so which units it accepts. Each dimension
 /// converts to the one unit the engine stores it in.
@@ -190,7 +191,10 @@ pub const optional_pex_keys = [5][]const u8{ "dielectric", "tc1", "tc2", "dielec
 
 /// Every kind row, DRC then ERC, in the Rust table order: among rows alike
 /// but for their named arguments, the first wins a tie.
-pub const kinds: []const Kind = &.{
+pub const kinds: []const Kind = &(rust_rows ++ multi_patterning.rows);
+
+/// The rows ported from Rust, in its order.
+const rust_rows = [_]Kind{
     // DRC.
     drc("width", .ge, "min_width", &.{0}, limit, &.{}),
     drc("width", .le, "max_width", &.{0}, limit, &.{}),

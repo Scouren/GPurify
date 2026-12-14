@@ -368,9 +368,36 @@ from each: an odd cycle, 1 against 0. The point is midway between the two shapes
 | `corner` | length | Ends on adjacent tracks that do not overlap and are closer than this along the track fail. |
 | `offset` | length | Ends on adjacent tracks facing the same way, offset by more than 0 and less than this, fail. |
 
+**Cut masks.** The lines of SADP, SAQP and SALELE are printed long and ended by a cut mask, and the
+cuts have rules of their own. `cut_width` holds each cut's extent along the lines it cuts,
+`cut_length` its extent across them (`>=` for the least, `<=` for the most), and `cut_tip`,
+`cut_side` and `cut_corner` the gap between two cuts end to end along the lines, side by side
+across them, and corner to corner (the Euclidean distance between the nearest corners, rounded
+down). The word after the layer is the direction of the lines, not of the cut. Touching cuts merge
+first, and a cut that is not then a rectangle refuses the rule. The cut layer may be drawn or
+derived.
+
+```text
+rule <id> cut_width(<cut>, horizontal | vertical) >= <length>
+rule <id> cut_length(<cut>, horizontal | vertical) >= <length>     # or <= <length>
+rule <id> cut_tip(<cut>, horizontal | vertical) >= <length>
+rule <id> cut_side(<cut>, horizontal | vertical) >= <length>
+rule <id> cut_corner(<cut>, horizontal | vertical) >= <length>
+```
+
+```text
+grid 1nm
+layer cut = gds(60, 0)
+rule CUT.W cut_width(cut, horizontal) >= 25nm
+```
+
+A cut 20 nm along horizontal lines and 100 nm across them, drawn at the origin, is reported at its
+centre, `measured 20 nm against limit 25 nm`, marked by its box.
+
 **Status and limits.** Partial. The trim mask's own width, space and overlay on feature edges, bent
 lines, SAQP and any foundry's values are not checked; ASAP7 states none. The values in the deck are
 yours.
 
 **Sources.** US patent 2015/0286764 A1 (GLOBALFOUNDRIES); Xu et al., IEEE TCAD 34(5), 2015, Table
-II; Xiao, ISPD 2012; Yu and Pan 2016; ASAP7 fin SAQP and M4 to M7 SADP (Clark et al. 2016).
+II; Xiao, ISPD 2012; Yu and Pan 2016; ASAP7 fin SAQP and M4 to M7 SADP (Clark et al. 2016); the
+Siemens SAMP series on cut-mask decomposition (2020), which names the cut-mask kinds.

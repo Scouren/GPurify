@@ -170,6 +170,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             .corner = try r.length("corner"),
             .offset = try r.length("offset"),
         } } },
+        .cut_mask => spacing.cutMask(c),
         .forbidden => .{ .forbidden = .{ .layer = try r.one() } },
         .must_contain => shapes.mustContain(c),
         .must_be_inside => blk: {

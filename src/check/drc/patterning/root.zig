@@ -15,6 +15,7 @@
 //! - `pub fn sadp(c: *const Ctx, r: Sadp) Error!Verdict`
 //! - `pub fn sadpLineEnd(c: *const Ctx, r: SadpLineEnd) Error!Verdict`
 //! - `pub const color` (color.zig): graph colouring of the conflict graph
+//! - `pub const cutMask` (cut_mask.zig): the cut-mask rules of D42
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -33,6 +34,7 @@ const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 pub const color = @import("color.zig");
+pub const cutMask = @import("cut_mask.zig").cutMask;
 
 /// An SADP band edge: different colours (`odd`) or the same.
 const BandEdge = struct { a: u32, b: u32, odd: bool };

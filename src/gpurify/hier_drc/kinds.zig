@@ -97,6 +97,7 @@ pub fn route(kind: Kind) Route {
         .anchored_patterning => .flat_global,
         .sadp => .flat_unproven,
         .sadp_line_end => .flat_unproven,
+        .cut_mask => .flat_unproven,
         // Every shape on the layer, alone; `examined` counts shapes and
         // edges (presence.zig).
         .forbidden => .figure,

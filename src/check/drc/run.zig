@@ -246,5 +246,6 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .anchored_patterning => |r| patterning.anchoredPatterning(c, r),
         .sadp => |r| patterning.sadp(c, r),
         .sadp_line_end => |r| patterning.sadpLineEnd(c, r),
+        .cut_mask => |r| patterning.cutMask(c, r),
     };
 }
