@@ -129,13 +129,15 @@ test "a CENTERANDEDGE cell measures centres past the run and edges short of it" 
 test "SAMENET holds pairs on one net, the plain table different nets" {
     // Oracle: LEF 5.8 SAMENET: the table holds only cuts on one net; the
     // deck states the plain table's exemption of those pairs as `nets:
-    // different`. Two cuts on one m1 strip share a net; on two pads, not.
+    // different`. Two cuts on one m1 strip share a net; on two pads, not
+    // (150 or 90 apart: held by the plain table only).
     const d = comptime ("rule s cut_class_space(v1; " ++ table("100nm") ++ ", nets: same, net_metal: m1)\nrule x cut_class_space(v1; " ++ table("200nm") ++ ", nets: different, net_metal: m1)");
     const strip = [4]i64{ -50, -50, 450, 150 };
     // Each cut has an m2 pad its own size, so the via joins its two metals.
     try expect(d, &.{ .{ "m1", strip }, .{ "m2", sq(0, 0) }, .{ "m2", sq(250, 0) }, .{ "v1", sq(0, 0) }, .{ "v1", sq(250, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = none } }, false);
     try expect(d, &.{ .{ "m1", strip }, .{ "m2", sq(0, 0) }, .{ "m2", sq(190, 0) }, .{ "v1", sq(0, 0) }, .{ "v1", sq(190, 0) } }, &.{ .{ .id = "s", .findings = gap(90, 100) }, .{ .id = "x", .findings = none } }, false);
     try expect(d, &.{ .{ "m1", sq(0, 0) }, .{ "m1", sq(250, 0) }, .{ "m2", sq(0, 0) }, .{ "m2", sq(250, 0) }, .{ "v1", sq(0, 0) }, .{ "v1", sq(250, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = gap(150, 200) } }, false);
+    try expect(d, &.{ .{ "m1", sq(0, 0) }, .{ "m1", sq(190, 0) }, .{ "m2", sq(0, 0) }, .{ "m2", sq(190, 0) }, .{ "v1", sq(0, 0) }, .{ "v1", sq(190, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = gap(90, 200) } }, false);
 }
 
 test "a net table without nets is refused" {
@@ -155,13 +157,15 @@ test "SAMEMETAL holds cuts sharing a figure of the named metal" {
     // Oracle: LEF 5.8 SAMEMETAL: the table holds cuts on one metal shape,
     // here m1's merged figures; `except_same_metal` the other pairs. Two
     // cuts on one strip, or on two abutting rectangles of m1 (one figure),
-    // share it; two m1 pads joined only by an m2 strip do not.
+    // share it; two m1 pads joined only by an m2 strip, or 90 apart, do
+    // not.
     const d = comptime ("rule s cut_class_space(v1; " ++ table("100nm") ++ ", same_metal: m1)\nrule x cut_class_space(v1; " ++ table("200nm") ++ ", except_same_metal: m1)");
     const strip = [4]i64{ -50, -50, 450, 150 };
     try expect(d, &.{ .{ "m1", strip }, .{ "v1", sq(0, 0) }, .{ "v1", sq(250, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = none } }, false);
     try expect(d, &.{ .{ "m1", strip }, .{ "v1", sq(0, 0) }, .{ "v1", sq(190, 0) } }, &.{ .{ .id = "s", .findings = gap(90, 100) }, .{ .id = "x", .findings = none } }, false);
     try expect(d, &.{ .{ "m1", .{ -50, -50, 175, 150 } }, .{ "m1", .{ 175, -50, 450, 150 } }, .{ "v1", sq(0, 0) }, .{ "v1", sq(250, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = none } }, false);
     try expect(d, &.{ .{ "m1", sq(0, 0) }, .{ "m1", sq(250, 0) }, .{ "m2", strip }, .{ "v1", sq(0, 0) }, .{ "v1", sq(250, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = gap(150, 200) } }, false);
+    try expect(d, &.{ .{ "m1", sq(0, 0) }, .{ "m1", sq(190, 0) }, .{ "v1", sq(0, 0) }, .{ "v1", sq(190, 0) } }, &.{ .{ .id = "s", .findings = none }, .{ .id = "x", .findings = gap(90, 200) } }, false);
 }
 
 test "a LAYER table holds cuts on two layers, stacked ones with no_stack" {
