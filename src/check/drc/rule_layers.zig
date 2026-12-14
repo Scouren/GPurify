@@ -20,8 +20,8 @@ pub const Layers = struct {
     more: [4]?LayerId = @splat(null),
 };
 
-/// The layers `rule` reads. An `off_grid` and a `via_stack` read raw rows,
-/// never validated, and declare none; an `angle` without a layer reads
+/// The layers `rule` reads. A `via_stack` reads raw rows, never validated,
+/// and declares none; an `angle` or an `off_grid` without a layer reads
 /// every drawn one and declares none.
 pub fn layersOf(rule: Rule) Layers {
     return switch (rule) {
@@ -91,7 +91,8 @@ pub fn layersOf(rule: Rule) Layers {
         .angle => |r| of(r.layer, null, null),
         .min_interior_angle => |r| of(r.layer, null, null),
         .polygon_validity => |r| of(r.layer, null, null),
-        .off_grid, .via_stack => of(null, null, null),
+        .off_grid => |r| of(r.layer, null, null),
+        .via_stack => of(null, null, null),
         .max_cut_spacing => |r| of(r.cut, r.others, null),
         .stack_spacing => |r| of(r.a, r.b, r.metal),
         .metal_width_via => |r| of(r.cut, r.below, r.above),

@@ -73,7 +73,9 @@ Keywords and layer names are read in any case, as in SVRF, and written in lower 
 | `ATTACH text layer` | `connect label text names layer` | |
 | Run control: `LAYOUT PATH`, `LAYOUT PRIMARY`, `LAYOUT SYSTEM`, `SOURCE PATH`, `SOURCE PRIMARY`, `SOURCE SYSTEM`, `DRC RESULTS DATABASE`, `DRC MAXIMUM RESULTS`, `DRC MAXIMUM VERTEX`, `DRC SUMMARY REPORT`, `DRC KEEP EMPTY`, `DRC CELL NAME`, `DRC ICSTATION`, the `ERC` report statements, `MASK RESULTS DATABASE`, `MASK SVDB DIRECTORY`, `LVS REPORT`, `LVS REPORT OPTION`, `LVS REPORT MAXIMUM`, `VIRTUAL CONNECT REPORT`, `LVS SHOW SEED PROMOTIONS`, `TITLE`, `DRC INCREMENTAL CONNECT` | Nothing | N3851. They set where results go, how much a report holds or how fast a run builds its nets. None changes what a check flags. |
 | `DMACRO name ...` | Nothing | N3852. A macro checks nothing until a statement invokes it, and that statement is refused on its own line. |
-| Every other statement (`DEVICE`, `CMACRO`, `DENSITY`, `OFFGRID`, `NET AREA RATIO`, `ANGLE`, `SCONNECT`, the `LVS` statements, ...) | Nothing | E3803, named by its keywords. |
+| `DEVICE ...` | `device mos ...` | Devices below. |
+| `LVS POWER NAME`, `LVS GROUND NAME`, `LVS REDUCE ... MOS`, `LVS RECOGNIZE GATES`, `LVS FILTER UNUSED MOS`, `LVS IGNORE PORTS`, `LVS ABORT ON SUPPLY ERROR`, `PORT LAYER TEXT` | `lvs ...` | LVS options below. |
+| Every other statement (`CMACRO`, `DENSITY`, `NET AREA RATIO`, `ANGLE`, `SCONNECT`, `EXTENT` as a layer, the other `LVS` statements, ...) | Nothing | E3803, named by its keywords. |
 
 A layer may be used before the statement that declares it, as SVRF allows. The deck writes every
 layer before the statements that use it.
@@ -119,13 +121,67 @@ the check's name as its id, the second `name.2`, and so on.
 | `EXTERNAL a b < v` | `rule name space(a.edges().outside_part(b), b.edges().outside_part(a)) >= v` | Measured between the edges of each layer that lie outside the other. Where the two layers overlap, neither has an edge facing the other, so an overlap is not a violation, as in SVRF. On an edge layer, `space(a, b)`. |
 | `ENCLOSURE a b < v` | `rule name enclosure(a.edges().inside_part(b), b) >= v` | Each edge of `a` inside `b` is measured straight out to the edge of `b`. |
 | `RECTANGLE ENCLOSURE a b GOOD 0 v OPPOSITE 0 v OPPOSITE` | `rule name enclosure(a, b, opposite) >= v` | The two-opposite-sides form the FreePDK45 deck writes ("must extend past contact by 0.035 on two opposite sides"). Any other `GOOD` form: E3804. |
+| `OFFGRID a x x` | `rule name off_grid(a; pitch: p)` | Every vertex of `a` on a grid of `x` database units, so `p` is `x` grid steps: at `PRECISION 2000`, `OFFGRID active 5 5` is `pitch: 0.0025um`, as the FreePDK45 deck's own comment reads it ("All shapes must be on a 2.5 nm grid"). A derived `a` is checked on its own vertices. Unequal x and y grids, one value, a fraction of a unit or an option: E3804. |
 | A layer expression alone | `rule name forbidden(...)` | Every shape it gives is a violation. |
-| Any other check (`DENSITY`, `OFFGRID`, `ANGLE`, ...) | Nothing | E3803. |
+| Any other check (`DENSITY`, `ANGLE`, `NET AREA RATIO`, ...) | Nothing | E3803. |
 
 A dimensional check is lowered only with a single `<` constraint and no option. Any other
 constraint (`<=`, a range) or any option (`ABUT`, `SINGULAR`, `REGION`, `OPPOSITE`, `PROJECTING`,
 ...) is refused (E3804) and named. A check is refused as a whole: a rule check keeps the checks it
 lowered and names each one it did not.
+
+## Devices
+
+`DEVICE` (PVL `device`) is lowered for a transistor, in the form the public decks write:
+
+```text
+DEVICE mn (NMOS_VTL) ngate poly (G) nsrcdrn (S) nsrcdrn (D) pwell CMACRO FET_PROPERTIES ngate pwell
+```
+
+```text
+device mos ngate model "NMOS_VTL" terminals [poly, nsrcdrn, nsrcdrn, pwell]
+```
+
+- **The element** must be `M`, `MN` or `MP`, in any case. Any other (`R`, `C`, `D`, `Q`, a
+  user-defined element) is refused (E3804): no public deck in the sources below writes one, so the
+  front end does not guess its pins.
+- **The model** is the name in brackets after the element, or PVL's `-model "name"`, which wins.
+  A device with neither is refused (E3804), as GPurify's `device` row needs one.
+- **The pins** are read as named: `(G)`, `(S)`, `(D)`, `(B)`. A pin with no name takes the first of
+  gate, source, drain and bulk that no other pin names, so the FreePDK45 deck's unnamed fourth pin
+  is the bulk, as its own `CMACRO FET_PROPERTIES ngate pwell` reads it. A transistor with no gate,
+  source or drain is refused (E3802), one with more than four pins E3804.
+- **PVL's `(S D)`** lets source and drain trade places, which GPurify's transistors do anyway. Any
+  other swap group is refused (E3804).
+- **A property clause** after the pins, SVRF `CMACRO name ...` or a `[ property ... ]` program, is
+  refused on a line of its own (E3804, `DEVICE ... CMACRO FET_PROPERTIES`). The device is still
+  written: GPurify measures w and l itself ([Devices](devices.md#what-lvs-measures)), which need not
+  be what the property program computes.
+- A pin layer the deck cannot declare refuses the device (E3807), as the FreePDK45 deck's `nsub`
+  does: it is derived from `EXTENT`, which GPurify has no layer for.
+
+## LVS options
+
+Each option is lowered to the [LVS control](lvs-controls.md) that names the Calibre statement it
+follows. An option set to what GPurify does without it is noted (N3855) and writes nothing; a
+reduction law is written whether it is on or off.
+
+| SVRF | PVL | GPurify | Reading |
+|---|---|---|---|
+| `LVS POWER NAME a b ...` | `lvs_power_name a b ...` | `lvs power "a" "b"` | A name with `?` or `*` is a pattern: E3804. |
+| `LVS GROUND NAME a b ...` | `lvs_ground_name a b ...` | `lvs ground "a" "b"` | As the power names. |
+| `LVS REDUCE PARALLEL MOS YES` or `NO` | | `lvs reduce mos parallel`, `... off` | |
+| `LVS REDUCE SERIES MOS YES` or `NO` | | `lvs reduce mos series`, `... off` | |
+| `LVS REDUCE SEMI SERIES MOS YES` | | `lvs reduce mos semi_series` | Calibre publishes nothing of this law beyond its name; GPurify's is its own definition (equal area and squares). `NO`: N3855. |
+| `LVS RECOGNIZE GATES ALL` | `lvs_recognize_gates -all` | `lvs recognize_gates` | GPurify's recognition is its own: a logic gate's inputs compare in any order. `NONE` (`-none`): N3855. Any other value: E3804. |
+| `LVS FILTER UNUSED MOS NO` | | Nothing | N3855. `YES`: E3804, as the filters it applies are not public; write `lvs filter_unused` with the options you mean. |
+| `LVS IGNORE PORTS YES` | `lvs_ignore_ports yes` | `lvs ignore_ports` | `NO` (`no`): N3855. |
+| `LVS ABORT ON SUPPLY ERROR YES` | | `lvs abort_on_supply_error` | `NO`: N3855. |
+| `PORT LAYER TEXT a ...` | | `lvs port_text a ...` | Each layer must be a text layer (`TEXT LAYER` or `ATTACH`). |
+
+The other LVS statements (`LVS COMPONENT TYPE PROPERTY`, `SOURCE CASE`, `LAYOUT CASE`, `RESOLUTION`,
+`LVS REDUCE SPLIT GATES`, PVL `lvs_check_property`, `lvs_reduce_device`, ...) are refused by name
+(E3803 or E3804).
 
 ## PVL
 
@@ -142,6 +198,8 @@ read in any case. The PROBE3.0 deck declares `Gcut` and uses `GCut`.
 | `select a b x -interact` (`-inside`, `-outside`, `-enclose`, with or without `-not`) | `layer x = a.interacting(b)`, as the SVRF selections |
 | `connect a b`, `connect a b -by via` | as SVRF `CONNECT` |
 | `text_layer a ...`, `attach text layer` | as SVRF `TEXT LAYER`, `ATTACH` |
+| `device ...` | as SVRF `DEVICE` (Devices above) |
+| `lvs_power_name`, `lvs_ground_name`, `lvs_ignore_ports`, `lvs_recognize_gates` | as their SVRF statements (LVS options above) |
 | `mask_svdb_dir`, `lvs_report_file`, `lvs_report_max`, `lvs_report_option` | Nothing (N3851) |
 | Every other command | Nothing (E3803), named by the command |
 
@@ -187,6 +245,7 @@ an SVRF rule check does. A function definition is refused as a whole. Names keep
 | N3852 | A macro definition: checks nothing until invoked. |
 | N3853 | `LAYOUT USE DATABASE PRECISION`: GPurify always reads on the layout's grid. |
 | N3854 | A statement that states the reading the translation already makes. |
+| N3855 | An option set to what GPurify does without it. |
 
 ## What it was checked against
 
@@ -206,19 +265,32 @@ For each of the nine decks, the list of statements left out or noted is held lin
 recorded list (`tests/xcheck/svrf_<deck>.notes.tsv`). The FreePDK45 DRC deck, translated at
 precision 2000, is compared rule by rule with OpenRAM's KLayout deck for the same process on
 OpenRAM's ten FreePDK45 library cells and on a width and a spacing structure per drawn layer, each
-at its limit and 5 nm under it (`tests/xcheck/svrf_freepdk45.tsv`). 115 rule pairs agree on every
+at its limit and 5 nm under it (`tests/xcheck/svrf_freepdk45.tsv`). 141 rule pairs agree on every
 layout. One differs: `Metal1.5`, the wide-metal spacing, flags where a narrow finger leaves a wide
 rail. The Calibre deck splits the rail's edge at the finger, and GPurify measures the two pieces of
 the split edge end to end across the finger. The KLayout deck keeps one unsplit edge and does not
-flag it. 14 rules have no KLayout counterpart and 42 KLayout checks have no translated rule: the
-Calibre deck lacks some of them, and the rest are its `OFFGRID` and antenna checks, which are not
-translated.
+flag it. The 26 `OFFGRID` rules agree with KLayout's grid checks, one layer each. 14 rules have no
+KLayout counterpart and 15 KLayout checks have no translated rule. Five of those are rules the
+Calibre deck lacks: `POLY.2`, `VT.1`, the wide spacing of metal9 and metal10 above 500 nm, and
+the grid of `thkox`. The other ten are the antenna ratios, which stay refused: the deck's
+`NET AREA RATIO` sums the areas of several layers on a net at one connectivity stage, and no
+GPurify antenna check states that sum.
 
 ## Limits
 
-- Only the statements in the tables are translated. The LVS device and comparison statements
-  (`DEVICE`, `LVS ...`), density, antenna (`NET AREA RATIO`), off-grid and angle checks, and every
-  dimensional check option are refused by name.
+- Only the statements in the tables are translated. Everything else is refused by name with its
+  line, among them:
+  - `DENSITY` and PXL `density`. No public deck in the sources writes SVRF `DENSITY`, and no
+    public description states how its window treats the layout's edge, so there is nothing to
+    hold a translation to.
+  - `NET AREA RATIO`, whose ratio sums several layers' areas per connectivity stage.
+  - `EXTENT`: GPurify has no layer for the whole layout, so a device seed or pin that reads it
+    (the pmos well of the FreePDK45 LVS deck) is refused (E3807) and the device left out.
+  - `DEVICE` elements other than MOS transistors, a device's property program (`CMACRO`, or
+    PVL's bracketed program), and the comparison statements `LVS` options do not list above
+    (`SOURCE CASE`, `LAYOUT CASE`, `COMPONENT TYPE PROPERTY`, PVL `lvs_check_property`,
+    `lvs_reduce_device`, `virtual_connect` and others).
+  - Angle checks and every dimensional check option.
 - An SVRF `LAYER` number with no `LAYER MAP` is read as datatype 0. A deck that relies on
   Calibre matching every datatype of the number must add `LAYER MAP` lines first.
 - PVL and PXL coverage comes from the public decks above. Commands they do not write are refused

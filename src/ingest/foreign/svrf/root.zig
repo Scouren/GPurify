@@ -3,8 +3,9 @@
 //! by `=` (a layer) or `{` (a rule check), a `}` or an `@` comment, and runs
 //! on through every line that starts otherwise (`GOOD ...`, `[ ... ]`, a
 //! `GROUP`'s names). Then each statement is read: the layer, map, precision,
-//! text, connectivity, group and variable statements and the rule checks'
-//! dimensional checks and outputs become rows; every other statement is a
+//! text, connectivity, group, variable, device and LVS option statements
+//! and the rule checks' dimensional checks and outputs become rows; every
+//! other statement is a
 //! `not_lowered` row under its keyword name, refused or, for run control,
 //! noted. Keywords and layer names are read in any case. Cites
 //! docs/src/reference/deck/svrf.md, whose rows each name the public deck
@@ -29,6 +30,8 @@ const Cursor = cursor.Cursor;
 const Dec = @import("../../deck/units.zig").Dec;
 const expr_ = @import("expr.zig");
 const check = @import("check.zig");
+const lvs = @import("lvs.zig");
+const device = @import("../device.zig");
 
 /// Statement names, longest first where one extends another: a refused
 /// statement is named by the longest that starts it.
@@ -136,6 +139,8 @@ const Reader = struct {
         if (std.mem.eql(u8, name, "ATTACH")) return r.attach(&c, at);
         if (std.mem.eql(u8, name, "CONNECT")) return r.connect(&c, at);
         if (std.mem.eql(u8, name, "GROUP")) return r.group(&c, at);
+        if (std.mem.eql(u8, name, "DEVICE")) return device.read(r.arena, &c, r.p, at, name);
+        if (try lvs.read(r.arena, &c, r.p, at, name)) return;
         if (r.in_rule) return check.ruleStatement(r.arena, &c, r.p, at, name, start);
         return r.p.refuse(r.arena, at, name, .E3803);
     }

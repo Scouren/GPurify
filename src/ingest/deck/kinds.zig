@@ -133,17 +133,10 @@ pub const Param = struct {
     omit: bool = false,
 };
 
-/// The comparison a kind is written with.
-pub const Cmp = enum {
-    /// No comparison: every value is a named argument.
-    absent,
-    /// `>=`, a minimum.
-    ge,
-    /// `<=`, a maximum.
-    le,
-    /// `==`, an exact value.
-    eq,
-};
+/// The comparison a kind is written with: `absent`, none (every value is a
+/// named argument); `ge`, `>=`, a minimum; `le`, `<=`, a maximum; `eq`, `==`,
+/// an exact value.
+pub const Cmp = enum { absent, ge, le, eq };
 
 /// An engine flag a kind row implies: its name and value.
 pub const Fixed = struct { []const u8, bool };
@@ -362,6 +355,9 @@ pub const kinds: []const Kind = &.{
     drc("overlap", .ge, "overlap", &.{ 0, 1 }, limit, &.{}),
     drc("tap_distance", .le, "max_distance_to_tap", &.{ 0, 1 }, limit, &.{}),
     drc("off_grid", .absent, "off_grid", &.{}, null, &.{p("pitch", "pitch", .length)}),
+    // One layer's vertices: `off_grid(active; pitch: 2.5nm)` (the FreePDK45
+    // Calibre deck's Grid.1, `OFFGRID active 5 5` at 0.5 nm a unit).
+    drc("off_grid", .absent, "off_grid", &.{0}, null, &.{p("pitch", "pitch", .length)}),
     drc("angle", .absent, "angle", &.{}, null, &.{p("allowed", "angle", .angle_list)}),
     // One layer's edges: `angle(diff; allowed: [0deg, 90deg])` (sky130 x.2).
     drc("angle", .absent, "angle", &.{0}, null, &.{p("allowed", "angle", .angle_list)}),
