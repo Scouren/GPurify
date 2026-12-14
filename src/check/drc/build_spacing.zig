@@ -10,7 +10,7 @@
 //! - `pub fn anchoredPatterning(c: Ctx) Error!Rule`, `sadp`, `netSpacing`, `spacingTable`,
 //!   `tipSpacingTable`, `twoWidthSpacingTable`, `spanLength`, `forbiddenSpacing`,
 //!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`, `cornerSpacing`, `onTrack`
-//! - `pub fn fileNetSources(c: Ctx, read: LayerId) Error!void`
+//! - `pub fn fileNetSources(c: Ctx, read: LayerId) Error!void`, `pub fn optLengths(r: Reader, param: []const u8) Error![]?Dbu`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -262,18 +262,8 @@ pub fn fileNetSources(c: Ctx, read: LayerId) Error!void {
     _ = try c.rs.net_source_drawn.push(c.gpa, drawn.items);
 }
 
-// ---- private ----
-
-/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
-/// needs mask colours, which these kinds do not read: the row is refused
-/// by the parameter's name, never read as if the condition were absent.
-fn refuseMasks(r: Reader, param: []const u8) Error!void {
-    std.debug.assert(param.len > 0);
-    if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
-}
-
 /// A list of lengths where `none` (the flag false) leaves an entry empty.
-fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
+pub fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
     var out: std.ArrayList(?Dbu) = .empty;
     const name = r.strings.get(param) orelse return out.items;
     for (r.table.paramsOf(r.spec)) |p| {
@@ -286,6 +276,16 @@ fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
         try out.append(r.scratch, v);
     }
     return out.items;
+}
+
+// ---- private ----
+
+/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
+/// needs mask colours, which these kinds do not read: the row is refused
+/// by the parameter's name, never read as if the condition were absent.
+fn refuseMasks(r: Reader, param: []const u8) Error!void {
+    std.debug.assert(param.len > 0);
+    if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
 }
 
 fn lessLayer(_: void, a: LayerId, b: LayerId) bool {

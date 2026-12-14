@@ -65,7 +65,8 @@
 //! | `max_space(C[, A]) <= len` | `max_cut_spacing` | `drc.Rule.max_cut_spacing` | a cut with no other cut's centre within the limit (`LEF58_MAXSPACING`) | DRC-034 |
 //! | `via_array_space(L; array: count) >= len` | `via_array_spacing` | `drc.Rule.via_array_spacing` | cuts in a large cluster too close | DRC-062 |
 //! | `space(L, center) >= len`, `adjacent_space(L[, center]; cuts: count, within: len) >= len` | `cut_spacing` | `drc.Rule.cut_spacing` | cut centres too close, or cuts with many close neighbours too close | DRC-061, DRC-062 |
-//! | `cut_class_space(L; short: [..], long: [..], space: [[..]])` | `cut_class_spacing` | `drc.Rule.cut_class_spacing` | two cuts closer than their cut-class cell | DRC-063, DRC-064 |
+//! | `cut_class_space(L[, L2]; short: [..], long: [..], space: [[..]], ..)` | `cut_class_spacing` | `drc.Rule.cut_class_spacing` | two cuts closer than their cut-class cell (second values, centre measures, nets, metal, exact alignment) | DRC-063, DRC-064 |
+//! | `orthogonal_space(L; within: [..], space: [..])` | `cut_orthogonal_spacing` | `drc.Rule.cut_orthogonal_spacing` | a third cut too close across the run between two close cuts | DRC-063 |
 //! | `patterning(L; colors: count) >= len` | `multi_patterning` | `drc.Rule.multi_patterning` | shapes that cannot be split onto that many masks | DRC-100, DRC-101 |
 //! | `patterning(L, A1, ..; colors: count) >= len` | `anchored_patterning` | `drc.Rule.anchored_patterning` | pre-coloured shapes whose masks no split honours | DRC-101, DRC-102 |
 //! | `sadp(L; different, same, track_width, track_space)` | `sadp` | `drc.Rule.sadp` | a self-aligned double patterning colour cycle with an odd number of different-colour pairs, or a line spanning an even number of tracks | DRC-128 |
@@ -105,7 +106,7 @@
 //! | `cover_density(L, C[, boundary]; window, step, cover: [..], density: [..], inclusive)` | `cover_density` | `drc.Rule.cover_density` | a window whose density is below the band its coverage by another layer picks | DRC-076 |
 //! | `origin(L)` | `origin` | `drc.Rule.origin` | a layer whose box does not start at the origin | DRC-095, DRC-097 |
 //! | `protrusion_width(L; wide: len) >= len` | `protrusion_width` | `drc.Rule.protrusion_width` | a part narrower than the limit attached to a part at least `wide` wide | DRC-125 |
-//! | `keep_out_zone(L; class: s x l, to: s x l \| none, end_side, end_forward, side_side, side_forward)` | `keep_out_zone` | `drc.Rule.keep_out_zone` | another cut inside a cut class's side or end keep-out zone | DRC-126 |
+//! | `keep_out_zone(L; class: s x l, to: s x l \| none, end_side, end_forward, side_side, side_forward \| side, forward)` | `keep_out_zone` | `drc.Rule.keep_out_zone` | another cut inside a cut class's side or end keep-out zone | DRC-126 |
 //! | `two_width_table(L; width: [..], prl: [..], space: [[..]])` | `two_width_spacing_table` | `drc.Rule.two_width_spacing_table` | two shapes closer than the cell both their widths select | DRC-027 |
 //! | `span_length(L; x: [..], y: [..])` | `span_length` | `drc.Rule.span_length` | a span of a shape not on the list of legal spans | DRC-036 |
 //! | `corner_space(L; corner_to_corner: bool, except_eol: len \| none) >= len` | `convex_corner_spacing` | `drc.Rule.convex_corner_spacing` | facing convex corners closer than the limit, by the larger axis gap, ends of line exempt | DRC-031, DRC-032 |

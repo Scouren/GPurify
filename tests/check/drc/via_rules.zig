@@ -245,7 +245,7 @@ test "a cut class table reads slots end to end and side by side" {
     // break licon.2c's 510; 400 apart end to end they pass. Each finding
     // names the cell it broke.
     const table = liconTable(&.{ 170, 190 }, &.{ 170, 2_000 }, &licon_cells);
-    try testing.expect(table.isValid());
+    try testing.expect(table.isValid(false));
     var set: RuleSet = .{};
     defer set.deinit(gpa);
     const t = try set.addCutClassTable(gpa, table);
@@ -278,8 +278,8 @@ test "a cut class table must be symmetric with distinct classes" {
     // or whose two classes are one size, is not a table the rule can read.
     var cells = licon_cells;
     cells[1] = 200;
-    try testing.expect(!liconTable(&.{ 170, 190 }, &.{ 170, 2_000 }, &cells).isValid());
-    try testing.expect(!liconTable(&.{ 170, 170 }, &.{ 170, 170 }, &licon_cells).isValid());
+    try testing.expect(!liconTable(&.{ 170, 190 }, &.{ 170, 2_000 }, &cells).isValid(false));
+    try testing.expect(!liconTable(&.{ 170, 170 }, &.{ 170, 170 }, &licon_cells).isValid(false));
 }
 
 test "a via on a wire wider than the limit needs the cut count" {

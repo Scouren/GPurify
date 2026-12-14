@@ -123,6 +123,11 @@ const text =
     \\            [170nm, 170nm, 510nm, 510nm],
     \\            [510nm, 510nm, 350nm, 510nm],
     \\            [510nm, 510nm, 510nm, 510nm]])
+    \\rule ccs.cells cut_class_space(v; short: [100nm, 100nm], long: [100nm, 200nm], space: [[100nm, 100nm, 120nm, 120nm], [100nm, 100nm, 120nm, 120nm], [120nm, 120nm, 130nm, 140nm], [120nm, 120nm, 140nm, 150nm]], prl_space: [[110nm, 110nm, 130nm, 130nm], [110nm, 110nm, 130nm, 130nm], [130nm, 130nm, 140nm, 150nm], [130nm, 130nm, 150nm, 160nm]], prl: 30nm, center_to_center: [0, 0], center_and_edge: [0, 1], exact_aligned: [80nm, none], exact_axis: horizontal, nets: same, net_metal: m, same_metal: m)
+    \\rule ccs.layer cut_class_space(v2, v; short: [100nm], long: [100nm], space: [[150nm, 150nm], [150nm, 120nm]], except_same_metal: m2, no_stack: true)
+    \\rule ocs orthogonal_space(v; within: [150nm, 120nm], space: [100nm, 130nm])
+    \\rule koz.ext keep_out_zone(v; class: 100nm x 300nm, to: none, side: 50nm, forward: 20nm, spiral: 0nm)
+    \\rule koz.sq keep_out_zone(v; class: 100nm x 100nm, to: none, side: 30nm, forward: 30nm)
     \\rule mc.ge contains(m, v) >= 1
     \\rule mc.le contains(r, v) <= 1
     \\rule mc.eq contains(m2, v) == 2
@@ -263,6 +268,24 @@ fn build(b: *DeckBuilder) anyerror!void {
         .class_long = &.{ 170, 2000 },
         .space = &.{ 170, 170, 510, 510, 170, 170, 510, 510, 510, 510, 350, 510, 510, 510, 510, 510 },
     }));
+    try b.rule("ccs.cells", row(.cut_class_spacing, .{ .layer = l("v") }, .{
+        .class_short = &.{ 100, 100 },
+        .class_long = &.{ 100, 200 },
+        .space = &.{ 100, 100, 120, 120, 100, 100, 120, 120, 120, 120, 130, 140, 120, 120, 140, 150 },
+        .prl_space = &.{ 110, 110, 130, 130, 110, 110, 130, 130, 130, 130, 140, 150, 130, 130, 150, 160 },
+        .prl = 30,
+        .center_pairs = &.{ 0, 0 },
+        .center_edge_pairs = &.{ 0, 1 },
+        .exact_aligned = &.{ 80, null },
+        .exact_axis = 0,
+        .same_net = true,
+        .net_metal = "m",
+        .same_metal = "m",
+    }));
+    try b.rule("ccs.layer", row(.cut_class_spacing, .{ .layer = l("v2"), .other = l("v") }, .{ .class_short = &.{100}, .class_long = &.{100}, .space = &.{ 150, 150, 150, 120 }, .except_same_metal = "m2", .no_stack = true }));
+    try b.rule("ocs", row(.cut_orthogonal_spacing, .{ .layer = l("v") }, .{ .within = &.{ 150, 120 }, .space = &.{ 100, 130 } }));
+    try b.rule("koz.ext", row(.keep_out_zone, .{ .layer = l("v") }, .{ .short = 100, .long = 300, .extension_side = 50, .extension_forward = 20, .spiral = 0 }));
+    try b.rule("koz.sq", row(.keep_out_zone, .{ .layer = l("v") }, .{ .short = 100, .long = 100, .extension_side = 30, .extension_forward = 30 }));
     try b.rule("mc.ge", row(.must_contain, .{ .outer = l("m"), .inner = l("v") }, .{ .min_count = 1 }));
     try b.rule("mc.le", row(.must_contain, .{ .outer = l("r"), .inner = l("v") }, .{ .max_count = 1 }));
     try b.rule("mc.eq", row(.must_contain, .{ .outer = l("m2"), .inner = l("v") }, .{ .count = 2 }));

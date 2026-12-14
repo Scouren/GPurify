@@ -102,6 +102,7 @@ pub const Kind = enum(u8) {
     corner_spacing,
     on_track,
     max_wire_spacing,
+    cut_orthogonal_spacing,
 
     /// The name a deck row resolves to.
     pub fn name(k: Kind) []const u8 {
@@ -123,8 +124,8 @@ test "the kind list is Rust's 83 names in variant order, then GPurify's own" {
     // Oracle: crates/check/src/deck/rules.rs `DRC_KINDS`, first, last and
     // length; then the kinds added after it, by name: D01's two enclosures,
     // D12's `influence_spacing`, D16's `corner_spacing`, D19's `on_track`,
-    // D18's `max_wire_spacing`.
-    const own = [_][]const u8{ "edge_enclosure_euclidean", "enclosure_euclidean", "influence_spacing", "corner_spacing", "on_track", "max_wire_spacing" };
+    // D18's `max_wire_spacing`, D26's `cut_orthogonal_spacing`.
+    const own = [_][]const u8{ "edge_enclosure_euclidean", "enclosure_euclidean", "influence_spacing", "corner_spacing", "on_track", "max_wire_spacing", "cut_orthogonal_spacing" };
     try std.testing.expectEqual(@as(u32, 83 + own.len), count);
     try std.testing.expectEqual(Kind.min_width, byName("min_width").?);
     try std.testing.expectEqualStrings("exact_pitch", @as(Kind, @fromBackingInt(82)).name());

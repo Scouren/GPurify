@@ -368,9 +368,9 @@ pub const kinds: []const Kind = &.{
     drc("redundant_via", .ge, "redundant_via", &.{0}, p("", "min_count", .count), &.{p("within", "within", .length)}),
     // LEF MINIMUMCUT on the wide layer, the via's far metal third:
     // `min_cuts(via1, met2, met1; width: 1um) >= 2` is MINIMUMCUT 2 WIDTH 1.0
-    // FROMBELOW on met2.
-    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &.{p("width", "width", .length)}),
-    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &.{ p("width", "width", .length), p("within", "within", .length) }),
+    // FROMBELOW on met2; with `min_cuts_refused`'s options.
+    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &([_]Param{p("width", "width", .length)} ++ min_cuts_refused)),
+    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &([_]Param{ p("width", "width", .length), p("within", "within", .length) } ++ min_cuts_refused)),
     // LEF MINIMUMCUT ... LENGTH length WITHIN distance: the thin wires
     // beside a wide one longer than `length`, with or without `within`.
     drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &.{ p("width", "width", .length), p("length", "length", .length), p("distance", "distance", .length) }),
@@ -410,8 +410,13 @@ pub const kinds: []const Kind = &.{
     over(drc("adjacent_space", .ge, "cut_spacing", &.{0}, limit, adjacent), .{ .fixed = &.{.{ "center", false }} }),
     over(drc("adjacent_space", .ge, "cut_spacing", &.{0}, limit, adjacent), .{ .modifier = "center", .fixed = &.{.{ "center", true }} }),
     // LEF58_SPACINGTABLE on a cut layer, by cut class: `short`/`long` are the
-    // classes' sizes, `space` two rows and columns per class (END, SIDE).
-    drc("cut_class_space", .absent, "cut_class_spacing", &.{0}, null, &.{ p("short", "class_short", .length_list), p("long", "class_long", .length_list), p("space", "space", .length_rows) }),
+    // classes' sizes, `space` two rows and columns per class (END, SIDE),
+    // with `cut_class_table`'s options; between two cut layers (`LAYER`),
+    // rows for the first layer's cuts, and `no_stack` (`NOSTACK`).
+    drc("cut_class_space", .absent, "cut_class_spacing", &.{0}, null, &cut_class_table),
+    drc("cut_class_space", .absent, "cut_class_spacing", &.{ 0, 1 }, null, &(cut_class_table ++ [_]Param{omitted("no_stack", "no_stack", .bool)})),
+    // LEF `SPACINGTABLE ORTHOGONAL {WITHIN cutWithin SPACING orthoSpacing}...`.
+    drc("orthogonal_space", .absent, "cut_orthogonal_spacing", &.{0}, null, &.{ p("within", "within", .length_list), p("space", "space", .length_list) }),
     drc("patterning", .ge, "multi_patterning", &.{0}, p("", "color_spacing", .length), &.{p("colors", "colors", .count)}),
     // A corner whose angle inside its shape is under the limit (IHP 3.1
     // "acute angles <87 degree"); with no layer, every drawn layer.
@@ -491,8 +496,10 @@ pub const kinds: []const Kind = &.{
     // `influence_space(L; width: [..], within: [..], space: [..])`.
     drc("influence_space", .absent, "influence_spacing", &.{0}, null, &.{ p("width", "width", .length_list), p("within", "within", .length_list), p("space", "space", .length_list) }),
     // Another cut inside a cut class's keep-out zones (`LEF58_KEEPOUTZONE
-    // CUTCLASS c1 [TO c2] ENDEXTENSION .. SIDEEXTENSION ..`).
-    drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &.{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("end_side", "end_side", .length), p("end_forward", "end_forward", .length), p("side_side", "side_side", .length), p("side_forward", "side_forward", .length) }),
+    // CUTCLASS c1 [TO c2] ENDEXTENSION .. SIDEEXTENSION ..`, or `EXTENSION
+    // side forward`: one zone), with `keep_out_refused`'s options.
+    drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &([_]Param{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("end_side", "end_side", .length), p("end_forward", "end_forward", .length), p("side_side", "side_side", .length), p("side_forward", "side_forward", .length) } ++ keep_out_refused)),
+    drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &([_]Param{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("side", "extension_side", .length), p("forward", "extension_forward", .length) } ++ keep_out_refused)),
     // A gap in a forbidden range between facing edges that run alongside
     // (`LEF58_TWOWIRESFORBIDDENSPACING`).
     drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length) }),
@@ -620,6 +627,23 @@ pub const kinds: []const Kind = &.{
     over(erc("voltage_space", &.{ 0, 1 }, false, voltage_space), .{ .engine = "voltage_spacing" }),
 };
 
+/// LEF58_SPACINGTABLE's cut-class table, then its options, each
+/// omittable: the second values and the run they need (`PRL`), class index
+/// pairs measured centre to centre (`CENTERTOCENTER`) or centre and edge
+/// (`CENTERANDEDGE`), flattened `[i, j, ..]`, a space per class for exactly
+/// aligned cuts and the alignment it reads (`EXACTALIGNEDSPACING
+/// [HORIZONTAL | VERTICAL]`), `SAMENET` (`nets`, a cut's net read from
+/// `net_metal`), `SAMEMETAL` on a named
+/// metal or its exception, and `SAMEMASK`, refused by name.
+const cut_class_table = [_]Param{ p("short", "class_short", .length_list), p("long", "class_long", .length_list), p("space", "space", .length_rows), omitted("prl_space", "prl_space", .length_rows), omitted("prl", "prl", .length), omitted("center_to_center", "center_pairs", .count_list), omitted("center_and_edge", "center_edge_pairs", .count_list), omitted("exact_aligned", "exact_aligned", .opt_length_list), omitted("exact_axis", "exact_axis", .{ .word = &.{ "horizontal", "vertical" } }), omitted("nets", "same_net", .nets), omitted("net_metal", "net_metal", .layer), omitted("same_metal", "same_metal", .layer), omitted("except_same_metal", "except_same_metal", .layer), same_mask };
+/// LEF58_MINIMUMCUT's `AREA area`, `SAMEMETALOVERLAP` and `FULLYENCLOSED`:
+/// no public text defines them, so a row stating one is refused by name.
+const min_cuts_refused = [_]Param{ omitted("area", "area", .area), omitted("same_metal_overlap", "same_metal_overlap", .bool), omitted("fully_enclosed", "fully_enclosed", .bool) };
+/// LEF58_KEEPOUTZONE's qualifiers a `keep_out_zone` row refuses by name
+/// when stated: `SPIRALEXTENSION` (but 0), `EXCEPTEXACTALIGNED` and
+/// `SAMEMASK`.
+const keep_out_refused = [_]Param{ omitted("spiral", "spiral", .length), omitted("except_exact_aligned", "except_exact_aligned", .length), same_mask };
+
 /// LEF `SAMEMASK` and `LEF58_SPACING ENDOFLINE ... PARALLELSAMEMASK`:
 /// conditions on mask colours, which the spacing-table and end-of-line kinds
 /// do not read. Omittable; stated `true`, the row is refused by name at load.
@@ -724,7 +748,9 @@ const qualified = [8]struct { []const Param, []const Fixed }{
 /// Overhang pairs a cut meets one of, under an optional wire band.
 const enclosure_any: []const Param = &.{ p("any", "any_short", .{ .length_pair_list = "any_long" }), omitted("width", "wire_width", .length), omitted("below", "wire_below", .length) };
 const enclosure_any_extra: []const Param = enclosure_any ++ &[_]Param{ p("extra_cut", "extra_cut_within", .length), p("other", "extra_cut_other", .layer) };
-const adjacent: []const Param = &.{ p("cuts", "adjacent", .count), p("within", "within", .length), omitted("except_same_pg_net", "except_pg", .layer) };
+/// `ADJACENTCUTS n WITHIN w [EXCEPTSAMEPGNET]`; LEF58 `EXACTALIGNED k` is
+/// refused by name when stated.
+const adjacent: []const Param = &.{ p("cuts", "adjacent", .count), p("within", "within", .length), omitted("except_same_pg_net", "except_pg", .layer), omitted("exact_aligned", "exact_aligned", .count) };
 /// LEF `PARALLELEDGE parSpace WITHIN parWithin [TWOEDGES]`.
 const eol_parallel: []const Param = &.{ p("space", "par_space", .length), p("within", "par_within", .length), p("two_edges", "two_edges", .bool) };
 /// `LEF58_SPACING ENDOFLINE`'s `MINLENGTH [TWOSIDES]` / `MAXLENGTH`.

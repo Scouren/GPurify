@@ -93,6 +93,7 @@ pub fn route(kind: Kind) Route {
         .via_array_spacing => .flat_unproven,
         .cut_spacing => .flat_unproven,
         .cut_class_spacing => .flat_unproven,
+        .cut_orthogonal_spacing => .flat_unproven,
         .multi_patterning => .flat_global,
         .anchored_patterning => .flat_global,
         .sadp => .flat_unproven,

@@ -34,6 +34,9 @@ test {
     _ = @import("check/drc/wide45.zig");
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
+    _ = @import("check/drc/cut_class_cells.zig");
+    _ = @import("check/drc/cut_class_brute.zig");
+    _ = @import("check/drc/keep_out_forms.zig");
     _ = @import("check/drc/facing_rules.zig");
     _ = @import("check/drc/two_widths.zig");
     _ = @import("check/drc/influence.zig");

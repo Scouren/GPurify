@@ -61,6 +61,7 @@ pub fn sourceOf(kind: Kind) Source {
         .convex_corner_spacing,
         .cut_spacing,
         .cut_class_spacing,
+        .cut_orthogonal_spacing,
         .via_array_spacing,
         .min_enclosure,
         .noncoincident_enclosure,
