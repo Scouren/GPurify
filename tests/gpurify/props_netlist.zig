@@ -93,6 +93,30 @@ fn outcomeOf(a: Allocator, layout: []const u8, reference: []const u8, deck: []co
     return .{ .spice = spice.written(), .lvs = lvs.written(), .devices = devices.written(), .widths = widths.items };
 }
 
+/// The corpus cells LVS should match, one name a line in corpus order:
+/// `expect_match` in tests/fixtures/expectations.json, inverted for a case
+/// an open blocking finding holds back (the known failure, as
+/// tests/gpurify/test_all.zig reads it).
+fn matchingCells(a: Allocator) ![]const u8 {
+    const c = try @import("corpus.zig").corpus(a);
+    var open: std.ArrayList([]const u8) = .empty;
+    var it = c.object.get("blocking_findings").?.object.iterator();
+    while (it.next()) |e| {
+        const title = e.value_ptr.object.get("title").?.string;
+        if (!std.mem.startsWith(u8, title, "RESOLVED") and !std.mem.startsWith(u8, title, "CLOSED")) try open.append(a, e.key_ptr.*);
+    }
+    var out: std.ArrayList(u8) = .empty;
+    for (corpus) |id| for (c.object.get("lvs").?.object.get("cases").?.array.items) |case| {
+        if (!std.mem.eql(u8, case.object.get("id").?.string, id)) continue;
+        var held = false;
+        for (case.object.get("blocked_by").?.array.items) |b| for (open.items) |o| {
+            held = held or std.mem.eql(u8, b.string, o);
+        };
+        if (case.object.get("expect_match").?.bool != held) try out.print(a, "{s}\n", .{id});
+    };
+    return out.items;
+}
+
 fn read(a: Allocator, path: []const u8) ![]const u8 {
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
@@ -106,7 +130,9 @@ test "the LVS corpus gives the same netlist and verdict with its measures writte
     // with each recogniser's fixed measures re-expressed as a program
     // write the same SPICE netlist byte for byte (or the same refusal,
     // where LVS does not match), the same LVS verdict and discrepancies,
-    // and the same device measures, on all 16 cells.
+    // and the same device measures, on all 16 cells; the netlist is
+    // written by exactly the cells tests/fixtures/expectations.json
+    // expects to match, as its open findings leave them.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -118,7 +144,7 @@ test "the LVS corpus gives the same netlist and verdict with its measures writte
     const deck = try read(a, "tests/fixtures/params.deck");
     const programmed = try reExpressed(a, deck);
     try testing.expectEqual(@as(usize, 2), std.mem.count(u8, programmed, "properties fixed_mos()\n"));
-    var written: u32 = 0;
+    var written: std.ArrayList(u8) = .empty;
     for (corpus) |id| {
         const layout = try read(a, try std.fmt.allocPrint(a, "tests/fixtures/lvs/{s}.gds", .{id}));
         const reference = try read(a, try std.fmt.allocPrint(a, "tests/fixtures/lvs_refs/{s}.spice", .{id}));
@@ -128,7 +154,7 @@ test "the LVS corpus gives the same netlist and verdict with its measures writte
         // A netlist is written exactly where LVS matched.
         const wrote = !std.mem.startsWith(u8, fixed.spice, "refused: ");
         try testing.expectEqual(std.mem.startsWith(u8, fixed.lvs, "match\n"), wrote);
-        written += @intFromBool(wrote);
+        if (wrote) try written.print(a, "{s}\n", .{id});
         for ([_][]const u8{ fixed.spice, fixed.lvs, fixed.devices }, [_][]const u8{ program.spice, program.lvs, program.devices }) |x, y| {
             testing.expectEqualStrings(x, y) catch |err| {
                 std.debug.print("{s}\n", .{id});
@@ -136,9 +162,9 @@ test "the LVS corpus gives the same netlist and verdict with its measures writte
             };
         }
     }
-    // The byte comparison is not only of refusals: at least the clean
-    // cell, which matches, wrote one.
-    try testing.expect(written >= 1);
+    // Exactly the cells the corpus expects to match wrote a netlist, by
+    // name: the byte comparison is not only of refusals.
+    try testing.expectEqualStrings(try matchingCells(a), written.items);
 }
 
 test "the ASAP7 cells give the same LVS outcome with the asap7 deck's measures written as programs" {
