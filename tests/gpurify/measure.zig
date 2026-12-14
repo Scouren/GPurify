@@ -78,6 +78,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "count", "layer counts its figures as examined where count counts at least one" },
     .{ "critical_area", "a critical-area source" },
     .{ "mean_critical_area", "a critical-area source" },
+    .{ "defect_area", "a critical-area source over nets and defect sizes" },
     .{ "dfm_score", "a sum over rows and per-check scoring" },
     .{ "min_enclosure", "a two-layer containment source (enclosure per side)" },
     .{ "noncoincident_enclosure", "a two-layer containment source" },
