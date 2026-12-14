@@ -419,17 +419,32 @@ cell (two levels down) and not, a pair across the two, and a matching root are w
 random hierarchies whose patterns name every level give the flat run's rows and its report's bytes
 with no flat layout (`tests/gpurify/hier_select.zig`). That moves all 25 of sky130's rules: li.1,
 li.1a, m1.4, m1.4a, poly.12 and x.25 per cell, and the 19 that waited on flat numbers run with no
-flat layout. `with_text` is left: its texts are placed only by the flattener.
+flat layout.
 
-| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | With `overlapping`, `covering` | With figure-local operations | With `sized`, `extents` | With 16 drawn layers | With cell selections | Of them, by flat numbers, before | Of them, by flat numbers, now | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| asap7 | 240 | 111 (46%) | 134 (56%) | 170 (71%) | 205 (85%) | 205 (85%) | 217 (90%) | 217 (90%) | 217 (90%) | 217 (90%) | 36 | 0 | 19 | 4 | 0 |
-| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 258 (92%) | 258 (92%) | 258 (92%) | 126 | 0 | 11 | 11 | 0 |
-| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 365 (87%) | 114 | 2 | 21 | 31 | 1 |
-| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 249 (94%) | 88 | 0 | 7 | 9 | 0 |
+`with_text` and `without_text` run cell by cell too. The flat run places the roots' texts alone
+(`layout text_depth top`), each at its own point, so a text in a child or in a sibling selects
+nothing and a text in a parent over a child's figure selects it. The hierarchical run reads the
+roots' texts straight from the library (`ingest.layout.rootTextsInto`), and only the roots' frame
+holds them: each text on a layer a rule's `with_text` reads isolates there as a point, so a
+placement whose figure holds one joins the residue, which derives the layer with the texts
+(`ingest.layout.deriveTextLayerInto`); every other frame derives it with none, which no text comes
+near. Under `text_depth all` such a rule stays flat. The child, parent and sibling cases, and a
+text over a figure merged from two placements, are worked by hand, and random hierarchies with texts
+in every cell give the flat run's rows and its report's bytes with no flat layout
+(`tests/gpurify/hier_text.zig`). ihp_sg13g2's Ant.h reads 20 derived layers under its `with_text`,
+past the 16 a chain held, so a chain now holds 20 (`need.max_derived`; a derived layer costs an
+evaluation nothing per cell) and drawn layers stay at 16 (`cells.max_layers`, one mask bit each).
+That moves Ant.h per cell and Ant.i and Gat.f off the flat layout's numbers.
+
+| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | With `overlapping`, `covering` | With figure-local operations | With `sized`, `extents` | With 16 drawn layers | With cell selections | With `with_text` | Of them, by flat numbers, before | Of them, by flat numbers, now | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| asap7 | 240 | 111 (46%) | 134 (56%) | 170 (71%) | 205 (85%) | 205 (85%) | 217 (90%) | 217 (90%) | 217 (90%) | 217 (90%) | 217 (90%) | 36 | 0 | 19 | 4 | 0 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 258 (92%) | 258 (92%) | 258 (92%) | 258 (92%) | 126 | 0 | 11 | 11 | 0 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 365 (87%) | 366 (88%) | 114 | 0 | 21 | 31 | 0 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 249 (94%) | 249 (94%) | 88 | 0 | 7 | 9 | 0 |
 
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
-what is left reads a derived layer: 1 rule of a local kind and 55 of flat kinds across the four
+what is left reads a derived layer: 55 rules, all of flat kinds, across the four
 decks, against 58 rules of flat kinds on drawn layers (asap7 has two more since its deck grew to
 240 rules, both flat kinds on drawn layers). Density stays on the flat layout: 37 rules
 across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
