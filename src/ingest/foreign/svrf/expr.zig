@@ -1,6 +1,6 @@
 //! SVRF layer expressions → `Node` rows: the Boolean operators infix
 //! (`a AND b`) and prefix (`AND a b`), the selections with and without
-//! `NOT`, `SIZE ... BY`, `HOLES`, `EXTENTS`, `RECTANGLE`, `AREA` and
+//! `NOT`, `SIZE ... BY`, `HOLES`, `EXTENTS`, `EXTENT`, `RECTANGLE`, `AREA` and
 //! `LENGTH` with their constraints, and the edge operations `COINCIDENT
 //! EDGE`, `INSIDE EDGE`, `OUTSIDE EDGE` and `EXPAND EDGE ... OUTSIDE BY`.
 //! Names are folded to lower case (SVRF names are case-insensitive).
@@ -125,6 +125,11 @@ pub fn term(arena: Allocator, c: *Cursor, p: *Program, depth: u8) Allocator.Erro
         return try p.node(arena, .{ .tag = .expand_out, .a = @backingInt(a), .b = @backingInt(amount) });
     }
     if (c.eat("COPY")) return term(arena, c, p, depth + 1);
+    // `EXTENT` alone: the layout's extent. With a layer it is no term.
+    if (c.is("EXTENT") and (c.at + 1 == c.end or c.toks.tags.items[c.at + 1] != .word or operationAt(c, 1))) {
+        c.at += 1;
+        return try p.node(arena, .{ .tag = .extent, .a = 0, .b = 0 });
+    }
     for (operation_words) |w| if (c.is(w)) return null;
     if (c.done() or c.toks.tags.items[c.at] != .word) return null;
     const name = try layerName(arena, p, c.word().?);
@@ -138,6 +143,12 @@ pub fn layerName(arena: Allocator, p: *Program, text: []const u8) Allocator.Erro
 }
 
 // ---- private ----
+
+/// Whether the word `k` ahead is an operator, so no layer operand.
+fn operationAt(c: *const Cursor, k: u32) bool {
+    for (operation_words) |w| if (c.isAt(k, w)) return true;
+    return false;
+}
 
 fn selectWord(c: *const Cursor, k: u32) ?Select {
     if (c.isAt(k, "INTERACT")) return .interact;

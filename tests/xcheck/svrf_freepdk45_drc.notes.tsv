@@ -4,25 +4,25 @@
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 calibre-drc-block.rule	00004	N3853	LAYOUT USE DATABASE PRECISION
 calibre-drc-block.rule	00036	N3851	DRC INCREMENTAL CONNECT
-calibre-drc-block.rule	01003	E3803	NET AREA RATIO
+calibre-drc-block.rule	01003	E3804	NET AREA RATIO poly (its nets join poly gate metal1 diode; GPurify's poly etch stage joins poly)
 calibre-drc-block.rule	01006	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01011	E3803	NET AREA RATIO
+calibre-drc-block.rule	01011	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01014	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01020	E3803	NET AREA RATIO
+calibre-drc-block.rule	01020	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01024	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01030	E3803	NET AREA RATIO
+calibre-drc-block.rule	01030	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01034	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01040	E3803	NET AREA RATIO
+calibre-drc-block.rule	01040	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01043	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01049	E3803	NET AREA RATIO
+calibre-drc-block.rule	01049	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01052	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01058	E3803	NET AREA RATIO
+calibre-drc-block.rule	01058	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01061	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01067	E3803	NET AREA RATIO
+calibre-drc-block.rule	01067	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01070	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01076	E3803	NET AREA RATIO
+calibre-drc-block.rule	01076	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01079	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01085	E3803	NET AREA RATIO
+calibre-drc-block.rule	01085	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01088	E3803	NET AREA RATIO (as a layer)
-calibre-drc-block.rule	01094	E3803	NET AREA RATIO
+calibre-drc-block.rule	01094	E3804	NET AREA RATIO (several layers' areas summed)
 calibre-drc-block.rule	01097	E3803	NET AREA RATIO (as a layer)
