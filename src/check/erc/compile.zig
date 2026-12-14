@@ -168,6 +168,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .safe_operating_area => window.safeOperatingArea(c),
         .esd_window => window.esdWindow(c),
         .esd_bump_p2p => window.esdBumpP2p(c),
+        .esd_transient => window.esdTransient(c),
     };
 }
 

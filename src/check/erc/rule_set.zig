@@ -31,6 +31,7 @@ const pattern = @import("pattern/root.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
 const esd_bumps = @import("esd/bumps.zig");
+const esd_transient = @import("esd/transient/root.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -176,6 +177,7 @@ pub fn TableOf(comptime k: Kind) type {
         .safe_operating_area => stress.SafeOperatingAreaTable,
         .esd_window => esd_window.EsdWindowTable,
         .esd_bump_p2p => esd_bumps.EsdBumpP2pTable,
+        .esd_transient => esd_transient.EsdTransientTable,
     };
 }
 

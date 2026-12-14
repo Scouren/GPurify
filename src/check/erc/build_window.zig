@@ -1,13 +1,15 @@
 //! The device-stress and ESD-window kinds' row builders (catalog ERC-F4,
 //! report E10; ERC-C8, report E12; ERC-C7, report E15):
 //! `hot_carrier_stress`, `safe_operating_area`, `esd_window` and
-//! `esd_bump_p2p`. In: one deck row (`Ctx`). Out: its columns pushed onto
-//! its kind's table (stress.zig, esd/window.zig, esd/bumps.zig), parameters
-//! in the kind's reading order; `validate/window.zig` holds the values.
+//! `esd_bump_p2p`, and the ESD transient (ERC-C8, reports E13, E14):
+//! `esd_transient`. In: one deck row (`Ctx`). Out: its columns pushed onto
+//! its kind's table (stress.zig, esd/window.zig, esd/bumps.zig,
+//! esd/transient/root.zig), parameters in the kind's reading order;
+//! `validate/window.zig` holds the values.
 //!
 //! Contents:
 //! - `pub fn hotCarrierStress(c: Ctx) Error!void`, `pub fn safeOperatingArea(c: Ctx) Error!void`, `pub fn esdWindow(c: Ctx) Error!void`,
-//!   `pub fn esdBumpP2p(c: Ctx) Error!void`
+//!   `pub fn esdBumpP2p(c: Ctx) Error!void`, `pub fn esdTransient(c: Ctx) Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -17,6 +19,7 @@ const Ctx = compile.Ctx;
 const pushCsr = compile.pushCsr;
 const stress = @import("stress.zig");
 const Channel = stress.Channel;
+const Pulse = @import("esd/transient/root.zig").Pulse;
 
 pub fn hotCarrierStress(c: Ctx) Error!void {
     _ = try c.row.layers(0);
@@ -99,6 +102,57 @@ pub fn esdBumpP2p(c: Ctx) Error!void {
     try t.max_density.append(gpa, if (max_density) |v| .{ .raw = v } else null);
     try t.max_current_per_cut.append(gpa, if (per_cut) |v| .{ .raw = v } else null);
     assert(t.net_start.items.len == t.head.len() + 1);
+}
+
+pub fn esdTransient(c: Ctx) Error!void {
+    const layers = try c.row.layers(1);
+    const pulse = try c.row.count("pulse");
+    const voltage = try c.row.number("voltage");
+    const clamps = try c.row.models("clamp");
+    const trigger = try c.row.numbers("trigger");
+    const holding = try c.row.numbers("holding");
+    const on_resistance = try c.row.numbers("on_resistance");
+    const failure_current = try c.row.numbers("failure_current");
+    const rth = try c.row.numbers("thermal_resistance");
+    const cth = try c.row.numbers("heat_capacity");
+    const max_rise = try c.row.optNumber("max_temperature_rise");
+    const protected = try c.row.models("protected");
+    const failure = try c.row.numbers("failure");
+    const bus = try c.row.optNumber("bus_inductance");
+    const package = try c.row.optNumber("package_inductance");
+    const body = try c.row.optNumber("body_capacitance");
+    const discharge = try c.row.optNumber("discharge_resistance");
+    assert(pulse < 2);
+    for ([_][]const f64{ trigger, holding, on_resistance, failure_current }) |list| if (list.len != clamps.len) return c.row.badTable("an ESD transient states a trigger, a holding voltage, an on resistance and a failure current per clamp model");
+    if (rth.len != cth.len or (rth.len != 0 and rth.len != clamps.len)) return c.row.badTable("an ESD transient states a thermal resistance and a heat capacity per clamp model, or neither");
+    if (max_rise != null and rth.len == 0) return c.row.badTable("a temperature-rise limit needs each clamp's thermal resistance and heat capacity");
+    if (protected.len != failure.len) return c.row.badTable("an ESD transient states one failure voltage per protected model");
+    const cdm = pulse == @backingInt(Pulse.cdm);
+    if (cdm and (body == null or discharge == null)) return c.row.badTable("a CDM pulse needs body_capacitance and discharge_resistance");
+    if (!cdm and (package != null or body != null or discharge != null)) return c.row.badTable("package_inductance, body_capacitance and discharge_resistance belong to a CDM pulse");
+    const t = &c.rs.tables.esd_transient;
+    const gpa = c.gpa;
+    try c.row.head(gpa, &t.head);
+    try t.pad.append(gpa, layers[0]);
+    try t.pulse.append(gpa, @fromBackingInt(@intCast(pulse)));
+    try t.voltage.append(gpa, .{ .raw = voltage });
+    try pushCsr(gpa, &t.clamp_start, &t.clamp, clamps);
+    for (trigger, holding, on_resistance, failure_current, 0..) |v, h, ron, it2, k| {
+        try t.trigger.append(gpa, .{ .raw = v });
+        try t.holding.append(gpa, .{ .raw = h });
+        try t.on_resistance.append(gpa, .{ .raw = ron });
+        try t.failure_current.append(gpa, .{ .raw = it2 });
+        try t.thermal_resistance.append(gpa, if (rth.len == 0) 0 else rth[k]);
+        try t.heat_capacity.append(gpa, if (cth.len == 0) 0 else cth[k]);
+    }
+    try t.max_temperature_rise.append(gpa, max_rise);
+    try pushCsr(gpa, &t.protected_start, &t.protected, protected);
+    for (failure) |f| try t.failure.append(gpa, .{ .raw = f });
+    try t.bus_inductance.append(gpa, bus orelse 0);
+    try t.package_inductance.append(gpa, package orelse 0);
+    try t.body_capacitance.append(gpa, body orelse 0);
+    try t.discharge_resistance.append(gpa, if (discharge) |v| .{ .raw = v } else null);
+    assert(t.clamp_start.items.len == t.head.len() + 1 and t.trigger.items.len == t.clamp.items.len);
 }
 
 // ---- private ----

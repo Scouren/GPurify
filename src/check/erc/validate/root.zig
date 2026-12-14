@@ -190,6 +190,7 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
         .safe_operating_area => try window.safeOperatingArea(c, &t.safe_operating_area, r),
         .esd_window => try window.esdWindow(c, &t.esd_window, r),
         .esd_bump_p2p => try window.esdBumpP2p(c, &t.esd_bump_p2p, r),
+        .esd_transient => try window.esdTransient(c, &t.esd_transient, r),
         // Nothing beyond the layers and models each row names.
         .domain_crossing, .dynamic_ir_drop, .floating_gate, .floating_well, .matching, .floating_supply, .combinational_loop, .gate_path, .guard_ring_bias, .ir_drop, .missing_isolation, .missing_level_shifter, .mixed_tag, .net_type, .soft_connection, .supply_short, .supply_path, .tie_high_low, .unconnected_pin, .undriven_gate, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply, .esd_stage, .rail_clamp, .pattern_bounds => {},
     }
