@@ -250,6 +250,7 @@ fn one(p: *const Printer, r: RuleSource, prm: Param, v: ParamSource) PrintError!
         .energy => "eV",
         .thermal_conductivity => "W/mK",
         .time => "h",
+        .duration => "ns",
         .cap_per_area => "aF/um2",
         .cap_per_length => "aF/um",
         .angle => "deg",

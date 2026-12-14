@@ -37,7 +37,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
         const id: LayerId = @fromBackingInt(@as(u16, @intCast(layers.derived_start + k)));
         // A via stack's hidden cut: its `connect via` line makes it again.
         if (hiddenCut(connectivity, id)) continue;
-        try doc.derived.append(arena, .{ .name = strings.resolve(layers.name(id)), .op = layers.op(id).?, .layers = try names(arena, layers, layers.operands(id), strings) });
+        try doc.derived.append(arena, .{ .name = strings.resolve(layers.name(id)), .op = layers.op(id).?, .layers = if (layers.op(id).? == .extent) &.{} else try names(arena, layers, layers.operands(id), strings) });
     }
     try doc.texts.appendSlice(arena, layers.texts.items);
     const c = &doc.connectivity;
@@ -116,6 +116,12 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     s.recognize_gates = controls.recognize_gates;
     s.split_gates = controls.split_gates;
     try s.blackbox.appendSlice(arena, controls.blackbox);
+    for (0..controls.blackbox.len) |row| try s.blackbox_side.append(arena, if (controls.blackbox_side.len == 0) .both else controls.blackbox_side[row]);
+    for (controls.swappable) |row| {
+        const pins = try arena.alloc([]const u8, row.pins.len);
+        for (row.pins, pins) |id, *spelled| spelled.* = strings.resolve(id);
+        try s.swappable.append(arena, .{ .cell = strings.resolve(row.cell), .pins = pins });
+    }
     try s.filter_unused.appendSlice(arena, controls.filter_unused);
     for (controls.supply) |id| try s.supply.append(arena, strings.resolve(id));
     for (controls.power) |id| try s.power.append(arena, strings.resolve(id));

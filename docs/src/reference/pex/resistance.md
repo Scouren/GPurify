@@ -99,8 +99,17 @@ pieces of a net that touch only at a corner are not joined; a process corner or 
 edit moves a pin or via landing on or off a region is refused by name, since its nodes would not be
 the nominal's; a region with more than 1024 terminals,
 or needing more than 262144 cells, is refused and named. A tee has no published closed form at hand,
-so it is held to a Laplace solve written in the tests. A conductor layer with a diagonal edge cannot
-be merged exactly, so GPurify refuses it and names the layer. A conductor or via layer that carries
+so it is held to a Laplace solve written in the tests.
+
+A conductor with 45-degree edges is measured on its true outline: its area, its perimeter (each
+diagonal edge its true length) and the rectangle of the two, so a 45-degree bar is `Rs·L/W`
+exactly. Under `resistance path` or `mesh` the grid's cells are cut by the diagonal edges and each
+face conducts by the part of it inside the conductor, so a uniform current along a 45-degree bar
+is exact on any grid; the tests hold a 45-degree strip to the Laplace solve of its staircases,
+which converge on it, and to a quarter turn. A layer with an edge at any other angle cannot be
+merged exactly, so GPurify refuses it and names the layer. The field solves (`capacitance field`,
+`random_walk`), inductance, point-to-point resistance and Liberty characterisation still take
+rectilinear shapes only and refuse a 45-degree layer by name. A conductor or via layer that carries
 a net and has no `pex` line, or a zero `sheet`, is refused:
 
 ```text

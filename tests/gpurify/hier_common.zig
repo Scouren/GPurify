@@ -30,12 +30,13 @@ const io = testing.io;
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
 /// per hierarchical kind (a minimum area with LEF58_AREA's exceptions, an
 /// enclosure meeting one of several overhang pairs, both enclosure halos, forbidden, wide, attached and corner spacing,
-/// angle and the Euclidean enclosure both ways among them), then rules on
+/// angle, a width table and the Euclidean enclosure both ways among them), then rules on
 /// derived layers
 /// computed cell by cell (one per operation `need.localDerived` takes,
 /// then layers made from those, two and three deep, then edge layers and
 /// a rule of each edge kind on them, the Euclidean one also with a limit
-/// that reaches across neighbouring placements),
+/// that reaches across neighbouring placements, then a sized layer of a
+/// sized layer, whose frames grow by both sizings),
 /// then rules the table sends flat: a density, an end of line and an
 /// angle over every layer. `ab_counted` is read by no rule: without the
 /// flat store its figures are only counted, to number those above it.
@@ -64,6 +65,12 @@ pub const test_deck =
     \\layer a_rect = a.rectangles()
     \\layer a_nonrect = a.non_rectangles()
     \\layer a_long = a.with_bbox_max(>= 200nm)
+    \\layer a_box = a.extents()
+    \\layer a_grow = a.sized(20nm)
+    \\layer a_shrink = a.sized(-8nm)
+    \\layer ab_grow = ab.sized(31nm, 12nm)
+    \\layer grow_not_b = a_grow not b
+    \\layer box_grow = a_box.sized(15nm)
     \\layer ea_v = a.edges().vertical()
     \\layer ea_h = a.edges().horizontal()
     \\layer ea_and_b = a.edges() and b.edges()
@@ -71,6 +78,7 @@ pub const test_deck =
     \\layer ea_apart = a.edges().not_interacting(v)
     \\layer eab_by_v = ab.edges().interacting(v)
     \\layer ea_in_b = ea_v.inside_part(b)
+    \\layer grow_grow = a.sized(10nm).sized(12nm)
     \\rule a.width width(a) >= 40nm
     \\rule a.max_width width(a) <= 300nm
     \\rule v.size size(v) == 30nm x 30nm
@@ -97,6 +105,7 @@ pub const test_deck =
     \\rule a.wide_attached wide_space(a; width: 100nm, attached: 30nm) >= 60nm
     \\rule a.wide_stub wide_space(a; width: 100nm, attached: 30nm, stub: (min: 20nm, max: 60nm)) >= 60nm
     \\rule a.angle angle(a; allowed: [0deg, 90deg])
+    \\rule a.width_table width(a, horizontal; allowed: [50nm, 100nm], open_last: true)
     \\rule ab.space space(ab) >= 30nm
     \\rule anb.width width(a_not_b) >= 40nm
     \\rule aov.space space(a_or_v) >= 50nm
@@ -119,6 +128,12 @@ pub const test_deck =
     \\rule anr.width width(a_nonrect) >= 45nm
     \\rule along.space space(a_long, b) >= 25nm
     \\rule eabig.length length(a_big.edges() and b.edges()) >= 30nm
+    \\rule abox.space space(a_box, b) >= 20nm
+    \\rule agrow.space space(a_grow) >= 45nm
+    \\rule ashrink.width width(a_shrink) >= 30nm
+    \\rule abgrow.notch notch(ab_grow) >= 40nm
+    \\rule gnb.area area(grow_not_b) >= 4000nm2
+    \\rule bgrow.forbidden forbidden(box_grow.interacting(v))
     \\rule e.length length(ea_and_b) >= 30nm
     \\rule e.width width(ea_v) >= 40nm
     \\rule e.facing facing_space(ea_h) >= 50nm
@@ -128,6 +143,7 @@ pub const test_deck =
     \\rule e.euclid enclosure(eab_by_v, b, euclidean) >= 20nm
     \\rule e.euclid.far enclosure(ea_v, b, euclidean) >= 90nm
     \\rule e.forbidden forbidden(ea_in_b or (ea_h and b.edges()))
+    \\rule ggrow.space space(grow_grow) >= 30nm
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
     \\rule all.angle angle(; allowed: [0deg, 90deg])

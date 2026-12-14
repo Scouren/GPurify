@@ -268,7 +268,15 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.must_join_all_ports) try out.appendSlice(a, "lvs must_join_all_ports\n");
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
-    for (s.blackbox.items) |pattern| try out.print(a, "lvs blackbox {s}\n", .{try p.quoted(pattern)});
+    for (s.blackbox.items, 0..) |pattern, row| {
+        const side = if (row < s.blackbox_side.items.len) s.blackbox_side.items[row] else .both;
+        try out.print(a, "lvs blackbox {s}{s}{s}\n", .{ try p.quoted(pattern), if (side == .both) "" else " ", if (side == .both) "" else @tagName(side) });
+    }
+    for (s.swappable.items) |row| {
+        try out.print(a, "lvs swappable {s}", .{try p.quoted(row.cell)});
+        for (row.pins) |pin| try out.print(a, " {s}", .{if (isWord(pin)) pin else try p.quoted(pin)});
+        try out.append(a, '\n');
+    }
     for (s.range.items) |row| {
         try out.print(a, "lvs range {s} {s}", .{ try p.quoted(row.model), row.param });
         for ([2]?@import("../tables.zig").LvsLimit{ row.min, row.max }, [2][]const u8{ ">=", "<=" }) |limit, cmp| {
@@ -310,6 +318,13 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     for (s.flatten_inside.items) |pattern| try out.print(a, "lvs flatten_inside {s}\n", .{try p.quoted(pattern)});
     for (s.preserve_cells.items) |pattern| try out.print(a, "lvs preserve_cells {s}\n", .{try p.quoted(pattern)});
     try compareLines(p, out);
+}
+
+/// Whether `pin` reads back bare in `lvs swappable`: a word or a number.
+fn isWord(pin: []const u8) bool {
+    if (pin.len == 0) return false;
+    for (pin) |ch| if (!(std.ascii.isAlphanumeric(ch) or ch == '_')) return false;
+    return true;
 }
 
 /// The compare-control `lvs` statements (parse/compare.zig).
@@ -403,7 +418,13 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
-    for (d.pex_models.device.items) |dev| try out.print(a, "pex_device {s} gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um\n", .{ try p.quoted(dev.model), try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+    for (d.pex_models.device.items) |dev| {
+        try out.print(a, "pex_device {s}", .{try p.quoted(dev.model)});
+        const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !dev.lde;
+        if (caps) try out.print(a, " gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um", .{ try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+        if (dev.lde) try out.appendSlice(a, " lde");
+        try out.append(a, '\n');
+    }
     if (d.resistance.model != .region) {
         const r = d.resistance;
         try out.print(a, "resistance {t} cell {s}", .{ r.model, try p.dbu(r.cell) });

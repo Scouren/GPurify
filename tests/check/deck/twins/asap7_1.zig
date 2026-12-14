@@ -233,6 +233,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("M4.S.2", row(.edge_facing_space, .{ .edges = l("M4").edges().vertical() }, .{ .limit = 40 }));
     try b.rule("M5.W.5", row(.edge_width, .{ .edges = l("M5").edges().horizontal() }, .{ .limit = 44 }));
     try b.rule("M5.S.2", row(.edge_facing_space, .{ .edges = l("M5").edges().horizontal() }, .{ .limit = 40 }));
+    try b.rule("M4.W.3", row(.width_table, .{ .layer = l("M4") }, .{ .vertical = false, .excluded = &.{ 48, 96, 144, 192, 240, 288, 336, 384, 432, 480 } }));
+    try b.rule("M5.W.3", row(.width_table, .{ .layer = l("M5") }, .{ .vertical = true, .excluded = &.{ 48, 96, 144, 192, 240, 288, 336, 384, 432, 480 } }));
     try b.rule("M4.S.3", row(.convex_corner_spacing, .{ .layer = l("M4") }, .{ .corner_to_corner = false, .limit = 40 }));
     try b.rule("V4.W.1", row(.min_width, .{ .layer = l("V4") }, .{ .limit = 24 }));
     try b.rule("V4.W.1.max", row(.max_width, .{ .layer = l("V4") }, .{ .limit = 24 }));
@@ -410,6 +412,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("M6.S.3", row(.convex_corner_spacing, .{ .layer = l("M6") }, .{ .corner_to_corner = false, .limit = 40 }));
     try b.rule("M7.W.5", row(.edge_width, .{ .edges = l("M7").edges().horizontal() }, .{ .limit = 44 }));
     try b.rule("M7.S.2", row(.edge_facing_space, .{ .edges = l("M7").edges().horizontal() }, .{ .limit = 40 }));
+    try b.rule("M6.W.3", row(.width_table, .{ .layer = l("M6") }, .{ .vertical = false, .excluded = &.{ 64, 128, 192, 256, 320, 384, 448, 512, 576, 640 } }));
+    try b.rule("M7.W.3", row(.width_table, .{ .layer = l("M7") }, .{ .vertical = true, .excluded = &.{ 64, 128, 192, 256, 320, 384, 448, 512, 576, 640 } }));
     try b.rule("V4.M5.AUX.2", row(.full_width, .{ .inner = l("V4"), .outer = l("M5") }, .{}));
     try b.rule("V5.M6.AUX.2", row(.full_width, .{ .inner = l("V5"), .outer = l("M6") }, .{}));
     try b.rule("V6.M7.AUX.2", row(.full_width, .{ .inner = l("V6"), .outer = l("M7") }, .{}));

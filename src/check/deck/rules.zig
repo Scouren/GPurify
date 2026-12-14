@@ -160,6 +160,7 @@ pub const specs = .{
     .corner_spacing = spec(struct { layer: Expr }, struct { corner: u32, width: []const Dbu, space: []const Dbu, space_y: ?[]const Dbu = null, corner_to_corner: bool, except_eol: ?Dbu = null, min_length: ?Dbu = null, except_same: ?u32 = null, same_mask: ?bool = null }),
     .on_track = spec(struct { layer: Expr }, struct { vertical: bool, pitch: Dbu, offset: Dbu, count: ?u32 = null, check_mask: ?bool = null }),
     .max_wire_spacing = spec(struct { layer: Expr }, struct { limit: Dbu }),
+    .width_table = spec(struct { layer: Expr }, struct { vertical: bool, width: []const Dbu = &.{}, excluded: []const Dbu = &.{}, open_last: ?bool = null }),
     // ERC
     .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null, oxide: ?u32 = null }),
     .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null, oxide: ?u32 = null }),
@@ -230,6 +231,9 @@ pub const specs = .{
     .hot_carrier_stress = spec(struct {}, struct { model: []const []const u8, channel: u32, max_vds: f64, min_vgs: f64 }),
     .safe_operating_area = spec(struct {}, struct { model: []const []const u8, channel: u32, vgs: []const f64, vds: []const f64 }),
     .esd_window = spec(struct { pad: Expr }, struct { clamp: []const []const u8, current: f64, clamp_resistance: f64, holding: []const f64 = &.{}, trigger: []const f64 = &.{}, protected: []const []const u8 = &.{}, failure: []const f64 = &.{} }),
+    .sim_dc_path = spec(struct {}, struct { max_current: f64, shunt: f64 }),
+    .sim_floating_gate = spec(struct {}, struct { start: f64, time: f64, max_drift: f64, shunt: f64 }),
+    .sim_operating = spec(struct {}, struct { model: []const []const u8, max_vgs: ?f64 = null, max_vds: ?f64 = null, shunt: f64 }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

@@ -146,11 +146,11 @@ Each page holds one entry per check, in catalog order.
 |---|---|---|---|
 | [Antenna checks](antenna.md) | ERC-A1 to ERC-A18 | Gates that collect too much plasma charge through the metal and cuts joined to them during manufacture | No |
 | [Electromigration and IR-drop checks](electromigration.md) | ERC-E1 to ERC-E14 | Wires and cuts carrying more current than their rating, supply nodes that drop too far, and breaks in the power grid | Yes |
-| [ESD checks](esd.md) | ERC-C1 to ERC-C14 | Pins with no discharge path, clamps too small or too far, paths too resistive, and unprotected gates and domain crossings | Most rules |
+| [ESD checks](esd.md) | ERC-C1 to ERC-C15 | Pins with no discharge path, clamps too small or too far, paths too resistive, and unprotected gates and domain crossings; the discharge network as SPICE for a transient run | Most rules |
 | [Voltage checks](voltage.md) | ERC-F1 to ERC-F14 | Devices stressed beyond their voltage rating, missing level shifters and isolation, and voltage-dependent spacing | Yes |
 | [Latch-up checks](latchup.md) | ERC-D1 to ERC-D9 | Wells and diffusions too far from a tap, and guard rings that are missing, narrow or tied to the wrong rail | Some rules |
 | [Connectivity checks](classic.md) | ERC-G1 to ERC-G9 | Floating gates and wells, shorts, multiple drivers, soft connections and unconnected pins | Some rules |
-| [Programmable electrical checks](perc.md) | ERC-H1 to ERC-H4 | Path checks by net type, analog matching groups and fan-out | Some rules |
+| [Programmable electrical checks](perc.md) | ERC-H1 to ERC-H5 | Path checks by net type, analog matching groups and fan-out; DC currents, floating-gate drift and operating points by simulation | Some rules |
 | [Planarity checks](planarity.md) | ERC-B1 | Metal density and predicted polish thickness out of range | No |
 
 For why the power-grid numbers come out as they do, see

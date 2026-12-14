@@ -14,7 +14,7 @@
 //! - `pub fn protectLabelled(gpa: Allocator, layout: *const Graph, reference: *Graph) Allocator.Error!void`
 //! - `pub fn sortStressPair(g: *Graph, stress: [2]?StrId) void`
 //! - `pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!void`
-//! - private `KeepCtx`, `CountCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
+//! - private `Models`, `ModelKey` (which models a layout extracts a bulk for), `KeepCtx`, `CountCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -65,23 +65,83 @@ const CountCtx = struct {
     }
 };
 
-/// Drops every `bulk` terminal of `g`'s devices of a kind no layout device
-/// of which has a bulk (the deck extracts none: a transistor's bulk, a PDK
-/// passive's body). Side-wide per kind, so a missing bulk strap still
-/// mismatches. Only terminals go, never nets.
+/// Which kinds and models of a layout carry a bulk: `seen` every
+/// `(kind, model)` of its devices, `bulked` those of a device with a bulk,
+/// each sorted; `kinds` the kinds of a device with a bulk.
+const Models = struct {
+    seen: std.ArrayList(ModelKey) = .empty,
+    bulked: std.ArrayList(ModelKey) = .empty,
+    kinds: std.EnumSet(DeviceKind) = .empty,
+
+    fn deinit(m: *Models, gpa: Allocator) void {
+        m.seen.deinit(gpa);
+        m.bulked.deinit(gpa);
+    }
+
+    fn fill(m: *Models, gpa: Allocator, layout: *const Graph) Allocator.Error!void {
+        for (0..layout.deviceCount()) |d| {
+            const key: ModelKey = .{ .kind = graph.kindCode(layout.device_kind.items[d]), .model = @backingInt(layout.device_model.items[d]) };
+            try m.seen.append(gpa, key);
+            if (!hasBulk(layout, @intCast(d))) continue;
+            try m.bulked.append(gpa, key);
+            m.kinds.insert(layout.device_kind.items[d]);
+        }
+        std.mem.sortUnstable(ModelKey, m.seen.items, {}, ModelKey.less);
+        std.mem.sortUnstable(ModelKey, m.bulked.items, {}, ModelKey.less);
+        assert(m.bulked.items.len <= m.seen.items.len);
+    }
+
+    /// Whether the layout extracts a bulk for `kind` and `model`.
+    fn extracts(m: *const Models, kind: DeviceKind, model: StrId) bool {
+        const key: ModelKey = .{ .kind = graph.kindCode(kind), .model = @backingInt(model) };
+        if (std.sort.binarySearch(ModelKey, m.seen.items, key, ModelKey.order) == null) return m.kinds.contains(kind);
+        return std.sort.binarySearch(ModelKey, m.bulked.items, key, ModelKey.order) != null;
+    }
+};
+
+/// A device kind's code and a model, ordered.
+const ModelKey = struct {
+    kind: u64,
+    model: u32,
+
+    fn less(_: void, a: ModelKey, b: ModelKey) bool {
+        return a.kind < b.kind or (a.kind == b.kind and a.model < b.model);
+    }
+
+    fn order(want: ModelKey, item: ModelKey) std.math.Order {
+        if (less({}, want, item)) return .lt;
+        if (less({}, item, want)) return .gt;
+        return .eq;
+    }
+};
+
+/// Drops every `bulk` terminal of `g`'s devices whose model the layout
+/// extracts no bulk for: no layout device of that kind and model carries
+/// one (the deck's recogniser for it lists none: a three-terminal
+/// transistor, a PDK passive's body), though another model of the kind may
+/// (an `nmos` beside an `nmosb`). A model the layout holds no device of
+/// goes by its kind: dropped when no layout device of the kind carries a
+/// bulk. Side-wide per model, so a missing bulk strap still mismatches.
+/// Only terminals go, never nets.
 pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allocator.Error!void {
-    const extracted = bulkKinds(layout);
-    const written = bulkKinds(g);
-    if (written.differenceWith(extracted).count() == 0) return;
+    var models: Models = .{};
+    defer models.deinit(gpa);
+    try models.fill(gpa, layout);
+    const drops = try gpa.alloc(bool, g.deviceCount());
+    defer gpa.free(drops);
+    var any = false;
+    for (drops, 0..) |*drop, d| {
+        drop.* = !models.extracts(g.device_kind.items[d], g.device_model.items[d]);
+        any = any or (drop.* and hasBulk(g, @intCast(d)));
+    }
+    if (!any) return;
     var kept: usize = 0;
-    var device: usize = 0;
     var from: u32 = 0;
     // In place: kept terminals only move left.
-    while (device < g.deviceCount()) : (device += 1) {
+    for (drops, 0..) |drop, device| {
         const to = g.device_terminal_start.items[device + 1];
-        const unextracted = !extracted.contains(g.device_kind.items[device]);
         for (from..to) |slot| {
-            if (unextracted and g.terminal_role.items[slot] == .bulk) continue;
+            if (drop and g.terminal_role.items[slot] == .bulk) continue;
             g.terminal_net.items[kept] = g.terminal_net.items[slot];
             g.terminal_role.items[kept] = g.terminal_role.items[slot];
             kept += 1;
@@ -89,6 +149,7 @@ pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allo
         from = to;
         g.device_terminal_start.items[device + 1] = @intCast(kept);
     }
+    assert(kept < g.terminal_net.items.len);
     g.terminal_net.shrinkRetainingCapacity(kept);
     g.terminal_role.shrinkRetainingCapacity(kept);
     try graph.transposeInto(gpa, g, g.netCount());
@@ -157,16 +218,12 @@ fn declaredOf(g: *const Graph, device: u32, name: StrId, models_aside: bool) Dec
     return .{ .kind = graph.kindCode(g.device_kind.items[device]), .model = model, .name = @backingInt(name) };
 }
 
-/// The kinds of `g`'s devices with a bulk terminal.
-fn bulkKinds(g: *const Graph) std.EnumSet(DeviceKind) {
-    var out: std.EnumSet(DeviceKind) = .empty;
-    for (0..g.deviceCount()) |d| {
-        const from = g.device_terminal_start.items[d];
-        const to = g.device_terminal_start.items[d + 1];
-        for (g.terminal_role.items[from..to]) |r| if (r == .bulk) out.insert(g.device_kind.items[d]);
-    }
-    assert(out.count() <= std.enums.values(DeviceKind).len);
-    return out;
+/// Whether `device` of `g` has a bulk terminal.
+fn hasBulk(g: *const Graph, device: u32) bool {
+    const from = g.device_terminal_start.items[device];
+    const to = g.device_terminal_start.items[device + 1];
+    for (g.terminal_role.items[from..to]) |r| if (r == .bulk) return true;
+    return false;
 }
 
 fn indexOf(params: []const Param, name: StrId) ?usize {

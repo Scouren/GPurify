@@ -349,7 +349,10 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         break :blk lib;
     };
 
-    if (inputs.every_cell_a_box) out.deck.deck.lvs.blackbox = &.{"*"};
+    if (inputs.every_cell_a_box) {
+        out.deck.deck.lvs.blackbox = &.{"*"};
+        out.deck.deck.lvs.blackbox_side = &.{};
+    }
     out.provenance.deck_includes = out.deck.deck.includes;
     out.provenance.deck_layermaps = out.deck.deck.layermaps;
     // The checked cell's subtree; the hierarchy alone when nothing reads
@@ -370,8 +373,9 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         // Flatten, derive, black boxes, labels.
         diag.* = .{ .stage = .layout, .path = inputs.layout };
         const layers = &out.deck.deck.layers;
+        // The boxes first: flattening records the rows each one draws.
+        try ingest.layout.blackBoxesInto(arena, &lib, try boxPatterns(arena, &out.deck.deck.lvs, true), layers, &out.strings, &out.provenance, &diag.gds);
         try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds);
-        try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
         diag.stage = .labels;
         // Label texts follow the deck's text policy (catalog LVS-001); colon
         // labels lose their colon before they bind (catalog LVS-002).
@@ -491,10 +495,23 @@ fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     errdefer if (diag.netlist.path().len != 0) {
         diag.path = arena.dupe(u8, diag.netlist.path()) catch diag.path;
     };
-    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
+    // A reference-side black box called and never defined is a
+    // placeholder, its ports numbered (report id L29).
+    const boxed = try boxPatterns(arena, &d.lvs, false);
+    var with_placeholders = options;
+    with_placeholders.placeholders = boxed;
+    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, with_placeholders, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     out.reference_cells = read.netlist;
     out.reference_top = top;
     if (out.hierarchy != null) return read.netlist;
-    return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
+    return ingest.netlist.flattenTopWith(arena, &read.netlist, top, boxed, strings, &diag.netlist);
+}
+
+/// The `lvs blackbox` patterns that box the layout (`layout` true) or the
+/// reference, in deck order.
+fn boxPatterns(arena: Allocator, controls: *const ingest.deck.LvsControls, layout: bool) Allocator.Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (controls.blackbox, 0..) |pattern, row| if (controls.boxesOn(row, layout)) try out.append(arena, pattern);
+    return out.items;
 }

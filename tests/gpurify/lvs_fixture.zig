@@ -10,6 +10,7 @@
 //! - `pub fn comparedUnder(arena, name, catalog, layout, reference, controls) !Fixture`
 //! - `pub fn withText(arena, name, catalog, layout, text) !Fixture`
 //! - `pub fn polar(arena, dev) !Circuit`, `pub fn everyModel(arena) ![]const Pair`
+//! - `pub fn mixed(arena, models) !Circuit`
 //! - `pub fn step(k: u32) Finding`
 
 const std = @import("std");
@@ -86,6 +87,25 @@ pub fn everyModel(arena: Allocator) ![]const Pair {
     return out;
 }
 
+/// One device of each of `models`, in order, each on nets of its own: a
+/// MOS gate, source and drain (and `nmosb`'s bulk), a bipolar's base,
+/// emitter and collector, a two-pin device's two pins.
+pub fn mixed(arena: Allocator, models: []const circuit.Model) !Circuit {
+    const devs = try arena.alloc(Dev, models.len);
+    var next: usize = 0;
+    for (models, devs) |m, *d| {
+        const n = next;
+        d.* = switch (m) {
+            .n, .p, .h => Dev.mos(m, n, n + 1, n + 2),
+            .b => Dev.mos(m, n, n + 1, n + 2).bulk(n + 3),
+            .q => Dev.onPins(m, &.{ n, n + 1, n + 2 }),
+            .r, .c, .d, .l => Dev.onPins(m, &.{ n, n + 1 }),
+        };
+        next += d.npins;
+    }
+    return Circuit.init(arena, next, devs);
+}
+
 /// A finding whose measured value is a count.
 pub fn step(k: u32) Finding {
     return .{ .measured = .count(k), .at = null };
@@ -100,5 +120,31 @@ test "a circuit drawn and compared with itself matches" {
     var fixtures: std.ArrayList(Fixture) = .empty;
     for (try everyModel(a)) |pair| try fixtures.append(a, try compared(a, try std.fmt.allocPrint(a, "self/{s}", .{try pair.drawn.code(a)}), &.{"LVS-019"}, &pair.drawn, &pair.drawn));
     try std.testing.expect(fixtures.items[0].expect.items[0].lvs);
+    try harness.checkAll(fixtures.items);
+}
+
+test "every pair of models, and every model at once, drawn together and compared with themselves match" {
+    // Oracle: metamorphic, from construct-from-answer: a circuit compared
+    // with itself matches whatever devices it mixes, and each model alone
+    // does (the test above). A comparison deciding per kind what the
+    // layout extracts loses this on a mix, `nmos` beside `nmosb` a
+    // complete mismatch, which no single-model circuit shows.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const models = std.enums.values(circuit.Model);
+    var fixtures: std.ArrayList(Fixture) = .empty;
+    for (models, 0..) |first, i| for (models[i + 1 ..]) |second| {
+        const c = try mixed(a, &.{ first, second });
+        try fixtures.append(a, try compared(a, try std.fmt.allocPrint(a, "self/mix/{s}", .{try c.code(a)}), &.{"LVS-019"}, &c, &c));
+    };
+    for (fixtures.items) |f| try std.testing.expect(f.expect.items[0].lvs);
+    // Every model at once is past the oracle's brute force: the answer is
+    // the construction's.
+    const all = try mixed(a, models);
+    var every = try withText(a, "self/mix/all", &.{"LVS-019"}, try circuit.draw(a, &all), try circuit.spice(a, &all));
+    try every.claim(a, .{ .lvs = true });
+    try fixtures.append(a, every);
+    try std.testing.expectEqual(models.len * (models.len - 1) / 2 + 1, fixtures.items.len);
     try harness.checkAll(fixtures.items);
 }

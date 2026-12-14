@@ -48,6 +48,7 @@ const reliability = @import("reliability.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
 const esd = @import("esd/root.zig");
+const sim = @import("sim/root.zig");
 const latchup = @import("latchup/root.zig");
 const pattern = @import("pattern/root.zig");
 
@@ -96,6 +97,9 @@ pub const RunInputs = struct {
     temperature: ?Kelvin,
     /// The placed macro pins' LEF antenna data; empty for a GDS layout.
     antenna_pins: []const MacroPinAntenna = &.{},
+    /// What a circuit simulator answered for the simulated kinds' benches
+    /// (sim/bench.zig); null refuses those rows (skipped without intent).
+    simulated: ?*const sim.Simulated = null,
 };
 
 /// What `RunInputs.power_intent` reads when a caller states none.
@@ -162,6 +166,9 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
 
     try esd.checkEsdPath(r, d, in.intent, in.process, &t.esd_path, scratch);
     try esd_window.checkEsdWindow(r, d, in.intent, in.voltage, in.process, &t.esd_window, scratch);
+    try sim.checkSimDcPath(r, d, in.intent, in.simulated, &t.sim_dc_path);
+    try sim.checkSimFloatingGate(r, d, in.intent, in.simulated, &t.sim_floating_gate);
+    try sim.checkSimOperating(r, d, in.intent, in.simulated, &t.sim_operating);
     try esd.checkEsdPinPair(r, d, in.intent, in.process, &t.esd_pin_pair, scratch);
     try esd.checkEsdClampResistance(r, d, in.process, &t.esd_clamp_resistance, scratch);
     try esd.checkEsdGroundCoupling(r, d, in.intent, &t.esd_ground_coupling);

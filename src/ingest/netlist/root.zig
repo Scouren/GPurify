@@ -45,9 +45,11 @@ pub const Dialect = @import("lex.zig").Dialect;
 /// is at least one polygon. Counted before anything is expanded.
 pub const max_flat_elements: u64 = 1 << 28;
 
-/// The most ports a subcircuit kept whole as a black box may have: a
-/// device's pins are told apart by a one-byte position.
-pub const max_cell_pins: u32 = 256;
+/// The most ports a subcircuit kept whole as a black box may have, and the
+/// most pins a layout black box may have: a cell device's pins are told
+/// apart by a two-byte position (`TerminalRole.pin`), which a memory macro's
+/// thousands of pins fit.
+pub const max_cell_pins: u32 = 1 << 16;
 
 /// The deepest placement chain a reference may have, the top included, as
 /// a layout's: flattening recurses once per level.
@@ -108,6 +110,12 @@ pub const Options = struct {
     /// Verilog: how a bus bit is named, `d[3]` or `d<3>`; a library port
     /// written either way is that bit.
     bus: BusNotation = .square,
+    /// SPICE and Spectre: cell-name globs (the deck's reference-side `lvs
+    /// blackbox`). A call of a subcircuit the netlist never defines whose
+    /// name matches one is a placeholder, an empty subcircuit whose ports
+    /// are numbered `1`, `2`, ... as Netgen numbers them; any other such
+    /// call is `UndefinedSubckt`, naming the cell.
+    placeholders: []const []const u8 = &.{},
 };
 
 /// `Options.case`.

@@ -7,7 +7,7 @@
 //! and the pass goes on. Cites docs/src/reference/deck/svrf.md (Lowering).
 //!
 //! Contents:
-//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`, `pub const Option`
+//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`, `pub const Option`, `pub const Ratio`
 //! - `pub const Pass`, `Pass.statement`, `Pass.attempt`, `Pass.note`
 
 const std = @import("std");
@@ -38,6 +38,20 @@ pub const Label = struct { owner: u32, text: []const u8, names: []const u8, own:
 pub const Group = struct { owner: u32, name: []const u8, members: []const u32 };
 /// An LVS option's line, written after the text layers it may name.
 pub const Option = struct { owner: u32, text: []const u8 };
+/// A `NET AREA RATIO`, its id taken; `finish` writes it or refuses it
+/// against the whole stack (antenna.zig). `connects`: how many `CONNECT`s
+/// its nets read, null for all.
+pub const Ratio = struct {
+    owner: u32,
+    id: []const u8,
+    base: []const u8,
+    comment: ?[]const u8,
+    collector: []const u8,
+    gate: []const u8,
+    diode: ?[]const u8,
+    limit: []const u8,
+    connects: ?u32,
+};
 
 /// The state of one pass, beyond the text.
 pub const Pass = struct {
@@ -57,6 +71,7 @@ pub const Pass = struct {
     labels: std.ArrayList(Label) = .empty,
     groups: std.ArrayList(Group) = .empty,
     options: std.ArrayList(Option) = .empty,
+    ratios: std.ArrayList(Ratio) = .empty,
     /// The open rule check: its name, comment, outputs so far, and whether
     /// it was refused whole.
     rule: ?StrId = null,
@@ -103,7 +118,7 @@ pub const Pass = struct {
         if (pass.forced.get(i)) |why| {
             if (row.tag == .rule_begin) pass.open(row.a, row.b, true);
             // The k-th check of a rule check keeps its id whichever are refused.
-            if (row.tag == .check or row.tag == .output) pass.outputs += 1;
+            if (row.tag == .check or row.tag == .output or row.tag == .ratio) pass.outputs += 1;
             try pass.note(i, why.what, why.code);
             return true;
         }
@@ -128,7 +143,7 @@ pub const Pass = struct {
             .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
             .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
             .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .check, .output => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
+            .check, .output, .ratio => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
             .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
             .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
             .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
@@ -180,6 +195,7 @@ pub const Pass = struct {
                 try pass.blocks.put(s.arena, key, .empty);
             },
             .check, .output => return pass.ruleLine(i, row),
+            .ratio => return pass.ratio(i, row),
             .connect => {
                 var layers: std.ArrayList([]const u8) = .empty;
                 for (p.items(row.b)) |id| try layers.append(s.arena, (try pass.conductor(@fromBackingInt(@intCast(id)))).gp);
@@ -195,6 +211,30 @@ pub const Pass = struct {
             .device => return pass.device(i, row),
             .control => try pass.options.append(s.arena, .{ .owner = i, .text = try pass.option(row) }),
         }
+    }
+
+    /// A `NET AREA RATIO`: its layers and id now, its line in `finish`.
+    fn ratio(pass: *Pass, i: u32, row: program.Stmt) Fail!void {
+        const s = &pass.s;
+        const p = s.prog;
+        if (pass.rule == null) return s.refuse("a check outside a rule check", .E3802);
+        pass.outputs += 1;
+        const items = p.items(row.b);
+        assert(items.len == 4 and items[3] <= 1);
+        var names: [3]?[]const u8 = .{ null, null, null };
+        for (items[0..3], &names) |n, *name| if (n != none) {
+            var text: std.ArrayList(u8) = .empty;
+            if (try expr.print(s, @fromBackingInt(@intCast(n)), &text) != .polygon) return s.refuse("NET AREA RATIO on an edge layer", .E3804);
+            name.* = text.items;
+        };
+        const base = p.name(pass.rule.?);
+        const id = if (pass.outputs == 1) base else try std.fmt.allocPrint(s.arena, "{s}.{d}", .{ base, pass.outputs });
+        if (pass.ids.contains(id)) return s.refuse(try std.fmt.allocPrint(s.arena, "rule id {s} taken twice", .{id}), .E3811);
+        try pass.ids.put(s.arena, id, {});
+        try pass.blocks.getPtr(try std.ascii.allocLowerString(s.arena, base)).?.append(s.arena, id);
+        const comment = if (pass.outputs == 1 and pass.comment != none) p.name(@fromBackingInt(@intCast(pass.comment))) else null;
+        const connects: ?u32 = if (items[3] == 1) @intCast(pass.connects.items.len) else null;
+        try pass.ratios.append(s.arena, .{ .owner = i, .id = id, .base = base, .comment = comment, .collector = names[0].?, .gate = names[1].?, .diode = names[2], .limit = try num.text(s.arena, p.num(@fromBackingInt(@intCast(row.a)))), .connects = connects });
     }
 
     /// `device mos seed model "m" terminals [g, s, d(, b)]`.
@@ -244,6 +284,26 @@ pub const Pass = struct {
             .port_text => {
                 try text.appendSlice(s.arena, "lvs port_text");
                 for (v) |id| try text.print(s.arena, " {s}", .{(try s.lookup(@fromBackingInt(@intCast(id)))).gp});
+            },
+            .trace, .reduce_model, .merge => {
+                assert(v.len >= 3);
+                const model = p.name(@fromBackingInt(@intCast(v[0])));
+                if (!quotable(model)) return s.refuse(try std.fmt.allocPrint(s.arena, "model {s} GPurify cannot quote", .{model}), .E3805);
+                const law: []const u8 = if (v[1] == 0) "parallel" else "series";
+                const name = struct {
+                    fn of(q: *const program.Program, id: u32) []const u8 {
+                        return q.name(@fromBackingInt(@intCast(id)));
+                    }
+                }.of;
+                switch (which) {
+                    .trace => try text.print(s.arena, "lvs trace \"{s}\" {s} {s} relative 0", .{ model, name(p, v[1]), name(p, v[2]) }),
+                    .merge => try text.print(s.arena, "lvs merge \"{s}\" {s} {s} = {s}", .{ model, law, name(p, v[2]), name(p, v[3]) }),
+                    else => {
+                        try text.print(s.arena, "lvs reduce \"{s}\" {s}{s}", .{ model, law, if (v[2] == 0) " off" else "" });
+                        if (v.len > 3) try text.appendSlice(s.arena, " tolerance");
+                        for (v[3..]) |param| try text.print(s.arena, " {s} 0", .{name(p, param)});
+                    },
+                }
             },
         }
         assert(std.mem.startsWith(u8, text.items, "lvs "));

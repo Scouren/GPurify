@@ -96,7 +96,7 @@ which says what a `partial` or `missing` row lacks.
 |---|---:|---:|---:|---:|
 | DRC | 56 | 6 | 44 | 0 |
 | LVS | 36 | 1 | 24 | 0 |
-| ERC | 68 | 4 | 13 | 0 |
+| ERC | 69 | 4 | 14 | 0 |
 | PEX | 8 | 0 | 9 | 0 |
 | Flow | 2 | 0 | 9 | 0 |
 
@@ -107,7 +107,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 89 design-rule kinds and 69 electrical-rule kinds.
+There are 90 design-rule kinds and 72 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
@@ -119,7 +119,7 @@ Four decks ship in `pdks/`:
 | `ihp_sg13g2` | 75 | 467 | 12 |
 | `gf180mcu` | 57 | 338 | 31 |
 | `sky130` | 74 | 302 | 30 |
-| `asap7` (also `generic_finfet`) | 54 | 244 | 8 |
+| `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the
 OpenROAD-flow-scripts ASAP7 standard cells against their CDL. Its middle of
@@ -150,13 +150,14 @@ Against other tools:
 | Tool | Status |
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
-| KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 193 paired rules, two that differ |
+| KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 197 paired rules, two that differ |
 | KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 107 rules agree and 2 differ, gf180mcu 196 and 52, ihp_sg13g2 326 and 9 |
 | JKU PEX bench | The shipped decks' PEX against the hand-computed values of iic-jku's PEX bench (ground, overlap and sidewall C, sheet R, n cuts in parallel) at the bench's 0.05 %, row by row against [tests/xcheck/pex_bench.tsv](tests/xcheck/pex_bench.tsv): sky130 27 rows agree and 12 differ, gf180mcu 26 and 12, ihp_sg13g2 13 and 33; every difference is a closed form without fringe or a stack the bench reads otherwise, with our value recorded |
 | Magic | A sky130 differential pair extracted by both, simulated in the same ngspice bench on sky130_fd_pr's tt models (Magic's tech file and the models from pinned checkouts, `tests/foundry/fetch.sh`): equal gain, bandwidth within 5.1 % (Magic extracts no wire resistance) |
 | FastCap | The field solve's Maxwell matrices against FastCap 2.0 on plates, a wire, coupled wires, crossing buses and combs at three sizes, held to FastCap's own discretisation error (Richardson over three panel sizes) against [tests/xcheck/fastcap.tsv](tests/xcheck/fastcap.tsv): 4 of 58 entries agree; ours is 1.0 % to 3.6 % smaller in magnitude, mean 1.1 % (plates) to 2.2 % (combs), worst the size-1 comb's coupling. See [How GPurify compares with other tools](docs/src/explanation/against-other-tools.md) |
 | FastHenry | The inductance solve against FastHenry 3.0 on straight wires, parallel pairs, an L bend and a spiral at three sizes against [tests/xcheck/fasthenry.tsv](tests/xcheck/fasthenry.tsv): wires and pairs agree to its print, the bend and spiral differ by the corner model (FastHenry's one square against GPurify's 0.617); loops through a return at 1 MHz to 10 GHz against [tests/xcheck/fasthenry_loops.tsv](tests/xcheck/fasthenry_loops.tsv): a strip over a return strip to 0.01 %, a pair over a ground strip and a spiral over a return plane (FastHenry's `g`, to its own 1.8 % and 5.1 %) within 3 % and 5 %, the pair's resistance 1.9 % high from GPurify's coarse return grid |
 | Netgen | Every LVS fixture: GPurify's extracted netlist against the same schematic in Netgen 1.5, beside GPurify's own LVS, against [tests/xcheck/netgen.tsv](tests/xcheck/netgen.tsv): all 16 verdicts and all device and net counts agree (6 match, 10 mismatch in both) |
+| Netgen, black boxes | Every black-box and swappable-pin LVS fixture: the same reference in Netgen 1.5 with each `lvs blackbox` side a `model ... blackbox` and each `lvs swappable` row a `permute`, against [tests/xcheck/netgen_boxes.tsv](tests/xcheck/netgen_boxes.tsv): 20 of 23 verdicts agree; two pins GPurify finds unlabelled are no pins of the netlist Netgen reads, and Netgen compares a box declared on one side as a cell on both |
 | Yosys | Cell and net counts per module of the structural Verilog LVS cases against Yosys against [tests/xcheck/yosys.tsv](tests/xcheck/yosys.tsv): 15 of 16 agree; an unconnected output port is a net of its own in GPurify and no net in Yosys |
 | OpenROAD | Not compared: OpenRCX needs a placed and routed LEF/DEF design and a calibrated extraction rules file, which the test data lacks |
 

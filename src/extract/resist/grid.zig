@@ -1,9 +1,17 @@
-//! A region's cells: a tensor grid over one Manhattan conductor whose lines
-//! hold every edge of the region and of its contacts, each cell inside the
-//! region free or owned by the terminal whose contact covers it. In: the
-//! region's disjoint rectangles, its contacts (boxes, each a terminal's),
-//! how to refine. Out: `Cells`. The finite-volume network (region.zig)
-//! reads it.
+//! A region's cells: a tensor grid over one conductor whose lines hold
+//! every vertex of the region and every edge of its contacts, each cell
+//! inside the region free or owned by the terminal whose contact covers
+//! it. In: the region's disjoint rectangles, or trapezoids (their boxes and
+//! slopes), its contacts (boxes, each a terminal's), how to refine. Out:
+//! `Cells`. The finite-volume network (region.zig) reads it.
+//!
+//! A Manhattan region's cells are wholly in or out. A slanted region's
+//! (report P15) are cut by its 45-degree edges: a cell is inside when it
+//! shares area with the region, and each face carries the fraction of it
+//! the region holds on both sides (its aperture), so the network conducts
+//! across the true outline, not a staircase of it. A uniform current along
+//! a 45-degree bar is then exact: its linear potential satisfies every cut
+//! cell's balance, the slanted edge carrying no flux.
 //!
 //! The grid is graded: lines at the pitch for a stated zone beside every
 //! base line, then the spacing growing by 3/2, so contacts, corners and
@@ -15,10 +23,11 @@
 //! Contents:
 //! - `pub const Spacing = struct { pitch, zone }`, `pub const Lines = enum { graded, halved }`
 //! - `pub const outside: u32`, `pub const free: u32`, `pub const max_cells: usize`
-//! - `pub const Cells = struct`, `deinit`, `nx`, `ny`, `at(c: *const Cells, i: usize, j: usize) u32`
+//! - `pub const Cells = struct`, `deinit`, `nx`, `ny`, `at(c: *const Cells, i: usize, j: usize) u32`,
+//!   `open(c: *const Cells, i: usize, j: usize, axis: Axis) f64`, `pub const Axis = enum { x, y }`
 //! - `pub const Error = error{TooManyCells} || Allocator.Error`
 //! - `pub fn narrowest(gpa: Allocator, rects: []const Bbox) Error!Dbu`
-//! - `pub fn buildInto(gpa: Allocator, rects: []const Bbox, contacts: []const Bbox, contact_terminal: []const u32, terminals: u32, spacing: Spacing, lines: Lines, out: *Cells, cell_count: *u64) Error!void`
+//! - `pub fn buildInto(gpa: Allocator, rects: []const Bbox, slopes: []const Slopes, contacts: []const Bbox, contact_terminal: []const u32, terminals: u32, spacing: Spacing, lines: Lines, out: *Cells, cell_count: *u64) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -26,6 +35,9 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
+const trapezoid = @import("../trapezoid.zig");
+const Slopes = trapezoid.Slopes;
+const Trap = trapezoid.Trap;
 
 /// The finest spacing, and how far from a base line it holds before the
 /// spacing grows; both positive.
@@ -44,21 +56,32 @@ pub const free: u32 = std.math.maxInt(u32) - 1;
 /// no solve runs away with memory (the elimination's fill grows faster).
 pub const max_cells: usize = 1 << 18;
 
+/// A cell face's direction: `x` the face toward the east, `y` toward the north.
+pub const Axis = enum { x, y };
+
 /// `state[j * nx + i]` is cell `(i, j)`, spanning `xs[i]..xs[i + 1]` by
 /// `ys[j]..ys[j + 1]`: `outside`, `free`, or the terminal owning it.
 /// `alias[t]` is `t` when terminal `t` owns a cell, else the terminal it
-/// is one node with (its contact lies inside another's).
+/// is one node with (its contact lies inside another's). A slanted
+/// region's `open_x[j * nx + i]` and `open_y[j * nx + i]` are the
+/// apertures of cell `(i, j)`'s east and north faces, in `[0, 1]`; both are
+/// empty for a Manhattan region, whose every face between inside cells is
+/// whole.
 pub const Cells = struct {
     xs: std.ArrayList(Dbu) = .empty,
     ys: std.ArrayList(Dbu) = .empty,
     state: std.ArrayList(u32) = .empty,
     alias: std.ArrayList(u32) = .empty,
+    open_x: std.ArrayList(f64) = .empty,
+    open_y: std.ArrayList(f64) = .empty,
 
     pub fn deinit(c: *Cells, gpa: Allocator) void {
         c.xs.deinit(gpa);
         c.ys.deinit(gpa);
         c.state.deinit(gpa);
         c.alias.deinit(gpa);
+        c.open_x.deinit(gpa);
+        c.open_y.deinit(gpa);
     }
 
     pub fn nx(c: *const Cells) usize {
@@ -72,6 +95,13 @@ pub const Cells = struct {
     /// Cell `(i, j)`'s state.
     pub fn at(c: *const Cells, i: usize, j: usize) u32 {
         return c.state.items[j * c.nx() + i];
+    }
+
+    /// The aperture of cell `(i, j)`'s face across `axis`: 1 on a
+    /// Manhattan region.
+    pub fn open(c: *const Cells, i: usize, j: usize, axis: Axis) f64 {
+        const list = if (axis == .x) c.open_x.items else c.open_y.items;
+        return if (list.len == 0) 1.0 else list[j * c.nx() + i];
     }
 };
 
@@ -101,19 +131,27 @@ pub fn narrowest(gpa: Allocator, rects: []const Bbox) Error!Dbu {
     return least;
 }
 
-/// The cells of the region `rects` (disjoint, edge-connected) with
-/// contacts `contacts`, contact `k` terminal `contact_terminal[k]` of
+/// The cells of the region `rects` (disjoint, edge-connected; with
+/// `slopes`, one per rectangle, trapezoids of those boxes, else all flat)
+/// with contacts `contacts`, contact `k` terminal `contact_terminal[k]` of
 /// `0..terminals`, into `out` (cleared). A cell two contacts cover goes to
 /// the lower terminal. A terminal whose contacts cover no cell inside the
 /// region takes the cells its contacts touch, or, when every such cell is
 /// already a terminal's, is aliased to the lowest of those.
-pub fn buildInto(gpa: Allocator, rects: []const Bbox, contacts: []const Bbox, contact_terminal: []const u32, terminals: u32, spacing: Spacing, lines: Lines, out: *Cells, cell_count: *u64) Error!void {
+pub fn buildInto(gpa: Allocator, rects: []const Bbox, slopes: []const Slopes, contacts: []const Bbox, contact_terminal: []const u32, terminals: u32, spacing: Spacing, lines: Lines, out: *Cells, cell_count: *u64) Error!void {
     assert(rects.len > 0 and contacts.len == contact_terminal.len);
+    assert(slopes.len == 0 or slopes.len == rects.len);
     var extent = Bbox.empty;
     for (rects) |r| extent = extent.merge(r);
     out.xs.clearRetainingCapacity();
     out.ys.clearRetainingCapacity();
+    out.open_x.clearRetainingCapacity();
+    out.open_y.clearRetainingCapacity();
     for (rects) |r| try appendEdges(gpa, out, r);
+    if (slopes.len > 0) for (rects, slopes) |r, sl| {
+        const t: Trap = .of(r, sl);
+        try out.ys.appendSlice(gpa, &.{ t.bl, t.br, t.tl, t.tr });
+    };
     for (contacts) |c| if (c.intersection(extent)) |clip| try appendEdges(gpa, out, clip);
     sortDedup(&out.xs);
     sortDedup(&out.ys);
@@ -124,7 +162,7 @@ pub fn buildInto(gpa: Allocator, rects: []const Bbox, contacts: []const Bbox, co
         try halveInto(gpa, &out.xs);
         try halveInto(gpa, &out.ys);
     }
-    try mark(gpa, out, rects, cell_count);
+    if (slopes.len == 0) try mark(gpa, out, rects, cell_count) else try markCut(gpa, out, rects, slopes, cell_count);
     try out.alias.resize(gpa, terminals);
     for (out.alias.items, 0..) |*a, t| a.* = @intCast(t);
     for (contacts, contact_terminal) |c, t| {
@@ -212,6 +250,113 @@ fn mark(gpa: Allocator, out: *Cells, rects: []const Bbox, cell_count: *u64) Erro
         assert(ix[1] > ix[0] and iy[1] > iy[0]);
         for (iy[0]..iy[1]) |j| @memset(out.state.items[j * out.nx() + ix[0] ..][0 .. ix[1] - ix[0]], free);
     }
+}
+
+/// Sets each cell of a slanted region `outside` or `free` (free when it
+/// shares area with a trapezoid) and every face's aperture: across an
+/// east face, the part of it with the region on both sides; across a
+/// north face, the part with the region strictly above and below.
+fn markCut(gpa: Allocator, out: *Cells, rects: []const Bbox, slopes: []const Slopes, cell_count: *u64) Error!void {
+    try mark(gpa, out, rects, cell_count);
+    const nx = out.nx();
+    const ny = out.ny();
+    const xs = out.xs.items;
+    const ys = out.ys.items;
+    @memset(out.state.items, outside);
+    for (rects, slopes) |r, sl| {
+        const t: Trap = .of(r, sl);
+        const ix = span(xs, r.xlo, r.xhi);
+        const iy = span(ys, r.ylo, r.yhi);
+        for (iy[0]..iy[1]) |j| for (ix[0]..ix[1]) |i| {
+            const cell: Trap = .of(.{ .xlo = xs[i], .ylo = ys[j], .xhi = xs[i + 1], .yhi = ys[j + 1] }, .flat);
+            if (trapezoid.overlapArea(t, cell) > 0.0) out.state.items[j * nx + i] = free;
+        };
+    }
+    try out.open_x.resize(gpa, nx * ny);
+    try out.open_y.resize(gpa, nx * ny);
+    @memset(out.open_x.items, 0.0);
+    @memset(out.open_y.items, 0.0);
+    var below: std.ArrayList([2]Dbu) = .empty;
+    defer below.deinit(gpa);
+    var above: std.ArrayList([2]Dbu) = .empty;
+    defer above.deinit(gpa);
+    var both: std.ArrayList([2]Dbu) = .empty;
+    defer both.deinit(gpa);
+    // East faces: the cross-sections just left and just right of each line.
+    for (1..nx) |i| {
+        try crossInto(gpa, rects, slopes, xs[i], .left, &below);
+        try crossInto(gpa, rects, slopes, xs[i], .right, &above);
+        try intersectInto(gpa, below.items, above.items, &both);
+        for (0..ny) |j| out.open_x.items[j * nx + i - 1] = covered(both.items, ys[j], ys[j + 1]) / @as(f64, @floatFromInt(ys[j + 1] - ys[j]));
+    }
+    // North faces: where each line runs strictly inside a trapezoid.
+    for (1..ny) |j| {
+        both.clearRetainingCapacity();
+        for (rects, slopes) |r, sl| if (insideAlong(.of(r, sl), ys[j])) |run| try both.append(gpa, run);
+        std.mem.sortUnstable([2]Dbu, both.items, {}, startLess);
+        for (0..nx) |i| out.open_y.items[(j - 1) * nx + i] = covered(both.items, xs[i], xs[i + 1]) / @as(f64, @floatFromInt(xs[i + 1] - xs[i]));
+    }
+}
+
+/// The region's cross-section at `x` from the trapezoids just to one side
+/// of it, ascending, into `out` (cleared).
+fn crossInto(gpa: Allocator, rects: []const Bbox, slopes: []const Slopes, x: Dbu, side: enum { left, right }, out: *std.ArrayList([2]Dbu)) Allocator.Error!void {
+    out.clearRetainingCapacity();
+    for (rects, slopes) |r, sl| {
+        const hit = if (side == .left) r.xlo < x and x <= r.xhi else r.xlo <= x and x < r.xhi;
+        if (!hit) continue;
+        const t: Trap = .of(r, sl);
+        const bottom = t.bl + @as(Dbu, sl.bottom) * (x - t.xlo);
+        const top = t.tl + @as(Dbu, sl.top) * (x - t.xlo);
+        if (top > bottom) try out.append(gpa, .{ bottom, top });
+    }
+    std.mem.sortUnstable([2]Dbu, out.items, {}, startLess);
+}
+
+/// The common part of two ascending lists of disjoint intervals, into `out`.
+fn intersectInto(gpa: Allocator, a: []const [2]Dbu, b: []const [2]Dbu, out: *std.ArrayList([2]Dbu)) Allocator.Error!void {
+    out.clearRetainingCapacity();
+    var i: usize = 0;
+    var j: usize = 0;
+    while (i < a.len and j < b.len) {
+        const lo = @max(a[i][0], b[j][0]);
+        const hi = @min(a[i][1], b[j][1]);
+        if (hi > lo) try out.append(gpa, .{ lo, hi });
+        if (a[i][1] <= b[j][1]) i += 1 else j += 1;
+    }
+}
+
+/// The length of `lo..hi` an ascending list of disjoint intervals covers.
+fn covered(list: []const [2]Dbu, lo: Dbu, hi: Dbu) f64 {
+    var sum: Dbu = 0;
+    for (list) |iv| sum += @max(@min(iv[1], hi) - @max(iv[0], lo), 0);
+    assert(sum <= hi - lo);
+    return @floatFromInt(sum);
+}
+
+/// The abscissae where the line at `y` runs strictly inside `t`: below
+/// its top and above its bottom, each side linear with slope -1, 0 or +1.
+fn insideAlong(t: Trap, y: Dbu) ?[2]Dbu {
+    var lo = t.xlo;
+    var hi = t.xhi;
+    for ([2]struct { y0: Dbu, s: Dbu, above: bool }{
+        .{ .y0 = t.bl, .s = std.math.sign(t.br - t.bl), .above = true },
+        .{ .y0 = t.tl, .s = std.math.sign(t.tr - t.tl), .above = false },
+    }) |f| {
+        // `y` above the bottom (below the top) where `f.y0 + f.s (x - xlo)` is below (above) it.
+        const gap = if (f.above) y - f.y0 else f.y0 - y;
+        const s = if (f.above) f.s else -f.s;
+        switch (std.math.sign(s)) {
+            0 => if (gap <= 0) return null,
+            1 => hi = @min(hi, t.xlo + gap),
+            else => lo = @max(lo, t.xlo - gap),
+        }
+    }
+    return if (hi > lo) .{ lo, hi } else null;
+}
+
+fn startLess(_: void, a: [2]Dbu, b: [2]Dbu) bool {
+    return a[0] < b[0];
 }
 
 /// The cell range `[lo index, hi index)` between two lines.
@@ -320,7 +465,7 @@ test "a contact inside another's is one node with it" {
     var count: u64 = 0;
     const bar: Bbox = .{ .xlo = 0, .ylo = 0, .xhi = 10, .yhi = 2 };
     const contacts = [_]Bbox{ .{ .xlo = 0, .ylo = 0, .xhi = 4, .yhi = 2 }, .{ .xlo = 1, .ylo = 0, .xhi = 2, .yhi = 2 }, .{ .xlo = 10, .ylo = 0, .xhi = 10, .yhi = 2 } };
-    try buildInto(gpa, &.{bar}, &contacts, &.{ 0, 1, 2 }, 3, .{ .pitch = 1, .zone = 1 }, .graded, &cells, &count);
+    try buildInto(gpa, &.{bar}, &.{}, &contacts, &.{ 0, 1, 2 }, 3, .{ .pitch = 1, .zone = 1 }, .graded, &cells, &count);
     try std.testing.expectEqualSlices(u32, &.{ 0, 0, 2 }, cells.alias.items);
     try std.testing.expectEqual(2, cells.at(cells.nx() - 1, 0));
     try std.testing.expectEqual(0, cells.at(0, 0));

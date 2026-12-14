@@ -19,9 +19,10 @@ const Circuit = circuit.Circuit;
 const Dev = circuit.Dev;
 const lf = @import("lvs_fixture.zig");
 
-/// The soft fixtures, on two `nmosb` from `n1` to `n2`: `M1` gated by
-/// `n0`, its well tapped to `n3`, and `M2` gated by `n4`, its own well
-/// tapped to `n5`. A second tap in `M1`'s well joins it to `n4` too: to
+/// The soft fixtures, on an `nmosb` and an `nmos` from `n1` to `n2`: `M1`
+/// the `nmosb`, gated by `n0`, its well tapped to `n3`, and `M2` the
+/// `nmos`, gated by `n4`, with no well. A second tap in `M1`'s well joins
+/// it to `n4` too: to
 /// the right of `M1`'s own tap (x 1200 nm against -700 nm), or to its left
 /// (x -1600 nm, the well drawn out to reach it).
 pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
@@ -57,7 +58,7 @@ pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
 
 /// The two-well circuit of `fixturesInto`.
 fn twoWells(arena: Allocator) !Circuit {
-    return Circuit.init(arena, 6, &.{ Dev.mos(.b, 0, 1, 2).bulk(3), Dev.mos(.b, 4, 1, 2).bulk(5) });
+    return Circuit.init(arena, 5, &.{ Dev.mos(.b, 0, 1, 2).bulk(3), Dev.mos(.n, 4, 1, 2) });
 }
 
 /// `c` drawn with a second tap in `M1`'s well, on `n4`'s track: right of

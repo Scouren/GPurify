@@ -132,8 +132,12 @@ fn pushDerived(c: Ctx, doc: *const DeckSource, layers: *LayerTable, by_net: ?[]c
     for (doc.derived.items, 0..) |row, i| {
         if (by_net) |net| if (net[i] != want) continue;
         if (layers.id(c.strings, row.name) != null) return c.malformed("layer {s} is declared twice", .{row.name});
-        const operands = try c.arena.alloc(LayerId, row.layers.len);
-        for (row.layers, operands) |name, *o| o.* = try c.layerOf(layers, name, row.name);
+        // `extent()` names no layer: every drawn layer is its operand.
+        const drawn: u16 = if (row.op == .extent) layers.derived_start else 0;
+        if (row.op == .extent and row.layers.len != 0) return c.malformed("layer {s}: extent() takes no layer", .{row.name});
+        const operands = try c.arena.alloc(LayerId, row.layers.len + drawn);
+        for (row.layers, operands[0..row.layers.len]) |name, *o| o.* = try c.layerOf(layers, name, row.name);
+        for (operands[row.layers.len..], 0..) |*o, k| o.* = @fromBackingInt(@as(u16, @intCast(k)));
         if (operands.len == 0) return c.malformed("layer {s}: an operation needs a layer", .{row.name});
         try checkOperands(c, layers, row, operands);
         try layers.pushDerived(c.arena, try c.strings.intern(c.gpa, row.name), row.op, operands);
@@ -197,7 +201,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
             if (layers.isEdges(o) != edges) return c.malformed("layer {s}: cannot combine an edge layer with a polygon layer", .{row.name});
         },
         .part, .with_length, .oriented, .extended => if (!edges) return c.malformed("layer {s}: the operation needs an edge layer, not polygons", .{row.name}),
-        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
+        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
         .interacting, .in_cells => {},
     }
     const takes_argument = switch (row.op) {

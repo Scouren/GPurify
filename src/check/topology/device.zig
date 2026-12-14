@@ -63,8 +63,9 @@ pub const TerminalRole = union(enum) {
     /// Never interchangeable with `collector`.
     emitter,
     collector,
-    /// A passive's terminal by position.
-    pin: u8,
+    /// A passive's terminal by position, or a cell's pin by its port
+    /// position: up to `ingest.netlist.max_cell_pins` of them.
+    pin: u16,
 };
 
 pub const DeviceParam = param.DeviceParam;

@@ -52,6 +52,8 @@ const Clean = struct {
 pub fn emitVariant(b: *Build, cards: *const Cards, row: u32) Error!void {
     const v = b.variants.items[row];
     const def = b.defs.items[v.def];
+    // A placeholder is its numbered ports and nothing else.
+    if (def.placeholder != null) return b.openVariant(row, try portsOfDef(b, v.def), &.{});
     const d = cards.dialect.items[def.card];
     // The scope: globals, this row's parameters, then the body's `.param`s.
     var scope: Scope = .{};
@@ -269,7 +271,7 @@ fn xCard(b: *Build, head: Tok, c: *const Clean, all: []const Tok, pairs: []const
         const t = try lexer.splitCallTerminals(m.kind, try std.mem.concat(b.arena, Tok, &.{ nets, &.{cell} }), head, b.diag);
         return b.device(head, m.kind, t[0], null, cell, pairs, .spice, env, b.scale);
     }
-    const def = b.findDef(key) orelse return b.fail(error.UndefinedSubckt, cell);
+    const def = b.findDef(key) orelse try b.placeholder(cell, nets.len) orelse return b.fail(error.UndefinedSubckt, cell);
     if (c.sub != null or c.model != null) return b.fail(error.Unsupported, head);
     return place(b, head, def, nets, c.pins, pairs, env, .spice);
 }
@@ -310,8 +312,14 @@ fn place(b: *Build, head: Tok, def: u32, nets: []const Tok, pins: ?[]const Pair,
     try b.instance(head, callee, ids);
 }
 
-/// Definition `def`'s port tokens, read from its opening card.
+/// Definition `def`'s port tokens, read from its opening card; a
+/// placeholder's are numbered from `1`.
 fn portsOfDef(b: *Build, def: u32) Error![]const Tok {
+    if (b.defs.items[def].placeholder) |count| {
+        const ports = try b.arena.alloc(Tok, count);
+        for (ports, 1..) |*t, k| t.* = .{ .text = try std.fmt.allocPrint(b.arena, "{d}", .{k}), .line = 0, .file = 0 };
+        return ports;
+    }
     const cards = b.cards.?;
     const k = b.defs.items[def].card;
     return portsOf(b, cards.card(k), cards.dialect.items[k]);
@@ -352,7 +360,10 @@ fn spectreCard(b: *Build, card: []const Tok, env: *const Env) Error!void {
     // A `model` card's name is the model; a primitive master names none, so
     // the instance is the deck's one recogniser of its kind (F97).
     const named = b.findModel(b.models.items, key);
-    const kind = if (named) |m| m.kind else lexer.spectrePrimitive(master.text) orelse return b.fail(error.Unsupported, head);
+    const kind = if (named) |m| m.kind else lexer.spectrePrimitive(master.text) orelse {
+        const def = try b.placeholder(master, positional.len - 1) orelse return b.fail(error.Unsupported, head);
+        return place(b, head, def, positional[0 .. positional.len - 1], null, split.pairs, env, .spectre);
+    };
     const t = try lexer.splitTerminals(kind, positional, head, b.diag);
     return b.device(head, kind, t[0], null, if (named != null) t[1][0] else null, split.pairs, .spectre, env, null);
 }

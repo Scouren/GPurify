@@ -334,6 +334,49 @@ test "a reference bulk the deck cannot extract is dropped and the swap still pai
     try expectNotMatchOf(&b3, &b4, common.decisive());
 }
 
+test "a model the deck extracts no bulk for drops the reference's beside a model of its kind that has one" {
+    // Oracle: construct-from-answer (the nmos/nmosb mix of full_deck): a
+    // three-terminal `nch` and a four-terminal `nchb` across nets 1 and 2,
+    // gated apart. A parsed reference writes both with a bulk, `nch`'s on
+    // its source. Each model's bulk is the deck's to extract or not, so
+    // the pair matches; `nchb`'s bulk is still compared (on its source,
+    // not its own net 3, it mismatches), and a reference model the layout
+    // lacks goes by its kind, keeping its bulk while the kind extracts one.
+    const nchb = common.id(20);
+    const build = struct {
+        fn f(nch_bulk: ?u32, nchb_bulk: u32) !Graph {
+            var b = common.GraphBuilder.init(6);
+            defer b.deinit();
+            if (nch_bulk) |k| {
+                _ = try b.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, k } });
+            } else _ = try b.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 } });
+            _ = try b.device(.mos, common.id(20), &.{ .{ .gate, 5 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, nchb_bulk } });
+            return b.finish();
+        }
+    }.f;
+    var layout = try build(null, 3);
+    defer layout.deinit(gpa);
+    var reference = try build(1, 3);
+    defer reference.deinit(gpa);
+    try expectMatchOf(&layout, &reference, common.decisive());
+    var moved = try build(1, 1);
+    defer moved.deinit(gpa);
+    try expectNotMatchOf(&layout, &moved, common.decisive());
+    // Prepared directly: `nch` loses its bulk, `nchb` keeps its, and a
+    // third model only the reference has keeps its own.
+    var r = common.GraphBuilder.init(6);
+    defer r.deinit();
+    _ = try r.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, 1 } });
+    _ = try r.device(.mos, nchb, &.{ .{ .gate, 5 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, 3 } });
+    _ = try r.device(.mos, common.id(21), &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, 4 } });
+    var g = try r.finish();
+    defer g.deinit(gpa);
+    try lvs.prepare.dropUnextractedBulk(gpa, &layout, &g);
+    try testing.expectEqual(@as(usize, 3), g.terminalsOf(0).nets.len);
+    try testing.expectEqual(@as(usize, 4), g.terminalsOf(1).nets.len);
+    try testing.expectEqual(@as(usize, 4), g.terminalsOf(2).nets.len);
+}
+
 test "a bipolar's emitter and collector are not interchangeable" {
     // Oracle: physics. Emitter and collector keep distinct codes; the MOS on
     // net 2 gives that net a degree the emitter's net lacks, so the swap is

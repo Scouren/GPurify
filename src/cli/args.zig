@@ -138,6 +138,12 @@ pub const Cli = struct {
     /// databases (cli/lvs_report.zig).
     l2n: ?[]const u8 = null,
     lvsdb: ?[]const u8 = null,
+    /// `--esd-netlist FILE`: the `esd_path` networks as SPICE subcircuits
+    /// (cli/markers.zig, catalog ERC-C15).
+    esd_netlist: ?[]const u8 = null,
+    /// `--sim-models FILE`, repeated: the model files the simulated ERC
+    /// rows' benches include (catalog ERC-H5).
+    sim_models: []const []const u8 = &.{},
     /// `--ladder` and `--touchstone`: where the loop solve is written.
     loop_files: loops.Files = .{},
 };
@@ -183,6 +189,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var deck: ?[]const u8 = null;
     var intent: ?[]const u8 = null;
     var currents: ?[]const u8 = null;
+    var esd_netlist: ?[]const u8 = null;
+    var sim_models: std.ArrayList([]const u8) = .empty;
     var spec: ?[]const u8 = null;
     var output_dir: ?[]const u8 = null;
     var format: Format = .text;
@@ -263,6 +271,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .deck => deck = v,
             .intent => intent = v,
             .currents => currents = v,
+            .@"esd-netlist" => esd_netlist = v,
+            .@"sim-models" => try sim_models.append(arena, v),
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
             .loop => try loop_nets.append(arena, v),
@@ -401,6 +411,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (reference.items.len > 0 and !takes.reference) return usage(arena, message, "{s} takes no --reference", .{word});
     if (currents != null and !takes.currents) return usage(arena, message, "{s} takes no --currents", .{word});
     if (currents != null and reference.items.len == 0) return usage(arena, message, "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device", .{});
+    if (esd_netlist != null and takes.intent and intent == null) return usage(arena, message, "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's", .{});
     if (sub == .erc and reference.items.len > 0 and currents == null) return usage(arena, message, "erc takes --reference only with --currents, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
@@ -470,6 +481,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .lvs_report = lvs_report,
         .l2n = l2n,
         .lvsdb = lvsdb,
+        .esd_netlist = esd_netlist,
+        .sim_models = sim_models.items,
         .loop_files = loop_files,
     };
     if (sub == .system) {
@@ -804,6 +817,8 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --check-determinism", "unknown option --check-determinism" },
         .{ "lib t --deck d --spec s --output-dir o --work w", "unknown option --work" },
         .{ "drc t --deck d --intent i", "drc takes no --intent" },
+        .{ "erc t --deck d --esd-netlist e.sp", "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's" },
+        .{ "drc t --deck d --esd-netlist e.sp", "drc takes no --esd-netlist" },
         .{ "erc t --deck d --reference r", "erc takes --reference only with --currents, which LVS places through it" },
         .{ "erc t --deck d --currents c", "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device" },
         .{ "lvs t --deck d --reference r --currents c", "lvs takes no --currents" },
@@ -850,6 +865,20 @@ test "erc reads a current file with its reference" {
     try testing.expectEqualStrings("hot.emir.json", cli.inputs.currents.?);
     try testing.expectEqualStrings("top.spice", cli.inputs.reference[0]);
     try testing.expect(cli.options.checks.erc and !cli.options.checks.lvs);
+}
+
+test "erc and all read the esd netlist's path with the intent" {
+    // Oracle: construct-from-answer, against the `--esd-netlist` row of
+    // docs/src/reference/cli.md (Options; catalog ERC-C15): the path reads
+    // back as given, and the run is the ERC the command names.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cli = try parseLine(arena.allocator(), "erc top.gds --deck d --intent i.json --esd-netlist esd.sp");
+    try testing.expectEqualStrings("esd.sp", cli.esd_netlist.?);
+    try testing.expect(cli.options.checks.erc and !cli.options.checks.drc);
+    const all = try parseLine(arena.allocator(), "all top.gds --deck d --intent i.json --esd-netlist esd.sp");
+    try testing.expectEqualStrings("esd.sp", all.esd_netlist.?);
+    try testing.expect((try parseLine(arena.allocator(), "erc top.gds --deck d")).esd_netlist == null);
 }
 
 test "erc and all write the supply grid with --format rail" {

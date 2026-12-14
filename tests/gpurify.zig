@@ -12,6 +12,7 @@ test {
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     _ = @import("gpurify/props_netlist.zig");
+    _ = @import("gpurify/pex_lde.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");
@@ -24,6 +25,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/blackbox_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
@@ -48,6 +50,9 @@ test {
     _ = @import("gpurify/hier_lvs_extract.zig");
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
+    _ = @import("gpurify/hier_sized.zig");
+    _ = @import("gpurify/hier_wide.zig");
+    _ = @import("gpurify/hier_select.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
@@ -91,12 +96,17 @@ test {
     _ = @import("gpurify/lvs_report.zig");
     _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
+    _ = @import("gpurify/lvs_box_cells.zig");
     _ = @import("gpurify/lvs_filters.zig");
     _ = @import("gpurify/lvs_conventions.zig");
     _ = @import("gpurify/lvs_enum.zig");
     _ = @import("gpurify/lvs_relations/root.zig");
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/erc_currents.zig");
+    _ = @import("gpurify/esd_netlist.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");
+    _ = @import("gpurify/erc_simulated.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/erc_simulated.zig");
     _ = @import("gpurify/drc_common.zig");
     _ = @import("gpurify/dim_width.zig");
     _ = @import("gpurify/dim_max_width.zig");
