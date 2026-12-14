@@ -1,15 +1,21 @@
 //! Thermal-aware and statistical electromigration (`em_thermal`): each
 //! grid edge derated by Black's equation to its own temperature (the run's
-//! plus its Joule self-heating, Banerjee et al. eqs. 7, 8, 10, 14), and the
-//! chip's weakest-link failure probability over every mortal edge, each a
-//! lognormal about Black's median (JEP122). In: a solved supply grid, the
-//! layer heights, one table. Out: violations and each row's run. Ported
-//! from crates/check/src/erc/rules/electrical.rs (`ThermalRow`,
+//! plus its Joule self-heating, Banerjee et al. eqs. 7, 8, 10, 14; or, when
+//! the deck asks for a thermal map, the edge's temperature in the converged
+//! electro-thermal co-solve, at that solve's currents), and the chip's
+//! weakest-link failure probability over every mortal edge, each a
+//! lognormal about Black's median (JEP122); with a FIT budget, each mortal
+//! edge's failure rate over the rated lifetime, the chip's sum against the
+//! budget and the edges that spend most of it (thermal/fit.zig). In: a
+//! solved supply grid, the layer heights, the map, one table. Out:
+//! violations and each row's run. Ported from
+//! crates/check/src/erc/rules/electrical.rs (`ThermalRow`,
 //! `edge_temperatures`, `check_thermal_branches`, `check_em_thermal`'s row
-//! loop, `normal_cdf`, `erfc_of_magnitude`, `normal_quantile`).
+//! loop, `normal_cdf`, `erfc_of_magnitude`, `normal_quantile`); the map and
+//! the budget are this port's (catalog ERC-E13, ERC-E15).
 //!
 //! Contents:
-//! - `pub fn thermalRows(r: Record, solved: Solved, grid: Grid, operating: Kelvin, t: *const EmThermalTable, height_nm: []const f64) Allocator.Error!void`
+//! - `pub fn thermalRows(r: Record, solved: Solved, grid: Grid, operating: Kelvin, t: *const EmThermalTable, height_nm: []const f64, mapped: MapRead) Allocator.Error!void`
 //! - `pub fn normalCdf(z: f64) f64`, `pub fn normalQuantile(p: f64) f64`
 
 const std = @import("std");
@@ -23,6 +29,7 @@ const Microamps = report.Microamps;
 const Record = @import("../head.zig").Record;
 const grid_ = @import("../power/root.zig").grid;
 const Solved = grid_.Solved;
+const PowerGrid = grid_.PowerGrid;
 const electrical = @import("tables.zig");
 const CurrentDensity = electrical.CurrentDensity;
 const Kelvin = electrical.Kelvin;
@@ -30,6 +37,9 @@ const EmThermalTable = electrical.EmThermalTable;
 const allowedCurrent = @import("../em_allowed.zig").allowedCurrent;
 const current = @import("current.zig");
 const Head = current.Head;
+const thermal_map = @import("../thermal/root.zig");
+const MapRead = thermal_map.check.MapRead;
+const fit = thermal_map.fit;
 
 /// One row, borrowed.
 const Row = struct {
@@ -45,15 +55,28 @@ const Row = struct {
     /// `Φ⁻¹(limit_failure)`.
     limit_z: f64,
     max_failure: f64,
+    budget: ?Budget,
 };
 
+/// A row's FIT budget: the rated lifetime, hours, and the chip's limit.
+const Budget = struct { lifetime_h: f64, max_fit: f64 };
+
 /// Every `em_thermal` row over the solved grid, each edge at its own
-/// temperature above `operating`. `examined` counts the row's mortal
-/// in-scope edges; the chip's finding follows the edges', at the edge
-/// likeliest to fail, a ratio against `max_failure`. A row refuses when its
+/// temperature above `operating` (`mapped` none) or at its temperature in
+/// the map, at the map's currents (`mapped` ready); every row refuses when
+/// the map failed. `examined` counts the row's mortal in-scope edges; the
+/// chip's finding follows the edges', at the edge likeliest to fail, a
+/// ratio against `max_failure`; then, with a budget, the chip's FIT
+/// against `max_fit` (reported nowhere: it is the chip's) and each listed
+/// edge's FIT against an even share of the budget. A row refuses when its
 /// parameters are unusable.
-pub fn thermalRows(r: Record, solved: Solved, grid: Grid, operating: Kelvin, t: *const EmThermalTable, height_nm: []const f64) Allocator.Error!void {
+pub fn thermalRows(r: Record, grid_solved: Solved, grid: Grid, operating: Kelvin, t: *const EmThermalTable, height_nm: []const f64, mapped: MapRead) Allocator.Error!void {
     const gpa = r.gpa;
+    const solved: Solved = switch (mapped) {
+        .none => grid_solved,
+        .failed => return r.fillRows(&t.head, .refused),
+        .ready => |m| .{ .grid = grid_solved.grid, .solution = m.solution },
+    };
     var blech: std.ArrayList(f64) = .empty;
     defer blech.deinit(gpa);
     try current.blechProductsInto(gpa, solved.grid, solved.solution, &blech);
@@ -66,10 +89,12 @@ pub fn thermalRows(r: Record, solved: Solved, grid: Grid, operating: Kelvin, t: 
         const max_failure = t.max_failure.items[row];
         const conductivity = t.thermal_conductivity.items[row];
         const spreading = t.heat_spreading.items[row];
+        const budget: ?Budget = if (t.lifetime_h.items[row]) |life| .{ .lifetime_h = life, .max_fit = t.max_fit.items[row].? } else null;
         const usable = current.arrheniusDerating(operating, t.reference_temperature.items[row], t.activation_energy_ev.items[row], t.current_exponent.items[row]) != null and
             std.math.isFinite(sigma) and sigma > 0.0 and std.math.isFinite(conductivity) and conductivity > 0.0 and
             std.math.isFinite(spreading) and spreading >= 0.0 and limit_failure > 0.0 and limit_failure < 1.0 and
-            max_failure > 0.0 and max_failure <= 1.0;
+            max_failure > 0.0 and max_failure <= 1.0 and
+            (budget == null or (budget.?.lifetime_h > 0.0 and std.math.isFinite(budget.?.lifetime_h) and budget.?.max_fit >= 0.0 and std.math.isFinite(budget.?.max_fit)));
         if (!usable) {
             try r.run(id, before, .refused, 0);
             continue;
@@ -88,8 +113,12 @@ pub fn thermalRows(r: Record, solved: Solved, grid: Grid, operating: Kelvin, t: 
             .sigma = sigma,
             .limit_z = normalQuantile(limit_failure),
             .max_failure = max_failure,
+            .budget = budget,
         };
-        try edgeTemperatures(gpa, solved, grid, height_nm, conductivity, spreading, operating.raw, temperature);
+        switch (mapped) {
+            .ready => |m| @memcpy(temperature, m.edge_k),
+            .none, .failed => try edgeTemperatures(gpa, solved, grid, height_nm, conductivity, spreading, operating.raw, temperature),
+        }
         const examined = try branches(r, solved, grid, &thermal, blech.items, temperature);
         const floating = try current.floatingPieces(r, solved.grid, thermal.head);
         try r.run(id, before, .ran, examined + floating);
@@ -156,6 +185,11 @@ fn branches(r: Record, solved: Solved, grid: Grid, row: *const Row, blech: []con
     // segment likeliest to have.
     var survives: f64 = 0.0;
     var likeliest: ?struct { edge: u32, failed: f64 } = null;
+    // With a budget: each mortal edge carrying current, and its FIT.
+    var rated: std.ArrayList(u32) = .empty;
+    defer rated.deinit(r.gpa);
+    var rate: std.ArrayList(f64) = .empty;
+    defer rate.deinit(r.gpa);
     for (0..power.edgeCount()) |e| {
         const at = std.mem.indexOfScalar(LayerId, row.layer, power.edge_layer.items[e]) orelse continue;
         if (blech[e] <= row.blech_limit[at].raw) continue;
@@ -174,6 +208,10 @@ fn branches(r: Record, solved: Solved, grid: Grid, row: *const Row, blech: []con
             const failed = normalCdf(row.limit_z + row.current_exponent / row.sigma * @log(usage));
             survives += std.math.log1p(-failed);
             if (likeliest == null or failed > likeliest.?.failed) likeliest = .{ .edge = @intCast(e), .failed = failed };
+            if (row.budget) |b| {
+                try rated.append(r.gpa, @intCast(e));
+                try rate.append(r.gpa, fit.fitOf(failed, b.lifetime_h));
+            }
         }
     }
     if (likeliest) |l| {
@@ -181,7 +219,22 @@ fn branches(r: Record, solved: Solved, grid: Grid, row: *const Row, blech: []con
         const limit = Measurement.ratio(row.max_failure);
         if (measured.violates(limit, .maximum)) try current.edgeViolation(r, power, l.edge, row.head, measured, limit);
     }
+    if (row.budget) |b| try budgetFindings(r, power, row.head, b.max_fit, rated.items, rate.items);
     return examined;
+}
+
+/// The chip's FIT against `max_fit`, reported nowhere, and, over it, each
+/// listed edge's FIT against an even share of the budget.
+fn budgetFindings(r: Record, power: *const PowerGrid, head: Head, max_fit: f64, edge: []const u32, rate: []const f64) Allocator.Error!void {
+    var listed: std.ArrayList(u32) = .empty;
+    defer listed.deinit(r.gpa);
+    const total = try fit.budgetInto(r.gpa, rate, max_fit, &listed);
+    const measured = Measurement.ratio(total);
+    const limit = Measurement.ratio(max_fit);
+    if (!measured.violates(limit, .maximum)) return;
+    try r.out.push(r.gpa, .{ .rule = head.rule, .layer = report.no_layer, .severity = head.severity, .at = report.nowhere, .measured = measured, .limit = limit, .shape_a = report.no_shape, .shape_b = report.no_shape });
+    const share = Measurement.ratio(max_fit / @as(f64, @floatFromInt(rate.len)));
+    for (listed.items) |k| try current.edgeViolation(r, power, edge[k], head, Measurement.ratio(rate[k]), share);
 }
 
 /// `erfc(x)` for `x >= 0`: below 1.5 one minus the power series of A&S

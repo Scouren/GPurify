@@ -31,6 +31,7 @@ const pattern = @import("pattern/root.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
 const sim = @import("sim/tables.zig");
+const thermal = @import("thermal/root.zig").tables;
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -59,7 +60,8 @@ pub const RuleSet = struct {
     /// The deck's connectivity (a view into the deck's arena): the antenna
     /// rows' etch stack and the soft-connection rows' nets.
     connectivity: Connectivity = .{},
-    /// The deck's layer heights, nm (a view): `em_thermal`'s heat paths.
+    /// The deck's layer heights, nm (a view): `em_thermal`'s heat paths
+    /// (`thermal_map` reads heights and thicknesses from the process).
     height_nm: []const f64 = &.{},
     /// Each layer's name, by `LayerId` (a view): what an antenna hint
     /// names a diode's joining layer by.
@@ -178,6 +180,7 @@ pub fn TableOf(comptime k: Kind) type {
         .sim_dc_path => sim.SimDcPathTable,
         .sim_floating_gate => sim.SimFloatingGateTable,
         .sim_operating => sim.SimOperatingTable,
+        .thermal_map => thermal.ThermalMapTable,
     };
 }
 

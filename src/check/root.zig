@@ -133,7 +133,8 @@
 //! | `em_current_density(layers..; ..)` | `em_current_density` | `erc.RuleSet.tables.em_current_density` | a wire or cut above its instantaneous current limit | ERC-C7, ERC-D4, ERC-E1, ERC-E2, ERC-E3, ERC-E10 |
 //! | `ir_drop()` | `ir_drop` | `erc.RuleSet.tables.ir_drop` | a node whose drop exceeds its net's limit | ERC-E8 |
 //! | `dynamic_ir_drop()` | `dynamic_ir_drop` | `erc.RuleSet.tables.dynamic_ir_drop` | a node whose drop in the worst switching cycle exceeds its net's limit | ERC-E11 |
-//! | `em_thermal(layers..; ..)` | `em_thermal` | `erc.RuleSet.tables.em_thermal` | a wire or cut above its rated current at its self-heated temperature, or a chip too likely to fail by EM | ERC-E13 |
+//! | `em_thermal(layers..; ..)` | `em_thermal` | `erc.RuleSet.tables.em_thermal` | a wire or cut above its rated current at its self-heated temperature (or its temperature in the thermal map), a chip too likely to fail by EM, or one over its FIT budget and the wires that spend most of it | ERC-E13 |
+//! | `thermal_map(layers..; ..)` | `thermal_map` | `erc.RuleSet.tables.thermal_map` | a wire hotter than `max_temperature` in the die's electro-thermal co-solve, a co-solve that runs away or stops at its pass cap | ERC-E15 |
 //! | `p2p_resistance(; max)` | `p2p_resistance` | `erc.RuleSet.tables.p2p_resistance` | two points on one net too far apart in resistance | ERC-C6, ERC-D4 |
 //! | `reliability(; ..)` | `reliability` | `erc.RuleSet.tables.reliability` | a device whose predicted lifetime is too short | ERC-E5, ERC-F5 |
 //! | `forward_diode(marker; models)` | `forward_diode` | `erc.RuleSet.tables.forward_diode` | a diode the supplies can forward-bias that no latch-up marker covers | ERC-D8 |

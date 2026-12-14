@@ -774,18 +774,33 @@ thin dielectric run hotter than the chip, and a chip of millions of wires fails 
 
 where \\( I \\) is the segment's current, \\( R_s \\) the layer's sheet resistance, \\( t \\) the
 layer's `pex` height above the substrate, \\( K \\) is `thermal_conductivity`, \\( W \\) the width and
-\\( \varphi \\) is `spreading`. A cut takes the hotter of the metals at its ends. Each limit is then
-derated by Black's equation to that temperature, as in [ERC-E4](#erc-e4-temperature-derating). Each
-wire fails lognormally, and a wire exactly at its limit fails with probability `limit_failure`. A
-finding at the wire likeliest to fail measures the chip's chance of any failure against
-`max_failure`.
+\\( \varphi \\) is `spreading`. A cut takes the hotter of the metals at its ends. When the deck has a
+[`thermal_map`](#erc-e15-chip-thermal-map-and-electro-thermal-co-solve) row, each segment instead runs at
+its temperature in the die's thermal map, with the current the map's co-solve found, and the formula
+above is not used. Each limit is then derated by Black's equation to that temperature, as in
+[ERC-E4](#erc-e4-temperature-derating). Each wire fails lognormally, and a wire exactly at its limit
+fails with probability `limit_failure`. A finding at the wire likeliest to fail measures the chip's
+chance of any failure against `max_failure`.
+
+With `lifetime` and `max_fit`, each wire carrying current also has a failure rate over the lifetime its
+limits are rated for, in FIT (failures per 10⁹ hours):
+
+\\[ \lambda_i = \frac{10^9 \, F_i}{t_\text{life}} \\]
+
+where \\( F_i \\) is the wire's failure probability within the rated life, from its own current, width
+and temperature. The chip fails when any wire does, so its rate is the sum of the wires'. When that sum
+is over `max_fit`, one finding with no location measures it against `max_fit`, and each wire that
+spends most of the budget has a finding measuring its own FIT against an even share,
+`max_fit` over the number of wires carrying current. Those wires are taken from the highest rate down,
+while they rate above an even share, until together they carry more than half the chip's FIT; wires
+with equal rates are listed together.
 
 ![Cross-section of a 1 µm met1 wire 1.376 µm above the substrate: 10 mA heats it 5.56 K, cutting its limit to 9397 µA](../../diagrams/erc-e13.svg)
 
 **In the deck.**
 
 ```text
-rule <id> em_thermal(<layer>, ...; max_density: <current per width>, max_current_per_cut: <current>, blech_limit: <current>, reference_temperature: <temperature>, activation_energy: <energy>, current_exponent: <number>, thermal_conductivity: <W/mK>, spreading: <number>, sigma: <number>, limit_failure: <fraction>, max_failure: <fraction>)
+rule <id> em_thermal(<layer>, ...; max_density: <current per width>, max_current_per_cut: <current>, blech_limit: <current>, reference_temperature: <temperature>, activation_energy: <energy>, current_exponent: <number>, thermal_conductivity: <W/mK>, spreading: <number>, sigma: <number>, limit_failure: <fraction>, max_failure: <fraction>[, lifetime: <hours>, max_fit: <number>])
 ```
 
 Added to `em.deck`, beside the same limit without self-heating:
@@ -824,15 +839,121 @@ reports `measured 0.004485381519370887 against limit 0.004`.
 | `sigma` | number | The lognormal spread of a wire's failure time. |
 | `limit_failure` | fraction | The failure probability of a wire exactly at its limit: the percentile the limit is rated at. |
 | `max_failure` | fraction | The chip's allowed probability of any EM failure. |
+| `lifetime` | hours | Optional, with `max_fit`: the lifetime the limits are rated for, over which each wire's FIT is its failure probability's mean rate. |
+| `max_fit` | number | Optional, with `lifetime`: the chip's allowed EM failure rate, in FIT. |
 
-**Status and limits.** Implemented. A wire heats only itself: heat from neighbouring wires, heat
-carried along a line to cooler vias and resistance rising with temperature are not modelled, so a
-dense bundle of wires reads cooler than it is. The current is the static one, from the budget or the
-simulated EM average.
+**Status and limits.** Implemented. Without a `thermal_map` row a wire heats only itself: heat from
+neighbouring wires, heat carried along a line to cooler vias and resistance rising with temperature are
+not modelled, so a dense bundle of wires reads cooler than it is. With one, each wire runs at its
+temperature in the map, which carries those effects at the map's cell size
+([ERC-E15](#erc-e15-chip-thermal-map-and-electro-thermal-co-solve)); a map that ran away, stopped at its
+pass cap or could not be solved makes every `em_thermal` row report `refused`. The current is the
+static one, from the budget or the simulated EM average. The FIT is the mean rate over the rated
+lifetime, not the rate at its end, and the chip's is the plain sum of the wires' (the weakest-link
+probability's small-failure form). `electromigration` (ERC-E4) does not read the map.
 
 **Sources.** K. Banerjee, A. Mehrotra, A. Sangiovanni-Vincentelli and C. Hu, DAC 1999,
 [doi:10.1145/309847.310093](https://doi.org/10.1145/309847.310093); J. Kitchin, Symposium on VLSI
 Circuits 1995; Black 1969; JEDEC JEP122; JEDEC JESD63; Ansys RedHawk-SC and Totem, Cadence Voltus.
+
+### ERC-E15: Chip thermal map and electro-thermal co-solve
+
+**What it catches.** A wire that runs hotter than the process allows once every wire's and every
+device's heat has spread through the die, and a supply grid that heats itself into thermal runaway.
+A wire's resistance rises with its temperature, so a hot grid drops more voltage and makes more heat,
+and a dense bundle of wires, or a wire over a hot device, runs hotter than any one wire alone.
+
+**How GPurify measures it.** `thermal_map` lays a grid of square cells, `cell` on a side, over the die,
+one slab of cells for the substrate and one for each listed layer, and solves steady heat conduction
+through them: each cell exchanges heat with its neighbours through its slab's conductivity, the
+substrate's bottom sits at `sink_temperature`, the top slab loses heat to `ambient_temperature` through
+the film coefficient `film`, and the sides are adiabatic. A listed layer's slab runs from the top of
+the layer below (the substrate's top for the first) to its own top, its `pex` height plus thickness,
+with the `conductivity` listed for it. The heat is each supply wire's \\( I^2 R \\), in the cells it runs
+through, and each loaded node's \\( I V \\), its device's power, in the substrate cell under it.
+
+The grid and the map are then solved in turn. Each wire's resistance is set at its last temperature,
+
+\\[ R = R_0 \left( 1 + \alpha \left( T - T_\text{sink} \right) \right) \\]
+
+where \\( R_0 \\) is its resistance from the `pex` sheet resistance, read as at the sink's temperature,
+and \\( \alpha \\) is its layer's `tcr`; the grid is solved again, the heat recomputed and the map
+solved again, until no wire's temperature changes by more than `tolerance`. A wire runs at the hottest
+cell it crosses. A wire on a loaded node runs at least at that node's device temperature, the substrate
+cell's plus the device's power times `device_resistance` (the channel's own thermal resistance, as for
+FinFET and gate-all-around devices).
+
+For one wire under constant current this converges to the closed form
+
+\\[ T = T_\text{sink} + \frac{I V \theta_\text{sub} + I^2 R_0 \theta}{1 - \alpha I^2 R_0 \theta} \\]
+
+where \\( \theta \\) is the wire's thermal resistance to the substrate cell and \\( \theta_\text{sub} \\)
+that cell's to the sink. When the denominator is zero or negative no steady state exists: each pass
+changes the temperatures more than the last, and the rule reports a finding at the hottest wire
+measuring that growth against 1. A run that reaches `max_iterations` reports a finding measuring its
+last change against `tolerance`. Every other finding is a wire hotter than `max_temperature`,
+measured in kelvin. `em_thermal` rows then derate each wire to its temperature in the map
+([ERC-E13](#erc-e13-thermal-aware-and-statistical-em)).
+
+**In the deck.**
+
+```text
+rule <id> thermal_map(<layer>, ...; cell: <length>, conductivity: [<W/mK>, ...], tcr: [<1/K>, ...], substrate_thickness: <length>, substrate_conductivity: <W/mK>, sink_temperature: <temperature>, ambient_temperature: <temperature>, film: <W/m²K>, device_resistance: <K/W>, max_temperature: <temperature>, tolerance: <K>, max_iterations: <count>)
+```
+
+Added to `em.deck`, met1 over a 10 µm silicon substrate:
+
+```text
+rule TH.map thermal_map(met1; cell: 20um, conductivity: [1.4], tcr: [0.0039], substrate_thickness: 10um, substrate_conductivity: 148W/mK, sink_temperature: 85C, ambient_temperature: 85C, film: 0, device_resistance: 0, max_temperature: 86C, tolerance: 0.000001, max_iterations: 50)
+```
+
+**Example.** A 20 µm × 1 µm met1 rail at 0.125 Ω/sq, 1.376 µm up and 0.36 µm thick, fed at 1.8 V
+at its centre and drawing 10 mA at a load 8 µm away: one 1 Ω segment, inside one 20 µm cell. The
+substrate cell sits \\( \theta_\text{sub} = 10\ \mu\text{m} / (2 \times 148 \times 400\ \mu\text{m}^2)
+= 84.46 \\) K/W over the sink, and the met1 cell, 1.736 µm thick, \\( \theta = 84.46 + 1.736\ \mu\text{m} /
+(2 \times 1.4 \times 400\ \mu\text{m}^2) = 1634.46 \\) K/W over the substrate cell's. The device and
+the wire together take the 18 mW the feed delivers, lifting the substrate cell
+\\( 0.018 \times 84.46 = 1.520 \\) K. With \\( I^2 R_0 \theta = 0.1634 \\) K and
+\\( \alpha I^2 R_0 \theta = 0.000637 \\), the wire settles at
+\\( (1.520 + 0.1634) / (1 - 0.000637) = 1.685 \\) K over the sink, 359.83 K, and is reported against
+the 86 °C (359.15 K) limit.
+`tests/check/erc/thermal_deck.zig` runs this rail.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `cell` | length | The cells' side. A die of more than 4 194 304 cells across all slabs is refused. |
+| `conductivity` | list of W/mK | One per listed layer: its slab's thermal conductivity, the dielectric and metal together. |
+| `tcr` | list of 1/K | One per listed layer: its resistance's first-order temperature coefficient. |
+| `substrate_thickness` | length | The substrate slab, from the sink to the first layer's slab. |
+| `substrate_conductivity` | W/mK | The substrate's thermal conductivity, such as `148W/mK` for silicon. |
+| `sink_temperature` | temperature | The heat sink under the substrate, and the temperature the sheet resistances are read at. |
+| `ambient_temperature` | temperature | What the film on top loses heat to. |
+| `film` | W/m²K | The film coefficient on top; `0` for an adiabatic top. |
+| `device_resistance` | K/W | A device's channel over the substrate under it; `0` for none. |
+| `max_temperature` | temperature | The hottest any wire may run. |
+| `tolerance` | K | The co-solve stops when no wire's temperature changes by more; at least 10⁻⁶. |
+| `max_iterations` | count | The most passes, 1 to 10 000; reaching it is a finding. |
+
+**Status and limits.** Partial. The map reaches the report only as findings: the temperature of every
+cell and every wire is not written out as a table or a grid file. Each slab is one material, its
+conductivity the deck's blend of metal and dielectric; device power is the supply grid's loads (the
+intent's budgets or the simulated currents), placed in the substrate cell under each load's tap, with
+no per-instance power table; one `device_resistance` serves every device, and the values for FinFET and
+gate-all-around devices are not public, so they come from the deck. A cell's temperature is its
+centre's, so a wire's own rise above its cell is smeared over the cell: pick `cell` no larger than the
+wires' spacing to resolve neighbours. Heat leaves only through the sink and the film; the sides are
+adiabatic. Only the supply grid carries current: signal nets add no heat, and `electromigration`
+(ERC-E4) and the RMS and peak rules do not read the map. A deck states at most one `thermal_map` row.
+The run reports `refused` when a listed layer has no `pex` thickness, the slab tops do not rise, a
+current flows on a layer the row does not list, or a solve fails; `skipped` without a supply.
+
+**Sources.** J. Kitchin, Symposium on VLSI Circuits 1995; K. Banerjee, A. Mehrotra,
+A. Sangiovanni-Vincentelli and C. Hu, DAC 1999,
+[doi:10.1145/309847.310093](https://doi.org/10.1145/309847.310093); R. J. Duffin, Duke Math. J. 20(2),
+1953 (the lattice Green's function the tests bound the grid's error by); Ansys RedHawk-SC Electrothermal,
+Cadence Voltus-XFi, Ansys Totem.
 
 ## Simulated currents
 

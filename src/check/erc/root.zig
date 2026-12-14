@@ -22,7 +22,7 @@
 //!   (`narrowRingsInto`, `encloses`, `regionDist2`, `padNetsInto`), `em_allowed` (`allowedCurrent`)
 //! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`, `build_pattern`, `build_window`, `build_sim`: the kind builders; `validate` (validate/)
 //! - the families: `topology` (topology/), `matching`, `domain` (domain/, with `domain.devices`), `supply` (supply/), `antenna` (antenna/),
-//!   `electrical` (electrical/), `reliability`, `stress` (static hot-carrier and safe-operating-area stress), `esd` (esd/), `latchup` (latchup/), `pattern` (pattern/: the circuit-pattern
+//!   `electrical` (electrical/), `thermal` (thermal/: the die's thermal map, the electro-thermal co-solve, EM in FIT), `reliability`, `stress` (static hot-carrier and safe-operating-area stress), `esd` (esd/), `latchup` (latchup/), `pattern` (pattern/: the circuit-pattern
 //!   kinds, their library, device graph and matcher), `sim` (sim/: the kinds a circuit simulator answers, their benches); each folder holds its family's parts
 //! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
 //! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `check`, `fromDeck`, `TerminalCurrents`
@@ -53,6 +53,7 @@ pub const domain = @import("domain/root.zig");
 pub const supply = @import("supply/root.zig");
 pub const antenna = @import("antenna/root.zig");
 pub const electrical = @import("electrical/root.zig");
+pub const thermal = @import("thermal/root.zig");
 pub const reliability = @import("reliability.zig");
 pub const stress = @import("stress.zig");
 pub const esd = @import("esd/root.zig");
@@ -93,6 +94,7 @@ test {
     _ = topology;
     _ = latchup;
     _ = electrical;
+    _ = thermal;
     _ = antenna;
     _ = reliability;
     _ = stress;

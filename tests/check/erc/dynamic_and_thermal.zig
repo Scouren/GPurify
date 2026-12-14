@@ -128,6 +128,8 @@ fn thermalTable(id: geom.StrId, layers: []const geom.LayerId, density_am: f64, p
     try t.sigma.append(gpa, 0.5);
     try t.limit_failure.append(gpa, 0.001);
     try t.max_failure.append(gpa, 1.0);
+    try t.lifetime_h.append(gpa, null);
+    try t.max_fit.append(gpa, null);
     return t;
 }
 
@@ -142,7 +144,7 @@ fn runThermal(sink: *common.Sink, grid: *const PowerGrid, t: *const el.EmThermal
     defer solution.deinit(gpa);
     var intent = try common.declaredSupplies(@fromBackingInt(0), @fromBackingInt(1), 1_800.0);
     defer intent.deinit(gpa);
-    try erc.electrical.checkEmThermal(sink.record(), .{ .solved = .{ .grid = grid, .solution = &solution } }, &intent, common.manufacturingGrid(), .{ .raw = kelvin }, t, height_nm);
+    try erc.electrical.checkEmThermal(sink.record(), .{ .solved = .{ .grid = grid, .solution = &solution } }, &intent, common.manufacturingGrid(), .{ .raw = kelvin }, t, height_nm, .none);
 }
 
 /// One run's current findings (`(at.x, shape_b)`, sorted) and the chip's

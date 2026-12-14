@@ -89,7 +89,8 @@ pub const ElectromigrationTable = struct {
 };
 
 /// `em_thermal` rows: as `electromigration`, with the self-heating and
-/// failure-statistics terms.
+/// failure-statistics terms, and the optional FIT budget: the lifetime the
+/// limits are rated for, hours, and the chip's allowed FIT (both or none).
 pub const EmThermalTable = struct {
     head: RuleHead = .{},
     layer_start: std.ArrayList(u32) = .empty,
@@ -105,4 +106,6 @@ pub const EmThermalTable = struct {
     sigma: std.ArrayList(f64) = .empty,
     limit_failure: std.ArrayList(f64) = .empty,
     max_failure: std.ArrayList(f64) = .empty,
+    lifetime_h: std.ArrayList(?f64) = .empty,
+    max_fit: std.ArrayList(?f64) = .empty,
 };
