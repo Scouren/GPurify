@@ -135,6 +135,10 @@ E holds the whole of a second, small `sel` shape.
 | `.in_cells("pattern", ...)` | The shapes of a drawn layer placed under a cell whose name matches one of the patterns: the cell the shape is drawn in, or any cell above it, the top cell included. Shapes are taken as drawn, before they merge. |
 | `.not_in_cells("pattern", ...)` | The other shapes of the drawn layer. With `.in_cells` of the same patterns, it splits the layer in two. |
 | `.edges()` | The boundary of each shape, as an edge layer (below). |
+| `.lele(mask: k, space: len)` | Mask `k` (1 or 2) of the layer split over two masks, shapes closer than `len` on different masks; masks 1 and 2 together are the layer. See [Decomposition](../drc/multi-patterning.md#decomposition). |
+| `.sadp_mask(part, different: len, same: len, spacer: len, overlay: len)` | The `mandrel`, `gap`, `spacer` or `trim` of the layer's self-aligned double patterning split. See [Decomposition](../drc/multi-patterning.md#decomposition). |
+| `.track_mask(horizontal \| vertical, alternate \| saqp, mask: k, pitch: len, offset: len)` | The parts of the layer on the tracks the scheme gives mask `k`. See [Decomposition](../drc/multi-patterning.md#decomposition). |
+| `.track_cuts(horizontal \| vertical, pitch: len, offset: len, extension: len)` | The cut mask that ends the layer's lines on a track grid. See [Decomposition](../drc/multi-patterning.md#decomposition). |
 
 The shape operations make new shapes. On a 3 µm by 2 µm ring with a 1 µm by 0.8 µm hole, and an
 L-shaped wire, `.holes()` gives the hole alone, `.extents()` gives the two bounding boxes, and

@@ -73,6 +73,8 @@ pub const Dim = union(enum) {
     fraction_length,
     /// V/m (SI), written `uV/um`: a threshold-voltage gradient (`matching` only).
     voltage_per_length,
+    /// Ω·µm, written `ohm·um`: a contact's resistance times its width (PEX only).
+    resistance_width,
     /// 0..=1, written bare or as `%`.
     fraction,
     /// deg, a whole number.
@@ -215,7 +217,7 @@ pub const kinds: []const Kind = &(drc_rows.rows ++ edge_rows.rows ++ erc_rows.ro
 
 /// The rows `kinds` held when the table was split by domain
 /// (kinds/order.golden); a row added or removed changes both.
-const row_count = 233;
+const row_count = 259;
 
 comptime {
     assert(kinds.len == row_count);
@@ -248,6 +250,7 @@ pub fn dimName(dim: Dim) []const u8 {
         .voltage_length => "a voltage times a length",
         .fraction_length => "a fraction times a length",
         .voltage_per_length => "a voltage per length",
+        .resistance_width => "a resistance times a width",
         .fraction => "a fraction",
         .angle => "an angle",
         .scalar => "a number",

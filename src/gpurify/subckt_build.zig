@@ -17,7 +17,9 @@
 //! labelled nets in ascending net order and each device its family's letter
 //! and layout index (`M3`). A model a `pex_device ... lde` line names also
 //! carries BSIM4's layout-dependent effects, `sa`, `sb`, `sd` and with a
-//! well `sca`, `scb`, `scc`, `sc` (report P14).
+//! well `sca`, `scb`, `scc`, `sc` (report P14). A terminal the network
+//! gives a node inside its device (`ParasiticNetwork.innerNode`, report
+//! P13) sits there instead.
 //!
 //! Under the deck's `pex_partial` (P36) a layout the pairing cannot name
 //! (LVS did not run or did not match, black boxes, must-connect joins) is
@@ -32,6 +34,8 @@
 //!   each labelled net's port node, SPEF's `*P` (export/spef.zig)
 //! - `pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, keep: []bool) Error!void`:
 //!   every node a writer names, which a reduction keeps (pex_reduce.zig)
+//! - `pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const geom.GeometryStore, nets: *const extract.NetPolys, field_solved: []const u32, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
+//!   each device terminal's region node, before any node inside a device
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -150,7 +154,8 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
         for (order.items) |i| {
             const n = @backingInt(t.nets[i]);
             try out.terminal_net.append(arena, n);
-            try out.terminal_node.append(arena, place.nodeOf(n, local[first + i]));
+            const inner = if (innerOf(t.roles[i])) |terminal| network.innerNode(@intCast(d), terminal) else null;
+            try out.terminal_node.append(arena, inner orelse place.nodeOf(n, local[first + i]));
         }
         try out.terminal_start.append(arena, @intCast(out.terminal_net.items.len));
         const params = devices.paramsOf(id);
@@ -196,6 +201,28 @@ pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Ex
         const node = placed.place.nodeOf(n, l);
         if (node != .ground) keep[@backingInt(node)] = true;
     }
+    for (network.inner_node.items) |node| keep[@backingInt(node)] = true;
+}
+
+/// Each device terminal's node in `network` over `store` and its `nets`
+/// (the shapes extracted), one per terminal in the device table's order:
+/// the node of the region it touches, `.ground` where none. Refused as
+/// `buildInto` refuses an unplaceable layer.
+pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const geom.GeometryStore, nets: *const extract.NetPolys, field_solved: []const u32, network: *const ParasiticNetwork, out: []NodeId) Error!void {
+    assert(out.len == extracted.devices.terminal_net.items.len);
+    const sites = try sitesOf(arena, loaded, extracted, &.{});
+    assert(sites.net.len == out.len);
+    const local = try arena.alloc(u32, sites.net.len);
+    var refusal: analytical.Refusal = .{};
+    analytical.siteNodesInto(arena, store, nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.Refused,
+    };
+    const place: Place = .{ .network = network, .field_solved = field_solved, .lumped = switch (loaded.deck.deck.extraction.kind) {
+        .c, .cc => true,
+        .r, .rc, .rcc => false,
+    } };
+    for (sites.net, local, out) |n, l, *o| o.* = place.nodeOf(n, l);
 }
 
 // ---- private ----
@@ -203,7 +230,7 @@ pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Ex
 /// Each device's layout-dependent effects (report P14) when a
 /// `pex_device` line names its model with `lde`, measured as its `lvs lde`
 /// row says; null for the rest, and for a device whose gate the
-/// measurement does not read (lvs/lde/root.zig).
+/// measurement does not read (topology/lde/root.zig).
 fn ldeOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error![]?lvs.lde.Measured {
     const deck = &loaded.deck.deck;
     const out = try arena.alloc(?lvs.lde.Measured, extracted.devices.len());
@@ -242,6 +269,16 @@ fn appendLde(arena: Allocator, m: lvs.lde.Measured, grid: geom.Grid, out: *Subck
         try out.param_value.appendSlice(arena, &.{ .{ .number = integrals[0] }, .{ .number = integrals[1] }, .{ .number = integrals[2] }, .{ .length = m.single().? } });
     }
     assert(out.param_name.items.len == out.param_value.items.len and out.param_name.items.len > before);
+}
+
+/// The terminal a node inside a device may carry for `role`.
+fn innerOf(role: topology.TerminalRole) ?extract.network.Terminal {
+    return switch (role) {
+        .gate => .gate,
+        .source => .source,
+        .drain => .drain,
+        else => null,
+    };
 }
 
 /// Every device terminal's and labelled net's site (the labelled nets'

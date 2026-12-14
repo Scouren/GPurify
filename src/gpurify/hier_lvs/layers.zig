@@ -196,6 +196,7 @@ fn haloOf(t: *const LayerTable) Dbu {
     for (t.derived_ops.items) |op| halo += switch (op) {
         .sized => |s| @max(s.dx, s.dy, 0),
         .extended => |e| @max(e.begin, e.end, e.outside, e.inside, 0),
+        .decompose => |m| m.reach(),
         else => 0,
     };
     assert(halo >= 0);

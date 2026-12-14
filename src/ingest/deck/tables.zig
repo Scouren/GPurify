@@ -331,8 +331,13 @@ pub const TsvModel = struct { layer: []const u8, length_nm: f64, liner_nm: f64, 
 
 /// One `pex_device` line, each capacitance per µm of gate width per side
 /// (both 0 when the line states none); `lde` writes the model's `lvs lde`
-/// measures on its SPICE cards (report P14).
-pub const DeviceParasitics = struct { model: []const u8, gate_contact_af_um: f64 = 0.0, gate_diffusion_af_um: f64 = 0.0, lde: bool = false };
+/// measures on its SPICE cards (report P14); `gate_sheet_ohm`, the gate's
+/// sheet resistance in Ω per square (0 when the line states none), puts
+/// a node inside each gate behind its distributed resistance, and
+/// `trench_contact_ohm_um`, the source's and drain's contact resistance
+/// times the gate's width in Ω·µm (0 for none), one inside each source and
+/// drain behind it (report P13).
+pub const DeviceParasitics = struct { model: []const u8, gate_contact_af_um: f64 = 0.0, gate_diffusion_af_um: f64 = 0.0, lde: bool = false, gate_sheet_ohm: f64 = 0.0, trench_contact_ohm_um: f64 = 0.0 };
 
 /// `temperature T nominal T0` and, per `pex` row, its sheet resistance at
 /// `T0` with its coefficients, kept so the deck can be written again.

@@ -5,6 +5,7 @@ test {
     _ = @import("gpurify/export.zig");
     _ = @import("gpurify/corners.zig");
     _ = @import("gpurify/rdb.zig");
+    _ = @import("gpurify/decompose_masks.zig");
     _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rdb/klayout.zig");
@@ -12,6 +13,7 @@ test {
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     _ = @import("gpurify/pex_lde.zig");
+    _ = @import("gpurify/pex_inner.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");

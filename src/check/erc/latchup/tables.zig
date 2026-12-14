@@ -1,21 +1,31 @@
-//! The latchup and matching kinds' rule tables, one SoA row per deck row:
+//! The latchup kinds' rule tables, one SoA row per deck row:
 //! what `guard_ring_bias`, `tie_area`, `guard_ring`, `forward_diode`,
-//! `conditional_tie`, `latchup_victim` and `matching` rows state. In: rows
-//! pushed by the deck builder or a test. Out: the columns their transforms
-//! read. Ported from crates/check/src/erc/rules/{latchup,matching}.rs (the
-//! `*Table` structs).
+//! `conditional_tie`, `latchup_victim`, `latchup_margin`, `pocket_spacing`
+//! rows state. In: rows pushed by the deck builder or a
+//! test. Out: the columns their transforms read. Ported from
+//! crates/check/src/erc/rules/latchup.rs (the `*Table`
+//! structs); `Shoot`, `LatchupMarginTable` and `PocketSpacingTable` are new.
 //!
 //! Contents:
 //! - `pub const GuardRingBiasTable`, `TieAreaTable`, `GuardRingTable`, `ForwardDiodeTable`, `ConditionalTieTable`,
-//!   `LatchupVictimTable`, `MatchingTable`
-//! - `pub const Near = struct { layer: LayerId, within: Dbu }`, `pub const Bias = struct { layer: LayerId, above: bool }`
+//!   `LatchupVictimTable`, `LatchupMarginTable`, `PocketSpacingTable`
+//! - `pub const Near = struct { layer: LayerId, within: Dbu }`, `pub const Bias = struct { layer: LayerId, above: bool }`,
+//!   `pub const Shoot = struct { over: Millivolts, under: Millivolts }`, `pub const Rings = struct { inner: LayerId, outer: LayerId }`
+//! - `pub const AmpsPerMetre`
 
 const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
+const report = @import("../../report.zig");
+const Millivolts = report.Millivolts;
+const Ohms = report.Ohms;
 const RuleHead = @import("../head.zig").RuleHead;
+
+/// A current per width of junction, A/m (= µA/µm): what an injector
+/// drives into the substrate.
+pub const AmpsPerMetre = geom.Qty(.current_density, .base);
 
 /// A guard-ring condition: only near `layer`, within `within`.
 pub const Near = struct { layer: LayerId, within: Dbu };
@@ -25,6 +35,15 @@ pub const Near = struct { layer: LayerId, within: Dbu };
 /// rises above that polygon's (true, a P+ in an N-well; `forward: 0` in the
 /// deck) or falls below it (an N+ in the substrate).
 pub const Bias = struct { layer: LayerId, above: bool };
+
+/// Off-chip over- and undershoot at a pad: how far above its highest rail
+/// and below its lowest a pad's net can be driven from outside, each at
+/// least 0 (JESD78's overvoltage injection).
+pub const Shoot = struct { over: Millivolts, under: Millivolts };
+
+/// A double guard ring: the inner ring's layer, held in a hole of the
+/// outer's.
+pub const Rings = struct { inner: LayerId, outer: LayerId };
 
 /// `guard_ring_bias` rows: the ring layer, power (else ground) bias.
 pub const GuardRingBiasTable = struct {
@@ -78,7 +97,8 @@ pub const ConditionalTieTable = struct {
 };
 
 /// `latchup_victim` rows: the aggressor, region and tap layers, the
-/// reaches, and the optional pad and bias conditions.
+/// reaches, and the optional pad, bias and shoot conditions (a shoot only
+/// with a pad and a bias).
 pub const LatchupVictimTable = struct {
     head: RuleHead = .{},
     aggressor: std.ArrayList(LayerId) = .empty,
@@ -88,11 +108,35 @@ pub const LatchupVictimTable = struct {
     max_distance: std.ArrayList(Dbu) = .empty,
     pad: std.ArrayList(?LayerId) = .empty,
     bias: std.ArrayList(?Bias) = .empty,
+    shoot: std.ArrayList(?Shoot) = .empty,
 };
 
-/// `matching` rows: the group marker layer and the tolerance.
-pub const MatchingTable = struct {
+/// `latchup_margin` rows: the aggressors and victims as `latchup_victim`
+/// selects them, and the lateral injection model's values: the current
+/// per width an aggressor injects, the length it decays over, the victim
+/// well's sheet resistance and the voltage that turns its junction on.
+pub const LatchupMarginTable = struct {
     head: RuleHead = .{},
-    group: std.ArrayList(LayerId) = .empty,
-    tolerance: std.ArrayList(Dbu) = .empty,
+    aggressor: std.ArrayList(LayerId) = .empty,
+    region: std.ArrayList(LayerId) = .empty,
+    tap: std.ArrayList(LayerId) = .empty,
+    within: std.ArrayList(Dbu) = .empty,
+    pad: std.ArrayList(?LayerId) = .empty,
+    bias: std.ArrayList(?Bias) = .empty,
+    shoot: std.ArrayList(?Shoot) = .empty,
+    injection: std.ArrayList(AmpsPerMetre) = .empty,
+    decay: std.ArrayList(Dbu) = .empty,
+    sheet: std.ArrayList(Ohms) = .empty,
+    trigger: std.ArrayList(Millivolts) = .empty,
+};
+
+/// `pocket_spacing` rows: the pocket layer, the least space between two
+/// pockets at different voltages, the double ring that may stand in for
+/// it, and the voltage difference above which a pair is checked.
+pub const PocketSpacingTable = struct {
+    head: RuleHead = .{},
+    pocket: std.ArrayList(LayerId) = .empty,
+    space: std.ArrayList(Dbu) = .empty,
+    rings: std.ArrayList(?Rings) = .empty,
+    min_delta: std.ArrayList(Millivolts) = .empty,
 };

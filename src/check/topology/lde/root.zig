@@ -1,10 +1,11 @@
 //! Layout-dependent effects of a transistor (catalog LVS-074): BSIM4's STI
 //! stress distances `sa`, `sb` and finger spacing `sd`, and well-proximity
-//! integrals `sca`, `scb`, `scc`, measured from the drawn active area (OD)
-//! and well. In: the layout graph, its design, the deck's `lvs lde` rows.
-//! Out: the graph with those parameters on every transistor of a row's
-//! model the geometry lets be measured, each only where its name is
-//! interned. Ported from crates/check/src/lvs/lde.rs.
+//! distances `SC1`..`SC4` and their integrals `sca`, `scb`, `scc`, measured
+//! from the drawn active area (OD) and well. In: the store, the devices,
+//! rows with their layers resolved. Out: one `Measured` per transistor of a
+//! row's model the geometry lets be measured. LVS writes them as device
+//! parameters (lvs/lde.zig) and ERC compares matched units' well distances
+//! (erc/matching). Ported from crates/check/src/lvs/lde.rs.
 //!
 //! BSIM4.6 ("Layout-Dependent Parasitics Model"): `SA`, `SB` are the
 //! distances from the gate's two edges across the channel to the OD's
@@ -34,28 +35,19 @@
 //! - `pub fn wpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64`
 //! - `pub const Measured = struct { device, sa, sb, sd, well, width, length }`, `Measured.Well`,
 //!   `integrals(m: Measured, unit: f64) ?[3]f64`, `single(m: Measured) ?f64`
-//! - `pub fn measureInto(gpa: Allocator, design: Design, rows: []const LvsLde, layers: *const LayerTable, strings: *const StrTable, out: *std.ArrayList(Measured)) Allocator.Error!void`:
-//!   the same measures as data, for the SPICE cards `pex` writes (report P14)
-//! - `pub fn addLdeParams(gpa: Allocator, g: *Graph, design: Design, rows: []const LvsLde, layers: *const LayerTable, strings: *const StrTable, grid: Grid) Allocator.Error!void`
-//! - private `AppendCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
+//! - `pub const Row = struct { model, od, well, max }`, `Row.Well`
+//! - `pub fn measureInto(gpa: Allocator, store: *const GeometryStore, devices: *const DeviceTable, rows: []const Row, out: *std.ArrayList(Measured)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
+const Dbu = geom.Dbu;
 const GeometryStore = geom.GeometryStore;
-const Grid = geom.Grid;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const StrId = geom.StrId;
-const StrTable = geom.StrTable;
-const deck = @import("ingest").deck;
-const LvsLde = deck.LvsLde;
-const LayerTable = deck.LayerTable;
-const graph = @import("../graph.zig");
-const Graph = graph.Graph;
-const Param = graph.Param;
-const Design = @import("../project.zig").Design;
+const DeviceTable = @import("../device.zig").DeviceTable;
 const Holes = @import("../../rects.zig").Holes;
 const scan = @import("scan.zig");
 const Scratch = scan.Scratch;
@@ -93,27 +85,17 @@ pub const Measured = struct {
     }
 };
 
-const Added = struct {
-    device: u32,
-    param: Param,
+/// One `lvs lde` row with its layers resolved: the transistors of `model`
+/// measured against the OD layer `od` and, when `well` is set, the well;
+/// every distance capped at `max`.
+pub const Row = struct {
+    model: StrId,
+    od: LayerId,
+    well: ?Well,
+    max: Dbu,
 
-    fn less(_: void, a: Added, b: Added) bool {
-        return a.device < b.device;
-    }
-};
-
-const AppendCtx = struct {
-    added: []const Added,
-
-    pub fn rewrite(c: AppendCtx, gpa: Allocator, g: *const Graph, device: u32, out: *std.ArrayList(Param)) Allocator.Error!void {
-        try out.appendSlice(gpa, g.paramsOf(device));
-        var at = std.sort.lowerBound(Added, c.added, device, struct {
-            fn order(want: u32, item: Added) std.math.Order {
-                return std.math.order(want, item.device);
-            }
-        }.order);
-        while (at < c.added.len and c.added[at].device == device) : (at += 1) try out.append(gpa, c.added[at].param);
-    }
+    /// The well layer and the model's `SCREF`.
+    pub const Well = struct { layer: LayerId, scref: Dbu };
 };
 
 /// Which gate edge a well distance starts from: a fixed coordinate (a
@@ -150,45 +132,12 @@ pub fn wpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64 {
     return .{ sca, Tail.sum(10.0, sc, w, l, scref), Tail.sum(20.0, sc, w, l, scref) };
 }
 
-/// Adds `sa`, `sb`, `sd` and, with a well, `sca`, `scb`, `scc` to every
-/// transistor of `g` whose model a row names, each where its name is
-/// interned, in metres or dimensionless. `g` must be `fromLayoutInto` of
-/// `design`. A device whose gate the module does not measure (module doc),
-/// or whose layer was not computed, gets nothing.
-pub fn addLdeParams(gpa: Allocator, g: *Graph, design: Design, rows: []const LvsLde, layers: *const LayerTable, strings: *const StrTable, grid: Grid) Allocator.Error!void {
-    var names: [6]?StrId = undefined;
-    for (&names, [_][]const u8{ "sa", "sb", "sd", "sca", "scb", "scc" }) |*n, text| n.* = strings.get(text);
-    const any = for (names) |n| (if (n != null) break true) else false;
-    if (rows.len == 0 or !any) return;
-    std.debug.assert(g.deviceCount() == design.devices.len());
-    const metre = 1e-6 / @as(f64, @floatFromInt(grid.dbu_per_um));
-    var measured: std.ArrayList(Measured) = .empty;
-    defer measured.deinit(gpa);
-    try measureInto(gpa, design, rows, layers, strings, &measured);
-    // Per device, the parameters to add, CSR built in row order below.
-    var added: std.ArrayList(Added) = .empty;
-    defer added.deinit(gpa);
-    for (measured.items) |m| {
-        for ([_]?StrId{ names[0], names[1] }, [_]f64{ m.sa, m.sb }) |name, v| if (name) |n| try added.append(gpa, .{ .device = m.device, .param = .{ .name = n, .value = v * metre } });
-        if (names[2]) |n| if (m.sd) |v| try added.append(gpa, .{ .device = m.device, .param = .{ .name = n, .value = v * metre } });
-        const integrals = m.integrals(metre) orelse continue;
-        for (names[3..], integrals) |name, v| if (name) |n| try added.append(gpa, .{ .device = m.device, .param = .{ .name = n, .value = v } });
-    }
-    if (added.items.len == 0) return;
-    // Stable by device: each device's additions in the order made.
-    std.mem.sort(Added, added.items, {}, Added.less);
-    try graph.rewriteParams(gpa, g, AppendCtx{ .added = added.items });
-}
-
-/// Every transistor of `design` whose model a row names and whose gate the
-/// module measures (module doc) into `out` (cleared), rows in deck order,
-/// devices ascending within each; a row whose layer was not computed
-/// measures nothing.
-pub fn measureInto(gpa: Allocator, design: Design, rows: []const LvsLde, layers: *const LayerTable, strings: *const StrTable, out: *std.ArrayList(Measured)) Allocator.Error!void {
+/// Every transistor of `devices` whose model a row names and whose gate the
+/// module measures (module doc) into `out` (cleared), rows in order,
+/// devices ascending within each.
+pub fn measureInto(gpa: Allocator, store: *const GeometryStore, devices: *const DeviceTable, rows: []const Row, out: *std.ArrayList(Measured)) Allocator.Error!void {
     out.clearRetainingCapacity();
     if (rows.len == 0) return;
-    const store = design.store;
-    const devices = design.devices;
     var od_sorted: Sorted = .{};
     defer od_sorted.deinit(gpa);
     var well_sorted: Sorted = .{};
@@ -203,9 +152,9 @@ pub fn measureInto(gpa: Allocator, design: Design, rows: []const LvsLde, layers:
     for (0..devices.len()) |d| if (devices.kind.items[d] == .mos) try s.gates.append(gpa, devices.marker.items[d]);
     try gates.fillPolys(gpa, store, s.gates.items);
     for (rows) |row| {
-        const od_layer = layerOf(layers, strings, store, row.od) orelse continue;
+        const od_layer = row.od;
         try od_sorted.fillLayer(gpa, store, od_layer);
-        const well_layer: ?LayerId = if (row.well) |w| layerOf(layers, strings, store, w.layer) else null;
+        const well_layer: ?LayerId = if (row.well) |w| w.layer else null;
         if (well_layer) |wl| try well_sorted.fillLayer(gpa, store, wl);
         const both = [2]LayerId{ od_layer, well_layer orelse od_layer };
         try holes.build(gpa, store, both[0..if (well_layer != null) 2 else 1]);
@@ -244,11 +193,6 @@ pub fn measureInto(gpa: Allocator, design: Design, rows: []const LvsLde, layers:
 }
 
 // ---- private ----
-
-fn layerOf(layers: *const LayerTable, strings: *const StrTable, store: *const GeometryStore, name: StrId) ?LayerId {
-    const layer = layers.id(strings, strings.resolve(name)) orelse return null;
-    return if (store.isUncomputed(layer)) null else layer;
-}
 
 /// `SA` and `SB`, smaller first, in database units, each strip's distance
 /// from its own slice's edge capped at `max`; null where a strip of the

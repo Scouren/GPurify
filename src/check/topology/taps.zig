@@ -13,6 +13,9 @@
 //! - `pub const Untied = struct`, `deinit`
 //! - `pub fn untiedPoints(gpa: Allocator, store: *const GeometryStore, region: LayerId, tap: LayerId, limit: Dbu, tap_layer: *ValidatedLayer, out: *Untied) Allocator.Error!?u64`
 //! - `pub fn untiedPointsBy(gpa: Allocator, store: *const GeometryStore, region: LayerId, tap: LayerId, limit_of: []const ?Dbu, tap_layer: *ValidatedLayer, out: *Untied) Allocator.Error!?u64`
+//! - `pub const Furthest = struct { at: Point, worst2: DbuArea }`
+//! - `pub const TapIndex = struct`, `deinit`, `build(ti, gpa, store, tap, tap_layer) Allocator.Error!bool`,
+//!   `furthest(ti, gpa, xs, ys, bbox, floor) Allocator.Error!Furthest`
 //! - `pub fn pointInRegion(xs: []const Dbu, ys: []const Dbu, p: Point) bool`
 
 const std = @import("std");
@@ -47,6 +50,63 @@ pub const Untied = struct {
         u.at.deinit(gpa);
         u.worst2.deinit(gpa);
         u.limit.deinit(gpa);
+    }
+};
+
+/// A ring's point furthest from the taps and that distance squared.
+pub const Furthest = struct { at: Point, worst2: DbuArea };
+
+/// One tap layer's edges (holes included: a ring tap ties along its inner
+/// boundary), each once whichever way it was drawn, filed for nearest-edge
+/// queries: what `furthest` searches against.
+pub const TapIndex = struct {
+    grid: TapGrid = .{},
+    stack: std.ArrayList(Cell) = .empty,
+    taps: std.ArrayList(Seg) = .empty,
+
+    pub fn deinit(ti: *TapIndex, gpa: Allocator) void {
+        ti.grid.deinit(gpa);
+        ti.stack.deinit(gpa);
+        ti.taps.deinit(gpa);
+    }
+
+    /// Refills from the `tap` layer, validated (rectilinear) into
+    /// `tap_layer`; false when it will not validate.
+    pub fn build(ti: *TapIndex, gpa: Allocator, store: *const GeometryStore, tap: LayerId, tap_layer: *ValidatedLayer) Allocator.Error!bool {
+        ti.taps.clearRetainingCapacity();
+        if (try geom.view.validateLayer(gpa, store, tap, .rectilinear, tap_layer) != null) return false;
+        for (0..tap_layer.len()) |idx| {
+            const poly = tap_layer.get(@intCast(idx));
+            for (0..poly.ringCount()) |k| {
+                const r = poly.ring(@intCast(k));
+                for (0..r.xs.len) |i| try ti.taps.append(gpa, ops.ringEdge(r.xs, r.ys, i));
+            }
+        }
+        // Coincident edges measure alike; keyed undirected, as abutting taps
+        // run a shared edge in opposite directions.
+        std.mem.sortUnstable(Seg, ti.taps.items, {}, undirectedLess);
+        var kept: usize = 0;
+        for (ti.taps.items) |s| {
+            if (kept > 0 and std.mem.eql(i64, &undirected(ti.taps.items[kept - 1]), &undirected(s))) continue;
+            ti.taps.items[kept] = s;
+            kept += 1;
+        }
+        ti.taps.shrinkRetainingCapacity(kept);
+        try ti.grid.build(gpa, ti.taps.items);
+        assert(ti.taps.items.len == 0 or ti.grid.start.items.len > 0);
+        return true;
+    }
+
+    /// The point of the ring `(xs, ys)` (box `bbox`; every point, not only
+    /// its vertices) furthest from the taps, exact whenever that distance
+    /// squared exceeds `floor`, else `floor` itself; with no tap at all,
+    /// `no_tap_in_range` at its first vertex. Asserts a ring.
+    pub fn furthest(ti: *TapIndex, gpa: Allocator, xs: []const Dbu, ys: []const Dbu, bbox: Bbox, floor: DbuArea) Allocator.Error!Furthest {
+        assert(xs.len == ys.len and xs.len > 0);
+        assert(floor >= 0);
+        if (ti.taps.items.len == 0) return .{ .at = .{ .x = xs[0], .y = ys[0] }, .worst2 = no_tap_in_range };
+        const found = try furthestFromTaps(gpa, xs, ys, bbox, floor, &ti.grid, &ti.stack);
+        return .{ .at = found.at, .worst2 = found.worst };
     }
 };
 
@@ -259,31 +319,9 @@ pub fn untiedPointsBy(gpa: Allocator, store: *const GeometryStore, region: Layer
     out.at.clearRetainingCapacity();
     out.worst2.clearRetainingCapacity();
     out.limit.clearRetainingCapacity();
-    if (try geom.view.validateLayer(gpa, store, tap, .rectilinear, tap_layer) != null) return null;
-    var taps: std.ArrayList(Seg) = .empty;
-    defer taps.deinit(gpa);
-    for (0..tap_layer.len()) |idx| {
-        const poly = tap_layer.get(@intCast(idx));
-        for (0..poly.ringCount()) |k| {
-            const r = poly.ring(@intCast(k));
-            for (0..r.xs.len) |i| try taps.append(gpa, ops.ringEdge(r.xs, r.ys, i));
-        }
-    }
-    // Coincident edges measure alike; keyed undirected, as abutting taps run
-    // a shared edge in opposite directions.
-    std.mem.sortUnstable(Seg, taps.items, {}, undirectedLess);
-    var kept: usize = 0;
-    for (taps.items) |s| {
-        if (kept > 0 and std.mem.eql(i64, &undirected(taps.items[kept - 1]), &undirected(s))) continue;
-        taps.items[kept] = s;
-        kept += 1;
-    }
-    taps.shrinkRetainingCapacity(kept);
-    var grid: TapGrid = .{};
-    defer grid.deinit(gpa);
-    try grid.build(gpa, taps.items);
-    var stack: std.ArrayList(Cell) = .empty;
-    defer stack.deinit(gpa);
+    var index: TapIndex = .{};
+    defer index.deinit(gpa);
+    if (!try index.build(gpa, store, tap, tap_layer)) return null;
     var examined: u64 = 0;
     for (rows.start..rows.end, limit_of) |row, maybe| {
         const poly: PolyId = @fromBackingInt(@intCast(row));
@@ -294,14 +332,11 @@ pub fn untiedPointsBy(gpa: Allocator, store: *const GeometryStore, region: Layer
         examined += 1;
         if (r.xs.len == 0) continue;
         // `limit2` is the search's floor: a region under it prunes at once.
-        const found: Found = if (taps.items.len == 0)
-            .{ .at = .{ .x = r.xs[0], .y = r.ys[0] }, .worst = no_tap_in_range }
-        else
-            try furthestFromTaps(gpa, r.xs, r.ys, store.polyBbox(poly), limit2, &grid, &stack);
-        if (found.worst <= limit2) continue;
+        const found = try index.furthest(gpa, r.xs, r.ys, store.polyBbox(poly), limit2);
+        if (found.worst2 <= limit2) continue;
         try out.poly.append(gpa, poly);
         try out.at.append(gpa, found.at);
-        try out.worst2.append(gpa, found.worst);
+        try out.worst2.append(gpa, found.worst2);
         try out.limit.append(gpa, limit);
     }
     return examined;

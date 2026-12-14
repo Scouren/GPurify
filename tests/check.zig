@@ -34,6 +34,9 @@ test {
     _ = @import("check/drc/wide45.zig");
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
+    _ = @import("check/drc/cut_class_cells.zig");
+    _ = @import("check/drc/cut_class_brute.zig");
+    _ = @import("check/drc/keep_out_forms.zig");
     _ = @import("check/drc/facing_rules.zig");
     _ = @import("check/drc/two_widths.zig");
     _ = @import("check/drc/influence.zig");
@@ -46,6 +49,8 @@ test {
     _ = @import("check/drc/max_wire.zig");
     _ = @import("check/drc/lvtn_reading.zig");
     _ = @import("check/drc/same_mask.zig");
+    _ = @import("check/drc/cut_mask.zig");
+    _ = @import("check/drc/lele_conflict.zig");
     _ = @import("check/drc/allowed_width_rules.zig");
     _ = @import("check/drc/width_table.zig");
     _ = @import("check/drc/corner_model.zig");
@@ -123,6 +128,7 @@ test {
     _ = @import("check/erc/supply_rules.zig");
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
+    _ = @import("check/erc/matching/root.zig");
     _ = @import("check/erc/power_cells.zig");
     _ = @import("check/erc/path_devices.zig");
     _ = @import("check/erc/pattern_match.zig");
@@ -130,6 +136,7 @@ test {
     _ = @import("check/erc/esd_fingers.zig");
     _ = @import("check/erc/pattern_foundry.zig");
     _ = @import("check/erc/ported_latchup.zig");
+    _ = @import("check/erc/latchup_reach/root.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");
     _ = @import("check/erc/exhaustive_expressible.zig");
