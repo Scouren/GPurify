@@ -231,6 +231,14 @@ pub const specs = .{
     .hot_carrier_stress = spec(struct {}, struct { model: []const []const u8, channel: u32, max_vds: f64, min_vgs: f64 }),
     .safe_operating_area = spec(struct {}, struct { model: []const []const u8, channel: u32, vgs: []const f64, vds: []const f64 }),
     .esd_window = spec(struct { pad: Expr }, struct { clamp: []const []const u8, current: f64, clamp_resistance: f64, holding: []const f64 = &.{}, trigger: []const f64 = &.{}, protected: []const []const u8 = &.{}, failure: []const f64 = &.{} }),
+    .matching_current = spec(struct { group: Expr }, struct { balanced: bool = false }),
+    .matching_dummies = spec(struct { group: Expr }, struct { within: Dbu, tie: []const []const u8 = &.{} }),
+    .matching_surroundings = spec(struct { group: Expr, layers: []const []const u8 }, struct { window: Dbu, mirror: bool = false }),
+    .matching_well = spec(struct { group: Expr, od: Expr, well: Expr }, struct { tolerance: Dbu, max: Dbu }),
+    .matching_symmetry = spec(struct { group: Expr }, struct { axis: u32, tolerance: Dbu }),
+    .matching_alignment = spec(struct { group: Expr }, struct { tolerance: Dbu }),
+    .matching_cluster = spec(struct { group: Expr }, struct { radius: Dbu }),
+    .matching_mismatch = spec(struct { group: Expr }, struct { max_sigma_vt: ?f64 = null, max_sigma_beta: ?f64 = null }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

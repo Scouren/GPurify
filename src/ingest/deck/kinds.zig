@@ -569,6 +569,17 @@ pub const kinds: []const Kind = &.{
     erc("floating_supply", &.{}, false, &.{}),
     erc("power_switch", &.{}, false, &.{p("models", "model", .models)}),
     erc("matching", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
+    // The analog matching constraints over the same group marker (catalog
+    // ERC-H2): current direction, dummies, surroundings, well proximity,
+    // placement, and the `matching` statements' predicted mismatch.
+    erc("matching_current", &.{0}, false, &.{p("balanced", "balanced", .bool)}),
+    erc("matching_dummies", &.{0}, false, &.{ p("within", "within", .length), omitted("ties", "tie", .names) }),
+    erc("matching_surroundings", &.{ 0, 1 }, true, &.{ p("window", "window", .length), p("mirror", "mirror", .bool) }),
+    erc("matching_well", &.{ 0, 1, 2 }, false, &.{ p("tolerance", "tolerance", .length), p("max", "max", .length) }),
+    erc("matching_symmetry", &.{0}, false, &.{ p("axis", "axis", .{ .word = &.{ "vertical", "horizontal", "point" } }), p("tolerance", "tolerance", .length) }),
+    erc("matching_alignment", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
+    erc("matching_cluster", &.{0}, false, &.{p("radius", "radius", .length)}),
+    erc("matching_mismatch", &.{0}, false, &.{ omitted("max_sigma_vt", "max_sigma_vt", .voltage), omitted("max_sigma_beta", "max_sigma_beta", .fraction) }),
     erc("esd_window", &.{0}, false, &([_]Param{ p("clamps", "clamp", .models), p("current", "current", .current), p("clamp_resistance", "clamp_resistance", .resistance) } ++ esd_values)),
     erc("esd_pin_pair", &.{0}, false, &.{ p("clamps", "clamp", .models), p("current", "current", .current), p("clamp_resistance", "clamp_resistance", .resistance), p("max_resistance", "max_resistance", .resistance) }),
     erc("esd_clamp_resistance", &.{0}, false, &.{ p("clamps", "clamp", .models), p("max_resistance", "max_resistance", .resistance) }),

@@ -87,6 +87,15 @@ pub const Kind = enum(u8) {
     safe_operating_area,
     // New in this port (catalog ERC-C8): the ESD design window.
     esd_window,
+    // New in this port (catalog ERC-H2): the analog matching constraints.
+    matching_current,
+    matching_dummies,
+    matching_surroundings,
+    matching_well,
+    matching_symmetry,
+    matching_alignment,
+    matching_cluster,
+    matching_mismatch,
 };
 
 /// Every ERC kind's name, in `Kind` order.
@@ -111,18 +120,20 @@ pub fn isKind(name: []const u8) bool {
 
 // ---- tests ----
 
-test "the ERC name table is Rust's 57 kinds, the four power-intent kinds, the three pattern kinds, the two antenna kinds, the two stress kinds and the ESD window" {
+test "the ERC name table is Rust's 57 kinds, the four power-intent kinds, the three pattern kinds, the two antenna kinds, the two stress kinds, the ESD window and the eight matching constraints" {
     // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length;
     // then the four ERC-F14 kinds and the three ERC-C1 pattern kinds this
     // port adds, then ERC-A16's antenna_well and ERC-A18's
     // antenna_technology, then ERC-F4's two stress kinds, then ERC-C8's
-    // esd_window, last.
-    try std.testing.expectEqual(@as(usize, 57 + 4 + 3 + 2 + 2 + 1), names.len);
-    try std.testing.expectEqualStrings("antenna_well", names[names.len - 5]);
-    try std.testing.expectEqualStrings("antenna_technology", names[names.len - 4]);
-    try std.testing.expectEqualStrings("hot_carrier_stress", names[names.len - 3]);
-    try std.testing.expectEqualStrings("safe_operating_area", names[names.len - 2]);
-    try std.testing.expectEqualStrings("esd_window", names[names.len - 1]);
+    // esd_window, then ERC-H2's eight matching constraints, last.
+    try std.testing.expectEqual(@as(usize, 57 + 4 + 3 + 2 + 2 + 1 + 8), names.len);
+    try std.testing.expectEqualStrings("antenna_well", names[names.len - 13]);
+    try std.testing.expectEqualStrings("antenna_technology", names[names.len - 12]);
+    try std.testing.expectEqualStrings("hot_carrier_stress", names[names.len - 11]);
+    try std.testing.expectEqualStrings("safe_operating_area", names[names.len - 10]);
+    try std.testing.expectEqualStrings("esd_window", names[names.len - 9]);
+    try std.testing.expectEqualStrings("matching_current", names[names.len - 8]);
+    try std.testing.expectEqualStrings("matching_mismatch", names[names.len - 1]);
     try std.testing.expect(isKind("esd_stage") and isKind("rail_clamp") and isKind("pattern_bounds"));
     try std.testing.expectEqualStrings("well_sharing", names[56]);
     try std.testing.expect(isKind("antenna") and isKind("well_sharing") and isKind("domain_supply"));

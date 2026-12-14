@@ -24,7 +24,7 @@ const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const Holes = @import("../../rects.zig").Holes;
 
-/// The working lists of one `addLdeParams` call, reused across devices.
+/// The working lists of one `measureInto` call, reused across devices.
 pub const Scratch = struct {
     od: std.ArrayList(PolyId) = .empty,
     near: std.ArrayList(PolyId) = .empty,

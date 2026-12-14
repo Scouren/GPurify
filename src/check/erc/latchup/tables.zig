@@ -1,13 +1,13 @@
-//! The latchup and matching kinds' rule tables, one SoA row per deck row:
+//! The latchup kinds' rule tables, one SoA row per deck row:
 //! what `guard_ring_bias`, `tie_area`, `guard_ring`, `forward_diode`,
-//! `conditional_tie`, `latchup_victim` and `matching` rows state. In: rows
+//! `conditional_tie` and `latchup_victim` rows state. In: rows
 //! pushed by the deck builder or a test. Out: the columns their transforms
-//! read. Ported from crates/check/src/erc/rules/{latchup,matching}.rs (the
+//! read. Ported from crates/check/src/erc/rules/latchup.rs (the
 //! `*Table` structs).
 //!
 //! Contents:
 //! - `pub const GuardRingBiasTable`, `TieAreaTable`, `GuardRingTable`, `ForwardDiodeTable`, `ConditionalTieTable`,
-//!   `LatchupVictimTable`, `MatchingTable`
+//!   `LatchupVictimTable`
 //! - `pub const Near = struct { layer: LayerId, within: Dbu }`, `pub const Bias = struct { layer: LayerId, above: bool }`
 
 const std = @import("std");
@@ -88,11 +88,4 @@ pub const LatchupVictimTable = struct {
     max_distance: std.ArrayList(Dbu) = .empty,
     pad: std.ArrayList(?LayerId) = .empty,
     bias: std.ArrayList(?Bias) = .empty,
-};
-
-/// `matching` rows: the group marker layer and the tolerance.
-pub const MatchingTable = struct {
-    head: RuleHead = .{},
-    group: std.ArrayList(LayerId) = .empty,
-    tolerance: std.ArrayList(Dbu) = .empty,
 };
