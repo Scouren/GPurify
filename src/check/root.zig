@@ -71,6 +71,8 @@
 //! | `patterning(L, A1, ..; colors: count) >= len` | `anchored_patterning` | `drc.Rule.anchored_patterning` | pre-coloured shapes whose masks no split honours | DRC-101, DRC-102 |
 //! | `sadp(L; different, same, track_width, track_space)` | `sadp` | `drc.Rule.sadp` | a self-aligned double patterning colour cycle with an odd number of different-colour pairs, or a line spanning an even number of tracks | DRC-128 |
 //! | `sadp_line_end(L; adjacent, tip, overlap, corner, offset)` | `sadp_line_end` | `drc.Rule.sadp_line_end` | gridded SADP line ends too close on one track, or overlapping, apart or offset too little on adjacent tracks | DRC-128 |
+//! | `cut_width(C, horizontal) >= len`, `cut_length(C, vertical) >= len` (or `<=`), `cut_tip(..)`, `cut_side(..)`, `cut_corner(..) >= len` | `cut_mask` | `drc.Rule.cut_mask` | a self-aligned patterning cut too narrow along the lines it cuts, too short or long across them, or two cuts too close end to end, side by side or corner to corner | DRC-128 |
+//! | `lele_conflict(L) >= len` | `lele_conflict` | `drc.Rule.lele_conflict` | an odd cycle of the layer's two-mask (LELE) split at the same-mask space, edge by edge, the edge to widen carrying the fix | DRC-100 |
 //! | `forbidden(L)` | `forbidden` | `drc.Rule.forbidden` | every shape on `L` | DRC-005, DRC-006, DRC-018, DRC-050, DRC-074, DRC-090, DRC-095, DRC-097, ERC-A10 |
 //! | `contains(outer, inner) >= count` (or `<=`, `==`) | `must_contain` | `drc.Rule.must_contain` | an outer shape holding too few, or too many, inner shapes | DRC-048, DRC-049, DRC-085, DRC-090 |
 //! | `inside(inner, outer)` | `must_be_inside` | `drc.Rule.must_be_inside` | an inner shape not entirely inside outer | DRC-007, DRC-048 |

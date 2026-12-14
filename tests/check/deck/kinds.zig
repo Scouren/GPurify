@@ -134,6 +134,13 @@ const text =
     \\rule mc.ge contains(m, v) >= 1
     \\rule mc.le contains(r, v) <= 1
     \\rule mc.eq contains(m2, v) == 2
+    \\rule cm.w cut_width(v, horizontal) >= 20nm
+    \\rule cm.l cut_length(v, vertical) >= 40nm
+    \\rule cm.lm cut_length(v, vertical) <= 200nm
+    \\rule cm.t cut_tip(v, horizontal) >= 30nm
+    \\rule cm.s cut_side(v, vertical) >= 30nm
+    \\rule cm.c cut_corner(v, horizontal) >= 35nm
+    \\rule lc lele_conflict(m) >= 80nm
     \\temperature 358.15K nominal 303.15K
     \\pex m thickness 360nm height 1376nm sheet 0.125ohm area_cap 25.8aF/um2 fringe_cap 40.5aF/um tc1 3.179e-3/K tc2 3.094e-7/K2
     \\
@@ -295,6 +302,13 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("mc.ge", row(.must_contain, .{ .outer = l("m"), .inner = l("v") }, .{ .min_count = 1 }));
     try b.rule("mc.le", row(.must_contain, .{ .outer = l("r"), .inner = l("v") }, .{ .max_count = 1 }));
     try b.rule("mc.eq", row(.must_contain, .{ .outer = l("m2"), .inner = l("v") }, .{ .count = 2 }));
+    try b.rule("cm.w", row(.cut_mask, .{ .layer = l("v") }, .{ .vertical = false, .width = true, .limit = 20 }));
+    try b.rule("cm.l", row(.cut_mask, .{ .layer = l("v") }, .{ .vertical = true, .length = true, .maximum = false, .limit = 40 }));
+    try b.rule("cm.lm", row(.cut_mask, .{ .layer = l("v") }, .{ .vertical = true, .length = true, .maximum = true, .limit = 200 }));
+    try b.rule("cm.t", row(.cut_mask, .{ .layer = l("v") }, .{ .vertical = false, .tip = true, .limit = 30 }));
+    try b.rule("cm.s", row(.cut_mask, .{ .layer = l("v") }, .{ .vertical = true, .side = true, .limit = 30 }));
+    try b.rule("cm.c", row(.cut_mask, .{ .layer = l("v") }, .{ .vertical = false, .corner = true, .limit = 35 }));
+    try b.rule("lc", row(.lele_conflict, .{ .layer = l("m") }, .{ .limit = 80 }));
     b.doc.temperature = .{ .operating_k = 358.15, .nominal_k = 303.15 };
     try b.doc.pex.append(b.arena, .{ .layer = "m", .row = .{ .thickness_nm = 360, .height_nm = 1376, .sheet_res_ohm_sq = 0.125, .area_cap_af_um2 = 25.8, .fringe_cap_af_um = 40.5, .tc = .{ 3.179e-3, 3.094e-7 } } });
 }

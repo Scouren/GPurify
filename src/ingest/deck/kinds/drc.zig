@@ -372,4 +372,25 @@ pub const rows = [_]Kind{
     // D28: LEF58_KEEPOUTZONE's `EXTENSION side forward` form, one zone,
     // with `keep_out_refused`'s options.
     drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &([_]Param{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("side", "extension_side", .length), p("forward", "extension_forward", .length) } ++ keep_out_refused)),
+    // Cut-mask rules of SADP, SAQP and SALELE (D42; the Siemens SAMP
+    // cut-mask series names the kinds): `cut_width(cut, horizontal) >= 20nm`
+    // holds each cut's extent along the horizontal lines it cuts,
+    // `cut_length` its extent across them (`>=` or `<=`), `cut_tip`,
+    // `cut_side` and `cut_corner` the gap between two cuts end to end, side
+    // by side and corner to corner. The modifier names the direction of the
+    // lines, not of the cut; each name's rows fix `vertical` and the measure.
+    over(drc("cut_width", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "width", true } } }),
+    over(drc("cut_width", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "width", true } } }),
+    over(drc("cut_length", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "length", true }, .{ "maximum", false } } }),
+    over(drc("cut_length", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "length", true }, .{ "maximum", false } } }),
+    over(drc("cut_length", .le, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "length", true }, .{ "maximum", true } } }),
+    over(drc("cut_length", .le, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "length", true }, .{ "maximum", true } } }),
+    over(drc("cut_tip", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "tip", true } } }),
+    over(drc("cut_tip", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "tip", true } } }),
+    over(drc("cut_side", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "side", true } } }),
+    over(drc("cut_side", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "side", true } } }),
+    over(drc("cut_corner", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "corner", true } } }),
+    over(drc("cut_corner", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "corner", true } } }),
+    // D43: each odd cycle of the LELE split at the same-mask space.
+    drc("lele_conflict", .ge, "lele_conflict", &.{0}, limit, &.{}),
 };

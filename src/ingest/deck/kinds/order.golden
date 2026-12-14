@@ -141,6 +141,19 @@ forbidden_space - absent forbidden_spacing { 0 } more=false limit=- min:min max:
 cut_class_space - absent cut_class_spacing { 0, 1 } more=false limit=- short:class_short long:class_long space:space prl_space:prl_space prl:prl center_to_center:center_pairs center_and_edge:center_edge_pairs exact_aligned:exact_aligned exact_axis:exact_axis nets:same_net net_metal:net_metal same_metal:same_metal except_same_metal:except_same_metal same_mask:same_mask no_stack:no_stack
 orthogonal_space - absent cut_orthogonal_spacing { 0 } more=false limit=- within:within space:space
 keep_out_zone - absent keep_out_zone { 0 } more=false limit=- class:short to:to_short side:extension_side forward:extension_forward spiral:spiral except_exact_aligned:except_exact_aligned same_mask:same_mask
+cut_width horizontal ge cut_mask { 0 } more=false limit=limit =vertical:false =width:true
+cut_width vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =width:true
+cut_length horizontal ge cut_mask { 0 } more=false limit=limit =vertical:false =length:true =maximum:false
+cut_length vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =length:true =maximum:false
+cut_length horizontal le cut_mask { 0 } more=false limit=limit =vertical:false =length:true =maximum:true
+cut_length vertical le cut_mask { 0 } more=false limit=limit =vertical:true =length:true =maximum:true
+cut_tip horizontal ge cut_mask { 0 } more=false limit=limit =vertical:false =tip:true
+cut_tip vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =tip:true
+cut_side horizontal ge cut_mask { 0 } more=false limit=limit =vertical:false =side:true
+cut_side vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =side:true
+cut_corner horizontal ge cut_mask { 0 } more=false limit=limit =vertical:false =corner:true
+cut_corner vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =corner:true
+lele_conflict - ge lele_conflict { 0 } more=false limit=limit
 length - ge edge_min_length { 0 } more=false limit=limit
 space - ge edge_spacing { 0 } more=false limit=limit
 space - ge edge_spacing { 0, 1 } more=false limit=limit
