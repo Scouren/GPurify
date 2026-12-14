@@ -185,7 +185,9 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try latchup.checkGuardRing(r, d, &t.guard_ring, scratch);
     try latchup.checkForwardDiode(r, d, in.intent, in.voltage, &t.forward_diode);
     try latchup.checkConditionalTie(r, d, &t.conditional_tie, scratch);
-    try latchup.checkLatchupVictim(r, d, in.intent, in.voltage, &t.latchup_victim, scratch);
+    try latchup.checkLatchupVictim(r, d, in.intent, in.voltage, rs.layer_names, &t.latchup_victim, scratch);
+    try latchup.checkLatchupMargin(r, d, in.intent, in.voltage, rs.layer_names, grid, &t.latchup_margin, scratch);
+    try latchup.checkPocketSpacing(r, d, in.intent, in.voltage, &t.pocket_spacing, scratch);
 
     try domain.checkGateOxide(r, d, in.intent, in.voltage, &t.gate_oxide);
     try domain.checkDrainSource(r, d, in.intent, in.voltage, &t.drain_source);

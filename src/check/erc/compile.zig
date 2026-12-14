@@ -126,6 +126,8 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .guard_ring => layout.guardRing(c),
         .guard_ring_bias => layout.guardRingBias(c),
         .latchup_victim => layout.latchupVictim(c),
+        .latchup_margin => layout.latchupMargin(c),
+        .pocket_spacing => layout.pocketSpacing(c),
         .tie_area => layout.tieArea(c),
         .matching => layout.matching(c),
         .missing_tie => layout.missingTie(c),

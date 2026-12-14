@@ -1,6 +1,7 @@
 //! The layout-reading kinds' row builders: the latchup, supply, topology
 //! and matching kinds (`conditional_tie`, `forward_diode`, `guard_ring`,
-//! `guard_ring_bias`, `latchup_victim`, `tie_area`, `matching`,
+//! `guard_ring_bias`, `latchup_victim`, `latchup_margin`, `pocket_spacing`,
+//! `tie_area`, `matching`,
 //! `missing_tie`, `multiple_drivers`, `soft_connection`, `supply_short`,
 //! `unconnected_pin`, `mixed_tag`, `floating_gate`, `floating_well`,
 //! `fanout`, `supply_path`, `gate_path`, `net_type`). In: one deck row
@@ -9,11 +10,13 @@
 //! (`RuleSet::from_deck`, those arms).
 //!
 //! Contents:
-//! - `pub fn conditionalTie(c: Ctx) Error!void`, `forwardDiode`, `guardRing`, `guardRingBias`, `latchupVictim`, `tieArea`,
+//! - `pub fn conditionalTie(c: Ctx) Error!void`, `forwardDiode`, `guardRing`, `guardRingBias`, `latchupVictim`,
+//!   `latchupMargin`, `pocketSpacing`, `tieArea`,
 //!   `matching`, `missingTie`, `multipleDrivers`, `softConnection`, `supplyShort`, `unconnectedPin`, `mixedTag`,
 //!   `floatingGate`, `floatingWell`, `fanout`, `supplyPath`, `gatePath`, `netType`
 
 const std = @import("std");
+const geom = @import("geom");
 const Error = @import("../drc/params.zig").Error;
 const compile = @import("compile.zig");
 const Ctx = compile.Ctx;
@@ -24,6 +27,12 @@ const FanoutMeasure = topology.FanoutMeasure;
 const conduct = @import("topology/conduct.zig");
 const DeviceKind = @import("ingest").deck.DeviceKind;
 const assert = std.debug.assert;
+
+/// What selects an injector row's aggressors: the pad, the bias with its
+/// `forward` (one condition: both or neither), and the pad's shoot (with
+/// either of `overshoot` and `undershoot`, the other 0; only with a pad
+/// and a bias).
+const Injector = struct { pad: ?geom.LayerId, bias: ?latchup.Bias, shoot: ?latchup.Shoot };
 
 pub fn conditionalTie(c: Ctx) Error!void {
     const row = c.row;
@@ -90,16 +99,7 @@ pub fn latchupVictim(c: Ctx) Error!void {
     const layers = try row.layers(3);
     const within = try row.length("within");
     const max_distance = try row.length("max_distance");
-    const pad = try row.optLayer("pad");
-    // `bias` and `forward` are one condition: both or neither.
-    const forward: ?bool = if (row.r.optional("forward")) |v| switch (v) {
-        .count => |at| at == 0,
-        .length, .ratio, .flag, .area, .layer, .model => return row.wrong("forward"),
-    } else null;
-    const bias_layer = try row.optLayer("bias");
-    if (bias_layer != null and forward == null) return row.missing("forward");
-    if (bias_layer == null and forward != null) return row.missing("bias");
-    const bias: ?latchup.Bias = if (bias_layer) |l| .{ .layer = l, .above = forward.? } else null;
+    const in = try injector(c);
     const t = &c.rs.tables.latchup_victim;
     const gpa = c.gpa;
     try row.head(gpa, &t.head);
@@ -108,8 +108,53 @@ pub fn latchupVictim(c: Ctx) Error!void {
     try t.tap.append(gpa, layers[2]);
     try t.within.append(gpa, within);
     try t.max_distance.append(gpa, max_distance);
-    try t.pad.append(gpa, pad);
-    try t.bias.append(gpa, bias);
+    try t.pad.append(gpa, in.pad);
+    try t.bias.append(gpa, in.bias);
+    try t.shoot.append(gpa, in.shoot);
+}
+
+pub fn latchupMargin(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layers(3);
+    const within = try row.length("within");
+    const injection = try row.number("injection");
+    const decay = try row.length("decay");
+    const sheet = try row.number("sheet");
+    const trigger = try row.number("trigger");
+    const in = try injector(c);
+    const t = &c.rs.tables.latchup_margin;
+    const gpa = c.gpa;
+    try row.head(gpa, &t.head);
+    try t.aggressor.append(gpa, layers[0]);
+    try t.region.append(gpa, layers[1]);
+    try t.tap.append(gpa, layers[2]);
+    try t.within.append(gpa, within);
+    try t.pad.append(gpa, in.pad);
+    try t.bias.append(gpa, in.bias);
+    try t.shoot.append(gpa, in.shoot);
+    try t.injection.append(gpa, .{ .raw = injection });
+    try t.decay.append(gpa, decay);
+    try t.sheet.append(gpa, .{ .raw = sheet });
+    try t.trigger.append(gpa, .{ .raw = trigger });
+}
+
+pub fn pocketSpacing(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layers(1);
+    const space = try row.length("space");
+    // `inner` and `outer` are one double ring: both or neither.
+    const inner = try row.optLayer("inner");
+    const outer = try row.optLayer("outer");
+    if (inner != null and outer == null) return row.missing("outer");
+    if (inner == null and outer != null) return row.missing("inner");
+    const min_delta = try row.optNumber("min_delta");
+    const t = &c.rs.tables.pocket_spacing;
+    const gpa = c.gpa;
+    try row.head(gpa, &t.head);
+    try t.pocket.append(gpa, layers[0]);
+    try t.space.append(gpa, space);
+    try t.rings.append(gpa, if (inner) |i| .{ .inner = i, .outer = outer.? } else null);
+    try t.min_delta.append(gpa, .{ .raw = min_delta orelse 0.0 });
 }
 
 pub fn tieArea(c: Ctx) Error!void {
@@ -262,6 +307,26 @@ pub fn netType(c: Ctx) Error!void {
 }
 
 // ---- private ----
+
+fn injector(c: Ctx) Error!Injector {
+    const row = c.row;
+    const pad = try row.optLayer("pad");
+    const forward: ?bool = if (row.r.optional("forward")) |v| switch (v) {
+        .count => |at| at == 0,
+        .length, .ratio, .flag, .area, .layer, .model => return row.wrong("forward"),
+    } else null;
+    const bias_layer = try row.optLayer("bias");
+    if (bias_layer != null and forward == null) return row.missing("forward");
+    if (bias_layer == null and forward != null) return row.missing("bias");
+    const over = try row.optNumber("overshoot");
+    const under = try row.optNumber("undershoot");
+    const shoot: ?latchup.Shoot = if (over != null or under != null) .{ .over = .{ .raw = over orelse 0.0 }, .under = .{ .raw = under orelse 0.0 } } else null;
+    if (shoot != null and pad == null) return row.missing("pad");
+    if (shoot != null and bias_layer == null) return row.missing("bias");
+    const bias: ?latchup.Bias = if (bias_layer) |l| .{ .layer = l, .above = forward.? } else null;
+    assert(shoot == null or (pad != null and bias != null));
+    return .{ .pad = pad, .bias = bias, .shoot = shoot };
+}
 
 /// A path row's conducting devices: `default` with no `through`, else the
 /// kinds it names, its `min_width`, and its `pin_models` with their

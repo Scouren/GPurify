@@ -163,6 +163,12 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
         .latchup_victim => {
             try c.length("within", t.latchup_victim.within.items[r]);
             try c.length("max_distance", t.latchup_victim.max_distance.items[r]);
+            try more.shoot(c, t.latchup_victim.shoot.items[r]);
+        },
+        .latchup_margin => try more.latchupMargin(c, &t.latchup_margin, r),
+        .pocket_spacing => {
+            try c.length("space", t.pocket_spacing.space.items[r]);
+            try c.notNegative("min_delta", t.pocket_spacing.min_delta.items[r].raw);
         },
         .gate_oxide => try more.modelLimit(c, &t.gate_oxide, r),
         .drain_source => try more.modelLimit(c, &t.drain_source, r),

@@ -201,7 +201,7 @@ pub const specs = .{
     .hv_domain = spec(struct {}, struct { max_domain_delta: f64, isolation: ?[]const u8 = null }),
     .hv_tag = spec(struct { layer: Expr, tag: Expr }, struct { voltage: f64 }),
     .ir_drop = spec(struct {}, struct {}),
-    .latchup_victim = spec(struct { aggressor: Expr, region: Expr, tap: Expr }, struct { within: Dbu, max_distance: Dbu, pad: ?[]const u8 = null, bias: ?[]const u8 = null, forward: ?u32 = null }),
+    .latchup_victim = spec(struct { aggressor: Expr, region: Expr, tap: Expr }, struct { within: Dbu, max_distance: Dbu, pad: ?[]const u8 = null, bias: ?[]const u8 = null, forward: ?u32 = null, overshoot: ?f64 = null, undershoot: ?f64 = null }),
     .missing_isolation = spec(struct {}, struct { isolation: []const []const u8 }),
     .missing_level_shifter = spec(struct {}, struct { shifter: []const []const u8 }),
     .missing_tie = spec(struct { region: Expr, tap: Expr }, struct { max_distance: Dbu }),
@@ -237,6 +237,8 @@ pub const specs = .{
     .sim_operating = spec(struct {}, struct { model: []const []const u8, max_vgs: ?f64 = null, max_vds: ?f64 = null, shunt: f64 }),
     .esd_bump_p2p = spec(struct { bump: Expr }, struct { net: []const []const u8, current: f64, max_resistance: ?f64 = null, max_density: ?f64 = null, max_current_per_cut: ?f64 = null }),
     .esd_transient = spec(struct { pad: Expr }, struct { pulse: u32, voltage: f64, clamp: []const []const u8, trigger: []const f64, holding: []const f64, on_resistance: []const f64, failure_current: []const f64, thermal_resistance: []const f64 = &.{}, heat_capacity: []const f64 = &.{}, max_temperature_rise: ?f64 = null, protected: []const []const u8, failure: []const f64, bus_inductance: ?f64 = null, package_inductance: ?f64 = null, body_capacitance: ?f64 = null, discharge_resistance: ?f64 = null }),
+    .latchup_margin = spec(struct { aggressor: Expr, region: Expr, tap: Expr }, struct { within: Dbu, injection: f64, decay: Dbu, sheet: f64, trigger: f64, pad: ?[]const u8 = null, bias: ?[]const u8 = null, forward: ?u32 = null, overshoot: ?f64 = null, undershoot: ?f64 = null }),
+    .pocket_spacing = spec(struct { pocket: Expr }, struct { space: Dbu, inner: ?[]const u8 = null, outer: ?[]const u8 = null, min_delta: ?f64 = null }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

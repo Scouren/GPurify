@@ -41,7 +41,7 @@ const intent_gated = [_][]const u8{
     "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
     "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
     "domain_supply",      "esd_stage",        "rail_clamp",         "pattern_bounds",
-} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window", "sim_dc_path", "sim_floating_gate", "sim_operating", "esd_transient" };
+} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window", "sim_dc_path", "sim_floating_gate", "sim_operating", "esd_transient", "pocket_spacing" };
 
 /// The kinds that read the solved supply grid.
 const grid_kinds = [_][]const u8{ "ir_drop", "dynamic_ir_drop", "em_current_density", "electromigration", "em_thermal", "reliability" };
@@ -136,6 +136,8 @@ const every_kind_deck =
     \\rule sim_dc_path sim_dc_path(; max_current: 1mA, shunt: 1Tohm)
     \\rule sim_floating_gate sim_floating_gate(; start: 1.8V, time: 1us, max_drift: 100mV, shunt: 1Tohm)
     \\rule sim_operating sim_operating(; models: ["nfet"], max_vgs: 2V, max_vds: 2V, shunt: 1Tohm)
+    \\rule latchup_margin latchup_margin(a, b, a; within: 15um, injection: 1uA/um, decay: 10um, sheet: 1kohm, trigger: 600mV)
+    \\rule pocket_spacing pocket_spacing(a; space: 10um)
     \\
 ;
 

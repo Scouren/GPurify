@@ -182,6 +182,8 @@ pub fn TableOf(comptime k: Kind) type {
         .sim_operating => sim.SimOperatingTable,
         .esd_bump_p2p => esd_bumps.EsdBumpP2pTable,
         .esd_transient => esd_transient.EsdTransientTable,
+        .latchup_margin => latchup.LatchupMarginTable,
+        .pocket_spacing => latchup.PocketSpacingTable,
     };
 }
 
