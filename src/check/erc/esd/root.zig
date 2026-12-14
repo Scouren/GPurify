@@ -13,6 +13,9 @@
 //! - `pub fn checkEsdParasitic(r: Record, design: Design, t: *const EsdParasiticTable) Allocator.Error!void`
 //! - `pub fn checkEsdExposed(r: Record, design: Design, intent: *const IntentMap, t: *const EsdExposedTable) Allocator.Error!void`
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
+//! - `pub const netlist` (netlist.zig): the `esd_path` networks as SPICE subcircuits (ERC-C15)
+//! - `pub const bumps` (bumps.zig): bump-to-bump P2P and current density (`esd_bump_p2p`), its per-net solve and reuse
+//! - `pub const transient` (transient/root.zig): the HBM and CDM pulse in time (`esd_transient`)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -28,6 +31,9 @@ const pins = @import("pins.zig");
 const cross = @import("cross.zig");
 const exposed = @import("exposed.zig");
 pub const tables = @import("tables.zig");
+pub const netlist = @import("netlist.zig");
+pub const bumps = @import("bumps.zig");
+pub const transient = @import("transient/root.zig");
 const EsdClampResistanceTable = tables.EsdClampResistanceTable;
 const EsdCrossDomainTable = tables.EsdCrossDomainTable;
 const EsdExposedTable = tables.EsdExposedTable;
@@ -85,5 +91,8 @@ test {
     _ = pins;
     _ = cross;
     _ = exposed;
+    _ = netlist;
     _ = @import("window.zig");
+    _ = bumps;
+    _ = transient;
 }

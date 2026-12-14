@@ -15,7 +15,7 @@
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
 //! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`, `pub const Variation = struct`
-//! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
+//! - `pub const Summary`, `pub const StageStatus`, `pub const Domain`, `pub const Refusal` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
 //! - `pub fn requestOf(options: RunOptions) hier_drc.need.Request`
@@ -47,6 +47,7 @@ const checks_drc = @import("checks_drc.zig");
 const schedule = @import("schedule.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const checks_erc = @import("checks_erc.zig");
+const simulate = @import("simulate.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
@@ -121,6 +122,9 @@ pub const RunOptions = struct {
     /// The LVS comparison's mode: `early` compares blocks by name and pins
     /// and the connections between them alone (catalog LVS-082).
     lvs_mode: lvs_result.Mode = .full,
+    /// The circuit simulator the simulated ERC rows run (simulate.zig,
+    /// catalog ERC-H5); null refuses the ERC stage when the deck has one.
+    simulator: ?simulate.Simulator = null,
 };
 
 /// The `--loop` solve (checks_pex.zig): the signal and return nets' label
@@ -174,6 +178,9 @@ pub const Outputs = struct {
     violations: Violations = .{},
     /// One row per rule, run or not, by rule id.
     runs: std.ArrayList(RuleRun) = .empty,
+    /// Why a refused rule was refused, for the rules that can say (a
+    /// simulated ERC rule without its simulator; simulate.zig).
+    refusals: std.ArrayList(Refusal) = .empty,
     /// Each run's stage, parallel to `runs` once `summarize` has run.
     run_domain: std.ArrayList(Domain) = .empty,
     /// The comparison: non-null whenever LVS ran with a reference,
@@ -216,6 +223,8 @@ pub const Outputs = struct {
 pub const Summary = text.Summary;
 pub const StageStatus = text.StageStatus;
 pub const Domain = text.Domain;
+/// Why a rule was refused, where the run can say (export/text.zig).
+pub const Refusal = text.Refusal;
 
 /// What can stop the checks: memory, a worker thread, or DRC geometry a
 /// derived operation cannot represent.
@@ -299,7 +308,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
-    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, out }) else .not_selected;
     if (!staged) try selection.withhold(run_arena, deselected, out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);

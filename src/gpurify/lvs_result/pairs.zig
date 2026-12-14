@@ -12,17 +12,15 @@
 //! - `pub const none: u32`, `pub const Status = enum(u8)`
 //! - `pub const Pairs = struct`
 //! - `pub const Origin = struct`, `Origin.netsOf(o: *const Origin, given: u32) []const u32`
-//! - `pub fn layoutOriginInto(arena: Allocator, extracted: *const Extracted, given: *const lvs.Graph, box_extents: []const Bbox, store: *const GeometryStore, out: *Origin) Allocator.Error!void`
+//! - `pub fn layoutOriginInto(arena: Allocator, extracted: *const Extracted, given: *const lvs.Graph, box_owner: []const u32, box_count: u32, out: *Origin) Allocator.Error!void`
 //! - `pub fn pairsInto(arena: Allocator, extracted: *const Extracted, origin: *const Origin, reference: *const lvs.Graph, traced: *const lvs.Traced, out: *Pairs) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const geom = @import("geom");
-const Bbox = geom.Bbox;
-const GeometryStore = geom.GeometryStore;
 const check = @import("check");
 const lvs = check.lvs;
+const no_box = @import("ingest").provenance.no_box;
 const Extracted = @import("../extracted.zig").Extracted;
 
 /// A row with no partner.
@@ -109,23 +107,22 @@ const Sides = struct {
 };
 
 /// The extracted rows behind `given`, the layout graph the comparison was
-/// given. Black boxes (`box_extents`, one per placement, in the order they
-/// were added) replace every device whose marker lies wholly inside one
-/// (catalog LVS-033) and come after the kept devices; a net is recovered
+/// given. Black boxes (`box_count` placements, in the order they were
+/// added) replace every device one of them drew (`box_owner`, per extracted
+/// device; catalog LVS-033) and come after the kept devices; a net is recovered
 /// through the terminals of the devices both sides share, and through the
 /// labels a port carries. Asserts that `given` has one row per kept device
 /// plus one per box, each kept row of its extracted device's model.
-pub fn layoutOriginInto(arena: Allocator, extracted: *const Extracted, given: *const lvs.Graph, box_extents: []const Bbox, store: *const GeometryStore, out: *Origin) Allocator.Error!void {
+pub fn layoutOriginInto(arena: Allocator, extracted: *const Extracted, given: *const lvs.Graph, box_owner: []const u32, box_count: u32, out: *Origin) Allocator.Error!void {
     const devices = &extracted.devices;
+    assert(box_owner.len == devices.len() or box_count == 0);
     var device: std.ArrayList(u32) = try .initCapacity(arena, given.deviceCount());
     for (0..devices.len()) |d| {
-        const extent = store.polyBbox(devices.marker.items[d]);
-        const inside = for (box_extents) |e| (if (e.contains(extent)) break true) else false;
-        if (!inside) device.appendAssumeCapacity(@intCast(d));
+        if (box_count == 0 or box_owner[d] == no_box) device.appendAssumeCapacity(@intCast(d));
     }
     const drawn = device.items.len;
-    assert(drawn + box_extents.len == given.deviceCount());
-    device.appendNTimesAssumeCapacity(none, box_extents.len);
+    assert(drawn + box_count == given.deviceCount());
+    device.appendNTimesAssumeCapacity(none, box_count);
     for (device.items[0..drawn], 0..) |d, row| assert(given.device_model.items[row] == devices.model.items[d]);
 
     // Given net → extracted nets, as pairs, then grouped.

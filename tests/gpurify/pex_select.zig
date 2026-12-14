@@ -2,6 +2,7 @@
 //! layout: three labelled met1 wires A, B and C side by side 600 nm apart,
 //! and an unlabelled floating met1 piece F beside C; a `noqrc` marker, in
 //! the exclusion tests, over C's right half and F's right quarter.
+//! A met1 frame trimmed on two sides keeps its hole through the erasure.
 //!
 //! Contents: tests only.
 
@@ -65,6 +66,23 @@ fn layout(arena: Allocator, c_end: i64, f_end: ?i64, marker: bool) !harness.Layo
     try l.label(arena, "met1", 100, 100, "A");
     try l.label(arena, "met1", 100, 900, "B");
     try l.label(arena, "met1", 100, 1700, "C");
+    return l;
+}
+
+/// A met1 frame R, its four bars x `xlo`..`xhi` by y 0..4000 around the
+/// hole 1000..3000; `marker`, when set, two `noqrc` strips over x
+/// -500..500 and 3500..4500.
+fn frame(arena: Allocator, xlo: i64, xhi: i64, marker: bool) !harness.Layout {
+    var l: harness.Layout = .{};
+    try l.rect(arena, "met1", xlo, 0, xhi, 1000);
+    try l.rect(arena, "met1", xlo, 3000, xhi, 4000);
+    try l.rect(arena, "met1", xlo, 1000, 1000, 3000);
+    try l.rect(arena, "met1", 3000, 1000, xhi, 3000);
+    if (marker) {
+        try l.rect(arena, "noqrc", -500, -500, 500, 4500);
+        try l.rect(arena, "noqrc", 3500, -500, 4500, 4500);
+    }
+    try l.label(arena, "met1", 2000, 500, "R");
     return l;
 }
 
@@ -173,4 +191,25 @@ test "pex_exclude extracts the layout with the marked region erased" {
         if (!std.math.approxEqRel(f64, w.value, d.value, 1e-12)) break false;
     } else true;
     try testing.expect(!same);
+}
+
+test "pex_exclude keeps the hole of a frame the marker trims on two sides" {
+    // Oracle: the layout drawn without the region, as above: a met1 frame
+    // R (outer 0..4000 square, hole 1000..3000) whose outer halves of the
+    // left and right bars two `noqrc` strips cover, against the frame
+    // drawn already trimmed to x 500..3500. The erased frame is one piece
+    // with a hole (every bar reaches a marker, so all four are merged and
+    // erased together); its network equals the drawn one's to 1e-12.
+    // Planted fault: writing only each erased polygon's outer ring (the
+    // hole filled: red, more area and another region).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const drawn = try runWith(a, "", try frame(a, 0, 4000, false));
+    const want = try namedOf(a, &drawn, &drawn.outputs.parasitics.?, null);
+    const trimmed = try runWith(a, "", try frame(a, 500, 3500, false));
+    const want_trimmed = try namedOf(a, &trimmed, &trimmed.outputs.parasitics.?, null);
+    const marked = try runWith(a, "pex_exclude noqrc\n", try frame(a, 0, 4000, true));
+    try expectSameNamed(want_trimmed, try namedOf(a, &marked, &marked.outputs.parasitics.?, null), 1e-12);
+    try testing.expect(want.len != want_trimmed.len or want[0].value != want_trimmed[0].value);
 }

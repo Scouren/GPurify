@@ -119,9 +119,15 @@ pub fn lvs(p: *Parser) PErr!void {
     if (eql(c, "blackbox")) {
         const t = p.peek();
         const pattern = try p.quoted("a cell-name pattern in quotes");
-        if (try src.addBlackbox(p.arena, pattern)) |why| return p.failTok(t, "{s}", .{why});
+        var side: tables.FilterSides = .both;
+        if (p.peek().tok == .ident) {
+            const word = try p.ident("layout, reference or both");
+            side = std.meta.stringToEnum(tables.FilterSides, word.name) orelse return p.fail(word.span, "unknown black-box side `{s}`; expected layout, reference or both", .{word.name});
+        }
+        if (try src.addBlackbox(p.arena, pattern, side)) |why| return p.failTok(t, "{s}", .{why});
         return;
     }
+    if (eql(c, "swappable")) return swappable(p);
     if (eql(c, "recognize_gates")) return flagOnce(p, control.span, &src.recognize_gates, "gates are already recognised");
     if (eql(c, "split_gates")) return flagOnce(p, control.span, &src.split_gates, "split gates are already joined");
     if (eql(c, "ports_by_name")) return flagOnce(p, control.span, &src.ports_by_name, "ports are already compared by name");
@@ -189,7 +195,7 @@ pub fn lvs(p: *Parser) PErr!void {
         return src.ignore_pin.append(p.arena, .{ .a = model, .b = pin.name });
     }
     if (compare.handles(c)) return compare.statement(p, control);
-    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical, same_cells, flatten_small, expand_unbalanced, flatten_inside, preserve_cells, soft_check, abort_on_soft_check or open_names", .{c});
+    return p.fail(control.span, "unknown lvs control `{s}`; expected tolerance, ignore_parameter, asymmetric, permute, ignore, ignore_shorted, ports_by_name, range, topology, connect_implicit, connect_explicit, max_res, min_caps, same_nets, count, lde, recognize_gates, split_gates, blackbox, swappable, filter_unused, supply, power, ground, abort_on_supply_error, virtual_connect, port_text, port_polygon, ignore_ports, globals_are_ports, must_join_all_ports, multiplier_name, reverse_wl, implied_mos_area, ignore_pin, reduce, reduction_priority, merge, trace, subtypes, filter, non_user_name, equivalence_points, hierarchical, same_cells, flatten_small, expand_unbalanced, flatten_inside, preserve_cells, soft_check, abort_on_soft_check or open_names", .{c});
 }
 
 // ---- private ----
@@ -230,6 +236,23 @@ fn portLayers(p: *Parser, list: *std.ArrayList([]const u8), word: []const u8, co
 }
 
 /// A model in quotes added to `list`, which names each model once.
+/// `lvs swappable "<cell>" <pin> <pin> ...`: each pin a word, a number
+/// (a placeholder's port) or a quoted name.
+fn swappable(p: *Parser) PErr!void {
+    const t = p.peek();
+    const cell = try p.quoted("a cell name in quotes");
+    var pins: std.ArrayList([]const u8) = .empty;
+    while (!p.lineEnd()) {
+        const pin = p.peek();
+        switch (pin.tok) {
+            .ident, .num => try pins.append(p.scratch, p.text(p.bump())),
+            .str => try pins.append(p.scratch, try p.quoted("a pin name")),
+            else => return p.failTok(pin, "expected a pin name, found {s}", .{try p.found(pin)}),
+        }
+    }
+    if (try p.out.lvs.addSwappable(p.arena, cell, pins.items)) |why| return p.failTok(t, "{s}", .{why});
+}
+
 fn modelOnce(p: *Parser, span: Span, list: *std.ArrayList([]const u8), comptime twice: []const u8) PErr!void {
     const model = try p.model();
     for (list.items) |m| if (eql(m, model)) return p.fail(span, twice, .{model});

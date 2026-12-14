@@ -24,12 +24,12 @@
 //!   `ViaRedundancy`, `DfmScore`, `CutAreaChange`, `MeanCriticalArea`, `CoverDensity`,
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`, `SpanPair`, `Along`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
-//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`
+//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`
 //! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
 //!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
 //!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `CornerRow`, `ExceptSame`,
-//!   `LineEnds`, `Pair`
+//!   `LineEnds`, `Pair`, `WidthList`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -166,9 +166,20 @@ pub const OnTrack = struct { layer: LayerId, vertical: bool, pitch: Dbu, offset:
 pub const MaxWireSpacing = struct { layer: LayerId, limit: Dbu };
 pub const CutClass = struct { layer: LayerId, classes: u32 };
 pub const PatternMatch = struct { layer: LayerId, pattern: u32 };
+/// `width(L, horizontal | vertical; allowed: [..] | excluded: [..])`
+/// (LEF58 `WIDTHTABLE`, ASAP7 M4.W.3): the maximal rectangles of each
+/// merged figure that run `vertical` (or horizontally), each held by its
+/// side across that way to `widths`, a row of `RuleSet.widths`, as `list`
+/// reads it.
+pub const WidthTable = struct { layer: LayerId, widths: u32, vertical: bool, list: WidthList };
 
 /// Which check a DFM score reads.
 pub const DfmCheck = enum(u8) { space, width, enclosure };
+
+/// How a `width_table` row reads its widths: a width must be one of them
+/// (`exact`), one of them or at least the last (`open_last`, LEF58
+/// `WIDTHTABLE`), or none of them (`excluded`, ASAP7 M4.W.3).
+pub const WidthList = enum(u8) { exact, open_last, excluded };
 
 /// Which runs of short edges a `min_step` rejects (LEF `MINSTEP`).
 pub const StepKind = union(enum) {
@@ -371,6 +382,7 @@ pub const Rule = union(Kind) {
     corner_spacing: CornerSpacing,
     on_track: OnTrack,
     max_wire_spacing: MaxWireSpacing,
+    width_table: WidthTable,
 };
 
 /// The row type of kind `k`.

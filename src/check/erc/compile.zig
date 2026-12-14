@@ -32,6 +32,7 @@ const layout = @import("build_layout.zig");
 const domain = @import("build_domain.zig");
 const build_pattern = @import("build_pattern.zig");
 const window = @import("build_window.zig");
+const simulated = @import("build_sim.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -167,6 +168,11 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .hot_carrier_stress => window.hotCarrierStress(c),
         .safe_operating_area => window.safeOperatingArea(c),
         .esd_window => window.esdWindow(c),
+        .sim_dc_path => simulated.simDcPath(c),
+        .sim_floating_gate => simulated.simFloatingGate(c),
+        .sim_operating => simulated.simOperating(c),
+        .esd_bump_p2p => window.esdBumpP2p(c),
+        .esd_transient => window.esdTransient(c),
     };
 }
 

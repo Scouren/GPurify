@@ -7,7 +7,7 @@
 //! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (size.zig)
 //! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withRectInto`, `rectanglesInto` (measure.zig)
 //! - `interactingInto`, `insideInto`, `insideFlags`, `outsideInto`, `overlappingInto`, `overlappingFlags`,
-//!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled` (relate.zig)
+//!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
 //!   `extendedInto`, `withLengthInto` (edges.zig)
 
@@ -40,6 +40,8 @@ pub const coveringInto = relate.coveringInto;
 pub const holdingFigures = relate.holdingFigures;
 pub const interiorPoint8 = relate.interiorPoint8;
 pub const containsScaled = relate.containsScaled;
+pub const sharingAreaPairs = relate.sharingAreaPairs;
+pub const boxPairs = relate.boxPairs;
 
 pub const EdgeOp = edges.EdgeOp;
 pub const Extension = edges.Extension;

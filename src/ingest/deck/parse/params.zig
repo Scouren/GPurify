@@ -123,12 +123,14 @@ pub fn param(p: *Parser, v: Val, prm: Param, out: *std.ArrayList(NamedSource)) P
             }
             return;
         },
-        .voltage_list, .frequency_list => {
-            const voltage = prm.dim == .voltage_list;
-            const want: []const u8 = if (voltage) "a list of voltages" else "a list of frequencies";
-            const one_text: []const u8 = if (voltage) "voltage" else "frequency";
-            const dim: kinds.Dim = if (voltage) .voltage else .frequency;
-            for (try list(p, v, want, one_text, label)) |item| try pushValue(p, out, engine, .{ .ratio = (try convert.quantity(p, item, dim, label)).toF64() });
+        .voltage_list, .frequency_list, .resistance_list, .current_list, .thermal_resistance_list, .heat_capacity_list => {
+            const dim = kinds.elementOf(prm.dim).?;
+            const one_text: []const u8 = switch (prm.dim) {
+                .voltage_list => "voltage",
+                .frequency_list => "frequency",
+                else => "value", // else: the newer lists name no element
+            };
+            for (try list(p, v, kinds.dimName(prm.dim), one_text, label)) |item| try pushValue(p, out, engine, .{ .ratio = (try convert.quantity(p, item, dim, label)).toF64() });
             return;
         },
         .current_per_width_rows => {
@@ -181,7 +183,7 @@ pub fn param(p: *Parser, v: Val, prm: Param, out: *std.ArrayList(NamedSource)) P
             if (!(f >= 0.0 and f <= 1.0)) return p.fail(v.span(), "`{s}` is a fraction: 0 to 1, or 0% to 100%", .{label});
             break :blk .{ .ratio = f };
         },
-        .voltage, .current, .current_per_width, .resistance, .temperature, .energy, .thermal_conductivity, .time, .field, .cap_per_area, .cap_per_length, .per_kelvin, .per_kelvin2, .capacitance, .inductance, .voltage_length, .fraction_length, .voltage_per_length, .resistance_width, .angle, .scalar, .frequency => .{ .ratio = try convert.physical(p, v, prm.dim, label) },
+        .voltage, .current, .current_per_width, .resistance, .temperature, .energy, .thermal_conductivity, .time, .duration, .field, .cap_per_area, .cap_per_length, .per_kelvin, .per_kelvin2, .capacitance, .inductance, .inductance_per_length, .thermal_resistance, .heat_capacity, .voltage_length, .fraction_length, .voltage_per_length, .resistance_width, .angle, .scalar, .frequency => .{ .ratio = try convert.physical(p, v, prm.dim, label) },
     };
     return pushValue(p, out, engine, one);
 }

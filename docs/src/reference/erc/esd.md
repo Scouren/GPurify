@@ -571,10 +571,22 @@ current, 1.02 A, against 200 mA.
 
 ![The IO pad, a 4 µm met1 strap, one diode with three contacts per side and VDD: the middle contact carries 1.02 A against 200 mA, the strap 1.33 A against 1.2 A](../../diagrams/erc-c7.svg)
 
+`esd_bump_p2p` checks the bumps of a supply or ESD net against each other: the point-to-point
+resistance between every two bumps (or pads) on the net, and the current density in every wire and
+cut when the stated current flows from one bump to the other. One solve of the net serves every
+pair, so a net with many bumps costs little more than a net with two. Every wire and cut is held
+against the worst pair for it. A net that repeats unchanged, such as the local ESD net of an I/O
+cell placed many times, is solved once.
+
+In a 20 µm `met1` bar 1 µm wide at 0.125 Ω/sq with three bumps at 2, 10 and 18 µm, each on one
+0.25 Ω cut, the neighbouring bumps read 0.25 + 1 + 0.25 = 1.5 Ω and the end bumps 2.5 Ω. With
+100 mA forced between two bumps, every segment and cut on the path carries 100 mA.
+
 **In the deck.**
 
 ```text
 rule <id> esd_path(<pad layer>; ..., max_density: <current per width>, max_current_per_cut: <current>, ...)
+rule <id> esd_bump_p2p(<bump layer>; nets: [<net name>, ...], current: <current>, max_resistance: <resistance or none>, max_density: <current per width or none>, max_current_per_cut: <current or none>)
 ```
 
 Added to `esd.deck`:
@@ -603,10 +615,33 @@ violations: 6
 The middle contact on each side of the diode carries about 1.02 A against 200 mA. The `met1` strap
 carries all 1.33 A against 1.2 A where it is 4 µm wide, and against 1.14 A where it is 3.8 µm wide.
 
+A bump check on the example's bar, with 100 mA between bumps:
+
+```text
+rule esd.bumps esd_bump_p2p(pad; nets: ["VSS"], current: 100mA, max_resistance: 2ohm, max_density: 50mA/um, max_current_per_cut: 80mA)
+```
+
+reports the end pair at 2.5 Ω against 2 Ω, at the first bump, and each of the two bar segments and
+three cuts at 100 mA against its rating.
+
 **Options.** As in [ERC-C2](#erc-c2-esd-device-sizing): `max_density` and `max_current_per_cut`.
+For `esd_bump_p2p`:
+
+| Option | Meaning |
+|---|---|
+| `nets` | The nets whose bumps are checked, by label. A name that labels several nets checks each. |
+| `current` | The current forced from one bump to another, for the current-density limits. |
+| `max_resistance` | The largest resistance allowed between two bumps of a net, or `none`. |
+| `max_density` | The current per width a wire may carry, or `none`. |
+| `max_current_per_cut` | The current one cut may carry, or `none`. |
+
+A bump is a shape on the bump layer that belongs to the net. A net with fewer than two bumps is not
+examined. At least one limit must be stated.
 
 **Status and limits.** Implemented. The pulse is a direct current at its peak: there is no waveform
-and no self-heating, so a limit stated for a pulse width must be entered for that width.
+and no self-heating, so a limit stated for a pulse width must be entered for that width. For a
+discharge in time, with self-heating, see `esd_transient` under
+[ERC-C8](#erc-c8-path-voltage-against-device-failure).
 
 **Sources.** ESDA TR18.0-01-25 Figure 58; ESDA TR22.0 §4.4; ESDA, "ESD EDA Checks", Part I; Siemens
 Calibre PERC, Synopsys IC Validator and Ansys PathFinder-SC current-density checks.
@@ -697,6 +732,47 @@ Take a pad strip with a down clamp to VSS at 2 µm, a rail clamp from VSS to VDD
 each clamp a switch that closes at its trigger, agrees to 2 parts in a million
 (`tests/xcheck/esd_window.tsv`).
 
+**The pulse in time.** `esd_transient` zaps each pin of the pad layer, in turn, against each supply
+its clamps reach with a standard pulse, and follows the discharge in time:
+
+- **HBM**: the human-body model of ANSI/ESDA/JEDEC JS-001, 100 pF charged to `voltage` discharging
+  through 1500 Ω into the pin, with the supply grounded. The pulse is followed for 1 µs.
+- **CDM**: the charged-device model of ANSI/ESDA/JEDEC JS-002. The whole die is charged to
+  `voltage`, with its charge on `body_capacitance` between the supply and the ground plane, and it
+  discharges through the clamps to the pin and out through `package_inductance` and
+  `discharge_resistance`. The pulse is followed for ten of its time constants.
+
+Each clamp follows its model's transmission-line-pulse (TLP) curve: it is off (1 GΩ) until the
+voltage across it reaches its `trigger`, then holds `holding` in series with `on_resistance` until
+its current would reverse. When a pulse carries several clamps toward their triggers, the one that
+gets there first fires, and the others see what it leaves them: a lower trigger can keep a higher one
+off. Each clamp has a lumped thermal node, `heat_capacity` in parallel with `thermal_resistance`, fed
+by the clamp's power. With `bus_inductance`, every wire on the path carries inductance in
+proportion to its length. Across every pin and supply, a row flags:
+
+- a protected device whose voltage across peaks above its `failure` voltage;
+- a clamp whose current peaks above its `failure_current` (the TLP failure current, It2);
+- a clamp whose temperature rise peaks above `max_temperature_rise`, measured in K.
+
+```text
+rule <id> esd_transient(<pad layer>; pulse: hbm, voltage: <voltage>, clamps: [<model>, ...], trigger: [<voltage>, ...], holding: [<voltage>, ...], on_resistance: [<resistance>, ...], failure_current: [<current>, ...], protected: [<model>, ...], failure: [<voltage>, ...])
+rule <id> esd_transient(<pad layer>; pulse: cdm, voltage: <voltage>, ..., package_inductance: <inductance>, body_capacitance: <capacitance>, discharge_resistance: <resistance>)
+```
+
+On the strip pad above, with the down clamp triggering at 5 V and holding 2 V, the rail clamp
+triggering at 6 V and holding 1.5 V, and each 1 Ω on:
+
+```text
+rule esd.hbm esd_transient(pad; pulse: hbm, voltage: 2000V, clamps: ["down", "rail"], trigger: [5V, 6V], holding: [2V, 1.5V], on_resistance: [1ohm, 1ohm], failure_current: [1A, 2A], protected: ["prot", "prot_up"], failure: [4.5V, 8.5V])
+```
+
+Into VSS, the down clamp fires as the pad passes 5 V, which `prot` sees, against 4.5 V. It then
+carries (2000 V − 2 V) / 1502.5 Ω = 1.33 A, against 1 A. Into VDD, before either clamp fires the
+pad's voltage splits a third across the down clamp and two thirds across the rail clamp, so the rail
+clamp fires first, at 6 V, when `prot_up` reads 9 V, against 8.5 V. An ngspice transient of the same
+networks, each clamp a switch with the same model, agrees on the clamps' currents, heating and which
+clamp fires.
+
 **Options.** As in [ERC-C2](#erc-c2-esd-device-sizing): `max_voltage` and `clamp_voltage` for
 `esd_path`. For `esd_window`:
 
@@ -710,16 +786,42 @@ each clamp a switch that closes at its trigger, agrees to 2 parts in a million
 | `protected` | list of models | The models whose terminals are judged. |
 | `failure` | list of voltages, each above 0 | The voltage each protected model fails at, one per protected model. |
 
+For `esd_transient`:
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `pulse` | `hbm` or `cdm` | The discharge. |
+| `voltage` | voltage, above 0 | The HBM source's or the charged die's voltage. |
+| `clamps` | list of models | The clamp models, as in ERC-C2. |
+| `trigger` | list of voltages, each at least its `holding` | The voltage each clamp model fires at. |
+| `holding` | list of voltages, 0 or more | The voltage each clamp model holds while on. |
+| `on_resistance` | list of resistances, each above 0 | Each clamp model's on-resistance. |
+| `failure_current` | list of currents, each above 0 | Each clamp model's TLP failure current. |
+| `thermal_resistance`, `heat_capacity` | lists, in K/W and pJ/K (or nJ/K), each above 0; optional | Each clamp model's lumped thermal node. State both or neither. |
+| `max_temperature_rise` | temperature rise in K; optional | The largest rise a clamp may reach. Needs the thermal values. |
+| `protected` | list of models | The models whose terminals are judged. |
+| `failure` | list of voltages, each above 0 | The voltage each protected model fails at. |
+| `bus_inductance` | inductance per length (pH/um, nH/mm); optional | The inductance of every wire on the path. |
+| `package_inductance` | inductance; CDM only, optional | The package between the pin and the ground plane. |
+| `body_capacitance` | capacitance; CDM only | The die's capacitance to the ground plane. |
+| `discharge_resistance` | resistance; CDM only | The discharge's resistance from the pin to the ground plane. |
+
 **Status and limits.** Partial. `esd_path` checks the pin's voltage with one `clamp_voltage` for every
 clamp of a row; `esd_window` checks each protected device's own terminal voltages, each clamp model's
 holding and trigger voltages, and the holding voltage against the supply. Both solve a static
-network: a clamp conducts at its holding voltage from the start, there is no competitive triggering
-among clamps, no TLP curve and no pulse waveform. A clamp that carries no current holds nothing, so a
-supply floating past it sits at the clamp's far end. The values are the deck's, and no shipped deck
-states them.
+network: a clamp conducts at its holding voltage from the start. A clamp that carries no current
+holds nothing, so a supply floating past it sits at the clamp's far end. `esd_transient` follows the
+pulse in time, with competitive triggering, each clamp's TLP curve and its self-heating; its clamps
+are symmetric (a clamp fires at its trigger in either direction, so a diode's forward turn-on is
+modelled only by stating a low trigger), the HBM pulse steps onto the pin without the tester's
+rise-time parasitics, and the CDM charge sits on one lumped body capacitance on the zapped supply.
+The values are the deck's, and no foundry publishes them: no shipped deck states them.
 
 **Sources.** ESDA TR18.0-01-25 §2.1; ESDA TR22.0 §4.1 and §8; ESDA, "ESD EDA Checks", Part I Figure 4;
-GF180MCU Design Rule Manual §14.4; Industry Council on ESD Target Levels, White Paper 2 §2.9.3.
+GF180MCU Design Rule Manual §14.4; Industry Council on ESD Target Levels, White Paper 2 §2.9.3;
+ANSI/ESDA/JEDEC JS-001 (the HBM equivalent circuit, 100 pF and 1500 Ω); ANSI/ESDA/JEDEC JS-002
+(field-induced CDM); Wunsch and Bell, IEEE Transactions on Nuclear Science, 1968 (the lumped
+thermal model).
 
 ## Charged-device model
 
@@ -775,9 +877,18 @@ driver is 8.54 Ω against 2 Ω; the second shape named is the driver's.
 **Options.** As in [ERC-C4](#erc-c4-cross-domain-signal-esd-protection): `local`,
 `max_ground_resistance` and `coupling_resistance`.
 
-**Status and limits.** Partial. The bus inductance a CDM discharge sees is not checked: no public
-source states a static check or a limit for it. Etherton and others give 2 Ω as an example ground
-resistance limit, not a rule.
+**The discharge in time.** `esd_transient` with `pulse: cdm` (see
+[ERC-C8](#erc-c8-path-voltage-against-device-failure)) discharges the charged die from each supply
+through the clamps to each pin, with `package_inductance` at the pin and, with `bus_inductance`, the
+inductance of every wire on the path, and reports the peak voltage at each protected gate and the
+peak current in each clamp. On ERC-C8's strip pad, 500 V on 10 pF through 5 nH and 10 Ω rings
+through the down clamp as a series RLC circuit: 15.3 A at its peak. With 100 pH/µm of bus
+inductance, the 16 µm of wire on the path add 1.6 nH and the peak drops to 13.9 A.
+
+**Status and limits.** Partial. The bus inductance a CDM discharge sees is checked through its effect,
+the peak gate voltage and clamp current in `esd_transient`; no public source states a limit for the
+inductance itself. The charge sits on one lumped body capacitance on the supply being discharged.
+Etherton and others give 2 Ω as an example ground resistance limit, not a rule.
 
 **Sources.** ESDA TR18.0-01-25 §5.6.3 and §6.6; JEDEC JEP157A (Industry Council White Paper 2);
 ESDA, "ESD EDA Checks", Part I;
@@ -1173,3 +1284,72 @@ own terminal diffusion, which its device rules size.
 **Sources.** ESDA, "ESD EDA Checks", Part I;
 [Hogan and Medhat, "Circuit Reliability Verification For Automotive Electronics", Semiconductor Engineering, 2021](https://semiengineering.com/circuit-reliability-verification-for-automotive-electronics/);
 Bakhali, Semiconductor Engineering, 2020; US 11,714,117 B2; Siemens Calibre PERC LDL.
+
+## Simulating the discharge
+
+### ERC-C15: ESD sub-network netlist
+
+**What it catches.** Nothing by itself: it hands the network the static checks solve to a circuit
+simulator. A static solve holds each clamp at a fixed resistance and the pulse at its peak. A
+transient run with the foundry's clamp models shows what it cannot: clamps triggering in turn,
+snapback, and the pin voltage over the pulse.
+
+**How GPurify measures it.** `gpurify erc --esd-netlist <file>` writes one subcircuit per
+`esd_path` row, pin and declared supply the pin's clamps reach. That is the JS-001 human-body-model
+pin combination: the zapped pin against one supply, every other pin open. Each subcircuit is the
+network `esd_path` solves (ERC-C6). It holds the pin's net, the supply and every net between them as
+the interconnect's extracted resistors, in ohms. Each clamp is its own device card on the nodes it
+attaches to, with its model name and drawn size, not the fixed `clamp_resistance`. The ports are the
+pin, the supply, then each clamp terminal on no path net (a clamp transistor's gate), which a bench
+ties.
+
+Nodes are named after their nets. The pin's entry node is its net's name. Every pin of the supply
+on the pad layer shares the supply's name, the node the static check holds at 0 V. Any other node is
+`<net>#<k>`. A net without a label, or with one a card cannot carry, is `n<id>`. Sizes are in metres,
+or in the deck's `netlist_scale` unit, as the header says.
+
+Read back by a nodal solve with each clamp at the row's `clamp_resistance`, a subcircuit gives the
+pin-to-supply resistance `esd_path` reports. Under ngspice, the drop from the pin to a clamp over the
+current is the pad-to-clamp resistance `esd_clamp_resistance` reports (ERC-C14).
+
+**In the deck.** The `esd_path` rows (ERC-C6) say which networks are written; nothing else is
+needed.
+
+```sh
+gpurify erc chip.gds --deck esd.deck --intent io.json --esd-netlist esd.sp
+```
+
+**Example output.** A pad strip and a `VSS` strip, each 20 µm × 1 µm, joined by one diode at 2 µm.
+The pad strip is 0.0625 Ω/sq and the `VSS` strip 0.125 Ω/sq. The current enters at the pad's centre.
+
+```text
+* gpurify esd sub-network: strips.gds, deck esd.deck
+* one .subckt per esd_path pin and supply: the interconnect's extracted resistors (ohm) and each clamp's device card on its nodes;
+* ports: the pin, the supply, then any clamp terminal off the path. Include the device models and drive the pin against the supply.
+* sizes in units of 1.0 m: a bench's .option scale must say the same
+* esd1: esd_path ep, the pin at (0, 0) um into VSS; the row forces 1000000 uA and holds each clamp at 1 ohm
+.subckt esd1 PAD VSS
+R1 VSS#1 VSS 1.0
+R2 PAD#1 PAD 0.5
+D0 VSS#1 PAD#1 down area=4.4e-13 pj=4.8e-6
+.ends esd1
+```
+
+A bench that includes the file and the `down` model, places `X1 pad 0 esd1` and drives `pad` with a
+pulse source runs the discharge.
+
+**Options.**
+
+| Option | Value | Meaning |
+|---|---|---|
+| `--esd-netlist` | file | Where the subcircuits are written. Needs `--intent`; `erc` and `all`. |
+
+**Status and limits.** Implemented. The file holds resistance only: no wire capacitance or
+inductance, no package, and no device models. The bench, its source and the models are the user's.
+The writer refuses, before the first byte and naming why, when the deck has no `esd_path` row, when
+there is no design intent or it names no supply of the layout, when one net carries two labels, when
+no pin reaches a supply through its clamps, and when two nets of one network would take one node
+name.
+
+**Sources.** ESDA TR18.0-01, Fig. 58; ANSI/ESDA/JEDEC JS-001, pin combinations; Industry Council on
+ESD Target Levels, White Paper 2, §2.9.3.
