@@ -274,13 +274,43 @@ test "lvs port polygons and port switches lower as stated" {
         .{ "lvs port_polygon nowhere\n", "unknown layer `nowhere`" },
         .{ "lvs ignore_ports\nlvs ignore_ports\n", "already ignored" },
         .{ "lvs globals_are_ports\nlvs globals_are_ports\n", "already ports" },
-        .{ "lvs ignore_trivial_named_ports\n", "the comparison is flat" },
+        .{ "lvs ignore_trivial_named_ports\n", "only `lvs hierarchical` compares the ports of subcells" },
     };
     for (cases) |c| try lvsError(labels, c[0], c[1]);
     try lvsMalformed(labels, "lvs port_polygon box1\n", "no lvs port_text names a port text layer");
     try lvsMalformed(labels, "lvs ignore_ports\nlvs ports_by_name\n", "lvs ports_by_name names ports");
     try lvsMalformed(labels, "lvs ignore_ports\nlvs port_text pin1\n", "lvs port_text names ports");
     try lvsMalformed(labels, "lvs ignore_ports\nlvs globals_are_ports\n", "lvs globals_are_ports names ports");
+}
+
+test "lvs open_names lowers as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-001): `keep_all` (the default) or `keep_one`, once.
+    var o = try okWith(nfet, "lvs open_names keep_one\n");
+    defer o.deinit();
+    try testing.expectEqual(.keep_one, o.d().lvs.open_names);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expectEqual(.keep_all, none.d().lvs.open_names);
+    try lvsError(nfet, "lvs open_names keep_one\nlvs open_names keep_all\n", "open_names is already stated");
+    try lvsError(nfet, "lvs open_names merge\n", "unknown open_names `merge`");
+}
+
+test "lvs soft_check and abort_on_soft_check lower as stated" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // catalog LVS-003): `soft_check` is `lower` (the default) or `upper`,
+    // once; `abort_on_soft_check` a flag, once, off when unstated.
+    var o = try okWith(nfet, "lvs soft_check upper\nlvs abort_on_soft_check\n");
+    defer o.deinit();
+    try testing.expectEqual(.upper, o.d().lvs.soft_check);
+    try testing.expect(o.d().lvs.abort_on_soft_check);
+    var none = try okWith(nfet, "");
+    defer none.deinit();
+    try testing.expectEqual(.lower, none.d().lvs.soft_check);
+    try testing.expect(!none.d().lvs.abort_on_soft_check);
+    try lvsError(nfet, "lvs soft_check upper\nlvs soft_check lower\n", "soft_check is already stated");
+    try lvsError(nfet, "lvs soft_check contact\n", "unknown soft_check `contact`");
+    try lvsError(nfet, "lvs abort_on_soft_check\nlvs abort_on_soft_check\n", "already aborts on a soft conflict");
 }
 
 test "lvs must_join_all_ports lowers as stated" {
@@ -503,6 +533,66 @@ test "lvs hierarchical and same_cells lower as stated, and print back" {
     var why: []const u8 = "";
     const printed = try deck.print(a, &src, try .init(1000), &why);
     for ([_][]const u8{ "lvs hierarchical\n", "lvs same_cells \"inv_x1\" \"INV\"\n", "lvs same_cells \"nand2\" \"NAND2_X1\"\n" }) |line| {
+        try testing.expect(std.mem.indexOf(u8, printed, line) != null);
+    }
+    const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expect(@import("../deep.zig").same(src, again));
+}
+
+test "lvs hierarchy switches lower to their defaults or as stated, and print back" {
+    // Oracle: the language spec (docs/src/reference/deck/lvs-controls.md,
+    // Hierarchical comparison): flatten_small defaults to 0 and
+    // expand_unbalanced to on, the patterns to none; each switch is stated
+    // once, each pattern once, and a pattern takes `*` and `?` only. The
+    // printed source parses back to itself (law: round trip).
+    var plain = try okWith(nfet, "");
+    defer plain.deinit();
+    try testing.expectEqual(0, plain.d().lvs.flatten_small);
+    try testing.expect(plain.d().lvs.expand_unbalanced);
+    try testing.expectEqual(0, plain.d().lvs.flatten_inside.len);
+    try testing.expectEqual(0, plain.d().lvs.preserve_cells.len);
+    const body =
+        \\lvs hierarchical
+        \\lvs flatten_small 4
+        \\lvs expand_unbalanced off
+        \\lvs flatten_inside "pad_*"
+        \\lvs flatten_inside "io?"
+        \\lvs preserve_cells "pcell_*"
+        \\
+    ;
+    var o = try okWith(nfet, body);
+    defer o.deinit();
+    const lvs = o.d().lvs;
+    try testing.expectEqual(4, lvs.flatten_small);
+    try testing.expect(!lvs.expand_unbalanced);
+    try testing.expectEqual(2, lvs.flatten_inside.len);
+    try testing.expectEqualStrings("pad_*", lvs.flatten_inside[0]);
+    try testing.expectEqualStrings("io?", lvs.flatten_inside[1]);
+    try testing.expectEqual(1, lvs.preserve_cells.len);
+    try testing.expectEqualStrings("pcell_*", lvs.preserve_cells[0]);
+    var on = try okWith(nfet, "lvs expand_unbalanced on\n");
+    defer on.deinit();
+    try testing.expect(on.d().lvs.expand_unbalanced);
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "lvs flatten_small 2\nlvs flatten_small 3\n", "flatten_small is already stated" },
+        .{ "lvs expand_unbalanced on\nlvs expand_unbalanced off\n", "expand_unbalanced is already stated" },
+        .{ "lvs expand_unbalanced maybe\n", "expand_unbalanced is on or off, not `maybe`" },
+        .{ "lvs flatten_inside \"a*\"\nlvs flatten_inside \"a*\"\n", "\"a*\" is already flattened inside" },
+        .{ "lvs preserve_cells \"p\"\nlvs preserve_cells \"p\"\n", "\"p\" is already preserved" },
+        .{ "lvs preserve_cells \"\"\n", "an empty pattern matches no cell" },
+        .{ "lvs flatten_inside \"a[bc]\"\n", "takes `*` and `?` only" },
+        .{ "lvs flatten_inside pad\n", "a cell-name pattern in quotes" },
+    }) |c| try lvsError(nfet, c[0], c[1]);
+
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: deck.Diag = .{};
+    const text = try std.mem.concat(a, u8, &.{ fx.head, nfet, body });
+    const src = try deck.parseSource(a, gpa, text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &src, try .init(1000), &why);
+    for ([_][]const u8{ "lvs flatten_small 4\n", "lvs expand_unbalanced off\n", "lvs flatten_inside \"pad_*\"\n", "lvs flatten_inside \"io?\"\n", "lvs preserve_cells \"pcell_*\"\n" }) |line| {
         try testing.expect(std.mem.indexOf(u8, printed, line) != null);
     }
     const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);

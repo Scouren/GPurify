@@ -65,8 +65,10 @@ pub const Spec = struct {
 };
 
 /// One error drawn into leaf `leaf` only: its first transistor's width
-/// (`width`) or flavour (`flavour`) differs from the reference's.
-pub const Planted = struct { leaf: u32, what: enum { width, flavour } };
+/// (`width`) or flavour (`flavour`) differs from the reference's, or its
+/// gate pad lacks the contact to its gate (`open`), so a parent's route
+/// to that pad reaches no gate.
+pub const Planted = struct { leaf: u32, what: enum { width, flavour, open } };
 
 /// One drawn and described cell.
 pub const Cell = struct {
@@ -180,15 +182,17 @@ fn leaf(arena: Allocator, rng: *Rng, index: usize, planted: ?Planted) !Cell {
         if (planted) |pl| if (pl.leaf == index and i == 0) switch (pl.what) {
             .width => dev.w = w + 200,
             .flavour => dev.p = !p,
+            .open => {},
         };
+        const open = if (planted) |pl| pl.leaf == index and i == 0 and pl.what == .open else false;
         try c.devs.append(arena, dev);
         try rect(arena, &c, diff_l, .{ x0, 0, x0 + 1000, dev.w });
         try rect(arena, &c, if (dev.p) psdm_l else nsdm_l, .{ x0 - 100, -100, x0 + 1100, dev.w + 100 });
         try rect(arena, &c, poly_l, .{ x0 + 425, -200, x0 + 575, 1100 });
         try rect(arena, &c, poly_l, .{ x0 + 400, 900, x0 + 600, 1100 });
         const mid = @divTrunc(dev.w, 2);
-        for ([_][3]i64{ .{ x0 + 150, mid, s }, .{ x0 + 850, mid, dn }, .{ x0 + 500, 1000, g } }) |pad| {
-            try rect(arena, &c, cont_l, .{ pad[0] - 50, pad[1] - 50, pad[0] + 50, pad[1] + 50 });
+        for ([_][3]i64{ .{ x0 + 150, mid, s }, .{ x0 + 850, mid, dn }, .{ x0 + 500, 1000, g } }, 0..) |pad, at| {
+            if (!(open and at == 2)) try rect(arena, &c, cont_l, .{ pad[0] - 50, pad[1] - 50, pad[0] + 50, pad[1] + 50 });
             try rect(arena, &c, met1_l, .{ pad[0] - 100, pad[1] - 100, pad[0] + 100, pad[1] + 100 });
             try c.pads.append(arena, .{ .x = pad[0], .y = pad[1], .net = @intCast(pad[2]), .used = false });
         }

@@ -230,7 +230,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
                 error.WriteFailed => return error.WriteFailed,
             };
         },
-        .text, .spef, .dspf, .spice => {
+        .text, .spef, .dspf, .spice, .gpdb, .rail => {
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },
@@ -285,9 +285,19 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             _ = fail(err, "json: a value the report cannot represent", .{});
             return error.Reported;
         },
-        .spef, .dspf, .spice => {
+        .spef, .dspf, .spice, .gpdb => {
             const request: parasitics.Request = .{ .io = env.io, .dir = env.dir, .format = cli_.format, .output = cli_.output, .triplet = cli_.triplet, .inputs = inputs, .tool_version = tool_version };
             try parasitics.write(arena, request, .{ .loaded = ran.loaded, .extracted = ran.extracted.?, .outputs = ran.outputs }, text, err);
+        },
+        .rail => {
+            var why: []const u8 = "";
+            gpurify.rail_grid.writeRail(arena, ran.loaded, ran.extracted.?, text, &why) catch |e| switch (e) {
+                error.Refused => {
+                    _ = fail(err, "--format rail: {s}", .{why});
+                    return error.Reported;
+                },
+                error.OutOfMemory, error.WriteFailed => |x| return x,
+            };
         },
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
@@ -305,7 +315,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
         },
-        .spef, .dspf, .spice => try out.writeAll(held.written()),
+        .spef, .dspf, .spice, .gpdb, .rail => try out.writeAll(held.written()),
     }
     return ran.summary;
 }

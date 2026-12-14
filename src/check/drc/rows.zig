@@ -22,13 +22,14 @@
 //!   `Sadp`, `SadpLineEnd`, `MustContain`, `MustBeInside`, `NetSpacing`, `EdgeSpacing`,
 //!   `EdgeEnclosure`, `EuclideanEnclosure`, `Count`, `AspectRatio`, `EdgeFacingSpace`, `RegionDensity`, `AllowedWidth`,
 //!   `ViaRedundancy`, `DfmScore`, `CutAreaChange`, `MeanCriticalArea`, `CoverDensity`,
-//!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`,
+//!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`, `SpanPair`, `Along`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
-//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `WidthTable`
+//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`
 //! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
 //!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
-//!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `LineEnds`, `Pair`, `WidthList`
+//!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `CornerRow`, `ExceptSame`,
+//!   `LineEnds`, `Pair`, `WidthList`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -67,7 +68,9 @@ pub const CutSize = struct { layer: LayerId, width: Dbu, height: Dbu };
 pub const EolSpacing = struct { layer: LayerId, eol_width: Dbu, limit: Dbu };
 pub const PrlSpacing = struct { layer: LayerId, prl_threshold: Dbu, limit: Dbu };
 pub const WideSpacing = struct { layer: LayerId, width_threshold: Dbu, limit: Dbu };
-pub const AttachedWideSpacing = struct { layer: LayerId, width_threshold: Dbu, attached: Dbu, limit: Dbu };
+/// `stub`: LEF `INFLUENCE .. RANGE stubMinWidth stubMaxWidth`, inclusive;
+/// null holds every stub.
+pub const AttachedWideSpacing = struct { layer: LayerId, width_threshold: Dbu, attached: Dbu, limit: Dbu, stub: ?Pair = null };
 pub const Cheesing = struct { layer: LayerId, max_unslotted: DbuArea };
 pub const Density = struct { layer: LayerId, boundary: ?LayerId, window: Dbu, step: Dbu, limit: f64, sense: LimitSense };
 pub const GlobalDensity = struct { layer: LayerId, boundary: ?LayerId, limit: f64, sense: LimitSense };
@@ -76,7 +79,8 @@ pub const DensityBalance = struct { a: LayerId, b: LayerId, boundary: ?LayerId, 
 pub const MinExtension = struct { layer: LayerId, reference: LayerId, limit: Dbu };
 pub const GateCorner = struct { layer: LayerId, reference: LayerId, of_reference: bool };
 pub const MaxDistanceToTap = struct { well: LayerId, tap: LayerId, limit: Dbu };
-pub const OffGrid = struct { pitch: Dbu };
+/// `layer`: the one layer whose vertices are read, or null for every drawn layer.
+pub const OffGrid = struct { layer: ?LayerId = null, pitch: Dbu };
 /// `allowed`: bit `k` set when an edge at `45·k` degrees (mod 180) is legal.
 pub const Angle = struct { layer: ?LayerId, allowed: u8 };
 pub const RedundantVia = struct { layer: LayerId, min_count: u16, within: Dbu };
@@ -118,7 +122,17 @@ pub const ProtrusionWidth = struct { layer: LayerId, wide: Dbu, limit: Dbu };
 pub const MinInteriorAngle = struct { layer: ?LayerId, limit: f64 };
 pub const MinStep = struct { layer: LayerId, limit: Dbu, kind: StepKind, length_sum: ?Dbu };
 pub const MinStepAdjacent = struct { layer: LayerId, limit: Dbu, neighbour: StepNeighbour };
-pub const ForbiddenSpacing = struct { layer: LayerId, min: Dbu, max: Dbu, prl: Dbu };
+/// A forbidden gap range between facing edges running past `prl`; with
+/// `span`, only between two wires whose spans it admits; with `along`,
+/// only edges along that direction.
+pub const ForbiddenSpacing = struct { layer: LayerId, min: Dbu, max: Dbu, prl: Dbu, span: ?SpanPair = null, along: Along = .both };
+/// `MINSPANLENGTH min [EXACTSPANLENGTH] MAXSPANLENGTH max
+/// [EXACTSPANLENGTH]`: one wire's span at least `min` (exactly, with
+/// `min_exact`), the other's at most `max` (exactly, with `max_exact`).
+pub const SpanPair = struct { min: Dbu, min_exact: bool, max: Dbu, max_exact: bool };
+/// The edges a rule holds by direction: all, or those along a layer's
+/// preferred direction.
+pub const Along = enum(u8) { both, horizontal, vertical };
 pub const EolWithinSpacing = struct { layer: LayerId, eol_width: Dbu, within: Dbu, parallel: ?EolParallel, end_to_end: ?Dbu, limit: Dbu, lef58: Eol58 = .none };
 pub const EolKeepOut = struct { layer: LayerId, eol_width: Dbu, backward: Dbu, side: Dbu, forward: Dbu, except_within: ?Pair, corner_only: bool };
 pub const EolExtensionSpacing = struct { layer: LayerId, rows: [3]?EolExtension, side_length: ?SideLengthTwo, limit: Dbu };
@@ -129,6 +143,27 @@ pub const ConvexCornerSpacing = struct { layer: LayerId, corner_to_corner: bool,
 pub const ExactPitch = struct { layer: LayerId, vertical: bool, pitch: Dbu };
 /// `SPACINGTABLE INFLUENCE`: one to four rows, their widths rising.
 pub const InfluenceSpacing = struct { layer: LayerId, rows: [4]?InfluenceRow };
+/// `LEF58_CORNERSPACING`: convex or concave corners, one to four rows
+/// whose widths rise strictly from the first.
+pub const CornerSpacing = struct {
+    layer: LayerId,
+    concave: bool,
+    /// `CORNERTOCORNER`: Euclidean (every row's two spacings equal).
+    corner_to_corner: bool,
+    /// `EXCEPTEOL eolWidth` (convex only).
+    except_eol: ?Dbu,
+    /// `MINLENGTH minLength` (concave only).
+    min_length: ?Dbu,
+    except_same: ExceptSame,
+    rows: [4]?CornerRow,
+};
+/// Routing tracks (LEF `PITCH` and `OFFSET`, `LEF58_PITCH`, DEF `TRACKS`)
+/// that right-way wires centre on (`LEF58_RIGHTWAYONGRIDONLY`): lines
+/// `offset + k * pitch` across the preferred direction, `k` from 0 (below
+/// `count`, when stated). `vertical`: the preferred direction is y.
+pub const OnTrack = struct { layer: LayerId, vertical: bool, pitch: Dbu, offset: Dbu, count: ?u32 };
+/// Every shape of a routing layer with another within `limit`.
+pub const MaxWireSpacing = struct { layer: LayerId, limit: Dbu };
 pub const CutClass = struct { layer: LayerId, classes: u32 };
 pub const PatternMatch = struct { layer: LayerId, pattern: u32 };
 /// `width(L, horizontal | vertical; allowed: [..] | excluded: [..])`
@@ -246,6 +281,13 @@ pub const EolExtension = struct { eol_width: Dbu, extension: Dbu, end_to_end: ?D
 /// within `within` of a part at least `width` wide need `space`.
 pub const InfluenceRow = struct { width: Dbu, within: Dbu, space: Dbu };
 
+/// One `WIDTH width SPACING horizontal [vertical]` row: a corner where its
+/// shape is wider than `width` needs `x` across x and `y` across y.
+pub const CornerRow = struct { width: Dbu, x: Dbu, y: Dbu };
+
+/// `EXCEPTSAMENET` or `EXCEPTSAMEMETAL`: which pairs a corner rule skips.
+pub const ExceptSame = enum(u8) { none, net, metal };
+
 /// An SADP line-end rule's five lengths.
 pub const LineEnds = struct { adjacent: Dbu, tip: Dbu, overlap: Dbu, corner: Dbu, offset: Dbu };
 
@@ -337,6 +379,9 @@ pub const Rule = union(Kind) {
     edge_enclosure_euclidean: EdgeEnclosure,
     enclosure_euclidean: EuclideanEnclosure,
     influence_spacing: InfluenceSpacing,
+    corner_spacing: CornerSpacing,
+    on_track: OnTrack,
+    max_wire_spacing: MaxWireSpacing,
     width_table: WidthTable,
 };
 

@@ -19,6 +19,7 @@
 //! - `pub fn keepPorts(g: *Graph, names: []const StrId) void`
 //! - `pub fn dropPorts(g: *Graph) void`
 //! - `pub fn addGlobalPorts(gpa: Allocator, g: *Graph, globals: []const StrId) Allocator.Error!void`
+//! - `pub fn keepOneName(gpa: Allocator, g: *Graph, strings: *const StrTable, controls: *const LvsControls) Allocator.Error!void`
 //! - `pub fn restoreRows(rows: []u32, kept: []const u32) void`
 //! - `pub fn dropIgnoredParams(gpa: Allocator, g: *Graph, controls: *const LvsControls) Allocator.Error!void`
 //! - private `IgnoreCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
@@ -262,6 +263,31 @@ pub fn addGlobalPorts(gpa: Allocator, g: *Graph, globals: []const StrId) Allocat
         try g.port_net.append(gpa, @intCast(n));
     }
     std.debug.assert(g.port_net.items.len >= before);
+}
+
+/// Leaves each name the layout's nets share on the lowest net alone, as
+/// `lvs open_names keep_one` does (catalog LVS-001): net rows ascend by
+/// their lowest shape, so the piece of an open holding the lowest-numbered
+/// shape keeps the label and the other pieces compare unnamed, and are no
+/// ports. A must-connect name keeps every piece, which the join makes one.
+pub fn keepOneName(gpa: Allocator, g: *Graph, strings: *const StrTable, controls: *const LvsControls) Allocator.Error!void {
+    var seen: std.AutoHashMapUnmanaged(StrId, void) = .empty;
+    defer seen.deinit(gpa);
+    for (g.net_name.items) |*slot| {
+        const name = slot.* orelse continue;
+        if (mustConnect(name, strings, controls)) continue;
+        const got = try seen.getOrPut(gpa, name);
+        if (got.found_existing) slot.* = null;
+    }
+    const before = g.port_net.items.len;
+    var kept: usize = 0;
+    for (g.port_net.items) |n| {
+        if (g.net_name.items[n] == null) continue;
+        g.port_net.items[kept] = n;
+        kept += 1;
+    }
+    g.port_net.shrinkRetainingCapacity(kept);
+    assert(kept <= before);
 }
 
 /// Rewrites rows of a graph a drop filtered as rows of the graph it was

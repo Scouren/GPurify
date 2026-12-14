@@ -916,10 +916,40 @@ violations: 1
 The lvtn to the right of the gate faces it across a 150 nm gap, under the 235 nm limit. The lvtn
 up and to the left is 141 nm from the gate's corner, but no edges face, so it is not measured.
 
-**Status and limits.** Partial. GPurify reads lvtn.3b as sky130's own KLayout deck does: facing
-edges in both axes. Magic's sky130 technology file reads the source-drain direction from the
-gate instead, at a different distance. The manual does not say which is meant, so the two public
-decks differ. A layer with a 45° edge is refused.
+**Both readings of lvtn.3b.** The manual does not say which direction is meant, and the two public
+decks differ. sky130's KLayout deck reads it as above: lvtn facing a source or drain region in
+either axis, 235 nm. Magic's sky130 technology file reads it from the gate: from each source or
+drain edge of a transistor without lvtn, 415 nm out into the diffusion must hold no low-threshold
+transistor. A deck switch chooses between them under one rule name:
+
+```text
+layer gate = poly and diff
+layer sd = diff not poly
+let lvtn_3b_magic = true
+if lvtn_3b_magic {
+    layer lvtn_3b_std = gate not lvtn
+    layer lvtn_3b_lvt = gate and lvtn
+    layer lvtn_3b_sd = lvtn_3b_std.edges() and sd.edges()
+    layer lvtn_3b_zone = lvtn_3b_sd.extended(begin: 0nm, end: 0nm, out: 415nm, in: 0nm)
+    rule lvtn.3b forbidden(lvtn_3b_zone and lvtn_3b_lvt)
+}
+if not lvtn_3b_magic {
+    rule lvtn.3b space(lvtn, sd, projection) >= 235nm
+}
+```
+
+Magic's reading gives Magic's own verdicts on the layouts of tests/check/drc/lvtn_cases.zig: an LVT
+gate 300 nm or 414 nm past a standard gate's drain or source edge fails, 415 nm or more passes,
+and one across the gate's width or off its corner passes.
+
+**Status and limits.** Partial. The Magic reading is held to Magic: under `-Dcomparison-tests`,
+tests/check/drc/lvtn_magic.zig writes each layout to GDS and runs Magic (8.3.681, with the sky130A
+technology file built from the pinned open_pdks 0ec4fa67), whose verdict must equal both the deck's
+and the ledger tests/xcheck/lvtn_3b_magic.tsv, which every build holds the deck to. The KLayout
+reading is pinned to the projection metric's definition: the pinned KLayout sky130 deck
+(sky130_klayout_pdk's sky130A_mr.drc) has no lvtn.3b, so there is no KLayout text to run.
+`pdks/sky130.deck` does not carry lvtn.3b yet: adding it needs the foundry ledger run of
+tests/foundry over the standard cells. A layer with a 45° edge is refused.
 
 **Sources.** SkyWater SKY130 rule lvtn.3b
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); KLayout's

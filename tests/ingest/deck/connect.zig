@@ -1,6 +1,6 @@
 //! The deck language's connectivity statements this package adds: a
-//! `connect via` stack (catalog LVS-007), what it lowers to, and its
-//! refusals.
+//! `connect via` stack (catalog LVS-007) and a one-way `connect soft_via`
+//! (catalog LVS-003), what each lowers to, and their refusals.
 //!
 //! Contents: tests only.
 
@@ -66,4 +66,33 @@ test "a via stack is refused when a layer repeats, and a via of one layer" {
     try fx.oneError("connect conductors [poly, li, met1]\nconnect via licon [met1, poly, met1]\n", "met1 is listed twice");
     try fx.oneError("connect conductors [poly, li, met1]\nconnect via licon [met1]\n", "a via joins 2 layers or more, got 1");
     try fx.malformed("connect conductors [poly, li, met1]\nconnect via licon [met1, poly, li]\nconnect via licon [met1, diff, li]\n", "stated twice");
+}
+
+test "a soft via lowers to one row, upper then lower, and states no two-way via" {
+    // Oracle: the language spec (docs/src/reference/deck/connectivity.md,
+    // Soft vias): `connect soft_via licon [li, diff]` is one row, cut
+    // licon, li above diff; a lower layer may be a global layer (a soft
+    // substrate); a deck stating none lowers with both columns empty.
+    var o = try ok("connect conductors [diff, li]\nconnect global poly\nconnect soft_via licon [li, diff]\nconnect soft_via mcon [li, poly]\n");
+    defer o.deinit();
+    const c = o.d().connectivity;
+    try testing.expectEqual(0, c.via_cut.len);
+    try testing.expectEqualSlices(@TypeOf(o.layer("licon")), &.{ o.layer("licon"), o.layer("mcon") }, c.soft_cut);
+    try testing.expectEqual(2, c.soft_connects.len);
+    try testing.expectEqual([2]@TypeOf(o.layer("li")){ o.layer("li"), o.layer("diff") }, c.soft_connects[0]);
+    try testing.expectEqual([2]@TypeOf(o.layer("li")){ o.layer("li"), o.layer("poly") }, c.soft_connects[1]);
+    var none = try ok("connect conductors [diff, li]\nconnect via licon [li, diff]\n");
+    defer none.deinit();
+    try testing.expectEqual(0, none.d().connectivity.soft_cut.len);
+    try testing.expectEqual(0, none.d().connectivity.soft_connects.len);
+}
+
+test "a soft via is refused off two layers, on a two-way cut, or onto a layer carrying no net" {
+    // Oracle: the spec's refusals: exactly an upper and a lower layer, two
+    // different ones; a cut joins one way or both, never both; each end a
+    // conductor or a global layer.
+    try fx.oneError("connect conductors [diff, li, met1]\nconnect soft_via licon [met1, li, diff]\n", "a soft via joins an upper and a lower layer, got 3");
+    try fx.oneError("connect conductors [diff, li]\nconnect soft_via licon [li, li]\n", "a soft via joins li to itself");
+    try fx.malformed("connect conductors [diff, li]\nconnect via licon [li, diff]\nconnect soft_via licon [li, diff]\n", "a cut joins one way or both");
+    try fx.malformed("connect conductors [li]\nconnect soft_via licon [li, diff]\n", "diff is neither a conductor nor a global layer");
 }

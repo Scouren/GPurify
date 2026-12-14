@@ -92,6 +92,9 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
     if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
     if (doc.text_depth) |d| try out.print(arena, "layout text_depth {t}\n", .{d});
+    if (doc.text_cut) |cut| try out.print(arena, "layout text_cut {s}\n", .{try p.quoted(cut)});
+    if (doc.text_replace) |pair| try out.print(arena, "layout text_replace {s} {s}\n", .{ try p.quoted(pair[0]), try p.quoted(pair[1]) });
+    if (doc.text_numeric) |n| try out.print(arena, "layout text_numeric {t}\n", .{n});
     const hier = &doc.hierarchy;
     if (hier.mode) |m| try out.print(arena, "hierarchy {t}\n", .{m});
     for (hier.rule.items, hier.rule_mode.items) |id, m| try out.print(arena, "hierarchy rule {s} {t}\n", .{ id, m });
@@ -166,6 +169,7 @@ fn connectivity(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         for (v.below) |lower| try out.print(a, ", {s}", .{lower});
         try out.appendSlice(a, "]\n");
     }
+    for (c.soft_vias.items) |v| try out.print(a, "connect soft_via {s} [{s}, {s}]\n", .{ v.layer, v.connects[0], v.connects[1] });
     for (c.labels.items) |l| try out.print(a, "connect label {s} names {s}\n", .{ l.layer, l.names });
 }
 
@@ -256,6 +260,9 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.port_polygon.items.len > 0) try out.print(a, "lvs port_polygon {s}\n", .{try std.mem.join(a, " ", s.port_polygon.items)});
     if (s.ignore_ports) try out.appendSlice(a, "lvs ignore_ports\n");
     if (s.globals_are_ports) try out.appendSlice(a, "lvs globals_are_ports\n");
+    if (s.open_names) |o| try out.print(a, "lvs open_names {t}\n", .{o});
+    if (s.soft_check) |at| try out.print(a, "lvs soft_check {t}\n", .{at});
+    if (s.abort_on_soft_check) try out.appendSlice(a, "lvs abort_on_soft_check\n");
     if (s.must_join_all_ports) try out.appendSlice(a, "lvs must_join_all_ports\n");
     if (s.virtual_colon) try out.appendSlice(a, "lvs virtual_connect colon\n");
     if (s.virtual_report) try out.appendSlice(a, "lvs virtual_connect report\n");
@@ -296,6 +303,10 @@ fn lvs(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     for (s.ignore_pin.items) |row| try out.print(a, "lvs ignore_pin {s} {s}\n", .{ try p.quoted(row.a), row.b });
     if (s.hierarchical) try out.appendSlice(a, "lvs hierarchical\n");
     for (s.same_cells.items) |row| try out.print(a, "lvs same_cells {s} {s}\n", .{ try p.quoted(row.a), try p.quoted(row.b) });
+    if (s.flatten_small) |n| try out.print(a, "lvs flatten_small {d}\n", .{n});
+    if (s.expand_unbalanced) |on| try out.print(a, "lvs expand_unbalanced {s}\n", .{if (on) "on" else "off"});
+    for (s.flatten_inside.items) |pattern| try out.print(a, "lvs flatten_inside {s}\n", .{try p.quoted(pattern)});
+    for (s.preserve_cells.items) |pattern| try out.print(a, "lvs preserve_cells {s}\n", .{try p.quoted(pattern)});
     try compareLines(p, out);
 }
 
@@ -413,4 +424,22 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     if (r.ticer_fs) |fs| try out.print(a, "pex_reduce ticer {s}fs\n", .{try p.number(fs)});
     if (r.pi) try out.appendSlice(a, "pex_reduce pi\n");
+    const s = d.pex_models.select;
+    if (s.nets.items.len != 0) {
+        try out.appendSlice(a, "pex_select nets");
+        for (s.nets.items) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
+    if (s.active) try out.appendSlice(a, "pex_select active\n");
+    for (d.pex_models.exclude.items) |l| try out.print(a, "pex_exclude {s}\n", .{l});
+    if (d.pex_models.partial) try out.appendSlice(a, "pex_partial\n");
+    for (d.pex_models.scale.items) |row| {
+        try out.appendSlice(a, "pex_scale");
+        // A line of factors of 1 changes nothing; it prints as one.
+        if (std.mem.allEqual(f64, &row.factors, 1.0)) try out.appendSlice(a, " resistance 1");
+        for (tables.ScaleRow.keys, row.factors) |k, f| if (f != 1.0) try out.print(a, " {s} {s}", .{ k, try p.number(f) });
+        if (row.nets.len != 0) try out.appendSlice(a, " nets");
+        for (row.nets) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
 }

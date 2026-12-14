@@ -51,6 +51,7 @@ const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
 const checks_pex = @import("checks_pex.zig");
+const PexShapes = @import("pex_corners.zig").Shapes;
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
@@ -206,6 +207,9 @@ pub const Outputs = struct {
     field_solved: []const u32 = &.{},
     /// The `--loop` solve, on the nominal stack; null when none was asked.
     loops: ?Loops = null,
+    /// The shapes PEX extracted when the deck's `pex_exclude` erased some
+    /// (pex_exclude.zig); null: the loaded store, as drawn.
+    pex_shapes: ?*const PexShapes = null,
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -238,6 +242,8 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     var out: Run = undefined;
     // Load may leave out the flat store when this run never reads it.
     var asked = inputs;
+    // By cell, the run checks LVS alone (`Inputs.lvs_by_cell`).
+    assert(!inputs.lvs_by_cell or std.meta.eql(options.checks, Checks{ .lvs = true }));
     asked.request = requestOf(options);
     asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);

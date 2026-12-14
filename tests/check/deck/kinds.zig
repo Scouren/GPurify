@@ -67,6 +67,7 @@ const text =
     \\rule sl span_length(m; x: [100nm, 200nm], y: [150nm])
     \\rule sl.except span_length(m; x: [100nm, 200nm], y: [150nm], x_except: 300nm, y_except: none)
     \\rule fsp forbidden_space(m; min: 40nm, max: 50nm, prl: 0nm)
+    \\rule fsp.span forbidden_space(m; min: 40nm, max: 50nm, prl: 0nm, span: (min: 200nm, min_exact: true, max: 100nm, max_exact: false), along: vertical)
     \\rule eol.w eol_space(m; eol_width: 60nm, within: 20nm, parallel: none, end_to_end: none) >= 80nm
     \\rule eol.p eol_space(m; eol_width: 60nm, within: 20nm, parallel: (space: 120nm, within: 50nm, two_edges: true), end_to_end: 70nm) >= 80nm
     \\rule eol.58 eol_space(m; eol_width: 60nm, within: 20nm, parallel: (space: 120nm, within: 50nm, two_edges: true), end_to_end: 70nm, side_length: (length: 100nm, maximum: false, two_sides: true), opposite_width: 80nm, parallel_more: (subtract_eol_width: true, min_length: 90nm), end_prl: (space: 100nm, prl: 30nm), wrong_dir: (space: 90nm, horizontal: true), extension: 10nm, enclose_cut: (cut: v, within: 40nm, space: 110nm, all_cuts: true)) >= 80nm
@@ -75,6 +76,9 @@ const text =
     \\rule ext eol_extension_space(m; eol_width: [110nm, 150nm], extension: [140nm, 120nm], end_to_end: [none, 130nm], side_length: (length: 300nm, two_sides: true)) >= 100nm
     \\rule ext.one eol_extension_space(m; eol_width: [110nm], extension: [140nm], end_to_end: [none], side_length: none) >= 100nm
     \\rule inf influence_space(m; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])
+    \\rule cor corner_space(m; corner: concave, width: [0nm, 200nm], space: [50nm, 100nm], space_y: [40nm, 90nm], corner_to_corner: false, except_eol: none, min_length: 30nm, except_same: metal)
+    \\rule trk on_track(m, vertical; pitch: 200nm, offset: -40nm, count: 7)
+    \\rule mws max_wire_space(m) <= 2000nm
     \\rule or origin(r)
     \\rule mca critical_area(m; radii: [50nm, 100nm, 200nm], weights: [0.6, 0.3, 0.1]) <= 1um2
     \\rule vr via_redundancy(v, m, m2; pitch: 300nm, space: 100nm) >= 0.9
@@ -183,6 +187,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("sl", row(.span_length, .{ .layer = l("m") }, .{ .x_spans = &.{ 100, 200 }, .y_spans = &.{150} }));
     try b.rule("sl.except", row(.span_length, .{ .layer = l("m") }, .{ .x_spans = &.{ 100, 200 }, .y_spans = &.{150}, .x_except = 300 }));
     try b.rule("fsp", row(.forbidden_spacing, .{ .layer = l("m") }, .{ .min = 40, .max = 50, .prl = 0 }));
+    try b.rule("fsp.span", row(.forbidden_spacing, .{ .layer = l("m") }, .{ .min = 40, .max = 50, .prl = 0, .min_span = 200, .min_span_exact = true, .max_span = 100, .max_span_exact = false, .along = 1 }));
     try b.rule("eol.w", row(.eol_within_spacing, .{ .layer = l("m") }, .{ .eol_width = 60, .eol_within = 20, .limit = 80 }));
     try b.rule("eol.p", row(.eol_within_spacing, .{ .layer = l("m") }, .{ .eol_width = 60, .eol_within = 20, .par_space = 120, .par_within = 50, .two_edges = true, .end_to_end = 70, .limit = 80 }));
     try b.rule("eol.58", row(.eol_within_spacing, .{ .layer = l("m") }, .{
@@ -214,6 +219,9 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("ext", row(.eol_extension_spacing, .{ .layer = l("m") }, .{ .eol_width = &.{ 110, 150 }, .extension = &.{ 140, 120 }, .end_to_end = &.{ null, 130 }, .limit = 100, .side_length = 300, .side_length_two_sides = true }));
     try b.rule("ext.one", row(.eol_extension_spacing, .{ .layer = l("m") }, .{ .eol_width = &.{110}, .extension = &.{140}, .end_to_end = &.{null}, .limit = 100 }));
     try b.rule("inf", row(.influence_spacing, .{ .layer = l("m") }, .{ .width = &.{ 1500, 3000 }, .within = &.{ 500, 1000 }, .space = &.{ 500, 1000 } }));
+    try b.rule("cor", row(.corner_spacing, .{ .layer = l("m") }, .{ .corner = 1, .width = &.{ 0, 200 }, .space = &.{ 50, 100 }, .space_y = &.{ 40, 90 }, .corner_to_corner = false, .min_length = 30, .except_same = 1 }));
+    try b.rule("trk", row(.on_track, .{ .layer = l("m") }, .{ .vertical = true, .pitch = 200, .offset = -40, .count = 7 }));
+    try b.rule("mws", row(.max_wire_spacing, .{ .layer = l("m") }, .{ .limit = 2000 }));
     try b.rule("or", row(.origin, .{ .layer = l("r") }, .{}));
     try b.rule("mca", row(.mean_critical_area, .{ .layer = l("m") }, .{ .radii = &.{ 50, 100, 200 }, .weights = &.{ 0.6, 0.3, 0.1 }, .limit = 1_000_000 }));
     try b.rule("vr", row(.via_redundancy, .{ .cut = l("v"), .lower = l("m"), .upper = l("m2") }, .{ .pitch = 300, .space = 100, .limit = 0.9 }));
