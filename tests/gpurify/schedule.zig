@@ -79,7 +79,7 @@ fn jsonReport(arena: Allocator, dir: std.Io.Dir, inputs: gpurify.Inputs, decks: 
     const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = .{ .drc = true }, .device = device, .schedule = s.plan }, decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(arena);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     return out.written();
 }
 

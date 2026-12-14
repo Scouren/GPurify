@@ -170,7 +170,7 @@ test "the text report lists each route step by step and each cut shape in place,
     var json: std.Io.Writer.Allocating = .init(arena);
     const header: gpurify.@"export".Header = .{ .tool_version = "t", .deck_path = "t.deck", .layout_path = "t.gds" };
     const o = &r.outputs;
-    try gpurify.@"export".json.writeReport(&json.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&json.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, r.summary);
     const step = try std.fmt.allocPrint(arena, "\"place\":{{\"route\":{d},\"routes\":2,\"step\":5,\"steps\":5}}", .{@as(u32, if (first == 2) 2 else 1)});
     try testing.expect(std.mem.indexOf(u8, json.written(), step) != null);
     try testing.expect(std.mem.indexOf(u8, json.written(), "\"place\":{\"cut_shape\":2,\"cut_size\":2}") != null);
