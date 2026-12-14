@@ -16,10 +16,16 @@
 //! An evaluation that cannot prove the flat answer, or two figures with
 //! one least vertex, leaves the layer unnumbered: the rule refuses.
 //!
+//! A cell selection's rows are its drawn operand's, those kept, in their
+//! flat order (`select`): it is counted from the hierarchy without an
+//! evaluation, and a rule reading it numbers its rings from its first
+//! row (`firstRow`) as a drawn layer's from `HierStore.firstId`.
+//!
 //! Contents:
 //! - `pub const Outer = struct { x: i64, y: i64, row: u32 }`, `pub fn orderOuter(at: [2]i64, o: Outer) std.math.Order`
-//! - `pub const Numbering = struct`, `Numbering.init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet) Allocator.Error!Numbering`,
-//!   `Numbering.deinit(n: *Numbering) void`, `Numbering.outers(n: *Numbering, arena: Allocator, layer: LayerId) Error!?[]const Outer`
+//! - `pub const Numbering = struct`, `Numbering.init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, tags: []const u64) Allocator.Error!Numbering`,
+//!   `Numbering.deinit(n: *Numbering) void`, `Numbering.outers(n: *Numbering, arena: Allocator, layer: LayerId) Error!?[]const Outer`,
+//!   `Numbering.firstRow(n: *Numbering, layer: LayerId) Error!?u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -35,6 +41,7 @@ const LayerTable = @import("ingest").deck.LayerTable;
 const cells = @import("cells.zig");
 const Eval = cells.Eval;
 const need = @import("need.zig");
+const select = @import("select.zig");
 
 /// The DRC's `Error`: the kernels'.
 const Error = check.drc.scratch.Error;
@@ -53,17 +60,20 @@ pub const Numbering = struct {
     /// counting rule.
     rs: *const RuleSet,
     drawn: u32,
+    /// Each cell's own selection tag (`select.tagsInto`); empty without
+    /// a library, when no selection can be counted.
+    tags: []const u64,
     /// Per layer from `drawn`: its ring count in the flat store, once counted.
     rings: []?u32,
 
-    /// Nothing counted yet; `deinit` frees with `gpa`.
-    pub fn init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet) Allocator.Error!Numbering {
+    /// Nothing counted yet; `deinit` frees with `gpa`. `tags` outlives it.
+    pub fn init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, tags: []const u64) Allocator.Error!Numbering {
         assert(rs.len() != 0);
         const drawn = need.drawnLayers(rs, hs.layer_count);
         assert(drawn <= hs.layer_count);
         const rings = try gpa.alloc(?u32, hs.layer_count - drawn);
         @memset(rings, null);
-        return .{ .gpa = gpa, .eval_backing = eval_backing, .device = device, .hs = hs, .table = table, .rs = rs, .drawn = drawn, .rings = rings };
+        return .{ .gpa = gpa, .eval_backing = eval_backing, .device = device, .hs = hs, .table = table, .rs = rs, .drawn = drawn, .tags = tags, .rings = rings };
     }
 
     pub fn deinit(n: *Numbering) void {
@@ -77,12 +87,7 @@ pub const Numbering = struct {
     /// has a chain (`need.chainOf`), as `need.ruleNeed` found.
     pub fn outers(n: *Numbering, arena: Allocator, layer: LayerId) Error!?[]const Outer {
         assert(@backingInt(layer) >= n.drawn and !n.table.isEdges(layer));
-        var first: u64 = n.hs.idCount();
-        for (n.drawn..@backingInt(layer)) |i| {
-            const l: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
-            if (n.table.isEdges(l)) continue;
-            first += try n.count(l) orelse return null;
-        }
+        const first: u64 = try n.firstRow(layer) orelse return null;
         var list: std.ArrayList(Outer) = .empty;
         var ring_counts: std.ArrayList(u32) = .empty;
         const total = try n.evaluate(layer, &.{ .arena = arena, .outers = &list, .rings = &ring_counts }) orelse return null;
@@ -104,11 +109,29 @@ pub const Numbering = struct {
         return sorted;
     }
 
-    /// Layer `l`'s ring count in the flat store, counted once.
+    /// Derived polygon layer `layer`'s first row in the flat store: every
+    /// drawn ring and every ring of a derived polygon layer below it; null
+    /// when one cannot be counted.
+    pub fn firstRow(n: *Numbering, layer: LayerId) Error!?u32 {
+        assert(@backingInt(layer) >= n.drawn and !n.table.isEdges(layer));
+        var first: u64 = n.hs.idCount();
+        for (n.drawn..@backingInt(layer)) |i| {
+            const l: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+            if (n.table.isEdges(l)) continue;
+            first += try n.count(l) orelse return null;
+        }
+        if (first > std.math.maxInt(u32)) return null;
+        assert(first >= n.hs.idCount());
+        return @intCast(first);
+    }
+
+    /// Layer `l`'s ring count in the flat store, counted once: a cell
+    /// selection's from the hierarchy (`select.freeInto`), any other's by
+    /// evaluating it.
     fn count(n: *Numbering, l: LayerId) Error!?u32 {
         const slot = &n.rings[@backingInt(l) - n.drawn];
         if (slot.*) |c| return c;
-        const total = try n.evaluate(l, null) orelse return null;
+        const total = if (n.table.op(l).? == .in_cells) try selectedRows(n, l) orelse return null else try n.evaluate(l, null) orelse return null;
         if (total > std.math.maxInt(u32)) return null;
         slot.* = @intCast(total);
         return slot.*;
@@ -127,6 +150,10 @@ pub const Numbering = struct {
         var one: RuleSet = .{ .first_derived = n.rs.first_derived };
         try one.push(arena, n.rs.id.items[0], .{ .forbidden = .{ .layer = l } }, .@"error");
         var e = try Eval.init(arena, n.hs, n.device, &one, n.hs.layer_count, chain.slice(), 0);
+        if (@backingInt(chain.ids[chain.len - 1]) >= n.drawn) {
+            if (n.tags.len != n.hs.cellCount()) return null;
+            try e.selecting(n.table, n.drawn, n.tags);
+        }
         e.deriving(chain.derivedSlice(), n.table);
         const top = e.top() catch |err| switch (err) {
             error.FallBack => return null,
@@ -152,6 +179,15 @@ pub fn orderOuter(at: [2]i64, o: Outer) std.math.Order {
 }
 
 // ---- private ----
+
+/// Selection layer `l`'s rows in the flat store, or null without tags.
+fn selectedRows(n: *Numbering, l: LayerId) Allocator.Error!?u64 {
+    if (n.tags.len != n.hs.cellCount()) return null;
+    const free = try n.gpa.alloc(u32, n.hs.cellCount());
+    defer n.gpa.free(free);
+    select.freeInto(n.hs, n.table.operands(l)[0], select.selectionOf(n.table, l), n.tags, free);
+    return select.rowCount(n.hs, free);
+}
 
 fn lessAt(list: []const Outer, a: u32, b: u32) bool {
     return orderOuter(.{ list[a].x, list[a].y }, list[b]) == .lt;
