@@ -3,16 +3,10 @@
 # statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 calibre-lvs.rule	00001	N3851	TITLE
-calibre-lvs.rule	00003	E3803	LVS POWER NAME
-calibre-lvs.rule	00004	E3803	LVS GROUND NAME
-calibre-lvs.rule	00005	E3803	LVS REDUCE PARALLEL MOS
-calibre-lvs.rule	00006	E3803	LVS REDUCE SERIES MOS
-calibre-lvs.rule	00007	E3803	LVS REDUCE SEMI SERIES MOS
-calibre-lvs.rule	00008	E3803	LVS FILTER UNUSED MOS
-calibre-lvs.rule	00009	E3803	LVS RECOGNIZE GATES
+calibre-lvs.rule	00008	N3855	LVS FILTER UNUSED MOS NO
 calibre-lvs.rule	00010	E3803	LVS COMPONENT TYPE PROPERTY
 calibre-lvs.rule	00011	E3803	LVS COMPONENT SUBTYPE PROPERTY
-calibre-lvs.rule	00012	E3803	LVS IGNORE PORTS
+calibre-lvs.rule	00012	N3855	LVS IGNORE PORTS NO
 calibre-lvs.rule	00014	N3851	LVS REPORT
 calibre-lvs.rule	00015	N3851	LVS REPORT OPTION
 calibre-lvs.rule	00016	N3851	LVS REPORT MAXIMUM
@@ -20,7 +14,6 @@ calibre-lvs.rule	00017	N3851	MASK RESULTS DATABASE
 calibre-lvs.rule	00020	E3803	RESOLUTION
 calibre-lvs.rule	00022	E3803	SOURCE CASE
 calibre-lvs.rule	00023	E3803	LAYOUT CASE
-calibre-lvs.rule	00026	E3803	PORT LAYER TEXT
 calibre-lvs.rule	00116	E3803	EXTENT (as a layer)
 calibre-lvs.rule	00117	E3807	nsub = ...: layer bulk
 calibre-lvs.rule	00118	E3807	ncont = ...: layer nsub
@@ -31,14 +24,18 @@ calibre-lvs.rule	00124	E3807	ncont1 = ...: layer nsub
 calibre-lvs.rule	00126	E3804	CONNECT ... BY ... MASK
 calibre-lvs.rule	00127	E3804	CONNECT ... BY ... MASK
 calibre-lvs.rule	00128	E3807	CONNECT: layer ncont1
-calibre-lvs.rule	00131	E3803	DEVICE
-calibre-lvs.rule	00132	E3803	DEVICE
-calibre-lvs.rule	00134	E3803	DEVICE
-calibre-lvs.rule	00135	E3803	DEVICE
-calibre-lvs.rule	00137	E3803	DEVICE
-calibre-lvs.rule	00138	E3803	DEVICE
-calibre-lvs.rule	00140	E3803	DEVICE
-calibre-lvs.rule	00141	E3803	DEVICE
+calibre-lvs.rule	00131	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00131	E3807	DEVICE pgate: layer nsub
+calibre-lvs.rule	00132	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00134	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00134	E3807	DEVICE hvtpgate: layer nsub
+calibre-lvs.rule	00135	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00137	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00137	E3807	DEVICE vtgpgate: layer nsub
+calibre-lvs.rule	00138	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00140	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibre-lvs.rule	00140	E3807	DEVICE thkoxpgate: layer nsub
+calibre-lvs.rule	00141	E3804	DEVICE ... CMACRO FET_PROPERTIES
 calibre-lvs.rule	00145	N3852	DMACRO FET_TRACE
 calibre-lvs.rule	00151	E3803	CMACRO
 calibre-lvs.rule	00152	E3803	CMACRO

@@ -51,6 +51,9 @@ pub const Code = enum(u16) {
     /// A statement that states the reading the translation already makes
     /// (`unit -length u`: lengths in micrometres).
     N3854 = 3854,
+    /// An option set to what GPurify does without it (`LVS FILTER UNUSED
+    /// MOS NO`): the deck carries nothing for it.
+    N3855 = 3855,
 
     /// What the code means, one line.
     pub fn title(c: Code) []const u8 {
@@ -72,6 +75,7 @@ pub const Code = enum(u16) {
             .N3852 => "a macro definition: checks nothing until invoked",
             .N3853 => "the layout's own precision: GPurify always reads on the layout's grid",
             .N3854 => "states the reading the translation already makes",
+            .N3855 => "an option set to what GPurify does without it",
         };
     }
 
@@ -80,7 +84,7 @@ pub const Code = enum(u16) {
     pub fn refuses(c: Code) bool {
         return switch (c) {
             .E3801, .E3802, .E3803, .E3804, .E3805, .E3806, .E3807, .E3808, .E3809, .E3810, .E3811, .E3812, .E3813 => true,
-            .N3851, .N3852, .N3853, .N3854 => false,
+            .N3851, .N3852, .N3853, .N3854, .N3855 => false,
         };
     }
 };

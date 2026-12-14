@@ -54,7 +54,7 @@
 //! | `bend(A, B)`, `covers_corner(A, B)` | `gate_corner` | `drc.Rule.gate_corner` | A turning on B, or A over an inner corner of B | DRC-052 |
 //! | `overlap(A, B) >= len` | `overlap` | `drc.Rule.overlap` | A and B overlapping by less than the limit | DRC-046 |
 //! | `tap_distance(well, tap) <= len` | `max_distance_to_tap` | `drc.Rule.max_distance_to_tap` | a point of a well too far from a tap | ERC-D1 |
-//! | `off_grid(; pitch: len)` | `off_grid` | `drc.Rule.off_grid` | a vertex off the manufacturing grid | DRC-001 |
+//! | `off_grid([L]; pitch: len)` | `off_grid` | `drc.Rule.off_grid` | a vertex off the manufacturing grid | DRC-001 |
 //! | `angle([L]; allowed: [..])` | `angle` | `drc.Rule.angle` | an edge at an angle not in the list | DRC-002, DRC-003, DRC-037 |
 //! | `redundant_via(L; within: len) >= count` | `redundant_via` | `drc.Rule.redundant_via` | a cut with too few neighbours | DRC-066, DRC-117 |
 //! | `min_cuts(cut, wide, other; width: len[, within: len]) >= count` | `minimum_cut` | `drc.Rule.minimum_cut` | a via on a wide wire with too few cuts | DRC-066 |

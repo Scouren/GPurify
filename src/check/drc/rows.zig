@@ -79,7 +79,8 @@ pub const DensityBalance = struct { a: LayerId, b: LayerId, boundary: ?LayerId, 
 pub const MinExtension = struct { layer: LayerId, reference: LayerId, limit: Dbu };
 pub const GateCorner = struct { layer: LayerId, reference: LayerId, of_reference: bool };
 pub const MaxDistanceToTap = struct { well: LayerId, tap: LayerId, limit: Dbu };
-pub const OffGrid = struct { pitch: Dbu };
+/// `layer`: the one layer whose vertices are read, or null for every drawn layer.
+pub const OffGrid = struct { layer: ?LayerId = null, pitch: Dbu };
 /// `allowed`: bit `k` set when an edge at `45·k` degrees (mod 180) is legal.
 pub const Angle = struct { layer: ?LayerId, allowed: u8 };
 pub const RedundantVia = struct { layer: LayerId, min_count: u16, within: Dbu };
