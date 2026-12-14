@@ -1,5 +1,6 @@
 //! OpenROAD's router DRC (TritonRoute, `drt::check_drc`) as the second
-//! checker of the LEF spacing kinds: per case, one LEF layer rule and the
+//! checker of the LEF spacing kinds (the cut-layer cases in
+//! tritonroute_cuts.zig): per case, one LEF layer rule and the
 //! deck row that states it, on a few rectangles each its own net, and the
 //! verdict (flagged or clean) of each side. Every case where the two
 //! differ is a line of tests/xcheck/tritonroute.differences.tsv with its
@@ -16,6 +17,7 @@ const assert = std.debug.assert;
 const paths = @import("paths");
 const testgen = @import("testgen");
 const common = @import("common.zig");
+const cuts = @import("tritonroute_cuts.zig");
 const io = testing.io;
 
 const ledger = "tests/xcheck/tritonroute.differences.tsv";
@@ -300,12 +302,17 @@ test "LEF spacing kinds: TritonRoute gives the same verdict but where the ledger
         const t = try theirs(a, case);
         if (g != t) try found.append(a, try std.fmt.allocPrint(a, "{s}\t{s}\t{s}", .{ case.name, verdict(g), verdict(t) }));
     }
+    for (cuts.cases) |case| {
+        const g = try cuts.ours(a, case);
+        const t = try cuts.theirs(a, case);
+        if (g != t) try found.append(a, try std.fmt.allocPrint(a, "{s}\t{s}\t{s}", .{ case.name, verdict(g), verdict(t) }));
+    }
     const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ paths.root, ledger });
     const text = try std.Io.Dir.cwd().readFileAlloc(io, path, a, .unlimited);
     var recorded: std.ArrayList([]const u8) = .empty;
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
     while (lines.next()) |line| if (line[0] != '#') try recorded.append(a, key(line));
-    assert(recorded.items.len <= cases.len);
+    assert(recorded.items.len <= cases.len + cuts.cases.len);
     std.mem.sort([]const u8, recorded.items, {}, lessText);
     std.mem.sort([]const u8, found.items, {}, lessText);
     var same = recorded.items.len == found.items.len;

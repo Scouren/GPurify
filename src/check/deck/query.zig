@@ -258,10 +258,10 @@ pub fn cutSpacing(cd: *const CompiledDeck, cut: LayerId, center: bool) ?Dbu {
     return best;
 }
 
-/// The first `cut_class_spacing` table on `cut`.
+/// The first one-layer `cut_class_spacing` table on `cut`.
 pub fn cutClassSpacing(cd: *const CompiledDeck, cut: LayerId) ?CutClassTable {
     const t = cd.drc.table(.cut_class_spacing);
-    for (t.items(.layer), t.items(.table)) |on, i| if (on == cut) return cd.drc.cutClassTable(i);
+    for (t.items(.layer), t.items(.other), t.items(.table)) |on, other, i| if (on == cut and other == null) return cd.drc.cutClassTable(i);
     return null;
 }
 

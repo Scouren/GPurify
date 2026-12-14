@@ -160,6 +160,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .via_array_spacing => .{ .via_array_spacing = .{ .layer = try r.one(), .array_threshold = @intCast(try r.count("array_threshold", std.math.maxInt(u16))), .limit = try r.length("limit") } },
         .cut_spacing => layers_.cutSpacing(c),
         .cut_class_spacing => layers_.cutClassSpacing(c),
+        .cut_orthogonal_spacing => layers_.cutOrthogonalSpacing(c),
         .multi_patterning => .{ .multi_patterning = .{ .layer = try r.one(), .colors = @intCast(try r.count("colors", std.math.maxInt(u8))), .color_spacing = try r.length("color_spacing") } },
         .anchored_patterning => spacing.anchoredPatterning(c),
         .sadp => spacing.sadp(c),

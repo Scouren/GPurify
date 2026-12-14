@@ -88,8 +88,8 @@ off_grid - absent off_grid { 0 } more=false limit=- pitch:pitch
 angle - absent angle {  } more=false limit=- allowed:angle
 angle - absent angle { 0 } more=false limit=- allowed:angle
 redundant_via - ge redundant_via { 0 } more=false limit=min_count within:within
-min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width
-min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width within:within
+min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width area:area same_metal_overlap:same_metal_overlap fully_enclosed:fully_enclosed
+min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width within:within area:area same_metal_overlap:same_metal_overlap fully_enclosed:fully_enclosed
 min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width length:length distance:distance
 min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width within:within length:length distance:distance
 via_map - absent metal_width_via { 0, 1, 2 } more=false limit=- below_min:below_min below_max:below_max above_min:above_min above_max:above_max cut:cut_width
@@ -102,9 +102,9 @@ via_stack - le via_stack { 0 } more=true limit=max_height =single:false
 via_stack single le via_stack { 0 } more=true limit=max_height =single:true
 via_array_space - ge via_array_spacing { 0 } more=false limit=limit array:array_threshold
 space center ge cut_spacing { 0 } more=false limit=limit =center:true
-adjacent_space - ge cut_spacing { 0 } more=false limit=limit cuts:adjacent within:within except_same_pg_net:except_pg =center:false
-adjacent_space center ge cut_spacing { 0 } more=false limit=limit cuts:adjacent within:within except_same_pg_net:except_pg =center:true
-cut_class_space - absent cut_class_spacing { 0 } more=false limit=- short:class_short long:class_long space:space
+adjacent_space - ge cut_spacing { 0 } more=false limit=limit cuts:adjacent within:within except_same_pg_net:except_pg exact_aligned:exact_aligned =center:false
+adjacent_space center ge cut_spacing { 0 } more=false limit=limit cuts:adjacent within:within except_same_pg_net:except_pg exact_aligned:exact_aligned =center:true
+cut_class_space - absent cut_class_spacing { 0 } more=false limit=- short:class_short long:class_long space:space prl_space:prl_space prl:prl center_to_center:center_pairs center_and_edge:center_edge_pairs exact_aligned:exact_aligned exact_axis:exact_axis nets:same_net net_metal:net_metal same_metal:same_metal except_same_metal:except_same_metal same_mask:same_mask
 patterning - ge multi_patterning { 0 } more=false limit=color_spacing colors:colors
 interior_angle - ge min_interior_angle {  } more=false limit=limit
 interior_angle - ge min_interior_angle { 0 } more=false limit=limit
@@ -135,9 +135,12 @@ eol_keep_out - absent eol_keep_out { 0 } more=false limit=- eol_width:eol_width 
 eol_keep_out - absent eol_keep_out { 0 } more=false limit=- eol_width:eol_width backward:backward side:side forward:forward except_within: corner_only:corner_only
 eol_extension_space - ge eol_extension_spacing { 0 } more=false limit=limit eol_width:eol_width extension:extension end_to_end:end_to_end side_length:
 influence_space - absent influence_spacing { 0 } more=false limit=- width:width within:within space:space
-keep_out_zone - absent keep_out_zone { 0 } more=false limit=- class:short to:to_short end_side:end_side end_forward:end_forward side_side:side_side side_forward:side_forward
+keep_out_zone - absent keep_out_zone { 0 } more=false limit=- class:short to:to_short end_side:end_side end_forward:end_forward side_side:side_side side_forward:side_forward spiral:spiral except_exact_aligned:except_exact_aligned same_mask:same_mask
 forbidden_space - absent forbidden_spacing { 0 } more=false limit=- min:min max:max prl:prl
 forbidden_space - absent forbidden_spacing { 0 } more=false limit=- min:min max:max prl:prl span: along:along
+cut_class_space - absent cut_class_spacing { 0, 1 } more=false limit=- short:class_short long:class_long space:space prl_space:prl_space prl:prl center_to_center:center_pairs center_and_edge:center_edge_pairs exact_aligned:exact_aligned exact_axis:exact_axis nets:same_net net_metal:net_metal same_metal:same_metal except_same_metal:except_same_metal same_mask:same_mask no_stack:no_stack
+orthogonal_space - absent cut_orthogonal_spacing { 0 } more=false limit=- within:within space:space
+keep_out_zone - absent keep_out_zone { 0 } more=false limit=- class:short to:to_short side:extension_side forward:extension_forward spiral:spiral except_exact_aligned:except_exact_aligned same_mask:same_mask
 length - ge edge_min_length { 0 } more=false limit=limit
 space - ge edge_spacing { 0 } more=false limit=limit
 space - ge edge_spacing { 0, 1 } more=false limit=limit

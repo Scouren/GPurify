@@ -109,6 +109,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "via_array_spacing", "a cut-array source" },
     .{ "cut_spacing", "a cut-centre distance column" },
     .{ "cut_class_spacing", "a cut-class column of pairs" },
+    .{ "cut_orthogonal_spacing", "a source of cuts across the run between two close cuts" },
     .{ "cut_area_change", "a cut-area source across layers" },
     .{ "keep_out_zone", "a keep-out region source" },
     .{ "multi_patterning", "a graph colouring over the pair graph" },

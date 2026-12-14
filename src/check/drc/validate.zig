@@ -213,7 +213,22 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         // they are filed.
         .forbidden, .origin => {},
         .must_be_inside, .count, .cut_class, .allowed_width, .width_table, .polygon_validity => {},
-        .tip_spacing_table, .two_width_spacing_table, .span_length, .cut_class_spacing => {},
+        .tip_spacing_table, .two_width_spacing_table, .span_length => {},
+        .cut_class_spacing => |r| {
+            try v.atLeastZero(r.prl);
+            if (r.table >= rs.cut_space.len() or !rs.cutClassTable(r.table).isValid(r.other != null)) return v.badTable();
+            if ((r.metal == .any) != (r.metal_layer == null)) return v.badTable();
+        },
+        .cut_orthogonal_spacing => |r| {
+            if (r.rows[0] == null) return v.badTable();
+            // `within` falls and the spacing rises down the rows.
+            var last: ?rows.Pair = null;
+            for (r.rows) |maybe| if (maybe) |row| {
+                try v.lengths(&row);
+                if (last) |l| if (row[0] >= l[0] or row[1] <= l[1]) return v.badTable();
+                last = row;
+            };
+        },
         .full_width, .gate_corner => {},
         .forbidden_spacing => |r| {
             try v.lengths(&.{ r.min, r.max });
@@ -263,11 +278,14 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         },
         .protrusion_width => |r| try v.lengths(&.{ r.wide, r.limit }),
         .keep_out_zone => |r| {
-            // An oblong class: a square one has no long axis to grow along.
             try v.length(r.class[0]);
-            try v.length(r.class[1] - r.class[0]);
+            try v.atLeastZero(r.class[1] - r.class[0]);
             if (r.to) |t| try v.length(t[0]);
-            for ([4]Dbu{ r.end[0], r.end[1], r.side[0], r.side[1] }) |x| try v.atLeastZero(x);
+            const end = r.end orelse r.side;
+            for ([4]Dbu{ end[0], end[1], r.side[0], r.side[1] }) |x| try v.atLeastZero(x);
+            // A square cut has no long axis: its zones must grow alike
+            // along and across, so no orientation is chosen.
+            if (r.class[0] == r.class[1] and (r.side[0] != r.side[1] or end[0] != end[1])) return v.badTable();
         },
         .convex_corner_spacing => |r| {
             if (r.except_eol) |e| try v.length(e);
