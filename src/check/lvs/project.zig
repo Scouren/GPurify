@@ -42,35 +42,7 @@ pub const Design = struct {
 
 /// The SPICE parameter name each measured `DeviceParam` compares under.
 pub fn spiceParamName(param: DeviceParam) []const u8 {
-    return switch (param) {
-        .width => "w",
-        .length => "l",
-        .area => "area",
-        .perimeter => "perim",
-        .fins => "nfin",
-        .fingers => "nf",
-        .source_area => "as",
-        .drain_area => "ad",
-        .source_perimeter => "ps",
-        .drain_perimeter => "pd",
-        .emitter_area => "ae",
-        .emitter_perimeter => "pe",
-        .emitters => "ne",
-        .base_area => "ab",
-        .base_perimeter => "pb",
-        .collector_area => "ac",
-        .collector_perimeter => "pc",
-        .quarter_turns => "nturns",
-        .sides => "nsides",
-        .outer_diameter => "dout",
-        .inner_diameter => "din",
-        .trace_width => "w",
-        .spacing => "s",
-        .source_junction_area => "asej",
-        .drain_junction_area => "adej",
-        .source_junction_perimeter => "psej",
-        .drain_junction_perimeter => "pdej",
-    };
+    return @import("../topology/param.zig").spiceName(param);
 }
 
 /// Projects a topology extraction: device row `k` is `DeviceId` `k`, net row
@@ -136,6 +108,20 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
                 .inner_diameter => coil[3] = value,
             }
             if (strings.get(spiceParamName(name))) |id| try out.param.append(gpa, .{ .name = id, .value = value });
+        }
+        // A property program's own names (L11), compared as a fixed measure is.
+        const named = devices.named.of(@fromBackingInt(@intCast(d)));
+        for (named.names, named.measures) |name, measure| {
+            const s = metre_per_dbu orelse if (measure == .count) 0 else continue;
+            const value: f64 = switch (measure) {
+                .count => |v| @floatFromInt(v),
+                .length => |v| @as(f64, @floatFromInt(v)) * s,
+                .area => |v| @as(f64, @floatFromInt(v)) * s * s,
+                .length_share => |v| @as(f64, @floatFromInt(v.length)) * s / @as(f64, @floatFromInt(v.ways)),
+                .area_share => |v| @as(f64, @floatFromInt(v.area)) * s * s / @as(f64, @floatFromInt(v.ways)),
+                .length_ratio => |v| @as(f64, @floatFromInt(v.num)) * s / @as(f64, @floatFromInt(v.den)),
+            };
+            if (strings.get(name)) |id| try out.param.append(gpa, .{ .name = id, .value = value });
         }
         const law: ingest.deck.DeviceValue = if (d < devices.value.items.len) devices.value.items[d] else .{};
         // Ω/□ times squares.

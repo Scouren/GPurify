@@ -260,10 +260,15 @@ fn reads(device: Device, layer: []const u8) bool {
     return false;
 }
 
+/// `op`'s index among the program's operands, appended if new.
 fn operand(p: *Parser, r: *const Reading, op: props.Operand, span: Span) PErr!u32 {
     const ops = &p.out.programs.operands;
     assert(ops.items.len >= r.operands);
-    if (ops.items.len - r.operands == props.max_operands) return p.failCode(span, .E3905, "a program applies at most {d} geometry functions and references", .{props.max_operands});
+    // One operand per distinct function and places: its first writing.
+    for (ops.items[r.operands..], r.operands..) |o, i| {
+        if (o.func == op.func and std.meta.eql(o.a, op.a) and std.meta.eql(o.b, op.b)) return @intCast(i);
+    }
+    if (ops.items.len - r.operands == props.max_operands) return p.failCode(span, .E3905, "a program applies at most {d} distinct geometry functions and references", .{props.max_operands});
     try ops.append(p.arena, op);
     return @intCast(ops.items.len - 1);
 }

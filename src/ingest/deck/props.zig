@@ -102,8 +102,9 @@ pub const max_params = 8;
 /// Programs one deck holds, macros and those written on device lines.
 pub const max_programs = 1 << 12;
 
-/// Geometry functions one program applies, so a property's loads fit a
-/// `u64` (`Out.reads`).
+/// Distinct geometry functions and property references one program
+/// applies (each held once, however often written), so a property's loads
+/// fit a `u64` (`Out.reads`).
 pub const max_operands = 64;
 
 /// What an argument names.

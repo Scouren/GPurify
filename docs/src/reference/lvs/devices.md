@@ -778,3 +778,48 @@ cell's own CDL, `nfin=6`, the cell matches.
 
 **Sources.** ASAP7 predictive PDK (<https://github.com/The-OpenROAD-Project/asap7>);
 `asap7sc7p5t_28` standard-cell CDL; BSIM-CMG `NFIN` (<https://bsim.berkeley.edu/models/bsimcmg/>).
+
+### LVS-084: Device property programs
+
+**What it catches.** A device whose property, computed from its geometry the way the deck states,
+differs from the schematic's: a junction area by a foundry's formula, a shared-edge length, a count
+of shapes, where no recogniser measures it so.
+
+**How GPurify measures it.** A deck program names properties as expressions over the device's
+geometry: `area`, `perimeter`, `shared_edge` and `count` of its marker, terminals and the layers it
+reads, `shared` for a diffusion's transistors, and its measured `w` and `l`. Each recogniser's
+program is compiled once to a flat table of instructions and run over its devices in batches. A
+property named as a measured one replaces it; any other is written on the netlist card and
+compared by LVS under its own name, under the same tolerances and controls.
+
+**In the deck.**
+
+```text
+properties <macro>(<layer>, ...) (<property> = <expression>, ...)
+device <kind> <marker> ... properties <macro>(<layer>, ...)
+device <kind> <marker> ... properties (<property> = <expression>, ...)
+```
+
+```text
+properties junction(d) (as = area(source) / shared(source), sab = shared_edge(seed, d))
+device mos gate_n model "nmos" terminals [poly, diff_active, diff_active] properties junction(diff_active)
+```
+
+See [Device property programs](../deck/properties.md) for the places, functions and errors.
+
+**Example violation.** With the `junction` program above, a reference card stating `sab=1.5u`
+for a transistor whose gate shares 1 um of edge with its diffusions reports a parameter mismatch
+on `sab`, as for any measured property.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `properties` | macro call or program | The device's property program. |
+
+**Status and limits.** Partial. Every fixed measure of the four shipped decks, re-expressed as a
+program, gives the same devices and netlists byte for byte. A deck with a program does not print
+back as text; a new property name feeds no `r` or `c`.
+
+**Sources.** Calibre `DEVICE` property computation; KLayout's custom device extractors; report
+id L11.
