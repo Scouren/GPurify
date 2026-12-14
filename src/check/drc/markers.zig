@@ -76,6 +76,7 @@ pub fn sourceOf(kind: Kind) Source {
         .cut_size,
         .cut_class,
         .allowed_width,
+        .width_table,
         .protrusion_width,
         .min_area,
         .min_enclosed_area,

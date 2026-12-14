@@ -69,6 +69,11 @@ pub const Stress = struct {
     devices: []const DeviceId,
     /// The resistance one device puts between two of its nets; positive.
     device_resistance: Ohms,
+    /// Tap the source and each pin on its own polygon when that polygon is
+    /// one of its net's conducting shapes (a bump over the rail it feeds),
+    /// rather than on the shape nearest its centre, which a tie may settle
+    /// on the shape under it.
+    tap_own: bool = false,
 };
 
 /// A stress network solved by `solve.solveInto`: every node's voltage
@@ -79,10 +84,14 @@ pub const StressGrid = struct {
     /// The node the current enters at.
     entry: u32 = 0,
     device: std.ArrayList(DeviceId) = .empty,
+    /// The node each of `Stress.pins` is held at, in pin order; empty when
+    /// the sink has no conducting shape to tap them on.
+    pin_node: std.ArrayList(u32) = .empty,
 
     pub fn deinit(s: *StressGrid, gpa: Allocator) void {
         s.grid.deinit(gpa);
         s.device.deinit(gpa);
+        s.pin_node.deinit(gpa);
     }
 };
 
@@ -137,6 +146,20 @@ const Builder = struct {
     /// ponytail: rebuilds the nearest-shape index per query; a stress has a
     /// few pins and clamps.
     fn tapNearest(b: *Builder, span: [2]u32, at: Point) Allocator.Error!?u32 {
+        return b.tapPreferring(span, at, null);
+    }
+
+    /// `tapNearest`, but on `own`'s shape when `own` is one of the span's
+    /// shapes.
+    fn tapPreferring(b: *Builder, span: [2]u32, at: Point, own: ?PolyId) Allocator.Error!?u32 {
+        if (own) |p| {
+            const s = b.shape_of_poly.items[@backingInt(p)];
+            if (s != not_a_node and s >= span[0] and s < span[1]) {
+                const host = b.store.polyBbox(p);
+                assert(b.shape.items[s] == p);
+                return try b.taps.push(b.gpa, s, chain.tapOn(host, Bbox.point(at.x, at.y)));
+            }
+        }
         if (span[1] == span[0]) return null;
         try b.index.buildInto(b.gpa, b.store, b.shape.items[span[0]..span[1]]);
         const local = b.index.nearest(at);
@@ -413,6 +436,7 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
 pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, devices: *const DeviceTable, process: Process, stress: Stress, out: *StressGrid, diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.grid.clear();
     out.device.clearRetainingCapacity();
+    out.pin_node.clearRetainingCapacity();
     out.entry = 0;
     var b: Builder = .{ .gpa = gpa, .store = store };
     defer b.deinit();
@@ -433,10 +457,10 @@ pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *con
 
     const source = store.polyBbox(stress.source);
     const entry_net = stress.source_net orelse nets.netOf(stress.source);
-    const entry_req = (try b.tapNearest(run.of(entry_net), centre(source))).?;
+    const entry_req = (try b.tapPreferring(run.of(entry_net), centre(source), if (stress.tap_own) stress.source else null)).?;
     var held_req: std.ArrayList(u32) = .empty;
     defer held_req.deinit(gpa);
-    for (stress.pins) |pin| if (try b.tapNearest(run.of(stress.sink), centre(store.polyBbox(pin)))) |r| try held_req.append(gpa, r);
+    for (stress.pins) |pin| if (try b.tapPreferring(run.of(stress.sink), centre(store.polyBbox(pin)), if (stress.tap_own) pin else null)) |r| try held_req.append(gpa, r);
     if (stress.pins.len == 0) {
         const span = run.of(stress.sink);
         assert(span[1] > span[0]);
@@ -476,6 +500,8 @@ pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *con
     // An injection is a negative load.
     g.node_load.items[out.entry] = .{ .raw = -stress.current.raw };
     for (held_req.items) |r| try g.source_node.append(gpa, b.taps.req_node.items[r]);
+    if (stress.pins.len != 0 and held_req.items.len == stress.pins.len) for (held_req.items) |r| try out.pin_node.append(gpa, b.taps.req_node.items[r]);
+    assert(out.pin_node.items.len == 0 or out.pin_node.items.len == stress.pins.len);
     std.mem.sortUnstable(u32, g.source_node.items, {}, std.sort.asc(u32));
     g.source_node.shrinkRetainingCapacity(dedupU32(g.source_node.items));
     try g.source_voltage.appendNTimes(gpa, .{ .raw = 0.0 }, g.source_node.items.len);

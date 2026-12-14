@@ -70,7 +70,7 @@ Compared exactly:
 
 Compared within a tolerance: every other parameter the reference card states, such as `w`, `l`, `as`, `r` or `c`. Two values agree when the gap between them is at most the tolerance times the larger of the two. With the 2% tolerance most decks state, a 1 µm transistor agrees with a card of 1.02 µm (gap 0.02 µm, 2% of 1.02 µm is 0.0204 µm) and not with 1.03 µm. A deck's `lvs tolerance` for one parameter of one model adds an absolute part, and the two parts add up.
 
-Not compared: a parameter the reference card leaves out, whatever the layout measures. A parameter the card states and the layout does not measure is reported as `lvs.undeclared_param`, never passed in silence. Where the deck extracts no bulk terminal, the reference's bulks are dropped.
+Not compared: a parameter the reference card leaves out, whatever the layout measures. A parameter the card states and the layout does not measure is reported as `lvs.undeclared_param`, never passed in silence. Where the deck extracts no bulk terminal for a model, the reference's bulks on that model's devices are dropped. This is decided per model, not per kind, so an `nmos` recognised without a bulk and an `nmosb` recognised with one can sit in the same layout.
 
 ## Where a difference shows up
 

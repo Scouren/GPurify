@@ -27,6 +27,7 @@ interchangeable.
 
 ```text
 lvs permute "<model>" <pin> <pin>
+lvs swappable "<cell>" <pin> <pin> ...
 ```
 
 ```text
@@ -65,9 +66,11 @@ pairs. With the plates written `C1 Y VSS`, the same run reports `lvs: Match`: `M
 and drain pass. With `lvs permute "cmim" top bottom`, the run above also reports `lvs: Match`.
 
 **Status and limits.** Implemented. Devices whose interchangeable pins are other than a transistor's
-source and drain merge in parallel either way round, and never in series. The reference is compared
-flat, so the pins of a subcircuit, which KLayout's `equivalent_pins` declares interchangeable, don't
-exist here; a black box's pins pair by name (see [LVS-033](#lvs-033-black-boxes)). The deck is
+source and drain merge in parallel either way round, and never in series. `lvs swappable "<cell>"
+<pin> <pin> ...` makes pins of a cell, by port name, interchangeable wherever the cell is one
+device, as Netgen's `permute` of a subcircuit's pins and KLayout's `equivalent_pins` do: a black
+box ([LVS-033](#lvs-033-black-boxes)) or a child in a hierarchical comparison. A swappable pin
+that is no port of the reference subcircuit refuses the comparison, naming it. The deck is
 refused when it permutes a pin with itself, or an asymmetric transistor's source with its drain.
 
 **Sources.** Netgen `permute` (<http://opencircuitdesign.com/netgen/reference.html>); KLayout LVS
@@ -221,20 +224,25 @@ and equivalence points, as the OpenSERDES Calibre LVS report states them (statem
 memory, or a foundry cell such as a SkyWater VPP capacitor. Its contents are verified elsewhere or
 not at all, but how it is wired into the circuit around it still needs checking.
 
-**How GPurify measures it.** `lvs blackbox "<pattern>"` names cells by whole-name pattern. On the
-layout, each placement of a matching cell is one device of that cell's name. Its pins are the cell's
-own text labels on a label layer, each on the net of the shape it sits on. Every device drawn wholly
-inside the placement's extent leaves the comparison; the cell's wiring stays in the nets. In the
-reference, each `X` call of a matching subcircuit is one device on the call's nets, and the
-subcircuit's body is not read. A pin pairs only with the port of its name, and black boxes never
-merge.
+**How GPurify measures it.** `lvs blackbox "<pattern>"` names cells by whole-name pattern, on the
+layout, the reference or both (the default). On the layout, each placement of a matching cell is
+one device of that cell's name. A device is the placement's when every drawn shape that defines it
+was drawn by the cell or below it: membership is by cell, never by the placement's extent, so a
+parent's device drawn in a gap of the box stays compared. Those devices leave the comparison; the
+cell's wiring stays in the nets. Its pins are the cell's own text labels on a label layer, each on
+the net of the shape it sits on, and the nets that cross the cell's edge unlabelled, each paired
+with the one port no label names. In the reference, each `X` call of a matching subcircuit is one
+device on the call's nets, and the subcircuit's body is not read; a matching subcircuit called but
+never defined is a placeholder whose ports are numbered `1`, `2`, ..., as in Netgen. A pin pairs
+only with the port of its name (a swappable class of pins as a set, see
+[LVS-030](#lvs-030-swappable-pins)), and black boxes never merge.
 
 ![Reference inverter driving a macro box on pin N, beside the layout whose Y reaches the box's pin P; the reference box is marked](../../diagrams/lvs-033.svg)
 
 **In the deck.**
 
 ```text
-lvs blackbox "<cell pattern>"
+lvs blackbox "<cell pattern>" [layout | reference | both]
 ```
 
 ```text
@@ -275,12 +283,14 @@ pair, and instance `X1` is named. With `X1 Y Z macro` the run reports `lvs: Matc
 inside the box left out. Without `lvs blackbox`, the layout's resistor has no partner in the empty
 `macro`, and the run is a mismatch.
 
-**Status and limits.** Partial. A pin needs a text label inside the cell: unlabelled pins are not
-paired by position, as KLayout pairs them. A device belongs to a box when it lies wholly inside the
-placement's extent, so a parent's device drawn inside that rectangle is taken for the box's. A
-reference subcircuit that is called but not defined is refused (`UndefinedSubckt`); an empty
-`.subckt` with its ports is enough. A box has at most 256 pins. See
-[issue 9](https://github.com/OpenFAT/GPurify/issues/9).
+**Status and limits.** Partial. Unlabelled pins that could pair with the free ports in more
+than one way (two or more, not one `lvs swappable` class) refuse the comparison naming the cell.
+Missing: a cell joined to its parent only through a derived conductor (a diffusion the two draw
+apart) shows no pin there, since only drawn conductors show where a net crosses; and under
+`lvs hierarchical` a deck with `lvs blackbox` is compared flat. A device the parent and the box
+draw together is the parent's, as KLayout extracts it. A box has at most 65536 pins. The Netgen
+differential holds each black-box case against Netgen's `model ... blackbox`
+(`tests/xcheck/netgen_boxes.tsv`).
 
 **Sources.** KLayout LVS `blank_circuit` (<https://www.klayout.de/doc/about/lvs_ref_netter.html>);
 Netgen `model ... blackbox` (<http://opencircuitdesign.com/netgen/reference.html>).

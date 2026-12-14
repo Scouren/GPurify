@@ -173,7 +173,7 @@ fn arraysInto(gpa: Allocator, rects: *const RectStore, problem: Problem, cut_row
             try plate_index.build(gpa, store, plate_layer);
             try index.crossLayerPairsInto(gpa, store, cut_layer, &plate_index, 0, &pairs);
             for (pairs.items) |p| {
-                if (!store.polyBbox(p.a).overlaps(store.polyBbox(p.b))) continue;
+                if (!rects.touches(p.b, store.polyBbox(p.a))) continue;
                 const slot = &landing[@backingInt(p.a)][side];
                 slot.* = @min(slot.*, @backingInt(rects.node.items[@backingInt(p.b)]));
             }
@@ -219,8 +219,7 @@ fn pointRegionsInto(rects: *const RectStore, points: Points, out: []u32) void {
             if (rects.net.items[row] == stack_mod.none) continue;
             const poly: geom.PolyId = @fromBackingInt(@intCast(row));
             if (points.layer.len != 0 and store.polyLayer(poly) != points.layer[k]) continue;
-            const box = store.polyBbox(poly);
-            if (p[0] < box.xlo or p[0] > box.xhi or p[1] < box.ylo or p[1] > box.yhi) continue;
+            if (!rects.holds(poly, p[0], p[1])) continue;
             region.* = @min(region.*, @backingInt(rects.node.items[row]));
         }
     }

@@ -177,7 +177,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("licon.5b", row(.edge_spacing, .{ .a = l("licon").inside(l("tap")).edges(), .b = l("butt") }, .{ .limit = 60 }));
     try b.rule("poly.6", row(.min_spacing_diff, .{ .a = l("gate"), .b = l("tap").interacting(l("diff")) }, .{ .limit = 300 }));
     try b.rule("hvntm.6b", row(.forbidden, .{ .layer = l("ptap").edges().@"and"(l("diff").edges()).group().insidePart(l("hvntm")) }, .{}));
-    _ = try b.doc.lvs.addBlackbox(a, "sky130_fd_pr__cap_vpp_*");
+    _ = try b.doc.lvs.addBlackbox(a, "sky130_fd_pr__cap_vpp_*", .both);
     b.doc.boundary = "prBoundary";
     b.doc.netlist_scale_nm = 1_000.0;
     _ = b.doc.lvs.defaultTolerance(0.02);

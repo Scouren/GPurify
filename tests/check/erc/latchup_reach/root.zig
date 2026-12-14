@@ -3,7 +3,7 @@
 //! victims reported on their part in reach (partial.zig), pockets at
 //! different voltages apart or double-ringed (pocket.zig), the lateral
 //! injection model's margin against a resistor ladder (margin.zig) and
-//! ngspice (margin_ngspice.zig, with `-Dngspice-tests`), and the ESDA and
+//! ngspice (ngspice.zig, with `-Dngspice-tests`), and the ESDA and
 //! foundry latch-up checks mapped name by name (esda_map.zig).
 //!
 //! Contents (the run the files share):
@@ -69,5 +69,5 @@ test {
     _ = @import("pocket.zig");
     _ = @import("margin.zig");
     _ = @import("esda_map.zig");
-    if (@import("paths").ngspice_tests) _ = @import("margin_ngspice.zig");
+    if (@import("paths").ngspice_tests) _ = @import("ngspice.zig");
 }

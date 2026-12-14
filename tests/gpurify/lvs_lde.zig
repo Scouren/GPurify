@@ -3,6 +3,8 @@
 //!
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void`
+//! - `pub fn silvacoWpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64`: the closed forms written
+//!   out here, also pex_lde.zig's oracle
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -70,14 +72,14 @@ pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)
     }
 }
 
-// ---- private ----
-
 /// Silvaco's well-proximity terms for a gate `w` by `l` whose edges are
 /// `sc` from the well: `sca`, `scb`, `scc`.
-fn silvacoWpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64 {
+pub fn silvacoWpe(sc: [4]f64, w: f64, l: f64, scref: f64) [3]f64 {
     const sca = scref * scref / (w * l) * (w * (1.0 / sc[0] - 1.0 / (sc[0] + l)) + l * (1.0 / sc[1] - 1.0 / (sc[1] + w)) + w * (1.0 / sc[2] - 1.0 / (sc[2] + l)) + l * (1.0 / sc[3] - 1.0 / (sc[3] + w)));
     return .{ sca, integral(10.0, sc, w, l, scref), integral(20.0, sc, w, l, scref) };
 }
+
+// ---- private ----
 
 fn integral(n: f64, sc: [4]f64, w: f64, l: f64, scref: f64) f64 {
     return edgeTerm(n, sc[1], w, scref) + edgeTerm(n, sc[3], w, scref) + edgeTerm(n, sc[0], l, scref) + edgeTerm(n, sc[2], l, scref);
