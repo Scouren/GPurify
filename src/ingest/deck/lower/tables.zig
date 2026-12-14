@@ -96,6 +96,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .edits = doc.edits,
         .reports = doc.reports,
         .measures = doc.measures,
+        .programs = doc.programs,
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
         .recipes = recipes,
         .layermaps = doc.layermaps.items,

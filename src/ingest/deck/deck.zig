@@ -8,6 +8,7 @@
 //! - `parseDeck`, `parseSource`, `parseDeckFiles`, `parseSourceFiles` (parse/root.zig); `include`, `DeckFile`, `Files` (include.zig); `lower` (lower/root.zig); `print`, `PrintError` (print/)
 //! - `fromTables`, `fromControls` (decompile.zig); `kinds` (kinds.zig)
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
+//! - `props` (props.zig): device property programs, as written and compiled (L11)
 //! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
 //! - `recipe` (recipe.zig): the `recipe` statements' table
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
@@ -39,6 +40,8 @@ pub const kinds = @import("kinds.zig");
 pub const expr = @import("expr.zig");
 /// The measure language's sources, columns and per-deck program table.
 pub const measure = @import("measure.zig");
+/// Device property programs: their functions, as written, and compiled.
+pub const props = @import("props.zig");
 /// The `hierarchy` controls' table and the run-time refusal of what this
 /// build cannot honour.
 pub const hierarchy = @import("hierarchy.zig");
@@ -151,6 +154,9 @@ test {
     _ = @import("lex.zig");
     _ = @import("expr.zig");
     _ = @import("measure.zig");
+    _ = @import("props.zig");
+    _ = @import("parse/props.zig");
+    _ = @import("lower/props.zig");
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
     _ = @import("recipe.zig");
