@@ -163,6 +163,7 @@ pub fn flatReason(deck: *const Deck) ?[]const u8 {
     for (deck.layers.derived_ops.items) |op| switch (op) {
         .with_text, .texts_outside => return "a derived layer reads texts placed across cells",
         .in_cells => return "a derived layer selects shapes by the cells above them",
+        .extent => return "`extent()` reads the whole layout's extent, not one cell's",
         else => {},
     };
     return null;

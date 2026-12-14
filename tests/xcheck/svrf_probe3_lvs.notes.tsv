@@ -28,32 +28,9 @@ lvs.pvl	00118	E3803	port
 lvs.pvl	00123	E3803	port
 lvs.pvl	00128	E3803	port
 lvs.pvl	00133	E3803	port
-lvs.pvl	00146	E3807	TEXT LAYER or ATTACH: layer psub
-lvs.pvl	00147	E3807	TEXT LAYER or ATTACH: layer nsub
-lvs.pvl	00184	E3803	extent
-lvs.pvl	00185	E3807	nsub = ...: layer bulk
-lvs.pvl	00186	E3807	psub = ...: layer bulk
-lvs.pvl	00192	E3807	mp_cont = ...: layer psub
-lvs.pvl	00193	E3807	mn_cont = ...: layer nsub
-lvs.pvl	00195	E3807	CONNECT: layer psub
-lvs.pvl	00196	E3807	CONNECT: layer nsub
-lvs.pvl	00200	E3807	n_cont_1 = ...: layer nsub
-lvs.pvl	00201	E3807	p_cont_1 = ...: layer psub
-lvs.pvl	00203	E3807	CONNECT: layer n_cont_1
-lvs.pvl	00204	E3807	CONNECT: layer p_cont_1
-lvs.pvl	00205	E3807	CONNECT: layer n_cont_1
-lvs.pvl	00206	E3807	CONNECT: layer p_cont_1
 lvs.pvl	00208	E3804	device ... [property program]
-lvs.pvl	00208	E3807	DEVICE p_gate: layer nsub
 lvs.pvl	00214	E3803	lvs_device_type
-lvs.pvl	00216	E3803	lvs_check_property
-lvs.pvl	00217	E3803	lvs_check_property
-lvs.pvl	00218	E3803	lvs_check_property
-lvs.pvl	00219	E3803	lvs_reduce_device
+lvs.pvl	00219	E3804	lvs_reduce_device ... [checkForZero]
 lvs.pvl	00230	E3804	device ... [property program]
-lvs.pvl	00230	E3807	DEVICE n_gate: layer psub
 lvs.pvl	00236	E3803	lvs_device_type
-lvs.pvl	00238	E3803	lvs_check_property
-lvs.pvl	00239	E3803	lvs_check_property
-lvs.pvl	00240	E3803	lvs_check_property
-lvs.pvl	00241	E3803	lvs_reduce_device
+lvs.pvl	00241	E3804	lvs_reduce_device ... [checkForZero]

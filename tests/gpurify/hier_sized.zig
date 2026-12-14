@@ -1,7 +1,8 @@
 //! Sized layers per cell (`hier_drc.cells.Eval.reach`), worked by hand:
 //! two placements a fixed gap apart, sized to just short of, exactly and
 //! just past half the gap, so their sized forms stand apart, touch and
-//! overlap; and a shrink of two abutting placements, which merge first.
+//! overlap; a shrink of two abutting placements, which merge first; and
+//! a sized layer of a sized layer, whose reach is the sum of both.
 //!
 //! Contents: tests only.
 
@@ -24,14 +25,19 @@ const Counts = [2]u32;
 /// `space` on the sized layer: checks both runs give the same rows, that
 /// both rules ran per cell, and returns their flat finding counts.
 fn sizedCounts(a: Allocator, cells: []const gds.Structure, by: i32) !Counts {
+    return chainCounts(a, cells, try std.fmt.allocPrint(a, "sized({d}nm)", .{by}));
+}
+
+/// `sizedCounts` with the sized layer `a.<sizing>`, one sizing or a chain.
+fn chainCounts(a: Allocator, cells: []const gds.Structure, sizing: []const u8) !Counts {
     const deck = try std.fmt.allocPrint(a,
         \\grid 1nm
         \\layer a = gds(1, 0)
-        \\layer s = a.sized({d}nm)
+        \\layer s = a.{s}
         \\rule s.forbidden forbidden(s)
         \\rule s.space space(s) >= 5nm
         \\
-    , .{by});
+    , .{sizing});
     const loaded = try common.loadCells(a, cells, deck);
     const both = try common.runBoth(a, &loaded, .cpu);
     try common.expectSame(&loaded.strings, &both);
@@ -78,4 +84,25 @@ test "a shrink of two abutting placements shrinks their merged figure" {
         .{ .name = "TOP", .refs = &.{ .{ .cell = "P", .at = .{ 0, 0 } }, .{ .cell = "P", .at = .{ 100, 0 } } } },
     };
     try testing.expectEqual(Counts{ 1, 0 }, try sizedCounts(a, &cells, -10));
+}
+
+test "a sized layer of a sized layer reaches by the sum of both sizings" {
+    // Oracle: spec, worked by hand, and the differential. `a` sized by 10
+    // then by 12 grows each placement of P by 22. Placements 40 apart grow
+    // into one figure (44 > 40): one figure, no space finding. 47 apart
+    // they stand 3 apart: two figures and one 5 nm space finding. 60
+    // apart, 16: two figures, no finding. Frames grown by 12 alone (the
+    // outer sizing, not the chain's sum) would split the first two cases.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const gaps = [_]i32{ 40, 47, 60 };
+    const expected = [_]Counts{ .{ 1, 0 }, .{ 2, 1 }, .{ 2, 0 } };
+    for (gaps, expected) |gap, want| {
+        const cells = [_]gds.Structure{
+            .{ .name = "P", .rects = &.{.{ 1, 0, .{ 0, 0, 100, 40 } }} },
+            .{ .name = "TOP", .refs = &.{ .{ .cell = "P", .at = .{ 0, 0 } }, .{ .cell = "P", .at = .{ 100 + gap, 0 } } } },
+        };
+        try testing.expectEqual(want, try chainCounts(a, &cells, "sized(10nm).sized(12nm)"));
+    }
 }

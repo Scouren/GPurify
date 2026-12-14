@@ -1,0 +1,47 @@
+# Ledger: the ESD transient's circuit walk (catalog ERC-C8, reports E13,
+# E14) against an ngspice transient of the same network, each clamp a
+# symmetric snapback switch (trigger, holding voltage, on resistance) with
+# its lumped thermal node, as tests/check/erc/ngspice_esd_transient.zig
+# writes it: hbm (two clamps in series, bus inductance, self-heating), cdm
+# (a body discharging through a package inductance), parallel and series
+# (two clamps under a slow rise: competitive triggering).
+# Held by tests/foundry/values.zig, keyed row tool quantity.
+#   row       the case
+#   tool      ngspice (relative tolerance 5e-3 on hbm currents, rises and
+#               samples: the engine's 0.25 ns step is 1/600 of the source's
+#               time constant; 1e-2 on cdm currents and rises, 1/400 of its
+#               ring; 3e-3 on the slow cases' currents, 5e-3 on probes;
+#               fired exactly)
+#   quantity  fired<k>: 1 when clamp k fires (carries over 1 uA), else 0
+#             current<k>: clamp k's peak current, A
+#             rise<k>: clamp k's peak temperature rise, K
+#             peak<k>: probe k's peak voltage, V
+#             sample<k>: probe 0 at the case's k-th sample time, V
+#   status  agrees: ours is within the tool's tolerance of its value
+#           differs: ours is not; ours stays within that tolerance of `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+row	tool	quantity	status	ours	note
+hbm	ngspice	fired0	agrees	-	
+hbm	ngspice	current0	agrees	-	
+hbm	ngspice	rise0	agrees	-	
+hbm	ngspice	fired1	agrees	-	
+hbm	ngspice	current1	agrees	-	
+hbm	ngspice	rise1	agrees	-	
+hbm	ngspice	sample0	agrees	-	
+hbm	ngspice	sample1	agrees	-	
+hbm	ngspice	sample2	agrees	-	
+cdm	ngspice	fired0	agrees	-	
+cdm	ngspice	current0	agrees	-	
+cdm	ngspice	rise0	agrees	-	
+cdm	ngspice	sample0	agrees	-	
+cdm	ngspice	sample1	agrees	-	
+parallel	ngspice	fired0	agrees	-	
+parallel	ngspice	fired1	agrees	-	
+parallel	ngspice	current1	agrees	-	
+parallel	ngspice	peak0	agrees	-	
+series	ngspice	fired0	agrees	-	
+series	ngspice	current0	agrees	-	
+series	ngspice	fired1	agrees	-	
+series	ngspice	current1	agrees	-	
+series	ngspice	peak0	agrees	-	

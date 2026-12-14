@@ -272,6 +272,9 @@ pub const Fixture = struct {
     currents: ?[]const u8 = null,
     /// Nets to field-solve.
     quasistatic: []const []const u8 = &.{},
+    /// The circuit simulator the simulated ERC rows run, in the fixture's
+    /// directory (its model files among `files`); null runs none.
+    simulator: ?struct { program: []const u8 = "ngspice", models: []const []const u8 = &.{} } = null,
     checks: Checks,
     expect: std.ArrayList(Expect) = .empty,
     /// A finding (`"F18"`) that makes this fixture fail today; one that
@@ -382,7 +385,9 @@ pub fn run(arena: Allocator, f: *const Fixture) !gpurify.Run {
         inputs.currents = "currents.json";
     }
     var diag: gpurify.RunDiagnostic = .{};
-    return gpurify.run(gpa, arena, io, dir, inputs, .{ .checks = f.checks, .quasistatic_nets = f.quasistatic }, &.{}, &diag);
+    var options: gpurify.RunOptions = .{ .checks = f.checks, .quasistatic_nets = f.quasistatic };
+    if (f.simulator) |s| options.simulator = .{ .io = io, .dir = dir, .program = s.program, .models = s.models };
+    return gpurify.run(gpa, arena, io, dir, inputs, options, &.{}, &diag);
 }
 
 /// Appends every claim of `f` that `ran_in` breaks (or the run's error),

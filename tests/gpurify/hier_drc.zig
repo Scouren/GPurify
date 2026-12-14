@@ -30,7 +30,7 @@ fn jsonReport(arena: Allocator, dir: std.Io.Dir, inputs: gpurify.Inputs, mode: h
     const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &gpurify.pdks.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(arena);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     return out.written();
 }
 

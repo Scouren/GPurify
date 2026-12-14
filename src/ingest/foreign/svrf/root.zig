@@ -4,10 +4,10 @@
 //! on through every line that starts otherwise (`GOOD ...`, `[ ... ]`, a
 //! `GROUP`'s names). Then each statement is read: the layer, map, precision,
 //! text, connectivity, group, variable, device and LVS option statements
-//! and the rule checks' dimensional checks and outputs become rows; every
-//! other statement is a
-//! `not_lowered` row under its keyword name, refused or, for run control,
-//! noted. Keywords and layer names are read in any case. Cites
+//! and the rule checks' dimensional checks, antenna ratios (antenna.zig)
+//! and outputs become rows; every other statement is a `not_lowered`
+//! row under its keyword name, refused or, for run control, noted.
+//! Keywords and layer names are read in any case. Cites
 //! docs/src/reference/deck/svrf.md, whose rows each name the public deck
 //! that writes the form.
 //!
@@ -30,6 +30,7 @@ const Cursor = cursor.Cursor;
 const Dec = @import("../../deck/units.zig").Dec;
 const expr_ = @import("expr.zig");
 const check = @import("check.zig");
+const antenna = @import("antenna.zig");
 const lvs = @import("lvs.zig");
 const device = @import("../device.zig");
 
@@ -79,7 +80,8 @@ const run_control = [_][]const u8{
     "ERC MAXIMUM RESULTS",              "ERC MAXIMUM VERTEX",   "ERC CELL NAME",           "MASK RESULTS DATABASE",  "MASK SVDB DIRECTORY",
     "LVS REPORT",                       "LVS REPORT OPTION",    "LVS REPORT MAXIMUM",      "VIRTUAL CONNECT REPORT", "LVS SHOW SEED PROMOTIONS",
     "LVS SHOW SEED PROMOTIONS MAXIMUM", "TITLE",
-    // A run's speed: how connectivity is built, not what it is.
+    // How connectivity is built; the one check that reads it, `NET AREA
+    // RATIO`, carries it in its row (antenna.zig).
                    "DRC INCREMENTAL CONNECT",
 };
 
@@ -94,6 +96,9 @@ const Reader = struct {
     vars: *std.StringHashMapUnmanaged(Dec),
     /// Inside a rule check's braces.
     in_rule: bool = false,
+    /// `DRC INCREMENTAL CONNECT YES` came before: a `NET AREA RATIO` reads
+    /// the `CONNECT`s above it only.
+    incremental: bool = false,
     /// The open rule's comment lines so far, and its begin row.
     comment: std.ArrayList(u8) = .empty,
     rule_row: u32 = 0,
@@ -128,6 +133,7 @@ const Reader = struct {
         }
         if (tag == .word and end - start >= 2 and std.mem.eql(u8, r.toks.text(start + 1), "=")) return r.derived(&c, at);
         const name = statementName(&c);
+        if (std.mem.eql(u8, name, "DRC INCREMENTAL CONNECT")) r.incremental = c.is("YES");
         if (inList(name, &run_control)) return r.p.refuse(r.arena, at, name, .N3851);
         if (std.mem.eql(u8, name, "LAYOUT USE DATABASE PRECISION")) return r.p.refuse(r.arena, at, name, .N3853);
         if (std.mem.eql(u8, name, "DMACRO")) return r.p.refuse(r.arena, at, try std.fmt.allocPrint(r.arena, "DMACRO {s}", .{c.peek()}), .N3852);
@@ -141,6 +147,7 @@ const Reader = struct {
         if (std.mem.eql(u8, name, "GROUP")) return r.group(&c, at);
         if (std.mem.eql(u8, name, "DEVICE")) return device.read(r.arena, &c, r.p, at, name);
         if (try lvs.read(r.arena, &c, r.p, at, name)) return;
+        if (r.in_rule and std.mem.eql(u8, name, "NET AREA RATIO")) return antenna.netAreaRatio(r.arena, &c, r.p, at, r.incremental);
         if (r.in_rule) return check.ruleStatement(r.arena, &c, r.p, at, name, start);
         return r.p.refuse(r.arena, at, name, .E3803);
     }

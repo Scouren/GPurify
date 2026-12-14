@@ -67,7 +67,7 @@ fn runDeck(a: Allocator, layout: []const u8, deck: []const u8, recipe: ?[]const 
 fn json(a: Allocator, r: *const gpurify.Run, violations: *const check.report.Violations, runs: []const check.report.RuleRun, summary: gpurify.Summary) ![]const u8 {
     const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "deck", .layout_path = "" };
     var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, violations, &r.outputs.waived, runs, r.outputs.run_domain.items, summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, violations, &r.outputs.waived, runs, r.outputs.run_domain.items, r.outputs.refusals.items, summary);
     return out.written();
 }
 

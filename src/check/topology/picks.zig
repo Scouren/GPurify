@@ -94,7 +94,7 @@ pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const De
                     break :blk keep;
                 },
                 // `selectsByNet` holds for the three above only.
-                .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .decompose => unreachable,
+                .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .decompose => unreachable,
             };
             const r = store.polysOnLayer(operands[0]);
             for (r.start..r.end) |row| {

@@ -7,7 +7,8 @@
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void`
 //! - tests: the fixtures, the refusals, swappable pins cell by cell, black
-//!   boxes under `lvs hierarchical`, the opened-box relation
+//!   boxes under `lvs hierarchical`, a device two boxes draw, the opened-box
+//!   relation
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -279,6 +280,53 @@ test "under lvs hierarchical a black box compares flat, says why, and keeps the 
             try testing.expect(std.mem.indexOf(u8, hier.outputs.lvs_flat_because.?, "`lvs blackbox`") != null);
             if (by_cell) try testing.expect(std.mem.indexOf(u8, hier.loaded.by_cell_because.?, "`lvs blackbox`") != null);
         }
+    }
+}
+
+test "a device two black boxes draw together is neither's, flat and asked by cell" {
+    // Oracle: hand-worked from the membership rule
+    // (docs/src/reference/deck/lvs-controls.md, Black boxes: a device is a
+    // placement's when every drawn shape on a layer its marker derives
+    // from that shares area with the marker was drawn under that one
+    // placement). An `nmos` whose `diff`, `nsdm` and left half of `poly`
+    // `BLKA` draws and whose right half of `poly` `BLKB` draws has shapes
+    // under two placements, so it is neither's: the parent's, compared as
+    // an ordinary device against the reference's `M` card, which matches.
+    // Each box's one pin is the gate net crossing its edge unlabelled,
+    // paired with its one port. Read by cell, `lvs blackbox` loads flat for
+    // the same comparison.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const top = try Circuit.init(arena, 3, &.{Dev.mos(.n, 0, 1, 2)});
+    const drawn = try circuit.draw(arena, &top);
+    var layout: Layout = .{ .labels = drawn.labels };
+    var a: Layout = .{};
+    var b: Layout = .{};
+    for (drawn.shapes.items) |sh| {
+        const box = std.mem.eql(u8, sh.layer, "diff") or std.mem.eql(u8, sh.layer, "nsdm");
+        if (std.mem.eql(u8, sh.layer, "poly")) {
+            // The gate's poly, split across its channel at x = mid.
+            const lo = sh.points[0];
+            const hi = sh.points[2];
+            const mid = @divTrunc(lo[0] + hi[0], 2);
+            try a.rect(arena, "poly", lo[0], lo[1], mid, hi[1]);
+            try b.rect(arena, "poly", mid, lo[1], hi[0], hi[1]);
+        } else try (if (box) &a else &layout).shapes.append(arena, sh);
+    }
+    try testing.expectEqual(3, a.shapes.items.len);
+    try layout.cell(arena, "BLKA", a);
+    try layout.cell(arena, "BLKB", b);
+    try layout.place(arena, "BLKA", .identity, 0, 0);
+    try layout.place(arena, "BLKB", .identity, 0, 0);
+    const calls = "XA n0 BLKA\nXB n0 BLKB\n.ends\n.subckt BLKA G\n.ends\n.subckt BLKB G\n.ends\n";
+    const reference = try circuit.edited(arena, try circuit.spice(arena, &top), ".ends\n", calls);
+    const deck = circuit.full_deck ++ "lvs blackbox \"BLK*\"\n";
+    for ([_]bool{ false, true }) |by_cell| {
+        const run = try runAsked(arena, if (by_cell) deck ++ "lvs hierarchical\n" else deck, &layout, reference, by_cell);
+        try testing.expect(matched(&run));
+        try testing.expectEqual(2, run.loaded.provenance.blackBoxCount());
+        if (by_cell) try testing.expect(std.mem.indexOf(u8, run.loaded.by_cell_because.?, "`lvs blackbox`") != null);
     }
 }
 

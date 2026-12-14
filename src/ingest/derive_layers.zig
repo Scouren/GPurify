@@ -158,7 +158,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -182,6 +182,15 @@ const Pass = struct {
             .extended => |e| {
                 const by: derive.Extension = .{ .begin = e.begin, .end = e.end, .outside = e.outside, .inside = e.inside };
                 try derive.extendedInto(gpa, d.store.edgesOnLayer(operands[0]), by, &d.folded);
+            },
+            .extent => {
+                // Every operand's row boxes, never merged: one box around them.
+                var box: Bbox = .empty;
+                for (operands) |id| for (d.store.layerBboxes(id)) |b| {
+                    box = box.merge(b);
+                };
+                d.folded.clear();
+                if (!box.isEmpty()) try derive.boxesInto(gpa, &.{box}, &d.folded);
             },
             .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
@@ -222,7 +231,7 @@ const Pass = struct {
                 .cuts => |x| try derive.trackCutsInto(gpa, a, x.grid, x.extension, out),
             },
             // `polygonLayer` handles these, or never routes them here.
-            .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
+            .@"and", .@"or", .not, .extended, .extent, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
