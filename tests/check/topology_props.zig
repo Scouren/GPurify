@@ -392,7 +392,7 @@ test "every shipped deck's fixed measures, re-expressed as programs, give the sa
     // Oracle: the metamorphic relation of the brief's main oracle: a deck
     // and the same deck with each recogniser's fixed measures written as
     // a program (`fixed_macros`) recognise the same devices with the same
-    // measures, name for name and bit for bit, on a drawing of one device
+    // measures, name for name and variant for variant, on a drawing of one device
     // per recogniser; none of them refused, so no recogniser is skipped.
     for ([_][]const u8{ "asap7", "gf180mcu", "ihp_sg13g2", "sky130" }) |pdk| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -426,8 +426,9 @@ test "every shipped deck's fixed measures, re-expressed as programs, give the sa
             const fp = f.paramsOf(id);
             const pp = p.paramsOf(id);
             try testing.expectEqualSlices(topology.device.DeviceParam, fp.names, pp.names);
-            for (fp.measures, pp.measures, fp.names) |x, y, n| if (@as(u64, @bitCast(number(x))) != @as(u64, @bitCast(number(y)))) {
-                std.debug.print("{s} device {d} {t}: fixed {d}, program {d}\n", .{ pdk, d, n, number(x), number(y) });
+            // The stored form too (a share, a ratio, a whole), not only its number.
+            for (fp.measures, pp.measures, fp.names) |x, y, n| if (!std.meta.eql(x, y)) {
+                std.debug.print("{s} device {d} {t}: fixed {any}, program {any}\n", .{ pdk, d, n, x, y });
                 return error.TestUnexpectedResult;
             };
             try testing.expectEqual(@as(usize, 0), p.named.of(id).names.len);

@@ -15,7 +15,7 @@
 //!   `clearRetainingCapacity`, `of(t: *const NamedTable, device: DeviceId) Named`
 //! - `pub fn applyMatched(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, recognition: *const DeviceRecognition, matched: anytype, poly: []const PolyId, served: []const PolyId, out: *DeviceTable) Allocator.Error!void`
 //! - `pub fn applyInto(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, recognition: *const DeviceRecognition, bound: Bound, out: *DeviceTable) Allocator.Error!void`
-//! - `pub fn measureOf(ty: Ty, v: f64, ratio: ?[2]f64) ?DeviceMeasure`
+//! - `pub const Ratio = struct`, `pub fn measureOf(ty: Ty, v: f64, ratio: ?Ratio) ?DeviceMeasure`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -71,6 +71,12 @@ pub const NamedTable = struct {
         return .{ .names = t.name.items[from..to], .measures = t.measure.items[from..to] };
     }
 };
+
+/// A property whose root is a division: its two operands, and whether the
+/// denominator counts things (a share among `ways`, as a recogniser
+/// splits a terminal among the transistors it serves) or is a dimension
+/// (a ratio, as `l` is area over `w`).
+pub const Ratio = struct { num: f64, den: f64, ways: bool };
 
 /// One batch's devices, their loads and instruction values.
 const Batch = struct {
@@ -132,11 +138,11 @@ pub fn applyInto(gpa: Allocator, store: *const GeometryStore, holes: *const Hole
 }
 
 /// `v` of type `ty` as the measure the recogniser would store: a
-/// division (`ratio`, its numerator and denominator) whole over whole as
-/// a share or ratio, a whole value as itself, any other a ratio over a
-/// power of two up to 2^31, rounded there; null for a value not finite,
-/// past 2^53, or no count where one is due.
-pub fn measureOf(ty: Ty, v: f64, ratio: ?[2]f64) ?DeviceMeasure {
+/// division (`ratio`) whole over whole as a share (over a count) or a
+/// ratio, a whole value as itself, any other a ratio over a power of two
+/// up to 2^31, rounded there; null for a value not finite, past 2^53, or
+/// no count where one is due.
+pub fn measureOf(ty: Ty, v: f64, ratio: ?Ratio) ?DeviceMeasure {
     assert(!ty.condition);
     assert(ty.length >= 0 and ty.length <= 2);
     if (!std.math.isFinite(v)) return null;
@@ -146,10 +152,11 @@ pub fn measureOf(ty: Ty, v: f64, ratio: ?[2]f64) ?DeviceMeasure {
         return .{ .count = @intFromFloat(v) };
     }
     if (ratio) |r| {
-        if (whole(r[0], exact) and whole(@abs(r[1]), std.math.maxInt(u32)) and r[1] != 0) {
-            const num: i128 = @intFromFloat(if (r[1] < 0) -r[0] else r[0]);
-            const den: u32 = @intFromFloat(@abs(r[1]));
+        if (whole(r.num, exact) and whole(@abs(r.den), std.math.maxInt(u32)) and r.den != 0) {
+            const num: i128 = @intFromFloat(if (r.den < 0) -r.num else r.num);
+            const den: u32 = @intFromFloat(@abs(r.den));
             if (ty.length == 2) return .{ .area_share = .{ .area = num, .ways = den } };
+            if (r.ways) return .{ .length_share = .{ .length = @intCast(num), .ways = den } };
             const wide: i128 = den;
             if (@rem(num, wide) == 0) return .{ .length = @intCast(@divExact(num, wide)) };
             return .{ .length_ratio = .{ .num = num, .den = den } };
@@ -208,7 +215,7 @@ fn runBatch(c: *geometry.Places, gpa: Allocator, code: props.Code, row: u32, bat
             for (batch.cols.items, 0..) |*col, j| {
                 if ((o.reads >> @intCast(j)) & 1 == 1 and std.math.isNan(col[lane])) present = false;
             }
-            const ratio: ?[2]f64 = if (node.tag == .div) .{ batch.vals.items[node.lhs][lane], batch.vals.items[node.rhs][lane] } else null;
+            const ratio: ?Ratio = if (node.tag == .div) .{ .num = batch.vals.items[node.lhs][lane], .den = batch.vals.items[node.rhs][lane], .ways = t.node(node.rhs).ty.length == 0 } else null;
             result[first[d] + k] = if (present) measureOf(o.ty, batch.vals.items[o.node][lane], ratio) else null;
         }
     }
