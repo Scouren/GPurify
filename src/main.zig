@@ -302,6 +302,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     }
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
+    if (cli_.command == .check) try markers.writeEsdNetlist(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, &header, err);
     // The loop lines join the held report lines; its files refuse here,
     // still before the first byte.
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.loaded, ran.outputs, err);
@@ -351,6 +352,8 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     const area = cli_.selection.area_um;
     const window = if (area) |a| select.windowOf(arena, out.loaded.grid, a, &why) catch |e| return selectRefusal(e, why, err) else null;
     var run_options = cli_.options;
+    // The simulated ERC rows run ngspice from PATH in the working directory.
+    run_options.simulator = .{ .io = env.io, .dir = env.dir, .models = cli_.sim_models };
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
     select.checkRecipe(arena, &out.loaded, run_options.recipe, cli_.selection.rules, &why) catch |e| return selectRefusal(e, why, err);
     // Without a flat store there is nothing to extract, and nothing reads it.
@@ -384,7 +387,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const text = gpurify.@"export".text;
     const o = ran.outputs;
     const strings = &ran.loaded.strings;
-    try text.writeRuns(w, strings, o.runs.items);
+    try text.writeRuns(w, strings, o.runs.items, o.refusals.items);
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
@@ -747,6 +750,26 @@ test "drc on the shipped sky130 deck passes a 1 um met1 square and fails a 100 n
     try testing.expectEqual(1, strip[0]);
     try testing.expect(std.mem.indexOf(u8, strip[1], "  m1.1: ran, examined 1 shapes, found 1 violations\n") != null);
     try testing.expect(std.mem.indexOf(u8, strip[1], "violations: 1\n  m1.1 error layer met1 at (50 nm, 500 nm) measured 100 nm against limit 140 nm on shape 0\n") != null);
+}
+
+test "--esd-netlist refuses before the first byte when the deck has no esd_path row" {
+    // Oracle: docs/src/reference/cli.md (`--esd-netlist`, catalog ERC-C15):
+    // a deck with no esd_path rule has no network to write, so the run is
+    // one error line naming why, nothing on stdout and no file.
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = try rectsGds(arena, &.{.{ 68, 20, 1000, 1000 }}) });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer met1 = gds(68, 20)\nconnect conductors [met1]\n" });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "i.json", .data = "{\"domains\":{\"a\":{\"voltage_mv\":1800}},\"supplies\":[{\"net\":\"VSS\",\"domain\":\"a\",\"role\":\"ground\"}]}" });
+    const r = try runIn(arena, tmp.dir, &.{ "erc", "t.gds", "--deck", "t.deck", "--intent", "i.json", "--esd-netlist", "e.sp" });
+    try testing.expectEqual(1, r[0]);
+    try testing.expectEqualStrings("", r[1]);
+    try testing.expectEqualStrings("error: --esd-netlist: the deck states no esd_path rule, which names the pad layer, the clamps and the current of the network written\n", r[2]);
+    try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "e.sp", .{}));
 }
 
 test "a refusal exits 1 with one error line and no report" {

@@ -1173,3 +1173,72 @@ own terminal diffusion, which its device rules size.
 **Sources.** ESDA, "ESD EDA Checks", Part I;
 [Hogan and Medhat, "Circuit Reliability Verification For Automotive Electronics", Semiconductor Engineering, 2021](https://semiengineering.com/circuit-reliability-verification-for-automotive-electronics/);
 Bakhali, Semiconductor Engineering, 2020; US 11,714,117 B2; Siemens Calibre PERC LDL.
+
+## Simulating the discharge
+
+### ERC-C15: ESD sub-network netlist
+
+**What it catches.** Nothing by itself: it hands the network the static checks solve to a circuit
+simulator. A static solve holds each clamp at a fixed resistance and the pulse at its peak. A
+transient run with the foundry's clamp models shows what it cannot: clamps triggering in turn,
+snapback, and the pin voltage over the pulse.
+
+**How GPurify measures it.** `gpurify erc --esd-netlist <file>` writes one subcircuit per
+`esd_path` row, pin and declared supply the pin's clamps reach. That is the JS-001 human-body-model
+pin combination: the zapped pin against one supply, every other pin open. Each subcircuit is the
+network `esd_path` solves (ERC-C6). It holds the pin's net, the supply and every net between them as
+the interconnect's extracted resistors, in ohms. Each clamp is its own device card on the nodes it
+attaches to, with its model name and drawn size, not the fixed `clamp_resistance`. The ports are the
+pin, the supply, then each clamp terminal on no path net (a clamp transistor's gate), which a bench
+ties.
+
+Nodes are named after their nets. The pin's entry node is its net's name. Every pin of the supply
+on the pad layer shares the supply's name, the node the static check holds at 0 V. Any other node is
+`<net>#<k>`. A net without a label, or with one a card cannot carry, is `n<id>`. Sizes are in metres,
+or in the deck's `netlist_scale` unit, as the header says.
+
+Read back by a nodal solve with each clamp at the row's `clamp_resistance`, a subcircuit gives the
+pin-to-supply resistance `esd_path` reports. Under ngspice, the drop from the pin to a clamp over the
+current is the pad-to-clamp resistance `esd_clamp_resistance` reports (ERC-C14).
+
+**In the deck.** The `esd_path` rows (ERC-C6) say which networks are written; nothing else is
+needed.
+
+```sh
+gpurify erc chip.gds --deck esd.deck --intent io.json --esd-netlist esd.sp
+```
+
+**Example output.** A pad strip and a `VSS` strip, each 20 µm × 1 µm, joined by one diode at 2 µm.
+The pad strip is 0.0625 Ω/sq and the `VSS` strip 0.125 Ω/sq. The current enters at the pad's centre.
+
+```text
+* gpurify esd sub-network: strips.gds, deck esd.deck
+* one .subckt per esd_path pin and supply: the interconnect's extracted resistors (ohm) and each clamp's device card on its nodes;
+* ports: the pin, the supply, then any clamp terminal off the path. Include the device models and drive the pin against the supply.
+* sizes in units of 1.0 m: a bench's .option scale must say the same
+* esd1: esd_path ep, the pin at (0, 0) um into VSS; the row forces 1000000 uA and holds each clamp at 1 ohm
+.subckt esd1 PAD VSS
+R1 VSS#1 VSS 1.0
+R2 PAD#1 PAD 0.5
+D0 VSS#1 PAD#1 down area=4.4e-13 pj=4.8e-6
+.ends esd1
+```
+
+A bench that includes the file and the `down` model, places `X1 pad 0 esd1` and drives `pad` with a
+pulse source runs the discharge.
+
+**Options.**
+
+| Option | Value | Meaning |
+|---|---|---|
+| `--esd-netlist` | file | Where the subcircuits are written. Needs `--intent`; `erc` and `all`. |
+
+**Status and limits.** Implemented. The file holds resistance only: no wire capacitance or
+inductance, no package, and no device models. The bench, its source and the models are the user's.
+The writer refuses, before the first byte and naming why, when the deck has no `esd_path` row, when
+there is no design intent or it names no supply of the layout, when one net carries two labels, when
+no pin reaches a supply through its clamps, and when two nets of one network would take one node
+name.
+
+**Sources.** ESDA TR18.0-01, Fig. 58; ANSI/ESDA/JEDEC JS-001, pin combinations; Industry Council on
+ESD Target Levels, White Paper 2, §2.9.3.

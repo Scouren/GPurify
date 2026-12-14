@@ -39,6 +39,8 @@ pub const Dim = union(enum) {
     thermal_conductivity,
     /// h.
     time,
+    /// ns, a simulated time (`sim_floating_gate`).
+    duration,
     /// V/um, an electric field (numerically mV/nm).
     field,
     /// aF/um2 (PEX only).
@@ -595,6 +597,9 @@ pub const kinds: []const Kind = &.{
     erc("hot_carrier", &.{}, false, &.{ p("models", "model", .models), p("max_length", "max_length", .length) }),
     erc("hot_carrier_stress", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("max_vds", "max_vds", .voltage), p("min_vgs", "min_vgs", .voltage) }),
     erc("safe_operating_area", &.{}, false, &.{ p("models", "model", .models), p("channel", "channel", .{ .word = channels }), p("vgs", "vgs", .voltage_list), p("vds", "vds", .voltage_list) }),
+    erc("sim_dc_path", &.{}, false, &.{ p("max_current", "max_current", .current), p("shunt", "shunt", .resistance) }),
+    erc("sim_floating_gate", &.{}, false, &.{ p("start", "start", .voltage), p("time", "time", .duration), p("max_drift", "max_drift", .voltage), p("shunt", "shunt", .resistance) }),
+    erc("sim_operating", &.{}, false, &.{ p("models", "model", .models), opt("max_vgs", "max_vgs", .voltage), opt("max_vds", "max_vds", .voltage), p("shunt", "shunt", .resistance) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),
@@ -765,6 +770,7 @@ pub fn dimName(dim: Dim) []const u8 {
         .energy => "an energy",
         .thermal_conductivity => "a thermal conductivity",
         .time => "a time",
+        .duration => "a duration",
         .field => "an electric field",
         .cap_per_area => "a capacitance per area",
         .cap_per_length => "a capacitance per length",
