@@ -252,7 +252,8 @@ pub fn widthTable(c: *const Ctx, r: rows.WidthTable) Error!Verdict {
     return ran(examined);
 }
 
-/// LEF `PROTRUSIONWIDTH width1 LENGTH 0 WIDTH width2` (`limit`, `wide`):
+/// LEF `PROTRUSIONWIDTH width1 LENGTH length WIDTH width2` (`limit`,
+/// `wide`) with every protrusion held however long (`length` not read):
 /// each narrow part of a merged figure (no `limit` square covers it)
 /// touching the figure's wide part (a `wide` square fits there) is one
 /// violation, measuring its narrowest width, at its box's centre, on the

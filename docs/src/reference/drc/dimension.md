@@ -716,8 +716,10 @@ the stub.
 |---|---|---|
 | `wide` | length | A part is wide where a square this size fits. Only stubs touching a wide part are held. |
 
-**Status and limits.** Partial. This is LEF `PROTRUSIONWIDTH width1 LENGTH 0 WIDTH width2`. A
-positive `LENGTH`, which exempts a long protrusion, is not checked: LEF/DEF 5.8 settles how to
-measure it only by a figure, and OpenROAD stores the statement without checking it.
+**Status and limits.** Partial. This is LEF `PROTRUSIONWIDTH width1 LENGTH length WIDTH width2`
+with every protrusion held, however long, as if `length` were longer than any protrusion. The
+`LENGTH`, which exempts a protrusion at least that long, is not read: LEF/DEF 5.8 settles how to
+measure a protrusion's length only by a figure, and OpenROAD stores the statement without checking
+it.
 
 **Sources.** LEF/DEF 5.8 `PROTRUSIONWIDTH`.

@@ -216,7 +216,8 @@ pub const kinds: []const Kind = &.{
     // The layer's box starts at the origin (sky130 x.19, the seal ring).
     drc("origin", .absent, "origin", &.{0}, null, &.{}),
     // A protrusion narrower than the limit from a wire at least `wide` wide
-    // (LEF `PROTRUSIONWIDTH width1 LENGTH 0 WIDTH width2`).
+    // (LEF `PROTRUSIONWIDTH width1 LENGTH length WIDTH width2`, every
+    // protrusion held however long: its LENGTH is not read).
     drc("protrusion_width", .ge, "protrusion_width", &.{0}, limit, &.{p("wide", "wide", .length)}),
     // The same with the last width open (LEF58 `WIDTHTABLE`: "all the given
     // widths are exact width values, except for the last one, which is equal
