@@ -16,8 +16,10 @@
 //! Known gaps, so a number reads for what it is: analytical R chains a
 //! net's regions in layer order, not along the current path, and a region
 //! reads as the rectangle of its area and perimeter; analytical coupling is
-//! parallel-plate between rectangles, no fringe and no shielding (a lower
-//! bound); dielectric interfaces in the field solve are windowed and
+//! parallel-plate between rectangles (between facing 45-degree edges on a
+//! slanted region), no fringe and no shielding (a lower bound); a layer
+//! with an edge off a multiple of 45 degrees is refused, and the field
+//! solves, inductance and Liberty still refuse a 45-degree one; dielectric interfaces in the field solve are windowed and
 //! horizontal only; a junction (height 0) is closed form; only selected
 //! nets are in the field; inductance resolves crowding to a four-cell grid
 //! and one frequency (1 MHz, no skin effect). An undescribed layer is
@@ -27,6 +29,7 @@
 //! - `Stack`, `Vias`, `none`, `isGlobal` (stack.zig)
 //! - `NetPolys` (net_polys.zig)
 //! - `conductor`: `Regions`
+//! - `trapezoid`: a 45-degree region's slab trapezoids, `Slopes`, `Trap`, `Edge` (trapezoid.zig)
 //! - `cholesky`: `factorInPlace`, `solveInPlace`
 //! - `solve`: GMRES and refinement (field/solve.zig)
 //! - `mesh`: `Mesh`, `MeshOptions`, `buildInto` (field/mesh.zig)
@@ -57,6 +60,7 @@
 
 const stack = @import("stack.zig");
 pub const conductor = @import("conductor.zig");
+pub const trapezoid = @import("trapezoid.zig");
 pub const cholesky = @import("cholesky.zig");
 pub const solve = @import("field/solve.zig");
 pub const mesh = @import("field/mesh.zig");

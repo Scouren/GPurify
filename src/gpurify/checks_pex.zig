@@ -376,7 +376,7 @@ pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytic
     const why = switch (err) {
         error.Undescribed => "no pex row gives this conductor a positive sheet resistance",
         error.UndescribedVia => "no pex row gives this via layer a positive resistance per cut",
-        error.InvalidGeometry => "not valid rectilinear geometry, so its conductors cannot be merged exactly",
+        error.InvalidGeometry => "not valid geometry for this extraction (an edge off a multiple of 45 degrees, a self-touching or zero-width ring, or a 45-degree edge where this extraction takes rectilinear shapes only), so its conductors cannot be merged exactly",
         error.TooManyTerminals => try std.fmt.allocPrint(arena, "a region has more than {d} terminals for its resistance to be solved between", .{extract.resist.spine.max_terminals}),
         error.MeshTooLarge => try std.fmt.allocPrint(arena, "a region needs more than {d} cells for its resistance to be solved at the deck's resistance cell", .{extract.resist.grid.max_cells}),
         error.OutOfMemory => return error.OutOfMemory,

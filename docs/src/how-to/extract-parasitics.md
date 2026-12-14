@@ -127,7 +127,10 @@ and two labels on one net.
 
 - The closed forms are parallel-plate: lateral coupling has no fringing or shielding, so it is a
   lower bound.
-- A conductor layer with a diagonal edge is refused, since its shapes cannot be merged exactly.
+- A conductor layer with an edge at an angle other than a multiple of 45 degrees is refused,
+  since its shapes cannot be merged exactly. A 45-degree layer is extracted by the closed forms
+  and the `resistance path|mesh` solve, but the field solves, inductance, point-to-point
+  resistance and Liberty characterisation refuse it.
 - The layout-dependent effect parameters LVS measures (`sa`, `sb` and the well proximity terms)
   are not written to the SPICE netlist.
 
