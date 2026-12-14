@@ -145,7 +145,8 @@ pub fn eolWithinSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const layer = try r.one();
     try refuseMasks(r, "same_mask");
-    try refuseMasks(r, "parallel_same_mask");
+    // LEF58 `PARALLELSAMEMASK`: no public text defines it (D37, DRC-102).
+    if (try r.optFlag("parallel_same_mask")) return r.fail(error.UndefinedCondition, "parallel_same_mask");
     const eol_width = try r.length("eol_width");
     const within = try r.atLeastZero("eol_within");
     const parallel: ?rows.EolParallel = if (r.stated("par_space")) .{
@@ -282,9 +283,9 @@ pub fn fileNetSources(c: Ctx, read: LayerId) Error!void {
 
 // ---- private ----
 
-/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
-/// needs mask colours, which these kinds do not read: the row is refused
-/// by the parameter's name, never read as if the condition were absent.
+/// A same-mask condition stated true (LEF `SAMEMASK`) needs mask colours,
+/// which these kinds do not read: the row is refused by the parameter's
+/// name, never read as if the condition were absent.
 fn refuseMasks(r: Reader, param: []const u8) Error!void {
     std.debug.assert(param.len > 0);
     if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);

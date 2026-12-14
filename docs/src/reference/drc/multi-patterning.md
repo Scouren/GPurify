@@ -165,7 +165,9 @@ Two mask-1 wires are 60 nm apart against the 80 nm same-mask space. No mask-2 sh
 different-mask rule examined nothing.
 
 **Status and limits.** Partial. LEF58 `PARALLELSAMEMASK` is not checked: the public LEF/DEF 5.8
-reference does not define it, and no checker reads it.
+reference does not define it, and no checker reads it. An end-of-line row stating
+`parallel_same_mask: true` is refused by that name as a condition no public text defines, never read
+as if it were absent.
 
 **Sources.** LEF/DEF 5.8 `MASK`; LEF58 `SAMEMASK` and `PARALLELSAMEMASK`; ASAP7 rule M4.S.1.
 
@@ -211,8 +213,8 @@ violations: 1
 The mask-1 part ends 5 nm past the start of the mask-2 part: a 5 nm overlap against 10 nm. The point
 is the middle of the overlap.
 
-**Status and limits.** Expressible. Bans on stitches at line ends, corners and vias are not public
-and are not checked.
+**Status and limits.** Expressible. Bans on stitches at line ends, corners and vias are not checked:
+their definitions and values are not public, and no deck spelling names them.
 
 **Sources.** The stitch checks of Calibre and IC Validator.
 
@@ -311,7 +313,8 @@ violations: 1
 The second gate cut, 60 nm by 40 nm, touches no gate. It is reported with its area at a corner.
 
 **Status and limits.** Expressible. LEF58 `TRIMMEDMETAL` pairs trim mask k with metal mask k as
-derived layers. The further rules of LEF58 `TYPE TRIMMETAL` are not public and are not checked.
+derived layers. The further rules of LEF58 `TYPE TRIMMETAL` are not checked: their definitions and
+values are not public, and no deck spelling names them.
 
 **Sources.** ASAP7 GCUT rules; LEF58 `TYPE TRIMMETAL` and `TRIMMEDMETAL`.
 
