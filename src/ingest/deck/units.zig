@@ -83,6 +83,8 @@ pub const units: []const Unit = &.{
     .{ .name = "%·um", .dim = .fraction_length, .shift = -8 },
     .{ .name = "%.um", .dim = .fraction_length, .shift = -8 },
     .{ .name = "uV/um", .dim = .voltage_per_length, .shift = 0 },
+    .{ .name = "ohm·um", .dim = .resistance_width, .shift = 0 },
+    .{ .name = "ohm.um", .dim = .resistance_width, .shift = 0 },
     .{ .name = "deg", .dim = .angle, .shift = 0 },
 };
 

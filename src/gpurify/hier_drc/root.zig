@@ -251,19 +251,26 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     const local = try gpa.alloc(?RuleRun, n);
     defer gpa.free(local);
     @memset(local, null);
-    // Each cell's own selection tag; none without a library, and a rule
-    // reading a selection then runs flat or refuses.
+    // Each cell's own selection tag and the roots' texts; none without a
+    // library, and a rule reading them then runs flat or refuses. The
+    // roots' texts are all the flat run places unless the deck places
+    // every cell's (`text_depth all`).
     const table = &loaded.deck.deck.layers;
     const tags: []u64 = if (loaded.library) |*lib| try select.tagsInto(gpa, lib, &loaded.strings, table) else &.{};
     defer if (tags.len != 0) gpa.free(tags);
+    var texts: std.MultiArrayList(ingest.provenance.PlacedLabel) = .empty;
+    defer texts.deinit(gpa);
+    const top_texts = loaded.library != null and loaded.deck.deck.layout.text_depth == .top;
+    if (top_texts) try ingest.layout.rootTextsInto(gpa, &loaded.library.?, table, &texts);
+    const names: cells.Names = .{ .tags = tags, .texts = if (top_texts) texts.slice() else null, .strings = &loaded.strings };
     // Without a flat store, derived figures are numbered per cell.
-    var numbers: ?numbering.Numbering = if (no_flat and n != 0) try .init(gpa, eval_backing, device, hs.?, table, rs, tags) else null;
+    var numbers: ?numbering.Numbering = if (no_flat and n != 0) try .init(gpa, eval_backing, device, hs.?, table, rs, names) else null;
     defer if (numbers) |*m| m.deinit();
     var found: Violations = .{};
     defer found.deinit(gpa);
     if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, eval_backing, device, rs, table, tags, @intCast(at), h, if (store) |s| .{ .store = s } else .{ .counted = &numbers.? }, request, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, table, names, @intCast(at), h, if (store) |s| .{ .store = s } else .{ .counted = &numbers.? }, request, &found, trace);
         assert(local[at] != null or found.len() == before);
         if (local[at] == null and no_flat) {
             // Fail closed: nothing to fall back to.
@@ -310,9 +317,9 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
 
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
 /// run, or null (`found` unchanged) when it must run flat, or without a
-/// flat store when a figure it names cannot be numbered. `tags` are the
-/// cells' own selection tags, empty when they are not known.
-fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, tags: []const u64, at: u32, hs: *const HierStore, ids: Ids, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+/// flat store when a figure it names cannot be numbered, or when what it
+/// reads by name is not in `names`.
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, names: cells.Names, at: u32, hs: *const HierStore, ids: Ids, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
     const store: ?*const geom.GeometryStore = if (ids == .store) ids.store else null;
     var read: need.RuleLayers = .{};
@@ -345,12 +352,8 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     one.severity = .fromOwnedSlice(rs.severity.items[at..][0..1]);
     var e = try Eval.init(arena, hs, device, &one, hs.layer_count, layers, halo);
     const drawn = need.drawnLayers(rs, hs.layer_count);
-    // Cell selections follow the drawn layers among `layers`.
-    if (@backingInt(layers[layers.len - 1]) >= drawn) {
-        if (tags.len != hs.cellCount()) return null;
-        try e.selecting(table, drawn, tags);
-    }
     if (derived.len != 0) e.deriving(derived, table);
+    if (!try e.naming(table, drawn, names)) return null;
     e.markers = request.markers;
     const top = e.top() catch |err| switch (err) {
         error.FallBack => return null,

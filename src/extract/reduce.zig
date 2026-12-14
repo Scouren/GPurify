@@ -95,6 +95,8 @@ pub fn reduce(gpa: Allocator, network: *ParasiticNetwork, extraction: Extraction
 /// then. A coupling between two nodes of one net, shorted by the merge,
 /// drops out.
 fn lump(gpa: Allocator, network: *ParasiticNetwork) Allocator.Error!void {
+    // A lumped net keeps no resistance, so no device has a node inside it.
+    std.debug.assert(network.inner_node.items.len == 0);
     const merged = try gpa.alloc(u32, network.nodeCount());
     defer gpa.free(merged);
     var nodes: u32 = 0;

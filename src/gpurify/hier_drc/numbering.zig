@@ -23,7 +23,7 @@
 //!
 //! Contents:
 //! - `pub const Outer = struct { x: i64, y: i64, row: u32 }`, `pub fn orderOuter(at: [2]i64, o: Outer) std.math.Order`
-//! - `pub const Numbering = struct`, `Numbering.init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, tags: []const u64) Allocator.Error!Numbering`,
+//! - `pub const Numbering = struct`, `Numbering.init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, names: cells.Names) Allocator.Error!Numbering`,
 //!   `Numbering.deinit(n: *Numbering) void`, `Numbering.outers(n: *Numbering, arena: Allocator, layer: LayerId) Error!?[]const Outer`,
 //!   `Numbering.firstRow(n: *Numbering, layer: LayerId) Error!?u32`
 
@@ -60,20 +60,19 @@ pub const Numbering = struct {
     /// counting rule.
     rs: *const RuleSet,
     drawn: u32,
-    /// Each cell's own selection tag (`select.tagsInto`); empty without
-    /// a library, when no selection can be counted.
-    tags: []const u64,
+    /// Each cell's own selection tag and the roots' texts (`cells.Names`).
+    names: cells.Names,
     /// Per layer from `drawn`: its ring count in the flat store, once counted.
     rings: []?u32,
 
-    /// Nothing counted yet; `deinit` frees with `gpa`. `tags` outlives it.
-    pub fn init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, tags: []const u64) Allocator.Error!Numbering {
+    /// Nothing counted yet; `deinit` frees with `gpa`. `names` outlives it.
+    pub fn init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, names: cells.Names) Allocator.Error!Numbering {
         assert(rs.len() != 0);
         const drawn = need.drawnLayers(rs, hs.layer_count);
         assert(drawn <= hs.layer_count);
         const rings = try gpa.alloc(?u32, hs.layer_count - drawn);
         @memset(rings, null);
-        return .{ .gpa = gpa, .eval_backing = eval_backing, .device = device, .hs = hs, .table = table, .rs = rs, .drawn = drawn, .tags = tags, .rings = rings };
+        return .{ .gpa = gpa, .eval_backing = eval_backing, .device = device, .hs = hs, .table = table, .rs = rs, .drawn = drawn, .names = names, .rings = rings };
     }
 
     pub fn deinit(n: *Numbering) void {
@@ -150,11 +149,8 @@ pub const Numbering = struct {
         var one: RuleSet = .{ .first_derived = n.rs.first_derived };
         try one.push(arena, n.rs.id.items[0], .{ .forbidden = .{ .layer = l } }, .@"error");
         var e = try Eval.init(arena, n.hs, n.device, &one, n.hs.layer_count, chain.slice(), 0);
-        if (@backingInt(chain.ids[chain.len - 1]) >= n.drawn) {
-            if (n.tags.len != n.hs.cellCount()) return null;
-            try e.selecting(n.table, n.drawn, n.tags);
-        }
         e.deriving(chain.derivedSlice(), n.table);
+        if (!try e.naming(n.table, n.drawn, n.names)) return null;
         const top = e.top() catch |err| switch (err) {
             error.FallBack => return null,
             else => |other| return other,
@@ -182,10 +178,11 @@ pub fn orderOuter(at: [2]i64, o: Outer) std.math.Order {
 
 /// Selection layer `l`'s rows in the flat store, or null without tags.
 fn selectedRows(n: *Numbering, l: LayerId) Allocator.Error!?u64 {
-    if (n.tags.len != n.hs.cellCount()) return null;
+    const tags = n.names.tags;
+    if (tags.len != n.hs.cellCount()) return null;
     const free = try n.gpa.alloc(u32, n.hs.cellCount());
     defer n.gpa.free(free);
-    select.freeInto(n.hs, n.table.operands(l)[0], select.selectionOf(n.table, l), n.tags, free);
+    select.freeInto(n.hs, n.table.operands(l)[0], select.selectionOf(n.table, l), tags, free);
     return select.rowCount(n.hs, free);
 }
 

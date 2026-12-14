@@ -125,13 +125,15 @@ test "a victim of a pad junction is held to its tap distance" {
     try t.max_distance.append(gpa, 2000);
     try t.pad.append(gpa, l(cell_.pad_layer));
     try t.bias.append(gpa, null);
+    try t.shoot.append(gpa, null);
     const intent: erc.facts.IntentMap = .{};
     const voltage: erc.voltage.NetVoltage = .{};
     var scratch: erc.scratch.Scratch = .{};
     defer scratch.deinit(gpa);
     var sink: common.Sink = .{};
     defer sink.deinit();
-    try erc.latchup.checkLatchupVictim(sink.record(), cell.design(), &intent, &voltage, &t, &scratch);
+    const names: [cell_.layers]geom.StrId = @splat(@fromBackingInt(0));
+    try erc.latchup.checkLatchupVictim(sink.record(), cell.design(), &intent, &voltage, &names, &t, &scratch);
     try testing.expectEqual(@as(u32, 1), sink.out.len());
     try testing.expect(sink.out.get(0).measured.eql(Measurement.length(10_000)));
 }

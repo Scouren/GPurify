@@ -2,8 +2,9 @@
 //! PARALLELSAMEMASK`) on the two-widths table and the end-of-line row:
 //! GPurify reads no mask colours there, so a row stating one true is
 //! refused at load by the parameter's name, never read as if the
-//! condition were absent; stated false, or left out, the row loads as
-//! before.
+//! condition were absent (`PARALLELSAMEMASK`, which no public text
+//! defines, as an undefined condition); stated false, or left out, the
+//! row loads as before.
 //!
 //! Contents: tests only.
 
@@ -45,14 +46,16 @@ test "a same-mask condition stated true is refused by name; false or absent load
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    for ([_][3][]const u8{
-        .{ two_widths, ", same_mask: true)", "same_mask" },
-        .{ eol, ", same_mask: true) >= 100nm", "same_mask" },
-        .{ eol, ", parallel_same_mask: true) >= 100nm", "parallel_same_mask" },
+    // `PARALLELSAMEMASK` no public text defines (D37, DRC-102): refused as
+    // an undefined condition, not as one needing masks.
+    for ([_]struct { []const u8, []const u8, []const u8, anyerror }{
+        .{ two_widths, ", same_mask: true)", "same_mask", error.NeedsMasks },
+        .{ eol, ", same_mask: true) >= 100nm", "same_mask", error.NeedsMasks },
+        .{ eol, ", parallel_same_mask: true) >= 100nm", "parallel_same_mask", error.UndefinedCondition },
     }) |cs| {
         const got = (try load(try std.mem.concat(a, u8, &.{ cs[0], cs[1] }))) orelse return error.TestExpectedRefusal;
         defer gpa.free(got[1]);
-        try testing.expectEqual(error.NeedsMasks, got[0]);
+        try testing.expectEqual(cs[3], got[0]);
         try testing.expectEqualStrings(cs[2], got[1]);
     }
     for ([_][2][]const u8{
