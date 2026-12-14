@@ -242,6 +242,14 @@ pub const specs = .{
     .esd_transient = spec(struct { pad: Expr }, struct { pulse: u32, voltage: f64, clamp: []const []const u8, trigger: []const f64, holding: []const f64, on_resistance: []const f64, failure_current: []const f64, thermal_resistance: []const f64 = &.{}, heat_capacity: []const f64 = &.{}, max_temperature_rise: ?f64 = null, protected: []const []const u8, failure: []const f64, bus_inductance: ?f64 = null, package_inductance: ?f64 = null, body_capacitance: ?f64 = null, discharge_resistance: ?f64 = null }),
     .latchup_margin = spec(struct { aggressor: Expr, region: Expr, tap: Expr }, struct { within: Dbu, injection: f64, decay: Dbu, sheet: f64, trigger: f64, pad: ?[]const u8 = null, bias: ?[]const u8 = null, forward: ?u32 = null, overshoot: ?f64 = null, undershoot: ?f64 = null }),
     .pocket_spacing = spec(struct { pocket: Expr }, struct { space: Dbu, inner: ?[]const u8 = null, outer: ?[]const u8 = null, min_delta: ?f64 = null }),
+    .matching_current = spec(struct { group: Expr }, struct { balanced: bool = false }),
+    .matching_dummies = spec(struct { group: Expr }, struct { within: Dbu, tie: []const []const u8 = &.{} }),
+    .matching_surroundings = spec(struct { group: Expr, layers: []const []const u8 }, struct { window: Dbu, mirror: bool = false }),
+    .matching_well = spec(struct { group: Expr, od: Expr, well: Expr }, struct { tolerance: Dbu, max: Dbu }),
+    .matching_symmetry = spec(struct { group: Expr }, struct { axis: u32, tolerance: Dbu }),
+    .matching_alignment = spec(struct { group: Expr }, struct { tolerance: Dbu }),
+    .matching_cluster = spec(struct { group: Expr }, struct { radius: Dbu }),
+    .matching_mismatch = spec(struct { group: Expr }, struct { max_sigma_vt: ?f64 = null, max_sigma_beta: ?f64 = null }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

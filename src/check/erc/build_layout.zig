@@ -1,7 +1,7 @@
-//! The layout-reading kinds' row builders: the latchup, supply, topology
-//! and matching kinds (`conditional_tie`, `forward_diode`, `guard_ring`,
+//! The layout-reading kinds' row builders: the latchup, supply and
+//! topology kinds (`conditional_tie`, `forward_diode`, `guard_ring`,
 //! `guard_ring_bias`, `latchup_victim`, `latchup_margin`, `pocket_spacing`,
-//! `tie_area`, `matching`,
+//! `tie_area`,
 //! `missing_tie`, `multiple_drivers`, `soft_connection`, `supply_short`,
 //! `unconnected_pin`, `mixed_tag`, `floating_gate`, `floating_well`,
 //! `fanout`, `supply_path`, `gate_path`, `net_type`). In: one deck row
@@ -12,7 +12,7 @@
 //! Contents:
 //! - `pub fn conditionalTie(c: Ctx) Error!void`, `forwardDiode`, `guardRing`, `guardRingBias`, `latchupVictim`,
 //!   `latchupMargin`, `pocketSpacing`, `tieArea`,
-//!   `matching`, `missingTie`, `multipleDrivers`, `softConnection`, `supplyShort`, `unconnectedPin`, `mixedTag`,
+//!   `missingTie`, `multipleDrivers`, `softConnection`, `supplyShort`, `unconnectedPin`, `mixedTag`,
 //!   `floatingGate`, `floatingWell`, `fanout`, `supplyPath`, `gatePath`, `netType`
 
 const std = @import("std");
@@ -166,15 +166,6 @@ pub fn tieArea(c: Ctx) Error!void {
     try t.contact.append(c.gpa, layers[1]);
     try t.channel.append(c.gpa, layers[2]);
     try t.min_ratio.append(c.gpa, min_ratio);
-}
-
-pub fn matching(c: Ctx) Error!void {
-    const layers = try c.row.layers(1);
-    const tolerance = try c.row.length("tolerance");
-    const t = &c.rs.tables.matching;
-    try c.row.head(c.gpa, &t.head);
-    try t.group.append(c.gpa, layers[0]);
-    try t.tolerance.append(c.gpa, tolerance);
 }
 
 pub fn missingTie(c: Ctx) Error!void {

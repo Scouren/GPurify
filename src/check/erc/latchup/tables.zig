@@ -1,14 +1,14 @@
-//! The latchup and matching kinds' rule tables, one SoA row per deck row:
+//! The latchup kinds' rule tables, one SoA row per deck row:
 //! what `guard_ring_bias`, `tie_area`, `guard_ring`, `forward_diode`,
 //! `conditional_tie`, `latchup_victim`, `latchup_margin`, `pocket_spacing`
-//! and `matching` rows state. In: rows pushed by the deck builder or a
+//! rows state. In: rows pushed by the deck builder or a
 //! test. Out: the columns their transforms read. Ported from
-//! crates/check/src/erc/rules/{latchup,matching}.rs (the `*Table`
+//! crates/check/src/erc/rules/latchup.rs (the `*Table`
 //! structs); `Shoot`, `LatchupMarginTable` and `PocketSpacingTable` are new.
 //!
 //! Contents:
 //! - `pub const GuardRingBiasTable`, `TieAreaTable`, `GuardRingTable`, `ForwardDiodeTable`, `ConditionalTieTable`,
-//!   `LatchupVictimTable`, `LatchupMarginTable`, `PocketSpacingTable`, `MatchingTable`
+//!   `LatchupVictimTable`, `LatchupMarginTable`, `PocketSpacingTable`
 //! - `pub const Near = struct { layer: LayerId, within: Dbu }`, `pub const Bias = struct { layer: LayerId, above: bool }`,
 //!   `pub const Shoot = struct { over: Millivolts, under: Millivolts }`, `pub const Rings = struct { inner: LayerId, outer: LayerId }`
 //! - `pub const AmpsPerMetre`
@@ -139,11 +139,4 @@ pub const PocketSpacingTable = struct {
     space: std.ArrayList(Dbu) = .empty,
     rings: std.ArrayList(?Rings) = .empty,
     min_delta: std.ArrayList(Millivolts) = .empty,
-};
-
-/// `matching` rows: the group marker layer and the tolerance.
-pub const MatchingTable = struct {
-    head: RuleHead = .{},
-    group: std.ArrayList(LayerId) = .empty,
-    tolerance: std.ArrayList(Dbu) = .empty,
 };

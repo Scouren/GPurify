@@ -33,6 +33,7 @@ const domain = @import("build_domain.zig");
 const build_pattern = @import("build_pattern.zig");
 const window = @import("build_window.zig");
 const simulated = @import("build_sim.zig");
+const build_matching = @import("build_matching.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -76,6 +77,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
     }
     rs.connectivity = d.connectivity;
     rs.derived_supplies = d.derived_supplies;
+    rs.coefficients = d.matching;
     rs.height_nm = d.stack.height_nm;
     rs.layer_names = d.layers.names.items;
     const dev = d.devices;
@@ -129,7 +131,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .latchup_margin => layout.latchupMargin(c),
         .pocket_spacing => layout.pocketSpacing(c),
         .tie_area => layout.tieArea(c),
-        .matching => layout.matching(c),
+        .matching => build_matching.matching(c),
         .missing_tie => layout.missingTie(c),
         .multiple_drivers => layout.multipleDrivers(c),
         .soft_connection => layout.softConnection(c),
@@ -175,6 +177,14 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .sim_operating => simulated.simOperating(c),
         .esd_bump_p2p => window.esdBumpP2p(c),
         .esd_transient => window.esdTransient(c),
+        .matching_current => build_matching.current(c),
+        .matching_dummies => build_matching.dummies(c),
+        .matching_surroundings => build_matching.surroundings(c),
+        .matching_well => build_matching.well(c),
+        .matching_symmetry => build_matching.symmetry(c),
+        .matching_alignment => build_matching.alignment(c),
+        .matching_cluster => build_matching.cluster(c),
+        .matching_mismatch => build_matching.mismatch(c),
     };
 }
 

@@ -168,6 +168,14 @@
 //! | `rail_clamp(; patterns)` | `rail_clamp` | `erc.RuleSet.tables.rail_clamp` | a supply pair with no listed clamp pattern between its power and ground | ERC-C1 |
 //! | `pattern_bounds(; patterns)` | `pattern_bounds` | `erc.RuleSet.tables.pattern_bounds` | a matched part outside its pattern's `w`, `l`, `nf` or `area` bound | ERC-C1, ERC-C11 |
 //! | `matching(group; tolerance)` | `matching` | `erc.RuleSet.tables.matching` | a matched group's unit of another model or size, a channel across the others, or a device off the group's common centroid | ERC-H2 |
+//! | `matching_current(group; balanced)` | `matching_current` | `erc.RuleSet.tables.matching_current` | a matched device whose units carry current against the group's direction, unless `balanced` and equally many each way | ERC-H2 |
+//! | `matching_dummies(group; within, ties)` | `matching_dummies` | `erc.RuleSet.tables.matching_dummies` | a unit side along the channel with neither a unit nor a tied-off dummy within `within` | ERC-H2 |
+//! | `matching_surroundings(group, layers..; window, mirror)` | `matching_surroundings` | `erc.RuleSet.tables.matching_surroundings` | a unit whose geometry within `window` differs from the first unit's, by layer and location | ERC-H2 |
+//! | `matching_well(group, od, well; tolerance, max)` | `matching_well` | `erc.RuleSet.tables.matching_well` | a unit further from the well edge (LDE `SC`) than its group's nearest by more than `tolerance` | ERC-H2 |
+//! | `matching_symmetry(group; axis, tolerance)` | `matching_symmetry` | `erc.RuleSet.tables.matching_symmetry` | a unit whose mirror image about the group's axis is no unit of its model | ERC-H2 |
+//! | `matching_alignment(group; tolerance)` | `matching_alignment` | `erc.RuleSet.tables.matching_alignment` | a unit sharing no row or column with another unit | ERC-H2 |
+//! | `matching_cluster(group; radius)` | `matching_cluster` | `erc.RuleSet.tables.matching_cluster` | a unit further than `radius` from its group's centroid | ERC-H2 |
+//! | `matching_mismatch(group; max_sigma_vt, max_sigma_beta)` | `matching_mismatch` | `erc.RuleSet.tables.matching_mismatch` | a device pair whose Pelgrom σ from the deck's `matching` coefficients exceeds a limit | ERC-H2 |
 //! | `floating_supply()` | `floating_supply` | `erc.RuleSet.tables.floating_supply` | a piece of a declared supply cut off from the piece its grid is fed through | ERC-E9 |
 //! | `combinational_loop()` | `combinational_loop` | `erc.RuleSet.tables.combinational_loop` | a cycle of channel-connected components, each driving the next through a gate | ERC-G8 |
 //! | `gate_path(; ground, max_devices)` | `gate_path` | `erc.RuleSet.tables.gate_path` | a transistor gate whose shortest path to ground (or power) passes more than `max_devices` devices | ERC-H3 |
@@ -246,7 +254,8 @@
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
-//!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`),
+//!   `lde` (`Measured`, `Row`, `measureInto`, `wpe`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
 //!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
@@ -296,6 +305,8 @@ pub const topology = struct {
     pub const soft = @import("topology/soft.zig");
     /// Device parameters measured from the drawn geometry (`measure edges`).
     pub const measure = @import("topology/measure/root.zig");
+    /// Layout-dependent effects: STI stress and well-proximity distances.
+    pub const lde = @import("topology/lde/root.zig");
     pub const NetId = net.NetId;
     pub const NetTable = net.NetTable;
     pub const extractNetsInto = net.extractNetsInto;

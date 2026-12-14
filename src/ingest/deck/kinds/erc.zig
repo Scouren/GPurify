@@ -148,6 +148,17 @@ pub const rows = [_]Kind{
     // Pockets at different voltages apart, or a double guard ring between
     // them (ERC-D6, GF180MCU §14.3.4).
     erc("pocket_spacing", &.{0}, false, &.{ p("space", "space", .length), omitted("inner", "inner", .layer), omitted("outer", "outer", .layer), omitted("min_delta", "min_delta", .voltage) }),
+    // The analog matching constraints over the same group marker (catalog
+    // ERC-H2): current direction, dummies, surroundings, well proximity,
+    // placement, and the `matching` statements' predicted mismatch.
+    erc("matching_current", &.{0}, false, &.{p("balanced", "balanced", .bool)}),
+    erc("matching_dummies", &.{0}, false, &.{ p("within", "within", .length), omitted("ties", "tie", .names) }),
+    erc("matching_surroundings", &.{ 0, 1 }, true, &.{ p("window", "window", .length), p("mirror", "mirror", .bool) }),
+    erc("matching_well", &.{ 0, 1, 2 }, false, &.{ p("tolerance", "tolerance", .length), p("max", "max", .length) }),
+    erc("matching_symmetry", &.{0}, false, &.{ p("axis", "axis", .{ .word = &.{ "vertical", "horizontal", "point" } }), p("tolerance", "tolerance", .length) }),
+    erc("matching_alignment", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
+    erc("matching_cluster", &.{0}, false, &.{p("radius", "radius", .length)}),
+    erc("matching_mismatch", &.{0}, false, &.{ omitted("max_sigma_vt", "max_sigma_vt", .voltage), omitted("max_sigma_beta", "max_sigma_beta", .fraction) }),
 };
 
 /// A pad's off-chip over- and undershoot (ERC-D5), each omittable.

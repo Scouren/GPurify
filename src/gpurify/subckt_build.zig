@@ -230,7 +230,7 @@ pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *co
 /// Each device's layout-dependent effects (report P14) when a
 /// `pex_device` line names its model with `lde`, measured as its `lvs lde`
 /// row says; null for the rest, and for a device whose gate the
-/// measurement does not read (lvs/lde/root.zig).
+/// measurement does not read (topology/lde/root.zig).
 fn ldeOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error![]?lvs.lde.Measured {
     const deck = &loaded.deck.deck;
     const out = try arena.alloc(?lvs.lde.Measured, extracted.devices.len());

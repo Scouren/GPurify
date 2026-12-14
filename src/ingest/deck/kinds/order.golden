@@ -249,3 +249,11 @@ voltage_space - absent voltage_spacing { 0 } more=false limit=- voltage:voltage 
 voltage_space - absent voltage_spacing { 0, 1 } more=false limit=- voltage:voltage space:space
 latchup_margin - absent latchup_margin { 0, 1, 2 } more=false limit=- within:within injection:injection decay:decay sheet:sheet trigger:trigger pad:pad bias:bias forward:forward overshoot:overshoot undershoot:undershoot
 pocket_spacing - absent pocket_spacing { 0 } more=false limit=- space:space inner:inner outer:outer min_delta:min_delta
+matching_current - absent matching_current { 0 } more=false limit=- balanced:balanced
+matching_dummies - absent matching_dummies { 0 } more=false limit=- within:within ties:tie
+matching_surroundings - absent matching_surroundings { 0, 1 } more=true limit=- window:window mirror:mirror
+matching_well - absent matching_well { 0, 1, 2 } more=false limit=- tolerance:tolerance max:max
+matching_symmetry - absent matching_symmetry { 0 } more=false limit=- axis:axis tolerance:tolerance
+matching_alignment - absent matching_alignment { 0 } more=false limit=- tolerance:tolerance
+matching_cluster - absent matching_cluster { 0 } more=false limit=- radius:radius
+matching_mismatch - absent matching_mismatch { 0 } more=false limit=- max_sigma_vt:max_sigma_vt max_sigma_beta:max_sigma_beta
