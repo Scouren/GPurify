@@ -23,6 +23,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/blackbox_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
@@ -90,6 +91,7 @@ test {
     _ = @import("gpurify/lvs_report.zig");
     _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
+    _ = @import("gpurify/lvs_box_cells.zig");
     _ = @import("gpurify/lvs_filters.zig");
     _ = @import("gpurify/lvs_conventions.zig");
     _ = @import("gpurify/lvs_enum.zig");

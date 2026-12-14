@@ -277,8 +277,9 @@ test "flattening keeps a black box whole on its ports" {
     // Oracle: construct-from-answer, catalog LVS-033 (Netgen's blackbox:
     // pin names and order only). Each placement of `BB1` is one `cell`
     // device on the caller's nets in port order, no parameter, its body never
-    // expanded, its ports listed once; `INV` still expands. A box of 257
-    // ports is refused, of 256 is not.
+    // expanded, its ports listed once; `INV` still expands. A box of
+    // `max_cell_pins` + 1 ports is refused, of `max_cell_pins` is not (the
+    // capacity, 65536, two bytes of pin position).
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -311,7 +312,7 @@ test "flattening keeps a black box whole on its ports" {
         try testing.expectEqualStrings(path, r.name(p.path));
         try testing.expectEqual(devices, p.devices);
     }
-    for ([_]struct { u32, bool }{ .{ 256, false }, .{ 257, true } }) |c| {
+    for ([_]struct { u32, bool }{ .{ nl.max_cell_pins, false }, .{ nl.max_cell_pins + 1, true } }) |c| {
         var pins: std.ArrayList(u8) = .empty;
         for (0..c[0]) |k| try pins.print(a, "{s}p{d}", .{ if (k == 0) "" else " ", k });
         const text = try std.fmt.allocPrint(a, ".subckt WIDE {s}\n.ends\n.subckt T {s}\nX1 {s} WIDE\n.ends\n", .{ pins.items, pins.items, pins.items });
@@ -323,7 +324,7 @@ test "flattening keeps a black box whole on its ports" {
             f.deinit(gpa);
             try testing.expect(!c[1]);
         } else |err| {
-            try testing.expect(c[1] and err == error.TooManyPins and r.diag.got == 257);
+            try testing.expect(c[1] and err == error.TooManyPins and r.diag.got == nl.max_cell_pins + 1);
         }
     }
 }

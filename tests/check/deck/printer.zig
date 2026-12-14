@@ -128,6 +128,10 @@ test "a deck with lvs statements survives printing" {
         \\lvs lde "nfet" od diff max 5um well cap scref 950nm
         \\lvs blackbox "SRAM_*"
         \\lvs blackbox "esd_?"
+        \\lvs blackbox "pad_*" layout
+        \\lvs blackbox "macro" reference
+        \\lvs swappable "BUF2" a b
+        \\lvs swappable "macro" 1 2 "x.y"
         \\lvs filter_unused u ae c
         \\lvs supply "VDD" "VSS"
         \\lvs power "VPWR" "AVDD"
@@ -158,7 +162,7 @@ test "a deck with lvs statements survives printing" {
         "lvs same_nets \"OUT_PAD\" \"OUT\"",
         "lvs count \"nfet\" >= 1 <= 4000",
         "lvs recognize_gates",
-        "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"",
+        "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"\nlvs blackbox \"pad_*\" layout\nlvs blackbox \"macro\" reference\nlvs swappable \"BUF2\" a b\nlvs swappable \"macro\" 1 2 \"x.y\"",
         "lvs filter_unused u ae c",
         "lvs supply \"VDD\" \"VSS\"",
         "lvs power \"VPWR\" \"AVDD\"",
