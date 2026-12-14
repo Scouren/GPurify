@@ -1,8 +1,9 @@
 //! The deck's `pex_partial` (P36) end to end: the netlist of a layout LVS
 //! does not pass, or whose labels short or open nets, is named in the
 //! layout's own terms instead of refused (`subckt_build.buildInto`). The
-//! corpus's LVS_INV cell against its reference and a swapped one; a
-//! drawn layout of three met1 wires whose labels short and open them.
+//! corpus's LVS_INV cell against its reference, a swapped one and one
+//! with a pin only a filtered resistor reaches; a drawn layout of three
+//! met1 wires whose labels short and open them.
 //!
 //! Contents: tests only.
 
@@ -19,6 +20,11 @@ const ex = gpurify.@"export";
 
 const params = "tests/fixtures/params.deck";
 const header: ex.Header = .{ .tool_version = "0.1.0", .deck_path = params, .layout_path = "layout.gds", .reference_path = "ref.spice" };
+
+/// LVS_INV's circuit with a fifth pin `RN` behind a resistor from VDD:
+/// under `lvs filter resistor short reference` the resistor joins RN into
+/// VDD, so LVS matches and `RN` pairs with no layout net.
+const shorted_pin = ".subckt LVS_INV Y A VSS VDD RN\nM0 Y A VSS VSS nfet_01v8\nM1 Y A VDD VDD pfet_01v8\nR0 VDD RN 10\n.ends\n";
 
 /// LVS_INV's nfet with gate and drain swapped: another circuit.
 const swapped = ".subckt LVS_INV Y A VSS VDD\nM0 A Y VSS VSS nfet_01v8\nM1 Y A VDD VDD pfet_01v8\n.ends\n";
@@ -51,7 +57,11 @@ fn spiceOf(arena: Allocator, deck_tail: []const u8, reference: ?[]const u8, why:
     if (reference) |text| try tmp.dir.writeFile(io, .{ .sub_path = "ref.spice", .data = text });
     const inputs: gpurify.Inputs = .{ .layout = "layout.gds", .deck = "params.deck", .reference = if (reference != null) &.{"ref.spice"} else &.{} };
     var diag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, arena, io, tmp.dir, inputs, .{ .checks = .{ .lvs = reference != null, .pex = true } }, &.{}, &diag);
+    const r = gpurify.run(gpa, arena, io, tmp.dir, inputs, .{ .checks = .{ .lvs = reference != null, .pex = true } }, &.{}, &diag) catch |err| {
+        std.debug.print("run: {t} at {t}: {s}\n", .{ err, diag.load.stage, diag.load.deck.deck.malformed });
+        for (diag.load.deck.deck.diagnostics) |d| std.debug.print("  {any}\n", .{d});
+        return err;
+    };
     var s: ex.subckt.Subckt = .{};
     try gpurify.subckt_build.buildInto(arena, &r.loaded, &r.extracted, &r.outputs, "cells/LVS_INV.gds", &r.outputs.parasitics.?, &s, why);
     var out: std.Io.Writer.Allocating = .init(arena);
@@ -152,4 +162,28 @@ test "pex_partial names a short by its first label and an open's lower piece" {
     var want: [2]u32 = .{ @backingInt(shorted), @backingInt(opened[0]) };
     std.mem.sort(u32, &want, {}, std.sort.asc(u32));
     try testing.expectEqualSlices(u32, &want, s.pin_net.items);
+}
+
+test "pex_partial drops the pins a pairing named before it refused" {
+    // Oracle: the run without a reference, as above. LVS_CLEAN_MATCH
+    // matches `shorted_pin` once its resistor is filtered as a short, but
+    // the pin RN that resistor joined into VDD pairs with no layout net,
+    // so the pairing refuses after naming Y, A, VSS and VDD; under
+    // `pex_partial` the SPICE text, its `.subckt` pin list included,
+    // equals the no-reference run's byte for byte. Planted fault: keeping
+    // the pins the pairing appended before it refused (red: the `.subckt`
+    // line lists them twice).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var why: []const u8 = "";
+    // A resistor device the layout never draws, so a filter may name the kind.
+    const tail = "\nlayer rmark = gds(60, 0)\ndevice resistor rmark model \"rshort\" terminals [poly, poly]\nlvs filter resistor short reference\n";
+    try testing.expectError(error.Refused, spiceOf(a, tail, shorted_pin, &why));
+    testing.expect(std.mem.indexOf(u8, why, "reference pin RN pairs with no layout net") != null) catch |err| {
+        std.debug.print("refused otherwise: {s}\n", .{why});
+        return err;
+    };
+    const own = try spiceOf(a, tail, null, &why);
+    try testing.expectEqualStrings(own, try spiceOf(a, tail ++ "pex_partial\n", shorted_pin, &why));
 }
