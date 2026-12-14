@@ -171,3 +171,176 @@ test "a PVL device and LVS options in the PROBE3.0 forms translate to the GPurif
     const first = try svrf.roundTrip(a, t.text.?, 1000);
     try std.testing.expectEqual(1, first.devices.items.len);
 }
+
+test "EXTENT and PVL extent translate to extent(), so a device on the well derived from it is kept" {
+    // Oracle: spec example. The SVRF lines are the FreePDK45 Calibre LVS
+    // deck's (calibre-lvs.rule lines 116-117 and 131, its pmos on `nsub`),
+    // the PVL ones the PROBE3.0 deck's (lvs.pvl lines 184-185); the
+    // expected decks are written by hand from docs/src/reference/deck/
+    // svrf.md's `EXTENT` rows and the `extent()` row of
+    // docs/src/reference/deck/layers.md. `EXTENT` with a layer stays
+    // refused. Second oracle, a round trip.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\PRECISION 1000
+        \\layer nwell 3
+        \\layer pwell 2
+        \\layer active 1
+        \\layer poly 9
+        \\bulk = extent
+        \\nsub = (bulk not pwell) and nwell
+        \\pgate = poly and active
+        \\psd = active not pgate
+        \\device mp (PMOS_VTL) pgate poly (G) psd (S) psd (D) nsub
+        \\box = EXTENT poly
+        \\
+    ;
+    const t = try svrf.one(a, .svrf, src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer nwell = gds(3, 0)
+        \\layer pwell = gds(2, 0)
+        \\layer active = gds(1, 0)
+        \\layer poly = gds(9, 0)
+        \\layer bulk = extent()
+        \\layer nsub = (bulk not pwell) and nwell
+        \\layer pgate = poly and active
+        \\layer psd = active not pgate
+        \\device mos pgate model "PMOS_VTL" terminals [poly, psd, psd, nsub]
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\11 E3803 EXTENT (as a layer)
+        \\
+    , try svrf.noteLines(a, t.notes));
+    const first = try svrf.roundTrip(a, t.text.?, 1000);
+    try std.testing.expectEqual(1, first.devices.items.len);
+
+    const pvl =
+        \\input_scale 1000;
+        \\layer_def well 3;
+        \\extent bulk;
+        \\and bulk well nsub;
+        \\extent -cell top;
+        \\
+    ;
+    const u = try svrf.one(a, .pvl, pvl, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer well = gds(3, 0)
+        \\layer bulk = extent()
+        \\layer nsub = bulk and well
+        \\
+    , u.text.?);
+    try std.testing.expectEqualStrings(
+        \\5 E3804 extent (other than one output)
+        \\
+    , try svrf.noteLines(a, u.notes));
+    _ = try svrf.roundTrip(a, u.text.?, 1000);
+}
+
+test "PVL lvs_check_property and lvs_reduce_device in the PROBE3.0 forms translate to lvs trace, reduce and merge" {
+    // Oracle: spec example. The statements are the PROBE3.0 Pegasus deck's
+    // (lvs.pvl lines 216-219, with its `if` program step) and the CFET
+    // SMTCell deck's (`[tolerance L 0 effective L L = min(L) ]`); the
+    // expected lines are written by hand from the Comparison controls of
+    // docs/src/reference/deck/lvs-controls.md and the comparison rows of
+    // docs/src/reference/deck/svrf.md: a tolerance of 0 is equality, a
+    // program step GPurify has no statement for is refused by name with
+    // the rest, the reduction and the merges before it kept. Second
+    // oracle, a round trip through GPurify's own deck parser.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\input_scale 1000;
+        \\layer_def poly 9;
+        \\layer_def active 1;
+        \\layer_def nwell 3;
+        \\and poly active P_GATE;
+        \\not active P_GATE P_src_drn;
+        \\device MP (pmos_rvt) P_GATE poly (G) P_src_drn (S) P_src_drn (D) nwell (B) (S D) -model "pmos_rvt"
+        \\device MN (nmos_rvt) P_GATE poly (G) P_src_drn (S) P_src_drn (D) nwell (B) (S D) -model "nmos_rvt"
+        \\lvs_check_property MP(pmos_rvt) L L -tolerance 0
+        \\lvs_check_property MP(pmos_rvt) nfin nfin -tolerance 0
+        \\lvs_reduce_device MP (pmos_rvt) -parallel yes [tolerance L 0 W 0
+        \\ effective L,W,nfin
+        \\ W = sum(W)
+        \\ L = min(L)
+        \\ checkForZero = sum(nfin)
+        \\ if (checkForZero == 0)
+        \\ nfin = 1
+        \\ else
+        \\ nfin = sum(nfin)
+        \\ ];
+        \\lvs_reduce_device MN (nmos_rvt) -parallel yes [tolerance L 0 effective L L = min(L) ];
+        \\lvs_reduce_device MN (nmos_rvt) -series no
+        \\lvs_check_property MN(nmos_rvt) W W -tolerance 0.05
+        \\lvs_check_property MN(nmos_rvt) W W
+        \\lvs_check_property MN W W -tolerance 0
+        \\lvs_reduce_device MP (pmos_rvt) -series yes [tolerance W 0.1 ];
+        \\
+    ;
+    const t = try svrf.one(a, .pvl, src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer poly = gds(9, 0)
+        \\layer active = gds(1, 0)
+        \\layer nwell = gds(3, 0)
+        \\layer p_gate = poly and active
+        \\layer p_src_drn = active not p_gate
+        \\device mos p_gate model "pmos_rvt" terminals [poly, p_src_drn, p_src_drn, nwell]
+        \\device mos p_gate model "nmos_rvt" terminals [poly, p_src_drn, p_src_drn, nwell]
+        \\lvs trace "pmos_rvt" l l relative 0
+        \\lvs trace "pmos_rvt" nfin nfin relative 0
+        \\lvs reduce "pmos_rvt" parallel tolerance l 0 w 0
+        \\lvs merge "pmos_rvt" parallel w = sum(w)
+        \\lvs merge "pmos_rvt" parallel l = min(l)
+        \\lvs reduce "nmos_rvt" parallel tolerance l 0
+        \\lvs merge "nmos_rvt" parallel l = min(l)
+        \\lvs reduce "nmos_rvt" series off
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\11 E3804 lvs_reduce_device ... [checkForZero]
+        \\23 E3804 lvs_check_property -tolerance (other than 0)
+        \\24 E3804 lvs_check_property (no -tolerance)
+        \\25 E3804 lvs_check_property (no model)
+        \\26 E3804 lvs_reduce_device ... [tolerance W] (other than 0)
+        \\
+    , try svrf.noteLines(a, t.notes));
+    _ = try svrf.roundTrip(a, t.text.?, 1000);
+}
+
+test "SVRF LVS COMPONENT TYPE and SUBTYPE PROPERTY in the FreePDK45 forms are noted as GPurify's own reading" {
+    // Oracle: spec example. FreePDK45 calibre-lvs.rule lines 10-11 name
+    // the netlist's element and model as the device's type and subtype,
+    // which is how GPurify reads a SPICE netlist with no option; any other
+    // property is refused by name (docs/src/reference/deck/svrf.md, LVS
+    // options).
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\PRECISION 1000
+        \\LVS COMPONENT TYPE PROPERTY element
+        \\LVS COMPONENT SUBTYPE PROPERTY model
+        \\LVS COMPONENT SUBTYPE PROPERTY flavor
+        \\LVS COMPONENT TYPE PROPERTY element extra
+        \\
+    ;
+    const t = try svrf.one(a, .svrf, src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\2 N3855 LVS COMPONENT TYPE PROPERTY element
+        \\3 N3855 LVS COMPONENT SUBTYPE PROPERTY model
+        \\4 E3804 LVS COMPONENT SUBTYPE PROPERTY flavor
+        \\5 E3802 LVS COMPONENT TYPE PROPERTY
+        \\
+    , try svrf.noteLines(a, t.notes));
+}

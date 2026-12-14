@@ -149,6 +149,7 @@ test {
     _ = @import("check/erc/ported_antenna/root.zig");
     _ = @import("check/erc/ported_density.zig");
     _ = @import("check/erc/sky130_antenna.zig");
+    _ = @import("check/erc/svrf_antenna.zig");
     _ = @import("check/erc/ported_common.zig");
     _ = @import("check/erc/ported_esd/root.zig");
     _ = @import("check/erc/ported_voltage.zig");

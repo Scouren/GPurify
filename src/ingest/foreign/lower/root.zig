@@ -1,5 +1,6 @@
 //! A `Program` → GPurify deck text. Passes over the statements in order
-//! (lower/stmt.zig), then writes the connectivity and the recipes, then
+//! (lower/stmt.zig), then writes the connectivity, the antenna ratios
+//! (lower/antenna.zig) and the recipes, then
 //! reads the text back with GPurify's own deck parser: a line it rejects
 //! refuses the statement that wrote it (E3813) and the pass runs again
 //! without it, so the text returned always parses and every statement it
@@ -24,6 +25,7 @@ const State = state.State;
 const stmt = @import("stmt.zig");
 const Pass = stmt.Pass;
 const num = @import("num.zig");
+const antenna = @import("antenna.zig");
 const parse = @import("../../deck/parse/root.zig");
 const Diag = @import("../../deck/diagnostic.zig").Diag;
 const Grid = @import("geom").Grid;
@@ -195,6 +197,8 @@ fn finish(pass: *Pass) Allocator.Error!void {
         try s.line(l.owner, "connect label {s} names {s}", .{ l.text, l.names });
     }
     for (pass.options.items) |o| try s.line(o.owner, "{s}", .{o.text});
+    // Before the groups: a ratio refused here leaves its rule check's list.
+    for (pass.ratios.items) |r| try antenna.write(pass, r);
     for (pass.groups.items) |g| try group(pass, g);
 }
 
