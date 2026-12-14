@@ -1,12 +1,13 @@
 //! One lowering pass over a `Program`'s statements, in order: drawn
 //! layers to `layer x = gds(...)`, derived layers to `layer x = ...`, a
-//! rule check's checks and outputs to `rule` lines, and the connectivity,
-//! text and group statements gathered for `finish` (lower/finish.zig). A
+//! rule check's checks and outputs to `rule` lines, devices to `device`
+//! lines, and the connectivity, text, group and LVS option statements
+//! gathered for `finish` (lower/root.zig). A
 //! statement that cannot be stated exactly becomes a note with its reason,
 //! and the pass goes on. Cites docs/src/reference/deck/svrf.md (Lowering).
 //!
 //! Contents:
-//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`
+//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`, `pub const Option`, `pub const Ratio`
 //! - `pub const Pass`, `Pass.statement`, `Pass.attempt`, `Pass.note`
 
 const std = @import("std");
@@ -23,6 +24,7 @@ const State = state.State;
 const Layer = state.Layer;
 const Fail = state.Fail;
 const expr = @import("expr.zig");
+const num = @import("num.zig");
 
 /// A statement not lowered: refused (an `E` code) or noted (`N`).
 pub const Note = struct { file: u16, line: u32, what: []const u8, code: Code };
@@ -34,6 +36,22 @@ pub const Connect = struct { owner: u32, via: ?[]const u8, layers: []const []con
 pub const Label = struct { owner: u32, text: []const u8, names: []const u8, own: bool };
 /// A rule group: its name and its rule-check names, as written.
 pub const Group = struct { owner: u32, name: []const u8, members: []const u32 };
+/// An LVS option's line, written after the text layers it may name.
+pub const Option = struct { owner: u32, text: []const u8 };
+/// A `NET AREA RATIO`, its id taken; `finish` writes it or refuses it
+/// against the whole stack (antenna.zig). `connects`: how many `CONNECT`s
+/// its nets read, null for all.
+pub const Ratio = struct {
+    owner: u32,
+    id: []const u8,
+    base: []const u8,
+    comment: ?[]const u8,
+    collector: []const u8,
+    gate: []const u8,
+    diode: ?[]const u8,
+    limit: []const u8,
+    connects: ?u32,
+};
 
 /// The state of one pass, beyond the text.
 pub const Pass = struct {
@@ -52,6 +70,8 @@ pub const Pass = struct {
     connects: std.ArrayList(Connect) = .empty,
     labels: std.ArrayList(Label) = .empty,
     groups: std.ArrayList(Group) = .empty,
+    options: std.ArrayList(Option) = .empty,
+    ratios: std.ArrayList(Ratio) = .empty,
     /// The open rule check: its name, comment, outputs so far, and whether
     /// it was refused whole.
     rule: ?StrId = null,
@@ -98,7 +118,7 @@ pub const Pass = struct {
         if (pass.forced.get(i)) |why| {
             if (row.tag == .rule_begin) pass.open(row.a, row.b, true);
             // The k-th check of a rule check keeps its id whichever are refused.
-            if (row.tag == .check or row.tag == .output) pass.outputs += 1;
+            if (row.tag == .check or row.tag == .output or row.tag == .ratio) pass.outputs += 1;
             try pass.note(i, why.what, why.code);
             return true;
         }
@@ -123,10 +143,12 @@ pub const Pass = struct {
             .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
             .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
             .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .check, .output => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
+            .check, .output, .ratio => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
             .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
             .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
             .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+            .device => std.fmt.allocPrint(a, "DEVICE {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+            .control => std.fmt.allocPrint(a, "LVS option {s}: {s}", .{ @tagName(@as(program.Control, @fromBackingInt(@intCast(row.a)))), why }),
             .layer_map, .precision, .rule_end, .not_lowered => why,
         };
     }
@@ -173,6 +195,7 @@ pub const Pass = struct {
                 try pass.blocks.put(s.arena, key, .empty);
             },
             .check, .output => return pass.ruleLine(i, row),
+            .ratio => return pass.ratio(i, row),
             .connect => {
                 var layers: std.ArrayList([]const u8) = .empty;
                 for (p.items(row.b)) |id| try layers.append(s.arena, (try pass.conductor(@fromBackingInt(@intCast(id)))).gp);
@@ -185,7 +208,106 @@ pub const Pass = struct {
                 try pass.labels.append(s.arena, .{ .owner = i, .text = t.gp, .names = l.gp, .own = row.a == row.b });
             },
             .group => try pass.groups.append(s.arena, .{ .owner = i, .name = p.name(@fromBackingInt(@intCast(row.a))), .members = p.items(row.b) }),
+            .device => return pass.device(i, row),
+            .control => try pass.options.append(s.arena, .{ .owner = i, .text = try pass.option(row) }),
         }
+    }
+
+    /// A `NET AREA RATIO`: its layers and id now, its line in `finish`.
+    fn ratio(pass: *Pass, i: u32, row: program.Stmt) Fail!void {
+        const s = &pass.s;
+        const p = s.prog;
+        if (pass.rule == null) return s.refuse("a check outside a rule check", .E3802);
+        pass.outputs += 1;
+        const items = p.items(row.b);
+        assert(items.len == 4 and items[3] <= 1);
+        var names: [3]?[]const u8 = .{ null, null, null };
+        for (items[0..3], &names) |n, *name| if (n != none) {
+            var text: std.ArrayList(u8) = .empty;
+            if (try expr.print(s, @fromBackingInt(@intCast(n)), &text) != .polygon) return s.refuse("NET AREA RATIO on an edge layer", .E3804);
+            name.* = text.items;
+        };
+        const base = p.name(pass.rule.?);
+        const id = if (pass.outputs == 1) base else try std.fmt.allocPrint(s.arena, "{s}.{d}", .{ base, pass.outputs });
+        if (pass.ids.contains(id)) return s.refuse(try std.fmt.allocPrint(s.arena, "rule id {s} taken twice", .{id}), .E3811);
+        try pass.ids.put(s.arena, id, {});
+        try pass.blocks.getPtr(try std.ascii.allocLowerString(s.arena, base)).?.append(s.arena, id);
+        const comment = if (pass.outputs == 1 and pass.comment != none) p.name(@fromBackingInt(@intCast(pass.comment))) else null;
+        const connects: ?u32 = if (items[3] == 1) @intCast(pass.connects.items.len) else null;
+        try pass.ratios.append(s.arena, .{ .owner = i, .id = id, .base = base, .comment = comment, .collector = names[0].?, .gate = names[1].?, .diode = names[2], .limit = try num.text(s.arena, p.num(@fromBackingInt(@intCast(row.a)))), .connects = connects });
+    }
+
+    /// `device mos seed model "m" terminals [g, s, d(, b)]`.
+    fn device(pass: *Pass, i: u32, row: program.Stmt) Fail!void {
+        const s = &pass.s;
+        const p = s.prog;
+        const v = p.items(row.b);
+        assert(v.len == 6 and v[0] == @backingInt(program.DeviceKind.mos));
+        const model = p.name(@fromBackingInt(@intCast(v[1])));
+        if (!quotable(model)) return s.refuse(try std.fmt.allocPrint(s.arena, "model {s} GPurify cannot quote", .{model}), .E3805);
+        const seed = try pass.conductor(@fromBackingInt(@intCast(row.a)));
+        var pins: std.ArrayList(u8) = .empty;
+        for (v[2..], 0..) |id, k| {
+            assert(id != none or k == 3);
+            if (id == none) continue;
+            if (k > 0) try pins.appendSlice(s.arena, ", ");
+            try pins.appendSlice(s.arena, (try pass.conductor(@fromBackingInt(@intCast(id)))).gp);
+        }
+        try s.line(i, "device mos {s} model \"{s}\" terminals [{s}]", .{ seed.gp, model, pins.items });
+    }
+
+    /// The `lvs` line of a `control` row.
+    fn option(pass: *Pass, row: program.Stmt) Fail![]const u8 {
+        const s = &pass.s;
+        const p = s.prog;
+        const v = p.items(row.b);
+        const which: program.Control = @fromBackingInt(@intCast(row.a));
+        assert(v.len > 0);
+        var text: std.ArrayList(u8) = .empty;
+        switch (which) {
+            .power, .ground => {
+                try text.print(s.arena, "lvs {s}", .{@tagName(which)});
+                for (v) |id| {
+                    const net = p.name(@fromBackingInt(@intCast(id)));
+                    if (!quotable(net)) return s.refuse(try std.fmt.allocPrint(s.arena, "net {s} GPurify cannot quote", .{net}), .E3805);
+                    try text.print(s.arena, " \"{s}\"", .{net});
+                }
+            },
+            .reduce_parallel, .reduce_series, .reduce_semi_series => {
+                assert(v.len == 1 and v[0] <= 1);
+                try text.print(s.arena, "lvs reduce mos {s}{s}", .{ @tagName(which)["reduce_".len..], if (v[0] == 0) " off" else "" });
+            },
+            .recognize_gates, .ignore_ports, .abort_on_supply_error => {
+                assert(v.len == 1 and v[0] == 1);
+                try text.print(s.arena, "lvs {s}", .{@tagName(which)});
+            },
+            .port_text => {
+                try text.appendSlice(s.arena, "lvs port_text");
+                for (v) |id| try text.print(s.arena, " {s}", .{(try s.lookup(@fromBackingInt(@intCast(id)))).gp});
+            },
+            .trace, .reduce_model, .merge => {
+                assert(v.len >= 3);
+                const model = p.name(@fromBackingInt(@intCast(v[0])));
+                if (!quotable(model)) return s.refuse(try std.fmt.allocPrint(s.arena, "model {s} GPurify cannot quote", .{model}), .E3805);
+                const law: []const u8 = if (v[1] == 0) "parallel" else "series";
+                const name = struct {
+                    fn of(q: *const program.Program, id: u32) []const u8 {
+                        return q.name(@fromBackingInt(@intCast(id)));
+                    }
+                }.of;
+                switch (which) {
+                    .trace => try text.print(s.arena, "lvs trace \"{s}\" {s} {s} relative 0", .{ model, name(p, v[1]), name(p, v[2]) }),
+                    .merge => try text.print(s.arena, "lvs merge \"{s}\" {s} {s} = {s}", .{ model, law, name(p, v[2]), name(p, v[3]) }),
+                    else => {
+                        try text.print(s.arena, "lvs reduce \"{s}\" {s}{s}", .{ model, law, if (v[2] == 0) " off" else "" });
+                        if (v.len > 3) try text.appendSlice(s.arena, " tolerance");
+                        for (v[3..]) |param| try text.print(s.arena, " {s} 0", .{name(p, param)});
+                    },
+                }
+            },
+        }
+        assert(std.mem.startsWith(u8, text.items, "lvs "));
+        return text.items;
     }
 
     fn conductor(pass: *Pass, id: StrId) Fail!Layer {
@@ -272,7 +394,16 @@ pub const Pass = struct {
             const kb: ?state.Kind = if (items[1] == none) null else try expr.print(s, @fromBackingInt(@intCast(items[1])), &b);
             const check: Check = @fromBackingInt(@intCast(row.a));
             const limit = p.num(@fromBackingInt(@intCast(items[2])));
-            const v = if (check == .area) try s.area(limit) else try s.length(limit);
+            const v = switch (check) {
+                .area => try s.area(limit),
+                // A pitch in database units: that many grid steps.
+                .off_grid => blk: {
+                    const g = num.gridOf(s.precision).?;
+                    const m = std.math.mul(i128, limit.m, g.m) catch return s.refuse("OFFGRID (a grid too large)", .E3804);
+                    break :blk try s.length(.{ .m = m, .e = limit.e + g.e });
+                },
+                else => try s.length(limit),
+            };
             if (check != .space and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
             lines[0] = switch (check) {
                 .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
@@ -293,6 +424,7 @@ pub const Pass = struct {
                 },
                 .enclosure_opposite => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, opposite) >= {s}", .{ a.items, b.items, v }),
                 .area => try std.fmt.allocPrint(s.arena, "area({s}) >= {s}", .{ a.items, v }),
+                .off_grid => try std.fmt.allocPrint(s.arena, "off_grid({s}; pitch: {s})", .{ a.items, v }),
             };
             if (check == .space and ka == .polygon) lines[1] = try std.fmt.allocPrint(s.arena, "notch({s}) >= {s}", .{ a.items, v });
         }
@@ -309,6 +441,13 @@ pub const Pass = struct {
 };
 
 // ---- private ----
+
+/// Whether GPurify can write `name` in double quotes.
+fn quotable(name: []const u8) bool {
+    if (name.len == 0) return false;
+    for (name) |c| if (c == '"' or c == '\\' or !std.ascii.isPrint(c)) return false;
+    return true;
+}
 
 /// A rule-check name as part of a layer name: every character GPurify
 /// does not spell in a layer name becomes `_`.

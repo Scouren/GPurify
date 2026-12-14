@@ -1,7 +1,8 @@
 //! The statements of an SVRF rule check → `check` and `output` rows: the
 //! dimensional checks `INTERNAL`, `EXTERNAL` and `ENCLOSURE` with one `<`
 //! constraint and no option, `RECTANGLE ENCLOSURE` in its two-opposite-
-//! sides form, and a layer expression whose every shape is a violation.
+//! sides form, `OFFGRID` with one grid for x and y, and a layer expression
+//! whose every shape is a violation.
 //! Any other constraint, any option and any other statement is refused by
 //! name. Cites docs/src/reference/deck/svrf.md (Rule checks).
 //!
@@ -31,6 +32,7 @@ pub fn ruleStatement(arena: Allocator, c: *Cursor, p: *Program, at: Where, name:
     if (std.mem.eql(u8, name, "EXTERNAL")) return dimensional(arena, c, p, at, name, .space);
     if (std.mem.eql(u8, name, "ENCLOSURE")) return dimensional(arena, c, p, at, name, .enclosure);
     if (std.mem.eql(u8, name, "RECTANGLE ENCLOSURE")) return rectangleEnclosure(arena, c, p, at);
+    if (std.mem.eql(u8, name, "OFFGRID")) return offGrid(arena, c, p, at);
     // A statement keyword that is no operation: read, not lowered.
     if (!std.mem.eql(u8, name, "?") and c.at != first) return p.refuse(arena, at, name, .E3803);
     if (try expr.expr(arena, c, p, 0)) |n| {
@@ -65,7 +67,7 @@ fn dimensional(arena: Allocator, c: *Cursor, p: *Program, at: Where, name: []con
         .width => if (b == none) .width else return p.refuse(arena, at, "INTERNAL (two layers)", .E3804),
         .space => if (b == none) .space else .space2,
         .enclosure => if (b != none) .enclosure else return p.refuse(arena, at, name, .E3802),
-        .space2, .enclosure_opposite, .area => unreachable,
+        .space2, .enclosure_opposite, .area, .off_grid => unreachable,
     };
     assert(check != .space2 or b != none);
     return p.stmt(arena, .check, at, @backingInt(check), try p.list(arena, &.{ @backingInt(a), b, @backingInt(v) }));
@@ -93,6 +95,22 @@ fn rectangleEnclosure(arena: Allocator, c: *Cursor, p: *Program, at: Where) Allo
     const hi1 = p.num(values[3].?);
     if (lo0.m != 0 or lo1.m != 0 or !same(hi0, hi1)) return p.refuse(arena, at, form, .E3804);
     return p.stmt(arena, .check, at, @backingInt(Check.enclosure_opposite), try p.list(arena, &.{ @backingInt(a), @backingInt(b), @backingInt(values[1].?) }));
+}
+
+/// `OFFGRID a x y`: every vertex of `a` on the lattice of `x` by `y`
+/// database units, as the FreePDK45 deck's own comment reads its
+/// `OFFGRID active 5 5` at 0.5 nm a unit ("All shapes must be on a 2.5 nm
+/// grid"). Unequal grids, one value or an option: E3804.
+fn offGrid(arena: Allocator, c: *Cursor, p: *Program, at: Where) Allocator.Error!void {
+    const name = "OFFGRID";
+    const a = try expr.term(arena, c, p, 0) orelse return p.refuse(arena, at, name, .E3802);
+    const x = try c.number(arena, p) orelse return p.refuse(arena, at, name, .E3802);
+    const y = try c.number(arena, p) orelse return p.refuse(arena, at, name ++ " (one grid value)", .E3804);
+    if (!c.done()) return p.refuse(arena, at, try std.fmt.allocPrint(arena, "{s} ... {s}", .{ name, try std.ascii.allocUpperString(arena, c.peek()) }), .E3804);
+    const units = p.num(x).integer() orelse return p.refuse(arena, at, name ++ " (a grid of no whole number of units)", .E3804);
+    if (!same(p.num(x), p.num(y))) return p.refuse(arena, at, name ++ " (unequal x and y grids)", .E3804);
+    if (units <= 0) return p.refuse(arena, at, name ++ " (a grid of no whole number of units)", .E3804);
+    return p.stmt(arena, .check, at, @backingInt(Check.off_grid), try p.list(arena, &.{ @backingInt(a), none, @backingInt(x) }));
 }
 
 /// Whether two decimals are the same number.

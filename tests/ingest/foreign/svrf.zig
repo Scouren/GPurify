@@ -1,6 +1,11 @@
 //! The SVRF front end on whole decks: hand-written fixtures in the forms the
 //! public FreePDK45 and OpenRAM Calibre decks write, translated and read
 //! back by GPurify's own deck parser.
+//!
+//! Contents:
+//! - `pub fn one(arena, dialect, text, options) !foreign.Translation`: one in-memory file translated.
+//! - `pub fn noteLines(arena, notes) ![]const u8`: the notes as `line code what` lines.
+//! - `pub fn roundTrip(a, text, dbu_per_um) !deck.DeckSource`: the text parsed, printed and parsed again, checked equal.
 const std = @import("std");
 const ingest = @import("ingest");
 const geom = @import("geom");
@@ -8,10 +13,8 @@ const foreign = ingest.foreign;
 const deck = ingest.deck;
 const same = @import("../deep.zig").same;
 
-// ---- private ----
-
 /// Translates one in-memory file; asserts it includes nothing.
-fn one(arena: std.mem.Allocator, dialect: foreign.Dialect, text: []const u8, options: foreign.Options) !foreign.Translation {
+pub fn one(arena: std.mem.Allocator, dialect: foreign.Dialect, text: []const u8, options: foreign.Options) !foreign.Translation {
     const files = [_]foreign.File{.{ .name = "deck.svrf", .text = text }};
     return switch (try foreign.translate(arena, std.testing.allocator, dialect, &files, options)) {
         .need => error.TestUnexpectedResult,
@@ -19,8 +22,22 @@ fn one(arena: std.mem.Allocator, dialect: foreign.Dialect, text: []const u8, opt
     };
 }
 
+/// A translated deck parsed, printed by GPurify's own printer and parsed
+/// again: the two tables, compared field by field, must be equal. Returns
+/// the first.
+pub fn roundTrip(a: std.mem.Allocator, text: []const u8, dbu_per_um: i64) !deck.DeckSource {
+    const grid = try geom.Grid.init(dbu_per_um);
+    var diag: deck.Diag = .{};
+    const first = try deck.parseSource(a, std.testing.allocator, text, grid, &diag);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &first, grid, &why);
+    const second = try deck.parseSource(a, std.testing.allocator, printed, grid, &diag);
+    try std.testing.expect(same(first, second));
+    return first;
+}
+
 /// The notes as `line code what` lines, the form a coverage golden takes.
-fn noteLines(arena: std.mem.Allocator, notes: []const foreign.Note) ![]const u8 {
+pub fn noteLines(arena: std.mem.Allocator, notes: []const foreign.Note) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (notes) |n| try out.print(arena, "{d} {s} {s}\n", .{ n.line, @tagName(n.code), n.what });
     return out.items;
@@ -124,7 +141,7 @@ test "every statement the lowering cannot state is a note naming it, and the res
         \\INTERNAL metal1 < 0.065 ABUT < 90
         \\}
         \\Grid.6 {
-        \\OFFGRID metal1 5 5
+        \\OFFGRID metal1 5 10
         \\}
         \\M1.B {
         \\EXTERNAL metal1 <= 0.07
@@ -139,7 +156,7 @@ test "every statement the lowering cannot state is a note naming it, and the res
     try std.testing.expectEqualStrings(
         \\3 N3851 DRC RESULTS DATABASE
         \\5 E3804 INTERNAL ... ABUT
-        \\8 E3803 OFFGRID
+        \\8 E3804 OFFGRID (unequal x and y grids)
         \\11 E3804 EXTERNAL <=
         \\14 E3807 rule check M1.C: layer metal9
         \\16 E3807 CONNECT: layer metal2
@@ -260,11 +277,11 @@ test "a PVL deck in the PROBE3.0 forms translates to the GPurify deck written by
         \\connect touch_within_layer
         \\connect via v1 [m1, m2]
         \\connect label m1_pin names m1
+        \\lvs power "VDD"
         \\
     , t.text.?);
     try std.testing.expectEqualStrings(
         \\2 N3854 unit -length u
-        \\13 E3803 lvs_power_name
         \\14 N3851 mask_svdb_dir
         \\
     , try noteLines(a, t.notes));
@@ -353,4 +370,61 @@ test "a translated deck printed and read again gives the same tables" {
     const second = try deck.parseSource(a, std.testing.allocator, printed, grid, &diag);
     try std.testing.expect(same(first, second));
     try std.testing.expectEqual(3, first.rules.items.len);
+}
+
+test "OFFGRID translates to a one-layer off_grid rule at the grid its units make" {
+    // Oracle: spec example. The FreePDK45 deck's own comment gives the
+    // reading: `OFFGRID active 5 5` at PRECISION 2000 is "All shapes must
+    // be on a 2.5 nm grid", 5 units of 0.5 nm; the implant check reads the
+    // derived layer. Unequal grids, one value and a fraction of a unit are
+    // forms docs/src/reference/deck/svrf.md lists as refused. Second
+    // oracle, a round trip: the text parsed, printed and parsed again
+    // gives equal tables.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\PRECISION 2000
+        \\layer active 1
+        \\layer nimplant 4
+        \\layer pimplant 5
+        \\implant = nimplant OR pimplant
+        \\Grid.1 {
+        \\@All shapes must be on a 2.5 nm grid
+        \\OFFGRID active 5 5
+        \\}
+        \\Grid.2 {
+        \\OFFGRID implant 5 5
+        \\}
+        \\Grid.3 {
+        \\OFFGRID active 5 10
+        \\}
+        \\Grid.4 {
+        \\OFFGRID active 5
+        \\}
+        \\Grid.5 {
+        \\OFFGRID active 2.5 2.5
+        \\}
+        \\
+    ;
+    const t = try one(a, .svrf, src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.0005um
+        \\layer active = gds(1, 0)
+        \\layer nimplant = gds(4, 0)
+        \\layer pimplant = gds(5, 0)
+        \\layer implant = nimplant or pimplant
+        \\# All shapes must be on a 2.5 nm grid
+        \\rule Grid.1 off_grid(active; pitch: 0.0025um)
+        \\rule Grid.2 off_grid(implant; pitch: 0.0025um)
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\14 E3804 OFFGRID (unequal x and y grids)
+        \\17 E3804 OFFGRID (one grid value)
+        \\20 E3804 OFFGRID (a grid of no whole number of units)
+        \\
+    , try noteLines(a, t.notes));
+    const first = try roundTrip(a, t.text.?, 2000);
+    try std.testing.expectEqual(2, first.rules.items.len);
 }

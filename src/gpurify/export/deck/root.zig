@@ -208,7 +208,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
         try w.print(",\"derived\":{{\"op\":\"{s}\",\"operands\":", .{opWord(op)});
         try ids(w, t.operands(id));
         switch (op) {
-            .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .rectangles, .edges, .part, .oriented, .texts_outside, .nets_touching, .supply_nets => {},
+            .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .edges, .part, .oriented, .texts_outside, .nets_touching, .supply_nets => {},
             .sized => |s| try w.print(",\"dx_nm\":{d},\"dy_nm\":{d}", .{ s.dx, s.dy }),
             .with_area => |r| try range(w, "nm2", r.lo, r.hi),
             .with_width => |r| try range(w, "2w2_nm2", r.lo, r.hi),
@@ -250,7 +250,7 @@ fn opWord(op: ingest_deck.DerivedOp) []const u8 {
         .nets => |c| if (c.keep) "nets" else "not_nets",
         .nets_touching => |keep| if (keep) "nets_touching" else "nets_not_touching",
         .supply_nets => |keep| if (keep) "supply_nets" else "signal_nets",
-        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .with_area, .with_width, .edges, .with_length, .texts_outside, .extended => @tagName(op),
+        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .extent, .with_area, .with_width, .edges, .with_length, .texts_outside, .extended => @tagName(op),
     };
 }
 
@@ -368,6 +368,7 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .energy => "eV",
         .thermal_conductivity => "W/mK",
         .time => "h",
+        .duration => "ns",
         .field => "V/um",
         .cap_per_area => "aF/um2",
         .cap_per_length => "aF/um",

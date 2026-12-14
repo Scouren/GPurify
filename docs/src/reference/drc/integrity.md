@@ -13,9 +13,10 @@ writer cannot place it, so the fracturing tool moves it, and the shape on silico
 you checked. Foundries and LEF state the grid as a fixed pitch, such as 5 nm on SKY130.
 
 **How GPurify measures it.** GPurify reads every vertex of every drawn polygon, on every drawn
-layer. It measures how far the vertex is from the nearest grid point: the larger of its x and y
-offsets. A vertex off the grid is reported with that offset against a limit of 0. Derived layers
-are not checked, since they repeat the drawn vertices.
+layer, or on the one layer the rule names. It measures how far the vertex is from the nearest grid
+point: the larger of its x and y offsets. A vertex off the grid is reported with that offset
+against a limit of 0. With no layer named, derived layers are not checked, since they repeat the
+drawn vertices; a derived layer named in the rule is checked, its own vertices included.
 
 ![A met1 rectangle whose right edge sits at x = 3003 nm, 2 nm from the nearest 5 nm grid line, with both of its right vertices flagged](../../diagrams/drc-001.svg)
 
@@ -23,6 +24,7 @@ are not checked, since they repeat the drawn vertices.
 
 ```text
 rule <id> off_grid(; pitch: <length>)
+rule <id> off_grid(<layer>; pitch: <length>)
 ```
 
 ```text
@@ -50,7 +52,8 @@ read.
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `pitch` | length | The grid every drawn vertex must lie on. It must be a multiple of the deck's `grid`. |
+| layer | layer, or left out | The one layer whose vertices are read, as a foundry states a grid per layer (FreePDK45's `OFFGRID active 5 5`). Left out: every drawn layer. |
+| `pitch` | length | The grid every vertex read must lie on. It must be a multiple of the deck's `grid`. |
 
 **Status and limits.** Implemented. No known limits. The layout's own database unit may be finer
 than `pitch`; that is how an off-grid vertex gets into the file.

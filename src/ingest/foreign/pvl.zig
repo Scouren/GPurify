@@ -2,8 +2,10 @@
 //! line's end outside brackets when the next line does not open a `[`
 //! block (the public decks leave `;` off some lines). Read: `layer_def`,
 //! `layer_map`, `input_scale`, `unit -length u`, `text_layer`, `attach`,
-//! the two-input `and`, `or` and `not`, `select` with one relation, and
-//! `connect` with or without `-by`. Every other command is a `not_lowered`
+//! the two-input `and`, `or` and `not`, `extent`, `select` with one relation,
+//! `connect` with or without `-by`, `device` (device.zig), the LVS
+//! supply, port and gate options, and `lvs_check_property` and
+//! `lvs_reduce_device` (compare.zig). Every other command is a `not_lowered`
 //! row under its own name. Command and layer names are read in any case:
 //! the PROBE3.0 deck declares `Gcut` and reads `GCut`. Cites
 //! docs/src/reference/deck/svrf.md (PVL).
@@ -26,6 +28,9 @@ const Line = @import("lines.zig").Line;
 const Cursor = @import("cursor.zig").Cursor;
 const Dec = @import("../deck/units.zig").Dec;
 const layerName = @import("svrf/expr.zig").layerName;
+const lvs = @import("svrf/lvs.zig");
+const device = @import("device.zig");
+const compare = @import("compare.zig");
 
 /// Commands that set how a run reports: they change no check.
 const run_control = [_][]const u8{ "mask_svdb_dir", "lvs_report_file", "lvs_report_max", "lvs_report_option" };
@@ -115,9 +120,39 @@ fn statement(arena: Allocator, c: *Cursor, p: *Program) Allocator.Error!void {
         const tag: Node.Tag = if (cmd[0] == 'a') .@"and" else if (cmd[0] == 'o') .@"or" else .not;
         return boolean(arena, c, p, at, cmd, tag);
     }
+    if (std.mem.eql(u8, cmd, "extent")) {
+        // `extent OUT;`: the layout's extent, as SVRF's bare `EXTENT`.
+        const out = c.word() orelse return p.refuse(arena, at, cmd, .E3802);
+        if (!c.done() or out[0] == '-') return p.refuse(arena, at, "extent (other than one output)", .E3804);
+        const n = try p.node(arena, .{ .tag = .extent, .a = 0, .b = 0 });
+        return p.stmt(arena, .derived, at, @backingInt(try layerName(arena, p, out)), @backingInt(n));
+    }
     if (std.mem.eql(u8, cmd, "select")) return select(arena, c, p, at);
     if (std.mem.eql(u8, cmd, "connect")) return connect(arena, c, p, at);
+    if (std.mem.eql(u8, cmd, "device")) return device.read(arena, c, p, at, cmd);
+    if (std.mem.eql(u8, cmd, "lvs_power_name")) return lvs.supplies(arena, c, p, at, cmd, .power);
+    if (std.mem.eql(u8, cmd, "lvs_ground_name")) return lvs.supplies(arena, c, p, at, cmd, .ground);
+    if (std.mem.eql(u8, cmd, "lvs_check_property")) return compare.checkProperty(arena, c, p, at, cmd);
+    if (std.mem.eql(u8, cmd, "lvs_reduce_device")) return compare.reduceDevice(arena, c, p, at, cmd);
+    if (std.mem.eql(u8, cmd, "lvs_ignore_ports") or std.mem.eql(u8, cmd, "lvs_recognize_gates")) return lvsSwitch(arena, c, p, at, cmd);
     return p.refuse(arena, at, cmd, .E3803);
+}
+
+/// `lvs_ignore_ports yes|no` and `lvs_recognize_gates -all|-none`, as
+/// SVRF's `LVS IGNORE PORTS` and `LVS RECOGNIZE GATES`: the value GPurify
+/// takes without it is noted (N3855).
+fn lvsSwitch(arena: Allocator, c: *Cursor, p: *Program, at: Where, cmd: []const u8) Allocator.Error!void {
+    assert(cmd.len > 0);
+    const value = try std.ascii.allocLowerString(arena, c.word() orelse "");
+    if (!c.done()) return p.refuse(arena, at, cmd, .E3802);
+    const ports = cmd[4] == 'i';
+    const on = if (ports) std.mem.eql(u8, value, "yes") else std.mem.eql(u8, value, "-all");
+    const off = if (ports) std.mem.eql(u8, value, "no") else std.mem.eql(u8, value, "-none");
+    const what = try std.fmt.allocPrint(arena, "{s} {s}", .{ cmd, value });
+    if (off) return p.refuse(arena, at, what, .N3855);
+    if (!on) return p.refuse(arena, at, what, .E3804);
+    const control: program.Control = if (ports) .ignore_ports else .recognize_gates;
+    return p.stmt(arena, .control, at, @backingInt(control), try p.list(arena, &.{1}));
 }
 
 /// `and A B OUT`: two inputs, then the output.

@@ -128,6 +128,10 @@ test "a deck with lvs statements survives printing" {
         \\lvs lde "nfet" od diff max 5um well cap scref 950nm
         \\lvs blackbox "SRAM_*"
         \\lvs blackbox "esd_?"
+        \\lvs blackbox "pad_*" layout
+        \\lvs blackbox "macro" reference
+        \\lvs swappable "BUF2" a b
+        \\lvs swappable "macro" 1 2 "x.y"
         \\lvs filter_unused u ae c
         \\lvs supply "VDD" "VSS"
         \\lvs power "VPWR" "AVDD"
@@ -158,7 +162,7 @@ test "a deck with lvs statements survives printing" {
         "lvs same_nets \"OUT_PAD\" \"OUT\"",
         "lvs count \"nfet\" >= 1 <= 4000",
         "lvs recognize_gates",
-        "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"",
+        "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"\nlvs blackbox \"pad_*\" layout\nlvs blackbox \"macro\" reference\nlvs swappable \"BUF2\" a b\nlvs swappable \"macro\" 1 2 \"x.y\"",
         "lvs filter_unused u ae c",
         "lvs supply \"VDD\" \"VSS\"",
         "lvs power \"VPWR\" \"AVDD\"",
@@ -334,7 +338,8 @@ test "a deck with pex models survives printing" {
     // docs/src/reference/deck/extraction.md (Metal fill, Device-region
     // capacitance, Through-silicon vias, Substrate network) states (a fill
     // layer that carries no net, a model no `device mos` declares, a key
-    // missing, a substrate port that holds no net or a layer of no thickness).
+    // missing, `lde` with no `lvs lde` row (report P14), a substrate port
+    // that holds no net or a layer of no thickness).
     const text =
         \\grid 1nm
         \\layer poly = gds(66, 20)
@@ -349,7 +354,8 @@ test "a deck with pex models survives printing" {
         \\pex_tsv via1 length 50um liner 200nm liner_k 3.9
         \\pex fill1 thickness 360nm height 1376nm sheet 0.125ohm dielectric 3.9 area_cap 25.8aF/um2 fringe_cap 40.5aF/um
         \\pex_fill fill1 floating
-        \\pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.25aF/um
+        \\lvs lde "nfet" od diff max 2um
+        \\pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.25aF/um lde
         \\pex_substrate ports [diff] backside grounded profile [(3um, 10), (300um, 0.01)]
         \\
     ;
@@ -360,6 +366,8 @@ test "a deck with pex models survives printing" {
         .{ "pex_fill fill1", "pex_fill gate" },
         .{ "pex_device \"nfet\"", "pex_device \"pfet\"" },
         .{ " gate_diffusion_cap 0.25aF/um", "" },
+        .{ "lvs lde \"nfet\" od diff max 2um\n", "" },
+        .{ "gate_contact_cap 0.3aF/um gate_diffusion_cap 0.25aF/um lde", "" },
         .{ "floating", "sometimes" },
         .{ "pex_tsv via1", "pex_tsv met1" },
         .{ " liner_k 3.9", "" },

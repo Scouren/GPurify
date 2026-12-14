@@ -143,7 +143,7 @@ pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: 
     if (!request.markers) assert(out.marker_row.items.len == marked);
     if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
     try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
-    // A rule over every layer (`angle` with none, `off_grid`,
+    // A rule over every layer (`angle` or `off_grid` with none,
     // `via_stack`) declares none; any other reports only on its own.
     if (read.main[0] != null) for (out.layer.items[before..]) |l| {
         assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);
@@ -163,6 +163,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .notch => |r| width.facing(c, r.layer, r.limit, .notch),
         .cut_class => |r| width.cutClass(c, r),
         .allowed_width => |r| width.allowedWidth(c, r),
+        .width_table => |r| width.widthTable(c, r),
         .protrusion_width => |r| width.protrusionWidth(c, r),
         .min_step => |r| width_step.minStep(c, r),
         .min_step_adjacent => |r| width_step.minStepAdjacent(c, r),

@@ -15,7 +15,9 @@
 //!   `Provenance.setBlackBoxes(p: *Provenance, gpa: Allocator, boxes: []const BlackBox) Allocator.Error!void`,
 //!   `Provenance.blackBoxCount(p: *const Provenance) u32`,
 //!   `Provenance.blackBox(p: *const Provenance, row: u32) BlackBox`,
-//!   `Provenance.blackBoxPins(p: *const Provenance) []const BoxPin`
+//!   `Provenance.blackBoxPins(p: *const Provenance) []const BoxPin`,
+//!   `Provenance.setBoxRows(p: *Provenance, gpa: Allocator, row_box: []const u32) Allocator.Error!void`,
+//!   `Provenance.boxOfRow(p: *const Provenance, row: u32) ?u32`, `pub const no_box`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -56,6 +58,9 @@ pub const BlackBox = struct {
 /// the polygon, and the pin's name.
 pub const BoxPin = struct { box: u32, poly: PolyId, name: StrId };
 
+/// A drawn row under no black box.
+pub const no_box: u32 = std.math.maxInt(u32);
+
 /// Placed labels, and the ones bound to a polygon. Invariant: `labelled` is
 /// ascending by `PolyId`, equal ids in arrival order; `box_pin_start` is one
 /// longer than `box_cell` once any box is set.
@@ -73,6 +78,13 @@ pub const Provenance = struct {
     box_pins_placed: std.ArrayList(PlacedLabel) = .empty,
     /// The pins label resolution bound, ascending by box.
     box_pins: std.ArrayList(BoxPin) = .empty,
+    /// The drawn store rows each black box placed, as runs: rows
+    /// `[box_run_start[k], box_run_end[k])` were drawn under box
+    /// `box_run_box[k]`; runs ascending and disjoint, a row in none drawn
+    /// under no box. Membership is by placement, never by extent.
+    box_run_start: std.ArrayList(u32) = .empty,
+    box_run_end: std.ArrayList(u32) = .empty,
+    box_run_box: std.ArrayList(u32) = .empty,
     /// The files the deck's `include` lines read, in the order first read;
     /// borrowed from the deck, which owns them.
     deck_includes: []const []const u8 = &.{},
@@ -89,6 +101,9 @@ pub const Provenance = struct {
         p.box_pin_start.deinit(gpa);
         p.box_pins_placed.deinit(gpa);
         p.box_pins.deinit(gpa);
+        p.box_run_start.deinit(gpa);
+        p.box_run_end.deinit(gpa);
+        p.box_run_box.deinit(gpa);
     }
 
     /// Attaches a net label to a polygon, after any existing labels of the
@@ -120,6 +135,9 @@ pub const Provenance = struct {
         p.box_pin_start.clearRetainingCapacity();
         p.box_pins_placed.clearRetainingCapacity();
         p.box_pins.clearRetainingCapacity();
+        p.box_run_start.clearRetainingCapacity();
+        p.box_run_end.clearRetainingCapacity();
+        p.box_run_box.clearRetainingCapacity();
         if (boxes.len == 0) return;
         try p.box_pin_start.append(gpa, 0);
         for (boxes) |b| {
@@ -147,6 +165,42 @@ pub const Provenance = struct {
     pub fn blackBoxPins(p: *const Provenance) []const BoxPin {
         return p.box_pins.items;
     }
+
+    /// Records which box drew each drawn store row, `row_box[row]` a box
+    /// row or `no_box`, as runs (replacing any before).
+    pub fn setBoxRows(p: *Provenance, gpa: Allocator, row_box: []const u32) Allocator.Error!void {
+        p.box_run_start.clearRetainingCapacity();
+        p.box_run_end.clearRetainingCapacity();
+        p.box_run_box.clearRetainingCapacity();
+        for (row_box, 0..) |box, row| {
+            assert(box == no_box or box < p.blackBoxCount());
+            if (box == no_box) continue;
+            const runs = p.box_run_box.items.len;
+            if (runs > 0 and p.box_run_box.items[runs - 1] == box and p.box_run_end.items[runs - 1] == row) {
+                p.box_run_end.items[runs - 1] += 1;
+                continue;
+            }
+            try p.box_run_start.append(gpa, @intCast(row));
+            try p.box_run_end.append(gpa, @intCast(row + 1));
+            try p.box_run_box.append(gpa, box);
+        }
+        assert(p.box_run_start.items.len == p.box_run_box.items.len);
+    }
+
+    /// The box that drew store row `row`, or null for a row drawn under no
+    /// box (or not drawn: a derived row). O(log runs).
+    pub fn boxOfRow(p: *const Provenance, row: u32) ?u32 {
+        const ends = p.box_run_end.items;
+        var lo: usize = 0;
+        var hi: usize = ends.len;
+        while (lo < hi) {
+            const mid = lo + (hi - lo) / 2;
+            if (ends[mid] <= row) lo = mid + 1 else hi = mid;
+        }
+        if (lo == ends.len or p.box_run_start.items[lo] > row) return null;
+        assert(row < ends[lo]);
+        return p.box_run_box.items[lo];
+    }
 };
 
 // ---- tests ----
@@ -169,4 +223,20 @@ test "black boxes read back as set, pins and all" {
     try std.testing.expectEqual(Bbox.point(1, 1), p.blackBox(1).extent);
     try p.setBlackBoxes(gpa, &.{});
     try std.testing.expectEqual(0, p.blackBoxCount());
+}
+
+test "box rows read back by row, runs merged" {
+    // Oracle: construct-from-answer. Rows 1-2 under box 0, 3 under box 1,
+    // 5-6 under box 0 again, the rest under none: each row's box reads back
+    // as written, in three runs.
+    const gpa = std.testing.allocator;
+    var p: Provenance = .{};
+    defer p.deinit(gpa);
+    const a: StrId = @fromBackingInt(1);
+    try p.setBlackBoxes(gpa, &.{ .{ .cell = a, .extent = .point(0, 0), .pins = &.{} }, .{ .cell = a, .extent = .point(1, 1), .pins = &.{} } });
+    const row_box = [_]u32{ no_box, 0, 0, 1, no_box, 0, 0, no_box };
+    try p.setBoxRows(gpa, &row_box);
+    try std.testing.expectEqual(3, p.box_run_box.items.len);
+    for (row_box, 0..) |want, row| try std.testing.expectEqual(if (want == no_box) null else want, p.boxOfRow(@intCast(row)));
+    try std.testing.expectEqual(null, p.boxOfRow(100));
 }

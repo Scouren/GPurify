@@ -3,34 +3,22 @@
 # statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 calibreLVS_scn3me_subm.rul	00001	N3851	TITLE
-calibreLVS_scn3me_subm.rul	00003	E3803	LVS POWER NAME
-calibreLVS_scn3me_subm.rul	00004	E3803	LVS GROUND NAME
-calibreLVS_scn3me_subm.rul	00005	E3803	LVS REDUCE PARALLEL MOS
-calibreLVS_scn3me_subm.rul	00006	E3803	LVS REDUCE SERIES MOS
-calibreLVS_scn3me_subm.rul	00007	E3803	LVS REDUCE SEMI SERIES MOS
-calibreLVS_scn3me_subm.rul	00008	E3803	LVS FILTER UNUSED MOS
-calibreLVS_scn3me_subm.rul	00009	E3803	LVS RECOGNIZE GATES
-calibreLVS_scn3me_subm.rul	00010	E3803	LVS COMPONENT TYPE PROPERTY
-calibreLVS_scn3me_subm.rul	00011	E3803	LVS COMPONENT SUBTYPE PROPERTY
-calibreLVS_scn3me_subm.rul	00012	E3803	LVS IGNORE PORTS
+calibreLVS_scn3me_subm.rul	00008	N3855	LVS FILTER UNUSED MOS NO
+calibreLVS_scn3me_subm.rul	00010	N3855	LVS COMPONENT TYPE PROPERTY element
+calibreLVS_scn3me_subm.rul	00011	N3855	LVS COMPONENT SUBTYPE PROPERTY model
+calibreLVS_scn3me_subm.rul	00012	N3855	LVS IGNORE PORTS NO
 calibreLVS_scn3me_subm.rul	00014	N3851	LVS REPORT
 calibreLVS_scn3me_subm.rul	00015	N3851	LVS REPORT OPTION
 calibreLVS_scn3me_subm.rul	00016	N3851	LVS REPORT MAXIMUM
 calibreLVS_scn3me_subm.rul	00017	N3851	MASK RESULTS DATABASE
 calibreLVS_scn3me_subm.rul	00020	E3803	RESOLUTION
-calibreLVS_scn3me_subm.rul	00023	E3803	PORT LAYER TEXT
-calibreLVS_scn3me_subm.rul	00060	E3803	EXTENT (as a layer)
-calibreLVS_scn3me_subm.rul	00061	E3807	nsub = ...: layer bulk
-calibreLVS_scn3me_subm.rul	00062	E3807	ncont = ...: layer nsub
 calibreLVS_scn3me_subm.rul	00064	E3804	CONNECT ... BY ... MASK
 calibreLVS_scn3me_subm.rul	00065	E3804	CONNECT ... BY ... MASK
 calibreLVS_scn3me_subm.rul	00066	E3804	CONNECT ... BY ... MASK
-calibreLVS_scn3me_subm.rul	00068	E3807	ncont1 = ...: layer nsub
 calibreLVS_scn3me_subm.rul	00070	E3804	CONNECT ... BY ... MASK
 calibreLVS_scn3me_subm.rul	00071	E3804	CONNECT ... BY ... MASK
-calibreLVS_scn3me_subm.rul	00072	E3807	CONNECT: layer ncont1
-calibreLVS_scn3me_subm.rul	00085	E3803	DEVICE
-calibreLVS_scn3me_subm.rul	00086	E3803	DEVICE
+calibreLVS_scn3me_subm.rul	00085	E3804	DEVICE ... CMACRO FET_PROPERTIES
+calibreLVS_scn3me_subm.rul	00086	E3804	DEVICE ... CMACRO FET_PROPERTIES
 calibreLVS_scn3me_subm.rul	00090	N3852	DMACRO FET_TRACE
 calibreLVS_scn3me_subm.rul	00096	E3803	CMACRO
 calibreLVS_scn3me_subm.rul	00097	E3803	CMACRO

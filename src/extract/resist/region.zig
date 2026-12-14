@@ -7,7 +7,8 @@
 //! graded cells: a node per free cell, every contact's cells one node, and
 //! across each face between two inside cells the conductance of the two
 //! half cells in series, `1 / (Rs (dx_a / 2 dy + dx_b / 2 dy))` (a
-//! contact's half counts zero, its edge being equipotential).
+//! contact's half counts zero, its edge being equipotential), times the
+//! face's aperture on a slanted region (grid.zig).
 //! eliminate.zig reduces it to the terminals.
 //!
 //! `mesh` solves once at the deck's pitch. `path` grades from a quarter of
@@ -22,7 +23,7 @@
 //!
 //! Contents:
 //! - `pub const Model = enum { path, mesh }`
-//! - `pub const Region = struct { rects, contacts, contact_terminal, terminals }`
+//! - `pub const Region = struct { rects, slopes, run, contacts, contact_terminal, terminals }`
 //! - `pub const Error = grid.Error`
 //! - `pub fn conductanceInto(scratch: Allocator, region: Region, model: Model, pitch: Dbu, sheet_ohm_sq: f64, g: []f64, alias: []u32, cell_count: *u64) Error!void`
 
@@ -35,6 +36,8 @@ const Dbu = geom.Dbu;
 const grid = @import("grid.zig");
 const Cells = grid.Cells;
 const eliminate = @import("eliminate.zig");
+const trapezoid = @import("../trapezoid.zig");
+const Axis = grid.Axis;
 
 /// How a region's resistance is computed.
 pub const Model = enum {
@@ -48,6 +51,12 @@ pub const Model = enum {
 /// `contact_terminal[k]` of `0..terminals`; a terminal may have several.
 pub const Region = struct {
     rects: []const Bbox,
+    /// One per rectangle on a slanted region, its trapezoid's sides; empty
+    /// on a Manhattan one.
+    slopes: []const trapezoid.Slopes = &.{},
+    /// A slanted region's narrowest run, the scale `path` pitches from
+    /// (positive with `slopes`); a Manhattan region's is measured.
+    run: Dbu = 0,
     contacts: []const Bbox,
     contact_terminal: []const u32,
     terminals: u32,
@@ -65,8 +74,6 @@ const path_zone: Dbu = 2;
 /// How many pitches from an edge or contact the mesh keeps its pitch.
 const mesh_zone: Dbu = 4;
 
-const Axis = enum { x, y };
-
 /// The conductance matrix of `region` at its terminals into `g`
 /// (`terminals²`, row-major, siemens; every row sums to zero) and each
 /// terminal's node into `alias` (itself, or the terminal whose contact
@@ -83,7 +90,9 @@ pub fn conductanceInto(scratch: Allocator, region: Region, model: Model, pitch: 
             try solveInto(scratch, region, .{ .pitch = pitch, .zone = mesh_zone * pitch }, .graded, sheet_ohm_sq, g, alias, cell_count);
         },
         .path => {
-            const scale = @min(try grid.narrowest(scratch, region.rects), smallestContact(region));
+            assert(region.slopes.len == 0 or region.run > 0);
+            const run = if (region.slopes.len == 0) try grid.narrowest(scratch, region.rects) else region.run;
+            const scale = @min(run, smallestContact(region));
             const spacing: grid.Spacing = .{ .pitch = @max(@divTrunc(scale, path_cells), 1), .zone = path_zone * scale };
             const fine_g = try scratch.alloc(f64, g.len);
             try solveInto(scratch, region, spacing, .graded, sheet_ohm_sq, g, alias, cell_count);
@@ -114,7 +123,7 @@ fn smallestContact(region: Region) Dbu {
 fn solveInto(scratch: Allocator, region: Region, spacing: grid.Spacing, lines: grid.Lines, sheet_ohm_sq: f64, g: []f64, alias: []u32, cell_count: *u64) Error!void {
     const k = region.terminals;
     var cells: Cells = .{};
-    try grid.buildInto(scratch, region.rects, region.contacts, region.contact_terminal, k, spacing, lines, &cells, cell_count);
+    try grid.buildInto(scratch, region.rects, region.slopes, region.contacts, region.contact_terminal, k, spacing, lines, &cells, cell_count);
     @memcpy(alias, cells.alias.items);
     const nx = cells.nx();
     const ny = cells.ny();
@@ -142,11 +151,13 @@ fn solveInto(scratch: Allocator, region: Region, spacing: grid.Spacing, lines: g
             if (there[0] >= nx or there[1] >= ny) continue;
             const far = node[there[1] * nx + there[0]];
             if (far == grid.outside or far == here) continue;
+            const open = cells.open(i, j, axis);
+            if (open == 0.0) continue;
             const squares = half(&cells, i, j, axis, far < k) + half(&cells, there[0], there[1], axis, here < k);
             assert(squares > 0.0);
             try a.append(scratch, here);
             try b.append(scratch, far);
-            try c.append(scratch, 1.0 / (sheet_ohm_sq * squares));
+            try c.append(scratch, open / (sheet_ohm_sq * squares));
         }
     };
     try eliminate.reduceInto(scratch, nodes, k, .{ .a = a.items, .b = b.items, .g = c.items }, g);

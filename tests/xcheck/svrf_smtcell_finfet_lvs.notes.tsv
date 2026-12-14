@@ -7,13 +7,11 @@ FinFET_SH.pvl	00018	N3854	unit -length u
 FinFET_SH.pvl	00019	E3803	text_depth
 FinFET_SH.pvl	00020	N3851	mask_svdb_dir
 FinFET_SH.pvl	00022	E3803	layout_preserve_case
-FinFET_SH.pvl	00024	E3803	lvs_power_name
-FinFET_SH.pvl	00025	E3803	lvs_ground_name
 FinFET_SH.pvl	00027	E3803	lvs_cname
 FinFET_SH.pvl	00028	E3803	lvs_cname
-FinFET_SH.pvl	00030	E3803	lvs_ignore_ports
+FinFET_SH.pvl	00030	N3855	lvs_ignore_ports no
 FinFET_SH.pvl	00031	E3803	lvs_compare_port_names
-FinFET_SH.pvl	00032	E3803	lvs_recognize_gates
+FinFET_SH.pvl	00032	N3855	lvs_recognize_gates -none
 FinFET_SH.pvl	00033	E3803	lvs_reduce_split_gates
 FinFET_SH.pvl	00035	E3803	virtual_connect
 FinFET_SH.pvl	00064	E3803	port
@@ -21,30 +19,9 @@ FinFET_SH.pvl	00069	E3803	port
 FinFET_SH.pvl	00074	E3803	port
 FinFET_SH.pvl	00079	E3803	port
 FinFET_SH.pvl	00084	E3803	port
-FinFET_SH.pvl	00089	E3807	TEXT LAYER or ATTACH: layer psub
-FinFET_SH.pvl	00090	E3807	TEXT LAYER or ATTACH: layer nsub
-FinFET_SH.pvl	00116	E3803	extent
-FinFET_SH.pvl	00117	E3807	nsub = ...: layer bulk
-FinFET_SH.pvl	00118	E3807	psub = ...: layer bulk
-FinFET_SH.pvl	00125	E3807	mp_cont = ...: layer psub
-FinFET_SH.pvl	00126	E3807	mn_cont = ...: layer nsub
-FinFET_SH.pvl	00128	E3807	CONNECT: layer psub
-FinFET_SH.pvl	00129	E3807	CONNECT: layer nsub
-FinFET_SH.pvl	00133	E3807	n_cont_1 = ...: layer nsub
-FinFET_SH.pvl	00134	E3807	p_cont_1 = ...: layer psub
-FinFET_SH.pvl	00136	E3807	CONNECT: layer n_cont_1
-FinFET_SH.pvl	00137	E3807	CONNECT: layer p_cont_1
-FinFET_SH.pvl	00138	E3807	CONNECT: layer n_cont_1
-FinFET_SH.pvl	00139	E3807	CONNECT: layer p_cont_1
-FinFET_SH.pvl	00144	E3803	device
+FinFET_SH.pvl	00144	E3804	device ... [property program]
 FinFET_SH.pvl	00150	E3803	lvs_device_type
-FinFET_SH.pvl	00152	E3803	lvs_check_property
-FinFET_SH.pvl	00153	E3803	lvs_check_property
-FinFET_SH.pvl	00154	E3803	lvs_check_property
-FinFET_SH.pvl	00155	E3803	lvs_reduce_device
-FinFET_SH.pvl	00166	E3803	device
+FinFET_SH.pvl	00155	E3804	lvs_reduce_device ... [checkForZero]
+FinFET_SH.pvl	00166	E3804	device ... [property program]
 FinFET_SH.pvl	00172	E3803	lvs_device_type
-FinFET_SH.pvl	00174	E3803	lvs_check_property
-FinFET_SH.pvl	00175	E3803	lvs_check_property
-FinFET_SH.pvl	00176	E3803	lvs_check_property
-FinFET_SH.pvl	00177	E3803	lvs_reduce_device
+FinFET_SH.pvl	00177	E3804	lvs_reduce_device ... [checkForZero]

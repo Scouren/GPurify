@@ -30,6 +30,8 @@ lvs recognize_gates
 lvs split_gates
 lvs lde "nfet" od diff max 10um well nwell scref 950nm
 lvs blackbox "sram_*"
+lvs blackbox "ip_macro" reference
+lvs swappable "nand2" A B
 lvs filter_unused ae af ag c u
 lvs supply "VDD" "VSS"
 lvs power "VPWR"
@@ -247,24 +249,54 @@ winner rule made, and the rows fail the run. It is stated once.
 ## Black boxes
 
 ```text
-lvs blackbox "<cell pattern>"
+lvs blackbox "<cell pattern>" [layout | reference | both]
 ```
 
-Compares a cell by its pins alone, its contents ignored on both sides, as KLayout's
-`blank_circuit` and Netgen's black boxes do: a macro whose schematic is not at hand, or a fixed
-foundry cell such as a SkyWater VPP capacitor. The pattern matches whole cell names, `*` any run of
-characters and `?` one, case included; `[`, `]`, `{`, `}` and `\` are refused. Give one statement
-per pattern. A pattern may not match a `device` model.
+Compares a cell by its pins alone, its contents ignored, as KLayout's `blank_circuit` and Netgen's
+black boxes do: a macro whose schematic is not at hand, or a fixed foundry cell such as a
+SkyWater VPP capacitor. The pattern matches whole cell names, `*` any run of characters and `?`
+one, case included; `[`, `]`, `{`, `}` and `\` are refused. Give one statement per pattern. A
+pattern may not match a `device` model. The last word says which netlist the statement boxes:
+`layout`, `reference`, or `both`, the default. A side that does not box the cell compares it as
+it is, so a cell boxed on one side only matches nothing on the other.
 
-- **On the layout,** each placement of a matching cell is one device. Its pins are the cell's own
-  text labels on a label layer, each on the net of the shape it sits on. Every device drawn wholly
-  inside the placement's extent leaves the comparison. The cell's own wiring stays in the nets.
+- **On the layout,** each placement of a matching cell is one device. A device belongs to the
+  placement when every drawn shape that defines it (each shape on a layer its marker is derived
+  from that shares area with the marker) was drawn by the cell or below it: membership is by
+  cell, never by extent, so a parent's device drawn in a gap of the placement stays, and one the
+  parent and the cell draw together is the parent's, as KLayout extracts a device in the cell its
+  shapes meet in. The devices that belong to it leave the comparison; the cell's own wiring stays
+  in the nets. A placement inside a boxed placement is part of it.
+- **Its pins** are the cell's own text labels on a label layer, each on the net of the shape it
+  sits on, and the nets that cross its edge unlabelled: a net with a conductor shape drawn by the
+  cell and one drawn outside it. An unlabelled pin pairs with the reference port no label names
+  when that is the only pairing (one pin, one such port), or when every such port is in one
+  `lvs swappable` class and the counts agree. Unlabelled pins that could pair more than one way
+  refuse the comparison, naming the cell: label them. An unlabelled pin with no free port is a
+  pin the reference lacks, a mismatch. Only drawn conductors show where a net crosses: a cell
+  joined to its parent through a derived conductor alone (a diffusion the two draw apart) shows
+  no pin there.
 - **On the reference,** each `X` call of a matching subcircuit is one device on the call's nets.
-  The subcircuit must be defined; an empty `.subckt` with its ports is enough.
+  A matching subcircuit the netlist calls and never defines is a placeholder, its ports numbered
+  `1`, `2`, ... in call order, as Netgen numbers them; an undefined subcircuit no reference-side
+  statement matches is refused, naming it.
 
 A pin pairs only with the port of its name, so a pin with no matching port, or a port with no pin,
-is a mismatch. Black boxes never merge in parallel. See
-[issue 9](https://github.com/OpenFAT/GPurify/issues/9) for what black boxes do not cover yet.
+is a mismatch. A cell holds at most 65536 pins. Black boxes never merge in parallel.
+
+## Swappable pins
+
+```text
+lvs swappable "<cell>" <pin> <pin> ...
+```
+
+Makes pins of a cell, by port name, interchangeable wherever the cell is compared as one device: a
+black box, or a child in a hierarchical comparison. The pins trade places as a set, as Netgen's
+`permute` does for a subcircuit's pins: an `X` call that crosses two of them matches a placement
+that does not. A pin is a word or a quoted name; give two or more, each once, and each pin of a
+cell in one statement only. Every pin must be a port of the reference subcircuit of the cell's
+name, or the comparison is refused naming the pin. A cell the reference does not define is not
+checked.
 
 ## Hierarchical comparison
 
@@ -335,7 +367,8 @@ DEF) or has several top cells; a global layer; `layout text_depth` below the top
 that reads texts or the cells above its shapes; or one of `lvs ports_by_name`, `lvs same_nets`,
 `lvs port_text`, `lvs connect_implicit`, `lvs connect_explicit`, `lvs virtual_connect colon`,
 `lvs recognize_gates`, `lvs split_gates`, `lvs filter_unused`, `lvs ignore_shorted`,
-`lvs blackbox` and `lvs lde`, each of which reads nets or devices across cells. A paired child with 255 or more pins sends the run flat as well.
+`lvs blackbox` and `lvs lde`, each of which reads nets or devices across cells. A paired child with 65535 or more pins sends the
+run flat as well, as does an `lvs swappable` pin that is no port of its cell.
 
 ## Ports and nets paired by name
 

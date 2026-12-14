@@ -85,7 +85,8 @@ pub const RuleSet = struct {
     /// Each `cut_class` row's, and each `min_area` row's `EXCEPTMINSIZE`,
     /// `(short, long)` sides: sorted, no repeats.
     classes: Csr([2]Dbu) = .{},
-    /// Each `allowed_width` row's widths: sorted, no repeats.
+    /// Each `allowed_width` and `width_table` row's widths: sorted, no
+    /// repeats.
     widths: Csr(Dbu) = .{},
     /// Each `via_stack` row's layers, bottom to top.
     stacks: Csr(LayerId) = .{},

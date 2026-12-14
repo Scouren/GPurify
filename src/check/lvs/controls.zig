@@ -93,7 +93,7 @@ pub const Classes = struct {
             .pin => |pin| {
                 if (c.asymmetric and pin == fixed_source.pin) return .source;
                 if (c.asymmetric and pin == fixed_drain.pin) return .drain;
-                if (pin >= permuted) return roleAt(c.kind, pin - permuted);
+                if (pin >= permuted) return roleAt(c.kind, @intCast(pin - permuted));
                 return r;
             },
             .gate, .source, .drain, .bulk, .base, .emitter, .collector => return r,

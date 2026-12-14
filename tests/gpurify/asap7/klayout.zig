@@ -27,6 +27,10 @@ const cells = [_][]const u8{
 /// on one track) and S.3/S.4 (tips on adjacent tracks).
 const TipCase = struct { name: []const u8, metal: []const u8, rects: []const [4]i64, s2: bool, s34: bool };
 
+/// One M4-M7 .W.3 case: its name, the metal, the rectangles on it, and
+/// the verdict each side must give (the DRM's is in the test's oracle).
+const WidthCase = struct { name: []const u8, metal: []const u8, rects: []const [4]i64, ours: bool, theirs: bool };
+
 /// One ledger row: rule ids on each side, space separated, and its status.
 const Row = struct { ours: []const u8, theirs: []const u8, status: []const u8 };
 
@@ -151,21 +155,40 @@ fn tipCasesInto(a: Allocator, metal: []const u8, w: i64, pitch: i64, out: *std.A
     try out.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}_two_tracks", .{metal}), .metal = metal, .rects = try a.dupe([4]i64, &.{ line_a, .{ 539, 2 * pitch, 1039, 2 * pitch + w } }), .s2 = false, .s34 = false });
 }
 
-/// Writes the case's rectangles, on the asap7 deck's layer, as
-/// `<dir>/<case>.gds`.
-fn writeCase(a: Allocator, dir: std.Io.Dir, case: TipCase) !void {
+/// The W.3 cases on `metal`, `w` its minimum width, its tracks horizontal
+/// or (transposed) vertical: a minimum-width wire, wires two widths wide
+/// 300 nm and 1000 nm long, one three widths wide, a 44 nm stub two widths
+/// wide, and a square four widths wide.
+fn widthCasesInto(a: Allocator, metal: []const u8, w: i64, vertical: bool, out: *std.ArrayList(WidthCase)) !void {
+    const cases = [_]struct { []const u8, [4]i64, bool, bool }{
+        .{ "min", .{ 0, 0, 1000, w }, false, false },
+        .{ "even_short", .{ 0, 0, 300, 2 * w }, true, true },
+        .{ "odd", .{ 0, 0, 300, 3 * w }, false, false },
+        .{ "even_long", .{ 0, 0, 1000, 2 * w }, true, false },
+        .{ "stub", .{ 0, 0, 44, 2 * w }, false, true },
+        .{ "square", .{ 0, 0, 4 * w, 4 * w }, true, true },
+    };
+    for (cases) |c| {
+        const r = c[1];
+        const rect: [4]i64 = if (vertical) .{ r[1], r[0], r[3], r[2] } else r;
+        try out.append(a, .{ .name = try std.fmt.allocPrint(a, "{s}_w3_{s}", .{ metal, c[0] }), .metal = metal, .rects = try a.dupe([4]i64, &.{rect}), .ours = c[2], .theirs = c[3] });
+    }
+}
+
+/// Writes `rects` on the asap7 deck's layer `metal` as `<dir>/<name>.gds`.
+fn writeCase(a: Allocator, dir: std.Io.Dir, name: []const u8, metal: []const u8, rects: []const [4]i64) !void {
     var strings: geom.StrTable = .empty;
     var diag: @import("ingest").deck.Diag = .{};
     const d = try @import("ingest").deck.parseDeck(a, a, gpurify.pdks.asap7, try .init(1000), &strings, &diag);
     var lb: testgen.shapes.LayoutBuilder = .init(@intCast(d.layers.len()));
-    const layer = @backingInt(d.layers.id(&strings, case.metal).?);
-    for (case.rects) |r| _ = try lb.rect(a, layer, r[0], r[1], r[2], r[3]);
+    const layer = @backingInt(d.layers.id(&strings, metal).?);
+    for (rects) |r| _ = try lb.rect(a, layer, r[0], r[1], r[2], r[3]);
     var store: geom.GeometryStore = .empty;
     var ids: testgen.shapes.Ids = .{};
     try lb.finish(a, &store, &ids);
     var bytes: std.ArrayList(u8) = .empty;
-    try testgen.gds.writeStore(a, &store, &d.layers, case.name, &bytes);
-    try dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "{s}.gds", .{case.name}), .data = bytes.items });
+    try testgen.gds.writeStore(a, &store, &d.layers, name, &bytes);
+    try dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "{s}.gds", .{name}), .data = bytes.items });
 }
 
 // ---- tests ----
@@ -235,7 +258,7 @@ test "asap7 M4/M6 tip to tip: GPurify's S.3 row flags what KLayout's S.3 and S.4
     const dir_path = try std.fmt.allocPrint(a, "{s}/.zig-cache/tmp/{s}", .{ paths.root, tmp.sub_path });
     var broken: usize = 0;
     for (cases.items) |case| {
-        try writeCase(a, tmp.dir, case);
+        try writeCase(a, tmp.dir, case.name, case.metal, case.rects);
         const o = try ours(a, tmp.dir, case.name);
         const t = try theirs(a, dir_path, case.name);
         const ids_s2 = try std.fmt.allocPrint(a, "{s}.S.2", .{case.metal});
@@ -245,6 +268,44 @@ test "asap7 M4/M6 tip to tip: GPurify's S.3 row flags what KLayout's S.3 and S.4
         const want = [4]bool{ case.s2, case.s2, case.s34, case.s34 };
         if (!std.mem.eql(bool, &got, &want)) {
             std.debug.print("{s}: S.2 ours {} KLayout {}, S.3/S.4 ours {} KLayout {}; the DRM: S.2 {}, S.3/S.4 {}\n", .{ case.name, got[0], got[1], got[2], got[3], case.s2, case.s34 });
+            broken += 1;
+        }
+    }
+    try testing.expectEqual(@as(usize, 0), broken);
+}
+
+test "asap7 M4-M7 W.3: GPurify's width table flags what KLayout's W.3 statement flags, but for two shapes" {
+    // Oracle: KLayout running OpenROAD-flow-scripts' asap7.lydrc, whose
+    // M4.W.3 (`width(481.nm, projection).edges.with_angle(90)
+    // .with_length(48.nm)` and so on to 480) flags a wire's ends when they
+    // are 48 to 480 long in steps of 48 and closer than 481 (M6: 64 to
+    // 640, closer than 641; M5 and M7 turned). The DRM ("vertical width
+    // may not be an even integer multiple of its minimum width") flags a
+    // wire two or four widths wide whatever its length: both sides flag
+    // the short wire and the square and pass the minimum and three-width
+    // wires; KLayout passes the 1000 nm wire, whose ends are too far apart
+    // to pair; GPurify passes the 44 nm stub, shorter along the track than
+    // across it and so no wire along the track (tests/xcheck/asap7.tsv).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var cases: std.ArrayList(WidthCase) = .empty;
+    try widthCasesInto(a, "M4", 24, false, &cases);
+    try widthCasesInto(a, "M5", 24, true, &cases);
+    try widthCasesInto(a, "M6", 32, false, &cases);
+    try widthCasesInto(a, "M7", 32, true, &cases);
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir_path = try std.fmt.allocPrint(a, "{s}/.zig-cache/tmp/{s}", .{ paths.root, tmp.sub_path });
+    var broken: usize = 0;
+    for (cases.items) |case| {
+        try writeCase(a, tmp.dir, case.name, case.metal, case.rects);
+        const o = try ours(a, tmp.dir, case.name);
+        const t = try theirs(a, dir_path, case.name);
+        const id = try std.fmt.allocPrint(a, "{s}.W.3", .{case.metal});
+        const got = [2]bool{ try flagged(&o, id, "our"), try flagged(&t, id, "KLayout's") };
+        if (got[0] != case.ours or got[1] != case.theirs) {
+            std.debug.print("{s}: ours {} (want {}), KLayout {} (want {})\n", .{ case.name, got[0], case.ours, got[1], case.theirs });
             broken += 1;
         }
     }
