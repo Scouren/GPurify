@@ -1,38 +1,6 @@
-rules 280, per cell 258 (by the flat store's derived ids 39); flat: 22 (flat kind on drawn layers 11, flat kind on a derived layer 11, local kind on a derived layer 0)
+rules 280, per cell 258 (by the flat store's derived ids 0); flat: 22 (flat kind on drawn layers 11, flat kind on a derived layer 11, local kind on a derived layer 0)
 deck level: none
 angle flat drawn ACUTE
-enclosure_euclidean local ids DF.6_3.3V (chain nfet_06v0_g: 9 drawn, 6 derived)
-enclosure_euclidean local ids DF.6_5V (chain nfet_06v0_g: 9 drawn, 6 derived)
-enclosure_euclidean local ids SB.6 (chain nfet_06v0_g: 9 drawn, 6 derived)
-enclosure_euclidean local ids SB.7 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids CO.10 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids CO.11 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids DN.3 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids DV.7 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids ESD.3b (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids ESD.7 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids LPW.12 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids LVESD.3b (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids LVESD.4b (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids LVESD.4c (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids LVESD.8c (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids MDN.17.pcomp (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids MDP.17c (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids MIMTM.10 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids MIMTM.8b (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NAT.10 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NAT.11 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NAT.12 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NP.3d (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NP.3e (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NW.4 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids NW.6 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids PL.11 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids PL.12 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids PL.9 (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids PP.3d (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids PP.3e (chain nfet_06v0_g: 9 drawn, 6 derived)
-forbidden local ids SB.8 (chain nfet_06v0_g: 9 drawn, 6 derived)
 gate_corner flat drawn PL.6
 global_density flat derived M1.4
 global_density flat derived M2.4
@@ -45,15 +13,8 @@ max_distance_to_tap flat derived DF.13_3.3V
 max_distance_to_tap flat derived DF.13_5V
 max_distance_to_tap flat derived DF.14_3.3V
 max_distance_to_tap flat derived DF.14_5V
-min_area local ids DF.10 (chain nfet_06v0_g: 9 drawn, 6 derived)
-min_enclosure local ids CO.5a (chain nfet_06v0_g: 9 drawn, 6 derived)
-min_enclosure local ids CO.5b (chain nfet_06v0_g: 9 drawn, 6 derived)
-min_spacing_diff local ids LVESD.8b (chain nfet_06v0_g: 9 drawn, 6 derived)
-min_width local ids LVESD.3a (chain nfet_06v0_g: 9 drawn, 6 derived)
 must_be_inside flat drawn ESD.9
 must_be_inside flat drawn V1.3a
-noncoincident_enclosure local ids NP.6 (chain nfet_06v0_g: 9 drawn, 6 derived)
-noncoincident_enclosure local ids PP.6 (chain nfet_06v0_g: 9 drawn, 6 derived)
 off_grid flat drawn OFFGRID
 via_array_spacing flat drawn CO.2b
 via_array_spacing flat drawn V1.2b

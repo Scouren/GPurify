@@ -165,6 +165,10 @@ pub const RuleLayers = struct {
     /// (`numberable`). Null for none.
     top: ?LayerId = null,
 
+    comptime {
+        assert(@sizeOf(RuleLayers) <= (max_layers + max_derived) * @sizeOf(LayerId) + 8);
+    }
+
     pub fn slice(l: *const RuleLayers) []const LayerId {
         return l.ids[0..l.len];
     }

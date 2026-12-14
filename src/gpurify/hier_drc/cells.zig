@@ -39,7 +39,7 @@
 //! within the halo of each other share a residue, as in the flat run.
 //!
 //! Contents:
-//! - `pub const max_layers`, `pub const Error`
+//! - `pub const max_layers`, `pub const per_cell_layer`, `pub const Error`
 //! - `pub const Item = struct`, `pub const Inst = struct`, `pub const Block = struct`, `pub const Result = struct`, `pub const DerivedKey = struct`
 //! - `pub const Eval = struct`, `Eval.init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval`, `Eval.deriving(e: *Eval, derived: []const LayerId, table: *const LayerTable) void`,
 //!   `Eval.top(e: *Eval) Error!u32`, `Eval.ownOf(e, cell: CellId, k: usize) Rows`, `Eval.flatOf(e, cell: CellId, k: usize) u32`,
@@ -69,8 +69,23 @@ const stencil = @import("stencil.zig");
 const kinds = @import("kinds.zig");
 const max_derived = @import("need.zig").max_derived;
 
-/// The most layers a rule reads (`layersOf`: three main, four more).
-pub const max_layers = 7;
+/// The most drawn layers one evaluation holds: those the rule reads
+/// itself (`layersOf`) and those under the derived layers it reads, which
+/// a chain of `max_derived` derived layers may draw on as many of
+/// (ihp_sg13g2's Gat.a3 reads 13 under 15 derived layers). Each costs an
+/// evaluation `per_cell_layer` bytes per cell (`Eval.own`, `Eval.flat`).
+pub const max_layers = max_derived;
+
+/// What one drawn layer of a rule adds to its evaluation per cell.
+pub const per_cell_layer = @sizeOf(Rows) + @sizeOf(u32);
+
+comptime {
+    const Read = check.drc.rule_layers.Layers;
+    assert(max_layers >= @typeInfo(@FieldType(Read, "main")).array.len + @typeInfo(@FieldType(Read, "more")).array.len);
+    // `need.RuleLayers` counts them in a `u8`.
+    assert(max_layers <= std.math.maxInt(u8));
+    assert(per_cell_layer == 12);
+}
 
 /// What stops an evaluation: the kernel's own errors, or `FallBack`: this
 /// rule cannot be shown equal to the flat run here and runs flat.

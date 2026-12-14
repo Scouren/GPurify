@@ -1,34 +1,34 @@
-rules 265, per cell 243 (by the flat store's derived ids 20); flat: 22 (flat kind on drawn layers 7, flat kind on a derived layer 9, local kind on a derived layer 6)
+rules 265, per cell 243 (by the flat store's derived ids 19); flat: 22 (flat kind on drawn layers 7, flat kind on a derived layer 9, local kind on a derived layer 6)
 deck level: black_box
 allowed_width flat derived rpm.1b
 angle flat drawn x.3a
 cut_class_spacing flat drawn licon.2b
 forbidden local derived poly.12 (in_cells)
 forbidden local derived x.25 (in_cells)
-forbidden local ids capm.7 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids difftap.21 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids dnwell.4 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids hvi.4 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids hvntm.10 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids hvntm.9 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids licon.17 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids licon.4 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids licon.6 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids nsd.8 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids nsd.9 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids poly.14 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids poly.15 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids rpm.8 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids varac.7 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-forbidden local ids x.10 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
+forbidden local ids capm.7 (in_cells)
+forbidden local ids difftap.21 (in_cells)
+forbidden local ids dnwell.4 (in_cells)
+forbidden local ids hvi.4 (in_cells)
+forbidden local ids hvntm.10 (in_cells)
+forbidden local ids hvntm.9 (in_cells)
+forbidden local ids licon.17 (in_cells)
+forbidden local ids licon.4 (in_cells)
+forbidden local ids licon.6 (in_cells)
+forbidden local ids nsd.8 (in_cells)
+forbidden local ids nsd.9 (in_cells)
+forbidden local ids poly.14 (in_cells)
+forbidden local ids poly.15 (in_cells)
+forbidden local ids rpm.8 (in_cells)
+forbidden local ids varac.7 (in_cells)
+forbidden local ids x.10 (in_cells)
 gate_corner flat drawn poly.10
 gate_corner flat drawn poly.11
 max_enclosure flat derived npc.5
 min_enclosure local derived m1.4 (in_cells)
 min_enclosure local derived m1.4a (in_cells)
-min_enclosure local ids cap2m.4 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-min_enclosure local ids capm.4 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
-min_spacing_diff local ids poly.6 (in_cells, chain ndiode_sub#2: 8 drawn, 7 derived)
+min_enclosure local ids cap2m.4 (in_cells)
+min_enclosure local ids capm.4 (in_cells)
+min_spacing_diff local ids poly.6 (in_cells)
 min_width local derived li.1 (in_cells)
 min_width local derived li.1a (in_cells)
 must_be_inside flat derived licon.18
@@ -40,5 +40,4 @@ must_contain flat derived rpm.1i
 must_contain flat derived rpm.1j
 must_contain flat derived rpm.1k
 must_contain flat drawn licon.16
-noncoincident_enclosure local ids lvtn.10 (chain ndiode_sub#2: 8 drawn, 7 derived)
 off_grid flat drawn x.1b

@@ -352,8 +352,8 @@ layers only through edge layers needs no flat layout: edge width, facing space, 
 length and enclosure, gf180mcu's Euclidean edge enclosure ESD.4a, and forbidden edge layers, 64
 rules. A chain may now hold 16 derived layers, up from 7, which moves ihp_sg13g2's `pSD.g.NWellTie`
 and `pSD.g.SubstrateTie` (by the flat layout's numbers). Edge rules over a sized layer stay flat
-(ihp_sg13g2's AFil.d.nBuLay), and so do those whose layers come from more than the seven drawn
-layers a residue holds (ihp_sg13g2's Gat.a3 and Gat.a4).
+(ihp_sg13g2's AFil.d.nBuLay), and so did those whose layers came from more than the seven drawn
+layers a residue held (ihp_sg13g2's Gat.a3 and Gat.a4, until the limit below was raised).
 
 `overlapping`, `covering` and `not_covering` are computed in each residue too: like `outside` and
 `inside`, each relates a merged figure only to the figures touching it, which a residue holds
@@ -391,23 +391,28 @@ and 21, stand apart, come within 5, touch and overlap exactly as in the flat run
 and 29 more of gf180mcu's rules and 6 more of ihp_sg13g2's now run with no flat layout at all.
 
 The census golden names, for each rule of a local kind still held back, what holds it: an
-operation a residue does not compute, or the first lower layer whose chain reads more than the
-seven drawn layers (or sixteen derived ones) a residue holds. What is left is mostly the second:
-all 39 of gf180mcu's rules by flat numbers wait on `nfet_06v0_g` (9 drawn layers), 124 of
-ihp_sg13g2's 126 on `gate_dev` (10), and sky130's on `ndiode_sub#2` (8) and `in_cells`.
-`with_text` alone holds one ihp_sg13g2 rule (Ant.h), and two more with `gate_dev`; `in_cells`
-alone holds six sky130 rules, and 19 more with `ndiode_sub#2`. ihp_sg13g2's Gat.a1 to Gat.a4 read
-13 drawn layers themselves.
+operation a residue does not compute, and every lower layer whose chain reads more drawn or
+derived layers than an evaluation holds. With seven drawn layers that was mostly the second: all
+39 of gf180mcu's rules by flat numbers waited on `nfet_06v0_g` (9 drawn layers), 124 of
+ihp_sg13g2's 126 on `gate_dev` (10), one of sky130's on `ndiode_sub#2` (8), and ihp_sg13g2's
+Gat.a1 to Gat.a4 read 13 drawn layers themselves. An evaluation now holds as many drawn layers as
+derived ones, 16 (`cells.max_layers`, sized from `need.max_derived`). Each drawn layer costs an
+evaluation 12 bytes per cell (its own rings' rows and its subtree's count, `cells.per_cell_layer`),
+so Gat.a3's 13 layers hold 156 bytes per cell where seven held 84, plus 4 bytes per layer for each
+placement a frame tries. No shipped chain overflows now: every gf180mcu rule that runs per cell
+needs no flat layout, and what holds the rest back is an operation, `with_text` in ihp_sg13g2
+(Ant.h, and Ant.i and Gat.f by flat numbers) and `in_cells` in sky130 (six rules, and 19 by flat
+numbers).
 
-| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | With `overlapping`, `covering` | With figure-local operations | With `sized`, `extents` | Of them, by flat numbers, before | Of them, by flat numbers, now | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| asap7 | 240 | 111 (46%) | 134 (56%) | 170 (71%) | 205 (85%) | 205 (85%) | 217 (90%) | 217 (90%) | 36 | 0 | 19 | 4 | 0 |
-| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 258 (92%) | 126 | 39 | 11 | 11 | 0 |
-| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 114 | 126 | 21 | 31 | 5 |
-| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 88 | 20 | 7 | 9 | 6 |
+| Deck | Rules | Cell by cell, before | With the kinds | With derived layers | With edge layers | With `overlapping`, `covering` | With figure-local operations | With `sized`, `extents` | With 16 drawn layers | Of them, by flat numbers, before | Of them, by flat numbers, now | Flat kind, drawn layers | Flat kind, derived layer | Local kind, derived layer |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| asap7 | 240 | 111 (46%) | 134 (56%) | 170 (71%) | 205 (85%) | 205 (85%) | 217 (90%) | 217 (90%) | 217 (90%) | 36 | 0 | 19 | 4 | 0 |
+| gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 258 (92%) | 258 (92%) | 126 | 0 | 11 | 11 | 0 |
+| ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 114 | 2 | 21 | 31 | 1 |
+| sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 88 | 19 | 7 | 9 | 6 |
 
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
-what is left reads a derived layer: 11 rules of local kinds and 55 of flat kinds across the four
+what is left reads a derived layer: 7 rules of local kinds and 55 of flat kinds across the four
 decks, against 58 rules of flat kinds on drawn layers (asap7 has two more since its deck grew to
 240 rules, both flat kinds on drawn layers). Density stays on the flat layout: 37 rules
 across the decks, and all but one (ihp_sg13g2's `LBE.i`) read a derived layer, so summing windows
