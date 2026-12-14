@@ -571,7 +571,13 @@ pub const kinds: []const Kind = &.{
     erc("ir_drop", &.{}, false, &.{}),
     erc("dynamic_ir_drop", &.{}, false, &.{}),
     erc("em_thermal", &.{0}, true, &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), p("blech_limit", "blech_limit", .current), p("reference_temperature", "reference_temperature", .temperature), p("activation_energy", "activation_energy_ev", .energy), p("current_exponent", "current_exponent", .scalar), p("thermal_conductivity", "thermal_conductivity", .thermal_conductivity), p("spreading", "heat_spreading", .scalar), p("sigma", "sigma", .scalar), p("limit_failure", "limit_failure", .fraction), p("max_failure", "max_failure", .fraction) }),
-    erc("latchup_victim", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("max_distance", "max_distance", .length), opt("pad", "pad", .layer), opt("bias", "bias", .layer), opt("forward", "forward", .{ .word = &.{ "above", "below" } }) }),
+    erc("latchup_victim", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("max_distance", "max_distance", .length), opt("pad", "pad", .layer), opt("bias", "bias", .layer), opt("forward", "forward", .{ .word = &.{ "above", "below" } }), shoot[0], shoot[1] }),
+    // The voltage a first-order lateral injection raises at a victim's
+    // well, against the voltage that turns its junction on (ERC-D5).
+    erc("latchup_margin", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("injection", "injection", .current_per_width), p("decay", "decay", .length), p("sheet", "sheet", .resistance), p("trigger", "trigger", .voltage), omitted("pad", "pad", .layer), omitted("bias", "bias", .layer), omitted("forward", "forward", .{ .word = &.{ "above", "below" } }), shoot[0], shoot[1] }),
+    // Pockets at different voltages apart, or a double guard ring between
+    // them (ERC-D6, GF180MCU §14.3.4).
+    erc("pocket_spacing", &.{0}, false, &.{ p("space", "space", .length), omitted("inner", "inner", .layer), omitted("outer", "outer", .layer), omitted("min_delta", "min_delta", .voltage) }),
     erc("missing_tie", &.{ 0, 1 }, false, &.{p("max_distance", "max_distance", .length)}),
     erc("multiple_drivers", &.{}, false, &.{p("max", "max_drivers", .count)}),
     erc("p2p_resistance", &.{}, false, &.{p("max", "max_resistance", .resistance)}),
@@ -624,6 +630,9 @@ const parallel_same_mask: Param = .{ .name = "parallel_same_mask", .engine = "pa
 
 /// An antenna row's gate oxide model (LEF `ANTENNAMODEL`): which of a
 /// pin's per-model gate areas and ratios the row counts; left out, OXIDE1.
+/// A pad's off-chip over- and undershoot beyond its rails (JESD78), on the
+/// latch-up injector kinds: each may be left out.
+const shoot = [2]Param{ .{ .name = "overshoot", .engine = "overshoot", .dim = .voltage, .none = true, .omit = true }, .{ .name = "undershoot", .engine = "undershoot", .dim = .voltage, .none = true, .omit = true } };
 const oxide: Param = .{ .name = "oxide", .engine = "oxide", .dim = .{ .word = &.{ "oxide1", "oxide2", "oxide3", "oxide4" } }, .none = true, .omit = true };
 
 const limit: ?Param = p("", "limit", .length);

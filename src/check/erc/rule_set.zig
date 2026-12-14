@@ -174,6 +174,8 @@ pub fn TableOf(comptime k: Kind) type {
         .hot_carrier_stress => stress.HotCarrierStressTable,
         .safe_operating_area => stress.SafeOperatingAreaTable,
         .esd_window => esd_window.EsdWindowTable,
+        .latchup_margin => latchup.LatchupMarginTable,
+        .pocket_spacing => latchup.PocketSpacingTable,
     };
 }
 
