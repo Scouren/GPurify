@@ -31,7 +31,10 @@
 //! then holes, so a figure found in a frame is named by its least vertex
 //! there, moved with its finding, and looked up among the outers on that
 //! layer: the flat store's, or without one those `numbering` finds per
-//! cell. An edge layer's findings name no shape.
+//! cell. An edge layer's findings name no shape. A cell selection's rings
+//! are numbered as a drawn layer's, from its first row: the flat store's,
+//! or without one every drawn ring and every derived polygon layer's below
+//! it (`numbering.Numbering.firstRow`).
 //!
 //! Contents:
 //! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
@@ -39,7 +42,7 @@
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
 //! - `pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool`
 //! - `pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: ?*const HierStore, poly_net: ?[]const u32, request: check.drc.Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
-//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`, `stencil`: the evaluation; `numbering`: derived figures' flat numbers without the flat store
+//! - `kinds`: the route table; `need`: when the flat store is built; `cells`, `residue`, `lattice`, `stencil`: the evaluation; `numbering`: derived figures' flat numbers without the flat store; `select`: cell selections per cell
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -66,6 +69,7 @@ pub const residue = @import("residue.zig");
 pub const lattice = @import("lattice.zig");
 pub const stencil = @import("stencil.zig");
 pub const numbering = @import("numbering.zig");
+pub const select = @import("select.zig");
 const Outer = numbering.Outer;
 const orderOuter = numbering.orderOuter;
 const Eval = cells.Eval;
@@ -142,7 +146,7 @@ const Emitter = struct {
                 const col: i64 = @intCast(ci);
                 const moved: [2]i64 = .{ shift[0] + it.first.dx + col * it.col[0] + row * it.row[0], shift[1] + it.first.dy + col * it.col[1] + row * it.row[1] };
                 var inner = offsets;
-                for (0..e.layers.len) |k| inner[k] += e.bases.items[it.base + k] + @as(u32, @intCast(el)) * e.flatOf(it.child, k);
+                for (0..e.layers.len) |k| inner[k] += e.bases.items[it.base + k] + @as(u32, @intCast(el)) * e.flatOf(it.child, k, it.mask);
                 try m.emit(inst.result, moved, inner, depth + 1);
             };
             assert(skip == excluded.len);
@@ -247,14 +251,19 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     const local = try gpa.alloc(?RuleRun, n);
     defer gpa.free(local);
     @memset(local, null);
+    // Each cell's own selection tag; none without a library, and a rule
+    // reading a selection then runs flat or refuses.
+    const table = &loaded.deck.deck.layers;
+    const tags: []u64 = if (loaded.library) |*lib| try select.tagsInto(gpa, lib, &loaded.strings, table) else &.{};
+    defer if (tags.len != 0) gpa.free(tags);
     // Without a flat store, derived figures are numbered per cell.
-    var numbers: ?numbering.Numbering = if (no_flat and n != 0) try .init(gpa, eval_backing, device, hs.?, &loaded.deck.deck.layers, rs) else null;
+    var numbers: ?numbering.Numbering = if (no_flat and n != 0) try .init(gpa, eval_backing, device, hs.?, table, rs, tags) else null;
     defer if (numbers) |*m| m.deinit();
     var found: Violations = .{};
     defer found.deinit(gpa);
     if (hs) |h| for (0..n) |at| {
         const before = found.len();
-        local[at] = try evaluate(gpa, eval_backing, device, rs, &loaded.deck.deck.layers, @intCast(at), h, if (store) |s| .{ .store = s } else .{ .counted = &numbers.? }, request, &found, trace);
+        local[at] = try evaluate(gpa, eval_backing, device, rs, table, tags, @intCast(at), h, if (store) |s| .{ .store = s } else .{ .counted = &numbers.? }, request, &found, trace);
         assert(local[at] != null or found.len() == before);
         if (local[at] == null and no_flat) {
             // Fail closed: nothing to fall back to.
@@ -301,8 +310,9 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
 
 /// Rule `at` per cell, its findings appended to `found` in flat ids; its
 /// run, or null (`found` unchanged) when it must run flat, or without a
-/// flat store when a figure it names cannot be numbered.
-fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, at: u32, hs: *const HierStore, ids: Ids, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
+/// flat store when a figure it names cannot be numbered. `tags` are the
+/// cells' own selection tags, empty when they are not known.
+fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const RuleSet, table: *const ingest.deck.LayerTable, tags: []const u64, at: u32, hs: *const HierStore, ids: Ids, request: check.drc.Request, found: *Violations, trace: ?*Trace) Error!?RuleRun {
     const rule = rs.get(at);
     const store: ?*const geom.GeometryStore = if (ids == .store) ids.store else null;
     var read: need.RuleLayers = .{};
@@ -334,6 +344,12 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     one.id = .fromOwnedSlice(rs.id.items[at..][0..1]);
     one.severity = .fromOwnedSlice(rs.severity.items[at..][0..1]);
     var e = try Eval.init(arena, hs, device, &one, hs.layer_count, layers, halo);
+    const drawn = need.drawnLayers(rs, hs.layer_count);
+    // Cell selections follow the drawn layers among `layers`.
+    if (@backingInt(layers[layers.len - 1]) >= drawn) {
+        if (tags.len != hs.cellCount()) return null;
+        try e.selecting(table, drawn, tags);
+    }
     if (derived.len != 0) e.deriving(derived, table);
     e.markers = request.markers;
     const top = e.top() catch |err| switch (err) {
@@ -343,6 +359,14 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     const before = found.len();
     var offsets: [max_layers]u32 = @splat(0);
     for (layers, 0..) |l, k| {
+        if (@backingInt(l) >= drawn) {
+            // A selection's rings from its first row.
+            offsets[k] = switch (ids) {
+                .store => |s| s.polysOnLayer(l).start,
+                .counted => |c| try c.firstRow(l) orelse return null,
+            };
+            continue;
+        }
         offsets[k] = hs.firstId(l);
         // The two numberings agree: the hierarchy's sums and the store's rows.
         if (store) |s| assert(offsets[k] == s.polysOnLayer(l).start);
@@ -392,4 +416,5 @@ test {
     _ = lattice;
     _ = stencil;
     _ = numbering;
+    _ = select;
 }

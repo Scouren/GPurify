@@ -122,6 +122,7 @@ pub const Printer = struct {
             .with_bbox => |b| p.call(r, if (b.longer) "with_bbox_max" else "with_bbox_min", try p.bounds(r.name, b.lo, b.hi, .length)),
             .with_rect => |w| p.call(r, if (w.keep) "with_rect" else "without_rect", try std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try p.dbu(w.w), try p.dbu(w.h) })),
             .extents => p.call(r, "extents", ""),
+            .extent => "extent()",
             .edges => p.call(r, "edges", ""),
             .with_area => |b| p.call(r, "with_area", try p.bounds(r.name, b.lo, b.hi, .area)),
             .with_length => |b| p.call(r, "with_length", try p.bounds(r.name, b.lo, b.hi, .length)),

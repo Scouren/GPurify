@@ -73,6 +73,11 @@ pub const DerivedOp = union(enum) {
     holes,
     /// The bounding box of each shape, one shape per box, unmerged.
     extents,
+    /// `extent()`: one box, the bounding box of every shape on every
+    /// operand; the deck spells no operand and every drawn layer is one,
+    /// so the box is the checked top cell's drawn extent (KLayout
+    /// `extent`, Calibre's `EXTENT`). Empty when no shape is drawn.
+    extent,
     /// The shapes whose area, holes excluded, lies in the range.
     with_area: Range,
     /// The shapes whose narrowest width has twice its square in the range.
@@ -121,7 +126,7 @@ pub const DerivedOp = union(enum) {
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => false,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -131,7 +136,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells => false,
+            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells => false,
         };
     }
 };

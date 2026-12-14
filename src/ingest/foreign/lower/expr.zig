@@ -86,6 +86,10 @@ pub fn print(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind {
             });
             return .polygon;
         },
+        .extent => {
+            try out.appendSlice(s.arena, "extent()");
+            return .polygon;
+        },
         .with_area, .with_length => {
             const area = node.tag == .with_area;
             const k = try operand(s, a, out);
@@ -192,6 +196,7 @@ fn upper(tag: Node.Tag) []const u8 {
         .not => "NOT",
         .holes => "HOLES",
         .extents => "EXTENTS",
+        .extent => "EXTENT",
         .rectangles => "RECTANGLE",
         else => @tagName(tag),
     };
