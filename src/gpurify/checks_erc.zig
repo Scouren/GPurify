@@ -9,7 +9,8 @@
 //! the rows that read it). With a simulator's terminal currents, LVS
 //! places them first (currents.zig), and a file it cannot place refuses
 //! the stage. The simulated rows' benches run before the check
-//! (simulate.zig); no simulator, or none on PATH, refuses the stage.
+//! (simulate.zig); no simulator, or none on PATH, refuses those rows,
+//! each with its reason in `Outputs.refusals`.
 //!
 //! Contents:
 //! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, out: *Outputs) Allocator.Error!StageStatus`
@@ -75,10 +76,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     };
     var simulation: simulate.Simulation = .{};
     defer simulation.deinit(scratch);
-    const simulated = simulate.simulateInto(scratch, loaded, extracted, simulator, deselected, &simulation, &why) catch |err| switch (err) {
-        error.Refused => return .{ .refused = try run_arena.dupe(u8, why) },
-        error.OutOfMemory => return error.OutOfMemory,
-    };
+    const simulated = try simulate.simulateInto(scratch, run_arena, loaded, extracted, simulator, deselected, &simulation, &out.refusals);
     const deck = &loaded.deck.deck;
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },

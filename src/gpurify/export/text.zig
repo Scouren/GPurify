@@ -14,7 +14,8 @@
 //! - `pub const StageStatus = union(enum) { ran, not_selected, skipped: []const u8, refused: []const u8 }`
 //! - `pub const Domain = enum { drc, erc, lvs, pex }`
 //! - `pub const Summary = struct`, `Summary.passed(s: Summary) bool`
-//! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun) std.Io.Writer.Error!void`
+//! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`
+//! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) std.Io.Writer.Error!void`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
 //! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) std.Io.Writer.Error!void`
@@ -24,6 +25,7 @@ const std = @import("std");
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const Grid = geom.Grid;
+const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const ingest = @import("ingest");
 const Placement = ingest.netlist.Placement;
@@ -54,6 +56,10 @@ pub const StageStatus = union(enum) {
 
 /// The stage a rule run belongs to, one per `Summary` stage.
 pub const Domain = enum { drc, erc, lvs, pex };
+
+/// Why one rule was refused, where the run can say: a simulated ERC rule
+/// whose simulator is missing names the program.
+pub const Refusal = struct { rule: StrId, why: []const u8 };
 
 /// The run at a glance; `0 violations` without `rules_skipped` is a false
 /// clean, so both print.
@@ -90,15 +96,18 @@ pub const Summary = struct {
 };
 
 /// The rule records, even when clean: they tell "ran, found nothing" from
-/// "never ran".
-pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun) Writer.Error!void {
+/// "never ran". A refused rule with a `refusals` row says why.
+pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) Writer.Error!void {
     try w.writeAll("rules:\n");
     if (runs.len == 0) try w.writeAll("  none recorded — nothing was checked\n");
     for (runs) |run| {
         try w.print("  {s}: ", .{strings.resolve(run.rule)});
         switch (run.outcome) {
             .ran => try w.writeAll("ran"),
-            .refused => try w.writeAll("refused"),
+            .refused => {
+                try w.writeAll("refused");
+                for (refusals) |r| if (r.rule == run.rule) try w.print(" ({s})", .{r.why});
+            },
             .skipped => |why| try w.print("{s}", .{switch (why) {
                 .no_design_intent => "skipped, no design intent was supplied",
                 .not_in_deck => "skipped, the deck does not configure this rule",
@@ -329,10 +338,13 @@ test "a run renders to this exact text" {
     const layers = try LayerTable.build(arena.allocator(), &entries);
     const width = try strings.intern(gpa, "m1_min_width");
     const antenna = try strings.intern(gpa, "antenna_ratio");
+    const sim = try strings.intern(gpa, "sim_dc");
     const runs = [_]RuleRun{
         .{ .rule = width, .outcome = .ran, .examined = 4_231, .violations = 1 },
         .{ .rule = antenna, .outcome = .{ .skipped = .no_design_intent }, .examined = 0, .violations = 0 },
+        .{ .rule = sim, .outcome = .refused, .examined = 0, .violations = 0 },
     };
+    const refusals = [_]Refusal{.{ .rule = sim, .why = "ngspice is not on PATH" }};
     var violations: Violations = .{};
     defer violations.deinit(gpa);
     try violations.push(gpa, .{ .rule = width, .layer = @fromBackingInt(3), .severity = .@"error", .at = .{ .x = 4_200, .y = 8_600 }, .measured = .length(4), .limit = .length(200), .shape_a = @fromBackingInt(7), .shape_b = @fromBackingInt(9) });
@@ -356,7 +368,7 @@ test "a run renders to this exact text" {
     var out: Writer.Allocating = .init(gpa);
     defer out.deinit();
     const no_merges: Merges = .{};
-    try writeRuns(&out.writer, &strings, &runs);
+    try writeRuns(&out.writer, &strings, &runs, &refusals);
     try writeViolations(&out.writer, &strings, &layers, grid, &violations, &waived);
     try writeMerges(&out.writer, &strings, &.{}, &.{}, &no_merges, &no_merges);
     try writeVerdict(&out.writer, &strings, null, &.{}, false);
@@ -365,6 +377,7 @@ test "a run renders to this exact text" {
         \\rules:
         \\  m1_min_width: ran, examined 4231 shapes, found 1 violations
         \\  antenna_ratio: skipped, no design intent was supplied, examined 0 shapes, found 0 violations
+        \\  sim_dc: refused (ngspice is not on PATH), examined 0 shapes, found 0 violations
         \\violations: 1
         \\  m1_min_width error layer met1 at (2100 nm, 4300 nm) measured 2 nm against limit 100 nm on shape 7 and shape 9
         \\waived: 1

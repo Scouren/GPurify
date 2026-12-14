@@ -1,8 +1,8 @@
 //! The simulated ERC kinds (catalog ERC-H5, report E08) through the real
 //! reader and engine, without a simulator's answers: a run with no
-//! simulator, or one whose program is not on PATH, refuses the stage by
-//! name; a program that answers nothing refuses each row; no intent skips
-//! them. The closed-form circuits under ngspice are
+//! simulator, or one whose program is not on PATH, refuses each simulated
+//! rule by name while the static rules beside it still report; a program
+//! that answers nothing refuses each row; no intent skips them. The closed-form circuits under ngspice are
 //! erc_simulated_ngspice.zig's (comparison suite); the fixture is shared.
 //!
 //! Contents:
@@ -77,6 +77,11 @@ const intent_dc =
     \\ {"net":"VDD2","domain":"a","role":"power"},{"net":"VSS","domain":"a","role":"ground"}]}
 ;
 const rules_dc = "rule dc sim_dc_path(; max_current: 2mA, shunt: 1Tohm)\n";
+/// The dc circuit and an nfet across VDD and VSS (gate on VSS), with a
+/// static ERC rule beside the simulated one: its drain-source voltage is
+/// the supplies' 1.8 V, past 1 V, simulator or not.
+const parts_mixed = parts_dc ++ [_]Part{.{ .marker = "mkn", .nets = &.{ 1, 1, 0 }, .name = "N0" }};
+const rules_mixed = rules_dc ++ "rule ds drain_source(; models: [\"nfet\"], max: 1V)\n";
 
 /// Net `k` a met2 track at y 3000 + 1000 k, labelled at its left end;
 /// part `i` in a 3 µm column from x 3000 i: two met1 terminal boxes
@@ -166,34 +171,54 @@ fn lessThan(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.lessThan(u8, a, b);
 }
 
-fn refusedWith(ran: *const gpurify.Run, want: []const u8) !void {
+/// The stage ran; `dc` alone was refused, saying `why`; the static `ds`
+/// finding is reported; the run does not pass.
+fn expectRowRefused(arena: Allocator, ran: *const gpurify.Run, why: []const u8) !void {
     switch (ran.summary.erc) {
-        .refused => |why| if (std.mem.eql(u8, why, want)) return else std.debug.print("refused: {s}\nwanted:  {s}\n", .{ why, want }),
-        else => |s| std.debug.print("erc {t}, wanted refused: {s}\n", .{ s, want }),
+        .ran => {},
+        .refused => |stage| {
+            std.debug.print("the ERC stage was refused ({s}); wanted the dc row alone refused\n", .{stage});
+            return error.TestUnexpectedResult;
+        },
+        else => |st| {
+            std.debug.print("erc {t}\n", .{st});
+            return error.TestUnexpectedResult;
+        },
     }
-    return error.TestUnexpectedResult;
+    try testing.expectEqual(check.report.Outcome.refused, outcomeOf(ran, "dc").?);
+    try testing.expectEqual(check.report.Outcome.ran, outcomeOf(ran, "ds").?);
+    try testing.expectEqual(@as(usize, 1), ran.outputs.refusals.items.len);
+    try testing.expectEqualStrings("dc", ran.loaded.strings.resolve(ran.outputs.refusals.items[0].rule));
+    try testing.expectEqualStrings(why, ran.outputs.refusals.items[0].why);
+    const found = try findingsOf(arena, ran, &parts_mixed);
+    try testing.expectEqual(@as(usize, 1), found.len);
+    try testing.expectEqualStrings("ds N0 on 1800.0", found[0]);
+    try testing.expect(!ran.summary.passed());
 }
 
 // ---- tests ----
 
-test "a run with no simulator refuses the stage, naming the simulated rules" {
+test "a run with no simulator refuses each simulated rule by name, and the static rules still run" {
     // Oracle: spec example: E08, "a missing simulator fails by name"; a
-    // dynamic check a run cannot answer is refused, never passed.
+    // dynamic check a run cannot answer is refused, never passed, and the
+    // rules that need no simulator answer as without one (closed form:
+    // the nfet's ends sit on VDD and VSS, 1.8 V apart).
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runOf(arena, rules_dc, intent_dc, &nets_dc, &parts_dc, null);
-    try refusedWith(&ran, "the simulated rules (dc) need a circuit simulator, and this run has none");
+    const ran = try runOf(arena, rules_mixed, intent_dc, &nets_dc, &parts_mixed, null);
+    try expectRowRefused(arena, &ran, "this run has no circuit simulator");
 }
 
-test "a simulator not on PATH refuses the stage by its name" {
+test "a simulator not on PATH refuses each simulated rule naming the program, and the static rules still run" {
     // Oracle: spec example: E08, "the simulator is an external program
-    // found on PATH; a missing simulator fails by name".
+    // found on PATH; a missing simulator fails by name"; the static rule
+    // as in the test above.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runOf(arena, rules_dc, intent_dc, &nets_dc, &parts_dc, "gpurify-no-such-simulator");
-    try refusedWith(&ran, "gpurify-no-such-simulator is not on PATH, and the simulated rules (dc) run it");
+    const ran = try runOf(arena, rules_mixed, intent_dc, &nets_dc, &parts_mixed, "gpurify-no-such-simulator");
+    try expectRowRefused(arena, &ran, "gpurify-no-such-simulator is not on PATH");
 }
 
 test "a simulator that answers nothing refuses each simulated row, the stage runs" {

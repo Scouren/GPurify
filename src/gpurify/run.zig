@@ -15,7 +15,7 @@
 //! Contents:
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
 //! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`, `pub const Variation = struct`
-//! - `pub const Summary`, `pub const StageStatus`, `pub const Domain` (export/text.zig's)
+//! - `pub const Summary`, `pub const StageStatus`, `pub const Domain`, `pub const Refusal` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
 //! - `pub fn requestOf(options: RunOptions) hier_drc.need.Request`
@@ -178,6 +178,9 @@ pub const Outputs = struct {
     violations: Violations = .{},
     /// One row per rule, run or not, by rule id.
     runs: std.ArrayList(RuleRun) = .empty,
+    /// Why a refused rule was refused, for the rules that can say (a
+    /// simulated ERC rule without its simulator; simulate.zig).
+    refusals: std.ArrayList(Refusal) = .empty,
     /// Each run's stage, parallel to `runs` once `summarize` has run.
     run_domain: std.ArrayList(Domain) = .empty,
     /// The comparison: non-null whenever LVS ran with a reference,
@@ -220,6 +223,8 @@ pub const Outputs = struct {
 pub const Summary = text.Summary;
 pub const StageStatus = text.StageStatus;
 pub const Domain = text.Domain;
+/// Why a rule was refused, where the run can say (export/text.zig).
+pub const Refusal = text.Refusal;
 
 /// What can stop the checks: memory, a worker thread, or DRC geometry a
 /// derived operation cannot represent.

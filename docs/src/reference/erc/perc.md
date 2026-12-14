@@ -568,9 +568,10 @@ ngspice's own `R` and `C` take them, so a capacitor is sized only with `measure 
 `device` statement. Leakage is one resistance per row from every node to ground; any
 junction or gate leakage beyond that comes from the model files. There are no process corners, no
 transient stimuli other than a floating gate's start voltage, and no input combinations beyond the
-declared power states. Without a simulator, or with `ngspice` missing from `PATH`, the ERC stage
-is refused and the message names the program and the rules. A bench that `ngspice` fails, or
-whose output lacks a value, refuses its row. Without `--intent` the rows are skipped. The CLI
+declared power states. Without a simulator, or with `ngspice` missing from `PATH`, each simulated
+rule is refused, and its line under `rules:` says why, for example
+`dc: refused (ngspice is not on PATH)`. Every other ERC rule still runs and reports, but the run
+does not pass. A bench that `ngspice` fails, or whose output lacks a value, refuses its row. Without `--intent` the rows are skipped. The CLI
 always runs `ngspice`; a library caller passes the simulator in its run options.
 
 **Sources.** Siemens Calibre PERC and Insight Analyzer, public product material (simulation-based

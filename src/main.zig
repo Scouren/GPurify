@@ -387,7 +387,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const text = gpurify.@"export".text;
     const o = ran.outputs;
     const strings = &ran.loaded.strings;
-    try text.writeRuns(w, strings, o.runs.items);
+    try text.writeRuns(w, strings, o.runs.items, o.refusals.items);
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;

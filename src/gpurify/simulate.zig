@@ -5,17 +5,18 @@
 //! loaded deck and intent, the extracted design, the simulator, the rules
 //! the run leaves out. Out: the values the judge reads (`erc.sim.Simulated`),
 //! or null when the deck has no simulated row or no usable intent (the
-//! rows then skip).
+//! rows then skip) or no simulator to run (the rows are refused).
 //!
-//! Refused, naming the program and the rules, when the run has no
-//! simulator or the program is not on PATH: a dynamic check the static
-//! ones cannot settle is not passed by not running. A bench the program
-//! fails on, or whose output lacks a value, refuses its row alone.
+//! With no simulator, or its program not on PATH, each simulated rule the
+//! run keeps is refused, a `Refusal` naming the program: a dynamic check
+//! the static ones cannot settle is not passed by not running, and every
+//! other ERC rule still runs. A bench the program fails on, or whose
+//! output lacks a value, refuses its row alone.
 //!
 //! Contents:
 //! - `pub const Simulator = struct { io, dir, program, models }`
 //! - `pub const Simulation = struct`, `deinit`
-//! - `pub fn simulateInto(gpa: Allocator, loaded: *const Loaded, extracted: *const Extracted, simulator: ?Simulator, deselected: []const StrId, out: *Simulation, why: *[]const u8) error{ Refused, OutOfMemory }!?*const erc.sim.Simulated`
+//! - `pub fn simulateInto(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, simulator: ?Simulator, deselected: []const StrId, out: *Simulation, refusals: *std.ArrayList(Refusal)) Allocator.Error!?*const erc.sim.Simulated`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -27,6 +28,7 @@ const erc = check.erc;
 const sim = erc.sim;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
+const Refusal = @import("export/text.zig").Refusal;
 
 /// The external simulator: how to run it and the models its benches read.
 pub const Simulator = struct {
@@ -53,9 +55,10 @@ pub const Simulation = struct {
     }
 };
 
-/// Plans and runs every bench of a rule the run keeps; `why` (in `gpa`)
-/// says why on `Refused`.
-pub fn simulateInto(gpa: Allocator, loaded: *const Loaded, extracted: *const Extracted, simulator: ?Simulator, deselected: []const StrId, out: *Simulation, why: *[]const u8) error{ Refused, OutOfMemory }!?*const sim.Simulated {
+/// Plans and runs every bench of a rule the run keeps. Null with a row of
+/// `refusals` (in `run_arena`) per kept rule when there is no simulator
+/// to run.
+pub fn simulateInto(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, simulator: ?Simulator, deselected: []const StrId, out: *Simulation, refusals: *std.ArrayList(Refusal)) Allocator.Error!?*const sim.Simulated {
     const t = &loaded.deck.erc.tables;
     const tabs: sim.bench.Tables = .{ .dc_path = &t.sim_dc_path, .floating_gate = &t.sim_floating_gate, .operating = &t.sim_operating };
     var kept: std.ArrayList(StrId) = .empty;
@@ -69,7 +72,7 @@ pub fn simulateInto(gpa: Allocator, loaded: *const Loaded, extracted: *const Ext
     defer intent.deinit(gpa);
     try erc.facts.resolveIntentInto(gpa, intent_doc, &extracted.ports, &extracted.nets, &intent);
     if (!intent.isUsable()) return null;
-    const s = simulator orelse return refuse(gpa, why, "the simulated rules ({s}) need a circuit simulator, and this run has none", .{try names(gpa, loaded, kept.items)});
+    const s = simulator orelse return refuse(run_arena, refusals, kept.items, "this run has no circuit simulator");
     var states: std.ArrayList(erc.facts.StateMap) = .empty;
     defer {
         for (states.items) |*st| st.deinit(gpa);
@@ -93,7 +96,7 @@ pub fn simulateInto(gpa: Allocator, loaded: *const Loaded, extracted: *const Ext
         if (std.mem.indexOfScalar(StrId, kept.items, ruleOf(t, plan, b)) == null) continue;
         const stdout = runOne(gpa, s, plan.textOf(b)) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
-            error.Missing => return refuse(gpa, why, "{s} is not on PATH, and the simulated rules ({s}) run it", .{ s.program, try names(gpa, loaded, kept.items) }),
+            error.Missing => return refuse(run_arena, refusals, kept.items, try std.fmt.allocPrint(run_arena, "{s} is not on PATH", .{s.program})),
         } orelse continue;
         defer gpa.free(stdout);
         const span = plan.probesOf(b);
@@ -106,16 +109,13 @@ pub fn simulateInto(gpa: Allocator, loaded: *const Loaded, extracted: *const Ext
 
 // ---- private ----
 
-fn refuse(gpa: Allocator, why: *[]const u8, comptime fmt: []const u8, args: anytype) error{ Refused, OutOfMemory } {
-    why.* = try std.fmt.allocPrint(gpa, fmt, args);
-    return error.Refused;
-}
-
-/// The rules, comma-separated.
-fn names(gpa: Allocator, loaded: *const Loaded, rules: []const StrId) Allocator.Error![]const u8 {
-    var out: std.Io.Writer.Allocating = .init(gpa);
-    for (rules, 0..) |rule, i| out.writer.print("{s}{s}", .{ if (i > 0) ", " else "", loaded.strings.resolve(rule) }) catch return error.OutOfMemory;
-    return out.written();
+/// One refusal per rule in `rules`, each saying `why`; null for the
+/// caller to return.
+fn refuse(run_arena: Allocator, refusals: *std.ArrayList(Refusal), rules: []const StrId, why: []const u8) Allocator.Error!?*const sim.Simulated {
+    assert(rules.len > 0);
+    assert(why.len > 0);
+    for (rules) |rule| try refusals.append(run_arena, .{ .rule = rule, .why = why });
+    return null;
 }
 
 fn ruleOf(t: anytype, plan: *const sim.bench.Plan, b: u32) StrId {
