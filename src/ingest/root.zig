@@ -29,8 +29,8 @@
 //!   `TextPolicy`, `applyTextPolicy` (text_policy.zig)
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
-//!   `deriveLayersInto`, `deriveLayerInto`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig): the same library kept as cells
+//!   `deriveLayersInto`, `deriveLayerInto`, `deriveTextLayerInto`, `PlacedSlice`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
+//!   `withBoxes`, `withBoxesIn`, `StreamBox` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn`, `rootTextsInto` (hierarchy.zig): the same library kept as cells
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 //! - `foreign` (foreign/root.zig): `translate` an SVRF, PVL or PXL deck to GPurify deck text
@@ -82,6 +82,9 @@ pub const layout = struct {
     pub const StreamBox = edit.StreamBox;
     pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
     pub const rootLabelsOn = @import("hierarchy.zig").rootLabelsOn;
+    pub const rootTextsInto = @import("hierarchy.zig").rootTextsInto;
+    pub const deriveTextLayerInto = @import("derive_layers.zig").deriveTextLayerInto;
+    pub const PlacedSlice = @import("derive_layers.zig").PlacedSlice;
 };
 
 /// The reference-netlist readers and their tables.

@@ -17,7 +17,6 @@ const testgen = @import("testgen");
 const gds = testgen.gds;
 const common = @import("hier_common.zig");
 const gpa = testing.allocator;
-const io = testing.io;
 
 /// `L` draws `a` 100 x 40 nm at the origin; `MID` places it, `SEL`
 /// places `MID`: an `L` under `SEL` is two levels below the match.
@@ -70,25 +69,6 @@ fn counts(a: Allocator, cells: []const gds.Structure, deck: []const u8) ![]const
     return out;
 }
 
-/// One DRC-only run of `cells` under `deck` as the CLI runs it: its JSON
-/// report, and whether it left out the flat store.
-fn runJson(a: Allocator, cells: []const gds.Structure, deck: []const u8, mode: hier_drc.Mode) !struct { json: []const u8, flatless: bool } {
-    var tmp = testing.tmpDir(.{});
-    defer tmp.cleanup();
-    var bytes: std.ArrayList(u8) = .empty;
-    try gds.writeLibrary(a, cells, &bytes);
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
-    var run_arena: std.heap.ArenaAllocator = .init(gpa);
-    defer run_arena.deinit();
-    var diag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, run_arena.allocator(), io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &.{}, &diag);
-    const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-    var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
-    return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null };
-}
-
 // ---- tests ----
 
 test "a selection keeps a cell's shapes by the cells above it, two levels up" {
@@ -115,8 +95,8 @@ test "a selection keeps a cell's shapes by the cells above it, two levels up" {
     try testing.expectEqualSlices(u32, &.{ 2, 1 }, try counts(a, &cells, by_sel));
     const by_root = try std.fmt.allocPrint(a, deck, .{ "TOP", "TOP" });
     try testing.expectEqualSlices(u32, &.{ 3, 0 }, try counts(a, &cells, by_root));
-    const flat = try runJson(a, &cells, by_sel, .flat);
-    const hier = try runJson(a, &cells, by_sel, .hierarchical);
+    const flat = try common.runJson(a, &cells, by_sel, .flat);
+    const hier = try common.runJson(a, &cells, by_sel, .hierarchical);
     try testing.expect(hier.flatless);
     try testing.expectEqualStrings(flat.json, hier.json);
 }
@@ -176,8 +156,8 @@ test "selections build no flat store and report the flat run's bytes" {
         const a = arena_state.allocator();
         const cells = try testgen.hier.generate(a, .{ .seed = 9400 + seed, .cells = 7, .layers = &common.test_layers, .spread = if (seed % 2 == 0) 4 else 20 });
         const deck = try randomDeck(a, seed % 7, (seed + 4) % 7, 6 - seed % 3);
-        const flat = try runJson(a, cells, deck, .flat);
-        const hier = try runJson(a, cells, deck, .hierarchical);
+        const flat = try common.runJson(a, cells, deck, .flat);
+        const hier = try common.runJson(a, cells, deck, .hierarchical);
         testing.expect(hier.flatless) catch |err| {
             std.debug.print("seed {d}\n", .{9400 + seed});
             return err;

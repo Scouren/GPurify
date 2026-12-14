@@ -12,6 +12,7 @@
 //! - `pub const NetPicks`
 //! - `pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, picks: NetPicks) Allocator.Error!void`
 //! - `pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void`
+//! - `pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void`, `pub const PlacedSlice`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -42,6 +43,9 @@ pub const NetPicks = struct {
     start: []const u32,
     rows: []const PolyId,
 };
+
+/// Placed texts as `with_text` reads them: `Provenance.placed`'s rows.
+pub const PlacedSlice = std.MultiArrayList(@import("provenance.zig").PlacedLabel).Slice;
 
 const Fail = error{Uncomputed} || derive.Error;
 
@@ -366,7 +370,25 @@ pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const Lay
     });
     const none: std.MultiArrayList(@import("provenance.zig").PlacedLabel) = .empty;
     const no_strings: StrTable = .empty;
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = none.slice(), .strings = &no_strings };
+    return deriveOneInto(gpa, store, layers, layer, none.slice(), &no_strings);
+}
+
+/// `deriveLayerInto` for a `with_text` layer: its texts are `placed`, in
+/// the store's frame, named in `strings` (none in a frame that holds no
+/// text, where `with_text` keeps nothing and its negation everything).
+pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void {
+    assert(layers.op(layer).? == .with_text);
+    assert(placed.len == 0 or placed.items(.layer).len == placed.len);
+    return deriveOneInto(gpa, store, layers, layer, placed, strings);
+}
+
+// ---- private ----
+
+/// One derived layer computed and appended (`deriveLayerInto`), its
+/// texts `placed`.
+fn deriveOneInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void {
+    const op = layers.op(layer).?;
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = placed, .strings = strings };
     defer d.deinit();
     const edge_layer = layers.isEdges(layer);
     const computed = if (edge_layer) d.edgeLayer(op, layers.operands(layer)) else d.polygonLayer(op, layers.operands(layer));
@@ -385,8 +407,6 @@ pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const Lay
     }
     try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
 }
-
-// ---- private ----
 
 /// Whether `p` lies on the polygon's material, its boundary included.
 fn onMaterial(poly: Polygon, p: Point) bool {
