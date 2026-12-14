@@ -27,7 +27,7 @@ fn report(a: Allocator, dir: std.Io.Dir, deck: []const u8, includes: []const []c
     for (includes, r.loaded.provenance.deck_includes) |want, got| try testing.expectEqualStrings(want, got);
     const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "deck", .layout_path = "" };
     var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     return out.written();
 }
 

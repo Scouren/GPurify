@@ -1,0 +1,241 @@
+width - ge min_width { 0 } more=false limit=limit
+width - le max_width { 0 } more=false limit=limit
+size - eq cut_size { 0 } more=false limit=width
+edge_length - ge min_edge_length { 0 } more=false limit=limit
+min_step - ge min_step { 0 } more=false limit=limit max_edges:max_edges
+min_step - ge min_step { 0 } more=false limit=limit corner:corner length_sum:length_sum
+min_step - ge min_step_adjacent { 0 } more=false limit=limit adjacent:adjacent except_rectangle:except_rectangle
+min_step - ge min_step_adjacent { 0 } more=false limit=limit adjacent:adjacent adjacent_eol:adjacent_eol except_rectangle:except_rectangle
+min_step - ge min_step_adjacent { 0 } more=false limit=limit between_eol:between_eol
+width - absent allowed_width { 0 } more=false limit=- allowed:width
+origin - absent origin { 0 } more=false limit=-
+protrusion_width - ge protrusion_width { 0 } more=false limit=limit wide:wide
+width - absent allowed_width { 0 } more=false limit=- allowed:width open_last:open_last
+width horizontal absent width_table { 0 } more=false limit=- allowed:width excluded:excluded open_last:open_last =vertical:false
+width vertical absent width_table { 0 } more=false limit=- allowed:width excluded:excluded open_last:open_last =vertical:true
+notch - ge notch { 0 } more=false limit=limit
+space - ge min_spacing { 0 } more=false limit=limit
+space - ge min_spacing_diff { 0, 1 } more=false limit=limit
+space projection ge projection_spacing { 0, 1 } more=false limit=limit
+eol_space - ge eol_spacing { 0 } more=false limit=limit eol_width:eol_width
+eol_space - ge eol_within_spacing { 0 } more=false limit=limit eol_width:eol_width within:eol_within parallel: end_to_end:end_to_end
+eol_space - ge eol_within_spacing { 0 } more=false limit=limit eol_width:eol_width within:eol_within parallel: end_to_end:end_to_end side_length: opposite_width:opposite_width parallel_more: end_prl: wrong_dir: extension:eol_extension enclose_cut: same_mask:same_mask parallel_same_mask:parallel_same_mask
+prl_space - ge prl_spacing { 0 } more=false limit=limit prl:prl_threshold
+corner_space - ge corner_to_corner { 0 } more=false limit=limit
+corner_space - ge convex_corner_spacing { 0 } more=false limit=limit corner_to_corner:corner_to_corner except_eol:except_eol
+corner_space - absent corner_spacing { 0 } more=false limit=- corner:corner width:width space:space space_y:space_y corner_to_corner:corner_to_corner except_eol:except_eol min_length:min_length except_same:except_same same_mask:same_mask
+wide_space - ge wide_dependent_spacing { 0 } more=false limit=limit width:width_threshold
+area - ge min_area { 0 } more=false limit=limit
+area - ge min_area { 0 } more=false limit=limit except_min_width:except_min_width except_edge_length:except_edge_length except_edge_length_max:except_edge_length_max except_min_size:except_min_size rect_width:rect_width except_rectangle:except_rectangle mask:mask except_step:except_step trim_layer:trim_layer
+hole_area - ge min_enclosed_area { 0 } more=false limit=limit
+cheesing - le cheesing { 0 } more=false limit=max_unslotted
+density - ge density { 0 } more=true limit=limit window:window step:step =maximum:false
+density - le density { 0 } more=true limit=limit window:window step:step =maximum:true
+global_density - ge global_density { 0 } more=true limit=limit =maximum:false
+global_density - le global_density { 0 } more=true limit=limit =maximum:true
+region_density - ge region_density { 0, 1 } more=false limit=limit =maximum:false
+region_density - le region_density { 0, 1 } more=false limit=limit =maximum:true
+count - ge count { 0 } more=false limit=limit =maximum:false
+count - le count { 0 } more=false limit=limit =maximum:true
+size - absent cut_class { 0 } more=false limit=- allowed:width
+total_area - le total_area { 0 } more=false limit=limit
+aspect_ratio - le aspect_ratio { 0 } more=false limit=limit
+critical_area - le mean_critical_area { 0 } more=false limit=limit radii:radii weights:weights
+critical_area - le critical_area { 0 } more=false limit=limit radius:radius
+density_balance - ge density_balance { 0, 1 } more=true limit=limit window:window step:step
+via_redundancy - ge via_redundancy { 0, 1, 2 } more=false limit=limit pitch:pitch space:space
+dfm_score - ge dfm_score { 0 } more=true limit=limit check:check required:required recommended:recommended rate:rate
+pattern - absent pattern_match { 0 } more=false limit=- window:window_w shapes:shape_x ignore:ignore_x
+cut_area_change - absent cut_area_change { 0, 1, 2, 3 } more=false limit=- cuts:cuts change:change
+cover_density - absent cover_density { 0, 1 } more=true limit=- window:window step:step cover:cover density:density inclusive:inclusive
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit width:wire_width
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit below:wire_below
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit width:wire_width below:wire_below
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit width:wire_width except_extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:false
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit width:wire_width below:wire_below except_extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:false
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit width:wire_width extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:true
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit width:wire_width below:wire_below extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:true
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit length:length_from
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit length:length_from below:wire_below
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit length_below:length_below
+enclosure - ge min_enclosure { 1, 0 } more=false limit=limit length_below:length_below below:wire_below
+enclosure noncoincident ge noncoincident_enclosure { 1, 0 } more=false limit=limit
+full_width - absent full_width { 1, 0 } more=false limit=-
+enclosure - le max_enclosure { 1, 0 } more=false limit=limit
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side width:wire_width
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side below:wire_below
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side width:wire_width below:wire_below
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side width:wire_width except_extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:false
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side width:wire_width below:wire_below except_extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:false
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side width:wire_width extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:true
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side width:wire_width below:wire_below extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:true
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side length:length_from
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side length:length_from below:wire_below
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side length_below:length_below
+enclosure opposite ge asymmetric_enclosure { 1, 0 } more=false limit=min_one_side length_below:length_below below:wire_below
+enclosure - absent asymmetric_enclosure { 1, 0 } more=false limit=- any:any_short width:wire_width below:wire_below
+enclosure - absent asymmetric_enclosure { 1, 0 } more=false limit=- any:any_short width:wire_width below:wire_below extra_cut:extra_cut_within other:extra_cut_other =extra_cut_only:true
+enclosure adjacent ge adjacent_enclosure { 1, 0 } more=false limit=min_one_side
+extension - ge min_extension { 0, 1 } more=false limit=limit
+bend - absent gate_corner { 0, 1 } more=false limit=- =of_reference:false
+covers_corner - absent gate_corner { 0, 1 } more=false limit=- =of_reference:true
+overlap - ge overlap { 0, 1 } more=false limit=limit
+tap_distance - le max_distance_to_tap { 0, 1 } more=false limit=limit
+off_grid - absent off_grid {  } more=false limit=- pitch:pitch
+off_grid - absent off_grid { 0 } more=false limit=- pitch:pitch
+angle - absent angle {  } more=false limit=- allowed:angle
+angle - absent angle { 0 } more=false limit=- allowed:angle
+redundant_via - ge redundant_via { 0 } more=false limit=min_count within:within
+min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width
+min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width within:within
+min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width length:length distance:distance
+min_cuts - ge minimum_cut { 0, 1, 2 } more=false limit=min_count width:width within:within length:length distance:distance
+via_map - absent metal_width_via { 0, 1, 2 } more=false limit=- below_min:below_min below_max:below_max above_min:above_min above_max:above_max cut:cut_width
+stack_space - ge stack_spacing { 0, 1, 2 } more=false limit=limit
+stack_space - ge stack_spacing { 0, 1, 2 } more=false limit=limit same_net:same_net
+max_space - le max_cut_spacing { 0 } more=false limit=limit
+max_space - le max_cut_spacing { 0, 1 } more=false limit=limit
+max_wire_space - le max_wire_spacing { 0 } more=false limit=limit
+via_stack - le via_stack { 0 } more=true limit=max_height =single:false
+via_stack single le via_stack { 0 } more=true limit=max_height =single:true
+via_array_space - ge via_array_spacing { 0 } more=false limit=limit array:array_threshold
+space center ge cut_spacing { 0 } more=false limit=limit =center:true
+adjacent_space - ge cut_spacing { 0 } more=false limit=limit cuts:adjacent within:within except_same_pg_net:except_pg =center:false
+adjacent_space center ge cut_spacing { 0 } more=false limit=limit cuts:adjacent within:within except_same_pg_net:except_pg =center:true
+cut_class_space - absent cut_class_spacing { 0 } more=false limit=- short:class_short long:class_long space:space
+patterning - ge multi_patterning { 0 } more=false limit=color_spacing colors:colors
+interior_angle - ge min_interior_angle {  } more=false limit=limit
+interior_angle - ge min_interior_angle { 0 } more=false limit=limit
+valid - absent polygon_validity {  } more=false limit=-
+valid - absent polygon_validity { 0 } more=false limit=-
+patterning - ge anchored_patterning { 0, 1 } more=true limit=color_spacing colors:colors
+sadp - absent sadp { 0 } more=false limit=- different:different same:same track_width:track_width track_space:track_space
+sadp_line_end - absent sadp_line_end { 0 } more=false limit=- adjacent:adjacent tip:tip overlap:overlap corner:corner offset:offset
+forbidden - absent forbidden { 0 } more=false limit=-
+contains - ge must_contain { 0, 1 } more=false limit=min_count
+contains - le must_contain { 0, 1 } more=false limit=max_count
+contains - eq must_contain { 0, 1 } more=false limit=count
+inside - absent must_be_inside { 0, 1 } more=false limit=-
+space - ge net_spacing { 0 } more=false limit=limit nets:same_net
+space - ge net_spacing { 0, 1 } more=false limit=limit nets:same_net
+space_table - absent spacing_table { 0 } more=false limit=- prl:prl width:width space:space
+wide_space - ge attached_wide_spacing { 0 } more=false limit=limit width:width_threshold attached:attached
+wide_space - ge attached_wide_spacing { 0 } more=false limit=limit width:width_threshold attached:attached stub:
+tip_space_table - absent tip_spacing_table { 0 } more=false limit=- length:length space:space
+two_width_table - absent two_width_spacing_table { 0 } more=false limit=- width:width prl:prl space:space same_mask:same_mask
+span_length - absent span_length { 0 } more=false limit=- x:x_spans y:y_spans
+span_length - absent span_length { 0 } more=false limit=- x:x_spans y:y_spans x_except:x_except y_except:y_except
+pitch vertical eq exact_pitch { 0 } more=false limit=limit =vertical:true
+pitch horizontal eq exact_pitch { 0 } more=false limit=limit =vertical:false
+on_track vertical absent on_track { 0 } more=false limit=- pitch:pitch offset:offset count:count check_mask:check_mask =vertical:true
+on_track horizontal absent on_track { 0 } more=false limit=- pitch:pitch offset:offset count:count check_mask:check_mask =vertical:false
+eol_keep_out - absent eol_keep_out { 0 } more=false limit=- eol_width:eol_width backward:backward side:side forward:forward
+eol_keep_out - absent eol_keep_out { 0 } more=false limit=- eol_width:eol_width backward:backward side:side forward:forward except_within: corner_only:corner_only
+eol_extension_space - ge eol_extension_spacing { 0 } more=false limit=limit eol_width:eol_width extension:extension end_to_end:end_to_end side_length:
+influence_space - absent influence_spacing { 0 } more=false limit=- width:width within:within space:space
+keep_out_zone - absent keep_out_zone { 0 } more=false limit=- class:short to:to_short end_side:end_side end_forward:end_forward side_side:side_side side_forward:side_forward
+forbidden_space - absent forbidden_spacing { 0 } more=false limit=- min:min max:max prl:prl
+forbidden_space - absent forbidden_spacing { 0 } more=false limit=- min:min max:max prl:prl span: along:along
+length - ge edge_min_length { 0 } more=false limit=limit
+space - ge edge_spacing { 0 } more=false limit=limit
+space - ge edge_spacing { 0, 1 } more=false limit=limit
+enclosure - ge edge_enclosure { 0, 1 } more=false limit=limit
+enclosure euclidean ge edge_enclosure_euclidean { 0, 1 } more=false limit=limit
+enclosure euclidean ge enclosure_euclidean { 1, 0 } more=false limit=limit =by_outer:false
+enclosure euclidean_outer ge enclosure_euclidean { 1, 0 } more=false limit=limit =by_outer:true
+width - ge edge_width { 0 } more=false limit=limit
+facing_space - ge edge_facing_space { 0 } more=false limit=limit
+facing_space - ge edge_facing_space { 0 } more=false limit=limit prl:prl
+antenna - absent antenna { 0, 1 } more=true limit=- max_ratio:max_ratio sidewall:sidewall_thickness diode:diode_layer diode_area:diode_area diode_min:diode_min oxide:oxide
+antenna_electrical - absent antenna_electrical { 0, 1 } more=true limit=- max_ratio:max_ratio sidewall:sidewall_thickness cut_factor:cut_factor diode:diode_layer diode_credit:diode_credit diode_bonus:diode_bonus area_minus_diode:area_minus_diode gate_plus_diode:gate_plus_diode diode_reduce:diode_reduce_area diode_max_ratio:diode_max_ratio_area exempt:exempt_layer oxide:oxide
+antenna_technology - absent antenna_technology { 0, 1 } more=true limit=- technology:technology max_ratio:max_ratio gate_factor:gate_factor
+antenna_well - absent antenna_well { 0, 1, 2 } more=false limit=- measure:measure max_ratio:max_ratio
+conditional_tie - absent conditional_tie { 0, 1, 2, 3 } more=false limit=- within:within spacing:spacing max_distance:max_distance
+density_cmp - absent density_cmp { 0 } more=false limit=- window:window_x step:step_x min:min_density max:max_density max_delta:max_neighbour_delta partial_windows:include_partial_windows cmp:
+electromigration - absent electromigration { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut blech_limit:blech_limit reference_temperature:reference_temperature activation_energy:activation_energy_ev current_exponent:current_exponent
+em_current_density - absent em_current_density { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut narrow:
+em_rms - absent em_rms { 0 } more=true limit=- frequency:frequency width:width density:density max_current_per_cut:max_current_per_cut
+em_peak - absent em_peak { 0 } more=true limit=- frequency:frequency width:width density:density max_current_per_cut:max_current_per_cut
+esd_latchup - absent esd_latchup { 0, 1 } more=false limit=- min_guard_ring_width:min_guard_ring_width max_tap_distance:max_tap_distance clamps:clamp
+esd_cross_domain - absent esd_cross_domain {  } more=false limit=- diodes:diode local:local resistors:resistor min_series:min_series max_ground_resistance:max_ground_resistance coupling_resistance:coupling_resistance
+esd_exposed - absent esd_exposed { 0 } more=false limit=- clamps:clamp resistors:resistor rated:rated min_series:min_series
+esd_ground_coupling - absent esd_ground_coupling {  } more=false limit=- diodes:diode
+esd_parasitic - absent esd_parasitic { 0, 1 } more=false limit=- min_spacing:min_spacing
+esd_path - absent esd_path { 0 } more=false limit=- clamps:clamp current:current clamp_resistance:clamp_resistance max_resistance:max_resistance clamp_it2:clamp_it2 max_density:max_density max_current_per_cut:max_current_per_cut max_voltage:max_voltage min_width:min_width clamp_voltage:clamp_voltage
+esd_path - absent esd_path { 0, 1 } more=false limit=- clamps:clamp current:current clamp_resistance:clamp_resistance max_resistance:max_resistance clamp_it2:clamp_it2 max_density:max_density max_current_per_cut:max_current_per_cut max_voltage:max_voltage min_width:min_width clamp_voltage:clamp_voltage
+esd_topological - absent esd_topological { 0 } more=false limit=- clamps:clamp
+esd_stage - absent esd_stage { 0 } more=false limit=- patterns:pattern
+rail_clamp - absent rail_clamp {  } more=false limit=- patterns:pattern
+pattern_bounds - absent pattern_bounds {  } more=false limit=- patterns:pattern
+floating_gate - absent floating_gate {  } more=false limit=- labels_are_ports:labels_are_ports
+floating_well - absent floating_well { 0, 1 } more=false limit=-
+fanout - absent fanout {  } more=false limit=- max:max_gates
+fanout - absent fanout {  } more=false limit=- max_area:max_area
+fanout - absent fanout {  } more=false limit=- max_load:max_load weight_models:weight_model weights:weight
+net_type - absent net_type {  } more=false limit=- net:net path:path break:break exclude:exclude
+gate_path - absent gate_path {  } more=false limit=- ground:ground max_devices:max_devices
+supply_path - absent supply_path {  } more=false limit=- both:both labels_are_ports:labels_are_ports
+net_type - absent net_type {  } more=false limit=- net:net path:path break:break exclude:exclude through:through min_width:min_width pin_models:pin_model pin_pairs:pin_pair
+gate_path - absent gate_path {  } more=false limit=- ground:ground max_devices:max_devices through:through min_width:min_width pin_models:pin_model pin_pairs:pin_pair
+supply_path - absent supply_path {  } more=false limit=- both:both labels_are_ports:labels_are_ports through:through min_width:min_width pin_models:pin_model pin_pairs:pin_pair
+combinational_loop - absent combinational_loop {  } more=false limit=-
+floating_supply - absent floating_supply {  } more=false limit=-
+power_switch - absent power_switch {  } more=false limit=- models:model
+matching - absent matching { 0 } more=false limit=- tolerance:tolerance
+esd_window - absent esd_window { 0 } more=false limit=- clamps:clamp current:current clamp_resistance:clamp_resistance holding:holding trigger:trigger protected:protected failure:failure
+esd_bump_p2p - absent esd_bump_p2p { 0 } more=false limit=- nets:net current:current max_resistance:max_resistance max_density:max_density max_current_per_cut:max_current_per_cut
+esd_transient - absent esd_transient { 0 } more=false limit=- pulse:pulse voltage:voltage clamps:clamp trigger:trigger holding:holding on_resistance:on_resistance failure_current:failure_current thermal_resistance:thermal_resistance heat_capacity:heat_capacity max_temperature_rise:max_temperature_rise protected:protected failure:failure bus_inductance:bus_inductance package_inductance:package_inductance body_capacitance:body_capacitance discharge_resistance:discharge_resistance
+esd_pin_pair - absent esd_pin_pair { 0 } more=false limit=- clamps:clamp current:current clamp_resistance:clamp_resistance max_resistance:max_resistance
+esd_clamp_resistance - absent esd_clamp_resistance { 0 } more=false limit=- clamps:clamp max_resistance:max_resistance
+forward_diode - absent forward_diode { 0 } more=false limit=- models:model
+guard_ring - absent guard_ring { 0, 1 } more=false limit=- max_space:max_space min_width:min_width pad:pad near:near within:within clear:clear
+guard_ring_bias - absent guard_ring_bias { 0 } more=false limit=- power:power
+hv_domain - absent hv_domain {  } more=false limit=- max_delta:max_domain_delta isolation:isolation
+ir_drop - absent ir_drop {  } more=false limit=-
+dynamic_ir_drop - absent dynamic_ir_drop {  } more=false limit=-
+em_thermal - absent em_thermal { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut blech_limit:blech_limit reference_temperature:reference_temperature activation_energy:activation_energy_ev current_exponent:current_exponent thermal_conductivity:thermal_conductivity spreading:heat_spreading sigma:sigma limit_failure:limit_failure max_failure:max_failure
+latchup_victim - absent latchup_victim { 0, 1, 2 } more=false limit=- within:within max_distance:max_distance pad:pad bias:bias forward:forward
+missing_tie - absent missing_tie { 0, 1 } more=false limit=- max_distance:max_distance
+multiple_drivers - absent multiple_drivers {  } more=false limit=- max:max_drivers
+p2p_resistance - absent p2p_resistance {  } more=false limit=- max:max_resistance
+reliability - absent reliability {  } more=false limit=- required_lifetime:required_lifetime_hours reference_lifetime:reference_lifetime_hours reference_stress:reference_stress stress_exponent:stress_exponent reference_temperature:reference_temperature activation_energy:activation_energy_ev max_abs_voltage:max_abs_voltage duty_cycle:duty_cycle
+soft_connection - absent soft_connection { 0 } more=true limit=-
+supply_short - absent supply_short { 0, 1 } more=false limit=-
+supply_short - absent supply_short { 0, 1, 2 } more=false limit=-
+tie_area - absent tie_area { 0, 1, 2 } more=false limit=- min_ratio:min_ratio
+tie_high_low - absent tie_high_low {  } more=false limit=-
+unconnected_pin - absent unconnected_pin { 0 } more=true limit=-
+gate_oxide - absent gate_oxide {  } more=false limit=- models:model max:max_voltage
+drain_source - absent drain_source {  } more=false limit=- models:model max:max_voltage
+hot_carrier - absent hot_carrier {  } more=false limit=- models:model max_length:max_length
+hot_carrier_stress - absent hot_carrier_stress {  } more=false limit=- models:model channel:channel max_vds:max_vds min_vgs:min_vgs
+safe_operating_area - absent safe_operating_area {  } more=false limit=- models:model channel:channel vgs:vgs vds:vds
+sim_dc_path - absent sim_dc_path {  } more=false limit=- max_current:max_current shunt:shunt
+sim_floating_gate - absent sim_floating_gate {  } more=false limit=- start:start time:time max_drift:max_drift shunt:shunt
+sim_operating - absent sim_operating {  } more=false limit=- models:model max_vgs:max_vgs max_vds:max_vds shunt:shunt
+well_sharing - absent well_sharing {  } more=false limit=- models:model resistors:resistors
+well_bias - absent well_bias {  } more=false limit=- pmos:pmos nmos:nmos
+missing_level_shifter - absent missing_level_shifter {  } more=false limit=- shifters:shifter
+domain_crossing - absent domain_crossing {  } more=false limit=-
+hv_tag - absent hv_tag { 0, 1 } more=false limit=- voltage:voltage
+mixed_tag - absent mixed_tag { 0, 1 } more=false limit=-
+undriven_gate - absent undriven_gate {  } more=false limit=-
+missing_isolation - absent missing_isolation {  } more=false limit=- isolation:isolation
+retention_supply - absent retention_supply {  } more=false limit=-
+isolation_supply - absent isolation_supply {  } more=false limit=-
+always_on_supply - absent always_on_supply {  } more=false limit=-
+domain_supply - absent domain_supply {  } more=false limit=-
+dielectric_field - absent dielectric_field { 0 } more=false limit=- max_field:max_field
+dielectric_field - absent dielectric_field { 0, 1 } more=false limit=- max_field:max_field
+voltage_space - absent voltage_spacing { 0 } more=false limit=- voltage:voltage space:space
+voltage_space - absent voltage_spacing { 0, 1 } more=false limit=- voltage:voltage space:space
+matching_current - absent matching_current { 0 } more=false limit=- balanced:balanced
+matching_dummies - absent matching_dummies { 0 } more=false limit=- within:within ties:tie
+matching_surroundings - absent matching_surroundings { 0, 1 } more=true limit=- window:window mirror:mirror
+matching_well - absent matching_well { 0, 1, 2 } more=false limit=- tolerance:tolerance max:max
+matching_symmetry - absent matching_symmetry { 0 } more=false limit=- axis:axis tolerance:tolerance
+matching_alignment - absent matching_alignment { 0 } more=false limit=- tolerance:tolerance
+matching_cluster - absent matching_cluster { 0 } more=false limit=- radius:radius
+matching_mismatch - absent matching_mismatch { 0 } more=false limit=- max_sigma_vt:max_sigma_vt max_sigma_beta:max_sigma_beta

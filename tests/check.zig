@@ -116,6 +116,8 @@ test {
     _ = @import("check/erc/voltage_drop/root.zig");
     _ = @import("check/erc/device_stress.zig");
     _ = @import("check/erc/esd_window/root.zig");
+    _ = @import("check/erc/esd_bumps.zig");
+    _ = @import("check/erc/esd_transient.zig");
     _ = @import("check/erc/reference_topology.zig");
     _ = @import("check/erc/topological_rules.zig");
     _ = @import("check/erc/supply_rules.zig");
@@ -145,6 +147,7 @@ test {
     _ = @import("check/erc/ported_antenna/root.zig");
     _ = @import("check/erc/ported_density.zig");
     _ = @import("check/erc/sky130_antenna.zig");
+    _ = @import("check/erc/svrf_antenna.zig");
     _ = @import("check/erc/ported_common.zig");
     _ = @import("check/erc/ported_esd/root.zig");
     _ = @import("check/erc/ported_voltage.zig");
@@ -167,4 +170,5 @@ test {
     if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/voltage_drop/ngspice.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/esd_window/ngspice.zig");
+    if (@import("paths").ngspice_tests) _ = @import("check/erc/ngspice_esd_transient.zig");
 }

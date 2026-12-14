@@ -79,6 +79,8 @@ pub const Node = struct {
         outside_part,
         /// `a` = edge operand; `b` = `NumId`: a box grown out of each edge's shape.
         expand_out,
+        /// The layout's drawn extent (SVRF `EXTENT`, PVL `extent`); `a`, `b` unused.
+        extent,
     };
 
     comptime {
@@ -125,6 +127,15 @@ pub const Control = enum(u8) {
     abort_on_supply_error,
     /// The text layers whose labels are ports: `[n, StrId layer * n]`.
     port_text,
+    /// One model's parameter compared exactly: `[3, StrId model, StrId
+    /// reference param, StrId layout param]`.
+    trace,
+    /// One model's reduction law: `[n, StrId model, law (0 parallel, 1
+    /// series), on 0|1, StrId param * (n - 3)]`, each param held equal.
+    reduce_model,
+    /// The value one model's merge writes: `[4, StrId model, law, StrId
+    /// param, StrId expression]`, the expression in GPurify's spelling.
+    merge,
 };
 
 /// Where a row came from: the file (index into the translation's files)
@@ -156,6 +167,11 @@ pub const Stmt = struct {
         check,
         /// `a` = `NodeId`: inside a rule, every shape of the layer is a violation.
         output,
+        /// `a` = `NumId` limit; `b` = extra offset of `[4, NodeId collector,
+        /// NodeId gate, NodeId diode or none, 1 when it reads the `CONNECT`s
+        /// above it only]`: inside a rule, a net whose collector area over
+        /// its gate area is above the limit, no diode on it, is a violation.
+        ratio,
         /// `a` = `StrId` via layer or `none`; `b` = extra offset of `[n, StrId layer * n]`:
         /// the first layer joined to each other through the via, or overlapping
         /// shapes of the listed layers joined directly.
@@ -226,6 +242,7 @@ pub const Program = struct {
             .@"and", .@"or", .not, .xor, .coincident, .inside_part, .outside_part => assert(n.a < p.nodes.len and n.b < p.nodes.len),
             .size, .select, .holes, .extents, .rectangles, .with_area, .with_length, .expand_out => assert(n.a < p.nodes.len),
             .layer => assert(n.a < p.names.items.len),
+            .extent => assert(n.a == 0 and n.b == 0),
         }
         try p.nodes.append(arena, n);
         return @fromBackingInt(@intCast(p.nodes.len - 1));

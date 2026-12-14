@@ -473,3 +473,50 @@ test "a sky130 diode's layers derive as the shipped deck states" {
     try expectBoxes(&.{.{ 2_000, 0, 2_500, 1_000 }}, try boxes(a, &r.store, d.id("psub_tie"), true));
     try expectBoxes(&.{.{ 12_000, 2_000, 12_500, 3_000 }}, try boxes(a, &r.store, d.id("pwell_iso_tie"), true));
 }
+
+test "extent() is one box around every drawn layer's shapes in the top cell" {
+    // Oracle: hand-derived boxes under `extent()`'s definition in
+    // docs/src/reference/deck/layers.md. TOP draws met1 [0,4000]x[0,10000]
+    // and places LEAF at (20000, -1000), whose met2 square [0,1000]^2 lands
+    // at [20000,21000]x[-1000,0]; a shape on gds(50, 0), which the deck does
+    // not declare and the read drops, lies at x = 90000 and does not count.
+    // The extent is [0,21000]x[-1000,10000], 21 um by 11 um = 231 um2, and
+    // `free` is that less met1 (40 um2) and met2 (1 um2): 190 um2. A layout
+    // with no shape on a declared layer has an empty extent.
+    var d: Deck = try .init(
+        \\grid 1nm
+        \\layer met1 = gds(68, 20)
+        \\layer met2 = gds(69, 20)
+        \\layer poly = gds(66, 20)
+        \\layer all = extent()
+        \\layer free = extent() not met1 not met2
+        \\
+    );
+    defer d.deinit();
+    const stray: fixture.Boundary = .{ .layer = 50, .datatype = 0, .xs = &.{ 90_000, 91_000, 91_000, 90_000 }, .ys = &.{ 0, 0, 1_000, 1_000 } };
+    const cells = [_]fixture.Cell{
+        .{ .name = "TOP", .boundaries = &.{
+            .{ .layer = 68, .datatype = 20, .xs = &.{ 0, 4_000, 4_000, 0 }, .ys = &.{ 0, 0, 10_000, 10_000 } },
+            stray,
+        }, .refs = &.{.{ .cell = "LEAF", .x = 20_000, .y = -1_000 }} },
+        .{ .name = "LEAF", .boundaries = &.{.{ .layer = 69, .datatype = 20, .xs = &.{ 0, 1_000, 1_000, 0 }, .ys = &.{ 0, 0, 1_000, 1_000 } }} },
+    };
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var r: fx.Read = .{};
+    defer r.deinit();
+    const bytes = try fixture.library(gpa, &cells, 1e-9);
+    defer gpa.free(bytes);
+    try r.run(bytes, &d.deck.layers, .drop);
+    try expectBoxes(&.{.{ 0, -1_000, 21_000, 10_000 }}, try boxes(a, &r.store, d.id("all"), false));
+    try testing.expectEqual(190 * 1_000_000, area(&r.store, d.id("free")));
+
+    var empty: fx.Read = .{};
+    defer empty.deinit();
+    const none = try fixture.library(gpa, &.{.{ .name = "TOP", .boundaries = &.{stray} }}, 1e-9);
+    defer gpa.free(none);
+    try empty.run(none, &d.deck.layers, .drop);
+    try testing.expectEqual(0, empty.store.polysOnLayer(d.id("all")).len());
+    try testing.expect(!empty.store.isUncomputed(d.id("all")));
+}

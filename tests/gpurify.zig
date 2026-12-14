@@ -51,6 +51,7 @@ test {
     _ = @import("gpurify/hier_numbering.zig");
     _ = @import("gpurify/hier_sized.zig");
     _ = @import("gpurify/hier_wide.zig");
+    _ = @import("gpurify/hier_select.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
@@ -101,6 +102,10 @@ test {
     _ = @import("gpurify/lvs_relations/root.zig");
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/erc_currents.zig");
+    _ = @import("gpurify/esd_netlist.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");
+    _ = @import("gpurify/erc_simulated.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/erc_simulated.zig");
     _ = @import("gpurify/drc_common.zig");
     _ = @import("gpurify/dim_width.zig");
     _ = @import("gpurify/dim_max_width.zig");

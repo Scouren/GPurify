@@ -71,11 +71,11 @@ Keywords and layer names are read in any case, as in SVRF, and written in lower 
 | `CONNECT a b` | `connect via a_b_overlap [a, b]`, with `layer a_b_overlap = a and b` | SVRF joins the two layers where they overlap. |
 | `TEXT LAYER a ...` | `connect label a names a` | |
 | `ATTACH text layer` | `connect label text names layer` | |
-| Run control: `LAYOUT PATH`, `LAYOUT PRIMARY`, `LAYOUT SYSTEM`, `SOURCE PATH`, `SOURCE PRIMARY`, `SOURCE SYSTEM`, `DRC RESULTS DATABASE`, `DRC MAXIMUM RESULTS`, `DRC MAXIMUM VERTEX`, `DRC SUMMARY REPORT`, `DRC KEEP EMPTY`, `DRC CELL NAME`, `DRC ICSTATION`, the `ERC` report statements, `MASK RESULTS DATABASE`, `MASK SVDB DIRECTORY`, `LVS REPORT`, `LVS REPORT OPTION`, `LVS REPORT MAXIMUM`, `VIRTUAL CONNECT REPORT`, `LVS SHOW SEED PROMOTIONS`, `TITLE`, `DRC INCREMENTAL CONNECT` | Nothing | N3851. They set where results go, how much a report holds or how fast a run builds its nets. None changes what a check flags. |
+| Run control: `LAYOUT PATH`, `LAYOUT PRIMARY`, `LAYOUT SYSTEM`, `SOURCE PATH`, `SOURCE PRIMARY`, `SOURCE SYSTEM`, `DRC RESULTS DATABASE`, `DRC MAXIMUM RESULTS`, `DRC MAXIMUM VERTEX`, `DRC SUMMARY REPORT`, `DRC KEEP EMPTY`, `DRC CELL NAME`, `DRC ICSTATION`, the `ERC` report statements, `MASK RESULTS DATABASE`, `MASK SVDB DIRECTORY`, `LVS REPORT`, `LVS REPORT OPTION`, `LVS REPORT MAXIMUM`, `VIRTUAL CONNECT REPORT`, `LVS SHOW SEED PROMOTIONS`, `TITLE`, `DRC INCREMENTAL CONNECT` | Nothing | N3851. They set where results go, how much a report holds or how a run builds its nets. None changes what a check flags, but for `DRC INCREMENTAL CONNECT YES`, which sets the nets a later `NET AREA RATIO` reads (Antenna ratios below). |
 | `DMACRO name ...` | Nothing | N3852. A macro checks nothing until a statement invokes it, and that statement is refused on its own line. |
 | `DEVICE ...` | `device mos ...` | Devices below. |
-| `LVS POWER NAME`, `LVS GROUND NAME`, `LVS REDUCE ... MOS`, `LVS RECOGNIZE GATES`, `LVS FILTER UNUSED MOS`, `LVS IGNORE PORTS`, `LVS ABORT ON SUPPLY ERROR`, `PORT LAYER TEXT` | `lvs ...` | LVS options below. |
-| Every other statement (`CMACRO`, `DENSITY`, `NET AREA RATIO`, `ANGLE`, `SCONNECT`, `EXTENT` as a layer, the other `LVS` statements, ...) | Nothing | E3803, named by its keywords. |
+| `LVS POWER NAME`, `LVS GROUND NAME`, `LVS REDUCE ... MOS`, `LVS RECOGNIZE GATES`, `LVS FILTER UNUSED MOS`, `LVS IGNORE PORTS`, `LVS ABORT ON SUPPLY ERROR`, `LVS COMPONENT TYPE PROPERTY`, `LVS COMPONENT SUBTYPE PROPERTY`, `PORT LAYER TEXT` | `lvs ...` | LVS options below. |
+| Every other statement (`CMACRO`, `DENSITY`, `ANGLE`, `SCONNECT`, `EXTENT a` with a layer, `NET AREA RATIO` outside a rule check, the other `LVS` statements, ...) | Nothing | E3803, named by its keywords. |
 
 A layer may be used before the statement that declares it, as SVRF allows. The deck writes every
 layer before the statements that use it.
@@ -97,6 +97,7 @@ layer before the statements that use it.
 | `a ENCLOSE b`, `a NOT ENCLOSE b` | `a.covering(b)`, `a.not_covering(b)` |
 | `HOLES a` | `a.holes()` |
 | `EXTENTS a` | `a.extents()` |
+| `EXTENT` (no layer) | `extent()`: one box around every drawn layer's shapes in the top cell |
 | `RECTANGLE a` | `a.rectangles()` |
 | `AREA a < v` (any one or two comparisons) | `a.with_area(< v)` |
 | `LENGTH e >= v` | `e.with_length(>= v)` |
@@ -123,12 +124,49 @@ the check's name as its id, the second `name.2`, and so on.
 | `RECTANGLE ENCLOSURE a b GOOD 0 v OPPOSITE 0 v OPPOSITE` | `rule name enclosure(a, b, opposite) >= v` | The two-opposite-sides form the FreePDK45 deck writes ("must extend past contact by 0.035 on two opposite sides"). Any other `GOOD` form: E3804. |
 | `OFFGRID a x x` | `rule name off_grid(a; pitch: p)` | Every vertex of `a` on a grid of `x` database units, so `p` is `x` grid steps: at `PRECISION 2000`, `OFFGRID active 5 5` is `pitch: 0.0025um`, as the FreePDK45 deck's own comment reads it ("All shapes must be on a 2.5 nm grid"). A derived `a` is checked on its own vertices. Unequal x and y grids, one value, a fraction of a unit or an option: E3804. |
 | A layer expression alone | `rule name forbidden(...)` | Every shape it gives is a violation. |
-| Any other check (`DENSITY`, `ANGLE`, `NET AREA RATIO`, ...) | Nothing | E3803. |
+| `NET AREA RATIO a g [d] > r [AREA(a) / AREA(g)]`, or with `[(AREA(a) * !AREA(d)) / AREA(g)]` | `rule name antenna(g, a; max_ratio: r, sidewall: none, diode: d, diode_area: none, diode_min: none)` | Only when its nets are GPurify's etch stage of `a` (Antenna ratios below). |
+| Any other check (`DENSITY`, `ANGLE`, ...) | Nothing | E3803. |
 
 A dimensional check is lowered only with a single `<` constraint and no option. Any other
 constraint (`<=`, a range) or any option (`ABUT`, `SINGULAR`, `REGION`, `OPPOSITE`, `PROJECTING`,
 ...) is refused (E3804) and named. A check is refused as a whole: a rule check keeps the checks it
 lowered and names each one it did not.
+
+### Antenna ratios
+
+`NET AREA RATIO` divides, per net, the expression in its brackets; a net above the limit is a
+violation. GPurify's `antenna` row ([ERC-A1](../erc/antenna.md#erc-a1-per-layer-area-ratio))
+divides, per gate net, the collector's area by the gate area on the nets as they stand when the
+collector is etched: the collector and every conductor below it in `connect conductors` order,
+with the vias between them. The two are one ratio only when the nets are the same, so the
+statement is translated when all of these hold, and refused (E3804) with the difference named
+otherwise:
+
+- It lists one collector `a`, one gate layer `g` and at most a diode layer `d`, in that order,
+  with `> r` and the bracket `[AREA(a) / AREA(g)]` or `[(AREA(a) * !AREA(d)) / AREA(g)]`.
+  `!AREA(d)` is 0 on a net that has diode area, so such a net never fails, as the row's `diode`
+  leaves a gate whose net reaches `d` to another row.
+- The conductors of the `CONNECT`s it reads are exactly the translated stack up to `a`. Under
+  `DRC INCREMENTAL CONNECT YES` it reads the `CONNECT`s above it; without it, every `CONNECT`, so
+  only the top conductor's ratio can match.
+- No `CONNECT` it does not read joins two of those conductors, and `g` and `d` are among them.
+
+A worked case. The deck says `DRC INCREMENTAL CONNECT YES`, `CONNECT gate poly`, then a rule
+check with `NET AREA RATIO poly gate > 100 [AREA(poly) / AREA(gate)]`, then `CONNECT metal1 poly
+BY contact`. The stack is `[gate, poly, metal1]`, and the ratio reads the nets of `gate` and
+`poly` alone: GPurify's `poly` stage. A 1 µm² gate under a 101 µm² poly plate gives 101 and
+fails in both. A second gate of 1 µm² under a 100 µm² plate gives 100 and passes in both, a ratio
+at the limit passing. A metal1 strip joining the two plates through contacts changes neither, as
+neither reads metal1; over every `CONNECT` the one net would give 201 / 2 = 100.5.
+
+Refused by name: several layers' areas summed (`NET AREA RATIO metal1 poly gate diode > 300
+[((AREA(metal1) + AREA(poly)) * !AREA(diode)) / AREA(gate)]`, the FreePDK45 metal forms), a
+constraint other than `> r`, no bracket or another one, an option, and a ratio written as a
+layer (`ac0 = NET AREA RATIO ... ACCUMULATE`, E3803). The FreePDK45 `Antenna.poly` has the
+translated form but reads the nets of `poly`, `gate`, `metal1` and `diode` (its `CONNECT`s above
+it join metal1 to poly and the diode to metal1), where GPurify's `poly` stage is `poly` alone; it
+is refused with that difference. Calibre's output for a net with no gate area is not public;
+GPurify's row reads gate nets only, so such a net is never a violation.
 
 ## Devices
 
@@ -157,8 +195,8 @@ device mos ngate model "NMOS_VTL" terminals [poly, nsrcdrn, nsrcdrn, pwell]
   refused on a line of its own (E3804, `DEVICE ... CMACRO FET_PROPERTIES`). The device is still
   written: GPurify measures w and l itself ([Devices](devices.md#what-lvs-measures)), which need not
   be what the property program computes.
-- A pin layer the deck cannot declare refuses the device (E3807), as the FreePDK45 deck's `nsub`
-  does: it is derived from `EXTENT`, which GPurify has no layer for.
+- A pin layer the deck cannot declare refuses the device (E3807). The FreePDK45 deck's `nsub`,
+  `(bulk not pwell) and nwell` with `bulk = extent`, is declared: `EXTENT` is `extent()`.
 
 ## LVS options
 
@@ -178,10 +216,18 @@ reduction law is written whether it is on or off.
 | `LVS IGNORE PORTS YES` | `lvs_ignore_ports yes` | `lvs ignore_ports` | `NO` (`no`): N3855. |
 | `LVS ABORT ON SUPPLY ERROR YES` | | `lvs abort_on_supply_error` | `NO`: N3855. |
 | `PORT LAYER TEXT a ...` | | `lvs port_text a ...` | Each layer must be a text layer (`TEXT LAYER` or `ATTACH`). |
+| `LVS COMPONENT TYPE PROPERTY element` | | Nothing | N3855: a device's kind is its netlist element, as GPurify reads it. Any other property: E3804. |
+| `LVS COMPONENT SUBTYPE PROPERTY model` | | Nothing | N3855: a device's model is its netlist model name, as GPurify reads it. Any other property: E3804. |
+| | `lvs_check_property E(m) p q -tolerance 0` | `lvs trace "m" p q relative 0` | The layout's `q` against the reference's `p`, equal. A tolerance other than 0, or none: E3804, as Pegasus publishes no unit for it, and 0 is equality in any unit. |
+| | `lvs_reduce_device E (m) -parallel yes` (`-series`, `no`) | `lvs reduce "m" parallel` (`series`, `off`) | |
+| | `lvs_reduce_device ... [tolerance p 0 ...]` | `lvs reduce "m" parallel tolerance p 0 ...` | Devices merge only when each named parameter is equal. A tolerance other than 0 refuses the statement (E3804). |
+| | `... [effective p, ... p = <expression>]` | `lvs merge "m" parallel p = <expression>` | One merge per `effective` parameter assigned, with `sum`, `min`, `max`, `sqrt`, `count()`, numbers and `+ - * /`. The first other step (a temporary such as PROBE3.0's `checkForZero = sum(nfin)`, an `if`) is refused with the rest of the program (E3804, `lvs_reduce_device ... [checkForZero]`); the reduction and the merges before it are kept. |
 
-The other LVS statements (`LVS COMPONENT TYPE PROPERTY`, `SOURCE CASE`, `LAYOUT CASE`, `RESOLUTION`,
-`LVS REDUCE SPLIT GATES`, PVL `lvs_check_property`, `lvs_reduce_device`, ...) are refused by name
-(E3803 or E3804).
+Parameter names are written in lower case, as GPurify's deck reads them. The model must be one a
+`device` row declares, or the line is refused (E3813).
+
+The other LVS statements (`SOURCE CASE`, `LAYOUT CASE`, `RESOLUTION`, `LVS REDUCE SPLIT GATES`,
+SVRF `TRACE PROPERTY`, PVL `lvs_device_type`, ...) are refused by name (E3803 or E3804).
 
 ## PVL
 
@@ -195,11 +241,13 @@ read in any case. The PROBE3.0 deck declares `Gcut` and uses `GCut`.
 | `input_scale n` | as SVRF `PRECISION` |
 | `unit -length u` | Nothing (N3854): lengths are read in micrometres in any case. |
 | `and a b x`, `or a b x`, `not a b x` | `layer x = a and b`, ... |
+| `extent x` | `layer x = extent()`, as SVRF `EXTENT` |
 | `select a b x -interact` (`-inside`, `-outside`, `-enclose`, with or without `-not`) | `layer x = a.interacting(b)`, as the SVRF selections |
 | `connect a b`, `connect a b -by via` | as SVRF `CONNECT` |
 | `text_layer a ...`, `attach text layer` | as SVRF `TEXT LAYER`, `ATTACH` |
 | `device ...` | as SVRF `DEVICE` (Devices above) |
 | `lvs_power_name`, `lvs_ground_name`, `lvs_ignore_ports`, `lvs_recognize_gates` | as their SVRF statements (LVS options above) |
+| `lvs_check_property`, `lvs_reduce_device` | `lvs trace`, `lvs reduce`, `lvs merge` (LVS options above) |
 | `mask_svdb_dir`, `lvs_report_file`, `lvs_report_max`, `lvs_report_option` | Nothing (N3851) |
 | Every other command | Nothing (E3803), named by the command |
 
@@ -272,9 +320,10 @@ the split edge end to end across the finger. The KLayout deck keeps one unsplit 
 flag it. The 26 `OFFGRID` rules agree with KLayout's grid checks, one layer each. 14 rules have no
 KLayout counterpart and 15 KLayout checks have no translated rule. Five of those are rules the
 Calibre deck lacks: `POLY.2`, `VT.1`, the wide spacing of metal9 and metal10 above 500 nm, and
-the grid of `thkox`. The other ten are the antenna ratios, which stay refused: the deck's
-`NET AREA RATIO` sums the areas of several layers on a net at one connectivity stage, and no
-GPurify antenna check states that sum.
+the grid of `thkox`. The other ten are the metal antenna ratios, which stay refused: the
+deck's `NET AREA RATIO` sums the areas of several layers on a net at one connectivity stage, and
+no GPurify antenna check states that sum. Its poly ratio, which the KLayout deck lacks, is
+refused too (Antenna ratios above).
 
 ## Limits
 
@@ -283,13 +332,15 @@ GPurify antenna check states that sum.
   - `DENSITY` and PXL `density`. No public deck in the sources writes SVRF `DENSITY`, and no
     public description states how its window treats the layout's edge, so there is nothing to
     hold a translation to.
-  - `NET AREA RATIO`, whose ratio sums several layers' areas per connectivity stage.
-  - `EXTENT`: GPurify has no layer for the whole layout, so a device seed or pin that reads it
-    (the pmos well of the FreePDK45 LVS deck) is refused (E3807) and the device left out.
+  - `NET AREA RATIO` in every form but one collector at its own etch stage (Antenna ratios
+    above): a ratio that sums several layers' areas per connectivity stage, as the FreePDK45
+    metal ratios do, has no GPurify antenna row.
+  - `EXTENT a` with a layer. `EXTENT` alone is `extent()`.
   - `DEVICE` elements other than MOS transistors, a device's property program (`CMACRO`, or
     PVL's bracketed program), and the comparison statements `LVS` options do not list above
-    (`SOURCE CASE`, `LAYOUT CASE`, `COMPONENT TYPE PROPERTY`, PVL `lvs_check_property`,
-    `lvs_reduce_device`, `virtual_connect` and others).
+    (`SOURCE CASE`, `LAYOUT CASE`, SVRF `TRACE PROPERTY`, a Pegasus tolerance other than 0, a
+    reduction program's temporaries and conditions, `lvs_device_type`, `virtual_connect` and
+    others).
   - Angle checks and every dimensional check option.
 - An SVRF `LAYER` number with no `LAYER MAP` is read as datatype 0. A deck that relies on
   Calibre matching every datatype of the number must add `LAYER MAP` lines first.

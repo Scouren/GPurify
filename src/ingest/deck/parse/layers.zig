@@ -148,6 +148,12 @@ fn layerTerm(p: *Parser) PErr!LExpr {
             break :blk .{ .group = fold };
         }
         break :blk inner;
+    } else if (p.is("extent") and std.mem.eql(u8, p.text(p.peekAt(1)), "(")) blk: {
+        // `extent()`: the drawn extent, every drawn layer its operand (lowered).
+        _ = p.bump();
+        _ = try p.expect("(");
+        _ = try p.expect(")");
+        break :blk .{ .call = .{ .op = .extent, .operands = &.{} } };
     } else blk: {
         const word = try p.ident("a layer");
         // `met1.sized(..)` lexes as one word.
