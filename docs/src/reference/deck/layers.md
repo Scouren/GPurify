@@ -118,6 +118,7 @@ E holds the whole of a second, small `sel` shape.
 | `.not_covering(L)` | The shapes that do not. |
 | `.holes()` | Each hole, filled. A hole with an island in it is filled over the island. |
 | `.extents()` | The bounding box of each shape. Boxes that overlap stay separate shapes until a check or another operation merges the layer. |
+| `extent()` | One rectangle: the bounding box of every shape on every drawn layer of the checked top cell (KLayout's `extent`, Calibre's `EXTENT`). It has no receiver and names no layer; a GDS layer the deck does not declare does not count. Empty when nothing is drawn. Under `incremental`, a rule on a layer made from it runs on the whole layout, and under `lvs hierarchical` a deck with one compares flat. |
 | `.with_area(bounds)` | The shapes whose area, holes not counted, is within the bounds. |
 | `.with_width(bounds)` | The shapes whose narrowest width, as the `width` check measures it, is within the bounds. A diagonal width is compared exactly: a 70.7 nm neck is `> 70nm`. |
 | `.with_bbox_max(bounds)` | The shapes whose bounding box's longer side is within the bounds. |
