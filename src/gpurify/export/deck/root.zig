@@ -34,7 +34,8 @@
 //!   (inclusive, `null` open); `with_width` `min_2w2_nm2`, `max_2w2_nm2`
 //!   (inclusive bounds on 2·w·|w|, as stored); `with_rect|without_rect`
 //!   `w_nm`, `h_nm`; `extended` `begin_nm`, `end_nm`, `out_nm`, `in_nm`;
-//!   `with_text|without_text` `text`; `in_cells|not_in_cells` `cells`.
+//!   `with_text|without_text` `text`; `in_cells|not_in_cells` `cells`;
+//!   `lele`, `sadp_mask`, `track_mask`, `track_cuts` as decompose.zig says.
 //! - `rules`: `id`; `kind`, the engine kind (`min_width`, unique per check);
 //!   `keyword`, the deck's spelling (`width`); `domain`, `drc` or `erc`
 //!   (LVS and PEX are configured by `lvs` and `pex`, not rules);
@@ -229,6 +230,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
                 try w.writeAll(",\"nets\":");
                 try strs(w, t.netPatterns(op));
             },
+            .decompose => |m| try @import("decompose.zig").writeDecompose(w, m),
         }
         try w.writeAll("}}");
     }
@@ -250,6 +252,7 @@ fn opWord(op: ingest_deck.DerivedOp) []const u8 {
         .nets => |c| if (c.keep) "nets" else "not_nets",
         .nets_touching => |keep| if (keep) "nets_touching" else "nets_not_touching",
         .supply_nets => |keep| if (keep) "supply_nets" else "signal_nets",
+        .decompose => |m| m.word(),
         .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .with_area, .with_width, .edges, .with_length, .texts_outside, .extended => @tagName(op),
     };
 }

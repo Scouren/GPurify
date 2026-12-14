@@ -25,7 +25,7 @@
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`, `SpanPair`, `Along`,
 //!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
 //!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`,
-//!   `CutMask`
+//!   `CutMask`, `LeleConflict`
 //! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
 //!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
@@ -302,6 +302,10 @@ pub const ExceptSame = enum(u8) { none, net, metal };
 /// side), and `corner` the corner-to-corner distance where neither does.
 pub const CutMeasure = enum(u8) { width, length, tip, side, corner };
 
+/// LELE decomposition conflicts (D43): the odd cycles of `layer`'s
+/// two-mask split at same-mask space `limit`.
+pub const LeleConflict = struct { layer: LayerId, limit: Dbu };
+
 /// An SADP line-end rule's five lengths.
 pub const LineEnds = struct { adjacent: Dbu, tip: Dbu, overlap: Dbu, corner: Dbu, offset: Dbu };
 
@@ -398,6 +402,7 @@ pub const Rule = union(Kind) {
     max_wire_spacing: MaxWireSpacing,
     width_table: WidthTable,
     cut_mask: CutMask,
+    lele_conflict: LeleConflict,
 };
 
 /// The row type of kind `k`.

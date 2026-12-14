@@ -98,6 +98,8 @@ pub fn route(kind: Kind) Route {
         .sadp => .flat_unproven,
         .sadp_line_end => .flat_unproven,
         .cut_mask => .flat_unproven,
+        // A component of any size takes one split.
+        .lele_conflict => .flat_global,
         // Every shape on the layer, alone; `examined` counts shapes and
         // edges (presence.zig).
         .forbidden => .figure,

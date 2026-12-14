@@ -116,6 +116,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "sadp", "a graph colouring over the pair graph" },
     .{ "sadp_line_end", "a graph colouring and an end-of-line classification" },
     .{ "cut_mask", "a merged-rectangle source with each pair's relation along the lines" },
+    .{ "lele_conflict", "a graph two-colouring over the pair graph" },
     .{ "forbidden", "a presence source" },
     .{ "must_contain", "a two-layer containment source" },
     .{ "must_be_inside", "a two-layer containment source" },

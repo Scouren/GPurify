@@ -171,6 +171,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             .offset = try r.length("offset"),
         } } },
         .cut_mask => spacing.cutMask(c),
+        .lele_conflict => .{ .lele_conflict = .{ .layer = try r.one(), .limit = try r.length("limit") } },
         .forbidden => .{ .forbidden = .{ .layer = try r.one() } },
         .must_contain => shapes.mustContain(c),
         .must_be_inside => blk: {

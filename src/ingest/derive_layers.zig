@@ -158,7 +158,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -183,7 +183,7 @@ const Pass = struct {
                 const by: derive.Extension = .{ .begin = e.begin, .end = e.end, .outside = e.outside, .inside = e.inside };
                 try derive.extendedInto(gpa, d.store.edgesOnLayer(operands[0]), by, &d.folded);
             },
-            .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text => try d.selection(op, operands),
+            .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
             // A cell selection and a selection by net copy rows instead.
             .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
@@ -215,6 +215,12 @@ const Pass = struct {
             .with_rect => |r| try derive.withRectInto(gpa, a, r.w, r.h, r.keep, out),
             .texts_outside => try d.textsOutside(operands[0], b),
             .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text), t.any_case),
+            .decompose => |m| switch (m) {
+                .lele => |x| try derive.leleMaskInto(gpa, a, x.space, x.mask, out),
+                .sadp => |x| try derive.sadpInto(gpa, a, x.part, x.different, x.same, x.spacer, x.overlay, out),
+                .track => |x| try derive.trackMaskInto(gpa, a, x.grid, x.scheme, x.mask, out),
+                .cuts => |x| try derive.trackCutsInto(gpa, a, x.grid, x.extension, out),
+            },
             // `polygonLayer` handles these, or never routes them here.
             .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
         }

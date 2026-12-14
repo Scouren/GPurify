@@ -18,4 +18,6 @@ test {
     _ = @import("geom/derive_ops.zig");
     _ = @import("geom/width_anyangle.zig");
     _ = @import("geom/derive_anyangle.zig");
+    _ = @import("geom/decompose.zig");
+    _ = @import("geom/tracks.zig");
 }

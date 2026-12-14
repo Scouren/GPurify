@@ -67,6 +67,7 @@ pub fn sourceOf(kind: Kind) Source {
         .asymmetric_enclosure,
         .adjacent_enclosure,
         .min_extension,
+        .lele_conflict,
         => .{ .pair = .nearest },
         // KLayout's projection metric: facing sides only.
         .projection_spacing => .{ .pair = .facing },
