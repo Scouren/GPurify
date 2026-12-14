@@ -87,7 +87,7 @@ const Prepared = struct {
         defer wide.deinit(gpa);
         for (p.parts, squares) |*x, square| {
             try scratch.wideRectsInto(gpa, drawn, square, &wide);
-            try parts.widePartsInto(gpa, &s.rects_a, s.labels.items, p.first_row, wide.items, 0, x);
+            try parts.widePartsInto(gpa, &s.rects_a, s.labels.items, p.first_row, wide.items, 0, null, x);
         }
         try rects.ownersOfInto(gpa, &s.layer_out, &s.rects_a, &c.s.owners);
         try runs_.facingRunsInto(gpa, c.store, layer, widest, &s.layer_out, c.s.owners.items, s.labels.items, &p.runs);

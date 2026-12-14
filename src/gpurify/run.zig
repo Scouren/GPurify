@@ -52,6 +52,7 @@ const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
 const checks_pex = @import("checks_pex.zig");
+const PexShapes = @import("pex_corners.zig").Shapes;
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
@@ -210,6 +211,9 @@ pub const Outputs = struct {
     field_solved: []const u32 = &.{},
     /// The `--loop` solve, on the nominal stack; null when none was asked.
     loops: ?Loops = null,
+    /// The shapes PEX extracted when the deck's `pex_exclude` erased some
+    /// (pex_exclude.zig); null: the loaded store, as drawn.
+    pex_shapes: ?*const PexShapes = null,
 };
 
 /// What happened at a glance; `passed` is the criterion.

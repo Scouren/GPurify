@@ -13,6 +13,12 @@ test {
     _ = @import("gpurify/pex_spice.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
+    _ = @import("gpurify/pex_select.zig");
+    _ = @import("gpurify/pex_scale.zig");
+    _ = @import("gpurify/pex_gpdb.zig");
+    _ = @import("gpurify/pex_partial.zig");
+    _ = @import("gpurify/rail_export.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
@@ -43,6 +49,7 @@ test {
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     _ = @import("gpurify/net_select/root.zig");
+    _ = @import("gpurify/cut_pg.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/net_select/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/svrf_ledger.zig");

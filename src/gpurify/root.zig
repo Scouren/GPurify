@@ -23,6 +23,7 @@
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
 //! - `esd_netlist`: `write`, the ESD sub-networks as SPICE subcircuits (esd_netlist.zig)
 //! - `simulate`: `Simulator`, `Simulation`, `simulateInto`, the ERC simulator driver (simulate.zig)
+//! - `rail_grid`: `gridInto`, `writeRail`, the supply grid for rail analysis (rail_grid.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
@@ -39,6 +40,8 @@
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
 //!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
 //!   - `rnet`: `Reduced`, `Writing`, `reducedInto`, `writeBlock` (SPEF's `*R_NET`)
+//!   - `gpdb`: `magic`, `version`, `Entry`, `write` (the multi-corner parasitic database)
+//!   - `rail`: `writeSpice` (the supply grid as a SPICE deck)
 //!   - `variation`: `writeTable`, the sensitivity table
 //!   - `dspf`: `writeDspf`, `writeDspfSubckt`
 //!   - `netlist`: `writeSpice`; `subckt`: `Subckt`, `Value`, `writeCard`
@@ -73,6 +76,7 @@ pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const esd_netlist = @import("esd_netlist.zig");
 pub const simulate = @import("simulate.zig");
+pub const rail_grid = @import("rail_grid.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
 pub const top_cell = @import("top_cell.zig");
@@ -137,6 +141,8 @@ pub const @"export" = struct {
     pub const spef = @import("export/spef.zig");
     pub const rnet = @import("export/rnet.zig");
     pub const dspf = @import("export/dspf.zig");
+    pub const gpdb = @import("export/gpdb.zig");
+    pub const rail = @import("export/rail.zig");
     pub const netlist = @import("export/netlist.zig");
     pub const subckt = @import("export/subckt.zig");
     pub const touchstone = @import("export/touchstone.zig");

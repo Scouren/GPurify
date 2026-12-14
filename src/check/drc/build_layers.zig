@@ -10,13 +10,14 @@
 //! Contents:
 //! - `pub fn density(c: Ctx) Error!Rule`, `globalDensity`, `densityBalance`, `coverDensity`,
 //!   `viaRedundancy`, `cutAreaChange`, `minimumCut`, `viaStack`, `metalWidthVia`, `cutSpacing`,
-//!   `cutClassSpacing`, `keepOutZone`
+//!   `cutClassSpacing`, `keepOutZone`, `asymmetricEnclosure`
 //! - `pub fn enclosure(r: Reader, param: []const u8) Error!Enclosure`
 
 const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const LayerId = geom.LayerId;
+const build_spacing = @import("build_spacing.zig");
 const rows = @import("rows.zig");
 const Rule = rows.Rule;
 const params = @import("params.zig");
@@ -97,6 +98,28 @@ pub fn enclosure(r: Reader, param: []const u8) Error!rows.Enclosure {
     return .{ .outer = l[0], .inner = l[1], .limit = try r.length(param), .wire = try r.wire() };
 }
 
+/// `asymmetric_enclosure`: the limit under `min_one_side`, or (`any`)
+/// overhang pairs of which a cut meets one, each `a x b` normalized to
+/// `a <= b` with `b` positive, filed in deck order (a shortfall tie goes to
+/// the first) in `RuleSet.classes`.
+pub fn asymmetricEnclosure(c: Ctx) Error!Rule {
+    const r = c.r;
+    if (!r.stated("any_short")) return .{ .asymmetric_enclosure = try enclosure(r, "min_one_side") };
+    const l = try r.two();
+    const short = try r.list(.length, "any_short");
+    const long = try r.list(.length, "any_long");
+    if (short.len != long.len or short.len == 0) return r.badTable();
+    const pairs = try r.scratch.alloc([2]Dbu, short.len);
+    for (pairs, short, long) |*k, a, b| {
+        k.* = .{ @min(a, b), @max(a, b) };
+        if (k[0] < 0) return r.nonPositive(k[0]);
+        if (k[1] <= 0) return r.nonPositive(k[1]);
+    }
+    var least = pairs[0][1];
+    for (pairs) |k| least = @min(least, k[1]);
+    return .{ .asymmetric_enclosure = .{ .outer = l[0], .inner = l[1], .limit = least, .wire = try r.wire(), .any = try c.rs.classes.push(c.gpa, pairs) } };
+}
+
 pub fn minimumCut(c: Ctx) Error!Rule {
     const r = c.r;
     try r.layerCount(3);
@@ -147,11 +170,17 @@ pub fn cutSpacing(c: Ctx) Error!Rule {
     // No `adjacent` holds every cut.
     var adjacent: u16 = 0;
     var within: Dbu = 0;
+    // `EXCEPTSAMEPGNET` names the layer of the power and ground cuts.
+    var except_pg: ?LayerId = null;
     if (r.stated("adjacent")) {
         adjacent = @intCast(try r.count("adjacent", std.math.maxInt(u16)));
         within = try r.length("within");
+        if (r.stated("except_pg")) {
+            except_pg = try r.typed(.layer, "except_pg");
+            try build_spacing.fileNetSources(c, except_pg.?);
+        }
     }
-    return .{ .cut_spacing = .{ .layer = layer, .center = center, .adjacent = adjacent, .within = within, .limit = try r.length("limit") } };
+    return .{ .cut_spacing = .{ .layer = layer, .center = center, .adjacent = adjacent, .within = within, .limit = try r.length("limit"), .except_pg = except_pg } };
 }
 
 pub fn cutClassSpacing(c: Ctx) Error!Rule {
