@@ -9,6 +9,7 @@
 //! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
+//! - `characterise`: `choicesInto`, `writeTables`, the pattern capacitance tables (characterise.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
 //! - `foreign_deck`: the SVRF, PVL and PXL front end, `foreign_deck.translate` (ingest/foreign/root.zig)
@@ -62,6 +63,8 @@ pub const pdks = @import("pdks.zig");
 /// The foreign-deck front end: SVRF, PVL and PXL to GPurify deck text (`gpurify deck --from`).
 pub const foreign_deck = @import("ingest").foreign;
 pub const calibrate = @import("calibrate.zig");
+/// The pattern capacitance tables a deck includes (`gpurify characterise`, P02).
+pub const characterise = @import("characterise.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
 pub const p2p = @import("p2p.zig");
@@ -221,5 +224,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig") }) |file| refAll(file);
 }

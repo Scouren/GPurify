@@ -32,6 +32,7 @@ const network_mod = @import("network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const closed_form = @import("closed_form.zig");
+const pattern = @import("pattern/root.zig");
 const analytical = @import("analytical.zig");
 const Problem = analytical.Problem;
 const Error = analytical.Error;
@@ -117,7 +118,8 @@ pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out
         const reach = @min(thickness_nm * per_um / closed_form.nm_per_um * problem.halo, @as(f64, @floatFromInt(geom.max_abs_dbu)));
         // Truncated as Rust's `as` does; a NaN or sub-unit reach is none.
         const halo: Dbu = if (reach >= 1.0) @intFromFloat(reach) else 0;
-        if (coefficient > 0.0 and halo > 0) {
+        // A table layer's couplings are the pattern lookup's.
+        if (coefficient > 0.0 and halo > 0 and !pattern.covers(problem.patterns, layer)) {
             try index_a.build(gpa, store, layer);
             try index.candidatePairsInto(gpa, store, &index_a, halo, &pairs);
             for (pairs.items) |p| {
@@ -128,6 +130,7 @@ pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out
         }
         // Each layer pair once; lower and upper come from the stack heights.
         for (problem.conductors[position + 1 ..]) |above| {
+            if (pattern.covers(problem.patterns, layer) or pattern.covers(problem.patterns, above)) continue;
             const other = stackRow(stack, above) orelse continue;
             const low_first = stack_mod.value(stack.height_nm, row) <= stack_mod.value(stack.height_nm, other);
             const lower = if (low_first) row else other;

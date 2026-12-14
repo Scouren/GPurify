@@ -175,6 +175,7 @@ test {
     _ = @import("layermap.zig");
     _ = @import("pattern.zig");
     _ = @import("reduce.zig");
+    _ = @import("cap_patterns.zig");
     _ = @import("voltage_values.zig");
     _ = @import("nets.zig");
 }

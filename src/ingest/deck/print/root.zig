@@ -448,6 +448,19 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (s.active) try out.appendSlice(a, "pex_select active\n");
     for (d.pex_models.exclude.items) |l| try out.print(a, "pex_exclude {s}\n", .{l});
     if (d.pex_models.partial) try out.appendSlice(a, "pex_partial\n");
+    const patterns = &d.pex_models.patterns;
+    if (patterns.provenance) |v| try out.print(a, "pex_patterns stack {s} solver {s} mesh {s} error {s}\n", .{ try p.quoted(v.stack), try p.quoted(v.solver), try p.quoted(v.mesh), try p.number(v.error_bound) });
+    for (patterns.layer.items) |row| try out.print(a, "pex_pattern {s} width {s}nm area_cap {s}aF/um2 fringe_cap {s}aF/um corner {s}aF\n", .{ row.layer, try p.number(row.width_nm), try p.number(row.area_af_um2), try p.number(row.fringe_af_um), try p.number(row.corner_af) });
+    for (patterns.spacing.items) |row| try out.print(a, "pex_pattern {s} spacing {s}nm coupling {s}aF/um fringe_cap {s}aF/um\n", .{ row.layer, try p.number(row.spacing_nm), try p.number(row.coupling_af_um), try p.number(row.fringe_af_um) });
+    for (patterns.pair.items) |row| try out.print(a, "pex_pattern {s} over {s} area_cap {s}aF/um2 fringe_down {s}aF/um fringe_up {s}aF/um fringe_under {s}aF/um corner {s}aF corner_upper {s}aF corner_lower {s}aF\n", .{ row.upper, row.lower, try p.number(row.area_af_um2), try p.number(row.down_af_um), try p.number(row.up_af_um), try p.number(row.under_af_um), try p.number(row.corner_af), try p.number(row.corner_upper_af), try p.number(row.corner_lower_af) });
+    const field = &d.pex_models.field;
+    if (field.nets.items.len != 0) {
+        try out.appendSlice(a, "pex_field nets");
+        for (field.nets.items) |n| try out.print(a, " {s}", .{try p.quoted(n)});
+        try out.append(a, '\n');
+    }
+    if (field.layers.items.len != 0) try out.print(a, "pex_field layers [{s}]\n", .{try std.mem.join(a, ", ", field.layers.items)});
+    if (field.uncovered) try out.appendSlice(a, "pex_field uncovered\n");
     for (d.pex_models.scale.items) |row| {
         try out.appendSlice(a, "pex_scale");
         // A line of factors of 1 changes nothing; it prints as one.
