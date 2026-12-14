@@ -121,6 +121,7 @@ test {
     _ = @import("check/erc/supply_rules.zig");
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
+    _ = @import("check/erc/matching/root.zig");
     _ = @import("check/erc/power_cells.zig");
     _ = @import("check/erc/path_devices.zig");
     _ = @import("check/erc/pattern_match.zig");
