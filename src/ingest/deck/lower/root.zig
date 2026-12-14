@@ -328,6 +328,18 @@ fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers:
     for (declared.global.items, global) |name, g| {
         if (std.mem.indexOfScalar(LayerId, conductors, g) != null) return c.malformed("connect global {s}: a global layer is net-only, not a conductor", .{name});
     }
+    const soft_cut = try c.arena.alloc(LayerId, declared.soft_vias.items.len);
+    const soft_connects = try c.arena.alloc([2]LayerId, declared.soft_vias.items.len);
+    for (declared.soft_vias.items, soft_cut, soft_connects) |via, *cut, *ends| {
+        cut.* = try connectLayer(c, layers, via.layer);
+        ends.* = .{ try connectLayer(c, layers, via.connects[0]), try connectLayer(c, layers, via.connects[1]) };
+        // A cut that also joins both ways would join what this one keeps apart.
+        if (std.mem.indexOfScalar(LayerId, via_cut, cut.*) != null) return c.malformed("connect soft_via {s}: {s} is a `connect via` cut too; a cut joins one way or both", .{ via.layer, via.layer });
+        for (ends.*, via.connects) |end, name| {
+            const nets = std.mem.indexOfScalar(LayerId, conductors, end) != null or std.mem.indexOfScalar(LayerId, global, end) != null;
+            if (!nets) return c.malformed("connect soft_via {s}: {s} is neither a conductor nor a global layer", .{ via.layer, name });
+        }
+    }
     const label_layer = try c.arena.alloc(LayerId, declared.labels.items.len);
     const label_names = try c.arena.alloc(LayerId, declared.labels.items.len);
     for (declared.labels.items, label_layer, label_names) |label, *text_layer, *named| {
@@ -346,6 +358,8 @@ fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers:
         .via_cut = via_cut,
         .via_connects = via_connects,
         .via_stack = via_stack,
+        .soft_cut = soft_cut,
+        .soft_connects = soft_connects,
         .intra_layer_touch = declared.intra_layer_touch,
         .global = global,
         .label_layer = label_layer,

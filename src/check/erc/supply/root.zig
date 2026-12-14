@@ -77,8 +77,9 @@ pub fn checkSupplyShort(r: Record, design: Design, t: *const SupplyShortTable, s
 }
 
 /// A net with a polygon on a soft layer whose hard remainder (re-extracted
-/// with the soft layers, every global layer and their cuts out: the
-/// substrate is resistive too) falls into two or more pieces:
+/// with the soft layers, every global layer, their cuts and every
+/// `connect soft_via` out: the substrate is resistive too) falls into two
+/// or more pieces:
 /// one finding at its lowest remaining polygon naming one in another piece,
 /// measuring 2 against 1. `examined` counts nets on a soft layer.
 pub fn checkSoftConnection(r: Record, design: Design, t: *const SoftConnectionTable, connectivity: *const Connectivity, scratch: *Scratch) Allocator.Error!void {
@@ -118,6 +119,9 @@ pub fn checkSoftConnection(r: Record, design: Design, t: *const SoftConnectionTa
         }
         hard.via_cut = cuts.items;
         hard.via_connects = joins.items;
+        // A soft via is resistive by its statement.
+        hard.soft_cut = &.{};
+        hard.soft_connects = &.{};
         try net_.extractNetsInto(gpa, design.store, &hard, &scratch.staged_nets);
         const pieces = &scratch.staged_nets;
         for (soft_nets.items) |n| {

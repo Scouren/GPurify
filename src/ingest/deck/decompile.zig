@@ -56,6 +56,9 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
         head_at[row] = @intCast(c.vias.items.len);
         try c.vias.append(arena, .{ .layer = name(layers, cut, strings), .connects = .{ name(layers, joins[0], strings), name(layers, joins[1], strings) } });
     }
+    for (connectivity.soft_cut, connectivity.soft_connects) |cut, joins| {
+        try c.soft_vias.append(arena, .{ .layer = name(layers, cut, strings), .connects = .{ name(layers, joins[0], strings), name(layers, joins[1], strings) } });
+    }
     for (connectivity.label_layer, connectivity.label_names) |text, named| {
         try c.labels.append(arena, .{ .layer = name(layers, text, strings), .names = name(layers, named, strings) });
     }
@@ -121,6 +124,9 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     for (controls.port_polygon) |id| try s.port_polygon.append(arena, strings.resolve(id));
     s.ignore_ports = controls.ignore_ports;
     s.globals_are_ports = controls.globals_are_ports;
+    s.open_names = if (controls.open_names == .keep_all) null else controls.open_names;
+    s.soft_check = if (controls.soft_check == .lower) null else controls.soft_check;
+    s.abort_on_soft_check = controls.abort_on_soft_check;
     s.must_join_all_ports = controls.must_join_all_ports;
     s.virtual_colon = controls.virtual_colon;
     s.virtual_report = controls.virtual_report;
@@ -143,6 +149,10 @@ pub fn fromControls(arena: Allocator, controls: tables.LvsControls, devices: []c
     for (controls.same_nets) |row| try s.same_nets.append(arena, .{ .a = strings.resolve(row.layout), .b = strings.resolve(row.reference) });
     s.hierarchical = controls.hierarchical;
     for (controls.same_cells) |row| try s.same_cells.append(arena, .{ .a = row.layout, .b = row.reference });
+    if (controls.flatten_small != 0) s.flatten_small = controls.flatten_small;
+    if (!controls.expand_unbalanced) s.expand_unbalanced = false;
+    try s.flatten_inside.appendSlice(arena, controls.flatten_inside);
+    try s.preserve_cells.appendSlice(arena, controls.preserve_cells);
     for (controls.count) |row| try s.count.append(arena, .{ .model = strings.resolve(row.model), .min = row.min, .max = row.max });
     for (controls.multiplier_name) |id| try s.multiplier_name.append(arena, strings.resolve(id));
     s.reverse_wl = controls.reverse_wl;
