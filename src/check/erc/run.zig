@@ -48,6 +48,8 @@ const thermal = @import("thermal/root.zig");
 const reliability = @import("reliability.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
+const esd_bumps = @import("esd/bumps.zig");
+const esd_transient = @import("esd/transient/root.zig");
 const esd = @import("esd/root.zig");
 const sim = @import("sim/root.zig");
 const latchup = @import("latchup/root.zig");
@@ -174,6 +176,8 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try sim.checkSimDcPath(r, d, in.intent, in.simulated, &t.sim_dc_path);
     try sim.checkSimFloatingGate(r, d, in.intent, in.simulated, &t.sim_floating_gate);
     try sim.checkSimOperating(r, d, in.intent, in.simulated, &t.sim_operating);
+    try esd_bumps.checkEsdBumpP2p(r, d, in.ports, in.process, &t.esd_bump_p2p);
+    try esd_transient.checkEsdTransient(r, d, in.intent, in.process, &t.esd_transient);
     try esd.checkEsdPinPair(r, d, in.intent, in.process, &t.esd_pin_pair, scratch);
     try esd.checkEsdClampResistance(r, d, in.process, &t.esd_clamp_resistance, scratch);
     try esd.checkEsdGroundCoupling(r, d, in.intent, &t.esd_ground_coupling);

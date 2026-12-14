@@ -172,6 +172,8 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .sim_dc_path => simulated.simDcPath(c),
         .sim_floating_gate => simulated.simFloatingGate(c),
         .sim_operating => simulated.simOperating(c),
+        .esd_bump_p2p => window.esdBumpP2p(c),
+        .esd_transient => window.esdTransient(c),
         .thermal_map => thermal.build.thermalMap(c),
     };
 }

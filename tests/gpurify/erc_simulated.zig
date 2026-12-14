@@ -2,8 +2,9 @@
 //! reader and engine, without a simulator's answers: a run with no
 //! simulator, or one whose program is not on PATH, refuses each simulated
 //! rule by name while the static rules beside it still report; a program
-//! that answers nothing refuses each row; no intent skips them. The closed-form circuits under ngspice are
-//! ngspice/erc_simulated.zig's (comparison suite); the fixture is shared.
+//! that answers nothing refuses each row; no intent skips them. The
+//! refusal reasons reach the JSON report. The closed-form circuits under
+//! ngspice are ngspice/erc_simulated.zig's (comparison suite); the fixture is shared.
 //!
 //! Contents:
 //! - `pub const deck`, `pub const models`, `pub const Part = struct`, `pub fn layoutOf(arena, nets, parts) !Layout`
@@ -82,6 +83,12 @@ const rules_dc = "rule dc sim_dc_path(; max_current: 2mA, shunt: 1Tohm)\n";
 /// the supplies' 1.8 V, past 1 V, simulator or not.
 const parts_mixed = parts_dc ++ [_]Part{.{ .marker = "mkn", .nets = &.{ 1, 1, 0 }, .name = "N0" }};
 const rules_mixed = rules_dc ++ "rule ds drain_source(; models: [\"nfet\"], max: 1V)\n";
+/// All three simulated kinds beside the static `ds`.
+const rules_three = rules_mixed ++
+    \\rule fg sim_floating_gate(; start: 1.8V, time: 1us, max_drift: 100mV, shunt: 1Tohm)
+    \\rule op sim_operating(; models: ["nfet"], max_vgs: 2V, max_vds: none, shunt: 1Tohm)
+    \\
+;
 
 /// Net `k` a met2 track at y 3000 + 1000 k, labelled at its left end;
 /// part `i` in a 3 µm column from x 3000 i: two met1 terminal boxes
@@ -196,6 +203,42 @@ fn expectRowRefused(arena: Allocator, ran: *const gpurify.Run, why: []const u8) 
     try testing.expect(!ran.summary.passed());
 }
 
+/// The rules of `ran`'s runs whose outcome is `.ran` (`want_ran`) or
+/// `.refused`, sorted.
+fn rulesWith(arena: Allocator, ran: *const gpurify.Run, want_ran: bool) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (ran.outputs.runs.items) |r| {
+        const keep = if (want_ran) r.outcome == .ran else r.outcome == .refused;
+        if (keep) try out.append(arena, ran.loaded.strings.resolve(r.rule));
+    }
+    std.mem.sort([]const u8, out.items, {}, lessThan);
+    return out.items;
+}
+
+/// The rules `ran`'s refusal rows name, each with `why`, sorted.
+fn refusalRules(arena: Allocator, ran: *const gpurify.Run, why: []const u8) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (ran.outputs.refusals.items) |r| {
+        try testing.expectEqualStrings(why, r.why);
+        try out.append(arena, ran.loaded.strings.resolve(r.rule));
+    }
+    std.mem.sort([]const u8, out.items, {}, lessThan);
+    return out.items;
+}
+
+fn expectNames(what: []const u8, got: []const []const u8, want: []const []const u8) !void {
+    const same = got.len == want.len and for (got, want) |g, w| {
+        if (!std.mem.eql(u8, g, w)) break false;
+    } else true;
+    if (same) return;
+    std.debug.print("{s}: got", .{what});
+    for (got) |g| std.debug.print(" {s}", .{g});
+    std.debug.print(", wanted", .{});
+    for (want) |w| std.debug.print(" {s}", .{w});
+    std.debug.print("\n", .{});
+    return error.TestUnexpectedResult;
+}
+
 // ---- tests ----
 
 test "a run with no simulator refuses each simulated rule by name, and the static rules still run" {
@@ -242,4 +285,42 @@ test "without design intent the simulated rows skip and no simulator is asked fo
     const ran = try runOf(arena, rules_dc, null, &nets_dc, &parts_dc, null);
     try testing.expect(ran.summary.erc == .ran);
     try testing.expectEqual(check.report.Outcome{ .skipped = .no_design_intent }, outcomeOf(&ran, "dc").?);
+}
+
+test "with no simulator every simulated rule is refused by name and the static rule runs" {
+    // Oracle: spec example: E08, a missing simulator fails each dynamic
+    // check by name; three simulated rules of three kinds beside one
+    // static rule: the refused runs, the refusal rows and the rules that
+    // ran are compared as name lists.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_three, intent_dc, &nets_dc, &parts_mixed, null);
+    try testing.expect(ran.summary.erc == .ran);
+    const sims: []const []const u8 = &.{ "dc", "fg", "op" };
+    try expectNames("refused runs", try rulesWith(arena, &ran, false), sims);
+    try expectNames("refusal rows", try refusalRules(arena, &ran, "this run has no circuit simulator"), sims);
+    try expectNames("rules that ran", try rulesWith(arena, &ran, true), &.{"ds"});
+    try testing.expect(!ran.summary.passed());
+}
+
+test "the JSON report gives a refused simulated rule its reason, and a rule that ran none" {
+    // Oracle: spec example: export/json.zig's key order, `why` between
+    // `outcome` and `examined` where a refused rule has a refusal row.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_mixed, intent_dc, &nets_dc, &parts_mixed, "gpurify-no-such-simulator");
+    var out: std.Io.Writer.Allocating = .init(arena);
+    const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "fixture.deck", .layout_path = "fixture.gds" };
+    const o = &ran.outputs;
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &ran.loaded.strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary);
+    const json = out.written();
+    for ([_][]const u8{
+        "{\"rule\":\"dc\",\"domain\":\"erc\",\"outcome\":\"refused\",\"why\":\"gpurify-no-such-simulator is not on PATH\",\"examined\":0,\"violations\":0}",
+        "{\"rule\":\"ds\",\"domain\":\"erc\",\"outcome\":\"ran\",\"examined\":",
+    }) |want| if (std.mem.indexOf(u8, json, want) == null) {
+        std.debug.print("no {s} in\n{s}\n", .{ want, json });
+        return error.TestUnexpectedResult;
+    };
 }

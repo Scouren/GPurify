@@ -48,7 +48,7 @@ fn report(arena: Allocator, root: std.Io.Dir, deck_path: []const u8, layout: []c
     const summary = try gpurify.runChecks(gpa, ra, &loaded, &extracted, .{ .checks = .all }, &outputs);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = deck_path, .layout_path = layout };
     var out: std.Io.Writer.Allocating = .init(arena);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &loaded.strings, &loaded.deck.deck.layers, loaded.grid, &outputs.violations, &outputs.waived, outputs.runs.items, outputs.run_domain.items, summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &loaded.strings, &loaded.deck.deck.layers, loaded.grid, &outputs.violations, &outputs.waived, outputs.runs.items, outputs.run_domain.items, outputs.refusals.items, summary);
     return out.written();
 }
 

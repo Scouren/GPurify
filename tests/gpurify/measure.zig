@@ -153,7 +153,7 @@ fn reportOf(a: Allocator, root: std.Io.Dir, decks: []const gpurify.NamedDeck, de
     const r = try gpurify.run(gpa, a, io, root, .{ .layout = layout, .deck = deck }, .{ .checks = .{ .drc = true } }, decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "deck", .layout_path = layout };
     var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     return out.written();
 }
 

@@ -109,7 +109,7 @@ const World = struct {
         const none: report.Violations = .{};
         // Every stage status once, the refusal's reason needing escapes.
         const summary: gpurify.Summary = .{ .drc = .ran, .erc = .{ .skipped = "no design intent was supplied" }, .lvs = .not_selected, .pex = .{ .refused = "layer \"m1\": no sheet resistance" }, .violations = 2, .errors = 1, .warnings = 1, .rules_clean = 0, .rules_skipped = 1 };
-        try ex.json.writeReport(&w.out.writer, &w.header, &w.strings, &w.layers, try .init(1000), &w.violations, &none, &w.runs, &.{ .drc, .drc, .erc }, summary);
+        try ex.json.writeReport(&w.out.writer, &w.header, &w.strings, &w.layers, try .init(1000), &w.violations, &none, &w.runs, &.{ .drc, .drc, .erc }, &.{}, summary);
         return w.out.written();
     }
 
