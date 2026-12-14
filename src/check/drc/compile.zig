@@ -143,10 +143,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             const l = try r.two();
             break :blk .{ .max_distance_to_tap = .{ .well = l[0], .tap = l[1], .limit = try r.length("limit") } };
         },
-        .off_grid => blk: {
-            try r.layerCount(0);
-            break :blk .{ .off_grid = .{ .pitch = try r.length("pitch") } };
-        },
+        .off_grid => .{ .off_grid = .{ .layer = if (r.spec.layer_len == 0) null else try r.one(), .pitch = try r.length("pitch") } },
         .angle => shapes.angle(c),
         .redundant_via => .{ .redundant_via = .{ .layer = try r.one(), .min_count = @intCast(try r.count("min_count", std.math.maxInt(u16))), .within = try r.length("within") } },
         .minimum_cut => layers_.minimumCut(c),
@@ -213,6 +210,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             break :blk .{ .region_density = .{ .layer = l[0], .region = l[1], .limit = try r.ratio("limit"), .sense = try r.sense() } };
         },
         .allowed_width => shapes.allowedWidth(c),
+        .width_table => shapes.widthTable(c),
         .min_interior_angle => .{ .min_interior_angle = .{ .layer = try optLayer(r), .limit = try r.ratio("limit") } },
         .polygon_validity => .{ .polygon_validity = .{ .layer = try optLayer(r) } },
         .min_step => shapes.minStep(c),

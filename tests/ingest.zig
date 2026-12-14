@@ -13,11 +13,13 @@ test {
     _ = @import("ingest/provenance.zig");
     _ = @import("ingest/deck/root.zig");
     _ = @import("ingest/foreign/svrf.zig");
+    _ = @import("ingest/foreign/lvs.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/foreign/coverage.zig");
     _ = @import("ingest/netlist/root.zig");
     _ = @import("ingest/netlist/params.zig");
     _ = @import("ingest/netlist/dialects.zig");
     _ = @import("ingest/netlist/devices.zig");
+    _ = @import("ingest/netlist/placeholders.zig");
     _ = @import("ingest/verilog.zig");
     _ = @import("ingest/layermap.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/netlist/tools.zig");

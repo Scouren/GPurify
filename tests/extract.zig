@@ -21,6 +21,7 @@ test {
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");
+    _ = @import("extract/slanted.zig");
     _ = @import("extract/reduce/root.zig");
     _ = @import("extract/elimination.zig");
     _ = @import("extract/compare.zig");

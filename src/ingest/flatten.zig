@@ -27,7 +27,9 @@ const Diagnostic = gds.Diagnostic;
 const Library = gds.Library;
 const Xform = gds.Xform;
 const LayerTable = @import("deck/layers.zig").LayerTable;
-const Provenance = @import("provenance.zig").Provenance;
+const provenance_mod = @import("provenance.zig");
+const Provenance = provenance_mod.Provenance;
+const no_box = provenance_mod.no_box;
 const counting = @import("flat_count.zig");
 const globMatches = @import("glob.zig").globMatches;
 const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
@@ -81,9 +83,20 @@ const Walk = struct {
     /// The placed vertices `push` reads.
     tx: std.ArrayList(Dbu) = .empty,
     ty: std.ArrayList(Dbu) = .empty,
+    /// Per cell, whether its placements are the provenance's black boxes;
+    /// empty when it holds none, and then no row's box is kept.
+    boxed: std.ArrayList(bool) = .empty,
+    /// Per cell, the black boxes `blackBoxesInto` lists below one placement
+    /// of it: what a skipped placement still numbers.
+    boxes_below: std.ArrayList(u64) = .empty,
+    /// The box the walk is under, or `no_box`; the next box's number.
+    box: u32 = no_box,
+    next_box: u64 = 0,
+    /// One box per pushed ring, in arrival order, while `boxed` is not empty.
+    row_box: std.ArrayList(u32) = .empty,
 
     fn deinit(w: *Walk) void {
-        inline for (.{ &w.builder, &w.own, &w.tags, &w.max_coord, &w.rx, &w.ry, &w.tx, &w.ty }) |list| list.deinit(w.gpa);
+        inline for (.{ &w.builder, &w.own, &w.tags, &w.max_coord, &w.rx, &w.ry, &w.tx, &w.ty, &w.boxed, &w.boxes_below, &w.row_box }) |list| list.deinit(w.gpa);
     }
 
     /// Emits one cell's geometry under `at`, then recurses into its
@@ -107,10 +120,20 @@ const Walk = struct {
             // `.all`: a cell holding neither, at any depth, is not walked,
             // since an array of an empty cell is up to 32767² placements.
             const c = w.counts[r.child];
-            if (c[0] == 0 and (w.depth == .top or c[1] == 0)) continue;
+            // A box opens where the walk is under none, as the box list numbers them.
+            const opens = w.boxed.items.len != 0 and w.box == no_box and w.boxed.items[r.child];
+            if (c[0] == 0 and (w.depth == .top or c[1] == 0)) {
+                if (w.boxed.items.len != 0 and w.box == no_box) w.next_box += @as(u64, r.rows) * r.cols * (if (opens) 1 else w.boxes_below.items[r.child]);
+                continue;
+            }
             for (0..r.rows) |row| for (0..r.cols) |col| {
                 const placed = at.compose(r.element(@intCast(row), @intCast(col))) orelse return error.UnsupportedTransform;
+                if (opens) {
+                    w.box = @intCast(w.next_box);
+                    w.next_box += 1;
+                }
                 try w.visit(r.child, placed, false, level + 1);
+                if (opens) w.box = no_box;
             };
         }
         w.tag = parent;
@@ -212,6 +235,7 @@ const Walk = struct {
         }
         _ = try w.builder.push(w.gpa, id, xs, ys);
         if (w.own.items.len != 0) try w.tags.append(w.gpa, w.tag);
+        if (w.boxed.items.len != 0) try w.row_box.append(w.gpa, w.box);
     }
 };
 
@@ -223,7 +247,10 @@ const Walk = struct {
 /// structure no reference names; several roots all flatten, each at the
 /// origin. A placement of a cell holding nothing the walk would emit is
 /// skipped, never expanded. `strings` is read for `in_cells` names, never
-/// written.
+/// written. When `provenance` already holds the black boxes
+/// (`blackBoxesInto`), each drawn row's box is recorded with them
+/// (`Provenance.boxOfRow`): a row belongs to the placement it was drawn
+/// under, never to the box whose extent it lies in.
 ///
 /// From the count, before anything is expanded: `CyclicHierarchy`,
 /// `HierarchyTooDeep`, `TooManyPolygons`, then (under `.all`)
@@ -308,6 +335,7 @@ fn walkInto(
     defer w.deinit();
     try ownTags(scratch, lib, layers, strings, &w.own);
     try maxCoords(scratch, lib, &w.max_coord);
+    try boxedCells(scratch, lib, provenance, &w.boxed, &w.boxes_below);
     try w.builder.ensureUnusedCapacity(scratch, lib.elems.len, lib.xs.items.len);
     provenance.placed.clearRetainingCapacity();
 
@@ -319,6 +347,14 @@ fn walkInto(
     var order: std.ArrayList(u32) = .empty;
     defer order.deinit(scratch);
     try w.builder.finish(scratch, @intCast(layers.len()), store, &order);
+    if (w.boxed.items.len != 0) {
+        // Both walks number the same placements in the same order.
+        assert(w.next_box == provenance.blackBoxCount());
+        const row_box = try scratch.alloc(u32, order.items.len);
+        defer scratch.free(row_box);
+        for (order.items, row_box) |old, *box| box.* = w.row_box.items[old];
+        try provenance.setBoxRows(gpa, row_box);
+    }
     cell_tags.clearRetainingCapacity();
     if (w.tags.items.len == 0) return;
     try cell_tags.resize(scratch, order.items.len);
@@ -379,4 +415,40 @@ fn maxCoords(gpa: Allocator, lib: *const Library, out: *std.ArrayList(u64)) Allo
         const end = elems.items(.vert_start)[past - 1] + elems.items(.vert_len)[past - 1];
         for (lib.xs.items[base..end], lib.ys.items[base..end]) |x, y| m.* = @max(m.*, @abs(x), @abs(y));
     }
+}
+
+/// Per cell, whether its name is one of `provenance`'s black boxes', into
+/// `boxed`, and the boxes `blackBoxesInto` lists below one placement of it
+/// into `below` (a box itself counts one, its inside none); both empty
+/// when `provenance` holds no box. Cells in topological order would do;
+/// a memoised walk from each cell is as bounded, the hierarchy acyclic.
+fn boxedCells(gpa: Allocator, lib: *const Library, provenance: *const Provenance, boxed: *std.ArrayList(bool), below: *std.ArrayList(u64)) Allocator.Error!void {
+    boxed.clearRetainingCapacity();
+    below.clearRetainingCapacity();
+    if (provenance.blackBoxCount() == 0) return;
+    try boxed.resize(gpa, lib.cells.len);
+    for (lib.cells.items(.name), boxed.items) |name, *b| b.* = std.mem.indexOfScalar(geom.StrId, provenance.box_cell.items, name) != null;
+    try below.resize(gpa, lib.cells.len);
+    const known = try gpa.alloc(bool, lib.cells.len);
+    defer gpa.free(known);
+    @memset(known, false);
+    for (0..lib.cells.len) |cell| _ = boxesBelow(lib, boxed.items, below.items, known, @intCast(cell), 0);
+}
+
+/// `boxesBelow` for one cell, memoised in `below`/`known`. The count
+/// refused cycles and chains past the depth cap, so recursion is bounded.
+fn boxesBelow(lib: *const Library, boxed: []const bool, below: []u64, known: []bool, cell: u32, level: u32) u64 {
+    assert(level <= counting.max_hierarchy_depth);
+    if (known[cell]) return below[cell];
+    var count: u64 = 0;
+    const entry = lib.cells.get(cell);
+    const refs = lib.refs.slice();
+    for (entry.ref_start..entry.ref_end) |i| {
+        const r = refs.get(i);
+        const each = if (boxed[r.child]) 1 else boxesBelow(lib, boxed, below, known, r.child, level + 1);
+        count +|= @as(u64, r.rows) * r.cols * each;
+    }
+    below[cell] = count;
+    known[cell] = true;
+    return count;
 }

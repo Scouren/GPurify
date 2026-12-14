@@ -5,7 +5,7 @@
 //! here for both writers, which name nodes their own way.
 //!
 //! Contents:
-//! - `pub const Value = union(enum) { length, area, count }`
+//! - `pub const Value = union(enum) { length, area, count, number }`
 //! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `paramsOf`
 //! - `pub fn writeCard(w: *std.Io.Writer, network: *const ParasiticNetwork, s: *const Subckt, device: usize, names: Names, diag: *Diagnostic) Error!void`
 //! - `pub fn writePin(w: *std.Io.Writer, kind: DeviceKind, position: u32) std.Io.Writer.Error!void`
@@ -26,8 +26,8 @@ const Names = net.Names;
 
 /// A device parameter: a length in database units, an area in their square
 /// (both written divided by the scale, as `.option scale` reads them back),
-/// or a count.
-pub const Value = union(enum) { length: f64, area: f64, count: u32 };
+/// a count, or a dimensionless number (a well-proximity integral).
+pub const Value = union(enum) { length: f64, area: f64, count: u32, number: f64 };
 
 /// One subcircuit. Nets are the layout's `NetId` rows. Invariants: the
 /// `*_start` columns are CSR, one longer than the device columns;
@@ -130,7 +130,8 @@ pub fn writePin(w: *Writer, kind: DeviceKind, position: u32) Writer.Error!void {
 /// ` name=value` for each of `device`'s parameters: a length divided by
 /// the scale, an area by its square, each one division from database units
 /// so `4200` nm at 1 µm reads `4.2`, in the shortest digits that read back
-/// (`4.2e-6` below 1e-4); a count as itself.
+/// (`4.2e-6` below 1e-4); a count as itself; a number in its shortest
+/// digits.
 fn writeParams(w: *Writer, s: *const Subckt, device: usize) Writer.Error!void {
     const params = s.paramsOf(device);
     for (params.names, params.values) |name, value| {
@@ -139,6 +140,7 @@ fn writeParams(w: *Writer, s: *const Subckt, device: usize) Writer.Error!void {
             .length => |dbu| try float.debug(w, dbu / s.dbu_per_unit),
             .area => |dbu2| try float.debug(w, dbu2 / (s.dbu_per_unit * s.dbu_per_unit)),
             .count => |n| try w.print("{d}", .{n}),
+            .number => |x| try float.debug(w, x),
         }
     }
 }

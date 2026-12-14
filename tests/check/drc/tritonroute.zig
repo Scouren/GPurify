@@ -70,6 +70,19 @@ const exact_wires_deck = "rule r forbidden_space(met1; min: 100nm, max: 150nm, p
 /// One figure: a 300-wide block 500 tall and an 80-wide wire on up from
 /// its right side.
 const block_and_wire = [_][5]i64{ .{ 0, 0, 0, 300, 500 }, .{ 0, 220, 500, 300, 1500 } };
+const width_table_lef = "  PROPERTY LEF58_WIDTHTABLE \"WIDTHTABLE 0.10 0.20 0.40 ;\" ;\n";
+const width_table_deck = "rule r width(met1, vertical; allowed: [100nm, 200nm, 400nm], open_last: true)\n";
+/// LEF58 wrong-direction spacing on the vertical M1: gaps across
+/// horizontal edges at least 0.15 long, run over 0.1; with LENGTH, and
+/// with a negative PRL (rows the deck cannot state: each case's row is
+/// the rule without them).
+const wrong_dir_space_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.12 WRONGDIRECTION NONEOL 0.15 PRL 0.1 ;\" ;\n";
+const wrong_dir_length_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.12 WRONGDIRECTION NONEOL 0.15 PRL 0.1 LENGTH 0.5 ;\" ;\n";
+const wrong_dir_negative_lef = "  PROPERTY LEF58_SPACING \"SPACING 0.12 WRONGDIRECTION NONEOL 0.15 PRL -0.1 ;\" ;\n";
+const wrong_dir_space_deck = "rule r facing_space(met1.edges().horizontal().with_length(>= 150nm); prl: 100nm) >= 120nm\n";
+/// Two 1000 plates, one above the other, 100 apart.
+const stacked_plates = [_][5]i64{ .{ 0, 0, 0, 1000, 1000 }, .{ 1, 0, 1100, 1000, 2100 } };
+const wrong_dir_table_lef = "  PROPERTY LEF58_WIDTHTABLE \"WIDTHTABLE 0.10 0.20 0.40 WRONGDIRECTION ;\" ;\n";
 
 /// A line end 100 wide at y = 0 whose left side runs 1000 and whose right
 /// side, past a jog, runs 200; a wide bar 60 above it.
@@ -141,6 +154,16 @@ const cases = [_]Case{
     .{ .name = "two_wires.beside_block", .lef = two_wires_lef, .deck = two_wires_deck, .rects = &(block_and_wire ++ [_][5]i64{.{ 1, 420, 0, 720, 400 }}) },
     .{ .name = "two_wires.exact_200_100", .lef = exact_wires_lef, .deck = exact_wires_deck, .rects = &.{ .{ 0, 0, 0, 200, 1000 }, .{ 1, 320, 0, 420, 1000 } } },
     .{ .name = "two_wires.exact_300_100", .lef = exact_wires_lef, .deck = exact_wires_deck, .rects = &.{ .{ 0, 0, 0, 300, 1000 }, .{ 1, 420, 0, 520, 1000 } } },
+    // A vertical wire 100 wide (M1 runs vertically) carrying a stretch 280
+    // or 420 wide; a horizontal wire 280 wide under WRONGDIRECTION.
+    .{ .name = "width_table.stretch_280", .lef = width_table_lef, .deck = width_table_deck, .rects = &.{ .{ 0, 0, 0, 100, 3000 }, .{ 0, -90, 1000, 190, 2000 } } },
+    .{ .name = "width_table.stretch_420", .lef = width_table_lef, .deck = width_table_deck, .rects = &.{ .{ 0, 0, 0, 100, 3000 }, .{ 0, -160, 1000, 260, 2000 } } },
+    .{ .name = "width_table.wrong_direction_280", .lef = wrong_dir_table_lef, .deck = "rule r width(met1, horizontal; allowed: [100nm, 200nm, 400nm], open_last: true)\n", .rects = &.{.{ 0, 0, 0, 3000, 280 }} },
+    .{ .name = "wrong_dir.prl", .lef = wrong_dir_space_lef, .deck = wrong_dir_space_deck, .rects = &stacked_plates },
+    .{ .name = "wrong_dir.length", .lef = wrong_dir_length_lef, .deck = wrong_dir_space_deck, .rects = &stacked_plates },
+    .{ .name = "wrong_dir.negative_prl", .lef = wrong_dir_negative_lef, .deck = "rule r facing_space(met1.edges().horizontal().with_length(>= 150nm)) >= 120nm\n", .rects = &stacked_plates },
+    // A protrusion 60 wide and 200 long off a 2000 plate, under LENGTH 0.5.
+    .{ .name = "protrusion.length", .lef = "  PROTRUSIONWIDTH 0.1 LENGTH 0.5 WIDTH 1.0 ;\n", .deck = "rule r protrusion_width(met1; wide: 1000nm) >= 100nm\n", .rects = &.{ .{ 0, 0, 0, 2000, 2000 }, .{ 0, 2000, 900, 2200, 960 } } },
     .{ .name = "eol.end_to_end_off_line", .lef = end_to_end_lef, .deck = "rule r eol_space(met1; eol_width: 110nm, within: 50nm, parallel: none, end_to_end: 150nm) >= 100nm\n", .rects = &.{ .{ 0, 0, -1000, 100, 0 }, .{ 1, 130, 120, 230, 1000 } } },
 };
 

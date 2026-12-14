@@ -189,10 +189,11 @@ test "a conductor drawn as several polygons is its merged outline" {
     }
 }
 
-test "a conductor with a diagonal edge is refused" {
-    // Oracle: definition. A 45-degree edge cannot be cut into rectangles
-    // exactly, so the layer is refused, not approximated.
-    var c = try Case.init(&.{}, &.{.{ .layer = 0, .net = 0, .xs = &.{ 0, 200, 300, 100 }, .ys = &.{ 0, 0, 100, 100 } }}, 1);
+test "a conductor with an edge off a multiple of 45 degrees is refused" {
+    // Oracle: definition. A 26.6-degree edge cuts into neither rectangles
+    // nor 45-degree slab trapezoids exactly, so the layer is refused, not
+    // approximated. (A 45-degree edge is extracted: slanted.zig, P15.)
+    var c = try Case.init(&.{}, &.{.{ .layer = 0, .net = 0, .xs = &.{ 0, 200, 300, 100 }, .ys = &.{ 0, 0, 50, 50 } }}, 1);
     defer c.deinit();
     var n: ParasiticNetwork = .empty;
     defer n.deinit(gpa);

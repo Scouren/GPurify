@@ -45,6 +45,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "cut_size", "a widths source over cuts" },
     .{ "protrusion_width", "a widths source over protrusions" },
     .{ "allowed_width", "a widths source and a value-in-list test" },
+    .{ "width_table", "a maximal-rectangles source and a value-in-list test" },
     .{ "cut_class", "a widths source over cuts and a value-in-list test" },
     .{ "metal_width_via", "a widths source joined to the cuts under it" },
     .{ "min_step", "edges has no column for a run's neighbouring runs" },

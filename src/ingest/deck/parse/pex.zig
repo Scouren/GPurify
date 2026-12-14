@@ -138,13 +138,18 @@ pub fn pexFill(p: *Parser) PErr!void {
     try p.out.pex_models.fill.append(p.arena, .{ .layer = layer, .treatment = treatment });
 }
 
-/// `pex_device "<model>" gate_contact_cap <c> gate_diffusion_cap <c>`, both
-/// required, zero or more.
+/// `pex_device "<model>" [gate_contact_cap <c> gate_diffusion_cap <c>]
+/// [lde]`: the two capacitances together or neither, at least one key.
 pub fn pexDevice(p: *Parser) PErr!void {
     const model = try p.model();
     const Reader = struct {
         values: [2]?f64 = .{ null, null },
+        lde: bool = false,
         pub fn read(r: *@This(), q: *Parser, at: usize, key: []const u8) PErr!bool {
+            if (at == 2) {
+                defer r.lde = true;
+                return !r.lde;
+            }
             const v = try q.value();
             const af = (try convert.quantity(q, v, .cap_per_length, key)).toF64();
             if (!(af >= 0.0 and std.math.isFinite(af))) return q.fail(v.span(), "{s} must be zero or more", .{key});
@@ -152,10 +157,12 @@ pub fn pexDevice(p: *Parser) PErr!void {
         }
     };
     var r: Reader = .{};
-    const keys = "gate_contact_cap or gate_diffusion_cap";
-    try p.keyed("pex_device", &.{ "gate_contact_cap", "gate_diffusion_cap" }, keys, keys, &r);
-    if (r.values[0] == null or r.values[1] == null) return p.failTok(p.peek(), "pex_device states both gate_contact_cap and gate_diffusion_cap", .{});
-    try p.out.pex_models.device.append(p.arena, .{ .model = model, .gate_contact_af_um = r.values[0].?, .gate_diffusion_af_um = r.values[1].? });
+    const keys = "gate_contact_cap, gate_diffusion_cap or lde";
+    const span = p.peek();
+    try p.keyed("pex_device", &.{ "gate_contact_cap", "gate_diffusion_cap", "lde" }, keys, keys, &r);
+    if ((r.values[0] == null) != (r.values[1] == null)) return p.failTok(p.peek(), "pex_device states both gate_contact_cap and gate_diffusion_cap, or neither", .{});
+    if (r.values[0] == null and !r.lde) return p.failTok(span, "pex_device states the gate capacitances, lde, or both", .{});
+    try p.out.pex_models.device.append(p.arena, .{ .model = model, .gate_contact_af_um = r.values[0] orelse 0.0, .gate_diffusion_af_um = r.values[1] orelse 0.0, .lde = r.lde });
 }
 
 /// `pex_tsv <layer> length <l> liner <t> liner_k <k>`, every value

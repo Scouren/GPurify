@@ -1,6 +1,7 @@
 //! The deck builders of the shape kinds that need more than a line: lists,
 //! side tables and variants (`mean_critical_area`, `dfm_score`,
 //! `pattern_match`, `angle`, `must_contain`, `cut_class`, `allowed_width`,
+//! `width_table`,
 //! `min_step`, `min_step_adjacent`, `min_area` with LEF58_AREA's
 //! exceptions). In: one row's `Ctx`. Out: its `Rule`,
 //! side tables filed into the set. Ported from the matching arms of
@@ -8,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub fn meanCriticalArea(c: Ctx) Error!Rule`, `dfmScore`, `patternMatch`, `angle`, `mustContain`,
-//!   `cutClass`, `allowedWidth`, `minStep`, `minStepAdjacent`, `minArea`
+//!   `cutClass`, `allowedWidth`, `widthTable`, `minStep`, `minStepAdjacent`, `minArea`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -124,6 +125,25 @@ pub fn allowedWidth(c: Ctx) Error!Rule {
     std.mem.sortUnstable(Dbu, widths, {}, std.sort.asc(Dbu));
     const index = try c.rs.widths.push(c.gpa, dedup(Dbu, widths));
     return .{ .allowed_width = .{ .layer = layer, .widths = index, .open_last = try r.optFlag("open_last") } };
+}
+
+/// `width(L, horizontal | vertical; allowed: [..][, open_last: ..])` or
+/// `(..; excluded: [..])` (DRC-015): exactly one list, its widths positive,
+/// filed sorted and without repeats into `RuleSet.widths`. `open_last`
+/// reads only with `allowed`.
+pub fn widthTable(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    const excluded = r.stated("excluded");
+    if (excluded == r.stated("width")) return if (excluded) r.badTable() else r.fail(error.MissingParam, "allowed");
+    const open_last = try r.optFlag("open_last");
+    if (excluded and r.stated("open_last")) return r.badTable();
+    const widths = try positiveLengths(r, if (excluded) "excluded" else "width");
+    std.debug.assert(widths.len > 0);
+    std.mem.sortUnstable(Dbu, widths, {}, std.sort.asc(Dbu));
+    const index = try c.rs.widths.push(c.gpa, dedup(Dbu, widths));
+    const list: rows.WidthList = if (excluded) .excluded else if (open_last) .open_last else .exact;
+    return .{ .width_table = .{ .layer = layer, .widths = index, .vertical = try r.flag("vertical"), .list = list } };
 }
 
 pub fn minStep(c: Ctx) Error!Rule {

@@ -10,7 +10,11 @@
 //! layer (conductor.zig), so a wire reads the same however it was cut into
 //! polygons. R is `Rs·L/W` of the rectangle with the region's area and
 //! perimeter; C is `Ca·A + Cf·P`. Both coupling terms are parallel-plate (no
-//! fringing, no shielding), so lateral coupling is a lower bound.
+//! fringing, no shielding), so lateral coupling is a lower bound. A layer
+//! with 45-degree edges is read on its true outline (report P15): area and
+//! perimeter exact, plates overlapping by their trapezoids' shared area,
+//! sidewalls facing along their own direction (joins.zig). A layer with an
+//! edge at another angle is refused.
 //!
 //! Contents:
 //! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance }`
@@ -37,9 +41,9 @@ const Regions = @import("conductor.zig").Regions;
 const network_mod = @import("network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
-const closed_form = @import("closed_form.zig");
 const joins = @import("joins.zig");
 const resist = @import("resist/spine.zig");
+const trapezoid = @import("trapezoid.zig");
 
 /// What the closed forms read: the store and its nets, the deck's `connect`
 /// lines as plain columns, its stack, its coupling reach and the grid.
@@ -71,8 +75,9 @@ pub const Error = error{
     /// A via layer has a cut joining two conductor plates, but no stack row
     /// gives it a positive, finite resistance per cut.
     UndescribedVia,
-    /// A net's shapes on the layer are not simple rectilinear rings, so they
-    /// cannot be merged into conductors exactly.
+    /// A net's shapes on the layer are not simple rings with every edge
+    /// horizontal, vertical or at 45 degrees, so they cannot be merged into
+    /// conductors exactly (`nodeRectsInto`: not rectilinear).
     InvalidGeometry,
     /// A region on the layer has more terminals than
     /// `resist.max_terminals` for its resistance to be solved between.
@@ -119,7 +124,7 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     try refuseUndescribed(gpa, problem, refusal);
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, problem.store, problem.nets, problem.global, &regions, refusal);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, &regions, refusal);
     if (problem.resistance.model != .region) return resist.networkInto(gpa, problem, &regions, out, refusal);
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
@@ -137,13 +142,14 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
 /// ascending by node, into `node` and `rect` (cleared). A net's closing node
 /// has none. A caller placing elements on geometry of its own (the Liberty
 /// circuit) reads each node's place here. Errors: `InvalidGeometry`, as
-/// `extractInto` gives it.
+/// `extractInto` gives it, and for a 45-degree edge too: a trapezoid is no
+/// rectangle.
 pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(NodeId), rect: *std.ArrayList(Bbox), refusal: *Refusal) Error!void {
     node.clearRetainingCapacity();
     rect.clearRetainingCapacity();
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, problem.store, problem.nets, problem.global, &regions, refusal);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .rectilinear, &regions, refusal);
     var next: usize = 0;
     for (0..regions.len()) |r| {
         const rects = regions.rectsOf(@intCast(r));
@@ -170,7 +176,7 @@ pub fn siteNodesInto(gpa: Allocator, store: *const GeometryStore, nets: *const N
     assert(out.len == sites.net.len and sites.box.len == sites.net.len and sites.layer_start.len == sites.net.len + 1);
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, store, nets, global, &regions, refusal);
+    try regionsInto(gpa, store, nets, global, .octilinear, &regions, refusal);
     // Each net's regions are one run: nets ascend, so a CSR over them.
     const net_count = nets.start.items.len -| 1;
     const first = try gpa.alloc(u32, net_count + 1);
@@ -186,7 +192,9 @@ pub fn siteNodesInto(gpa: Allocator, store: *const GeometryStore, nets: *const N
         for (first[net]..first[net + 1]) |r| {
             if (std.mem.findScalar(LayerId, layers, regions.layer.items[r]) == null) continue;
             var touch: i128 = 0;
-            for (regions.rectsOf(@intCast(r))) |rect| touch += rect.contact(box);
+            for (regions.rectsOf(@intCast(r)), regions.slopesOf(@intCast(r))) |rect, slopes| {
+                touch += if (slopes.isFlat()) rect.contact(box) else trapezoid.contact(.of(rect, slopes), box);
+            }
             if (touch > best) {
                 best = touch;
                 node.* = @intCast(r - first[net]);
@@ -214,13 +222,13 @@ fn refuseUndescribed(gpa: Allocator, problem: Problem, refusal: *Refusal) Error!
 
 /// Every net's regions, nets ascending, so the nodes `nodesInto` allocates
 /// are grouped by net. A global layer makes none.
-fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, regions: *Regions, refusal: *Refusal) Error!void {
+fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, angles: geom.view.Angles, regions: *Regions, refusal: *Refusal) Error!void {
     const keep = try gpa.alloc(bool, store.layerCount());
     defer gpa.free(keep);
     for (keep, 0..) |*k, l| k.* = !stack_mod.isGlobal(global, @fromBackingInt(@intCast(l)));
     const net_count: u32 = @intCast(nets.start.items.len -| 1);
     for (0..net_count) |net| {
-        if (try regions.pushNet(gpa, store, nets.polysOf(@intCast(net)), @intCast(net), keep)) |layer| {
+        if (try regions.pushNet(gpa, store, nets.polysOf(@intCast(net)), @intCast(net), keep, angles)) |layer| {
             refusal.layer = layer;
             return error.InvalidGeometry;
         }
@@ -232,7 +240,7 @@ fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPoly
 /// `i` to `i + 1`, chained in region order (a comb's fingers come out in
 /// series; the net's total is unchanged), and a net closes on one more node.
 /// Length and width are the sides of the rectangle with the region's area
-/// and perimeter, the roots of `t² − (P/2)t + A`.
+/// and perimeter (`Regions.sides`).
 fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, node_of: []NodeId, out: *ParasiticNetwork) Allocator.Error!void {
     const n = regions.len();
     assert(node_of.len == n);
@@ -242,16 +250,11 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, 
     defer gpa.free(ff);
     // Per-region closed forms: a plain map, every region independent. A
     // region's layer is described: `refuseUndescribed` ran first.
-    for (regions.layer.items, regions.area.items, regions.perimeter.items, ohm, ff) |layer, area, perimeter, *r, *c| {
+    for (regions.layer.items, ohm, ff, 0..) |layer, *r, *c, region| {
         const row = @backingInt(layer);
-        // A rectilinear outline is never too fat for a rectangle: `(P/2)² ≥
-        // 4A` holds for its box and only grows from there.
-        const half = @divTrunc(perimeter, 2);
-        const spread = geom.ops.isqrt(@max(@as(i128, half) * half - 4 * area, 0));
-        const long = @divTrunc(half + spread, 2);
-        const short = @divTrunc(half - spread, 2);
-        r.* = if (short > 0) closed_form.segmentResistance(stack.sheet_res_ohm_sq[row], long, short) else 0.0;
-        c.* = closed_form.groundCapacitance(stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), area, perimeter, grid);
+        const sides = regions.sides(@intCast(region));
+        r.* = if (sides[1] > 0.0) stack.sheet_res_ohm_sq[row] * (sides[0] / sides[1]) else 0.0;
+        c.* = regions.groundFf(@intCast(region), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), grid);
     }
     var first: usize = 0;
     while (first < n) {

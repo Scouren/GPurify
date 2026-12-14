@@ -117,6 +117,9 @@ pub const Inputs = struct {
     mode: Mode,
     top: SubcktId,
     layout: *const lvs.Graph,
+    /// Each extracted device's black box, or `no_box` for one `layout`
+    /// keeps (`checks_lvs.compareInto`'s).
+    box_owner: []const u32,
     reference: *const lvs.Graph,
     traced: *const lvs.Traced,
     unpaired: []const lvs.UnpairedInstance,
@@ -146,7 +149,7 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report)
     try settings.settingsInto(arena, controls, in.options, in.mode == .early, strings, &out.settings);
 
     const p = &loaded.provenance;
-    try pairs.layoutOriginInto(arena, in.extracted, in.layout, p.box_extent.items, &loaded.store, &out.origin);
+    try pairs.layoutOriginInto(arena, in.extracted, in.layout, in.box_owner, p.blackBoxCount(), &out.origin);
     try pairs.pairsInto(arena, in.extracted, &out.origin, in.reference, t, &out.pairs);
     try counts.modelCountsInto(arena, scratch, .layout, in.layout, t.layout_row_start.items, t.layout_row.items, &t.layout_merges, controls, strings, &out.models);
     try counts.modelCountsInto(arena, scratch, .reference, in.reference, t.reference_row_start.items, t.reference_row.items, &t.reference_merges, null, strings, &out.models);

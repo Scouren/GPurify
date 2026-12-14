@@ -248,5 +248,5 @@ fn cardRole(kind: DeviceKind, position: usize) TerminalRole {
         .resistor, .capacitor, .diode, .inductor, .cell => &.{},
     };
     if (position < named.len) return named[position];
-    return comparable(kind, .{ .pin = @intCast(@min(position, std.math.maxInt(u8))) });
+    return comparable(kind, .{ .pin = @intCast(@min(position, std.math.maxInt(u16))) });
 }

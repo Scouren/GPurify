@@ -118,7 +118,8 @@ pub fn placeCurrents(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     try checks_lvs.layoutGraph(scratch, loaded, extracted, &layout);
     var ref_graph: lvs.Graph = .{};
     var traced: lvs.Traced = .{};
-    if (try checks_lvs.compareInto(scratch, run_arena, loaded, extracted, options, .full, &layout, &ref_graph, &traced)) |cause| return refuse(run_arena, why, "--currents: LVS made no comparison to place them through: {s}", .{cause});
+    var box_owner: []const u32 = &.{};
+    if (try checks_lvs.compareInto(scratch, run_arena, loaded, extracted, options, .full, &layout, &ref_graph, &traced, &box_owner)) |cause| return refuse(run_arena, why, "--currents: LVS made no comparison to place them through: {s}", .{cause});
     switch (traced.verdict) {
         .match => {},
         // A pairing of the devices that did match still puts a current on

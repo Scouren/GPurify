@@ -21,6 +21,7 @@
 //! - `pub const EsdWindowTable`
 //! - `pub fn checkEsdWindow(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, process: Process, t: *const EsdWindowTable, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn esdWindow(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, process: Process, t: *const EsdWindowTable, scratch: *Scratch) Allocator.Error!void`
+//! - `pub fn protectedInto(gpa: Allocator, design: Design, protected: []const StrId, path_nets: []const NetId, out: *std.ArrayList(DeviceId)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -161,6 +162,20 @@ pub fn esdWindow(r: Record, design: Design, intent: *const IntentMap, voltage: *
     }
 }
 
+/// Appends every device of a `protected` model on a path net that is not
+/// already in `out` (a clamp), keeping `out` ascending.
+pub fn protectedInto(gpa: Allocator, design: Design, protected: []const StrId, path_nets: []const NetId, out: *std.ArrayList(DeviceId)) Allocator.Error!void {
+    const ds = design.devices;
+    const clamps = out.items.len;
+    for (path_nets) |on| for (ds.devicesOn(on)) |d| {
+        if (std.mem.indexOfScalar(StrId, protected, ds.model.items[@backingInt(d)]) == null) continue;
+        if (std.mem.indexOfScalar(DeviceId, out.items, d) != null) continue;
+        try out.append(gpa, d);
+    };
+    std.mem.sortUnstable(DeviceId, out.items, {}, lessDevice);
+    assert(out.items.len >= clamps);
+}
+
 // ---- private ----
 
 fn values(t: *const EsdWindowTable, row: usize) Values {
@@ -177,20 +192,6 @@ fn values(t: *const EsdWindowTable, row: usize) Values {
     assert(out.holding.len == 0 or out.holding.len == out.clamps.len);
     assert(out.failure.len == 0 or out.failure.len == out.protected.len);
     return out;
-}
-
-/// Appends every device of a `protected` model on a path net that is not
-/// already in `out` (a clamp), keeping `out` ascending.
-fn protectedInto(gpa: Allocator, design: Design, protected: []const StrId, path_nets: []const NetId, out: *std.ArrayList(DeviceId)) Allocator.Error!void {
-    const ds = design.devices;
-    const clamps = out.items.len;
-    for (path_nets) |on| for (ds.devicesOn(on)) |d| {
-        if (std.mem.indexOfScalar(StrId, protected, ds.model.items[@backingInt(d)]) == null) continue;
-        if (std.mem.indexOfScalar(DeviceId, out.items, d) != null) continue;
-        try out.append(gpa, d);
-    };
-    std.mem.sortUnstable(DeviceId, out.items, {}, lessDevice);
-    assert(out.items.len >= clamps);
 }
 
 /// Builds, solves and holds one pin pair's network: clamp edges at the
