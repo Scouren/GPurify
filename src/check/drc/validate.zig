@@ -212,7 +212,7 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         // runs that may be 0 and a forbidden range's order are checked where
         // they are filed.
         .forbidden, .origin => {},
-        .must_be_inside, .count, .cut_class, .allowed_width, .polygon_validity => {},
+        .must_be_inside, .count, .cut_class, .allowed_width, .width_table, .polygon_validity => {},
         .tip_spacing_table, .two_width_spacing_table, .span_length, .cut_class_spacing => {},
         .full_width, .gate_corner => {},
         .forbidden_spacing => |r| {

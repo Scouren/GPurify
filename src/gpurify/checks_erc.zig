@@ -8,10 +8,12 @@
 //! refuses row by row (a supply grid that cannot be built or solved refuses
 //! the rows that read it). With a simulator's terminal currents, LVS
 //! places them first (currents.zig), and a file it cannot place refuses
-//! the stage.
+//! the stage. The simulated rows' benches run before the check
+//! (simulate.zig); no simulator, or none on PATH, refuses those rows,
+//! each with its reason in `Outputs.refusals`.
 //!
 //! Contents:
-//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn designExtent(loaded: *const Loaded) Bbox`
 
 const std = @import("std");
@@ -31,6 +33,9 @@ const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const CompareOptions = check.lvs.CompareOptions;
 const placeCurrents = @import("currents.zig").placeCurrents;
+const simulate = @import("simulate.zig");
+const Simulator = simulate.Simulator;
+const StrId = geom.StrId;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
@@ -47,7 +52,7 @@ const Key = struct {
     }
 };
 
-pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, out: *Outputs) Allocator.Error!StageStatus {
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
         var names: std.ArrayList(u8) = .empty;
         for (extracted.ports.namesOf(net), 0..) |name, i| {
@@ -69,6 +74,9 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         error.Refused => return .{ .refused = why },
         error.OutOfMemory => return error.OutOfMemory,
     };
+    var simulation: simulate.Simulation = .{};
+    defer simulation.deinit(scratch);
+    const simulated = try simulate.simulateInto(scratch, run_arena, loaded, extracted, simulator, deselected, &simulation, &out.refusals);
     const deck = &loaded.deck.deck;
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
@@ -81,6 +89,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         .antenna_pins = pins,
         .strings = &loaded.strings,
         .currents = if (loaded.currents != null) &placed else null,
+        .simulated = simulated,
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;

@@ -456,3 +456,123 @@ they are timing questions, outside a netlist rule.
 
 **Sources.** Synopsys IC Validator (public product material); GlobalFoundries GF180MCU design
 manual section 14.1.4.1.
+
+## Simulated checks
+
+### ERC-H5: Simulated dynamic checks
+
+**What it catches.** Three faults that the static checks can only flag as possible, because
+deciding them takes a circuit simulation. A supply that sources more DC current than your limit
+in one of your power states, for example through a resistive path into a switched-off domain. A
+floating gate whose voltage drifts too far from where it started within a given time, under the
+leakage you state. A transistor whose gate or drain voltage at the DC operating point is past the
+limit for its model.
+
+**How GPurify measures it.** For each row and each supply state (every supply on, then each power
+state in the intent file), GPurify writes one SPICE deck and runs it in batch with `ngspice`, found
+on `PATH`. The deck holds every recognised device's card, with the nets as nodes and ideal
+interconnect, plus the model files you give with `--sim-models`. Each supply that is on in the
+state is a DC source at its voltage (0 V for a ground). Each supply the state turns off, and each
+net it holds, is a source at its stated voltage. The row's `shunt` resistance runs from every node
+to ground and stands for leakage (`.option rshunt`). The deck prints one value per check, which
+GPurify reads back.
+
+- `sim_dc_path` runs an operating point and reads the current from each supply that is on above
+  0 V. A finding sits at the supply's net and measures the current, against `max_current`.
+- `sim_floating_gate` finds every floating gate net: a net that is not a supply, is not held by
+  the state, holds a MOS gate, and touches nothing else but gates and capacitor plates. Each such
+  net starts at `start`, the transient runs for `time`, and the finding measures the net's drift
+  from `start`, against `max_drift`.
+- `sim_operating` runs an operating point and reads each transistor of a listed model. A
+  recogniser cannot tell source from drain, so the gate voltage is the larger of the gate's
+  voltages to its two ends, against `max_vgs`. The drain-to-source voltage is read against
+  `max_vds`. A finding sits at the transistor's marker.
+
+A finding in a declared power state carries the state's name as a property, with the measured
+value.
+
+**In the deck.**
+
+```text
+rule <id> sim_dc_path(; max_current: <current>, shunt: <resistance>)
+rule <id> sim_floating_gate(; start: <voltage>, time: <duration>, max_drift: <voltage>, shunt: <resistance>)
+rule <id> sim_operating(; models: ["model", ..], max_vgs: <voltage> | none, max_vds: <voltage> | none, shunt: <resistance>)
+```
+
+```text
+grid 1nm
+layer met1 = gds(1, 0)
+layer met2 = gds(4, 0)
+layer via1 = gds(5, 0)
+layer m2txt = gds(4, 1)
+layer mkr = gds(10, 0)
+connect conductors [met1, met2]
+connect touch_within_layer
+connect via via1 [met1, met2]
+connect label m2txt names met2
+device resistor mkr model "rs" terminals [met1, met1]
+rule dc sim_dc_path(; max_current: 2mA, shunt: 1Tohm)
+```
+
+The layout holds two 1 kΩ resistors from `VDD`: one to `VSS` and one to `VDD2`. The model file
+`models.sp` gives `rs` its sheet resistance, `.model rs r rsh=1000`, and each body is one square.
+The intent file declares both supplies at 1.8 V and a `sleep` state that turns `VDD2` off:
+
+```json
+{
+  "domains": { "a": { "voltage_mv": 1800 } },
+  "supplies": [
+    { "net": "VDD", "domain": "a", "role": "power" },
+    { "net": "VDD2", "domain": "a", "role": "power" },
+    { "net": "VSS", "domain": "a", "role": "ground" }
+  ],
+  "states": [{ "name": "sleep", "off": ["VDD2"] }]
+}
+```
+
+```sh
+gpurify erc sleep.gds --deck sim.deck --intent sleep.json --sim-models models.sp
+```
+
+**Example violation.**
+
+```text
+rules:
+  dc: ran, examined 3 shapes, found 1 violations
+violations: 1
+  dc error layer met1 at (0 nm, 0 nm) measured 3600.0000018 uA against limit 2000 uA on shape 0
+...
+```
+
+With every supply on, `VDD` sources 1.8 V over 1 kΩ, 1800 µA, within the limit. In `sleep`, `VDD2`
+sits at 0 V and `VDD` also feeds it, so it sources 3600 µA; the finding sits at `VDD`'s lowest
+shape and carries the property `sleep`. The last digits are the shunt's 1.8 pA. The count after
+`examined` is the number of readings: `VDD` and `VDD2` with every supply on, `VDD` in `sleep`.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `max_current` | current, above 0 | The most DC current a supply may source (`sim_dc_path`). |
+| `start` | voltage | The voltage a floating gate starts at (`sim_floating_gate`). |
+| `time` | duration, above 0 | How long the transient runs (`sim_floating_gate`). |
+| `max_drift` | voltage, above 0 | The most a floating gate may drift from `start` (`sim_floating_gate`). |
+| `models` | model list | The MOS models whose operating point is read (`sim_operating`). |
+| `max_vgs` | voltage or `none` | The most voltage from the gate to either end (`sim_operating`). |
+| `max_vds` | voltage or `none` | The most drain-to-source voltage (`sim_operating`). At least one of the two is stated. |
+| `shunt` | resistance, above 0 | The leakage from every node to ground. |
+
+**Status and limits.** Partial. The interconnect is ideal: no extracted resistance or capacitance
+enters a bench, only the devices. A resistor or capacitor card carries only its `w` and `l`, as
+ngspice's own `R` and `C` take them, so a capacitor is sized only with `measure plate` on its
+`device` statement. Leakage is one resistance per row from every node to ground; any
+junction or gate leakage beyond that comes from the model files. There are no process corners, no
+transient stimuli other than a floating gate's start voltage, and no input combinations beyond the
+declared power states. Without a simulator, or with `ngspice` missing from `PATH`, each simulated
+rule is refused, and its line under `rules:` says why, for example
+`dc: refused (ngspice is not on PATH)`. Every other ERC rule still runs and reports, but the run
+does not pass. A bench that `ngspice` fails, or whose output lacks a value, refuses its row. Without `--intent` the rows are skipped. The CLI
+always runs `ngspice`; a library caller passes the simulator in its run options.
+
+**Sources.** Siemens Calibre PERC and Insight Analyzer, public product material (simulation-based
+reliability checks); the ngspice manual (batch mode, `.option rshunt`, `meas`).

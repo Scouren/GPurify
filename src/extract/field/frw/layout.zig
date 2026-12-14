@@ -70,7 +70,7 @@ pub fn sceneInto(gpa: Allocator, problem: Problem, selected: []const u32, profil
     var top: f64 = 0.0;
     for (selected, 0..) |net, conductor| {
         const first = regions.len();
-        if (try regions.pushNet(gpa, problem.store, problem.nets.polysOf(net), net, keep)) |bad| {
+        if (try regions.pushNet(gpa, problem.store, problem.nets.polysOf(net), net, keep, .rectilinear)) |bad| {
             refused.* = bad;
             return error.InvalidGeometry;
         }

@@ -166,7 +166,7 @@ pub const Builder = struct {
         const first_branch = b.set.len();
         var regions: Regions = .empty;
         defer regions.deinit(gpa);
-        if (try regions.pushNet(gpa, b.p.store, b.p.nets.polysOf(net), net, keep)) |bad| {
+        if (try regions.pushNet(gpa, b.p.store, b.p.nets.polysOf(net), net, keep, .rectilinear)) |bad| {
             b.refusal.layer = @backingInt(bad);
             return error.InvalidGeometry;
         }

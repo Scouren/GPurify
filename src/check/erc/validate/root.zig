@@ -26,6 +26,7 @@ const Kind = @import("../kinds.zig").Kind;
 const RuleSet = @import("../rule_set.zig").RuleSet;
 const more = @import("more.zig");
 const window = @import("window.zig");
+const simulated = @import("sim.zig");
 
 /// Every row, table by table in `Kind` order, each row's values in the
 /// order its kind reads them.
@@ -189,6 +190,9 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
         .hot_carrier_stress => try window.hotCarrierStress(c, &t.hot_carrier_stress, r),
         .safe_operating_area => try window.safeOperatingArea(c, &t.safe_operating_area, r),
         .esd_window => try window.esdWindow(c, &t.esd_window, r),
+        .sim_dc_path => try simulated.simDcPath(c, &t.sim_dc_path, r),
+        .sim_floating_gate => try simulated.simFloatingGate(c, &t.sim_floating_gate, r),
+        .sim_operating => try simulated.simOperating(c, &t.sim_operating, r),
         .esd_bump_p2p => try window.esdBumpP2p(c, &t.esd_bump_p2p, r),
         .esd_transient => try window.esdTransient(c, &t.esd_transient, r),
         // Nothing beyond the layers and models each row names.

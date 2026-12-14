@@ -397,7 +397,7 @@ pub fn junctionsFarad(gpa: Allocator, problem: Problem, order: []const u32, out:
     const per_um: f64 = @floatFromInt(problem.grid.dbu_per_um);
     for (order, out) |net, *farads| {
         const first = regions.len();
-        if (try regions.pushNet(gpa, problem.store, problem.nets.polysOf(net), net, keep)) |bad| {
+        if (try regions.pushNet(gpa, problem.store, problem.nets.polysOf(net), net, keep, .rectilinear)) |bad| {
             refused.* = bad;
             return error.InvalidGeometry;
         }
@@ -412,7 +412,7 @@ pub fn junctionsFarad(gpa: Allocator, problem: Problem, order: []const u32, out:
             const row = @backingInt(regions.layer.items[region]);
             const area_af_um2 = if (row < problem.stack.area_cap_af_um2.len) problem.stack.area_cap_af_um2[row] else 0.0;
             const fringe_af_um = if (row < problem.stack.fringe_cap_af_um.len) problem.stack.fringe_cap_af_um[row] else 0.0;
-            const area_um2 = @as(f64, @floatFromInt(regions.area.items[region])) / (per_um * per_um);
+            const area_um2 = @as(f64, @floatFromInt(regions.area2.items[region])) / 2.0 / (per_um * per_um);
             const perimeter_um = @as(f64, @floatFromInt(regions.perimeter.items[region])) / per_um;
             // Two separate products, so the area and fringe terms superpose exactly.
             femtofarads += (area_af_um2 * area_um2 + fringe_af_um * perimeter_um) / 1_000.0;

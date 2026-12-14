@@ -9,6 +9,7 @@
 //! tolerance is the step between them, the reference's own convergence.
 //!
 //! network.zig holds a design's network and point-to-point resistance;
+//! slanted.zig a 45-degree region's (report P15);
 //! ngspice.zig (comparison tests) an extracted network in ngspice.
 //!
 //! Contents: helpers `conductance`, `twoTerminal`, `effective`,
@@ -99,6 +100,7 @@ fn randomPolygon(rng: std.Random, out: *std.ArrayList([2]u32)) !void {
 
 test {
     _ = @import("network.zig");
+    _ = @import("slanted.zig");
 }
 
 test "resist: the reference solve gives a bar's squares" {

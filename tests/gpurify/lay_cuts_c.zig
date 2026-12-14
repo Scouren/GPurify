@@ -113,8 +113,9 @@ fn plate(arena: Allocator, extra: []const Rect) !Layout {
     return l;
 }
 
-/// LEF 5.8 `PROTRUSIONWIDTH 0.28 LENGTH 0 WIDTH 1.20` (`protrusion_width`,
-/// DRC-125): `protrusion_width(m; wide: 1200nm) >= 280nm`, one finding per
+/// LEF 5.8 `PROTRUSIONWIDTH 0.28 LENGTH length WIDTH 1.20` with every
+/// protrusion held however long (`protrusion_width`, DRC-125; its LENGTH is
+/// not read): `protrusion_width(m; wide: 1200nm) >= 280nm`, one finding per
 /// narrow part attached to a wide part, measuring its width.
 ///
 /// Oracle: widths drawn by construction against LEF's statement: a stub
