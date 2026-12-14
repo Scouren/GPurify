@@ -53,6 +53,7 @@ const pex_select = @import("pex_select.zig");
 const pex_scale = @import("pex_scale.zig");
 const pex_exclude = @import("pex_exclude.zig");
 const pex_resistance = @import("pex_resistance.zig");
+const pex_gate = @import("pex_gate.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -133,6 +134,21 @@ const Pex = struct {
             };
             return null;
         };
+        // A node inside each gate a `gate_sheet` line names, where the
+        // extraction keeps resistance.
+        switch (deck.extraction.kind) {
+            .c, .cc => {},
+            .r, .rc, .rcc => {
+                const gates = pex_gate.gatesOf(scratch, loaded, p.extracted, p.store, p.nets, p.selected, &net) catch |err| switch (err) {
+                    error.OutOfMemory => return error.OutOfMemory,
+                    error.Refused => {
+                        why.* = "pex_device gate_sheet: a gate's layer is not valid geometry, so its region cannot be found";
+                        return null;
+                    },
+                };
+                try extract.device_region.gatesInto(scratch, &net, gates, deck.pex_models.device.items);
+            },
+        }
         try extract.reduce.reduce(scratch, &net, deck.extraction);
         return try clone(p.run_arena, &net);
     }

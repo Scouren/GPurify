@@ -145,24 +145,30 @@ pub fn pexDevice(p: *Parser) PErr!void {
     const Reader = struct {
         values: [2]?f64 = .{ null, null },
         lde: bool = false,
+        sheet: ?f64 = null,
         pub fn read(r: *@This(), q: *Parser, at: usize, key: []const u8) PErr!bool {
             if (at == 2) {
                 defer r.lde = true;
                 return !r.lde;
             }
             const v = try q.value();
+            if (at == 3) {
+                const ohm = (try convert.quantity(q, v, .resistance, key)).toF64();
+                if (!(ohm > 0.0 and std.math.isFinite(ohm))) return q.fail(v.span(), "{s} must be positive", .{key});
+                return replace(&r.sheet, ohm);
+            }
             const af = (try convert.quantity(q, v, .cap_per_length, key)).toF64();
             if (!(af >= 0.0 and std.math.isFinite(af))) return q.fail(v.span(), "{s} must be zero or more", .{key});
             return replace(&r.values[at], af);
         }
     };
     var r: Reader = .{};
-    const keys = "gate_contact_cap, gate_diffusion_cap or lde";
+    const keys = "gate_contact_cap, gate_diffusion_cap, lde or gate_sheet";
     const span = p.peek();
-    try p.keyed("pex_device", &.{ "gate_contact_cap", "gate_diffusion_cap", "lde" }, keys, keys, &r);
+    try p.keyed("pex_device", &.{ "gate_contact_cap", "gate_diffusion_cap", "lde", "gate_sheet" }, keys, keys, &r);
     if ((r.values[0] == null) != (r.values[1] == null)) return p.failTok(p.peek(), "pex_device states both gate_contact_cap and gate_diffusion_cap, or neither", .{});
-    if (r.values[0] == null and !r.lde) return p.failTok(span, "pex_device states the gate capacitances, lde, or both", .{});
-    try p.out.pex_models.device.append(p.arena, .{ .model = model, .gate_contact_af_um = r.values[0] orelse 0.0, .gate_diffusion_af_um = r.values[1] orelse 0.0, .lde = r.lde });
+    if (r.values[0] == null and !r.lde and r.sheet == null) return p.failTok(span, "pex_device states the gate capacitances, lde, gate_sheet, or more than one", .{});
+    try p.out.pex_models.device.append(p.arena, .{ .model = model, .gate_contact_af_um = r.values[0] orelse 0.0, .gate_diffusion_af_um = r.values[1] orelse 0.0, .lde = r.lde, .gate_sheet_ohm = r.sheet orelse 0.0 });
 }
 
 /// `pex_tsv <layer> length <l> liner <t> liner_k <k>`, every value

@@ -12,6 +12,7 @@ test {
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
     _ = @import("gpurify/pex_lde.zig");
+    _ = @import("gpurify/pex_gate.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");

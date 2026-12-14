@@ -403,9 +403,10 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
     for (d.pex_models.device.items) |dev| {
         try out.print(a, "pex_device {s}", .{try p.quoted(dev.model)});
-        const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !dev.lde;
+        const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !(dev.lde or dev.gate_sheet_ohm > 0.0);
         if (caps) try out.print(a, " gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um", .{ try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
         if (dev.lde) try out.appendSlice(a, " lde");
+        if (dev.gate_sheet_ohm > 0.0) try out.print(a, " gate_sheet {s}ohm", .{try p.number(dev.gate_sheet_ohm)});
         try out.append(a, '\n');
     }
     if (d.resistance.model != .region) {

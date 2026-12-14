@@ -8,7 +8,9 @@
 //! does not write, so a kept net keeps its total capacitance. A mutual
 //! inductance or substrate resistance to a dropped net is left out: it
 //! names a node the network no longer holds, and grounding it would draw
-//! a path that does not exist. An element wholly on dropped nets goes.
+//! a path that does not exist. An element wholly on dropped nets goes. A
+//! node inside a device keeps its row in the device table when its net is
+//! kept.
 //!
 //! Contents:
 //! - `pub fn keepNetsInto(gpa: Allocator, n: *const ParasiticNetwork, keep: []const bool, out: *ParasiticNetwork) Allocator.Error!void`
@@ -47,6 +49,13 @@ pub fn keepNetsInto(gpa: Allocator, n: *const ParasiticNetwork, keep: []const bo
             // One end kept, the other dropped: ground on the kept end.
             try out.push(gpa, if (near != .ground) near else far, .ground, .ground_cap, value);
         }
+    }
+    for (n.inner_device.items, n.inner_terminal.items, n.inner_node.items) |device, terminal, node| {
+        const kept = row[@backingInt(node)];
+        if (kept == .ground) continue;
+        try out.inner_device.append(gpa, device);
+        try out.inner_terminal.append(gpa, terminal);
+        try out.inner_node.append(gpa, kept);
     }
     try out.sortCanonical(gpa);
     assert(out.nodeCount() <= n.nodeCount());
