@@ -225,7 +225,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
     switch (cli_.format) {
         .json => {
             const header: gpurify.@"export".Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path };
-            gpurify.@"export".json.writeReport(out, &header, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, ran.summary) catch |e| switch (e) {
+            gpurify.@"export".json.writeReport(out, &header, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary) catch |e| switch (e) {
                 error.Unrepresentable => return fail(err, "json: a value the report cannot represent", .{}),
                 error.WriteFailed => return error.WriteFailed,
             };
@@ -311,7 +311,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try writeText(out, ran);
             try out.writeAll(held.written());
         },
-        .json => gpurify.@"export".json.writeReport(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, ran.summary) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReport(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
