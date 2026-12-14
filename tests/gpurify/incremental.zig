@@ -48,10 +48,15 @@ const World = struct {
     deck: check.deck.CompiledDeck,
 
     fn init() !World {
+        return initWith(deck_text);
+    }
+
+    /// A world on `text`, which declares `m1`, `v1` and `m2` as `deck_text` does.
+    fn initWith(text: []const u8) !World {
         var w: World = .{ .arena = .init(gpa), .strings = .empty, .deck = undefined };
         const a = w.arena.allocator();
         var diag: check.deck.compile.Diag = .{};
-        w.deck = try check.deck.compile.compile(a, a, deck_text, try .init(1000), &w.strings, &diag);
+        w.deck = try check.deck.compile.compile(a, a, text, try .init(1000), &w.strings, &diag);
         return w;
     }
 
@@ -180,4 +185,36 @@ test "a recheck examines only the edited part" {
     const same = try incremental.recheck(a, a, &w.deck, &w.strings, &edited, try w.store(&after));
     try expectSameReport(a, &w, &same, &full);
     try testing.expectEqual(0, w.row(&same, "m1.w").examined);
+}
+
+test "a recheck reruns a rule on extent() over the whole layout when an edit far away moves the extent" {
+    // Oracle: hand-derived, then the metamorphic relation above. `free` is
+    // the layout's extent less m1. Two m1 squares 100 nm apart leave a
+    // 100 x 500 nm gap of 0.05 um2 as the whole of `free`: one `free.a`
+    // finding. A third m1 square 50 um above them, beyond every reach,
+    // stretches the extent to 50.1 um tall, so `free` becomes one region of
+    // about 55 um2 and the gap's finding goes. `extent()` reads every drawn
+    // shape, so a rule on it depends on the whole layout: the recheck must
+    // report what a full check of the edited layout reports, no finding.
+    var w: World = try .initWith(
+        \\grid 1nm
+        \\layer m1 = gds(1, 0)
+        \\layer v1 = gds(2, 0)
+        \\layer m2 = gds(3, 0)
+        \\layer box = extent()
+        \\layer free = box not m1
+        \\rule free.a area(free) >= 1um2
+        \\
+    );
+    defer w.deinit();
+    const a = w.arena.allocator();
+    const before = [_]Rect{ .{ 0, 0, 0, 500, 500 }, .{ 0, 600, 0, 1100, 500 } };
+    const state = try incremental.check(a, &w.deck, try w.store(&before));
+    try testing.expectEqual(1, w.row(&state, "free.a").violations);
+    const after = before ++ [_]Rect{.{ 0, 0, 50_000, 100, 50_100 }};
+    const full = try incremental.check(a, &w.deck, try w.store(&after));
+    try testing.expectEqual(0, w.row(&full, "free.a").violations);
+    const edited = try incremental.recheck(a, a, &w.deck, &w.strings, &state, try w.store(&after));
+    try testing.expectEqual(0, w.row(&edited, "free.a").violations);
+    try expectSameReport(a, &w, &edited, &full);
 }
