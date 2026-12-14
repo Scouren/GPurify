@@ -1,6 +1,6 @@
 //! OpenROAD's router DRC (TritonRoute, `drt::check_drc`) as the second
 //! checker of the LEF spacing kinds (the cut-layer cases in
-//! tritonroute_cuts.zig): per case, one LEF layer rule and the
+//! cut_tritonroute.zig): per case, one LEF layer rule and the
 //! deck row that states it, on a few rectangles each its own net, and the
 //! verdict (flagged or clean) of each side. Every case where the two
 //! differ is a line of tests/xcheck/tritonroute.differences.tsv with its
@@ -17,7 +17,7 @@ const assert = std.debug.assert;
 const paths = @import("paths");
 const testgen = @import("testgen");
 const common = @import("common.zig");
-const cuts = @import("tritonroute_cuts.zig");
+const cuts = @import("cut_tritonroute.zig");
 const io = testing.io;
 
 const ledger = "tests/xcheck/tritonroute.differences.tsv";

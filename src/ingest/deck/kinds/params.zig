@@ -25,9 +25,11 @@ const Dim = root.Dim;
 /// LEF `SAMEMASK` and `LEF58_SPACING ENDOFLINE ... PARALLELSAMEMASK`:
 /// conditions on mask colours, which the spacing-table and end-of-line kinds
 /// do not read. Omittable; stated `true`, the row is refused by name at load.
-pub const width_table = [3]Param{ omitted("allowed", "width", .length_list), omitted("excluded", "excluded", .length_list), omitted("open_last", "open_last", .bool) };
 pub const same_mask: Param = .{ .name = "same_mask", .engine = "same_mask", .dim = .bool, .none = true, .omit = true };
 pub const parallel_same_mask: Param = .{ .name = "parallel_same_mask", .engine = "parallel_same_mask", .dim = .bool, .none = true, .omit = true };
+/// `width_table`'s parameters: the `allowed` or the `excluded` widths
+/// (exactly one list), and `open_last`, read only with `allowed`.
+pub const width_table = [3]Param{ omitted("allowed", "width", .length_list), omitted("excluded", "excluded", .length_list), omitted("open_last", "open_last", .bool) };
 
 /// An antenna row's gate oxide model (LEF `ANTENNAMODEL`): which of a
 /// pin's per-model gate areas and ratios the row counts; left out, OXIDE1.
