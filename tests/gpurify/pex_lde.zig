@@ -7,6 +7,9 @@
 //! The drawing is lvs_lde.zig's: one `nmos`, gate `x` 500..650 by `y`
 //! 0..1000, OD 0..1150 by 0..1000 with a strip `x` -300..0 by `y` 0..500,
 //! a well `x` -1500..2650 by `y` -2000..4000.
+//!
+//! Contents:
+//! - `pub const pex_rows`: the fixture's `pex` rows and `rc` extraction (also pex_inner.zig's)
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,11 +24,10 @@ const Dev = circuit.Dev;
 const Circuit = circuit.Circuit;
 const silvacoWpe = @import("lvs_lde.zig").silvacoWpe;
 const gpa = testing.allocator;
-const Subckt = gpurify.@"export".subckt.Subckt;
 
 /// The fixture deck's conductors and cuts, each a `pex` row, and an `rc`
 /// extraction.
-const pex_rows =
+pub const pex_rows =
     \\pex diff_active thickness 100nm height 0nm sheet 120ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
     \\pex poly thickness 200nm height 200nm sheet 48ohm dielectric 3.9 area_cap 100aF/um2 fringe_cap 50aF/um
     \\pex cont thickness 300nm height 400nm sheet 10ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
@@ -40,6 +42,8 @@ const pex_rows =
     \\extraction rc coupling_halo 10
     \\
 ;
+
+const Subckt = gpurify.@"export".subckt.Subckt;
 
 const lde_row = "layer wellm = gds(31, 0)\nlvs lde \"nmos\" od diff max 5000nm well wellm scref 1000nm\n";
 
