@@ -85,6 +85,7 @@
 //! | `interior_angle([L]) >= deg` | `min_interior_angle` | `drc.Rule.min_interior_angle` | a drawn corner whose angle inside its shape is under the limit: an acute angle | DRC-003 |
 //! | `valid([L])` | `polygon_validity` | `drc.Rule.polygon_validity` | a drawn polygon that crosses itself or encloses no area | DRC-004 |
 //! | `width(L; allowed: [w, ..])`, `.., open_last: true)` | `allowed_width` | `drc.Rule.allowed_width` | a shape whose width is none of the listed widths (or, open, under the last) | DRC-015, DRC-090 |
+//! | `width(L, horizontal; allowed: [w, ..])`, `.., open_last: true)`, `(L, vertical; excluded: [w, ..])` | `width_table` | `drc.Rule.width_table` | a maximal rectangle running that way whose width across is none of the listed widths (open: under the last; excluded: one of them) | DRC-015 |
 //! | `width(E) >= len` | `edge_width` | `drc.Rule.edge_width` | two edges facing each other across their shapes closer than the limit: a channel length or width, a width in one direction | DRC-011, DRC-016, DRC-090 |
 //! | `facing_space(E[; prl: len]) >= len` | `edge_facing_space` | `drc.Rule.edge_facing_space` | two edges whose outer sides face each other closer than the limit: a spacing in one direction | DRC-016 |
 //! | `region_density(L, R) >= frac`, `<= frac` | `region_density` | `drc.Rule.region_density` | a shape of `R` inside which `L` covers too little or too much | DRC-072, DRC-075 |

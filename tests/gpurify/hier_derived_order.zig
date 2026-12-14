@@ -43,6 +43,9 @@ const order_deck =
     \\layer rect_a = a.rectangles()
     \\layer nonrect_a = a.non_rectangles()
     \\layer bbox_a = a.with_bbox_max(>= 200nm)
+    \\layer extents_a = a.extents()
+    \\layer sized_or = or_ab.sized(15nm)
+    \\layer shrunk_a = a.sized(-6nm)
     \\layer and_or = or_ab and v
     \\layer by_and = and_ab.interacting(v)
     \\layer out_or = or_ab.outside(v)
@@ -98,9 +101,9 @@ test "a derived layer's figures are stored in order of their least vertex" {
     // operation in `order_deck` must hold it, over at least 40 outers.
     var names_arena: std.heap.ArenaAllocator = .init(gpa);
     defer names_arena.deinit();
-    var out_of_order: [24]u64 = @splat(0);
-    var outers: [24]u64 = @splat(0);
-    var names: [24][]const u8 = @splat("");
+    var out_of_order: [27]u64 = @splat(0);
+    var outers: [27]u64 = @splat(0);
+    var names: [27][]const u8 = @splat("");
     for (0..100) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();

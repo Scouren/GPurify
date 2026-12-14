@@ -49,8 +49,13 @@ fn joined(lower: u16, two_way: bool) Connectivity {
 
 /// A met1 strap over `[x, x + 400] x [0, 400]` with a cut inside it.
 fn strap(lb: *LayoutBuilder, x: i64) !testgen.shapes.Handle {
-    const h = try lb.rect(gpa, met1, x, 0, x + 400, 400);
-    _ = try lb.rect(gpa, cut, x + 100, 100, x + 300, 300);
+    return strapAt(lb, x, 0);
+}
+
+/// `strap` raised to `[y, y + 400]`.
+fn strapAt(lb: *LayoutBuilder, x: i64, y: i64) !testgen.shapes.Handle {
+    const h = try lb.rect(gpa, met1, x, y, x + 400, y + 400);
+    _ = try lb.rect(gpa, cut, x + 100, y + 100, x + 300, y + 300);
     return h;
 }
 
@@ -131,6 +136,42 @@ test "two nets reaching one well stay apart; the leftmost cut wins, whatever the
         try topology.extractNetsInto(gpa, &d.store, &two_way, &nets);
         try testing.expect(nets.sameNet(win, lose) and nets.sameNet(d.well, lose));
         try testing.expectEqual(@as(usize, 0), nets.soft_conflicts.items.len);
+    }
+}
+
+test "of two cuts equally far left, the lower wins the well, whatever the drawing order" {
+    // Oracle: hand-derived from the winner rule's second key (least cut
+    // `ylo` among equal `xlo`): two straps at x 0, one at y 0 (cut at
+    // y 100) and one at y 2000 (cut at y 2100), over one well; the well
+    // takes the lower strap's net, one conflict of 2 nets names the
+    // upper strap. Drawing the upper strap first or last moves no answer
+    // (metamorphic: shape order).
+    for ([_]bool{ false, true }) |upper_first| {
+        var lb = LayoutBuilder.init(4);
+        defer lb.deinit(gpa);
+        const w = try lb.rect(gpa, well, 0, 0, 3000, 3000);
+        var low: testgen.shapes.Handle = undefined;
+        var high: testgen.shapes.Handle = undefined;
+        if (upper_first) {
+            high = try strapAt(&lb, 0, 2000);
+            low = try strapAt(&lb, 0, 0);
+        } else {
+            low = try strapAt(&lb, 0, 0);
+            high = try strapAt(&lb, 0, 2000);
+        }
+        var store: geom.GeometryStore = .empty;
+        defer store.deinit(gpa);
+        var ids: Ids = .{};
+        defer ids.deinit(gpa);
+        try lb.finish(gpa, &store, &ids);
+        var nets: NetTable = .{};
+        defer nets.deinit(gpa);
+        const one_way = joined(well, false);
+        try topology.extractNetsInto(gpa, &store, &one_way, &nets);
+        try testing.expect(nets.sameNet(ids.of(w), ids.of(low)));
+        try testing.expect(!nets.sameNet(ids.of(w), ids.of(high)));
+        try testing.expectEqual(@as(usize, 1), nets.soft_conflicts.items.len);
+        try testing.expectEqual(topology.soft.SoftConflict{ .piece = ids.of(w), .winner = ids.of(low), .loser = ids.of(high), .nets = 2 }, nets.soft_conflicts.items[0]);
     }
 }
 
