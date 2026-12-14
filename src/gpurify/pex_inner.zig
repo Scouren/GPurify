@@ -1,9 +1,16 @@
-//! Gate resistance by contact position (report P13, catalog PEX-011): the
-//! MOS devices whose model a `pex_device ... gate_sheet` line names → the
-//! rows `extract.device_region.gatesInto` gives a node inside the device.
+//! Nodes inside devices (report P13, catalog PEX-011): the MOS devices
+//! whose model a `pex_device` line gives a `gate_sheet` or a
+//! `trench_contact` → the rows `extract.device_region.innerInto` puts a
+//! node inside the device for, and the stacked devices (a CFET) refused.
 //! In: the loaded and extracted design, the shapes PEX extracted and the
-//! network so far. Out: per device, the node of the region its gate
-//! terminal touches and the gate's effective squares. New.
+//! network so far. Out: per device and terminal, the node of the region
+//! the terminal touches and the resistance to the node inside. New.
+//!
+//! The gate's resistance is `gate_sheet` times its effective squares at
+//! its contacts' positions (`extract.device_region.gateSquares`); the
+//! source's and the drain's each `trench_contact / W`, the contact's
+//! resistance times width over the gate's width, as a trench contact runs
+//! the channel's width along each side.
 //!
 //! A contact is a cut of a via (`connect via`) with a plate on one of the
 //! model's gate layers (position 0 of its recognisers' terminals) whose
@@ -16,15 +23,21 @@
 //! continues past the channel on (its end cap); where that is not one
 //! axis, the channel box's side nearer `W`. The squares are
 //! `extract.device_region.gateSquares` at the device's `W` and `L`. A
-//! device with no `W` (finned) or `L`, or whose gate touches no region,
-//! has no row.
+//! device with no `W` (finned) or `L` has no row, nor a terminal that
+//! touches no region.
+//!
+//! Two MOS channels whose boxes overlap in plan are a stacked pair (a
+//! complementary FET, one device over the other): the parasitics inside
+//! them, and between them, are not modelled, so a `pex_device` line on
+//! either's model refuses the stage by name (`stackedOf`).
 //!
 //! ponytail: each gate grows its pieces over its net's every piece on the
 //! gate layers and scans every cut; a per-net grouping and a spatial index
 //! when a gate net holds thousands of poly pieces.
 //!
 //! Contents:
-//! - `pub fn gatesOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const GeometryStore, nets: *const NetPolys, field_solved: []const u32, network: *const ParasiticNetwork) subckt_build.Error!Gates`
+//! - `pub fn innerOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const GeometryStore, nets: *const NetPolys, field_solved: []const u32, network: *const ParasiticNetwork) subckt_build.Error!Inner`
+//! - `pub fn stackedOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!?[2]u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -39,7 +52,8 @@ const check = @import("check");
 const topology = check.topology;
 const DeviceId = topology.DeviceId;
 const extract = @import("extract");
-const Gates = extract.device_region.Gates;
+const Inner = extract.device_region.Inner;
+const Terminal = extract.network.Terminal;
 const NetPolys = extract.NetPolys;
 const NodeId = extract.network.NodeId;
 const ParasiticNetwork = extract.network.ParasiticNetwork;
@@ -50,48 +64,113 @@ const subckt_build = @import("subckt_build.zig");
 /// A channel's measured width and length, in database units.
 const Size = struct { width: f64, length: f64 };
 
-/// Every gated device's row (module doc), ascending by device, in
-/// `arena`; no rows when no `pex_device` line states `gate_sheet`.
-/// Refused as `subckt_build.terminalNodesInto` refuses.
-pub fn gatesOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const GeometryStore, nets: *const NetPolys, field_solved: []const u32, network: *const ParasiticNetwork) subckt_build.Error!Gates {
+/// Every row (module doc), ascending by device then terminal, in
+/// `arena`; none when no `pex_device` line states `gate_sheet` or
+/// `trench_contact`. Refused as `subckt_build.terminalNodesInto` refuses.
+pub fn innerOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const GeometryStore, nets: *const NetPolys, field_solved: []const u32, network: *const ParasiticNetwork) subckt_build.Error!Inner {
     const models = loaded.deck.deck.pex_models.device.items;
-    const none: Gates = .{ .device = &.{}, .model = &.{}, .node = &.{}, .squares = &.{} };
     const any = for (models) |m| {
-        if (m.gate_sheet_ohm > 0.0) break true;
+        if (m.gate_sheet_ohm > 0.0 or m.trench_contact_ohm_um > 0.0) break true;
     } else false;
-    if (!any) return none;
+    if (!any) return .{ .device = &.{}, .terminal = &.{}, .node = &.{}, .ohm = &.{} };
     const devices = &extracted.devices;
     const terminal_node = try arena.alloc(NodeId, devices.terminal_net.items.len);
     try subckt_build.terminalNodesInto(arena, loaded, extracted, store, nets, field_solved, network, terminal_node);
+    const per_um: f64 = @floatFromInt(loaded.grid.dbu_per_um);
+    assert(per_um > 0.0);
     var device: std.ArrayList(u32) = .empty;
-    var model: std.ArrayList(u32) = .empty;
+    var terminal: std.ArrayList(Terminal) = .empty;
     var node: std.ArrayList(NodeId) = .empty;
-    var squares: std.ArrayList(f64) = .empty;
+    var ohm: std.ArrayList(f64) = .empty;
     var contacts: std.ArrayList(f64) = .empty;
     for (0..devices.len()) |d| {
         if (devices.kind.items[d] != .mos) continue;
         const name = loaded.strings.resolve(devices.model.items[d]);
-        const row = for (models, 0..) |m, i| (if (std.mem.eql(u8, m.model, name)) break i) else continue;
-        if (!(models[row].gate_sheet_ohm > 0.0)) continue;
+        const m = for (models) |m| (if (std.mem.eql(u8, m.model, name)) break m) else continue;
+        if (!(m.gate_sheet_ohm > 0.0 or m.trench_contact_ohm_um > 0.0)) continue;
         const id: DeviceId = @fromBackingInt(@intCast(d));
         const size = sizeOf(devices.paramsOf(id)) orelse continue;
         const terms = devices.terminalsOf(id);
-        const gate = for (terms.roles, 0..) |r, i| (if (r == .gate) break i) else continue;
-        const at = terminal_node[devices.terminal_start.items[d] + gate];
-        if (at == .ground) continue;
-        contacts.clearRetainingCapacity();
-        const channel = loaded.store.polyBbox(devices.marker.items[d]);
-        try contactsInto(arena, loaded, store, nets, devices.model.items[d], @backingInt(terms.nets[gate]), channel, size, &contacts);
-        try device.append(arena, @intCast(d));
-        try model.append(arena, @intCast(row));
-        try node.append(arena, at);
-        try squares.append(arena, extract.device_region.gateSquares(size.width, size.length, contacts.items));
+        // In `Terminal` order: the gate, then the source and the drain.
+        for ([_]Terminal{ .gate, .source, .drain }) |t| {
+            const sheet = if (t == .gate) m.gate_sheet_ohm else m.trench_contact_ohm_um;
+            if (!(sheet > 0.0)) continue;
+            const i = for (terms.roles, 0..) |r, i| (if (r == roleOf(t)) break i) else continue;
+            const at = terminal_node[devices.terminal_start.items[d] + i];
+            if (at == .ground) continue;
+            const r = if (t == .gate) blk: {
+                contacts.clearRetainingCapacity();
+                const channel = loaded.store.polyBbox(devices.marker.items[d]);
+                try contactsInto(arena, loaded, store, nets, devices.model.items[d], @backingInt(terms.nets[i]), channel, size, &contacts);
+                break :blk sheet * extract.device_region.gateSquares(size.width, size.length, contacts.items);
+            } else sheet / (size.width / per_um);
+            try device.append(arena, @intCast(d));
+            try terminal.append(arena, t);
+            try node.append(arena, at);
+            try ohm.append(arena, r);
+        }
     }
-    assert(device.items.len == squares.items.len and node.items.len == squares.items.len);
-    return .{ .device = device.items, .model = model.items, .node = node.items, .squares = squares.items };
+    assert(device.items.len == ohm.items.len and node.items.len == terminal.items.len);
+    return .{ .device = device.items, .terminal = terminal.items, .node = node.items, .ohm = ohm.items };
+}
+
+/// The first pair of MOS devices, ascending, whose channels' boxes
+/// overlap in plan with a positive area while a `pex_device` line names
+/// either's model (module doc); null for none.
+pub fn stackedOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!?[2]u32 {
+    const models = loaded.deck.deck.pex_models.device.items;
+    if (models.len == 0) return null;
+    const devices = &extracted.devices;
+    var mos: std.ArrayList(u32) = .empty;
+    for (0..devices.len()) |d| if (devices.kind.items[d] == .mos) try mos.append(arena, @intCast(d));
+    assert(mos.items.len <= devices.len());
+    const Ctx = struct {
+        store: *const GeometryStore,
+        marker: []const PolyId,
+        fn less(c: @This(), a: u32, b: u32) bool {
+            const ka = c.store.polyBbox(c.marker[a]).xlo;
+            const kb = c.store.polyBbox(c.marker[b]).xlo;
+            return ka < kb or (ka == kb and a < b);
+        }
+    };
+    const ctx: Ctx = .{ .store = &loaded.store, .marker = devices.marker.items };
+    std.mem.sortUnstable(u32, mos.items, ctx, Ctx.less);
+    var first: ?[2]u32 = null;
+    // A sweep along x: each channel meets only those starting before it
+    // ends.
+    for (mos.items, 0..) |a, i| {
+        const box = loaded.store.polyBbox(devices.marker.items[a]);
+        for (mos.items[i + 1 ..]) |b| {
+            const other = loaded.store.polyBbox(devices.marker.items[b]);
+            if (other.xlo >= box.xhi) break;
+            const shared = box.intersection(other) orelse continue;
+            if (shared.xlo == shared.xhi or shared.ylo == shared.yhi) continue;
+            if (!modelled(loaded, devices.model.items[a]) and !modelled(loaded, devices.model.items[b])) continue;
+            const pair: [2]u32 = .{ @min(a, b), @max(a, b) };
+            if (first == null or pair[0] < first.?[0] or (pair[0] == first.?[0] and pair[1] < first.?[1])) first = pair;
+        }
+    }
+    assert(first == null or first.?[0] < first.?[1]);
+    return first;
 }
 
 // ---- private ----
+
+/// The device role a terminal of a node inside sits on.
+fn roleOf(t: Terminal) std.meta.Tag(topology.TerminalRole) {
+    return switch (t) {
+        .gate => .gate,
+        .source => .source,
+        .drain => .drain,
+    };
+}
+
+/// Whether a `pex_device` line names the model `name`.
+fn modelled(loaded: *const Loaded, name: geom.StrId) bool {
+    const text = loaded.strings.resolve(name);
+    for (loaded.deck.deck.pex_models.device.items) |m| if (std.mem.eql(u8, m.model, text)) return true;
+    return false;
+}
 
 /// The device's `W` and `L` as lengths; null when it lacks either.
 fn sizeOf(params: topology.device.Params) ?Size {

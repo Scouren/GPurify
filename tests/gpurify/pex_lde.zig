@@ -9,7 +9,7 @@
 //! a well `x` -1500..2650 by `y` -2000..4000.
 //!
 //! Contents:
-//! - `pub const pex_rows`: the fixture's `pex` rows and `rc` extraction (also pex_gate.zig's)
+//! - `pub const pex_rows`: the fixture's `pex` rows and `rc` extraction (also pex_inner.zig's)
 
 const std = @import("std");
 const testing = std.testing;

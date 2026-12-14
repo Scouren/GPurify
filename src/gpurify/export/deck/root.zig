@@ -378,6 +378,7 @@ fn unitOf(dim: Dim) ?[]const u8 {
         .voltage_length => "V*m",
         .fraction_length => "m",
         .voltage_per_length => "V/m",
+        .resistance_width => "ohm*um",
         .frequency, .frequency_list => "MHz",
         .angle, .angle_list => "deg",
         .fraction, .fraction_list, .scalar, .scalar_list, .count, .count_list, .area_table => "1",

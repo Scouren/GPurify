@@ -14,19 +14,19 @@
 //! one, so the deck states the coefficients. A side on the gate's own net
 //! adds nothing.
 //!
-//! The gate's resistance (report P13): a model with a `gate_sheet` gives
-//! each gate a node inside the device, on the gate's net, which the card's
-//! gate sits on, joined to the region the gate touches by the distributed
-//! gate's resistance at its contacts' positions (`gateSquares`). The
-//! network records each such node in its inner rows. Not modelled:
-//! trench-contact resistance.
+//! Nodes inside devices (report P13): a terminal may sit on a node inside
+//! its device, on its net, joined to the region it touches by a
+//! resistance: the gate by the distributed gate's at its contacts'
+//! positions (`gateSquares`), the source and drain by their trench
+//! contacts'. The caller states each resistance (gpurify's pex_inner.zig);
+//! the network records each such node in its inner rows.
 //!
 //! Contents:
 //! - `pub const Mos = struct { model, width, gate, source, drain }`
-//! - `pub const Gates = struct { device, model, node, squares }`
+//! - `pub const Inner = struct { device, terminal, node, ohm }`
 //! - `pub fn addInto(gpa: Allocator, network: *ParasiticNetwork, devices: Mos, models: []const DeviceParasitics, grid: Grid) Allocator.Error!void`
 //! - `pub fn gateSquares(width: f64, length: f64, contacts: []f64) f64`
-//! - `pub fn gatesInto(gpa: Allocator, network: *ParasiticNetwork, gates: Gates, models: []const DeviceParasitics) Allocator.Error!void`
+//! - `pub fn innerInto(gpa: Allocator, network: *ParasiticNetwork, rows: Inner) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -40,6 +40,7 @@ const DeviceParasitics = ingest.deck.DeviceParasitics;
 const none = @import("stack.zig").none;
 const network_mod = @import("network.zig");
 const NodeId = network_mod.NodeId;
+const Terminal = network_mod.Terminal;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 
 /// The MOS devices, one row each, as parallel columns.
@@ -54,17 +55,17 @@ pub const Mos = struct {
     drain: []const u32,
 };
 
-/// The gates whose resistance the network takes (report P13), one row
-/// each, as parallel columns.
-pub const Gates = struct {
-    /// The device's row in the engine's device table, ascending.
+/// The terminals the network puts on a node inside their device (report
+/// P13), one row each, as parallel columns, ascending by device then
+/// terminal.
+pub const Inner = struct {
+    /// The device's row in the engine's device table.
     device: []const u32,
-    /// The row of `models` naming the device's model.
-    model: []const u32,
-    /// The node of the region the gate terminal touches.
+    terminal: []const Terminal,
+    /// The node of the region the terminal touches.
     node: []const NodeId,
-    /// The gate's effective squares (`gateSquares`).
-    squares: []const f64,
+    /// The resistance from that node to the node inside, Ω.
+    ohm: []const f64,
 };
 
 /// Appends every device's region capacitances, then restores canonical
@@ -118,19 +119,19 @@ pub fn gateSquares(width: f64, length: f64, contacts: []f64) f64 {
     return squares;
 }
 
-/// Gives each gate of `gates` a node inside its device, on the gate's net
-/// at the end of that net's run, joined to the region node by the
-/// model's `gate_sheet` times its squares, and records it in the
-/// network's inner rows; then restores canonical order. Nodes after an
-/// inserted one move up, every element and row with them. A gate with no
-/// region node, or whose resistance is not positive and finite, keeps its
-/// terminal on the region. The network must hold no inner rows yet.
-pub fn gatesInto(gpa: Allocator, network: *ParasiticNetwork, gates: Gates, models: []const DeviceParasitics) Allocator.Error!void {
-    const rows = gates.device.len;
-    assert(gates.model.len == rows and gates.node.len == rows and gates.squares.len == rows);
+/// Gives each row of `rows` a node inside its device, on the terminal's
+/// net at the end of that net's run, joined to the region node by the
+/// row's resistance, and records it in the network's inner rows; then
+/// restores canonical order. Nodes after an inserted one move up, every
+/// element and row with them. A row with no region node, or whose
+/// resistance is not positive and finite, keeps its terminal on the
+/// region. The network must hold no inner rows yet.
+pub fn innerInto(gpa: Allocator, network: *ParasiticNetwork, rows: Inner) Allocator.Error!void {
+    const count = rows.device.len;
+    assert(rows.terminal.len == count and rows.node.len == count and rows.ohm.len == count);
     assert(network.inner_node.items.len == 0);
     const nodes = network.nodeCount();
-    const ohms = try gpa.alloc(f64, rows);
+    const ohms = try gpa.alloc(f64, count);
     defer gpa.free(ohms);
     // Each node's last node of its net's run, and how many device nodes
     // go in after it.
@@ -146,9 +147,10 @@ pub fn gatesInto(gpa: Allocator, network: *ParasiticNetwork, gates: Gates, model
         end[at] = if (at + 1 < nodes and net_of[at + 1] == net_of[at]) end[at + 1] else @intCast(at);
     }
     var added: usize = 0;
-    for (gates.model, gates.node, gates.squares, ohms, 0..) |model, node, squares, *r, row| {
-        if (row > 0) assert(gates.device[row - 1] < gates.device[row]);
-        r.* = models[model].gate_sheet_ohm * squares;
+    for (rows.node, rows.ohm, ohms, 0..) |node, ohm, *r, row| {
+        if (row > 0) assert(rows.device[row - 1] < rows.device[row] or
+            (rows.device[row - 1] == rows.device[row] and @backingInt(rows.terminal[row - 1]) < @backingInt(rows.terminal[row])));
+        r.* = ohm;
         if (node == .ground or !(r.* > 0.0 and std.math.isFinite(r.*))) {
             r.* = 0.0;
             continue;
@@ -189,19 +191,19 @@ pub fn gatesInto(gpa: Allocator, network: *ParasiticNetwork, gates: Gates, model
         from.* = .at(moved[@backingInt(from.*)]);
         if (to.* != .ground) to.* = .at(moved[@backingInt(to.*)]);
     }
-    for (gates.device, gates.node, ohms) |device, node, r| {
+    for (rows.device, rows.terminal, rows.node, ohms) |device, terminal, node, r| {
         if (r == 0.0) continue;
         const run_end = end[@backingInt(node)];
         const inner: NodeId = .at(slot[run_end]);
         slot[run_end] += 1;
-        // The device node takes the gate region's layer.
+        // The node inside takes its region's layer.
         node_layer.items[@backingInt(inner)] = network.node_layer.items[@backingInt(node)];
         network.from.appendAssumeCapacity(.at(moved[@backingInt(node)]));
         network.to.appendAssumeCapacity(inner);
         network.kind.appendAssumeCapacity(.resistance);
         network.value.appendAssumeCapacity(r);
         network.inner_device.appendAssumeCapacity(device);
-        network.inner_terminal.appendAssumeCapacity(.gate);
+        network.inner_terminal.appendAssumeCapacity(terminal);
         network.inner_node.appendAssumeCapacity(inner);
     }
     network.node_net.deinit(gpa);
@@ -247,12 +249,12 @@ test "gateSquares: one end W/(3L), both ends W/(12L), the middle as both ends" {
     try std.testing.expectApproxEqRel(w / (3.0 * l), gateSquares(w, l, &[_]f64{}), 1e-15);
 }
 
-test "gatesInto puts each gate's node at the end of its net's run and moves the later nodes up" {
+test "innerInto puts each node inside at the end of its net's run and moves the later nodes up" {
     // Oracle: a hand count. Net 0 has nodes 0 and 1 (R 4 between them),
     // net 1 node 2 (C 2 to ground, coupling 3 to node 1). Device 4's gate
-    // touches node 1 at 2 squares of 5 Ω: a node 2 on net 0, R 10 from
-    // node 1, and net 1's node moves to 3. Device 7's gate, at 0 squares,
-    // gets none and keeps its terminal on its region.
+    // touches node 1 behind 10 Ω: a node 2 on net 0, R 10 from node 1,
+    // and net 1's node moves to 3. Device 7's gate, at 0 Ω, gets none and
+    // keeps its terminal on its region.
     const gpa = std.testing.allocator;
     var n: ParasiticNetwork = .empty;
     defer n.deinit(gpa);
@@ -262,8 +264,7 @@ test "gatesInto puts each gate's node at the end of its net's run and moves the 
     try n.push(gpa, .at(1), .at(2), .coupling_cap, 3.0);
     try n.push(gpa, .at(2), .ground, .ground_cap, 2.0);
     try n.sortCanonical(gpa);
-    const models = [_]DeviceParasitics{.{ .model = "nfet", .gate_sheet_ohm = 5.0 }};
-    try gatesInto(gpa, &n, .{ .device = &.{ 4, 7 }, .model = &.{ 0, 0 }, .node = &.{ .at(1), .at(2) }, .squares = &.{ 2.0, 0.0 } }, &models);
+    try innerInto(gpa, &n, .{ .device = &.{ 4, 7 }, .terminal = &.{ .gate, .gate }, .node = &.{ .at(1), .at(2) }, .ohm = &.{ 10.0, 0.0 } });
     try std.testing.expectEqualSlices(u32, &.{ 0, 0, 0, 1 }, n.node_net.items);
     try std.testing.expectEqual(@as(LayerId, @fromBackingInt(2)), n.node_layer.items[2]);
     try std.testing.expectEqualSlices(NodeId, &.{ .at(0), .at(1), .at(1), .at(3) }, n.from.items);
