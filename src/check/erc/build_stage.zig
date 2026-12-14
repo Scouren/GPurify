@@ -36,6 +36,7 @@ pub fn antenna(c: Ctx) Error!void {
     const diode_area = try row.optArea("diode_area");
     const diode_min = try row.optArea("diode_min");
     const oxide = try oxideOf(row);
+    const stage = try row.optLayer("stage_layer");
     const t = &c.rs.tables.antenna;
     try row.head(c.gpa, &t.head);
     try t.gate.append(c.gpa, layers[0]);
@@ -43,6 +44,7 @@ pub fn antenna(c: Ctx) Error!void {
     try t.diode_area.append(c.gpa, diode_area);
     try t.diode_min.append(c.gpa, diode_min);
     try t.oxide.append(c.gpa, oxide);
+    try t.stage.append(c.gpa, stage);
     for (layers[1..]) |l| try t.collector_measure.append(c.gpa, cutByArea(c, l, measure));
     try t.max_ratio.append(c.gpa, max_ratio);
     try pushCsr(c.gpa, &t.collector_start, &t.collector, layers[1..]);

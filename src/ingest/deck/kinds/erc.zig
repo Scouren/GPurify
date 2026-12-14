@@ -25,7 +25,7 @@ const over = params.over;
 
 /// The rows, in table order (order decides ties); a new row goes at the end.
 pub const rows = [_]Kind{
-    erc("antenna", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), opt("diode", "diode_layer", .layer), opt("diode_area", "diode_area", .area), opt("diode_min", "diode_min", .area), oxide }),
+    erc("antenna", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), opt("diode", "diode_layer", .layer), opt("diode_area", "diode_area", .area), opt("diode_min", "diode_min", .area), oxide, stage }),
     erc("antenna_electrical", &.{ 0, 1 }, true, &.{ p("max_ratio", "max_ratio", .scalar), opt("sidewall", "sidewall_thickness", .length), p("cut_factor", "cut_factor", .scalar), opt("diode", "diode_layer", .layer), p("diode_credit", "diode_credit", .scalar), p("diode_bonus", "diode_bonus", .scalar), p("area_minus_diode", "area_minus_diode", .scalar), p("gate_plus_diode", "gate_plus_diode", .scalar), opt("diode_reduce", "diode_reduce_area", .{ .area_table = "diode_reduce" }), opt("diode_max_ratio", "diode_max_ratio_area", .{ .area_table = "diode_max_ratio" }), opt("exempt", "exempt_layer", .layer), oxide }),
     // Path-based plasma damage over the well/diode graph (ERC-A16): the
     // gate, well and junction layers, the last two conductors.
@@ -143,3 +143,7 @@ pub const rows = [_]Kind{
     over(erc("voltage_space", &.{0}, false, voltage_space), .{ .engine = "voltage_spacing" }),
     over(erc("voltage_space", &.{ 0, 1 }, false, voltage_space), .{ .engine = "voltage_spacing" }),
 };
+
+/// The conductor at whose etch stage every collector of an antenna row is
+/// measured, summed into one ratio; left out, each at its own stage.
+const stage: Param = .{ .name = "stage", .engine = "stage_layer", .dim = .layer, .none = true, .omit = true };

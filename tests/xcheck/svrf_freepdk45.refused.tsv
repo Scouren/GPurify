@@ -2,6 +2,16 @@
 # refused one of their rules there (an odd polygon on its layer: sense_amp
 # draws a metal1 box of no area at 0,2905): layout, rule id. Measured by
 # tests/gpurify/svrf_ledger.zig; rewrite with -Dupdate-goldens=true.
+sense_amp	Antenna.metal1
+sense_amp	Antenna.metal10
+sense_amp	Antenna.metal2
+sense_amp	Antenna.metal3
+sense_amp	Antenna.metal4
+sense_amp	Antenna.metal5
+sense_amp	Antenna.metal6
+sense_amp	Antenna.metal7
+sense_amp	Antenna.metal8
+sense_amp	Antenna.metal9
 sense_amp	Contact.3
 sense_amp	Metal1.1
 sense_amp	Metal1.2

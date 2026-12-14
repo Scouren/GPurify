@@ -1,6 +1,6 @@
 //! SVRF's LVS option statements → `control` rows: the supply names, the
-//! reduction laws, gate recognition, ports, the supply-error abort and
-//! the component type and subtype properties, each
+//! reduction laws, gate recognition, ports, the supply-error abort, the
+//! component type and subtype properties and the name case, each
 //! where GPurify's own LVS control states it (docs/src/reference/deck/
 //! lvs-controls.md names the Calibre statement it follows). An option set
 //! to what GPurify does without it is noted (N3855); a value GPurify has no
@@ -103,6 +103,14 @@ fn one(arena: Allocator, c: *Cursor, p: *Program, at: Where, name: []const u8) A
         const value = c.word() orelse "";
         // Which options `YES` applies is not public; `NO` filters nothing.
         if (!c.done()) try p.refuse(arena, at, name, .E3802) else if (std.ascii.eqlIgnoreCase(value, "NO")) try p.refuse(arena, at, "LVS FILTER UNUSED MOS NO", .N3855) else try p.refuse(arena, at, try std.fmt.allocPrint(arena, "{s} {s}", .{ name, value }), .E3804);
+        return true;
+    }
+    if (std.mem.eql(u8, name, "LAYOUT CASE") or std.mem.eql(u8, name, "SOURCE CASE")) {
+        // `YES`: names compared with their case, as GPurify compares them;
+        // `NO` is the run's `--case insensitive`, which no deck line sets.
+        const value = c.word() orelse "";
+        const what = try std.fmt.allocPrint(arena, "{s} {s}", .{ name, try std.ascii.allocUpperString(arena, value) });
+        if (!c.done()) try p.refuse(arena, at, name, .E3802) else if (std.ascii.eqlIgnoreCase(value, "YES")) try p.refuse(arena, at, what, .N3855) else try p.refuse(arena, at, what, .E3804);
         return true;
     }
     for (switches) |s| if (std.mem.eql(u8, name, s.name)) {

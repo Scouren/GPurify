@@ -141,7 +141,7 @@ fn cells(a: Allocator, lib: []const u8) ![]const Case {
     return out.items;
 }
 
-/// GPurify's translated deck on `gds`, every stream pair `pairs` names
+/// GPurify's translated deck, its DRC and ERC rows, on `gds`, every stream pair `pairs` names
 /// that the deck does not declare ignored: per rule id, its outcome and
 /// how many violations it found.
 fn ours(gpa: Allocator, a: Allocator, deck: []const u8, gds_path: []const u8, pairs: []const [2]u16, dir: []const u8) !std.StringArrayHashMapUnmanaged(Got) {
@@ -157,7 +157,7 @@ fn ours(gpa: Allocator, a: Allocator, deck: []const u8, gds_path: []const u8, pa
     defer cwd.close(io);
     try cwd.writeFile(io, .{ .sub_path = "ours.deck", .data = text.items });
     var run_diag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, a, io, cwd, .{ .layout = gds_path, .deck = "ours.deck" }, .{ .checks = .{ .drc = true } }, &.{}, &run_diag);
+    const r = try gpurify.run(gpa, a, io, cwd, .{ .layout = gds_path, .deck = "ours.deck" }, .{ .checks = .{ .drc = true, .erc = true } }, &.{}, &run_diag);
     var found: std.StringArrayHashMapUnmanaged(Got) = .empty;
     for (r.outputs.runs.items) |run| try found.put(a, try a.dupe(u8, r.loaded.strings.resolve(run.rule)), .{ .ran = run.outcome == .ran, .found = 0 });
     for (r.outputs.violations.rule.items) |rule| found.getPtr(r.loaded.strings.resolve(rule)).?.found += 1;

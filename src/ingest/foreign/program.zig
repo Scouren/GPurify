@@ -167,10 +167,11 @@ pub const Stmt = struct {
         check,
         /// `a` = `NodeId`: inside a rule, every shape of the layer is a violation.
         output,
-        /// `a` = `NumId` limit; `b` = extra offset of `[4, NodeId collector,
-        /// NodeId gate, NodeId diode or none, 1 when it reads the `CONNECT`s
-        /// above it only]`: inside a rule, a net whose collector area over
-        /// its gate area is above the limit, no diode on it, is a violation.
+        /// `a` = `NumId` limit; `b` = extra offset of `[n, 1 when it reads
+        /// the `CONNECT`s above it only, NodeId gate, NodeId diode or none,
+        /// NodeId collector * (n - 3)]`: inside a rule, a net whose summed
+        /// collector area over its gate area is above the limit, no diode
+        /// on it, is a violation.
         ratio,
         /// `a` = `StrId` via layer or `none`; `b` = extra offset of `[n, StrId layer * n]`:
         /// the first layer joined to each other through the via, or overlapping

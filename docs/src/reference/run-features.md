@@ -584,17 +584,18 @@ gpurify deck calibre-drc-block.rule --from svrf --precision 2000 --partial > fre
 ```text
 calibre-drc-block.rule:4: N3853: LAYOUT USE DATABASE PRECISION
 calibre-drc-block.rule:36: N3851: DRC INCREMENTAL CONNECT
-calibre-drc-block.rule:1003: E3804: NET AREA RATIO poly (its nets join poly gate metal1 diode; GPurify's poly etch stage joins poly)
+calibre-drc-block.rule:1006: E3803: NET AREA RATIO (as a layer)
 ```
 
-The deck's poly antenna check on line 1003 is not translated (E3804): under `DRC INCREMENTAL
-CONNECT YES` it reads nets that metal1 and the diode already join, which are not GPurify's poly
-etch stage. The two `N` lines change no translated check.
+The layer on line 1006, `ac0 = NET AREA RATIO poly gate >=0 ACCUMULATE`, is not translated
+(E3803): it names a ratio as a layer, which no GPurify row states; the deck's own antenna checks
+around it are, each at its `DRC INCREMENTAL CONNECT YES` stage. The two `N` lines change no
+translated check.
 
-**Status and limits.** Partial. Density and angle checks, antenna ratios other than one collector
-at its own etch stage, devices other than MOS transistors, device property programs, the LVS
+**Status and limits.** Partial. Density and angle checks, antenna ratios other than a sum of
+areas over a gate area at one etch stage, devices other than MOS transistors, device property programs, the LVS
 comparison statements GPurify has no control for and every option of a dimensional check are
-refused by name. On the FreePDK45 Calibre deck, 141 translated rules agree
+refused by name. On the FreePDK45 Calibre deck, 151 translated rules agree
 with OpenRAM's KLayout deck for the process and one differs, as
 [Foreign decks](deck/svrf.md#what-it-was-checked-against) describes.
 

@@ -344,3 +344,71 @@ test "SVRF LVS COMPONENT TYPE and SUBTYPE PROPERTY in the FreePDK45 forms are no
         \\
     , try svrf.noteLines(a, t.notes));
 }
+
+test "SVRF LAYOUT and SOURCE CASE and PVL port, text_depth and lvs_device_type in the public decks' forms translate or are noted" {
+    // Oracle: spec example, written by hand from docs/src/reference/deck/
+    // svrf.md (LVS options, PVL) and docs/src/reference/deck/layout.md
+    // (Text depth: a deck without the line reads the top cell's texts).
+    // The forms are FreePDK45 calibre-lvs.rule lines 22-23 and PROBE3.0
+    // lvs.pvl lines 9, 73 and 214: case kept is how GPurify compares names,
+    // `-primary` is its default depth, a PMOS `MP` is a transistor as
+    // `device` reads it, and `port -text_layer` is SVRF's `PORT LAYER
+    // TEXT`. Every other value is refused by name. Second oracle, a round
+    // trip.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const svrf_src =
+        \\PRECISION 1000
+        \\SOURCE CASE YES
+        \\LAYOUT CASE yes
+        \\LAYOUT CASE NO
+        \\SOURCE CASE YES please
+        \\
+    ;
+    const s = try svrf.one(a, .svrf, svrf_src, .{});
+    try std.testing.expectEqualStrings(
+        \\2 N3855 SOURCE CASE YES
+        \\3 N3855 LAYOUT CASE YES
+        \\4 E3804 LAYOUT CASE NO
+        \\5 E3802 SOURCE CASE
+        \\
+    , try svrf.noteLines(a, s.notes));
+    const pvl_src =
+        \\input_scale 1000;
+        \\layer_def M1 19;
+        \\layer_def V1 20;
+        \\layer_def M2 21;
+        \\connect M1 M2 -by V1;
+        \\text_layer M1;
+        \\port -text_layer M1;
+        \\text_depth -primary;
+        \\lvs_device_type PMOS MP
+        \\port -cell M1;
+        \\text_depth -all;
+        \\lvs_device_type RES R
+        \\
+    ;
+    const t = try svrf.one(a, .pvl, pvl_src, .{});
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer m1 = gds(19, 0)
+        \\layer v1 = gds(20, 0)
+        \\layer m2 = gds(21, 0)
+        \\connect conductors [m1, m2]
+        \\connect touch_within_layer
+        \\connect via v1 [m1, m2]
+        \\connect label m1 names m1
+        \\lvs port_text m1
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\8 N3855 text_depth -primary
+        \\9 N3854 lvs_device_type PMOS MP
+        \\10 E3804 port (other than -text_layer)
+        \\11 E3804 text_depth (other than -primary)
+        \\12 E3804 lvs_device_type RES R
+        \\
+    , try svrf.noteLines(a, t.notes));
+    _ = try svrf.roundTrip(a, t.text.?, 1000);
+}

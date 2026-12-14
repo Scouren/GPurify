@@ -68,6 +68,9 @@ pub const Row = struct {
     par: ?Par = null,
     /// Whose pin gate areas and ratios the row counts.
     oxide: Oxide = .oxide1,
+    /// The conductor at whose etch every collector is measured (`stage:`);
+    /// null for each at its own.
+    stage: ?LayerId = null,
 };
 
 /// One gate's ratio under an electrical row whose ratio does not move with
@@ -198,14 +201,20 @@ const Work = struct {
         // Each collector's etch stage; the row's is the highest, and a layer
         // the stack does not place is etched with it. No conductors: every
         // stage is the finished nets.
-        const row_stage: ?usize = if (stack.conductors.len == 0) null else blk: {
+        // With `stage:`, every collector at that conductor's etch: a stage
+        // that is no conductor, or a collector above it, refuses the row.
+        const row_stage: ?usize = if (stack.conductors.len == 0) null else if (row.stage) |l| (stage_.standing(stack, l) orelse return null) else blk: {
             var top: ?usize = null;
             for (read) |l| if (stage_.standing(stack, l)) |s| {
                 top = @max(top orelse 0, s);
             };
             break :blk top orelse stack.conductors.len - 1;
         };
-        for (read) |l| try w.etched.append(gpa, if (row_stage) |top| stage_.standing(stack, l) orelse top else null);
+        for (read) |l| {
+            const own = if (row_stage) |top| stage_.standing(stack, l) orelse top else null;
+            if (row.stage != null and own != null and own.? > row_stage.?) return null;
+            try w.etched.append(gpa, if (row.stage != null) row_stage else own);
+        }
         try w.stages.appendSlice(gpa, w.etched.items);
         std.mem.sortUnstable(?usize, w.stages.items, {}, lessStage);
         w.stages.shrinkRetainingCapacity(dedupStages(w.stages.items));

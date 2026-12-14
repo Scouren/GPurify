@@ -12,8 +12,8 @@ calibre-lvs.rule	00015	N3851	LVS REPORT OPTION
 calibre-lvs.rule	00016	N3851	LVS REPORT MAXIMUM
 calibre-lvs.rule	00017	N3851	MASK RESULTS DATABASE
 calibre-lvs.rule	00020	E3803	RESOLUTION
-calibre-lvs.rule	00022	E3803	SOURCE CASE
-calibre-lvs.rule	00023	E3803	LAYOUT CASE
+calibre-lvs.rule	00022	N3855	SOURCE CASE YES
+calibre-lvs.rule	00023	N3855	LAYOUT CASE YES
 calibre-lvs.rule	00120	E3804	CONNECT ... BY ... MASK
 calibre-lvs.rule	00121	E3804	CONNECT ... BY ... MASK
 calibre-lvs.rule	00122	E3804	CONNECT ... BY ... MASK

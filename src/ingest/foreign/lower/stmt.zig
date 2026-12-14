@@ -46,7 +46,7 @@ pub const Ratio = struct {
     id: []const u8,
     base: []const u8,
     comment: ?[]const u8,
-    collector: []const u8,
+    collectors: []const []const u8,
     gate: []const u8,
     diode: ?[]const u8,
     limit: []const u8,
@@ -220,21 +220,25 @@ pub const Pass = struct {
         if (pass.rule == null) return s.refuse("a check outside a rule check", .E3802);
         pass.outputs += 1;
         const items = p.items(row.b);
-        assert(items.len == 4 and items[3] <= 1);
-        var names: [3]?[]const u8 = .{ null, null, null };
-        for (items[0..3], &names) |n, *name| if (n != none) {
+        assert(items.len >= 4 and items[0] <= 1);
+        const names = try s.arena.alloc(?[]const u8, items.len - 1);
+        for (items[1..], names) |n, *name| {
+            name.* = null;
+            if (n == none) continue;
             var text: std.ArrayList(u8) = .empty;
             if (try expr.print(s, @fromBackingInt(@intCast(n)), &text) != .polygon) return s.refuse("NET AREA RATIO on an edge layer", .E3804);
             name.* = text.items;
-        };
+        }
+        const collectors = try s.arena.alloc([]const u8, names.len - 2);
+        for (names[2..], collectors) |name, *out| out.* = name.?;
         const base = p.name(pass.rule.?);
         const id = if (pass.outputs == 1) base else try std.fmt.allocPrint(s.arena, "{s}.{d}", .{ base, pass.outputs });
         if (pass.ids.contains(id)) return s.refuse(try std.fmt.allocPrint(s.arena, "rule id {s} taken twice", .{id}), .E3811);
         try pass.ids.put(s.arena, id, {});
         try pass.blocks.getPtr(try std.ascii.allocLowerString(s.arena, base)).?.append(s.arena, id);
         const comment = if (pass.outputs == 1 and pass.comment != none) p.name(@fromBackingInt(@intCast(pass.comment))) else null;
-        const connects: ?u32 = if (items[3] == 1) @intCast(pass.connects.items.len) else null;
-        try pass.ratios.append(s.arena, .{ .owner = i, .id = id, .base = base, .comment = comment, .collector = names[0].?, .gate = names[1].?, .diode = names[2], .limit = try num.text(s.arena, p.num(@fromBackingInt(@intCast(row.a)))), .connects = connects });
+        const connects: ?u32 = if (items[0] == 1) @intCast(pass.connects.items.len) else null;
+        try pass.ratios.append(s.arena, .{ .owner = i, .id = id, .base = base, .comment = comment, .collectors = collectors, .gate = names[0].?, .diode = names[1], .limit = try num.text(s.arena, p.num(@fromBackingInt(@intCast(row.a)))), .connects = connects });
     }
 
     /// `device mos seed model "m" terminals [g, s, d(, b)]`.

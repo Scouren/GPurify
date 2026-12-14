@@ -197,6 +197,14 @@ const Reader = struct {
             if (!(c.eatPunct(")") and c.done())) return p.refuse(r.arena, at, head, .E3802);
             return p.stmt(r.arena, .check, at, @backingInt(row[1]), try p.list(r.arena, &.{ layers[0], layers[1], @backingInt(v) }));
         };
+        // A window function is a program over each window's areas: what
+        // it flags is its code's, which no density row states.
+        if (std.mem.eql(u8, head, "density")) {
+            var k = c.at;
+            while (k < c.end) : (k += 1) if (c.toks.tags.items[k] == .word and std.mem.eql(u8, c.toks.text(k), "window_function")) {
+                return p.refuse(r.arena, at, "density (a window_function)", .E3804);
+            };
+        }
         const n = try r.expr(c, at) orelse return;
         if (!c.done()) return p.refuse(r.arena, at, head, .E3802);
         return p.stmt(r.arena, .output, at, @backingInt(n), 0);

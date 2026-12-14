@@ -7,8 +7,9 @@ where the process grants it.
 
 Two rule kinds do the work. `antenna` measures the plain ratio. `antenna_electrical` measures the
 same ratio less the credit a protection diode earns. Both run under `gpurify erc` and need no design
-intent. Every parameter of both kinds is required but `oxide`: write `none` where a value does not
-apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14). A third kind, `antenna_well`,
+intent. Every parameter of both kinds is required but `oxide` and `antenna`'s `stage`: write
+`none` where a value does not apply. `oxide` may be left out, which reads as OXIDE1 (ERC-A14);
+`stage` may be left out, which measures each collector at its own etch (ERC-A3). A third kind, `antenna_well`,
 follows the charge across wells (ERC-A16), and `antenna_technology` carries a deck's own limits for
 SOI, FinFET and bonded wafers (ERC-A18).
 
@@ -104,6 +105,7 @@ ratio has no unit.
 | `diode_area` | area or `none` | Diode area per unit of ratio, for the fix hint (ERC-A15). |
 | `diode_min` | area or `none` | The smallest diode the fix hint names. Needs `diode_area`. |
 | `oxide` | `oxide1` to `oxide4`, `none`, or left out | Whose pin gate areas and ratios the row counts (ERC-A14). Left out or `none`: `oxide1`. |
+| `stage` | conductor, `none`, or left out | The etch at which every collector is measured, as one ratio (ERC-A3). Left out or `none`: each collector at its own. |
 
 **Status and limits.** Implemented. A row whose gate or collector layer holds a shape with an edge
 that is not horizontal or vertical is refused.
@@ -258,15 +260,30 @@ violations: 1
 G1's cumulative ratio is 72.5 against the limit of 70. A row naming `met2` alone gives both gates
 52.5, and reports them as one gate, since they share a net at its only stage.
 
+**One stage.** `stage: <conductor>` measures every collector at that conductor's etch instead, as
+one ratio: the collectors' summed area on the gate's net at that stage over the gate area on it.
+This is the ratio a Calibre `NET AREA RATIO` states when it sums several layers' areas under
+`DRC INCREMENTAL CONNECT YES` (the FreePDK45 deck's metal ratios). In the example,
+`stage: met2` joins G1 and G2 for both layers:
+
+\\[ R = \frac{4 + 2 + 21}{0.2 + 0.2} = 67.5 \\]
+
+Against 70, the net passes, reported as one gate group.
+
+```text
+rule car.one antenna(gate, met1, met2; max_ratio: 70, sidewall: none, diode: none, diode_area: none, diode_min: none, stage: met2)
+```
+
 **Options.**
 
 | Parameter | Value | Meaning |
 |---|---|---|
 | collectors | layers | Every layer whose etch the sum covers, in any order. A layer named twice counts once. |
+| `stage` | conductor, `none`, or left out | Every collector at this conductor's etch, one ratio. A stage that is not a conductor, or a collector placed above it, refuses the row. |
 
 **Status and limits.** Implemented. The etch order is the order of `connect conductors`, bottom
 first. A collector that is neither a conductor nor a cut is taken as etched with the row's highest
-layer.
+layer, or with `stage`.
 
 **Sources.** Cadence LEF/DEF 5.8 Language Reference, Appendix C, `ANTENNACUMAREARATIO`; IHP SG13G2
 rules Ant.b and Ant.d.

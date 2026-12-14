@@ -124,6 +124,7 @@ fn antennaRow(t: *at.AntennaTable, id: geom.StrId, gate: u16, collectors: []cons
     try t.diode_area.append(gpa, null);
     try t.diode_min.append(gpa, null);
     try t.oxide.append(gpa, .oxide1);
+    try t.stage.append(gpa, null);
 }
 
 fn runAntenna(sink: *common.Sink, d: *const Drawn, t: *const at.AntennaTable, stack: Stack) !void {

@@ -99,6 +99,7 @@ const Technology = struct {
 /// its layers will not validate.
 pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t: *const AntennaTable, stack: Stack, scratch: *Scratch) Allocator.Error!void {
     std.debug.assert(t.oxide.items.len == t.head.rule.items.len);
+    std.debug.assert(t.stage.items.len == t.head.rule.items.len);
     std.debug.assert(t.collector_start.items.len == if (t.head.rule.items.len == 0) @as(usize, 0) else t.head.rule.items.len + 1);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
@@ -112,6 +113,7 @@ pub fn checkAntenna(r: Record, design: Design, pins: []const MacroPinAntenna, t:
             .measures = t.collector_measure.items[from..to],
             .diode = t.diode.items[row],
             .oxide = t.oxide.items[row],
+            .stage = t.stage.items[row],
         }, stack, Plain{ .t = t, .row = row }, scratch);
         try record(r, rule, before, examined);
     }
