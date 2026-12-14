@@ -818,8 +818,10 @@ on `sab`, as for any measured property.
 | `properties` | macro call or program | The device's property program. |
 
 **Status and limits.** Partial. Every fixed measure of the four shipped decks, re-expressed as a
-program, gives the same devices and netlists byte for byte. A deck with a program does not print
-back as text; a new property name feeds no `r` or `c`.
+program, gives the same device measures; on the ASAP7 cells the same LVS outcome, and on the LVS
+corpus the same SPICE netlist byte for byte. A deck with a program does not print back as text; a
+new property name feeds no `r` or `c`; a value that is not a whole number or a division of two is
+kept to 2^-31 of a grid unit.
 
 **Sources.** Calibre `DEVICE` property computation; KLayout's custom device extractors; report
 id L11.

@@ -154,14 +154,13 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
         for (params.names, params.measures) |param, measure| {
             const name = topology.card.cardName(kind, param) orelse continue;
             try out.param_name.append(arena, name);
-            try out.param_value.append(arena, switch (measure) {
-                .length => |v| .{ .length = @floatFromInt(v) },
-                .area => |v| .{ .area = @floatFromInt(v) },
-                .count => |v| .{ .count = v },
-                .length_share => |s| .{ .length = @as(f64, @floatFromInt(s.length)) / @as(f64, @floatFromInt(s.ways)) },
-                .area_share => |s| .{ .area = @as(f64, @floatFromInt(s.area)) / @as(f64, @floatFromInt(s.ways)) },
-                .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)) },
-            });
+            try out.param_value.append(arena, cardValue(measure));
+        }
+        // A property program's own names (L11), as it writes them.
+        const named = devices.named.of(id);
+        for (named.names, named.measures) |name, measure| {
+            try out.param_name.append(arena, name);
+            try out.param_value.append(arena, cardValue(measure));
         }
         try out.param_start.append(arena, @intCast(out.param_name.items.len));
     }
@@ -434,6 +433,18 @@ fn orderU32(want: u32, item: u32) std.math.Order {
 
 fn orderNet(want: topology.NetId, item: topology.NetId) std.math.Order {
     return std.math.order(@backingInt(want), @backingInt(item));
+}
+
+/// A measure in the card's units: grid units, a share its fraction.
+fn cardValue(measure: topology.DeviceMeasure) subckt.Value {
+    return switch (measure) {
+        .length => |v| .{ .length = @floatFromInt(v) },
+        .area => |v| .{ .area = @floatFromInt(v) },
+        .count => |v| .{ .count = v },
+        .length_share => |s| .{ .length = @as(f64, @floatFromInt(s.length)) / @as(f64, @floatFromInt(s.ways)) },
+        .area_share => |s| .{ .area = @as(f64, @floatFromInt(s.area)) / @as(f64, @floatFromInt(s.ways)) },
+        .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)) },
+    };
 }
 
 // ---- tests ----
