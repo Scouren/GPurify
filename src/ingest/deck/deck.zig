@@ -164,5 +164,6 @@ test {
     _ = @import("pattern.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
+    _ = @import("kinds.zig");
     _ = @import("print/root.zig").print_layers;
 }
