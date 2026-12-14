@@ -16,6 +16,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const gpurify = @import("gpurify");
+const geom = @import("geom");
 const check = @import("check");
 const harness = @import("harness.zig");
 const Fixture = harness.Fixture;
@@ -87,6 +88,16 @@ const rules_mixed = rules_dc ++ "rule ds drain_source(; models: [\"nfet\"], max:
 const rules_three = rules_mixed ++
     \\rule fg sim_floating_gate(; start: 1.8V, time: 1us, max_drift: 100mV, shunt: 1Tohm)
     \\rule op sim_operating(; models: ["nfet"], max_vgs: 2V, max_vds: none, shunt: 1Tohm)
+    \\
+;
+/// A staged deck: the static `ds` (an error) in the first stage, two
+/// simulated rules in the second, which the first stage's error holds back.
+const rules_staged =
+    \\stage s1
+    \\rule ds drain_source(; models: ["nfet"], max: 1V)
+    \\stage s2
+    \\rule dc sim_dc_path(; max_current: 2mA, shunt: 1Tohm)
+    \\rule fg sim_floating_gate(; start: 1.8V, time: 1us, max_drift: 100mV, shunt: 1Tohm)
     \\
 ;
 
@@ -323,4 +334,81 @@ test "the JSON report gives a refused simulated rule its reason, and a rule that
         std.debug.print("no {s} in\n{s}\n", .{ want, json });
         return error.TestUnexpectedResult;
     };
+}
+
+test "the JSON report gives each refused rule its own reason once, and a rule not refused none" {
+    // Oracle: spec example: export/json.zig's doc, `why` "where a refused
+    // rule has a refusals row": two refused rules with different reasons
+    // (their rows listed in the other order), a rule that ran and one
+    // skipped each with a row of their own; the runs array written out by
+    // hand.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(testing.allocator);
+    var ids: [4]geom.StrId = undefined;
+    for (&ids, [_][]const u8{ "a", "b", "c", "d" }) |*id, name| id.* = try strings.intern(testing.allocator, name);
+    const report = check.report;
+    const runs = [_]report.RuleRun{
+        .{ .rule = ids[0], .outcome = .refused, .examined = 0, .violations = 0 },
+        .{ .rule = ids[1], .outcome = .refused, .examined = 0, .violations = 0 },
+        .{ .rule = ids[2], .outcome = .ran, .examined = 3, .violations = 0 },
+        .{ .rule = ids[3], .outcome = .{ .skipped = .earlier_stage }, .examined = 0, .violations = 0 },
+    };
+    const refusals = [_]gpurify.Refusal{
+        .{ .rule = ids[1], .why = "B is missing" },
+        .{ .rule = ids[0], .why = "A is missing" },
+        .{ .rule = ids[2], .why = "C is missing" },
+        .{ .rule = ids[3], .why = "D is missing" },
+    };
+    const none: report.Violations = .{};
+    const layers: gpurify.@"export".LayerTable = .{};
+    const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "d", .layout_path = "l" };
+    const summary: gpurify.Summary = .{ .drc = .not_selected, .erc = .ran, .lvs = .not_selected, .pex = .not_selected, .violations = 0, .errors = 0, .warnings = 0, .rules_clean = 1, .rules_skipped = 3 };
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &strings, &layers, try .init(1000), &none, &none, &runs, &.{ .erc, .erc, .erc, .erc }, &refusals, summary);
+    const want =
+        \\"runs":[{"rule":"a","domain":"erc","outcome":"refused","why":"A is missing","examined":0,"violations":0},
+    ++
+        \\{"rule":"b","domain":"erc","outcome":"refused","why":"B is missing","examined":0,"violations":0},
+    ++
+        \\{"rule":"c","domain":"erc","outcome":"ran","examined":3,"violations":0},
+    ++
+        \\{"rule":"d","domain":"erc","outcome":"skipped:earlier_stage","examined":0,"violations":0}],
+    ;
+    if (std.mem.indexOf(u8, out.written(), want) == null) {
+        std.debug.print("no\n{s}\nin\n{s}\n", .{ want, out.written() });
+        return error.TestUnexpectedResult;
+    }
+}
+
+test "a simulated rule a staged deck holds back keeps its refusal row, and its JSON run has no why" {
+    // Oracle: spec example: checks_after.zig `holdBackLaterStages` turns
+    // every rule of a stage after the first with an error into `skipped:
+    // earlier_stage`; the refusal rows simulate.zig wrote stay, so a real
+    // run has rows whose rule was not refused. The first stage's `ds` is
+    // an error (the nfet's ends 1.8 V apart, past 1 V); `why` is written
+    // for a refused run only (export/json.zig).
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const ran = try runOf(arena, rules_staged, intent_dc, &nets_dc, &parts_mixed, null);
+    try expectNames("refusal rows", try refusalRules(arena, &ran, "this run has no circuit simulator"), &.{ "dc", "fg" });
+    for ([_][]const u8{ "dc", "fg" }) |rule| {
+        try testing.expectEqual(check.report.Outcome{ .skipped = .earlier_stage }, outcomeOf(&ran, rule).?);
+    }
+    try testing.expectEqual(check.report.Outcome.ran, outcomeOf(&ran, "ds").?);
+    var out: std.Io.Writer.Allocating = .init(arena);
+    const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "fixture.deck", .layout_path = "fixture.gds" };
+    const o = &ran.outputs;
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &ran.loaded.strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary);
+    for ([_][]const u8{ "dc", "fg" }) |rule| {
+        const want = try std.fmt.allocPrint(arena, "{{\"rule\":\"{s}\",\"domain\":\"erc\",\"outcome\":\"skipped:earlier_stage\",\"examined\":0,\"violations\":0}}", .{rule});
+        if (std.mem.indexOf(u8, out.written(), want) == null) {
+            std.debug.print("no {s} in\n{s}\n", .{ want, out.written() });
+            return error.TestUnexpectedResult;
+        }
+    }
+    try testing.expect(std.mem.indexOf(u8, out.written(), "\"why\"") == null);
 }
