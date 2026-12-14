@@ -11,6 +11,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/xref/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
+    _ = @import("gpurify/pex_lde.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");

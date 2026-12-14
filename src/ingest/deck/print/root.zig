@@ -390,7 +390,13 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
-    for (d.pex_models.device.items) |dev| try out.print(a, "pex_device {s} gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um\n", .{ try p.quoted(dev.model), try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+    for (d.pex_models.device.items) |dev| {
+        try out.print(a, "pex_device {s}", .{try p.quoted(dev.model)});
+        const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !dev.lde;
+        if (caps) try out.print(a, " gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um", .{ try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+        if (dev.lde) try out.appendSlice(a, " lde");
+        try out.append(a, '\n');
+    }
     if (d.resistance.model != .region) {
         const r = d.resistance;
         try out.print(a, "resistance {t} cell {s}", .{ r.model, try p.dbu(r.cell) });

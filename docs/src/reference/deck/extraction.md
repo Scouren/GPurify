@@ -17,7 +17,7 @@ extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
 pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time> | pi
 resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
 pex_fill <layer> floating|grounded|ignored
-pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
+pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde]
 pex_tsv <cut layer> length <len> liner <len> liner_k <k>
 pex_substrate ports [<layer>, ...] backside grounded|floating profile [(<len>, <ohm·cm>), ...]
 ```
@@ -321,20 +321,26 @@ line, stated once. Which treatment a foundry signs off with is its own; no open 
 ## Device-region capacitance
 
 ```text
-pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
+pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde]
 ```
 
 ```text
-pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.2aF/um
+pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.2aF/um lde
 ```
 
 `pex_device` gives a transistor model's capacitance inside the device that its SPICE model leaves
 to extraction: from the gate to the source and drain contacts, and from the gate to the diffusion
 beside it, each per µm of gate width. PEX adds \\( (\mathit{gate\_contact\_cap} +
 \mathit{gate\_diffusion\_cap}) \cdot W \\) from the gate's net to the source's, and again to the
-drain's; a net the gate is on gets nothing. Both values are required, zero or more. The model
+drain's; a net the gate is on gets nothing. The two values go together, zero or more. The model
 needs a `device mos` statement, and is stated once. The values come from the foundry's device
 cross-section, which no open PDK publishes.
+
+`lde` writes BSIM4's layout-dependent effects on every SPICE card of the model that `pex --format
+spice` writes: `sa`, `sb` and `sd` (length of diffusion) and, when the model's row names a well,
+`sca`, `scb`, `scc` and `sc` (well proximity), measured as the model's `lvs lde` row says (see
+[LVS-074](../lvs/devices.md#lvs-074-layout-dependent-effect-parameters)). A model with `lde` needs an `lvs lde` row. A line states the two
+capacitances, `lde`, or both.
 
 ## Through-silicon vias
 

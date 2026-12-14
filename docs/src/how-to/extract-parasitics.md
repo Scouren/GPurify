@@ -131,8 +131,8 @@ and two labels on one net.
   since its shapes cannot be merged exactly. A 45-degree layer is extracted by the closed forms
   and the `resistance path|mesh` solve, but the field solves, inductance, point-to-point
   resistance and Liberty characterisation refuse it.
-- The layout-dependent effect parameters LVS measures (`sa`, `sb` and the well proximity terms)
-  are not written to the SPICE netlist.
+- The layout-dependent effect parameters LVS measures (`sa`, `sb`, `sd` and the well proximity
+  terms) reach the SPICE netlist only for a model a `pex_device "<model>" lde` line names.
 
 ## Related
 

@@ -610,7 +610,12 @@ micrometres, so a bench needs `.option scale=1e-6`. With `--format dspf`, the sa
 
 **Status and limits.** Partial. Refused: a layout that fails LVS, black boxes, and must-connect
 joins. A terminal attaches at the node of the region it touches, not at a point inside the device.
-The cards carry no layout-dependent effect parameters (length of diffusion, well proximity).
+With a `pex_device "<model>" lde` line each card of that model also carries BSIM4's
+layout-dependent effects, measured as its `lvs lde` row says: `sa`, `sb`, `sd` (length of
+diffusion; `sd` only with a neighbouring gate within the row's `max`) and, with a well, `sca`,
+`scb`, `scc` and the single-edge `sc`, the nearest well edge. A card is one channel, `nf=1`, so
+BSIM4's per-finger sums are its own `sa` and `sb`. The tests hold them to the distances drawn and
+to every turn and mirror of the layout.
 Without `--reference`, devices are named by layout index and pins come in label order, so the
 netlist cannot replace the schematic, and GPurify warns:
 

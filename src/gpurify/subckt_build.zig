@@ -15,7 +15,9 @@
 //! series merge consumed, or a floating piece) is `n<id>`. Without one, the
 //! cell is the layout's file stem, the nets their labels, the pins the
 //! labelled nets in ascending net order and each device its family's letter
-//! and layout index (`M3`).
+//! and layout index (`M3`). A model a `pex_device ... lde` line names also
+//! carries BSIM4's layout-dependent effects, `sa`, `sb`, `sd` and with a
+//! well `sca`, `scb`, `scc`, `sc` (report P14).
 //!
 //! Contents:
 //! - `pub const Error = error{Refused} || Allocator.Error`
@@ -113,6 +115,7 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     for (out.pin_net.items, local[terminals..]) |n, l| out.pin_node.items[n] = place.nodeOf(n, l);
 
     // Each device's card: terminals in card order, on their nodes; sizes.
+    const lde = try ldeOf(arena, loaded, extracted);
     var order: std.ArrayList(u32) = .empty;
     for (0..devices.len()) |d| {
         const id: DeviceId = @fromBackingInt(@intCast(d));
@@ -144,6 +147,7 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
                 .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)) },
             });
         }
+        if (lde[d]) |m| try appendLde(arena, m, loaded.grid, out);
         try out.param_start.append(arena, @intCast(out.param_name.items.len));
     }
     try refuseDuplicateDevices(arena, out.device_name.items, why);
@@ -176,6 +180,50 @@ pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Ex
 }
 
 // ---- private ----
+
+/// Each device's layout-dependent effects (report P14) when a
+/// `pex_device` line names its model with `lde`, measured as its `lvs lde`
+/// row says; null for the rest, and for a device whose gate the
+/// measurement does not read (lvs/lde/root.zig).
+fn ldeOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error![]?lvs.lde.Measured {
+    const deck = &loaded.deck.deck;
+    const out = try arena.alloc(?lvs.lde.Measured, extracted.devices.len());
+    @memset(out, null);
+    var rows: std.ArrayList(@import("ingest").deck.LvsLde) = .empty;
+    for (deck.lvs.lde) |row| for (deck.pex_models.device.items) |dev| {
+        if (dev.lde and std.mem.eql(u8, dev.model, loaded.strings.resolve(row.model))) try rows.append(arena, row);
+    };
+    if (rows.items.len == 0) return out;
+    const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
+    var measured: std.ArrayList(lvs.lde.Measured) = .empty;
+    try lvs.lde.measureInto(arena, design, rows.items, &deck.layers, &loaded.strings, &measured);
+    for (measured.items) |m| {
+        assert(out[m.device] == null);
+        out[m.device] = m;
+    }
+    return out;
+}
+
+/// BSIM4's LOD and WPE instance parameters (BSIM4.6 manual, "Layout-
+/// Dependent Parasitics Model"): `sa`, `sb`, `sd` as lengths; with a well
+/// `sca`, `scb`, `scc` and the single-edge `sc`. One card is one channel,
+/// `nf=1`, so BSIM's per-finger sums are its own `sa` and `sb`.
+fn appendLde(arena: Allocator, m: lvs.lde.Measured, grid: geom.Grid, out: *Subckt) Allocator.Error!void {
+    assert(m.sa <= m.sb);
+    const before = out.param_name.items.len;
+    try out.param_name.appendSlice(arena, &.{ "sa", "sb" });
+    try out.param_value.appendSlice(arena, &.{ .{ .length = m.sa }, .{ .length = m.sb } });
+    if (m.sd) |sd| {
+        try out.param_name.append(arena, "sd");
+        try out.param_value.append(arena, .{ .length = sd });
+    }
+    const metre = 1e-6 / @as(f64, @floatFromInt(grid.dbu_per_um));
+    if (m.integrals(metre)) |integrals| {
+        try out.param_name.appendSlice(arena, &.{ "sca", "scb", "scc", "sc" });
+        try out.param_value.appendSlice(arena, &.{ .{ .number = integrals[0] }, .{ .number = integrals[1] }, .{ .number = integrals[2] }, .{ .length = m.single().? } });
+    }
+    assert(out.param_name.items.len == out.param_value.items.len and out.param_name.items.len > before);
+}
 
 /// Every device terminal's and labelled net's site (the labelled nets'
 /// last, one each in `labelled` order) and the region each sits on.
