@@ -9,7 +9,7 @@
 //! `check_device_counts`, `graph_violation`, `on_first_shape`).
 //!
 //! Contents:
-//! - `pub const rule_ids: [27][]const u8`, `pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
+//! - `pub const rule_ids: [28][]const u8`, `pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
 //! - `pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: *const StrTable, out: *Violations) Allocator.Error!void`
 //! - `pub const UnpairedInstance = struct { placement: u32, devices: u32 }`
 //! - `pub fn unpairedInstancesInto(gpa: Allocator, found: []const Discrepancy, row_start: []const u32, rows_of: []const u32, placements: []const Placement, out: *std.ArrayList(UnpairedInstance)) Allocator.Error!void`
@@ -49,17 +49,18 @@ const Discrepancy = @import("verdict.zig").Discrepancy;
 /// `checkLayout`'s, then `lvs.param_range` (`checkParamRanges`),
 /// `lvs.short_path` (with `lvs.net_seed_conflict`), `lvs.unpaired_instance`,
 /// `lvs.device_count`, `lvs.supply_error` (`checkLayout` under the deck's
-/// `lvs power` or `lvs ground`), `lvs.must_join` (`checkMustJoin`), then
-/// the short and open isolation's nine
+/// `lvs power` or `lvs ground`), `lvs.must_join` (`checkMustJoin`),
+/// `lvs.soft_conflict` (`checkSoftConflicts`), then the short and open
+/// isolation's nine
 /// (`shorts.Kind`, in its order, last).
-pub const rule_ids = [27][]const u8{
-    "lvs.unpaired_device",   "lvs.unpaired_net",    "lvs.terminal_mismatch", "lvs.parameter_mismatch",
-    "lvs.undeclared_param",  "lvs.class_imbalance", "lvs.floating_net",      "lvs.label_conflict",
-    "lvs.net_seed_conflict", "lvs.terminal_net",    "lvs.terminal_count",    "lvs.param_range",
-    "lvs.model_mismatch",    "lvs.short_path",      "lvs.unpaired_instance", "lvs.device_count",
-    "lvs.supply_error",      "lvs.must_join",       "lvs.short_routes",      "lvs.short_articulation",
-    "lvs.short_bridge",      "lvs.short_cut",       "lvs.short_route",       "lvs.short_uncuttable",
-    "lvs.short_deferred",    "lvs.open_piece",      "lvs.open_gap",
+pub const rule_ids = [28][]const u8{
+    "lvs.unpaired_device",    "lvs.unpaired_net",    "lvs.terminal_mismatch", "lvs.parameter_mismatch",
+    "lvs.undeclared_param",   "lvs.class_imbalance", "lvs.floating_net",      "lvs.label_conflict",
+    "lvs.net_seed_conflict",  "lvs.terminal_net",    "lvs.terminal_count",    "lvs.param_range",
+    "lvs.model_mismatch",     "lvs.short_path",      "lvs.unpaired_instance", "lvs.device_count",
+    "lvs.supply_error",       "lvs.must_join",       "lvs.soft_conflict",     "lvs.short_routes",
+    "lvs.short_articulation", "lvs.short_bridge",    "lvs.short_cut",         "lvs.short_route",
+    "lvs.short_uncuttable",   "lvs.short_deferred",  "lvs.open_piece",        "lvs.open_gap",
 };
 
 /// One reference instance a mismatch left without a partner (catalog

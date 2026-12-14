@@ -6,8 +6,8 @@
 //!
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void`
-//! - tests: the fixtures, the refusals, swappable pins cell by cell, the
-//!   opened-box relation
+//! - tests: the fixtures, the refusals, swappable pins cell by cell, black
+//!   boxes under `lvs hierarchical`, the opened-box relation
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -149,12 +149,18 @@ fn fixture(arena: Allocator, name: []const u8, controls: []const u8, layout: Lay
 
 /// One run of LVS with its report, as the CLI's `--lvs-report` asks.
 fn runReport(arena: Allocator, deck: []const u8, layout: *const Layout, reference: []const u8) !gpurify.Run {
+    return runAsked(arena, deck, layout, reference, false);
+}
+
+/// `runReport`, the layout read by cell when `by_cell`
+/// (`Inputs.lvs_by_cell`).
+fn runAsked(arena: Allocator, deck: []const u8, layout: *const Layout, reference: []const u8, by_cell: bool) !gpurify.Run {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "fixture.deck", .data = deck });
     try tmp.dir.writeFile(io, .{ .sub_path = "fixture.gds", .data = try harness.written(arena, deck, layout) });
     try tmp.dir.writeFile(io, .{ .sub_path = "ref.spice", .data = reference });
-    const inputs: gpurify.Inputs = .{ .layout = "fixture.gds", .deck = "fixture.deck", .reference = &.{"ref.spice"} };
+    const inputs: gpurify.Inputs = .{ .layout = "fixture.gds", .deck = "fixture.deck", .reference = &.{"ref.spice"}, .lvs_by_cell = by_cell };
     var diag: gpurify.RunDiagnostic = .{};
     return gpurify.run(gpa, arena, io, tmp.dir, inputs, .{ .checks = .{ .lvs = true }, .lvs_report = true }, &.{}, &diag);
 }
@@ -246,6 +252,33 @@ test "swappable pins of a cell compared cell by cell" {
         const run = try runReport(arena, try std.mem.concat(arena, u8, &.{ hier, case[0] }), &layout, try boxes.boxedSpice(arena, &d.top, "BLK", &d.drawn, &.{case[1]}));
         try testing.expect(run.outputs.lvs_flat_because == null and run.outputs.lvs_cells != null);
         try testing.expectEqual(case[2], matched(&run));
+    }
+}
+
+test "under lvs hierarchical a black box compares flat, says why, and keeps the flat verdict" {
+    // Oracle: the deck language's spec (docs/src/reference/deck/
+    // lvs-controls.md, `lvs hierarchical`): `lvs blackbox` reads across
+    // cells, so the comparison is flat and names the statement; its
+    // verdict is then the flat deck's, held here against the run without
+    // `lvs hierarchical` on a matching and a miswired reference. Asked by
+    // cell, load reads flat for the same named reason.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const d = try Design.init(arena);
+    const layout = try boxes.boxedLayout(arena, &d.top, "BLK", &d.drawn, 1, false);
+    const boxed = circuit.full_deck ++ "lvs blackbox \"BLK\"\n";
+    const ons = [_][]const usize{ &.{ 0, 1, 2 }, &.{ 1, 0, 2 } };
+    for (ons) |on| {
+        const reference = try boxes.boxedSpice(arena, &d.top, "BLK", &d.written, &.{on});
+        const flat = try runReport(arena, boxed, &layout, reference);
+        for ([_]bool{ false, true }) |by_cell| {
+            const hier = try runAsked(arena, boxed ++ "lvs hierarchical\n", &layout, reference, by_cell);
+            try testing.expectEqual(matched(&flat), matched(&hier));
+            try testing.expect(hier.outputs.lvs_cells == null);
+            try testing.expect(std.mem.indexOf(u8, hier.outputs.lvs_flat_because.?, "`lvs blackbox`") != null);
+            if (by_cell) try testing.expect(std.mem.indexOf(u8, hier.loaded.by_cell_because.?, "`lvs blackbox`") != null);
+        }
     }
 }
 

@@ -10,6 +10,7 @@ test {
     _ = @import("check/proximity_pairs.zig");
     _ = @import("check/topology_edges.zig");
     _ = @import("check/topology_extraction.zig");
+    _ = @import("check/topology_soft.zig");
     _ = @import("check/topology_devices.zig");
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
@@ -21,6 +22,9 @@ test {
     _ = @import("check/drc/spacing_deck.zig");
     _ = @import("check/drc/density_kernel.zig");
     _ = @import("check/drc/area_rules.zig");
+    _ = @import("check/drc/area_except.zig");
+    _ = @import("check/drc/cut_pg.zig");
+    _ = @import("check/drc/enclosure_any.zig");
     _ = @import("check/drc/density_rules.zig");
     _ = @import("check/drc/grid_rules.zig");
     _ = @import("check/drc/edge_rules.zig");
@@ -33,6 +37,14 @@ test {
     _ = @import("check/drc/facing_rules.zig");
     _ = @import("check/drc/two_widths.zig");
     _ = @import("check/drc/influence.zig");
+    _ = @import("check/drc/max_rects.zig");
+    _ = @import("check/drc/stub_range.zig");
+    _ = @import("check/drc/keep_out_maximal.zig");
+    _ = @import("check/drc/corner_spacing.zig");
+    _ = @import("check/drc/forbidden_span.zig");
+    _ = @import("check/drc/track.zig");
+    _ = @import("check/drc/max_wire.zig");
+    _ = @import("check/drc/lvtn_reading.zig");
     _ = @import("check/drc/same_mask.zig");
     _ = @import("check/drc/allowed_width_rules.zig");
     _ = @import("check/drc/corner_model.zig");
@@ -86,6 +98,7 @@ test {
     _ = @import("check/drc/shape_octilinear.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/lvtn_magic.zig");
     _ = @import("check/drc/drc_kinds/root.zig");
     _ = @import("check/drc/sky130_rules.zig");
     _ = @import("check/drc/pdk_decks.zig");

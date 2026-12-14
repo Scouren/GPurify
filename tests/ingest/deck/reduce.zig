@@ -1,6 +1,7 @@
 //! The `pex_reduce` statement (P32, P33): each method's spelling, its
 //! units, and every refusal (docs/src/reference/deck/extraction.md,
-//! Network reduction).
+//! Network reduction); `pex_select` and `pex_exclude` (P34); `pex_scale`
+//! (P38).
 //!
 //! Contents: tests only.
 
@@ -61,4 +62,62 @@ test "a pex_reduce method the extraction type leaves nothing for is refused" {
     try fx.malformed(stack ++ "extraction rc coupling_halo 10\npex_reduce pi\nsensitivity met1 width step 20nm\n", "for the nominal stack only");
     var fine = try fx.ok("extraction r\npex_reduce r_only\npex_reduce series\n");
     defer fine.deinit();
+}
+
+test "pex_select keeps names and active as written; pex_exclude names a declared marker once" {
+    // Oracle: the statements' definitions: `nets` lines append in order,
+    // `active` sets a flag, either alone selects; a marker must be a
+    // declared layer, named once; each misuse's message.
+    var none = try fx.ok("");
+    defer none.deinit();
+    try testing.expect(!none.d().pex_models.select.any());
+    var some = try fx.ok("pex_select nets \"A\" \"B\"\npex_select nets \"C\"\npex_select active\npex_exclude met2\npex_exclude met3\n");
+    defer some.deinit();
+    const m = some.d().pex_models;
+    try testing.expect(m.select.any() and m.select.active);
+    try testing.expectEqual(3, m.select.nets.items.len);
+    try testing.expectEqualStrings("C", m.select.nets.items[2]);
+    try testing.expectEqualStrings("met3", m.exclude.items[1]);
+    var active = try fx.ok("pex_select active\n");
+    defer active.deinit();
+    try testing.expect(active.d().pex_models.select.any());
+    try fx.oneError("pex_select\n", "nets or active");
+    try fx.oneError("pex_select all\n", "unknown pex_select form `all`");
+    try fx.oneError("pex_select nets\n", "names one or more nets in quotes");
+    try fx.oneError("pex_select nets \"\"\n", "a net name is not empty");
+    try fx.oneError("pex_select active \"A\"\n", "takes nothing after it");
+    try fx.oneError("pex_exclude met2\npex_exclude met2\n", "pex_exclude met2 is stated twice");
+    try fx.oneError("pex_exclude nowhere\n", "nowhere");
+}
+
+test "pex_partial is a bare statement, stated at most once" {
+    // Oracle: the statement's definition: absent it is off, present on;
+    // a second line or a word after it is refused with its message.
+    var none = try fx.ok("");
+    defer none.deinit();
+    try testing.expect(!none.d().pex_models.partial);
+    var on = try fx.ok("pex_partial\n");
+    defer on.deinit();
+    try testing.expect(on.d().pex_models.partial);
+    try fx.oneError("pex_partial\npex_partial\n", "pex_partial is stated twice");
+    try fx.oneError("pex_partial yes\n", "pex_partial takes nothing after it");
+}
+
+test "pex_scale states factors once each, positive, and optional nets" {
+    // Oracle: the statement's definition: unstated factors are 1, lines
+    // keep their order, nets as written; each misuse's message.
+    var two = try fx.ok("pex_scale resistance 1.1 coupling 0.5\npex_scale capacitance 2 nets \"A\" \"B\"\n");
+    defer two.deinit();
+    const rows = two.d().pex_models.scale.items;
+    try testing.expectEqual(2, rows.len);
+    try testing.expectEqualSlices(f64, &.{ 1.1, 1, 0.5, 1 }, &rows[0].factors);
+    try testing.expectEqual(0, rows[0].nets.len);
+    try testing.expectEqualSlices(f64, &.{ 1, 2, 1, 1 }, &rows[1].factors);
+    try testing.expectEqualStrings("B", rows[1].nets[1]);
+    try fx.oneError("pex_scale\n", "at least one factor");
+    try fx.oneError("pex_scale nets \"A\"\n", "at least one factor");
+    try fx.oneError("pex_scale speed 2\n", "unknown pex_scale key `speed`");
+    try fx.oneError("pex_scale resistance 0\n", "a pex_scale factor is positive");
+    try fx.oneError("pex_scale resistance 2 resistance 3\n", "pex_scale states resistance twice");
+    try fx.oneError("pex_scale resistance 2 nets\n", "nets names one or more nets in quotes");
 }

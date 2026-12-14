@@ -291,6 +291,7 @@ spacing from the result, edge to edge and Euclidean at corners.
 
 ```text
 rule <id> wide_space(<layer>; width: <length>, attached: <length>) >= <length>
+rule <id> wide_space(<layer>; width: <length>, attached: <length>, stub: (min: <length>, max: <length>)) >= <length>
 ```
 
 ```text
@@ -318,6 +319,7 @@ wide, so the wire breaks the 280 nm limit there. The point is midway across the 
 |---|---|---|
 | `width` | length | A part is wide where a square this size fits. |
 | `attached` | length | How far from the wide part a stub still counts as wide. |
+| `stub` | group | Only stubs whose width is from `min` to `max`, both included, count as wide (LEF `INFLUENCE .. RANGE stubMinWidth stubMaxWidth`). A stub's width is the narrow side of a maximal rectangle of the shape it lies in: the largest rectangles inside the shape that no larger one contains. The wide part itself always counts. |
 
 LEF `SPACINGTABLE INFLUENCE` holds two shapes near a wide wire, such as two stubs leaving it, to the
 row's spacing between them. For each row GPurify finds the parts where a `width` square fits and
@@ -342,8 +344,8 @@ rule M1.INF influence_space(met1; width: [1500nm, 3000nm], within: [500nm, 1000n
 | `space` | list of lengths | Per row, the space two shapes it reaches need between them. |
 
 **Status and limits.** Partial. `SPACINGTABLE INFLUENCE` is `influence_space`; OpenROAD's
-TritonRoute differs on the cases recorded in `tests/xcheck/tritonroute.differences.tsv`. The
-stub-width `RANGE` form of `SPACING RANGE INFLUENCE` is not checked. Near a wide corner,
+TritonRoute differs on the cases recorded in `tests/xcheck/tritonroute.differences.tsv`;
+TritonRoute does not check `SPACING RANGE INFLUENCE` at all. Near a wide corner,
 `wide_space`'s square growth flags a little more than the foundry rule does: a false violation, never
 a missed one. See [issue 2](https://github.com/OpenFAT/GPurify/issues/2).
 
@@ -441,7 +443,9 @@ the cut that trims it lands.
 
 **How GPurify measures it.** `eol_keep_out` builds a box round each end of line: the end widened by
 `side` each way, from `backward` behind its line to `forward` past it. Any other shape with area
-inside the box fails, reported with that area; touching the box is not inside it.
+inside the box fails, reported with that area; touching the box is not inside it. With
+`except_within`, a shape is exempt when each of its maximal rectangles (the largest rectangles inside
+it that no larger one contains) that has area in the box also has area in a side zone.
 `eol_extension_space` sweeps each end out of its shape by its row's `extension`, then measures from
 that box to the edges of other shapes, Euclidean.
 
@@ -498,16 +502,18 @@ violations: 1
 |---|---|---|
 | `eol_width` | length (keep-out) or list (extension) | An edge shorter than this, with both corners convex, is an end of line. In the extension form, one width per row, rising; an end takes the first row whose width exceeds it. |
 | `backward`, `side`, `forward` | length | The keep-out box: behind the end's line, past each side, and in front. |
-| `except_within` | group or `none` | A shape reaching with area into a zone beside either corner of the end, from `low` to `high` past it, is exempt (`EXCEPTWITHIN`). |
-| `corner_only` | `true` or `false` | With `true`, only a shape with a corner strictly inside the box intrudes, reported with the count of such corners (`CORNERONLY`). |
+| `except_within` | group or `none` | Two side zones beside the end's corners, from `low` to `high` past each along its line, as deep as the box (`EXCEPTWITHIN`). A shape is exempt when every maximal rectangle of it with area in the box has area in a side zone. |
+| `corner_only` | `true` or `false` | With `true`, only a shape with a corner strictly inside the box intrudes, reported with the count of such corners (`CORNERONLY`). With `except_within`, a corner strictly inside a side zone does not count. |
 | `extension` | list of lengths | Per row, how far the end is swept out of its shape. |
 | `end_to_end` | list of lengths or `none` | Per row, the sweep used when two ends face each other head on. |
 | `side_length` | group or `none` | The end applies only when a side meeting it is at least `length`, both with `two_sides` (`MINLENGTH`, `TWOSIDES`). |
 
 **Status and limits.** Partial. `LEF58_EOLKEEPOUT` follows OpenROAD TritonRoute, since no public text
-defines it; TritonRoute exempts per rectangle and GPurify per shape. `LEF58_EOLEXTENSIONSPACING`
+defines it: `EXCEPTWITHIN` per maximal rectangle, and with `CORNERONLY` per corner.
+`LEF58_EOLEXTENSIONSPACING`
 follows the LEF/DEF 5.7 text, with TritonRoute's reading where the text is silent; `ENDTOEND` and
-`MINLENGTH` follow the text, which TritonRoute ignores. The keep-out's `CLASS` is not checked.
+`MINLENGTH` follow the text, which TritonRoute ignores. The keep-out's `CLASS` is not checked: no
+public text names it, and OpenROAD stores it without reading it.
 
 **Sources.** LEF58 `EOLEXTENSIONSPACING` and `EOLKEEPOUT`; OpenROAD TritonRoute.
 
@@ -572,14 +578,30 @@ that meet only at a diagonal do not face.
 
 ### DRC-032: Corner spacing
 
-**What it catches.** Two shapes whose convex corners face each other too closely across a diagonal.
-Corners round in lithography and bridge diagonally, so foundries and LEF hold corner-to-corner
-gaps.
+**What it catches.** A shape too close to another shape's corner across the diagonal. Corners round
+in lithography and bridge diagonally, so foundries and LEF hold corner-to-corner gaps.
 
-**How GPurify measures it.** GPurify pairs convex corners of different shapes that each lie beyond
-the other on both axes. `corner_space(L)` measures them Euclidean. The LEF58 form measures the
-larger of the two axis gaps, or Euclidean with `corner_to_corner: true`, and exempts the corners of
-a line end shorter than `except_eol`.
+**How GPurify measures it.** `corner_space(L) >= len` pairs convex corners of different shapes that
+each lie beyond the other on both axes and measures them Euclidean. The two LEF58 forms read
+`LEF58_CORNERSPACING`:
+
+- `corner_space(L; corner_to_corner: .., except_eol: ..) >= len` pairs facing convex corners of
+  different shapes by the larger of the two axis gaps, or Euclidean with `corner_to_corner: true`,
+  and exempts the corners of a line end shorter than `except_eol`. The ASAP7 deck's M4.S.3 and
+  M6.S.3 use this form.
+- `corner_space(L; corner: convex | concave, width: [..], space: [..], ..)` is the whole rule. A
+  convex corner looks outward along its diagonal; a concave corner looks into the notch between its
+  two edges. A shape is in the corner's quadrant when one of its edges facing back at the corner
+  lies wholly beyond both of the corner's lines; touching a line counts (a shape level with the
+  corner's edge has no parallel run, so it is a corner case), and a shape running alongside one of
+  the corner's edges is for side spacing. The gaps `dx` and `dy` run to that edge's nearest end.
+  The corner's row is the last whose width the shape at the corner exceeds: the corner touches a
+  square of side `width + 1` inside the merged layer, and a first row of width 0 holds every
+  corner. A shape breaks the row when `dx` is under its horizontal spacing and `dy` under its
+  vertical one; with one spacing that is the larger gap under it, and with `corner_to_corner: true`
+  it is `dx² + dy²` under its square. One finding per pair of shapes, or one per shape for its own
+  corners, at the middle between the corner and the nearest point, measuring the larger gap (or the
+  Euclidean one) against that axis's spacing.
 
 ![Two M1 shapes with corners 30 nm and 40 nm apart on the two axes, against a 50 nm corner space](../../diagrams/drc-032.svg)
 
@@ -588,12 +610,14 @@ a line end shorter than `except_eol`.
 ```text
 rule <id> corner_space(<layer>) >= <length>
 rule <id> corner_space(<layer>; corner_to_corner: <bool>, except_eol: none | <length>) >= <length>
+rule <id> corner_space(<layer>; corner: convex | concave, width: [<length>, ...], space: [<length>, ...], space_y: none | [<length>, ...], corner_to_corner: <bool>, except_eol: none | <length>, min_length: none | <length>, except_same: none | net | metal)
 ```
 
 ```text
 grid 1nm
 layer M1 = gds(19, 0)
 rule M1.S.6 corner_space(M1; corner_to_corner: false, except_eol: none) >= 50nm
+rule M1.cs corner_space(M1; corner: convex, width: [0nm, 200nm], space: [50nm, 100nm], space_y: none, corner_to_corner: false, except_eol: 80nm, min_length: none, except_same: none)
 ```
 
 **Example violation.**
@@ -614,12 +638,23 @@ limit. The point is midway between the corners. With `corner_to_corner: true` th
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `corner_to_corner` | `true` or `false` | With `true`, the Euclidean distance (`CORNERTOCORNER`); else the larger axis gap. |
-| `except_eol` | length or `none` | A corner of a line end shorter than this, on either shape, is exempt (`EXCEPTEOL`). |
+| `corner` | `convex` or `concave` | Which corners the rule holds (`CONVEXCORNER`, `CONCAVECORNER`). |
+| `width`, `space` | lists of lengths, one per row | `WIDTH width SPACING spacing`: one to four rows, widths rising strictly from at least 0. |
+| `space_y` | list of lengths or `none` | Each row's vertical spacing (`SPACING horizontal vertical`); `none` uses `space` both ways. |
+| `corner_to_corner` | `true` or `false` | With `true`, the Euclidean distance (`CORNERTOCORNER`); every row needs one spacing. Else the axis gaps. |
+| `except_eol` | length or `none` | Convex only: a corner of a line end shorter than this, both its corners convex, is exempt (`EXCEPTEOL`). |
+| `min_length` | length or `none` | Concave only: the corner is held only when both its edges are at least this long (`MINLENGTH`). |
+| `except_same` | `net`, `metal` or `none` | `EXCEPTSAMEMETAL` skips a corner facing its own merged shape; `EXCEPTSAMENET` also skips other shapes on its net, and refuses the rule without nets or with a shape on none. By default a corner facing its own shape is held. |
+| `same_mask` | `true` or `false`, may be left out | `SAMEMASK`: stated `true`, the row is refused at load (`NeedsMasks`); these kinds read no mask colours. |
 
-**Status and limits.** Partial. `CONCAVECORNER`, the `WIDTH` table and the `SAMEMASK`, `CORNERONLY`,
-`EXCEPTJOGLENGTH` and `EXCEPTSAMENET` qualifiers are not checked. The shipped sky130 deck's poly.4
-over-reports. See [issue 3](https://github.com/OpenFAT/GPurify/issues/3).
+**Status and limits.** Partial. `SAMEMASK` needs mask colours and is refused by name. `CORNERONLY`,
+`EXCEPTJOGLENGTH` (with `EDGELENGTH` and `INCLUDELSHAPE`) and `EXCEPTNOTCH` have no deck parameter:
+no LEF text available to this project pins their measure, and OpenROAD's TritonRoute parses them and
+gives the same verdict with or without them. Against TritonRoute (`drt::check_drc`) the rule agrees on
+the axis gaps, `CORNERTOCORNER`, the width table and `EXCEPTEOL`; the differences are rows of
+`tests/xcheck/tritonroute.differences.tsv`: TritonRoute never flags two spacings per row or
+`CONCAVECORNER`, and holds same-metal pairs under `EXCEPTSAMEMETAL`. The shipped sky130 deck's
+poly.4 over-reports. See [issue 3](https://github.com/OpenFAT/GPurify/issues/3).
 
 **Sources.** LEF58 `CORNERSPACING`; ASAP7 rule M1.S.6; GlobalFoundries GF180MCU rule MT30.3; ISPD 2019
 contest; KLayout `corners`; OpenROAD TritonRoute.
@@ -634,7 +669,13 @@ so LEF58 forbids a band of spacings.
 
 **How GPurify measures it.** GPurify pairs facing edges of different shapes, as the tip table does,
 that run alongside each other for more than `prl`. A gap from `min` to `max`, both included, fails.
-A narrower gap is for `space` to judge.
+A narrower gap is for `space` to judge. With `along`, only edges along the layer's preferred
+direction are held: on a horizontal layer, the gaps between wires running along x. With `span`, a
+pair is held only when one wire's span is at least `min` (exactly `min` with `min_exact: true`) and
+the other's at most `max` (exactly, with `max_exact: true`), either way round. A wire's span is its
+width behind the facing stretch: the distance from its edge to the nearest edge of its own shape
+facing the other way, behind it, over part of the stretch. A rectangle's span is its width across
+the gap; a shape's span changes where it narrows.
 
 ![Two met2 wires 0.12 µm apart over a 1 µm run, inside the forbidden range 0.10 µm to 0.15 µm](../../diagrams/drc-033.svg)
 
@@ -642,12 +683,14 @@ A narrower gap is for `space` to judge.
 
 ```text
 rule <id> forbidden_space(<layer>; min: <length>, max: <length>, prl: <length>)
+rule <id> forbidden_space(<layer>; min: <length>, max: <length>, prl: <length>, span: none | (min: <length>, min_exact: <bool>, max: <length>, max_exact: <bool>), along: none | horizontal | vertical)
 ```
 
 ```text
 grid 5nm
 layer met2 = gds(69, 20)
 rule M2.fs forbidden_space(met2; min: 100nm, max: 150nm, prl: 200nm)
+rule M2.tw forbidden_space(met2; min: 100nm, max: 150nm, prl: 200nm, span: (min: 200nm, min_exact: false, max: 100nm, max_exact: false), along: horizontal)
 ```
 
 **Example violation.**
@@ -669,10 +712,16 @@ is the range's upper end; the point is midway across the gap.
 |---|---|---|
 | `min`, `max` | length | The forbidden gaps, both ends included. |
 | `prl` | length | Only edges running alongside each other for more than this are held. |
+| `span` | group or `none` | `MINSPANLENGTH min [EXACTSPANLENGTH] MAXSPANLENGTH max [EXACTSPANLENGTH]`: one wire's span at least `min` (or exactly, `min_exact`), the other's at most `max` (or exactly, `max_exact`). Spans are positive. |
+| `along` | `horizontal`, `vertical` or `none` | The layer's preferred direction: only edges along it are held. `none` holds both. |
 
-**Status and limits.** Partial. This is LEF58 `TWOWIRESFORBIDDENSPACING` as OpenROAD TritonRoute
-reads it. Its `MINSPANLENGTH` and `MAXSPANLENGTH`, LEF58 `FORBIDDENSPACING`'s `WIDTH`, `WITHIN` and
-`TWOEDGES`, and a preferred direction are not checked. See
+**Status and limits.** Partial. This is LEF58 `TWOWIRESFORBIDDENSPACING` with its span lengths and
+the layer's preferred direction. Against OpenROAD TritonRoute (`drt::check_drc`) it agrees on the
+spans, exact spans and direction; the one difference is a row of
+`tests/xcheck/tritonroute.differences.tsv`: TritonRoute takes the span of any maximal rectangle holding
+the edge, so a wire beside a wide block with a narrow arm along the same side is held there.
+LEF58 `FORBIDDENSPACING`'s `WIDTH`, `WITHIN` and `TWOEDGES` are not checked: no LEF text available
+to this project defines them, and TritonRoute parses the rule but reports nothing for it. See
 [issue 4](https://github.com/OpenFAT/GPurify/issues/4).
 
 **Sources.** LEF58 `FORBIDDENSPACING` and `TWOWIRESFORBIDDENSPACING`; OpenROAD TritonRoute.
@@ -687,6 +736,12 @@ limit of its own, centre to centre, the limit included. A cut with none fails an
 distance to its nearest neighbour. With two layers, the cuts of the first layer look for neighbours
 among all cuts of the second.
 
+`max_wire_space(L) <= len` is the same rule for the wires of a routing layer: every shape (a merged
+figure) needs another shape of the layer whose boundary is within the limit of its own, the limit
+included. A lonely shape fails at the centre of its first drawn row's box and reports the distance to
+the nearest other shape, Euclidean and rounded up; with no other shape on the layer it reports a
+count of 0 neighbours against 1.
+
 ![A via1 cut 4 µm from its nearest neighbour, against a 2 µm maximum spacing](../../diagrams/drc-034.svg)
 
 **In the deck.**
@@ -694,6 +749,7 @@ among all cuts of the second.
 ```text
 rule <id> max_space(<cut layer>) <= <length>
 rule <id> max_space(<cut class layer>, <cut layer>) <= <length>
+rule <id> max_wire_space(<layer>) <= <length>
 ```
 
 ```text
@@ -716,8 +772,9 @@ The third cut's nearest neighbour is 4 µm away, centre to centre, against 2 µm
 cut's centre.
 
 **Status and limits.** Partial. This is LEF58 `MAXSPACING` as OpenROAD's router reads it; no public
-LEF text defines it. A maximum spacing between wires on a routing layer has no public source and is
-not checked.
+LEF text defines it. A maximum spacing between wires on a routing layer has no public source either:
+`max_wire_space` reads the plainest rule (a neighbour within the limit) from the deck, is held to
+hand-built cases and a brute-force reference, and no shipped deck uses it.
 
 **Sources.** LEF58 `MAXSPACING`; OpenROAD TritonRoute.
 
@@ -731,6 +788,17 @@ rectangle, GPurify takes the nearest rectangles past it on the axis that overlap
 compares the distance between their centre lines with the pitch. A missing line between two is a
 pitch of twice the limit.
 
+`on_track` holds routing wires to their tracks: lines `offset + k * pitch` across the layer's
+preferred direction, `k` from 0, and below `count` when it is stated. LEF `PITCH` and `OFFSET`, or
+`LEF58_PITCH`, give an open lattice; DEF `TRACKS {X | Y} start DO count STEP step` gives `offset:
+start`, `pitch: step`, `count: count` (`X` tracks are for a vertical layer). A wire is a piece of a
+shape of constant cross-section along the preferred direction: the shape is cut across the direction
+at every vertex, and pieces abutting along it with the same cross-section are joined again. A wire
+running farther along the direction than across it is right-way and must have its centre line on a
+track (`LEF58_RIGHTWAYONGRIDONLY`); other pieces (wrong-way wires, squares) are not held. A wire off
+the tracks reports its centre line's distance to the nearest track, rounded up to the grid, against
+0, at the wire's centre.
+
 ![Three FIN lines whose centre lines are 27 nm and 30 nm apart, against an exact 27 nm pitch](../../diagrams/drc-035.svg)
 
 **In the deck.**
@@ -738,12 +806,15 @@ pitch of twice the limit.
 ```text
 rule <id> pitch(<layer>, vertical) == <length>
 rule <id> pitch(<layer>, horizontal) == <length>
+rule <id> on_track(<layer>, vertical | horizontal; pitch: <length>, offset: <length>, count: none | <count>)
 ```
 
 ```text
 grid 1nm
 layer FIN = gds(2, 0)
 rule FIN.S.1 pitch(FIN, vertical) == 27nm
+layer M2 = gds(10, 0)
+rule M2.track on_track(M2, horizontal; pitch: 200nm, offset: 100nm, count: none)
 ```
 
 **Example violation.**
@@ -759,8 +830,21 @@ violations: 1
 The second and third fins are 30 nm apart, centre to centre, against an exact 27 nm. The point is
 midway between their centre lines.
 
-**Status and limits.** Partial. Track grids (LEF `PITCH`, LEF58 `PITCH`,
-`RIGHTWAYONGRIDONLY`) are not checked. See [issue 5](https://github.com/OpenFAT/GPurify/issues/5).
+**Options** (`on_track`).
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `vertical`, `horizontal` | modifier | The layer's preferred direction (LEF `DIRECTION`). |
+| `pitch` | length | The track pitch (LEF `PITCH` or `LEF58_PITCH` across the direction, DEF `STEP`). |
+| `offset` | length | The first track (LEF `OFFSET`, DEF `TRACKS` start); may be negative. |
+| `count` | count or `none` | The number of tracks (DEF `DO`); `none` leaves the lattice open. |
+| `check_mask` | `true` or `false`, may be left out | `CHECKMASK`: stated `true`, the row is refused at load (`NeedsMasks`); the kind reads no mask colours. |
+
+**Status and limits.** Partial. `on_track` reads the lattice from the deck: a deck states DEF `TRACKS`
+as a row, and no command reads a DEF's `TRACKS` into one yet. `LEF58_PITCH`'s `FIRSTLASTPITCH` is
+not read, and `CHECKMASK` is refused by name. OpenROAD TritonRoute (`drt::check_drc`) parses
+`LEF58_RIGHTWAYONGRIDONLY` but reports no wire off its tracks, so it is no second checker here. See
+[issue 5](https://github.com/OpenFAT/GPurify/issues/5).
 
 **Sources.** ASAP7 rules FIN.S.1 and GATE.S.1; LEF/DEF 5.8 `PITCH`; LEF58 `PITCH` and
 `RIGHTWAYONGRIDONLY`; OpenROAD TritonRoute.

@@ -28,9 +28,10 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// The generated hierarchies' deck: on `a`, `b` and the cut `v`, one rule
-/// per hierarchical kind (both enclosure halos, forbidden, wide, attached
-/// and corner spacing, angle and the Euclidean enclosure both ways among
-/// them), then rules on derived layers
+/// per hierarchical kind (a minimum area with LEF58_AREA's exceptions, an
+/// enclosure meeting one of several overhang pairs, both enclosure halos, forbidden, wide, attached and corner spacing,
+/// angle and the Euclidean enclosure both ways among them), then rules on
+/// derived layers
 /// computed cell by cell (one per operation `need.localDerived` takes,
 /// then layers made from those, two and three deep, then edge layers and
 /// a rule of each edge kind on them, the Euclidean one also with a limit
@@ -57,6 +58,12 @@ pub const test_deck =
     \\layer a_over_b = a.overlapping(b)
     \\layer b_cov_v = b.covering(v)
     \\layer b_uncov_v = b.not_covering(v)
+    \\layer ab_holes = a_or_v.holes()
+    \\layer a_big = a.with_area(>= 0.005um2)
+    \\layer a_wide = a.with_width(> 60nm)
+    \\layer a_rect = a.rectangles()
+    \\layer a_nonrect = a.non_rectangles()
+    \\layer a_long = a.with_bbox_max(>= 200nm)
     \\layer ea_v = a.edges().vertical()
     \\layer ea_h = a.edges().horizontal()
     \\layer ea_and_b = a.edges() and b.edges()
@@ -71,11 +78,13 @@ pub const test_deck =
     \\rule a.space space(a) >= 50nm
     \\rule a.b.space space(a, b) >= 25nm
     \\rule a.area area(a) >= 5000nm2
+    \\rule a.area.except area(a; except_min_width: 60nm, except_edge_length: 250nm, except_min_size: [45nm x 120nm], rect_width: 80nm) >= 20000nm2
     \\rule v.a.enclosure enclosure(v, a) >= 15nm
     \\rule v.b.noncoincident enclosure(v, b, noncoincident) >= 10nm
     \\rule v.a.full_width full_width(v, a)
     \\rule v.b.adjacent enclosure(v, b, adjacent) >= 12nm
     \\rule v.a.opposite enclosure(v, a, opposite) >= 20nm
+    \\rule v.a.any enclosure(v, a; any: [5nm x 25nm, 12nm x 18nm])
     \\rule v.b.extra_cut enclosure(v, b; width: 100nm, extra_cut: 70nm, other: a) >= 18nm
     \\rule v.a.euclid enclosure(v, a, euclidean) >= 15nm
     \\rule v.b.euclid_outer enclosure(v, b, euclidean_outer) >= 12nm
@@ -86,6 +95,7 @@ pub const test_deck =
     \\rule a.wide wide_space(a; width: 100nm) >= 70nm
     \\rule a.corner corner_space(a) >= 45nm
     \\rule a.wide_attached wide_space(a; width: 100nm, attached: 30nm) >= 60nm
+    \\rule a.wide_stub wide_space(a; width: 100nm, attached: 30nm, stub: (min: 20nm, max: 60nm)) >= 60nm
     \\rule a.angle angle(a; allowed: [0deg, 90deg])
     \\rule ab.space space(ab) >= 30nm
     \\rule anb.width width(a_not_b) >= 40nm
@@ -102,6 +112,13 @@ pub const test_deck =
     \\rule bcv.width width(b_cov_v) >= 40nm
     \\rule bucv.notch notch(b_uncov_v) >= 35nm
     \\rule eaob.width width(a_over_b.edges() and b.edges()) >= 40nm
+    \\rule abh.area area(ab_holes) >= 3000nm2
+    \\rule abig.space space(a_big) >= 60nm
+    \\rule awide.notch notch(a_wide) >= 40nm
+    \\rule arect.space space(a_rect) >= 55nm
+    \\rule anr.width width(a_nonrect) >= 45nm
+    \\rule along.space space(a_long, b) >= 25nm
+    \\rule eabig.length length(a_big.edges() and b.edges()) >= 30nm
     \\rule e.length length(ea_and_b) >= 30nm
     \\rule e.width width(ea_v) >= 40nm
     \\rule e.facing facing_space(ea_h) >= 50nm

@@ -32,6 +32,7 @@ const text =
     \\rule c.max count(m) <= 4
     \\rule ar aspect_ratio(m) <= 3
     \\rule ta total_area(m) <= 1000000nm2
+    \\rule ae area(m; except_min_width: 100nm, except_edge_length: 300nm, except_edge_length_max: 400nm, except_min_size: [100nm x 200nm], rect_width: 300nm, except_rectangle: true) >= 20000nm2
     \\rule cc size(v; allowed: [150nm x 150nm, 230nm x 150nm])
     \\rule ew width(m.edges().horizontal()) >= 40nm
     \\rule fs facing_space(m.edges().vertical()) >= 30nm
@@ -63,6 +64,7 @@ const text =
     \\rule sl span_length(m; x: [100nm, 200nm], y: [150nm])
     \\rule sl.except span_length(m; x: [100nm, 200nm], y: [150nm], x_except: 300nm, y_except: none)
     \\rule fsp forbidden_space(m; min: 40nm, max: 50nm, prl: 0nm)
+    \\rule fsp.span forbidden_space(m; min: 40nm, max: 50nm, prl: 0nm, span: (min: 200nm, min_exact: true, max: 100nm, max_exact: false), along: vertical)
     \\rule eol.w eol_space(m; eol_width: 60nm, within: 20nm, parallel: none, end_to_end: none) >= 80nm
     \\rule eol.p eol_space(m; eol_width: 60nm, within: 20nm, parallel: (space: 120nm, within: 50nm, two_edges: true), end_to_end: 70nm) >= 80nm
     \\rule eol.58 eol_space(m; eol_width: 60nm, within: 20nm, parallel: (space: 120nm, within: 50nm, two_edges: true), end_to_end: 70nm, side_length: (length: 100nm, maximum: false, two_sides: true), opposite_width: 80nm, parallel_more: (subtract_eol_width: true, min_length: 90nm), end_prl: (space: 100nm, prl: 30nm), wrong_dir: (space: 90nm, horizontal: true), extension: 10nm, enclose_cut: (cut: v, within: 40nm, space: 110nm, all_cuts: true)) >= 80nm
@@ -71,6 +73,9 @@ const text =
     \\rule ext eol_extension_space(m; eol_width: [110nm, 150nm], extension: [140nm, 120nm], end_to_end: [none, 130nm], side_length: (length: 300nm, two_sides: true)) >= 100nm
     \\rule ext.one eol_extension_space(m; eol_width: [110nm], extension: [140nm], end_to_end: [none], side_length: none) >= 100nm
     \\rule inf influence_space(m; width: [1500nm, 3000nm], within: [500nm, 1000nm], space: [500nm, 1000nm])
+    \\rule cor corner_space(m; corner: concave, width: [0nm, 200nm], space: [50nm, 100nm], space_y: [40nm, 90nm], corner_to_corner: false, except_eol: none, min_length: 30nm, except_same: metal)
+    \\rule trk on_track(m, vertical; pitch: 200nm, offset: -40nm, count: 7)
+    \\rule mws max_wire_space(m) <= 2000nm
     \\rule or origin(r)
     \\rule mca critical_area(m; radii: [50nm, 100nm, 200nm], weights: [0.6, 0.3, 0.1]) <= 1um2
     \\rule vr via_redundancy(v, m, m2; pitch: 300nm, space: 100nm) >= 0.9
@@ -96,6 +101,8 @@ const text =
     \\rule en.except enclosure(v, m; width: 300nm, except_extra_cut: 200nm, other: m2) >= 30nm
     \\rule en.extra enclosure(v, m, opposite; width: 300nm, below: 1000nm, extra_cut: 200nm, other: m2) >= 50nm
     \\rule en.long enclosure(v, m, opposite; length: 700nm) >= 50nm
+    \\rule en.any enclosure(v, m; any: [0nm x 50nm, 10nm x 40nm], below: 300nm)
+    \\rule en.any.extra enclosure(v, m; any: [0nm x 50nm], width: 300nm, extra_cut: 200nm, other: m2)
     \\rule en.short enclosure(v, m; length_below: 700nm, below: 1000nm) >= 30nm
     \\rule en.nc enclosure(v, m, noncoincident) >= 20nm
     \\rule fw full_width(v, m)
@@ -108,6 +115,7 @@ const text =
     \\rule stack via_stack(v, v2) <= 2
     \\rule cs.center space(v, center) >= 250nm
     \\rule cs.adj adjacent_space(v; cuts: 3, within: 250nm) >= 180nm
+    \\rule cs.pg adjacent_space(v; cuts: 3, within: 250nm, except_same_pg_net: v2) >= 180nm
     \\rule ccs cut_class_space(v;
     \\    short: [170nm, 190nm],
     \\    long:  [170nm, 2000nm],
@@ -141,6 +149,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("c.max", row(.count, .{ .layer = l("m") }, .{ .limit = 4, .maximum = true }));
     try b.rule("ar", row(.aspect_ratio, .{ .layer = l("m") }, .{ .limit = 3.0 }));
     try b.rule("ta", row(.total_area, .{ .layer = l("m") }, .{ .limit = 1_000_000 }));
+    try b.rule("ae", row(.min_area, .{ .layer = l("m") }, .{ .limit = 20_000, .except_min_width = 100, .except_edge_length = 300, .except_edge_length_max = 400, .except_min_size = &.{100}, .except_min_size_long = &.{200}, .rect_width = 300, .except_rectangle = true }));
     try b.rule("cc", row(.cut_class, .{ .layer = l("v") }, .{ .width = &.{ 150, 230 }, .height = &.{ 150, 150 } }));
     try b.rule("ew", row(.edge_width, .{ .edges = l("m").edges().horizontal() }, .{ .limit = 40 }));
     try b.rule("fs", row(.edge_facing_space, .{ .edges = l("m").edges().vertical() }, .{ .limit = 30 }));
@@ -172,6 +181,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("sl", row(.span_length, .{ .layer = l("m") }, .{ .x_spans = &.{ 100, 200 }, .y_spans = &.{150} }));
     try b.rule("sl.except", row(.span_length, .{ .layer = l("m") }, .{ .x_spans = &.{ 100, 200 }, .y_spans = &.{150}, .x_except = 300 }));
     try b.rule("fsp", row(.forbidden_spacing, .{ .layer = l("m") }, .{ .min = 40, .max = 50, .prl = 0 }));
+    try b.rule("fsp.span", row(.forbidden_spacing, .{ .layer = l("m") }, .{ .min = 40, .max = 50, .prl = 0, .min_span = 200, .min_span_exact = true, .max_span = 100, .max_span_exact = false, .along = 1 }));
     try b.rule("eol.w", row(.eol_within_spacing, .{ .layer = l("m") }, .{ .eol_width = 60, .eol_within = 20, .limit = 80 }));
     try b.rule("eol.p", row(.eol_within_spacing, .{ .layer = l("m") }, .{ .eol_width = 60, .eol_within = 20, .par_space = 120, .par_within = 50, .two_edges = true, .end_to_end = 70, .limit = 80 }));
     try b.rule("eol.58", row(.eol_within_spacing, .{ .layer = l("m") }, .{
@@ -203,6 +213,9 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("ext", row(.eol_extension_spacing, .{ .layer = l("m") }, .{ .eol_width = &.{ 110, 150 }, .extension = &.{ 140, 120 }, .end_to_end = &.{ null, 130 }, .limit = 100, .side_length = 300, .side_length_two_sides = true }));
     try b.rule("ext.one", row(.eol_extension_spacing, .{ .layer = l("m") }, .{ .eol_width = &.{110}, .extension = &.{140}, .end_to_end = &.{null}, .limit = 100 }));
     try b.rule("inf", row(.influence_spacing, .{ .layer = l("m") }, .{ .width = &.{ 1500, 3000 }, .within = &.{ 500, 1000 }, .space = &.{ 500, 1000 } }));
+    try b.rule("cor", row(.corner_spacing, .{ .layer = l("m") }, .{ .corner = 1, .width = &.{ 0, 200 }, .space = &.{ 50, 100 }, .space_y = &.{ 40, 90 }, .corner_to_corner = false, .min_length = 30, .except_same = 1 }));
+    try b.rule("trk", row(.on_track, .{ .layer = l("m") }, .{ .vertical = true, .pitch = 200, .offset = -40, .count = 7 }));
+    try b.rule("mws", row(.max_wire_spacing, .{ .layer = l("m") }, .{ .limit = 2000 }));
     try b.rule("or", row(.origin, .{ .layer = l("r") }, .{}));
     try b.rule("mca", row(.mean_critical_area, .{ .layer = l("m") }, .{ .radii = &.{ 50, 100, 200 }, .weights = &.{ 0.6, 0.3, 0.1 }, .limit = 1_000_000 }));
     try b.rule("vr", row(.via_redundancy, .{ .cut = l("v"), .lower = l("m"), .upper = l("m2") }, .{ .pitch = 300, .space = 100, .limit = 0.9 }));
@@ -230,6 +243,8 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("en.except", row(.min_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 30, .wire_width = 300, .extra_cut_within = 200, .extra_cut_other = "m2", .extra_cut_only = false }));
     try b.rule("en.extra", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .min_one_side = 50, .wire_width = 300, .wire_below = 1000, .extra_cut_within = 200, .extra_cut_other = "m2", .extra_cut_only = true }));
     try b.rule("en.long", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .min_one_side = 50, .length_from = 700 }));
+    try b.rule("en.any", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .any_short = &.{ 0, 10 }, .any_long = &.{ 50, 40 }, .wire_below = 300 }));
+    try b.rule("en.any.extra", row(.asymmetric_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .any_short = &.{0}, .any_long = &.{50}, .wire_width = 300, .extra_cut_within = 200, .extra_cut_other = "m2", .extra_cut_only = true }));
     try b.rule("en.short", row(.min_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 30, .wire_below = 1000, .length_below = 700 }));
     try b.rule("en.nc", row(.noncoincident_enclosure, .{ .inner = l("v"), .outer = l("m") }, .{ .limit = 20 }));
     try b.rule("fw", row(.full_width, .{ .inner = l("v"), .outer = l("m") }, .{}));
@@ -242,6 +257,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("stack", row(.via_stack, .{ .cuts = &.{ "v", "v2" } }, .{ .max_height = 2 }));
     try b.rule("cs.center", row(.cut_spacing, .{ .layer = l("v") }, .{ .center = true, .limit = 250 }));
     try b.rule("cs.adj", row(.cut_spacing, .{ .layer = l("v") }, .{ .center = false, .adjacent = 3, .within = 250, .limit = 180 }));
+    try b.rule("cs.pg", row(.cut_spacing, .{ .layer = l("v") }, .{ .center = false, .adjacent = 3, .within = 250, .except_pg = "v2", .limit = 180 }));
     try b.rule("ccs", row(.cut_class_spacing, .{ .layer = l("v") }, .{
         .class_short = &.{ 170, 190 },
         .class_long = &.{ 170, 2000 },

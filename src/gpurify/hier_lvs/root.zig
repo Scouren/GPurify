@@ -21,6 +21,7 @@
 //! - `pub const Extraction = struct`, `pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, top: CellId, deck: *const Deck, strings: *const StrTable, out: *Extraction, diag: *Diagnostic) Error!void`
 //! - `pub fn topLabelsInto(arena: Allocator, lib: *const Library, top: CellId, layers: *const LayerTable, out: *std.ArrayList(PlacedLabel)) Allocator.Error!void`
 //! - `pub fn compareFlatReason(controls: *const LvsControls, netlist: *const Netlist) ?[]const u8`
+//! - `pub fn controlsFlatReason(controls: *const LvsControls) ?[]const u8`
 //! - re-exports: `Rules`, `Class`, `flatReason` (layers.zig); `Work`, `Ref` (work.zig);
 //!   `Circuit`, `Join`, `no_net`, `Error`, `Diagnostic` (cells.zig); `query`, `touch`;
 //!   `Compared`, `CompareInputs`, `CompareError`, `compareInto` (compare.zig); `pairs`, `plan`, `cellgraph`
@@ -124,8 +125,16 @@ pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, 
 /// extraction.
 pub fn compareFlatReason(controls: *const LvsControls, netlist: *const Netlist) ?[]const u8 {
     if (netlist.global_net.items.len != 0) return "the reference states a global net, one net across every subcircuit";
+    return controlsFlatReason(controls);
+}
+
+/// The part of `compareFlatReason` the reference does not enter: the
+/// `lvs` statements alone.
+pub fn controlsFlatReason(controls: *const LvsControls) ?[]const u8 {
     if (controls.ports_by_name or controls.same_nets.len != 0) return "`lvs ports_by_name` and `lvs same_nets` pair the top's nets by name";
     if (controls.port_text.len != 0) return "`lvs port_text` names the top's ports by text layer";
+    if (controls.ignore_ports or controls.globals_are_ports) return "`lvs ignore_ports` and `lvs globals_are_ports` set the top's ports";
+    if (controls.open_names == .keep_one) return "`lvs open_names keep_one` names one piece of an open across the layout";
     if (controls.connect_implicit.len != 0 or controls.connect_explicit.len != 0 or controls.virtual_colon) return "a must-connect statement joins nets by their labels across the layout";
     if (controls.recognize_gates or controls.split_gates) return "`lvs recognize_gates` and `lvs split_gates` read transistor chains across cells";
     if (controls.filter_unused.len != 0) return "`lvs filter_unused` judges a transistor by what its nets reach across cells";
@@ -156,6 +165,7 @@ test {
     _ = plan;
     _ = cellgraph;
     _ = compare;
+    _ = @import("context.zig");
     _ = @import("layout_graph.zig");
     _ = @import("reference_graph.zig");
 }

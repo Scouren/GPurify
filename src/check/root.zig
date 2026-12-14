@@ -45,6 +45,7 @@
 //! | `density_balance(A, B[, boundary]; window: len, step: len) >= frac` | `density_balance` | `drc.Rule.density_balance` | a window where two masks' coverage is out of balance | DRC-104 |
 //! | `enclosure(inner, outer[; width: len, below: len]) >= len` | `min_enclosure` | `drc.Rule.min_enclosure` | an inner shape not surrounded by the limit on every side | DRC-040, DRC-043, DRC-090, DRC-096, DRC-116 |
 //! | `enclosure(inner, outer, opposite[; width: len, below: len]) >= len` | `asymmetric_enclosure` | `drc.Rule.asymmetric_enclosure` | an inner shape without the limit on two opposite sides | DRC-041, DRC-042, DRC-043 |
+//! | `enclosure(inner, outer; any: [len x len, ...][, width: len, below: len])` | `asymmetric_enclosure` | `drc.Rule.asymmetric_enclosure` | an inner shape meeting none of the overhang pairs, one on each pair of opposite sides | DRC-043 |
 //! | `enclosure(inner, outer, adjacent) >= len` | `adjacent_enclosure` | `drc.Rule.adjacent_enclosure` | an inner shape with a corner where neither edge meeting it has the limit | DRC-042 |
 //! | `enclosure(inner, outer, noncoincident) >= len` | `noncoincident_enclosure` | `drc.Rule.noncoincident_enclosure` | an inner shape too close to outer's edge where their edges do not coincide | DRC-054, DRC-116 |
 //! | `full_width(inner, outer)` | `full_width` | `drc.Rule.full_width` | an inner shape not spanning its host along either axis | DRC-053 |
@@ -60,6 +61,7 @@
 //! | `via_stack(cut1, cut2, ..) <= count` | `via_stack` | `drc.Rule.via_stack` | a stack of overlapping cuts too tall | DRC-065 |
 //! | `via_map(C, B, A; below_min, below_max, above_min, above_max, cut: w x h)` | `metal_width_via` | `drc.Rule.metal_width_via` | a cut between wires of mapped widths that is not the mapped via's cut (`LEF58_METALWIDTHVIAMAP`) | DRC-067 |
 //! | `stack_space(A, B, M[; same_net: bool]) >= len` | `stack_spacing` | `drc.Rule.stack_spacing` | cuts on two layers too close unless one net's cuts are stacked (LEF `SPACING LAYER STACK`) | DRC-065 |
+//! | `max_wire_space(L) <= len` | `max_wire_spacing` | `drc.Rule.max_wire_spacing` | a shape with no other shape of its layer within the limit, boundary to boundary | DRC-034 |
 //! | `max_space(C[, A]) <= len` | `max_cut_spacing` | `drc.Rule.max_cut_spacing` | a cut with no other cut's centre within the limit (`LEF58_MAXSPACING`) | DRC-034 |
 //! | `via_array_space(L; array: count) >= len` | `via_array_spacing` | `drc.Rule.via_array_spacing` | cuts in a large cluster too close | DRC-062 |
 //! | `space(L, center) >= len`, `adjacent_space(L[, center]; cuts: count, within: len) >= len` | `cut_spacing` | `drc.Rule.cut_spacing` | cut centres too close, or cuts with many close neighbours too close | DRC-061, DRC-062 |
@@ -89,10 +91,11 @@
 //! | `total_area(L) <= area` | `total_area` | `drc.Rule.total_area` | more area on `L` in the whole layout than the limit | DRC-091 |
 //! | `aspect_ratio(L) <= r` | `aspect_ratio` | `drc.Rule.aspect_ratio` | a shape whose bounding box is longer than `r` times its width | DRC-022 |
 //! | `tip_space_table(L; length: [..], space: [[..]])` | `tip_spacing_table` | `drc.Rule.tip_spacing_table` | facing edges closer than the cell their two length classes select | DRC-031 |
-//! | `forbidden_space(L; min: len, max: len, prl: len)` | `forbidden_spacing` | `drc.Rule.forbidden_spacing` | facing edges running alongside at a gap in a forbidden range | DRC-033 |
+//! | `forbidden_space(L; min: len, max: len, prl: len[, span: .., along: ..])` | `forbidden_spacing` | `drc.Rule.forbidden_spacing` | facing edges running alongside at a gap in a forbidden range, between wires of the stated spans along the stated direction | DRC-033 |
 //! | `eol_space(L; eol_width: len, within: len, parallel: .., end_to_end: ..) >= len` | `eol_within_spacing` | `drc.Rule.eol_within_spacing` | too little space in a LEF end-of-line keep-out, with parallel-edge and end-to-end qualifiers | DRC-029 |
 //! | `eol_keep_out(L; eol_width: len, backward: len, side: len, forward: len)` | `eol_keep_out` | `drc.Rule.eol_keep_out` | another shape inside an end of line's keep-out box | DRC-030 |
 //! | `eol_extension_space(L; eol_width: [..], extension: [..], end_to_end: [..], side_length: ..) >= len` | `eol_extension_spacing` | `drc.Rule.eol_extension_spacing` | too little space from an end of line extended by its width's row | DRC-030 |
+//! | `corner_space(L; corner: convex \| concave, width: [..], space: [..], ..)` | `corner_spacing` | `drc.Rule.corner_spacing` | a corner closer to a shape in its diagonal quadrant than its width's row allows (`LEF58_CORNERSPACING`) | DRC-032 |
 //! | `influence_space(L; width: [..], within: [..], space: [..])` | `influence_spacing` | `drc.Rule.influence_spacing` | two facing edges, neither on a wide part, closer than the space of a row whose wide part lies within reach | DRC-028 |
 //! | `via_redundancy(cut, lower, upper; pitch, space) >= rate` | `via_redundancy` | `drc.Rule.via_redundancy` | a design whose share of vias that are or can be doubled is below the limit | DRC-117 |
 //! | `dfm_score(L[, outer]; check, required, recommended, rate) >= score` | `dfm_score` | `drc.Rule.dfm_score` | a design whose DFM score over a recommended rule's findings is below the sign-off | DRC-111 |
@@ -107,6 +110,7 @@
 //! | `span_length(L; x: [..], y: [..])` | `span_length` | `drc.Rule.span_length` | a span of a shape not on the list of legal spans | DRC-036 |
 //! | `corner_space(L; corner_to_corner: bool, except_eol: len \| none) >= len` | `convex_corner_spacing` | `drc.Rule.convex_corner_spacing` | facing convex corners closer than the limit, by the larger axis gap, ends of line exempt | DRC-031, DRC-032 |
 //! | `pitch(L, vertical \| horizontal) == len` | `exact_pitch` | `drc.Rule.exact_pitch` | neighbouring rectangles whose centres are not exactly the pitch apart | DRC-035 |
+//! | `on_track(L, vertical \| horizontal; pitch: len, offset: len, count: ..)` | `on_track` | `drc.Rule.on_track` | a right-way wire whose centre line is on no routing track | DRC-035 |
 //!
 //! ## Electrical rules
 //!
@@ -223,6 +227,7 @@
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |
 //! | `lvs.must_join` | `lvs.checkMustJoin` | a pin of a LEF macro stating LEF58_MUSTJOINALLPORTS whose ports lie on two nets or more | LVS-002 |
+//! | `lvs.soft_conflict` | `lvs.checkSoftConflicts` | a lower piece two nets or more reach through `connect soft_via` cuts | LVS-003 |
 //!
 //! Contents:
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...
@@ -230,7 +235,7 @@
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
-//!   `taps` (`untiedPoints*`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
 //!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
@@ -276,6 +281,8 @@ pub const topology = struct {
     /// Selection by net: the rows each layer selected by net keeps.
     pub const picks = @import("topology/picks.zig");
     pub const taps = @import("topology/taps.zig");
+    /// One-way soft vias: which net wins each lower piece.
+    pub const soft = @import("topology/soft.zig");
     /// Device parameters measured from the drawn geometry (`measure edges`).
     pub const measure = @import("topology/measure/root.zig");
     pub const NetId = net.NetId;

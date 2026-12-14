@@ -95,6 +95,12 @@ pub const DeckSource = struct {
     duplicate_cells: ?tables.DuplicateCells = null,
     /// `layout text_depth <top|all>`; null when the deck states none.
     text_depth: ?tables.TextDepth = null,
+    /// `layout text_cut "<characters>"`, as written.
+    text_cut: ?[]const u8 = null,
+    /// `layout text_replace "<characters>" "<character>"`, as written.
+    text_replace: ?[2][]const u8 = null,
+    /// `layout text_numeric <keep|ignore>`.
+    text_numeric: ?tables.TextNumeric = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
@@ -168,6 +174,8 @@ pub const ConnectivitySource = struct {
     intra_layer_touch: bool = false,
     global: std.ArrayList([]const u8) = .empty,
     vias: std.ArrayList(ViaSource) = .empty,
+    /// `connect soft_via <cut> [<upper>, <lower>]`, `below` empty.
+    soft_vias: std.ArrayList(ViaSource) = .empty,
     labels: std.ArrayList(LabelSource) = .empty,
 };
 
@@ -268,6 +276,11 @@ pub const LvsSrc = struct {
     port_polygon: std.ArrayList([]const u8) = .empty,
     /// `lvs ignore_ports`.
     ignore_ports: bool = false,
+    /// `lvs open_names <keep_all|keep_one>`.
+    open_names: ?tables.OpenNames = null,
+    /// `lvs soft_check <lower|upper>` and `lvs abort_on_soft_check`.
+    soft_check: ?tables.SoftCheck = null,
+    abort_on_soft_check: bool = false,
     /// `lvs globals_are_ports`.
     globals_are_ports: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,
@@ -293,6 +306,12 @@ pub const LvsSrc = struct {
     hierarchical: bool = false,
     /// `(layout cell, reference subcircuit)`, each name in one row at most.
     same_cells: std.ArrayList(NamePair) = .empty,
+    /// `lvs flatten_small <n>`, `lvs expand_unbalanced on|off`,
+    /// `lvs flatten_inside "<pattern>"`, `lvs preserve_cells "<pattern>"`.
+    flatten_small: ?u32 = null,
+    expand_unbalanced: ?bool = null,
+    flatten_inside: std.ArrayList([]const u8) = .empty,
+    preserve_cells: std.ArrayList([]const u8) = .empty,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.

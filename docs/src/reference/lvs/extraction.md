@@ -10,12 +10,20 @@ These checks read the layout alone: its labels, its nets and its device markers.
 
 **How GPurify measures it.** GPurify binds each text label to the net of the shape it sits on. One label text on two or more nets is `lvs.label_conflict`, one row for each pair of nets, placed on the lowest shape carrying the label. Two or more label texts on one net is `lvs.net_seed_conflict`, described under [LVS-005](#lvs-005-short-isolation-and-localisation). With `lvs ports_by_name`, each port of the reference's top subcircuit pairs only with the layout net its label names; a port with no such net, or whose net is wired otherwise, is reported as `lvs.unpaired_net`.
 
+A label's text is read as written unless the deck states a text policy ([Layout reading](../deck/layout.md#text-policy)): `layout text_cut` ends it before the first of some characters, `layout text_replace` swaps characters, and `layout text_numeric ignore` drops an all-digit text, so a pin text `n1;pin` names `n1` and a bus bit `d<2>` names `d_2_`, and a stray `42` on a net is no second name.
+
+`lvs open_names keep_one` leaves a label that two or more pieces of an open share on the piece holding the lowest-numbered shape alone; the other pieces compare unnamed, so under `ports_by_name` the reference port pairs with that piece. The open is still reported. To compare the pieces as one net instead, use `lvs connect_implicit` ([LVS-002](#lvs-002-implicit-joins)).
+
 ![Layout: the inverter's output drawn as two met1 straps, both labelled Y and not joined; extracted: two nets named Y, flagged as a label conflict](../../diagrams/lvs-001.svg)
 
-**In the deck.** Nothing to write in the deck beyond its `connect label` lines; the label check runs on every LVS run. To hold reference ports to their labels:
+**In the deck.** Nothing to write in the deck beyond its `connect label` lines; the label check runs on every LVS run. To hold reference ports to their labels, and to rewrite label texts:
 
 ```text
 lvs ports_by_name
+layout text_cut ";"
+layout text_replace "<>" "_"
+layout text_numeric ignore
+lvs open_names keep_one
 ```
 
 See [LVS controls](../deck/lvs-controls.md).
@@ -46,7 +54,7 @@ violations: 14
 
 The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the corner of the first. The comparison then reports the mismatch the open causes.
 
-**Status and limits.** Implemented. KLayout's explicit `same_nets!` pairs have their counterpart in `lvs same_nets`, described under [LVS-032](equivalence.md#lvs-032-net-name-seeding).
+**Status and limits.** Implemented. KLayout's explicit `same_nets!` pairs have their counterpart in `lvs same_nets`, described under [LVS-032](equivalence.md#lvs-032-net-name-seeding). The text policy cuts and replaces characters; IC Validator's regular-expression replacement is not offered, and a reference netlist's names are read as written.
 
 **Sources.** KLayout LVS `flag_missing_ports` and `same_nets!` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Netgen pin matching ([Netgen reference](http://opencircuitdesign.com/netgen/reference.html)).
 
@@ -215,7 +223,7 @@ lvs: mismatch, 2 discrepancies:
 
 `B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
 
-**Status and limits.** Partial. A name is a port wherever a port text gives it (inside a port polygon, when any is stated), on every net it labels; a port polygon with no port text in it makes no port. The switches act on the top cell's ports only, the comparison being flat: `LVS IGNORE TRIVIAL NAMED PORTS`, which concerns the ports of subcells, is refused by name (`lvs ignore_trivial_named_ports`). Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port, and none of these statements.
+**Status and limits.** Partial. A name is a port wherever a port text gives it (inside a port polygon, when any is stated), on every net it labels; a port polygon with no port text in it makes no port. The switches act on the top cell's ports only. `LVS IGNORE TRIVIAL NAMED PORTS`, which concerns the ports of subcells that only `lvs hierarchical` compares, is refused by name (`lvs ignore_trivial_named_ports`): the hierarchical comparison already leaves out a subcell port no parent connects, but keeps a connected one that reaches no device inside. Calibre's `LVS CHECK PORT NAMES` is `lvs ports_by_name`. The multi-die system comparison reads every labelled net as a port, and none of these statements.
 
 **Sources.** Siemens Calibre `PORT LAYER TEXT`, `PORT LAYER POLYGON`, `LVS IGNORE PORTS`, `LVS CHECK PORT NAMES`, `LVS IGNORE TRIVIAL NAMED PORTS` and `LVS GLOBALS ARE PORTS`.
 
@@ -237,6 +245,21 @@ rule <id> soft_connection(<layer>, ...)
 rule nwell.soft soft_connection(nwell)
 ```
 
+The deck may also state the joint itself as soft. `connect soft_via <cut> [<upper>, <lower>]`
+joins one way: each lower piece takes the net of one upper shape reaching it through the cut (the
+leftmost cut's, then the lowest's), and no two nets are joined through it. With the lower layer a
+global layer, the substrate is soft: it takes one tie's net and device bulks on it follow. Under
+`gpurify lvs` each piece two nets or more reach is one `lvs.soft_conflict` row, measured the nets
+against 1, on the piece's shape (`lvs soft_check upper`: on the losing net's upper shape), and
+`lvs abort_on_soft_check` stops the comparison on one. See
+[Soft vias](../deck/connectivity.md#soft-vias) and [LVS controls](../deck/lvs-controls.md#soft-connections).
+
+```text
+connect soft_via tap [met1, pwell]
+lvs soft_check lower
+lvs abort_on_soft_check
+```
+
 Added to [the example deck](README.md#the-example-deck).
 
 **Example violation.** One n-well holding two n taps, each contacted up to its own met1 strap, both straps labelled `VDD` and not otherwise joined:
@@ -254,9 +277,9 @@ violations: 1
 
 The `VDD` net falls into two pieces once the well is taken out; the row sits on the first tap's li pad and names the other piece's shape 2.
 
-**Status and limits.** Implemented. No known limits.
+**Status and limits.** Implemented. Which net wins a piece is GPurify's own rule (leftmost cut, then lowest), not Calibre's; a piece already joined to a net by two-way connections counts that net among those reaching it only through a soft cut. A deck with a soft via compares flat under `lvs hierarchical` and refuses PEX. Calibre's `LVS SOFTCHK CONTACT` (a row on the cut) is not offered.
 
-**Sources.** KLayout LVS `soft_connect` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Magic `disconnect`; Siemens Calibre `SCONNECT`.
+**Sources.** KLayout LVS `soft_connect` ([KLayout LVS reference](https://www.klayout.de/doc/about/lvs_ref_netter.html)); Magic `disconnect`; Siemens Calibre `SCONNECT`, `LVS SOFTCHK`, `LVS ABORT ON SOFTCHK`.
 
 ## Devices
 

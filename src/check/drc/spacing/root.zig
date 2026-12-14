@@ -12,7 +12,7 @@
 //! - `pub fn minSpacingDiff(c: *const Ctx, r: TwoLayers) Error!Verdict`
 //! - `pub fn projectionSpacing(c: *const Ctx, r: TwoLayers) Error!Verdict`
 //! - `pub fn prlSpacing(c: *const Ctx, r: PrlSpacing) Error!Verdict`
-//! - `pub fn wideDependent(c: *const Ctx, layer: LayerId, threshold: Dbu, attached: Dbu, limit: Dbu) Error!Verdict`
+//! - `pub fn wideDependent(c: *const Ctx, layer: LayerId, threshold: Dbu, attached: Dbu, stub: ?rows.Pair, limit: Dbu) Error!Verdict`
 //! - `pub const Whole = struct`, `Whole.measure`, `Whole.at`
 //! - `pub const ends` (ends.zig): `eolSpacing`, `cornerToCorner`
 //! - `pub const net` (net.zig): `netSpacing`, `stackSpacing`
@@ -146,15 +146,16 @@ pub fn prlSpacing(c: *const Ctx, r: rows.PrlSpacing) Error!Verdict {
 
 /// Wide-metal spacing, measured from the wide part of a shape (where a
 /// `threshold` square fits in the merged layer) grown by `attached` within
-/// the shape's own figure; a layer with a 45-degree edge goes to
-/// `wide45.zig`. `examined` counts separate pairs where either
-/// polygon has a wide part.
-pub fn wideDependent(c: *const Ctx, layer: LayerId, threshold: Dbu, attached: Dbu, limit: Dbu) Error!Verdict {
+/// the shape's own figure, and with `stub` only within the figure's
+/// maximal rectangles whose narrow side is in that range; a layer with a
+/// 45-degree edge goes to `wide45.zig` (which refuses a stub range).
+/// `examined` counts separate pairs where either polygon has a wide part.
+pub fn wideDependent(c: *const Ctx, layer: LayerId, threshold: Dbu, attached: Dbu, stub: ?rows.Pair, limit: Dbu) Error!Verdict {
     const s = &c.s.p;
     const gpa = c.gpa;
     {
         const any = try s.validated.getAny(gpa, c.store, layer) orelse return report.refused;
-        if (!any.isRectilinear()) return wide45.wideDependent(c, layer, threshold, attached, limit);
+        if (!any.isRectilinear()) return if (stub != null) report.refused else wide45.wideDependent(c, layer, threshold, attached, limit);
     }
     if (!try proximity.prepare(gpa, c.store, layer, limit, s)) return report.refused;
     const drawn = (try s.validated.get(gpa, c.store, layer)).?;
@@ -165,7 +166,7 @@ pub fn wideDependent(c: *const Ctx, layer: LayerId, threshold: Dbu, attached: Db
     const first_row = c.store.polysOnLayer(layer).start;
     var wide_parts: parts.Parts = .{};
     defer wide_parts.deinit(gpa);
-    try parts.widePartsInto(gpa, &s.rects_a, s.labels.items, first_row, wide.items, attached, &wide_parts);
+    try parts.widePartsInto(gpa, &s.rects_a, s.labels.items, first_row, wide.items, attached, stub, &wide_parts);
     const poly_of = s.rects_a.poly_of_row.items;
     const limit2 = geom.mulWide(limit, limit);
     var examined: u64 = 0;
