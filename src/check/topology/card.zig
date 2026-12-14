@@ -38,7 +38,7 @@ pub fn cardRank(role: TerminalRole) u8 {
         .gate, .base => 1,
         .source, .emitter => 2,
         .bulk => 3,
-        .pin => |position| position,
+        .pin => |position| @intCast(position),
     };
 }
 

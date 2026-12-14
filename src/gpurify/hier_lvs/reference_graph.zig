@@ -24,7 +24,8 @@ const Builder = cellgraph.Builder;
 const none = cellgraph.none;
 
 pub const Error = Allocator.Error || error{
-    /// A kept subcircuit with a port past the 256 a pin role holds.
+    /// A kept subcircuit with as many ports as a pin role holds
+    /// (`context.wild`, the role of an unpaired pin, the last).
     TooManyPins,
 };
 
@@ -78,7 +79,7 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32,
     try b.appendDevices(arena, &slot.*.?, rank_net, @backingInt(s));
     var nets: std.ArrayList(u32) = .empty;
     var pins: std.ArrayList(u32) = .empty;
-    var roles: std.ArrayList(u8) = .empty;
+    var roles: std.ArrayList(u16) = .empty;
     for (pl.instancesOf(s)) |i| {
         const callee = n.instance_of.items[i];
         const q = pl.pairs.of_subckt[@backingInt(callee)];
@@ -86,7 +87,7 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, cache: []?Graph, p: u32,
         const ports = n.portsOf(callee);
         assert(on.len == ports.len);
         if (pl.keeps(p, q)) {
-            if (ports.len >= std.math.maxInt(u8)) return error.TooManyPins;
+            if (ports.len >= std.math.maxInt(u16)) return error.TooManyPins;
             nets.clearRetainingCapacity();
             pins.clearRetainingCapacity();
             roles.clearRetainingCapacity();

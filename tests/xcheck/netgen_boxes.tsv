@@ -1,0 +1,41 @@
+# Ledger: GPurify's black boxes and swappable cell pins (report ids L29,
+# L26; catalog LVS-033, LVS-030) against Netgen 1.5 on every black-box
+# fixture of tests/gpurify/lvs_boxes.zig and lvs_box_cells.zig. Netgen
+# compares the layout netlist tests/gpurify/blackbox_netgen.zig writes (the
+# devices GPurify kept, each boxed placement an X call of an empty
+# subcircuit whose pins are the cell's labels) with the fixture's reference,
+# each `lvs blackbox` side a Netgen `model ... blackbox`, each
+# `lvs swappable` row a `permute` on both circuits; held by
+# tests/foundry/values.zig, keyed case what -.
+#   case    the fixture's name after lvs/blackbox/
+#   what    verdict: 1 match, 2 mismatch (Netgen: its top cell's netlists
+#             match, without a property error)
+#   -       no third key
+#   status  agrees: ours equals Netgen's
+#           differs: ours does not; ours stays `ours`
+#   ours    our value for a differs row; - for agrees
+#   note    why ours differs
+case	what	-	status	ours	note
+match	verdict	-	agrees	-	
+no_control	verdict	-	agrees	-	
+empty_body	verdict	-	agrees	-	
+pins_swapped	verdict	-	agrees	-	
+pin_renamed	verdict	-	agrees	-	
+not_drawn	verdict	-	agrees	-	
+mirrored	verdict	-	agrees	-	
+two	verdict	-	agrees	-	
+two_drawn_one_written	verdict	-	agrees	-	
+parent_device_in_box_extent	verdict	-	agrees	-	
+parent_device_unwritten	verdict	-	agrees	-	
+unlabelled_pin	verdict	-	differs	1	Netgen reads only the pins a netlist states; the writer gives the box its labels, so Q, found by connectivity at the box edge, is no pin of the layout cell and the cells differ in arity
+unlabelled_pin_elsewhere	verdict	-	agrees	-	
+unlabelled_swappable_pair	verdict	-	differs	1	as unlabelled_pin: P and Q are unlabelled, so the layout cell Netgen reads has one pin of the three
+side_both	verdict	-	agrees	-	
+side_layout_only	verdict	-	differs	2	Netgen compares by cell: each side keeps BLK a device of TOP, and a black box on one side only drops that side cell contents from its own comparison; GPurify compares flat and opens the reference BLK into its pmos, which no layout device pairs
+side_reference_only	verdict	-	agrees	-	
+placeholder	verdict	-	agrees	-	
+placeholder_miswired	verdict	-	agrees	-	
+swappable_pins_swapped	verdict	-	agrees	-	
+swappable_other_pair	verdict	-	agrees	-	
+swappable_three	verdict	-	agrees	-	
+wide_box_300_pins	verdict	-	agrees	-	

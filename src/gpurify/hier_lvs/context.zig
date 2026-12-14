@@ -12,13 +12,14 @@
 //!    representative pin, or a role.
 //! 2. How many: one entry per pin of the pair (a layout net class, a
 //!    reference port).
-//! 3. How wide: pins `u32`; roles `u8` (`wild` the last).
+//! 3. How wide: pins `u32`; roles `u16` (`wild` the last, so a kept
+//!    cell has fewer than `wild` ports).
 //! 4. Access: by pin.
 //! 5. Lifetime: one LVS stage, in its arena.
 //! 6. Parallel: none.
 //!
 //! Contents:
-//! - `pub const wild: u8`, `pub const Roles = struct`, `pub const Joined = struct`
+//! - `pub const wild: u16`, `pub const Roles = struct`, `pub const Joined = struct`
 //! - `pub fn joinedInto(arena: Allocator, built: []const Builder, q: u32, pins: usize) Allocator.Error![]u32`
 //! - `pub fn rolesOf(arena: Allocator, netlist: *const Netlist, pl: *const Plan, p: u32, lg: *const CellGraph, rg: *const CellGraph, t: *const lvs.Traced, joined: Joined) Error!Roles`
 
@@ -36,10 +37,10 @@ const none = cellgraph.none;
 const Error = @import("reference_graph.zig").Error;
 
 /// The role of a pin that paired with no port: past every port position.
-pub const wild: u8 = std.math.maxInt(u8);
+pub const wild: u16 = std.math.maxInt(u16);
 
 /// A compared child's pin roles: per layout net class, per reference port.
-pub const Roles = struct { layout: []u8, reference: []u8 };
+pub const Roles = struct { layout: []u16, reference: []u16 };
 
 /// Per side, each pin's representative (`joinedInto`).
 pub const Joined = struct { layout: []const u32, reference: []const u32 };
@@ -104,7 +105,7 @@ pub fn rolesOf(arena: Allocator, netlist: *const Netlist, pl: *const Plan, p: u3
     }
     const paired = try arena.alloc(bool, port_of_rank.len);
     @memset(paired, false);
-    const out: Roles = .{ .layout = try arena.alloc(u8, joined.layout.len), .reference = try arena.alloc(u8, ports.len) };
+    const out: Roles = .{ .layout = try arena.alloc(u16, joined.layout.len), .reference = try arena.alloc(u16, ports.len) };
     @memset(out.layout, wild);
     if (t.reference_mate.items.len > 0) {
         const ref_devices: u32 = @intCast(t.reference_row_start.items.len - 1);

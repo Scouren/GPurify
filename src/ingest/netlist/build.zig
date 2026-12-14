@@ -11,7 +11,8 @@
 //!   `Build.fail(b: *Build, err: Error, t: Tok) Error`,
 //!   `Build.key(b: *Build, text: []const u8) Error!StrId`,
 //!   `Build.paramKey(b: *Build, text: []const u8, d: Dialect) Error!StrId`,
-//!   `Build.findDef(b: *const Build, k: StrId) ?u32`, `Build.findModel(b: *const Build, rows: []const Named, k: StrId) ?Named`,
+//!   `Build.findDef(b: *const Build, k: StrId) ?u32`, `Build.placeholder(b: *Build, cell: Tok, ports: usize) Error!?u32`,
+//!   `Build.findModel(b: *const Build, rows: []const Named, k: StrId) ?Named`,
 //!   `Build.eval(b: *Build, t: Tok, d: Dialect, env: *const Env) Error!Value`,
 //!   `Build.variant(b: *Build, def: u32, values: []const Value) Error!SubcktId`,
 //!   `Build.openVariant(b: *Build, row: u32, ports: []const Tok, aliases: []const [2]Tok) Error!void`,
@@ -39,6 +40,7 @@ const Dialect = lexer.Dialect;
 const Tok = lexer.Tok;
 const Pair = lexer.Pair;
 const expr = @import("expr.zig");
+const globMatches = @import("../glob.zig").globMatches;
 const Value = expr.Value;
 const Env = expr.Env;
 
@@ -48,8 +50,9 @@ pub const Named = struct { key: StrId, name: StrId, kind: DeviceKind };
 
 /// One subcircuit definition: its name as written, its opening card, the
 /// cards of its body `[first, end)`, and its parameters, rows `[first,
-/// end)` of `Build.decls`.
-pub const Def = struct { name: StrId, card: u32, body: [2]u32, params: [2]u32 };
+/// end)` of `Build.decls`. A placeholder (`Build.placeholder`) has no card
+/// and no body, and `placeholder` ports numbered from `1`.
+pub const Def = struct { name: StrId, card: u32, body: [2]u32, params: [2]u32, placeholder: ?u32 = null };
 
 /// A parameter declared with its default: SPICE `.subckt` `name=value`,
 /// Spectre `parameters` in a subcircuit, or a global `.param`.
@@ -142,6 +145,23 @@ pub const Build = struct {
         const at = lowerBound([2]u32, b.def_keys.items, @backingInt(k), keyOfDef);
         if (at < b.def_keys.items.len and b.def_keys.items[at][0] == @backingInt(k)) return b.def_keys.items[at][1];
         return null;
+    }
+
+    /// A placeholder definition for `cell`, called with `ports` nets and
+    /// defined nowhere, when its name matches one of `options.placeholders`
+    /// (its row, made on the first call); null when none does.
+    pub fn placeholder(b: *Build, cell: Tok, ports: usize) Error!?u32 {
+        const k = try b.key(cell.text);
+        assert(b.findDef(k) == null);
+        for (b.options.placeholders) |pattern| {
+            if (globMatches(pattern, cell.text)) break;
+        } else return null;
+        const row: u32 = @intCast(b.defs.items.len);
+        try b.defs.append(b.arena, .{ .name = try b.strings.intern(b.gpa, cell.text), .card = 0, .body = .{ 0, 0 }, .params = .{ 0, 0 }, .placeholder = @intCast(ports) });
+        const at = lowerBound([2]u32, b.def_keys.items, @backingInt(k), keyOfDef);
+        try b.def_keys.insert(b.arena, at, .{ @backingInt(k), row });
+        assert(b.findDef(k).? == row);
+        return row;
     }
 
     /// The model of `rows` with key `k`, or null.

@@ -25,7 +25,7 @@
 //! - `pub const Connectivity`, `pub const Waiver`
 //! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
-//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `SameCells`, `UnusedFilter`,
+//! - `pub const LvsControls`, `LvsControls.boxesOn(c: *const LvsControls, row: usize, layout: bool) bool`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
@@ -38,6 +38,7 @@
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
@@ -699,7 +700,16 @@ pub const LvsControls = struct {
     /// `lvs split_gates`: the inner nets of transistor chains drawn as split
     /// fingers are joined before reduction (KLayout's `split_gates`).
     split_gates: bool = false,
+    /// `lvs blackbox "<pattern>" [layout|reference|both]`: cell-name globs
+    /// compared by their pins alone (catalog LVS-033; report id L29).
     blackbox: []const []const u8 = &.{},
+    /// The side each `blackbox` pattern boxes, parallel to it; empty boxes
+    /// every pattern on both sides (`boxesOn`).
+    blackbox_side: []const FilterSides = &.{},
+    /// `lvs swappable "<cell>" <pin> ...`: pins of a cell, by port name,
+    /// that trade places wherever the cell is compared by its pins (report
+    /// id L26).
+    swappable: []const Swappable = &.{},
     filter_unused: []const UnusedFilter = &.{},
     supply: []const StrId = &.{},
     /// `lvs power` and `lvs ground`: the names of the power and of the
@@ -805,6 +815,15 @@ pub const LvsControls = struct {
     /// parameterised cell's variants, say) stays a pair under
     /// `flatten_small` and `flatten_inside`.
     preserve_cells: []const []const u8 = &.{},
+
+    /// Whether `blackbox` pattern `row` boxes the layout (`layout` true) or
+    /// the reference.
+    pub fn boxesOn(c: *const LvsControls, row: usize, layout: bool) bool {
+        assert(row < c.blackbox.len);
+        assert(c.blackbox_side.len == 0 or c.blackbox_side.len == c.blackbox.len);
+        if (c.blackbox_side.len == 0) return true;
+        return c.blackbox_side[row].has(layout);
+    }
 };
 
 pub const LvsTarget = compare_controls.LvsTarget;
@@ -831,6 +850,9 @@ pub const IgnoredPin = struct { model: StrId, position: u8 };
 /// Two interchangeable pins of a model, positions in its terminal order.
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
+/// One `lvs swappable` statement: a cell and the pins, by port name, that
+/// trade places on it.
+pub const Swappable = struct { cell: StrId, pins: []const StrId };
 /// One `lvs same_cells` statement: a layout cell and a reference
 /// subcircuit, by name.
 pub const SameCells = struct { layout: []const u8, reference: []const u8 };

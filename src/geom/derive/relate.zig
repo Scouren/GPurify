@@ -18,6 +18,7 @@
 //! - `pub fn containsScaled(poly: Polygon, px: i64, py: i64, scale: i64) bool`
 //! - `pub fn insideAny(layer: *const ValidatedLayer, polys: []const u32, px: i64, py: i64, scale: i64) bool`
 //! - `pub fn boxPairs(gpa: Allocator, a: []const Bbox, b: []const Bbox, out: *std.ArrayList([2]u32)) Allocator.Error!void`
+//! - `pub fn sharingAreaPairs(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -123,7 +124,7 @@ pub fn holdingFigures(gpa: Allocator, figures: *const ValidatedLayer, parts: *co
     @memset(home, null);
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(gpa);
-    try sharingArea(gpa, parts, figures, &pairs);
+    try sharingAreaPairs(gpa, parts, figures, &pairs);
     for (pairs.items) |ji| {
         if (home[ji[0]] == null) home[ji[0]] = ji[1];
     }
@@ -213,6 +214,35 @@ pub fn boxPairs(gpa: Allocator, a: []const Bbox, b: []const Bbox, out: *std.Arra
     for (pairs.items) |p| try out.append(gpa, .{ @backingInt(p.a), @backingInt(p.b) - first_b });
 }
 
+/// Every `(i, j)` where polygon `i` of `a` and polygon `j` of `b` share area,
+/// ascending, among the pairs whose boxes meet: a vertex of either strictly
+/// inside the other shares (the polygon has area at its vertex); otherwise
+/// the intersection of the two polygons alone decides.
+pub fn sharingAreaPairs(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *std.ArrayList([2]u32)) Allocator.Error!void {
+    var pairs: std.ArrayList([2]u32) = .empty;
+    defer pairs.deinit(gpa);
+    try boxPairs(gpa, a.bboxes(), b.bboxes(), &pairs);
+    var one: ValidatedLayer = .empty;
+    defer one.deinit(gpa);
+    var other: ValidatedLayer = .empty;
+    defer other.deinit(gpa);
+    var common: ValidatedLayer = .empty;
+    defer common.deinit(gpa);
+    out.clearRetainingCapacity();
+    for (pairs.items) |ij| {
+        const p = a.get(ij[0]);
+        const q = b.get(ij[1]);
+        var shares = strictlyIn(p, firstOf(q)) or strictlyIn(q, firstOf(p));
+        if (!shares) {
+            try a.copyPolygonInto(gpa, ij[0], &one);
+            try b.copyPolygonInto(gpa, ij[1], &other);
+            try boolean.intersectionInto(gpa, &one, &other, &common);
+            shares = common.len() > 0;
+        }
+        if (shares) try out.append(gpa, ij);
+    }
+}
+
 // ---- private ----
 
 fn toward(r: ops.Ring, from: usize, to: usize) [2]i64 {
@@ -267,7 +297,7 @@ fn freeOf(gpa: Allocator, a: *const ValidatedLayer, parts: *const ValidatedLayer
         // At any angle no point near a corner is safely inside at a small
         // fixed scale: a polygon holds part of `parts` exactly when their
         // intersection has area.
-        try sharingArea(gpa, a, parts, &pairs);
+        try sharingAreaPairs(gpa, a, parts, &pairs);
         for (pairs.items) |pq| free[pq[0]] = false;
         return;
     }
@@ -288,35 +318,6 @@ fn strictlyIn(poly: Polygon, p: Point) bool {
     var it = width.polyEdges(poly);
     while (it.next()) |s| if (ops.segmentsIntersect(s, .{ .a = p, .b = p })) return false;
     return crossesOdd(poly, p.x, p.y, 1);
-}
-
-/// Every `(i, j)` where polygon `i` of `a` and polygon `j` of `b` share area,
-/// ascending, among the pairs whose boxes meet: a vertex of either strictly
-/// inside the other shares (the polygon has area at its vertex); otherwise
-/// the intersection of the two polygons alone decides.
-fn sharingArea(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *std.ArrayList([2]u32)) Allocator.Error!void {
-    var pairs: std.ArrayList([2]u32) = .empty;
-    defer pairs.deinit(gpa);
-    try boxPairs(gpa, a.bboxes(), b.bboxes(), &pairs);
-    var one: ValidatedLayer = .empty;
-    defer one.deinit(gpa);
-    var other: ValidatedLayer = .empty;
-    defer other.deinit(gpa);
-    var common: ValidatedLayer = .empty;
-    defer common.deinit(gpa);
-    out.clearRetainingCapacity();
-    for (pairs.items) |ij| {
-        const p = a.get(ij[0]);
-        const q = b.get(ij[1]);
-        var shares = strictlyIn(p, firstOf(q)) or strictlyIn(q, firstOf(p));
-        if (!shares) {
-            try a.copyPolygonInto(gpa, ij[0], &one);
-            try b.copyPolygonInto(gpa, ij[1], &other);
-            try boolean.intersectionInto(gpa, &one, &other, &common);
-            shares = common.len() > 0;
-        }
-        if (shares) try out.append(gpa, ij);
-    }
 }
 
 fn firstOf(poly: Polygon) Point {

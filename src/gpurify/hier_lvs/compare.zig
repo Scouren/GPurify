@@ -16,7 +16,8 @@
 //!    whether a cell it keeps failed; the verdict.
 //! 2. How many: one row per compared pair; pin tables one entry per net
 //!    class of each paired layout cell.
-//! 3. How wide: pair rows `u32`; pin positions `u32` (a role holds 256).
+//! 3. How wide: pair rows `u32`; pin positions `u32`, fewer than
+//!    `context.wild` per kept cell (a role is `u16`).
 //! 4. Access: rows in `Plan.order` (parents first), walked both ways.
 //! 5. Lifetime: one LVS stage, in its arena.
 //! 6. Parallel: none; a parent waits for its children's pins.
@@ -71,7 +72,10 @@ pub const Inputs = struct {
     grid: ?Grid,
 };
 
-pub const Error = reference_graph.Error;
+pub const Error = reference_graph.Error || error{
+    /// An `lvs swappable` row names a pin that is no port of its cell.
+    UnknownSwappablePin,
+};
 
 /// The comparison (module doc). Rows are `plan.order`'s. Lives in the
 /// arena `compareInto` took, and reads `Inputs.work`, which must outlive it.
@@ -126,6 +130,7 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
     const n = pairs.count();
     const models = try arena.alloc(StrId, n);
     for (models, pairs.reference.items) |*m, s| m.* = in.netlist.subckt_name.items[@backingInt(s)];
+    const swap = try swapRoots(arena, in.netlist, pairs.reference.items, models, in.controls.swappable);
     var marks: Marks = .{ .layout = try arena.alloc([]bool, n), .reference = try arena.alloc([]bool, n) };
     for (0..n) |q| {
         marks.layout[q] = try arena.alloc(bool, in.circuits[@backingInt(pairs.layout.items[q])].netCount());
@@ -176,8 +181,8 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
         row -= 1;
         const p = order[row];
         const lg = &out.layout[row];
-        try assignRoles(arena, lg, role_of, .layout);
-        try assignRoles(arena, &out.reference[row], role_of, .reference);
+        try assignRoles(arena, lg, role_of, swap, .layout);
+        try assignRoles(arena, &out.reference[row], role_of, swap, .reference);
         out.traced[row] = .{};
         try lvs.compareTraced(arena, &lg.g, &out.reference[row].g, in.options, in.controls, &out.traced[row]);
         out.holds_failing[row] = false;
@@ -209,8 +214,9 @@ fn portsOf(arena: Allocator, b: *const cellgraph.Builder, used: []const bool, p:
 }
 
 /// Sets each cell device's pin roles on `side` from its pair's
-/// `role_of` row and rebuilds the net side.
-fn assignRoles(arena: Allocator, cg: *CellGraph, role_of: []const context.Roles, side: lvs.Side) Allocator.Error!void {
+/// `role_of` row, a swappable port's as its class's (`swap`, report id
+/// L26; `wild` stays), and rebuilds the net side.
+fn assignRoles(arena: Allocator, cg: *CellGraph, role_of: []const context.Roles, swap: []const []const u16, side: lvs.Side) Allocator.Error!void {
     const first = if (cg.cellCount() == 0) 0 else cg.pinsOf(0)[0];
     for (cg.cell_pair.items, 0..) |q, k| {
         const roles = switch (side) {
@@ -218,8 +224,34 @@ fn assignRoles(arena: Allocator, cg: *CellGraph, role_of: []const context.Roles,
             .reference => role_of[q].reference,
         };
         const span = cg.pinsOf(@intCast(k));
-        for (span[0]..span[1]) |t| cg.g.terminal_role.items[t] = .{ .pin = roles[cg.pin.items[t - first]] };
+        for (span[0]..span[1]) |t| {
+            const role = roles[cg.pin.items[t - first]];
+            cg.g.terminal_role.items[t] = .{ .pin = if (role < swap[q].len) swap[q][role] else role };
+        }
     }
     try lvs.graph.transposeInto(arena, &cg.g, cg.g.netCount());
     cg.g.assertValid();
+}
+
+/// Per pair, each reference port's role under the deck's `lvs swappable`
+/// rows (report id L26): its own position, or its class's lowest.
+fn swapRoots(arena: Allocator, netlist: *const Netlist, subckts: []const SubcktId, models: []const StrId, rows: []const ingest.deck.Swappable) Error![]const []const u16 {
+    assert(subckts.len == models.len);
+    const out = try arena.alloc([]u16, subckts.len);
+    var names: std.ArrayList(StrId) = .empty;
+    for (out, subckts, models) |*row, s, model| {
+        const ports = netlist.portsOf(s);
+        // Kept whole, such a cell is refused (`TooManyPins`) before a role.
+        if (ports.len >= context.wild) {
+            row.* = &.{};
+            continue;
+        }
+        names.clearRetainingCapacity();
+        for (ports) |port| try names.append(arena, netlist.net_name.items[@backingInt(port)]);
+        if (lvs.swappable.unknownPin(rows, model, names.items) != null) return error.UnknownSwappablePin;
+        row.* = try arena.alloc(u16, ports.len);
+        _ = lvs.swappable.rootsInto(rows, model, names.items, row.*);
+    }
+    assert(out.len == subckts.len);
+    return out;
 }
