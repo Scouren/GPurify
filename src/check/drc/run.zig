@@ -46,6 +46,8 @@ const spacing_ends = @import("spacing/root.zig").ends;
 const spacing_net = @import("spacing/root.zig").net;
 const spacing_table = @import("spacing/root.zig").table;
 const facing = @import("facing/root.zig");
+const track = @import("track.zig");
+const max_wire = @import("max_wire.zig");
 const facing_keep_out = @import("facing/root.zig").keep_out;
 const facing_span = @import("facing/root.zig").span;
 const density = @import("density.zig");
@@ -141,7 +143,7 @@ pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: 
     if (!request.markers) assert(out.marker_row.items.len == marked);
     if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
     try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
-    // A rule over every layer (`angle` with none, `off_grid`,
+    // A rule over every layer (`angle` or `off_grid` with none,
     // `via_stack`) declares none; any other reports only on its own.
     if (read.main[0] != null) for (out.layer.items[before..]) |l| {
         assert(std.mem.indexOfScalar(?LayerId, &read.main, l) != null);
@@ -171,8 +173,8 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .eol_spacing => |r| spacing_ends.eolSpacing(c, r),
         .prl_spacing => |r| spacing.prlSpacing(c, r),
         .corner_to_corner => |r| spacing_ends.cornerToCorner(c, r),
-        .wide_dependent_spacing => |r| spacing.wideDependent(c, r.layer, r.width_threshold, 0, r.limit),
-        .attached_wide_spacing => |r| spacing.wideDependent(c, r.layer, r.width_threshold, r.attached, r.limit),
+        .wide_dependent_spacing => |r| spacing.wideDependent(c, r.layer, r.width_threshold, 0, null, r.limit),
+        .attached_wide_spacing => |r| spacing.wideDependent(c, r.layer, r.width_threshold, r.attached, r.stub, r.limit),
         .net_spacing => |r| spacing_net.netSpacing(c, r),
         .stack_spacing => |r| spacing_net.stackSpacing(c, r),
         .spacing_table => |r| spacing_table.spacingTable(c, r),
@@ -183,6 +185,9 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .eol_keep_out => |r| facing_keep_out.eolKeepOut(c, r),
         .eol_extension_spacing => |r| facing_keep_out.eolExtensionSpacing(c, r),
         .influence_spacing => |r| facing.influence.influenceSpacing(c, r),
+        .corner_spacing => |r| facing.corner.cornerSpacing(c, r),
+        .on_track => |r| track.onTrack(c, r),
+        .max_wire_spacing => |r| max_wire.maxWireSpacing(c, r),
         .span_length => |r| facing_span.spanLength(c, r),
         .convex_corner_spacing => |r| facing_span.convexCornerSpacing(c, r),
         .exact_pitch => |r| facing_span.exactPitch(c, r),

@@ -14,7 +14,7 @@
 //! Contents:
 //! - `pub const StrId`, `pub const NodeId`, `pub const NumId`, `pub const none`
 //! - `pub const Node`, `Node.Tag`, `pub const Select`, `pub const SizeMode`, `pub const Cmp`, `pub const Bound`
-//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`
+//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`
 //! - `pub const Program`, `Program.intern`, `Program.name`, `Program.number`, `Program.node`,
 //!   `Program.stmt`, `Program.list`, `Program.items`, `Program.num`, `Program.refuse`
 
@@ -100,6 +100,31 @@ pub const Check = enum(u8) {
     enclosure_opposite,
     /// One shape's area.
     area,
+    /// Every vertex of one layer on a lattice; the limit is the lattice
+    /// pitch in database units, a whole number.
+    off_grid,
+};
+
+/// The devices a `device` row describes.
+pub const DeviceKind = enum(u8) { mos };
+
+/// An LVS option a `control` row sets.
+pub const Control = enum(u8) {
+    /// The supply nets by name: `[n, StrId * n]`.
+    power,
+    ground,
+    /// A transistor reduction law, on or off: `[1]` or `[0]`.
+    reduce_parallel,
+    reduce_series,
+    reduce_semi_series,
+    /// Switched on (`[1]`): logic gate inputs compare in any order.
+    recognize_gates,
+    /// Switched on (`[1]`): neither side has ports.
+    ignore_ports,
+    /// Switched on (`[1]`): a supply-name error stops LVS before comparing.
+    abort_on_supply_error,
+    /// The text layers whose labels are ports: `[n, StrId layer * n]`.
+    port_text,
 };
 
 /// Where a row came from: the file (index into the translation's files)
@@ -141,6 +166,12 @@ pub const Stmt = struct {
         precision,
         /// `a` = `StrId` group name; `b` = extra offset of `[n, StrId pattern * n]`.
         group,
+        /// `a` = `StrId` seed layer; `b` = extra offset of `[n, DeviceKind,
+        /// StrId model, StrId pin layer * 4]`, the pins in GPurify's order
+        /// (gate, source, drain, bulk), an absent bulk `none`.
+        device,
+        /// `a` = `Control`; `b` = extra offset of its values (`Control` says which).
+        control,
         /// `a` = `StrId` of the statement's name; `b` = `Code`: read and not
         /// lowered, refused (an `E` code) or noted as changing no check (`N`).
         not_lowered,

@@ -58,6 +58,12 @@ pub const test_deck =
     \\layer a_over_b = a.overlapping(b)
     \\layer b_cov_v = b.covering(v)
     \\layer b_uncov_v = b.not_covering(v)
+    \\layer ab_holes = a_or_v.holes()
+    \\layer a_big = a.with_area(>= 0.005um2)
+    \\layer a_wide = a.with_width(> 60nm)
+    \\layer a_rect = a.rectangles()
+    \\layer a_nonrect = a.non_rectangles()
+    \\layer a_long = a.with_bbox_max(>= 200nm)
     \\layer ea_v = a.edges().vertical()
     \\layer ea_h = a.edges().horizontal()
     \\layer ea_and_b = a.edges() and b.edges()
@@ -89,6 +95,7 @@ pub const test_deck =
     \\rule a.wide wide_space(a; width: 100nm) >= 70nm
     \\rule a.corner corner_space(a) >= 45nm
     \\rule a.wide_attached wide_space(a; width: 100nm, attached: 30nm) >= 60nm
+    \\rule a.wide_stub wide_space(a; width: 100nm, attached: 30nm, stub: (min: 20nm, max: 60nm)) >= 60nm
     \\rule a.angle angle(a; allowed: [0deg, 90deg])
     \\rule ab.space space(ab) >= 30nm
     \\rule anb.width width(a_not_b) >= 40nm
@@ -105,6 +112,13 @@ pub const test_deck =
     \\rule bcv.width width(b_cov_v) >= 40nm
     \\rule bucv.notch notch(b_uncov_v) >= 35nm
     \\rule eaob.width width(a_over_b.edges() and b.edges()) >= 40nm
+    \\rule abh.area area(ab_holes) >= 3000nm2
+    \\rule abig.space space(a_big) >= 60nm
+    \\rule awide.notch notch(a_wide) >= 40nm
+    \\rule arect.space space(a_rect) >= 55nm
+    \\rule anr.width width(a_nonrect) >= 45nm
+    \\rule along.space space(a_long, b) >= 25nm
+    \\rule eabig.length length(a_big.edges() and b.edges()) >= 30nm
     \\rule e.length length(ea_and_b) >= 30nm
     \\rule e.width width(ea_v) >= 40nm
     \\rule e.facing facing_space(ea_h) >= 50nm

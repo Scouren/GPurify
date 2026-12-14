@@ -7,7 +7,8 @@
 //! `temperature`, `pex_fill`, `pex_device`, `pex_tsv`, `pex_substrate`,
 //! `extraction`, `kelvin`, `pex_keys`); a corner's `temperature`, `bias`
 //! and `shift` lines and `sensitivity` are new (P19, P20, P22, P23), and
-//! `pex_reduce` (P32, P33).
+//! `pex_reduce` (P32, P33), `pex_select` and `pex_exclude` (P34),
+//! `pex_scale` (P38), `pex_partial` (P36).
 //!
 //! Contents:
 //! - `pub fn pex(p: *Parser) PErr!void`, `pub fn corner(p: *Parser) PErr!void`
@@ -16,6 +17,9 @@
 //!   `pub fn pexTsv(p: *Parser) PErr!void`, `pub fn pexSubstrate(p: *Parser, span: Span) PErr!void`
 //! - `pub fn extraction(p: *Parser, span: Span) PErr!void`
 //! - `pub fn pexReduce(p: *Parser) PErr!void`
+//! - `pub fn pexSelect(p: *Parser) PErr!void`, `pub fn pexExclude(p: *Parser) PErr!void`
+//! - `pub fn pexPartial(p: *Parser) PErr!void`
+//! - `pub fn pexScale(p: *Parser) PErr!void`
 //! - `pub fn resistance(p: *Parser, span: Span) PErr!void`
 //! - `pub fn sensitivity(p: *Parser) PErr!void`
 //! - each statement's local `Reader.read`, the `keyed`/`minMax` callback
@@ -291,6 +295,73 @@ pub fn pexReduce(p: *Parser) PErr!void {
             if (was.pi) return p.fail(word.span, "`pex_reduce pi` is given twice", .{});
         },
     }
+}
+
+/// `pex_select nets "<net>" ..` or `pex_select active`, each form any
+/// number of times; the outputs keep the union (P34).
+pub fn pexSelect(p: *Parser) PErr!void {
+    const word = try p.ident("nets or active");
+    const s = &p.out.pex_models.select;
+    if (eql(word.name, "active")) return if (p.lineEnd()) {
+        s.active = true;
+    } else p.failTok(p.peek(), "pex_select active takes nothing after it", .{});
+    if (!eql(word.name, "nets")) return p.fail(word.span, "unknown pex_select form `{s}`; expected nets or active", .{word.name});
+    const was = s.nets.items.len;
+    while (p.peek().tok == .str) {
+        const t = p.peek();
+        const name = try p.quoted("a net name in quotes");
+        if (name.len == 0) return p.failTok(t, "a net name is not empty", .{});
+        try s.nets.append(p.arena, name);
+    }
+    if (s.nets.items.len == was) return p.fail(word.span, "pex_select nets names one or more nets in quotes", .{});
+}
+
+/// `pex_exclude <marker layer>`, zero or more, each layer once (P34).
+pub fn pexExclude(p: *Parser) PErr!void {
+    const t = p.peek();
+    const layer = try p.layerWord();
+    for (p.out.pex_models.exclude.items) |e| if (eql(e, layer)) return p.failTok(t, "pex_exclude {s} is stated twice", .{layer});
+    try p.out.pex_models.exclude.append(p.arena, layer);
+}
+
+/// `pex_partial`, at most once (P36).
+pub fn pexPartial(p: *Parser) PErr!void {
+    const t = p.toks[p.pos - 1];
+    if (p.out.pex_models.partial) return p.failTok(t, "pex_partial is stated twice", .{});
+    if (!p.lineEnd()) return p.failTok(p.peek(), "pex_partial takes nothing after it", .{});
+    p.out.pex_models.partial = true;
+}
+
+/// `pex_scale [resistance <f>] [capacitance <f>] [coupling <f>]
+/// [inductance <f>] [nets "<net>" ..]`: at least one factor, each positive
+/// and at most once a line; zero or more lines (P38).
+pub fn pexScale(p: *Parser) PErr!void {
+    var row: tables.ScaleRow = .{};
+    var stated: [4]bool = @splat(false);
+    var nets: std.ArrayList([]const u8) = .empty;
+    while (!p.lineEnd()) {
+        const key = try p.ident("resistance, capacitance, coupling, inductance or nets");
+        if (eql(key.name, "nets")) {
+            while (p.peek().tok == .str) {
+                const t = p.peek();
+                const name = try p.quoted("a net name in quotes");
+                if (name.len == 0) return p.failTok(t, "a net name is not empty", .{});
+                try nets.append(p.arena, name);
+            }
+            if (nets.items.len == 0) return p.fail(key.span, "nets names one or more nets in quotes", .{});
+            continue;
+        }
+        const at = for (tables.ScaleRow.keys, 0..) |k, i| (if (eql(k, key.name)) break i) else return p.fail(key.span, "unknown pex_scale key `{s}`; expected resistance, capacitance, coupling, inductance or nets", .{key.name});
+        const v = try p.value();
+        const f = (try convert.quantity(p, v, .fraction, key.name)).toF64();
+        if (!(f > 0.0 and std.math.isFinite(f))) return p.fail(v.span(), "a pex_scale factor is positive", .{});
+        if (stated[at]) return p.fail(key.span, "pex_scale states {s} twice", .{key.name});
+        stated[at] = true;
+        row.factors[at] = f;
+    }
+    if (std.mem.findScalar(bool, &stated, true) == null) return p.failTok(p.peek(), "pex_scale states at least one factor: resistance, capacitance, coupling or inductance", .{});
+    row.nets = nets.items;
+    try p.out.pex_models.scale.append(p.arena, row);
 }
 
 /// `resistance <path|mesh> cell <len> [plate <ratio>] [nets "<net>" ..]`,

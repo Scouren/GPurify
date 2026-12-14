@@ -42,6 +42,8 @@ the nominal's nodes in the nominal's order.
 ```text
 extraction r|c|cc|rc|rcc [coupling_threshold <capacitance>] [coupling_halo <thicknesses>]
 pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time> | pi
+pex_select nets "<net>" ... | active
+pex_exclude <marker layer>
 ```
 
 ```text
@@ -109,8 +111,15 @@ networks: totals and Elmore delays equal, second moments within the bound above.
 checked against ngspice: on random RC trees, TICER at 1 % of the fastest load's Elmore delay keeps
 each load's 50 % delay within 0.75 % and its 10-90 % slew within 0.37 % of the full network's. A
 node with more than 8 neighbours stays, since eliminating it would add more elements than it
-removes. Not offered: extraction of selected nets only, regions excluded from extraction by a marker
-layer, and moment-matching reduction beyond TICER (PRIMA).
+removes. Not offered: moment-matching reduction beyond TICER (PRIMA).
+
+`pex_select nets "<net>" ...` or `pex_select active` keeps the output to some nets, and
+`pex_exclude <marker>` extracts the layout with the marker's region erased, under the drawn
+layout's net names ([Selected nets and excluded regions](../deck/extraction.md#selected-nets-and-excluded-regions)).
+A selected net's elements are the full run's, each coupling to a net not kept grounded on the kept
+net, so its total capacitance is unchanged; the whole layout is still extracted, so a selection
+saves output, not time. Both are checked end to end: a selected run equals the full run filtered
+by net name, and an excluded region equals the layout drawn without it.
 
 **Sources.** The extraction types are those of Siemens Calibre xACT (`PEX EXTRACT`). The
 threshold follows OpenROAD's `extract_parasitics -coupling_threshold`. `r_only` is Calibre's
@@ -401,6 +410,7 @@ error: --format spef: net 0 carries 2 labels (a first), a short no pin can name
 ```
 
 DSPF and SPICE refuse the same shorts and split labels, but name a net with no label `n<number>`.
+Under the deck's `pex_partial` they name them instead (see PEX-017).
 
 **Sources.** IEEE 1481-1999, *Standard for Integrated Circuit (IC) Delay and Power Calculation
 System*, the SPEF clause (9), which the plain files follow and their header names; IEEE 1481-2009,
@@ -608,8 +618,21 @@ R1 inp inp#1 0.125000
 micrometres, so a bench needs `.option scale=1e-6`. With `--format dspf`, the same run adds an
 `*|I` line for each device terminal and an instance section with the device cards.
 
-**Status and limits.** Partial. Refused: a layout that fails LVS, black boxes, and must-connect
-joins. A terminal attaches at the node of the region it touches, not at a point inside the device.
+**Extracting a dirty or partial layout.** A layout mid-design often fails LVS, holds black boxes,
+joins must-connect nets, or carries a label on two pieces of a net. The deck line `pex_partial`
+writes its SPICE or DSPF netlist anyway, in the layout's own terms. Whenever the LVS pairing
+cannot name the layout (LVS did not run or did not match, black boxes, must-connect joins), the
+netlist is the one written without `--reference`. Each net, in ascending order, takes its first
+label in string order that no lower net took, and becomes a pin. A net with no label, or one whose
+labels a lower net already took, is `n<number>`. So a short is named by one of its labels, and an
+open names its lowest piece. A layout that passes LVS is written exactly as without the line.
+
+```text
+pex_partial
+```
+
+**Status and limits.** Partial. Without `pex_partial`, refused: a layout that fails LVS, black boxes,
+must-connect joins, and label shorts and opens. A terminal attaches at the node of the region it touches, not at a point inside the device.
 With a `pex_device "<model>" lde` line each card of that model also carries BSIM4's
 layout-dependent effects, measured as its `lvs lde` row says: `sa`, `sb`, `sd` (length of
 diffusion; `sd` only with a neighbouring gate within the row's `max`) and, with a well, `sca`,

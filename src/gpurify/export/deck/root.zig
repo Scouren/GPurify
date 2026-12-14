@@ -48,7 +48,9 @@
 //!   is one entry per element, in order; a parameter written `none` is
 //!   absent.
 //! - `connectivity`: `conductors`, `vias` (`cut`, `connects: [a, b]`),
-//!   `touch_within_layer`, `global`, `labels` (`layer`, `names`).
+//!   `soft_vias` (`cut`, `connects: [upper, lower]`; only when the deck
+//!   states one), `touch_within_layer`, `global`, `labels` (`layer`,
+//!   `names`).
 //! - `devices`: `kind` (`mos`, `bjt`, `resistor`, `capacitor`, `diode`,
 //!   `inductor`), `model`, `marker`, `terminals` (mos gate, source, drain
 //!   [, bulk]; bjt base, emitter, collector [, bulk]; two-pin kinds pin 0,
@@ -393,7 +395,18 @@ fn connectivity(w: *Writer, cd: *const CompiledDeck) Writer.Error!void {
         try ids(w, &joins);
         try w.writeByte('}');
     }
-    try w.print("],\"touch_within_layer\":{},\"global\":", .{c.intra_layer_touch});
+    try w.writeByte(']');
+    // Only a deck stating one: every other deck's export keeps its bytes.
+    if (c.soft_cut.len > 0) {
+        try w.writeAll(",\"soft_vias\":[");
+        for (c.soft_cut, c.soft_connects, 0..) |cut, joins, i| {
+            try w.print("{s}{{\"cut\":{d},\"connects\":", .{ if (i > 0) "," else "", @backingInt(cut) });
+            try ids(w, &joins);
+            try w.writeByte('}');
+        }
+        try w.writeByte(']');
+    }
+    try w.print(",\"touch_within_layer\":{},\"global\":", .{c.intra_layer_touch});
     try ids(w, c.global);
     try w.writeAll(",\"labels\":[");
     for (c.label_layer, c.label_names, 0..) |l, n, i| {

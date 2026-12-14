@@ -9,6 +9,7 @@ connect conductors [<layer>, ...]
 connect touch_within_layer
 connect via <cut layer> [<layer>, <layer>]
 connect via <cut layer> [<upper>, <lower>, <lower>, ...]
+connect soft_via <cut layer> [<upper>, <lower>]
 connect global <layer>
 connect label <text layer> names <layer>
 ```
@@ -69,6 +70,41 @@ pairwise lines give the same nets. A layer appears in a stack once. GPurify read
 pairwise via per lower layer, each through the part of the cut outside the earlier lower layers,
 so every check that reads nets sees the same joins (see
 [LVS-007](../lvs/extraction.md#lvs-007-via-stacks-with-shielding)).
+
+### Soft vias
+
+`connect soft_via <cut> [<upper>, <lower>]` joins one way. Each piece of the lower side (a net
+of the layout as the other `connect` lines make it, through any layers it joins) takes the net
+of one upper shape that reaches it through the cut, and no two upper nets are joined through it.
+A well tapped from two supply straps then belongs to one of them, and the straps stay two nets:
+
+```text
+connect soft_via tap [met1, pwell]
+```
+
+**Which net wins.** The net whose cut into the piece lies leftmost, then lowest: the least left
+edge of the cut's box, then the least bottom edge. Two nets on one cut box go to the net whose
+first shape comes first. Where only one net reaches a piece, the soft via joins as `connect via`
+does.
+
+**The soft check.** A piece two nets or more reach is a conflict. LVS reports each as one
+`lvs.soft_conflict` row, measured the nets reaching it against 1, on the piece's shape under the
+winning cut and naming the first losing net's upper shape (`lvs soft_check upper` puts it on that
+upper shape instead, naming the winner's), and `lvs abort_on_soft_check` stops the comparison on
+one (see [LVS controls](lvs-controls.md#soft-connections)).
+
+**Soft substrate pins.** The lower layer may be a global layer: the substrate then takes one tie's
+net, the leftmost, and a device terminal on it (a bulk) is on that net; the other ties stay apart.
+
+```text
+connect global psub
+connect soft_via psub_tie [met1, psub]
+```
+
+Write exactly two layers, upper first, two different ones, each a conductor or a global layer. A
+cut layer is soft or two-way, never both. ERC's `soft_connection` takes soft vias out with the
+soft layers. A deck stating one compares flat under `lvs hierarchical`, the winner being decided
+across the whole layout, and refuses PEX: the resistor network joins every via both ways.
 
 ## Global nets
 

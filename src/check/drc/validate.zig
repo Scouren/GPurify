@@ -119,7 +119,14 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         .eol_spacing => |r| try v.lengths(&.{ r.eol_width, r.limit }),
         .prl_spacing => |r| try v.lengths(&.{ r.prl_threshold, r.limit }),
         .wide_dependent_spacing => |r| try v.lengths(&.{ r.width_threshold, r.limit }),
-        .attached_wide_spacing => |r| try v.lengths(&.{ r.width_threshold, r.attached, r.limit }),
+        .attached_wide_spacing => |r| {
+            try v.lengths(&.{ r.width_threshold, r.attached, r.limit });
+            if (r.stub) |s| {
+                try v.atLeastZero(s[0]);
+                try v.length(s[1]);
+                if (s[1] < s[0]) return v.badTable();
+            }
+        },
         .min_area => |r| {
             try v.area(r.limit);
             const e = r.except;
@@ -208,7 +215,10 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         .must_be_inside, .count, .cut_class, .allowed_width, .polygon_validity => {},
         .tip_spacing_table, .two_width_spacing_table, .span_length, .cut_class_spacing => {},
         .full_width, .gate_corner => {},
-        .forbidden_spacing => |r| try v.lengths(&.{ r.min, r.max }),
+        .forbidden_spacing => |r| {
+            try v.lengths(&.{ r.min, r.max });
+            if (r.span) |sp| try v.lengths(&.{ sp.min, sp.max });
+        },
         .eol_within_spacing => |r| {
             try v.length(r.eol_width);
             if (r.parallel) |p| try v.length(p.space);
@@ -263,7 +273,29 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
             if (r.except_eol) |e| try v.length(e);
             try v.length(r.limit);
         },
+        .corner_spacing => |r| {
+            // One to four rows, stated first, their widths rising strictly
+            // from at least 0; Euclidean needs one spacing per row; each
+            // exception belongs to its corner type.
+            if (r.rows[0] == null) return v.badTable();
+            for (1..4) |i| if (r.rows[i]) |b| {
+                const a = r.rows[i - 1] orelse return v.badTable();
+                if (!(a.width < b.width)) return v.badTable();
+            };
+            for (r.rows) |maybe| if (maybe) |row| {
+                try v.atLeastZero(row.width);
+                try v.lengths(&.{ row.x, row.y });
+                if (r.corner_to_corner and row.x != row.y) return v.badTable();
+            };
+            if (r.except_eol) |e| if (r.concave) return v.badTable() else try v.length(e);
+            if (r.min_length) |m| if (!r.concave) return v.badTable() else try v.length(m);
+        },
         .exact_pitch => |r| try v.length(r.pitch),
+        .max_wire_spacing => |r| try v.length(r.limit),
+        .on_track => |r| {
+            try v.length(r.pitch);
+            if (r.count) |n| try v.count(n);
+        },
         .edge_enclosure_euclidean => |r| try v.length(r.limit),
         .enclosure_euclidean => |r| try v.length(r.limit),
         .spacing_table => |r| if (r.table >= rs.spacing_space.len() or !rs.spacingTable(r.table).isValid()) return v.badTable(),

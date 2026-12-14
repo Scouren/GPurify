@@ -19,6 +19,12 @@
 //! carries BSIM4's layout-dependent effects, `sa`, `sb`, `sd` and with a
 //! well `sca`, `scb`, `scc`, `sc` (report P14).
 //!
+//! Under the deck's `pex_partial` (P36) a layout the pairing cannot name
+//! (LVS did not run or did not match, black boxes, must-connect joins) is
+//! named as without a reference, and a label short or open is named, not
+//! refused: each net, in ascending order, takes its first label no lower
+//! net took; a net left without one is `n<id>`.
+//!
 //! Contents:
 //! - `pub const Error = error{Refused} || Allocator.Error`
 //! - `pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void`
@@ -77,6 +83,8 @@ const Place = struct {
 /// did not match, a black box or a must-connect join (their pieces are not
 /// the layout's nets one to one), a reference pin no layout net pairs
 /// with; without one, a label naming two nets or a net carrying two labels.
+/// Under the deck's `pex_partial` none of these refuses: the names are the
+/// layout's, each net its first label no lower net took (module doc).
 /// Every name and row lives in `arena`.
 pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void {
     try out.clear(arena);
@@ -90,10 +98,20 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     const device_name = try arena.alloc(?[]const u8, devices.len());
     @memset(device_name, null);
 
-    // The names: the schematic's through the pairing, else the layout's.
+    // The names: the schematic's through the pairing, else the layout's;
+    // under `pex_partial` the layout's wherever the pairing cannot name.
+    const partial = loaded.deck.deck.pex_models.partial;
     if (loaded.reference) |*reference| {
-        try pairedNames(arena, loaded, extracted, outputs, reference, out, device_name, why);
-    } else try labelNames(arena, loaded, extracted, layout_path, out, device_name, why);
+        pairedNames(arena, loaded, extracted, outputs, reference, out, device_name, why) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Refused => if (partial) {
+                @memset(out.net_name.items, null);
+                out.pin_net.clearRetainingCapacity();
+                @memset(device_name, null);
+                try labelNames(arena, loaded, extracted, layout_path, true, out, device_name, why);
+            } else return error.Refused,
+        };
+    } else try labelNames(arena, loaded, extracted, layout_path, partial, out, device_name, why);
     try fallbackNetNames(arena, out);
 
     // Every terminal's and pin's site, then the node each lands on.
@@ -103,8 +121,9 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     const local = try arena.alloc(u32, terminals + pins);
     var refusal: analytical.Refusal = .{};
     var nets: extract.NetPolys = .empty;
-    try nets.buildInto(arena, extracted.nets.netColumn(), net_count);
-    analytical.siteNodesInto(arena, &loaded.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+    const shapes = extractedShapes(loaded, extracted, outputs);
+    try nets.buildInto(arena, shapes.poly_net, net_count);
+    analytical.siteNodesInto(arena, shapes.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return refuse(arena, why, "layer {d} is not valid geometry, so no terminal can be placed on it", .{@backingInt(refusal.layer)}),
     };
@@ -237,8 +256,9 @@ fn placeSites(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
     const local = try arena.alloc(u32, sites.net.len);
     var refusal: analytical.Refusal = .{};
     var nets: extract.NetPolys = .empty;
-    try nets.buildInto(arena, extracted.nets.netColumn(), extracted.nets.netCount());
-    analytical.siteNodesInto(arena, &loaded.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+    const shapes = extractedShapes(loaded, extracted, outputs);
+    try nets.buildInto(arena, shapes.poly_net, extracted.nets.netCount());
+    analytical.siteNodesInto(arena, shapes.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.Refused,
     };
@@ -247,6 +267,13 @@ fn placeSites(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
         .r, .rc, .rcc => false,
     } };
     return .{ .sites = sites, .local = local, .labelled = labelled.items, .place = place };
+}
+
+/// The shapes PEX extracted: the loaded store, or the one `pex_exclude`
+/// erased (pex_exclude.zig), and its per-polygon net column.
+fn extractedShapes(loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs) struct { store: *const geom.GeometryStore, poly_net: []const u32 } {
+    if (outputs.pex_shapes) |s| return .{ .store = &s.store, .poly_net = s.poly_net.items };
+    return .{ .store = &loaded.store, .poly_net = extracted.nets.netColumn() };
 }
 
 /// The schematic's names through the comparison's pairing (module doc).
@@ -314,18 +341,26 @@ fn pairedNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
     };
 }
 
-/// The layout's own names (module doc).
-fn labelNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout_path: []const u8, out: *Subckt, device_name: []?[]const u8, why: *[]const u8) Error!void {
+/// The layout's own names (module doc). `partial`: a short or an open
+/// is named, not refused: each net, in ascending order, takes its first
+/// label (in string order) no lower net took, else none.
+fn labelNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout_path: []const u8, partial: bool, out: *Subckt, device_name: []?[]const u8, why: *[]const u8) Error!void {
     const ports = &extracted.ports;
     out.name = std.fs.path.stem(layout_path);
+    var taken: std.AutoHashMapUnmanaged(geom.StrId, void) = .empty;
     for (out.net_name.items, 0..) |*name, n| {
         const id: topology.NetId = @fromBackingInt(@intCast(n));
         const labels = ports.namesOf(id);
         if (labels.len == 0) continue;
-        const text = loaded.strings.resolve(labels[0]);
-        if (labels.len > 1) return refuse(arena, why, "net {d} carries {d} labels ({s} first), a short no pin can name", .{ n, labels.len, text });
-        if (ports.netOf(labels[0]) == null) return refuse(arena, why, "label {s} names {d} nets, an open no pin can join", .{ text, ports.netsOf(labels[0]).len });
-        name.* = text;
+        if (!partial) {
+            const text = loaded.strings.resolve(labels[0]);
+            if (labels.len > 1) return refuse(arena, why, "net {d} carries {d} labels ({s} first), a short no pin can name", .{ n, labels.len, text });
+            if (ports.netOf(labels[0]) == null) return refuse(arena, why, "label {s} names {d} nets, an open no pin can join", .{ text, ports.netsOf(labels[0]).len });
+        }
+        const label = for (labels) |l| {
+            if (!(try taken.getOrPut(arena, l)).found_existing) break l;
+        } else continue;
+        name.* = loaded.strings.resolve(label);
         try out.pin_net.append(arena, @intCast(n));
     }
     for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
