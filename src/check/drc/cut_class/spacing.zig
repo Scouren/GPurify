@@ -63,7 +63,8 @@ const Under = struct {
 /// sharing a figure of `metal_layer` the cuts' boxes overlap (or sharing
 /// none); between layers, a stacked pair (one box covering the other) only
 /// with `no_stack`. Refused on a layer that is not rectilinear, and with
-/// `nets` without nets or with a cut on none. `examined` counts the held
+/// `nets` without nets or with a cut on none; with `net_metal`, a cut
+/// takes the one net of that metal under it, this row's own choice. `examined` counts the held
 /// pairs of classed cuts within the largest need.
 pub fn spacing(c: *const Ctx, r: rows.CutClassSpacing) Error!Verdict {
     const gpa = c.gpa;
@@ -79,8 +80,9 @@ pub fn spacing(c: *const Ctx, r: rows.CutClassSpacing) Error!Verdict {
     defer nets_b.deinit(gpa);
     if (r.nets != .any) {
         const poly_net = c.poly_net orelse return report.refused;
-        if (!try spacing_net.rowNetsInto(c, poly_net, r.layer, &nets_a)) return report.refused;
-        if (r.other != null and !try spacing_net.rowNetsInto(c, poly_net, b_layer, &nets_b)) return report.refused;
+        const own = [1]LayerId{r.net_metal orelse r.layer};
+        if (!try spacing_net.rowNetsFromInto(c, poly_net, r.layer, if (r.net_metal != null) &own else c.rs.netSources(r.layer), &nets_a)) return report.refused;
+        if (r.other != null and !try spacing_net.rowNetsFromInto(c, poly_net, b_layer, if (r.net_metal != null) &own else c.rs.netSources(b_layer), &nets_b)) return report.refused;
     }
     const net_b = if (r.other != null) nets_b.items else nets_a.items;
     var under_a: Under = .{};

@@ -161,6 +161,8 @@ pub const CutClassSpacing = struct {
     nets: Relation = .any,
     metal: Relation = .any,
     metal_layer: ?LayerId = null,
+    /// With `nets`: the metal a cut takes its net from, this row's own.
+    net_metal: ?LayerId = null,
     exact_axis: Along = .both,
     no_stack: bool = false,
 };

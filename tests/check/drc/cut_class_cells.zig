@@ -260,3 +260,30 @@ test "LEF58 forms with no public definition are refused by name" {
     try testing.expectEqual(null, try load(a, mc ++ ", same_metal_overlap: false, fully_enclosed: false) >= 2"));
     try testing.expectEqual(null, try load(a, adj ++ ") >= 180nm"));
 }
+
+test "two rules naming different net metals for one cut layer each read their own" {
+    // Oracle: each row's own `net_metal` (docs/src/reference/drc/cut.md,
+    // DRC-063), by hand: two cuts 90 apart on one m1 strip are on one net
+    // through m1 (row `a` holds them: 90 under 100); over two separate pads
+    // of `m0`, a conductor no via joins, they are on two nets through m0,
+    // so row `b` (SAMENET) holds no pair, whichever row comes first.
+    const rows_ab = comptime ("rule a cut_class_space(v1; " ++ table("100nm") ++ ", nets: same, net_metal: m1)\nrule b cut_class_space(v1; " ++ table("100nm") ++ ", nets: same, net_metal: m0)\n");
+    const rows_ba = comptime ("rule b cut_class_space(v1; " ++ table("100nm") ++ ", nets: same, net_metal: m0)\nrule a cut_class_space(v1; " ++ table("100nm") ++ ", nets: same, net_metal: m1)\n");
+    const deck_head = "grid 1nm\nlayer m0 = gds(9, 0)\nlayer m1 = gds(1, 0)\nlayer v1 = gds(2, 0)\nlayer m2 = gds(3, 0)\nconnect conductors [m0, m1, m2]\nconnect touch_within_layer\nconnect via v1 [m1, m2]\n";
+    var l: Layout = .{};
+    defer l.deinit();
+    try l.rect("m1", -50, -50, 340, 150);
+    for ([_]i64{ 0, 190 }) |x| {
+        try l.rect("m0", x, 0, x + 100, 100);
+        try l.rect("m2", x, 0, x + 100, 100);
+        try l.rect("v1", x, 0, x + 100, 100);
+    }
+    for ([_][]const u8{ deck_head ++ rows_ab, deck_head ++ rows_ba }) |text| {
+        var r = try common.run(text, &l);
+        defer r.deinit();
+        try testing.expectEqual(check.report.Outcome.ran, r.row("a").outcome);
+        try testing.expectEqual(check.report.Outcome.ran, r.row("b").outcome);
+        try testing.expectEqual(@as(usize, 1), r.row("a").findings.len);
+        try testing.expectEqual(@as(usize, 0), r.row("b").findings.len);
+    }
+}

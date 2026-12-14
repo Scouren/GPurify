@@ -39,7 +39,7 @@ pub fn layersOf(rule: Rule) Layers {
         .via_array_spacing => |r| one(r.layer),
         .cut_spacing => |r| .{ .main = .{ r.layer, null, null }, .more = .{ r.except_pg, null, null, null } },
         .spacing_table, .tip_spacing_table, .two_width_spacing_table, .span_length => |r| one(r.layer),
-        .cut_class_spacing => |r| .{ .main = .{ r.layer, r.other, null }, .more = .{ r.metal_layer, null, null, null } },
+        .cut_class_spacing => |r| .{ .main = .{ r.layer, r.other, null }, .more = .{ r.metal_layer, r.net_metal, null, null } },
         .cut_orthogonal_spacing => |r| one(r.layer),
         .multi_patterning => |r| one(r.layer),
         .anchored_patterning => |r| .{ .main = of(r.layer, null, null).main, .more = r.anchors },

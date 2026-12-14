@@ -9,6 +9,7 @@
 //! - `pub fn netSpacing(c: *const Ctx, r: NetSpacing) Error!Verdict`
 //! - `pub fn stackSpacing(c: *const Ctx, r: StackSpacing) Error!Verdict`
 //! - `pub fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *std.ArrayList(u32)) Error!bool`
+//! - `pub fn rowNetsFromInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, sources: []const LayerId, out: *std.ArrayList(u32)) Error!bool`
 //! - a private `Need` with the `needOf` method `pairSpacingByNet` calls
 
 const std = @import("std");
@@ -108,6 +109,13 @@ pub fn stackSpacing(c: *const Ctx, r: rows.StackSpacing) Error!Verdict {
 /// polygon's). False when a row is left on no net, or a layer does not
 /// validate.
 pub fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *std.ArrayList(u32)) Error!bool {
+    return rowNetsFromInto(c, poly_net, layer, c.rs.netSources(layer), out);
+}
+
+/// `rowNetsInto` with the net sources named by the caller: a row's own
+/// rule (`net_metal`), not the rule set's one entry per layer.
+pub fn rowNetsFromInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, sources: []const LayerId, out: *std.ArrayList(u32)) Error!bool {
+    std.debug.assert(std.mem.indexOfScalar(LayerId, sources, layer) == null);
     const gpa = c.gpa;
     const rows_on = c.store.polysOnLayer(layer);
     try out.resize(gpa, rows_on.len());
@@ -117,7 +125,6 @@ pub fn rowNetsInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, out: *s
     var own: LayerRects = .{};
     defer own.deinit(gpa);
     try own.build(gpa, c.store, layer, try s.validated.get(gpa, c.store, layer) orelse return false);
-    const sources = c.rs.netSources(layer);
     var under: std.ArrayList(SortedRects) = .empty;
     defer {
         for (under.items) |*u| u.deinit(gpa);

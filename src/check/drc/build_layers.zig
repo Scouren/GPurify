@@ -231,12 +231,14 @@ pub fn cutClassSpacing(c: Ctx) Error!Rule {
     if (!t.isValid(two_layers)) return r.badTable();
     const nets: rows.Relation = if (r.stated("same_net")) (if (try r.flag("same_net")) .same else .different) else .any;
     if (nets != .any) {
-        // A drawn cut is on no net: it takes the net of `net_metal` under it.
-        const via: ?LayerId = if (r.stated("net_metal")) try r.typed(.layer, "net_metal") else null;
-        for ([2]?LayerId{ layer, other }) |maybe| if (maybe) |cut| {
-            if (via) |metal| try netsFrom(c, cut, metal) else try build_spacing.fileNetSources(c, cut);
+        // A drawn cut is on no net: with `net_metal` it takes the net of
+        // that metal under it, read per row by the kernel; else the cut
+        // layer's own sources (a derived cut layer).
+        if (!r.stated("net_metal")) for ([2]?LayerId{ layer, other }) |maybe| if (maybe) |cut| {
+            try build_spacing.fileNetSources(c, cut);
         };
     }
+    const net_metal: ?LayerId = if (nets != .any and r.stated("net_metal")) try r.typed(.layer, "net_metal") else null;
     if (r.stated("same_metal") and r.stated("except_same_metal")) return r.badTable();
     const metal: rows.Relation = if (r.stated("same_metal")) .same else if (r.stated("except_same_metal")) .different else .any;
     const metal_layer: ?LayerId = switch (metal) {
@@ -253,6 +255,7 @@ pub fn cutClassSpacing(c: Ctx) Error!Rule {
         .nets = nets,
         .metal = metal,
         .metal_layer = metal_layer,
+        .net_metal = net_metal,
         .exact_axis = exact_axis,
         .no_stack = try r.optFlag("no_stack"),
     } };
@@ -295,16 +298,6 @@ pub fn keepOutZone(c: Ctx) Error!Rule {
 }
 
 // ---- private ----
-
-/// Files `metal` as the layer `cut`'s rows take their nets from, unless
-/// `cut` already has sources (the first rule to file them wins).
-fn netsFrom(c: Ctx, cut: LayerId, metal: LayerId) Error!void {
-    std.debug.assert(cut != metal);
-    if (std.mem.indexOfScalar(LayerId, c.rs.net_source_layer.items, cut) != null) return;
-    try c.rs.net_source_layer.append(c.gpa, cut);
-    _ = try c.rs.net_source_drawn.push(c.gpa, &.{metal});
-    std.debug.assert(c.rs.netSources(cut).len == 1);
-}
 
 /// Two layers, then an optional third.
 fn thirdLayer(r: Reader) Error!?LayerId {
