@@ -35,6 +35,8 @@ const Pair = geom.index.Pair;
 const ops = geom.ops;
 const Connectivity = @import("ingest").deck.Connectivity;
 const rects = @import("../rects.zig");
+const soft = @import("soft.zig");
+const SoftConflict = soft.SoftConflict;
 const Holes = rects.Holes;
 
 /// One electrical net: a dense rank over `0..netCount()`, ascending by each
@@ -60,6 +62,10 @@ pub const NetTable = struct {
     holes: Holes = .{},
     /// Per net: every shape is on a global layer (the substrate alone).
     global_only: std.ArrayList(bool) = .empty,
+    /// The lower pieces a `connect soft_via` cut reaches two nets or more
+    /// through (soft.zig), and how many pieces soft cuts reach.
+    soft_conflicts: std.ArrayList(SoftConflict) = .empty,
+    soft_pieces: u32 = 0,
 
     pub fn deinit(t: *NetTable, gpa: Allocator) void {
         t.poly_net.deinit(gpa);
@@ -70,6 +76,7 @@ pub const NetTable = struct {
         t.scratch.deinit(gpa);
         t.holes.deinit(gpa);
         t.global_only.deinit(gpa);
+        t.soft_conflicts.deinit(gpa);
     }
 
     /// Nets; `none` is not one of them.
@@ -207,7 +214,8 @@ const EdgeScratch = struct {
 /// when they are on one conductor layer and share a point (with
 /// `intra_layer_touch`), when a cut on a `via_cut` layer shares a point with
 /// one on each of the two layers it connects (the cut is on no net), or
-/// when they are on one global layer. Boxes only prune; every join is an
+/// when they are on one global layer; then each piece a `soft_cut` reaches
+/// joins the one net that wins it (soft.zig). Boxes only prune; every join is an
 /// exact test. Asserts every layer named is in the store, and the store's
 /// rows fit `u32`.
 pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void {
@@ -242,6 +250,13 @@ pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, connectivity
         try out.edges.append(gpa, .{ @min(o, h), @max(o, h) });
     }
     try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &out.labels);
+    // One way: each lower piece joins the net that wins it, then again.
+    out.soft_conflicts.clearRetainingCapacity();
+    out.soft_pieces = 0;
+    if (connectivity.soft_cut.len > 0) {
+        out.soft_pieces = try soft.softEdgesAppend(gpa, store, connectivity, out.labels.items, &out.edges, &out.soft_conflicts);
+        try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &out.labels);
+    }
 
     // Labels to dense ids: a label is its component's least row, so walking
     // rows ascending ranks nets by their least polygon.

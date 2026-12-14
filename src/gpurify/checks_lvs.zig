@@ -13,8 +13,9 @@
 //!
 //! Contents:
 //! - `pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn checkLayout(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout: *const lvs.Graph, selection: shorts.Selection, markers: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun)) Allocator.Error!void`
 //! - `pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *lvs.Graph) Allocator.Error!void`
-//! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8`
+//! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced, box_owner: *[]const u32) Allocator.Error!?[]const u8`
 //! - `pub fn paramNames(strings: *const StrTable) ParamNames`
 
 const std = @import("std");
@@ -44,19 +45,15 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     const reference = if (loaded.reference) |*r| r else return .{ .skipped = "no reference netlist was supplied, so no comparison was made" };
     const strings = &loaded.strings;
     const deck = &loaded.deck.deck;
-    const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
+    // Loaded by cell, the comparison alone (`Inputs.lvs_by_cell`).
+    if (loaded.hierarchy != null) return lvs_by_cell.compareAlone(scratch, run_arena, loaded, extracted, options, selection, markers, how, out);
 
     // The layout graph, then the layout checks.
     var layout: lvs.Graph = .{};
     try layoutGraph(scratch, loaded, extracted, &layout);
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
-    try lvs.checkLayout(scratch, &layout, design, &extracted.ports, strings, &deck.lvs, &violations, &runs);
-    try must_join.checkMustJoin(scratch, loaded, extracted, &violations, &runs);
-    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
-    try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, &violations, &runs);
-    try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, &violations, &runs);
-    try lvs.checkDeviceCounts(scratch, design, deck.lvs.count, strings, &violations, &runs);
+    try checkLayout(scratch, loaded, extracted, &layout, selection, markers, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     // A supply error under `lvs abort_on_supply_error` stops before the
     // comparison (catalog LVS-021).
@@ -67,6 +64,11 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         }
     }
 
+    // So does a soft conflict under `lvs abort_on_soft_check` (LVS-003).
+    if (deck.lvs.abort_on_soft_check and extracted.nets.soft_conflicts.items.len > 0) {
+        return .{ .refused = "a soft conflict, and the deck aborts on one (lvs abort_on_soft_check)" };
+    }
+
     // Under `lvs hierarchical`, cell pair by cell pair, unless the deck or
     // the input reads across cells (catalog LVS-010).
     if (deck.lvs.hierarchical) {
@@ -74,8 +76,9 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     }
     var ref_graph: lvs.Graph = .{};
     var traced: lvs.Traced = .{};
+    var box_owner: []const u32 = &.{};
     out.lvs_mode = how.mode;
-    if (try compareInto(scratch, run_arena, loaded, extracted, options, how.mode, &layout, &ref_graph, &traced)) |why| {
+    if (try compareInto(scratch, run_arena, loaded, extracted, options, how.mode, &layout, &ref_graph, &traced, &box_owner)) |why| {
         if (traced.verdict == .inconclusive) out.lvs = traced;
         return .{ .refused = why };
     }
@@ -95,6 +98,7 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
             .mode = how.mode,
             .top = (try reference.top(scratch)).?,
             .layout = &layout,
+            .box_owner = box_owner,
             .reference = &ref_graph,
             .traced = &traced,
             .unpaired = out.lvs_unpaired.items,
@@ -114,6 +118,24 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     };
 }
 
+/// The layout checks over `extracted` and its graph `layout` (from
+/// `layoutGraph`) into `violations` and `runs`: floating nets, label and
+/// net-seed conflicts, topology, supplies, must-join, shorts and opens,
+/// parameter ranges and device counts, each as the deck and its defaults
+/// enable it.
+pub fn checkLayout(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout: *const lvs.Graph, selection: shorts.Selection, markers: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun)) Allocator.Error!void {
+    const strings = &loaded.strings;
+    const deck = &loaded.deck.deck;
+    const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
+    try lvs.checkLayout(scratch, layout, design, &extracted.ports, strings, &deck.lvs, violations, runs);
+    try must_join.checkMustJoin(scratch, loaded, extracted, violations, runs);
+    if (deck.connectivity.soft_cut.len > 0) try lvs.checkSoftConflicts(scratch, design, strings, &deck.lvs, violations, runs);
+    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, violations, runs);
+    try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, violations, runs);
+    try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, violations, runs);
+    try lvs.checkDeviceCounts(scratch, design, deck.lvs.count, strings, violations, runs);
+}
+
 /// The layout's LVS graph: the extraction projected, its ports those the
 /// deck's port text layers name when it states any, its layout-dependent
 /// effects added. Device row `k` is `DeviceId` `k`.
@@ -123,16 +145,20 @@ pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const 
     try lvs.fromLayoutInto(scratch, &extracted.nets, &extracted.devices, &extracted.ports, &loaded.strings, loaded.grid, out);
     // Under `lvs port_text` a port is a net a port text names (LVS-022).
     if (deck.lvs.port_text.len > 0) lvs.keepPorts(out, deck.lvs.port_names);
+    // Under `lvs open_names keep_one` one piece of an open keeps its name (LVS-001).
+    if (deck.lvs.open_names == .keep_one) try lvs.keepOneName(scratch, out, &loaded.strings, &deck.lvs);
     try lvs.addLdeParams(scratch, out, design, deck.lvs.lde, &deck.layers, &loaded.strings, loaded.grid);
 }
 
 /// Compares `layout` (from `layoutGraph`; its black boxes added and its
 /// must-connect nets joined here) with the reference's unique top,
-/// projected into `ref_graph`, into `traced` (its tables in `run_arena`).
+/// projected into `ref_graph`, into `traced` (its tables in `run_arena`);
+/// `box_owner` gets each extracted device's black box, or `no_box` for a
+/// device the comparison kept (in `run_arena`).
 /// Returns why no comparison could be made, or null; no unique top also
 /// sets `traced.verdict` inconclusive. `loaded.reference` is non-null.
 /// An `early` comparison compares no parameter and no bulk terminal.
-pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced) Allocator.Error!?[]const u8 {
+pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced, box_owner: *[]const u32) Allocator.Error!?[]const u8 {
     const reference = &loaded.reference.?;
     const deck = &loaded.deck.deck;
     const strings = &loaded.strings;
@@ -148,21 +174,35 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     compare.strings = strings;
     compare.param_tolerance = tolerance;
 
-    // Each black box is one device on its pins; what it holds is left out
-    // (catalog LVS-033).
-    const p = &loaded.provenance;
-    const boxes: lvs.blackbox.Boxes = .{ .cell = p.box_cell.items, .extent = p.box_extent.items, .pins = p.box_pins.items };
+    // Each black box is one device on its pins; what its cell drew is left
+    // out (catalog LVS-033).
     const ports: lvs.blackbox.BoxPorts = .{ .cell = reference.black_box_cell.items, .port_start = reference.black_box_port_start.items, .port = reference.black_box_port.items };
-    const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
-    var bad_cell: StrId = undefined;
-    lvs.addBlackBoxes(scratch, layout, design, boxes, ports, strings, &bad_cell) catch |err| switch (err) {
-        error.TooManyPins => return try std.fmt.allocPrint(run_arena, "black box {s} has more pins than a compared cell holds", .{strings.resolve(bad_cell)}),
-        error.OutOfMemory => return error.OutOfMemory,
+    const boxes: lvs.blackbox.Inputs = .{
+        .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
+        .layers = &deck.layers,
+        .provenance = &loaded.provenance,
+        .ports = ports,
+        .swappable = deck.lvs.swappable,
+        .strings = strings,
     };
+    const owner = try run_arena.alloc(u32, extracted.devices.len());
+    box_owner.* = owner;
+    var bad_name: StrId = undefined;
+    lvs.addBlackBoxes(scratch, layout, boxes, owner, &bad_name) catch |err| return switch (err) {
+        error.TooManyPins => try std.fmt.allocPrint(run_arena, "black box {s} has more pins than a compared cell holds", .{strings.resolve(bad_name)}),
+        error.AmbiguousPins => try std.fmt.allocPrint(run_arena, "black box {s} has unlabelled pins that pair with its ports in more than one way; label them", .{strings.resolve(bad_name)}),
+        error.InvalidLayer => try std.fmt.allocPrint(run_arena, "black box membership reads layer {s}, which does not validate", .{strings.resolve(bad_name)}),
+        error.OutOfMemory => error.OutOfMemory,
+    };
+    // `lvs swappable` pins of a kept cell are one role (report id L26),
+    // each a port of the subcircuit of its cell's name.
+    if (try unknownSwappable(scratch, run_arena, loaded)) |why| return why;
+    try lvs.swappable.swapCellPins(scratch, layout, deck.lvs.swappable, ports.cell, ports.port_start, ports.port);
     // Must-connect nets are one net to compare, though the layout keeps the
     // open, which `checkLayout` reported.
     try lvs.joinMustConnect(scratch, layout, &deck.lvs, strings);
     try lvs.fromReferenceInto(scratch, reference, top, ref_graph);
+    try lvs.swappable.swapCellPins(scratch, ref_graph, deck.lvs.swappable, ports.cell, ports.port_start, ports.port);
     // Port policy (catalog LVS-022): no port on either side, or each
     // reference `.global` net a port of the top.
     if (deck.lvs.ignore_ports) {
@@ -193,4 +233,27 @@ pub fn paramNames(strings: *const StrTable) ParamNames {
         .inductance = strings.get("ind"),
         .stress = .{ strings.get("sa"), strings.get("sb") },
     };
+}
+
+// ---- private ----
+
+/// Why the deck's `lvs swappable` rows cannot be read against the
+/// reference: a pin that is no port of the subcircuit of its row's cell
+/// name; null when every row reads (a row whose cell the reference does
+/// not define names no port to check).
+fn unknownSwappable(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded) Allocator.Error!?[]const u8 {
+    const rows = loaded.deck.deck.lvs.swappable;
+    const cells = if (loaded.reference_cells) |*c| c else return null;
+    const strings = &loaded.strings;
+    var names: std.ArrayList(StrId) = .empty;
+    defer names.deinit(scratch);
+    for (rows) |row| for (0..cells.subcktCount()) |s| {
+        if (cells.subckt_name.items[s] != row.cell) continue;
+        names.clearRetainingCapacity();
+        for (cells.portsOf(@fromBackingInt(@as(u32, @intCast(s))))) |port| try names.append(scratch, cells.net_name.items[@backingInt(port)]);
+        if (lvs.swappable.unknownPin(&.{row}, row.cell, names.items)) |pin| {
+            return try std.fmt.allocPrint(run_arena, "lvs swappable names pin {s}, which is no port of {s}", .{ strings.resolve(pin), strings.resolve(row.cell) });
+        }
+    };
+    return null;
 }

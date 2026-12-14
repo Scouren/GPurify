@@ -15,6 +15,10 @@ corner <name> shift <conductor> <dx> <dy>
 sensitivity <layer> width|thickness|height|dielectric step <h>
 extraction r|c|cc|rc|rcc [coupling_threshold <cap>] [coupling_halo <ratio>]
 pex_reduce coupling_ratio <fraction> | r_only | series [max_resistance <res>] | ticer <time> | pi
+pex_select nets "<net>" ... | active
+pex_exclude <marker layer>
+pex_partial
+pex_scale [resistance <f>] [capacitance <f>] [coupling <f>] [inductance <f>] [nets "<net>" ...]
 resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" gate_contact_cap <c/len> gate_diffusion_cap <c/len>
@@ -268,6 +272,65 @@ with `c` or `cc`, which keep no resistance; `ticer` with `r`, which keeps no cap
 `coupling_ratio` with any type that keeps no coupling; `pi` with any type but `rc`, since a pi
 model holds no coupling, and `pi` beside `corner` or `sensitivity` lines, since the pi models are
 the nominal stack's.
+
+## Selected nets and excluded regions
+
+```text
+pex_select nets "<net>" ...
+pex_select active
+pex_exclude <marker layer>
+```
+
+`pex_select` keeps the output to some nets. `nets` keeps every net a name labels, each piece of an
+open included; a name no net carries is refused. `active` keeps every net a device terminal sits
+on or a label names, so floating metal and unlabelled pieces leave the output. Lines add up: two
+lines keep the nets either selects. A kept net keeps every node and element it had. Its coupling
+to a net that is not kept becomes the same capacitance to ground, so its total capacitance does
+not change. A mutual inductance or substrate resistance to a net that is not kept is left out. The
+whole layout is still extracted, and each corner and sensitivity is kept to the same nets, so
+selecting saves output, not extraction time.
+
+`pex_exclude` erases the marker layer's shapes from every other layer before extraction, as IHP's
+`noqrc` layer (datatype 28) marks a region extraction skips. The layout's nets, devices and
+labels are still the drawn layout's: LVS sees every shape. So the network is that of the layout
+with the region erased, under the drawn layout's net names. A net wholly inside the marker has no
+parasitics. A wire that runs into the marker loses its length inside, and a net the marker cuts in
+two keeps both halves under one name with no path between them. The marker must be a declared
+layer; a layer named twice is refused.
+
+## Dirty and partial layouts
+
+```text
+pex_partial
+```
+
+`pex_partial` writes the SPICE or DSPF netlist of a layout that is not yet clean, instead of refusing
+it. That covers a layout that fails LVS or was not compared, one with black boxes or must-connect
+joins, and one whose labels short two names or open one name. The netlist is then named in the
+layout's own terms, as
+[PEX-017](../pex/output.md#pex-017-simulator-ready-netlist) describes. A layout that passes LVS is
+written exactly as without the line. The line is stated at most once and takes nothing after it.
+
+## What-if scaling
+
+```text
+pex_scale [resistance <f>] [capacitance <f>] [coupling <f>] [inductance <f>] [nets "<net>" ...]
+```
+
+```text
+pex_scale resistance 1.2 capacitance 0.9
+pex_scale coupling 0.5 nets "clk"
+```
+
+`pex_scale` multiplies the extracted values, to see what a change in the process or the routing
+would do without redrawing. `resistance` scales every resistance and substrate resistance,
+`capacitance` every capacitance to ground and every coupling, `coupling` the couplings again on
+top of that, and `inductance` every inductance and mutual inductance. A factor the line does not
+state is 1. With `nets`, only elements on those nets change; a coupling changes when either of its
+two nets is named. Each factor is positive and stated at most once a line, and a line states at
+least one. The lines apply in deck order, to the nominal network and to every corner and
+sensitivity, after extraction and before `pex_select` and `pex_reduce`, so a reduction weighs the
+scaled values. A net name no layout net carries is refused.
 
 ## Resistance model
 

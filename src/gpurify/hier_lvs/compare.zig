@@ -5,9 +5,10 @@
 //! from the bottom up with `lvs.compareTraced`, so a parent knows each
 //! kept child's pins in the order of its reference ports: the reference
 //! net a layout pin paired with names its position. A pin that paired
-//! with no used port comes after the ports, so the parent cannot pair it
-//! with any. A parent compares whatever its children concluded, each kept
-//! placement a box on its pins.
+//! with no port, on either side, takes one role shared by all such pins
+//! (context.zig), so a parent compares a failing child as a black box by
+//! its pins. Pins every parent joins outside share a net in the child's
+//! own graphs, as the flat comparison sees them.
 //!
 //! Six questions:
 //! 1. In/out: the per-cell extraction, the reference, the deck's controls
@@ -15,7 +16,8 @@
 //!    whether a cell it keeps failed; the verdict.
 //! 2. How many: one row per compared pair; pin tables one entry per net
 //!    class of each paired layout cell.
-//! 3. How wide: pair rows `u32`; pin positions `u32` (a role holds 256).
+//! 3. How wide: pair rows `u32`; pin positions `u32`, fewer than
+//!    `context.wild` per kept cell (a role is `u16`).
 //! 4. Access: rows in `Plan.order` (parents first), walked both ways.
 //! 5. Lifetime: one LVS stage, in its arena.
 //! 6. Parallel: none; a parent waits for its children's pins.
@@ -50,6 +52,7 @@ const CellGraph = cellgraph.CellGraph;
 const none = cellgraph.none;
 const layout_graph = @import("layout_graph.zig");
 const reference_graph = @import("reference_graph.zig");
+const context = @import("context.zig");
 
 /// What `compareInto` reads: the layout as `extractInto` left it (its
 /// work hierarchy, circuits and the cells its top places), each layout
@@ -69,7 +72,10 @@ pub const Inputs = struct {
     grid: ?Grid,
 };
 
-pub const Error = reference_graph.Error;
+pub const Error = reference_graph.Error || error{
+    /// An `lvs swappable` row names a pin that is no port of its cell.
+    UnknownSwappablePin,
+};
 
 /// The comparison (module doc). Rows are `plan.order`'s. Lives in the
 /// arena `compareInto` took, and reads `Inputs.work`, which must outlive it.
@@ -111,11 +117,20 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
         .subckts = reached.items,
         .reference_top = in.reference_top,
     }, in.controls.same_cells, in.strings, pairs);
-    try plan_.planInto(arena, pairs, in.work, in.netlist, plan);
+    const names = try arena.alloc([]const u8, pairs.count());
+    for (names, pairs.layout.items) |*name, cell| name.* = in.strings.resolve(in.cell_name[@backingInt(cell)]);
+    try plan_.planInto(arena, pairs, in.work, in.netlist, .{
+        .flatten_small = in.controls.flatten_small,
+        .expand_unbalanced = in.controls.expand_unbalanced,
+        .flatten_inside = in.controls.flatten_inside,
+        .preserve_cells = in.controls.preserve_cells,
+        .names = names,
+    }, plan);
     const order = plan.order.items;
     const n = pairs.count();
     const models = try arena.alloc(StrId, n);
     for (models, pairs.reference.items) |*m, s| m.* = in.netlist.subckt_name.items[@backingInt(s)];
+    const swap = try swapRoots(arena, in.netlist, pairs.reference.items, models, in.controls.swappable);
     var marks: Marks = .{ .layout = try arena.alloc([]bool, n), .reference = try arena.alloc([]bool, n) };
     for (0..n) |q| {
         marks.layout[q] = try arena.alloc(bool, in.circuits[@backingInt(pairs.layout.items[q])].netCount());
@@ -133,13 +148,32 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
     var cache: layout_graph.Cache = try .init(arena, @intCast(in.circuits.len));
     const ref_cache = try arena.alloc(?Graph, in.netlist.subcktCount());
     @memset(ref_cache, null);
-    for (order, out.layout, out.reference) |p, *lg, *rg| {
-        try layout_graph.layoutInto(arena, plan, in.circuits, &cache, p, models, in.strings, in.grid, marks.layout[p], marks.layout, lg);
-        try reference_graph.referenceInto(arena, plan, ref_cache, p, models, marks.reference[p], marks.reference, rg);
+    // First each pair's rows, its pins joined as its parents' rows join
+    // them; then each graph, its ports the pins its parents' graphs keep.
+    const joined = try arena.alloc(context.Joined, n);
+    const joined_layout = try arena.alloc([]const u32, n);
+    const joined_reference = try arena.alloc([]const u32, n);
+    @memset(joined_layout, &.{});
+    @memset(joined_reference, &.{});
+    const lb = try arena.alloc(cellgraph.Builder, order.len);
+    const rb = try arena.alloc(cellgraph.Builder, order.len);
+    for (order, 0..) |p, row| {
+        if (p != 0) {
+            joined_layout[p] = try context.joinedInto(arena, lb[0..row], p, marks.layout[p].len);
+            joined_reference[p] = try context.joinedInto(arena, rb[0..row], p, marks.reference[p].len);
+        }
+        joined[p] = .{ .layout = joined_layout[p], .reference = joined_reference[p] };
+        try layout_graph.layoutInto(arena, plan, in.circuits, &cache, p, models, in.strings, in.grid, joined[p].layout, &lb[row]);
+        try reference_graph.referenceInto(arena, plan, ref_cache, p, models, joined[p].reference, &rb[row]);
+    }
+    for (order, lb, rb, out.layout, out.reference) |p, *l, *r, *lg, *rg| {
+        const pins_model: ?StrId = if (p == 0) null else models[p];
+        lg.* = try l.finish(arena, try portsOf(arena, l, marks.layout[p], p), marks.layout, pins_model, joined_layout);
+        rg.* = try r.finish(arena, try portsOf(arena, r, marks.reference[p], p), marks.reference, pins_model, joined_reference);
     }
 
     // Bottom up: each kept child's pins in its reference ports' order.
-    const role_of = try arena.alloc([]u8, n);
+    const role_of = try arena.alloc(context.Roles, n);
     out.traced = try arena.alloc(lvs.Traced, order.len);
     out.holds_failing = try arena.alloc(bool, order.len);
     var row = order.len;
@@ -147,7 +181,8 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
         row -= 1;
         const p = order[row];
         const lg = &out.layout[row];
-        try assignRoles(arena, lg, role_of);
+        try assignRoles(arena, lg, role_of, swap, .layout);
+        try assignRoles(arena, &out.reference[row], role_of, swap, .reference);
         out.traced[row] = .{};
         try lvs.compareTraced(arena, &lg.g, &out.reference[row].g, in.options, in.controls, &out.traced[row]);
         out.holds_failing[row] = false;
@@ -155,7 +190,7 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
             const r = out.row_of[q];
             out.holds_failing[row] = out.holds_failing[row] or out.traced[r].verdict != .match or out.holds_failing[r];
         }
-        if (p != 0) role_of[p] = try rolesOf(arena, in.netlist, plan, p, lg, &out.reference[row], &out.traced[row], marks.layout[p]);
+        if (p != 0) role_of[p] = try context.rolesOf(arena, in.netlist, plan, p, lg, &out.reference[row], &out.traced[row], joined[p]);
     }
     out.verdict = .match;
     for (out.traced) |t| switch (t.verdict) {
@@ -169,53 +204,54 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
 
 // ---- private ----
 
-/// Sets each layout cell device's pin roles from its pair's `role_of`
-/// row and rebuilds the net side.
-fn assignRoles(arena: Allocator, lg: *CellGraph, role_of: []const []u8) Allocator.Error!void {
-    const first = if (lg.cellCount() == 0) 0 else lg.pinsOf(0)[0];
-    for (lg.cell_pair.items, 0..) |q, k| {
-        const span = lg.pinsOf(@intCast(k));
-        for (span[0]..span[1]) |t| {
-            lg.g.terminal_role.items[t] = .{ .pin = role_of[q][lg.pin.items[t - first]] };
-        }
-    }
-    try lvs.graph.transposeInto(arena, &lg.g, lg.g.netCount());
-    lg.g.assertValid();
+/// A built side's port nets: the top's, else its pins its parents keep.
+fn portsOf(arena: Allocator, b: *const cellgraph.Builder, used: []const bool, p: u32) Allocator.Error![]const u32 {
+    if (p == 0) return b.top_ports;
+    assert(used.len == b.pin_net.len);
+    var ports: std.ArrayList(u32) = .empty;
+    for (used, b.pin_net) |u, net| if (u) try ports.append(arena, net);
+    return ports.items;
 }
 
-/// Pair `p`'s pin role per net class of its layout cell: the position of
-/// the reference port its comparison paired the class's net with, else,
-/// for a class its parents use, a position past every port, by class.
-fn rolesOf(arena: Allocator, netlist: *const Netlist, pl: *const Plan, p: u32, lg: *const CellGraph, rg: *const CellGraph, t: *const lvs.Traced, used: []const bool) Error![]u8 {
-    const subckt = pl.pairs.reference.items[p];
-    const ports = netlist.portsOf(subckt);
-    const port_of_rank = try arena.alloc(u32, pl.netsOf(subckt).len);
-    @memset(port_of_rank, none);
-    for (ports, 0..) |port, k| port_of_rank[pl.rank[@backingInt(port)]] = @intCast(k);
-    const position = try arena.alloc(u32, used.len);
-    @memset(position, none);
-    if (t.reference_mate.items.len > 0) {
-        const ref_devices: u32 = @intCast(t.reference_row_start.items.len - 1);
-        const layout_devices: u32 = @intCast(t.layout_row_start.items.len - 1);
-        for (t.reference_net_origin.items, 0..) |given, reduced| {
-            const rank = rg.net_of.items[given];
-            if (rank == none or port_of_rank[rank] == none) continue;
-            const mate = t.reference_mate.items[ref_devices + reduced];
-            if (mate == lvs.compare.unpaired) continue;
-            assert(mate >= layout_devices);
-            const class = lg.net_of.items[t.layout_net_origin.items[mate - layout_devices]];
-            if (class != none) position[class] = port_of_rank[rank];
+/// Sets each cell device's pin roles on `side` from its pair's
+/// `role_of` row, a swappable port's as its class's (`swap`, report id
+/// L26; `wild` stays), and rebuilds the net side.
+fn assignRoles(arena: Allocator, cg: *CellGraph, role_of: []const context.Roles, swap: []const []const u16, side: lvs.Side) Allocator.Error!void {
+    const first = if (cg.cellCount() == 0) 0 else cg.pinsOf(0)[0];
+    for (cg.cell_pair.items, 0..) |q, k| {
+        const roles = switch (side) {
+            .layout => role_of[q].layout,
+            .reference => role_of[q].reference,
+        };
+        const span = cg.pinsOf(@intCast(k));
+        for (span[0]..span[1]) |t| {
+            const role = roles[cg.pin.items[t - first]];
+            cg.g.terminal_role.items[t] = .{ .pin = if (role < swap[q].len) swap[q][role] else role };
         }
     }
-    const roles = try arena.alloc(u8, used.len);
-    var extra: usize = ports.len;
-    for (roles, position, used) |*r, at, u| {
-        const want = if (at != none) at else if (u) blk: {
-            extra += 1;
-            break :blk extra - 1;
-        } else 0;
-        if (want > std.math.maxInt(u8)) return error.TooManyPins;
-        r.* = @intCast(want);
+    try lvs.graph.transposeInto(arena, &cg.g, cg.g.netCount());
+    cg.g.assertValid();
+}
+
+/// Per pair, each reference port's role under the deck's `lvs swappable`
+/// rows (report id L26): its own position, or its class's lowest.
+fn swapRoots(arena: Allocator, netlist: *const Netlist, subckts: []const SubcktId, models: []const StrId, rows: []const ingest.deck.Swappable) Error![]const []const u16 {
+    assert(subckts.len == models.len);
+    const out = try arena.alloc([]u16, subckts.len);
+    var names: std.ArrayList(StrId) = .empty;
+    for (out, subckts, models) |*row, s, model| {
+        const ports = netlist.portsOf(s);
+        // Kept whole, such a cell is refused (`TooManyPins`) before a role.
+        if (ports.len >= context.wild) {
+            row.* = &.{};
+            continue;
+        }
+        names.clearRetainingCapacity();
+        for (ports) |port| try names.append(arena, netlist.net_name.items[@backingInt(port)]);
+        if (lvs.swappable.unknownPin(rows, model, names.items) != null) return error.UnknownSwappablePin;
+        row.* = try arena.alloc(u16, ports.len);
+        _ = lvs.swappable.rootsInto(rows, model, names.items, row.*);
     }
-    return roles;
+    assert(out.len == subckts.len);
+    return out;
 }

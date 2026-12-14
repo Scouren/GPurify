@@ -29,10 +29,11 @@ const Error = scratch.Error;
 /// The store rows a rule reads: one layer's, or every drawn layer's.
 const Rows = struct { start: u32, end: u32 };
 
-/// Every vertex on the drawn layers must sit on the `pitch` lattice; a
-/// derived layer repeats its operands' vertices. `examined` counts vertices.
+/// Every vertex on the layer, or on every drawn layer, must sit on the
+/// `pitch` lattice; with no layer a derived layer is not read, as it
+/// repeats its operands' vertices. `examined` counts vertices.
 pub fn offGrid(c: *const Ctx, r: rows.OffGrid) Error!Verdict {
-    const read = rowsOf(c, null);
+    const read = rowsOf(c, r.layer);
     var examined: u64 = 0;
     for (read.start..read.end) |row| {
         const poly: PolyId = @fromBackingInt(@intCast(row));

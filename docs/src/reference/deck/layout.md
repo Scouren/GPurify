@@ -6,6 +6,9 @@ stated once.
 ```text
 layout duplicate_cells <refuse|first|last|merge>
 layout text_depth <top|all>
+layout text_cut "<characters>"
+layout text_replace "<characters>" "<character>"
+layout text_numeric <keep|ignore>
 ```
 
 ## Duplicate cells
@@ -57,6 +60,38 @@ count with the shapes against the same cap. A hierarchical DRC run reads the fla
 
 The check entry is [LVS-009](../lvs/extraction.md#lvs-009-text-depth).
 
+## Text policy
+
+Some layouts spell their label texts in ways the reference netlist does not: a pin text with a
+comment after a semicolon (`A;in`), a bus bit in angle brackets where the netlist writes
+underscores (`d<3>` for `d_3_`), a number left by a tool as a text. Three controls rewrite each
+text before it names a net, in this order:
+
+| Control | What it does to a text |
+|---|---|
+| `text_cut "<characters>"` | Ends it before the first of the characters: `A;in` is `A` under `text_cut ";"` |
+| `text_replace "<characters>" "<character>"` | Replaces each of the characters with the one: `d<3>` is `d_3_` under `text_replace "<>" "_"` |
+| `text_numeric ignore` | Drops it when it is all digits, so it names no net; `keep`, the default, keeps it |
+
+A text left empty names no net either. The characters are printable and not blank, each given
+once; the replacing character is not one it replaces. A colon cut is refused under `lvs
+virtual_connect colon`, which reads a trailing colon itself (applied after this policy). Without
+these lines every text is read as written, as before.
+
+```text
+layout text_cut ";"
+layout text_replace "<>" "_"
+layout text_numeric ignore
+```
+
+The policy applies to the labels of every stage. Derived layers that select shapes by text
+(`with_text`) read the texts as written, before the policy; black-box pin texts are read as
+written. A hierarchical LVS run that states any of the three compares flat, and says so. This
+follows IC Validator's `text_options` (`allow_all_numeric`, `colon_text`, `semicolon_text`,
+`replace_text_characters_regex`); GPurify cuts and replaces characters, not regular expressions.
+
+The check entry is [LVS-001](../lvs/extraction.md#lvs-001-port-and-label-consistency).
+
 ## Errors
 
 | Message | Meaning |
@@ -65,4 +100,11 @@ The check entry is [LVS-009](../lvs/extraction.md#lvs-009-text-depth).
 | ``unknown duplicate_cells policy `<word>` `` | A policy other than `refuse`, `first`, `last` or `merge` |
 | `text_depth is already stated` | A second `layout text_depth` line |
 | ``unknown text_depth `<word>` `` | A depth other than `top` or `all` |
-| ``unknown layout control `<word>` `` | A `layout` control other than `duplicate_cells` or `text_depth` |
+| `text_cut is already stated`, `text_replace is already stated`, `text_numeric is already stated` | A second line of the control |
+| ``unknown text_numeric `<word>` `` | A word other than `keep` or `ignore` |
+| `layout text_cut: no character given` (and `text_replace`) | An empty character string |
+| `... holds a blank or unprintable character`, ``... `<c>` is given twice`` | A character set that is not printable, not blank, each once |
+| `layout text_replace: "<s>" is not one printable character` | A replacement other than one character |
+| ``layout text_replace: `<c>` replaces itself`` | The replacing character among those it replaces |
+| `layout text_cut cuts texts at a colon, and lvs virtual_connect colon reads the colon` | A colon cut with colon virtual connects |
+| ``unknown layout control `<word>` `` | A `layout` control other than `duplicate_cells`, `text_depth`, `text_cut`, `text_replace` or `text_numeric` |

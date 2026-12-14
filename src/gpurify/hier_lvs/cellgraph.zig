@@ -74,7 +74,11 @@ pub const Builder = struct {
     /// terminals `(net, pin, role)`.
     cells: std.ArrayList(struct { pair: u32, model: StrId }) = .empty,
     cell_term_start: std.ArrayList(u32) = .empty,
-    cell_term: std.ArrayList(struct { net: u32, pin: u32, role: u8 }) = .empty,
+    cell_term: std.ArrayList(struct { net: u32, pin: u32, role: u16 }) = .empty,
+    /// Set by the side's builder: per pin of the compared pair, its graph
+    /// net; for the top, its port nets.
+    pin_net: []const u32 = &.{},
+    top_ports: []const u32 = &.{},
 
     /// A new net of the graph, its own-cell net `of` (or `none`), named.
     pub fn freshNet(b: *Builder, arena: Allocator, of: u32, name: ?StrId) Allocator.Error!u32 {
@@ -113,7 +117,7 @@ pub const Builder = struct {
     /// One placement of pair `pair` kept whole: a cell device of `model`
     /// whose terminal `i` is on graph net `nets[i]`, standing for child pin
     /// `pins[i]`, with pin role `roles[i]` (rewritten later on the layout).
-    pub fn addCell(b: *Builder, arena: Allocator, pair: u32, model: StrId, nets: []const u32, pins: []const u32, roles: []const u8) Allocator.Error!void {
+    pub fn addCell(b: *Builder, arena: Allocator, pair: u32, model: StrId, nets: []const u32, pins: []const u32, roles: []const u16) Allocator.Error!void {
         assert(nets.len == pins.len and pins.len == roles.len);
         if (b.cell_term_start.items.len == 0) try b.cell_term_start.append(arena, 0);
         try b.cells.append(arena, .{ .pair = pair, .model = model });
@@ -124,39 +128,68 @@ pub const Builder = struct {
         try b.cell_term_start.append(arena, @intCast(b.cell_term.items.len));
     }
 
-    /// The graph, `ports` its port nets: each cell device's terminal on a
-    /// net nothing else reaches and no port is dropped, and a net left
-    /// bare by that is dropped. `used[pair][pin]` is set for each
-    /// terminal kept. With `pins_model`, the cell's pins are one more
-    /// device of that model, the last, one terminal per port, all of one
-    /// role: what a parent connects to a placed cell is then told from what
-    /// it does not, as the flat comparison tells them by the parent's
-    /// devices.
-    pub fn finish(b: *Builder, arena: Allocator, ports: []const u32, used: []const []bool, pins_model: ?StrId) Allocator.Error!CellGraph {
+    /// The graph, `ports` its port nets (repeats count once). `joined[q]`
+    /// is each pin of pair `q`'s representative (`context.joinedInto`;
+    /// empty: each its own). A cell device's terminals on a net that
+    /// nothing but its own pins of one representative reach, and no port,
+    /// are dropped, and the net with them; of its terminals of one
+    /// representative on one net, one is kept. `used[q][pin]` is set for
+    /// each kept. With `pins_model`, the cell's pins are one more device of
+    /// that model, the last, one terminal per port net, all of one role:
+    /// what a parent connects to a placed cell is then told from what it
+    /// does not, as the flat comparison tells them by the parent's devices.
+    pub fn finish(b: *Builder, arena: Allocator, ports_in: []const u32, used: []const []bool, pins_model: ?StrId, joined: []const []const u32) Allocator.Error!CellGraph {
         const g = &b.out.g;
         if (g.device_terminal_start.items.len == 0) try g.device_terminal_start.append(arena, 0);
         if (g.device_param_start.items.len == 0) try g.device_param_start.append(arena, 0);
         b.out.own = g.deviceCount();
+        if (b.cell_term_start.items.len == 0) try b.cell_term_start.append(arena, 0);
+        const port = try arena.alloc(bool, b.nets);
+        @memset(port, false);
+        var ports: std.ArrayList(u32) = .empty;
+        for (ports_in) |n| if (!port[n]) {
+            port[n] = true;
+            try ports.append(arena, n);
+        };
         const reach = try arena.alloc(u32, b.nets);
         @memset(reach, 0);
         for (g.terminal_net.items) |n| if (n != no_net) {
             reach[n] += 1;
         };
         for (b.cell_term.items) |t| reach[t.net] += 1;
-        const port = try arena.alloc(bool, b.nets);
-        @memset(port, false);
-        for (ports) |n| port[n] = true;
         const lost = try arena.alloc(bool, b.nets);
         @memset(lost, false);
-        // Cell devices, their dangling pins dropped.
+        // Per net, for the device at hand: the representative of its pins
+        // there (`mixed` for several) and how many.
+        const mixed = none - 1;
+        const rep_on = try arena.alloc(u32, b.nets);
+        const count_on = try arena.alloc(u32, b.nets);
         for (b.cells.items, 0..) |c, k| {
+            const terms = b.cell_term.items[b.cell_term_start.items[k]..b.cell_term_start.items[k + 1]];
+            const reps = if (joined.len > c.pair and joined[c.pair].len != 0) joined[c.pair] else &.{};
+            for (terms) |t| rep_on[t.net] = none;
+            for (terms) |t| {
+                const r = if (reps.len != 0) reps[t.pin] else t.pin;
+                if (rep_on[t.net] == none) {
+                    rep_on[t.net] = r;
+                    count_on[t.net] = 0;
+                } else if (rep_on[t.net] != r) rep_on[t.net] = mixed;
+                count_on[t.net] += 1;
+            }
             try g.device_kind.append(arena, .cell);
             try g.device_model.append(arena, c.model);
-            for (b.cell_term.items[b.cell_term_start.items[k]..b.cell_term_start.items[k + 1]]) |t| {
-                if (reach[t.net] == 1 and !port[t.net]) {
+            const from = g.terminal_net.items.len;
+            const pin_from = b.out.pin.items.len;
+            for (terms) |t| {
+                const r = if (reps.len != 0) reps[t.pin] else t.pin;
+                if (!port[t.net] and rep_on[t.net] != mixed and count_on[t.net] == reach[t.net]) {
                     lost[t.net] = true;
                     continue;
                 }
+                const seen = for (g.terminal_net.items[from..], b.out.pin.items[pin_from..]) |n, pin| {
+                    if (n == t.net and (if (reps.len != 0) reps[pin] else pin) == r) break true;
+                } else false;
+                if (seen) continue;
                 try g.terminal_net.append(arena, t.net);
                 try g.terminal_role.append(arena, .{ .pin = t.role });
                 try b.out.pin.append(arena, t.pin);
@@ -169,7 +202,7 @@ pub const Builder = struct {
         if (pins_model) |model| {
             try g.device_kind.append(arena, .cell);
             try g.device_model.append(arena, model);
-            for (ports) |n| {
+            for (ports.items) |n| {
                 try g.terminal_net.append(arena, n);
                 try g.terminal_role.append(arena, .{ .pin = 0 });
             }
@@ -192,7 +225,7 @@ pub const Builder = struct {
             n.* = renumber[n.*];
             assert(n.* != none);
         };
-        for (ports) |n| try g.port_net.append(arena, renumber[n]);
+        for (ports.items) |n| try g.port_net.append(arena, renumber[n]);
         try lvs.graph.transposeInto(arena, g, kept);
         g.assertValid();
         return b.out;
@@ -225,7 +258,7 @@ test "a placement's pin on a net nothing else reaches is dropped with its net" {
     try b.addCell(arena, 3, @fromBackingInt(1), &.{ nets[1], nets[2] }, &.{ 10, 11 }, &.{ 0, 1 });
     var pins: [12]bool = @splat(false);
     var other: [12]bool = @splat(false);
-    const c = try b.finish(arena, &.{nets[3]}, &.{ &other, &other, &other, &pins }, null);
+    const c = try b.finish(arena, &.{nets[3]}, &.{ &other, &other, &other, &pins }, null, &.{});
     try std.testing.expectEqual(3, c.g.netCount());
     var want: [12]bool = @splat(false);
     want[10] = true;
@@ -235,4 +268,24 @@ test "a placement's pin on a net nothing else reaches is dropped with its net" {
     try std.testing.expectEqualSlices(u32, &.{2}, c.g.port_net.items);
     try std.testing.expectEqual(1, c.own);
     try std.testing.expectEqualSlices(u32, &.{10}, c.pin.items);
+}
+
+test "two pins of one placement on a net of their own go when the cell joins them, and stay when it does not" {
+    // Oracle: hand-worked. A cell device of pair 0 with pins 0 and 1 on
+    // net a and nothing else there: when every placement joins them (one
+    // representative) the parent's net is the child's own, and both go
+    // with it; as two representatives they join two child nets, and stay.
+    const gpa = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_][]const u32{ &.{ 0, 0 }, &.{ 0, 1 } }, [_]u32{ 0, 2 }) |reps, kept| {
+        var b: Builder = .{};
+        const a = try b.freshNet(arena, none, null);
+        try b.addCell(arena, 0, @fromBackingInt(0), &.{ a, a }, &.{ 0, 1 }, &.{ 0, 1 });
+        var used: [2]bool = @splat(false);
+        const c = try b.finish(arena, &.{}, &.{&used}, null, &.{reps});
+        try std.testing.expectEqual(kept, c.g.terminal_net.items.len);
+        try std.testing.expectEqual(@as(u32, if (kept == 0) 0 else 1), c.g.netCount());
+    }
 }

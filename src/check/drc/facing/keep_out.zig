@@ -1,5 +1,6 @@
 //! The boxes in front of an end of line: LEF58 keep-out (`EOLKEEPOUT`, the
-//! other figures' material or corners inside the end's box) and extension
+//! other figures' material or corners inside the end's box, `EXCEPTWITHIN`
+//! per maximal rectangle of the figure) and extension
 //! spacing (`EOLEXTENSIONSPACING`, ends swept out of their figures and held
 //! apart). In: one rectilinear layer. Out: one violation per end and
 //! intruding figure. Ported from crates/check/src/drc/rules/facing.rs
@@ -24,6 +25,7 @@ const scratch = @import("../scratch.zig");
 const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 const fe = @import("edges.zig");
+const max_rects = @import("../max_rects.zig");
 const Edge = fe.Edge;
 
 /// One figure found in an end's box: what it measures and the box of it.
@@ -33,10 +35,48 @@ const Found = struct { figure: u32, measured: Measurement, bounds: Bbox };
 /// the two swept boxes.
 const Close = struct { figure: u32, d2: i128, a: Bbox, b: Bbox };
 
+/// Each figure's maximal rectangles, found the first time asked: the
+/// figures cut into rectangles (CSR by figure), and the rectangles found
+/// so far with each figure's run of them.
+const Maximal = struct {
+    cut: std.ArrayList(Bbox) = .empty,
+    cut_start: std.ArrayList(u32) = .empty,
+    found: std.ArrayList(Bbox) = .empty,
+    run: std.ArrayList(?[2]u32) = .empty,
+
+    fn init(m: *Maximal, gpa: Allocator, figures: *const geom.ValidatedLayer) Allocator.Error!void {
+        try geom.rects.decomposeInto(gpa, figures, &m.cut, &m.cut_start);
+        try m.run.appendNTimes(gpa, null, m.cut_start.items.len - 1);
+    }
+
+    fn deinit(m: *Maximal, gpa: Allocator) void {
+        m.cut.deinit(gpa);
+        m.cut_start.deinit(gpa);
+        m.found.deinit(gpa);
+        m.run.deinit(gpa);
+    }
+
+    fn of(m: *Maximal, gpa: Allocator, figure: u32) Allocator.Error![]const Bbox {
+        std.debug.assert(figure < m.run.items.len);
+        if (m.run.items[figure] == null) {
+            const from: u32 = @intCast(m.found.items.len);
+            try max_rects.maximalInto(gpa, m.cut.items[m.cut_start.items[figure]..m.cut_start.items[figure + 1]], &m.found);
+            m.run.items[figure] = .{ from, @intCast(m.found.items.len) };
+        }
+        const span = m.run.items[figure].?;
+        std.debug.assert(span[0] < span[1]);
+        return m.found.items[span[0]..span[1]];
+    }
+};
+
 /// Every other figure whose material overlaps an end of line's box with a
 /// positive area (with `corner_only`, whose corners lie strictly inside it),
 /// one finding per end and figure, measuring that area (corner count).
-/// `examined` counts ends of line.
+/// With `except_within`, as TritonRoute reads it: a figure is exempt when
+/// every maximal rectangle of it that overlaps the box with a positive
+/// area also overlaps a side zone with a positive area; with `corner_only`,
+/// a corner strictly inside a side zone is no intruder. `examined` counts
+/// ends of line.
 pub fn eolKeepOut(c: *const Ctx, r: rows.EolKeepOut) Error!Verdict {
     const gpa = c.gpa;
     if (!try scratch.mergedOwners(c, r.layer)) return report.refused;
@@ -61,6 +101,9 @@ pub fn eolKeepOut(c: *const Ctx, r: rows.EolKeepOut) Error!Verdict {
     var material: rects.SortedRects = .{};
     defer material.deinit(gpa);
     try rects.figureRectsInto(gpa, figures, &material);
+    var maximal: Maximal = .{};
+    defer maximal.deinit(gpa);
+    if (r.except_within != null and !r.corner_only) try maximal.init(gpa, figures);
     var found: std.ArrayList(Found) = .empty;
     defer found.deinit(gpa);
     var inside: std.ArrayList([3]i64) = .empty;
@@ -76,7 +119,7 @@ pub fn eolKeepOut(c: *const Ctx, r: rows.EolKeepOut) Error!Verdict {
             for (vertices.items) |v| {
                 if (v[0] <= zone.xlo) continue;
                 if (v[0] >= zone.xhi) break;
-                if (zone.ylo < v[1] and v[1] < zone.yhi and v[2] != end.figure) try inside.append(gpa, .{ v[2], v[0], v[1] });
+                if (zone.ylo < v[1] and v[1] < zone.yhi and v[2] != end.figure and !inSide(end, r, v[0], v[1])) try inside.append(gpa, .{ v[2], v[0], v[1] });
             }
             std.mem.sortUnstable([3]i64, inside.items, {}, lessArr(3));
             var at: usize = 0;
@@ -111,8 +154,7 @@ pub fn eolKeepOut(c: *const Ctx, r: rows.EolKeepOut) Error!Verdict {
             }
         }
         for (found.items) |f| {
-            // EXCEPTWITHIN: a figure reaching into a side zone is exempt.
-            if (r.except_within) |w| if (inSideZone(&material, end, r, w, f.figure)) continue;
+            if (r.except_within) |w| if (!r.corner_only and try exempt(gpa, &maximal, end, r, w, zone, f.figure)) continue;
             const limit: Measurement = if (f.measured.kind == .count) .count(0) else .area(0);
             try c.push(.{ .rule = c.rule, .layer = r.layer, .severity = .@"error", .at = rects.centre(f.bounds), .measured = f.measured, .limit = limit, .shape_a = owners[end.figure], .shape_b = owners[f.figure] });
         }
@@ -205,14 +247,14 @@ fn past(end: Edge, f: Edge) bool {
     return if (end.faces_up) hi > end.pos else lo < end.pos;
 }
 
-/// Whether `figure`'s material reaches into a side zone of `end`: beside
-/// each corner, from `low` to `high` past it along its line, across from
-/// `backward` behind its line to `forward` past it.
-fn inSideZone(material: *const rects.SortedRects, end: Edge, r: rows.EolKeepOut, w: rows.Pair, figure: u32) bool {
+/// The two side zones of `end`: beside each corner, from `low` to `high`
+/// past it along its line, across from `backward` behind its line to
+/// `forward` past it.
+fn sideZones(end: Edge, r: rows.EolKeepOut, w: rows.Pair) [2]Bbox {
     const depth = fe.keepOutBox(end, r.backward, 0, r.forward);
     const spans = [2][2]i64{ .{ end.lo - w[1], end.lo - w[0] }, .{ end.hi + w[0], end.hi + w[1] } };
-    for (spans) |span| {
-        var zone = depth;
+    var zones: [2]Bbox = .{ depth, depth };
+    for (&zones, spans) |*zone, span| {
         const lo = clamped(span[0]);
         const hi = clamped(span[1]);
         if (end.vertical) {
@@ -222,10 +264,31 @@ fn inSideZone(material: *const rects.SortedRects, end: Edge, r: rows.EolKeepOut,
             zone.xlo = lo;
             zone.xhi = hi;
         }
-        var hits = material.overlapping(zone);
-        while (hits.next()) |h| if (h.label == figure) return true;
     }
+    return zones;
+}
+
+/// EXCEPTWITHIN: whether every maximal rectangle of `figure` that overlaps
+/// `zone` with a positive area overlaps a side zone with one too.
+fn exempt(gpa: Allocator, maximal: *Maximal, end: Edge, r: rows.EolKeepOut, w: rows.Pair, zone: Bbox, figure: u32) Allocator.Error!bool {
+    const sides = sideZones(end, r, w);
+    for (try maximal.of(gpa, figure)) |m| {
+        if (overlapsArea(m, zone) and !overlapsArea(m, sides[0]) and !overlapsArea(m, sides[1])) return false;
+    }
+    return true;
+}
+
+/// EXCEPTWITHIN with CORNERONLY: whether the corner `(x, y)` lies strictly
+/// inside a side zone of `end`; false without EXCEPTWITHIN.
+fn inSide(end: Edge, r: rows.EolKeepOut, x: i64, y: i64) bool {
+    const w = r.except_within orelse return false;
+    for (sideZones(end, r, w)) |z| if (z.xlo < x and x < z.xhi and z.ylo < y and y < z.yhi) return true;
     return false;
+}
+
+/// Whether two boxes share a positive area.
+fn overlapsArea(a: Bbox, b: Bbox) bool {
+    return a.xlo < b.xhi and b.xlo < a.xhi and a.ylo < b.yhi and b.ylo < a.yhi;
 }
 
 fn lessArr(comptime n: usize) fn (void, [n]i64, [n]i64) bool {

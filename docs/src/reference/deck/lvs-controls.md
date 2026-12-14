@@ -30,15 +30,20 @@ lvs recognize_gates
 lvs split_gates
 lvs lde "nfet" od diff max 10um well nwell scref 950nm
 lvs blackbox "sram_*"
+lvs blackbox "ip_macro" reference
+lvs swappable "nand2" A B
 lvs filter_unused ae af ag c u
 lvs supply "VDD" "VSS"
 lvs power "VPWR"
 lvs ground "VGND"
 lvs abort_on_supply_error
+lvs soft_check upper
+lvs abort_on_soft_check
 lvs virtual_connect colon
 lvs virtual_connect report
 lvs must_join_all_ports
 lvs globals_are_ports
+lvs open_names keep_one
 lvs multiplier_name "mult"
 lvs reverse_wl
 lvs implied_mos_area 500nm
@@ -219,33 +224,89 @@ names as supplies, as it reads `lvs supply`.
 stage before the comparison when such a row was found. Without it the comparison runs and the
 rows fail the run. It is stated once.
 
+## Soft connections
+
+```text
+lvs soft_check lower|upper
+lvs abort_on_soft_check
+```
+
+With a `connect soft_via` in the deck
+([Soft vias](connectivity.md#soft-vias)), LVS reports each lower piece two nets or more reach
+through soft cuts as one `lvs.soft_conflict` row, measured the nets against 1
+([LVS-003](../lvs/extraction.md#lvs-003-soft-connections-through-well-or-substrate)), as Calibre's
+`LVS SOFTCHK` does. The row examines every piece a soft cut reaches; a deck with no soft via runs
+no such row.
+
+**`lvs soft_check`** says where the row sits: `lower` (the default) on the piece's shape under the
+winning cut, naming the first losing net's upper shape; `upper` on that losing upper shape, naming
+the winning net's. It is stated once.
+
+**`lvs abort_on_soft_check`**, as Calibre's `LVS ABORT ON SOFTCHK YES`, refuses the LVS stage
+before the comparison when a piece is in conflict. Without it the comparison runs on the nets the
+winner rule made, and the rows fail the run. It is stated once.
+
 ## Black boxes
 
 ```text
-lvs blackbox "<cell pattern>"
+lvs blackbox "<cell pattern>" [layout | reference | both]
 ```
 
-Compares a cell by its pins alone, its contents ignored on both sides, as KLayout's
-`blank_circuit` and Netgen's black boxes do: a macro whose schematic is not at hand, or a fixed
-foundry cell such as a SkyWater VPP capacitor. The pattern matches whole cell names, `*` any run of
-characters and `?` one, case included; `[`, `]`, `{`, `}` and `\` are refused. Give one statement
-per pattern. A pattern may not match a `device` model.
+Compares a cell by its pins alone, its contents ignored, as KLayout's `blank_circuit` and Netgen's
+black boxes do: a macro whose schematic is not at hand, or a fixed foundry cell such as a
+SkyWater VPP capacitor. The pattern matches whole cell names, `*` any run of characters and `?`
+one, case included; `[`, `]`, `{`, `}` and `\` are refused. Give one statement per pattern. A
+pattern may not match a `device` model. The last word says which netlist the statement boxes:
+`layout`, `reference`, or `both`, the default. A side that does not box the cell compares it as
+it is, so a cell boxed on one side only matches nothing on the other.
 
-- **On the layout,** each placement of a matching cell is one device. Its pins are the cell's own
-  text labels on a label layer, each on the net of the shape it sits on. Every device drawn wholly
-  inside the placement's extent leaves the comparison. The cell's own wiring stays in the nets.
+- **On the layout,** each placement of a matching cell is one device. A device belongs to the
+  placement when every drawn shape that defines it (each shape on a layer its marker is derived
+  from that shares area with the marker) was drawn by the cell or below it: membership is by
+  cell, never by extent, so a parent's device drawn in a gap of the placement stays, and one the
+  parent and the cell draw together is the parent's, as KLayout extracts a device in the cell its
+  shapes meet in. The devices that belong to it leave the comparison; the cell's own wiring stays
+  in the nets. A placement inside a boxed placement is part of it.
+- **Its pins** are the cell's own text labels on a label layer, each on the net of the shape it
+  sits on, and the nets that cross its edge unlabelled: a net with a conductor shape drawn by the
+  cell and one drawn outside it. An unlabelled pin pairs with the reference port no label names
+  when that is the only pairing (one pin, one such port), or when every such port is in one
+  `lvs swappable` class and the counts agree. Unlabelled pins that could pair more than one way
+  refuse the comparison, naming the cell: label them. An unlabelled pin with no free port is a
+  pin the reference lacks, a mismatch. Only drawn conductors show where a net crosses: a cell
+  joined to its parent through a derived conductor alone (a diffusion the two draw apart) shows
+  no pin there.
 - **On the reference,** each `X` call of a matching subcircuit is one device on the call's nets.
-  The subcircuit must be defined; an empty `.subckt` with its ports is enough.
+  A matching subcircuit the netlist calls and never defines is a placeholder, its ports numbered
+  `1`, `2`, ... in call order, as Netgen numbers them; an undefined subcircuit no reference-side
+  statement matches is refused, naming it.
 
 A pin pairs only with the port of its name, so a pin with no matching port, or a port with no pin,
-is a mismatch. Black boxes never merge in parallel. See
-[issue 9](https://github.com/OpenFAT/GPurify/issues/9) for what black boxes do not cover yet.
+is a mismatch. A cell holds at most 65536 pins. Black boxes never merge in parallel.
+
+## Swappable pins
+
+```text
+lvs swappable "<cell>" <pin> <pin> ...
+```
+
+Makes pins of a cell, by port name, interchangeable wherever the cell is compared as one device: a
+black box, or a child in a hierarchical comparison. The pins trade places as a set, as Netgen's
+`permute` does for a subcircuit's pins: an `X` call that crosses two of them matches a placement
+that does not. A pin is a word or a quoted name; give two or more, each once, and each pin of a
+cell in one statement only. Every pin must be a port of the reference subcircuit of the cell's
+name, or the comparison is refused naming the pin. A cell the reference does not define is not
+checked.
 
 ## Hierarchical comparison
 
 ```text
 lvs hierarchical
 lvs same_cells "<layout cell>" "<reference subcircuit>"
+lvs flatten_small <devices>
+lvs expand_unbalanced on|off
+lvs flatten_inside "<cell pattern>"
+lvs preserve_cells "<cell pattern>"
 ```
 
 **`lvs hierarchical`** compares the layout cell by cell instead of flat, as KLayout's `align` and
@@ -265,6 +326,36 @@ placement whose shapes interact with its neighbours, or the reference places a b
 draws flat) is compared as part of its parents too, one pair at a time from the top, until the
 counts agree.
 
+Each parent compares a placed child by its pins alone: the child's devices are checked once, in
+the child's own pair. So a child that fails does not fail its parents too. A parent's pin that
+landed on a child port the child's comparison paired compares as that port; a pin whose port did
+not pair (or whose net the child's comparison left unmatched) compares as a pin of any position,
+so the parent still checks how its nets reach the child and the report names the child alone as
+the cell that fails. Two pins of a child that every placement joins in its parents (a strap drawn
+above the child, or nets joined by the parent's wiring) are one pin in the child's own comparison,
+as they are in the flat circuit; where one placement keeps them apart they stay two pins.
+
+**`lvs flatten_small`** compares, as part of its parents, every pair whose reference subcircuit
+holds fewer devices than the number given, counted flat through its own children (KLayout's
+`flatten_circuit` for small cells, Netgen's automatic flattening of cells too small to pair). The
+default is 0: no pair is too small. It is stated once.
+
+**`lvs expand_unbalanced`** is `on` by default: a pair placed a different number of times on the
+two sides is compared as part of its parents, as above. With `off` such a pair is kept, each of
+its placements compared by its pins, and the parent then fails where the counts differ, which is
+how Netgen reports an unbalanced hierarchy when it is told not to flatten. It is stated once.
+
+**`lvs flatten_inside`** compares every child of a layout cell the pattern matches as part of that
+cell, so the cell is compared flat below its own edge (KLayout's `flatten_circuit` on a parent,
+Netgen's `flatten class` applied to its children). The pattern is a glob (`*`, `?`) on the layout
+cell's name. Each pattern is stated once; by default no cell is flattened inside.
+
+**`lvs preserve_cells`** keeps every pair whose layout cell the pattern matches, even where
+`flatten_small` or `flatten_inside` would compare it as part of its parent, as a parameterised
+cell kept whole is in Calibre's `LVS PRESERVE PARAMETERIZED CELLS`. A pair without a partner or
+placed unevenly with `expand_unbalanced on` still goes into its parents: there is nothing to keep.
+Each pattern is stated once; by default no cell is preserved.
+
 **`lvs same_cells`** pairs the layout cell of the first name with the reference subcircuit of the
 second, as KLayout's `same_circuits` and Netgen's `equate classes` do. Each cell and each
 subcircuit is named by one row at most. It needs `lvs hierarchical` to have an effect.
@@ -276,8 +367,8 @@ DEF) or has several top cells; a global layer; `layout text_depth` below the top
 that reads texts or the cells above its shapes; or one of `lvs ports_by_name`, `lvs same_nets`,
 `lvs port_text`, `lvs connect_implicit`, `lvs connect_explicit`, `lvs virtual_connect colon`,
 `lvs recognize_gates`, `lvs split_gates`, `lvs filter_unused`, `lvs ignore_shorted`,
-`lvs blackbox` and `lvs lde`, each of which reads nets or devices across cells. A cell placing a paired child with more than 256 used pins sends the
-run flat as well.
+`lvs blackbox` and `lvs lde`, each of which reads nets or devices across cells. A paired child with 65535 or more pins sends the
+run flat as well, as does an `lvs swappable` pin that is no port of its cell.
 
 ## Ports and nets paired by name
 
@@ -309,8 +400,10 @@ held apart from a series merge for being a port, and no pin is counted. It canno
 the reference (a Spectre `global`, a Verilog tie net) a port of its top cell, so a series merge
 stops there, and under `ports_by_name` it pairs only with the layout net its name labels.
 
-Calibre's `LVS IGNORE TRIVIAL NAMED PORTS` concerns the ports of subcells; the comparison is flat,
-so `lvs ignore_trivial_named_ports` is refused.
+Calibre's `LVS IGNORE TRIVIAL NAMED PORTS` concerns the ports of subcells, which only
+[`lvs hierarchical`](#hierarchical-comparison) compares; there a subcell port no parent connects is
+already left out on both sides, and a named port that reaches no device inside its cell is not, so
+`lvs ignore_trivial_named_ports` is refused.
 
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are
@@ -330,6 +423,7 @@ lvs connect_explicit "<label>" "<label>" ...
 lvs virtual_connect colon
 lvs virtual_connect report
 lvs must_join_all_ports
+lvs open_names <keep_all|keep_one>
 ```
 
 **`lvs connect_implicit`** declares must-connect nets, as KLayout's `connect_implicit` does: layout
@@ -352,6 +446,13 @@ layout: every port of a pin of such a macro must lie on one net once the DEF rou
 pin whose ports lie on two nets or more is one `lvs.must_join` row, measured the net count against
 1. Ports of a macro without the property stay separate, as without the statement. A GDSII or OASIS
 layout carries no LEF, so the row is refused there. Stated once; off by default.
+
+**`lvs open_names`** says which pieces of an open keep the label they share for the comparison,
+as IC Validator's `rename_open_nets` does. Under `keep_all`, the default, every piece keeps it, so
+the comparison sees several layout nets of one name. Under `keep_one` only the piece holding the
+lowest-numbered shape keeps it; the others compare unnamed and are no ports. A must-connect name
+keeps every piece, which the join makes one net. The open is still `lvs.label_conflict`. Merging
+the pieces into one net is `lvs connect_implicit "*"`.
 
 ## Merging by value
 

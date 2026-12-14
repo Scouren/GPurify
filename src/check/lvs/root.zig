@@ -10,8 +10,9 @@
 //! 2. `addLdeParams` (lde/root.zig, lde/scan.zig): BSIM4 `sa`, `sb`, `sd`, `sca`..`scc` per `lvs lde` row;
 //! 3. `checkLayout` (checks.zig), `checkParamRanges`, `checkDeviceCounts`
 //!    (records.zig): the reference-free rows, after `internRuleIds`;
-//! 4. `addBlackBoxes` (blackbox.zig): each `lvs blackbox` placement one
-//!    `cell` device;
+//! 4. `addBlackBoxes` (blackbox/root.zig): each `lvs blackbox` placement one
+//!    `cell` device on its pins, labelled or found by connectivity, the
+//!    devices drawn under it left out (blackbox/member.zig);
 //! 5. `joinMustConnect` (retain.zig): must-connect nets one net;
 //! 6. `fromReferenceInto` (project.zig): the reference's top subcircuit;
 //! 7. `compareTraced` (compare.zig), itself a spine: on the reference
@@ -36,12 +37,14 @@
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
 //! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`; records.zig `rule_ids`, `UnpairedInstance`
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,
-//!   `addGlobalPorts`: `lvs ignore_ports`, `lvs globals_are_ports`
+//!   `addGlobalPorts`: `lvs ignore_ports`, `lvs globals_are_ports`;
+//!   `keepOneName`: `lvs open_names keep_one`
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
-//! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox.zig, checks.zig, records.zig, gates.zig
+//! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox/root.zig, blackbox/member.zig, blackbox/pins.zig, checks.zig, records.zig, gates.zig
+//! - swappable.zig `swapCellPins`, `rootsInto`: `lvs swappable` pins of a cell
 //! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`; names.zig `userNamesInto`, `equivalenceSeedsInto`
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
@@ -61,7 +64,8 @@ pub const refine = @import("refine/root.zig");
 pub const interpret = @import("interpret.zig");
 pub const compare = @import("compare.zig");
 pub const lde = @import("lde/root.zig");
-pub const blackbox = @import("blackbox.zig");
+pub const blackbox = @import("blackbox/root.zig");
+pub const swappable = @import("swappable.zig");
 pub const checks = @import("checks.zig");
 pub const records = @import("records.zig");
 pub const shorts = @import("shorts/root.zig");
@@ -85,6 +89,7 @@ pub const checkLayout = checks.checkLayout;
 pub const checkNetSeedConflicts = checks.checkNetSeedConflicts;
 pub const checkSupplies = checks.checkSupplies;
 pub const checkMustJoin = checks.checkMustJoin;
+pub const checkSoftConflicts = checks.checkSoftConflicts;
 pub const isolateShorts = shorts.isolateShorts;
 pub const isolateOpens = shorts.isolateOpens;
 pub const checkParamRanges = records.checkParamRanges;
@@ -96,6 +101,7 @@ pub const joinMustConnect = retain.joinMustConnect;
 pub const keepPorts = retain.keepPorts;
 pub const dropPorts = retain.dropPorts;
 pub const addGlobalPorts = retain.addGlobalPorts;
+pub const keepOneName = retain.keepOneName;
 pub const compareTraced = compare.compareTraced;
 pub const reduceWith = reduce.reduceWith;
 pub const recordDiscrepancies = records.recordDiscrepancies;

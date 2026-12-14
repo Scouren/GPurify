@@ -107,7 +107,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 86 design-rule kinds and 71 electrical-rule kinds.
+There are 89 design-rule kinds and 71 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
@@ -157,6 +157,7 @@ Against other tools:
 | FastCap | The field solve's Maxwell matrices against FastCap 2.0 on plates, a wire, coupled wires, crossing buses and combs at three sizes, held to FastCap's own discretisation error (Richardson over three panel sizes) against [tests/xcheck/fastcap.tsv](tests/xcheck/fastcap.tsv): 4 of 58 entries agree; ours is 1.0 % to 3.6 % smaller in magnitude, mean 1.1 % (plates) to 2.2 % (combs), worst the size-1 comb's coupling. See [How GPurify compares with other tools](docs/src/explanation/against-other-tools.md) |
 | FastHenry | The inductance solve against FastHenry 3.0 on straight wires, parallel pairs, an L bend and a spiral at three sizes against [tests/xcheck/fasthenry.tsv](tests/xcheck/fasthenry.tsv): wires and pairs agree to its print, the bend and spiral differ by the corner model (FastHenry's one square against GPurify's 0.617); loops through a return at 1 MHz to 10 GHz against [tests/xcheck/fasthenry_loops.tsv](tests/xcheck/fasthenry_loops.tsv): a strip over a return strip to 0.01 %, a pair over a ground strip and a spiral over a return plane (FastHenry's `g`, to its own 1.8 % and 5.1 %) within 3 % and 5 %, the pair's resistance 1.9 % high from GPurify's coarse return grid |
 | Netgen | Every LVS fixture: GPurify's extracted netlist against the same schematic in Netgen 1.5, beside GPurify's own LVS, against [tests/xcheck/netgen.tsv](tests/xcheck/netgen.tsv): all 16 verdicts and all device and net counts agree (6 match, 10 mismatch in both) |
+| Netgen, black boxes | Every black-box and swappable-pin LVS fixture: the same reference in Netgen 1.5 with each `lvs blackbox` side a `model ... blackbox` and each `lvs swappable` row a `permute`, against [tests/xcheck/netgen_boxes.tsv](tests/xcheck/netgen_boxes.tsv): 20 of 23 verdicts agree; two pins GPurify finds unlabelled are no pins of the netlist Netgen reads, and Netgen compares a box declared on one side as a cell on both |
 | Yosys | Cell and net counts per module of the structural Verilog LVS cases against Yosys against [tests/xcheck/yosys.tsv](tests/xcheck/yosys.tsv): 15 of 16 agree; an unconnected output port is a net of its own in GPurify and no net in Yosys |
 | OpenROAD | Not compared: OpenRCX needs a placed and routed LEF/DEF design and a calibrated extraction rules file, which the test data lacks |
 

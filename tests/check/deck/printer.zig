@@ -128,6 +128,10 @@ test "a deck with lvs statements survives printing" {
         \\lvs lde "nfet" od diff max 5um well cap scref 950nm
         \\lvs blackbox "SRAM_*"
         \\lvs blackbox "esd_?"
+        \\lvs blackbox "pad_*" layout
+        \\lvs blackbox "macro" reference
+        \\lvs swappable "BUF2" a b
+        \\lvs swappable "macro" 1 2 "x.y"
         \\lvs filter_unused u ae c
         \\lvs supply "VDD" "VSS"
         \\lvs power "VPWR" "AVDD"
@@ -136,6 +140,9 @@ test "a deck with lvs statements survives printing" {
         \\lvs port_text met2_pin
         \\lvs port_polygon cap
         \\lvs globals_are_ports
+        \\lvs open_names keep_one
+        \\lvs soft_check upper
+        \\lvs abort_on_soft_check
         \\lvs must_join_all_ports
         \\lvs virtual_connect colon
         \\lvs virtual_connect report
@@ -155,13 +162,13 @@ test "a deck with lvs statements survives printing" {
         "lvs same_nets \"OUT_PAD\" \"OUT\"",
         "lvs count \"nfet\" >= 1 <= 4000",
         "lvs recognize_gates",
-        "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"",
+        "lvs blackbox \"SRAM_*\"\nlvs blackbox \"esd_?\"\nlvs blackbox \"pad_*\" layout\nlvs blackbox \"macro\" reference\nlvs swappable \"BUF2\" a b\nlvs swappable \"macro\" 1 2 \"x.y\"",
         "lvs filter_unused u ae c",
         "lvs supply \"VDD\" \"VSS\"",
         "lvs power \"VPWR\" \"AVDD\"",
         "lvs ground \"VGND\"",
         "lvs abort_on_supply_error",
-        "lvs port_text met2_pin\nlvs port_polygon cap\nlvs globals_are_ports\nlvs must_join_all_ports\nlvs virtual_connect colon\nlvs virtual_connect report",
+        "lvs port_text met2_pin\nlvs port_polygon cap\nlvs globals_are_ports\nlvs open_names keep_one\nlvs soft_check upper\nlvs abort_on_soft_check\nlvs must_join_all_ports\nlvs virtual_connect colon\nlvs virtual_connect report",
         "lvs lde \"nfet\" od diff max 5000nm well cap scref 950nm",
         "device inductor res model \"spiral\" terminals [poly, poly] inductance 2e0nH",
     });
@@ -179,6 +186,26 @@ test "a deck ignoring ports survives printing" {
     var c = try roundTripText("lvs", text);
     defer c.deinit();
     try expectContains(try printOf(&c), &.{"lvs ignore_ports"});
+}
+
+test "a deck with a soft via survives printing" {
+    // Oracle: round trip: the one-way line prints as written, after the
+    // two-way vias (catalog LVS-003).
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer licon = gds(66, 44)
+        \\layer li = gds(67, 20)
+        \\layer sub = gds(64, 20)
+        \\connect conductors [diff, li]
+        \\connect global sub
+        \\connect soft_via licon [li, diff]
+        \\connect soft_via licon [li, sub]
+        \\
+    ;
+    var c = try roundTripText("connect", text);
+    defer c.deinit();
+    try expectContains(try printOf(&c), &.{"connect soft_via licon [li, diff]\nconnect soft_via licon [li, sub]"});
 }
 
 test "a deck with a via stack survives printing" {
@@ -287,12 +314,17 @@ test "a deck with pex_reduce lines survives printing" {
         \\pex_reduce coupling_ratio 0.05
         \\pex_reduce series max_resistance 2kohm
         \\pex_reduce ticer 1.5ps
+        \\pex_select nets "A" "B"
+        \\pex_select active
+        \\pex_exclude met1
+        \\pex_partial
+        \\pex_scale resistance 2 coupling 0.5 nets "A"
         \\
     ;
     var c = try roundTripText("pex_reduce", text);
     defer c.deinit();
     try testing.expectEqual(1500.0, c.cd.deck.pex_models.reduction.ticer_fs.?);
-    try expectContains(try printOf(&c), &.{ "pex_reduce coupling_ratio 5e-2\n", "pex_reduce series max_resistance 2e3ohm\n", "pex_reduce ticer 1.5e3fs\n" });
+    try expectContains(try printOf(&c), &.{ "pex_reduce coupling_ratio 5e-2\n", "pex_reduce series max_resistance 2e3ohm\n", "pex_reduce ticer 1.5e3fs\n", "pex_select nets \"A\" \"B\"\n", "pex_select active\n", "pex_exclude met1\n", "pex_partial\n", "pex_scale resistance ", " nets \"A\"\n" });
     const stack = text[0..std.mem.find(u8, text, "extraction").?];
     const pi_text = try std.mem.concat(testing.allocator, u8, &.{ stack, "extraction rc coupling_halo 10\npex_reduce r_only\npex_reduce pi\n" });
     defer testing.allocator.free(pi_text);
@@ -493,11 +525,14 @@ test "a deck with layout controls survives printing" {
         \\layer met1 = gds(68, 20)
         \\layout duplicate_cells merge
         \\layout text_depth all
+        \\layout text_cut ";"
+        \\layout text_replace "<>" "_"
+        \\layout text_numeric ignore
         \\
     ;
     var c = try roundTripText("duplicate cells", text);
     defer c.deinit();
     try testing.expectEqual(.merge, c.cd.deck.layout.duplicate_cells);
     try testing.expectEqual(.all, c.cd.deck.layout.text_depth);
-    try expectContains(try printOf(&c), &.{ "layout duplicate_cells merge\n", "layout text_depth all\n" });
+    try expectContains(try printOf(&c), &.{ "layout duplicate_cells merge\n", "layout text_depth all\n", "layout text_cut \";\"\nlayout text_replace \"<>\" \"_\"\nlayout text_numeric ignore\n" });
 }

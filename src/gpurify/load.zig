@@ -45,6 +45,7 @@ const integration = @import("integration.zig");
 const short_labels = @import("short_labels.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const top_cell = @import("top_cell.zig");
+const lvs_by_cell = @import("lvs_by_cell.zig");
 
 /// What a run was asked to work on: paths under the caller's `dir`.
 pub const Inputs = struct {
@@ -79,6 +80,18 @@ pub const Inputs = struct {
     /// Early LVS (catalog LVS-082): every placed cell is a black box, as
     /// if the deck said `lvs blackbox "*"`, on both sides.
     every_cell_a_box: bool = false,
+    /// LVS's comparison alone, cell by cell, without flattening (catalog
+    /// LVS-010): under a deck stating `lvs hierarchical`, load reads the
+    /// layout's hierarchy into `Loaded.hierarchy` and keeps the reference
+    /// as read, building neither flat store nor flat reference, so neither
+    /// 2^28 cap applies. The run then selects LVS alone and runs its
+    /// comparison only: each layout check, which reads the flat
+    /// extraction, is a refused rule run, and the stage is refused naming
+    /// them (`lvs_by_cell.compareAlone`). Where
+    /// the deck or the layout asks for what the comparison cannot do cell
+    /// by cell (`lvs_by_cell.byCellReason`), load reads flat as without it
+    /// and `Loaded.by_cell_because` says why.
+    lvs_by_cell: bool = false,
 };
 
 /// Everything read from disk; every slice lives in the load arena.
@@ -93,7 +106,8 @@ pub const Loaded = struct {
     store: GeometryStore,
     /// The layout's labels, placed and bound to polygons, and its black boxes.
     provenance: ingest.Provenance,
-    /// The reference netlist, flattened below its unique top; non-null
+    /// The reference netlist, flattened below its unique top, or as read
+    /// when load read the layout by cell (`Inputs.lvs_by_cell`); non-null
     /// exactly when `Inputs.reference` is non-empty.
     reference: ?ingest.netlist.Netlist,
     /// The reference as read, hierarchy kept, and its unique top: what a
@@ -116,6 +130,9 @@ pub const Loaded = struct {
     /// The layout as cells, when load left out the flat store: non-null
     /// exactly then, and `store` and `provenance` are empty.
     hierarchy: ?geom.hier.HierStore = null,
+    /// Why load read flat although `Inputs.lvs_by_cell` asked; null when
+    /// it read by cell, or was not asked.
+    by_cell_because: ?[]const u8 = null,
     /// Why load built the flat store although `Inputs.request` asked;
     /// null when it did not, or was not asked.
     flat_need: ?hier_drc.need.Need = null,
@@ -220,6 +237,8 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &tags, &diag.gds);
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
+    // Label texts follow the deck's text policy before anything reads them (catalog LVS-001).
+    try ingest.applyTextPolicy(load_arena, &out.provenance, strings, out.deck.deck.layout.text);
     if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(load_arena, &out.provenance, strings);
     try portNamesInto(load_arena, &out.deck.deck, &out.provenance, &out.store, strings);
     try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
@@ -330,14 +349,20 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         break :blk lib;
     };
 
-    if (inputs.every_cell_a_box) out.deck.deck.lvs.blackbox = &.{"*"};
+    if (inputs.every_cell_a_box) {
+        out.deck.deck.lvs.blackbox = &.{"*"};
+        out.deck.deck.lvs.blackbox_side = &.{};
+    }
     out.provenance.deck_includes = out.deck.deck.includes;
     out.provenance.deck_layermaps = out.deck.deck.layermaps;
     // The checked cell's subtree; the hierarchy alone when nothing reads
     // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
     const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
-    if (inputs.request) |request| {
+    if (inputs.lvs_by_cell) {
+        // LVS cell by cell: the hierarchy alone, or why not.
+        out.by_cell_because = try lvs_by_cell.hierarchyInto(arena, &lib, inputs, &out);
+    } else if (inputs.request) |request| {
         // Temporary labels bind to the flat store's shapes.
         var asked = request;
         asked.short_labels = inputs.short_labels != null;
@@ -348,10 +373,13 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         // Flatten, derive, black boxes, labels.
         diag.* = .{ .stage = .layout, .path = inputs.layout };
         const layers = &out.deck.deck.layers;
+        // The boxes first: flattening records the rows each one draws.
+        try ingest.layout.blackBoxesInto(arena, &lib, try boxPatterns(arena, &out.deck.deck.lvs, true), layers, &out.strings, &out.provenance, &diag.gds);
         try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds);
-        try ingest.layout.blackBoxesInto(arena, &lib, out.deck.deck.lvs.blackbox, layers, &out.strings, &out.provenance, &diag.gds);
         diag.stage = .labels;
-        // Colon labels lose their colon before they bind (catalog LVS-002).
+        // Label texts follow the deck's text policy (catalog LVS-001); colon
+        // labels lose their colon before they bind (catalog LVS-002).
+        try ingest.applyTextPolicy(arena, &out.provenance, &out.strings, out.deck.deck.layout.text);
         if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(arena, &out.provenance, &out.strings);
         try portNamesInto(arena, &out.deck.deck, &out.provenance, &out.store, &out.strings);
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
@@ -438,8 +466,9 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
 /// Spectre netlist (`.scs`/`.spectre` decide the dialect only when no
 /// subcircuit opener does). LVS compares leaf devices, so the netlist is
 /// flattened below its unique top but for the deck's black boxes; with no
-/// unique top it is kept, and LVS reports that instead of guessing. The
-/// read hierarchy and its top go to `out.reference_cells`.
+/// unique top it is kept, and LVS reports that instead of guessing; by
+/// cell (`out.hierarchy` set) it is kept too. The read hierarchy and its
+/// top go to `out.reference_cells`.
 fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, paths: []const []const u8, options: ingest.netlist.Options, d: *const ingest.deck.Deck, strings: *StrTable, out: *Loaded, diag: *Diagnostic) Error!ingest.netlist.Netlist {
     var netlist: ?reference_.Text = null;
     var netlist_path: []const u8 = "";
@@ -466,9 +495,23 @@ fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     errdefer if (diag.netlist.path().len != 0) {
         diag.path = arena.dupe(u8, diag.netlist.path()) catch diag.path;
     };
-    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, options, strings, &diag.netlist);
+    // A reference-side black box called and never defined is a
+    // placeholder, its ports numbered (report id L29).
+    const boxed = try boxPatterns(arena, &d.lvs, false);
+    var with_placeholders = options;
+    with_placeholders.placeholders = boxed;
+    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, with_placeholders, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     out.reference_cells = read.netlist;
     out.reference_top = top;
-    return ingest.netlist.flattenTopWith(arena, &read.netlist, top, d.lvs.blackbox, strings, &diag.netlist);
+    if (out.hierarchy != null) return read.netlist;
+    return ingest.netlist.flattenTopWith(arena, &read.netlist, top, boxed, strings, &diag.netlist);
+}
+
+/// The `lvs blackbox` patterns that box the layout (`layout` true) or the
+/// reference, in deck order.
+fn boxPatterns(arena: Allocator, controls: *const ingest.deck.LvsControls, layout: bool) Allocator.Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (controls.blackbox, 0..) |pattern, row| if (controls.boxesOn(row, layout)) try out.append(arena, pattern);
+    return out.items;
 }

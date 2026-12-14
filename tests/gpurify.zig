@@ -13,10 +13,18 @@ test {
     _ = @import("gpurify/pex_spice.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
+    _ = @import("gpurify/pex_select.zig");
+    _ = @import("gpurify/pex_scale.zig");
+    _ = @import("gpurify/pex_gpdb.zig");
+    _ = @import("gpurify/pex_partial.zig");
+    _ = @import("gpurify/rail_export.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/blackbox_netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     _ = @import("gpurify/engine.zig");
@@ -38,6 +46,7 @@ test {
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
+    _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");
@@ -82,6 +91,7 @@ test {
     _ = @import("gpurify/lvs_report.zig");
     _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
+    _ = @import("gpurify/lvs_box_cells.zig");
     _ = @import("gpurify/lvs_filters.zig");
     _ = @import("gpurify/lvs_conventions.zig");
     _ = @import("gpurify/lvs_enum.zig");
@@ -133,6 +143,8 @@ test {
     _ = @import("gpurify/lvs_virtual.zig");
     _ = @import("gpurify/lvs_ports.zig");
     _ = @import("gpurify/lvs_must_join.zig");
+    _ = @import("gpurify/lvs_text.zig");
+    _ = @import("gpurify/lvs_soft.zig");
     _ = @import("gpurify/lay_patterning.zig");
     _ = @import("gpurify/lay_sadp.zig");
     _ = @import("gpurify/lay_selections.zig");

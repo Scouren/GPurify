@@ -32,7 +32,12 @@
 //!   pins by name, which these fixtures' labels (`<cell>_n<k>`) never give,
 //!   so its verdict is read from its netlist comparison, not its final line.
 //!
-//! Contents: tests only.
+//! Contents:
+//! - `pub const Netgen`, `pub const bulk`
+//! - `pub fn netgenOf(stdout: []const u8, summary: []const u8) !Netgen`, `pub fn matchOf(summary: []const u8) !bool`,
+//!   `pub fn bulkTied(a: Allocator, schematic: []const u8) ![]const u8`
+//!   (also blackbox_netgen.zig's)
+//! - tests: every LVS fixture against Netgen
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -45,6 +50,12 @@ const values = @import("../foundry/values.zig");
 const Problems = @import("../foundry/ledger.zig").Problems;
 const gpa = testing.allocator;
 const io = testing.io;
+
+/// What Netgen made of one comparison.
+pub const Netgen = struct { match: bool, lay_devices: u32, ref_devices: u32, ref_nets: u32 };
+
+/// The net every MOS bulk is tied to in both netlists Netgen reads.
+pub const bulk = "bulk";
 
 const deck = "tests/fixtures/params.deck";
 
@@ -76,11 +87,56 @@ const delete_wl =
 /// Bound on LVS fixtures (there are 16).
 const max_cases = 64;
 
-/// What Netgen made of one comparison.
-const Netgen = struct { match: bool, lay_devices: u32, ref_devices: u32, ref_nets: u32 };
+/// Netgen's verdict from its comparison file `summary` and its counts from
+/// its log `stdout`; the reference's net count less the tied bulk net.
+pub fn netgenOf(stdout: []const u8, summary: []const u8) !Netgen {
+    var out: Netgen = .{ .match = false, .lay_devices = 0, .ref_devices = 0, .ref_nets = 0 };
+    const first = std.mem.indexOf(u8, stdout, "Contents of circuit 1:") orelse return error.TestNetgenOutput;
+    const second = std.mem.indexOf(u8, stdout, "Contents of circuit 2:") orelse return error.TestNetgenOutput;
+    out.lay_devices = try countAfter(stdout[first..second], " contains ", " device instances.");
+    out.ref_devices = try countAfter(stdout[second..], " contains ", " device instances.");
+    out.ref_nets = try countAfter(stdout[second..], "Circuit contains ", " nets.");
+    if (out.ref_nets == 0) return error.TestNetgenOutput;
+    out.ref_nets -= 1;
+    out.match = try matchOf(summary);
+    return out;
+}
 
-/// The net every MOS bulk is tied to in both netlists Netgen reads.
-const bulk = "bulk";
+/// Netgen's verdict from its comparison file `summary`: the top cell's
+/// comparison is the last, its result the line after its summary table,
+/// a match without a property error.
+pub fn matchOf(summary: []const u8) !bool {
+    const at = std.mem.lastIndexOf(u8, summary, "Subcircuit summary:") orelse return error.TestNetgenOutput;
+    assert(at < summary.len);
+    var lines = std.mem.splitScalar(u8, summary[at..], '\n');
+    var budget: u32 = 1 << 16;
+    while (lines.next()) |line| : (budget -= 1) {
+        assert(budget > 0);
+        if (!std.mem.startsWith(u8, line, "Netlists ")) continue;
+        return std.mem.startsWith(u8, line, "Netlists match") and std.mem.indexOf(u8, line, "property error") == null;
+    }
+    return error.TestNetgenOutput;
+}
+
+/// `schematic` with each MOS card's bulk (its fifth word) tied to `bulk`.
+pub fn bulkTied(a: Allocator, schematic: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var lines = std.mem.splitScalar(u8, schematic, '\n');
+    var budget: u32 = 1 << 20;
+    while (lines.next()) |line| : (budget -= 1) {
+        assert(budget > 0);
+        if (line.len == 0 or (line[0] != 'M' and line[0] != 'm')) {
+            try out.print(a, "{s}\n", .{line});
+            continue;
+        }
+        var words = std.mem.tokenizeAny(u8, line, " \t\r");
+        var k: u32 = 0;
+        while (words.next()) |word| : (k += 1) try out.print(a, "{s}{s}", .{ if (k == 0) "" else " ", if (k == 4) bulk else word });
+        if (k < 6) return error.TestShortMosCard;
+        try out.append(a, '\n');
+    }
+    return out.items;
+}
 
 // ---- private ----
 
@@ -122,54 +178,6 @@ fn extractedSpice(a: Allocator, run: *const gpurify.Run, top: []const u8) ![]con
     }
     try w.print(".ends {s}\n", .{top});
     return out.written();
-}
-
-/// Netgen's verdict from its comparison file `summary` and its counts from
-/// its log `stdout`; the reference's net count less the tied bulk net.
-fn netgenOf(stdout: []const u8, summary: []const u8) !Netgen {
-    var out: Netgen = .{ .match = false, .lay_devices = 0, .ref_devices = 0, .ref_nets = 0 };
-    const first = std.mem.indexOf(u8, stdout, "Contents of circuit 1:") orelse return error.TestNetgenOutput;
-    const second = std.mem.indexOf(u8, stdout, "Contents of circuit 2:") orelse return error.TestNetgenOutput;
-    out.lay_devices = try countAfter(stdout[first..second], " contains ", " device instances.");
-    out.ref_devices = try countAfter(stdout[second..], " contains ", " device instances.");
-    out.ref_nets = try countAfter(stdout[second..], "Circuit contains ", " nets.");
-    if (out.ref_nets == 0) return error.TestNetgenOutput;
-    out.ref_nets -= 1;
-    // The top cell's comparison is the last; its result is the line after
-    // its summary table.
-    const at = std.mem.lastIndexOf(u8, summary, "Subcircuit summary:") orelse return error.TestNetgenOutput;
-    var lines = std.mem.splitScalar(u8, summary[at..], '\n');
-    var found = false;
-    var budget: u32 = 1 << 16;
-    while (lines.next()) |line| : (budget -= 1) {
-        assert(budget > 0);
-        if (!std.mem.startsWith(u8, line, "Netlists ")) continue;
-        found = true;
-        out.match = std.mem.startsWith(u8, line, "Netlists match") and std.mem.indexOf(u8, line, "property error") == null;
-        break;
-    }
-    if (!found) return error.TestNetgenOutput;
-    return out;
-}
-
-/// `schematic` with each MOS card's bulk (its fifth word) tied to `bulk`.
-fn bulkTied(a: Allocator, schematic: []const u8) ![]const u8 {
-    var out: std.ArrayList(u8) = .empty;
-    var lines = std.mem.splitScalar(u8, schematic, '\n');
-    var budget: u32 = 1 << 20;
-    while (lines.next()) |line| : (budget -= 1) {
-        assert(budget > 0);
-        if (line.len == 0 or (line[0] != 'M' and line[0] != 'm')) {
-            try out.print(a, "{s}\n", .{line});
-            continue;
-        }
-        var words = std.mem.tokenizeAny(u8, line, " \t\r");
-        var k: u32 = 0;
-        while (words.next()) |word| : (k += 1) try out.print(a, "{s}{s}", .{ if (k == 0) "" else " ", if (k == 4) bulk else word });
-        if (k < 6) return error.TestShortMosCard;
-        try out.append(a, '\n');
-    }
-    return out.items;
 }
 
 /// The number between the first `before` and the `after` that ends its line.

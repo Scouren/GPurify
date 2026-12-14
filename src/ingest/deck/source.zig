@@ -9,9 +9,10 @@
 //! - `pub const DeckSource`, `DrawnLayer`, `DerivedSupplySource`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
 //! - `pub const CornerSource`, `CornerState`, `SensitivitySource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
 //! - `pub const ConnectivitySource`, `ViaSource`, `LabelSource`, `DeviceSource`, `MatchingSource`, `StackSource`
-//! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`,
+//! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`, `SwappableSrc`,
 //!   `LvsSrc.defaultTolerance(s: *LvsSrc, fraction: f64) ?[]const u8`,
-//!   `LvsSrc.addBlackbox(s: *LvsSrc, arena: Allocator, pattern: []const u8) Allocator.Error!?[]const u8`,
+//!   `LvsSrc.addBlackbox(s: *LvsSrc, arena: Allocator, pattern: []const u8, side: FilterSides) Allocator.Error!?[]const u8`,
+//!   `LvsSrc.addSwappable(s: *LvsSrc, arena: Allocator, cell: []const u8, pins: []const []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.addSupply(s: *LvsSrc, arena: Allocator, names: []const []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.addRail(s: *LvsSrc, arena: Allocator, ground: bool, names: []const []const u8) Allocator.Error!?[]const u8`,
 //!   `LvsSrc.filterUnused(s: *LvsSrc, arena: Allocator, options: []const UnusedFilter, sides: FilterSides) Allocator.Error!?[]const u8`
@@ -94,6 +95,12 @@ pub const DeckSource = struct {
     duplicate_cells: ?tables.DuplicateCells = null,
     /// `layout text_depth <top|all>`; null when the deck states none.
     text_depth: ?tables.TextDepth = null,
+    /// `layout text_cut "<characters>"`, as written.
+    text_cut: ?[]const u8 = null,
+    /// `layout text_replace "<characters>" "<character>"`, as written.
+    text_replace: ?[2][]const u8 = null,
+    /// `layout text_numeric <keep|ignore>`.
+    text_numeric: ?tables.TextNumeric = null,
 };
 
 pub const DrawnLayer = struct { name: []const u8, stream: [2]u16 };
@@ -167,6 +174,8 @@ pub const ConnectivitySource = struct {
     intra_layer_touch: bool = false,
     global: std.ArrayList([]const u8) = .empty,
     vias: std.ArrayList(ViaSource) = .empty,
+    /// `connect soft_via <cut> [<upper>, <lower>]`, `below` empty.
+    soft_vias: std.ArrayList(ViaSource) = .empty,
     labels: std.ArrayList(LabelSource) = .empty,
 };
 
@@ -244,6 +253,10 @@ pub const LvsSrc = struct {
     recognize_gates: bool = false,
     split_gates: bool = false,
     blackbox: std.ArrayList([]const u8) = .empty,
+    /// The side each `blackbox` pattern boxes, parallel to it.
+    blackbox_side: std.ArrayList(FilterSides) = .empty,
+    /// `lvs swappable` rows, a pin in one row of its cell at most.
+    swappable: std.ArrayList(SwappableSrc) = .empty,
     filter_unused: std.ArrayList(UnusedFilter) = .empty,
     supply: std.ArrayList([]const u8) = .empty,
     /// `lvs power` and `lvs ground` names, each once, in neither list twice.
@@ -263,6 +276,11 @@ pub const LvsSrc = struct {
     port_polygon: std.ArrayList([]const u8) = .empty,
     /// `lvs ignore_ports`.
     ignore_ports: bool = false,
+    /// `lvs open_names <keep_all|keep_one>`.
+    open_names: ?tables.OpenNames = null,
+    /// `lvs soft_check <lower|upper>` and `lvs abort_on_soft_check`.
+    soft_check: ?tables.SoftCheck = null,
+    abort_on_soft_check: bool = false,
     /// `lvs globals_are_ports`.
     globals_are_ports: bool = false,
     lde: std.ArrayList(LdeSrc) = .empty,
@@ -288,6 +306,12 @@ pub const LvsSrc = struct {
     hierarchical: bool = false,
     /// `(layout cell, reference subcircuit)`, each name in one row at most.
     same_cells: std.ArrayList(NamePair) = .empty,
+    /// `lvs flatten_small <n>`, `lvs expand_unbalanced on|off`,
+    /// `lvs flatten_inside "<pattern>"`, `lvs preserve_cells "<pattern>"`.
+    flatten_small: ?u32 = null,
+    expand_unbalanced: ?bool = null,
+    flatten_inside: std.ArrayList([]const u8) = .empty,
+    preserve_cells: std.ArrayList([]const u8) = .empty,
 
     /// Sets `lvs tolerance default relative r`; the reason when refused: a
     /// fraction outside 0 to 1, or a default already stated.
@@ -301,14 +325,32 @@ pub const LvsSrc = struct {
         return null;
     }
 
-    /// Adds `lvs blackbox "pattern"`; the reason when refused: empty, holding
-    /// `[`, `]`, `{`, `}` or `\` (which KLayout reads as classes,
-    /// alternatives and escapes), or already stated.
-    pub fn addBlackbox(s: *LvsSrc, arena: Allocator, pattern: []const u8) Allocator.Error!?[]const u8 {
+    /// Adds `lvs blackbox "pattern" [layout|reference|both]`; the reason
+    /// when refused: empty, holding `[`, `]`, `{`, `}` or `\` (which
+    /// KLayout reads as classes, alternatives and escapes), or already
+    /// stated on either side.
+    pub fn addBlackbox(s: *LvsSrc, arena: Allocator, pattern: []const u8, side: FilterSides) Allocator.Error!?[]const u8 {
         if (pattern.len == 0) return "an empty pattern matches no cell";
         if (std.mem.indexOfAny(u8, pattern, "[]{}\\") != null) return "a cell-name pattern takes `*` and `?` only; `[`, `]`, `{`, `}` and `\\` are refused";
         for (s.blackbox.items) |stated| if (std.mem.eql(u8, stated, pattern)) return try std.fmt.allocPrint(arena, "\"{s}\" is already a black box", .{pattern});
         try s.blackbox.append(arena, pattern);
+        try s.blackbox_side.append(arena, side);
+        return null;
+    }
+
+    /// Adds `lvs swappable "<cell>" <pin> <pin> ...`; the reason when
+    /// refused: fewer than two pins, a pin twice, or a pin another row of
+    /// the cell already makes swappable.
+    pub fn addSwappable(s: *LvsSrc, arena: Allocator, cell: []const u8, pins: []const []const u8) Allocator.Error!?[]const u8 {
+        if (pins.len < 2) return "swappable names two pins or more";
+        for (pins, 0..) |pin, at| {
+            for (pins[0..at]) |other| if (std.mem.eql(u8, pin, other)) return try std.fmt.allocPrint(arena, "pin `{s}` is named twice", .{pin});
+            for (s.swappable.items) |row| {
+                if (!std.mem.eql(u8, row.cell, cell)) continue;
+                for (row.pins) |other| if (std.mem.eql(u8, pin, other)) return try std.fmt.allocPrint(arena, "pin `{s}` of \"{s}\" is already swappable", .{ pin, cell });
+            }
+        }
+        try s.swappable.append(arena, .{ .cell = cell, .pins = try arena.dupe([]const u8, pins) });
         return null;
     }
 
@@ -390,3 +432,6 @@ pub const LdeSrc = struct { model: []const u8, od: []const u8, max: Dbu, well: ?
 pub const LdeWellSrc = struct { layer: []const u8, scref: Dbu };
 pub const ModelPin = struct { model: []const u8, a: []const u8, b: []const u8 };
 pub const NamePair = struct { a: []const u8, b: []const u8 };
+/// `lvs swappable "<cell>" <pin> <pin> ...`: the cell's name and the pins,
+/// by port name, that trade places.
+pub const SwappableSrc = struct { cell: []const u8, pins: []const []const u8 };

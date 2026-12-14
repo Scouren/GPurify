@@ -1,4 +1,4 @@
-rules 240, per cell 205 (by the flat store's derived ids 0); flat: 35 (flat kind on drawn layers 19, flat kind on a derived layer 4, local kind on a derived layer 12)
+rules 240, per cell 217 (by the flat store's derived ids 0); flat: 23 (flat kind on drawn layers 19, flat kind on a derived layer 4, local kind on a derived layer 0)
 deck level: none
 angle flat drawn GEOMETRY.NONORTHOGONAL
 convex_corner_spacing flat drawn M4.S.3
@@ -10,20 +10,8 @@ eol_spacing flat drawn M2.S.2
 eol_spacing flat drawn M3.S.2
 exact_pitch flat drawn FIN.S.1
 exact_pitch flat drawn GATE.S.1
-forbidden local derived FIN.AUX.1
-forbidden local derived GATE.AUX.1
-forbidden local derived M4.AUX.3
-forbidden local derived M5.AUX.3
-forbidden local derived M6.AUX.3
-forbidden local derived M7.AUX.3
 min_edge_length flat drawn M8.L.1
 min_edge_length flat drawn M9.L.1
-min_width local derived M8.W.2
-min_width local derived M8.W.3
-min_width local derived M8.W.4
-min_width local derived M9.W.2
-min_width local derived M9.W.3
-min_width local derived M9.W.4
 must_be_inside flat drawn SDT.LISD.AUX.4
 net_spacing flat derived LIG.SDT.S.8
 net_spacing flat drawn LIG.LISD.S.6

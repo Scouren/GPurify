@@ -54,6 +54,14 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
         };
     }
     lvs.blackbox = declared.blackbox.items;
+    lvs.blackbox_side = declared.blackbox_side.items;
+    const swappable = try c.arena.alloc(tables.Swappable, declared.swappable.items.len);
+    for (declared.swappable.items, swappable) |row, *out| {
+        const pins = try c.arena.alloc(StrId, row.pins.len);
+        for (row.pins, pins) |name, *id| id.* = try c.strings.intern(c.gpa, name);
+        out.* = .{ .cell = try c.strings.intern(c.gpa, row.cell), .pins = pins };
+    }
+    lvs.swappable = swappable;
     lvs.filter_unused = declared.filter_unused.items;
     if (std.mem.indexOfScalar(tables.UnusedFilter, lvs.filter_unused, .c) != null and declared.supply.items.len + declared.power.items.len + declared.ground.items.len == 0) {
         return c.malformed("lvs filter_unused c holds a gate to the supply nets, and no lvs supply names one", .{});
@@ -87,6 +95,9 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     }
     lvs.ignore_ports = declared.ignore_ports;
     lvs.globals_are_ports = declared.globals_are_ports;
+    lvs.open_names = declared.open_names orelse .keep_all;
+    lvs.soft_check = declared.soft_check orelse .lower;
+    lvs.abort_on_soft_check = declared.abort_on_soft_check;
     lvs.must_join_all_ports = declared.must_join_all_ports;
     lvs.virtual_colon = declared.virtual_colon;
     lvs.virtual_report = declared.virtual_report;
@@ -126,6 +137,10 @@ pub fn buildLvs(c: Ctx, declared: *const LvsSrc, devices: []const DeviceSource, 
     const same_cells = try c.arena.alloc(tables.SameCells, declared.same_cells.items.len);
     for (declared.same_cells.items, same_cells) |row, *out| out.* = .{ .layout = row.a, .reference = row.b };
     lvs.same_cells = same_cells;
+    lvs.flatten_small = declared.flatten_small orelse 0;
+    lvs.expand_unbalanced = declared.expand_unbalanced orelse true;
+    lvs.flatten_inside = declared.flatten_inside.items;
+    lvs.preserve_cells = declared.preserve_cells.items;
     const range = try c.arena.alloc(tables.LvsRange, declared.range.items.len);
     for (declared.range.items, range) |row, *out| {
         try known(c, devices, row.model, "range");

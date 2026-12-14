@@ -24,9 +24,10 @@
 # gds_lib) and on a width and a spacing structure per drawn layer, each at
 # the Calibre deck's limit and 5 nm under it, every layout on its own.
 # A KLayout category whose name holds spaces (its GRID checks) is keyed
-# with each space written `_`. The Calibre OFFGRID checks (Grid.1 to
-# Grid.26) and NET AREA RATIO checks are refused in translation
-# (tests/xcheck/svrf_freepdk45_drc.notes.tsv). A row not compared on a
+# with each space written `_`. The Calibre NET AREA RATIO checks are
+# refused in translation (tests/xcheck/svrf_freepdk45_drc.notes.tsv); its
+# OFFGRID checks (Grid.1 to Grid.26) translate to one-layer off_grid
+# rules. A row not compared on a
 # layout because GPurify refused one of its rules there (an odd polygon
 # on its layer) is a line of tests/xcheck/svrf_freepdk45.refused.tsv.
 ours	foundry	check	status	note
@@ -164,41 +165,40 @@ Metal10.6	Metal10.6	METAL10.9	agrees
 -	-	VT.1	ours_missing	Vt adjust layers with the well; the Calibre deck has no such rule
 -	-	METAL9.7	ours_missing	metal9 spacing above 500 nm wide; the Calibre deck starts at 0.9 um
 -	-	METAL10.7	ours_missing	metal10 spacing above 500 nm wide; the Calibre deck starts at 0.9 um
--	-	METAL1_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal1) is refused in translation (E3803)
--	-	METAL2_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal2) is refused in translation (E3803)
--	-	METAL3_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal3) is refused in translation (E3803)
--	-	METAL4_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal4) is refused in translation (E3803)
--	-	METAL5_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal5) is refused in translation (E3803)
--	-	METAL6_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal6) is refused in translation (E3803)
--	-	METAL7_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal7) is refused in translation (E3803)
--	-	METAL8_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal8) is refused in translation (E3803)
--	-	METAL9_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal9) is refused in translation (E3803)
--	-	METAL10_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal10) is refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_well_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_active_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_vtg_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_vth_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_pplus_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_nplus_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_poly_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_thkox_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_cont_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal1_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via1_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal2_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via2_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal3_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via3_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal4_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via4_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal5_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via5_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal6_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via6_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal7_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via7_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal8_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via8_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal9_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_via9_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
--	-	GRID:_vertexes_on_layer_metal10_not_on_grid_of_0.0025	ours_missing	the Calibre deck's OFFGRID checks (Grid.1 to Grid.26) are refused in translation (E3803)
+-	-	METAL1_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal1) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL2_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal2) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL3_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal3) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL4_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal4) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL5_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal5) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL6_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal6) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL7_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal7) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL8_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal8) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL9_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal9) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+-	-	METAL10_ANTENNA	ours_missing	antenna ratio; the Calibre deck's NET AREA RATIO (Antenna.metal10) is refused in translation (E3803): its bracketed ratio sums the areas of several layers on a net at one connectivity stage, which no GPurify antenna kind states (ERC-A1 reads one layer, ERC-A3 sums one ratio per stage)
+Grid.1	Grid.1	GRID:_vertexes_on_layer_active_not_on_grid_of_0.0025	agrees	
+Grid.2	Grid.2	GRID:_vertexes_on_layer_pplus_not_on_grid_of_0.0025 GRID:_vertexes_on_layer_nplus_not_on_grid_of_0.0025	agrees	the Calibre deck checks implant, nimplant or pimplant, once; the KLayout deck checks pplus and nplus apart
+Grid.3	Grid.3	GRID:_vertexes_on_layer_well_not_on_grid_of_0.0025	agrees	both decks check nwell or pwell
+Grid.4	Grid.4	GRID:_vertexes_on_layer_cont_not_on_grid_of_0.0025	agrees	
+Grid.5	Grid.5	GRID:_vertexes_on_layer_poly_not_on_grid_of_0.0025	agrees	
+Grid.6	Grid.6	GRID:_vertexes_on_layer_metal1_not_on_grid_of_0.0025	agrees	
+Grid.7	Grid.7	GRID:_vertexes_on_layer_via1_not_on_grid_of_0.0025	agrees	
+Grid.8	Grid.8	GRID:_vertexes_on_layer_metal2_not_on_grid_of_0.0025	agrees	
+Grid.9	Grid.9	GRID:_vertexes_on_layer_via2_not_on_grid_of_0.0025	agrees	
+Grid.10	Grid.10	GRID:_vertexes_on_layer_metal3_not_on_grid_of_0.0025	agrees	
+Grid.11	Grid.11	GRID:_vertexes_on_layer_via3_not_on_grid_of_0.0025	agrees	
+Grid.12	Grid.12	GRID:_vertexes_on_layer_metal4_not_on_grid_of_0.0025	agrees	
+Grid.13	Grid.13	GRID:_vertexes_on_layer_via4_not_on_grid_of_0.0025	agrees	
+Grid.14	Grid.14	GRID:_vertexes_on_layer_metal5_not_on_grid_of_0.0025	agrees	
+Grid.15	Grid.15	GRID:_vertexes_on_layer_via5_not_on_grid_of_0.0025	agrees	
+Grid.16	Grid.16	GRID:_vertexes_on_layer_metal6_not_on_grid_of_0.0025	agrees	
+Grid.17	Grid.17	GRID:_vertexes_on_layer_via6_not_on_grid_of_0.0025	agrees	
+Grid.18	Grid.18	GRID:_vertexes_on_layer_metal7_not_on_grid_of_0.0025	agrees	
+Grid.19	Grid.19	GRID:_vertexes_on_layer_via7_not_on_grid_of_0.0025	agrees	
+Grid.20	Grid.20	GRID:_vertexes_on_layer_metal8_not_on_grid_of_0.0025	agrees	
+Grid.21	Grid.21	GRID:_vertexes_on_layer_via8_not_on_grid_of_0.0025	agrees	
+Grid.22	Grid.22	GRID:_vertexes_on_layer_metal9_not_on_grid_of_0.0025	agrees	
+Grid.23	Grid.23	GRID:_vertexes_on_layer_via9_not_on_grid_of_0.0025	agrees	
+Grid.24	Grid.24	GRID:_vertexes_on_layer_metal10_not_on_grid_of_0.0025	agrees	
+Grid.25	Grid.25	GRID:_vertexes_on_layer_vtg_not_on_grid_of_0.0025	agrees	
+Grid.26	Grid.26	GRID:_vertexes_on_layer_vth_not_on_grid_of_0.0025	agrees	
+-	-	GRID:_vertexes_on_layer_thkox_not_on_grid_of_0.0025	ours_missing	thkox vertices off the 2.5 nm grid; the Calibre deck has no OFFGRID on thkox

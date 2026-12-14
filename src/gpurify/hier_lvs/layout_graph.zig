@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Cache = struct`, `Cache.init(arena: Allocator, cells: u32) Allocator.Error!Cache`
-//! - `pub fn layoutInto(arena: Allocator, pl: *const Plan, circuits: []const Circuit, cache: *Cache, p: u32, models: []const StrId, strings: *const StrTable, grid: ?Grid, own_used: []const bool, marks: []const []bool, out: *CellGraph) Allocator.Error!void`
+//! - `pub fn layoutInto(arena: Allocator, pl: *const Plan, circuits: []const Circuit, cache: *Cache, p: u32, models: []const StrId, strings: *const StrTable, grid: ?Grid, joined: []const u32, out: *Builder) Allocator.Error!void`
 //! - `pub fn pinClassesInto(arena: Allocator, c: *const Circuit, out: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
@@ -25,7 +25,6 @@ const Circuit = cells_.Circuit;
 const Join = cells_.Join;
 const Plan = @import("plan.zig").Plan;
 const cellgraph = @import("cellgraph.zig");
-const CellGraph = cellgraph.CellGraph;
 const Builder = cellgraph.Builder;
 const none = cellgraph.none;
 
@@ -44,10 +43,12 @@ pub const Cache = struct {
 };
 
 /// Pair `p`'s layout graph into `out`: a kept placement of pair `q` is a
-/// cell device of model `models[q]`, and `marks[q][class]` is set for each
-/// pin it keeps. Its ports are the classes `own_used` flags (the pins its
-/// parents use), the top's its labelled nets.
-pub fn layoutInto(arena: Allocator, pl: *const Plan, circuits: []const Circuit, cache: *Cache, p: u32, models: []const StrId, strings: *const StrTable, grid: ?Grid, own_used: []const bool, marks: []const []bool, out: *CellGraph) Allocator.Error!void {
+/// cell device of model `models[q]`. Its ports are its pins' nets
+/// (`Builder.pin_net`, per net class) its parents use, the top's its
+/// labelled nets; class `c` is on the net of
+/// class `joined[c]` (`context.joinedInto`; empty for the top).
+/// `Builder.finish` makes the graph.
+pub fn layoutInto(arena: Allocator, pl: *const Plan, circuits: []const Circuit, cache: *Cache, p: u32, models: []const StrId, strings: *const StrTable, grid: ?Grid, joined: []const u32, out: *Builder) Allocator.Error!void {
     const cell = pl.pairs.layout.items[p];
     const c = &circuits[@backingInt(cell)];
     assert(c.done);
@@ -58,22 +59,26 @@ pub fn layoutInto(arena: Allocator, pl: *const Plan, circuits: []const Circuit, 
     for (g.net_name.items, 0..) |n, at| if (n) |id| {
         name.items[c.find(@intCast(at))] = id;
     };
-    var b: Builder = .{};
+    out.* = .{};
     const class_net = try arena.alloc(u32, c.netCount());
     @memset(class_net, none);
     for (0..c.netCount()) |n| {
         if (c.find(@intCast(n)) != n) continue;
-        class_net[n] = try b.freshNet(arena, @intCast(n), name.items[n]);
+        if (joined.len != 0 and joined[n] != n) continue;
+        class_net[n] = try out.freshNet(arena, @intCast(n), name.items[n]);
     }
-    try emit(arena, &b, pl, circuits, cache, p, models, strings, grid, cell, class_net);
-    var ports: std.ArrayList(u32) = .empty;
+    // A class its parents always join to an earlier one shares its net.
+    if (joined.len != 0) for (class_net, joined, 0..) |*net, r, n| if (r != n) {
+        assert(class_net[r] != none);
+        net.* = class_net[r];
+    };
+    try emit(arena, out, pl, circuits, cache, p, models, strings, grid, cell, class_net);
+    out.pin_net = class_net;
     if (p == 0) {
+        var ports: std.ArrayList(u32) = .empty;
         for (name.items, class_net) |n, net| if (n != null and net != none) try ports.append(arena, net);
-    } else {
-        assert(own_used.len == c.netCount());
-        for (own_used, 0..) |u, class| if (u) try ports.append(arena, class_net[class]);
+        out.top_ports = ports.items;
     }
-    out.* = try b.finish(arena, ports.items, marks, if (p == 0) null else models[p]);
 }
 
 /// The net classes of `c` some parent joined from outside, ascending.
@@ -100,7 +105,7 @@ fn emit(arena: Allocator, b: *Builder, pl: *const Plan, circuits: []const Circui
     var at: usize = 0;
     var nets: std.ArrayList(u32) = .empty;
     var pins: std.ArrayList(u32) = .empty;
-    var roles: std.ArrayList(u8) = .empty;
+    var roles: std.ArrayList(u16) = .empty;
     for (pl.work.cells[@backingInt(cell)].refs.items, 0..) |r, k| {
         const q = pl.pairs.of_cell[@backingInt(r.child)];
         const kept = pl.keeps(p, q);

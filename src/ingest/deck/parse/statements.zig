@@ -122,7 +122,7 @@ pub fn checkIgnored(p: *Parser) std.mem.Allocator.Error!void {
 }
 
 pub fn connect(p: *Parser) PErr!void {
-    const what = try p.ident("conductors, touch_within_layer, global, via or label");
+    const what = try p.ident("conductors, touch_within_layer, global, via, soft_via or label");
     const c = &p.out.connectivity;
     const read: []const []const u8 = if (eql(what.name, "conductors")) blk: {
         const listed = try p.layerList();
@@ -147,13 +147,22 @@ pub fn connect(p: *Parser) PErr!void {
         };
         try c.vias.append(p.arena, .{ .layer = cut, .connects = .{ joined[0], joined[1] }, .below = joined[2..] });
         break :blk try std.mem.concat(p.scratch, []const u8, &.{ &.{cut}, joined });
+    } else if (eql(what.name, "soft_via")) blk: {
+        // One way, upper to lower: a stack has no meaning here.
+        const cut = try p.layerWord();
+        const list_at = p.peek();
+        const joined = try p.layerList();
+        if (joined.len != 2) return p.failTok(list_at, "a soft via joins an upper and a lower layer, got {d}", .{joined.len});
+        if (eql(joined[0], joined[1])) return p.failTok(list_at, "a soft via joins {s} to itself", .{joined[0]});
+        try c.soft_vias.append(p.arena, .{ .layer = cut, .connects = .{ joined[0], joined[1] } });
+        break :blk try std.mem.concat(p.scratch, []const u8, &.{ &.{cut}, joined });
     } else if (eql(what.name, "label")) blk: {
         const text = try p.layerWord();
         _ = try p.expect("names");
         try c.labels.append(p.arena, .{ .layer = text, .names = try p.layerWord() });
         const row = c.labels.items[c.labels.items.len - 1];
         break :blk try p.scratch.dupe([]const u8, &.{ row.layer, row.names });
-    } else return p.fail(what.span, "unknown connect `{s}`; expected conductors, touch_within_layer, global, via or label", .{what.name});
+    } else return p.fail(what.span, "unknown connect `{s}`; expected conductors, touch_within_layer, global, via, soft_via or label", .{what.name});
     // Extraction reads every layer a connect line names (E3601).
     try parse_layers.refuseByNet(p, read, .{ .start = what.span.start, .end = p.toks[p.pos - 1].end }, "connect");
 }

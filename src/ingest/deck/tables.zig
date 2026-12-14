@@ -11,6 +11,8 @@
 //! - `pub const PexModels`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
+//! - `pub const Selection`, `Selection.any(s: Selection) bool`
+//! - `pub const ScaleRow`, `ScaleRow.keys`
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
@@ -23,18 +25,20 @@
 //! - `pub const Connectivity`, `pub const Waiver`
 //! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
-//! - `pub const LvsControls`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `SameCells`, `UnusedFilter`,
+//! - `pub const LvsControls`, `LvsControls.boxesOn(c: *const LvsControls, row: usize, layout: bool) bool`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
 //!   `LvsLde`, `LdeWell`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsLimit.less(a: LvsLimit, b: LvsLimit) bool`,
 //!   `LvsTolerance`
 //! - re-exported from compare_controls.zig: `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`,
 //!   `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `max_merge_nodes`, `max_name_pattern`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`
 //! - `pub const ProcessStack`
-//! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`
+//! - `pub const LayoutRead`, `pub const DuplicateCells`, `pub const TextDepth`, `pub const TextPolicy`,
+//!   `pub const TextNumeric`, `pub const OpenNames`, `pub const SoftCheck`
 //! - `pub const AbsoluteUnit`, `pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit`
 //! - `pub fn pinNames(kind: DeviceKind) []const []const u8`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
@@ -49,6 +53,7 @@ const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
 const compare_controls = @import("compare_controls.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
+const text_policy = @import("../text_policy.zig");
 const flatten = @import("../flatten.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
@@ -139,7 +144,25 @@ pub const LayoutRead = struct {
     /// `layout text_depth`: which cells' texts are placed as labels; the
     /// top cell's alone unless stated.
     text_depth: TextDepth = .top,
+    /// `layout text_cut`, `text_replace` and `text_numeric`: what becomes
+    /// of each label's text before it binds (catalog LVS-001, report id
+    /// L06); every text as placed unless stated.
+    text: TextPolicy = .{},
 };
+
+/// The label text policy (text_policy.zig).
+pub const TextPolicy = text_policy.TextPolicy;
+
+/// `layout text_numeric`: whether an all-digit text names a net.
+pub const TextNumeric = enum(u1) { keep, ignore };
+
+/// `lvs open_names`: every piece of an open keeps its label's name, or
+/// only the piece holding the lowest-numbered shape.
+pub const OpenNames = enum(u1) { keep_all, keep_one };
+
+/// `lvs soft_check`: where an `lvs.soft_conflict` row sits, on the lower
+/// piece's shape or on the losing net's upper shape.
+pub const SoftCheck = enum(u1) { lower, upper };
 
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;
@@ -206,6 +229,47 @@ pub const PexModels = struct {
     substrate: ?SubstrateModel = null,
     /// The `pex_reduce` lines (PEX-008, P32, P33).
     reduction: Reduction = .{},
+    /// The `pex_select` lines (P34).
+    select: Selection = .{},
+    /// `pex_exclude <marker layer>`, zero or more (P34): every other
+    /// layer's shapes inside the marker are erased before extraction.
+    exclude: std.ArrayList([]const u8) = .empty,
+    /// The `pex_scale` lines in deck order (P38), each applied in turn.
+    scale: std.ArrayList(ScaleRow) = .empty,
+    /// `pex_partial` (P36): a netlist of a layout LVS did not pass, or of
+    /// one with black boxes, must-connect joins or a label short or open,
+    /// is named in the layout's own terms instead of refused.
+    partial: bool = false,
+};
+
+/// One `pex_scale` line: what-if factors on the extracted values, on every
+/// net or on the named nets.
+pub const ScaleRow = struct {
+    /// Resistance (and substrate resistance), every capacitance, the
+    /// coupling capacitance on top of that, and inductance (and mutual
+    /// inductance); 1 for a factor the line does not state.
+    factors: [4]f64 = @splat(1.0),
+    /// `nets "<net>" ..`: only elements on these nets (a coupling when
+    /// either of its nets is one); empty: every net.
+    nets: []const []const u8 = &.{},
+
+    /// The keywords of `factors`, in order.
+    pub const keys = [4][]const u8{ "resistance", "capacitance", "coupling", "inductance" };
+};
+
+/// Which nets the PEX outputs keep, one field per `pex_select` form; the
+/// default keeps every net, and two forms keep their union.
+pub const Selection = struct {
+    /// `pex_select nets "<net>" ..`: the nets of these names.
+    nets: std.ArrayList([]const u8) = .empty,
+    /// `pex_select active`: every net a device terminal sits on or a label
+    /// names.
+    active: bool = false,
+
+    /// Whether any `pex_select` line was stated.
+    pub fn any(s: Selection) bool {
+        return s.active or s.nets.items.len != 0;
+    }
 };
 
 /// How the extracted network is thinned past its extraction type: one
@@ -467,6 +531,11 @@ pub const Connectivity = struct {
     /// row's cut is a hidden derived layer, the stated cut outside the
     /// stack's earlier lower layers. Empty when the deck states no stack.
     via_stack: []const u32 = &.{},
+    /// `connect soft_via` rows (catalog LVS-003): the cut, and the upper
+    /// and lower layer it joins one way: each piece of the lower side takes
+    /// one net that reaches it (topology/soft.zig). Empty: none stated.
+    soft_cut: []const LayerId = &.{},
+    soft_connects: []const [2]LayerId = &.{},
     /// Whether shapes on one conductor layer connect by touching.
     intra_layer_touch: bool = false,
     /// Net-only layers, each one net (the substrate); not conductors.
@@ -631,7 +700,16 @@ pub const LvsControls = struct {
     /// `lvs split_gates`: the inner nets of transistor chains drawn as split
     /// fingers are joined before reduction (KLayout's `split_gates`).
     split_gates: bool = false,
+    /// `lvs blackbox "<pattern>" [layout|reference|both]`: cell-name globs
+    /// compared by their pins alone (catalog LVS-033; report id L29).
     blackbox: []const []const u8 = &.{},
+    /// The side each `blackbox` pattern boxes, parallel to it; empty boxes
+    /// every pattern on both sides (`boxesOn`).
+    blackbox_side: []const FilterSides = &.{},
+    /// `lvs swappable "<cell>" <pin> ...`: pins of a cell, by port name,
+    /// that trade places wherever the cell is compared by its pins (report
+    /// id L26).
+    swappable: []const Swappable = &.{},
     filter_unused: []const UnusedFilter = &.{},
     supply: []const StrId = &.{},
     /// `lvs power` and `lvs ground`: the names of the power and of the
@@ -671,6 +749,14 @@ pub const LvsControls = struct {
     /// `lvs globals_are_ports`: each reference `.global` net of the top is
     /// a port of it (catalog LVS-022, report id L07).
     globals_are_ports: bool = false,
+    /// `lvs open_names`: which pieces of an open keep the label they share
+    /// for the comparison (catalog LVS-001, report id L06).
+    open_names: OpenNames = .keep_all,
+    /// `lvs soft_check`: where each `lvs.soft_conflict` row sits (catalog
+    /// LVS-003, report id L05).
+    soft_check: SoftCheck = .lower,
+    /// `lvs abort_on_soft_check`: a soft conflict refuses the comparison.
+    abort_on_soft_check: bool = false,
     /// `lvs multiplier_name "<param>"`: reference parameters that count a
     /// device in parallel as `m` does; a card's count is `m` times each it
     /// states (report id L17). Lowercase, never `m`.
@@ -714,6 +800,30 @@ pub const LvsControls = struct {
     /// `lvs same_cells "<layout cell>" "<reference subcircuit>"`: pairs the
     /// two for the hierarchical comparison, before pairing by name.
     same_cells: []const SameCells = &.{},
+    /// `lvs flatten_small <n>`: a pair whose reference subcircuit holds
+    /// fewer than `n` devices, flattened, is compared inside its parents.
+    /// Default 0: none is.
+    flatten_small: u32 = 0,
+    /// `lvs expand_unbalanced off`: a pair placed a different number of
+    /// times on the two sides stays a placement in its parents, which then
+    /// fail. Default on: it is compared inside them.
+    expand_unbalanced: bool = true,
+    /// `lvs flatten_inside "<pattern>"`: a layout cell whose name matches
+    /// compares everything placed in it flattened.
+    flatten_inside: []const []const u8 = &.{},
+    /// `lvs preserve_cells "<pattern>"`: a layout cell whose name matches (a
+    /// parameterised cell's variants, say) stays a pair under
+    /// `flatten_small` and `flatten_inside`.
+    preserve_cells: []const []const u8 = &.{},
+
+    /// Whether `blackbox` pattern `row` boxes the layout (`layout` true) or
+    /// the reference.
+    pub fn boxesOn(c: *const LvsControls, row: usize, layout: bool) bool {
+        assert(row < c.blackbox.len);
+        assert(c.blackbox_side.len == 0 or c.blackbox_side.len == c.blackbox.len);
+        if (c.blackbox_side.len == 0) return true;
+        return c.blackbox_side[row].has(layout);
+    }
 };
 
 pub const LvsTarget = compare_controls.LvsTarget;
@@ -740,6 +850,9 @@ pub const IgnoredPin = struct { model: StrId, position: u8 };
 /// Two interchangeable pins of a model, positions in its terminal order.
 pub const Permute = struct { model: StrId, a: u8, b: u8 };
 pub const SameNets = struct { layout: StrId, reference: StrId };
+/// One `lvs swappable` statement: a cell and the pins, by port name, that
+/// trade places on it.
+pub const Swappable = struct { cell: StrId, pins: []const StrId };
 /// One `lvs same_cells` statement: a layout cell and a reference
 /// subcircuit, by name.
 pub const SameCells = struct { layout: []const u8, reference: []const u8 };
