@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub fn antenna(c: Ctx) Error!void`, `antennaElectrical`, `antennaWell`, `antennaTechnology`, `densityCmp`, `electromigration`,
 //!   `emAc(c: Ctx, t: *EmAcTable) Error!void`, `emCurrentDensity`, `emThermal`, `p2pResistance`,
-//!   `noLayers(c: Ctx, h: *RuleHead) Error!void`
+//!   `dynamicIrDrop(c: Ctx) Error!void`, `noLayers(c: Ctx, h: *RuleHead) Error!void`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -254,6 +254,41 @@ pub fn p2pResistance(c: Ctx) Error!void {
     const t = &c.rs.tables.p2p_resistance;
     try c.row.head(c.gpa, &t.head);
     try t.max_resistance.append(c.gpa, .{ .raw = max_resistance });
+}
+
+/// `dynamic_ir_drop`: the RLC walk's values when the row states any
+/// (rlc_grid's `Package`), each at least 0 and finite; `feeds` and
+/// `feed_inductances` the same length, as are the layers and
+/// `wire_inductance`; `package_capacitance` only beside a series package
+/// value.
+pub fn dynamicIrDrop(c: Ctx) Error!void {
+    const row = c.row;
+    const layers = try row.layersFrom(0);
+    const feed_nh = try row.optNumber("feed_inductance");
+    const feeds = try row.models("feed");
+    const each = try row.numbers("feed_inductance_each");
+    const ohms = try row.optNumber("package_resistance");
+    const nh = try row.optNumber("package_inductance");
+    const af = try row.optNumber("package_capacitance");
+    const wire = try row.numbers("wire_inductance");
+    if (feeds.len != each.len) return row.badTable("`feeds` and `feed_inductances` must list as many values");
+    if (layers.len != wire.len) return row.badTable("`wire_inductance` needs one value per layer given");
+    for ([_]?f64{ feed_nh, ohms, nh, af }) |v| if (v) |x| if (!(x >= 0.0 and std.math.isFinite(x))) return row.badTable("an inductance, resistance or capacitance is negative or not finite");
+    for ([2][]const f64{ each, wire }) |list| for (list) |x| if (!(x >= 0.0)) return row.badTable("an inductance is negative");
+    if (af != null and (ohms orelse 0.0) == 0.0 and (nh orelse 0.0) == 0.0) return row.badTable("`package_capacitance` needs `package_resistance` or `package_inductance`: with neither the ideal supply shorts it");
+    const t = &c.rs.tables.dynamic_ir_drop;
+    try row.head(c.gpa, &t.head);
+    const stated = layers.len > 0 or feeds.len > 0 or feed_nh != null or ohms != null or nh != null or af != null;
+    try t.rlc.append(c.gpa, stated);
+    try t.feed_nh.append(c.gpa, feed_nh orelse 0.0);
+    try pushCsr(c.gpa, &t.named_start, &t.named_feed, feeds);
+    try t.named_nh.appendSlice(c.gpa, each);
+    try t.package_ohms.append(c.gpa, ohms orelse 0.0);
+    try t.package_nh.append(c.gpa, nh orelse 0.0);
+    // aF to pF.
+    try t.package_pf.append(c.gpa, (af orelse 0.0) * 1e-6);
+    try pushCsr(c.gpa, &t.wire_start, &t.wire_layer, layers);
+    try t.wire_ph_per_um.appendSlice(c.gpa, wire);
 }
 
 /// A kind with no layer and no parameter: the head alone.

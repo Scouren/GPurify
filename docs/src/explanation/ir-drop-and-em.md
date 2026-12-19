@@ -241,12 +241,16 @@ A load whose share of the budget is \\( I \\) and which switches in a fraction \
 of period \\( T \\) moves a charge \\( Q = I T / \alpha \\) each time. GPurify draws it as a triangle
 \\( t_r \\) wide, peaking at \\( 2Q / t_r \\), while the net's decap, shared in proportion to the
 loads, holds the node up. It follows the resistor and capacitor network through that cycle and adds the
-static drop. No timing windows spread the loads apart, so the result errs high.
+static drop. Without switching activity every load switches in phase, so the result errs high. A
+row that states a package, a feed or a wire inductance walks an RLC circuit instead: each feed behind
+its resistance and inductance, one lumped package per net, \\( L \, di/dt \\) in the drop; timing
+windows or a VCD dump (`erc --windows`, `--vcd`) place each instance's pulses in time
+(reference entry ERC-E11).
 
 ## What is not modelled
 
 - More than one feed point per net, unless its intent lists `feeds`.
-- Package, bump and wire inductance: no \\( L \, di/dt \\) in the dynamic drop.
+- Via inductance, mutual inductance between wires, and a package beyond one lumped R-L-C per net.
 - Heat from neighbouring wires and resistance rising with temperature, unless the deck has a
   `thermal_map` row; even then a wire's own rise within its cell is spread over the cell, and signal
   nets add no heat.

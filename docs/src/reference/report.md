@@ -9,7 +9,7 @@ backend.
 
 ## Text report
 
-A text report has up to eight sections, always in this order. Sections marked "when present"
+A text report has up to nine sections, always in this order. Sections marked "when present"
 appear only when they have something to say.
 
 | Section | Starts with | When |
@@ -18,6 +18,7 @@ appear only when they have something to say.
 | Violations | `violations: <n>` | Always. |
 | Waived | `waived: <n>` | When present. |
 | Thermal map | `thermal map <rule>: <n> wires` | When a `thermal_map` row converged. |
+| Dynamic IR drop | `dynamic ir drop <rule>: <n> loads, <m> feeds` | When a `dynamic_ir_drop` row walked an RLC circuit. |
 | LVS unpaired instances | `lvs unpaired instances:` | When present. |
 | LVS merges | `lvs merges:` | When present. |
 | LVS verdict | `lvs: ` | When LVS compared the layout with a reference. |
@@ -129,6 +130,25 @@ thermal map TH.map: 2 wires
 `--thermal-map <file>` writes the map's cells beside the report; the
 [ERC-E15 entry](erc/electromigration.md#erc-e15-chip-thermal-map-and-electro-thermal-co-solve) gives
 its format.
+
+### Dynamic IR drop
+
+`dynamic ir drop <rule>: <n> loads, <m> feeds`, then one line per load of the first `dynamic_ir_drop`
+row that walked an RLC circuit (ERC-E11): the instance of `--currents` it belongs to (`-` for a load
+node the currents do not name), where its worst drop is, the drop and when; then one line per feed:
+where it is, its peak current and when, its steepest di/dt and when. The example is
+tests/gpurify/erc_dynamic.zig's rail with its VCD dump.
+
+```text
+dynamic ir drop dyn: 3 loads, 1 feeds
+  load xdut.r12 at (12000 nm, 500 nm) 30.75 mV at 350 ps
+  load xdut.r14 at (14000 nm, 500 nm) 61.25 mV at 350 ps
+  load xdut.r18 at (18000 nm, 500 nm) 61.5 mV at 350 ps
+  feed at (10000 nm, 500 nm) 123000 uA at 350 ps, 2400 uA/ps at 300.78125 ps
+```
+
+`--dynamic-waves <file>` writes the drops at each supply net's worst node, step by step; the
+[ERC-E11 entry](erc/electromigration.md#erc-e11-dynamic-vectorless-ir-drop) gives its format.
 
 ### LVS sections
 
@@ -244,6 +264,7 @@ indented for reading and cut to one violation and one rule:
 | `waived` | The waived violations, in the same form. Present only when there are any. |
 | `runs` | One object per rule, in the text report's order. |
 | `thermal` | The thermal map's wires: `{"rule", "wires": [{"layer", "from", "to", "current", "temperature"}]}`, points in nm, `current` in uA, `temperature` in K. Present only when a `thermal_map` row converged. |
+| `dynamic` | The dynamic IR drop tables: `{"rule", "loads": [{"instance", "at", "drop", "time"}], "feeds": [{"at", "current", "current_time", "slew", "slew_time"}]}`, points in nm, `drop` in mV, currents in uA, `slew` in uA/ps, times in ps; `instance` null for a load the currents do not name. Present only when a `dynamic_ir_drop` row walked an RLC circuit. |
 | `summary` | The text report's summary: each check's status, then the rule and violation counts. |
 
 A violation object:

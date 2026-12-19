@@ -38,6 +38,7 @@
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
 //!   - `json`: `writeReport`, `writeReportWith`, `writeString`
 //!   - `thermal`: `writeText`, `writeJson`, `writeGrid`, the thermal map's wire table and grid file
+//!   - `dynamic`: `writeText`, `writeJson`, `writeWaves`, the dynamic IR drop report's tables and wave file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
@@ -155,6 +156,7 @@ pub const @"export" = struct {
     pub const touchstone = @import("export/touchstone.zig");
     pub const variation = @import("export/variation.zig");
     pub const thermal = @import("export/thermal.zig");
+    pub const dynamic = @import("export/dynamic.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");

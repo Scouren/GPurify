@@ -688,14 +688,56 @@ Each load moves 1000 µA × 2000 ps / 0.2 = 10 pC in a 100 ps pulse peaking at 2
 decap supplies most of it, and the far load at 90 µm reaches 95.9 mV, its 5 mV static drop included,
 against 90 mV.
 
-**Options.** None in the rule. The `dynamic` entry's fields are in [Design intent](../design-intent.md).
+**Options.** The `dynamic` entry's fields are in [Design intent](../design-intent.md). A row that
+states any of the parameters below walks an RLC circuit instead of the RC grid:
 
-**Status and limits.** Partial. The analysis is vectorless: every load switches in phase once, with no
-timing windows, which errs high. The grid is resistors and decap only, with no package, bump or wire
-inductance, and the feeds of ERC-E8 (one point per supply unless it lists `feeds`). Only the worst cycle is followed from the static drop. The
-time step reads a pulse's peak up to 0.61% low on an RC node. An intent file with a `toggle_rate`
-above 1, or a rise longer than the clock period, is refused. Simulated currents do not feed this
-rule; it reads the budget.
+```text
+rule <id> dynamic_ir_drop(<wire layer>, ...; feed_inductance: <L>, feeds: [<feed>, ...],
+    feed_inductances: [<L>, ...], package_resistance: <R>, package_inductance: <L>,
+    package_capacitance: <C>, wire_inductance: [<L per length>, ...])
+```
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `feed_inductance` | inductance, 0 or more; optional | In series with every feed's resistance (ERC-E8), the bump or bond wire. |
+| `feeds`, `feed_inductances` | names and inductances, as many of each; optional | A named feed's own inductance, in place of `feed_inductance`. A name no feed carries refuses the row. |
+| `package_resistance`, `package_inductance` | resistance, inductance; optional | One lumped package per supply net, in series between the ideal supply and all of its feeds. |
+| `package_capacitance` | capacitance; optional | The package's decap, from the plane the feeds share to the ideal supply. Needs a package resistance or inductance. |
+| `wire_inductance` | inductance per length (pH/um, nH/mm), one per layer listed | The inductance of every wire segment on that layer, in series with its resistance. |
+
+The walk is backward Euler, which is L-stable: a load with no capacitance across an inductor reads
+exactly \\( L \, \mathrm{d}i/\mathrm{d}t \\), never a ringing one. The step is the shortest of a
+sixty-fourth of every pulse ramp and 1/2048 of every inductor's resonance period
+\\( 2\pi\sqrt{L C} \\), \\( C \\) the series capacitance of its two ends; the circuit is factored once for that
+step and every step is one forward and back substitution. A walk over more than 4 194 304 steps is
+refused. Drops add by superposition: the static drop, the package's DC shift (its resistance times
+the net's total current), then the walk.
+
+The run's switching activity places the pulses (`erc --vcd <dump>` or `--windows <table>`, both
+with `--currents`, whose instances they name; a library caller hands it to the check as
+`Inputs.activity`): an instance a timing-window table names switches once over its window, as one
+triangle carrying the same charge; an instance a VCD dump names switches once per toggle of its
+signals, a triangle `rise_time_ps` wide at each toggle, and the walk runs to the dump's end. Every
+other load switches in the vectorless phase. The readers are `ingest.vcd.parseDump` (IEEE 1364 text
+VCD; an FSDB or other binary dump is refused, E4001; a malformed dump E4002 to E4005) and
+`ingest.windows.parseWindows` (`<instance> <start> <width>` rows in ps or ns, E4006).
+`power.dynamic.respondInto` reports each node's worst drop with its time, each feed's peak current
+and steepest di/dt with their times, and a table of the drops at chosen probe nodes per step. The text and JSON reports carry the first
+walked RLC row's worst drop per instance (or per load node the currents do not name) and each feed's
+peak current and di/dt ([report format](../report.md#dynamic-ir-drop)); `--dynamic-waves <file>`
+walks the row again with each supply net's worst node as a probe and writes the drops per step as
+`gpurify-dynamic-waves 1`, `rule <rule>`, a `probe <k> <x nm> <y nm>` line per probe, then
+`<t ps> <drop mV>...` per step. A dump scope or window row naming no instance of `--currents` refuses
+the stage (E4007, E4008).
+
+**Status and limits.** Partial. A row with no RLC parameter, in a run with no activity, is the
+vectorless RC walk: every load switches in phase once, which errs high, and the time step reads a
+pulse's peak up to 0.61% low on an RC node. An RLC row's step reads a resonance's first extreme up to
+0.5% low. Activity and the reports cover the first walked RLC row only. Still out: via inductance,
+mutual inductance between wires, and a package model beyond one lumped R-L-C per net; FSDB. The feeds
+are those of ERC-E8 (one point per supply unless it lists `feeds`). An intent file with a
+`toggle_rate` above 1, or a rise longer than the clock period, is refused. Simulated currents feed
+the walk only with activity.
 
 **Sources.** S. Kouroussis and F. N. Najm, DAC 2003,
 [doi:10.1145/775832.775861](https://dl.acm.org/doi/10.1145/775832.775861); Ansys RedHawk-SC and Totem,

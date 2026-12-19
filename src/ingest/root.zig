@@ -22,6 +22,7 @@
 //! - `upf` (upf/root.zig): `parseUpf`, `readUpf`; `cpf` (cpf/root.zig): `parseCpf`, `readCpf`;
 //!   `tcl` (tcl/root.zig): the diagnostic `Code`s both share, `errorOf`
 //! - `currents` (currents.zig): `parseCurrents`, `readCurrents`, `Currents`
+//! - `vcd` (vcd.zig): `parseDump`, `Dump`; `windows` (windows.zig): `parseWindows`, `Windows`: switching activity and timing windows
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig);
@@ -50,6 +51,8 @@ pub const cpf = @import("cpf/root.zig");
 /// The Tcl surface the UPF and CPF readers share: its diagnostic codes.
 pub const tcl = @import("tcl/root.zig");
 pub const currents = @import("currents.zig");
+pub const vcd = @import("vcd.zig");
+pub const windows = @import("windows.zig");
 pub const system = @import("system.zig");
 pub const lefdef = @import("lefdef/root.zig");
 pub const layermap = @import("layermap.zig");
@@ -139,6 +142,8 @@ test {
     _ = @import("upf/root.zig");
     _ = @import("cpf/root.zig");
     _ = @import("currents.zig");
+    _ = @import("vcd.zig");
+    _ = @import("windows.zig");
     _ = @import("system.zig");
     _ = @import("lefdef/root.zig");
     _ = @import("provenance.zig");

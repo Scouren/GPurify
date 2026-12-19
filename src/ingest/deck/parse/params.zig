@@ -123,7 +123,7 @@ pub fn param(p: *Parser, v: Val, prm: Param, out: *std.ArrayList(NamedSource)) P
             }
             return;
         },
-        .voltage_list, .frequency_list, .resistance_list, .current_list, .thermal_resistance_list, .heat_capacity_list => {
+        .voltage_list, .frequency_list, .resistance_list, .current_list, .thermal_resistance_list, .heat_capacity_list, .inductance_list, .inductance_per_length_list => {
             const dim = kinds.elementOf(prm.dim).?;
             const one_text: []const u8 = switch (prm.dim) {
                 .voltage_list => "voltage",

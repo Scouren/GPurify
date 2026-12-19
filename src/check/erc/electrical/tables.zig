@@ -16,6 +16,7 @@ const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const LayerId = geom.LayerId;
+const StrId = geom.StrId;
 const report = @import("../../report.zig");
 const Microamps = report.Microamps;
 const Ohms = report.Ohms;
@@ -43,9 +44,24 @@ pub const IrDropTable = struct {
     head: RuleHead = .{},
 };
 
-/// `dynamic_ir_drop` rows: the head alone.
+/// `dynamic_ir_drop` rows. A row stating none of the RLC walk's values
+/// (`rlc` false) is the vectorless RC walk's; the others give each feed's
+/// series inductance (nH; a default and per intent feed name, CSR), one
+/// lumped package per supply net (Ω, nH, pF) and the wire inductance of
+/// the layers listed (pH/µm, CSR).
 pub const DynamicIrDropTable = struct {
     head: RuleHead = .{},
+    rlc: std.ArrayList(bool) = .empty,
+    feed_nh: std.ArrayList(f64) = .empty,
+    named_start: std.ArrayList(u32) = .empty,
+    named_feed: std.ArrayList(StrId) = .empty,
+    named_nh: std.ArrayList(f64) = .empty,
+    package_ohms: std.ArrayList(f64) = .empty,
+    package_nh: std.ArrayList(f64) = .empty,
+    package_pf: std.ArrayList(f64) = .empty,
+    wire_start: std.ArrayList(u32) = .empty,
+    wire_layer: std.ArrayList(LayerId) = .empty,
+    wire_ph_per_um: std.ArrayList(f64) = .empty,
 };
 
 /// `em_current_density` rows: per layer (CSR), the density and per-cut

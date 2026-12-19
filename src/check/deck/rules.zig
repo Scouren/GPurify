@@ -174,7 +174,7 @@ pub const specs = .{
     .dielectric_field = spec(struct { layer: Expr, other: ?Expr = null }, struct { max_field: f64 }),
     .domain_crossing = spec(struct {}, struct {}),
     .drain_source = spec(struct {}, struct { model: []const []const u8, max_voltage: f64 }),
-    .dynamic_ir_drop = spec(struct {}, struct {}),
+    .dynamic_ir_drop = spec(struct { wires: []const []const u8 = &.{} }, struct { feed_inductance: ?f64 = null, feed: []const []const u8 = &.{}, feed_inductance_each: []const f64 = &.{}, package_resistance: ?f64 = null, package_inductance: ?f64 = null, package_capacitance: ?f64 = null, wire_inductance: []const f64 = &.{} }),
     .electromigration = spec(struct { layers: []const []const u8 }, struct { max_density: f64, max_current_per_cut: f64, blech_limit: f64, reference_temperature: f64, activation_energy_ev: f64, current_exponent: f64 }),
     .em_current_density = spec(struct { layers: []const []const u8 }, struct { max_density: f64, max_current_per_cut: f64, narrow_width: ?Dbu = null, narrow_current: ?f64 = null }),
     .em_rms = spec(struct { layers: []const []const u8 }, struct { frequency: []const f64, width: []const Dbu, density: []const f64, max_current_per_cut: f64 }),

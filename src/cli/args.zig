@@ -144,6 +144,9 @@ pub const Cli = struct {
     /// `--thermal-map FILE`: the converged thermal map's grid file
     /// (cli/markers.zig, gpurify/export/thermal.zig, catalog ERC-E15).
     thermal_map: ?[]const u8 = null,
+    /// `--dynamic-waves FILE`: the dynamic IR drop walk's probe wave table
+    /// (cli/markers.zig, gpurify/export/dynamic.zig, catalog ERC-E11).
+    dynamic_waves: ?[]const u8 = null,
     /// `--sim-models FILE`, repeated: the model files the simulated ERC
     /// rows' benches include (catalog ERC-H5).
     sim_models: []const []const u8 = &.{},
@@ -195,6 +198,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var esd_netlist: ?[]const u8 = null;
     var power: ?[]const u8 = null;
     var thermal_map: ?[]const u8 = null;
+    var vcd: ?[]const u8 = null;
+    var windows: ?[]const u8 = null;
+    var dynamic_waves: ?[]const u8 = null;
     var sim_models: std.ArrayList([]const u8) = .empty;
     var spec: ?[]const u8 = null;
     var output_dir: ?[]const u8 = null;
@@ -279,6 +285,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .@"esd-netlist" => esd_netlist = v,
             .power => power = v,
             .@"thermal-map" => thermal_map = v,
+            .vcd => vcd = v,
+            .windows => windows = v,
+            .@"dynamic-waves" => dynamic_waves = v,
             .@"sim-models" => try sim_models.append(arena, v),
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
@@ -420,6 +429,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (currents != null and reference.items.len == 0) return usage(arena, message, "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device", .{});
     if (power != null and !takes.currents) return usage(arena, message, "{s} takes no --power", .{word});
     if (power != null and reference.items.len == 0) return usage(arena, message, "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device", .{});
+    if ((vcd != null or windows != null) and takes.currents and currents == null) return usage(arena, message, "--vcd and --windows need --currents: they name the simulated instances it places", .{});
     if (esd_netlist != null and takes.intent and intent == null) return usage(arena, message, "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's", .{});
     if (sub == .erc and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
@@ -474,11 +484,11 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     shorts.cut_layers = short_cut.items;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .power = power, .netlist = reading, .top = top, .short_labels = short_labels, .every_cell_a_box = early },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .power = power, .vcd = vcd, .windows = windows, .netlist = reading, .top = top, .short_labels = short_labels, .every_cell_a_box = early },
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -492,6 +502,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .lvsdb = lvsdb,
         .esd_netlist = esd_netlist,
         .thermal_map = thermal_map,
+        .dynamic_waves = dynamic_waves,
         .sim_models = sim_models.items,
         .loop_files = loop_files,
     };
@@ -835,6 +846,10 @@ test "every malformed command line is refused with its message" {
         .{ "erc t --deck d --power p", "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device" },
         .{ "lvs t --deck d --reference r --power p", "lvs takes no --power" },
         .{ "drc t --deck d --thermal-map m", "drc takes no --thermal-map" },
+        .{ "erc t --deck d --vcd v", "--vcd and --windows need --currents: they name the simulated instances it places" },
+        .{ "erc t --deck d --windows w", "--vcd and --windows need --currents: they name the simulated instances it places" },
+        .{ "lvs t --deck d --reference r --vcd v", "lvs takes no --vcd" },
+        .{ "drc t --deck d --dynamic-waves w", "drc takes no --dynamic-waves" },
         .{ "all t --deck d --quasistatic n", "all takes no --quasistatic" },
         .{ "drc t --deck d --random-walk 0.01", "drc takes no --random-walk" },
         .{ "pex t --deck d --random-walk 0.01", "--random-walk solves the --quasistatic nets, and none was named" },
@@ -931,4 +946,20 @@ test "an empty value is refused" {
     try testing.expectEqualStrings("--deck was given an empty value", message);
     try testing.expectError(error.Usage, parse(arena.allocator(), &.{ "drc", "", "--deck", "d" }, &message));
     try testing.expectEqualStrings("the layout file was given as an empty path", message);
+}
+
+test "erc and all read a dump and a window table with their currents, and the wave table's path" {
+    // Oracle: construct-from-answer, against the `--vcd`, `--windows` and
+    // `--dynamic-waves` rows of docs/src/reference/cli.md (Options; catalog
+    // ERC-E11): every path reads back as given, and asking for the waves
+    // asks the run for them.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cli = try parseLine(arena.allocator(), "erc top.gds --deck d --reference top.spice --currents c.txt --vcd top.vcd --windows w.txt --dynamic-waves waves.txt");
+    try testing.expectEqualStrings("top.vcd", cli.inputs.vcd.?);
+    try testing.expectEqualStrings("w.txt", cli.inputs.windows.?);
+    try testing.expectEqualStrings("waves.txt", cli.dynamic_waves.?);
+    try testing.expect(cli.options.dynamic_waves);
+    const plain = try parseLine(arena.allocator(), "all top.gds --deck d");
+    try testing.expect(!plain.options.dynamic_waves and plain.inputs.vcd == null and plain.dynamic_waves == null);
 }

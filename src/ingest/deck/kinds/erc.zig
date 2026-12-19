@@ -165,6 +165,18 @@ pub const rows = [_]Kind{
     // The die's electro-thermal co-solve (ERC-E15): a slab per listed layer
     // over the substrate, the supply grid re-solved at each wire's temperature.
     erc("thermal_map", &.{0}, true, &.{ p("cell", "cell", .length), p("conductivity", "conductivity", .scalar_list), p("tcr", "tcr", .scalar_list), p("substrate_thickness", "substrate_thickness", .length), p("substrate_conductivity", "substrate_conductivity", .thermal_conductivity), p("sink_temperature", "sink_temperature", .temperature), p("ambient_temperature", "ambient_temperature", .temperature), p("film", "film_coefficient", .scalar), p("device_resistance", "device_thermal_resistance", .scalar), p("max_temperature", "max_temperature", .temperature), p("tolerance", "tolerance", .scalar), p("max_iterations", "max_iterations", .count) }),
+    // Dynamic IR drop on the RLC walk (ERC-E11, E22, E23): each feed's
+    // series inductance, by default and by intent feed name; one lumped
+    // package per supply net; and the wire inductance of the layers given.
+    erc("dynamic_ir_drop", &.{}, true, &.{
+        omitted("feed_inductance", "feed_inductance", .inductance),
+        omitted("feeds", "feed", .names),
+        omitted("feed_inductances", "feed_inductance_each", .inductance_list),
+        omitted("package_resistance", "package_resistance", .resistance),
+        omitted("package_inductance", "package_inductance", .inductance),
+        omitted("package_capacitance", "package_capacitance", .capacitance),
+        omitted("wire_inductance", "wire_inductance", .inductance_per_length_list),
+    }),
 };
 
 /// A pad's off-chip over- and undershoot (ERC-D5), each omittable.

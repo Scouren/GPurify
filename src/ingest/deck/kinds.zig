@@ -116,6 +116,10 @@ pub const Dim = union(enum) {
     thermal_resistance_list,
     /// `[a, b, ..]`, heat capacities; one engine param per element, in pJ/K.
     heat_capacity_list,
+    /// `[a, b, ..]`, inductances; one engine param per element, in nH.
+    inductance_list,
+    /// `[a, b, ..]`, inductances per length; one engine param per element, in pH/um.
+    inductance_per_length_list,
     /// `[[a, b, ..], ..]`, rows of current per width; one engine param per
     /// cell, row by row, in A/m.
     current_per_width_rows,
@@ -217,7 +221,7 @@ pub const kinds: []const Kind = &(drc_rows.rows ++ edge_rows.rows ++ erc_rows.ro
 
 /// The rows `kinds` held when the table was split by domain
 /// (kinds/order.golden); a row added or removed changes both.
-const row_count = 263;
+const row_count = 264;
 
 comptime {
     assert(kinds.len == row_count);
@@ -280,6 +284,8 @@ pub fn dimName(dim: Dim) []const u8 {
         .current_list => "a list of currents",
         .thermal_resistance_list => "a list of thermal resistances",
         .heat_capacity_list => "a list of heat capacities",
+        .inductance_list => "a list of inductances",
+        .inductance_per_length_list => "a list of inductances per length",
         .current_per_width_rows => "a list of rows of currents per width",
     };
 }
@@ -294,6 +300,8 @@ pub fn elementOf(dim: Dim) ?Dim {
         .current_list => .current,
         .thermal_resistance_list => .thermal_resistance,
         .heat_capacity_list => .heat_capacity,
+        .inductance_list => .inductance,
+        .inductance_per_length_list => .inductance_per_length,
         else => null, // else: no other dimension is a list of one quantity
     };
 }
