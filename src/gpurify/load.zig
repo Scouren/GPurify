@@ -38,6 +38,7 @@ const GeometryStore = geom.GeometryStore;
 const ingest = @import("ingest");
 const lefdef = ingest.lefdef;
 const pex_lef = @import("pex_lef.zig");
+const drc_lef = @import("drc_lef.zig");
 const check = @import("check");
 const compile = check.deck.compile;
 const CompiledDeck = compile.CompiledDeck;
@@ -473,6 +474,16 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     const def = try lefdef.readDef(arena, text, &lef, &diag.lefdef);
     out.grid = Grid.init(dbu) catch return error.BadUnits;
     out.deck = try compileDeck(arena, deck_in, out.grid, &out.strings, diag);
+    // A deck file's layer with no diagonal rule of a kind reads the LEF's.
+    if (deck_in.builtin == null) {
+        var extra: std.ArrayList(u8) = .empty;
+        diag.* = .{ .stage = .lefdef, .path = inputs.layout };
+        if (try drc_lef.diagonalRulesInto(arena, &lef, &out.deck, &out.strings, dbu, &extra) > 0) {
+            const files = try arena.dupe(ingest.deck.DeckFile, deck_in.files);
+            files[0].text = try std.mem.concat(arena, u8, &.{ files[0].text.?, "\n", extra.items });
+            out.deck = try compileDeck(arena, .{ .builtin = null, .files = files, .path = deck_in.path }, out.grid, &out.strings, diag);
+        }
+    }
     // A routing layer the deck gives no pex row reads the LEF's RC.
     _ = try pex_lef.defaultsInto(arena, &lef, &out.deck.deck, &out.strings);
     diag.* = .{ .stage = .lefdef, .path = inputs.layout };

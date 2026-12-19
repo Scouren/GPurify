@@ -59,6 +59,9 @@ pub const LefLayer = struct {
     cpersqdist_pf_um2: ?f64 = null,
     /// `EDGECAPACITANCE`, pF/µm of edge to the substrate.
     edge_cap_pf_um: ?f64 = null,
+    /// `DIAGWIDTH`, `DIAGSPACING` and `DIAGMINEDGELENGTH` (5.8, routing
+    /// layer): the limits for diagonal edges, in database units, positive.
+    diag: [3]?i64 = @splat(null),
 };
 
 /// A `VIA pt name` statement: the via and where its origin goes.
@@ -307,6 +310,12 @@ fn layer(lx: *Lexer, dbu: i64) Error!LefLayer {
             out.cpersqdist_pf_um2 = try rc(lx, "CAPACITANCE CPERSQDIST");
         } else if (is(word, "EDGECAPACITANCE")) {
             out.edge_cap_pf_um = try rc(lx, "EDGECAPACITANCE");
+        } else if (std.meta.stringToEnum(enum { DIAGWIDTH, DIAGSPACING, DIAGMINEDGELENGTH }, word)) |d| {
+            const at = lx.line();
+            const v = try lx.microns(dbu);
+            if (v <= 0) return lx.failAt(at, "{s} must be positive", .{word});
+            out.diag[@backingInt(d)] = v;
+            try lx.expect(";");
         } else if (is(word, "ACCURRENTDENSITY") or is(word, "DCCURRENTDENSITY")) {
             // `… type value ;`, or `… type` and its own `FREQUENCY`,
             // `CUTAREA`, `WIDTH` statements through `TABLEENTRIES … ;`.
