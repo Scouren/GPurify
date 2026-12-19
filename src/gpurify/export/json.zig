@@ -16,6 +16,8 @@
 //! `why` where a refused rule has a `refusals` row, `examined`,
 //! `violations`); `thermal`, only when a `thermal_map` row converged and
 //! the caller passes its map (thermal.zig: the wire temperature table);
+//! `dynamic`, only when an RLC `dynamic_ir_drop` row walked and the caller
+//! passes its report (dynamic.zig: the load and feed tables);
 //! `summary`, the text report's `summary:`
 //! block: `drc`, `erc`, `lvs`, `pex` each `{"status": ...}` with `"why"`
 //! when skipped or refused, then `area_um` and `violations_outside_area`
@@ -29,6 +31,9 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
 //! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
+//! - `pub const Extra = struct { thermal, dynamic }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
+//!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
+//!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
 //! - `pub fn representable(violations: *const Violations, waived: *const Violations) bool`
 
@@ -52,11 +57,17 @@ const StageStatus = text_.StageStatus;
 const Summary = text_.Summary;
 const ThermalOut = @import("check").erc.thermal.out.ThermalOut;
 const thermal_ = @import("thermal.zig");
+const dynamic_ = @import("dynamic.zig");
+const DynamicOut = @import("check").erc.power.drops.DynamicOut;
 const assert = std.debug.assert;
 
 /// `Unrepresentable`: a measured value, limit or fix is NaN or infinite,
 /// which JSON cannot carry (RFC 8259 §6), refused before the first byte.
 pub const Error = error{Unrepresentable} || Writer.Error;
+
+/// The tables a run may add after `runs`: the thermal map's wires and the
+/// dynamic IR drop report (dynamic.zig); null writes none.
+pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null };
 
 /// The report, rows in their tables' own order: sort them canonically first.
 /// `strings` resolves every rule id; `grid` turns dbu into nm. `layer` is
@@ -77,6 +88,11 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
 /// `writeReport`, and the run's thermal map's wire table under `thermal`
 /// after `runs` when `thermal` is a converged map (`Outputs.thermal`).
 pub fn writeReportWith(w: *Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void {
+    return writeReportExtra(w, header, strings, layers, grid, violations, waived, runs, run_domains, refusals, summary, .{ .thermal = thermal });
+}
+
+/// `writeReport`, and each table `extra` holds after `runs`, in field order.
+pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, extra: Extra) Error!void {
     assert(run_domains.len == runs.len);
     if (!representable(violations, waived)) return error.Unrepresentable;
     try w.writeAll("{\"header\":{\"tool_version\":");
@@ -119,7 +135,8 @@ pub fn writeReportWith(w: *Writer, header: *const Header, strings: *const StrTab
         try w.print(",\"examined\":{d},\"violations\":{d}}}", .{ run.examined, run.violations });
     }
     try w.writeByte(']');
-    if (thermal) |t| try thermal_.writeJson(w, strings, layers, t);
+    if (extra.thermal) |t| try thermal_.writeJson(w, strings, layers, t);
+    if (extra.dynamic) |d| try dynamic_.writeJson(w, strings, d);
     try w.writeAll(",\"summary\":{");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
     for (stages) |stage| {

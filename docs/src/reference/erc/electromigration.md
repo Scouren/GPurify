@@ -713,7 +713,8 @@ step and every step is one forward and back substitution. A walk over more than 
 refused. Drops add by superposition: the static drop, the package's DC shift (its resistance times
 the net's total current), then the walk.
 
-The run's switching activity places the pulses (a library caller hands it to the check as
+The run's switching activity places the pulses (`erc --vcd <dump>` or `--windows <table>`, both
+with `--currents`, whose instances they name; a library caller hands it to the check as
 `Inputs.activity`): an instance a timing-window table names switches once over its window, as one
 triangle carrying the same charge; an instance a VCD dump names switches once per toggle of its
 signals, a triangle `rise_time_ps` wide at each toggle, and the walk runs to the dump's end. Every
@@ -721,14 +722,18 @@ other load switches in the vectorless phase. The readers are `ingest.vcd.parseDu
 VCD; an FSDB or other binary dump is refused, E3901; a malformed dump E3902 to E3905) and
 `ingest.windows.parseWindows` (`<instance> <start> <width>` rows in ps or ns, E3906).
 `power.dynamic.respondInto` reports each node's worst drop with its time, each feed's peak current
-and steepest di/dt with their times, and a table of the drops at chosen probe nodes per step.
+and steepest di/dt with their times, and a table of the drops at chosen probe nodes per step. The text and JSON reports carry the first
+walked RLC row's worst drop per instance (or per load node the currents do not name) and each feed's
+peak current and di/dt ([report format](../report.md#dynamic-ir-drop)); `--dynamic-waves <file>`
+walks the row again with each supply net's worst node as a probe and writes the drops per step as
+`gpurify-dynamic-waves 1`, `rule <rule>`, a `probe <k> <x nm> <y nm>` line per probe, then
+`<t ps> <drop mV>...` per step. A dump scope or window row naming no instance of `--currents` refuses
+the stage (E3907, E3908).
 
 **Status and limits.** Partial. A row with no RLC parameter, in a run with no activity, is the
 vectorless RC walk: every load switches in phase once, which errs high, and the time step reads a
 pulse's peak up to 0.61% low on an RC node. An RLC row's step reads a resonance's first extreme up to
-0.5% low. Still out: the command line takes no VCD, window table or report file, so activity and the
-per-instance, per-feed and probe reports reach a library caller only; a VCD signal or window row is
-matched to an instance by its name, and one the layout lacks is not yet reported; via inductance,
+0.5% low. Activity and the reports cover the first walked RLC row only. Still out: via inductance,
 mutual inductance between wires, and a package model beyond one lumped R-L-C per net; FSDB. The feeds
 are those of ERC-E8 (one point per supply unless it lists `feeds`). An intent file with a
 `toggle_rate` above 1, or a rise longer than the clock period, is refused. Simulated currents feed

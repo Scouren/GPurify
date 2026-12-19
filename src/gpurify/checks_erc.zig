@@ -10,16 +10,22 @@
 //! places them first (currents.zig), and a file it cannot place refuses
 //! the stage; so does a power table (`--power`, power_table.zig) it cannot
 //! place, and one it places heats the thermal map. A converged map is
-//! copied to `Outputs.thermal`. The simulated rows' benches run before the check
+//! copied to `Outputs.thermal`. A VCD dump or a timing-window table
+//! (`--vcd`, `--windows`) is placed on the instances `--currents` names
+//! and times `dynamic_ir_drop`'s pulses; one it cannot place refuses the
+//! stage. The first walked RLC `dynamic_ir_drop` row's report is copied to
+//! `Outputs.dynamic`. The simulated rows' benches run before the check
 //! (simulate.zig); no simulator, or none on PATH, refuses those rows,
 //! each with its reason in `Outputs.refusals`.
 //!
 //! Contents:
-//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool,
+//!   out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn designExtent(loaded: *const Loaded) Bbox`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const LayerId = geom.LayerId;
@@ -55,7 +61,7 @@ const Key = struct {
     }
 };
 
-pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool, out: *Outputs) Allocator.Error!StageStatus {
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
         var names: std.ArrayList(u8) = .empty;
         for (extracted.ports.namesOf(net), 0..) |name, i| {
@@ -77,6 +83,14 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         error.Refused => return .{ .refused = why },
         error.OutOfMemory => return error.OutOfMemory,
     };
+    var activity: erc.power.switching.Activity = .{};
+    const switching = loaded.vcd != null or loaded.windows != null;
+    if (switching) activity = placeActivity(run_arena, loaded, placed.name, &why) catch |err| switch (err) {
+        error.Refused => return .{ .refused = why },
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    var dynamic: erc.power.drops.DynamicOut = .{ .want_waves = dynamic_waves };
+    defer dynamic.deinit(scratch);
     var heat: erc.thermal.out.Heat = .{};
     if (loaded.power) |table| heat = placePower(scratch, run_arena, table, loaded, extracted, options, &why) catch |err| switch (err) {
         error.Refused => return .{ .refused = why },
@@ -105,12 +119,15 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         .heat = heat,
         .thermal = &thermal,
         .lde = .{ .rows = deck.lvs.lde, .measured = distances },
+        .activity = if (switching) &activity else null,
+        .dynamic = &dynamic,
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try erc.check(scratch, &loaded.deck.erc, inputs, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
+    if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);
     return .ran;
 }
 
@@ -132,6 +149,47 @@ pub fn designExtent(loaded: *const Loaded) Bbox {
 }
 
 // ---- private ----
+
+/// `--vcd` and `--windows` placed on the instances `--currents` names
+/// (erc/power/switching.zig `placeInto`), in `run_arena`; refused, `why`
+/// saying so with its code, for an FSDB, a malformed file, a name no
+/// simulated instance carries, or either file without `--currents`.
+fn placeActivity(run_arena: Allocator, loaded: *const Loaded, loads: []const report.Load, why: *[]const u8) error{ Refused, OutOfMemory }!erc.power.switching.Activity {
+    assert(loaded.vcd != null or loaded.windows != null);
+    if (loaded.currents == null) return refuse(run_arena, why, "--vcd and --windows need --currents: they name the simulated instances it places", .{});
+    var dump: ?ingest.vcd.Dump = null;
+    if (loaded.vcd) |file| {
+        if (ingest.vcd.isFsdbName(file[0])) return refuse(run_arena, why, "E3901: --vcd {s}: an FSDB dump is a closed binary format; write a VCD instead", .{file[0]});
+        var diag: ingest.vcd.Diagnostic = .{};
+        dump = ingest.vcd.parseDump(run_arena, file[1], &diag) catch |err| switch (err) {
+            error.Refused => return refuse(run_arena, why, "--vcd {s}: {s}", .{ file[0], diag.text() }),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+    }
+    var windows: ?ingest.windows.Windows = null;
+    if (loaded.windows) |text| {
+        var diag: ingest.windows.Diagnostic = .{};
+        windows = ingest.windows.parseWindows(run_arena, text, &diag) catch |err| switch (err) {
+            error.Refused => return refuse(run_arena, why, "--windows: {s}", .{diag.text()}),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+    }
+    var activity: erc.power.switching.Activity = .{};
+    var unplaced: erc.power.switching.Unplaced = .{};
+    erc.power.switching.placeInto(run_arena, &loaded.strings, loads, if (dump) |*d| d else null, if (windows) |*w| w else null, &activity, &unplaced) catch |err| switch (err) {
+        error.Unplaced => return refuse(run_arena, why, "{s}: {s} {s} names no instance of --currents", .{ unplaced.code, if (std.mem.eql(u8, unplaced.code, "E3907")) "the --vcd scope" else "the --windows row", unplaced.name }),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    assert(activity.toggle_start.len == activity.instance.len + 1);
+    return activity;
+}
+
+fn refuse(run_arena: Allocator, why: *[]const u8, comptime fmt: []const u8, args: anytype) error{ Refused, OutOfMemory } {
+    assert(fmt.len > 0);
+    why.* = try std.fmt.allocPrint(run_arena, fmt, args);
+    assert(why.len > 0);
+    return error.Refused;
+}
 
 /// LVS's distances of the transistors the `lvs lde` rows name, for the
 /// `lde_limit` rows: measured once, by `lvs.lde.measureInto`, so the limits

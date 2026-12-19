@@ -309,6 +309,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     if (cli_.command == .check) try markers.writeEsdNetlist(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, &header, err);
     if (cli_.command == .check) try markers.writeThermalMap(env.io, env.dir, arena, cli_, ran.outputs, err);
+    if (cli_.command == .check) try markers.writeDynamicWaves(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     // The loop lines join the held report lines; its files refuse here,
     // still before the first byte.
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.loaded, ran.outputs, err);
@@ -317,7 +318,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try writeText(out, ran);
             try out.writeAll(held.written());
         },
-        .json => gpurify.@"export".json.writeReportWith(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, &o.thermal) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -389,7 +390,7 @@ fn selectRefusal(e: select.Error, why: []const u8, err: *Writer) Failure {
 }
 
 /// The text report: rule records, violations, the thermal map's wire
-/// table, LVS merges and verdict, summary.
+/// table, the dynamic IR drop tables, LVS merges and verdict, summary.
 fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const text = gpurify.@"export".text;
     const o = ran.outputs;
@@ -397,6 +398,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     try text.writeRuns(w, strings, o.runs.items, o.refusals.items);
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
+    try gpurify.@"export".dynamic.writeText(w, strings, &o.dynamic);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
@@ -595,6 +597,7 @@ test {
     _ = options;
     _ = select;
     _ = @import("cli/tests/corners.zig");
+    _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");
     _ = @import("cli/tests/foreign.zig");
     _ = @import("cli/tests/help.zig");

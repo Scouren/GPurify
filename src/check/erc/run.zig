@@ -106,6 +106,9 @@ pub const RunInputs = struct {
     /// value change dump): `dynamic_ir_drop` then walks every row on the
     /// RLC walk over `ir`. Null: vectorless.
     activity: ?*const Activity = null,
+    /// Where the first walked RLC `dynamic_ir_drop` row leaves its report
+    /// (power/drops.zig), in `gpa` memory the caller frees; null: nowhere.
+    dynamic: ?*power_.drops.DynamicOut = null,
     /// What a circuit simulator answered for the simulated kinds' benches
     /// (sim/bench.zig); null refuses those rows (skipped without intent).
     simulated: ?*const sim.Simulated = null,
@@ -178,7 +181,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     if (in.temperature) |temp| {
         try electrical.checkElectromigration(r, em, in.intent, grid, temp, &t.electromigration);
     } else try r.noTemperature(usable, &t.electromigration.head);
-    try electrical.checkDynamicIrDropWith(r, in.power, in.ir, in.intent, in.activity, grid, &t.dynamic_ir_drop, scratch);
+    try electrical.checkDynamicIrDropWith(r, in.power, in.ir, in.intent, in.activity, grid, &t.dynamic_ir_drop, scratch, in.dynamic);
     // The thermal map over the DC EM grid, which `em_thermal` reads.
     var coupled: thermal.couple.Coupled = .{};
     defer coupled.deinit(gpa);

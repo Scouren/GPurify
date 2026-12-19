@@ -28,7 +28,7 @@
 //! Contents:
 //! - `pub const Activity = struct`, `rowOf(a, instance: StrId) ?usize`, `pub const Mode = enum(u8) { window, toggles }`
 //! - `pub const Unplaced = struct { code: []const u8, name: []const u8 }`
-//! - `pub fn placeInto(arena: Allocator, strings: *const StrTable, grid: *const PowerGrid, dump: ?*const Dump, windows: ?*const Windows, out: *Activity,
+//! - `pub fn placeInto(arena: Allocator, strings: *const StrTable, loads: []const Load, dump: ?*const Dump, windows: ?*const Windows, out: *Activity,
 //!   unplaced: *Unplaced) error{ Unplaced, OutOfMemory }!void`
 //! - `pub fn decapInto(gpa: Allocator, grid: *const PowerGrid, intent: *const IntentMap, out: *std.ArrayList(f64)) Allocator.Error!void`
 //! - `pub fn pulsesInto(gpa: Allocator, grid: *const PowerGrid, intent: *const IntentMap, activity: ?*const Activity, posed: *Posed) Allocator.Error!f64`
@@ -45,6 +45,7 @@ const Windows = ingest.windows.Windows;
 const IntentMap = @import("../facts.zig").IntentMap;
 const grid_ = @import("grid.zig");
 const PowerGrid = grid_.PowerGrid;
+const Load = @import("../../report.zig").Load;
 const Posed = @import("package.zig").Posed;
 
 /// Switching activity on the grid's instances, rows ascending by
@@ -74,11 +75,11 @@ pub const Mode = enum(u8) { window, toggles };
 pub const Unplaced = struct { code: []const u8 = "", name: []const u8 = "" };
 
 /// Fills `out`, in `arena`, with the activity `dump` and `windows` place
-/// on the instances `grid`'s simulated loads name (module doc).
-pub fn placeInto(arena: Allocator, strings: *const StrTable, grid: *const PowerGrid, dump: ?*const Dump, windows: ?*const Windows, out: *Activity, unplaced: *Unplaced) error{ Unplaced, OutOfMemory }!void {
-    assert(grid.term_name.items.len == grid.term_node.items.len);
+/// on the instances `loads` name (the simulated terminals'; module doc).
+pub fn placeInto(arena: Allocator, strings: *const StrTable, loads: []const Load, dump: ?*const Dump, windows: ?*const Windows, out: *Activity, unplaced: *Unplaced) error{ Unplaced, OutOfMemory }!void {
+    assert(dump != null or windows != null);
     var known: std.AutoArrayHashMapUnmanaged(StrId, void) = .empty;
-    for (grid.term_name.items) |load| try known.put(arena, load.instance, {});
+    for (loads) |load| try known.put(arena, load.instance, {});
     var times: std.AutoArrayHashMapUnmanaged(StrId, std.ArrayList(f64)) = .empty;
     if (dump) |d| for (d.name, 0..) |name, v| {
         const dot = std.mem.lastIndexOfScalar(u8, name, '.') orelse continue;

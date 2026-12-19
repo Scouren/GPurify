@@ -272,6 +272,13 @@ pub const Fixture = struct {
     currents: ?[]const u8 = null,
     /// A per-instance power table (`--power`), placed through LVS.
     power: ?[]const u8 = null,
+    /// A value change dump (`--vcd`), written as `vcd_path`.
+    vcd: ?[]const u8 = null,
+    vcd_path: []const u8 = "dump.vcd",
+    /// A timing-window table (`--windows`).
+    windows: ?[]const u8 = null,
+    /// Ask the dynamic IR drop walk for its probe waves (`--dynamic-waves`).
+    dynamic_waves: bool = false,
     /// Nets to field-solve.
     quasistatic: []const []const u8 = &.{},
     /// The circuit simulator the simulated ERC rows run, in the fixture's
@@ -390,8 +397,16 @@ pub fn run(arena: Allocator, f: *const Fixture) !gpurify.Run {
         try dir.writeFile(io, .{ .sub_path = "power.txt", .data = text });
         inputs.power = "power.txt";
     }
+    if (f.vcd) |text| {
+        try dir.writeFile(io, .{ .sub_path = f.vcd_path, .data = text });
+        inputs.vcd = f.vcd_path;
+    }
+    if (f.windows) |text| {
+        try dir.writeFile(io, .{ .sub_path = "windows.txt", .data = text });
+        inputs.windows = "windows.txt";
+    }
     var diag: gpurify.RunDiagnostic = .{};
-    var options: gpurify.RunOptions = .{ .checks = f.checks, .quasistatic_nets = f.quasistatic };
+    var options: gpurify.RunOptions = .{ .checks = f.checks, .quasistatic_nets = f.quasistatic, .dynamic_waves = f.dynamic_waves };
     if (f.simulator) |s| options.simulator = .{ .io = io, .dir = dir, .program = s.program, .models = s.models };
     return gpurify.run(gpa, arena, io, dir, inputs, options, &.{}, &diag);
 }

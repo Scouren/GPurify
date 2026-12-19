@@ -17,7 +17,7 @@
 //! - `pub fn checkElectromigration(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const ElectromigrationTable) Allocator.Error!void`
 //! - `pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkDynamicIrDropWith(r: Record, power: Power, ir: ?Power, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid,
-//!   t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void`
+//!   t: *const DynamicIrDropTable, scratch: *Scratch, drops: ?*DynamicOut) Allocator.Error!void`
 //! - `pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64, mapped: MapRead) Allocator.Error!void`
 //! - `Unit.of`, `Black.of`: the deratings (pub for current.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
@@ -28,6 +28,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const Grid = geom.Grid;
+const StrId = geom.StrId;
 const report = @import("../../report.zig");
 const Measurement = report.Measurement;
 const Millivolts = report.Millivolts;
@@ -48,6 +49,7 @@ const attribution = @import("../power/root.zig").attribution;
 const transient = @import("../power/root.zig").transient;
 const power_ = @import("../power/root.zig");
 const Activity = power_.switching.Activity;
+const DynamicOut = power_.drops.DynamicOut;
 pub const tables = @import("tables.zig");
 const Kelvin = tables.Kelvin;
 const MapRead = @import("../thermal/root.zig").check.MapRead;
@@ -227,7 +229,7 @@ pub fn checkElectromigration(r: Record, power: Power, intent: *const IntentMap, 
 pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void {
     assert(t.wire_layer.items.len == 0);
     assert(t.rlc.items.len == 0 or t.rlc.items.len == t.head.len());
-    return checkDynamicIrDropWith(r, power, null, intent, null, null, t, scratch);
+    return checkDynamicIrDropWith(r, power, null, intent, null, null, t, scratch, null);
 }
 
 /// Every row over the grid's static drop plus its response to the worst
@@ -239,7 +241,7 @@ pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: 
 /// simulated terminal currents load, whose instances the activity names)
 /// where the run has activity and that grid. A walk that fails refuses
 /// its rows.
-pub fn checkDynamicIrDropWith(r: Record, power: Power, ir: ?Power, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void {
+pub fn checkDynamicIrDropWith(r: Record, power: Power, ir: ?Power, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid, t: *const DynamicIrDropTable, scratch: *Scratch, drops: ?*DynamicOut) Allocator.Error!void {
     if (t.head.len() == 0) return;
     const chosen = if (activity != null) ir orelse power else power;
     const solved = try solvedOrFill(r, chosen, intent, &t.head) orelse return;
@@ -253,7 +255,7 @@ pub fn checkDynamicIrDropWith(r: Record, power: Power, ir: ?Power, intent: *cons
     for (t.head.rule.items, t.head.severity.items, 0..) |id, severity, row| {
         const head: Head = .{ .rule = id, .severity = severity };
         if (activity != null or (columns and t.rlc.items[row])) {
-            try rlcRow(r, solved, intent, activity, grid, t, @intCast(row), head);
+            try rlcRow(r, solved, intent, activity, grid, t, @intCast(row), head, drops);
             continue;
         }
         if (walked == null) {
@@ -354,7 +356,7 @@ fn reportNode(r: Record, g: *const PowerGrid, node: u32, head: Head, measured: M
 /// walked (power/dynamic.zig); each node's worst total drop against its
 /// net's `dynamic` limit. Refused when the row names a feed the grid lacks,
 /// or the walk would take more than `rlc.max_steps` steps.
-fn rlcRow(r: Record, solved: Solved, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid, t: *const DynamicIrDropTable, row: u32, head: Head) Allocator.Error!void {
+fn rlcRow(r: Record, solved: Solved, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid, t: *const DynamicIrDropTable, row: u32, head: Head, drops: ?*DynamicOut) Allocator.Error!void {
     const gpa = r.gpa;
     const g = solved.grid;
     const columns = t.rlc.items.len == t.head.len();
@@ -393,6 +395,7 @@ fn rlcRow(r: Record, solved: Solved, intent: *const IntentMap, activity: ?*const
         error.OutOfMemory => return error.OutOfMemory,
         error.TooManySteps, error.Unanchored => return r.run(head.rule, r.out.len(), .refused, 0),
     };
+    if (drops) |out| if (!out.solved) try reportWalk(gpa, head.rule, grid.?, g, solved, intent, &posed, window, &walk, &response, out);
     const before = r.out.len();
     var examined: u64 = 0;
     for (g.node_net.items, response.node_worst_mv.items, 0..) |net, worst, node| {
@@ -403,6 +406,27 @@ fn rlcRow(r: Record, solved: Solved, intent: *const IntentMap, activity: ?*const
     }
     examined += try current.floatingPieces(r, g, head);
     try r.run(head.rule, before, .ran, examined);
+}
+
+/// Fills `out` with the walked row's report (power/drops.zig) and, when
+/// asked, walks it again with each dynamic net's worst node as a probe.
+fn reportWalk(gpa: Allocator, rule: StrId, grid: Grid, g: *const PowerGrid, solved: Solved, intent: *const IntentMap, posed: *const power_.package.Posed, window: f64, walk: *power_.rlc.Walk, response: *const power_.dynamic.Response, out: *DynamicOut) Allocator.Error!void {
+    assert(!out.solved);
+    try power_.drops.fillInto(gpa, rule, grid, g, intent, posed, response, out);
+    assert(out.solved);
+    if (!out.want_waves) return;
+    var probes: std.ArrayList(u32) = .empty;
+    defer probes.deinit(gpa);
+    try power_.drops.probesInto(gpa, g, intent, response, &probes);
+    var waved: power_.dynamic.Response = .{};
+    defer waved.deinit(gpa);
+    // The same circuit and step as the walk that just ran: it cannot refuse.
+    power_.dynamic.respondInto(gpa, g, solved.solution, posed, window, probes.items, walk, &waved) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.TooManySteps, error.Unanchored => unreachable,
+    };
+    for (probes.items) |node| try out.probe_at.append(gpa, g.node_at.items[node]);
+    try out.wave.appendSlice(gpa, waved.wave.items);
 }
 
 /// The switching event of every node whose net states `dynamic`: the

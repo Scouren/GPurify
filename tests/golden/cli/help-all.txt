@@ -16,6 +16,9 @@ options:
   --power <file>                       Per-instance power, a table of instance and power in W, as heat on the thermal_map rows' die. Needs --reference.
   --esd-netlist <file>                 Also writes each esd_path pin's discharge network into each supply as a SPICE subcircuit, for a transient run. Needs --intent.
   --thermal-map <file>                 Also writes the thermal_map row's converged die map, each cell's temperature and heat, as a plain grid file.
+  --vcd <file>                         A value change dump (VCD text; FSDB is refused): each simulated instance switches at its signals' toggles in dynamic_ir_drop. Needs --currents.
+  --windows <file>                     Timing windows, a table of instance (or glob), start and width: each instance switches once in its window in dynamic_ir_drop. Needs --currents.
+  --dynamic-waves <file>               Also writes the RLC dynamic_ir_drop walk's drop at each supply net's worst node, step by step, as a plain table.
   --sim-models <file>                  A device model file the simulated rules' ngspice benches include. Repeat for more.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
   -o <file>                            With --format spef, dspf or spice, also writes each process corner, alone, to <file>.<corner>.

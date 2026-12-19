@@ -125,6 +125,10 @@ pub const RunOptions = struct {
     /// The circuit simulator the simulated ERC rows run (simulate.zig,
     /// catalog ERC-H5); null refuses the ERC stage when the deck has one.
     simulator: ?simulate.Simulator = null,
+    /// The first walked RLC `dynamic_ir_drop` row also follows each dynamic
+    /// net's worst node through the walk (`Outputs.dynamic.wave`), for
+    /// `--dynamic-waves`: a second walk of that row.
+    dynamic_waves: bool = false,
 };
 
 /// The `--loop` solve (checks_pex.zig): the signal and return nets' label
@@ -223,6 +227,10 @@ pub const Outputs = struct {
     /// The die's thermal map a converged `thermal_map` row solved, for the
     /// report's wire table and `--thermal-map`; `solved` false otherwise.
     thermal: check.erc.thermal.out.ThermalOut = .{},
+    /// The first walked RLC `dynamic_ir_drop` row's report, for the
+    /// report's load and feed tables and `--dynamic-waves`; `solved` false
+    /// otherwise.
+    dynamic: check.erc.power.drops.DynamicOut = .{},
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -314,7 +322,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
-    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
     if (!staged) try selection.withhold(run_arena, deselected, out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);

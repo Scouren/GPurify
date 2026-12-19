@@ -13,7 +13,8 @@
 //! - `solve`: `SolveScratch`, `solveInto` and its steps; `transient`: `Stimulus`, `transientInto`
 //! - `rlc`: `Circuit`, `Walk`, `stepFor`, `startInto`, `advance`: the RLC walk; `package`: `Package`, `Posed`, `poseInto`, a grid
 //!   with its feeds, package and wires as that walk's circuit; `switching`: `Activity`, `decapInto`, `pulsesInto`, the
-//!   loads' pulses; `dynamic`: `Response`, `respondInto`, the walk's peaks, times and probe waves
+//!   loads' pulses; `dynamic`: `Response`, `respondInto`, the walk's peaks, times and probe waves; `drops`:
+//!   `DynamicOut`, `fillInto`, `probesInto`, what the report reads of a walked row
 //! - `probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`; `attribution`: `dominantLoad`
 //! - `elim`: `ElimGraph`, the Kron elimination both probe and ldl run; `ldl`: `Factor`, `factorInto`, `solveInPlace`: one
 //!   factorisation of a grounded network, solved for many right-hand sides
@@ -30,6 +31,7 @@ pub const rlc = @import("rlc.zig");
 pub const package = @import("package.zig");
 pub const switching = @import("switching.zig");
 pub const dynamic = @import("dynamic.zig");
+pub const drops = @import("drops.zig");
 pub const probe = @import("probe.zig");
 pub const elim = @import("elim.zig");
 pub const ldl = @import("ldl.zig");
@@ -52,6 +54,7 @@ test {
     _ = package;
     _ = switching;
     _ = dynamic;
+    _ = drops;
     _ = probe;
     _ = elim;
     _ = ldl;

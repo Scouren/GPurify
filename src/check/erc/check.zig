@@ -97,6 +97,10 @@ pub const Inputs = struct {
     /// (catalog ERC-E11): `dynamic_ir_drop` places its loads' pulses by
     /// them. Null: vectorless.
     activity: ?*const @import("power/root.zig").switching.Activity = null,
+    /// Where the first walked RLC `dynamic_ir_drop` row copies its report
+    /// (loads, feeds and, if `want_waves`, probe waves), in `gpa` memory
+    /// the caller frees (`DynamicOut.deinit`); null: nowhere.
+    dynamic: ?*@import("power/root.zig").drops.DynamicOut = null,
 };
 
 /// Runs every row of `rs` over one extracted design, appending to `out`
@@ -223,6 +227,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .thermal = in.thermal,
         .lde = in.lde,
         .activity = in.activity,
+        .dynamic = in.dynamic,
     }, &scratch, out, runs);
     if (in.currents) |c| try recordBudgetsUnused(gpa, d, c, &intent, in.strings, out, runs);
 }

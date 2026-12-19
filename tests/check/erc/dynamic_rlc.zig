@@ -346,7 +346,7 @@ test "a dump's scopes and a window table name the grid's instances; a name it la
     const windows = try ingest.windows.parseWindows(arena, "u* 250ps 300ps\n", &win_diag);
     var activity: Activity = .{};
     var unplaced: power.switching.Unplaced = .{};
-    try power.switching.placeInto(arena, &strings, &rail.grid, &dump, &windows, &activity, &unplaced);
+    try power.switching.placeInto(arena, &strings, rail.grid.term_name.items, &dump, &windows, &activity, &unplaced);
     try testing.expectEqual(@as(usize, 3), activity.instance.len);
     for ([_][]const u8{ "u1", "u2", "u3" }, activity.instance) |name, id| try testing.expectEqualStrings(name, strings.resolve(id));
     try testing.expectEqualSlices(power.switching.Mode, &.{ .toggles, .toggles, .window }, activity.mode);
@@ -356,12 +356,42 @@ test "a dump's scopes and a window table name the grid's instances; a name it la
     try testing.expectEqual(@as(f64, 300), activity.width_ps[2]);
     try testing.expectEqual(@as(f64, 400), activity.end_ps);
     const stray = try ingest.vcd.parseDump(arena, "$timescale 1ps $end $scope module tb $end $scope module u4 $end $var wire 1 ! o $end $upscope $end $upscope $end $enddefinitions $end #0 0! #10 1!", &vcd_diag);
-    try testing.expectError(error.Unplaced, power.switching.placeInto(arena, &strings, &rail.grid, &stray, null, &activity, &unplaced));
+    try testing.expectError(error.Unplaced, power.switching.placeInto(arena, &strings, rail.grid.term_name.items, &stray, null, &activity, &unplaced));
     try testing.expectEqualStrings("E3907", unplaced.code);
     try testing.expectEqualStrings("u4", unplaced.name);
     for ([_][]const u8{ "u4 0ps 10ps\n", "x* 0ps 10ps\n" }) |table| {
         const bad = try ingest.windows.parseWindows(arena, table, &win_diag);
-        try testing.expectError(error.Unplaced, power.switching.placeInto(arena, &strings, &rail.grid, null, &bad, &activity, &unplaced));
+        try testing.expectError(error.Unplaced, power.switching.placeInto(arena, &strings, rail.grid.term_name.items, null, &bad, &activity, &unplaced));
         try testing.expectEqualStrings("E3908", unplaced.code);
     }
+}
+
+test "a deck built in code states the RLC parameters as the deck text does" {
+    // Oracle: round trip through the two front ends: the builder's
+    // `dynamic_ir_drop` row with a package and a feed inductance compiles
+    // to the same table row as the same rule written as deck text; with no
+    // parameter it is the RC row.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(gpa);
+    const text = try rails.railDeck(a, "rule dir dynamic_ir_drop(; feed_inductance: 10pH, package_resistance: 1ohm, package_capacitance: 5pF)\nrule rc dynamic_ir_drop()");
+    var diag: check.deck.compile.Diag = .{};
+    var written = try check.deck.compile.compile(gpa, a, text, common.manufacturingGrid(), &strings, &diag);
+    defer written.deinit(gpa);
+    var base = try check.deck.compile.compile(gpa, a, try rails.railDeck(a, ""), common.manufacturingGrid(), &strings, &diag);
+    defer base.deinit(gpa);
+    var b = try check.deck.DeckBuilder.fromDeck(a, &base, &strings);
+    const rules = check.deck.rules;
+    try b.rule("dir", rules.row(.dynamic_ir_drop, .{}, .{ .feed_inductance = 0.01, .package_resistance = 1.0, .package_capacitance = 5.0e6 }));
+    try b.rule("rc", rules.row(.dynamic_ir_drop, .{}, .{}));
+    var built = try b.finish(gpa, &diag);
+    defer built.deinit(gpa);
+    const want = &written.erc.tables.dynamic_ir_drop;
+    const got = &built.erc.tables.dynamic_ir_drop;
+    try testing.expectEqualSlices(bool, &.{ true, false }, want.rlc.items);
+    try testing.expectEqualSlices(bool, want.rlc.items, got.rlc.items);
+    inline for (.{ "feed_nh", "package_ohms", "package_nh", "package_pf" }) |f| try testing.expectEqualSlices(f64, @field(want, f).items, @field(got, f).items);
+    try testing.expectEqual(@as(f64, 5.0), got.package_pf.items[0]);
 }

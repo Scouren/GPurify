@@ -244,7 +244,7 @@ loads, holds the node up. It follows the resistor and capacitor network through 
 static drop. Without switching activity every load switches in phase, so the result errs high. A
 row that states a package, a feed or a wire inductance walks an RLC circuit instead: each feed behind
 its resistance and inductance, one lumped package per net, \\( L \, di/dt \\) in the drop; timing
-windows or a VCD dump, where a library caller supplies them, place each instance's pulses in time
+windows or a VCD dump (`erc --windows`, `--vcd`) place each instance's pulses in time
 (reference entry ERC-E11).
 
 ## What is not modelled
