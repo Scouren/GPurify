@@ -28,6 +28,9 @@
 //! into the grid.
 //!
 //! Contents:
+//! - `pub fn deviceNames(gpa: Allocator, reference: *const Netlist, first: u32, count: u32, strings: *const StrTable) Allocator.Error![]const []const u8`,
+//!   `pub fn resolve(by_name: *const std.StringHashMapUnmanaged(u32), rest: []const u8) ?u32`,
+//!   `pub fn inverse(gpa: Allocator, rows: u32, start: []const u32, row: []const u32) Allocator.Error![]const ?u32`: shared with power_table.zig
 //! - `pub fn placeCurrents(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, why: *[]const u8) (Allocator.Error || error{Refused})!TerminalCurrents`
 
 const std = @import("std");
@@ -179,6 +182,48 @@ pub fn placeCurrents(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     return placed;
 }
 
+/// The reference device `rest` names, or the one a name under it does.
+pub fn resolve(by_name: *const std.StringHashMapUnmanaged(u32), rest: []const u8) ?u32 {
+    var key = rest;
+    while (key.len > 0) {
+        if (by_name.get(key)) |d| return d;
+        key = key[0 .. std.mem.lastIndexOfScalar(u8, key, '.') orelse return null];
+    }
+    return null;
+}
+
+/// Each given row's reduced group, from a CSR of rows per group.
+pub fn inverse(gpa: Allocator, rows: u32, start: []const u32, row: []const u32) Allocator.Error![]const ?u32 {
+    const out = try gpa.alloc(?u32, rows);
+    @memset(out, null);
+    for (0..start.len - 1) |group| {
+        for (row[start[group]..start[group + 1]]) |r| out[r] = @intCast(group);
+    }
+    return out;
+}
+
+/// Each reference device's flattened name, lowercased: its innermost
+/// placement's path, a dot and its card's name, a black box's path alone,
+/// a top-level card's name as written.
+pub fn deviceNames(gpa: Allocator, reference: *const Netlist, first: u32, count: u32, strings: *const StrTable) Allocator.Error![]const []const u8 {
+    // Placements nest and come parent first, so the last to hold a row is its innermost.
+    const inner = try gpa.alloc(?u32, count);
+    @memset(inner, null);
+    for (reference.placements.items, 0..) |p, k| {
+        for (@max(p.devices[0], first)..@min(p.devices[1], first + count)) |row| inner[row - first] = @intCast(k);
+    }
+    const out = try gpa.alloc([]const u8, count);
+    for (out, inner, 0..) |*name, placement, d| {
+        const card = strings.resolve(reference.device_name.items[first + d]);
+        const full = if (placement) |k| blk: {
+            const path = strings.resolve(reference.placements.items[k].path);
+            break :blk if (reference.device_kind.items[first + d] == .cell) path else try std.mem.concat(gpa, u8, &.{ path, ".", card });
+        } else card;
+        name.* = try std.ascii.allocLowerString(gpa, full);
+    }
+    return out;
+}
+
 // ---- private ----
 
 /// The file's rows into `Groups`, in order of each instance's first row.
@@ -199,28 +244,6 @@ fn groupRows(gpa: Allocator, instance: []const StrId, strings: *const StrTable) 
     };
     try start.append(gpa, @intCast(order.len));
     return .{ .start = start.items, .row = order, .name = name.items };
-}
-
-/// Each reference device's flattened name, lowercased: its innermost
-/// placement's path, a dot and its card's name, a black box's path alone,
-/// a top-level card's name as written.
-fn deviceNames(gpa: Allocator, reference: *const Netlist, first: u32, count: u32, strings: *const StrTable) Allocator.Error![]const []const u8 {
-    // Placements nest and come parent first, so the last to hold a row is its innermost.
-    const inner = try gpa.alloc(?u32, count);
-    @memset(inner, null);
-    for (reference.placements.items, 0..) |p, k| {
-        for (@max(p.devices[0], first)..@min(p.devices[1], first + count)) |row| inner[row - first] = @intCast(k);
-    }
-    const out = try gpa.alloc([]const u8, count);
-    for (out, inner, 0..) |*name, placement, d| {
-        const card = strings.resolve(reference.device_name.items[first + d]);
-        const full = if (placement) |k| blk: {
-            const path = strings.resolve(reference.placements.items[k].path);
-            break :blk if (reference.device_kind.items[first + d] == .cell) path else try std.mem.concat(gpa, u8, &.{ path, ".", card });
-        } else card;
-        name.* = try std.ascii.allocLowerString(gpa, full);
-    }
-    return out;
 }
 
 /// The file's group that names each reference device, below the one scope
@@ -269,26 +292,6 @@ fn assignScope(run_arena: Allocator, by_name: *const std.StringHashMapUnmanaged(
     }
     for (hit, names) |g, n| if (g == std.math.maxInt(u32)) return try std.fmt.allocPrint(run_arena, "--currents: the reference's {s} has no current in the file: the file is another netlist's", .{n});
     return null;
-}
-
-/// The reference device `rest` names, or the one a name under it does.
-fn resolve(by_name: *const std.StringHashMapUnmanaged(u32), rest: []const u8) ?u32 {
-    var key = rest;
-    while (key.len > 0) {
-        if (by_name.get(key)) |d| return d;
-        key = key[0 .. std.mem.lastIndexOfScalar(u8, key, '.') orelse return null];
-    }
-    return null;
-}
-
-/// Each given row's reduced group, from a CSR of rows per group.
-fn inverse(gpa: Allocator, rows: u32, start: []const u32, row: []const u32) Allocator.Error![]const ?u32 {
-    const out = try gpa.alloc(?u32, rows);
-    @memset(out, null);
-    for (0..start.len - 1) |group| {
-        for (row[start[group]..start[group + 1]]) |r| out[r] = @intCast(group);
-    }
-    return out;
 }
 
 /// Each given net's reduced net, from each reduced net's given row.

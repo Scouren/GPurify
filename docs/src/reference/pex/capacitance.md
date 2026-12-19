@@ -17,6 +17,19 @@ layer can carry more capacitance than the gates it drives.
 `area_cap × A + fringe_cap × P`. Here `A` is the region's area in µm² and `P` its perimeter in µm.
 The capacitance sits on the region's node. The substrate is ground.
 
+With pattern tables in the deck (the `pex_pattern` lines `gpurify characterise` writes, see
+[Pattern capacitance](../deck/extraction.md#pattern-capacitance)), every region on a table layer
+takes its capacitance from the tables instead, looked up with its neighbourhood. Its area splits by
+the nearest conductor below: over another net's wire it couples to that wire per µm² of overlap,
+over its own net it is shielded, elsewhere it sees the substrate. Each exposed edge splits where its
+neighbourhood changes. A piece facing a wire of its own layer takes that spacing's coupling and the
+fringe it keeps to the substrate, interpolated between the stated spacings. A piece over a lower
+conductor sends its fringe down to it. A piece under an upper conductor sends fringe up to it and
+keeps the rest to the substrate. Each exposed convex corner adds the layer's `corner`: what a line's
+end carries past its end edge. Each corner where an edge of an upper wire crosses an edge of a
+lower one adds the pair's crossing terms to their coupling and to each wire's ground. The closed
+forms keep only what joins two layers the tables do not describe.
+
 ![A met1 wire 10 µm by 0.14 µm over the substrate, its plate and fringe fields drawn, extracted as one capacitor of 0.859 fF from node a to ground](../../diagrams/pex-002.svg)
 
 **In the deck.**
@@ -74,6 +87,39 @@ it and the substrate, so the closed forms count no shielding. That errs towards 
 to ground. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
 `fringe_cap` are its junction capacitance. For the field-solved value, see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets).
+
+The pattern tables are partial. They were checked against the boundary-element solve on each
+shipped stack. Each stack's `metal1`, `via1` and `metal2` rows were characterised with
+`gpurify characterise` at the deck's line width and first spacing; the table names each stack's
+error bound and mesh edge. The test layouts were random: parallel lines on one
+metal, metal1 lines crossed by metal2 lines, and random routes on both, three of each per stack.
+Each layout was extracted by the tables and solved whole at the same mesh. The table gives the
+relative error of every net's total capacitance and of every coupling that is at least a tenth of
+both of its nets' totals, as mean / 95th percentile / max over all nets. The covered rows count
+only the nets `pex_field uncovered` leaves to the tables.
+
+| Stack (error bound, mesh) | Class | Total C, every net | Coupling, every net | Total C, covered | Coupling, covered |
+|---|---|---|---|---|---|
+| sky130 (0.14 %, edge 270 nm) | lateral | 2.2 / 4.2 / 4.2 % | 18 / 51 / 51 % | 2.2 / 4.2 / 4.2 % | 18 / 51 / 51 % |
+| | crossing | 7.2 / 9.7 / 9.7 % | 37 / 63 / 63 % | 7.2 / 9.7 / 9.7 % | 37 / 63 / 63 % |
+| | routed | 2.7 / 12 / 12 % | 30 / 100 / 100 % | 2.3 / 5.7 / 5.7 % | 61 / 100 / 100 % |
+| gf180mcu (0.17 %, edge 550 nm) | lateral | 1.2 / 3.3 / 3.3 % | 12 / 19 / 19 % | 1.2 / 3.3 / 3.3 % | 12 / 19 / 19 % |
+| | crossing | 10 / 12 / 12 % | 56 / 96 / 96 % | 10 / 12 / 12 % | 56 / 96 / 96 % |
+| | routed | 3.6 / 9.6 / 9.6 % | 56 / 128 / 128 % | 8.6 / 9.6 / 9.6 % | none |
+| ihp_sg13g2 (0.14 %, edge 420 nm) | lateral | 1.3 / 2.5 / 2.5 % | 10 / 16 / 16 % | 1.3 / 2.5 / 2.5 % | 10 / 16 / 16 % |
+| | crossing | 7.6 / 9.4 / 9.4 % | 54 / 107 / 107 % | 7.6 / 9.4 / 9.4 % | 54 / 107 / 107 % |
+| | routed | 2.1 / 8.6 / 8.6 % | 35 / 100 / 100 % | 0.9 / 2.2 / 2.2 % | 9.8 / 16 / 16 % |
+
+The test (`tests/extract/pattern/slow.zig`) fails when any of these maxima grows. The totals are
+good to about 12 %. A single coupling is not: two lines side by side are within about half, and a
+crossing's coupling can be off by more than its own value. The crossing terms come from long
+crossing lines, so a short wire that ends just past the line it crosses reads high. A coupling the
+tables miss entirely reads as an error of 100 %. Against FastCap 2.0 (`fixture.coarse`'s `m1` and
+`m2` at 500 nm, sizes 1, 2 and 4, entries over 5 % of their diagonal), the largest differences are
+0.68 % for a wire, 3.0 % for coupled wires, 36 % for plates, and 124 % for a crossing bus whose
+`m2` wires end 500 nm past the `m1` lines (`tests/extract/pattern/fastcap.zig`,
+`-Dcomparison-tests`). For a coupling that matters, solve the net:
+[PEX-018](accuracy.md#pex-018-automatic-engine-choice).
 
 **Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. The example's
 coefficients are the
@@ -174,7 +220,9 @@ wire's top and sides) and no interface that is not horizontal. Where the dielect
 height, its capacitance matrix is reciprocal only to its discretisation: a solve more than 5% from
 reciprocal is refused, and any other is written symmetrised. The substrate is a grounded plane at
 height 0. A shape on a layer at height 0 (a well, a diffusion) is a junction in that plane, so the
-field reads metal over another net's junction as coupling to ground. Open issue: [PEX-003: Coupling
+field reads metal over another net's junction as coupling to ground. The pattern tables' coupling
+is measured in [PEX-002](#pex-002-area-and-fringe-capacitance-to-substrate): within about half for
+two lines side by side, and worse at crossings. Open issue: [PEX-003: Coupling
 C (same-layer and cross-layer)](https://github.com/OpenFAT/GPurify/issues/11).
 
 **Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. Nabors and

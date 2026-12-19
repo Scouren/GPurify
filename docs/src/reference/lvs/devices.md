@@ -707,7 +707,23 @@ line, the card's `sa` and `sb` are reported as `lvs.undeclared_param`.
 | `well` | layer | The well that `sca`, `scb` and `scc` are measured to. Needs `scref`. |
 | `scref` | length | BSIM4's reference distance for the well-proximity integrals. Needs `well`. |
 
-**Status and limits.** Partial. `sd`, the spacing between fingers of one instance, is not measured,
+**Limits.** The ERC rule `lde_limit`, run with `gpurify erc`, reads the same measurement for the
+transistors of the models it names. It reports a transistor whose `sa`, `sb`, `sd` or well distance
+(the nearest of SC1 to SC4) is under `min`, so LVS and the limit read one distance:
+
+```text
+rule <id> lde_limit(; models: ["<model>", ..], measure: sa | sb | sd | well, min: <length>)
+```
+
+```text
+rule nfet.lod lde_limit(; models: ["nfet"], measure: sa, min: 300nm)
+```
+
+A model with no `lvs lde` line is refused, not passed. A transistor the measure does not reach (no
+neighbour for `sd`, no well for `well`) is not examined.
+
+**Status and limits.** Partial. OD-to-OD spacing and the poly spacing effect are not limits
+`lde_limit` has. `sd`, the spacing between fingers of one instance, is not measured,
 since each device is one channel. A gate that is not one rectangle inside the active area is not
 measured. Holes in the active area or the well are read as solid. The layers, `max` and `scref`
 come from the deck, and no open PDK deck states them.

@@ -28,6 +28,7 @@ const intent_rows = rel.current_rows ++ [_]Row{
     .{ "s.xing", "domain_crossing()" },
     .{ "s.dir", "dynamic_ir_drop()" },
     .{ "s.emt", "em_thermal(met1; max_density: 1mA/um, max_current_per_cut: 1mA, blech_limit: 1nA, reference_temperature: 85C, activation_energy: 0.9eV, current_exponent: 2, thermal_conductivity: 1.4W/mK, spreading: 0.88, sigma: 0.5, limit_failure: 0.1%, max_failure: 0.1%)" },
+    .{ "s.tmap", "thermal_map(met1; cell: 10um, conductivity: [1.4], tcr: [0.0039], substrate_thickness: 10um, substrate_conductivity: 148W/mK, sink_temperature: 85C, ambient_temperature: 85C, film: 0, device_resistance: 0, max_temperature: 125C, tolerance: 0.001, max_iterations: 50)" },
 };
 
 // ---- private ----

@@ -8,7 +8,9 @@
 //! refuses row by row (a supply grid that cannot be built or solved refuses
 //! the rows that read it). With a simulator's terminal currents, LVS
 //! places them first (currents.zig), and a file it cannot place refuses
-//! the stage. The simulated rows' benches run before the check
+//! the stage; so does a power table (`--power`, power_table.zig) it cannot
+//! place, and one it places heats the thermal map. A converged map is
+//! copied to `Outputs.thermal`. The simulated rows' benches run before the check
 //! (simulate.zig); no simulator, or none on PATH, refuses those rows,
 //! each with its reason in `Outputs.refusals`.
 //!
@@ -33,6 +35,7 @@ const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const CompareOptions = check.lvs.CompareOptions;
 const placeCurrents = @import("currents.zig").placeCurrents;
+const placePower = @import("power_table.zig").placePower;
 const simulate = @import("simulate.zig");
 const Simulator = simulate.Simulator;
 const StrId = geom.StrId;
@@ -74,10 +77,19 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         error.Refused => return .{ .refused = why },
         error.OutOfMemory => return error.OutOfMemory,
     };
+    var heat: erc.thermal.out.Heat = .{};
+    if (loaded.power) |table| heat = placePower(scratch, run_arena, table, loaded, extracted, options, &why) catch |err| switch (err) {
+        error.Refused => return .{ .refused = why },
+        error.OutOfMemory => return error.OutOfMemory,
+    };
     var simulation: simulate.Simulation = .{};
     defer simulation.deinit(scratch);
     const simulated = try simulate.simulateInto(scratch, run_arena, loaded, extracted, simulator, deselected, &simulation, &out.refusals);
     const deck = &loaded.deck.deck;
+    var thermal: erc.thermal.out.ThermalOut = .{};
+    defer thermal.deinit(scratch);
+    const distances = try ldeDistances(scratch, loaded, extracted);
+    defer scratch.free(distances);
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
         .ports = &extracted.ports,
@@ -90,11 +102,15 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         .strings = &loaded.strings,
         .currents = if (loaded.currents != null) &placed else null,
         .simulated = simulated,
+        .heat = heat,
+        .thermal = &thermal,
+        .lde = .{ .rows = deck.lvs.lde, .measured = distances },
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try erc.check(scratch, &loaded.deck.erc, inputs, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
+    if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     return .ran;
 }
 
@@ -116,6 +132,21 @@ pub fn designExtent(loaded: *const Loaded) Bbox {
 }
 
 // ---- private ----
+
+/// LVS's distances of the transistors the `lvs lde` rows name, for the
+/// `lde_limit` rows: measured once, by `lvs.lde.measureInto`, so the limits
+/// and LVS read one number; nothing measured without such a row.
+fn ldeDistances(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error![]const erc.lde.Distances {
+    if (loaded.deck.erc.tables.lde_limit.head.len() == 0) return &.{};
+    const deck = &loaded.deck.deck;
+    var measured: std.ArrayList(check.lvs.lde.Measured) = .empty;
+    defer measured.deinit(scratch);
+    try check.lvs.lde.measureInto(scratch, .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices }, deck.lvs.lde, &deck.layers, &loaded.strings, &measured);
+    const out = try scratch.alloc(erc.lde.Distances, measured.items.len);
+    for (measured.items, out) |m, *d| d.* = .{ .device = m.device, .sa = m.sa, .sb = m.sb, .sd = m.sd, .well = m.single() };
+    std.debug.assert(out.len == measured.items.len);
+    return out;
+}
 
 fn unionOf(boxes: []const Bbox) Bbox {
     var out = Bbox.empty;

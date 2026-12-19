@@ -130,6 +130,12 @@ pub fn emThermal(c: Check, t: *const electrical.EmThermalTable, r: u32) Error!vo
         if (p[1] <= 0.0) return c.nonPositive(p[0]);
     }
     if (t.limit_failure.items[r] >= 1.0) return c.notAFraction("limit_failure");
+    // The FIT budget is a lifetime and a limit together.
+    const life = t.lifetime_h.items[r];
+    const max_fit = t.max_fit.items[r];
+    if ((life == null) != (max_fit == null)) return c.missing(if (life == null) "lifetime_hours" else "max_fit");
+    if (life) |h| try c.positive("lifetime_hours", h);
+    if (max_fit) |f| try c.notNegative("max_fit", f);
 }
 
 pub fn esdCrossDomain(c: Check, t: *const esd.EsdCrossDomainTable, r: u32) Error!void {

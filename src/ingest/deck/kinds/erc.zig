@@ -95,7 +95,7 @@ pub const rows = [_]Kind{
     erc("hv_domain", &.{}, false, &.{ p("max_delta", "max_domain_delta", .voltage), opt("isolation", "isolation", .layer) }),
     erc("ir_drop", &.{}, false, &.{}),
     erc("dynamic_ir_drop", &.{}, false, &.{}),
-    erc("em_thermal", &.{0}, true, &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), p("blech_limit", "blech_limit", .current), p("reference_temperature", "reference_temperature", .temperature), p("activation_energy", "activation_energy_ev", .energy), p("current_exponent", "current_exponent", .scalar), p("thermal_conductivity", "thermal_conductivity", .thermal_conductivity), p("spreading", "heat_spreading", .scalar), p("sigma", "sigma", .scalar), p("limit_failure", "limit_failure", .fraction), p("max_failure", "max_failure", .fraction) }),
+    erc("em_thermal", &.{0}, true, &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), p("blech_limit", "blech_limit", .current), p("reference_temperature", "reference_temperature", .temperature), p("activation_energy", "activation_energy_ev", .energy), p("current_exponent", "current_exponent", .scalar), p("thermal_conductivity", "thermal_conductivity", .thermal_conductivity), p("spreading", "heat_spreading", .scalar), p("sigma", "sigma", .scalar), p("limit_failure", "limit_failure", .fraction), p("max_failure", "max_failure", .fraction), omitted("lifetime", "lifetime_hours", .time), omitted("max_fit", "max_fit", .scalar) }),
     erc("latchup_victim", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("max_distance", "max_distance", .length), opt("pad", "pad", .layer), opt("bias", "bias", .layer), opt("forward", "forward", .{ .word = &.{ "above", "below" } }), shoot[0], shoot[1] }),
     erc("missing_tie", &.{ 0, 1 }, false, &.{p("max_distance", "max_distance", .length)}),
     erc("multiple_drivers", &.{}, false, &.{p("max", "max_drivers", .count)}),
@@ -115,6 +115,9 @@ pub const rows = [_]Kind{
     erc("sim_dc_path", &.{}, false, &.{ p("max_current", "max_current", .current), p("shunt", "shunt", .resistance) }),
     erc("sim_floating_gate", &.{}, false, &.{ p("start", "start", .voltage), p("time", "time", .duration), p("max_drift", "max_drift", .voltage), p("shunt", "shunt", .resistance) }),
     erc("sim_operating", &.{}, false, &.{ p("models", "model", .models), opt("max_vgs", "max_vgs", .voltage), opt("max_vds", "max_vds", .voltage), p("shunt", "shunt", .resistance) }),
+    // A transistor whose LDE distance, as `lvs lde` measures it, is under a
+    // minimum: `lde_limit(; models: ["nfet"], measure: sa, min: 300nm)`.
+    erc("lde_limit", &.{}, false, &.{ p("models", "model", .models), p("measure", "measure", .{ .word = &.{ "sa", "sb", "sd", "well" } }), p("min", "min", .length) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),
@@ -159,6 +162,9 @@ pub const rows = [_]Kind{
     erc("matching_alignment", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
     erc("matching_cluster", &.{0}, false, &.{p("radius", "radius", .length)}),
     erc("matching_mismatch", &.{0}, false, &.{ omitted("max_sigma_vt", "max_sigma_vt", .voltage), omitted("max_sigma_beta", "max_sigma_beta", .fraction) }),
+    // The die's electro-thermal co-solve (ERC-E15): a slab per listed layer
+    // over the substrate, the supply grid re-solved at each wire's temperature.
+    erc("thermal_map", &.{0}, true, &.{ p("cell", "cell", .length), p("conductivity", "conductivity", .scalar_list), p("tcr", "tcr", .scalar_list), p("substrate_thickness", "substrate_thickness", .length), p("substrate_conductivity", "substrate_conductivity", .thermal_conductivity), p("sink_temperature", "sink_temperature", .temperature), p("ambient_temperature", "ambient_temperature", .temperature), p("film", "film_coefficient", .scalar), p("device_resistance", "device_thermal_resistance", .scalar), p("max_temperature", "max_temperature", .temperature), p("tolerance", "tolerance", .scalar), p("max_iterations", "max_iterations", .count) }),
 };
 
 /// A pad's off-chip over- and undershoot (ERC-D5), each omittable.

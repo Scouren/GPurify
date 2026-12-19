@@ -210,11 +210,32 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         const id = try c.layerOf(layers, row.layer, "pex_via");
         if (std.mem.indexOfScalar(LayerId, connectivity.via_cut, id) == null) return c.malformed("pex_via {s}: not a `connect via` cut layer", .{row.layer});
     }
+    // A pattern row describes a conductor; a pair's two layers each have
+    // their own width row, and a spacing row extends its layer's.
+    const t = &models.patterns;
+    for (t.layer.items) |row| try conductorOf(c, layers, connectivity, row.layer, "pex_pattern");
+    for (t.spacing.items) |row| if (!hasWidthRow(t, row.layer)) return c.malformed("pex_pattern {s} spacing: the layer has no width row", .{row.layer});
+    for (t.pair.items) |row| for ([_][]const u8{ row.upper, row.lower }) |l| {
+        if (!hasWidthRow(t, l)) return c.malformed("pex_pattern {s} over {s}: {s} has no width row", .{ row.upper, row.lower, l });
+    };
+    for (models.field.layers.items) |l| _ = try c.layerOf(layers, l, "pex_field");
     for (models.fill.items, 0..) |fill, at| {
         const id = try c.layerOf(layers, fill.layer, "pex_fill");
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("pex_fill {s}: not a `connect conductors` layer, so it holds no net", .{fill.layer});
         for (models.fill.items[0..at]) |e| if (std.mem.eql(u8, e.layer, fill.layer)) return c.malformed("pex_fill {s}: stated twice", .{fill.layer});
     }
+}
+
+/// Refuses `name` unless it is a `connect conductors` layer.
+fn conductorOf(c: Ctx, layers: *const LayerTable, connectivity: tables.Connectivity, name: []const u8, statement: []const u8) Error!void {
+    const id = try c.layerOf(layers, name, statement);
+    if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("{s} {s}: not a `connect conductors` layer, so it holds no net", .{ statement, name });
+}
+
+/// Whether the tables state a width row for layer `name`.
+fn hasWidthRow(t: *const @import("../cap_patterns.zig").CapPatterns, name: []const u8) bool {
+    for (t.layer.items) |row| if (std.mem.eql(u8, row.layer, name)) return true;
+    return false;
 }
 
 /// The `measure` rules, checked as a trust boundary for a source built in

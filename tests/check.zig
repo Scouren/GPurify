@@ -91,6 +91,7 @@ test {
     _ = @import("check/deck/builder.zig");
     _ = @import("check/deck/twins.zig");
     _ = @import("check/deck/kinds.zig");
+    _ = @import("check/deck/dfm_kinds.zig");
     _ = @import("check/catalog.zig");
     _ = @import("check/doc_counts.zig");
     _ = @import("check/oracles.zig");
@@ -99,6 +100,9 @@ test {
     _ = @import("check/drc/overlay_deck.zig");
     _ = @import("check/drc/presence_deck.zig");
     _ = @import("check/drc/dfm_deck.zig");
+    _ = @import("check/drc/defect_area.zig");
+    _ = @import("check/drc/pattern_ranged.zig");
+    _ = @import("check/drc/dfm_more.zig");
     _ = @import("check/drc/tables.zig");
     _ = @import("check/drc/ruleset_refusals.zig");
     _ = @import("check/drc/determinism.zig");
@@ -145,8 +149,16 @@ test {
     _ = @import("check/erc/p2p_resistance_rule.zig");
     _ = @import("check/erc/electrical_limits.zig");
     _ = @import("check/erc/dynamic_and_thermal.zig");
+    _ = @import("check/erc/thermal_map.zig");
+    _ = @import("check/erc/thermal_couple.zig");
+    _ = @import("check/erc/thermal_fit.zig");
+    _ = @import("check/erc/thermal_rule.zig");
+    _ = @import("check/erc/thermal_deck.zig");
+    _ = @import("check/erc/thermal_out.zig");
     _ = @import("check/erc/intent_gate.zig");
     _ = @import("check/erc/antenna_and_density.zig");
+    _ = @import("check/erc/cmp_planarise.zig");
+    _ = @import("check/erc/lde_limit.zig");
     _ = @import("check/erc/antenna_hints.zig");
     _ = @import("check/erc/antenna_wells.zig");
     _ = @import("check/erc/antenna_repair.zig");

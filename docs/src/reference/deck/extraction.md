@@ -298,6 +298,54 @@ parasitics. A wire that runs into the marker loses its length inside, and a net 
 two keeps both halves under one name with no path between them. The marker must be a declared
 layer; a layer named twice is refused.
 
+## Pattern capacitance
+
+```text
+pex_patterns stack "<hash>" solver "<name>" mesh "<settings>" error <fraction>
+pex_pattern <layer> width <length> area_cap <aF/um2> fringe_cap <aF/um> corner <capacitance>
+pex_pattern <layer> spacing <length> coupling <aF/um> fringe_cap <aF/um>
+pex_pattern <upper> over <lower> area_cap <aF/um2> fringe_down <aF/um> fringe_up <aF/um> fringe_under <aF/um> corner <capacitance> corner_upper <capacitance> corner_lower <capacitance>
+pex_field nets "<net>" ...
+pex_field layers [<layer>, ...]
+pex_field uncovered
+```
+
+```sh
+gpurify characterise sky130 > sky130.patterns
+```
+
+```text
+include "sky130.patterns"
+pex_field layers [poly_c]
+pex_field uncovered
+```
+
+The `pex_pattern` lines are capacitance tables a field solver measured on the deck's own stack.
+`gpurify characterise <deck>` writes them: for each `connect conductors` layer above the
+substrate it solves an isolated line (at the layer's narrowest legal width and twice it), two
+lines side by side at five spacings (the layer's `space` rule and each double of it), and for each
+two layers one above the other a line over a plane, a line under a plane and two lines crossing.
+Each value is the difference of two solves of different lengths, so the line ends cancel. The
+file it writes is deck text: include it, never edit it. With tables, every region on a table layer
+takes its capacitance from them, looked up per piece with its neighbours, and the closed forms keep
+only what joins two layers the tables do not describe. See
+[PEX-002](../pex/capacitance.md#pex-002-area-and-fringe-capacitance-to-substrate) and
+[PEX-018](../pex/accuracy.md#pex-018-automatic-engine-choice).
+
+| Line | Meaning |
+|---|---|
+| `pex_patterns` | Where the tables came from: the SHA-256 of the stack they were solved on (every row's thickness, height, `dielectric` and `side_dielectric`), the solver, its mesh settings, and the largest change one mesh refinement made to an isolated line. Required with tables, stated once. PEX refuses tables whose hash is not the deck's stack's, or a corner's. |
+| `width` | An isolated line `width` wide over the substrate: `area_cap` per µm² and `fringe_cap` per µm of each edge, and per convex corner of a region whose two sides are both exposed, the `corner` a line's end adds past its end edge's fringe (a line has four; signed). One per layer; every other row of the layer needs it. |
+| `spacing` | Two such lines `spacing` apart: their `coupling` per µm of run and the `fringe_cap` each facing edge keeps to the substrate. Between two spacings the coupling follows the power law through them and the fringe is linear in the logarithm of the spacing; past the last spacing a line is isolated. |
+| `over` | `upper` over `lower`: the coupling per µm² of overlap, per µm of an upper edge over a lower plane its fringe down to it, per µm of a lower edge under an upper plane its fringe up to it and what it keeps to the substrate, and per corner where an edge of each crosses, what the crossing adds to their coupling (`corner`) and to the upper's and the lower's capacitance to the substrate (`corner_upper`, `corner_lower`: the crossing shields some of each line's fringe), all signed. Every two table layers one above the other need one. |
+| `pex_field nets` | These nets are field-solved, as `--quasistatic` names them. |
+| `pex_field layers` | Every net drawn on one of these layers is field-solved: device and middle-of-line layers the tables do not describe well. |
+| `pex_field uncovered` | Every net the tables do not cover is field-solved: a shape on a layer above the substrate with no row, a line narrower than its layer's width row, two lines nearer than its first spacing, or a conductor on another table layer beside an edge, within the layer's reach but neither under the strip outside the edge nor over it (no pattern prices that coupling). Without it, such a net keeps the tables and the parasitic file says so. Needs tables. |
+
+A table row names a `connect conductors` layer, a value is zero or more (a corner may be negative),
+and a row is stated once. The parasitic file's header notes which engine gave each net's
+capacitance and why.
+
 ## Dirty and partial layouts
 
 ```text
@@ -529,3 +577,8 @@ Grids ascend strictly from zero or more, every resistance and factor is positive
 coverage lie within 0 to 1. An effect that leaves a region no width or no thickness is refused,
 naming the layer. A layer whose table was read outside its grid is named once in a `note:` line of
 the written netlist's header. Every effect at zero magnitude gives the plain run's numbers.
+
+On a layer the `pex_pattern` tables price, the resistance effects apply (`pex_sheet`,
+`pex_density`, the sheets of `pex_colour`), as the tables give capacitance only. An effect that
+moves capacitance there (`pex_etch`, `pex_profile`, a `pex_colour` shift) is refused, naming the
+layer: the tables price the drawn shapes.

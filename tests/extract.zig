@@ -33,6 +33,7 @@ test {
     _ = @import("extract/coupling.zig");
     _ = @import("extract/frw/root.zig");
     _ = @import("extract/resist/root.zig");
+    _ = @import("extract/pattern/root.zig");
     if (paths.gpu_tests) _ = @import("extract/gpu.zig");
     if (paths.comparison_tests) {
         _ = @import("extract/fastcap.zig");

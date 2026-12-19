@@ -94,6 +94,7 @@ test {
     _ = area;
     _ = area.density;
     _ = area.critical;
+    _ = area.defect;
     _ = grid;
     _ = edge;
     _ = edge.inside_pair;

@@ -4,8 +4,9 @@
 //! `fill_nets`, `layer_name`, `pex_refusal`, `solve_refusal`,
 //! `reciprocity_refusal`).
 //!
-//! Closed forms over every net; the named nets field-solved for
-//! capacitance and inductance and laid over them; device-region, TSV,
+//! Closed forms over every net, or the deck's pattern tables
+//! (pex_patterns.zig); the named nets and those its `pex_field` policy
+//! sends field-solved for capacitance and inductance and laid over them; device-region, TSV,
 //! substrate and fill effects; reduced to the deck's extraction type,
 //! scaled by its `pex_scale` lines (pex_scale.zig), kept to its
 //! `pex_select` nets (pex_select.zig) and reduced by its
@@ -55,6 +56,7 @@ const pex_exclude = @import("pex_exclude.zig");
 const pex_resistance = @import("pex_resistance.zig");
 const pex_inner = @import("pex_inner.zig");
 const pex_effects = @import("pex_effects.zig");
+const pex_patterns = @import("pex_patterns.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -83,6 +85,8 @@ const Pex = struct {
     /// read outside their grids are noted.
     effects: extract.process.Effects = .{},
     clamps: ?*extract.process.Clamps = null,
+    /// The deck's pattern capacitance tables (pex_patterns.zig).
+    patterns: ?pex_patterns.Tables = null,
 
     /// One stack's network in the run arena, or null with `why` set.
     fn network(p: Pex, stack_in: *const ProcessStack, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
@@ -101,9 +105,13 @@ const Pex = struct {
             return null;
         };
         const resistance = try pex_resistance.optionsOf(p.run_arena, loaded, p.extracted, why) orelse return null;
+        if (p.patterns) |*t| if (try pex_patterns.stackRefusal(p.run_arena, t, stack)) |refused| {
+            why.* = refused;
+            return null;
+        };
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
@@ -356,6 +364,17 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     }
     const deck = &loaded.deck.deck;
     var why: []const u8 = "";
+    // The tables, then which nets the field solver takes instead (P04).
+    const conn = &deck.connectivity;
+    switch (try pex_patterns.tablesOf(run_arena, loaded, stackOf(&deck.stack))) {
+        .none => {},
+        .refused => |refused| return .{ .refused = refused },
+        .tables => |t| pex.patterns = t,
+    }
+    var engine: pex_patterns.Engine = .{};
+    const problem: extract.analytical.Problem = .{ .store = pex.store, .nets = pex.nets, .conductors = conn.conductors, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(&deck.stack), .halo = 0, .grid = loaded.grid, .patterns = if (pex.patterns) |t| t.table else null };
+    if (!try pex_patterns.engineInto(scratch, run_arena, loaded, extracted, problem, unique, &engine, &why)) return .{ .refused = why };
+    pex.selected = engine.nets;
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
     var solved_loops: ?run_.Loops = null;
     if (loops.signals.len > 0) if (!try pex.loops(&deck.stack, loops, &solved_loops, &why)) return .{ .refused = why };
@@ -390,7 +409,8 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     out.loops = solved_loops;
     out.corners = corners;
     out.variations = variations;
-    out.field_solved = try run_arena.dupe(u32, unique);
+    out.field_solved = engine.nets;
+    out.engine_notes = engine.notes;
     if (try pex_scale.scaleOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     if (try pex_select.selectOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     if (try pex_reduce.reduceOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
@@ -429,6 +449,7 @@ pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytic
         error.InvalidGeometry => "not valid geometry for this extraction (an edge off a multiple of 45 degrees, a self-touching or zero-width ring, or a 45-degree edge where this extraction takes rectilinear shapes only), so its conductors cannot be merged exactly",
         error.TooManyTerminals => try std.fmt.allocPrint(arena, "a region has more than {d} terminals for its resistance to be solved between", .{extract.resist.spine.max_terminals}),
         error.MeshTooLarge => try std.fmt.allocPrint(arena, "a region needs more than {d} cells for its resistance to be solved at the deck's resistance cell", .{extract.resist.grid.max_cells}),
+        error.PatternEffects => "pex_etch, pex_profile or a pex_colour shift moves the capacitance of a layer the pex_pattern tables price from the drawn shapes",
         error.EffectsUnmodelled => "process effects are read by the area-perimeter regions only, not beside `resistance path|mesh`",
         error.NoWidth => "an etch bias or side-wall slope leaves a region no width",
         error.Shorted => "a mask shift or side-wall slope closes the gap between two shapes",

@@ -106,6 +106,7 @@
 //! | `pattern(L; window: w x h, shapes: [..], ignore: [..] \| none)` | `pattern_match` | `drc.Rule.pattern_match` | a place where the layer matches a deck-supplied pattern in any orientation | DRC-114 |
 //! | `cut_area_change(pre, post, lower, upper; cuts: [..], change: [..])` | `cut_area_change` | `drc.Rule.cut_area_change` | a connector whose cut area changed between two databases by more than its cut count allows | DRC-068 |
 //! | `critical_area(L; radii: [..], weights: [..]) <= area` | `mean_critical_area` | `drc.Rule.mean_critical_area` | too much mean short-circuit critical area over a deck-sampled defect-size distribution | DRC-112 |
+//! | `critical_area(L; fault, sizes: [x0, xM], per) <= area`, `failure_probability(..; per_defect) <= fraction` | `defect_area` | `drc.Rule.defect_area` | too much mean critical area for opens or net shorts over `1/x³`, per net or design, or too likely a failure | DRC-112 |
 //! | `cover_density(L, C[, boundary]; window, step, cover: [..], density: [..], inclusive)` | `cover_density` | `drc.Rule.cover_density` | a window whose density is below the band its coverage by another layer picks | DRC-076 |
 //! | `origin(L)` | `origin` | `drc.Rule.origin` | a layer whose box does not start at the origin | DRC-095, DRC-097 |
 //! | `protrusion_width(L; wide: len) >= len` | `protrusion_width` | `drc.Rule.protrusion_width` | a part narrower than the limit attached to a part at least `wide` wide | DRC-125 |
@@ -129,14 +130,15 @@
 //! | `antenna_technology(gate, collectors..; technology, max_ratio, gate_factor)` | `antenna_technology` | `erc.RuleSet.tables.antenna_technology` | for SOI, FinFET or bonded wafers, the cumulative ratio over `gate_factor` times the gate area, no diode credited, above the deck's `max_ratio`; refused without the deck's values | ERC-A18 |
 //! | `antenna_well(gate, well, junction; measure, max_ratio)` | `antenna_well` | `erc.RuleSet.tables.antenna_well` | a gate group with no junction in its own well whose net discharges into another well: that well's area (`imbalance`), its own well's (`isolated`) or those junctions' (`unintended_diode`) above `max_ratio` times its gate area | ERC-A16 |
 //! | `conditional_tie(region, tap, well, other; within, spacing, max_distance)` | `conditional_tie` | `erc.RuleSet.tables.conditional_tie` | a region too far from a tap for the band its neighbours' well spacing puts it in | ERC-D1a |
-//! | `density_cmp(L; window, step, ..)` | `density_cmp` | `erc.RuleSet.tables.density_cmp` | metal density, or CMP thickness, out of range | DRC-071, DRC-113, ERC-B1 |
+//! | `density_cmp(L; window, step, ..)` | `density_cmp` | `erc.RuleSet.tables.density_cmp` | metal density, or CMP thickness (of each window's own or kernel-planarised density), its step or gradient, out of range | DRC-071, DRC-113, ERC-B1 |
 //! | `electromigration(layers..; ..)` | `electromigration` | `erc.RuleSet.tables.electromigration` | a wire or cut above its rated current at temperature | ERC-E4, ERC-E5, ERC-E6 |
 //! | `em_rms(layers..; ..)` | `em_rms` | `erc.RuleSet.tables.em_rms` | a wire or cut above its RMS current limit, under the intent's RMS currents | ERC-E7 |
 //! | `em_peak(layers..; ..)` | `em_peak` | `erc.RuleSet.tables.em_peak` | a wire or cut above its peak current limit, under the intent's peak currents | ERC-E7 |
 //! | `em_current_density(layers..; ..)` | `em_current_density` | `erc.RuleSet.tables.em_current_density` | a wire or cut above its instantaneous current limit | ERC-C7, ERC-D4, ERC-E1, ERC-E2, ERC-E3, ERC-E10 |
 //! | `ir_drop()` | `ir_drop` | `erc.RuleSet.tables.ir_drop` | a node whose drop exceeds its net's limit | ERC-E8 |
 //! | `dynamic_ir_drop()` | `dynamic_ir_drop` | `erc.RuleSet.tables.dynamic_ir_drop` | a node whose drop in the worst switching cycle exceeds its net's limit | ERC-E11 |
-//! | `em_thermal(layers..; ..)` | `em_thermal` | `erc.RuleSet.tables.em_thermal` | a wire or cut above its rated current at its self-heated temperature, or a chip too likely to fail by EM | ERC-E13 |
+//! | `em_thermal(layers..; ..)` | `em_thermal` | `erc.RuleSet.tables.em_thermal` | a wire or cut above its rated current at its self-heated temperature (or its temperature in the thermal map), a chip too likely to fail by EM, or one over its FIT budget and the wires that spend most of it | ERC-E13 |
+//! | `thermal_map(layers..; ..)` | `thermal_map` | `erc.RuleSet.tables.thermal_map` | a wire hotter than `max_temperature` in the die's electro-thermal co-solve, a co-solve that runs away or stops at its pass cap | ERC-E15 |
 //! | `p2p_resistance(; max)` | `p2p_resistance` | `erc.RuleSet.tables.p2p_resistance` | two points on one net too far apart in resistance | ERC-C6, ERC-D4 |
 //! | `reliability(; ..)` | `reliability` | `erc.RuleSet.tables.reliability` | a device whose predicted lifetime is too short | ERC-E5, ERC-F5 |
 //! | `forward_diode(marker; models)` | `forward_diode` | `erc.RuleSet.tables.forward_diode` | a diode the supplies can forward-bias that no latch-up marker covers | ERC-D8 |
@@ -187,6 +189,7 @@
 //! | `sim_dc_path(; max_current, shunt)` | `sim_dc_path` | `erc.RuleSet.tables.sim_dc_path` | at a circuit simulator's DC operating point, with every supply on and then in each declared power state, a supply on sourcing more than `max_current`; refused without a simulator | ERC-H5 |
 //! | `sim_floating_gate(; start, time, max_drift, shunt)` | `sim_floating_gate` | `erc.RuleSet.tables.sim_floating_gate` | a gate net no terminal holds at DC drifting more than `max_drift` from `start` over `time` in a simulated transient under the `shunt` leakage | ERC-H5 |
 //! | `sim_operating(; models, max_vgs, max_vds, shunt)` | `sim_operating` | `erc.RuleSet.tables.sim_operating` | at the simulated DC operating point of each supply state, a transistor of a listed model whose \|Vgs\| or \|Vds\| passes its limit | ERC-H5 |
+//! | `lde_limit(; models, measure, min)` | `lde_limit` | `erc.RuleSet.tables.lde_limit` | a transistor whose LVS-measured `sa`, `sb`, `sd` or nearest well edge is below min | LVS-074 |
 //! | `hot_carrier_stress(; models, channel, max_vds, min_vgs)` | `hot_carrier_stress` | `erc.RuleSet.tables.hot_carrier_stress` | a transistor that can conduct (gate-source at least `min_vgs`) with its drain-source above the deck's hot-carrier voltage | ERC-F4 |
 //! | `safe_operating_area(; models, channel, vgs: [..], vds: [..])` | `safe_operating_area` | `erc.RuleSet.tables.safe_operating_area` | a power transistor whose (Vgs, Vds) can leave the deck's allowed region, Vds above the boundary through the knots | ERC-F4 |
 //! | `floating_well(well, tap)` | `floating_well` | `erc.RuleSet.tables.floating_well` | a well with no tap | DRC-085, ERC-G2 |

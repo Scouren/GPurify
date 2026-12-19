@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - the shared parameters: `width_table`, `same_mask`, `parallel_same_mask`, `oxide`, `limit`,
-//!   `area`, `area_except`, `density`, `density_limit`, `count`, `dfm_checks`, `step_corners`,
+//!   `area`, `area_except`, `density`, `density_limit`, `count`, `dfm_checks`, `defect`, `step_corners`,
 //!   `esd_values`, `channels`, `voltage_space`, `em_narrow`, `em_density`, `em_ac`, `esd_path`,
 //!   `wire_width`, `wire_below`, `wire`, `except_extra`, `except_extra_below`, `only_extra`,
 //!   `only_extra_below`, `length`, `length_below`, `short`, `short_below`, `qualified`,
@@ -55,7 +55,8 @@ pub const density: []const Param = &.{ p("window", "window", .length), p("step",
 pub const density_limit: ?Param = p("", "limit", .fraction);
 pub const count: ?Param = p("", "limit", .count);
 /// The checks a DFM score reads, in the order of the engine's index.
-pub const dfm_checks: []const []const u8 = &.{ "space", "width", "enclosure" };
+pub const dfm_checks: []const []const u8 = &.{ "space", "width", "enclosure", "notch", "corner" };
+pub const defect: []const Param = &.{ p("fault", "fault", .{ .word = &.{ "shorts", "opens" } }), p("per", "per", .{ .word = &.{ "design", "net" } }), p("sizes", "sizes", .length_list) };
 /// MINSTEP's corner kinds, in the order of the engine's index.
 pub const step_corners: []const []const u8 = &.{ "outside", "inside", "step" };
 /// `esd_window`'s values, each of which a row may leave out: a row
@@ -168,7 +169,7 @@ pub const eol_wrong_dir: []const Param = &.{ p("space", "wrong_dir_space", .leng
 /// `ENCLOSECUT [BELOW | ABOVE] encloseDist CUTSPACING cutToMetalSpace
 /// [ALLCUTS]`, the cut layer named.
 pub const eol_enclose_cut: []const Param = &.{ p("cut", "enclose_cut_layer", .layer), p("within", "enclose_cut_within", .length), p("space", "enclose_cut_space", .length), p("all_cuts", "enclose_cut_all", .bool) };
-pub const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length) };
+pub const cmp_model: []const Param = &.{ p("target", "cmp_target_density", .fraction), p("sensitivity", "cmp_thickness_sensitivity", .length), p("max_delta", "cmp_max_abs_thickness_delta", .length), omitted("planarisation", "cmp_planarisation_length", .length), omitted("kernel", "cmp_kernel", .{ .word = &.{ "elliptic", "gaussian" } }), omitted("max_step", "cmp_max_step", .length), omitted("max_gradient", "cmp_max_gradient", .scalar) };
 
 pub fn p(name: []const u8, engine: []const u8, dim: Dim) Param {
     return .{ .name = name, .engine = engine, .dim = dim };

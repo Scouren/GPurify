@@ -14,5 +14,6 @@ commands:
   system    Checks several dies, placed and bonded as the system file says, against one system netlist.
   compare   Compares two parasitic netlists (SPEF or DSPF) net by net.
   deck      Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck.
+  characterise Writes the deck's pattern capacitance tables, solved by the field solver over its process stack, as deck lines to include.
 
 Run gpurify <command> --help for a command's options, gpurify --version for the version.

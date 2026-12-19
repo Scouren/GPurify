@@ -12,6 +12,7 @@ gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck> [options]
 gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
 gpurify deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]
+gpurify characterise <deck> [--threads <count>]
 gpurify --help | gpurify <command> --help | gpurify --version
 ```
 
@@ -34,6 +35,7 @@ syntax](#option-syntax) says how an option takes its value.
 | `system` | `<system.json>` | Checks several dies, placed and bonded as the system file says, against one system netlist. |
 | `compare` | `<reference> <candidate>` | Compares two parasitic netlists (SPEF or DSPF) net by net. |
 | `deck` | `<deck>` | Compiles a deck without a layout and writes it as JSON: layers, rules, connectivity, devices, LVS and PEX settings, and each layer's worked-out limits. [Dump a deck as JSON](../how-to/dump-a-deck.md) reads one. With `--from`, translates a Calibre SVRF, Pegasus PVL or IC Validator PXL deck into a GPurify deck instead ([Foreign decks](deck/svrf.md)). |
+| `characterise` | `<deck>` | Solves the deck's process stack with the boundary-element field solver over canonical patterns (isolated line, line beside line, line over and under a plane, crossing lines) and writes the area, fringe and coupling tables as deck lines with their provenance, to include from the deck. The deck's layers, widths and spacings choose the patterns. See [Pattern capacitance](deck/extraction.md#pattern-capacitance). |
 
 A layout is a GDSII or OASIS file, plain or gzip-compressed, or a DEF file when its name ends in
 `.def`. GDSII and OASIS are told apart by their first bytes, never by the file name. `fill`,
@@ -45,15 +47,17 @@ OASIS, so its output must be named `*.oas`.
 
 | Option | Value | Default | Commands | Meaning |
 |---|---|---|---|---|
-| `--deck` | file or shipped name | None, required | every command but `system`, `compare` and `deck` | The deck: a path, or `sky130`, `gf180mcu`, `ihp_sg13g2` or `asap7` (also `generic_finfet`). A shipped name wins over a file of that name. |
-| `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (only with `--currents`) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
+| `--deck` | file or shipped name | None, required | every command but `system`, `compare`, `deck` and `characterise` | The deck: a path, or `sky130`, `gf180mcu`, `ihp_sg13g2` or `asap7` (also `generic_finfet`). A shipped name wins over a file of that name. |
+| `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (only with `--currents` or `--power`) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
 | `--define` | `NAME` or `NAME=VALUE` | None | any command given `--reference`, but `system` | Defines a Verilog macro before the reference is read, so `` `ifdef USE_POWER_PINS `` selects the powered ports. Repeat for more. See [Netlists](lvs/netlists.md#reading-options). |
 | `--tie-low`, `--tie-high` | net name | None | as `--define` | The supply net a Verilog constant's 0 bits (`1'b0`) or 1 bits connect to. A constant whose bit has no tie net is refused. |
 | `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
 | `--bus` | `square`, `angle` | `square` | as `--define` | How a Verilog bus bit is named: `d[3]` or `d<3>`, to meet the cell library's pins. |
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
 | `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
+| `--power` | file | None | `erc`, `all` | Per-instance power as heat on the die's thermal map (`thermal_map`, ERC-E15): the plain table `--currents` reads, with columns `instance` and `power` (W). Each instance is placed through LVS and its watts split over the layout devices it pairs with. Requires `--reference`; refused, naming the instance, for one the layout lacks. See [electromigration](erc/electromigration.md#erc-e15-chip-thermal-map-and-electro-thermal-co-solve). |
 | `--esd-netlist` | file | None | `erc`, `all`, with `--intent` | Also writes the ESD sub-network as SPICE: one subcircuit per `esd_path` pin and supply its clamps reach, the extracted interconnect resistors and the clamps' device cards, ports the pin, the supply and any clamp terminal off the path. A bench includes the device models and drives the first port against the second for a transient run. Refused, naming why, when the deck has no `esd_path` rule or no pin reaches a supply. See [ESD](erc/esd.md#erc-c15-esd-sub-network-netlist). |
+| `--thermal-map` | file | None | `erc`, `all` | Also writes the converged `thermal_map` row's die map as a plain grid file: the cell size, origin and stack, then each cell's temperature (K) and heat (W). Refused when no `thermal_map` row converged. See [electromigration](erc/electromigration.md#erc-e15-chip-thermal-map-and-electro-thermal-co-solve). |
 | `--sim-models` | file | None | `erc`, `all` | A device model file every bench of the simulated rules (`sim_dc_path`, `sim_floating_gate`, `sim_operating`) includes. Repeat for more. The benches run `ngspice` from `PATH` in the working directory, so a relative path is read from there. See [Simulated checks](erc/perc.md#erc-h5-simulated-dynamic-checks). |
 | `--quasistatic` | net name | None | `pex` | Field-solve this net's capacitance and inductance instead of using the closed-form estimate. Repeat for more nets. |
 | `--random-walk` | relative error, 0.0001 to 0.5 | None | `pex`, with `--quasistatic` | Solve the `--quasistatic` nets' capacitance by floating random walk until every term's standard error is below this fraction, instead of by boundary elements. Refused if the walk budget runs out first. |
@@ -84,7 +88,7 @@ OASIS, so its output must be named `*.oas`.
 | `--short-window` | `x0,y0,x1,y1` in um | the whole layout | as `--short-net` | The short analysis looks only at shapes meeting this box. |
 | `--short-order` | `supplies`, `names` | `names` | as `--short-net` | `supplies`: the shorts naming a deck `lvs supply` net first; the others are counted, not analysed. |
 | `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
-| `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare` and `deck` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
+| `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare`, `deck` and `characterise` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
 | `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
 | `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |

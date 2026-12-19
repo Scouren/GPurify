@@ -12,11 +12,14 @@
 //! Contents:
 //! - `pub fn cutAreaChange(c: *const Ctx, r: CutAreaChange) Error!Verdict`
 //! - `pub fn viaRedundancy(c: *const Ctx, r: ViaRedundancy) Error!Verdict`
+//! - `pub const Census = struct { vias, multi, dead }`, `Census.rate(n) f64`,
+//!   `pub fn censusOf(gpa: Allocator, store: *const GeometryStore, layers: [3]LayerId, pitch: Dbu, space: Dbu) Allocator.Error!?Census`
 //! - `pub const Insertion = struct { cut, lower, upper }`
 //! - `pub fn redundantCutsInto(gpa: Allocator, store: *const GeometryStore, layers: [3]LayerId, pitch: Dbu, space: Dbu, out: *std.ArrayList(Insertion)) Allocator.Error!bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
@@ -39,6 +42,21 @@ const ran = scratch.ran;
 /// A second cut beside a single-cut via, and the patch of each metal
 /// that does not already hold it.
 pub const Insertion = struct { cut: Bbox, lower: ?Bbox, upper: ?Bbox };
+
+/// What `viaRedundancy` counts on one layout: vias, those with two or more
+/// cuts, and the single-cut ones that are dead.
+pub const Census = struct {
+    vias: u32 = 0,
+    multi: u32 = 0,
+    dead: u32 = 0,
+
+    /// `1 - dead / vias`, 1 without vias.
+    pub fn rate(n: Census) f64 {
+        assert(n.dead <= n.vias);
+        assert(n.multi + n.dead <= n.vias);
+        return if (n.vias == 0) 1.0 else 1.0 - @as(f64, @floatFromInt(n.dead)) / @as(f64, @floatFromInt(n.vias));
+    }
+};
 
 /// A connector's `(lower, upper)` figures.
 const Figures = [2]u32;
@@ -207,46 +225,28 @@ pub fn viaRedundancy(c: *const Ctx, r: rows.ViaRedundancy) Error!Verdict {
     for (&layers, [3]LayerId{ r.lower, r.upper, r.cut }) |*out, l| {
         if (!try proximity_inside.mergedInto(gpa, c.store, l, &c.s.p, out)) return report.refused;
     }
-    var k: Connectors = .{};
-    defer k.deinit(gpa);
-    try k.build(gpa, &layers[0], &layers[1]);
-    var under: SortedRects = .{};
-    defer under.deinit(gpa);
-    var over: SortedRects = .{};
-    defer over.deinit(gpa);
-    try rects.figureRectsInto(gpa, &layers[0], &under);
-    try rects.figureRectsInto(gpa, &layers[1], &over);
-    var held: std.ArrayList(u32) = .empty;
-    defer held.deinit(gpa);
-    var start: std.ArrayList(u32) = .empty;
-    defer start.deinit(gpa);
-    try k.cutsInto(gpa, &layers[2], &held, &start);
-    // Every cut's box, by merged cut figure.
-    const boxes = layers[2].bboxes();
-    var vias: u32 = 0;
-    var dead: u32 = 0;
-    var first_dead: ?Bbox = null;
-    for (0..k.figures.items.len) |at| {
-        const cuts = held.items[start.items[at]..start.items[at + 1]];
-        if (cuts.len == 0) continue;
-        vias += 1;
-        if (cuts.len != 1) continue;
-        const b = boxes[cuts[0]];
-        const lo, const hi = k.figures.items[at];
-        const p = r.pitch;
-        const room = for ([4][2]i64{ .{ p, 0 }, .{ -p, 0 }, .{ 0, p }, .{ 0, -p } }) |d| {
-            const moved: Bbox = .{ .xlo = b.xlo + d[0], .ylo = b.ylo + d[1], .xhi = b.xhi + d[0], .yhi = b.yhi + d[1] };
-            if (covers(&under, lo, moved) and covers(&over, hi, moved) and clear(moved, boxes, r.space)) break true;
-        } else false;
-        if (room) continue;
-        dead += 1;
-        if (first_dead == null) first_dead = b;
-    }
-    const rate: f64 = if (vias == 0) 1.0 else 1.0 - @as(f64, @floatFromInt(dead)) / @as(f64, @floatFromInt(vias));
-    if (rate < r.limit) if (first_dead) |b| {
+    const counted = try countVias(gpa, &layers, r.pitch, r.space);
+    const rate = counted.census.rate();
+    if (rate < r.limit) if (counted.first_dead) |b| {
         try c.finding(r.cut, rects.centre(b), .ratio(rate), .ratio(r.limit), report.no_shape);
     };
-    return ran(vias);
+    return ran(counted.census.vias);
+}
+
+/// The census `viaRedundancy` reads over `store` for `layers` (`(cut,
+/// lower, upper)`), for `gpurify enhance` to report before and after its
+/// edits; null when a layer does not validate (the rule's refusal).
+pub fn censusOf(gpa: Allocator, store: *const GeometryStore, layers: [3]LayerId, pitch: Dbu, space: Dbu) Allocator.Error!?Census {
+    assert(pitch > 0);
+    assert(space >= 0);
+    var s: proximity.Scratch = .{};
+    defer s.deinit(gpa);
+    var merged: [3]ValidatedLayer = @splat(.empty);
+    defer for (&merged) |*l| l.deinit(gpa);
+    for (&merged, [3]LayerId{ layers[1], layers[2], layers[0] }) |*m, l| {
+        if (!try proximity_inside.mergedInto(gpa, store, l, &s, m)) return null;
+    }
+    return (try countVias(gpa, &merged, pitch, space)).census;
 }
 
 /// Where a second cut goes beside each single-cut via, as `gpurify
@@ -305,6 +305,49 @@ pub fn redundantCutsInto(gpa: Allocator, store: *const GeometryStore, layers: [3
 }
 
 // ---- private ----
+
+/// The census of merged `(lower, upper, cut)` layers and the first dead
+/// via's cut (`viaRedundancy`'s definition).
+fn countVias(gpa: Allocator, layers: *const [3]ValidatedLayer, pitch: Dbu, space: Dbu) Allocator.Error!struct { census: Census, first_dead: ?Bbox } {
+    var k: Connectors = .{};
+    defer k.deinit(gpa);
+    try k.build(gpa, &layers[0], &layers[1]);
+    var under: SortedRects = .{};
+    defer under.deinit(gpa);
+    var over: SortedRects = .{};
+    defer over.deinit(gpa);
+    try rects.figureRectsInto(gpa, &layers[0], &under);
+    try rects.figureRectsInto(gpa, &layers[1], &over);
+    var held: std.ArrayList(u32) = .empty;
+    defer held.deinit(gpa);
+    var start: std.ArrayList(u32) = .empty;
+    defer start.deinit(gpa);
+    try k.cutsInto(gpa, &layers[2], &held, &start);
+    // Every cut's box, by merged cut figure.
+    const boxes = layers[2].bboxes();
+    var n: Census = .{};
+    var first_dead: ?Bbox = null;
+    for (0..k.figures.items.len) |at| {
+        const cuts = held.items[start.items[at]..start.items[at + 1]];
+        if (cuts.len == 0) continue;
+        n.vias += 1;
+        if (cuts.len != 1) {
+            n.multi += 1;
+            continue;
+        }
+        const b = boxes[cuts[0]];
+        const lo, const hi = k.figures.items[at];
+        const p = pitch;
+        const room = for ([4][2]i64{ .{ p, 0 }, .{ -p, 0 }, .{ 0, p }, .{ 0, -p } }) |d| {
+            const moved: Bbox = .{ .xlo = b.xlo + d[0], .ylo = b.ylo + d[1], .xhi = b.xhi + d[0], .yhi = b.yhi + d[1] };
+            if (covers(&under, lo, moved) and covers(&over, hi, moved) and clear(moved, boxes, space)) break true;
+        } else false;
+        if (room) continue;
+        n.dead += 1;
+        if (first_dead == null) first_dead = b;
+    }
+    return .{ .census = n, .first_dead = first_dead };
+}
 
 fn lessFigures(_: void, p: Figures, q: Figures) bool {
     return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]);

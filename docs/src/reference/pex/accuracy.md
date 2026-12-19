@@ -731,3 +731,76 @@ micro-bumps, and interposer wiring.
 **Sources.** Katti, Stucchi, De Meyer and Dehaene, "Electrical modeling and characterization of
 through silicon via for three-dimensional ICs", IEEE Transactions on Electron Devices 57(1), 2010,
 equation 2. The Synopsys StarRC datasheet and Siemens Calibre 3DSTACK, for 3D-IC extraction.
+
+### PEX-018: Automatic engine choice
+
+**What it catches.** The nets the pattern tables price badly: wires narrower than the tables'
+narrowest line, wires closer than their first spacing, shapes on a layer the tables do not
+describe, and device or middle-of-line layers whose geometry no canonical pattern resembles. A
+sign-off extractor sends such regions to its field solver and the rest to its tables; doing it by
+hand means knowing in advance which nets those are.
+
+**How GPurify measures it.** Before the extraction, GPurify decides per net which engine prices its
+capacitance. A net goes to the field solver (as [PEX-005](#pex-005-field-solver-reference-for-selected-nets)
+solves it) when `--quasistatic` names it, when a `pex_field nets` line names it, when any of its
+shapes lies on a `pex_field layers` layer, or, under `pex_field uncovered`, when the pattern tables
+do not cover it. A net is not covered when one of its shapes lies on a conductor above the substrate
+with no table row, is narrower than its layer's `width` row, faces a shape of its own layer
+nearer than the layer's first `spacing` row, or has an edge with a conductor on another table layer
+beside it, within the layer's reach, that neither lies under the strip outside the edge nor
+reaches over it: no pattern prices that coupling, so the tables leave it out. Every other net takes the tables
+([Pattern capacitance](../deck/extraction.md#pattern-capacitance)). Each decision is a note in the
+parasitic file's header: which tables priced the run, and for every field-solved net why. A net the
+tables do not cover, without `pex_field uncovered`, keeps the tables and gets a note saying so.
+
+**In the deck.**
+
+```text
+pex_field nets "<net>" ...
+pex_field layers [<layer>, ...]
+pex_field uncovered
+```
+
+```text
+include "sky130.patterns"
+pex_field layers [poly_c, li_c]
+pex_field nets "clk"
+pex_field uncovered
+```
+
+**Example output.** Three met1 wires A, B and C, 4 µm by 200 nm and 600 nm apart, and a 100 nm
+wide wire D, with tables whose `met1` width row is 200 nm, `pex_field nets "B"`,
+`pex_field uncovered` and `--quasistatic C`:
+
+```sh
+gpurify pex wires.gds --deck wires.deck --quasistatic C --format spef > wires.spef
+```
+
+```text
+// note: capacitance: pattern tables (stack 3f1c…, solver bem, error bound 0.004) for every net not field solved
+// note: net B field solved: named by pex_field nets
+// note: net C field solved: named by --quasistatic
+// note: net D field solved: not covered by the pattern tables (a shape on met1 narrower than the table's 200nm)
+```
+
+**Options.**
+
+| Line | Meaning |
+|---|---|
+| `pex_field nets` | Field-solve these nets. Each name must label exactly one extracted net. |
+| `pex_field layers` | Field-solve every net with a shape on one of these `connect conductors` layers. |
+| `pex_field uncovered` | Field-solve every net the tables do not cover. Requires `pex_pattern` tables. |
+
+**Status and limits.** Partial. The choice is per net: a net is solved whole, never one region of
+it, and the region list in the report is the list of field-solved nets with their reasons. The
+coverage test reads widths, spacings, layers and conductors beside an edge on another layer; a
+crossing of two table layers, a line between neighbours above and below, or a dense bus is always
+left to the tables. A crossing's coupling is the tables' largest error, so they can be off by more
+than the value itself (the measured errors are in
+[PEX-002](capacitance.md#pex-002-area-and-fringe-capacitance-to-substrate)). On random routes the
+covered nets' totals are within 9.6 % against every net's 12 %. The field solve's cost is
+not weighed: a long net sent to the solver can make the run slow, and one past the solver's panel
+budget is refused as `--quasistatic` refuses it.
+
+**Sources.** The Siemens Calibre xACT 3D, Synopsys StarRC and Cadence Quantus datasheets, for a
+rule-based extractor that sends selected nets to an embedded field solver.

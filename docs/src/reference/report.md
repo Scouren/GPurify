@@ -9,7 +9,7 @@ backend.
 
 ## Text report
 
-A text report has up to seven sections, always in this order. Sections marked "when present"
+A text report has up to eight sections, always in this order. Sections marked "when present"
 appear only when they have something to say.
 
 | Section | Starts with | When |
@@ -17,6 +17,7 @@ appear only when they have something to say.
 | Rules | `rules:` | Always. |
 | Violations | `violations: <n>` | Always. |
 | Waived | `waived: <n>` | When present. |
+| Thermal map | `thermal map <rule>: <n> wires` | When a `thermal_map` row converged. |
 | LVS unpaired instances | `lvs unpaired instances:` | When present. |
 | LVS merges | `lvs merges:` | When present. |
 | LVS verdict | `lvs: ` | When LVS compared the layout with a reference. |
@@ -113,6 +114,21 @@ Values carry these units:
 `waived: <n>`, then the waived violations in the same form as above. A waived violation does not
 count towards `found`, the summary or the exit code. [Waive a violation](../how-to/waive.md)
 shows one.
+
+### Thermal map
+
+`thermal map <rule>: <n> wires`, then one line per supply wire of the converged `thermal_map` map
+(ERC-E15): its layer, its two end points, its current and its temperature, the first point and the
+temperature exactly those a finding of the wire prints.
+
+```text
+thermal map TH.map: 2 wires
+  met1 (10000 nm, 500 nm) to (12000 nm, 500 nm) 2000 uA 360.12 K
+```
+
+`--thermal-map <file>` writes the map's cells beside the report; the
+[ERC-E15 entry](erc/electromigration.md#erc-e15-chip-thermal-map-and-electro-thermal-co-solve) gives
+its format.
 
 ### LVS sections
 
@@ -227,6 +243,7 @@ indented for reading and cut to one violation and one rule:
 | `violations` | One object per violation, in the text report's order. |
 | `waived` | The waived violations, in the same form. Present only when there are any. |
 | `runs` | One object per rule, in the text report's order. |
+| `thermal` | The thermal map's wires: `{"rule", "wires": [{"layer", "from", "to", "current", "temperature"}]}`, points in nm, `current` in uA, `temperature` in K. Present only when a `thermal_map` row converged. |
 | `summary` | The text report's summary: each check's status, then the rule and violation counts. |
 
 A violation object:

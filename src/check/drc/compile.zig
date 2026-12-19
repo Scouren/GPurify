@@ -115,6 +115,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .global_density => layers_.globalDensity(c),
         .critical_area => .{ .critical_area = .{ .layer = try r.one(), .radius = try r.length("radius"), .limit = try r.area("limit") } },
         .mean_critical_area => shapes.meanCriticalArea(c),
+        .defect_area => shapes.defectArea(c),
         .density_balance => layers_.densityBalance(c),
         .via_redundancy => layers_.viaRedundancy(c),
         .dfm_score => shapes.dfmScore(c),

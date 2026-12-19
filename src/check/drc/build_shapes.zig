@@ -8,13 +8,14 @@
 //! crates/check/src/drc/ruleset.rs `RuleSet::from_deck`.
 //!
 //! Contents:
-//! - `pub fn meanCriticalArea(c: Ctx) Error!Rule`, `dfmScore`, `patternMatch`, `angle`, `mustContain`,
+//! - `pub fn meanCriticalArea(c: Ctx) Error!Rule`, `defectArea`, `dfmScore`, `patternMatch`, `angle`, `mustContain`,
 //!   `cutClass`, `allowedWidth`, `widthTable`, `minStep`, `minStepAdjacent`, `minArea`
 
 const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const Bbox = geom.Bbox;
+const LayerId = geom.LayerId;
 const rows = @import("rows.zig");
 const Rule = rows.Rule;
 const params = @import("params.zig");
@@ -30,12 +31,37 @@ pub fn meanCriticalArea(c: Ctx) Error!Rule {
     return .{ .mean_critical_area = .{ .layer = layer, .sizes = index, .limit = try c.r.area("limit") } };
 }
 
+/// `critical_area(L; fault, sizes: [x0, xM], per) <= area`, or
+/// `failure_probability(L; .., per_defect) <= fraction` (DRC-112, D47):
+/// the failure form states `failure_limit` and `per_defect`. `sizes` is two
+/// lengths, the first positive and below the second.
+pub fn defectArea(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    const sizes = try r.list(.length, "sizes");
+    if (sizes.len != 2 or sizes[0] <= 0 or sizes[0] >= sizes[1]) return r.badTable();
+    const failure = r.stated("failure_limit");
+    return .{ .defect_area = .{
+        .layer = layer,
+        .fault = if (try r.count("fault", 1) == 0) .shorts else .opens,
+        .per = if (try r.count("per", 1) == 0) .design else .net,
+        .measure = if (failure) .failure else .area,
+        .size_min = sizes[0],
+        .size_max = sizes[1],
+        .per_defect = if (failure) try r.area("per_defect") else 0,
+        .limit_area = if (failure) 0 else try r.area("limit"),
+        .limit_failure = if (failure) try r.ratio("failure_limit") else 0,
+    } };
+}
+
 pub fn dfmScore(c: Ctx) Error!Rule {
     const r = c.r;
-    const check: @import("rows.zig").DfmCheck = switch (try r.count("check", 2)) {
+    const check: @import("rows.zig").DfmCheck = switch (try r.count("check", 4)) {
         0 => .space,
         1 => .width,
-        else => .enclosure,
+        2 => .enclosure,
+        3 => .notch,
+        else => .corner,
     };
     const outer = if (check == .enclosure) blk: {
         try r.layerCount(2);
@@ -58,21 +84,42 @@ pub fn dfmScore(c: Ctx) Error!Rule {
     } };
 }
 
+/// One to four layers; `outer` (default: the shapes) and `on` (default:
+/// every shape on the first layer) one per shape; the property
+/// `orientation` when the row states that flag.
 pub fn patternMatch(c: Ctx) Error!Rule {
     const r = c.r;
-    const layer = try r.one();
+    const n_layers = r.spec.layer_len;
+    if (n_layers == 0 or n_layers > pattern.layers_max) {
+        r.diag.* = .{ .rule = r.spec.id, .kind = r.spec.kind, .expected = pattern.layers_max, .found = n_layers };
+        return error.WrongLayerCount;
+    }
+    var others: [3]?LayerId = @splat(null);
+    for (1..n_layers) |l| others[l - 1] = r.layer(@intCast(l));
     const window: [2]Dbu = .{ try r.length("window_w"), try r.length("window_h") };
     const shapes = try boxes(c, "shape_x", "shape_y");
+    const outer = if (r.stated("outer_x")) try boxes(c, "outer_x", "outer_y") else shapes;
+    const on = try c.r.scratch.alloc(u8, shapes.len);
+    @memset(on, 0);
+    if (r.stated("on")) {
+        const stated = try r.list(.count, "on");
+        if (stated.len != shapes.len) return r.badTable();
+        for (on, stated) |*o, v| o.* = if (v < n_layers) @intCast(v) else return r.badTable();
+    }
     const ignore = try boxes(c, "ignore_x", "ignore_y");
-    const valid = pattern.isValid(c.gpa, window, shapes, ignore) catch |e| switch (e) {
+    const p: pattern.Pattern = .{ .window = window, .inner = shapes, .outer = outer, .on = on, .ignore = ignore, .layers = @intCast(n_layers) };
+    const valid = pattern.isValid(c.gpa, p) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => false,
     };
     if (!valid) return r.badTable();
     try c.rs.pattern_window.append(c.gpa, window);
     _ = try c.rs.pattern_shapes.push(c.gpa, shapes);
+    _ = try c.rs.pattern_outer.push(c.gpa, outer);
+    _ = try c.rs.pattern_on.push(c.gpa, on);
     const index = try c.rs.pattern_ignore.push(c.gpa, ignore);
-    return .{ .pattern_match = .{ .layer = layer, .pattern = index } };
+    const orientation = if (try r.optFlag("orientation")) r.strings.get("orientation") else null;
+    return .{ .pattern_match = .{ .layer = r.layer(0), .others = others, .pattern = index, .orientation = orientation } };
 }
 
 pub fn angle(c: Ctx) Error!Rule {

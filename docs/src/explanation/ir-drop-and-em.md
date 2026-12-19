@@ -214,6 +214,26 @@ and \\( \sigma \\) is `sigma`. The chip fails when any wire does, so its probabi
 at \\( u = 10000 / 9397 = 1.064 \\), so \\( F = \Phi(-3.090 + 4 \times 0.0622) = 0.22\% \\), and the
 two together give 0.45%.
 
+With `lifetime` and `max_fit`, each wire's probability also gives a rate, \\( 10^9 F_i / t_\text{life} \\)
+failures per 10⁹ hours (FIT). Rates of a series system add, so the chip's FIT is the sum; over the
+budget, the wires that spend most of it are listed.
+
+### The chip's thermal map
+
+Banerjee's rise sees one wire alone. A `thermal_map` row sees the die: it cuts the substrate and each
+listed layer into slabs of square cells and solves steady heat conduction through them, every supply
+wire's \\( I^2 R \\) and every load's \\( I V \\) as sources, the substrate's bottom held at the sink
+temperature. Wires in the same cell, or over a hot device, heat each other. A hotter wire has more
+resistance, \\( R = R_0 (1 + \alpha \Delta T) \\), so the grid is solved again with the new
+resistances, then the map, until the temperatures stop moving. For one wire under a constant current
+the fixed point is Kitchin's
+
+\\[ \Delta T = \frac{I^2 R_0 \theta}{1 - \alpha I^2 R_0 \theta} \\]
+
+and when \\( \alpha I^2 R_0 \theta \ge 1 \\) there is none: the wire runs away, and the check says so
+instead of reporting a temperature. `em_thermal` then derates each wire to its temperature in the map
+([ERC-E15](../reference/erc/electromigration.md#erc-e15-chip-thermal-map-and-electro-thermal-co-solve)).
+
 ## The worst switching cycle
 
 `dynamic_ir_drop` asks what happens in the net's worst clock cycle, when every load switches at once.
@@ -227,8 +247,9 @@ static drop. No timing windows spread the loads apart, so the result errs high.
 
 - More than one feed point per net, unless its intent lists `feeds`.
 - Package, bump and wire inductance: no \\( L \, di/dt \\) in the dynamic drop.
-- Heat from neighbouring wires, heat carried along a line to cooler vias, and resistance rising with
-  temperature.
+- Heat from neighbouring wires and resistance rising with temperature, unless the deck has a
+  `thermal_map` row; even then a wire's own rise within its cell is spread over the cell, and signal
+  nets add no heat.
 - Current crowding at a cut's edge, and the spread of a terminal's current over its own shapes: it is
   drawn at the device's tap.
 - Loads out of phase: RMS and peak currents add as if in phase.
@@ -241,6 +262,8 @@ static drop. No timing windows spread the loads apart, so the result errs high.
   Devices 16(4), 1969, [doi:10.1109/T-ED.1969.16754](https://doi.org/10.1109/T-ED.1969.16754).
 - I. A. Blech, "Electromigration in thin aluminum films on titanium nitride", J. Appl. Phys. 47(4),
   1976, [doi:10.1063/1.322842](https://doi.org/10.1063/1.322842).
+- J. Kitchin, "Statistical electromigration budgeting for reliable design and verification in a
+  300-MHz microprocessor", Symposium on VLSI Circuits 1995.
 - K. Banerjee, A. Mehrotra, A. Sangiovanni-Vincentelli and C. Hu, "On thermal effects in deep
   sub-micron VLSI interconnects", DAC 1999,
   [doi:10.1145/309847.310093](https://doi.org/10.1145/309847.310093).

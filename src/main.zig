@@ -6,8 +6,9 @@
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
 //! `xor <layout> <other>`, `<fill|enhance> <layout> <output.gds|output.oas>`,
 //! `system <system.json> --reference <netlist>`, `compare <reference>
-//! <candidate>`, `deck <deck> --format json` or `lvs --xref <file.lvsdb>`
-//! (cli/args.zig, cli/compare.zig, cli/deck.zig, cli/xref.zig). `--deck` names a deck file
+//! <candidate>`, `deck <deck> --format json`, `characterise <deck>` or `lvs
+//! --xref <file.lvsdb>` (cli/args.zig, cli/compare.zig, cli/deck.zig,
+//! cli/characterise.zig, cli/xref.zig). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
 //! Every refusal is decided before the report's first byte, so a refused
 //! run leaves stdout empty. The text and JSON reports are then written to
@@ -26,6 +27,7 @@ const float = gpurify.float;
 const args = @import("cli/args.zig");
 const compare = @import("cli/compare.zig");
 const deck_cli = @import("cli/deck.zig");
+const characterise_cli = @import("cli/characterise.zig");
 const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
@@ -101,6 +103,8 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
+    // One deck and no layout: its pattern capacitance tables.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "characterise")) return characterise_cli.run(arena, env.io, env.dir, argv[1..], cpuThreads(), out, err);
     var message: []const u8 = "";
     var parsed = args.parse(arena, argv, &message) catch |e| switch (e) {
         error.Usage => return fail(err, "{s}", .{message}),
@@ -187,6 +191,7 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
                 return error.Reported;
             };
             note = try std.fmt.allocPrint(arena, "{d} redundant cuts, {d} strap sides widened", .{ kept.cuts, kept.sides });
+            for (kept.redundancy) |v| note = try std.fmt.allocPrint(arena, "{s}; {s}: {d} of {d} vias with two cuts or more, rate {d:.4} before, {d} of {d}, rate {d:.4} after", .{ note, v.rule, v.before.multi, v.before.vias, v.before.rate(), v.after.multi, v.after.vias, v.after.rate() });
             break :blk bytes;
         },
     };
@@ -303,6 +308,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     if (cli_.command == .check) try markers.writeMarkers(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     if (cli_.command == .check) try markers.writeEsdNetlist(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, &header, err);
+    if (cli_.command == .check) try markers.writeThermalMap(env.io, env.dir, arena, cli_, ran.outputs, err);
     // The loop lines join the held report lines; its files refuse here,
     // still before the first byte.
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.loaded, ran.outputs, err);
@@ -311,7 +317,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try writeText(out, ran);
             try out.writeAll(held.written());
         },
-        .json => gpurify.@"export".json.writeReport(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportWith(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, &o.thermal) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -382,13 +388,15 @@ fn selectRefusal(e: select.Error, why: []const u8, err: *Writer) Failure {
     return error.Reported;
 }
 
-/// The text report: rule records, violations, LVS merges and verdict, summary.
+/// The text report: rule records, violations, the thermal map's wire
+/// table, LVS merges and verdict, summary.
 fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const text = gpurify.@"export".text;
     const o = ran.outputs;
     const strings = &ran.loaded.strings;
     try text.writeRuns(w, strings, o.runs.items, o.refusals.items);
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
+    try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};

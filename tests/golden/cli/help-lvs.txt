@@ -5,7 +5,7 @@ Checks the layout's connectivity and compares it with the reference netlist.
 
 options:
   --deck <file|name>                   The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet).
-  --reference <netlist>                The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents.
+  --reference <netlist>                The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents or --power.
   --define <NAME[=VALUE]>              Defines a Verilog macro before the reference is read. Repeat for more.
   --tie-low <net>                      The supply net a Verilog constant's 0 bits connect to.
   --tie-high <net>                     The supply net a Verilog constant's 1 bits connect to.
