@@ -142,6 +142,13 @@ gap and `εr` the layer's `dielectric`. Two rectangles couple only when they fac
 and `εr` the lower layer's `dielectric`. Both are parallel-plate forms, so lateral coupling reads
 low.
 
+A conductor with 45-degree edges is measured on its true outline: its ground capacitance takes its
+true area and perimeter, two of its edges couple when they are parallel and face each other, with
+`S` their perpendicular gap and `L` the length over which they face, and an overlap on another
+layer is the area the two shapes share, not their boxes'. Edges at different angles do not couple,
+as two rectangles meeting at a corner do not. A layer with an edge at any other angle is refused,
+and `--quasistatic` and the random walk still refuse a 45-degree layer by name.
+
 With `--quasistatic <net>`, GPurify solves the named nets' capacitance from the field instead (see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets)). Their coupling to every
 net that was not field-solved stays in closed form.

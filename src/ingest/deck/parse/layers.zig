@@ -27,6 +27,7 @@ const max_cell_selections = @import("../layers.zig").max_cell_selections;
 const Patterns = @import("../layers.zig").Patterns;
 const kinds = @import("../kinds.zig");
 const convert = @import("../convert.zig");
+const decompose = @import("decompose.zig");
 
 /// A layer expression before lowering.
 pub const LExpr = union(enum) {
@@ -148,6 +149,12 @@ fn layerTerm(p: *Parser) PErr!LExpr {
             break :blk .{ .group = fold };
         }
         break :blk inner;
+    } else if (p.is("extent") and std.mem.eql(u8, p.text(p.peekAt(1)), "(")) blk: {
+        // `extent()`: the drawn extent, every drawn layer its operand (lowered).
+        _ = p.bump();
+        _ = try p.expect("(");
+        _ = try p.expect(")");
+        break :blk .{ .call = .{ .op = .extent, .operands = &.{} } };
     } else blk: {
         const word = try p.ident("a layer");
         // `met1.sized(..)` lexes as one word.
@@ -311,6 +318,8 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
         _ = try p.expect(")");
         derived = .{ .supply_nets = eql(op, "supply_nets") };
         takes = false;
+    } else if (oneOf(op, &decompose.ops)) {
+        derived = .{ .decompose = try decompose.decompose(p, op) };
     } else return p.fail(span, "unknown layer operation `.{s}`", .{op});
     if (takes) |want| if (want != edges) {
         return p.fail(span, "`.{s}` needs {s}, not {s}", .{ op, if (want) "an edge layer" else "a polygon layer", if (want) "polygons" else "edges" });

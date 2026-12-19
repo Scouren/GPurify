@@ -36,6 +36,7 @@ const Dbu = geom.Dbu;
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const Decompose = @import("multi_patterning.zig").Decompose;
 const testing = std.testing;
 
 /// An inclusive bound pair in grid units (square grid units for an area);
@@ -73,6 +74,11 @@ pub const DerivedOp = union(enum) {
     holes,
     /// The bounding box of each shape, one shape per box, unmerged.
     extents,
+    /// `extent()`: one box, the bounding box of every shape on every
+    /// operand; the deck spells no operand and every drawn layer is one,
+    /// so the box is the checked top cell's drawn extent (KLayout
+    /// `extent`, Calibre's `EXTENT`). Empty when no shape is drawn.
+    extent,
     /// The shapes whose area, holes excluded, lies in the range.
     with_area: Range,
     /// The shapes whose narrowest width has twice its square in the range.
@@ -115,13 +121,16 @@ pub const DerivedOp = union(enum) {
     /// operand 0 on a net carrying a name the deck's `lvs supply` lists, or
     /// on a net carrying none.
     supply_nets: bool,
+    /// One mask, or one SADP part, of operand 0's split for
+    /// multi-patterning (`lele`, `sadp_mask`, `track_mask`, `track_cuts`).
+    decompose: Decompose,
 
     /// Whether the result is edges: set when the op decides, null when it
     /// keeps its receiver's kind.
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => false,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -131,7 +140,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells => false,
+            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .decompose => false,
         };
     }
 };

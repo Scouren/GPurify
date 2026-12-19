@@ -19,22 +19,7 @@ CFET_SH.pvl	00124	E3803	port
 CFET_SH.pvl	00129	E3803	port
 CFET_SH.pvl	00134	E3803	port
 CFET_SH.pvl	00139	E3803	port
-CFET_SH.pvl	00154	E3807	TEXT LAYER or ATTACH: layer psub
-CFET_SH.pvl	00155	E3807	TEXT LAYER or ATTACH: layer nsub
-CFET_SH.pvl	00187	E3803	extent
-CFET_SH.pvl	00188	E3807	nsub = ...: layer bulk
-CFET_SH.pvl	00189	E3807	psub = ...: layer bulk
-CFET_SH.pvl	00211	E3807	mp_cont = ...: layer psub
-CFET_SH.pvl	00212	E3807	mn_cont = ...: layer nsub
-CFET_SH.pvl	00214	E3807	CONNECT: layer psub
-CFET_SH.pvl	00215	E3807	CONNECT: layer nsub
 CFET_SH.pvl	00220	E3804	device ... [property program]
-CFET_SH.pvl	00220	E3807	DEVICE p_gate: layer nsub
 CFET_SH.pvl	00224	E3803	lvs_device_type
-CFET_SH.pvl	00226	E3803	lvs_check_property
-CFET_SH.pvl	00227	E3803	lvs_reduce_device
 CFET_SH.pvl	00232	E3804	device ... [property program]
-CFET_SH.pvl	00232	E3807	DEVICE n_gate: layer psub
 CFET_SH.pvl	00236	E3803	lvs_device_type
-CFET_SH.pvl	00238	E3803	lvs_check_property
-CFET_SH.pvl	00239	E3803	lvs_reduce_device

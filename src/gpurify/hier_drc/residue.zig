@@ -15,9 +15,15 @@
 //! shape on one is named by its figure's least vertex and ring count
 //! (`cells.DerivedKey`), its flat number found when it is placed.
 //!
+//! A cell selection's rings (its operand's, those the evaluation keeps:
+//! `cells.Eval.ownOf`) are appended on its own layer among the derived
+//! layers, in id order, as the flat store holds them: after the drawn
+//! layers and every lower derived layer. A `with_text` layer is derived
+//! with the roots' texts in the roots' frame, with none elsewhere.
+//!
 //! Contents:
 //! - `pub const Found = struct { rows: Rows, examined: u64 }`, `pub const Trial = struct { examined: u64, found: u64 }`
-//! - `pub fn check(e: *Eval, blocks: []const Block) Error!Found`
+//! - `pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found`
 //! - `pub fn trial(e: *Eval, blocks: []const Block) Error!Trial`
 //! - `pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32`
 
@@ -58,11 +64,15 @@ const BaseOrder = struct {
 /// Checks the rings of `blocks` with the evaluation's rule; `FallBack` when
 /// the kernel did not run to completion or a ring leaves the domain once
 /// placed. Every block's base names `layers.len` rows of `Eval.bases`.
-pub fn check(e: *Eval, blocks: []const Block) Error!Found {
+/// The roots' frame (`root`) derives `with_text` with the roots' texts.
+pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found {
     const w = e.layers.len;
     assert(w >= 1 and w <= max_layers);
     const first: u32 = @intCast(e.found.items.len);
     var builder: geom.GeometryStoreBuilder = .empty;
+    // A selection's rings, its operand's, appended on its own layer in id
+    // order with the derived layers (`appendLayer` keeps later layers empty).
+    var selected: [max_layers]geom.GeometryStoreBuilder = @splat(.empty);
     // Per rule layer, each residue ring's frame id in push order.
     var frame_ids: [max_layers]std.ArrayList(u32) = @splat(.empty);
     const order = try e.arena.alloc(u32, blocks.len);
@@ -71,27 +81,51 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
         std.mem.sortUnstable(u32, order, BaseOrder{ .e = e, .blocks = blocks, .k = k }, BaseOrder.less);
         for (order) |i| {
             const b = blocks[i];
-            const own = e.ownOf(b.cell, k);
+            const own = e.ownOf(b.cell, k, b.mask);
             const base = e.bases.items[b.base + k];
+            const slot = e.slots.any >> @intCast(k) & 1 == 1;
+            const into = if (slot) &selected[k] else &builder;
             for (own.start..own.end) |ring| {
-                assert(e.hs.ring_layer.items[ring] == e.layers[k]);
-                if (!try e.hs.pushPlaced(e.arena, @intCast(ring), b.place, &e.scratch, &builder)) return error.FallBack;
+                assert(e.hs.ring_layer.items[ring] == if (slot) e.slots.source[k] else e.layers[k]);
+                if (!try e.hs.pushPlaced(e.arena, @intCast(ring), b.place, &e.scratch, into)) return error.FallBack;
                 try frame_ids[k].append(e.arena, base + @as(u32, @intCast(ring - own.start)));
             }
         }
         // Blocks own disjoint id runs, so the sorted pushes ascend.
         for (frame_ids[k].items[@min(1, frame_ids[k].items.len)..], 0..) |id, i| assert(frame_ids[k].items[i] < id);
     }
-    if (builder.poly_layer.items.len == 0) return .{ .rows = .{ .start = first, .end = first }, .examined = 0 };
+    var rings = builder.poly_layer.items.len;
+    for (selected[0..w]) |sb| rings += sb.poly_layer.items.len;
+    if (rings == 0) return .{ .rows = .{ .start = first, .end = first }, .examined = 0 };
     var store: geom.GeometryStore = .empty;
     var perm: std.ArrayList(u32) = .empty;
     try builder.finish(e.arena, @intCast(e.store_layers), &store, &perm);
-    // A layer this frame cannot compute fails closed: a frame alone does
-    // not show whether the flat run computes it.
-    for (e.derived) |l| {
-        try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
+    // Derived layers and selections in id order (each list ascends).
+    var d: usize = 0;
+    var sk: usize = 0;
+    while (d < e.derived.len or sk < w) {
+        if (sk < w and e.slots.any >> @intCast(sk) & 1 == 0) {
+            sk += 1;
+            continue;
+        }
+        if (sk < w and (d == e.derived.len or @backingInt(e.layers[sk]) < @backingInt(e.derived[d]))) {
+            const sb = &selected[sk];
+            try store.appendLayer(e.arena, e.layers[sk], sb.verts_x.items, sb.verts_y.items, sb.poly_vert_start.items, sb.poly_vert_len.items);
+            sk += 1;
+            continue;
+        }
+        const l = e.derived[d];
+        d += 1;
+        if (e.table.?.op(l).? == .with_text) {
+            const none: std.MultiArrayList(ingest.provenance.PlacedLabel) = .empty;
+            const texts = if (root) e.texts.? else none.slice();
+            try ingest.layout.deriveTextLayerInto(e.arena, &store, e.table.?, l, texts, e.strings.?);
+        } else try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
+        // A layer this frame cannot compute fails closed: a frame alone
+        // does not show whether the flat run computes it.
         if (store.isUncomputed(l)) return error.FallBack;
     }
+    assert(d == e.derived.len and sk == w);
     var out: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try check_.drc.runWith(e.arena, e.device, null, e.one, &store, null, .{ .markers = e.markers }, &out, &runs);
@@ -131,7 +165,7 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
 /// What checking `blocks` alone examines and how many findings it gives;
 /// the findings are dropped (`check`, then truncated).
 pub fn trial(e: *Eval, blocks: []const Block) Error!Trial {
-    const found = try check(e, blocks);
+    const found = try check(e, blocks, false);
     assert(found.rows.end == e.found.items.len);
     truncate(e, found.rows.start);
     assert(e.found_markers.items.len == e.found.items.len);

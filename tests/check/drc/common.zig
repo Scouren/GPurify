@@ -192,7 +192,8 @@ pub const Row = struct {
     id: []const u8,
     outcome: report.Outcome,
     examined: u64,
-    findings: []const struct { measured: Measurement, limit: Measurement, at: [2]i64 },
+    /// Each finding; `fix` the hint a kind attached (`Violations.fixOf`).
+    findings: []const struct { measured: Measurement, limit: Measurement, at: [2]i64, fix: ?Measurement = null },
 };
 
 /// A whole deck run, its rows in deck order; owns everything.
@@ -295,7 +296,7 @@ pub fn run(text: []const u8, layout: *const Layout) !Run {
         for (0..out.len()) |k| {
             const v = out.get(@intCast(k));
             if (v.rule != rr.rule) continue;
-            try found.append(arena, .{ .measured = v.measured, .limit = v.limit, .at = .{ v.at.x, v.at.y } });
+            try found.append(arena, .{ .measured = v.measured, .limit = v.limit, .at = .{ v.at.x, v.at.y }, .fix = out.fixOf(@intCast(k)) });
         }
         r.* = .{ .id = try arena.dupe(u8, strings.resolve(rr.rule)), .outcome = rr.outcome, .examined = rr.examined, .findings = found.items };
     }

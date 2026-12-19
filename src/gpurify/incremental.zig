@@ -17,8 +17,8 @@
 //! seed's. A local rule runs again on the dirty clusters alone and keeps
 //! every previous finding outside their zones. The rest run on the whole
 //! layout: the density and whole-design kinds, the net, stack, pattern and
-//! colouring kinds, a rule on a layer derived from texts, cell names or the
-//! nets, and a local rule that did not run (before or on its dirty part). As
+//! colouring kinds, a rule on a layer derived from texts, cell names, the
+//! nets or the layout's extent, and a local rule that did not run (before or on its dirty part). As
 //! `drc.run` with no nets: no stages, waivers or custom rules, and a layer
 //! selected by net stays uncomputed, so a rule reading one refuses.
 //!
@@ -257,12 +257,14 @@ pub fn recheck(scratch: Allocator, arena: Allocator, deck: *const CompiledDeck, 
 fn localRules(scratch: Allocator, deck: *const CompiledDeck, strings: *const StrTable) Allocator.Error!Local {
     const layers = &deck.deck.layers;
     // A layer computed from texts, cell names or the nets, which a store
-    // built in memory does not hold.
+    // built in memory does not hold, or from the whole layout's extent,
+    // which the dirty part alone does not span.
     const labelled = try scratch.alloc(bool, layers.len());
     for (labelled, 0..) |*l, at| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(at)));
         l.* = if (layers.op(layer)) |op| switch (op) {
-            .with_text, .texts_outside, .in_cells, .nets, .nets_touching, .supply_nets => true,
+            // A mask split reads whole components, which no window bounds.
+            .with_text, .texts_outside, .in_cells, .nets, .nets_touching, .supply_nets, .extent, .decompose => true,
             else => false,
         } else false;
         for (layers.operands(layer)) |o| l.* = l.* or labelled[@backingInt(o)];
@@ -272,6 +274,7 @@ fn localRules(scratch: Allocator, deck: *const CompiledDeck, strings: *const Str
     for (source.derived.items) |row| grown += switch (row.op) {
         .sized => |s| @as(i64, @intCast(@abs(s.dx))) + @as(i64, @intCast(@abs(s.dy))),
         .extended => |e| e.begin + e.end + e.outside + e.inside,
+        .decompose => |m| m.reach(),
         else => 0,
     };
     var h: i64 = 0;

@@ -338,7 +338,8 @@ test "a deck with pex models survives printing" {
     // docs/src/reference/deck/extraction.md (Metal fill, Device-region
     // capacitance, Through-silicon vias, Substrate network) states (a fill
     // layer that carries no net, a model no `device mos` declares, a key
-    // missing, a substrate port that holds no net or a layer of no thickness).
+    // missing, `lde` with no `lvs lde` row (report P14), a substrate port
+    // that holds no net or a layer of no thickness).
     const text =
         \\grid 1nm
         \\layer poly = gds(66, 20)
@@ -353,17 +354,32 @@ test "a deck with pex models survives printing" {
         \\pex_tsv via1 length 50um liner 200nm liner_k 3.9
         \\pex fill1 thickness 360nm height 1376nm sheet 0.125ohm dielectric 3.9 area_cap 25.8aF/um2 fringe_cap 40.5aF/um
         \\pex_fill fill1 floating
-        \\pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.25aF/um
+        \\lvs lde "nfet" od diff max 2um
+        \\pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.25aF/um lde gate_sheet 12.5ohm trench_contact 40ohm·um
         \\pex_substrate ports [diff] backside grounded profile [(3um, 10), (300um, 0.01)]
         \\
     ;
     var c = try roundTripText("pex models", text);
     defer c.deinit();
     try testing.expectEqual(@as(usize, 1), c.cd.deck.pex_models.fill.items.len);
+    try testing.expectEqual(12.5, c.cd.deck.pex_models.device.items[0].gate_sheet_ohm);
+    try testing.expectEqual(40.0, c.cd.deck.pex_models.device.items[0].trench_contact_ohm_um);
+    // A line with the gate's sheet resistance alone prints no capacitance.
+    var g = try roundTripText("pex gate sheet", "grid 1nm\nlayer poly = gds(66, 20)\nlayer diff = gds(65, 20)\nlayer gate = poly and diff\nconnect conductors [poly, diff]\ndevice mos gate model \"nfet\" terminals [poly, diff, diff]\npex_device \"nfet\" gate_sheet 9ohm\n");
+    defer g.deinit();
+    try testing.expectEqual(9.0, g.cd.deck.pex_models.device.items[0].gate_sheet_ohm);
+    try testing.expectEqual(0.0, g.cd.deck.pex_models.device.items[0].gate_contact_af_um);
     const swaps = [_][2][]const u8{
         .{ "pex_fill fill1", "pex_fill gate" },
         .{ "pex_device \"nfet\"", "pex_device \"pfet\"" },
         .{ " gate_diffusion_cap 0.25aF/um", "" },
+        .{ "lvs lde \"nfet\" od diff max 2um\n", "" },
+        .{ "gate_contact_cap 0.3aF/um gate_diffusion_cap 0.25aF/um lde gate_sheet 12.5ohm trench_contact 40ohm·um", "" },
+        .{ "gate_sheet 12.5ohm", "gate_sheet 0ohm" },
+        .{ "trench_contact 40ohm·um", "trench_contact 40ohm" },
+        .{ "trench_contact 40ohm·um", "trench_contact -1ohm·um" },
+        .{ "gate_sheet 12.5ohm", "gate_sheet 12.5aF/um" },
+        .{ "gate_sheet 12.5ohm", "gate_sheet 12.5ohm gate_sheet 1ohm" },
         .{ "floating", "sometimes" },
         .{ "pex_tsv via1", "pex_tsv met1" },
         .{ " liner_k 3.9", "" },

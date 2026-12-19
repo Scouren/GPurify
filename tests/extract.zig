@@ -21,6 +21,7 @@ test {
     _ = @import("extract/quasistatic.zig");
     _ = @import("extract/network.zig");
     _ = @import("extract/analytical.zig");
+    _ = @import("extract/slanted.zig");
     _ = @import("extract/reduce/root.zig");
     _ = @import("extract/elimination.zig");
     _ = @import("extract/compare.zig");
@@ -37,6 +38,7 @@ test {
         _ = @import("extract/fastcap.zig");
         _ = @import("extract/fasthenry.zig");
         _ = @import("extract/frw/fastcap.zig");
+        _ = @import("extract/gate_ngspice.zig");
         _ = @import("extract/reduce/ngspice.zig");
         _ = @import("extract/resist/ngspice.zig");
     }

@@ -9,9 +9,11 @@
 //! - `pub fn segmentResistance(sheet_ohm_sq: f64, length: Dbu, width: Dbu) f64`
 //! - `pub fn viaResistance(per_cut_ohm: f64, cuts: u32) f64`
 //! - `pub fn groundCapacitance(area_af_um2: f64, fringe_af_um: f64, area: DbuArea, perimeter: Dbu, grid: Grid) f64`
+//! - `pub fn groundCapacitanceOf(area_af_um2: f64, fringe_af_um: f64, area_dbu2: f64, perimeter_dbu: f64, grid: Grid) f64`
 //! - `pub fn couplingCapacitance(coefficient_af_um: f64, facing: Dbu, separation: Dbu, grid: Grid) f64`
 
 const std = @import("std");
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
@@ -49,6 +51,18 @@ pub fn groundCapacitance(area_af_um2: f64, fringe_af_um: f64, area: DbuArea, per
     const per_um: f64 = @floatFromInt(grid.dbu_per_um);
     const plate = area_af_um2 * (@as(f64, @floatFromInt(area)) / (per_um * per_um));
     const fringe = fringe_af_um * micrometres(perimeter, grid);
+    return (plate + fringe) / af_per_ff;
+}
+
+/// `groundCapacitance` of an area and a perimeter that need not be
+/// integers, in square database units and database units: a slanted
+/// region's (`√2` in its perimeter), or the overlap of two trapezoids.
+pub fn groundCapacitanceOf(area_af_um2: f64, fringe_af_um: f64, area_dbu2: f64, perimeter_dbu: f64, grid: Grid) f64 {
+    assert(area_dbu2 >= 0.0);
+    assert(perimeter_dbu >= 0.0);
+    const per_um: f64 = @floatFromInt(grid.dbu_per_um);
+    const plate = area_af_um2 * (area_dbu2 / (per_um * per_um));
+    const fringe = fringe_af_um * (perimeter_dbu / per_um);
     return (plate + fringe) / af_per_ff;
 }
 

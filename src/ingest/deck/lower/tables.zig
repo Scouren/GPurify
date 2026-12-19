@@ -60,6 +60,10 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         } else false;
         if (!mos) return c.malformed("pex_device \"{s}\": no `device mos` statement has that model", .{device.model});
         for (doc.pex_models.device.items[0..at]) |d| if (std.mem.eql(u8, d.model, device.model)) return c.malformed("pex_device \"{s}\": stated twice", .{device.model});
+        const measured = for (doc.lvs.lde.items) |row| {
+            if (std.mem.eql(u8, row.model, device.model)) break true;
+        } else false;
+        if (device.lde and !measured) return c.malformed("pex_device \"{s}\" lde: no `lvs lde` row says how to measure that model", .{device.model});
     }
     const matching = try buildMatching(c, doc);
     const derived_supplies = try buildDerivedSupplies(c, doc);
@@ -96,6 +100,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .edits = doc.edits,
         .reports = doc.reports,
         .measures = doc.measures,
+        .programs = doc.programs,
         .hierarchy = try hierarchy.lower(c.arena, &doc.hierarchy, c.strings, c.gpa),
         .recipes = recipes,
         .layermaps = doc.layermaps.items,

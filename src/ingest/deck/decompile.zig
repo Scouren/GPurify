@@ -37,7 +37,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
         const id: LayerId = @fromBackingInt(@as(u16, @intCast(layers.derived_start + k)));
         // A via stack's hidden cut: its `connect via` line makes it again.
         if (hiddenCut(connectivity, id)) continue;
-        try doc.derived.append(arena, .{ .name = strings.resolve(layers.name(id)), .op = layers.op(id).?, .layers = try names(arena, layers, layers.operands(id), strings) });
+        try doc.derived.append(arena, .{ .name = strings.resolve(layers.name(id)), .op = layers.op(id).?, .layers = if (layers.op(id).? == .extent) &.{} else try names(arena, layers, layers.operands(id), strings) });
     }
     try doc.texts.appendSlice(arena, layers.texts.items);
     const c = &doc.connectivity;
@@ -72,6 +72,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
             .value = if (row < devices.value.len) devices.value[row] else .{},
             .fins = if (row < devices.fins.len) if (devices.fins[row]) |f| name(layers, f, strings) else null else null,
             .measure = if (row < devices.measure.len) devices.measure[row] else .box,
+            .properties = if (row < devices.call.len) devices.call[row] else null,
         });
     }
     doc.netlist_scale_nm = devices.netlist_scale_nm;

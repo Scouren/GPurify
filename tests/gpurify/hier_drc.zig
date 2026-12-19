@@ -30,7 +30,7 @@ fn jsonReport(arena: Allocator, dir: std.Io.Dir, inputs: gpurify.Inputs, mode: h
     const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &gpurify.pdks.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(arena);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     return out.written();
 }
 
@@ -429,9 +429,10 @@ test "the route table sends exactly the local kinds per cell" {
     // area, enclosure, extension, overlap and their variants), the hole
     // area HIER-2 moved, the kinds HIER-2B moved (forbidden, wide,
     // attached and corner spacing, angle), the Euclidean enclosure D-A1
-    // ported, the kinds on edge layers, and no other take a
+    // ported, the kinds on edge layers, the width table D-W added (its
+    // maximal rectangles lie in one figure), and no other take a
     // hierarchical route; the table prints one line per kind.
-    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle", "enclosure_euclidean", "edge_min_length", "edge_spacing", "edge_enclosure", "edge_width", "edge_facing_space", "edge_enclosure_euclidean" };
+    const local = [_][]const u8{ "min_width", "max_width", "cut_size", "notch", "min_spacing", "min_spacing_diff", "min_area", "min_enclosed_area", "min_enclosure", "noncoincident_enclosure", "full_width", "asymmetric_enclosure", "adjacent_enclosure", "min_extension", "overlap", "forbidden", "wide_dependent_spacing", "corner_to_corner", "attached_wide_spacing", "angle", "enclosure_euclidean", "edge_min_length", "edge_spacing", "edge_enclosure", "edge_width", "edge_facing_space", "edge_enclosure_euclidean", "width_table" };
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
     try hier_drc.kinds.writeTable(&out.writer);

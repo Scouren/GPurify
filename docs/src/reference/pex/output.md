@@ -632,8 +632,13 @@ pex_partial
 ```
 
 **Status and limits.** Partial. Without `pex_partial`, refused: a layout that fails LVS, black boxes,
-must-connect joins, and label shorts and opens. A terminal attaches at the node of the region it touches, not at a point inside the device.
-The cards carry no layout-dependent effect parameters (length of diffusion, well proximity).
+must-connect joins, and label shorts and opens. A terminal attaches at the node of the region it touches; with a `pex_device "<model>" gate_sheet` line, a gate of that model attaches at a node inside the device, behind its distributed resistance, and with `trench_contact` its source and drain each behind the contact's (report P13, [extraction](../deck/extraction.md)), and a reduction keeps that node.
+With a `pex_device "<model>" lde` line each card of that model also carries BSIM4's
+layout-dependent effects, measured as its `lvs lde` row says: `sa`, `sb`, `sd` (length of
+diffusion; `sd` only with a neighbouring gate within the row's `max`) and, with a well, `sca`,
+`scb`, `scc` and the single-edge `sc`, the nearest well edge. A card is one channel, `nf=1`, so
+BSIM4's per-finger sums are its own `sa` and `sb`. The tests hold them to the distances drawn and
+to every turn and mirror of the layout.
 Without `--reference`, devices are named by layout index and pins come in label order, so the
 netlist cannot replace the schematic, and GPurify warns:
 

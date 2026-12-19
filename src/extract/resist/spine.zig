@@ -34,7 +34,6 @@ const Regions = @import("../conductor.zig").Regions;
 const network_mod = @import("../network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
-const closed_form = @import("../closed_form.zig");
 const joins = @import("../joins.zig");
 const analytical = @import("../analytical.zig");
 const pattern = @import("../pattern/root.zig");
@@ -128,7 +127,18 @@ pub fn graphInto(gpa: Allocator, regions: *const Regions, terms: *const Terminal
         const g = try arena.alloc(f64, @as(usize, k) * k);
         const alias = try arena.alloc(u32, k);
         var cells: u64 = 0;
-        const region: region_mod.Region = .{ .rects = regions.rectsOf(@intCast(r)), .contacts = contacts.items, .contact_terminal = contact_terminal.items, .terminals = k };
+        const slanted = regions.isSlanted(@intCast(r));
+        // A slanted region's path pitch scales from the short side of the
+        // rectangle of its area and perimeter: a 45-degree bar's width.
+        const run: Dbu = if (slanted) @max(@as(Dbu, @intFromFloat(@floor(regions.sides(@intCast(r))[1]))), 1) else 0;
+        const region: region_mod.Region = .{
+            .rects = regions.rectsOf(@intCast(r)),
+            .slopes = if (slanted) regions.slopesOf(@intCast(r)) else &.{},
+            .run = run,
+            .contacts = contacts.items,
+            .contact_terminal = contact_terminal.items,
+            .terminals = k,
+        };
         const sheet = stack.sheet_res_ohm_sq[@backingInt(layer)];
         region_mod.conductanceInto(arena, region, modelOf(options, regions, @intCast(r)), options.cell, sheet, g, alias, &cells) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -205,11 +215,8 @@ fn modelOf(options: Options, regions: *const Regions, r: u32) region_mod.Model {
     const ratio = options.plate_ratio orelse return .path;
     assert(ratio > 0.0 and ratio <= 1.0);
     // The sides of the rectangle of the region's area and perimeter.
-    const half = @divTrunc(regions.perimeter.items[r], 2);
-    const spread = geom.ops.isqrt(@max(@as(i128, half) * half - 4 * regions.area.items[r], 0));
-    const long: f64 = @floatFromInt(@divTrunc(half + spread, 2));
-    const short: f64 = @floatFromInt(@divTrunc(half - spread, 2));
-    return if (long > 0.0 and short / long >= ratio) .mesh else .path;
+    const sides = regions.sides(r);
+    return if (sides[0] > 0.0 and sides[1] / sides[0] >= ratio) .mesh else .path;
 }
 
 /// Every net's nodes into `out`, nets ascending: its regions' anchors,
@@ -248,7 +255,7 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, terms: *const Terminals, r
             }
             const row = @backingInt(regions.layer.items[r]);
             // A table layer's ground C is the pattern lookup's, on the anchor.
-            const ff = if (pattern.covers(problem.patterns, regions.layer.items[r])) 0.0 else closed_form.groundCapacitance(stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), regions.area.items[r], regions.perimeter.items[r], problem.grid);
+            const ff = if (pattern.covers(problem.patterns, regions.layer.items[r])) 0.0 else regions.groundFf(@intCast(r), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), problem.grid);
             if (!(ff > 0.0 and std.math.isFinite(ff))) continue;
             const share = ff / @as(f64, @floatFromInt(nodes));
             try out.push(gpa, anchor[r], .ground, .ground_cap, share);

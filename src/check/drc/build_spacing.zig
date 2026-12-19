@@ -2,15 +2,16 @@
 //! more than a line (`anchored_patterning`, `sadp`, `net_spacing`, the
 //! spacing, tip, two-width and span tables, `forbidden_spacing`,
 //! `eol_within_spacing`, `eol_keep_out`, `eol_extension_spacing`,
-//! `influence_spacing`, `corner_spacing`, `on_track`). In: one
+//! `influence_spacing`, `corner_spacing`, `on_track`, `cut_mask`). In: one
 //! row's `Ctx`. Out: its `Rule`, side tables filed into the set. Ported from
 //! the matching arms of crates/check/src/drc/ruleset.rs `RuleSet::from_deck`.
 //!
 //! Contents:
 //! - `pub fn anchoredPatterning(c: Ctx) Error!Rule`, `sadp`, `netSpacing`, `spacingTable`,
 //!   `tipSpacingTable`, `twoWidthSpacingTable`, `spanLength`, `forbiddenSpacing`,
-//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`, `cornerSpacing`, `onTrack`
-//! - `pub fn fileNetSources(c: Ctx, read: LayerId) Error!void`
+//!   `eolWithinSpacing`, `eolKeepOut`, `eolExtensionSpacing`, `influenceSpacing`, `cornerSpacing`, `onTrack`,
+//!   `cutMask`
+//! - `pub fn fileNetSources(c: Ctx, read: LayerId) Error!void`, `pub fn optLengths(r: Reader, param: []const u8) Error![]?Dbu`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -47,6 +48,23 @@ pub fn sadp(c: Ctx) Error!Rule {
     if (width == null and space != null) return r.fail(error.MissingParam, "track_width");
     if (width != null and space == null) return r.fail(error.MissingParam, "track_space");
     return .{ .sadp = .{ .layer = layer, .different = different, .same = same, .track = if (width) |w| .{ w, space.? } else null } };
+}
+
+/// `cut_width`, `cut_length`, `cut_tip`, `cut_side` or `cut_corner`
+/// (D42): the deck row fixes the lines' direction and the one measure it
+/// holds, as a flag named for it; `maximum` only on a length.
+pub fn cutMask(c: Ctx) Error!Rule {
+    const r = c.r;
+    const layer = try r.one();
+    var measure: ?rows.CutMeasure = null;
+    inline for (comptime std.enums.values(rows.CutMeasure)) |m| if (try r.optFlag(@tagName(m))) {
+        if (measure != null) return r.fail(error.WrongParamType, @tagName(m));
+        measure = m;
+    };
+    const held = measure orelse return r.fail(error.MissingParam, "width");
+    const maximum = try r.optFlag("maximum");
+    if (maximum and held != .length) return r.fail(error.WrongParamType, "maximum");
+    return .{ .cut_mask = .{ .layer = layer, .vertical = try r.flag("vertical"), .measure = held, .limit = try r.length("limit"), .maximum = maximum } };
 }
 
 /// Files, per derived layer read, the drawn layers it is computed from: a
@@ -127,7 +145,8 @@ pub fn eolWithinSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const layer = try r.one();
     try refuseMasks(r, "same_mask");
-    try refuseMasks(r, "parallel_same_mask");
+    // LEF58 `PARALLELSAMEMASK`: no public text defines it (D37, DRC-102).
+    if (try r.optFlag("parallel_same_mask")) return r.fail(error.UndefinedCondition, "parallel_same_mask");
     const eol_width = try r.length("eol_width");
     const within = try r.atLeastZero("eol_within");
     const parallel: ?rows.EolParallel = if (r.stated("par_space")) .{
@@ -262,18 +281,8 @@ pub fn fileNetSources(c: Ctx, read: LayerId) Error!void {
     _ = try c.rs.net_source_drawn.push(c.gpa, drawn.items);
 }
 
-// ---- private ----
-
-/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
-/// needs mask colours, which these kinds do not read: the row is refused
-/// by the parameter's name, never read as if the condition were absent.
-fn refuseMasks(r: Reader, param: []const u8) Error!void {
-    std.debug.assert(param.len > 0);
-    if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
-}
-
 /// A list of lengths where `none` (the flag false) leaves an entry empty.
-fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
+pub fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
     var out: std.ArrayList(?Dbu) = .empty;
     const name = r.strings.get(param) orelse return out.items;
     for (r.table.paramsOf(r.spec)) |p| {
@@ -286,6 +295,16 @@ fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
         try out.append(r.scratch, v);
     }
     return out.items;
+}
+
+// ---- private ----
+
+/// A same-mask condition stated true (LEF `SAMEMASK`, `PARALLELSAMEMASK`)
+/// needs mask colours, which these kinds do not read: the row is refused
+/// by the parameter's name, never read as if the condition were absent.
+fn refuseMasks(r: Reader, param: []const u8) Error!void {
+    std.debug.assert(param.len > 0);
+    if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
 }
 
 fn lessLayer(_: void, a: LayerId, b: LayerId) bool {

@@ -6,7 +6,7 @@
 //!   `isDef`, `internReportIds`, `loadHierarchy` (load.zig)
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout`, `deriveByNet` (extracted.zig)
-//! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `CheckError`, `RunError`,
+//! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `Refusal`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `characterise`: `choicesInto`, `writeTables`, the pattern capacitance tables (characterise.zig)
@@ -22,6 +22,8 @@
 //! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels`; `system.checks`: bumps, bonds,
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
+//! - `esd_netlist`: `write`, the ESD sub-networks as SPICE subcircuits (esd_netlist.zig)
+//! - `simulate`: `Simulator`, `Simulation`, `simulateInto`, the ERC simulator driver (simulate.zig)
 //! - `rail_grid`: `gridInto`, `writeRail`, the supply grid for rail analysis (rail_grid.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
@@ -75,6 +77,8 @@ pub const layout_file = @import("layout_file.zig");
 pub const incremental = @import("incremental.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
+pub const esd_netlist = @import("esd_netlist.zig");
+pub const simulate = @import("simulate.zig");
 pub const rail_grid = @import("rail_grid.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
@@ -119,6 +123,7 @@ pub const Corner = run_.Corner;
 pub const Variation = run_.Variation;
 pub const Summary = run_.Summary;
 pub const StageStatus = run_.StageStatus;
+pub const Refusal = run_.Refusal;
 pub const CheckError = run_.Error;
 pub const RunError = run_.RunError;
 pub const RunDiagnostic = run_.Diagnostic;

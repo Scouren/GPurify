@@ -118,6 +118,7 @@ E holds the whole of a second, small `sel` shape.
 | `.not_covering(L)` | The shapes that do not. |
 | `.holes()` | Each hole, filled. A hole with an island in it is filled over the island. |
 | `.extents()` | The bounding box of each shape. Boxes that overlap stay separate shapes until a check or another operation merges the layer. |
+| `extent()` | One rectangle: the bounding box of every shape on every drawn layer of the checked top cell (KLayout's `extent`, Calibre's `EXTENT`). It has no receiver and names no layer; a GDS layer the deck does not declare does not count. Empty when nothing is drawn. Under `incremental`, a rule on a layer made from it runs on the whole layout, and under `lvs hierarchical` a deck with one compares flat. |
 | `.with_area(bounds)` | The shapes whose area, holes not counted, is within the bounds. |
 | `.with_width(bounds)` | The shapes whose narrowest width, as the `width` check measures it, is within the bounds. A diagonal width is compared exactly: a 70.7 nm neck is `> 70nm`. |
 | `.with_bbox_max(bounds)` | The shapes whose bounding box's longer side is within the bounds. |
@@ -134,6 +135,10 @@ E holds the whole of a second, small `sel` shape.
 | `.in_cells("pattern", ...)` | The shapes of a drawn layer placed under a cell whose name matches one of the patterns: the cell the shape is drawn in, or any cell above it, the top cell included. Shapes are taken as drawn, before they merge. |
 | `.not_in_cells("pattern", ...)` | The other shapes of the drawn layer. With `.in_cells` of the same patterns, it splits the layer in two. |
 | `.edges()` | The boundary of each shape, as an edge layer (below). |
+| `.lele(mask: k, space: len)` | Mask `k` (1 or 2) of the layer split over two masks, shapes closer than `len` on different masks; masks 1 and 2 together are the layer. See [Decomposition](../drc/multi-patterning.md#decomposition). |
+| `.sadp_mask(part, different: len, same: len, spacer: len, overlay: len)` | The `mandrel`, `gap`, `spacer` or `trim` of the layer's self-aligned double patterning split. See [Decomposition](../drc/multi-patterning.md#decomposition). |
+| `.track_mask(horizontal \| vertical, alternate \| saqp, mask: k, pitch: len, offset: len)` | The parts of the layer on the tracks the scheme gives mask `k`. See [Decomposition](../drc/multi-patterning.md#decomposition). |
+| `.track_cuts(horizontal \| vertical, pitch: len, offset: len, extension: len)` | The cut mask that ends the layer's lines on a track grid. See [Decomposition](../drc/multi-patterning.md#decomposition). |
 
 The shape operations make new shapes. On a 3 µm by 2 µm ring with a 1 µm by 0.8 µm hole, and an
 L-shaped wire, `.holes()` gives the hole alone, `.extents()` gives the two bounding boxes, and

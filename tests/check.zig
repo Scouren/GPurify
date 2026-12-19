@@ -15,6 +15,7 @@ test {
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
     _ = @import("check/topology_measure.zig");
+    _ = @import("check/topology_props.zig");
     _ = @import("check/topology_passives.zig");
     _ = @import("check/topology_finfet.zig");
     _ = @import("check/drc/width_rules.zig");
@@ -34,6 +35,9 @@ test {
     _ = @import("check/drc/wide45.zig");
     _ = @import("check/drc/overlay_rules.zig");
     _ = @import("check/drc/via_rules.zig");
+    _ = @import("check/drc/cut_class_cells.zig");
+    _ = @import("check/drc/cut_class_brute.zig");
+    _ = @import("check/drc/keep_out_forms.zig");
     _ = @import("check/drc/facing_rules.zig");
     _ = @import("check/drc/two_widths.zig");
     _ = @import("check/drc/influence.zig");
@@ -46,7 +50,10 @@ test {
     _ = @import("check/drc/max_wire.zig");
     _ = @import("check/drc/lvtn_reading.zig");
     _ = @import("check/drc/same_mask.zig");
+    _ = @import("check/drc/cut_mask.zig");
+    _ = @import("check/drc/lele_conflict.zig");
     _ = @import("check/drc/allowed_width_rules.zig");
+    _ = @import("check/drc/width_table.zig");
     _ = @import("check/drc/corner_model.zig");
     _ = @import("check/drc/shape_rules.zig");
     _ = @import("check/drc/min_step_rules.zig");
@@ -54,6 +61,7 @@ test {
     _ = @import("check/lvs/digest.zig");
     _ = @import("check/lvs/graph.zig");
     _ = @import("check/lvs/compare.zig");
+    _ = @import("check/lvs/deck_mix.zig");
     _ = @import("check/lvs/reduce.zig");
     _ = @import("check/lvs/controls.zig");
     _ = @import("check/lvs/gates.zig");
@@ -114,11 +122,14 @@ test {
     _ = @import("check/erc/voltage_drop/root.zig");
     _ = @import("check/erc/device_stress.zig");
     _ = @import("check/erc/esd_window/root.zig");
+    _ = @import("check/erc/esd_bumps.zig");
+    _ = @import("check/erc/esd_transient.zig");
     _ = @import("check/erc/reference_topology.zig");
     _ = @import("check/erc/topological_rules.zig");
     _ = @import("check/erc/supply_rules.zig");
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
+    _ = @import("check/erc/matching/root.zig");
     _ = @import("check/erc/power_cells.zig");
     _ = @import("check/erc/path_devices.zig");
     _ = @import("check/erc/pattern_match.zig");
@@ -126,6 +137,7 @@ test {
     _ = @import("check/erc/esd_fingers.zig");
     _ = @import("check/erc/pattern_foundry.zig");
     _ = @import("check/erc/ported_latchup.zig");
+    _ = @import("check/erc/latchup_reach/root.zig");
     _ = @import("check/erc/exhaustive_circuits.zig");
     _ = @import("check/erc/exhaustive_geometric.zig");
     _ = @import("check/erc/exhaustive_expressible.zig");
@@ -142,6 +154,7 @@ test {
     _ = @import("check/erc/ported_antenna/root.zig");
     _ = @import("check/erc/ported_density.zig");
     _ = @import("check/erc/sky130_antenna.zig");
+    _ = @import("check/erc/svrf_antenna.zig");
     _ = @import("check/erc/ported_common.zig");
     _ = @import("check/erc/ported_esd/root.zig");
     _ = @import("check/erc/ported_voltage.zig");
@@ -164,4 +177,5 @@ test {
     if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/voltage_drop/ngspice.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/esd_window/ngspice.zig");
+    if (@import("paths").ngspice_tests) _ = @import("check/erc/ngspice_esd_transient.zig");
 }

@@ -12,6 +12,7 @@
 //! - `pub const NetPicks`
 //! - `pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, picks: NetPicks) Allocator.Error!void`
 //! - `pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void`
+//! - `pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void`, `pub const PlacedSlice`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -42,6 +43,9 @@ pub const NetPicks = struct {
     start: []const u32,
     rows: []const PolyId,
 };
+
+/// Placed texts as `with_text` reads them: `Provenance.placed`'s rows.
+pub const PlacedSlice = std.MultiArrayList(@import("provenance.zig").PlacedLabel).Slice;
 
 const Fail = error{Uncomputed} || derive.Error;
 
@@ -158,7 +162,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -183,7 +187,16 @@ const Pass = struct {
                 const by: derive.Extension = .{ .begin = e.begin, .end = e.end, .outside = e.outside, .inside = e.inside };
                 try derive.extendedInto(gpa, d.store.edgesOnLayer(operands[0]), by, &d.folded);
             },
-            .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text => try d.selection(op, operands),
+            .extent => {
+                // Every operand's row boxes, never merged: one box around them.
+                var box: Bbox = .empty;
+                for (operands) |id| for (d.store.layerBboxes(id)) |b| {
+                    box = box.merge(b);
+                };
+                d.folded.clear();
+                if (!box.isEmpty()) try derive.boxesInto(gpa, &.{box}, &d.folded);
+            },
+            .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
             // A cell selection and a selection by net copy rows instead.
             .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
@@ -215,8 +228,14 @@ const Pass = struct {
             .with_rect => |r| try derive.withRectInto(gpa, a, r.w, r.h, r.keep, out),
             .texts_outside => try d.textsOutside(operands[0], b),
             .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text), t.any_case),
+            .decompose => |m| switch (m) {
+                .lele => |x| try derive.leleMaskInto(gpa, a, x.space, x.mask, out),
+                .sadp => |x| try derive.sadpInto(gpa, a, x.part, x.different, x.same, x.spacer, x.overlay, out),
+                .track => |x| try derive.trackMaskInto(gpa, a, x.grid, x.scheme, x.mask, out),
+                .cuts => |x| try derive.trackCutsInto(gpa, a, x.grid, x.extension, out),
+            },
             // `polygonLayer` handles these, or never routes them here.
-            .@"and", .@"or", .not, .extended, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
+            .@"and", .@"or", .not, .extended, .extent, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
@@ -357,7 +376,25 @@ pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const Lay
     });
     const none: std.MultiArrayList(@import("provenance.zig").PlacedLabel) = .empty;
     const no_strings: StrTable = .empty;
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = none.slice(), .strings = &no_strings };
+    return deriveOneInto(gpa, store, layers, layer, none.slice(), &no_strings);
+}
+
+/// `deriveLayerInto` for a `with_text` layer: its texts are `placed`, in
+/// the store's frame, named in `strings` (none in a frame that holds no
+/// text, where `with_text` keeps nothing and its negation everything).
+pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void {
+    assert(layers.op(layer).? == .with_text);
+    assert(placed.len == 0 or placed.items(.layer).len == placed.len);
+    return deriveOneInto(gpa, store, layers, layer, placed, strings);
+}
+
+// ---- private ----
+
+/// One derived layer computed and appended (`deriveLayerInto`), its
+/// texts `placed`.
+fn deriveOneInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void {
+    const op = layers.op(layer).?;
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = placed, .strings = strings };
     defer d.deinit();
     const edge_layer = layers.isEdges(layer);
     const computed = if (edge_layer) d.edgeLayer(op, layers.operands(layer)) else d.polygonLayer(op, layers.operands(layer));
@@ -376,8 +413,6 @@ pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const Lay
     }
     try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
 }
-
-// ---- private ----
 
 /// Whether `p` lies on the polygon's material, its boundary included.
 fn onMaterial(poly: Polygon, p: Point) bool {

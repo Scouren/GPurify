@@ -30,6 +30,8 @@ const Grid = geom.Grid;
 const source = @import("../source.zig");
 const DeckSource = source.DeckSource;
 const DerivedSource = source.DerivedSource;
+const Decompose = @import("../multi_patterning.zig").Decompose;
+const TrackGrid = geom.derive.Grid;
 
 /// The deck language cannot state a value exactly; `Printer.why` says which.
 pub const PrintError = error{ Unprintable, OutOfMemory };
@@ -122,6 +124,7 @@ pub const Printer = struct {
             .with_bbox => |b| p.call(r, if (b.longer) "with_bbox_max" else "with_bbox_min", try p.bounds(r.name, b.lo, b.hi, .length)),
             .with_rect => |w| p.call(r, if (w.keep) "with_rect" else "without_rect", try std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try p.dbu(w.w), try p.dbu(w.h) })),
             .extents => p.call(r, "extents", ""),
+            .extent => "extent()",
             .edges => p.call(r, "edges", ""),
             .with_area => |b| p.call(r, "with_area", try p.bounds(r.name, b.lo, b.hi, .area)),
             .with_length => |b| p.call(r, "with_length", try p.bounds(r.name, b.lo, b.hi, .length)),
@@ -144,6 +147,7 @@ pub const Printer = struct {
             },
             .nets_touching => |keep| p.call(r, if (keep) "nets_touching" else "nets_not_touching", try p.operand(try arg(p, r, 1))),
             .supply_nets => |keep| p.call(r, if (keep) "supply_nets" else "signal_nets", ""),
+            .decompose => |m| p.call(r, m.word(), try p.decomposeArgs(m)),
         };
     }
 
@@ -154,6 +158,20 @@ pub const Printer = struct {
     fn operand(p: *const Printer, name: []const u8) PrintError![]const u8 {
         if (!hidden(name)) return name;
         return std.fmt.allocPrint(p.arena, "({s})", .{try p.expr(try p.row(name))});
+    }
+
+    /// A split's arguments as parse/decompose.zig reads them, masks from 1.
+    fn decomposeArgs(p: *const Printer, m: Decompose) PrintError![]const u8 {
+        return switch (m) {
+            .lele => |x| std.fmt.allocPrint(p.arena, "mask: {d}, space: {s}", .{ @as(u32, x.mask) + 1, try p.dbu(x.space) }),
+            .sadp => |x| std.fmt.allocPrint(p.arena, "{t}, different: {s}, same: {s}, spacer: {s}, overlay: {s}", .{ x.part, try p.dbu(x.different), try p.dbu(x.same), try p.dbu(x.spacer), try p.dbu(x.overlay) }),
+            .track => |x| std.fmt.allocPrint(p.arena, "{s}, {t}, mask: {d}, {s}", .{ direction(x.grid), x.scheme, @as(u32, x.mask) + 1, try p.trackGrid(x.grid) }),
+            .cuts => |x| std.fmt.allocPrint(p.arena, "{s}, {s}, extension: {s}", .{ direction(x.grid), try p.trackGrid(x.grid), try p.dbu(x.extension) }),
+        };
+    }
+
+    fn trackGrid(p: *const Printer, g: TrackGrid) PrintError![]const u8 {
+        return std.fmt.allocPrint(p.arena, "pitch: {s}, offset: {s}", .{ try p.dbu(g.pitch), try p.dbu(g.offset) });
     }
 
     fn fold(p: *const Printer, r: DerivedSource, word: []const u8) PrintError![]const u8 {
@@ -234,6 +252,10 @@ pub fn signedRoot(squared: i128) ?i64 {
 }
 
 // ---- private ----
+
+fn direction(g: TrackGrid) []const u8 {
+    return if (g.vertical) "vertical" else "horizontal";
+}
 
 fn halfRoot(doubled: i128) ?i64 {
     if (@rem(doubled, 2) != 0) return null;

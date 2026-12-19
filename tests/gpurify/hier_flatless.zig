@@ -157,7 +157,7 @@ fn runCase(a: Allocator, dir: std.Io.Dir, setup: Setup, mode: ?hier_drc.Mode) !R
     const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = setup.checks, .drc_mode = mode, .reads_layout = setup.reads_layout }, setup.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     var why: std.Io.Writer.Allocating = .init(a);
     if (r.loaded.flat_need) |n| try n.write(&why.writer, &r.loaded.deck.drc, &r.loaded.strings);
     if (r.loaded.hierarchy != null) try testing.expectEqual(@as(u32, 0), r.loaded.store.polyCount());
@@ -353,10 +353,13 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         .{ .extra = "connect conductors [a]\nconnect label a names a\n", .why = null },
         .{ .cells = &far_cells, .why = .hierarchy_refused },
         .{ .extra = "rule a.eol eol_space(a; eol_width: 45nm) >= 40nm\n", .why = .flat_kind, .text = "rule a.eol: its kind runs on the flat layout" },
-        .{ .extra = "layer abx = a.sized(10nm)\nrule abx.space space(abx) >= 30nm\n", .why = .derived_layer, .text = "rule abx.space: it reads a derived layer" },
+        .{ .extra = "layer abx = a.with_rect(30nm x 30nm)\nrule abx.space space(abx) >= 30nm\n", .why = .derived_layer, .text = "rule abx.space: it reads a derived layer" },
         // Computed cell by cell, but a derived polygon layer below it is
         // not, so its figures' numbers come from the flat store.
-        .{ .extra = "layer s = a.sized(10nm)\nlayer abx = a and b\nrule abx.space space(abx) >= 30nm\n", .why = .derived_ids, .text = "rule abx.space: it reads a derived layer, whose shape numbers come from the flat layout" },
+        .{ .extra = "layer s = a.with_rect(30nm x 30nm)\nlayer abx = a and b\nrule abx.space space(abx) >= 30nm\n", .why = .derived_ids, .text = "rule abx.space: it reads a derived layer, whose shape numbers come from the flat layout" },
+        // A cell selection is counted per cell, so a layer above it is
+        // numbered without the flat store too, as is the selection itself.
+        .{ .extra = "layer s = a.in_cells(\"C1\")\nlayer abx = a and b\nrule abx.space space(abx) >= 30nm\nrule s.space space(s) >= 30nm\n", .why = null },
         .{ .cells = &slanted_cells, .why = .slanted_layer, .text = "rule a.width: it reads a layer with a slanted edge" },
     };
     comptime for (std.enums.values(Why)) |w| {

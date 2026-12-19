@@ -29,10 +29,12 @@
 //!   (`kinds.route`), reading only drawn layers, free of slanted edges
 //!   unless the kind measures any angle alike (`kinds.anyAngle`). A rule
 //!   on a derived layer computed cell by cell (`localDerived`: booleans,
-//!   selections and one figure's own measures of drawn layers, edges and
-//!   their booleans and selections, or such layers of such layers in
-//!   turn) runs per cell
-//!   too. One that reads a derived polygon layer names its shapes by the
+//!   selections, sizings and one figure's own measures of drawn layers,
+//!   edges and their booleans and selections, or such layers of such
+//!   layers in turn) runs per cell
+//!   too, as does one reading a cell selection of a drawn layer
+//!   (`in_cells`, `not_in_cells`), which the evaluation holds as a layer
+//!   of its own (`select`), or figures holding a root's text (`with_text`). One that reads a derived polygon layer names its shapes by the
 //!   flat store's numbers, which hold the derived polygon layers' rings
 //!   after the drawn ones, layer by layer: they are counted cell by cell
 //!   when every derived polygon layer up to the one it reads is computed
@@ -75,8 +77,10 @@ const root = @import("root.zig");
 const Mode = root.Mode;
 
 /// The derived layers one rule computes per frame, those it reads and
-/// those they are made from: asap7's two-sided gate edges take eight.
-pub const max_derived = 16;
+/// those they are made from: asap7's two-sided gate edges take eight,
+/// ihp_sg13g2's Ant.h twenty (its `with_text` over a chain of nineteen).
+/// A derived layer costs an evaluation nothing per cell.
+pub const max_derived = 20;
 
 /// What a run will do, as far as the flat store is concerned: what a
 /// caller asks load for before the deck is read.
@@ -154,7 +158,9 @@ pub const Need = struct {
 };
 
 /// The distinct drawn layers one rule reads, ascending: its own and the
-/// operands of the derived layers it reads, those in `derived`.
+/// operands of the derived layers it reads, those in `derived`. A cell
+/// selection of a drawn layer is among `ids` too, after the drawn ones:
+/// the evaluation holds its rings as a drawn layer's (`select`).
 pub const RuleLayers = struct {
     ids: [max_layers]LayerId = undefined,
     len: u8 = 0,
@@ -164,6 +170,10 @@ pub const RuleLayers = struct {
     /// figures there, numbered after every derived polygon layer below it
     /// (`numberable`). Null for none.
     top: ?LayerId = null,
+
+    comptime {
+        assert(@sizeOf(RuleLayers) <= (max_layers + max_derived) * @sizeOf(LayerId) + 8);
+    }
 
     pub fn slice(l: *const RuleLayers) []const LayerId {
         return l.ids[0..l.len];
@@ -233,6 +243,10 @@ pub fn ruleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *cons
     for (read.main ++ read.more) |maybe| if (maybe) |l| {
         if (@backingInt(l) < drawn and !any_angle and hs.isSlanted(l)) return .slanted_layer;
     };
+    // A selection's operand, whatever the kind: derived layers may read it.
+    for (layers.slice()) |l| {
+        if (@backingInt(l) >= drawn and hs.isSlanted(sourceOf(table, l, drawn))) return .slanted_layer;
+    }
     for (layers.derivedSlice()) |l| for (table.operands(l)) |o| {
         if (@backingInt(o) < drawn and hs.isSlanted(o)) return .slanted_layer;
     };
@@ -263,14 +277,20 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// (`and`, `or`, `not`) or a selection of whole figures (`interacting`,
 /// `not_interacting`, `inside`, `outside`, `overlapping`, `covering`,
 /// `not_covering`: each relates a merged figure only to figures touching
-/// it), or of one merged figure alone (`holes`, `with_area`,
-/// `with_width`, `rectangles`, `with_bbox`: its filled holes, or the whole
-/// figure kept by its own measure, within its box; figures of different
-/// frames have disjoint boxes) of polygon layers; or an edge
+/// it), or of one merged figure alone (`holes`, `extents`, `with_area`,
+/// `with_width`, `rectangles`, `with_bbox`: its filled holes, its box, or
+/// the whole figure kept by its own measure, within its box; figures of
+/// different frames have disjoint boxes), or a sizing (`sized`, whose
+/// frames isolate boxes grown by the sizing: `cells.Eval.reach`) of
+/// polygon layers; or an edge
 /// layer: a polygon layer's `edges`, an edge boolean, edges touching a
 /// polygon layer or not (`interacting`), the part inside or outside one
 /// (`part`), or one direction (`oriented`); over drawn layers or layers
-/// computed so in turn. Each keeps only its operands' material or
+/// computed so in turn. Or a cell selection of a drawn layer (`in_cells`,
+/// `not_in_cells`): its rings, each kept by its placement path, which the
+/// evaluation carries (`select`). Or the figures holding a root's text on
+/// a drawn layer (`with_text`): only the roots' frame holds texts, and
+/// each text isolates as a point (`cells.Eval.texting`). Each keeps only its operands' material or
 /// boundary, merged figures whole, so the drawn layers under it bound the
 /// result's halo. A polygon layer stores its figures by least vertex, so
 /// the flat store's number of one is found from its least vertex
@@ -290,7 +310,8 @@ pub fn chainOf(table: *const LayerTable, layer: LayerId, drawn: u32, layers: *Ru
     if (!localDerived(table, layer, drawn) or !addChain(table, layer, drawn, layers)) return false;
     std.mem.sortUnstable(LayerId, layers.ids[0..layers.len], {}, layerLess);
     std.mem.sortUnstable(LayerId, layers.derived[0..layers.derived_len], {}, layerLess);
-    assert(layers.derived_len >= 1);
+    // A cell selection is held as a layer, made from nothing derived.
+    assert(layers.derived_len >= 1 or table.op(layer).? == .in_cells);
     return true;
 }
 
@@ -370,7 +391,7 @@ fn numberable(table: *const LayerTable, top: LayerId, drawn: u32, hs: ?*const Hi
         const l: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
         if (table.isEdges(l)) continue;
         if (!chainOf(table, l, drawn, &chain)) return false;
-        if (hs) |h| for (chain.slice()) |o| if (h.isSlanted(o)) return false;
+        if (hs) |h| for (chain.slice()) |o| if (h.isSlanted(sourceOf(table, o, drawn))) return false;
     }
     return true;
 }
@@ -379,9 +400,14 @@ fn numberable(table: *const LayerTable, top: LayerId, drawn: u32, hs: ?*const Hi
 /// false when a list is full. Each layer is added once, so the recursion
 /// is bounded by `max_derived` levels.
 fn addChain(table: *const LayerTable, l: LayerId, drawn: u32, layers: *RuleLayers) bool {
+    // A cell selection is held as a layer of its own (`select`).
+    if (table.op(l).? == .in_cells) return addLayer(&layers.ids, &layers.len, l);
     if (std.mem.findScalar(LayerId, layers.derivedSlice(), l) != null) return true;
     if (!addLayer(&layers.derived, &layers.derived_len, l)) return false;
-    for (table.operands(l)) |o| {
+    const operands = table.operands(l);
+    // `with_text` reads its second operand's texts, not its rings.
+    const read = if (table.op(l).? == .with_text) operands[0..1] else operands;
+    for (read) |o| {
         assert(@backingInt(o) < @backingInt(l));
         const ok = if (@backingInt(o) < drawn) addLayer(&layers.ids, &layers.len, o) else addChain(table, o, drawn, layers);
         if (!ok) return false;
@@ -401,7 +427,14 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
     } else switch (op) {
         .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering => {},
         // Of one merged figure alone, kept within its box.
-        .holes, .with_area, .with_width, .rectangles, .with_bbox => {},
+        .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox => {},
+        // Past its box by at most the sizing, which frames isolate.
+        .sized => {},
+        // A drawn layer's rings, each kept by its placement path (`select`).
+        .in_cells => return @backingInt(table.operands(layer)[0]) < drawn,
+        // Whole figures kept by the roots' texts on a drawn layer, which
+        // only the roots' frame holds (`cells.Eval.texting`).
+        .with_text => if (@backingInt(table.operands(layer)[1]) >= drawn) return false,
         else => return false,
     }
     for (table.operands(layer)) |o| {
@@ -409,6 +442,16 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         if (@backingInt(o) >= drawn and !localUnder(table, o, drawn, depth + 1)) return false;
     }
     return true;
+}
+
+/// The drawn layer whose rings `l` holds: itself, or a cell selection's
+/// operand.
+fn sourceOf(table: *const LayerTable, l: LayerId, drawn: u32) LayerId {
+    if (@backingInt(l) < drawn) return l;
+    assert(table.op(l).? == .in_cells);
+    const o = table.operands(l)[0];
+    assert(@backingInt(o) < drawn);
+    return o;
 }
 
 /// Adds `l` to `ids[0..len.*]` unless there; false when full.

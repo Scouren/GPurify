@@ -93,10 +93,14 @@ pub fn route(kind: Kind) Route {
         .via_array_spacing => .flat_unproven,
         .cut_spacing => .flat_unproven,
         .cut_class_spacing => .flat_unproven,
+        .cut_orthogonal_spacing => .flat_unproven,
         .multi_patterning => .flat_global,
         .anchored_patterning => .flat_global,
         .sadp => .flat_unproven,
         .sadp_line_end => .flat_unproven,
+        .cut_mask => .flat_unproven,
+        // A component of any size takes one split.
+        .lele_conflict => .flat_global,
         // Every shape on the layer, alone; `examined` counts shapes and
         // edges (presence.zig).
         .forbidden => .figure,
@@ -151,6 +155,10 @@ pub fn route(kind: Kind) Route {
         // of the pair's; `examined` counts edge pairs within reach
         // (check/drc/edge/euclidean.zig).
         .enclosure_euclidean => .reach,
+        // Each merged figure's maximal rectangles, held one by one;
+        // `examined` counts the rectangles held, a sum over figures
+        // (check/drc/width widthTable).
+        .width_table => .figure,
     };
 }
 

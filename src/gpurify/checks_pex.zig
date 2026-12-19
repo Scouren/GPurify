@@ -54,6 +54,7 @@ const pex_select = @import("pex_select.zig");
 const pex_scale = @import("pex_scale.zig");
 const pex_exclude = @import("pex_exclude.zig");
 const pex_resistance = @import("pex_resistance.zig");
+const pex_inner = @import("pex_inner.zig");
 const pex_patterns = @import("pex_patterns.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
@@ -111,6 +112,10 @@ const Pex = struct {
         };
         if (p.selected.len != 0) if (try p.fieldSolve(stack, vias, &net, why) == null) return null;
 
+        if (try pex_inner.stackedOf(scratch, loaded, p.extracted)) |pair| {
+            why.* = try std.fmt.allocPrint(p.run_arena, "pex_device: MOS devices {d} and {d} overlap in plan, a stacked pair (a CFET): the parasitics inside stacked transistors are not modelled", .{ pair[0], pair[1] });
+            return null;
+        }
         try extract.device_region.addInto(scratch, &net, try p.mosColumns(), deck.pex_models.device.items, grid);
         var tsvs: std.ArrayList(extract.tsv.Tsv) = .empty;
         for (deck.pex_models.tsv.items) |m| if (deck.layers.id(&loaded.strings, m.layer)) |layer|
@@ -141,6 +146,21 @@ const Pex = struct {
             };
             return null;
         };
+        // A node inside each terminal a `gate_sheet` or `trench_contact`
+        // line names, where the extraction keeps resistance.
+        switch (deck.extraction.kind) {
+            .c, .cc => {},
+            .r, .rc, .rcc => {
+                const rows = pex_inner.innerOf(scratch, loaded, p.extracted, p.store, p.nets, p.selected, &net) catch |err| switch (err) {
+                    error.OutOfMemory => return error.OutOfMemory,
+                    error.Refused => {
+                        why.* = "pex_device: a device terminal's layer is not valid geometry, so its region cannot be found";
+                        return null;
+                    },
+                };
+                try extract.device_region.innerInto(scratch, &net, rows);
+            },
+        }
         try extract.reduce.reduce(scratch, &net, deck.extraction);
         return try clone(p.run_arena, &net);
     }
@@ -415,7 +435,7 @@ pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytic
     const why = switch (err) {
         error.Undescribed => "no pex row gives this conductor a positive sheet resistance",
         error.UndescribedVia => "no pex row gives this via layer a positive resistance per cut",
-        error.InvalidGeometry => "not valid rectilinear geometry, so its conductors cannot be merged exactly",
+        error.InvalidGeometry => "not valid geometry for this extraction (an edge off a multiple of 45 degrees, a self-touching or zero-width ring, or a 45-degree edge where this extraction takes rectilinear shapes only), so its conductors cannot be merged exactly",
         error.TooManyTerminals => try std.fmt.allocPrint(arena, "a region has more than {d} terminals for its resistance to be solved between", .{extract.resist.spine.max_terminals}),
         error.MeshTooLarge => try std.fmt.allocPrint(arena, "a region needs more than {d} cells for its resistance to be solved at the deck's resistance cell", .{extract.resist.grid.max_cells}),
         error.OutOfMemory => return error.OutOfMemory,

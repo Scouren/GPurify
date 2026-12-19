@@ -48,6 +48,7 @@ const spacing_table = @import("spacing/root.zig").table;
 const facing = @import("facing/root.zig");
 const track = @import("track.zig");
 const max_wire = @import("max_wire.zig");
+const cut_class = @import("cut_class/root.zig");
 const facing_keep_out = @import("facing/root.zig").keep_out;
 const facing_span = @import("facing/root.zig").span;
 const density = @import("density.zig");
@@ -163,6 +164,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .notch => |r| width.facing(c, r.layer, r.limit, .notch),
         .cut_class => |r| width.cutClass(c, r),
         .allowed_width => |r| width.allowedWidth(c, r),
+        .width_table => |r| width.widthTable(c, r),
         .protrusion_width => |r| width.protrusionWidth(c, r),
         .min_step => |r| width_step.minStep(c, r),
         .min_step_adjacent => |r| width_step.minStepAdjacent(c, r),
@@ -235,8 +237,9 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .redundant_via => |r| via_cuts.redundantVia(c, r),
         .via_array_spacing => |r| via_cuts.viaArraySpacing(c, r),
         .cut_spacing => |r| via_cuts.cutSpacing(c, r),
-        .cut_class_spacing => |r| via_cuts.cutClassSpacing(c, r),
-        .keep_out_zone => |r| via_cuts.keepOutZone(c, r),
+        .cut_class_spacing => |r| cut_class.spacing(c, r),
+        .cut_orthogonal_spacing => |r| cut_class.orthogonal(c, r),
+        .keep_out_zone => |r| cut_class.keepOutZone(c, r),
         .minimum_cut => |r| via_stack.minimumCut(c, r),
         .via_stack => |r| via_stack.viaStack(c, r),
         .cut_area_change => |r| via_connectors.cutAreaChange(c, r),
@@ -245,5 +248,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .anchored_patterning => |r| patterning.anchoredPatterning(c, r),
         .sadp => |r| patterning.sadp(c, r),
         .sadp_line_end => |r| patterning.sadpLineEnd(c, r),
+        .cut_mask => |r| patterning.cutMask(c, r),
+        .lele_conflict => |r| patterning.leleConflict(c, r),
     };
 }

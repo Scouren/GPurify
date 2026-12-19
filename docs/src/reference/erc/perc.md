@@ -112,9 +112,12 @@ power-down states); IEEE 1801 (UPF) power states.
 
 **What it catches.** Transistors meant to match, such as a differential pair or a current mirror,
 that are drawn differently: units of another model, width or length, channels running at right
-angles, or two devices whose centroids do not coincide. Matched devices only cancel process
-gradients and mismatch when their units are identical, parallel and arranged round a common
-centre. A pair that fails any of these drifts in offset with the gradient across it.
+angles or carrying current opposite ways, two devices whose centroids do not coincide, an edge
+unit without a dummy beside it, units with different neighbours or well distances, units off the
+group's axis or out of its rows, or a pair whose predicted mismatch is too large. Matched devices
+only cancel process gradients and mismatch when their units are identical, parallel, see the same
+surroundings and are arranged round a common centre. A pair that fails any of these drifts in
+offset with the gradient across it.
 
 **How GPurify measures it.** You mark each matched group with a polygon on a marker layer. A
 group's units are the transistors whose gate centre lies inside the polygon. Units with the same
@@ -129,12 +132,61 @@ It then takes each device's centroid, its units' gate centres weighted by area. 
 centroid lies further than `tolerance` from the first device's on either axis is flagged,
 measured as the larger offset, rounded up.
 
+The other kinds read the same groups, one rule each:
+
+- `matching_current` reads each unit's current direction from where its channel ends lie, just
+  outside each gate edge, not from extraction order. Current runs from the end more of the
+  group's channel ends share (a common source; a tie goes to the lower net) to the other. The
+  group's direction is the most common one. A device with units running the other way is flagged
+  at its first such unit, measured as their count against 0. With `balanced: true`, a device with
+  equally many units each way passes, and otherwise the difference is measured. A unit whose
+  gate is square, or whose two sides no layer tells apart, refuses the rule.
+- `matching_dummies` looks along each unit's channel, both ways. A side is closed when another
+  unit's gate lies within `within` there, overlapping it across the channel. An open side needs a
+  dummy at that distance: a transistor of the same model that is no unit, with its gate on a
+  supply the intent file declares or on a net labelled with one of `ties`. A missing dummy is
+  measured 0 against 1. With no `ties` and no intent file the rule is skipped.
+- `matching_surroundings` compares the shapes on the listed layers within `window` of each unit's
+  gate with the first unit's, in each unit's own frame. With `mirror: true` a mirror image across
+  either axis of the gate may match instead. The comparison is exact. The finding sits at the
+  corner of the first differing cell, on that cell's layer, measured as the differing area
+  against 0. List the active layer to compare the shallow-trench context. A shape with an edge
+  off the axes in a window refuses the rule.
+- `matching_well` measures each unit's well distance as the LDE extraction does (BSIM4's `SC`,
+  the nearest of the four distances from the gate's edges out to a well edge, capped at `max`).
+  A unit further than the group's nearest by more than `tolerance` is flagged, measured as the
+  excess. A unit the measurement cannot read refuses the rule.
+- `matching_symmetry` reflects each unit's gate centre about an axis through the centre of the
+  group polygon's box: `vertical` reflects x, `horizontal` reflects y, `point` both. An image
+  further than `tolerance` on either axis from every unit of the same model is flagged, measured
+  as that offset.
+- `matching_alignment` flags a unit that shares no row (gate centre y) and no column (x) with
+  another unit within `tolerance`, measured as the smallest offset that would align it.
+- `matching_cluster` flags a unit whose gate centre lies further than `radius` from the group's
+  area-weighted centroid, measured as that distance, rounded up.
+- `matching_mismatch` computes Pelgrom's predicted σ for each pair of a group's devices from the
+  deck's `matching` statement for their model: σ(ΔV_T)² = A_VT²/2 · (1/(WL)₁ + 1/(WL)₂) +
+  (S_VT·D)², and σ(Δβ/β) = A_β · √((1/(WL)₁ + 1/(WL)₂)/2). Each device's WL is its units' drawn
+  gate areas summed, and D is the distance between the two devices' centroids. A `single`
+  statement's area coefficients count √2 times. A pair over `max_sigma_vt` is flagged in mV, one
+  over `max_sigma_beta` as a fraction. If the deck gives the model no statement, or not the
+  coefficient a limit needs, the rule is skipped.
+
 ![Fingers A A B B in one diffusion: the centroids of A and B lie 4.65 µm apart, and the last finger is 0.3 µm long instead of 0.2 µm](../../diagrams/erc-h2.svg)
 
 **In the deck.**
 
 ```text
 rule <id> matching(<group layer>; tolerance: <length>)
+rule <id> matching_current(<group layer>; balanced: <bool>)
+rule <id> matching_dummies(<group layer>; within: <length>[, ties: [<net>, ..]])
+rule <id> matching_surroundings(<group layer>, <layer>, ..; window: <length>, mirror: <bool>)
+rule <id> matching_well(<group layer>, <active layer>, <well layer>; tolerance: <length>, max: <length>)
+rule <id> matching_symmetry(<group layer>; axis: vertical|horizontal|point, tolerance: <length>)
+rule <id> matching_alignment(<group layer>; tolerance: <length>)
+rule <id> matching_cluster(<group layer>; radius: <length>)
+rule <id> matching_mismatch(<group layer>; [max_sigma_vt: <voltage>][, max_sigma_beta: <fraction>])
+matching "<model>" pair|single avt <mV.um> abeta <%.um> svt <uV/um>
 ```
 
 ```text
@@ -185,17 +237,52 @@ count after `examined` is the number of units in groups.
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `tolerance` | length | How far, on either axis, a device's centroid may lie from the first device's. |
+| `tolerance` | length | `matching`: how far, on either axis, a device's centroid may lie from the first device's. `matching_well`: how much further from the well than the group's nearest a unit may be. `matching_symmetry`, `matching_alignment`: how far a unit may lie from its image, row or column. |
+| `balanced` | true or false | `matching_current`: whether a device with equally many units each way passes. |
+| `within` | length | `matching_dummies`: the largest gap between a unit's gate and the next unit's or the dummy's. |
+| `ties` | net names | `matching_dummies`: nets a dummy's gate may sit on, besides the intent file's supplies. Optional. |
+| `window` | length | `matching_surroundings`: how far beyond the gate the compared shapes reach. |
+| `mirror` | true or false | `matching_surroundings`: whether a mirror image of the first unit's surroundings also matches. |
+| `max` | length | `matching_well`: the cap on a well distance (BSIM4's `SCREF` too). |
+| `axis` | `vertical`, `horizontal` or `point` | `matching_symmetry`: the axis through the group polygon's centre. |
+| `radius` | length | `matching_cluster`: how far from the group's centroid a unit may lie. |
+| `max_sigma_vt` | voltage | `matching_mismatch`: the largest σ(ΔV_T) a pair may have. |
+| `max_sigma_beta` | fraction | `matching_mismatch`: the largest σ(Δβ/β) a pair may have. A row gives this, `max_sigma_vt`, or both. |
 
-**Status and limits.** Partial. Only MOS transistors are grouped. GPurify does not check
-anti-parallel current in the channels, since source and drain come in extraction order and
-fingers alternate them. It also does not check dummy devices, identical surroundings and shallow
-trench isolation context, well-proximity distance, or symmetry about an axis. The deck's
-`matching` statements, which give each model's mismatch coefficients, are not read by this or any
-other check yet.
+The GF180MCU matching guidelines map to these kinds as follows. A rule refused here has no kind,
+and a deck cannot check it.
 
-**Sources.** GlobalFoundries GF180MCU design manual section 10.6.2, matching rules MP.1, MP.2a and
-MP.7; M. Karmokar et al., "Common-Centroid Layout for Active and Passive Devices: A Review and the
+| Rule | GPurify | Notes |
+|---|---|---|
+| MP.1 | `matching` | Units of one model. |
+| MP.2 | `matching` | MP.2a: units of one width and length. Any other MP.2 sub-rule is refused, since its text is not available here. |
+| MP.3 | Refused | The rule text is not available to this project (neither the tree nor the pinned gf180mcu sources carry it), so no kind is mapped to it. |
+| MP.4 | `matching_dummies` | Dummies beside the edge units. |
+| MP.5 | `matching_surroundings` | Identical surroundings. |
+| MP.6 | Refused | The rule text is not available to this project, so no kind is mapped to it. |
+| MP.7 | `matching`, `matching_current` | Parallel channels, and current in the same direction. |
+| MP.8 | Refused | The rule text is not available to this project, so no kind is mapped to it. |
+| MP.9 | Refused | The rule text is not available to this project, so no kind is mapped to it. |
+| MP.10 | `matching_surroundings` | The same shallow-trench context, with the active layer listed. |
+| MP.11 | Refused | The rule text is not available to this project, so no kind is mapped to it. |
+| MP.12 | Refused | The rule text is not available to this project, so no kind is mapped to it. |
+| MP.13 | Refused | The rule text is not available to this project, so no kind is mapped to it. |
+
+**Status and limits.** Partial. Seven of the GF180MCU matching guidelines (MP.3, MP.6, MP.8,
+MP.9, MP.11 to MP.13, and any MP.2 sub-rule but MP.2a) are refused by name, since their text is
+not available here (table above). Only MOS transistors are grouped, and only `matching_mismatch`
+reads the `matching` statements (its resistor `ar` and bipolar `ka` coefficients are read by no
+check). `matching_dummies` looks only along each unit's channel, and a dummy must lie outside the
+group polygon, since every transistor inside it is a unit. `matching_symmetry` pairs a unit's image with
+any unit of its model, not only of its device, so A B A B of one model passes it (`matching`'s
+centroid check catches that). The axis runs through the centre of the group polygon's box, so
+draw the polygon symmetric about the axis you intend. `matching_surroundings` compares each unit
+with the group's first unit only, and refuses a window holding an edge off the axes.
+
+**Sources.** GlobalFoundries GF180MCU design manual section 10.6.2, matching rules MP.1, MP.2a,
+MP.4, MP.5, MP.7 and MP.10; M. J. M. Pelgrom, A. C. J. Duinmaijer and A. P. G. Welbers, "Matching
+properties of MOS transistors", IEEE Journal of Solid-State Circuits 24(5), 1989; BSIM4 well
+proximity effect model (`SCA`, `SCREF`); M. Karmokar et al., "Common-Centroid Layout for Active and Passive Devices: A Review and the
 Road Ahead", ASP-DAC 2022; Sarhan and Arriordaz (Siemens), "Automated Analog Design Constraint
 Checking", Semiconductor Engineering, 2019; US patent 10,216,888 (Cadence, constraint
 validation).
@@ -456,3 +543,124 @@ they are timing questions, outside a netlist rule.
 
 **Sources.** Synopsys IC Validator (public product material); GlobalFoundries GF180MCU design
 manual section 14.1.4.1.
+
+## Simulated checks
+
+### ERC-H5: Simulated dynamic checks
+
+**What it catches.** Three faults that the static checks can only flag as possible, because
+deciding them takes a circuit simulation. A supply that sources more DC current than your limit
+in one of your power states, for example through a resistive path into a switched-off domain. A
+floating gate whose voltage drifts too far from where it started within a given time, under the
+leakage you state. A transistor whose gate or drain voltage at the DC operating point is past the
+limit for its model.
+
+**How GPurify measures it.** For each row and each supply state (every supply on, then each power
+state in the intent file), GPurify writes one SPICE deck and runs it in batch with `ngspice`, found
+on `PATH`. The deck holds every recognised device's card, with the nets as nodes and ideal
+interconnect, plus the model files you give with `--sim-models`. Each supply that is on in the
+state is a DC source at its voltage (0 V for a ground). Each supply the state turns off, and each
+net it holds, is a source at its stated voltage. The row's `shunt` resistance runs from every node
+to ground and stands for leakage (`.option rshunt`). The deck prints one value per check, which
+GPurify reads back.
+
+- `sim_dc_path` runs an operating point and reads the current from each supply that is on above
+  0 V. A finding sits at the supply's net and measures the current, against `max_current`.
+- `sim_floating_gate` finds every floating gate net: a net that is not a supply, is not held by
+  the state, holds a MOS gate, and touches nothing else but gates and capacitor plates. Each such
+  net starts at `start`, the transient runs for `time`, and the finding measures the net's drift
+  from `start`, against `max_drift`.
+- `sim_operating` runs an operating point and reads each transistor of a listed model. A
+  recogniser cannot tell source from drain, so the gate voltage is the larger of the gate's
+  voltages to its two ends, against `max_vgs`. The drain-to-source voltage is read against
+  `max_vds`. A finding sits at the transistor's marker.
+
+A finding in a declared power state carries the state's name as a property, with the measured
+value.
+
+**In the deck.**
+
+```text
+rule <id> sim_dc_path(; max_current: <current>, shunt: <resistance>)
+rule <id> sim_floating_gate(; start: <voltage>, time: <duration>, max_drift: <voltage>, shunt: <resistance>)
+rule <id> sim_operating(; models: ["model", ..], max_vgs: <voltage> | none, max_vds: <voltage> | none, shunt: <resistance>)
+```
+
+```text
+grid 1nm
+layer met1 = gds(1, 0)
+layer met2 = gds(4, 0)
+layer via1 = gds(5, 0)
+layer m2txt = gds(4, 1)
+layer mkr = gds(10, 0)
+connect conductors [met1, met2]
+connect touch_within_layer
+connect via via1 [met1, met2]
+connect label m2txt names met2
+device resistor mkr model "rs" terminals [met1, met1]
+rule dc sim_dc_path(; max_current: 2mA, shunt: 1Tohm)
+```
+
+The layout holds two 1 kΩ resistors from `VDD`: one to `VSS` and one to `VDD2`. The model file
+`models.sp` gives `rs` its sheet resistance, `.model rs r rsh=1000`, and each body is one square.
+The intent file declares both supplies at 1.8 V and a `sleep` state that turns `VDD2` off:
+
+```json
+{
+  "domains": { "a": { "voltage_mv": 1800 } },
+  "supplies": [
+    { "net": "VDD", "domain": "a", "role": "power" },
+    { "net": "VDD2", "domain": "a", "role": "power" },
+    { "net": "VSS", "domain": "a", "role": "ground" }
+  ],
+  "states": [{ "name": "sleep", "off": ["VDD2"] }]
+}
+```
+
+```sh
+gpurify erc sleep.gds --deck sim.deck --intent sleep.json --sim-models models.sp
+```
+
+**Example violation.**
+
+```text
+rules:
+  dc: ran, examined 3 shapes, found 1 violations
+violations: 1
+  dc error layer met1 at (0 nm, 0 nm) measured 3600.0000018 uA against limit 2000 uA on shape 0
+...
+```
+
+With every supply on, `VDD` sources 1.8 V over 1 kΩ, 1800 µA, within the limit. In `sleep`, `VDD2`
+sits at 0 V and `VDD` also feeds it, so it sources 3600 µA; the finding sits at `VDD`'s lowest
+shape and carries the property `sleep`. The last digits are the shunt's 1.8 pA. The count after
+`examined` is the number of readings: `VDD` and `VDD2` with every supply on, `VDD` in `sleep`.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `max_current` | current, above 0 | The most DC current a supply may source (`sim_dc_path`). |
+| `start` | voltage | The voltage a floating gate starts at (`sim_floating_gate`). |
+| `time` | duration, above 0 | How long the transient runs (`sim_floating_gate`). |
+| `max_drift` | voltage, above 0 | The most a floating gate may drift from `start` (`sim_floating_gate`). |
+| `models` | model list | The MOS models whose operating point is read (`sim_operating`). |
+| `max_vgs` | voltage or `none` | The most voltage from the gate to either end (`sim_operating`). |
+| `max_vds` | voltage or `none` | The most drain-to-source voltage (`sim_operating`). At least one of the two is stated. |
+| `shunt` | resistance, above 0 | The leakage from every node to ground. |
+
+**Status and limits.** Partial. The interconnect is ideal: no extracted resistance or capacitance
+enters a bench, only the devices. A resistor or capacitor card carries only its `w` and `l`, as
+ngspice's own `R` and `C` take them, so a capacitor is sized only with `measure plate` on its
+`device` statement. Leakage is one resistance per row from every node to ground; any
+junction or gate leakage beyond that comes from the model files. There are no process corners, no
+transient stimuli other than a floating gate's start voltage, and no input combinations beyond the
+declared power states. Without a simulator, or with `ngspice` missing from `PATH`, each simulated
+rule is refused, and its line under `rules:` says why, for example
+`dc: refused (ngspice is not on PATH)`, as does its JSON run object's `why`. Every other ERC rule
+still runs and reports, but the run does not pass. A bench that `ngspice` fails, or whose output
+lacks a value, refuses its row. Without `--intent` the rows are skipped. The CLI always runs
+`ngspice`; a library caller passes the simulator in its run options.
+
+**Sources.** Siemens Calibre PERC and Insight Analyzer, public product material (simulation-based
+reliability checks); the ngspice manual (batch mode, `.option rshunt`, `meas`).

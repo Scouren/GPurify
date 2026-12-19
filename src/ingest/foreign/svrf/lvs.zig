@@ -1,5 +1,6 @@
 //! SVRF's LVS option statements → `control` rows: the supply names, the
-//! reduction laws, gate recognition, ports and the supply-error abort, each
+//! reduction laws, gate recognition, ports, the supply-error abort and
+//! the component type and subtype properties, each
 //! where GPurify's own LVS control states it (docs/src/reference/deck/
 //! lvs-controls.md names the Calibre statement it follows). An option set
 //! to what GPurify does without it is noted (N3855); a value GPurify has no
@@ -87,6 +88,15 @@ fn one(arena: Allocator, c: *Cursor, p: *Program, at: Where, name: []const u8) A
         } else if (std.ascii.eqlIgnoreCase(value, "NONE")) {
             try p.refuse(arena, at, "LVS RECOGNIZE GATES NONE", .N3855);
         } else try p.refuse(arena, at, try std.fmt.allocPrint(arena, "{s} {s}", .{ name, value }), .E3804);
+        return true;
+    }
+    if (std.mem.eql(u8, name, "LVS COMPONENT TYPE PROPERTY") or std.mem.eql(u8, name, "LVS COMPONENT SUBTYPE PROPERTY")) {
+        // A device's kind from its element and its model from the model
+        // name, as GPurify's `device` rows state them: the default.
+        const value = c.word() orelse "";
+        const default = if (name["LVS COMPONENT ".len] == 'T') "element" else "model";
+        const what = try std.fmt.allocPrint(arena, "{s} {s}", .{ name, value });
+        if (!c.done()) try p.refuse(arena, at, name, .E3802) else if (std.ascii.eqlIgnoreCase(value, default)) try p.refuse(arena, at, what, .N3855) else try p.refuse(arena, at, what, .E3804);
         return true;
     }
     if (std.mem.eql(u8, name, "LVS FILTER UNUSED MOS")) {

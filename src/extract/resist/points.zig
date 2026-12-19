@@ -49,7 +49,7 @@ pub fn resistanceInto(gpa: Allocator, problem: Problem, net: u32, points: []cons
     const keep = try arena.alloc(bool, store.layerCount());
     for (keep, 0..) |*k, l| k.* = !stack_mod.isGlobal(problem.global, @fromBackingInt(@intCast(l)));
     var regions: Regions = .empty;
-    if (try regions.pushNet(arena, store, problem.nets.polysOf(net), net, keep)) |layer| {
+    if (try regions.pushNet(arena, store, problem.nets.polysOf(net), net, keep, .rectilinear)) |layer| {
         refusal.layer = layer;
         return error.InvalidGeometry;
     }

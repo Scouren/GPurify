@@ -1,7 +1,8 @@
 //! The files a check writes beside its report (gap report F02, F19, F21): its
 //! findings as a results database (`--rdb`, `--rdb-format`), its heat map
 //! (`--heatmap`, `--heatmap-window`) and its derived layers (`--dump-layers`,
-//! with the layer map at `FILE.map`). In: the run's loaded layout and its
+//! with the layer map at `FILE.map`), and its ESD sub-networks as SPICE
+//! (`--esd-netlist`, report E09, gpurify/esd_netlist.zig). In: the run's loaded layout and its
 //! outputs. Out: the files, each written whole under a temporary name
 //! and renamed into place, and a refusal on stderr for
 //! anything they cannot say. The stdout report is unchanged by any of them.
@@ -9,6 +10,7 @@
 //! Contents:
 //! - `pub const Error = error{ Reported, OutOfMemory, WriteFailed }`
 //! - `pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
+//! - `pub fn writeEsdNetlist(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, extracted: ?*const gpurify.Extracted, head: *const gpurify.@"export".Header, err: *Writer) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -84,6 +86,24 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
         try rdb.dump.writeLayerMap(&map.writer, layers, &loaded.strings, first);
         try save(io, dir, try std.fmt.allocPrint(arena, "{s}.map", .{path}), map.written(), err);
     }
+}
+
+/// Writes the file `cli_.esd_netlist` names; nothing when it names none.
+/// A refusal (no `esd_path` row, no supply, no network) is on `err`.
+pub fn writeEsdNetlist(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, extracted: ?*const gpurify.Extracted, head: *const gpurify.@"export".Header, err: *Writer) Error!void {
+    const path = cli_.esd_netlist orelse return;
+    assert(cli_.command == .check and cli_.options.checks.erc);
+    assert(path.len > 0);
+    const ex = extracted orelse return refuse(err, "--esd-netlist: the run kept no extraction to write", .{});
+    if (loaded.hierarchy != null) return refuse(err, "--esd-netlist: the run read the layout as cells and traced no nets", .{});
+    var bytes: Writer.Allocating = .init(arena);
+    var why: []const u8 = "";
+    gpurify.esd_netlist.write(arena, &bytes.writer, loaded, ex, head, &why) catch |e| switch (e) {
+        error.Refused => return refuse(err, "{s}", .{why}),
+        error.OutOfMemory => return error.OutOfMemory,
+        error.WriteFailed => return error.WriteFailed,
+    };
+    try save(io, dir, path, bytes.written(), err);
 }
 
 // ---- private ----

@@ -199,6 +199,8 @@ fn deviceLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         if (v.fin_width) |x| try out.print(a, " fin_width {s}", .{try p.dbu(x)});
         if (v.fin_pitch) |x| try out.print(a, " fin_pitch {s}", .{try p.dbu(x)});
         if (d.measure != .box) try out.print(a, " measure {t}", .{d.measure});
+        // ponytail: a property program (L11) prints once a round trip needs it.
+        if (d.properties != null) return p.unprintable("device {s}: a property program", .{d.model});
         try out.append(a, '\n');
     }
 }
@@ -416,7 +418,15 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
-    for (d.pex_models.device.items) |dev| try out.print(a, "pex_device {s} gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um\n", .{ try p.quoted(dev.model), try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+    for (d.pex_models.device.items) |dev| {
+        try out.print(a, "pex_device {s}", .{try p.quoted(dev.model)});
+        const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !(dev.lde or dev.gate_sheet_ohm > 0.0 or dev.trench_contact_ohm_um > 0.0);
+        if (caps) try out.print(a, " gate_contact_cap {s}aF/um gate_diffusion_cap {s}aF/um", .{ try p.number(dev.gate_contact_af_um), try p.number(dev.gate_diffusion_af_um) });
+        if (dev.lde) try out.appendSlice(a, " lde");
+        if (dev.gate_sheet_ohm > 0.0) try out.print(a, " gate_sheet {s}ohm", .{try p.number(dev.gate_sheet_ohm)});
+        if (dev.trench_contact_ohm_um > 0.0) try out.print(a, " trench_contact {s}ohm·um", .{try p.number(dev.trench_contact_ohm_um)});
+        try out.append(a, '\n');
+    }
     if (d.resistance.model != .region) {
         const r = d.resistance;
         try out.print(a, "resistance {t} cell {s}", .{ r.model, try p.dbu(r.cell) });

@@ -38,7 +38,7 @@ const MacroPinAntenna = @import("antenna/root.zig").tables.MacroPinAntenna;
 const RuleSet = @import("rule_set.zig").RuleSet;
 const Scratch = @import("scratch.zig").Scratch;
 const topology = @import("topology/root.zig");
-const matching = @import("matching.zig");
+const matching = @import("matching/root.zig");
 const domain = @import("domain/root.zig");
 const domain_devices = @import("domain/root.zig");
 const supply = @import("supply/root.zig");
@@ -47,7 +47,10 @@ const electrical = @import("electrical/root.zig");
 const reliability = @import("reliability.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
+const esd_bumps = @import("esd/bumps.zig");
+const esd_transient = @import("esd/transient/root.zig");
 const esd = @import("esd/root.zig");
+const sim = @import("sim/root.zig");
 const latchup = @import("latchup/root.zig");
 const pattern = @import("pattern/root.zig");
 
@@ -96,6 +99,9 @@ pub const RunInputs = struct {
     temperature: ?Kelvin,
     /// The placed macro pins' LEF antenna data; empty for a GDS layout.
     antenna_pins: []const MacroPinAntenna = &.{},
+    /// What a circuit simulator answered for the simulated kinds' benches
+    /// (sim/bench.zig); null refuses those rows (skipped without intent).
+    simulated: ?*const sim.Simulated = null,
 };
 
 /// What `RunInputs.power_intent` reads when a caller states none.
@@ -118,6 +124,14 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try topology.checkNetType(r, d, in.facts, in.net_types, &t.net_type);
     try topology.checkCombinationalLoop(r, d, in.intent, &t.combinational_loop);
     try matching.checkMatching(r, d, &t.matching);
+    try matching.checkCurrent(r, d, &t.matching_current);
+    try matching.checkDummies(r, d, in.intent, in.ports, &t.matching_dummies);
+    try matching.checkSurroundings(r, d, &t.matching_surroundings);
+    try matching.checkWell(r, d, &t.matching_well);
+    try matching.checkSymmetry(r, d, &t.matching_symmetry);
+    try matching.checkAlignment(r, d, &t.matching_alignment);
+    try matching.checkCluster(r, d, &t.matching_cluster);
+    try matching.checkMismatch(r, d, grid, rs.coefficients, &t.matching_mismatch);
     try domain_devices.checkPowerSwitch(r, d, in.intent, in.power_intent, in.switched, in.states, &t.power_switch);
     try domain_devices.checkHotCarrier(r, d, in.intent, &t.hot_carrier);
     try domain_devices.checkWellSharing(r, d, &t.well_sharing);
@@ -162,6 +176,11 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
 
     try esd.checkEsdPath(r, d, in.intent, in.process, &t.esd_path, scratch);
     try esd_window.checkEsdWindow(r, d, in.intent, in.voltage, in.process, &t.esd_window, scratch);
+    try sim.checkSimDcPath(r, d, in.intent, in.simulated, &t.sim_dc_path);
+    try sim.checkSimFloatingGate(r, d, in.intent, in.simulated, &t.sim_floating_gate);
+    try sim.checkSimOperating(r, d, in.intent, in.simulated, &t.sim_operating);
+    try esd_bumps.checkEsdBumpP2p(r, d, in.ports, in.process, &t.esd_bump_p2p);
+    try esd_transient.checkEsdTransient(r, d, in.intent, in.process, &t.esd_transient);
     try esd.checkEsdPinPair(r, d, in.intent, in.process, &t.esd_pin_pair, scratch);
     try esd.checkEsdClampResistance(r, d, in.process, &t.esd_clamp_resistance, scratch);
     try esd.checkEsdGroundCoupling(r, d, in.intent, &t.esd_ground_coupling);
@@ -174,7 +193,9 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try latchup.checkGuardRing(r, d, &t.guard_ring, scratch);
     try latchup.checkForwardDiode(r, d, in.intent, in.voltage, &t.forward_diode);
     try latchup.checkConditionalTie(r, d, &t.conditional_tie, scratch);
-    try latchup.checkLatchupVictim(r, d, in.intent, in.voltage, &t.latchup_victim, scratch);
+    try latchup.checkLatchupVictim(r, d, in.intent, in.voltage, rs.layer_names, &t.latchup_victim, scratch);
+    try latchup.checkLatchupMargin(r, d, in.intent, in.voltage, rs.layer_names, grid, &t.latchup_margin, scratch);
+    try latchup.checkPocketSpacing(r, d, in.intent, in.voltage, &t.pocket_spacing, scratch);
 
     try domain.checkGateOxide(r, d, in.intent, in.voltage, &t.gate_oxide);
     try domain.checkDrainSource(r, d, in.intent, in.voltage, &t.drain_source);
