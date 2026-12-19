@@ -148,6 +148,6 @@ test "the any-angle kinds include the families D02 names first" {
         try std.testing.expectEqual(Reach.any, reach(k));
     }
     var counts: [4]u32 = @splat(0);
-    for (std.enums.values(Kind)) |k| counts[@intFromEnum(reach(k))] += 1;
+    for (std.enums.values(Kind)) |k| counts[@backingInt(reach(k))] += 1;
     try std.testing.expectEqualSlices(u32, &.{ 59, 12, 3, 24 }, &counts);
 }
