@@ -556,6 +556,42 @@ test "a through-silicon via adds its liner capacitance" {
     try testing.expect(@abs(per_net.items[@backingInt(net)] - 2.0 * one) < 1e-9 * one);
 }
 
+test "a LEF's RC fills a layer the deck gives no pex row, and only that" {
+    // Oracle: closed form by hand (catalog PEX-014, the LEF/DEF 5.8 RC
+    // units): a special wire 10 µm by 0.2 µm on met1 with CPERSQDIST
+    // 3e-5 pF/µm² (30 aF/µm²) and EDGECAPACITANCE 4e-5 pF/µm (40 aF/µm) is
+    // 30 · 2 + 40 · 20.4 = 876 aF (0.876 fF) to ground; the deck's own row
+    // (10 aF/µm², no fringe) wins where it states one: 20 aF.
+    const rc_lef =
+        \\VERSION 5.8 ;
+        \\UNITS DATABASE MICRONS 1000 ; END UNITS
+        \\LAYER met1 TYPE ROUTING ; WIDTH 0.2 ; RESISTANCE RPERSQ 0.1 ; CAPACITANCE CPERSQDIST 3e-05 ; EDGECAPACITANCE 4e-05 ; END met1
+        \\END LIBRARY
+        \\
+    ;
+    const rc_deck =
+        \\grid 1nm
+        \\extraction rcc coupling_halo 10
+        \\layer met1 = gds(1, 0)
+        \\connect conductors [met1]
+        \\connect label met1 names met1
+        \\
+    ;
+    const own = "pex met1 thickness 100nm height 1000nm sheet 0.2ohm dielectric 3.9 area_cap 10aF/um2 fringe_cap 0aF/um\n";
+    for ([2][]const u8{ "", own }, [2]f64{ 0.876, 0.020 }) |extra, want| {
+        const text = try std.mem.concat(gpa, u8, &.{ rc_deck, extra });
+        defer gpa.free(text);
+        var c: Case = try .init(try design(gpa, "SPECIALNETS 1 ;\n- p + ROUTED met1 200 ( 0 0 ) ( 10000 0 ) ;\nEND SPECIALNETS"), rc_lef, text);
+        defer c.deinit();
+        const r = try c.run(.{ .pex = true });
+        if (r.summary.pex == .refused) std.debug.print("pex refused: {s}\n", .{r.summary.pex.refused});
+        const net = r.extracted.ports.netOf(r.loaded.strings.get("p").?).?;
+        var per_net: std.ArrayList(f64) = .empty;
+        try r.outputs.parasitics.?.capacitancePerNetInto(c.arena(), &per_net);
+        try testing.expectApproxEqRel(want, per_net.items[@backingInt(net)], 1e-12);
+    }
+}
+
 test "a def on a layer the deck lacks is refused" {
     // Oracle: `load`'s documented errors (the lefdef stage) and
     // `lefdef.toGds`'s refusal of a layer the deck lacks; an unreadable LEF

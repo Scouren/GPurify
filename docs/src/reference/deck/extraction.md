@@ -530,3 +530,55 @@ grounded backside its resistance there: a DSPF `R` card (to `0` for the backside
 nets. The port layers are conductors. Every key is required, every value positive, and the line is
 stated once. No open PDK states its substrate profile, so it is the deck's. See
 [issue 12](https://github.com/OpenFAT/GPurify/issues/12).
+
+## Process effects
+
+```text
+pex_etch <layer> widths [<len>, ...] spacings [<len>, ...] values [<len>, ...]
+pex_sheet <layer> widths [<len>, ...] spacings [<len>, ...] values [<res>, ...]
+pex_density <layer> window <len> thickness [(<density>, <len>), ...]
+pex_colour <layer> masks [<layer>, <layer>] sheet [<res>, <res>] [shift <dx> <dy>]
+pex_profile <layer> [sidewall <deg>] [air_gap <len>] [damage <len> damage_k <k>]
+pex_via <cut layer> [area [(<area>, <res>), ...]] [coverage [(<fraction>, <factor>), ...]] [current [(<current>, <factor>), ...]]
+```
+
+```text
+pex_etch met1 widths [100nm, 1um] spacings [100nm, 1um] values [-10nm, -5nm, 4nm, 2nm]
+pex_density met1 window 50um thickness [(0.2, 380nm), (0.8, 340nm)]
+pex_colour met2 masks [met2_a, met2_b] sheet [0.12ohm, 0.13ohm] shift 2nm -3nm
+pex_profile met1 sidewall 85 air_gap 20nm
+pex_via via1 area [(0.01um2, 4ohm), (0.04um2, 1ohm)] coverage [(0.5, 1.5), (1, 1)]
+```
+
+These lines state what the drawn shapes and the `pex` row leave out. Each applies to the
+area-perimeter closed forms (`resistance` none); beside `resistance path` or `mesh`, or in the
+field solve, PEX refuses them. A width-by-spacing table lists its values row by row, one row per
+width; the drawn width of a region and the gap to the nearest shape on its layer pick the value,
+read bilinearly between grid points and held at the edge outside the grid.
+
+- `pex_etch`: the total change of a line's width, positive wider. The resistance reads the new
+  width; the ground capacitance adds the area the change makes.
+- `pex_sheet`: the sheet resistance in place of the `pex` row's.
+- `pex_density`: the thickness over the layer's drawn density in a square `window` around each
+  region; the sheet resistance scales by the row's thickness over it.
+- `pex_colour`: a layer split onto two masks, each the derived layer that holds its shapes, with
+  its own sheet resistance, mask 2 moved by `shift` against mask 1 for the gap between them. A
+  region on neither mask, or a shift that closes a gap, is refused.
+- `pex_profile`: sidewalls at `sidewall` degrees (the top narrower under 90), air in place of the
+  dielectric between lines closer than `air_gap`, and a `damage`-thick film of permittivity
+  `damage_k` on each sidewall (vertical sidewalls only), all in the lateral coupling.
+- `pex_via`: the resistance per cut over its drawn area, a factor over the least fraction of the
+  cut either plate covers, and a factor over current. PEX has no current through a via, so a
+  `current` table is refused at extraction.
+
+Each layer is a `connect conductors` layer (`pex_via` a `connect via` cut), stated once per
+statement; masks are declared layers, and a layer takes `pex_sheet` or `pex_colour`, not both.
+Grids ascend strictly from zero or more, every resistance and factor is positive, a density and a
+coverage lie within 0 to 1. An effect that leaves a region no width or no thickness is refused,
+naming the layer. A layer whose table was read outside its grid is named once in a `note:` line of
+the written netlist's header. Every effect at zero magnitude gives the plain run's numbers.
+
+On a layer the `pex_pattern` tables price, the resistance effects apply (`pex_sheet`,
+`pex_density`, the sheets of `pex_colour`), as the tables give capacitance only. An effect that
+moves capacitance there (`pex_etch`, `pex_profile`, a `pex_colour` shift) is refused, naming the
+layer: the tables price the drawn shapes.

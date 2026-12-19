@@ -20,6 +20,7 @@ test {
     _ = @import("gpurify/pex_select.zig");
     _ = @import("gpurify/pex_patterns.zig");
     _ = @import("gpurify/pex_scale.zig");
+    _ = @import("gpurify/pex_effects.zig");
     _ = @import("gpurify/pex_gpdb.zig");
     _ = @import("gpurify/pex_partial.zig");
     _ = @import("gpurify/rail_export.zig");

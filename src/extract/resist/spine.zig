@@ -199,7 +199,7 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
     for (rects.net.items, rects.node.items) |net, *node| {
         if (net != stack_mod.none) node.* = anchor[@backingInt(node.*)];
     }
-    try joins.coupleInto(gpa, &rects, problem, out);
+    try joins.coupleInto(gpa, &rects, problem, out, refusal);
     try analytical.patternsInto(gpa, &rects, problem, out);
     try out.sortCanonical(gpa);
 }

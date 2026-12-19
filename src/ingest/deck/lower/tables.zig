@@ -184,7 +184,9 @@ fn buildWaivers(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error
 
 /// The models, checked: each `pex_tsv` a via cut once, each substrate port
 /// and `pex_fill` layer a conductor, each fill layer once, each
-/// `pex_exclude` marker a declared layer.
+/// `pex_exclude` marker a declared layer, each process effect on a
+/// conductor (a `pex_via` on a cut) with declared masks and one sheet
+/// source.
 fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerTable, connectivity: tables.Connectivity) Error!void {
     for (models.tsv.items, 0..) |tsv, at| {
         const id = try c.layerOf(layers, tsv.layer, "pex_tsv");
@@ -196,6 +198,18 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("pex_substrate port {s}: not a `connect conductors` layer, so it holds no net", .{layer});
     };
     for (models.exclude.items) |marker| _ = try c.layerOf(layers, marker, "pex_exclude");
+    for (models.effects.items) |row| {
+        const id = try c.layerOf(layers, row.layer, row.effect.word());
+        if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("{s} {s}: not a `connect conductors` layer", .{ row.effect.word(), row.layer });
+        if (row.effect == .colour) for (row.effect.colour.masks) |mask| {
+            _ = try c.layerOf(layers, mask, "pex_colour mask");
+        };
+        if (row.effect == .sheet) for (models.effects.items) |e| if (e.effect == .colour and std.mem.eql(u8, e.layer, row.layer)) return c.malformed("pex_sheet and pex_colour {s}: two sheet resistances for one layer", .{row.layer});
+    }
+    for (models.via_effects.items) |row| {
+        const id = try c.layerOf(layers, row.layer, "pex_via");
+        if (std.mem.indexOfScalar(LayerId, connectivity.via_cut, id) == null) return c.malformed("pex_via {s}: not a `connect via` cut layer", .{row.layer});
+    }
     // A pattern row describes a conductor; a pair's two layers each have
     // their own width row, and a spacing row extends its layer's.
     const t = &models.patterns;

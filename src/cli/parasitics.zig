@@ -70,8 +70,9 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     const strings = &ran.loaded.strings;
     if (r.format == .gpdb) return writeDatabase(arena, ran, network, text);
     const reference: ?[]const u8 = if (r.inputs.reference.len > 0) r.inputs.reference[0] else null;
-    // The nominal file says which engine gave each net's capacitance.
-    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = if (r.format == .spef) null else reference, .notes = o.engine_notes };
+    // The nominal file says which engine gave each net's capacitance, and
+    // which layer's process table was read off its grid.
+    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = if (r.format == .spef) null else reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes }) };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
     var diag: ex.Diagnostic = .{};
     var s: ex.subckt.Subckt = .{};

@@ -55,6 +55,7 @@ const pex_scale = @import("pex_scale.zig");
 const pex_exclude = @import("pex_exclude.zig");
 const pex_resistance = @import("pex_resistance.zig");
 const pex_inner = @import("pex_inner.zig");
+const pex_effects = @import("pex_effects.zig");
 const pex_patterns = @import("pex_patterns.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
@@ -80,6 +81,10 @@ const Pex = struct {
     /// The capacitance's target relative error by random walk; null for
     /// the boundary-element solve.
     random_walk: ?f64,
+    /// The deck's process effects (pex_effects.zig), and where the tables
+    /// read outside their grids are noted.
+    effects: extract.process.Effects = .{},
+    clamps: ?*extract.process.Clamps = null,
     /// The deck's pattern capacitance tables (pex_patterns.zig).
     patterns: ?pex_patterns.Tables = null,
 
@@ -106,10 +111,14 @@ const Pex = struct {
         };
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .patterns = if (p.patterns) |t| t.table else null }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
+        if (p.selected.len != 0 and !p.effects.isEmpty()) {
+            why.* = "the field solve reads the drawn rectangle in the nominal stack, and the deck states process effects (pex_etch, pex_sheet, pex_density, pex_colour, pex_profile, pex_via)";
+            return null;
+        }
         if (p.selected.len != 0) if (try p.fieldSolve(stack, vias, &net, why) == null) return null;
 
         if (try pex_inner.stackedOf(scratch, loaded, p.extracted)) |pair| {
@@ -341,7 +350,8 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
 
     var nets: extract.NetPolys = .empty;
     try nets.buildInto(scratch, extracted.nets.netColumn(), extracted.nets.netCount());
-    var pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = &loaded.store, .poly_net = extracted.nets.netColumn(), .nets = &nets, .selected = unique, .random_walk = random_walk };
+    var clamps: extract.process.Clamps = .{};
+    var pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = &loaded.store, .poly_net = extracted.nets.netColumn(), .nets = &nets, .selected = unique, .random_walk = random_walk, .effects = try pex_effects.effectsOf(scratch, loaded), .clamps = &clamps };
     switch (try pex_exclude.excludedShapes(run_arena, loaded, extracted)) {
         .none => {},
         .refused => |why| return .{ .refused = why },
@@ -395,6 +405,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         try variations.append(run_arena, .{ .sensitivity = s, .plus = two[0], .minus = two[1] });
     }
     out.parasitics = nominal;
+    out.pex_notes = try pex_effects.clampNotes(run_arena, loaded, &clamps);
     out.loops = solved_loops;
     out.corners = corners;
     out.variations = variations;
@@ -438,6 +449,14 @@ pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytic
         error.InvalidGeometry => "not valid geometry for this extraction (an edge off a multiple of 45 degrees, a self-touching or zero-width ring, or a 45-degree edge where this extraction takes rectilinear shapes only), so its conductors cannot be merged exactly",
         error.TooManyTerminals => try std.fmt.allocPrint(arena, "a region has more than {d} terminals for its resistance to be solved between", .{extract.resist.spine.max_terminals}),
         error.MeshTooLarge => try std.fmt.allocPrint(arena, "a region needs more than {d} cells for its resistance to be solved at the deck's resistance cell", .{extract.resist.grid.max_cells}),
+        error.PatternEffects => "pex_etch, pex_profile or a pex_colour shift moves the capacitance of a layer the pex_pattern tables price from the drawn shapes",
+        error.EffectsUnmodelled => "process effects are read by the area-perimeter regions only, not beside `resistance path|mesh`",
+        error.NoWidth => "an etch bias or side-wall slope leaves a region no width",
+        error.Shorted => "a mask shift or side-wall slope closes the gap between two shapes",
+        error.NoMask => "a region lies on neither of its colour's masks",
+        error.Slanted => "process effects read rectangles, and the layer has a 45-degree edge",
+        error.NoThickness => "the density table gives a region no thickness",
+        error.NoCurrent => "a current-dependent via table, and PEX has no current through the via",
         error.OutOfMemory => return error.OutOfMemory,
     };
     return std.fmt.allocPrint(arena, "layer {s}: {s}", .{ try layerName(arena, loaded, layer), why });

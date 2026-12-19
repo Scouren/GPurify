@@ -220,6 +220,9 @@ pub const Outputs = struct {
     /// The shapes PEX extracted when the deck's `pex_exclude` erased some
     /// (pex_exclude.zig); null: the loaded store, as drawn.
     pex_shapes: ?*const PexShapes = null,
+    /// Header notes on the nominal network: each layer whose process
+    /// table was read outside its grid (pex_effects.zig).
+    pex_notes: []const []const u8 = &.{},
     /// The die's thermal map a converged `thermal_map` row solved, for the
     /// report's wire table and `--thermal-map`; `solved` false otherwise.
     thermal: check.erc.thermal.out.ThermalOut = .{},

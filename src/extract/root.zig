@@ -49,6 +49,7 @@
 //! - `foreign`: `Read`, `Error`, `Diagnostic` (foreign.zig); `spef.readInto`, `spef.rnet` (spef/), `dspf.readInto`
 //! - `fill`: `Treatment`, `Fill`, `treat` (fill.zig)
 //! - `tsv`: `Tsv`, `linerCapacitanceFf`, `addInto` (tsv.zig)
+//! - `process`: `Effects`, `Layer`, `Via`, `Profile`, `Colour`, `Density`, `Clamps`, the tables (process/root.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
 //! - `resist`: region resistance along the current path and by mesh (resist/root.zig)
@@ -100,6 +101,7 @@ pub const spef = @import("spef/root.zig");
 pub const dspf = @import("dspf.zig");
 pub const fill = @import("fill.zig");
 pub const tsv = @import("tsv.zig");
+pub const process = @import("process/root.zig");
 pub const device_region = @import("device_region.zig");
 pub const substrate = @import("substrate/root.zig");
 pub const resist = @import("resist/root.zig");
@@ -153,6 +155,7 @@ test {
     _ = dspf;
     _ = fill;
     _ = tsv;
+    _ = process;
     _ = device_region;
     _ = substrate;
     _ = resist;

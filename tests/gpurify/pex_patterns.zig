@@ -182,3 +182,30 @@ test "characterise chooses each conductor above the substrate at its narrowest l
         for (choices.items) |c| try testing.expect(c.layer != layer);
     }
 }
+
+test "process effects on a pattern-priced layer: resistance ones apply, capacitance-moving ones refuse" {
+    // Oracle: the stated policy (analytical.zig `PatternEffects`). The
+    // tables price capacitance only, so a pex_sheet of twice the row's
+    // sheet doubles A's resistance (one 20-square region: 2 Ω to 4 Ω) and
+    // leaves its pattern-priced 220 aF to the bit; an etch bias or an air
+    // gap would move the capacitance the tables price from the drawn
+    // shapes, and is refused naming met1, never ignored.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const line = try provenance(a);
+    const plain = try runWith(a, line, &.{});
+    try ran(&plain);
+    const sheet = try runWith(a, try std.mem.concat(a, u8, &.{ line, "pex_sheet met1 widths [200nm, 400nm] spacings [600nm, 1um] values [0.2ohm, 0.2ohm, 0.2ohm, 0.2ohm]\n" }), &.{});
+    try ran(&sheet);
+    try testing.expectApproxEqRel(2.0, harness.parasiticTotal(&plain, "A", .resistance).?, 1e-12);
+    try testing.expectApproxEqRel(4.0, harness.parasiticTotal(&sheet, "A", .resistance).?, 1e-12);
+    try testing.expectEqual(harness.parasiticTotal(&plain, "A", .ground_cap).?, harness.parasiticTotal(&sheet, "A", .ground_cap).?);
+    for ([_][]const u8{ "pex_etch met1 widths [200nm] spacings [600nm] values [10nm]\n", "pex_profile met1 air_gap 700nm\n" }) |effect| {
+        const r = try runWith(a, try std.mem.concat(a, u8, &.{ line, effect }), &.{});
+        switch (r.summary.pex) {
+            .refused => |why| try testing.expectEqualStrings("layer met1: pex_etch, pex_profile or a pex_colour shift moves the capacitance of a layer the pex_pattern tables price from the drawn shapes", why),
+            else => return error.TestUnexpectedResult,
+        }
+    }
+}

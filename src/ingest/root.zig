@@ -34,6 +34,7 @@
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 //! - `foreign` (foreign/root.zig): `translate` an SVRF, PVL or PXL deck to GPurify deck text
+//! - `techfile` (techfile/root.zig): `readItf`, `readIct`, `writeItf`, `writeIct`, `Technology`
 
 const flatten = @import("flatten.zig");
 const counting = @import("flat_count.zig");
@@ -52,6 +53,7 @@ pub const currents = @import("currents.zig");
 pub const system = @import("system.zig");
 pub const lefdef = @import("lefdef/root.zig");
 pub const layermap = @import("layermap.zig");
+pub const techfile = @import("techfile/root.zig");
 pub const provenance = @import("provenance.zig");
 pub const globMatches = @import("glob.zig").globMatches;
 pub const resolveLabels = @import("label_bind.zig").resolveLabels;
@@ -144,4 +146,5 @@ test {
     _ = @import("netlist/root.zig");
     _ = @import("verilog/root.zig");
     _ = @import("layermap.zig");
+    _ = @import("techfile/root.zig");
 }

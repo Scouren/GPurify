@@ -25,6 +25,7 @@ const Printer = print_layers.Printer;
 const PrintError = print_layers.PrintError;
 const print_rules = @import("rules.zig");
 const print_pattern = @import("pattern.zig");
+const print_process = @import("process.zig");
 const devices = @import("../parse/root.zig").statements_mod.devices;
 
 /// Writes `doc`, read for the layout grid `grid`, as deck text in `arena`:
@@ -397,8 +398,9 @@ fn expression(p: *const Printer, out: *std.ArrayList(u8), program: []const sourc
     }
 }
 
-/// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`,
-/// `fill`, `widen`, `report`, `pex_device`, `extraction`, in Rust's order.
+/// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`, the
+/// process effects, `fill`, `widen`, `report`, `pex_device`, `extraction`,
+/// in Rust's order.
 fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     const d = p.source;
     const a = p.arena;
@@ -409,6 +411,7 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         for (s.layers, layers) |l, *text| text.* = try std.fmt.allocPrint(a, "({s}nm, {s})", .{ try p.number(l[0]), try p.number(l[1]) });
         try out.print(a, "pex_substrate ports [{s}] backside {s} profile [{s}]\n", .{ try std.mem.join(a, ", ", s.ports), if (s.grounded) "grounded" else "floating", try std.mem.join(a, ", ", layers) });
     }
+    try print_process.effects(p, &d.pex_models, out);
     for (d.edits.fill.items) |f| try out.print(a, "fill {s} for {s} size {s} space {s} keep {s} avoid [{s}]\n", .{ f.layer, f.density, try p.dbu(f.size), try p.dbu(f.space), try p.dbu(f.keep), try std.mem.join(a, ", ", f.avoid) });
     for (d.edits.widen.items) |w| try out.print(a, "widen {s} net {s} by {s}\n", .{ w.layer, try p.quoted(w.net), try p.dbu(w.by) });
     for (d.reports.p2p.items) |r| {
