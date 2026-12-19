@@ -4,7 +4,7 @@
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 FinFET_SH.pvl	00017	E3803	grid
 FinFET_SH.pvl	00018	N3854	unit -length u
-FinFET_SH.pvl	00019	E3803	text_depth
+FinFET_SH.pvl	00019	N3855	text_depth -primary
 FinFET_SH.pvl	00020	N3851	mask_svdb_dir
 FinFET_SH.pvl	00022	E3803	layout_preserve_case
 FinFET_SH.pvl	00027	E3803	lvs_cname
@@ -14,14 +14,9 @@ FinFET_SH.pvl	00031	E3803	lvs_compare_port_names
 FinFET_SH.pvl	00032	N3855	lvs_recognize_gates -none
 FinFET_SH.pvl	00033	E3803	lvs_reduce_split_gates
 FinFET_SH.pvl	00035	E3803	virtual_connect
-FinFET_SH.pvl	00064	E3803	port
-FinFET_SH.pvl	00069	E3803	port
-FinFET_SH.pvl	00074	E3803	port
-FinFET_SH.pvl	00079	E3803	port
-FinFET_SH.pvl	00084	E3803	port
 FinFET_SH.pvl	00144	E3804	device ... [property program]
-FinFET_SH.pvl	00150	E3803	lvs_device_type
+FinFET_SH.pvl	00150	N3854	lvs_device_type PMOS MP
 FinFET_SH.pvl	00155	E3804	lvs_reduce_device ... [checkForZero]
 FinFET_SH.pvl	00166	E3804	device ... [property program]
-FinFET_SH.pvl	00172	E3803	lvs_device_type
+FinFET_SH.pvl	00172	N3854	lvs_device_type NMOS MN
 FinFET_SH.pvl	00177	E3804	lvs_reduce_device ... [checkForZero]

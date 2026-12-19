@@ -4,8 +4,8 @@
 //! `layer_map`, `input_scale`, `unit -length u`, `text_layer`, `attach`,
 //! the two-input `and`, `or` and `not`, `extent`, `select` with one relation,
 //! `connect` with or without `-by`, `device` (device.zig), the LVS
-//! supply, port and gate options, and `lvs_check_property` and
-//! `lvs_reduce_device` (compare.zig). Every other command is a `not_lowered`
+//! supply, port, gate, text depth and device type options, and
+//! `lvs_check_property` and `lvs_reduce_device` (compare.zig). Every other command is a `not_lowered`
 //! row under its own name. Command and layer names are read in any case:
 //! the PROBE3.0 deck declares `Gcut` and reads `GCut`. Cites
 //! docs/src/reference/deck/svrf.md (PVL).
@@ -135,7 +135,43 @@ fn statement(arena: Allocator, c: *Cursor, p: *Program) Allocator.Error!void {
     if (std.mem.eql(u8, cmd, "lvs_check_property")) return compare.checkProperty(arena, c, p, at, cmd);
     if (std.mem.eql(u8, cmd, "lvs_reduce_device")) return compare.reduceDevice(arena, c, p, at, cmd);
     if (std.mem.eql(u8, cmd, "lvs_ignore_ports") or std.mem.eql(u8, cmd, "lvs_recognize_gates")) return lvsSwitch(arena, c, p, at, cmd);
+    if (std.mem.eql(u8, cmd, "port")) return port(arena, c, p, at);
+    if (std.mem.eql(u8, cmd, "text_depth")) {
+        // `-primary`: the top cell's texts alone, GPurify's `layout text_depth top`.
+        if (c.eat("-primary") and c.done()) return p.refuse(arena, at, "text_depth -primary", .N3855);
+        return p.refuse(arena, at, "text_depth (other than -primary)", .E3804);
+    }
+    if (std.mem.eql(u8, cmd, "lvs_device_type")) return deviceType(arena, c, p, at);
     return p.refuse(arena, at, cmd, .E3803);
+}
+
+/// `port -text_layer A ...`: as SVRF `PORT LAYER TEXT A ...`.
+fn port(arena: Allocator, c: *Cursor, p: *Program, at: Where) Allocator.Error!void {
+    if (!c.eat("-text_layer")) return p.refuse(arena, at, "port (other than -text_layer)", .E3804);
+    var layers: std.ArrayList(u32) = .empty;
+    while (c.word()) |w| {
+        if (w[0] == '-') return p.refuse(arena, at, try std.fmt.allocPrint(arena, "port -text_layer ... {s}", .{w}), .E3804);
+        try layers.append(arena, @backingInt(try layerName(arena, p, w)));
+    }
+    if (!c.done() or layers.items.len == 0) return p.refuse(arena, at, "port", .E3802);
+    assert(layers.items.len > 0);
+    return p.stmt(arena, .control, at, @backingInt(program.Control.port_text), try p.list(arena, layers.items));
+}
+
+/// `lvs_device_type NMOS|PMOS M|MN|MP`: the element is a transistor, which
+/// is how `device` already reads it (device.zig), so noted (N3854). Any
+/// other type or element is refused by name.
+fn deviceType(arena: Allocator, c: *Cursor, p: *Program, at: Where) Allocator.Error!void {
+    const kind = c.word() orelse return p.refuse(arena, at, "lvs_device_type", .E3802);
+    const element = c.word() orelse return p.refuse(arena, at, "lvs_device_type", .E3802);
+    if (!c.done()) return p.refuse(arena, at, "lvs_device_type", .E3802);
+    const what = try std.fmt.allocPrint(arena, "lvs_device_type {s} {s}", .{ try std.ascii.allocUpperString(arena, kind), try std.ascii.allocUpperString(arena, element) });
+    const mos = std.ascii.eqlIgnoreCase(kind, "NMOS") or std.ascii.eqlIgnoreCase(kind, "PMOS");
+    const transistor = for ([_][]const u8{ "M", "MN", "MP" }) |e| {
+        if (std.ascii.eqlIgnoreCase(element, e)) break true;
+    } else false;
+    assert(what.len > 0);
+    return p.refuse(arena, at, what, if (mos and transistor) .N3854 else .E3804);
 }
 
 /// `lvs_ignore_ports yes|no` and `lvs_recognize_gates -all|-none`, as

@@ -4,7 +4,7 @@
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 lvs.pvl	00007	E3803	grid
 lvs.pvl	00008	N3854	unit -length u
-lvs.pvl	00009	E3803	text_depth
+lvs.pvl	00009	N3855	text_depth -primary
 lvs.pvl	00010	N3851	mask_svdb_dir
 lvs.pvl	00012	E3803	layout_preserve_case
 lvs.pvl	00014	E3801	lvs_power_name (character ```)
@@ -15,22 +15,9 @@ lvs.pvl	00024	E3803	lvs_compare_port_names
 lvs.pvl	00025	N3855	lvs_recognize_gates -none
 lvs.pvl	00026	E3803	lvs_reduce_split_gates
 lvs.pvl	00028	E3803	virtual_connect
-lvs.pvl	00073	E3803	port
-lvs.pvl	00078	E3803	port
-lvs.pvl	00083	E3803	port
-lvs.pvl	00088	E3803	port
-lvs.pvl	00093	E3803	port
-lvs.pvl	00098	E3803	port
-lvs.pvl	00103	E3803	port
-lvs.pvl	00108	E3803	port
-lvs.pvl	00113	E3803	port
-lvs.pvl	00118	E3803	port
-lvs.pvl	00123	E3803	port
-lvs.pvl	00128	E3803	port
-lvs.pvl	00133	E3803	port
 lvs.pvl	00208	E3804	device ... [property program]
-lvs.pvl	00214	E3803	lvs_device_type
+lvs.pvl	00214	N3854	lvs_device_type PMOS MP
 lvs.pvl	00219	E3804	lvs_reduce_device ... [checkForZero]
 lvs.pvl	00230	E3804	device ... [property program]
-lvs.pvl	00236	E3803	lvs_device_type
+lvs.pvl	00236	N3854	lvs_device_type NMOS MN
 lvs.pvl	00241	E3804	lvs_reduce_device ... [checkForZero]

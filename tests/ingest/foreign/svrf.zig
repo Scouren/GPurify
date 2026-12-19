@@ -333,6 +333,33 @@ test "a PXL runset in the FreePDK3 forms translates to the GPurify deck written 
     try std.testing.expectEqualStrings("12 E3804 external1 ... extension\n", try noteLines(a, t.notes));
 }
 
+test "a PXL density with a window_function is refused as a form no density row states" {
+    // Oracle: spec example, docs/src/reference/deck/svrf.md (Limits). The
+    // statement is FreePDK3 Include/FreePDK3.m1.drc.rs lines 76-81: its
+    // window function is a program (FreePDK3_main.drc.rs lines 34-46, a
+    // ratio of two colours' areas) that decides what is flagged, so the
+    // statement is refused by that form's name, E3804, and its rule check
+    // writes nothing.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\aM1_color1 = assign({ {14, 1} });
+        \\aM1_color2 = assign({ {14, 2} });
+        \\rM1_8 @= { @ "M1.8 : Density Balancing Rule";
+        \\    density(window_layer = chip_extent(),
+        \\            layer_hash         = {"out_color1" => aM1_color1,
+        \\                                  "out_color2" => aM1_color2,},
+        \\            window_function    = color_balance_func_M,
+        \\            merge_errors = true );
+        \\}
+        \\
+    ;
+    const t = try one(a, .pxl, src, .{ .precision = .{ .m = 1000, .e = 0 } });
+    try std.testing.expect(std.mem.indexOf(u8, t.text.?, "rule ") == null);
+    try std.testing.expectEqualStrings("4 E3804 density (a window_function)\n", try noteLines(a, t.notes));
+}
+
 test "a translated deck printed and read again gives the same tables" {
     // Oracle: round trip. The translation parsed, printed by GPurify's own
     // printer and parsed again gives equal tables (field by field), so the

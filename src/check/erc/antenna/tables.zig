@@ -89,6 +89,9 @@ pub const AntennaTable = struct {
     diode_min: std.ArrayList(?DbuArea) = .empty,
     /// The oxide model whose pin gate areas and ratios the row counts.
     oxide: std.ArrayList(Oxide) = .empty,
+    /// The conductor at whose etch every collector of the row is measured,
+    /// summed over one stage; null for each collector at its own stage.
+    stage: std.ArrayList(?LayerId) = .empty,
 };
 
 /// What an `antenna_well` row measures over the well/diode graph, each

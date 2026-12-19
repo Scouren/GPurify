@@ -131,7 +131,7 @@ Include/FreePDK3.m1.drc.rs	00068	E3803	two_color
 Include/FreePDK3.m1.drc.rs	00069	E3807	rule check rM1_7: layer m1_conflict
 Include/FreePDK3.m1.drc.rs	00070	E3803	gds_library
 Include/FreePDK3.m1.drc.rs	00071	E3803	write_gds
-Include/FreePDK3.m1.drc.rs	00076	E3803	density
+Include/FreePDK3.m1.drc.rs	00076	E3804	density (a window_function)
 Include/FreePDK3.m10.drc.rs	00011	E3804	internal1 ... extension
 Include/FreePDK3.m10.drc.rs	00016	E3804	external1 ... extension
 Include/FreePDK3.m10.drc.rs	00021	E3803	internal1
@@ -239,7 +239,7 @@ Include/FreePDK3.m2.drc.rs	00062	E3803	two_color
 Include/FreePDK3.m2.drc.rs	00063	E3807	rule check rM2_7: layer m2_conflict
 Include/FreePDK3.m2.drc.rs	00064	E3803	gds_library
 Include/FreePDK3.m2.drc.rs	00065	E3803	write_gds
-Include/FreePDK3.m2.drc.rs	00070	E3803	density
+Include/FreePDK3.m2.drc.rs	00070	E3804	density (a window_function)
 Include/FreePDK3.m3.drc.rs	00011	E3804	internal1 ... extension
 Include/FreePDK3.m3.drc.rs	00016	E3804	external1 ... extension
 Include/FreePDK3.m3.drc.rs	00021	E3803	internal1
@@ -265,7 +265,7 @@ Include/FreePDK3.m3.drc.rs	00060	E3803	two_color
 Include/FreePDK3.m3.drc.rs	00061	E3807	rule check rM3_7: layer m3_conflict
 Include/FreePDK3.m3.drc.rs	00062	E3803	gds_library
 Include/FreePDK3.m3.drc.rs	00063	E3803	write_gds
-Include/FreePDK3.m3.drc.rs	00068	E3803	density
+Include/FreePDK3.m3.drc.rs	00068	E3804	density (a window_function)
 Include/FreePDK3.m4.drc.rs	00011	E3804	internal1 ... extension
 Include/FreePDK3.m4.drc.rs	00016	E3804	external1 ... extension
 Include/FreePDK3.m4.drc.rs	00021	E3803	internal1
@@ -351,7 +351,7 @@ Include/FreePDK3.m7.drc.rs	00060	E3803	two_color
 Include/FreePDK3.m7.drc.rs	00061	E3807	rule check rM7_7: layer m7_conflict
 Include/FreePDK3.m7.drc.rs	00062	E3803	gds_library
 Include/FreePDK3.m7.drc.rs	00063	E3803	write_gds
-Include/FreePDK3.m7.drc.rs	00071	E3803	density
+Include/FreePDK3.m7.drc.rs	00071	E3804	density (a window_function)
 Include/FreePDK3.m8.drc.rs	00011	E3804	internal1 ... extension
 Include/FreePDK3.m8.drc.rs	00016	E3804	external1 ... extension
 Include/FreePDK3.m8.drc.rs	00021	E3803	internal1
@@ -377,7 +377,7 @@ Include/FreePDK3.m8.drc.rs	00060	E3803	two_color
 Include/FreePDK3.m8.drc.rs	00061	E3807	rule check rM8_7: layer m8_conflict
 Include/FreePDK3.m8.drc.rs	00062	E3803	gds_library
 Include/FreePDK3.m8.drc.rs	00063	E3803	write_gds
-Include/FreePDK3.m8.drc.rs	00071	E3803	density
+Include/FreePDK3.m8.drc.rs	00071	E3804	density (a window_function)
 Include/FreePDK3.m9.drc.rs	00011	E3804	internal1 ... extension
 Include/FreePDK3.m9.drc.rs	00016	E3804	external1 ... extension
 Include/FreePDK3.m9.drc.rs	00021	E3803	internal1
@@ -403,7 +403,7 @@ Include/FreePDK3.m9.drc.rs	00060	E3803	two_color
 Include/FreePDK3.m9.drc.rs	00061	E3807	rule check rM9_7: layer m9_conflict
 Include/FreePDK3.m9.drc.rs	00062	E3803	gds_library
 Include/FreePDK3.m9.drc.rs	00063	E3803	write_gds
-Include/FreePDK3.m9.drc.rs	00068	E3803	density
+Include/FreePDK3.m9.drc.rs	00068	E3804	density (a window_function)
 Include/FreePDK3.nimpim.drc.rs	00011	E3804	internal1 ... extension
 Include/FreePDK3.nimpim.drc.rs	00012	E3804	internal1 ... extension
 Include/FreePDK3.nimpim.drc.rs	00013	E3804	external1 ... extension
