@@ -185,3 +185,44 @@ test "halving every inductance keeps the end state; scaling every load scales ev
         try testing.expectApproxEqAbs(3.0 * a, t, 1e-9 * biggest);
     }
 }
+
+test "an inductor between two capacitors rings at their series capacitance, resolved by the step" {
+    // Oracle: closed form: a current I ramped over r into C2, joined by L
+    // to C1 (held by 1 MΩ, whose time constant is ten million periods):
+    // u = d2 − d1 obeys u'' = −u / (L Cs), Cs = C1 C2 / (C1 + C2), so after
+    // the ramp it swings to (I / C2) √(L Cs) sinc(ω r / 2), r a quarter
+    // period. The walk reads that extreme low by at most the stated 0.5 %
+    // (backward Euler loses about π²/(2N) over a quarter of a period sampled
+    // N times: 0.24 % at 2048); a step sized from C1 + C2 would be the
+    // ramp's 64th, 256 a period, and read about 1.9 % low. (The ngspice
+    // differential found the step sized from the sum.)
+    var c: Circuit = .{};
+    defer c.deinit(gpa);
+    const n1 = c.vertex();
+    const n2 = c.vertex();
+    _ = try c.branch(gpa, n1, 0, 1e6, 0.0);
+    _ = try c.capacitor(gpa, n1, 100.0);
+    _ = try c.branch(gpa, n2, n1, 0.0, 1.0);
+    _ = try c.capacitor(gpa, n2, 1.0);
+    const series = 100.0 / 101.0;
+    // ps: 1 nH × 1 pF is (31.6 ps)².
+    const period = 2.0 * std.math.pi * 31.622776601683793 * @sqrt(1.0 * series);
+    const ramp = period / 4.0;
+    try c.pulse(gpa, n2, 0.0, ramp, std.math.inf(f64), 0.0, 1000.0);
+    const step = (try rlc.stepFor(gpa, &c)).?;
+    var w: Walk = .{};
+    defer w.deinit(gpa);
+    try testing.expect(try rlc.startInto(gpa, &c, step, &w));
+    var swing: f64 = 0.0;
+    var steps: u32 = 0;
+    while (w.time() < ramp + period / 2.0) : (steps += 1) {
+        try testing.expect(steps < rlc.max_steps);
+        rlc.advance(&w, &c);
+        swing = @max(swing, w.drop.items[n2] - w.drop.items[n1]);
+    }
+    const half = std.math.pi / 4.0;
+    // µA / pF = 1e-3 mV/ps, times √(L Cs) in ps.
+    const want = 1000.0 / 1.0 * 1e-3 * 31.622776601683793 * @sqrt(series) * @sin(half) / half;
+    try testing.expect(swing <= want);
+    try testing.expect(swing >= want * (1.0 - 0.005));
+}

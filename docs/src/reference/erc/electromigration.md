@@ -708,7 +708,7 @@ rule <id> dynamic_ir_drop(<wire layer>, ...; feed_inductance: <L>, feeds: [<feed
 The walk is backward Euler, which is L-stable: a load with no capacitance across an inductor reads
 exactly \\( L \, \mathrm{d}i/\mathrm{d}t \\), never a ringing one. The step is the shortest of a
 sixty-fourth of every pulse ramp and 1/2048 of every inductor's resonance period
-\\( 2\pi\sqrt{L C} \\) with the capacitance at its two ends; the circuit is factored once for that
+\\( 2\pi\sqrt{L C} \\), \\( C \\) the series capacitance of its two ends; the circuit is factored once for that
 step and every step is one forward and back substitution. A walk over more than 4 194 304 steps is
 refused. Drops add by superposition: the static drop, the package's DC shift (its resistance times
 the net's total current), then the walk.

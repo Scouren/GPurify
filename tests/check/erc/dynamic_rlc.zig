@@ -22,6 +22,11 @@ const Posed = power.package.Posed;
 const Package = power.package.Package;
 const Response = power.dynamic.Response;
 const Activity = power.switching.Activity;
+const Allocator = std.mem.Allocator;
+const fixture = @import("fixture.zig");
+const Fixture = fixture.Fixture;
+const rails = @import("exhaustive_rails.zig");
+const pc = @import("ported_circuit.zig");
 
 /// A rail of `n` nodes 2 Ω apart on net 0 (nominal 1800 mV), fed at node 0
 /// at its default point, each node drawing `load` µA; solved.
@@ -65,7 +70,73 @@ fn walkRail(rail: *const Rail, package: Package, decap: []const f64, at: []const
     try power.dynamic.respondInto(gpa, &rail.grid, &rail.solution, &posed, window, &.{}, &walk, out);
 }
 
+/// The 20 µm met1 rail of exhaustive_ir.zig (fed at 10 µm), one 1 mA load
+/// at 18 µm, 1 Ω from the feed; its row `rule` under `dynamic` intent
+/// switching a quarter of 1000 ps cycles as 100 ps pulses with no decap
+/// (an 80 mA peak), the limit a part in a million either side of `total`.
+fn railCases(arena: Allocator, out: *std.ArrayList(Fixture), name: []const u8, rule: []const u8, total: f64) !void {
+    var layout: fixture.Layout = .{};
+    try rails.rail(&layout, arena, "VDD", 20_000, 0, 1000, &.{18_000});
+    for ([_]f64{ 1.0 - 1e-6, 1.0 + 1e-6 }) |factor| {
+        const limit = total * factor;
+        const limits = try std.fmt.allocPrint(arena, "{{\"net\":\"VDD\",\"budget_current_ua\":1000,\"dynamic\":{{\"max_drop_mv\":{d},\"toggle_rate\":0.25,\"clock_period_ps\":1000,\"rise_time_ps\":100,\"decap_pf\":0}}}}", .{limit});
+        try out.append(arena, .{
+            .name = try std.fmt.allocPrint(arena, "erc/dynamic_ir_drop/rlc/{s}/{s}", .{ name, pc.side(limit, total) }),
+            .deck = try rails.railDeck(arena, rule),
+            .layout = layout,
+            .intent = try rails.intent(arena, &.{.{ "VDD", "power" }}, limits),
+            .expect = try rails.claim(arena, "dir", if (limit < total) &.{rails.at(pc.millivolts(total), 18_000, 500)} else &.{}),
+        });
+    }
+}
+
+/// The deck's RLC rows on the one-load rail (`railCases`), worked by hand.
+fn rlcRows(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
+    // No RLC parameter: the RC walk, 1 mV static and 80 mV at the peak.
+    try railCases(arena, out, "rc", "rule dir dynamic_ir_drop()", 81.0);
+    // A 1 Ω package doubles the resistance every current crosses: its DC
+    // shift 1 mV and 80 mV more at the peak.
+    try railCases(arena, out, "package", "rule dir dynamic_ir_drop(; package_resistance: 1ohm)", 162.0);
+    // 10 pH at the feed with no capacitance carries the load exactly:
+    // L dI/dt = 0.01 nH × 80 mA / 50 ps = 16 mV on the rise, whose last
+    // step is the peak's.
+    try railCases(arena, out, "feed", "rule dir dynamic_ir_drop(; feed_inductance: 10pH)", 97.0);
+}
+
 // ---- tests ----
+
+// Oracle: closed form, worked by hand (`rlcRows`): 81 mV for the RC row, 162
+// mV behind a 1 Ω package, 97 mV behind 10 pH of feed; each limit a part in
+// a million either side.
+test "the deck's RLC parameters add the package's and the feed's drops" {
+    try rails.checkGroup(rlcRows);
+}
+
+test "an RLC row out of step is a deck error" {
+    // Oracle: the kind's contract (build_stage.zig): one inductance per
+    // named feed, one per wire layer, a package capacitance only behind a
+    // package resistance or inductance.
+    const bad = [_][2][]const u8{
+        .{ "dynamic_ir_drop(; feeds: [\"a\", \"b\"], feed_inductances: [1nH])", "as many values" },
+        .{ "dynamic_ir_drop(met1; wire_inductance: [1pH/um, 2pH/um])", "one value per layer" },
+        .{ "dynamic_ir_drop(; package_capacitance: 10pF)", "needs `package_resistance`" },
+    };
+    for (bad) |case| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var strings: geom.StrTable = .empty;
+        defer strings.deinit(gpa);
+        const text = try rails.railDeck(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), "rule t {s}", .{case[0]}));
+        var idiag: ingest.deck.Diag = .{};
+        const d = try ingest.deck.parseDeck(arena.allocator(), gpa, text, common.manufacturingGrid(), &strings, &idiag);
+        var diag: check.drc.params.Diagnostic = .{};
+        try testing.expectError(error.BadTable, check.erc.fromDeck(gpa, &d, &strings, &diag));
+        if (std.mem.indexOf(u8, diag.why, case[1]) == null) {
+            std.debug.print("{s}: {s}\n", .{ case[0], diag.why });
+            return error.TestWrongReason;
+        }
+    }
+}
 
 test "with no inductance the RLC walk reads the RC walk's worst drops" {
     // Oracle: reference implementation: the vectorless RC walk

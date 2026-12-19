@@ -29,8 +29,9 @@
 //!
 //! Step rule (`stepFor`): the shortest of a 64th of every pulse ramp (a
 //! triangle's base takes 128 steps, as in the RC walk) and a 2048th of
-//! `2π √(L C)` for every inductive branch, `C` the capacitance at its two
-//! ends. A pulse's value is left-continuous, zero at its start, so a walk
+//! `2π √(L C)` for every inductive branch, `C` the series capacitance of
+//! its two ends (the loop the branch rings in): an end at the reference,
+//! or one with no capacitor, drops out. A pulse's value is left-continuous, zero at its start, so a walk
 //! from rest starts consistent.
 //!
 //! Contents:
@@ -199,8 +200,13 @@ pub fn stepFor(gpa: Allocator, c: *const Circuit) Allocator.Error!?f64 {
     at_vertex[0] = 0.0;
     const per_period: f64 = @floatFromInt(steps_per_period);
     for (c.branch_from.items, c.branch_to.items, c.branch_nh.items) |a, b, nh| {
-        const pf = at_vertex[a] + at_vertex[b];
-        if (!(nh > 0.0 and pf > 0.0)) continue;
+        // Series capacitance: 1 / (1/Ca + 1/Cb) over the ends that have one.
+        var elastance: f64 = 0.0;
+        for ([2]u32{ a, b }) |v| if (at_vertex[v] > 0.0) {
+            elastance += 1.0 / at_vertex[v];
+        };
+        if (!(nh > 0.0 and elastance > 0.0)) continue;
+        const pf = 1.0 / elastance;
         const period = 2.0 * std.math.pi * ps_per_sqrt_nh_pf * @sqrt(nh * pf);
         best = @min(best orelse period / per_period, period / per_period);
     }
