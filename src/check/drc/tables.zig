@@ -10,7 +10,9 @@
 //! Contents:
 //! - `pub const SpacingTable = struct`, `isValid(t: SpacingTable) bool`, `at(t, row: usize, column: usize) Dbu`,
 //!   `rowSquare(t, row: usize) Dbu`, `column(t, row: usize, run_at: anytype) usize`
-//! - `pub const CutClassTable = struct`, `isValid`, `at`, `classOf(t, w: Dbu, h: Dbu) ?usize`
+//! - `pub const CutMeasure = enum(u8)`
+//! - `pub const CutClassTable = struct`, `isValid(t, two_layers: bool) bool`, `at(t, row: usize, column: usize, second: bool) Dbu`,
+//!   `measureOf(t, i: usize, j: usize) CutMeasure`, `classOf(t, w: Dbu, h: Dbu) ?usize`
 //! - `pub const ClassTable = struct`, `isValidTips(t) bool`, `isValidTwoWidths(t) bool`, `at`
 //! - `pub const SpanTable = struct`, `isValid`, `pub fn nextLegal(legal: []const Dbu, span: i64) ?i64`
 //! - `pub const CoverBands = struct`, `isValid`, `need(b, coverage: f64) ?f64`
@@ -69,28 +71,61 @@ pub const SpacingTable = struct {
     }
 };
 
+/// How a cut-class cell is measured (LEF58 `SPACINGTABLE`): edge to edge,
+/// centre to centre (`CENTERTOCENTER`), or centre to centre for a pair
+/// whose run exceeds the table's `prl` and edge to edge otherwise
+/// (`CENTERANDEDGE`).
+pub const CutMeasure = enum(u8) { edge, center, center_and_edge };
+
 /// `LEF58_SPACINGTABLE CUTCLASS`: class `i` is a `short[i] x long[i]` cut;
-/// `space` is square, two rows and columns per class (END, then SIDE).
+/// `space` is square, two rows and columns per class (END, then SIDE),
+/// each cell LEF's first value (`-` written 0: no requirement). Between
+/// two layers, the row is the first layer's cut and the column the
+/// second's; on one layer every square is symmetric.
 pub const CutClassTable = struct {
     short: []const Dbu,
     long: []const Dbu,
     space: []const Dbu,
+    /// LEF's second value per cell, for a pair whose run exceeds the
+    /// row's `prl`; empty when the table states one value per cell.
+    prl_space: []const Dbu = &.{},
+    /// How each class pair (`n x n`, row by row) is measured; empty for
+    /// edge to edge throughout.
+    measure: []const CutMeasure = &.{},
+    /// Per class, LEF `EXACTALIGNEDSPACING`: the space two exactly aligned
+    /// cuts of the class need in place of their cell; empty for none.
+    exact: []const ?Dbu = &.{},
 
-    /// Complete and symmetric, with distinct positive classes.
-    pub fn isValid(t: CutClassTable) bool {
+    /// Complete, with distinct positive classes and positive cells,
+    /// second values and exact spaces; symmetric unless `two_layers`.
+    pub fn isValid(t: CutClassTable, two_layers: bool) bool {
         const n = t.short.len;
         if (n == 0 or t.long.len != n or t.space.len != 4 * n * n) return false;
+        if (t.prl_space.len != 0 and t.prl_space.len != t.space.len) return false;
+        if ((t.measure.len != 0 and t.measure.len != n * n) or (t.exact.len != 0 and t.exact.len != n)) return false;
         for (t.short, t.long, 0..) |s, l, i| {
             if (s <= 0 or s > l) return false;
             for (0..i) |j| if (t.short[j] == s and t.long[j] == l) return false;
         }
         for (t.space) |cell| if (cell <= 0) return false;
-        for (0..2 * n) |r| for (0..2 * n) |c| if (t.at(r, c) != t.at(c, r)) return false;
+        for (t.prl_space) |cell| if (cell <= 0) return false;
+        for (t.exact) |cell| if (cell) |e| if (e <= 0) return false;
+        if (two_layers) return true;
+        for (0..2 * n) |r| for (0..2 * n) |c| if (t.at(r, c, false) != t.at(c, r, false) or t.at(r, c, true) != t.at(c, r, true)) return false;
+        for (0..n) |r| for (0..n) |c| if (t.measureOf(r, c) != t.measureOf(c, r)) return false;
         return true;
     }
 
-    pub fn at(t: CutClassTable, row: usize, column: usize) Dbu {
-        return t.space[row * 2 * t.short.len + column];
+    /// Cell `(row, column)`: its second value when `second` and the table
+    /// states one, else its first.
+    pub fn at(t: CutClassTable, row: usize, column: usize, second: bool) Dbu {
+        const cells = if (second and t.prl_space.len != 0) t.prl_space else t.space;
+        return cells[row * 2 * t.short.len + column];
+    }
+
+    /// How a cut of class `i` and one of class `j` are measured.
+    pub fn measureOf(t: CutClassTable, i: usize, j: usize) CutMeasure {
+        return if (t.measure.len == 0) .edge else t.measure[i * t.short.len + j];
     }
 
     /// The class a `w x h` cut belongs to, either way round.

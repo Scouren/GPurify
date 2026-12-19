@@ -72,6 +72,7 @@ const Entry = struct { piece: u32, there: End, ff: f64 };
 pub fn treat(gpa: Allocator, network: *ParasiticNetwork, fills: []const Fill, refusal: *Refusal) Error!void {
     if (fills.len == 0) return;
     for (1..fills.len) |i| assert(fills[i - 1].net < fills[i].net);
+    assert(network.inner_node.items.len == 0); // device nodes come after
     const net_of = network.node_net.items;
     var kept: ParasiticNetwork = .empty;
     defer kept.deinit(gpa);

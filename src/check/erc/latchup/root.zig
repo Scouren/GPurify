@@ -3,11 +3,13 @@
 //! LU.7, IO.2, IO.4: contact over channel area per region figure),
 //! `forward_diode` (ERC-D8, §14.3.3: a forward-biasable diode under its
 //! marker), `conditional_tie` (ERC-D1a, LU.1-LU.4: a tap distance banded by
-//! a neighbour's space to the well) and `latchup_victim` (ERC-D5, IO.1 (b),
-//! IO.3 (b), ESDA TR18.0-02: a region near an injecting junction held to a
-//! tighter tap distance); `guard_ring` is ring.zig. In: the store,
-//! nets, devices, the intent and propagated voltages. Out: violations and
-//! one run per row. Ported from crates/check/src/erc/rules/latchup.rs.
+//! a neighbour's space to the well); `guard_ring` is ring.zig,
+//! `latchup_victim` and `latchup_margin` (ERC-D5: the part of a region near
+//! an injecting junction, its tap distance and its substrate-current
+//! margin) victim.zig, `pocket_spacing` (ERC-D6: pockets at different
+//! voltages apart or double-ringed) pocket.zig. In: the store, nets,
+//! devices, the intent and propagated voltages. Out: violations and one run
+//! per row. Ported from crates/check/src/erc/rules/latchup.rs.
 //!
 //! Contents:
 //! - `pub fn checkGuardRingBias(r: Record, design: Design, intent: *const IntentMap, t: *const GuardRingBiasTable) Allocator.Error!void`
@@ -15,7 +17,7 @@
 //! - `pub fn checkGuardRing` (ring.zig)
 //! - `pub fn checkForwardDiode(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const ForwardDiodeTable) Allocator.Error!void`
 //! - `pub fn checkConditionalTie(r: Record, design: Design, t: *const ConditionalTieTable, scratch: *Scratch) Allocator.Error!void`
-//! - `pub fn checkLatchupVictim(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const LatchupVictimTable, scratch: *Scratch) Allocator.Error!void`
+//! - `pub fn checkLatchupVictim`, `pub fn checkLatchupMargin` (victim.zig), `pub fn checkPocketSpacing` (pocket.zig)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
 
 const std = @import("std");
@@ -40,15 +42,19 @@ const IntentMap = @import("../facts.zig").IntentMap;
 const NetVoltage = @import("../voltage.zig").NetVoltage;
 const rings = @import("../rings.zig");
 const ring = @import("ring.zig");
+const victim = @import("victim.zig");
+const pocket = @import("pocket.zig");
 const Scratch = @import("../scratch.zig").Scratch;
 pub const tables = @import("tables.zig");
 const ConditionalTieTable = tables.ConditionalTieTable;
 const ForwardDiodeTable = tables.ForwardDiodeTable;
 const GuardRingBiasTable = tables.GuardRingBiasTable;
-const LatchupVictimTable = tables.LatchupVictimTable;
 const TieAreaTable = tables.TieAreaTable;
 
 pub const checkGuardRing = ring.checkGuardRing;
+pub const checkLatchupVictim = victim.checkLatchupVictim;
+pub const checkLatchupMargin = victim.checkLatchupMargin;
+pub const checkPocketSpacing = pocket.checkPocketSpacing;
 
 /// Every ring polygon (holes aside) on the rail its type needs: an n-type
 /// ring (`power`) on the most positive declared power supply, a p-type on a
@@ -238,67 +244,6 @@ pub fn checkConditionalTie(r: Record, design: Design, t: *const ConditionalTieTa
     }
 }
 
-/// Every `region` polygon within `within` of an aggressor (an `aggressor`
-/// polygon, on a `pad` net when stated, and with `bias` one its voltages can
-/// forward-bias against the bias polygon it lies in) held to
-/// `max_distance` from a tap. `examined` counts victims. A row with `bias`
-/// is skipped without usable intent; refused when the tap layer will not
-/// validate.
-pub fn checkLatchupVictim(r: Record, design: Design, intent: *const IntentMap, voltage: *const NetVoltage, t: *const LatchupVictimTable, scratch: *Scratch) Allocator.Error!void {
-    const gpa = r.gpa;
-    const store = design.store;
-    const nets = design.nets;
-    var pads: std.ArrayList(NetId) = .empty;
-    defer pads.deinit(gpa);
-    var candidates: std.ArrayList(PolyId) = .empty;
-    defer candidates.deinit(gpa);
-    var biases: std.ArrayList(PolyId) = .empty;
-    defer biases.deinit(gpa);
-    var aggressors: std.ArrayList(PolyId) = .empty;
-    defer aggressors.deinit(gpa);
-    var limits: std.ArrayList(?Dbu) = .empty;
-    defer limits.deinit(gpa);
-    var untied: taps.Untied = .{};
-    defer untied.deinit(gpa);
-    for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
-        const before = r.out.len();
-        const bias = t.bias.items[row];
-        if (bias != null and !intent.isUsable()) {
-            try r.run(rule, before, .{ .skipped = .no_design_intent }, 0);
-            continue;
-        }
-        const pad = t.pad.items[row];
-        if (pad) |p| try rings.padNetsInto(gpa, design, p, &pads);
-        if (bias) |b| try ring.outersInto(gpa, store, b.layer, &biases);
-        try ring.outersInto(gpa, store, t.aggressor.items[row], &candidates);
-        aggressors.clearRetainingCapacity();
-        for (candidates.items) |poly| {
-            if (pad != null and (pads.items.len == 0 or !containsNet(pads.items, nets.netOf(poly)))) continue;
-            if (bias) |b| if (!injects(design, voltage, biases.items, b.above, poly)) continue;
-            try aggressors.append(gpa, poly);
-        }
-        const within = t.within.items[row];
-        const within2 = geom.mulWide(within, within);
-        const limit = t.max_distance.items[row];
-        const region_rows = store.polysOnLayer(t.region.items[row]);
-        limits.clearRetainingCapacity();
-        for (region_rows.start..region_rows.end) |p| {
-            const region: PolyId = @fromBackingInt(@as(u32, @intCast(p)));
-            const rb = store.polyBbox(region);
-            const near = isOuter(store, region) and for (aggressors.items) |a| {
-                if (store.polyBbox(a).within(rb, within) and rings.regionDist2(store, region, a) <= within2) break true;
-            } else false;
-            try limits.append(gpa, if (near) limit else null);
-        }
-        const examined = try taps.untiedPointsBy(gpa, store, t.region.items[row], t.tap.items[row], limits.items, &scratch.layer_b, &untied) orelse {
-            try r.run(rule, before, .refused, 0);
-            continue;
-        };
-        try pushUntied(r, design, rule, severity, &untied);
-        try r.run(rule, before, .ran, examined);
-    }
-}
-
 // ---- private ----
 
 fn mv(v: f64) Measurement {
@@ -308,34 +253,6 @@ fn mv(v: f64) Measurement {
 fn isOuter(store: *const GeometryStore, poly: PolyId) bool {
     const v = store.polyVerts(poly);
     return geom.ops.windingOf(v.xs, v.ys) != .cw;
-}
-
-fn containsNet(sorted: []const NetId, net: NetId) bool {
-    return std.sort.binarySearch(NetId, sorted, net, struct {
-        fn order(a: NetId, b: NetId) std.math.Order {
-            return std.math.order(@backingInt(a), @backingInt(b));
-        }
-    }.order) != null;
-}
-
-/// The aggressor's net can forward-bias it against a bias polygon that
-/// holds it: rise above that polygon net's lowest (`above`), or fall below
-/// its highest.
-fn injects(design: Design, voltage: *const NetVoltage, biases: []const PolyId, above: bool, poly: PolyId) bool {
-    const store = design.store;
-    const net = design.nets.netOf(poly);
-    if (!voltage.known(net)) return false;
-    const pv = store.polyVerts(poly);
-    const pb = store.polyBbox(poly);
-    for (biases) |b| {
-        const bv = store.polyVerts(b);
-        const well = design.nets.netOf(b);
-        if (!(store.polyBbox(b).contains(pb) and ring.surrounds(bv.xs, bv.ys, pv.xs, pv.ys) and voltage.known(well))) continue;
-        const n = @backingInt(net);
-        const w = @backingInt(well);
-        if (if (above) voltage.hi.items[n] > voltage.lo.items[w] else voltage.lo.items[n] < voltage.hi.items[w]) return true;
-    }
-    return false;
 }
 
 /// `layer` validated (into `drawn`) and merged (into `out`); false when it
@@ -391,4 +308,7 @@ fn push(r: Record, rule: StrId, severity: report.Severity, layer: LayerId, at: g
 
 test {
     _ = ring;
+    _ = victim;
+    _ = pocket;
+    _ = @import("part.zig");
 }
