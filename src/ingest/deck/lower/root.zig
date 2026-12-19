@@ -33,6 +33,7 @@ const Error = diagnostic.Error;
 const Diag = diagnostic.Diag;
 const lower_tables = @import("tables.zig");
 const lower_nets = @import("nets.zig");
+const lower_props = @import("props.zig");
 
 /// What every lowering step allocates with and reports through.
 pub const Ctx = struct {
@@ -117,6 +118,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
     var devices = try buildDevices(c, doc.devices.items, &layers);
     devices.netlist_scale_nm = doc.netlist_scale_nm;
     devices.netlist_positional_wl = doc.netlist_positional_wl;
+    try lower_props.compile(c, doc, &layers, &devices);
     return lower_tables.finish(c, doc, layers, rules, connectivity, devices);
 }
 

@@ -222,7 +222,7 @@
 //! | `lvs.unpaired_device` | `lvs.Discrepancy.unpaired_device` | a device with no partner on the other side | LVS-011, LVS-012, LVS-013, LVS-049 |
 //! | `lvs.unpaired_net` | `lvs.Discrepancy.unpaired_net` | a net with no partner on the other side | LVS-001, LVS-015, LVS-016 |
 //! | `lvs.terminal_mismatch` | `lvs.Discrepancy.terminal_mismatch` | paired devices whose terminals reach different nets | LVS-015 |
-//! | `lvs.parameter_mismatch` | `lvs.Discrepancy.parameter_mismatch` | paired devices whose parameters differ beyond the tolerance | LVS-014, LVS-076 |
+//! | `lvs.parameter_mismatch` | `lvs.Discrepancy.parameter_mismatch` | paired devices whose parameters differ beyond the tolerance | LVS-014, LVS-076, LVS-084 |
 //! | `lvs.undeclared_param` | `lvs.Discrepancy.undeclared_param` | a parameter the reference card states that the layout does not measure | LVS-020 |
 //! | `lvs.model_mismatch` | `lvs.Discrepancy.model_mismatch` | two devices wired alike whose models differ | LVS-013 |
 //! | `lvs.class_imbalance` | `lvs.Discrepancy.class_imbalance` | a class with different member counts on the two sides | LVS-012, LVS-015, LVS-049 |
@@ -255,8 +255,9 @@
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
 //!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`),
-//!   `lde` (`Measured`, `Row`, `measureInto`, `wpe`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
-//!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
+//!   `lde` (`Measured`, `Row`, `measureInto`, `wpe`), `props` (`applyInto`, `NamedTable`: device property programs, L11);
+//!   aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `DeviceTable`, `DeviceMeasure`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
 //! - `deck`: `compile` (`CompiledDeck`, `compile`, `fromDeck`), `source` (`sourceOf`, `print`), `builder`
@@ -307,11 +308,14 @@ pub const topology = struct {
     pub const measure = @import("topology/measure/root.zig");
     /// Layout-dependent effects: STI stress and well-proximity distances.
     pub const lde = @import("topology/lde/root.zig");
+    /// Device property programs (L11) run over the recognised devices.
+    pub const props = @import("topology/props/root.zig");
     pub const NetId = net.NetId;
     pub const NetTable = net.NetTable;
     pub const extractNetsInto = net.extractNetsInto;
     pub const DeviceId = device.DeviceId;
     pub const DeviceTable = device.DeviceTable;
+    pub const DeviceMeasure = device.DeviceMeasure;
     pub const TerminalRole = device.TerminalRole;
     pub const recogniseInto = device.recogniseInto;
     pub const refuseConductingChannels = channel.refuseConductingChannels;
@@ -359,6 +363,7 @@ test {
     _ = topology.port;
     _ = topology.taps;
     _ = topology.measure;
+    _ = topology.props;
     _ = drc;
     _ = erc;
     _ = deck.compile;

@@ -48,6 +48,7 @@ const Qty = geom.Qty;
 const LayerTable = @import("layers.zig").LayerTable;
 const Dim = @import("kinds.zig").Dim;
 const Measures = @import("measure.zig").Measures;
+const props = @import("props.zig");
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
@@ -108,6 +109,9 @@ pub const Deck = struct {
     /// The `measure` rules' programs, as written: each names its rule by id,
     /// whose `rules` row (kind `measure`) holds its layers and parameters.
     measures: Measures = .{},
+    /// The device property programs as written (L11); each recogniser's
+    /// compiled program is `devices.code`.
+    programs: props.Programs = .{},
     /// The `hierarchy` statements: how rules and cells are to be processed.
     /// This build checks flat; a run refuses a deck asking for more.
     hierarchy: Hierarchy = .{},
@@ -576,6 +580,11 @@ pub const DeviceRecognition = struct {
     /// How each row measures its devices (`measure`); a table built by
     /// hand may leave it short, and a missing row is `box`.
     measure: []const DeviceGeometry = &.{},
+    /// Each row's `properties` call as written, null for none; a table
+    /// built by hand may leave it short.
+    call: []const ?props.Call = &.{},
+    /// Each row's property program, compiled (L11); empty with none.
+    code: props.Code = .{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
     /// The `netlist_positional_wl` statement: a transistor card's bare
