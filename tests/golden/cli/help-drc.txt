@@ -12,6 +12,8 @@ options:
   --rule <name>                        Runs this deck rule and no other one not named. Repeat for more.
   --skip-rule <name>                   Does not run this deck rule. Repeat for more.
   --recipe <name>                      Runs the deck recipe of this name: its rules alone. --rule and --skip-rule narrow it.
+  --early-rules                        Runs only the rules classed local, which need no nets and read no whole layout; every other rule is listed not selected (early).
+  --early-budget <work>                With --early-rules: runs the local rules cheapest first while their work, 1 plus the shapes on their layers, sums to at most this.
   --area <x0,y0,x1,y1>                 Reports only the findings that touch this window, corners in um on the layout's grid.
   --short-net <net>                    Isolates only the shorts naming this net. Repeat for more.
   --short-ignore <layer>               Leaves this layer's shapes out of short isolation. Repeat for more.
