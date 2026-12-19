@@ -243,6 +243,13 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             const l = try r.two();
             break :blk .{ .edge_enclosure_euclidean = .{ .edges = l[0], .outer = l[1], .limit = try r.length("limit") } };
         },
+        .diag_width => .{ .diag_width = try layerLimit(r) },
+        .diag_spacing => .{ .diag_spacing = try layerLimit(r) },
+        .diag_min_edge_length => .{ .diag_min_edge_length = try layerLimit(r) },
+        .edge_enclosure_round => blk: {
+            const l = try r.two();
+            break :blk .{ .edge_enclosure_round = .{ .edges = l[0], .outer = l[1], .limit = try r.length("limit") } };
+        },
         .enclosure_euclidean => blk: {
             const l = try r.two();
             break :blk .{ .enclosure_euclidean = .{ .outer = l[0], .inner = l[1], .limit = try r.length("limit"), .by_outer = try r.flag("by_outer") } };

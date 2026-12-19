@@ -123,7 +123,7 @@ test "edge min length reports each edge under the limit at its midpoint" {
     // Oracle: the definition, lengths by construction. A 40 and a 39 edge
     // are under 41, at their midpoints floored ((261 + 300) / 2 = 280); a 41
     // edge is legal; examined counts every edge. An edge of slope 1/2 is
-    // refused (a 45-degree one is measured: edge_octilinear.zig).
+    // measured too (D02): (0, 0)-(30, 15) is `√1125 ≈ 33.54`, 33 at (15, 7).
     const rule: Rule = .{ .edge_min_length = .{ .layer = E, .limit = 41 } };
     var r = try runOne(&.{ seg(0, 0, 40, 0), seg(100, 0, 100, 41), seg(300, 10, 261, 10), seg(500, 141, 500, 100) }, &.{}, &.{}, rule);
     defer r.deinit();
@@ -133,8 +133,8 @@ test "edge min length reports each edge under the limit at its midpoint" {
     try testing.expectEqual(@as(u32, 2), r.row.violations);
     var d = try runOne(&.{seg(0, 0, 30, 15)}, &.{}, &.{}, rule);
     defer d.deinit();
-    try testing.expectEqual(@as(usize, 0), d.found.items.len);
-    try testing.expectEqual(check.report.Outcome.refused, d.row.outcome);
+    try testing.expectEqualSlices(Found, &.{.{ .m = 33, .x = 15, .y = 7 }}, d.found.items);
+    try testing.expectEqual(check.report.Outcome.ran, d.row.outcome);
 }
 
 test "edge spacing measures parallel pairs end to end and across" {

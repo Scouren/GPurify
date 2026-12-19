@@ -38,4 +38,7 @@ pub const rows = [_]Kind{
     // The same for pairs running alongside each other longer than `prl`
     // (`LEF58_SPACING ... WRONGDIRECTION PRL`).
     drc("facing_space", .ge, "edge_facing_space", &.{0}, limit, &.{p("prl", "prl", .length)}),
+    // D04: the edge's outside covered out to the limit and round past its
+    // ends, so a gap opening only diagonally past an end is measured.
+    over(drc("enclosure", .ge, "edge_enclosure_round", &.{ 0, 1 }, limit, &.{}), .{ .modifier = "round" }),
 };

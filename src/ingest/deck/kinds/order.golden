@@ -156,6 +156,9 @@ cut_side vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =side:
 cut_corner horizontal ge cut_mask { 0 } more=false limit=limit =vertical:false =corner:true
 cut_corner vertical ge cut_mask { 0 } more=false limit=limit =vertical:true =corner:true
 lele_conflict - ge lele_conflict { 0 } more=false limit=limit
+diag_width - ge diag_width { 0 } more=false limit=limit
+diag_space - ge diag_spacing { 0 } more=false limit=limit
+diag_edge_length - ge diag_min_edge_length { 0 } more=false limit=limit
 length - ge edge_min_length { 0 } more=false limit=limit
 space - ge edge_spacing { 0 } more=false limit=limit
 space - ge edge_spacing { 0, 1 } more=false limit=limit
@@ -166,6 +169,7 @@ enclosure euclidean_outer ge enclosure_euclidean { 1, 0 } more=false limit=limit
 width - ge edge_width { 0 } more=false limit=limit
 facing_space - ge edge_facing_space { 0 } more=false limit=limit
 facing_space - ge edge_facing_space { 0 } more=false limit=limit prl:prl
+enclosure round ge edge_enclosure_round { 0, 1 } more=false limit=limit
 antenna - absent antenna { 0, 1 } more=true limit=- max_ratio:max_ratio sidewall:sidewall_thickness diode:diode_layer diode_area:diode_area diode_min:diode_min oxide:oxide stage:stage_layer
 antenna_electrical - absent antenna_electrical { 0, 1 } more=true limit=- max_ratio:max_ratio sidewall:sidewall_thickness cut_factor:cut_factor diode:diode_layer diode_credit:diode_credit diode_bonus:diode_bonus area_minus_diode:area_minus_diode gate_plus_diode:gate_plus_diode diode_reduce:diode_reduce_area diode_max_ratio:diode_max_ratio_area exempt:exempt_layer oxide:oxide
 antenna_technology - absent antenna_technology { 0, 1 } more=true limit=- technology:technology max_ratio:max_ratio gate_factor:gate_factor

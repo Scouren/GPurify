@@ -183,7 +183,8 @@ test "a diagonal edge's length is Euclidean and exact at the limit" {
     // Oracle: hand-derived. (0, 0)-(30, 30) is `30√2 ≈ 42.43` long: squared
     // 1800, under 43² = 1849 (reported floored, 42, at its middle (15, 15))
     // and over 42² = 1764 (legal). (100, 0)-(70, 30) falls the other way,
-    // the same length. An edge of slope 1/2 is D02's and still refused.
+    // the same length. An edge of slope 1/2 (D02) is `√2000 ≈ 44.72`
+    // long: legal at 43.
     const edges = [_]Seg{ seg(0, 0, 30, 30), seg(100, 0, 70, 30) };
     var r = try runOne(&edges, &.{}, &.{}, .{ .edge_min_length = .{ .layer = E, .limit = 43 } });
     defer r.deinit();
@@ -195,7 +196,8 @@ test "a diagonal edge's length is Euclidean and exact at the limit" {
     try testing.expectEqual(@as(usize, 0), legal.found.items.len);
     var skew = try runOne(&.{seg(0, 0, 40, 20)}, &.{}, &.{}, .{ .edge_min_length = .{ .layer = E, .limit = 43 } });
     defer skew.deinit();
-    try testing.expectEqual(check.report.Outcome.refused, skew.row.outcome);
+    try testing.expectEqual(check.report.Outcome.ran, skew.row.outcome);
+    try testing.expectEqual(@as(usize, 0), skew.found.items.len);
 }
 
 test "edge spacing pairs every two edges whose lines are not perpendicular" {

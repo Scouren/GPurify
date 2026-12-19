@@ -73,6 +73,9 @@
 //! | `sadp_line_end(L; adjacent, tip, overlap, corner, offset)` | `sadp_line_end` | `drc.Rule.sadp_line_end` | gridded SADP line ends too close on one track, or overlapping, apart or offset too little on adjacent tracks | DRC-128 |
 //! | `cut_width(C, horizontal) >= len`, `cut_length(C, vertical) >= len` (or `<=`), `cut_tip(..)`, `cut_side(..)`, `cut_corner(..) >= len` | `cut_mask` | `drc.Rule.cut_mask` | a self-aligned patterning cut too narrow along the lines it cuts, too short or long across them, or two cuts too close end to end, side by side or corner to corner | DRC-128 |
 //! | `lele_conflict(L) >= len` | `lele_conflict` | `drc.Rule.lele_conflict` | an odd cycle of the layer's two-mask (LELE) split at the same-mask space, edge by edge, the edge to widen carrying the fix | DRC-100 |
+//! | `diag_width(L) >= len` | `diag_width` | `drc.Rule.diag_width` | two diagonal edges of a figure closer across it than the limit (LEF `DIAGWIDTH`) | DRC-038 |
+//! | `diag_space(L) >= len` | `diag_spacing` | `drc.Rule.diag_spacing` | diagonal edges of two figures closer than the limit (LEF `DIAGSPACING`) | DRC-038 |
+//! | `diag_edge_length(L) >= len` | `diag_min_edge_length` | `drc.Rule.diag_min_edge_length` | a diagonal edge shorter than the limit (LEF `DIAGMINEDGELENGTH`) | DRC-038 |
 //! | `forbidden(L)` | `forbidden` | `drc.Rule.forbidden` | every shape on `L` | DRC-005, DRC-006, DRC-018, DRC-050, DRC-074, DRC-090, DRC-095, DRC-097, ERC-A10 |
 //! | `contains(outer, inner) >= count` (or `<=`, `==`) | `must_contain` | `drc.Rule.must_contain` | an outer shape holding too few, or too many, inner shapes | DRC-048, DRC-049, DRC-085, DRC-090 |
 //! | `inside(inner, outer)` | `must_be_inside` | `drc.Rule.must_be_inside` | an inner shape not entirely inside outer | DRC-007, DRC-048 |
@@ -80,6 +83,7 @@
 //! | `space(E[, F]) >= len` | `edge_spacing` | `drc.Rule.edge_spacing` | parallel edges on edge layers too close | DRC-051 |
 //! | `enclosure(E, L) >= len` | `edge_enclosure` | `drc.Rule.edge_enclosure` | an edge whose outside is not covered by L for the limit | DRC-051, ERC-C11 |
 //! | `enclosure(E, L, euclidean) >= len` | `edge_enclosure_euclidean` | `drc.Rule.edge_enclosure_euclidean` | an edge of L's boundary facing an edge from outside it closer than the limit, Euclidean (KLayout `enclosed(euclidian)`) | DRC-051 |
+//! | `enclosure(E, L, round) >= len` | `edge_enclosure_round` | `drc.Rule.edge_enclosure_round` | an edge whose outside, out to the limit and round past its ends, is not all in L | DRC-051 |
 //! | `enclosure(inner, outer, euclidean) >= len`, `enclosure(inner, outer, euclidean_outer) >= len` | `enclosure_euclidean` | `drc.Rule.enclosure_euclidean` | an edge pair of an inner and an outer shape closer than the limit, Euclidean, taken shape by shape (inner, or outer for `euclidean_outer`) and shielded (KLayout `enclosed`/`enclosing(euclidian)`) | DRC-045 |
 //! | `count(L) >= n`, `count(L) <= n` | `count` | `drc.Rule.count` | too few or too many shapes on `L` in the whole layout | DRC-091, DRC-095 |
 //! | `size(L; allowed: [w x h, ..])` | `cut_class` | `drc.Rule.cut_class` | a cut whose size is none of the listed classes | DRC-014 |

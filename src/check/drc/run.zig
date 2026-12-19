@@ -252,5 +252,9 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .sadp_line_end => |r| patterning.sadpLineEnd(c, r),
         .cut_mask => |r| patterning.cutMask(c, r),
         .lele_conflict => |r| patterning.leleConflict(c, r),
+        .diag_width => |r| width.diagonal_limits.diagWidth(c, r),
+        .diag_spacing => |r| width.diagonal_limits.diagSpacing(c, r),
+        .diag_min_edge_length => |r| width.diagonal_limits.diagMinEdgeLength(c, r),
+        .edge_enclosure_round => |r| edge.round.enclosureRound(c, r),
     };
 }

@@ -5,7 +5,8 @@
 //! has no store row). A diagonal edge is measured along its own direction
 //! (octilinear.zig: lengths Euclidean, gaps square to the two edges, every
 //! irrational value compared exactly and reported floored); an edge at any
-//! other angle is refused (D02). Ported from crates/check/src/drc/rules/edge.rs.
+//! other angle is measured by `minLength` and `round` (D02) and refused by
+//! the rest. Ported from crates/check/src/drc/rules/edge.rs.
 //!
 //! Contents:
 //! - `pub fn minLength(c: *const Ctx, r: LayerLimit) Error!Verdict`
@@ -15,6 +16,7 @@
 //! - `pub const octilinear` (octilinear.zig): the measures at the eight directions
 //! - `pub const euclidean` (euclidean.zig): KLayout's Euclidean enclosure, edges and regions
 //! - `pub const inside_pair` (inside_pair.zig): its pair relation and shielding, ported
+//! - `pub const round` (round.zig): `enclosureRound`, the outside covered round past the ends (D04)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,17 +38,17 @@ const Error = scratch.Error;
 pub const octilinear = @import("octilinear.zig");
 pub const euclidean = @import("euclidean.zig");
 pub const inside_pair = @import("inside_pair.zig");
+pub const round = @import("round.zig");
 
 /// The strip `depth` deep outside an axis edge, whether its depth runs
 /// along y, and +1 when depth grows with the coordinate.
 const Strip = struct { band: Bbox, along_y: bool, sign: i64 };
 
-/// An edge shorter than `limit` (sky130 difftap.4), Euclidean: a diagonal
-/// of `k` steps is `k√2` long, compared squared and reported floored.
-/// `examined` counts edges.
+/// An edge shorter than `limit` (sky130 difftap.4), Euclidean at any
+/// angle (D02): `√(dx² + dy²)`, a diagonal of `k` steps `k√2`, compared
+/// squared and reported floored. `examined` counts edges.
 pub fn minLength(c: *const Ctx, r: rows.LayerLimit) Error!Verdict {
     const edges = c.store.edgesOnLayer(r.layer);
-    if (octilinear.anglesOf(edges) == .other) return report.refused;
     const limit2 = geom.mulWide(r.limit, r.limit);
     for (edges) |e| {
         const len2 = octilinear.length2(e);
