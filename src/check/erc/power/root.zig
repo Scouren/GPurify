@@ -11,6 +11,8 @@
 //! - `feeds`: `Placement`, `placeInto`, `pointOf`, `currentsInto`: declared feeds on the layout and their currents
 //! - `nets`: `extractNetsInto`, `extractPointsInto`
 //! - `solve`: `SolveScratch`, `solveInto` and its steps; `transient`: `Stimulus`, `transientInto`
+//! - `rlc`: `Circuit`, `Walk`, `stepFor`, `startInto`, `advance`: the RLC walk; `package`: `Package`, `Posed`, `poseInto`, a grid
+//!   with its feeds, package and wires as that walk's circuit
 //! - `probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`; `attribution`: `dominantLoad`
 //! - `elim`: `ElimGraph`, the Kron elimination both probe and ldl run; `ldl`: `Factor`, `factorInto`, `solveInPlace`: one
 //!   factorisation of a grounded network, solved for many right-hand sides
@@ -23,6 +25,8 @@ pub const feeds = @import("feeds.zig");
 pub const nets = @import("nets.zig");
 pub const solve = @import("solve.zig");
 pub const transient = @import("transient.zig");
+pub const rlc = @import("rlc.zig");
+pub const package = @import("package.zig");
 pub const probe = @import("probe.zig");
 pub const elim = @import("elim.zig");
 pub const ldl = @import("ldl.zig");
@@ -41,6 +45,8 @@ test {
     _ = nets;
     _ = solve;
     _ = transient;
+    _ = rlc;
+    _ = package;
     _ = probe;
     _ = elim;
     _ = ldl;

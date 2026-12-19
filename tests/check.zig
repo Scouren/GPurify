@@ -173,6 +173,7 @@ test {
     _ = @import("check/erc/simulated_currents.zig");
     _ = @import("check/erc/exhaustive_reliability.zig");
     _ = @import("check/erc/multi_feed_laws.zig");
+    _ = @import("check/erc/rlc_laws.zig");
     _ = @import("check/erc/multi_feed_rails.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/multi_feed_ngspice.zig");
     if (@import("paths").ngspice_tests) _ = @import("check/erc/voltage_drop/ngspice.zig");
