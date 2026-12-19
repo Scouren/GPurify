@@ -1,5 +1,5 @@
-//! DFM score: a spacing, width or enclosure check run at its recommended
-//! value, its findings replaced by at most one, the design's score
+//! DFM score: a spacing, width, enclosure, notch or corner-to-corner
+//! check run at its recommended value, its findings replaced by at most one, the design's score
 //! `Π (1 - rate · (1 - s))` over the findings' scores `s` (the measured
 //! value placed between required and recommended, clamped to [0, 1]), at
 //! the lowest-scoring finding's marker, when it is below the limit. In: one
@@ -21,12 +21,17 @@ const width = @import("width/root.zig");
 const spacing = @import("spacing/root.zig");
 const enc = @import("overlay/root.zig").enclosure;
 
+/// The design's score (module doc) over `r.check`'s findings at
+/// `r.recommended`; one violation at the worst finding when below `r.limit`.
 pub fn dfmScore(c: *const Ctx, r: rows.DfmScore) Error!Verdict {
+    std.debug.assert(r.required < r.recommended);
     const before = c.out.len();
     const found: Verdict = switch (r.check) {
         .space => try spacing.minSpacing(c, .{ .layer = r.layer, .limit = r.recommended }),
         .width => try width.facing(c, r.layer, r.recommended, .width),
         .enclosure => if (r.outer) |outer| try enc.enclosure(c, outer, r.layer, r.recommended, .any, .every_side, &.{}) else report.refused,
+        .notch => try width.facing(c, r.layer, r.recommended, .notch),
+        .corner => try spacing.ends.cornerToCorner(c, .{ .layer = r.layer, .limit = r.recommended }),
     };
     const span: f64 = @floatFromInt(r.recommended - r.required);
     var worst: ?u32 = null;

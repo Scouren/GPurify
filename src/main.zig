@@ -191,6 +191,7 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
                 return error.Reported;
             };
             note = try std.fmt.allocPrint(arena, "{d} redundant cuts, {d} strap sides widened", .{ kept.cuts, kept.sides });
+            for (kept.redundancy) |v| note = try std.fmt.allocPrint(arena, "{s}; {s}: {d} of {d} vias with two cuts or more, rate {d:.4} before, {d} of {d}, rate {d:.4} after", .{ note, v.rule, v.before.multi, v.before.vias, v.before.rate(), v.after.multi, v.after.vias, v.after.rate() });
             break :blk bytes;
         },
     };

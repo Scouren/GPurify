@@ -90,6 +90,9 @@ pub const Inputs = struct {
     /// Where a converged `thermal_map` row copies its map, in `gpa`
     /// memory the caller frees (`ThermalOut.deinit`); null: nowhere.
     thermal: ?*thermal_out.ThermalOut = null,
+    /// The deck's `lvs lde` rows and LVS's distances, which `lde_limit`
+    /// compares (lde.zig); nothing measured refuses its rows.
+    lde: @import("lde.zig").Inputs = .{},
 };
 
 /// Runs every row of `rs` over one extracted design, appending to `out`
@@ -214,6 +217,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .simulated = in.simulated,
         .heat = in.heat,
         .thermal = in.thermal,
+        .lde = in.lde,
     }, &scratch, out, runs);
     if (in.currents) |c| try recordBudgetsUnused(gpa, d, c, &intent, in.strings, out, runs);
 }

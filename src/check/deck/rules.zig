@@ -65,7 +65,7 @@ pub const RuleRow = struct {
 pub const Corner = enum(u32) { outside, inside, step };
 
 /// The check a DFM score reads, by the index the engine reads.
-pub const DfmCheck = enum(u32) { space, width, enclosure };
+pub const DfmCheck = enum(u32) { space, width, enclosure, notch, corner };
 
 /// One row per kind: `spec(layers, params)`, or `swap` where the engine
 /// takes the second layer argument first.
@@ -92,7 +92,7 @@ pub const specs = .{
     .density_balance = spec(struct { a: Expr, b: Expr, boundary: ?Expr = null }, struct { window: Dbu, step: Dbu, limit: f64 }),
     .via_redundancy = spec(struct { cut: Expr, lower: Expr, upper: Expr }, struct { pitch: Dbu, space: Dbu, limit: f64 }),
     .dfm_score = spec(struct { layer: Expr, outer: ?Expr = null }, struct { check: DfmCheck, required: Dbu, recommended: Dbu, rate: f64, limit: f64 }),
-    .pattern_match = spec(struct { layer: Expr }, struct { window_w: Dbu, window_h: Dbu, shape_x: []const Dbu, shape_y: []const Dbu, ignore_x: []const Dbu, ignore_y: []const Dbu }),
+    .pattern_match = spec(struct { layer: Expr, l1: ?Expr = null, l2: ?Expr = null, l3: ?Expr = null }, struct { window_w: Dbu, window_h: Dbu, shape_x: []const Dbu, shape_y: []const Dbu, outer_x: ?[]const Dbu = null, outer_y: ?[]const Dbu = null, on: ?[]const u32 = null, ignore_x: []const Dbu, ignore_y: []const Dbu, orientation: ?bool = null }),
     .cut_area_change = spec(struct { pre: Expr, post: Expr, lower: Expr, upper: Expr }, struct { cuts: []const u32, change: []const DbuArea }),
     .cover_density = spec(struct { layer: Expr, by: Expr, boundary: ?Expr = null }, struct { window: Dbu, step: Dbu, cover: []const f64, density: []const f64, inclusive: bool }),
     .min_enclosure = swap(struct { inner: Expr, outer: Expr }, struct { limit: Dbu, wire_width: ?Dbu = null, wire_below: ?Dbu = null, extra_cut_within: ?Dbu = null, extra_cut_other: ?[]const u8 = null, extra_cut_only: ?bool = null, length_from: ?Dbu = null, length_below: ?Dbu = null }),
@@ -165,11 +165,12 @@ pub const specs = .{
     // The deck row fixes `vertical` and one measure's flag (D42).
     .cut_mask = spec(struct { layer: Expr }, struct { vertical: bool, width: ?bool = null, length: ?bool = null, tip: ?bool = null, side: ?bool = null, corner: ?bool = null, maximum: ?bool = null, limit: Dbu }),
     .lele_conflict = spec(struct { layer: Expr }, struct { limit: Dbu }),
+    .defect_area = spec(struct { layer: Expr }, struct { fault: u32, per: u32, sizes: []const Dbu, limit: ?DbuArea = null, failure_limit: ?f64 = null, per_defect: ?DbuArea = null }),
     // ERC
     .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null, oxide: ?u32 = null }),
     .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null, oxide: ?u32 = null }),
     .conditional_tie = spec(struct { region: Expr, tap: Expr, well: Expr, other: Expr }, struct { within: Dbu, spacing: []const Dbu, max_distance: []const Dbu }),
-    .density_cmp = spec(struct { layer: Expr }, struct { window_x: Dbu, window_y: Dbu, step_x: Dbu, step_y: Dbu, min_density: ?f64 = null, max_density: ?f64 = null, max_neighbour_delta: ?f64 = null, include_partial_windows: bool, cmp_target_density: ?f64 = null, cmp_thickness_sensitivity: ?Dbu = null, cmp_max_abs_thickness_delta: ?Dbu = null }),
+    .density_cmp = spec(struct { layer: Expr }, struct { window_x: Dbu, window_y: Dbu, step_x: Dbu, step_y: Dbu, min_density: ?f64 = null, max_density: ?f64 = null, max_neighbour_delta: ?f64 = null, include_partial_windows: bool, cmp_target_density: ?f64 = null, cmp_thickness_sensitivity: ?Dbu = null, cmp_max_abs_thickness_delta: ?Dbu = null, cmp_planarisation_length: ?Dbu = null, cmp_kernel: ?u32 = null, cmp_max_step: ?Dbu = null, cmp_max_gradient: ?f64 = null }),
     .dielectric_field = spec(struct { layer: Expr, other: ?Expr = null }, struct { max_field: f64 }),
     .domain_crossing = spec(struct {}, struct {}),
     .drain_source = spec(struct {}, struct { model: []const []const u8, max_voltage: f64 }),
@@ -251,6 +252,7 @@ pub const specs = .{
     .matching_cluster = spec(struct { group: Expr }, struct { radius: Dbu }),
     .matching_mismatch = spec(struct { group: Expr }, struct { max_sigma_vt: ?f64 = null, max_sigma_beta: ?f64 = null }),
     .thermal_map = spec(struct { layers: []const []const u8 }, struct { cell: Dbu, conductivity: []const f64, tcr: []const f64, substrate_thickness: Dbu, substrate_conductivity: f64, sink_temperature: f64, ambient_temperature: f64, film_coefficient: f64, device_thermal_resistance: f64, max_temperature: f64, tolerance: f64, max_iterations: u32 }),
+    .lde_limit = spec(struct {}, struct { model: []const []const u8, measure: u32, min: Dbu }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

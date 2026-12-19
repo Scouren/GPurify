@@ -36,6 +36,7 @@ const sim = @import("sim/tables.zig");
 const esd_bumps = @import("esd/bumps.zig");
 const esd_transient = @import("esd/transient/root.zig");
 const thermal = @import("thermal/root.zig").tables;
+const lde = @import("lde.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -200,6 +201,7 @@ pub fn TableOf(comptime k: Kind) type {
         .matching_cluster => matching.ClusterTable,
         .matching_mismatch => matching.MismatchTable,
         .thermal_map => thermal.ThermalMapTable,
+        .lde_limit => lde.LdeLimitTable,
     };
 }
 

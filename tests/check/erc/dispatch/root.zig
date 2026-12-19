@@ -57,6 +57,7 @@ const every_kind_deck =
     \\connect conductors [a, b]
     \\connect via c [a, b]
     \\device mos m model "nfet" terminals [a, b, b]
+    \\lvs lde "nfet" od a max 5um
     \\pex a thickness 100nm height 100nm sheet 0.1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
     \\pex b thickness 100nm height 300nm sheet 0.1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
     \\pex c thickness 100nm height 200nm sheet 1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
@@ -147,6 +148,7 @@ const every_kind_deck =
     \\rule sim_operating sim_operating(; models: ["nfet"], max_vgs: 2V, max_vds: 2V, shunt: 1Tohm)
     \\rule latchup_margin latchup_margin(a, b, a; within: 15um, injection: 1uA/um, decay: 10um, sheet: 1kohm, trigger: 600mV)
     \\rule pocket_spacing pocket_spacing(a; space: 10um)
+    \\rule lde_limit lde_limit(; models: ["nfet"], measure: sa, min: 100nm)
     \\
 ;
 
@@ -188,6 +190,8 @@ const Cell = struct {
             .die = .{ .xlo = 0, .ylo = 0, .xhi = 2_000, .yhi = 2_000 },
             .process = .{ .grid = common.manufacturingGrid(), .stack = &c.cd.deck.stack, .connectivity = &c.cd.deck.connectivity },
             .temperature = common.operating_temperature,
+            // No transistor is drawn: nothing to measure, but measured.
+            .lde = .{ .rows = c.cd.deck.lvs.lde, .measured = &.{} },
         };
     }
 

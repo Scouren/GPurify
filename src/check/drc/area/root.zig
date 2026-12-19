@@ -18,6 +18,7 @@
 //! - `pub fn toF64(v: i128) f64`
 //! - `pub const density` (density.zig): windowed density, `density`, `densityBalance`, `coverDensity`
 //! - `pub const critical` (critical.zig): short-circuit critical area, `criticalArea`, `meanCriticalArea`
+//! - `pub const defect` (defect.zig): opens and net shorts over a defect-size density, `defectArea`
 //! - `pub const except` (except.zig): LEF58_AREA's exceptions, `exemptInto`
 
 const std = @import("std");
@@ -38,6 +39,7 @@ const Ctx = scratch.Ctx;
 const Error = scratch.Error;
 pub const density = @import("density.zig");
 pub const critical = @import("critical.zig");
+pub const defect = @import("defect.zig");
 pub const except = @import("except.zig");
 
 /// What `reportFigures` asks of one figure.

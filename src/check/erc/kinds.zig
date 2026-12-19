@@ -110,6 +110,8 @@ pub const Kind = enum(u8) {
     matching_mismatch,
     // New in this port (catalog ERC-E15): the die's thermal map.
     thermal_map,
+    // New in this port (catalog LVS-074, report D52): LVS's LDE distances held to deck limits.
+    lde_limit,
 };
 
 /// Every ERC kind's name, in `Kind` order.
@@ -134,7 +136,7 @@ pub fn isKind(name: []const u8) bool {
 
 // ---- tests ----
 
-test "the ERC name table is Rust's 57 kinds, the four power-intent kinds, the three pattern kinds, the two antenna kinds, the two stress kinds, the ESD window, the three simulated kinds, the two ESD kinds after them, the two latch-up kinds, the eight matching constraints and the thermal map" {
+test "the ERC name table is Rust's 57 kinds, the four power-intent kinds, the three pattern kinds, the two antenna kinds, the two stress kinds, the ESD window, the three simulated kinds, the two ESD kinds after them, the two latch-up kinds, the eight matching constraints the thermal map and the LDE limit" {
     // Oracle: crates/check/src/deck/rules.rs `ERC_KINDS`: first, last, length;
     // then the four ERC-F14 kinds and the three ERC-C1 pattern kinds this
     // port adds, then ERC-A16's antenna_well and ERC-A18's
@@ -142,30 +144,31 @@ test "the ERC name table is Rust's 57 kinds, the four power-intent kinds, the th
     // esd_window, then ERC-H5's three simulated kinds, then ERC-C7's
     // esd_bump_p2p (E15) and the ESD transient (E13, E14), then ERC-D5's
     // latchup_margin and ERC-D6's pocket_spacing, then ERC-H2's eight
-    // matching constraints, then ERC-E15's
-    // thermal_map, last.
-    try std.testing.expectEqual(@as(usize, 57 + 4 + 3 + 2 + 2 + 1 + 3 + 2 + 2 + 8 + 1), names.len);
-    try std.testing.expectEqualStrings("antenna_well", names[names.len - 21]);
-    try std.testing.expectEqualStrings("antenna_technology", names[names.len - 20]);
-    try std.testing.expectEqualStrings("hot_carrier_stress", names[names.len - 19]);
-    try std.testing.expectEqualStrings("safe_operating_area", names[names.len - 18]);
-    try std.testing.expectEqualStrings("esd_window", names[names.len - 17]);
-    try std.testing.expectEqualStrings("sim_dc_path", names[names.len - 16]);
-    try std.testing.expectEqualStrings("sim_floating_gate", names[names.len - 15]);
-    try std.testing.expectEqualStrings("sim_operating", names[names.len - 14]);
-    try std.testing.expectEqualStrings("esd_bump_p2p", names[names.len - 13]);
-    try std.testing.expectEqualStrings("esd_transient", names[names.len - 12]);
-    try std.testing.expectEqualStrings("latchup_margin", names[names.len - 11]);
-    try std.testing.expectEqualStrings("pocket_spacing", names[names.len - 10]);
-    try std.testing.expectEqualStrings("matching_current", names[names.len - 9]);
-    try std.testing.expectEqualStrings("matching_dummies", names[names.len - 8]);
-    try std.testing.expectEqualStrings("matching_surroundings", names[names.len - 7]);
-    try std.testing.expectEqualStrings("matching_well", names[names.len - 6]);
-    try std.testing.expectEqualStrings("matching_symmetry", names[names.len - 5]);
-    try std.testing.expectEqualStrings("matching_alignment", names[names.len - 4]);
-    try std.testing.expectEqualStrings("matching_cluster", names[names.len - 3]);
-    try std.testing.expectEqualStrings("matching_mismatch", names[names.len - 2]);
-    try std.testing.expectEqualStrings("thermal_map", names[names.len - 1]);
+    // matching constraints, then ERC-E15's thermal_map, then D52's
+    // lde_limit, last.
+    try std.testing.expectEqual(@as(usize, 57 + 4 + 3 + 2 + 2 + 1 + 3 + 2 + 2 + 8 + 1 + 1), names.len);
+    try std.testing.expectEqualStrings("antenna_well", names[names.len - 22]);
+    try std.testing.expectEqualStrings("antenna_technology", names[names.len - 21]);
+    try std.testing.expectEqualStrings("hot_carrier_stress", names[names.len - 20]);
+    try std.testing.expectEqualStrings("safe_operating_area", names[names.len - 19]);
+    try std.testing.expectEqualStrings("esd_window", names[names.len - 18]);
+    try std.testing.expectEqualStrings("sim_dc_path", names[names.len - 17]);
+    try std.testing.expectEqualStrings("sim_floating_gate", names[names.len - 16]);
+    try std.testing.expectEqualStrings("sim_operating", names[names.len - 15]);
+    try std.testing.expectEqualStrings("esd_bump_p2p", names[names.len - 14]);
+    try std.testing.expectEqualStrings("esd_transient", names[names.len - 13]);
+    try std.testing.expectEqualStrings("latchup_margin", names[names.len - 12]);
+    try std.testing.expectEqualStrings("pocket_spacing", names[names.len - 11]);
+    try std.testing.expectEqualStrings("matching_current", names[names.len - 10]);
+    try std.testing.expectEqualStrings("matching_dummies", names[names.len - 9]);
+    try std.testing.expectEqualStrings("matching_surroundings", names[names.len - 8]);
+    try std.testing.expectEqualStrings("matching_well", names[names.len - 7]);
+    try std.testing.expectEqualStrings("matching_symmetry", names[names.len - 6]);
+    try std.testing.expectEqualStrings("matching_alignment", names[names.len - 5]);
+    try std.testing.expectEqualStrings("matching_cluster", names[names.len - 4]);
+    try std.testing.expectEqualStrings("matching_mismatch", names[names.len - 3]);
+    try std.testing.expectEqualStrings("thermal_map", names[names.len - 2]);
+    try std.testing.expectEqualStrings("lde_limit", names[names.len - 1]);
     try std.testing.expect(isKind("esd_stage") and isKind("rail_clamp") and isKind("pattern_bounds"));
     try std.testing.expectEqualStrings("well_sharing", names[56]);
     try std.testing.expect(isKind("antenna") and isKind("well_sharing") and isKind("domain_supply"));

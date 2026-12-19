@@ -93,9 +93,12 @@ pub const RuleSet = struct {
     widths: Csr(Dbu) = .{},
     /// Each `via_stack` row's layers, bottom to top.
     stacks: Csr(LayerId) = .{},
-    /// Each `pattern_match` row's window, shapes and don't-care boxes.
+    /// Each `pattern_match` row's window, rectangles (inner box, outer
+    /// box, layer index) and don't-care boxes.
     pattern_window: std.ArrayList([2]Dbu) = .empty,
     pattern_shapes: Csr(Bbox) = .{},
+    pattern_outer: Csr(Bbox) = .{},
+    pattern_on: Csr(u8) = .{},
     pattern_ignore: Csr(Bbox) = .{},
     /// Per derived layer a `net_spacing` reads, the drawn layers it is
     /// computed from, sorted.

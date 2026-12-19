@@ -115,6 +115,9 @@ pub const rows = [_]Kind{
     erc("sim_dc_path", &.{}, false, &.{ p("max_current", "max_current", .current), p("shunt", "shunt", .resistance) }),
     erc("sim_floating_gate", &.{}, false, &.{ p("start", "start", .voltage), p("time", "time", .duration), p("max_drift", "max_drift", .voltage), p("shunt", "shunt", .resistance) }),
     erc("sim_operating", &.{}, false, &.{ p("models", "model", .models), opt("max_vgs", "max_vgs", .voltage), opt("max_vds", "max_vds", .voltage), p("shunt", "shunt", .resistance) }),
+    // A transistor whose LDE distance, as `lvs lde` measures it, is under a
+    // minimum: `lde_limit(; models: ["nfet"], measure: sa, min: 300nm)`.
+    erc("lde_limit", &.{}, false, &.{ p("models", "model", .models), p("measure", "measure", .{ .word = &.{ "sa", "sb", "sd", "well" } }), p("min", "min", .length) }),
     erc("well_sharing", &.{}, false, &.{ p("models", "model", .models), p("resistors", "resistors", .bool) }),
     erc("well_bias", &.{}, false, &.{ opt("pmos", "pmos", .models), opt("nmos", "nmos", .models) }),
     erc("missing_level_shifter", &.{}, false, &.{opt("shifters", "shifter", .models)}),

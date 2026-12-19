@@ -18,6 +18,7 @@ const density = params.density;
 const density_limit = params.density_limit;
 const count = params.count;
 const dfm_checks = params.dfm_checks;
+const defect = params.defect;
 const step_corners = params.step_corners;
 const wire_width = params.wire_width;
 const wire_below = params.wire_below;
@@ -149,6 +150,13 @@ pub const rows = [_]Kind{
     drc("critical_area", .le, "mean_critical_area", &.{0}, area, &.{ p("radii", "radii", .length_list), p("weights", "weights", .fraction_list) }),
     // `critical_area(met1; radius: 100nm) <= 50um2`.
     drc("critical_area", .le, "critical_area", &.{0}, area, &.{p("radius", "radius", .length)}),
+    // A square defect of side x between `sizes`, Stapper's 1/x^3 size
+    // distribution: the mean area where it shorts two figures or nets, or
+    // opens a wire, `critical_area(met1; fault: opens, per: net, sizes:
+    // [100nm, 1um]) <= 50um2`; its probability of failure, 1 - exp(-mean /
+    // per_defect), `failure_probability(..., per_defect: 1mm2) <= 1%`.
+    drc("critical_area", .le, "defect_area", &.{0}, area, defect),
+    drc("failure_probability", .le, "defect_area", &.{0}, p("", "failure_limit", .fraction), defect ++ &[_]Param{p("per_defect", "per_defect", .area)}),
     // Two masks' coverage balanced per window, an optional third layer the
     // die: `density_balance(m1_c1, m1_c2; window: 10um, step: 5um) >= 0.8`.
     over(drc("density_balance", .ge, "density_balance", &.{ 0, 1 }, density_limit, density), .{ .more = true }),
@@ -162,7 +170,9 @@ pub const rows = [_]Kind{
     over(drc("dfm_score", .ge, "dfm_score", &.{0}, density_limit, &.{ p("check", "check", .{ .word = dfm_checks }), p("required", "required", .length), p("recommended", "recommended", .length), p("rate", "rate", .fraction) }), .{ .more = true }),
     // A deck-supplied pattern found wherever the layer matches it, in any of
     // the eight orientations, with don't-care boxes (pattern-matching DRC).
-    drc("pattern", .absent, "pattern_match", &.{0}, null, &.{ p("window", "window_w", .{ .length_pair = "window_h" }), p("shapes", "shape_x", .{ .length_pair_list = "shape_y" }), opt("ignore", "ignore_x", .{ .length_pair_list = "ignore_y" }) }),
+    // Up to four layers, `on` naming each rectangle's; `outer` boxes range
+    // the edges; `orientation: true` reports which of the eight matched.
+    over(drc("pattern", .absent, "pattern_match", &.{0}, null, &.{ p("window", "window_w", .{ .length_pair = "window_h" }), p("shapes", "shape_x", .{ .length_pair_list = "shape_y" }), opt("ignore", "ignore_x", .{ .length_pair_list = "ignore_y" }), omitted("outer", "outer_x", .{ .length_pair_list = "outer_y" }), omitted("on", "on", .count_list), omitted("orientation", "orientation", .bool) }), .{ .more = true }),
     // A connector's cut area held between two databases drawn as two layers,
     // by its cut count (sky130 ct.irdrop, via.irdrop; every value the deck's).
     drc("cut_area_change", .absent, "cut_area_change", &.{ 0, 1, 2, 3 }, null, &.{ p("cuts", "cuts", .count_list), p("change", "change", .area_list) }),
