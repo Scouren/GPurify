@@ -30,6 +30,7 @@
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
+//! - `early`: the early-stage rule subset, `classes`, `Class`, `Options`, `Selection`, `select`, `classOf`, `workOf` (early/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
@@ -89,6 +90,7 @@ pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
+pub const early = @import("early/root.zig");
 pub const regions = @import("regions.zig");
 pub const power_table = @import("power_table.zig");
 const run_ = @import("run.zig");
@@ -235,5 +237,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig"), @import("early/classes.zig") }) |file| refAll(file);
 }

@@ -59,7 +59,7 @@
 //!   `extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void`,
 //!   `truncate(v: *Violations, new_len: u32) void`,
 //!   `sortCanonical(v: *Violations, gpa: Allocator) Allocator.Error!void`
-//! - `pub const RuleRun = struct`, `pub const Outcome = union(enum)`, `pub const Verdict = struct`,
+//! - `pub const RuleRun = struct`, `pub const Outcome = union(enum)`, `Outcome.asked(o: Outcome) bool`, `pub const Verdict = struct`,
 //!   `pub const refused: Verdict`, `pub const SkipReason = enum(u8)`
 //! - `pub fn recordRun(gpa: Allocator, runs: *std.ArrayList(RuleRun), out: *const Violations, violations_before: u32, rule: StrId, outcome: Outcome, examined: u64) Allocator.Error!void`
 
@@ -728,7 +728,7 @@ pub const Violations = struct {
 pub const RuleRun = struct {
     /// The deck's id for the rule, or the LVS report id, interned.
     rule: StrId,
-    /// Anything but `.ran` fails the run, but `skipped: not_selected`.
+    /// Anything but `.ran` fails the run, but an unasked rule (`Outcome.asked`).
     outcome: Outcome,
     /// Items examined: polygons, figures, pairs, edges, windows...; zero with
     /// `.ran` means there was nothing to measure, not "did not run".
@@ -737,8 +737,8 @@ pub const RuleRun = struct {
     violations: u32,
 };
 
-/// Whether a rule executed; anything but `.ran` fails the run, but
-/// `skipped: not_selected`.
+/// Whether a rule executed; anything but `.ran` fails the run, but a rule
+/// never asked for (`asked`).
 pub const Outcome = union(enum) {
     /// Executed to completion.
     ran,
@@ -746,6 +746,12 @@ pub const Outcome = union(enum) {
     skipped: SkipReason,
     /// The input was outside what the tool represents exactly: fail closed.
     refused,
+
+    /// False for a rule never asked for, skipped for a reason from
+    /// `not_selected` on (`SkipReason`'s last three): not a failure.
+    pub fn asked(o: Outcome) bool {
+        return o != .skipped or @backingInt(o.skipped) < @backingInt(SkipReason.not_selected);
+    }
 };
 
 /// How one rule row ended, and how many of its items it examined: a
@@ -755,7 +761,8 @@ pub const Verdict = struct { outcome: Outcome, examined: u64 };
 /// The verdict of input a rule cannot represent exactly.
 pub const refused: Verdict = .{ .outcome = .refused, .examined = 0 };
 
-/// Why a rule did not run; each but `not_selected` fails the run.
+/// Why a rule did not run; each but the last three, which say the rule was
+/// never asked for (`Outcome.asked`), fails the run.
 pub const SkipReason = enum(u8) {
     /// The rule needs design intent and none was supplied.
     no_design_intent,
@@ -767,9 +774,13 @@ pub const SkipReason = enum(u8) {
     earlier_stage,
     /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`,
     /// `--recipe`).
-    /// The one reason that does not fail the run: the rule was never asked
+    /// Does not fail the run (`Outcome.asked`): the rule was never asked
     /// for, and it never counts as clean.
     not_selected,
+    /// `--early-rules` and the rule is not classed local; as `not_selected`.
+    not_early,
+    /// `--early-budget` ran out before the rule; as `not_selected`.
+    over_budget,
 };
 
 /// The interned id of rule `name`, or `maxInt(u32)` when its engine missed
