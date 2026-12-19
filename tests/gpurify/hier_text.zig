@@ -11,6 +11,9 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const geom = @import("geom");
+const check = @import("check");
+const ingest = @import("ingest");
 const gpurify = @import("gpurify");
 const hier_drc = gpurify.hier_drc;
 const testgen = @import("testgen");
@@ -184,4 +187,62 @@ test "with every cell's text placed, text rules run flat and agree" {
         for (both.paths[0..5]) |p| try testing.expectEqual(hier_drc.Path.flat, p);
         try testing.expectEqual(hier_drc.Path.hierarchical, both.paths[5]);
     }
+}
+
+test "a text layer that is derived never reaches the hierarchical route: every deck refuses it" {
+    // Oracle: spec. Texts are drawn on a GDS layer, so `with_text` over a
+    // derived text layer is refused where a deck enters: by the parser
+    // (a deck's text) and by the lowering (a `DeckBuilder` deck, which
+    // skips the parser). `need` asserts the operand drawn on that ground.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var strings: geom.StrTable = .empty;
+    const grid: geom.Grid = try .init(1000);
+    var diag: check.deck.compile.Diag = .{};
+    const text =
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\layer t = gds(9, 0)
+        \\layer u = a or t
+        \\layer a_u = a.with_text(u, "VDD")
+        \\
+    ;
+    try testing.expectError(error.Invalid, check.deck.compile.compile(a, a, text, grid, &strings, &diag));
+    try testing.expect(std.mem.indexOf(u8, diag.deck.diagnostics[0].message, "text is drawn on a GDS layer") != null);
+    const l = check.deck.expr.layer;
+    var b: check.deck.DeckBuilder = .init(a, grid, &strings);
+    try b.layer("a", .{ 1, 0 });
+    try b.layer("t", .{ 9, 0 });
+    try b.derived("u", l("a").@"or"(l("t")));
+    try b.derived("a_u", l("a").withText(l("u"), "VDD"));
+    diag = .{};
+    try testing.expectError(error.Malformed, b.finish(a, &diag));
+    try testing.expectEqualStrings("layer a_u: text is drawn on a GDS layer, not a derived one", diag.deck.malformed);
+}
+
+test "a with_text over a derived text layer stays flat" {
+    // Oracle: hand-worked. A table built without the deck's checks, drawn
+    // `a` and `t`, derived `u = a or t`: `a.with_text(t, ..)` reads a drawn
+    // text layer and is computed per cell; `a.with_text(u, ..)` reads
+    // texts no frame places, so it is not.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var strings: geom.StrTable = .empty;
+    defer strings.deinit(gpa);
+    var table: ingest.deck.LayerTable = try .build(a, &.{
+        .{ .name = try strings.intern(gpa, "a"), .layer = 1, .datatype = 0 },
+        .{ .name = try strings.intern(gpa, "t"), .layer = 9, .datatype = 0 },
+    });
+    const id = struct {
+        fn of(i: u16) geom.LayerId {
+            return @fromBackingInt(i);
+        }
+    }.of;
+    try table.pushDerived(a, try strings.intern(gpa, "u"), .@"or", &.{ id(0), id(1) });
+    try table.pushDerived(a, try strings.intern(gpa, "a_t"), .{ .with_text = .{ .keep = true, .text = 0 } }, &.{ id(0), id(1) });
+    try table.pushDerived(a, try strings.intern(gpa, "a_u"), .{ .with_text = .{ .keep = true, .text = 0 } }, &.{ id(0), id(2) });
+    try testing.expect(hier_drc.need.localDerived(&table, id(3), 2));
+    try testing.expect(!hier_drc.need.localDerived(&table, id(4), 2));
 }
