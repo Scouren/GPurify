@@ -31,6 +31,11 @@ const base =
 // ---- private ----
 
 fn runWith(a: Allocator, lines: []const u8) !gpurify.Run {
+    return runSolving(a, lines, &.{});
+}
+
+/// `runWith`, the nets `quasistatic` names sent to the field solver.
+fn runSolving(a: Allocator, lines: []const u8, quasistatic: []const []const u8) !gpurify.Run {
     var f: harness.Fixture = .init("pex_effects", &.{"PEX-007"}, try std.mem.concat(a, u8, &.{ base, lines }), .{ .pex = true });
     var l: harness.Layout = .{};
     for ([2]i64{ 0, 800 }) |y| {
@@ -41,6 +46,7 @@ fn runWith(a: Allocator, lines: []const u8) !gpurify.Run {
     try l.label(a, "met1", 100, 100, "A");
     try l.label(a, "met1", 100, 900, "B");
     f.layout = l;
+    f.quasistatic = quasistatic;
     return harness.run(a, &f);
 }
 
@@ -101,4 +107,23 @@ test "a table read off its grid notes the layer; an effect that leaves no width 
         .refused => |why| try testing.expectEqualStrings("layer met1: an etch bias or side-wall slope leaves a region no width", why),
         else => return error.TestUnexpectedResult,
     }
+}
+
+test "a field-solved net beside a process effect is refused; without the effect it runs" {
+    // Oracle: the stated policy (checks_pex.zig): the field solve reads the
+    // drawn rectangle in the nominal stack, so a net sent to it (here by
+    // --quasistatic A) beside a stated pex_sheet is refused with that
+    // message, never solved without the effect; the same run with no
+    // effect line field-solves A.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const effect = try runSolving(a, "pex_sheet met1 widths [200nm, 400nm] spacings [600nm, 1um] values [0.2ohm, 0.2ohm, 0.2ohm, 0.2ohm]\n", &.{"A"});
+    switch (effect.summary.pex) {
+        .refused => |why| try testing.expectEqualStrings("the field solve reads the drawn rectangle in the nominal stack, and the deck states process effects (pex_etch, pex_sheet, pex_density, pex_colour, pex_profile, pex_via)", why),
+        else => return error.TestUnexpectedResult,
+    }
+    const plain = try runSolving(a, "", &.{"A"});
+    try ran(&plain);
+    try testing.expectEqual(@as(usize, 1), plain.outputs.field_solved.len);
 }
