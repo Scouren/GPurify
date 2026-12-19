@@ -36,6 +36,7 @@ const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const joins = @import("../joins.zig");
 const analytical = @import("../analytical.zig");
+const pattern = @import("../pattern/root.zig");
 const Problem = analytical.Problem;
 const Error = analytical.Error;
 const Refusal = analytical.Refusal;
@@ -199,6 +200,7 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
         if (net != stack_mod.none) node.* = anchor[@backingInt(node.*)];
     }
     try joins.coupleInto(gpa, &rects, problem, out);
+    try analytical.patternsInto(gpa, &rects, problem, out);
     try out.sortCanonical(gpa);
 }
 
@@ -252,7 +254,8 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, terms: *const Terminals, r
                 for (range[0]..range[1]) |t| node_of[t] = node_of[rep[t]];
             }
             const row = @backingInt(regions.layer.items[r]);
-            const ff = regions.groundFf(@intCast(r), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), problem.grid);
+            // A table layer's ground C is the pattern lookup's, on the anchor.
+            const ff = if (pattern.covers(problem.patterns, regions.layer.items[r])) 0.0 else regions.groundFf(@intCast(r), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), problem.grid);
             if (!(ff > 0.0 and std.math.isFinite(ff))) continue;
             const share = ff / @as(f64, @floatFromInt(nodes));
             try out.push(gpa, anchor[r], .ground, .ground_cap, share);

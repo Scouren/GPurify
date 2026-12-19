@@ -6,8 +6,9 @@
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
 //! `xor <layout> <other>`, `<fill|enhance> <layout> <output.gds|output.oas>`,
 //! `system <system.json> --reference <netlist>`, `compare <reference>
-//! <candidate>`, `deck <deck> --format json` or `lvs --xref <file.lvsdb>`
-//! (cli/args.zig, cli/compare.zig, cli/deck.zig, cli/xref.zig). `--deck` names a deck file
+//! <candidate>`, `deck <deck> --format json`, `characterise <deck>` or `lvs
+//! --xref <file.lvsdb>` (cli/args.zig, cli/compare.zig, cli/deck.zig,
+//! cli/characterise.zig, cli/xref.zig). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
 //! Every refusal is decided before the report's first byte, so a refused
 //! run leaves stdout empty. The text and JSON reports are then written to
@@ -26,6 +27,7 @@ const float = gpurify.float;
 const args = @import("cli/args.zig");
 const compare = @import("cli/compare.zig");
 const deck_cli = @import("cli/deck.zig");
+const characterise_cli = @import("cli/characterise.zig");
 const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
@@ -101,6 +103,8 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
+    // One deck and no layout: its pattern capacitance tables.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "characterise")) return characterise_cli.run(arena, env.io, env.dir, argv[1..], cpuThreads(), out, err);
     var message: []const u8 = "";
     var parsed = args.parse(arena, argv, &message) catch |e| switch (e) {
         error.Usage => return fail(err, "{s}", .{message}),

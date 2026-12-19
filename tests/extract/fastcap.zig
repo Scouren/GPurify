@@ -36,7 +36,10 @@
 //! plates, `ε₀ εr t L / s` between two facing sidewalls, `ε₀ εr w L / h` from
 //! a wire to the substrate; FastCap's value and ours must both exceed it.
 //!
-//! Contents: tests only.
+//! Contents: the test, and for pattern/fastcap.zig (P02's subset):
+//! - `pub const Class = enum { plates, wire, coupled, crossing, comb }`
+//! - `pub fn boxesOf(a: Allocator, class: Class, s: i64) ![]const Box`
+//! - `pub fn fastcap(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32) !struct { []const f64, []const f64 }`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -54,7 +57,7 @@ const gpa = testing.allocator;
 const io = testing.io;
 
 /// The structure classes, each a function of its size `s` (1, 2 or 4).
-const Class = enum { plates, wire, coupled, crossing, comb };
+pub const Class = enum { plates, wire, coupled, crossing, comb };
 
 /// The panel edges FastCap is run at, nm, coarse to fine.
 const edges_nm = [_]f64{ 250, 125, 62.5 };
@@ -71,11 +74,9 @@ const max_nets = 8;
 /// One structure's matrices, row-major, fF.
 const Solved = struct { nets: u32, ours: []const f64, theirs: []const f64, uncertainty: []const f64 };
 
-// ---- private ----
-
 /// The boxes of class `class` at size `s`; lengths in nm on `fixture.coarse`
 /// (`m1` layer 0 at 250 to 750 nm, `m2` layer 2 at 1250 to 1750 nm).
-fn boxesOf(a: Allocator, class: Class, s: i64) ![]const Box {
+pub fn boxesOf(a: Allocator, class: Class, s: i64) ![]const Box {
     var out: std.ArrayList(Box) = .empty;
     switch (class) {
         // Two overlapping squares, m1 under m2.
@@ -124,7 +125,7 @@ fn boxesOf(a: Allocator, class: Class, s: i64) ![]const Box {
 
 /// FastCap's grounded-plane matrix of `boxes` (fF, row-major over nets),
 /// extrapolated over `edges_nm`, and its uncertainty per entry.
-fn fastcap(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32) !struct { []const f64, []const f64 } {
+pub fn fastcap(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32) !struct { []const f64, []const f64 } {
     var levels: [edges_nm.len][]const f64 = undefined;
     for (edges_nm, &levels) |h, *level| level.* = try fastcapAt(a, dir, boxes, nets, h);
     const value = try a.alloc(f64, nets * nets);
@@ -132,6 +133,8 @@ fn fastcap(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32) !struct
     differential.extrapolate(levels, value, uncertainty);
     return .{ value, uncertainty };
 }
+
+// ---- private ----
 
 /// One FastCap run on panels of edge `h` nm: the conductors and their
 /// images → the grounded-plane matrix in fF.

@@ -42,6 +42,7 @@ const parse_hierarchy = @import("hierarchy.zig");
 const parse_recipe = @import("recipe.zig");
 const parse_layermap = @import("layermap.zig");
 const parse_pattern = @import("pattern.zig");
+const parse_cap_patterns = @import("cap_patterns.zig");
 const parse_layout = @import("layout.zig");
 const parse_layers = @import("layers.zig");
 
@@ -180,6 +181,9 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "pex_exclude")) return pex.pexExclude(p);
     if (eql(w, "pex_partial")) return pex.pexPartial(p);
     if (eql(w, "pex_scale")) return pex.pexScale(p);
+    if (eql(w, "pex_patterns")) return parse_cap_patterns.pexPatterns(p, span);
+    if (eql(w, "pex_pattern")) return parse_cap_patterns.pexPattern(p);
+    if (eql(w, "pex_field")) return parse_cap_patterns.pexField(p);
     if (eql(w, "resistance")) return pex.resistance(p, span);
     if (eql(w, "corner")) return pex.corner(p);
     if (eql(w, "sensitivity")) return pex.sensitivity(p);
@@ -199,7 +203,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
     if (eql(w, "layout")) return parse_layout.layout(p);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, properties, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_reduce, temperature, lvs, extraction, resistance, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, properties, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_reduce, pex_pattern, pex_patterns, pex_field, temperature, lvs, extraction, resistance, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

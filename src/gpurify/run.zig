@@ -212,6 +212,9 @@ pub const Outputs = struct {
     /// The nets PEX field-solved, ascending: each is one node and its far
     /// end, not a node per region.
     field_solved: []const u32 = &.{},
+    /// Which engine gave each net's capacitance and why, one line each
+    /// (pex_patterns.zig): the parasitic files' header notes.
+    engine_notes: []const []const u8 = &.{},
     /// The `--loop` solve, on the nominal stack; null when none was asked.
     loops: ?Loops = null,
     /// The shapes PEX extracted when the deck's `pex_exclude` erased some

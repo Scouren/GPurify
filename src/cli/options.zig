@@ -19,7 +19,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 
 /// Every command, in the order help lists them.
-pub const Command = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system, compare, deck };
+pub const Command = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system, compare, deck, characterise };
 
 /// A set of commands: the ones an option is given to.
 pub const Commands = std.EnumSet(Command);
@@ -40,6 +40,7 @@ pub const commands: std.enums.EnumArray(Command, About) = .init(.{
     .system = .{ .usage = "system <system.json> --reference <netlist> [options]", .about = "Checks several dies, placed and bonded as the system file says, against one system netlist." },
     .compare = .{ .usage = "compare <reference> <candidate> [--spec <compare.json>]", .about = "Compares two parasitic netlists (SPEF or DSPF) net by net." },
     .deck = .{ .usage = "deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]", .about = "Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck." },
+    .characterise = .{ .usage = "characterise <deck> [--threads <count>]", .about = "Writes the deck's pattern capacitance tables, solved by the field solver over its process stack, as deck lines to include." },
 });
 
 /// Every option, in the order help lists them. `o` is spelled `-o`.
@@ -113,7 +114,7 @@ pub const Repeat = enum { once, many };
 pub const Row = struct { value: ?[]const u8, repeat: Repeat = .once, takes: Commands, help: []const u8 };
 
 pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
-    .deck = .{ .value = "<file|name>", .takes = but(&.{ .system, .compare, .deck }), .help = "The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet)." },
+    .deck = .{ .value = "<file|name>", .takes = but(&.{ .system, .compare, .deck, .characterise }), .help = "The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet)." },
     .reference = .{ .value = "<netlist>", .repeat = .many, .takes = on(&.{ .erc, .lvs, .pex, .all, .lib, .system }), .help = "The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents." },
     .define = .{ .value = "<NAME[=VALUE]>", .repeat = .many, .takes = reading, .help = "Defines a Verilog macro before the reference is read. Repeat for more." },
     .@"tie-low" = .{ .value = "<net>", .takes = reading, .help = "The supply net a Verilog constant's 0 bits connect to." },
@@ -132,7 +133,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .sweep = .{ .value = "<start:stop:per-decade>", .takes = on(&.{.pex}), .help = "--loop frequencies from start to stop Hz, log-spaced, this many a decade (1 to 100)." },
     .ladder = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net." },
     .touchstone = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments." },
-    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only." },
+    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare, .characterise }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only." },
     .from = .{ .value = "<svrf|pvl|pxl>", .takes = on(&.{.deck}), .help = "Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck. Standard error names each statement left out." },
     .precision = .{ .value = "<units>", .takes = on(&.{.deck}), .help = "With --from: database units per um, for a deck that states none." },
     .partial = .{ .value = null, .takes = on(&.{.deck}), .help = "With --from: writes the GPurify deck even when statements were left out, and exits 0." },
@@ -153,7 +154,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .@"short-window" = .{ .value = "<x0,y0,x1,y1>", .takes = checking, .help = "Isolates shorts on the shapes that meet this window, corners in um." },
     .@"short-order" = .{ .value = "<names|supplies>", .takes = checking, .help = "supplies: the shorts naming a deck supply first, the rest held back. Default names." },
     .@"short-labels" = .{ .value = "<file>", .takes = checking, .help = "Temporary labels, NAME LAYER X Y in um, that seed short isolation alone." },
-    .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
+    .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck, .characterise }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
     .threads = .{ .value = "<count>", .takes = but(&.{ .compare, .deck }), .help = "CPU worker threads, 1 to 65535. Default one per CPU." },
     .hierarchy = .{ .value = "<flat|hierarchical>", .takes = on(&.{ .drc, .all }), .help = "How DRC runs the deck. Default: the deck's hierarchy line, else flat. The report is the same." },
     .rdb = .{ .value = "<file>", .takes = checking, .help = "Also writes every finding with its marker shape as a results database." },

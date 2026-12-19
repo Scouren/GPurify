@@ -15,12 +15,18 @@
 //! perimeter exact, plates overlapping by their trapezoids' shared area,
 //! sidewalls facing along their own direction (joins.zig). A layer with an
 //! edge at another angle is refused.
+//! With pattern tables (`Problem.patterns`, pattern/root.zig) every
+//! region on a table layer takes its ground C and its couplings from
+//! them instead, and the closed forms keep only what joins two layers the
+//! tables leave out.
 //!
 //! Contents:
 //! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance }`
 //! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge } || Allocator.Error`
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
+//! - `pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flags: *std.ArrayList(pattern.pieces.Flag), refusal: *Refusal) Error!void`
+//! - `pub fn patternsInto(gpa: Allocator, rects: *const joins.RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void`
 //! - `pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(NodeId), rect: *std.ArrayList(Bbox), refusal: *Refusal) Error!void`
 //! - `pub const Sites = struct { net, box, layer_start, layer }`, `pub const no_site: u32`
 //! - `pub fn siteNodesInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, sites: Sites, out: []u32, refusal: *Refusal) Error!void`
@@ -43,6 +49,7 @@ const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const joins = @import("joins.zig");
 const resist = @import("resist/spine.zig");
+const pattern = @import("pattern/root.zig");
 const trapezoid = @import("trapezoid.zig");
 
 /// What the closed forms read: the store and its nets, the deck's `connect`
@@ -64,6 +71,10 @@ pub const Problem = struct {
     /// How a region's resistance is read: by default the rectangle of its
     /// area and perimeter, else between its terminals (resist/spine.zig).
     resistance: resist.Options = .{},
+    /// Pattern capacitance tables: a region on one of their layers takes
+    /// its capacitance from them, validated against `stack` by the caller
+    /// (`pattern.table.validate`). Null: closed forms throughout.
+    patterns: ?pattern.Table = null,
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer
@@ -128,13 +139,45 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     if (problem.resistance.model != .region) return resist.networkInto(gpa, problem, &regions, out, refusal);
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
-    try nodesInto(gpa, &regions, problem.stack, problem.grid, node_of, out);
+    try nodesInto(gpa, &regions, problem.stack, problem.grid, problem.patterns, node_of, out);
     var rects: joins.RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, &regions, node_of);
     try joins.coupleInto(gpa, &rects, problem, out);
+    try patternsInto(gpa, &rects, problem, out);
     try joins.viasInto(gpa, &rects, problem, out, refusal);
     try out.sortCanonical(gpa);
+}
+
+/// Every rectangle the tables `t` do not cover, as `pattern.pieces.collectInto`
+/// flags it (a layer above the substrate with no row, a rectangle
+/// narrower than its row's width, a neighbour nearer than its first
+/// spacing), into `flags` (cleared), rectangles in layer order. Errors:
+/// `InvalidGeometry`, as `extractInto` gives it.
+pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flags: *std.ArrayList(pattern.pieces.Flag), refusal: *Refusal) Error!void {
+    flags.clearRetainingCapacity();
+    var regions: Regions = .empty;
+    defer regions.deinit(gpa);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, &regions, refusal);
+    const node_of = try gpa.alloc(NodeId, regions.len());
+    defer gpa.free(node_of);
+    for (node_of, 0..) |*n, r| n.* = .at(r);
+    var rects: joins.RectStore = .empty;
+    defer rects.deinit(gpa);
+    try rects.build(gpa, problem.store, &.{}, &regions, node_of);
+    var p: pattern.Pieces = .{};
+    defer p.deinit(gpa);
+    try pattern.pieces.collectInto(gpa, rectsOf(&rects), t, problem.stack, problem.grid, &p);
+    try flags.appendSlice(gpa, p.flag.items);
+}
+
+/// The pattern capacitance of every region on a table layer into `out`,
+/// on the nodes `rects` tags; nothing without tables.
+pub fn patternsInto(gpa: Allocator, rects: *const joins.RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void {
+    const t = problem.patterns orelse return;
+    var p: pattern.Pieces = .{};
+    defer p.deinit(gpa);
+    try pattern.capacitanceInto(gpa, rectsOf(rects), t, problem.stack, problem.grid, &p, out);
 }
 
 /// The conductor rectangles behind the nodes `extractInto` allocates for
@@ -205,6 +248,11 @@ pub fn siteNodesInto(gpa: Allocator, store: *const GeometryStore, nets: *const N
 
 // ---- private ----
 
+/// `rects` as the pattern lookup reads them.
+fn rectsOf(rects: *const joins.RectStore) pattern.Rects {
+    return .{ .store = &rects.store, .net = rects.net.items, .node = rects.node.items };
+}
+
 /// The lowest non-global layer that holds a net's shape and is not
 /// described.
 fn refuseUndescribed(gpa: Allocator, problem: Problem, refusal: *Refusal) Error!void {
@@ -241,7 +289,7 @@ fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPoly
 /// series; the net's total is unchanged), and a net closes on one more node.
 /// Length and width are the sides of the rectangle with the region's area
 /// and perimeter (`Regions.sides`).
-fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, node_of: []NodeId, out: *ParasiticNetwork) Allocator.Error!void {
+fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, patterns: ?pattern.Table, node_of: []NodeId, out: *ParasiticNetwork) Allocator.Error!void {
     const n = regions.len();
     assert(node_of.len == n);
     const ohm = try gpa.alloc(f64, n);
@@ -254,7 +302,7 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, 
         const row = @backingInt(layer);
         const sides = regions.sides(@intCast(region));
         r.* = if (sides[1] > 0.0) stack.sheet_res_ohm_sq[row] * (sides[0] / sides[1]) else 0.0;
-        c.* = regions.groundFf(@intCast(region), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), grid);
+        c.* = if (pattern.covers(patterns, layer)) 0.0 else regions.groundFf(@intCast(region), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), grid);
     }
     var first: usize = 0;
     while (first < n) {
