@@ -2,7 +2,9 @@
 //! findings as a results database (`--rdb`, `--rdb-format`), its heat map
 //! (`--heatmap`, `--heatmap-window`) and its derived layers (`--dump-layers`,
 //! with the layer map at `FILE.map`), and its ESD sub-networks as SPICE
-//! (`--esd-netlist`, report E09, gpurify/esd_netlist.zig). In: the run's loaded layout and its
+//! (`--esd-netlist`, report E09, gpurify/esd_netlist.zig), and its thermal
+//! map as a grid file (`--thermal-map`, catalog ERC-E15,
+//! gpurify/export/thermal.zig). In: the run's loaded layout and its
 //! outputs. Out: the files, each written whole under a temporary name
 //! and renamed into place, and a refusal on stderr for
 //! anything they cannot say. The stdout report is unchanged by any of them.
@@ -11,6 +13,7 @@
 //! - `pub const Error = error{ Reported, OutOfMemory, WriteFailed }`
 //! - `pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
 //! - `pub fn writeEsdNetlist(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, extracted: ?*const gpurify.Extracted, head: *const gpurify.@"export".Header, err: *Writer) Error!void`
+//! - `pub fn writeThermalMap(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -103,6 +106,18 @@ pub fn writeEsdNetlist(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *con
         error.OutOfMemory => return error.OutOfMemory,
         error.WriteFailed => return error.WriteFailed,
     };
+    try save(io, dir, path, bytes.written(), err);
+}
+
+/// Writes the grid file `cli_.thermal_map` names; nothing when it names
+/// none. Refused on `err` when no `thermal_map` row converged.
+pub fn writeThermalMap(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
+    const path = cli_.thermal_map orelse return;
+    assert(cli_.command == .check and cli_.options.checks.erc);
+    assert(path.len > 0);
+    if (!outputs.thermal.solved) return refuse(err, "--thermal-map: no thermal_map row converged, so the run has no map to write", .{});
+    var bytes: Writer.Allocating = .init(arena);
+    try gpurify.@"export".thermal.writeGrid(&bytes.writer, &outputs.thermal);
     try save(io, dir, path, bytes.written(), err);
 }
 

@@ -14,7 +14,9 @@
 //! `instance` and `terminal` loading it most, where the row has one);
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
 //! `why` where a refused rule has a `refusals` row, `examined`,
-//! `violations`); `summary`, the text report's `summary:`
+//! `violations`); `thermal`, only when a `thermal_map` row converged and
+//! the caller passes its map (thermal.zig: the wire temperature table);
+//! `summary`, the text report's `summary:`
 //! block: `drc`, `erc`, `lvs`, `pex` each `{"status": ...}` with `"why"`
 //! when skipped or refused, then `area_um` and `violations_outside_area`
 //! (only for a run filtered to a window), `rules_skipped`, `rules_not_selected` (only when some rule was
@@ -26,6 +28,7 @@
 //! Contents:
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
+//! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
 //! - `pub fn representable(violations: *const Violations, waived: *const Violations) bool`
 
@@ -47,6 +50,8 @@ const Domain = text_.Domain;
 const Refusal = text_.Refusal;
 const StageStatus = text_.StageStatus;
 const Summary = text_.Summary;
+const ThermalOut = @import("check").erc.thermal.out.ThermalOut;
+const thermal_ = @import("thermal.zig");
 const assert = std.debug.assert;
 
 /// `Unrepresentable`: a measured value, limit or fix is NaN or infinite,
@@ -66,6 +71,12 @@ pub const Error = error{Unrepresentable} || Writer.Error;
 /// layer is in `layers` or is `report.no_layer`, and that `run_domains`
 /// is as long as `runs`.
 pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void {
+    return writeReportWith(w, header, strings, layers, grid, violations, waived, runs, run_domains, refusals, summary, null);
+}
+
+/// `writeReport`, and the run's thermal map's wire table under `thermal`
+/// after `runs` when `thermal` is a converged map (`Outputs.thermal`).
+pub fn writeReportWith(w: *Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void {
     assert(run_domains.len == runs.len);
     if (!representable(violations, waived)) return error.Unrepresentable;
     try w.writeAll("{\"header\":{\"tool_version\":");
@@ -107,7 +118,9 @@ pub fn writeReport(w: *Writer, header: *const Header, strings: *const StrTable, 
         };
         try w.print(",\"examined\":{d},\"violations\":{d}}}", .{ run.examined, run.violations });
     }
-    try w.writeAll("],\"summary\":{");
+    try w.writeByte(']');
+    if (thermal) |t| try thermal_.writeJson(w, strings, layers, t);
+    try w.writeAll(",\"summary\":{");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
     for (stages) |stage| {
         try w.print("\"{s}\":{{\"status\":\"{t}\"", .{ stage[0], stage[1] });

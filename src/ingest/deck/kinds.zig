@@ -217,7 +217,7 @@ pub const kinds: []const Kind = &(drc_rows.rows ++ edge_rows.rows ++ erc_rows.ro
 
 /// The rows `kinds` held when the table was split by domain
 /// (kinds/order.golden); a row added or removed changes both.
-const row_count = 259;
+const row_count = 260;
 
 comptime {
     assert(kinds.len == row_count);

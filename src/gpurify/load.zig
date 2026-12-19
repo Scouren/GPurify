@@ -67,6 +67,9 @@ pub const Inputs = struct {
     /// grid rules then read those currents, placed through LVS, in place of
     /// the intent's budgets. Needs `reference`.
     currents: ?[]const u8 = null,
+    /// A per-instance power table (gpurify's power_table.zig): heat on the
+    /// ERC thermal map, placed through LVS. Needs `reference`.
+    power: ?[]const u8 = null,
     /// Temporary labels (short_labels.zig): seeds for short isolation in
     /// this run only.
     short_labels: ?[]const u8 = null,
@@ -119,6 +122,8 @@ pub const Loaded = struct {
     intent: ?ingest.intent.DesignIntent,
     /// Non-null exactly when `Inputs.currents` is.
     currents: ?ingest.currents.Currents = null,
+    /// `Inputs.power`'s text, read as is; non-null exactly when it is.
+    power: ?[]const u8 = null,
     /// The DEF and its LEFs, when the layout is a DEF.
     design: ?lefdef.Design,
     /// The parsed library `store` was flattened from, hierarchy intact, for
@@ -164,7 +169,7 @@ pub const DeckFn = *const fn (gpa: Allocator, arena: Allocator, grid: Grid, stri
 pub const NamedDeck = struct { name: []const u8, build: DeckFn };
 
 /// Which input a load error is about; its reader's field in `Diagnostic`.
-pub const Stage = enum(u8) { layout, deck, reference, intent, currents, lefdef, labels };
+pub const Stage = enum(u8) { layout, deck, reference, intent, currents, lefdef, labels, power };
 
 /// Where a load failed: the stage, the path at fault, and that reader's detail.
 pub const Diagnostic = struct {
@@ -395,6 +400,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         diag.* = .{ .stage = .currents, .path = path };
         out.currents = try ingest.currents.readCurrents(arena, arena, io, dir, path, &out.strings, &diag.currents);
     }
+    if (inputs.power) |path| out.power = try readFile(arena, io, dir, path, .power, diag);
     if (inputs.short_labels) |path| {
         const text = try readFile(arena, io, dir, path, .labels, diag);
         diag.* = .{ .stage = .labels, .path = path };

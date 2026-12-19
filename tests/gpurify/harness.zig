@@ -270,6 +270,8 @@ pub const Fixture = struct {
     intent: ?[]const u8 = null,
     /// A simulator's terminal currents (`espice-emir/1`), placed through LVS.
     currents: ?[]const u8 = null,
+    /// A per-instance power table (`--power`), placed through LVS.
+    power: ?[]const u8 = null,
     /// Nets to field-solve.
     quasistatic: []const []const u8 = &.{},
     /// The circuit simulator the simulated ERC rows run, in the fixture's
@@ -383,6 +385,10 @@ pub fn run(arena: Allocator, f: *const Fixture) !gpurify.Run {
     if (f.currents) |text| {
         try dir.writeFile(io, .{ .sub_path = "currents.json", .data = text });
         inputs.currents = "currents.json";
+    }
+    if (f.power) |text| {
+        try dir.writeFile(io, .{ .sub_path = "power.txt", .data = text });
+        inputs.power = "power.txt";
     }
     var diag: gpurify.RunDiagnostic = .{};
     var options: gpurify.RunOptions = .{ .checks = f.checks, .quasistatic_nets = f.quasistatic };

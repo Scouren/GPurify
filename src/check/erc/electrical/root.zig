@@ -16,7 +16,7 @@
 //! - `pub fn checkEmAc(r: Record, power: Power, intent: *const IntentMap, grid: Grid, t: *const EmAcTable) Allocator.Error!void`
 //! - `pub fn checkElectromigration(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const ElectromigrationTable) Allocator.Error!void`
 //! - `pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void`
-//! - `pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64) Allocator.Error!void`
+//! - `pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64, mapped: MapRead) Allocator.Error!void`
 //! - `Unit.of`, `Black.of`: the deratings (pub for current.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
 //! - `pub const floatingPieces` (current.zig): one finding per floating supply piece, for every grid rule
@@ -45,6 +45,7 @@ const attribution = @import("../power/root.zig").attribution;
 const transient = @import("../power/root.zig").transient;
 pub const tables = @import("tables.zig");
 const Kelvin = tables.Kelvin;
+const MapRead = @import("../thermal/root.zig").check.MapRead;
 const DynamicIrDropTable = tables.DynamicIrDropTable;
 const ElectromigrationTable = tables.ElectromigrationTable;
 const EmAcTable = tables.EmAcTable;
@@ -252,11 +253,12 @@ pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: 
 }
 
 /// Every row over the grid's branch currents, each edge at its own
-/// temperature above `temperature` (thermal.zig).
-pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64) Allocator.Error!void {
+/// temperature above `temperature`, or at its temperature in the thermal
+/// map when the deck asks for one (thermal.zig).
+pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64, mapped: MapRead) Allocator.Error!void {
     if (t.head.len() == 0) return;
     const solved = try solvedOrFill(r, power, intent, &t.head) orelse return;
-    try thermal.thermalRows(r, solved, grid, temperature, t, height_nm);
+    try thermal.thermalRows(r, solved, grid, temperature, t, height_nm, mapped);
 }
 
 // ---- private ----

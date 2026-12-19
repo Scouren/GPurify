@@ -178,7 +178,7 @@ pub const specs = .{
     .em_current_density = spec(struct { layers: []const []const u8 }, struct { max_density: f64, max_current_per_cut: f64, narrow_width: ?Dbu = null, narrow_current: ?f64 = null }),
     .em_rms = spec(struct { layers: []const []const u8 }, struct { frequency: []const f64, width: []const Dbu, density: []const f64, max_current_per_cut: f64 }),
     .em_peak = spec(struct { layers: []const []const u8 }, struct { frequency: []const f64, width: []const Dbu, density: []const f64, max_current_per_cut: f64 }),
-    .em_thermal = spec(struct { layers: []const []const u8 }, struct { max_density: f64, max_current_per_cut: f64, blech_limit: f64, reference_temperature: f64, activation_energy_ev: f64, current_exponent: f64, thermal_conductivity: f64, heat_spreading: f64, sigma: f64, limit_failure: f64, max_failure: f64 }),
+    .em_thermal = spec(struct { layers: []const []const u8 }, struct { max_density: f64, max_current_per_cut: f64, blech_limit: f64, reference_temperature: f64, activation_energy_ev: f64, current_exponent: f64, thermal_conductivity: f64, heat_spreading: f64, sigma: f64, limit_failure: f64, max_failure: f64, lifetime_hours: ?f64 = null, max_fit: ?f64 = null }),
     .esd_cross_domain = spec(struct {}, struct { diode: []const []const u8, local: []const []const u8, resistor: []const []const u8, min_series: ?f64 = null, max_ground_resistance: ?f64 = null, coupling_resistance: ?f64 = null }),
     .esd_exposed = spec(struct { pad: Expr }, struct { clamp: []const []const u8, resistor: []const []const u8, rated: []const []const u8, min_series: ?f64 = null }),
     .esd_ground_coupling = spec(struct {}, struct { diode: []const []const u8 }),
@@ -250,6 +250,7 @@ pub const specs = .{
     .matching_alignment = spec(struct { group: Expr }, struct { tolerance: Dbu }),
     .matching_cluster = spec(struct { group: Expr }, struct { radius: Dbu }),
     .matching_mismatch = spec(struct { group: Expr }, struct { max_sigma_vt: ?f64 = null, max_sigma_beta: ?f64 = null }),
+    .thermal_map = spec(struct { layers: []const []const u8 }, struct { cell: Dbu, conductivity: []const f64, tcr: []const f64, substrate_thickness: Dbu, substrate_conductivity: f64, sink_temperature: f64, ambient_temperature: f64, film_coefficient: f64, device_thermal_resistance: f64, max_temperature: f64, tolerance: f64, max_iterations: u32 }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

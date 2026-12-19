@@ -213,6 +213,8 @@ pub fn emThermal(c: Ctx) Error!void {
     const sigma = try row.number("sigma");
     const limit_failure = try row.number("limit_failure");
     const max_failure = try row.number("max_failure");
+    const lifetime = try row.optNumber("lifetime_hours");
+    const max_fit = try row.optNumber("max_fit");
     const t = &c.rs.tables.em_thermal;
     const gpa = c.gpa;
     try row.head(gpa, &t.head);
@@ -227,6 +229,8 @@ pub fn emThermal(c: Ctx) Error!void {
     try t.sigma.append(gpa, sigma);
     try t.limit_failure.append(gpa, limit_failure);
     try t.max_failure.append(gpa, max_failure);
+    try t.lifetime_h.append(gpa, lifetime);
+    try t.max_fit.append(gpa, max_fit);
     try pushCsr(gpa, &t.layer_start, &t.layer, layers);
 }
 

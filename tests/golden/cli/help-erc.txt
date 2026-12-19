@@ -5,7 +5,7 @@ Checks the deck's electrical rules.
 
 options:
   --deck <file|name>                   The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet).
-  --reference <netlist>                The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents.
+  --reference <netlist>                The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents or --power.
   --define <NAME[=VALUE]>              Defines a Verilog macro before the reference is read. Repeat for more.
   --tie-low <net>                      The supply net a Verilog constant's 0 bits connect to.
   --tie-high <net>                     The supply net a Verilog constant's 1 bits connect to.
@@ -13,7 +13,9 @@ options:
   --bus <square|angle>                 How a Verilog bus bit is named: d[3] or d<3>. Default square.
   --intent <file>                      The design intent file: supply voltages and per-net limits.
   --currents <file>                    Simulated per-terminal currents for the electromigration and IR-drop rules. Needs --reference.
+  --power <file>                       Per-instance power, a table of instance and power in W, as heat on the thermal_map rows' die. Needs --reference.
   --esd-netlist <file>                 Also writes each esd_path pin's discharge network into each supply as a SPICE subcircuit, for a transient run. Needs --intent.
+  --thermal-map <file>                 Also writes the thermal_map row's converged die map, each cell's temperature and heat, as a plain grid file.
   --sim-models <file>                  A device model file the simulated rules' ngspice benches include. Repeat for more.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).

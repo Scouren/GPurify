@@ -34,6 +34,7 @@ const build_pattern = @import("build_pattern.zig");
 const window = @import("build_window.zig");
 const simulated = @import("build_sim.zig");
 const build_matching = @import("build_matching.zig");
+const thermal = @import("thermal/root.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -185,6 +186,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .matching_alignment => build_matching.alignment(c),
         .matching_cluster => build_matching.cluster(c),
         .matching_mismatch => build_matching.mismatch(c),
+        .thermal_map => thermal.build.thermalMap(c),
     };
 }
 

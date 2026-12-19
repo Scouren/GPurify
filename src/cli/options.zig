@@ -54,7 +54,9 @@ pub const Flag = enum {
     bus,
     intent,
     currents,
+    power,
     @"esd-netlist",
+    @"thermal-map",
     @"sim-models",
     quasistatic,
     @"random-walk",
@@ -115,7 +117,7 @@ pub const Row = struct { value: ?[]const u8, repeat: Repeat = .once, takes: Comm
 
 pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .deck = .{ .value = "<file|name>", .takes = but(&.{ .system, .compare, .deck, .characterise }), .help = "The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet)." },
-    .reference = .{ .value = "<netlist>", .repeat = .many, .takes = on(&.{ .erc, .lvs, .pex, .all, .lib, .system }), .help = "The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents." },
+    .reference = .{ .value = "<netlist>", .repeat = .many, .takes = on(&.{ .erc, .lvs, .pex, .all, .lib, .system }), .help = "The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents or --power." },
     .define = .{ .value = "<NAME[=VALUE]>", .repeat = .many, .takes = reading, .help = "Defines a Verilog macro before the reference is read. Repeat for more." },
     .@"tie-low" = .{ .value = "<net>", .takes = reading, .help = "The supply net a Verilog constant's 0 bits connect to." },
     .@"tie-high" = .{ .value = "<net>", .takes = reading, .help = "The supply net a Verilog constant's 1 bits connect to." },
@@ -123,7 +125,9 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .bus = .{ .value = "<square|angle>", .takes = reading, .help = "How a Verilog bus bit is named: d[3] or d<3>. Default square." },
     .intent = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "The design intent file: supply voltages and per-net limits." },
     .currents = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "Simulated per-terminal currents for the electromigration and IR-drop rules. Needs --reference." },
+    .power = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "Per-instance power, a table of instance and power in W, as heat on the thermal_map rows' die. Needs --reference." },
     .@"esd-netlist" = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "Also writes each esd_path pin's discharge network into each supply as a SPICE subcircuit, for a transient run. Needs --intent." },
+    .@"thermal-map" = .{ .value = "<file>", .takes = on(&.{ .erc, .all }), .help = "Also writes the thermal_map row's converged die map, each cell's temperature and heat, as a plain grid file." },
     .@"sim-models" = .{ .value = "<file>", .repeat = .many, .takes = on(&.{ .erc, .all }), .help = "A device model file the simulated rules' ngspice benches include. Repeat for more." },
     .quasistatic = .{ .value = "<net>", .repeat = .many, .takes = on(&.{.pex}), .help = "Field-solves this net's capacitance and inductance. Repeat for more nets." },
     .@"random-walk" = .{ .value = "<error>", .takes = on(&.{.pex}), .help = "Solves the --quasistatic nets' capacitance by random walk to this relative error, 0.0001 to 0.5." },

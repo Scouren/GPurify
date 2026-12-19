@@ -211,7 +211,7 @@ guard_ring_bias - absent guard_ring_bias { 0 } more=false limit=- power:power
 hv_domain - absent hv_domain {  } more=false limit=- max_delta:max_domain_delta isolation:isolation
 ir_drop - absent ir_drop {  } more=false limit=-
 dynamic_ir_drop - absent dynamic_ir_drop {  } more=false limit=-
-em_thermal - absent em_thermal { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut blech_limit:blech_limit reference_temperature:reference_temperature activation_energy:activation_energy_ev current_exponent:current_exponent thermal_conductivity:thermal_conductivity spreading:heat_spreading sigma:sigma limit_failure:limit_failure max_failure:max_failure
+em_thermal - absent em_thermal { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut blech_limit:blech_limit reference_temperature:reference_temperature activation_energy:activation_energy_ev current_exponent:current_exponent thermal_conductivity:thermal_conductivity spreading:heat_spreading sigma:sigma limit_failure:limit_failure max_failure:max_failure lifetime:lifetime_hours max_fit:max_fit
 latchup_victim - absent latchup_victim { 0, 1, 2 } more=false limit=- within:within max_distance:max_distance pad:pad bias:bias forward:forward overshoot:overshoot undershoot:undershoot
 missing_tie - absent missing_tie { 0, 1 } more=false limit=- max_distance:max_distance
 multiple_drivers - absent multiple_drivers {  } more=false limit=- max:max_drivers
@@ -257,3 +257,4 @@ matching_symmetry - absent matching_symmetry { 0 } more=false limit=- axis:axis 
 matching_alignment - absent matching_alignment { 0 } more=false limit=- tolerance:tolerance
 matching_cluster - absent matching_cluster { 0 } more=false limit=- radius:radius
 matching_mismatch - absent matching_mismatch { 0 } more=false limit=- max_sigma_vt:max_sigma_vt max_sigma_beta:max_sigma_beta
+thermal_map - absent thermal_map { 0 } more=true limit=- cell:cell conductivity:conductivity tcr:tcr substrate_thickness:substrate_thickness substrate_conductivity:substrate_conductivity sink_temperature:sink_temperature ambient_temperature:ambient_temperature film:film_coefficient device_resistance:device_thermal_resistance max_temperature:max_temperature tolerance:tolerance max_iterations:max_iterations

@@ -68,6 +68,20 @@ const thermal_deck =
     \\
 ;
 
+/// Two metals, a `thermal_map` row on both with `{conductivity}` filled
+/// per case, an `em_thermal` row without a FIT budget and one with
+/// `{budget}`.
+const map_deck =
+    \\grid 1nm
+    \\layer met1 = gds(1, 0)
+    \\layer met2 = gds(2, 0)
+    \\connect conductors [met1, met2]
+    \\rule th thermal_map(met1, met2; cell: 5um, conductivity: [{conductivity}], tcr: [0.0039, 0.0035], substrate_thickness: 10um, substrate_conductivity: 148W/mK, sink_temperature: 85C, ambient_temperature: 25C, film: 10, device_resistance: 2000, max_temperature: 125C, tolerance: 0.001, max_iterations: 40)
+    \\rule em1 em_thermal(met1; max_density: 1mA/um, max_current_per_cut: 1mA, blech_limit: 1nA, reference_temperature: 85C, activation_energy: 0.9eV, current_exponent: 2, thermal_conductivity: 1.4W/mK, spreading: 0.88, sigma: 0.4, limit_failure: 0.1%, max_failure: 1%)
+    \\rule em2 em_thermal(met1; max_density: 1mA/um, max_current_per_cut: 1mA, blech_limit: 1nA, reference_temperature: 85C, activation_energy: 0.9eV, current_exponent: 2, thermal_conductivity: 1.4W/mK, spreading: 0.88, sigma: 0.4, limit_failure: 0.1%, max_failure: 1%{budget})
+    \\
+;
+
 const voltage_head =
     \\grid 5nm
     \\layer met1 = gds(1, 0)
@@ -261,5 +275,55 @@ test "an em_thermal row reads into its columns" {
         var d: Diagnostic = .{};
         try testing.expectError(want, erc.fromDeck(gpa, &bb.deck, &bb.strings, &d));
         if (want == error.NotAFraction) try testing.expectEqualStrings("limit_failure", d.param);
+    }
+}
+
+test "a thermal_map row and em_thermal's FIT budget read into their columns" {
+    // Oracle: construct-from-answer, against `thermal_map` (ERC-E15) and
+    // `em_thermal`'s `lifetime` and `max_fit` (ERC-E13) in
+    // docs/src/reference/erc/electromigration.md: every value lands in its
+    // column in the engine's unit (nm, K, W/(m·K), hours), the row without
+    // a budget has none, and a list of the wrong length or a budget without
+    // its lifetime is refused.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const Case = struct {
+        fn text(a: std.mem.Allocator, conductivity: []const u8, budget: []const u8) ![]u8 {
+            return std.mem.replaceOwned(u8, a, try std.mem.replaceOwned(u8, a, map_deck, "{conductivity}", conductivity), "{budget}", budget);
+        }
+    };
+    var b = try parse(try Case.text(arena, "1.4, 2.5", ", lifetime: 100000h, max_fit: 10"));
+    defer b.deinit();
+    var diag: Diagnostic = .{};
+    var rs = try erc.fromDeck(gpa, &b.deck, &b.strings, &diag);
+    defer rs.deinit(gpa);
+    const m = &rs.tables.thermal_map;
+    try testing.expectEqual(@as(u32, 1), m.head.len());
+    try testing.expectEqualSlices(u32, &.{ 0, 2 }, m.layer_start.items);
+    try testing.expectEqualSlices(f64, &.{ 1.4, 2.5 }, m.conductivity.items);
+    try testing.expectEqualSlices(f64, &.{ 0.0039, 0.0035 }, m.tcr.items);
+    try testing.expectEqual(@as(i64, 5_000), m.cell.items[0]);
+    try testing.expectEqual(@as(i64, 10_000), m.substrate_thickness.items[0]);
+    try testing.expectEqualSlices(f64, &.{148.0}, m.substrate_conductivity.items);
+    try testing.expectEqual(@as(f64, 85.0 + 273.15), m.sink_temperature.items[0].raw);
+    try testing.expectEqual(@as(f64, 25.0 + 273.15), m.ambient_temperature.items[0].raw);
+    try testing.expectEqualSlices(f64, &.{10.0}, m.film_coefficient.items);
+    try testing.expectEqualSlices(f64, &.{2000.0}, m.device_thermal_resistance.items);
+    try testing.expectEqual(@as(f64, 125.0 + 273.15), m.max_temperature.items[0].raw);
+    try testing.expectEqualSlices(f64, &.{0.001}, m.tolerance.items);
+    try testing.expectEqualSlices(u32, &.{40}, m.max_iterations.items);
+    const t = &rs.tables.em_thermal;
+    try testing.expectEqualSlices(?f64, &.{ null, 100_000.0 }, t.lifetime_h.items);
+    try testing.expectEqualSlices(?f64, &.{ null, 10.0 }, t.max_fit.items);
+    for ([_][2][]const u8{ .{ "1.4", "" }, .{ "1.4, 2.5", ", max_fit: 10" } }) |case| {
+        var bb = try parse(try Case.text(arena, case[0], case[1]));
+        defer bb.deinit();
+        var d: Diagnostic = .{};
+        if (erc.fromDeck(gpa, &bb.deck, &bb.strings, &d)) |ok| {
+            var kept = ok;
+            kept.deinit(gpa);
+            return error.TestUnexpectedResult;
+        } else |_| {}
     }
 }
