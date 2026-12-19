@@ -24,6 +24,7 @@
 //! - `pub fn layersOf(rule: Rule, out: *[7]LayerId) []const LayerId`
 //! - `pub fn splittable(rule: Rule, store: *const GeometryStore, min_rows: u32) ?Dbu`
 //! - `pub fn assign(gpa: Allocator, store: *const GeometryStore, layers: []const LayerId, halo: Dbu, regions: u16, shift: u32) Allocator.Error!Assignment`
+//! - `pub fn clusterInto(gpa: Allocator, store: *const GeometryStore, layers: []const LayerId, halo: Dbu, parent: []u32) Allocator.Error!void`
 //! - `pub fn subStore(gpa: Allocator, store: *const GeometryStore, rows: []const PolyId, out: *GeometryStore) Allocator.Error!void`
 //! - `pub fn toFlat(v: *Violations, rows: []const PolyId) void`
 
@@ -127,23 +128,7 @@ pub fn assign(gpa: Allocator, store: *const GeometryStore, layers: []const Layer
     assert(n >= 1);
     const parent = try gpa.alloc(u32, n);
     defer gpa.free(parent);
-    for (parent, 0..) |*p, i| p.* = @intCast(i);
-    // Unions over every pair within the halo, on a layer and across two.
-    {
-        var indexes: [max_layers]SpatialIndex = @splat(.empty);
-        defer for (&indexes) |*ix| ix.deinit(gpa);
-        var pairs: std.ArrayList(Pair) = .empty;
-        defer pairs.deinit(gpa);
-        for (layers, 0..) |l, k| {
-            try indexes[k].build(gpa, store, l);
-            try geom.index.candidatePairsInto(gpa, store, &indexes[k], halo, &pairs);
-            for (pairs.items) |p| join(parent, localOf(store, layers, &base, p.a), localOf(store, layers, &base, p.b));
-        }
-        for (layers, 0..) |a, k| for (layers[k + 1 ..], k + 1..) |_, m| {
-            try geom.index.crossLayerPairsInto(gpa, store, a, &indexes[m], halo, &pairs);
-            for (pairs.items) |p| join(parent, localOf(store, layers, &base, p.a), localOf(store, layers, &base, p.b));
-        };
-    }
+    try clusterInto(gpa, store, layers, halo, parent);
     // Per cluster (by its root): its box and row count.
     const box = try gpa.alloc(Bbox, n);
     defer gpa.free(box);
@@ -152,8 +137,7 @@ pub fn assign(gpa: Allocator, store: *const GeometryStore, layers: []const Layer
     @memset(box, Bbox.empty);
     @memset(count, 0);
     for (0..n) |i| {
-        const root = find(parent, @intCast(i));
-        parent[i] = root;
+        const root = parent[i];
         box[root] = box[root].merge(store.polyBbox(flatOf(store, layers, &base, @intCast(i))));
         count[root] += 1;
     }
@@ -189,6 +173,36 @@ pub fn assign(gpa: Allocator, store: *const GeometryStore, layers: []const Layer
     assert(out.start[regions] == n);
     assert(std.mem.eql(u32, fill, out.start[1..]));
     return out;
+}
+
+/// Each of `layers`' rows (ascending, distinct; local index: the layers'
+/// rows one after another, so ascending local is ascending flat) gets its
+/// cluster's root in `parent`: the cluster's least local index. A cluster
+/// is the rows whose boxes come within `halo` of each other on both axes
+/// (touching at 0), transitively, on a layer and across two. Asserts
+/// `parent` has one slot per row.
+pub fn clusterInto(gpa: Allocator, store: *const GeometryStore, layers: []const LayerId, halo: Dbu, parent: []u32) Allocator.Error!void {
+    assert(halo >= 0);
+    var base: [max_layers + 1]u32 = undefined;
+    base[0] = 0;
+    for (layers, 0..) |l, k| base[k + 1] = base[k] + store.polysOnLayer(l).len();
+    assert(parent.len == base[layers.len]);
+    for (parent, 0..) |*p, i| p.* = @intCast(i);
+    var indexes: [max_layers]SpatialIndex = @splat(.empty);
+    defer for (&indexes) |*ix| ix.deinit(gpa);
+    var pairs: std.ArrayList(Pair) = .empty;
+    defer pairs.deinit(gpa);
+    for (layers, 0..) |l, k| {
+        try indexes[k].build(gpa, store, l);
+        try geom.index.candidatePairsInto(gpa, store, &indexes[k], halo, &pairs);
+        for (pairs.items) |p| join(parent, localOf(store, layers, &base, p.a), localOf(store, layers, &base, p.b));
+    }
+    for (layers, 0..) |a, k| for (layers[k + 1 ..], k + 1..) |_, m| {
+        try geom.index.crossLayerPairsInto(gpa, store, a, &indexes[m], halo, &pairs);
+        for (pairs.items) |p| join(parent, localOf(store, layers, &base, p.a), localOf(store, layers, &base, p.b));
+    };
+    for (parent, 0..) |*p, i| p.* = find(parent, @intCast(i));
+    for (parent, 0..) |p, i| assert(p <= i);
 }
 
 /// A store holding `rows` of `store` and nothing else, in the same order,

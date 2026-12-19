@@ -37,6 +37,7 @@ const lvs = check.lvs;
 const extract = @import("extract");
 const ParasiticNetwork = extract.network.ParasiticNetwork;
 const load_ = @import("load.zig");
+const tile = @import("tile/root.zig");
 const Inputs = load_.Inputs;
 const Loaded = load_.Loaded;
 const NamedDeck = load_.NamedDeck;
@@ -96,6 +97,9 @@ pub const RunOptions = struct {
     /// (`hier_drc`); both give the same report. Null leaves it to the
     /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
     drc_mode: ?hier_drc.Mode = null,
+    /// Under `drc_mode = .tiled`, the tile edge in um (`tile.edgeOf`);
+    /// null chooses one per rule. The report does not depend on it.
+    tile_um: ?f64 = null,
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
@@ -311,7 +315,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = deselected.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) } }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, out }) else .not_selected;

@@ -37,7 +37,7 @@
 //! it (`numbering.Numbering.firstRow`).
 //!
 //! Contents:
-//! - `pub const Mode = enum { flat, hierarchical }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
+//! - `pub const Mode = enum { flat, hierarchical, tiled }`, `pub const Path = enum { flat, hierarchical }`, `pub const Trace = struct`
 //! - `pub fn modeOf(option: ?Mode, deck: *const ingest.deck.hierarchy.Hierarchy) Mode`
 //! - `pub fn prepare(gpa: Allocator, loaded: *const Loaded, hs: *HierStore) Allocator.Error!bool`
 //! - `pub fn agrees(loaded: *const Loaded, hs: *const HierStore) bool`
@@ -78,9 +78,11 @@ const max_layers = cells.max_layers;
 /// The DRC's `Error`: the kernels'.
 pub const Error = check.drc.scratch.Error;
 
-/// How `--drc` runs the deck: every rule over the flat store, or the local
-/// rules per cell (this file).
-pub const Mode = enum { flat, hierarchical };
+/// How `--drc` runs the deck: every rule over the flat store, the local
+/// rules per cell (this file), or the local rules on drawn layers tile by
+/// tile and the rest as the hierarchical run (`tile`). The deck's control
+/// names the first two; the third is the command line's.
+pub const Mode = enum { flat, hierarchical, tiled };
 
 /// The path one rule took.
 pub const Path = enum { flat, hierarchical };

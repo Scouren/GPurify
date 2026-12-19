@@ -202,6 +202,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var backend: Backend = .auto;
     var threads: ?u16 = null;
     var hierarchy: ?gpurify.hier_drc.Mode = null;
+    var tile_um: ?f64 = null;
     var random_walk: ?f64 = null;
     var output: ?[]const u8 = null;
     var triplet: ?[3][]const u8 = null;
@@ -329,7 +330,12 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             },
             .@"dump-layers" => markers.dump_layers = v,
             .hierarchy => hierarchy = std.meta.stringToEnum(gpurify.hier_drc.Mode, v) orelse
-                return usage(arena, message, "unknown --hierarchy {s}; expected flat or hierarchical", .{v}),
+                return usage(arena, message, "unknown --hierarchy {s}; expected flat, hierarchical or tiled", .{v}),
+            .tile => tile_um = blk: {
+                const um = std.fmt.parseFloat(f64, v) catch 0;
+                if (!(um > 0 and std.math.isFinite(um))) return usage(arena, message, "--tile wants a positive length in um, got {s}", .{v});
+                break :blk um;
+            },
             // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
             .define => {
                 const at = std.mem.indexOfScalar(u8, v, '=') orelse v.len;
@@ -424,6 +430,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (sub == .erc and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
+    if (tile_um != null and hierarchy != .tiled) return usage(arena, message, "--tile sizes the tiles of --hierarchy tiled, which was not given", .{});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
     if (random_walk != null and quasistatic.items.len == 0) return usage(arena, message, "--random-walk solves the --quasistatic nets, and none was named", .{});
     const looped = seen.contains(.@"return") or seen.contains(.frequency) or seen.contains(.sweep) or seen.contains(.ladder) or seen.contains(.touchstone);
@@ -478,7 +485,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -858,7 +865,9 @@ test "every malformed command line is refused with its message" {
         .{ "fill t u --deck d --heatmap h", "fill takes no --rdb, --heatmap or --dump-layers" },
         .{ "lib t --deck d --spec s --output-dir o --rdb r", "lib takes no --rdb, --heatmap or --dump-layers" },
         .{ "drc t.def --deck d --dump-layers x.gds", "--dump-layers adds the derived layers to a GDS layout, not a DEF" },
-        .{ "drc t --deck d --hierarchy deep", "unknown --hierarchy deep; expected flat or hierarchical" },
+        .{ "drc t --deck d --hierarchy deep", "unknown --hierarchy deep; expected flat, hierarchical or tiled" },
+        .{ "drc t --deck d --tile 5", "--tile sizes the tiles of --hierarchy tiled, which was not given" },
+        .{ "drc t --deck d --hierarchy tiled --tile 0", "--tile wants a positive length in um, got 0" },
         .{ "erc t --deck d --hierarchy flat", "erc takes no --hierarchy" },
         .{ "xor t u --deck d --hierarchy hierarchical", "xor takes no --hierarchy" },
     };
