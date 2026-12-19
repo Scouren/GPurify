@@ -110,6 +110,7 @@ test {
     _ = @import("check/drc/drc_octilinear.zig");
     _ = @import("check/drc/diagonal_kinds.zig");
     _ = @import("check/drc/edge_round.zig");
+    _ = @import("check/drc/angle_reach.zig");
     _ = @import("check/drc/shape_octilinear.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
