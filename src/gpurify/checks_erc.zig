@@ -159,7 +159,7 @@ fn placeActivity(run_arena: Allocator, loaded: *const Loaded, loads: []const rep
     if (loaded.currents == null) return refuse(run_arena, why, "--vcd and --windows need --currents: they name the simulated instances it places", .{});
     var dump: ?ingest.vcd.Dump = null;
     if (loaded.vcd) |file| {
-        if (ingest.vcd.isFsdbName(file[0])) return refuse(run_arena, why, "E3901: --vcd {s}: an FSDB dump is a closed binary format; write a VCD instead", .{file[0]});
+        if (ingest.vcd.isFsdbName(file[0])) return refuse(run_arena, why, "E4001: --vcd {s}: an FSDB dump is a closed binary format; write a VCD instead", .{file[0]});
         var diag: ingest.vcd.Diagnostic = .{};
         dump = ingest.vcd.parseDump(run_arena, file[1], &diag) catch |err| switch (err) {
             error.Refused => return refuse(run_arena, why, "--vcd {s}: {s}", .{ file[0], diag.text() }),
@@ -177,7 +177,7 @@ fn placeActivity(run_arena: Allocator, loaded: *const Loaded, loads: []const rep
     var activity: erc.power.switching.Activity = .{};
     var unplaced: erc.power.switching.Unplaced = .{};
     erc.power.switching.placeInto(run_arena, &loaded.strings, loads, if (dump) |*d| d else null, if (windows) |*w| w else null, &activity, &unplaced) catch |err| switch (err) {
-        error.Unplaced => return refuse(run_arena, why, "{s}: {s} {s} names no instance of --currents", .{ unplaced.code, if (std.mem.eql(u8, unplaced.code, "E3907")) "the --vcd scope" else "the --windows row", unplaced.name }),
+        error.Unplaced => return refuse(run_arena, why, "{s}: {s} {s} names no instance of --currents", .{ unplaced.code, if (std.mem.eql(u8, unplaced.code, "E4007")) "the --vcd scope" else "the --windows row", unplaced.name }),
         error.OutOfMemory => return error.OutOfMemory,
     };
     assert(activity.toggle_start.len == activity.instance.len + 1);
@@ -315,4 +315,12 @@ fn byLayerBbox(wanted: []const Wanted, a: u32, b: u32) bool {
     const y = wanted[b];
     if (x.layer != y.layer) return @backingInt(x.layer) < @backingInt(y.layer);
     return std.mem.order(i64, &x.bbox, &y.bbox) == .lt;
+}
+
+// ---- tests ----
+
+test "every activity code this file spells is in the shared list" {
+    // Oracle: ingest/vcd.zig `activity_codes`, the list its test checks
+    // against the deck's diagnostic codes.
+    try std.testing.expectEqual(@as(?[]const u8, null), ingest.vcd.unlistedCode(@embedFile("checks_erc.zig")));
 }

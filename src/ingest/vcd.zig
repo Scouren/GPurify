@@ -8,22 +8,35 @@
 //! `$dumpall` restate, are not. FSDB, a closed binary format, is refused
 //! by name: its content is not public.
 //!
-//! Refusals are coded, the code first in the diagnostic: E3901 an FSDB (or
-//! any binary) file; E3902 a dump that is not VCD (a section left open, a
-//! value change before `$enddefinitions`, a `$var` without its fields); E3903
-//! a `$timescale` other than 1, 10 or 100 of s, ms, us, ns, ps or fs; E3904
-//! a time not after the last one; E3905 a value change of an identifier no
+//! Refusals are coded, the code first in the diagnostic: E4001 an FSDB (or
+//! any binary) file; E4002 a dump that is not VCD (a section left open, a
+//! value change before `$enddefinitions`, a `$var` without its fields); E4003
+//! a `$timescale` other than 1, 10 or 100 of s, ms, us, ns, ps or fs; E4004
+//! a time not after the last one; E4005 a value change of an identifier no
 //! `$var` declares.
+//!
+//! `activity_codes` lists every code the activity path spells (this
+//! reader, ingest/windows.zig, check's erc/power/switching.zig and
+//! gpurify/checks_erc.zig); its test fails when one of those files spells
+//! a code the list lacks or the list holds a deck diagnostic's code.
 //!
 //! Contents:
 //! - `pub const Error`, `pub const Diagnostic`, `Diagnostic.text(d: *const Diagnostic) []const u8`
 //! - `pub const Dump = struct`, `Dump.togglesOf(d: *const Dump, v: u32) []const f64`
 //! - `pub fn parseDump(arena: Allocator, source: []const u8, diag: *Diagnostic) Error!Dump`
 //! - `pub fn isFsdbName(path: []const u8) bool`
+//! - `pub const activity_codes`, `pub fn unlistedCode(source: []const u8) ?[]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
+
+/// The switching-activity codes, E4001 to E4008: FSDB or binary, not VCD,
+/// timescale, time order, undeclared identifier (this file), a window
+/// table (ingest/windows.zig), a dump scope and a window row naming no
+/// instance (check's erc/power/switching.zig). Apart from the deck's codes
+/// (deck/diagnostic.zig `Code`), which the test below checks.
+pub const activity_codes = [_][]const u8{ "E4001", "E4002", "E4003", "E4004", "E4005", "E4006", "E4007", "E4008" };
 
 /// Why a dump was refused; the diagnostic's text starts with the code.
 pub const Error = error{ Refused, OutOfMemory };
@@ -81,7 +94,7 @@ const Tokens = struct {
     fn skipSection(t: *Tokens, diag: *Diagnostic) Error!void {
         const from = t.line;
         while (t.next()) |w| if (std.mem.eql(u8, w, "$end")) return;
-        return diag.set("E3902: a section opened at line {d} has no $end", .{from});
+        return diag.set("E4002: a section opened at line {d} has no $end", .{from});
     }
 };
 
@@ -90,10 +103,30 @@ pub fn isFsdbName(path: []const u8) bool {
     return std.ascii.endsWithIgnoreCase(path, ".fsdb");
 }
 
+/// The first code `source` spells as a string literal's start (`"E` and
+/// four digits) that `activity_codes` lacks; null when it spells none.
+pub fn unlistedCode(source: []const u8) ?[]const u8 {
+    assert(activity_codes.len == 8);
+    var at: usize = 0;
+    while (std.mem.indexOfPos(u8, source, at, "\"E")) |q| : (at = q + 1) {
+        assert(q < source.len);
+        if (q + 6 > source.len) return null;
+        const code = source[q + 1 .. q + 6];
+        const digits = for (code[1..]) |c| {
+            if (!std.ascii.isDigit(c)) break false;
+        } else true;
+        if (!digits) continue;
+        for (activity_codes) |listed| {
+            if (std.mem.eql(u8, listed, code)) break;
+        } else return code;
+    }
+    return null;
+}
+
 /// Parses `source` (module doc). Names, toggles and scratch go to `arena`.
 pub fn parseDump(arena: Allocator, source: []const u8, diag: *Diagnostic) Error!Dump {
     for (source[0..@min(source.len, 4096)]) |c| if (c == 0 or (c < 0x20 and c != '\n' and c != '\r' and c != '\t')) {
-        return diag.set("E3901: a binary file, not a value change dump (FSDB is a closed format; dump VCD instead)", .{});
+        return diag.set("E4001: a binary file, not a value change dump (FSDB is a closed format; dump VCD instead)", .{});
     };
     var tok: Tokens = .{ .source = source };
     var scope: std.ArrayList([]const u8) = .empty;
@@ -102,21 +135,21 @@ pub fn parseDump(arena: Allocator, source: []const u8, diag: *Diagnostic) Error!
     var ps_per_tick: f64 = 1.0;
     // The declarations.
     while (true) {
-        const word = tok.next() orelse return diag.set("E3902: no $enddefinitions", .{});
+        const word = tok.next() orelse return diag.set("E4002: no $enddefinitions", .{});
         if (std.mem.eql(u8, word, "$enddefinitions")) {
             try tok.skipSection(diag);
             break;
         } else if (std.mem.eql(u8, word, "$scope")) {
             _ = tok.next();
-            try scope.append(arena, tok.next() orelse return diag.set("E3902: $scope without a name at line {d}", .{tok.line}));
+            try scope.append(arena, tok.next() orelse return diag.set("E4002: $scope without a name at line {d}", .{tok.line}));
             try tok.skipSection(diag);
         } else if (std.mem.eql(u8, word, "$upscope")) {
-            _ = scope.pop() orelse return diag.set("E3902: $upscope outside any scope at line {d}", .{tok.line});
+            _ = scope.pop() orelse return diag.set("E4002: $upscope outside any scope at line {d}", .{tok.line});
             try tok.skipSection(diag);
         } else if (std.mem.eql(u8, word, "$var")) {
             var field: [4][]const u8 = undefined;
             for (&field) |*f| f.* = tok.next() orelse "$end";
-            for (field) |f| if (std.mem.eql(u8, f, "$end")) return diag.set("E3902: a $var without type, size, code and reference at line {d}", .{tok.line});
+            for (field) |f| if (std.mem.eql(u8, f, "$end")) return diag.set("E4002: a $var without type, size, code and reference at line {d}", .{tok.line});
             try codes.append(arena, field[2]);
             var name: std.ArrayList(u8) = .empty;
             for (scope.items[@min(scope.items.len, 1)..]) |s| {
@@ -130,7 +163,7 @@ pub fn parseDump(arena: Allocator, source: []const u8, diag: *Diagnostic) Error!
             ps_per_tick = try timescale(&tok, diag);
         } else if (word.len > 0 and word[0] == '$') {
             try tok.skipSection(diag);
-        } else return diag.set("E3902: `{s}` before $enddefinitions at line {d}", .{ word, tok.line });
+        } else return diag.set("E4002: `{s}` before $enddefinitions at line {d}", .{ word, tok.line });
     }
     return changes(arena, &tok, names.items, codes.items, ps_per_tick, diag);
 }
@@ -143,16 +176,16 @@ fn timescale(tok: *Tokens, diag: *Diagnostic) Error!f64 {
     var len: usize = 0;
     while (tok.next()) |w| {
         if (std.mem.eql(u8, w, "$end")) break;
-        if (len + w.len > text.len) return diag.set("E3903: a $timescale too long at line {d}", .{tok.line});
+        if (len + w.len > text.len) return diag.set("E4003: a $timescale too long at line {d}", .{tok.line});
         @memcpy(text[len..][0..w.len], w);
         len += w.len;
-    } else return diag.set("E3902: $timescale has no $end", .{});
+    } else return diag.set("E4002: $timescale has no $end", .{});
     const s = text[0..len];
     const digits = std.mem.indexOfNone(u8, s, "0123456789") orelse s.len;
-    const number: f64 = if (std.mem.eql(u8, s[0..digits], "1")) 1 else if (std.mem.eql(u8, s[0..digits], "10")) 10 else if (std.mem.eql(u8, s[0..digits], "100")) 100 else return diag.set("E3903: $timescale `{s}` is not 1, 10 or 100 of a unit", .{s});
+    const number: f64 = if (std.mem.eql(u8, s[0..digits], "1")) 1 else if (std.mem.eql(u8, s[0..digits], "10")) 10 else if (std.mem.eql(u8, s[0..digits], "100")) 100 else return diag.set("E4003: $timescale `{s}` is not 1, 10 or 100 of a unit", .{s});
     const units = [_]struct { []const u8, f64 }{ .{ "s", 1e12 }, .{ "ms", 1e9 }, .{ "us", 1e6 }, .{ "ns", 1e3 }, .{ "ps", 1 }, .{ "fs", 1e-3 } };
     for (units) |u| if (std.mem.eql(u8, s[digits..], u[0])) return number * u[1];
-    return diag.set("E3903: $timescale `{s}` has no unit of s, ms, us, ns, ps or fs", .{s});
+    return diag.set("E4003: $timescale `{s}` has no unit of s, ms, us, ns, ps or fs", .{s});
 }
 
 /// The value changes after `$enddefinitions` → the dump.
@@ -171,9 +204,9 @@ fn changes(arena: Allocator, tok: *Tokens, names: []const []const u8, codes: []c
     var restating = false;
     while (tok.next()) |word| {
         if (word[0] == '#') {
-            const ticks = std.fmt.parseInt(u64, word[1..], 10) catch return diag.set("E3902: `{s}` is no time at line {d}", .{ word, tok.line });
+            const ticks = std.fmt.parseInt(u64, word[1..], 10) catch return diag.set("E4002: `{s}` is no time at line {d}", .{ word, tok.line });
             const t = @as(f64, @floatFromInt(ticks)) * ps_per_tick;
-            if (now) |n| if (!(t > n)) return diag.set("E3904: time {s} is not after the last at line {d}", .{ word, tok.line });
+            if (now) |n| if (!(t > n)) return diag.set("E4004: time {s} is not after the last at line {d}", .{ word, tok.line });
             now = t;
             continue;
         }
@@ -195,8 +228,8 @@ fn changes(arena: Allocator, tok: *Tokens, names: []const []const u8, codes: []c
         const raw = if (vector) word[1..] else word[0..1];
         const zeros = if (vector and (word[0] == 'b' or word[0] == 'B')) std.mem.indexOfNone(u8, raw, "0") orelse raw.len -| 1 else 0;
         const value = raw[@min(zeros, raw.len -| 1)..];
-        const code = if (vector) tok.next() orelse return diag.set("E3902: `{s}` without an identifier at line {d}", .{ word, tok.line }) else word[1..];
-        const list = vars.get(code) orelse return diag.set("E3905: a change of `{s}`, which no $var declares, at line {d}", .{ code, tok.line });
+        const code = if (vector) tok.next() orelse return diag.set("E4002: `{s}` without an identifier at line {d}", .{ word, tok.line }) else word[1..];
+        const list = vars.get(code) orelse return diag.set("E4005: a change of `{s}`, which no $var declares, at line {d}", .{ code, tok.line });
         const known = std.mem.indexOfAny(u8, value, "xXzZ") == null;
         const before = last.get(code) orelse "";
         const toggled = !restating and known and before.len > 0 and !std.mem.eql(u8, before, value);
@@ -262,11 +295,11 @@ test "refusals carry their codes" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const cases = [_]struct { []const u8, []const u8 }{
-        .{ "FSDB\x00\x01\x02", "E3901" },
-        .{ "$scope module tb $end", "E3902" },
-        .{ "$timescale 3 ns $end $enddefinitions $end", "E3903" },
-        .{ "$scope module t $end $var wire 1 ! a $end $upscope $end $enddefinitions $end #5 1! #5 0!", "E3904" },
-        .{ "$enddefinitions $end #0 1?", "E3905" },
+        .{ "FSDB\x00\x01\x02", "E4001" },
+        .{ "$scope module tb $end", "E4002" },
+        .{ "$timescale 3 ns $end $enddefinitions $end", "E4003" },
+        .{ "$scope module t $end $var wire 1 ! a $end $upscope $end $enddefinitions $end #5 1! #5 0!", "E4004" },
+        .{ "$enddefinitions $end #0 1?", "E4005" },
     };
     for (cases) |c| {
         var diag: Diagnostic = .{};
@@ -274,4 +307,22 @@ test "refusals carry their codes" {
         try std.testing.expect(std.mem.startsWith(u8, diag.text(), c[1]));
     }
     try std.testing.expect(isFsdbName("run/top.FSDB"));
+}
+
+test "every activity code is listed and none is a deck diagnostic code" {
+    // Oracle: the deck's own code enum (deck/diagnostic.zig `Code`), whose
+    // names are the codes a deck error prints: no activity code may be one
+    // of them, and every code this reader and ingest/windows.zig spell is
+    // in `activity_codes` (check's switching.zig and gpurify's
+    // checks_erc.zig check their own spelling against the list).
+    const deck_code = @import("deck/diagnostic.zig").Code;
+    for (activity_codes) |code| {
+        if (std.meta.stringToEnum(deck_code, code)) |_| {
+            std.debug.print("{s} is also a deck diagnostic code\n", .{code});
+            return error.TestUnexpectedResult;
+        }
+    }
+    try std.testing.expectEqual(@as(?[]const u8, null), unlistedCode(@embedFile("vcd.zig")));
+    try std.testing.expectEqual(@as(?[]const u8, null), unlistedCode(@embedFile("windows.zig")));
+    try std.testing.expectEqualStrings("E" ++ "4009", unlistedCode("x \"" ++ "E" ++ "4009: y\"").?);
 }

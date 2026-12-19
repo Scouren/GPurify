@@ -328,15 +328,15 @@ test "the wave table follows the worst node step by step and reads back as the w
 test "a name the currents lack, a malformed dump and an FSDB refuse the stage by code" {
     // Oracle: the coded contract (switching.zig `placeInto`, ingest/vcd.zig,
     // gpurify/checks_erc.zig): a dump scope no simulated instance carries
-    // E3907, a window row E3908, a dump that is not VCD its reader's code,
-    // and a dump named .fsdb E3901 before it is read.
+    // E4007, a window row E4008, a dump that is not VCD its reader's code,
+    // and a dump named .fsdb E4001 before it is read.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const stray = try std.mem.replaceOwned(u8, arena, dump, "module r14", "module r99");
-    try expectRefused(&try ercRun(arena, stray, null, false), "E3907: the --vcd scope xdut.r99 names no instance of --currents");
-    try expectRefused(&try ercRun(arena, null, "xdut.r99 0ps 10ps\n", false), "E3908: the --windows row xdut.r99 names no instance of --currents");
-    try expectRefused(&try ercRun(arena, "#10\n1!\n", null, false), "E390");
+    try expectRefused(&try ercRun(arena, stray, null, false), "E4007: the --vcd scope xdut.r99 names no instance of --currents");
+    try expectRefused(&try ercRun(arena, null, "xdut.r99 0ps 10ps\n", false), "E4008: the --windows row xdut.r99 names no instance of --currents");
+    try expectRefused(&try ercRun(arena, "#10\n1!\n", null, false), "E4002: `#10` before $enddefinitions");
     var f: Fixture = .init("erc/dynamic/fsdb", &.{"ERC-E11"}, deck, .{ .erc = true });
     f.layout = try rail(arena);
     f.intent = intent;
@@ -344,5 +344,5 @@ test "a name the currents lack, a malformed dump and an FSDB refuse the stage by
     f.currents = try currents(arena);
     f.vcd = dump;
     f.vcd_path = "dump.fsdb";
-    try expectRefused(&try harness.run(arena, &f), "E3901: --vcd dump.fsdb");
+    try expectRefused(&try harness.run(arena, &f), "E4001: --vcd dump.fsdb");
 }

@@ -22,8 +22,8 @@
 //! instance, or a glob (`*`, `?`) names every instance it matches, the
 //! first row naming an instance placing it. An instance named by both
 //! reads the dump. A name that is no
-//! instance of the grid's loads is refused, coded: E3907 a dump scope,
-//! E3908 a window row (a glob matching none).
+//! instance of the grid's loads is refused, coded: E4007 a dump scope,
+//! E4008 a window row (a glob matching none).
 //!
 //! Contents:
 //! - `pub const Activity = struct`, `rowOf(a, instance: StrId) ?usize`, `pub const Mode = enum(u8) { window, toggles }`
@@ -83,7 +83,7 @@ pub fn placeInto(arena: Allocator, strings: *const StrTable, loads: []const Load
     var times: std.AutoArrayHashMapUnmanaged(StrId, std.ArrayList(f64)) = .empty;
     if (dump) |d| for (d.name, 0..) |name, v| {
         const dot = std.mem.lastIndexOfScalar(u8, name, '.') orelse continue;
-        const id = try instanceNamed(strings, &known, name[0..dot], "E3907", unplaced);
+        const id = try instanceNamed(strings, &known, name[0..dot], "E4007", unplaced);
         const row = try times.getOrPut(arena, id);
         if (!row.found_existing) row.value_ptr.* = .empty;
         try row.value_ptr.appendSlice(arena, d.togglesOf(@intCast(v)));
@@ -91,7 +91,7 @@ pub fn placeInto(arena: Allocator, strings: *const StrTable, loads: []const Load
     var window: std.AutoArrayHashMapUnmanaged(StrId, [2]f64) = .empty;
     if (windows) |w| for (w.name, w.start_ps, w.width_ps) |name, start, width| {
         if (std.mem.indexOfAny(u8, name, "*?") == null) {
-            const row = try window.getOrPut(arena, try instanceNamed(strings, &known, name, "E3908", unplaced));
+            const row = try window.getOrPut(arena, try instanceNamed(strings, &known, name, "E4008", unplaced));
             if (!row.found_existing) row.value_ptr.* = .{ start, width };
             continue;
         }
@@ -102,7 +102,7 @@ pub fn placeInto(arena: Allocator, strings: *const StrTable, loads: []const Load
             if (!row.found_existing) row.value_ptr.* = .{ start, width };
         };
         if (!matched) {
-            unplaced.* = .{ .code = "E3908", .name = name };
+            unplaced.* = .{ .code = "E4008", .name = name };
             return error.Unplaced;
         }
     };
@@ -213,4 +213,12 @@ fn lessId(_: void, a: StrId, b: StrId) bool {
 
 fn orderId(a: StrId, b: StrId) std.math.Order {
     return std.math.order(@backingInt(a), @backingInt(b));
+}
+
+// ---- tests ----
+
+test "every activity code this file spells is in the shared list" {
+    // Oracle: ingest/vcd.zig `activity_codes`, the list its test checks
+    // against the deck's diagnostic codes.
+    try std.testing.expectEqual(@as(?[]const u8, null), ingest.vcd.unlistedCode(@embedFile("switching.zig")));
 }

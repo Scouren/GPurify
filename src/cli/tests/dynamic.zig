@@ -210,8 +210,8 @@ test "--dynamic-waves writes the worst node's drop per step beside the report" {
 
 test "activity naming no instance of --currents, an FSDB, and activity without currents are refused" {
     // Oracle: the coded contract (catalog ERC-E11, docs/src/reference/cli.md):
-    // a window row of no simulated instance E3908 and a dump named .fsdb
-    // E3901, each the ERC stage's refusal in the summary, exit 1, as every
+    // a window row of no simulated instance E4008 and a dump named .fsdb
+    // E4001, each the ERC stage's refusal in the summary, exit 1, as every
     // --currents refusal; --vcd without --currents a usage error before
     // anything is read.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -223,10 +223,10 @@ test "activity naming no instance of --currents, an FSDB, and activity without c
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "w.txt", .data = "xdut.r99 0ps 10ps\n" });
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "d.fsdb", .data = dump });
     const stray = try ran(arena, tmp.dir, &.{ "--windows", "w.txt" });
-    try expectHas(stray, stray[1], "erc: refused, E3908: the --windows row xdut.r99 names no instance of --currents\n");
+    try expectHas(stray, stray[1], "erc: refused, E4008: the --windows row xdut.r99 names no instance of --currents\n");
     try testing.expectEqual(1, stray[0]);
     const fsdb = try ran(arena, tmp.dir, &.{ "--vcd", "d.fsdb" });
-    try expectHas(fsdb, fsdb[1], "erc: refused, E3901: --vcd d.fsdb");
+    try expectHas(fsdb, fsdb[1], "erc: refused, E4001: --vcd d.fsdb");
     try testing.expectEqual(1, fsdb[0]);
     const bare = try main.runIn(arena, tmp.dir, &.{ "erc", "t.gds", "--deck", "t.deck", "--intent", "i.json", "--vcd", "d.vcd" });
     try expectHas(bare, bare[2], "--vcd and --windows need --currents");

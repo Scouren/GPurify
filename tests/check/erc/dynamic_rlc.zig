@@ -300,7 +300,7 @@ test "a dump's scopes and a window table name the grid's instances; a name it la
     // window glob `u*`, which the dump overrides; `u3` matches only the
     // glob: a window from 250 ps 300 ps wide. A top-scope variable has no
     // instance. A scope or a window row naming no load's instance is
-    // refused with E3907 or E3908.
+    // refused with E4007 or E4008.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -357,12 +357,12 @@ test "a dump's scopes and a window table name the grid's instances; a name it la
     try testing.expectEqual(@as(f64, 400), activity.end_ps);
     const stray = try ingest.vcd.parseDump(arena, "$timescale 1ps $end $scope module tb $end $scope module u4 $end $var wire 1 ! o $end $upscope $end $upscope $end $enddefinitions $end #0 0! #10 1!", &vcd_diag);
     try testing.expectError(error.Unplaced, power.switching.placeInto(arena, &strings, rail.grid.term_name.items, &stray, null, &activity, &unplaced));
-    try testing.expectEqualStrings("E3907", unplaced.code);
+    try testing.expectEqualStrings("E4007", unplaced.code);
     try testing.expectEqualStrings("u4", unplaced.name);
     for ([_][]const u8{ "u4 0ps 10ps\n", "x* 0ps 10ps\n" }) |table| {
         const bad = try ingest.windows.parseWindows(arena, table, &win_diag);
         try testing.expectError(error.Unplaced, power.switching.placeInto(arena, &strings, rail.grid.term_name.items, null, &bad, &activity, &unplaced));
-        try testing.expectEqualStrings("E3908", unplaced.code);
+        try testing.expectEqualStrings("E4008", unplaced.code);
     }
 }
 

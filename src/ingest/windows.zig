@@ -5,7 +5,7 @@
 //! window's start and its width, each a number with `ps` or `ns`. `#`
 //! starts a comment. Out: `Windows`, rows in file order.
 //!
-//! Refusals are coded (E3906): a row without three fields, a time without
+//! Refusals are coded (E4006): a row without three fields, a time without
 //! a unit or not finite, a negative start, a width not above zero, or a
 //! name stated twice.
 //!
@@ -57,10 +57,10 @@ pub fn parseWindows(arena: Allocator, source: []const u8, diag: *Diagnostic) Err
         const first = fields.next() orelse continue;
         const t0 = try time(fields.next(), line, diag);
         const w = try time(fields.next(), line, diag);
-        if (fields.next() != null) return diag.set("E3906: line {d} has more than a name, a start and a width", .{line});
-        if (t0 < 0.0) return diag.set("E3906: line {d}: the start is negative", .{line});
-        if (!(w > 0.0)) return diag.set("E3906: line {d}: the width is not above zero", .{line});
-        for (name.items) |n| if (std.mem.eql(u8, n, first)) return diag.set("E3906: line {d}: `{s}` is stated twice", .{ line, first });
+        if (fields.next() != null) return diag.set("E4006: line {d} has more than a name, a start and a width", .{line});
+        if (t0 < 0.0) return diag.set("E4006: line {d}: the start is negative", .{line});
+        if (!(w > 0.0)) return diag.set("E4006: line {d}: the width is not above zero", .{line});
+        for (name.items) |n| if (std.mem.eql(u8, n, first)) return diag.set("E4006: line {d}: `{s}` is stated twice", .{ line, first });
         try name.append(arena, first);
         try start.append(arena, t0);
         try width.append(arena, w);
@@ -73,10 +73,10 @@ pub fn parseWindows(arena: Allocator, source: []const u8, diag: *Diagnostic) Err
 
 /// `250ps` or `1.5ns` → ps.
 fn time(field: ?[]const u8, line: u32, diag: *Diagnostic) Error!f64 {
-    const f = field orelse return diag.set("E3906: line {d} needs a name, a start and a width", .{line});
-    const scale: f64 = if (std.mem.endsWith(u8, f, "ps")) 1.0 else if (std.mem.endsWith(u8, f, "ns")) 1e3 else return diag.set("E3906: line {d}: `{s}` has no unit, ps or ns", .{ line, f });
-    const v = std.fmt.parseFloat(f64, f[0 .. f.len - 2]) catch return diag.set("E3906: line {d}: `{s}` is no number", .{ line, f });
-    if (!std.math.isFinite(v)) return diag.set("E3906: line {d}: `{s}` is not finite", .{ line, f });
+    const f = field orelse return diag.set("E4006: line {d} needs a name, a start and a width", .{line});
+    const scale: f64 = if (std.mem.endsWith(u8, f, "ps")) 1.0 else if (std.mem.endsWith(u8, f, "ns")) 1e3 else return diag.set("E4006: line {d}: `{s}` has no unit, ps or ns", .{ line, f });
+    const v = std.fmt.parseFloat(f64, f[0 .. f.len - 2]) catch return diag.set("E4006: line {d}: `{s}` is no number", .{ line, f });
+    if (!std.math.isFinite(v)) return diag.set("E4006: line {d}: `{s}` is not finite", .{ line, f });
     return v * scale;
 }
 
@@ -95,6 +95,6 @@ test "a table gives each row its window in ps" {
     try std.testing.expectEqualSlices(f64, &.{ 50, 200 }, w.width_ps);
     for ([_][]const u8{ "a 1ps", "a 1 2ps", "a -1ps 2ps", "a 1ps 0ps", "a 1ps 2ps\na 3ps 4ps", "a 1ps 2ps 3ps" }) |bad| {
         try std.testing.expectError(error.Refused, parseWindows(arena.allocator(), bad, &diag));
-        try std.testing.expect(std.mem.startsWith(u8, diag.text(), "E3906"));
+        try std.testing.expect(std.mem.startsWith(u8, diag.text(), "E4006"));
     }
 }
