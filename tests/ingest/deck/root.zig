@@ -170,6 +170,7 @@ test {
     _ = @import("errors.zig");
     _ = @import("matching.zig");
     _ = @import("measure.zig");
+    _ = @import("erc_measure.zig");
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
     _ = @import("recipe.zig");

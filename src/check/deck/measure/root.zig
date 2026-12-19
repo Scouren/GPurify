@@ -80,7 +80,8 @@ comptime {
 /// below 2^50, where its square root floors exactly.
 pub const max_within: Dbu = 1 << 25;
 
-/// Every `measure` rule of `d`, in deck order, into `out`. Lowering checked
+/// Every `measure` rule of `d` over shapes, in deck order, into `out` (a
+/// rule over nets or devices is ERC's). Lowering checked
 /// that each such rule has one program and each node is well formed.
 pub fn compileInto(gpa: Allocator, d: *const Deck, strings: *const StrTable, out: *std.ArrayList(Measure)) Allocator.Error!void {
     const t = &d.rules;
@@ -88,6 +89,8 @@ pub fn compileInto(gpa: Allocator, d: *const Deck, strings: *const StrTable, out
         if (!std.mem.eql(u8, strings.resolve(spec.kind), "measure")) continue;
         const id = strings.resolve(spec.id);
         const row = d.measures.rules.items[d.measures.find(id).?];
+        // A rule over nets or devices is ERC's (erc/deck_rules.zig).
+        if (row.source.isErc()) continue;
         const layers = t.layersOf(spec);
         assert(layers.len >= 1 and layers.len <= 2);
         var m: Measure = .{

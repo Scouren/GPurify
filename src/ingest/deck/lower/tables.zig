@@ -241,7 +241,8 @@ fn checkMeasures(c: Ctx, doc: *const DeckSource) Error!void {
         if (!ok_roots) return c.malformed("rule {s}: the measure program's nodes are out of order", .{row.rule});
         switch (e.tag[row.require]) {
             .lt, .le, .gt, .ge, .eq, .ne => {},
-            else => return c.malformed("rule {s}: `require` is not a comparison", .{row.rule}),
+            // A rule over nets or devices may require a bare condition.
+            else => if (!(row.source.isErc() and e.ty[row.require].condition)) return c.malformed("rule {s}: `require` is not a comparison", .{row.rule}),
         }
         if (!(row.last >= row.require and row.last < e.tag.len)) return c.malformed("rule {s}: the measure program's nodes are out of order", .{row.rule});
         for (row.first..row.last + 1) |i| if (!nodeFits(e, row, @intCast(i))) return c.malformed("rule {s}: measure node {d} is malformed", .{ row.rule, i });

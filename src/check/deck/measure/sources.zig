@@ -115,6 +115,7 @@ pub fn gather(c: *const Ctx, m: Measure, needed: Needed, rows: *Rows) Error!Gath
         .edges => ok(try edges(c, m, rows)),
         .windows => try areas.windows(c, m, needed, rows),
         .layer => try areas.wholeLayer(c, m, needed, rows),
+        .nets, .devices => unreachable, // ERC's: compileInto never lists one
     };
     if (got == .ok) for (rows.cols, needed) |col, read| assert(!read or col.items.len == rows.len());
     if (got == .ok) assert(rows.weight.items.len == 0 or rows.weight.items.len == rows.len());
@@ -132,6 +133,7 @@ pub fn markOf(c: *const Ctx, m: Measure, rows: *Rows, row: u32) Allocator.Error!
         .pairs => .{ .at = try proximity.wholeAt(c.gpa, c.store, a, b, rows.d2.items[row]), .shape_a = a, .shape_b = b },
         .windows => .{ .at = rows.at.items[row], .shape_a = try areas.windowOwner(c, rows, row), .shape_b = b },
         .figures, .holes, .edges, .layer => .{ .at = rows.at.items[row], .shape_a = a, .shape_b = b },
+        .nets, .devices => unreachable, // ERC's: compileInto never lists one
     };
 }
 
