@@ -9,6 +9,7 @@
 //! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `Refusal`, `CheckError`, `RunError`,
 //!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
+//! - `characterise`: `choicesInto`, `writeTables`, the pattern capacitance tables (characterise.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
 //! - `foreign_deck`: the SVRF, PVL and PXL front end, `foreign_deck.translate` (ingest/foreign/root.zig)
@@ -32,9 +33,11 @@
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
+//! - `power_table`: `Row`, `parsePower`, `placePower`, `--power`'s heat (power_table.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
-//!   - `json`: `writeReport`, `writeString`
+//!   - `json`: `writeReport`, `writeReportWith`, `writeString`
+//!   - `thermal`: `writeText`, `writeJson`, `writeGrid`, the thermal map's wire table and grid file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
@@ -64,6 +67,8 @@ pub const pdks = @import("pdks.zig");
 /// The foreign-deck front end: SVRF, PVL and PXL to GPurify deck text (`gpurify deck --from`).
 pub const foreign_deck = @import("ingest").foreign;
 pub const calibrate = @import("calibrate.zig");
+/// The pattern capacitance tables a deck includes (`gpurify characterise`, P02).
+pub const characterise = @import("characterise.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
 pub const p2p = @import("p2p.zig");
@@ -84,6 +89,7 @@ pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
 pub const regions = @import("regions.zig");
+pub const power_table = @import("power_table.zig");
 const run_ = @import("run.zig");
 pub const designExtent = @import("checks_erc.zig").designExtent;
 pub const paramNames = @import("checks_lvs.zig").paramNames;
@@ -148,6 +154,7 @@ pub const @"export" = struct {
     pub const subckt = @import("export/subckt.zig");
     pub const touchstone = @import("export/touchstone.zig");
     pub const variation = @import("export/variation.zig");
+    pub const thermal = @import("export/thermal.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");
@@ -226,5 +233,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig") }) |file| refAll(file);
 }

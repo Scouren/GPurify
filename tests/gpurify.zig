@@ -18,6 +18,7 @@ test {
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");
+    _ = @import("gpurify/pex_patterns.zig");
     _ = @import("gpurify/pex_scale.zig");
     _ = @import("gpurify/pex_gpdb.zig");
     _ = @import("gpurify/pex_partial.zig");
@@ -106,6 +107,7 @@ test {
     _ = @import("gpurify/lvs_relations/root.zig");
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/erc_currents.zig");
+    _ = @import("gpurify/erc_thermal.zig");
     _ = @import("gpurify/esd_netlist.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");
     _ = @import("gpurify/erc_simulated.zig");

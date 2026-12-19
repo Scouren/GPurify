@@ -19,10 +19,13 @@
 //! limit counts as new), takes back every candidate within the deck's
 //! reach of it (`incremental.reach`), or every candidate when none is that
 //! near; this repeats until no new finding is left, so the output has no
-//! finding the input lacked.
+//! finding the input lacked. Each `via_redundancy` rule's via census (vias,
+//! those with two or more cuts, dead single cuts: the rule's own counts) is
+//! reported on the input and on the output.
 //!
 //! Contents:
-//! - `pub const Enhanced = struct { cuts, sides }`, `pub const Error`, `pub const Diagnostic`
+//! - `pub const Enhanced = struct { cuts, sides, redundancy }`, `pub const Redundancy = struct { rule, before, after }`,
+//!   `pub const Error`, `pub const Diagnostic`
 //! - `pub fn enhanceGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, kept: *Enhanced, diag: *Diagnostic) Error![]u8`
 
 const std = @import("std");
@@ -38,6 +41,7 @@ const StreamBox = ingest.layout.StreamBox;
 const check = @import("check");
 const report = check.report;
 const drc = check.drc;
+const Census = drc.via_connectors.Census;
 const load_ = @import("load.zig");
 const Inputs = load_.Inputs;
 const Loaded = load_.Loaded;
@@ -48,8 +52,14 @@ const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const incremental = @import("incremental.zig");
 
-/// What `enhanceGds` kept.
-pub const Enhanced = struct { cuts: u32 = 0, sides: u32 = 0 };
+/// What `enhanceGds` kept, and per `via_redundancy` rule on drawn layers,
+/// in deck order, its via census before and after the kept edits (in the
+/// caller's arena).
+pub const Enhanced = struct { cuts: u32 = 0, sides: u32 = 0, redundancy: []const Redundancy = &.{} };
+
+/// One `via_redundancy` rule's id and its census
+/// (`drc.via_connectors.Census`) on the input and on the output.
+pub const Redundancy = struct { rule: []const u8, before: Census, after: Census };
 
 /// The layout or deck could not be read, its nets not extracted, or the
 /// edited layout not written (`Diagnostic` says which input).
@@ -63,7 +73,7 @@ const Candidate = struct { boxes: []const StreamBox, cut: bool };
 
 /// The kinds that report the design as a whole, at a place that moves as
 /// the design changes: told apart by rule alone.
-const design_kinds = [_][]const u8{ "via_redundancy", "dfm_score", "critical_area", "mean_critical_area", "global_density", "count", "total_area" };
+const design_kinds = [_][]const u8{ "via_redundancy", "dfm_score", "critical_area", "mean_critical_area", "defect_area", "global_density", "count", "total_area" };
 
 /// One finding key's count, how far its worst lies past its limit (for a
 /// design-wide kind; 0 for the rest), and a place.
@@ -72,6 +82,8 @@ const Count = struct { n: u32, past: f64, at: Point };
 const Key = struct { rule: StrId, x: i64, y: i64 };
 
 const Checked = struct { loaded: Loaded, extracted: Extracted, outputs: Outputs };
+
+const RuleCensus = struct { rule: StrId, census: Census };
 
 /// `inputs.layout`'s GDSII or OASIS (in `arena`) with the deck's enhancements that
 /// add no DRC finding, and how many of each it kept.
@@ -90,6 +102,7 @@ pub fn enhanceGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir,
     const nets = base.extracted.nets.netCount();
     const reach = try incremental.reach(arena, &base.loaded.deck, &base.loaded.strings);
     const all = try candidates(arena, &base.loaded, &base.extracted);
+    const census_before = try censuses(arena, gpa, &base.loaded);
     const kept = try arena.alloc(bool, all.len);
     @memset(kept, true);
     while (true) {
@@ -120,6 +133,13 @@ pub fn enhanceGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir,
             for (all, kept) |c, k| if (k) {
                 if (c.cut) kept_out.cuts += 1 else kept_out.sides += 1;
             };
+            const census_after = try censuses(r, gpa, &now.loaded);
+            const redundancy = try arena.alloc(Redundancy, census_before.len);
+            for (redundancy, census_before, census_after) |*out, was, is| {
+                std.debug.assert(was.rule == is.rule);
+                out.* = .{ .rule = base.loaded.strings.resolve(was.rule), .before = was.census, .after = is.census };
+            }
+            kept_out.redundancy = redundancy;
             return edited;
         }
         var dropped = false;
@@ -143,6 +163,23 @@ fn checked(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs
     out.outputs = .{};
     _ = try run_.runChecks(gpa, arena, &out.loaded, &out.extracted, .{ .checks = .{ .drc = true } }, &out.outputs);
     return out;
+}
+
+/// Each `via_redundancy` rule on drawn layers, in deck order, with its
+/// census over `loaded` (all-zero when a layer does not validate, which the
+/// rule refuses).
+fn censuses(arena: Allocator, gpa: Allocator, loaded: *const Loaded) Allocator.Error![]const RuleCensus {
+    const deck = &loaded.deck;
+    const layers = &deck.deck.layers;
+    var out: std.ArrayList(RuleCensus) = .empty;
+    for (deck.drc.order.items, deck.drc.id.items) |slot, id| {
+        if (slot.kind != .via_redundancy) continue;
+        const r = deck.drc.table(.via_redundancy).get(slot.row);
+        if (layers.isDerived(r.cut) or layers.isDerived(r.lower) or layers.isDerived(r.upper)) continue;
+        const census = try drc.via_connectors.censusOf(gpa, &loaded.store, .{ r.cut, r.lower, r.upper }, r.pitch, r.space) orelse Census{};
+        try out.append(arena, .{ .rule = id, .census = census });
+    }
+    return out.items;
 }
 
 /// A measurement as a number, for how far past its limit it lies.

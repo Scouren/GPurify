@@ -11,7 +11,8 @@
 //! Contents:
 //! - `pub const AntennaMeasure = union(enum) { area, sidewall: Dbu }`
 //! - `pub const Stack = struct`, `pub const MacroPinAntenna = struct`, `pub const PinValue = struct`
-//! - `pub const CmpModel = struct`, `pub const AreaPoint = struct { area: DbuArea, value: f64 }`
+//! - `pub const CmpModel = struct`, `pub const Planarise = struct`, `pub const Kernel = enum(u8) { elliptic, gaussian }`,
+//!   `pub const AreaPoint = struct { area: DbuArea, value: f64 }`
 //! - `pub const AntennaTable`, `AntennaElectricalTable`, `DensityCmpTable`
 //! - `pub const WellMeasure = enum(u8) { imbalance, isolated, unintended_diode }`, `pub const AntennaWellTable`
 //! - `pub const Technology = enum(u8) { soi, finfet, bonded }`, `pub const AntennaTechnologyTable`
@@ -71,6 +72,21 @@ pub const CmpModel = struct {
     thickness_sensitivity: Dbu,
     max_abs_thickness_delta: Dbu,
 };
+
+/// A `density_cmp` row's planarisation: each window's density averaged
+/// over its neighbours through a weighting kernel of planarisation length
+/// `length` before the CMP model reads it (density.zig), and the limits on
+/// the predicted thickness between neighbouring windows: its step, and
+/// that step over the windows' centre distance. Needs the row's CMP model.
+pub const Planarise = struct {
+    length: Dbu,
+    kernel: Kernel,
+    max_step: ?Dbu,
+    max_gradient: ?f64,
+};
+
+/// The weighting kernel of a planarisation (density.zig states each).
+pub const Kernel = enum(u8) { elliptic, gaussian };
 
 /// One point of a piecewise-linear table over area.
 pub const AreaPoint = struct { area: DbuArea, value: f64 };
@@ -165,7 +181,7 @@ pub const AntennaElectricalTable = struct {
 };
 
 /// `density_cmp` rows: the layer, window and step, the bounds, and the
-/// optional CMP model.
+/// optional CMP model and planarisation.
 pub const DensityCmpTable = struct {
     head: RuleHead = .{},
     layer: std.ArrayList(LayerId) = .empty,
@@ -175,5 +191,6 @@ pub const DensityCmpTable = struct {
     max_density: std.ArrayList(?f64) = .empty,
     max_neighbour_delta: std.ArrayList(?f64) = .empty,
     cmp: std.ArrayList(?CmpModel) = .empty,
+    planarise: std.ArrayList(?Planarise) = .empty,
     include_partial_windows: std.ArrayList(bool) = .empty,
 };

@@ -11,6 +11,7 @@ const testgen = @import("testgen");
 const gpurify = @import("gpurify");
 const gpa = testing.allocator;
 const io = testing.io;
+const Census = @import("check").drc.via_connectors.Census;
 
 /// A rectangle in nm on a deck layer, by name.
 const Rect = struct { []const u8, i64, i64, i64, i64 };
@@ -244,6 +245,23 @@ fn enhanceLaws(seed: u64) !void {
     try testing.expect(rate(&after) >= rate(&before));
     try testing.expectEqual(before.extracted.nets.netCount(), after.extracted.nets.netCount());
     try testing.expectEqual((try w.boxes("in.gds", "via1")).len + kept.cuts, (try w.boxes("out.gds", "via1")).len);
+    // Each kept cut doubles one single-cut via: the census's vias stay and
+    // those of two cuts or more rise by the cuts added.
+    try testing.expectEqual(1, kept.redundancy.len);
+    const v = kept.redundancy[0];
+    try testing.expectEqual(v.before.vias, v.after.vias);
+    try testing.expectEqual(v.before.multi + kept.cuts, v.after.multi);
+}
+
+/// `kept` added `cuts` and `sides`, and the deck's one rule `v.r` counted
+/// `before` and `after`.
+fn expectEnhanced(kept: gpurify.enhance.Enhanced, cuts: u32, sides: u32, before: Census, after: Census) !void {
+    try testing.expectEqual(cuts, kept.cuts);
+    try testing.expectEqual(sides, kept.sides);
+    try testing.expectEqual(1, kept.redundancy.len);
+    try testing.expectEqualStrings("v.r", kept.redundancy[0].rule);
+    try testing.expectEqual(before, kept.redundancy[0].before);
+    try testing.expectEqual(after, kept.redundancy[0].after);
 }
 
 test "fill tops a window up to its minimum and the result is drc clean" {
@@ -324,7 +342,8 @@ test "a redundant cut is added where the rule finds room and taken back on a new
         defer w.deinit();
         try testing.expectEqual(0, (try w.drc("in.gds")).total);
         const kept = try w.enhance();
-        try testing.expectEqual(gpurify.enhance.Enhanced{ .cuts = 1, .sides = 0 }, kept);
+        // The census: one single-cut via with room, then one of two cuts.
+        try expectEnhanced(kept, 1, 0, .{ .vias = 1 }, .{ .vias = 1, .multi = 1 });
         try testing.expectEqualDeep(@as([]const [4]i64, &.{ .{ 0, 0, 100, 100 }, .{ 200, 0, 300, 100 } }), try w.boxes("out.gds", "via1"));
         try testing.expectEqual(0, (try w.drc("out.gds")).total);
     }
@@ -346,7 +365,8 @@ test "a dead via gets a second cut and its metal and the rate rises" {
     defer w.deinit();
     const before = try w.drc("in.gds");
     try testing.expectEqual(1, before.count("v.r"));
-    try testing.expectEqual(1, (try w.enhance()).cuts);
+    // The census: the one via dead, then of two cuts.
+    try expectEnhanced(try w.enhance(), 1, 0, .{ .vias = 1, .dead = 1 }, .{ .vias = 1, .multi = 1 });
     try testing.expectEqualDeep(@as([]const [4]i64, &.{ .{ 0, 0, 100, 100 }, .{ 200, 0, 300, 100 } }), try w.boxes("out.gds", "via1"));
     for ([_][]const u8{ "met1", "met2" }) |metal| try testing.expectEqualDeep(@as([]const [4]i64, &.{ .{ -20, -20, 120, 120 }, .{ -20, -20, 320, 120 } }), try w.boxes("out.gds", metal));
     try testing.expectEqual(0, (try w.drc("out.gds")).total);
@@ -372,7 +392,7 @@ test "a strap widens only where no finding follows" {
     {
         var w: Work = try .init(try enhanceDeck(testing.allocator, deck_text), &.{ .{ "met1", 0, 0, 1000, 10000 }, .{ "met1", 1300, 0, 1500, 10000 } }, &labels);
         defer w.deinit();
-        try testing.expectEqual(gpurify.enhance.Enhanced{ .cuts = 0, .sides = 1 }, try w.enhance());
+        try expectEnhanced(try w.enhance(), 0, 1, .{}, .{});
         const rows = try w.boxes("out.gds", "met1");
         try testing.expectEqual(3, rows.len);
         const strip = for (rows) |b| (if (b[0] == -200 and b[2] == 0) break true) else false;

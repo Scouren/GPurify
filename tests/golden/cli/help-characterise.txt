@@ -1,0 +1,10 @@
+# gpurify --help output, written from the option table (src/cli/options.zig) and reviewed against docs/src/reference/cli.md.
+usage: gpurify characterise <deck> [--threads <count>]
+
+Writes the deck's pattern capacitance tables, solved by the field solver over its process stack, as deck lines to include.
+
+options:
+  --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
+  --help                               Prints this help and exits. Also -h.
+
+An option's value follows it (--deck sky130) or an = (--deck=sky130); -- ends the options.

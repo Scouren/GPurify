@@ -60,6 +60,7 @@
 //! - `scale`: `Factors`, `scale`, what-if RC scaling (scale.zig)
 //! - `gpdb`: `Database`, `readInto`, the multi-corner parasitic database read back (gpdb.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
+//! - `pattern`: pattern capacitance tables, their characterisation and lookup (pattern/root.zig)
 
 const stack = @import("stack.zig");
 pub const conductor = @import("conductor.zig");
@@ -81,6 +82,8 @@ pub const frw = @import("field/frw/root.zig");
 pub const network = @import("network.zig");
 pub const quasistatic = @import("quasistatic.zig");
 pub const analytical = @import("analytical.zig");
+/// Pattern capacitance tables (P01, P02).
+pub const pattern = @import("pattern/root.zig");
 pub const reduce = @import("reduce.zig");
 pub const admittance = @import("admittance.zig");
 pub const elimination = @import("elimination.zig");
@@ -136,6 +139,7 @@ test {
     _ = network;
     _ = quasistatic;
     _ = analytical;
+    _ = pattern;
     _ = reduce;
     _ = admittance;
     _ = elimination;

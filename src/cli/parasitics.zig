@@ -70,7 +70,8 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     const strings = &ran.loaded.strings;
     if (r.format == .gpdb) return writeDatabase(arena, ran, network, text);
     const reference: ?[]const u8 = if (r.inputs.reference.len > 0) r.inputs.reference[0] else null;
-    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = if (r.format == .spef) null else reference };
+    // The nominal file says which engine gave each net's capacitance.
+    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = if (r.format == .spef) null else reference, .notes = o.engine_notes };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
     var diag: ex.Diagnostic = .{};
     var s: ex.subckt.Subckt = .{};

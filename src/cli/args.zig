@@ -141,6 +141,9 @@ pub const Cli = struct {
     /// `--esd-netlist FILE`: the `esd_path` networks as SPICE subcircuits
     /// (cli/markers.zig, catalog ERC-C15).
     esd_netlist: ?[]const u8 = null,
+    /// `--thermal-map FILE`: the converged thermal map's grid file
+    /// (cli/markers.zig, gpurify/export/thermal.zig, catalog ERC-E15).
+    thermal_map: ?[]const u8 = null,
     /// `--sim-models FILE`, repeated: the model files the simulated ERC
     /// rows' benches include (catalog ERC-H5).
     sim_models: []const []const u8 = &.{},
@@ -190,6 +193,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var intent: ?[]const u8 = null;
     var currents: ?[]const u8 = null;
     var esd_netlist: ?[]const u8 = null;
+    var power: ?[]const u8 = null;
+    var thermal_map: ?[]const u8 = null;
     var sim_models: std.ArrayList([]const u8) = .empty;
     var spec: ?[]const u8 = null;
     var output_dir: ?[]const u8 = null;
@@ -272,6 +277,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .intent => intent = v,
             .currents => currents = v,
             .@"esd-netlist" => esd_netlist = v,
+            .power => power = v,
+            .@"thermal-map" => thermal_map = v,
             .@"sim-models" => try sim_models.append(arena, v),
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
@@ -411,8 +418,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (reference.items.len > 0 and !takes.reference) return usage(arena, message, "{s} takes no --reference", .{word});
     if (currents != null and !takes.currents) return usage(arena, message, "{s} takes no --currents", .{word});
     if (currents != null and reference.items.len == 0) return usage(arena, message, "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device", .{});
+    if (power != null and !takes.currents) return usage(arena, message, "{s} takes no --power", .{word});
+    if (power != null and reference.items.len == 0) return usage(arena, message, "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device", .{});
     if (esd_netlist != null and takes.intent and intent == null) return usage(arena, message, "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's", .{});
-    if (sub == .erc and reference.items.len > 0 and currents == null) return usage(arena, message, "erc takes --reference only with --currents, which LVS places through it", .{});
+    if (sub == .erc and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
@@ -465,7 +474,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     shorts.cut_layers = short_cut.items;
 
     var cli: Cli = .{
-        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .netlist = reading, .top = top, .short_labels = short_labels, .every_cell_a_box = early },
+        .inputs = .{ .layout = "", .deck = "", .reference = reference.items, .intent = intent, .currents = currents, .power = power, .netlist = reading, .top = top, .short_labels = short_labels, .every_cell_a_box = early },
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
@@ -482,6 +491,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .l2n = l2n,
         .lvsdb = lvsdb,
         .esd_netlist = esd_netlist,
+        .thermal_map = thermal_map,
         .sim_models = sim_models.items,
         .loop_files = loop_files,
     };
@@ -819,9 +829,12 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --intent i", "drc takes no --intent" },
         .{ "erc t --deck d --esd-netlist e.sp", "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's" },
         .{ "drc t --deck d --esd-netlist e.sp", "drc takes no --esd-netlist" },
-        .{ "erc t --deck d --reference r", "erc takes --reference only with --currents, which LVS places through it" },
+        .{ "erc t --deck d --reference r", "erc takes --reference only with --currents or --power, which LVS places through it" },
         .{ "erc t --deck d --currents c", "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device" },
         .{ "lvs t --deck d --reference r --currents c", "lvs takes no --currents" },
+        .{ "erc t --deck d --power p", "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device" },
+        .{ "lvs t --deck d --reference r --power p", "lvs takes no --power" },
+        .{ "drc t --deck d --thermal-map m", "drc takes no --thermal-map" },
         .{ "all t --deck d --quasistatic n", "all takes no --quasistatic" },
         .{ "drc t --deck d --random-walk 0.01", "drc takes no --random-walk" },
         .{ "pex t --deck d --random-walk 0.01", "--random-walk solves the --quasistatic nets, and none was named" },
@@ -865,6 +878,23 @@ test "erc reads a current file with its reference" {
     try testing.expectEqualStrings("hot.emir.json", cli.inputs.currents.?);
     try testing.expectEqualStrings("top.spice", cli.inputs.reference[0]);
     try testing.expect(cli.options.checks.erc and !cli.options.checks.lvs);
+}
+
+test "erc and all read a power table with its reference and the thermal map's path" {
+    // Oracle: construct-from-answer, against the `--power` and
+    // `--thermal-map` rows of docs/src/reference/cli.md (Options; catalog
+    // ERC-E15): both paths read back as given, `--power` alone lets erc
+    // read the reference, and the run is the ERC the command names.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cli = try parseLine(arena.allocator(), "erc top.gds --deck d --reference top.spice --power p.txt --thermal-map die.map");
+    try testing.expectEqualStrings("p.txt", cli.inputs.power.?);
+    try testing.expectEqualStrings("die.map", cli.thermal_map.?);
+    try testing.expectEqualStrings("top.spice", cli.inputs.reference[0]);
+    try testing.expect(cli.options.checks.erc and !cli.options.checks.lvs);
+    const all = try parseLine(arena.allocator(), "all top.gds --deck d --thermal-map die.map");
+    try testing.expectEqualStrings("die.map", all.thermal_map.?);
+    try testing.expectEqual(null, all.inputs.power);
 }
 
 test "erc and all read the esd netlist's path with the intent" {

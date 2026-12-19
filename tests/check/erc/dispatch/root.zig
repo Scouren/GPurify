@@ -41,10 +41,10 @@ const intent_gated = [_][]const u8{
     "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
     "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
     "domain_supply",      "esd_stage",        "rail_clamp",         "pattern_bounds",
-} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window", "sim_dc_path", "sim_floating_gate", "sim_operating", "esd_transient", "pocket_spacing" };
+} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window", "sim_dc_path", "sim_floating_gate", "sim_operating", "esd_transient", "pocket_spacing", "thermal_map" };
 
 /// The kinds that read the solved supply grid.
-const grid_kinds = [_][]const u8{ "ir_drop", "dynamic_ir_drop", "em_current_density", "electromigration", "em_thermal", "reliability" };
+const grid_kinds = [_][]const u8{ "ir_drop", "dynamic_ir_drop", "em_current_density", "electromigration", "em_thermal", "reliability", "thermal_map" };
 
 /// Two conductors `a` and `b` joined by the cut `c`, a channel marker `m`,
 /// and one row of every kind, each named for its kind.
@@ -57,6 +57,7 @@ const every_kind_deck =
     \\connect conductors [a, b]
     \\connect via c [a, b]
     \\device mos m model "nfet" terminals [a, b, b]
+    \\lvs lde "nfet" od a max 5um
     \\pex a thickness 100nm height 100nm sheet 0.1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
     \\pex b thickness 100nm height 300nm sheet 0.1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
     \\pex c thickness 100nm height 200nm sheet 1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
@@ -116,6 +117,7 @@ const every_kind_deck =
     \\rule p2p_resistance p2p_resistance(; max: 10ohm)
     \\rule reliability reliability(; required_lifetime: 1000h, reference_lifetime: 1000h, reference_stress: 1.8V, stress_exponent: 2, reference_temperature: 378K, activation_energy: 0.9eV, max_abs_voltage: 1.8V, duty_cycle: 0.5)
     \\rule soft_connection soft_connection(a)
+    \\rule thermal_map thermal_map(a, c, b; cell: 1um, conductivity: [1.4, 1.4, 1.4], tcr: [0.0039, 0.0039, 0.0039], substrate_thickness: 10um, substrate_conductivity: 148W/mK, sink_temperature: 85C, ambient_temperature: 85C, film: 0, device_resistance: 0, max_temperature: 125C, tolerance: 0.001, max_iterations: 50)
     \\rule supply_short supply_short(a, b)
     \\rule supply_path supply_path(; both: true, labels_are_ports: true)
     \\rule tie_area tie_area(a, b, a; min_ratio: 3%)
@@ -146,6 +148,7 @@ const every_kind_deck =
     \\rule sim_operating sim_operating(; models: ["nfet"], max_vgs: 2V, max_vds: 2V, shunt: 1Tohm)
     \\rule latchup_margin latchup_margin(a, b, a; within: 15um, injection: 1uA/um, decay: 10um, sheet: 1kohm, trigger: 600mV)
     \\rule pocket_spacing pocket_spacing(a; space: 10um)
+    \\rule lde_limit lde_limit(; models: ["nfet"], measure: sa, min: 100nm)
     \\
 ;
 
@@ -187,6 +190,8 @@ const Cell = struct {
             .die = .{ .xlo = 0, .ylo = 0, .xhi = 2_000, .yhi = 2_000 },
             .process = .{ .grid = common.manufacturingGrid(), .stack = &c.cd.deck.stack, .connectivity = &c.cd.deck.connectivity },
             .temperature = common.operating_temperature,
+            // No transistor is drawn: nothing to measure, but measured.
+            .lde = .{ .rows = c.cd.deck.lvs.lde, .measured = &.{} },
         };
     }
 
@@ -291,7 +296,7 @@ test "without intent exactly the gated kinds record themselves skipped" {
 test "a failed solve refuses only the grid rules" {
     // Oracle: `Power`'s contract ("those rows are refused; every other rule
     // still runs"), as a differential against the same rule set with no
-    // supply: the six grid kinds turn refused, every other outcome is the
+    // supply: the seven grid kinds turn refused, every other outcome is the
     // first run's.
     var c = try cell();
     defer c.deinit();

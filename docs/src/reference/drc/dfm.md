@@ -87,7 +87,7 @@ so \\( F = 0.9925 \times 0.995 \times 0.9975 = 0.98507 \\), under the 0.99 sign-
 **In the deck.**
 
 ```text
-rule <id> dfm_score(<layer>[, <outer>]; check: space | width | enclosure, required: <length>, recommended: <length>, rate: <fraction>) >= <score>
+rule <id> dfm_score(<layer>[, <outer>]; check: space | width | enclosure | notch | corner, required: <length>, recommended: <length>, rate: <fraction>) >= <score>
 ```
 
 ```text
@@ -112,13 +112,14 @@ The design scores 0.985 against a 0.99 sign-off; the marker is the 190 nm gap, t
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `check` | `space`, `width` or `enclosure` | The check run at the recommended value: `space(L)`, `width(L)`, or `enclosure(L, outer)` with the outer layer as the second layer argument. |
+| `check` | `space`, `width`, `enclosure`, `notch` or `corner` | The check run at the recommended value: `space(L)`, `width(L)`, `enclosure(L, outer)` with the outer layer as the second layer argument, `notch(L)` (a gap between two edges of one shape), or the corner-to-corner distance of two shapes' convex corners. |
 | `required` | length | The value where a finding scores 0. |
 | `recommended` | length | The value where a finding scores 1. It must be larger than `required`. |
 | `rate` | fraction | The failure rate of one finding at the required value. |
 
-**Status and limits.** Partial. Only `space`, `width` and `enclosure` can be scored, and only for
-the whole design, not per cell. The published scoring method gives neither the curve between the
+**Status and limits.** Partial. Scores are for the whole design only: there are no per-cell or
+per-top score tables and no list of the worst cells, and no measured check beyond the five above
+can be scored. The published scoring method gives neither the curve between the
 two values nor the per-finding function; the straight line and \\( 1 - \rho(1 - s) \\) are
 GPurify's reading. The rate, the values and the sign-off are yours to state: no public deck gives
 them.
@@ -158,6 +159,8 @@ weighted 0.5, 0.3 and 0.2, \\( \bar A = 0.5 \times 0 + 0.3 \times 1.03 + 0.2 \ti
 ```text
 rule <id> critical_area(<layer>; radius: <length>) <= <area>
 rule <id> critical_area(<layer>; radii: [<length>, ..], weights: [<fraction>, ..]) <= <area>
+rule <id> critical_area(<layer>; fault: shorts | opens, per: design | net, sizes: [<length>, <length>]) <= <area>
+rule <id> failure_probability(<layer>; fault: shorts | opens, per: design | net, sizes: [<length>, <length>], per_defect: <area>) <= <fraction>
 ```
 
 ```text
@@ -188,9 +191,23 @@ reports once, at the centre of the critical area's bounding box, naming no shape
 | `radius` | length | The defect's half-side. |
 | `radii` | list of lengths | The sampled half-sides, rising strictly. |
 | `weights` | list of fractions | The weight of each half-side, from 0 to 1, one per radius. GPurify does not normalise them. |
+| `fault` | `shorts` or `opens` | A defect that joins two figures (or nets), or one that cuts a wire. |
+| `per` | `design` or `net` | Shorts between merged figures, or between nets (a short inside one net is harmless); one total, or for opens each net's. |
+| `sizes` | two lengths | The least and the largest defect side \\( x_0 < x_M \\) of Stapper's \\( 1/x^3 \\) distribution. |
+| `per_defect` | area | The chip area per defect: \\( 1/D_0 \\) for a defect density \\( D_0 \\). |
 
-**Status and limits.** Partial. Shorts only, between merged shapes of one layer: opens (a defect
-cutting a wire) and shorts between nets rather than shapes are not computed. A layer with an edge
+**Defect-size forms.** With `fault` and `sizes`, the defect is a square of side \\( x \\) between \\( x_0 \\) and
+\\( x_M \\), with Stapper's density \\( K/x^3 \\), \\( K = 2/(x_0^{-2} - x_M^{-2}) \\). For two
+parallel lines of length \\( l \\) a gap \\( s \\) apart, shorts cover
+\\( A(x) = (l + x)(x - s) \\); a straight wire of width \\( w \\) opens over
+\\( A(x) = (l - x)(x - w) \\). GPurify computes \\( A(x) \\) exactly, piecewise quadratic between
+the sizes where the geometry changes, and integrates \\( \bar A = \int A(x)\,K/x^3\,dx \\) exactly
+on each piece. `failure_probability` reports Poisson's \\( 1 - e^{-\bar A / A_d} \\), where
+\\( A_d \\) is `per_defect`. One wire 1000 nm by 100 nm over sizes 100 nm to 400 nm has a mean open
+area of 46 425 nm².
+
+**Status and limits.** Partial. These forms are checked against closed forms and a seeded Monte
+Carlo, not compared with another tool. A layer with an edge
 that is not horizontal or vertical is refused. The defect sizes, weights and limit are yours to
 state: no public deck gives them.
 
@@ -276,14 +293,27 @@ windows judged.
 | `max` | fraction or `none` | The most density a window may have. |
 | `max_delta` | fraction or `none` | The largest density difference between a window and the next one to its right or above it. |
 | `partial_windows` | `true` or `false` | Whether windows that hang past the die are judged. |
-| `cmp` | group or `none` | The thickness model: `target`, the density the process polishes flat; `sensitivity`, the thickness change per unit of density; `max_delta`, the largest excursion allowed. |
+| `cmp` | group or `none` | The thickness model: `target`, the density the process polishes flat; `sensitivity`, the thickness change per unit of density; `max_delta`, the largest excursion allowed. Optional in it: `planarisation` (a length), `kernel` (`elliptic`, the default, or `gaussian`), `max_step` (a length) and `max_gradient` (a number), below. |
 
 At least one of `min`, `max`, `max_delta` and `cmp` must be stated.
 
-**Status and limits.** Partial. Only the density step and the first-order thickness excursion are
-computed. Lithography hotspots (aerial-image and process-window simulation) and a full CMP
-topography simulation need a foundry's calibrated optical, resist and polish models, which no open
-PDK publishes. The shipped sky130 deck uses this check for SkyWater's maximum metal density, a
+**Planarisation.** With `planarisation: L` in the `cmp` group, each window's density is first
+averaged over its neighbours through Ouma's planarisation kernel: the elliptic weight
+\\( \sqrt{1 - (2r/L)^2} \\) for a window centre \\( r < L/2 \\) away, or with `kernel: gaussian`
+\\( e^{-(2r/L)^2} \\) for \\( r \le L \\), the weights normalised over the windows judged. The
+excursion \\( t_w = k(\rho_w - d_0) \\) then reads that effective density \\( \rho_w \\), and the
+step height \\( |t_w - t_{w'}| \\) to the next window right and up is held to `max_step`, and that
+step over the distance between the two centres to `max_gradient`. A uniform field has no step; a
+density step gives the kernel's response computed from its formula.
+
+```text
+rule m1.cmp.plan density_cmp(met1; window: 10um x 10um, step: 10um x 10um, min: none, max: none, max_delta: none, partial_windows: false, cmp: (target: 50%, sensitivity: 400nm, max_delta: 100nm, planarisation: 50um, kernel: elliptic, max_step: 20nm))
+```
+
+**Status and limits.** Partial. Lithography hotspots are not found: there are no pattern classes
+and no aerial-image proxy. Aerial-image and process-window simulation, and a full CMP topography
+simulation, need a foundry's calibrated optical, resist and polish models, which no open PDK
+publishes, so no calibrated model is claimed. The shipped sky130 deck uses this check for SkyWater's maximum metal density, a
 700 µm window stepped 70 µm, as a warning.
 
 **Sources.** Siemens Calibre LFD and CMPAnalyzer; Cadence Pegasus; D. O. Ouma et al.,
@@ -309,7 +339,7 @@ pattern's area.
 **In the deck.**
 
 ```text
-rule <id> pattern(<layer>; window: <w> x <h>, shapes: [<x> x <y>, ..], ignore: [<x> x <y>, ..] | none)
+rule <id> pattern(<layer>[, <layer> ..]; window: <w> x <h>, shapes: [<x> x <y>, ..], ignore: [<x> x <y>, ..] | none[, outer: [<x> x <y>, ..]][, on: [<n>, ..]][, orientation: <bool>])
 ```
 
 ```text
@@ -339,13 +369,32 @@ this rule, `examined` counts the placements tried.
 | `window` | `w x h` | The pattern's window, from (0, 0). |
 | `shapes` | list of points | The pattern's rectangles, two opposite corners each, so two points per rectangle. |
 | `ignore` | list of points or `none` | Don't-care boxes, two corners each, where anything matches. |
+| `outer` | list of points | Optional. One outer box per rectangle, holding it: each edge of the drawn shape may lie anywhere between the rectangle's and its outer box's (a ranged edge). Left out, every edge is exact. |
+| `on` | list of counts | Optional. Each rectangle's layer, an index into the rule's layers from 0. Left out, every rectangle is on the first. |
+| `orientation` | `true` or `false` | Optional. With `true`, each violation carries the property `orientation`: 0 to 3 quarter turns counter-clockwise, 4 to 7 the same after a mirror in x. The JSON report shows it. |
+
+With several layers (up to four), a placement matches when every layer, clipped to the window and
+outside the don't-care boxes, covers its rectangles and lies within their outer boxes. The
+measured value is the area of the first layer's rectangles.
+
+**A pattern library** is a deck file of `pattern` rules, one per hotspot, read into a rule deck
+with `include "hotspots.deck"` (see [include](../deck/include.md)). `gpurify deck` prints such a
+file back to rules that read the same:
+
+```text
+grid 1nm
+layer m1 = gds(1, 0)
+layer v1 = gds(2, 0)
+rule hs.tip pattern(m1; window: 1um x 600nm, shapes: [0nm x 200nm, 400nm x 400nm, 600nm x 200nm, 1000nm x 400nm], ignore: none, outer: [0nm x 200nm, 450nm x 400nm, 600nm x 200nm, 1000nm x 400nm], orientation: true)
+rule hs.via pattern(m1, v1; window: 400nm x 400nm, shapes: [0nm x 100nm, 400nm x 300nm, 150nm x 150nm, 250nm x 250nm], ignore: [0nm x 0nm, 50nm x 50nm], on: [0, 1])
+```
 
 Every rectangle and box lies inside the window, and the shapes need a corner strictly inside the
-window and outside every don't-care box, or the deck is refused.
+window and outside every don't-care box, where no edge meeting it is ranged, or the deck is refused.
 
-**Status and limits.** Partial. Edges match exactly, and a pattern is one layer: ranged (fuzzy)
-edges and multi-layer patterns are not supported. Foundry hotspot libraries are not public, so the
-patterns are yours to supply. A layer with an edge that is not horizontal or vertical is refused.
+**Status and limits.** Partial. A range is per rectangle, an inner and an outer box; a range on
+a distance between two shapes, or a pattern that is not made of rectangles, cannot be stated.
+Foundry hotspot libraries are not public, so the patterns are yours to supply. A layer with an edge that is not horizontal or vertical is refused.
 
 **Sources.** Siemens Calibre; Synopsys IC Validator; Cadence Pegasus; US patent 7,757,190 B2
 ([Google Patents](https://patents.google.com/patent/US7757190B2)); US patents 11,487,930 B2 and
@@ -522,8 +571,14 @@ cuts, A and B, with one cut each against 2.
 | `space` | length | The least gap from the second cut to every cut, the first included. |
 | `within` | length | For `redundant_via`: how far, edge to edge, another cut may be and still count. |
 
-**Status and limits.** Partial. The check scores vias; it does not add cuts. Adding the second cuts
-is the `enhance` command's job. Where a second cut may go, the pitch and the space, is yours to
+**Via doubling.** `gpurify enhance` adds the second cuts
+([FLOW-009](../run-features.md#flow-009-automated-layout-enhancement)): beside each single-cut via
+where this rule finds room, and beside a dead one with the metal grown to hold it. It keeps only
+the cuts that add no DRC finding, checked by running the deck again on the edited layout, and
+reports each `via_redundancy` rule's counts before and after: the vias, those with two cuts or
+more, and the rate \( R \).
+
+**Status and limits.** Implemented. Where a second cut may go, the pitch and the space, is yours to
 state. The rate and the limit are yours too: no public deck gives them.
 
 **Sources.** Siemens Calibre YieldAnalyzer and YieldEnhancer; Siemens white paper 81850 on

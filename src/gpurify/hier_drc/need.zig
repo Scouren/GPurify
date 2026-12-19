@@ -433,7 +433,9 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         // A drawn layer's rings, each kept by its placement path (`select`).
         .in_cells => return @backingInt(table.operands(layer)[0]) < drawn,
         // Whole figures kept by the roots' texts on a drawn layer, which
-        // only the roots' frame holds (`cells.Eval.texting`).
+        // only the roots' frame holds (`cells.Eval.texting`). A compiled
+        // deck's text layer is drawn (its parser and lowering refuse a
+        // derived one); a table built otherwise keeps such a rule flat.
         .with_text => if (@backingInt(table.operands(layer)[1]) >= drawn) return false,
         else => return false,
     }

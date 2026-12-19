@@ -18,6 +18,7 @@
 //! - `Plain.of`, `Electrical.of`, `Technology.of`: the row judges (pub for row.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
 //! - `pub const repair` (repair.zig): jumper, layer hop and diode edits for one gate, as a delta the caller applies
+//! - `pub const density` (density.zig): the density windows, the planarisation kernel
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -31,6 +32,7 @@ const Design = head_.Design;
 const Scratch = @import("../scratch.zig").Scratch;
 pub const tables = @import("tables.zig");
 pub const repair = @import("repair.zig");
+pub const density = @import("density.zig");
 const AntennaElectricalTable = tables.AntennaElectricalTable;
 const AntennaTable = tables.AntennaTable;
 const AntennaWellTable = tables.AntennaWellTable;
@@ -41,7 +43,6 @@ const MacroPinAntenna = tables.MacroPinAntenna;
 const Stack = tables.Stack;
 const row_ = @import("row.zig");
 const Judged = row_.Judged;
-const density = @import("density.zig");
 const well_ = @import("well.zig");
 
 /// An `antenna` row's judge: a gate with diode area on its net is left to

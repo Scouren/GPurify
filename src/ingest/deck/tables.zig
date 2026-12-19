@@ -53,6 +53,7 @@ const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
 const compare_controls = @import("compare_controls.zig");
+const cap_patterns = @import("cap_patterns.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const text_policy = @import("../text_policy.zig");
 const flatten = @import("../flatten.zig");
@@ -244,6 +245,11 @@ pub const PexModels = struct {
     /// one with black boxes, must-connect joins or a label short or open,
     /// is named in the layout's own terms instead of refused.
     partial: bool = false,
+    /// The `pex_patterns` and `pex_pattern` lines (P01, P02): the pattern
+    /// capacitance tables `gpurify characterise` writes.
+    patterns: cap_patterns.CapPatterns = .{},
+    /// The `pex_field` lines (P04): the nets the field solver takes.
+    field: cap_patterns.FieldPolicy = .{},
 };
 
 /// One `pex_scale` line: what-if factors on the extracted values, on every

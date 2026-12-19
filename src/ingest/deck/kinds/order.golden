@@ -42,10 +42,12 @@ total_area - le total_area { 0 } more=false limit=limit
 aspect_ratio - le aspect_ratio { 0 } more=false limit=limit
 critical_area - le mean_critical_area { 0 } more=false limit=limit radii:radii weights:weights
 critical_area - le critical_area { 0 } more=false limit=limit radius:radius
+critical_area - le defect_area { 0 } more=false limit=limit fault:fault per:per sizes:sizes
+failure_probability - le defect_area { 0 } more=false limit=failure_limit fault:fault per:per sizes:sizes per_defect:per_defect
 density_balance - ge density_balance { 0, 1 } more=true limit=limit window:window step:step
 via_redundancy - ge via_redundancy { 0, 1, 2 } more=false limit=limit pitch:pitch space:space
 dfm_score - ge dfm_score { 0 } more=true limit=limit check:check required:required recommended:recommended rate:rate
-pattern - absent pattern_match { 0 } more=false limit=- window:window_w shapes:shape_x ignore:ignore_x
+pattern - absent pattern_match { 0 } more=true limit=- window:window_w shapes:shape_x ignore:ignore_x outer:outer_x on:on orientation:orientation
 cut_area_change - absent cut_area_change { 0, 1, 2, 3 } more=false limit=- cuts:cuts change:change
 cover_density - absent cover_density { 0, 1 } more=true limit=- window:window step:step cover:cover density:density inclusive:inclusive
 enclosure - ge min_enclosure { 1, 0 } more=false limit=limit
@@ -211,7 +213,7 @@ guard_ring_bias - absent guard_ring_bias { 0 } more=false limit=- power:power
 hv_domain - absent hv_domain {  } more=false limit=- max_delta:max_domain_delta isolation:isolation
 ir_drop - absent ir_drop {  } more=false limit=-
 dynamic_ir_drop - absent dynamic_ir_drop {  } more=false limit=-
-em_thermal - absent em_thermal { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut blech_limit:blech_limit reference_temperature:reference_temperature activation_energy:activation_energy_ev current_exponent:current_exponent thermal_conductivity:thermal_conductivity spreading:heat_spreading sigma:sigma limit_failure:limit_failure max_failure:max_failure
+em_thermal - absent em_thermal { 0 } more=true limit=- max_density:max_density max_current_per_cut:max_current_per_cut blech_limit:blech_limit reference_temperature:reference_temperature activation_energy:activation_energy_ev current_exponent:current_exponent thermal_conductivity:thermal_conductivity spreading:heat_spreading sigma:sigma limit_failure:limit_failure max_failure:max_failure lifetime:lifetime_hours max_fit:max_fit
 latchup_victim - absent latchup_victim { 0, 1, 2 } more=false limit=- within:within max_distance:max_distance pad:pad bias:bias forward:forward overshoot:overshoot undershoot:undershoot
 missing_tie - absent missing_tie { 0, 1 } more=false limit=- max_distance:max_distance
 multiple_drivers - absent multiple_drivers {  } more=false limit=- max:max_drivers
@@ -231,6 +233,7 @@ safe_operating_area - absent safe_operating_area {  } more=false limit=- models:
 sim_dc_path - absent sim_dc_path {  } more=false limit=- max_current:max_current shunt:shunt
 sim_floating_gate - absent sim_floating_gate {  } more=false limit=- start:start time:time max_drift:max_drift shunt:shunt
 sim_operating - absent sim_operating {  } more=false limit=- models:model max_vgs:max_vgs max_vds:max_vds shunt:shunt
+lde_limit - absent lde_limit {  } more=false limit=- models:model measure:measure min:min
 well_sharing - absent well_sharing {  } more=false limit=- models:model resistors:resistors
 well_bias - absent well_bias {  } more=false limit=- pmos:pmos nmos:nmos
 missing_level_shifter - absent missing_level_shifter {  } more=false limit=- shifters:shifter
@@ -257,4 +260,5 @@ matching_symmetry - absent matching_symmetry { 0 } more=false limit=- axis:axis 
 matching_alignment - absent matching_alignment { 0 } more=false limit=- tolerance:tolerance
 matching_cluster - absent matching_cluster { 0 } more=false limit=- radius:radius
 matching_mismatch - absent matching_mismatch { 0 } more=false limit=- max_sigma_vt:max_sigma_vt max_sigma_beta:max_sigma_beta
+thermal_map - absent thermal_map { 0 } more=true limit=- cell:cell conductivity:conductivity tcr:tcr substrate_thickness:substrate_thickness substrate_conductivity:substrate_conductivity sink_temperature:sink_temperature ambient_temperature:ambient_temperature film:film_coefficient device_resistance:device_thermal_resistance max_temperature:max_temperature tolerance:tolerance max_iterations:max_iterations
 dynamic_ir_drop - absent dynamic_ir_drop {  } more=true limit=- feed_inductance:feed_inductance feeds:feed feed_inductances:feed_inductance_each package_resistance:package_resistance package_inductance:package_inductance package_capacitance:package_capacitance wire_inductance:wire_inductance

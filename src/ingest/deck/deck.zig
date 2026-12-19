@@ -13,6 +13,7 @@
 //! - `recipe` (recipe.zig): the `recipe` statements' table
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
 //! - `pattern` (pattern.zig): the `pattern` statements' table
+//! - `cap_patterns` (cap_patterns.zig): the `pex_patterns`, `pex_pattern` and `pex_field` lines
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
 //! - tables.zig: `Deck`, `DerivedSupply`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `Resistance`, `ResistanceModel`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `MatchingRow`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`, `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`, `max_merge_nodes`, `max_name_pattern`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `Patterns`, `max_cell_selections`
@@ -36,6 +37,8 @@ pub const print = @import("print/root.zig").print;
 pub const PrintError = @import("print/root.zig").print_layers.PrintError;
 pub const fromTables = @import("decompile.zig").fromTables;
 pub const fromControls = @import("decompile.zig").fromControls;
+/// The pattern capacitance tables and the field-solve policy (P01, P02, P04).
+pub const cap_patterns = @import("cap_patterns.zig");
 /// The kind table: each deck spelling's engine kind and its parameters' dimensions.
 pub const kinds = @import("kinds.zig");
 /// The measure language's expression nodes and their types.
