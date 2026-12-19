@@ -166,7 +166,7 @@ fn value(p: *const Printer, r: RuleSource, prm: Param) PrintError![]const u8 {
             if (other.len == 0) return p.unprintable("rule {s}: {s} has no {s}", .{ r.id, r.kind, prm.engine });
             return std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try one(p, r, prm, values[0]), try one(p, r, prm, other[0]) });
         },
-        .angle_list, .length_list, .voltage_list, .fraction_list, .opt_length_list, .frequency_list, .count_list, .area_list, .scalar_list, .resistance_list, .current_list, .thermal_resistance_list, .heat_capacity_list => return listOf(p, r, prm, values),
+        .angle_list, .length_list, .voltage_list, .fraction_list, .opt_length_list, .frequency_list, .count_list, .area_list, .scalar_list, .resistance_list, .current_list, .thermal_resistance_list, .heat_capacity_list, .inductance_list, .inductance_per_length_list => return listOf(p, r, prm, values),
         .length_pair_list, .area_table => |second| {
             const others = try stated(p, r, second);
             if (values.len != others.len) return p.unprintable("rule {s}: {s} has no {s}", .{ r.id, r.kind, prm.engine });
@@ -248,8 +248,8 @@ fn one(p: *const Printer, r: RuleSource, prm: Param, v: ParamSource) PrintError!
         .resistance, .resistance_list => "ohm",
         .temperature => "K",
         .capacitance => "aF",
-        .inductance => "nH",
-        .inductance_per_length => "pH/um",
+        .inductance, .inductance_list => "nH",
+        .inductance_per_length, .inductance_per_length_list => "pH/um",
         .thermal_resistance, .thermal_resistance_list => "K/W",
         .heat_capacity, .heat_capacity_list => "pJ/K",
         .energy => "eV",

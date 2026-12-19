@@ -83,6 +83,10 @@ pub const Inputs = struct {
     /// What a circuit simulator answered for the simulated kinds (catalog
     /// ERC-H5); null refuses their rows.
     simulated: ?*const @import("sim/root.zig").Simulated = null,
+    /// Timing windows or a value change dump on the simulated instances
+    /// (catalog ERC-E11): `dynamic_ir_drop` places its loads' pulses by
+    /// them. Null: vectorless.
+    activity: ?*const @import("power/root.zig").switching.Activity = null,
 };
 
 /// Runs every row of `rs` over one extracted design, appending to `out`
@@ -205,6 +209,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .temperature = in.temperature,
         .antenna_pins = in.antenna_pins,
         .simulated = in.simulated,
+        .activity = in.activity,
     }, &scratch, out, runs);
     if (in.currents) |c| try recordBudgetsUnused(gpa, d, c, &intent, in.strings, out, runs);
 }

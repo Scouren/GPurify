@@ -29,6 +29,7 @@ const NetTypes = facts_.NetTypes;
 const NetVoltage = @import("voltage.zig").NetVoltage;
 const power_ = @import("power/root.zig");
 const PowerIntent = power_.intent.PowerIntent;
+const Activity = power_.switching.Activity;
 const grid_ = power_.grid;
 const NetNetworks = grid_.NetNetworks;
 const Power = grid_.Power;
@@ -99,6 +100,10 @@ pub const RunInputs = struct {
     temperature: ?Kelvin,
     /// The placed macro pins' LEF antenna data; empty for a GDS layout.
     antenna_pins: []const MacroPinAntenna = &.{},
+    /// Switching activity on the simulated instances (timing windows or a
+    /// value change dump): `dynamic_ir_drop` then walks every row on the
+    /// RLC walk over `ir`. Null: vectorless.
+    activity: ?*const Activity = null,
     /// What a circuit simulator answered for the simulated kinds' benches
     /// (sim/bench.zig); null refuses those rows (skipped without intent).
     simulated: ?*const sim.Simulated = null,
@@ -163,7 +168,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     if (in.temperature) |temp| {
         try electrical.checkElectromigration(r, em, in.intent, grid, temp, &t.electromigration);
     } else try r.noTemperature(usable, &t.electromigration.head);
-    try electrical.checkDynamicIrDrop(r, in.power, in.intent, &t.dynamic_ir_drop, scratch);
+    try electrical.checkDynamicIrDropWith(r, in.power, in.ir, in.intent, in.activity, grid, &t.dynamic_ir_drop, scratch);
     if (in.temperature) |temp| {
         try electrical.checkEmThermal(r, em, in.intent, grid, temp, &t.em_thermal, rs.height_nm);
         try reliability.checkReliability(r, in.power, in.intent, temp, &t.reliability);

@@ -63,7 +63,7 @@ pub const Package = struct {
     wire_layer: []const LayerId = &.{},
     wire_ph_per_um: []const f64 = &.{},
     /// Database units per µm, for edge lengths.
-    dbu_per_um: u32 = 1000,
+    dbu_per_um: i64 = 1000,
 };
 
 /// The posed circuit and its maps. Feeds: the grid's declared feeds in

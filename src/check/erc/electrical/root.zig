@@ -16,6 +16,8 @@
 //! - `pub fn checkEmAc(r: Record, power: Power, intent: *const IntentMap, grid: Grid, t: *const EmAcTable) Allocator.Error!void`
 //! - `pub fn checkElectromigration(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const ElectromigrationTable) Allocator.Error!void`
 //! - `pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void`
+//! - `pub fn checkDynamicIrDropWith(r: Record, power: Power, ir: ?Power, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid,
+//!   t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void`
 //! - `pub fn checkEmThermal(r: Record, power: Power, intent: *const IntentMap, grid: Grid, temperature: Kelvin, t: *const EmThermalTable, height_nm: []const f64) Allocator.Error!void`
 //! - `Unit.of`, `Black.of`: the deratings (pub for current.zig's generic call)
 //! - `pub const tables` (tables.zig): the family's kind tables, which the rule set and builders fill
@@ -23,6 +25,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Grid = geom.Grid;
 const report = @import("../../report.zig");
@@ -43,6 +46,8 @@ const discardedBudget = @import("../power/root.zig").extract.discardedBudget;
 const probe = @import("../power/root.zig").probe;
 const attribution = @import("../power/root.zig").attribution;
 const transient = @import("../power/root.zig").transient;
+const power_ = @import("../power/root.zig");
+const Activity = power_.switching.Activity;
 pub const tables = @import("tables.zig");
 const Kelvin = tables.Kelvin;
 const DynamicIrDropTable = tables.DynamicIrDropTable;
@@ -216,26 +221,54 @@ pub fn checkElectromigration(r: Record, power: Power, intent: *const IntentMap, 
     }, Black{ .t = t, .operating = temperature });
 }
 
+/// `checkDynamicIrDropWith` with no simulated grid, no activity and no
+/// manufacturing grid: rows that list wire inductance must not reach it.
+pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void {
+    assert(t.wire_layer.items.len == 0);
+    assert(t.rlc.items.len == 0 or t.rlc.items.len == t.head.len());
+    return checkDynamicIrDropWith(r, power, null, intent, null, null, t, scratch);
+}
+
 /// Every row over the grid's static drop plus its response to the worst
 /// cycle. `examined` counts nodes whose net states `dynamic`; a violation
-/// measures the drop, static plus dynamic, against `max_drop_mv`. The
-/// response is simulated once; every row refuses when that fails.
-pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void {
+/// measures the drop, static plus dynamic, against `max_drop_mv`. A row
+/// stating none of the RLC values, in a run with no `activity`, reads the
+/// vectorless RC walk (transient.zig), simulated once for all such rows;
+/// every other row walks its own RLC circuit (`rlcRow`), on `ir` (the grid
+/// simulated terminal currents load, whose instances the activity names)
+/// where the run has activity and that grid. A walk that fails refuses
+/// its rows.
+pub fn checkDynamicIrDropWith(r: Record, power: Power, ir: ?Power, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid, t: *const DynamicIrDropTable, scratch: *Scratch) Allocator.Error!void {
     if (t.head.len() == 0) return;
-    const solved = try solvedOrFill(r, power, intent, &t.head) orelse return;
+    const chosen = if (activity != null) ir orelse power else power;
+    const solved = try solvedOrFill(r, chosen, intent, &t.head) orelse return;
     const g = solved.grid;
     const gpa = r.gpa;
-    var stimulus: transient.Stimulus = .{};
-    defer stimulus.deinit(gpa);
-    try worstCycle(gpa, g, intent, &stimulus);
+    // A table built by hand may hold the head alone: every row vectorless.
+    const columns = t.rlc.items.len == t.head.len();
     var response: std.ArrayList(Millivolts) = .empty;
     defer response.deinit(gpa);
-    var diag: grid_.PowerDiag = .{};
-    transient.transientInto(gpa, g, &stimulus, &scratch.solve, &response, &diag) catch |e| switch (e) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return r.fillRows(&t.head, .refused),
-    };
-    for (t.head.rule.items, t.head.severity.items) |id, severity| {
+    var walked: ?bool = null;
+    for (t.head.rule.items, t.head.severity.items, 0..) |id, severity, row| {
+        const head: Head = .{ .rule = id, .severity = severity };
+        if (activity != null or (columns and t.rlc.items[row])) {
+            try rlcRow(r, solved, intent, activity, grid, t, @intCast(row), head);
+            continue;
+        }
+        if (walked == null) {
+            var stimulus: transient.Stimulus = .{};
+            defer stimulus.deinit(gpa);
+            try worstCycle(gpa, g, intent, &stimulus);
+            var diag: grid_.PowerDiag = .{};
+            walked = if (transient.transientInto(gpa, g, &stimulus, &scratch.solve, &response, &diag)) true else |e| switch (e) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => false,
+            };
+        }
+        if (!walked.?) {
+            try r.run(id, r.out.len(), .refused, 0);
+            continue;
+        }
         const before = r.out.len();
         var examined: u64 = 0;
         for (g.node_net.items, response.items, 0..) |net, dynamic, node| {
@@ -244,9 +277,9 @@ pub fn checkDynamicIrDrop(r: Record, power: Power, intent: *const IntentMap, t: 
             const supply = intent.supply(net).?;
             // Superposition: the static drop, then the cycle's response.
             const drop = signedDrop(supply.role, solved.solution.node_drop.items[node].add(dynamic));
-            try reportNode(r, g, @intCast(node), .{ .rule = id, .severity = severity }, drop, switching.max_drop);
+            try reportNode(r, g, @intCast(node), head, drop, switching.max_drop);
         }
-        examined += try current.floatingPieces(r, g, .{ .rule = id, .severity = severity });
+        examined += try current.floatingPieces(r, g, head);
         try r.run(id, before, .ran, examined);
     }
 }
@@ -312,6 +345,62 @@ fn reportNode(r: Record, g: *const PowerGrid, node: u32, head: Head, measured: M
         .shape_b = report.no_shape,
     });
     if (try attribution.dominantLoad(r.gpa, g, .{ .node = node })) |load| try r.out.setLoad(r.gpa, r.out.len() - 1, load);
+}
+
+/// One row on the RLC walk: the grid posed with the row's feeds, package
+/// and wires (power/package.zig), its loads' pulses (power/switching.zig),
+/// walked (power/dynamic.zig); each node's worst total drop against its
+/// net's `dynamic` limit. Refused when the row names a feed the grid lacks,
+/// or the walk would take more than `rlc.max_steps` steps.
+fn rlcRow(r: Record, solved: Solved, intent: *const IntentMap, activity: ?*const Activity, grid: ?Grid, t: *const DynamicIrDropTable, row: u32, head: Head) Allocator.Error!void {
+    const gpa = r.gpa;
+    const g = solved.grid;
+    const columns = t.rlc.items.len == t.head.len();
+    const named: [2]u32 = if (columns) .{ t.named_start.items[row], t.named_start.items[row + 1] } else .{ 0, 0 };
+    const wires: [2]u32 = if (columns) .{ t.wire_start.items[row], t.wire_start.items[row + 1] } else .{ 0, 0 };
+    // Wire inductance reads lengths in dbu: only with a manufacturing grid.
+    assert(wires[0] == wires[1] or grid != null);
+    const dbu_per_um = if (grid) |gr| gr.dbu_per_um else 1;
+    const package: power_.package.Package = if (!columns) .{} else .{
+        .feed_nh = t.feed_nh.items[row],
+        .named_feed = t.named_feed.items[named[0]..named[1]],
+        .named_feed_nh = t.named_nh.items[named[0]..named[1]],
+        .package_ohms = t.package_ohms.items[row],
+        .package_nh = t.package_nh.items[row],
+        .package_pf = t.package_pf.items[row],
+        .wire_layer = t.wire_layer.items[wires[0]..wires[1]],
+        .wire_ph_per_um = t.wire_ph_per_um.items[wires[0]..wires[1]],
+        .dbu_per_um = dbu_per_um,
+    };
+    var decap: std.ArrayList(f64) = .empty;
+    defer decap.deinit(gpa);
+    try power_.switching.decapInto(gpa, g, intent, &decap);
+    var posed: power_.package.Posed = .{};
+    defer posed.deinit(gpa);
+    var diag: grid_.PowerDiag = .{};
+    power_.package.poseInto(gpa, g, solved.solution, package, decap.items, &posed, &diag) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.UnknownFeed => return r.run(head.rule, r.out.len(), .refused, 0),
+    };
+    const window = try power_.switching.pulsesInto(gpa, g, intent, activity, &posed);
+    var walk: power_.rlc.Walk = .{};
+    defer walk.deinit(gpa);
+    var response: power_.dynamic.Response = .{};
+    defer response.deinit(gpa);
+    power_.dynamic.respondInto(gpa, g, solved.solution, &posed, window, &.{}, &walk, &response) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.TooManySteps, error.Unanchored => return r.run(head.rule, r.out.len(), .refused, 0),
+    };
+    const before = r.out.len();
+    var examined: u64 = 0;
+    for (g.node_net.items, response.node_worst_mv.items, 0..) |net, worst, node| {
+        const switching = intent.limitsOf(net).dynamic orelse continue;
+        examined += 1;
+        const drop = signedDrop(intent.supply(net).?.role, .{ .raw = worst });
+        try reportNode(r, g, @intCast(node), head, drop, switching.max_drop);
+    }
+    examined += try current.floatingPieces(r, g, head);
+    try r.run(head.rule, before, .ran, examined);
 }
 
 /// The switching event of every node whose net states `dynamic`: the

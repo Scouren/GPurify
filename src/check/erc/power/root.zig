@@ -12,7 +12,8 @@
 //! - `nets`: `extractNetsInto`, `extractPointsInto`
 //! - `solve`: `SolveScratch`, `solveInto` and its steps; `transient`: `Stimulus`, `transientInto`
 //! - `rlc`: `Circuit`, `Walk`, `stepFor`, `startInto`, `advance`: the RLC walk; `package`: `Package`, `Posed`, `poseInto`, a grid
-//!   with its feeds, package and wires as that walk's circuit
+//!   with its feeds, package and wires as that walk's circuit; `switching`: `Activity`, `decapInto`, `pulsesInto`, the
+//!   loads' pulses; `dynamic`: `Response`, `respondInto`, the walk's peaks, times and probe waves
 //! - `probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`; `attribution`: `dominantLoad`
 //! - `elim`: `ElimGraph`, the Kron elimination both probe and ldl run; `ldl`: `Factor`, `factorInto`, `solveInPlace`: one
 //!   factorisation of a grounded network, solved for many right-hand sides
@@ -27,6 +28,8 @@ pub const solve = @import("solve.zig");
 pub const transient = @import("transient.zig");
 pub const rlc = @import("rlc.zig");
 pub const package = @import("package.zig");
+pub const switching = @import("switching.zig");
+pub const dynamic = @import("dynamic.zig");
 pub const probe = @import("probe.zig");
 pub const elim = @import("elim.zig");
 pub const ldl = @import("ldl.zig");
@@ -47,6 +50,8 @@ test {
     _ = transient;
     _ = rlc;
     _ = package;
+    _ = switching;
+    _ = dynamic;
     _ = probe;
     _ = elim;
     _ = ldl;

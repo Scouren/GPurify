@@ -159,6 +159,18 @@ pub const rows = [_]Kind{
     erc("matching_alignment", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
     erc("matching_cluster", &.{0}, false, &.{p("radius", "radius", .length)}),
     erc("matching_mismatch", &.{0}, false, &.{ omitted("max_sigma_vt", "max_sigma_vt", .voltage), omitted("max_sigma_beta", "max_sigma_beta", .fraction) }),
+    // Dynamic IR drop on the RLC walk (ERC-E11, E22, E23): each feed's
+    // series inductance, by default and by intent feed name; one lumped
+    // package per supply net; and the wire inductance of the layers given.
+    erc("dynamic_ir_drop", &.{}, true, &.{
+        omitted("feed_inductance", "feed_inductance", .inductance),
+        omitted("feeds", "feed", .names),
+        omitted("feed_inductances", "feed_inductance_each", .inductance_list),
+        omitted("package_resistance", "package_resistance", .resistance),
+        omitted("package_inductance", "package_inductance", .inductance),
+        omitted("package_capacitance", "package_capacitance", .capacitance),
+        omitted("wire_inductance", "wire_inductance", .inductance_per_length_list),
+    }),
 };
 
 /// A pad's off-chip over- and undershoot (ERC-D5), each omittable.

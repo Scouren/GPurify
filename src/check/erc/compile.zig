@@ -111,7 +111,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .em_thermal => stage.emThermal(c),
         .p2p_resistance => stage.p2pResistance(c),
         .ir_drop => stage.noLayers(c, &c.rs.tables.ir_drop.head),
-        .dynamic_ir_drop => stage.noLayers(c, &c.rs.tables.dynamic_ir_drop.head),
+        .dynamic_ir_drop => stage.dynamicIrDrop(c),
         .esd_latchup => esd.esdLatchup(c),
         .esd_cross_domain => esd.esdCrossDomain(c),
         .esd_exposed => esd.esdExposed(c),

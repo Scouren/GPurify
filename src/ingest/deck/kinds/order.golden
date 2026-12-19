@@ -257,3 +257,4 @@ matching_symmetry - absent matching_symmetry { 0 } more=false limit=- axis:axis 
 matching_alignment - absent matching_alignment { 0 } more=false limit=- tolerance:tolerance
 matching_cluster - absent matching_cluster { 0 } more=false limit=- radius:radius
 matching_mismatch - absent matching_mismatch { 0 } more=false limit=- max_sigma_vt:max_sigma_vt max_sigma_beta:max_sigma_beta
+dynamic_ir_drop - absent dynamic_ir_drop {  } more=true limit=- feed_inductance:feed_inductance feeds:feed feed_inductances:feed_inductance_each package_resistance:package_resistance package_inductance:package_inductance package_capacitance:package_capacitance wire_inductance:wire_inductance
