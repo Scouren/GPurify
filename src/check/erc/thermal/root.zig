@@ -14,6 +14,7 @@
 //! - `fit` (fit.zig): `fitOf`, `budgetInto`: statistical EM in FIT
 //! - `tables` (tables.zig): `ThermalMapTable`; `build` (build.zig): `thermalMap`; `validate` (validate.zig): `thermalMap`,
 //!   `min_tolerance_k`, `max_passes`; `check` (check.zig): `MapRead`, `Ready`, `checkThermalMap`: the `thermal_map` rule
+//! - `out` (out.zig): `Heat`, `ThermalOut`, `fillInto`: a caller's heat in, the map out for the report
 
 pub const map = @import("map.zig");
 pub const couple = @import("couple.zig");
@@ -22,6 +23,7 @@ pub const tables = @import("tables.zig");
 pub const build = @import("build.zig");
 pub const validate = @import("validate.zig");
 pub const check = @import("check.zig");
+pub const out = @import("out.zig");
 
 // ---- tests ----
 
@@ -33,4 +35,5 @@ test {
     _ = build;
     _ = validate;
     _ = check;
+    _ = out;
 }

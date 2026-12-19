@@ -141,6 +141,7 @@ test {
     _ = @import("check/erc/thermal_fit.zig");
     _ = @import("check/erc/thermal_rule.zig");
     _ = @import("check/erc/thermal_deck.zig");
+    _ = @import("check/erc/thermal_out.zig");
     _ = @import("check/erc/intent_gate.zig");
     _ = @import("check/erc/antenna_and_density.zig");
     _ = @import("check/erc/antenna_hints.zig");

@@ -103,6 +103,12 @@ pub const RunInputs = struct {
     /// What a circuit simulator answered for the simulated kinds' benches
     /// (sim/bench.zig); null refuses those rows (skipped without intent).
     simulated: ?*const sim.Simulated = null,
+    /// Heat a caller places on the die (`--power`, catalog ERC-E15), which
+    /// `thermal_map` adds to the grid's.
+    heat: thermal.out.Heat = .{},
+    /// Where a converged `thermal_map` row copies its map for the report;
+    /// null: nowhere.
+    thermal: ?*thermal.out.ThermalOut = null,
 };
 
 /// What `RunInputs.power_intent` reads when a caller states none.
@@ -160,7 +166,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     // The thermal map over the DC EM grid, which `em_thermal` reads.
     var coupled: thermal.couple.Coupled = .{};
     defer coupled.deinit(gpa);
-    const mapped = try thermal.check.checkThermalMap(r, em, in.intent, in.process, in.die, &t.thermal_map, &coupled);
+    const mapped = try thermal.check.checkThermalMap(r, em, in.intent, in.process, in.die, &t.thermal_map, in.heat, &coupled, in.thermal);
     if (in.temperature) |temp| {
         try electrical.checkEmThermal(r, em, in.intent, grid, temp, &t.em_thermal, rs.height_nm, mapped);
         try reliability.checkReliability(r, in.power, in.intent, temp, &t.reliability);

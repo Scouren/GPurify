@@ -85,7 +85,7 @@ fn runBoth(sink: *common.Sink, grid: *const PowerGrid, t: *const ThermalMapTable
     var coupled: thermal.couple.Coupled = .{};
     defer coupled.deinit(gpa);
     const die: geom.Bbox = .{ .xlo = 0, .ylo = 0, .xhi = 1_000, .yhi = 1_000 };
-    const mapped = try thermal.check.checkThermalMap(sink.record(), power, &intent, process, die, t, &coupled);
+    const mapped = try thermal.check.checkThermalMap(sink.record(), power, &intent, process, die, t, .{}, &coupled, null);
     if (em) |e| try erc.electrical.checkEmThermal(sink.record(), power, &intent, common.manufacturingGrid(), .{ .raw = sink_k }, e, height_nm, mapped);
     return mapped;
 }

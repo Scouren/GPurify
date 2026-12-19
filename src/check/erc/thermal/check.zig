@@ -19,7 +19,7 @@
 //!
 //! Contents:
 //! - `pub const MapRead = union(enum) { none, failed, ready: Ready }`, `pub const Ready = struct`
-//! - `pub fn checkThermalMap(r: Record, power: Power, intent: *const IntentMap, process: Process, die: Bbox, t: *const ThermalMapTable, out: *Coupled) Allocator.Error!MapRead`
+//! - `pub fn checkThermalMap(r: Record, power: Power, intent: *const IntentMap, process: Process, die: Bbox, t: *const ThermalMapTable, heat: Heat, out: *Coupled, exported: ?*ThermalOut) Allocator.Error!MapRead`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -44,6 +44,9 @@ const map = @import("map.zig");
 const Stack = map.Stack;
 const couple = @import("couple.zig");
 const Coupled = couple.Coupled;
+const out_ = @import("out.zig");
+const Heat = out_.Heat;
+const ThermalOut = out_.ThermalOut;
 
 /// What `em_thermal` reads of the map: none requested (each wire at its
 /// own quasi-1-D rise), a map that could not be trusted (refused, ran away
@@ -55,8 +58,10 @@ pub const MapRead = union(enum) { none, failed, ready: Ready };
 pub const Ready = struct { edge_k: []const f64, solution: *const PowerSolution };
 
 /// Runs the table's row (at most one: one map per run) into `out`, which
-/// the returned `Ready` borrows.
-pub fn checkThermalMap(r: Record, power: Power, intent: *const IntentMap, process: Process, die: Bbox, t: *const ThermalMapTable, out: *Coupled) Allocator.Error!MapRead {
+/// the returned `Ready` borrows, with the caller's `heat` on the die; a
+/// converged map is also copied into `exported`, when given, for the
+/// report.
+pub fn checkThermalMap(r: Record, power: Power, intent: *const IntentMap, process: Process, die: Bbox, t: *const ThermalMapTable, heat: Heat, out: *Coupled, exported: ?*ThermalOut) Allocator.Error!MapRead {
     const rows = t.head.len();
     if (rows == 0) return .none;
     assert(rows == 1 and t.layer_start.items.len == 2);
@@ -86,7 +91,7 @@ pub fn checkThermalMap(r: Record, power: Power, intent: *const IntentMap, proces
     defer gpa.free(tcr);
     const stack = stackOf(process, die, t, thickness, conductivity, slab_of_layer, tcr) orelse return refuse(r, id, before);
     var diag: PowerDiag = .{};
-    const c: couple.Coupling = .{ .slab_of_layer = slab_of_layer, .tcr = tcr, .device_k_per_w = t.device_thermal_resistance.items[0], .tolerance_k = t.tolerance.items[0], .max_iterations = t.max_iterations.items[0] };
+    const c: couple.Coupling = .{ .slab_of_layer = slab_of_layer, .tcr = tcr, .device_k_per_w = t.device_thermal_resistance.items[0], .tolerance_k = t.tolerance.items[0], .max_iterations = t.max_iterations.items[0], .heat = heat };
     const verdict = couple.coupleInto(gpa, grid, stack, c, out, &diag) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return refuse(r, id, before),
@@ -100,6 +105,7 @@ pub fn checkThermalMap(r: Record, power: Power, intent: *const IntentMap, proces
     // A run away has no temperatures to hold a wire to.
     if (verdict != .runaway) try hotEdges(r, grid, head, out.edge_k.items, t.max_temperature.items[0].raw);
     try r.run(id, before, .ran, grid.edgeCount());
+    if (verdict == .converged) if (exported) |e| try out_.fillInto(gpa, id, grid, stack, out, e);
     return switch (verdict) {
         .converged => .{ .ready = .{ .edge_k = out.edge_k.items, .solution = &out.solution } },
         .runaway, .capped => .failed,

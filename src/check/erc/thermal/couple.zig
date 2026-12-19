@@ -4,9 +4,10 @@
 //! edge's last temperature, `R = R₀ (1 + α (T − T_sink))` (`R₀` the grid's
 //! resistance, read as at the sink's temperature), solves the grid, puts
 //! each edge's Joule heat `I² R` into the cells it runs through and each
-//! loaded node's device power `I V` into the substrate cell under it, and
-//! solves the map. An edge then runs at the hottest cell it crosses, and an
-//! edge on a loaded node at least at that node's device temperature, the
+//! loaded node's device power `I V` and each of the caller's `Heat`
+//! sources into the substrate cell under it, and solves the map. An edge
+//! then runs at the hottest cell it crosses, and an edge on a loaded node
+//! at least at that node's device temperature, the
 //! substrate cell's plus `P θ_dev` (`θ_dev` a deck value, K/W: FinFET and
 //! gate-all-around self-heating). In: a grid, a `Stack`, a `Coupling`. Out:
 //! each cell's and each edge's temperature, the last grid solution, and a
@@ -45,6 +46,7 @@ const SolveScratch = power.solve.SolveScratch;
 const map = @import("map.zig");
 const Stack = map.Stack;
 const no_slab = map.no_slab;
+const Heat = @import("out.zig").Heat;
 
 /// What the coupling reads per grid layer, and how it stops.
 pub const Coupling = struct {
@@ -58,6 +60,9 @@ pub const Coupling = struct {
     device_k_per_w: f64,
     tolerance_k: f64,
     max_iterations: u32,
+    /// Heat the caller places on the die besides the grid's, each in the
+    /// substrate cell under its point.
+    heat: Heat = .{},
 };
 
 /// How the passes ended.
@@ -109,6 +114,7 @@ pub const CoupleError = PowerError || error{NoSlab};
 pub fn coupleInto(gpa: Allocator, grid: *const PowerGrid, s: Stack, c: Coupling, out: *Coupled, diag: *PowerDiag) (CoupleError || Allocator.Error)!Verdict {
     assert(c.slab_of_layer.len == c.tcr.len);
     assert(c.tolerance_k > 0.0 and c.max_iterations > 0);
+    assert(c.heat.at.len == c.heat.watts.len);
     const edges = grid.edgeCount();
     const cells = s.cellCount();
     try reachInto(gpa, grid, s, c.slab_of_layer, out, diag);
@@ -129,7 +135,7 @@ pub fn coupleInto(gpa: Allocator, grid: *const PowerGrid, s: Stack, c: Coupling,
         }
         hot.edge_resistance = out.resistance;
         try power.solve.solveInto(gpa, &hot, &out.electrical, &out.solution, diag);
-        heatInto(grid, s, out);
+        heatInto(grid, s, c.heat, out);
         try map.solveInto(gpa, s, out.power_w.items, &out.thermal, out.cell_k.items, diag);
         @memcpy(out.previous_k.items, out.edge_k.items);
         edgeTemperatures(grid, s, c.device_k_per_w, out);
@@ -189,19 +195,20 @@ fn noSlab(diag: *PowerDiag, edge: usize) error{NoSlab} {
 }
 
 /// Each cell's watts from the last grid solve: every edge's `I² R` over the
-/// cells it reaches, every loaded node's `I V` in the substrate cell under
-/// it (µA² Ω is 1e-12 W, µA mV 1e-9 W).
-fn heatInto(grid: *const PowerGrid, s: Stack, out: *Coupled) void {
+/// cells it reaches, every loaded node's `I V` and every `heat` source in
+/// the substrate cell under it (µA² Ω is 1e-12 W, µA mV 1e-9 W).
+fn heatInto(grid: *const PowerGrid, s: Stack, heat: Heat, out: *Coupled) void {
     const w = out.power_w.items;
     @memset(w, 0.0);
     const reach = out.reach_start.items;
     for (out.solution.branch_current.items, out.resistance.items, 0..) |i, r, e| {
-        const heat = i.raw * i.raw * r.raw * 1e-12;
-        for (reach[e]..reach[e + 1]) |k| w[out.reach_cell.items[k]] += heat * out.reach_share.items[k];
+        const joule = i.raw * i.raw * r.raw * 1e-12;
+        for (reach[e]..reach[e + 1]) |k| w[out.reach_cell.items[k]] += joule * out.reach_share.items[k];
     }
     for (grid.node_load.items, out.solution.node_voltage.items, grid.node_at.items) |load, v, at| {
         w[s.cellAt(at, 0)] += load.raw * v.raw * 1e-9;
     }
+    for (heat.at, heat.watts) |at, watts| w[s.cellAt(at, 0)] += watts;
 }
 
 /// Each edge's temperature: the hottest cell it reaches, raised to the

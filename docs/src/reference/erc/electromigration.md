@@ -936,11 +936,48 @@ the 86 °C (359.15 K) limit.
 | `tolerance` | K | The co-solve stops when no wire's temperature changes by more; at least 10⁻⁶. |
 | `max_iterations` | count | The most passes, 1 to 10 000; reaching it is a finding. |
 
-**Status and limits.** Partial. The map reaches the report only as findings: the temperature of every
-cell and every wire is not written out as a table or a grid file. Each slab is one material, its
+**In the report.** A converged map adds a table of every supply wire to the report, after the
+violations: in text, `thermal map <rule>: <n> wires`, then per wire its layer, its two end points, its
+current in µA and its temperature in K, the first point and the temperature exactly those its finding
+carries; in JSON, the key `thermal` after `runs`, `{"rule", "wires": [{"layer", "from", "to",
+"current", "temperature"}]}`. A run without a converged map writes neither, and its report is as
+before. `--thermal-map <file>` also writes the map as a plain grid file, every number the shortest
+decimal that reads back as the same value:
+
+```text
+gpurify-thermal-map 1
+cell <nm> origin <x nm> <y nm> nx <nx> ny <ny> slabs <nz>
+sink <K> ambient <K> film <W/m²K>
+slab <z> thickness <m> conductivity <W/mK>
+# slab row column kelvin watts
+<z> <j> <i> <K> <W>
+```
+
+one `slab` line per slab from the substrate up and one line per cell, slabs bottom up, rows of `nx`.
+Read back, the cells balance: each substrate cell loses \\( (T - T_\text{sink}) a^2 / (t_0 / 2k_0) \\)
+to the sink and each top cell \\( (T - T_\text{amb}) a^2 / (t / 2k + 1/h) \\) to the ambient, and the
+two sums are the file's total watts. `--thermal-map` is refused when no `thermal_map` row converged.
+
+**Per-instance power.** `--power <file>` adds each instance's dissipation as heat in the substrate
+cell under it. The file is the plain table `--currents` reads (`#` comments, fields split by spaces,
+tabs or commas, the first line naming the columns), with columns `instance` and `power` in watts:
+
+```text
+instance power
+x1.mn1   0.0012
+R14      0.004
+```
+
+An instance names a reference device as `--currents` does, and is placed through LVS: its watts are
+split evenly over the layout devices LVS pairs it with, each at the centre of its marker. It needs
+`--reference`. The ERC stage is refused, naming the instance, for one the reference lacks, one `lvs
+ignore` leaves out, one LVS leaves unmatched (the layout lacks it) and one paired with a black box;
+also for a malformed table (by line), a comparison that did not conclude, and a mismatch elsewhere.
+
+**Status and limits.** Partial. Each slab is one material, its
 conductivity the deck's blend of metal and dielectric; device power is the supply grid's loads (the
-intent's budgets or the simulated currents), placed in the substrate cell under each load's tap, with
-no per-instance power table; one `device_resistance` serves every device, and the values for FinFET and
+intent's budgets or the simulated currents), placed in the substrate cell under each load's tap, plus
+any `--power` table; one `device_resistance` serves every device, and the values for FinFET and
 gate-all-around devices are not public, so they come from the deck. A cell's temperature is its
 centre's, so a wire's own rise above its cell is smeared over the cell: pick `cell` no larger than the
 wires' spacing to resolve neighbours. Heat leaves only through the sink and the film; the sides are
