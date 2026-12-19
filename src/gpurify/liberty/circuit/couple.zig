@@ -154,6 +154,8 @@ fn nodeRects(b: *Builder, analytical: *const ParasiticNetwork, problem: extract.
         },
         // The area-perimeter regions solve no resistance between terminals.
         error.TooManyTerminals, error.MeshTooLarge => unreachable,
+        // nodeRectsInto applies no process effects.
+        error.EffectsUnmodelled, error.NoWidth, error.Shorted, error.NoMask, error.Slanted, error.NoThickness, error.NoCurrent => unreachable,
     };
     const out = try a.alloc(std.ArrayList(u32), analytical.nodeCount());
     @memset(out, .empty);

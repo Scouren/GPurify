@@ -27,6 +27,7 @@ test {
     _ = @import("extract/compare.zig");
     _ = @import("extract/foreign.zig");
     _ = @import("extract/tsv.zig");
+    _ = @import("extract/process.zig");
     _ = @import("extract/substrate/root.zig");
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");

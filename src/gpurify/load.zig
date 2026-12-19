@@ -37,6 +37,7 @@ const StrId = geom.StrId;
 const GeometryStore = geom.GeometryStore;
 const ingest = @import("ingest");
 const lefdef = ingest.lefdef;
+const pex_lef = @import("pex_lef.zig");
 const check = @import("check");
 const compile = check.deck.compile;
 const CompiledDeck = compile.CompiledDeck;
@@ -453,6 +454,8 @@ fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     const def = try lefdef.readDef(arena, text, &lef, &diag.lefdef);
     out.grid = Grid.init(dbu) catch return error.BadUnits;
     out.deck = try compileDeck(arena, deck_in, out.grid, &out.strings, diag);
+    // A routing layer the deck gives no pex row reads the LEF's RC.
+    _ = try pex_lef.defaultsInto(arena, &lef, &out.deck.deck, &out.strings);
     diag.* = .{ .stage = .lefdef, .path = inputs.layout };
     const flat = try lefdef.flatten(arena, &def, &lef, &diag.lefdef);
     const bytes = try lefdef.toGds(gpa, flat, dbu, def.design, &out.deck.deck.layers, &out.deck.deck.connectivity, &out.strings, &diag.lefdef);

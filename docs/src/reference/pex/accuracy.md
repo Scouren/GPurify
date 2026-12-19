@@ -477,11 +477,32 @@ Wire `a` reads 8.928571 Ω × 1.17578 = 10.498044 Ω, and the met2 wire `c` 1.25
 GPurify refuses `tc1` and `tc2` without a `temperature`, a `temperature` with a row that lacks them,
 and coefficients that bring a resistance to zero or below at `T`.
 
-**Status and limits.** Partial. Only temperature-dependent resistance is modelled. Not modelled:
-metal thickness from CMP pattern density, width- and spacing-dependent thickness and sheet
-resistance, layer etch bias, current-dependent via resistance, via-coverage resistance, and colour
-(mask-shift) effects of multi-patterning. Their models need foundry calibration data that no open
-PDK publishes.
+**Status and limits.** Partial. The deck states temperature-dependent resistance only. The library
+holds the engine for the other process effects (report P10, P11, P12), each held to a hand-worked
+closed form and, at zero magnitude, to the plain extraction byte for byte:
+
+- etch bias (drawn to effective width) and sheet resistance as tables over drawn width and spacing
+  to the nearest facing shape, read linearly between grid points and held at the edges (each layer
+  read past its grid noted once);
+- thickness over the layer's drawn density in a window around each region, the sheet resistance
+  scaled by the nominal thickness over it;
+- a sheet resistance per multi-patterning mask, and a shift of mask 2 against mask 1 that moves the
+  lateral gap between shapes of two masks (a shift that closes a gap is refused);
+- a cross-section: sloped sidewalls (the inclined-plane closed form
+  \\( C/L = \varepsilon_0 k \ln(1 + 2t\cot\theta/S)/(\pi - 2\theta) \\) and a mean width
+  narrower by \\( t\cot\theta \\)), an air gap between lines closer than a stated spacing, and a
+  damaged sidewall film in series with the gap;
+- via resistance by cut area, by enclosure coverage and by current (a current table is refused:
+  extraction has no current through a via).
+
+Plain-text ITF and ICT technology files are read in their open subsets, round trip, and a compiled
+or encrypted file is refused by name. The deck states the effects with `pex_etch`, `pex_sheet`,
+`pex_density`, `pex_colour`, `pex_profile` and `pex_via` ([Process effects](../deck/extraction.md#process-effects)),
+and `gpurify pex` applies them; a table read outside its grid is held at its edge and the layer is
+named in a header note of the written netlist. Left for a later round: the effects in the field
+solve (it reads the drawn rectangle in one stratified stack) and its cross-sections, the backside
+stack, nano-TSVs and buried rails (P16), lowering a technology file into the deck's `pex` rows, and
+density-dependent coupling. The calibration values are the foundry's; no open PDK publishes them.
 
 **Sources.** The [ngspice manual](https://ngspice.sourceforge.io/docs.html), resistor model
 parameters `tc1` and `tc2`. The example's coefficients are SkyWater SKY130's met1 `tc1rm1` and

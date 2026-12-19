@@ -20,7 +20,7 @@
 //! - `pub const RectStore = struct`, `RectStore.empty`, `deinit`,
 //!   `build(rs: *RectStore, gpa: Allocator, store: *const GeometryStore, cut_layers: []const LayerId, regions: *const Regions, node_of: []const NodeId) Allocator.Error!void`,
 //!   `touches(rs: *const RectStore, row: PolyId, box: Bbox) bool`, `holds(rs: *const RectStore, row: PolyId, x: Dbu, y: Dbu) bool`
-//! - `pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void`
+//! - `pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
 //! - `pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
 
 const std = @import("std");
@@ -49,6 +49,7 @@ const analytical = @import("analytical.zig");
 const Problem = analytical.Problem;
 const Error = analytical.Error;
 const Refusal = analytical.Refusal;
+const process = @import("process/root.zig");
 
 /// Every region's rectangles (a slanted region's trapezoids) on its layer
 /// and every cut on a via layer, in one store, rows grouped by layer.
@@ -66,6 +67,11 @@ pub const RectStore = struct {
     slant_row: std.ArrayList(u32) = .empty,
     edge_start: std.ArrayList(u32) = .empty,
     edges: std.ArrayList(Edge) = .empty,
+    /// The row's region (`none` for a cut).
+    region: std.ArrayList(u32) = .empty,
+    /// Each region's mask (`process.no_colour` for none), set by the
+    /// caller after `build`; empty: no region has one.
+    region_colour: []const u8 = &.{},
 
     pub const empty: RectStore = .{};
 
@@ -78,6 +84,7 @@ pub const RectStore = struct {
         rs.slant_row.deinit(gpa);
         rs.edge_start.deinit(gpa);
         rs.edges.deinit(gpa);
+        rs.region.deinit(gpa);
     }
 
     /// Whether `row` shares a point with `box`, boundaries included.
@@ -109,6 +116,8 @@ pub const RectStore = struct {
         defer arrival_slopes.deinit(gpa);
         var arrival_slant: std.ArrayList(u32) = .empty;
         defer arrival_slant.deinit(gpa);
+        var arrival_region: std.ArrayList(u32) = .empty;
+        defer arrival_region.deinit(gpa);
         rs.edges.clearRetainingCapacity();
         rs.edge_start.clearRetainingCapacity();
         try rs.edge_start.append(gpa, 0);
@@ -132,6 +141,7 @@ pub const RectStore = struct {
                 try arrival_node.append(gpa, node_of[region]);
                 try arrival_slopes.append(gpa, slopes);
                 try arrival_slant.append(gpa, k);
+                try arrival_region.append(gpa, @intCast(region));
             }
         }
         const layers = try gpa.dupe(LayerId, cut_layers);
@@ -147,6 +157,7 @@ pub const RectStore = struct {
                 try arrival_node.append(gpa, .ground);
                 try arrival_slopes.append(gpa, .flat);
                 try arrival_slant.append(gpa, none);
+                try arrival_region.append(gpa, none);
             }
         }
         var permutation: std.ArrayList(u32) = .empty;
@@ -156,6 +167,8 @@ pub const RectStore = struct {
         try rs.node.resize(gpa, permutation.items.len);
         try rs.slopes.resize(gpa, permutation.items.len);
         try rs.slant.resize(gpa, permutation.items.len);
+        try rs.region.resize(gpa, permutation.items.len);
+        for (permutation.items, rs.region.items) |old, *region| region.* = arrival_region.items[old];
         try rs.slant_row.resize(gpa, rs.edge_start.items.len - 1);
         @memset(rs.slant_row.items, none);
         for (permutation.items, rs.net.items, rs.node.items, rs.slopes.items, rs.slant.items, 0..) |old, *net, *node, *slopes, *slant, row| {
@@ -176,8 +189,12 @@ const slanted_bit: u32 = 1 << 31;
 /// `ε₀εr·t·L/S`) and interlayer coupling (overlapping plates on two
 /// conductor layers, `ε₀εr·A/d`, `εr` the dielectric above the lower plate)
 /// between rectangles of different nets, each pair once, lower net first.
-/// A non-positive or non-finite value is left out.
-pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void {
+/// A non-positive or non-finite value is left out. A layer's process
+/// effects (process/root.zig) move a mask-2 row by the mask shift before a
+/// pair of two masks is measured, and read the pair's coupling by the
+/// layer's cross-section; `Shorted` when a shift closes a gap or sloped
+/// walls meet, naming the layer.
+pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void {
     const store = &rects.store;
     const stack = problem.stack;
     var index_a: index.SpatialIndex = .empty;
@@ -206,8 +223,21 @@ pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out
                     try neighbours.append(gpa, neighbourOf(rects, p));
                     continue;
                 }
-                const f = facing(store.polyBbox(p.a), store.polyBbox(p.b)) orelse continue;
-                try pushCoupling(gpa, rects, p, closed_form.couplingCapacitance(coefficient, f.run, f.gap, problem.grid), out);
+                const effect = problem.effects.layerOf(layer);
+                const boxes = shifted(rects, effect, store.polyBbox(p.a), store.polyBbox(p.b), p, problem.grid) orelse {
+                    refusal.layer = layer;
+                    return error.Shorted;
+                };
+                const f = facing(boxes[0], boxes[1]) orelse continue;
+                const plain = closed_form.couplingCapacitance(coefficient, f.run, f.gap, problem.grid);
+                const k = stack_mod.value(stack.dielectric_k, row);
+                const per_um_run = if (effect) |e| process.lateralAfPerUm(e.profile, k, thickness_nm / closed_form.nm_per_um, closed_form.micrometres(f.gap, problem.grid)) else null;
+                if (per_um_run) |v| if (std.math.isInf(v)) {
+                    refusal.layer = layer;
+                    return error.Shorted;
+                };
+                const ff = if (per_um_run) |v| v * closed_form.micrometres(f.run, problem.grid) / 1000.0 else plain;
+                try pushCoupling(gpa, rects, p, ff, out);
             }
             try slantedLateral(gpa, rects, neighbours.items, coefficient, halo, problem.grid, out);
         }
@@ -259,6 +289,12 @@ pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: 
     @memset(landing, .{ no_region, no_region });
     var arrays: std.ArrayList([2]u32) = .empty;
     defer arrays.deinit(gpa);
+    // A via layer with process effects: each cut's covered area per side.
+    const covered = try gpa.alloc([2]f64, store.polyCount());
+    defer gpa.free(covered);
+    @memset(covered, .{ 0, 0 });
+    var cut_ohm: std.ArrayList(f64) = .empty;
+    defer cut_ohm.deinit(gpa);
     for (problem.vias.cut, problem.vias.connects) |cut_layer, plates| {
         if (stack_mod.isGlobal(problem.global, plates[0]) or stack_mod.isGlobal(problem.global, plates[1])) continue;
         for (plates, 0..) |plate_layer, side| {
@@ -268,18 +304,39 @@ pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: 
                 if (!rects.touches(p.b, store.polyBbox(p.a))) continue;
                 const slot = &landing[@backingInt(p.a)][side];
                 slot.* = @min(slot.*, @backingInt(rects.node.items[@backingInt(p.b)]));
+                if (store.polyBbox(p.a).intersection(store.polyBbox(p.b))) |meet| covered[@backingInt(p.a)][side] += @floatFromInt(meet.area());
             }
         }
         arrays.clearRetainingCapacity();
+        cut_ohm.clearRetainingCapacity();
+        const effect = problem.effects.viaOf(cut_layer);
         const cuts = store.polysOnLayer(cut_layer);
-        for (landing[cuts.start..cuts.end]) |*l| {
-            if (l[0] != no_region and l[1] != no_region) try arrays.append(gpa, l.*);
-            l.* = .{ no_region, no_region };
+        for (landing[cuts.start..cuts.end], covered[cuts.start..cuts.end], cuts.start..) |*l, *cover, row| {
+            defer cover.* = .{ 0, 0 };
+            defer l.* = .{ no_region, no_region };
+            if (l[0] == no_region or l[1] == no_region) continue;
+            try arrays.append(gpa, l.*);
+            const e = effect orelse continue;
+            if (!stack_mod.described(problem.stack, cut_layer)) continue;
+            const box = store.polyBbox(@fromBackingInt(@intCast(row)));
+            const area: f64 = @floatFromInt(box.area());
+            const per_um: f64 = @floatFromInt(problem.grid.dbu_per_um);
+            var clamped = false;
+            const ohm = process.cutOhm(e, problem.stack.sheet_res_ohm_sq[@backingInt(cut_layer)], area / (per_um * per_um), @min(1.0, @min(cover[0], cover[1]) / area), null, &clamped) catch |err| {
+                refusal.layer = cut_layer;
+                return err;
+            };
+            if (clamped) if (problem.clamps) |c| try c.note(gpa, cut_layer);
+            try cut_ohm.append(gpa, ohm);
         }
         if (arrays.items.len == 0) continue;
         if (!stack_mod.described(problem.stack, cut_layer)) {
             refusal.layer = cut_layer;
             return error.UndescribedVia;
+        }
+        if (effect != null) {
+            try parallelInto(gpa, arrays.items, cut_ohm.items, out);
+            continue;
         }
         std.mem.sortUnstable([2]u32, arrays.items, {}, pairLess);
         const per_cut = problem.stack.sheet_res_ohm_sq[@backingInt(cut_layer)];
@@ -295,6 +352,52 @@ pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: 
 }
 
 // ---- private ----
+
+/// One resistor per pair of landings: the cuts that join the same two
+/// regions in parallel, `1 / Σ 1/Rᵢ`, in ascending order of the pair.
+fn parallelInto(gpa: Allocator, pairs: [][2]u32, ohm: []f64, out: *ParasiticNetwork) Allocator.Error!void {
+    assert(pairs.len == ohm.len);
+    const order = try gpa.alloc(u32, pairs.len);
+    defer gpa.free(order);
+    for (order, 0..) |*o, i| o.* = @intCast(i);
+    std.mem.sortUnstable(u32, order, pairs, struct {
+        fn less(p: [][2]u32, a: u32, b: u32) bool {
+            return pairLess({}, p[a], p[b]) or (std.mem.eql(u32, &p[a], &p[b]) and a < b);
+        }
+    }.less);
+    var at: usize = 0;
+    while (at < order.len) {
+        const key = pairs[order[at]];
+        var conductance: f64 = 0.0;
+        var end = at;
+        while (end < order.len and std.mem.eql(u32, &pairs[order[end]], &key)) : (end += 1) conductance += 1.0 / ohm[order[end]];
+        try out.push(gpa, .at(key[0]), .at(key[1]), .resistance, 1.0 / conductance);
+        at = end;
+    }
+}
+
+/// The two rows' boxes, the one on mask 2 moved by the layer's mask shift
+/// when the two are on different masks; null when the move makes them
+/// overlap or touch along an edge (the gap closed).
+fn shifted(rects: *const RectStore, effect: ?*const process.Layer, a: Bbox, b: Bbox, p: index.Pair, grid: geom.Grid) ?[2]Bbox {
+    const e = effect orelse return .{ a, b };
+    const c = e.colour orelse return .{ a, b };
+    if (rects.region_colour.len == 0) return .{ a, b };
+    const ca = rects.region_colour[rects.region.items[@backingInt(p.a)]];
+    const cb = rects.region_colour[rects.region.items[@backingInt(p.b)]];
+    if (ca == cb) return .{ a, b };
+    const per_nm: f64 = @as(f64, @floatFromInt(grid.dbu_per_um)) / 1000.0;
+    const dx: Dbu = @intFromFloat(@round(c.shift_nm[0] * per_nm));
+    const dy: Dbu = @intFromFloat(@round(c.shift_nm[1] * per_nm));
+    var out = [2]Bbox{ a, b };
+    const moved = &out[if (ca == 1) 0 else 1];
+    moved.* = .{ .xlo = moved.xlo + dx, .xhi = moved.xhi + dx, .ylo = moved.ylo + dy, .yhi = moved.yhi + dy };
+    // Overlapping, or touching along an edge: the shift closed the gap.
+    const run_x = @min(out[0].xhi, out[1].xhi) - @max(out[0].xlo, out[1].xlo);
+    const run_y = @min(out[0].yhi, out[1].yhi) - @max(out[0].ylo, out[1].ylo);
+    if (run_x >= 0 and run_y >= 0 and run_x + run_y > 0) return null;
+    return out;
+}
 
 /// A layer's stack row, or null past the stack.
 fn stackRow(stack: Stack, layer: LayerId) ?usize {

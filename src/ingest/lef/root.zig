@@ -53,6 +53,12 @@ pub const LefLayer = struct {
     pitch: ?Pt = null,
     /// `DIRECTION HORIZONTAL` (true) or `VERTICAL`.
     horizontal: ?bool = null,
+    /// `RESISTANCE RPERSQ`, Ω per square.
+    rpersq_ohm: ?f64 = null,
+    /// `CAPACITANCE CPERSQDIST`, pF/µm² to the substrate.
+    cpersqdist_pf_um2: ?f64 = null,
+    /// `EDGECAPACITANCE`, pF/µm of edge to the substrate.
+    edge_cap_pf_um: ?f64 = null,
 };
 
 /// A `VIA pt name` statement: the via and where its origin goes.
@@ -295,6 +301,12 @@ fn layer(lx: *Lexer, dbu: i64) Error!LefLayer {
             const d = try lx.next();
             out.horizontal = if (is(d, "HORIZONTAL")) true else if (is(d, "VERTICAL")) false else null;
             try lx.skipStatement();
+        } else if (is(word, "RESISTANCE") and lx.eat("RPERSQ")) {
+            out.rpersq_ohm = try rc(lx, "RESISTANCE RPERSQ");
+        } else if (is(word, "CAPACITANCE") and lx.eat("CPERSQDIST")) {
+            out.cpersqdist_pf_um2 = try rc(lx, "CAPACITANCE CPERSQDIST");
+        } else if (is(word, "EDGECAPACITANCE")) {
+            out.edge_cap_pf_um = try rc(lx, "EDGECAPACITANCE");
         } else if (is(word, "ACCURRENTDENSITY") or is(word, "DCCURRENTDENSITY")) {
             // `… type value ;`, or `… type` and its own `FREQUENCY`,
             // `CUTAREA`, `WIDTH` statements through `TABLEENTRIES … ;`.
@@ -303,6 +315,15 @@ fn layer(lx: *Lexer, dbu: i64) Error!LefLayer {
             try lx.skipStatement();
         } else if (!is(word, ";")) try lx.skipStatement();
     }
+}
+
+/// A layer's RC value `v ;`: finite and not negative (5.8 pp. 96, 112).
+fn rc(lx: *Lexer, what: []const u8) Error!f64 {
+    const text = try lx.next();
+    const v = if (isFloat(text)) std.fmt.parseFloat(f64, text) catch unreachable else std.math.nan(f64);
+    if (!(v >= 0.0 and std.math.isFinite(v))) return lx.fail("{s}: `{s}` is not a value of zero or more", .{ what, text });
+    try lx.expect(";");
+    return v;
 }
 
 /// Whether Rust's `str::parse::<f64>` reads `text`: a decimal, `inf` or

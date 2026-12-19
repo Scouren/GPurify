@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const Deck`, `pub const DerivedSupply`
 //! - `pub const Reports`, `P2p`, `Coupling`, `Edits`, `FillSpec`, `WidenSpec`
-//! - `pub const PexModels`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
+//! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
 //! - `pub const Selection`, `Selection.any(s: Selection) bool`
@@ -240,10 +240,64 @@ pub const PexModels = struct {
     exclude: std.ArrayList([]const u8) = .empty,
     /// The `pex_scale` lines in deck order (P38), each applied in turn.
     scale: std.ArrayList(ScaleRow) = .empty,
+    /// The process-effect lines (`pex_etch`, `pex_sheet`, `pex_density`,
+    /// `pex_colour`, `pex_profile`; report P10, P11, P12), in deck order.
+    effects: std.ArrayList(EffectRow) = .empty,
+    /// The `pex_via` lines (report P11), in deck order.
+    via_effects: std.ArrayList(ViaEffectRow) = .empty,
     /// `pex_partial` (P36): a netlist of a layout LVS did not pass, or of
     /// one with black boxes, must-connect joins or a label short or open,
     /// is named in the layout's own terms instead of refused.
     partial: bool = false,
+};
+
+/// One process-effect line on a conductor layer, as written; lengths in
+/// nm, resistances in Ω.
+pub const EffectRow = struct {
+    layer: []const u8,
+    effect: Effect,
+
+    /// The line's effect, one per statement.
+    pub const Effect = union(enum) {
+        /// `pex_etch`: the total width change over drawn width and spacing.
+        etch: WidthSpacing,
+        /// `pex_sheet`: the sheet resistance over drawn width and spacing.
+        sheet: WidthSpacing,
+        /// `pex_density`: thickness (nm) over drawn density (0 to 1) in a
+        /// window of side `window_nm`.
+        density: struct { window_nm: f64, points: []const [2]f64 },
+        /// `pex_colour`: two mask layers, each mask's sheet, the shift of
+        /// mask 2 (nm).
+        colour: struct { masks: [2][]const u8, sheet_ohm_sq: [2]f64, shift_nm: [2]f64 },
+        /// `pex_profile`: side-wall angle (degrees), air-gap spacing and
+        /// damaged film (nm), the film's permittivity.
+        profile: struct { sidewall_deg: f64 = 90, air_gap_nm: f64 = 0, damage_nm: f64 = 0, damage_k: f64 = 0 },
+
+        /// The statement's keyword.
+        pub fn word(e: Effect) []const u8 {
+            return switch (e) {
+                .etch => "pex_etch",
+                .sheet => "pex_sheet",
+                .density => "pex_density",
+                .colour => "pex_colour",
+                .profile => "pex_profile",
+            };
+        }
+    };
+};
+
+/// A table over drawn width and spacing (nm): `values[i · spacings.len +
+/// j]` at `(widths[i], spacings[j])`, both grids strictly ascending.
+pub const WidthSpacing = struct { widths_nm: []const f64, spacings_nm: []const f64, values: []const f64 };
+
+/// One `pex_via` line: resistance per cut (Ω) over cut area (nm²), a
+/// factor over enclosure coverage (0 to 1) and one over current (µA);
+/// each a list of points, ascending, null when not stated.
+pub const ViaEffectRow = struct {
+    layer: []const u8,
+    area: ?[]const [2]f64 = null,
+    coverage: ?[]const [2]f64 = null,
+    current: ?[]const [2]f64 = null,
 };
 
 /// One `pex_scale` line: what-if factors on the extracted values, on every

@@ -479,7 +479,10 @@ The wire is 100.2 µm long with its end extensions, or 501 squares at 0.1 Ω: 50
 capacitance is 30 aF/µm² × 20.04 µm² plus 40 aF/µm × 200.8 µm, or 8.6332 fF.
 
 **Status and limits.** Implemented. The resistance and capacitance come from the deck's `pex`
-rows, not from the LEF `RESISTANCE RPERSQ` and `CAPACITANCE CPERSQDIST` values. Against OpenROAD's
+rows. A routing layer the deck gives no `pex` row reads the LEF's `RESISTANCE RPERSQ`,
+`CAPACITANCE CPERSQDIST` and `EDGECAPACITANCE` instead (pF converted to aF), as a first-order row
+with no thickness, so no lateral coupling, as OpenROAD's LEF RC model has none; a process corner
+keeps the deck's rows only. Against OpenROAD's
 extractor with LEF RC values, the resistance agrees, and the capacitance agrees except for the
 fringe on a wire's two ends, which GPurify counts. OpenROAD extracts routing only, and GPurify also
 joins a placed cell's LEF pin shapes to the net.

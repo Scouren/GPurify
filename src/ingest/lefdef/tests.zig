@@ -342,6 +342,22 @@ test "what is not read is refused with its line" {
     try testing.expectEqual(2000, try lefdef.defUnits(f.arena(), "VERSION 5.8 ; UNITS DISTANCE MICRONS 2000 ;", &f.diag));
 }
 
+test "a routing layer's RC values read as written" {
+    // Oracle: the reference's LAYER statements (5.8 pp. 96, 106, 112): one
+    // value each, read as the file states it; a negative value is refused;
+    // a layer stating none keeps none.
+    const f = try Fixture.init();
+    defer f.deinit();
+    var lef: Lef = .{};
+    try lefdef.readLefInto(f.arena(), "LAYER M1\n TYPE ROUTING ;\n WIDTH 0.1 ;\n RESISTANCE RPERSQ 0.125 ;\n CAPACITANCE CPERSQDIST 3.8e-05 ;\n EDGECAPACITANCE 4.1e-05 ;\nEND M1\nLAYER M2\n TYPE ROUTING ;\nEND M2\n", 1000, &lef, &f.diag);
+    try testing.expectEqual(0.125, lef.layers.items[0].rpersq_ohm.?);
+    try testing.expectEqual(3.8e-05, lef.layers.items[0].cpersqdist_pf_um2.?);
+    try testing.expectEqual(4.1e-05, lef.layers.items[0].edge_cap_pf_um.?);
+    try testing.expectEqual(null, lef.layers.items[1].rpersq_ohm);
+    var other: Lef = .{};
+    try testing.expectError(error.Invalid, lefdef.readLefInto(f.arena(), "LAYER M1\n RESISTANCE RPERSQ -1 ;\nEND M1\n", 1000, &other, &f.diag));
+}
+
 test "the written stream reads back shape for shape" {
     // Oracle: round trip through the GDS reader: the GDSII `toGds` writes is
     // read back and flattened at the DEF's units, every shape on its layer at

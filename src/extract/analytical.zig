@@ -14,11 +14,14 @@
 //! with 45-degree edges is read on its true outline (report P15): area and
 //! perimeter exact, plates overlapping by their trapezoids' shared area,
 //! sidewalls facing along their own direction (joins.zig). A layer with an
-//! edge at another angle is refused.
+//! edge at another angle is refused. A deck's process effects (report P10,
+//! P11, P12: etch bias, sheet and thickness tables, mask colours,
+//! cross-sections, via tables) rewrite the regions, couplings and vias they
+//! name (process/root.zig); with none, nothing changes.
 //!
 //! Contents:
-//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance }`
-//! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge } || Allocator.Error`
+//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps }`
+//! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge, EffectsUnmodelled } || process.Error || Allocator.Error`
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
 //! - `pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(NodeId), rect: *std.ArrayList(Bbox), refusal: *Refusal) Error!void`
@@ -44,6 +47,7 @@ const ParasiticNetwork = network_mod.ParasiticNetwork;
 const joins = @import("joins.zig");
 const resist = @import("resist/spine.zig");
 const trapezoid = @import("trapezoid.zig");
+const process = @import("process/root.zig");
 
 /// What the closed forms read: the store and its nets, the deck's `connect`
 /// lines as plain columns, its stack, its coupling reach and the grid.
@@ -64,6 +68,11 @@ pub const Problem = struct {
     /// How a region's resistance is read: by default the rectangle of its
     /// area and perimeter, else between its terminals (resist/spine.zig).
     resistance: resist.Options = .{},
+    /// The deck's process effects (process/root.zig); none by default.
+    effects: process.Effects = .{},
+    /// Where the layers a process table was read past its grid on are
+    /// noted, once each; null to note none.
+    clamps: ?*process.Clamps = null,
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer
@@ -85,7 +94,9 @@ pub const Error = error{
     /// A region on the layer needs more cells than `resist.grid.max_cells`
     /// for its resistance to be solved at the stated pitch.
     MeshTooLarge,
-} || Allocator.Error;
+    /// Process effects beside `resistance path|mesh`, which reads none.
+    EffectsUnmodelled,
+} || process.Error || Allocator.Error;
 
 pub const Refusal = struct { layer: LayerId = @fromBackingInt(0) };
 
@@ -125,14 +136,20 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
     try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, &regions, refusal);
-    if (problem.resistance.model != .region) return resist.networkInto(gpa, problem, &regions, out, refusal);
+    if (problem.resistance.model != .region) {
+        if (!problem.effects.isEmpty()) return error.EffectsUnmodelled;
+        return resist.networkInto(gpa, problem, &regions, out, refusal);
+    }
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
-    try nodesInto(gpa, &regions, problem.stack, problem.grid, node_of, out);
+    const colour = try gpa.alloc(u8, regions.len());
+    defer gpa.free(colour);
+    try nodesInto(gpa, &regions, problem, node_of, colour, out, refusal);
     var rects: joins.RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, &regions, node_of);
-    try joins.coupleInto(gpa, &rects, problem, out);
+    rects.region_colour = colour;
+    try joins.coupleInto(gpa, &rects, problem, out, refusal);
     try joins.viasInto(gpa, &rects, problem, out, refusal);
     try out.sortCanonical(gpa);
 }
@@ -241,7 +258,9 @@ fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPoly
 /// series; the net's total is unchanged), and a net closes on one more node.
 /// Length and width are the sides of the rectangle with the region's area
 /// and perimeter (`Regions.sides`).
-fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, node_of: []NodeId, out: *ParasiticNetwork) Allocator.Error!void {
+fn nodesInto(gpa: Allocator, regions: *const Regions, problem: Problem, node_of: []NodeId, colour: []u8, out: *ParasiticNetwork, refusal: *Refusal) Error!void {
+    const stack = problem.stack;
+    const grid = problem.grid;
     const n = regions.len();
     assert(node_of.len == n);
     const ohm = try gpa.alloc(f64, n);
@@ -255,6 +274,15 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, stack: Stack, grid: Grid, 
         const sides = regions.sides(@intCast(region));
         r.* = if (sides[1] > 0.0) stack.sheet_res_ohm_sq[row] * (sides[0] / sides[1]) else 0.0;
         c.* = regions.groundFf(@intCast(region), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), grid);
+    }
+    @memset(colour, process.no_colour);
+    if (!problem.effects.isEmpty()) {
+        var why: process.Refusal = .{};
+        const ctx: process.Regional = .{ .regions = regions, .store = problem.store, .stack = stack, .effects = &problem.effects, .grid = grid };
+        process.regionsInto(gpa, ctx, ohm, ff, colour, problem.clamps, &why) catch |err| {
+            refusal.layer = why.layer;
+            return err;
+        };
     }
     var first: usize = 0;
     while (first < n) {
