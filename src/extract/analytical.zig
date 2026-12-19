@@ -158,7 +158,7 @@ pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flag
     flags.clearRetainingCapacity();
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, problem.store, problem.nets, problem.global, &regions, refusal);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, &regions, refusal);
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
     for (node_of, 0..) |*n, r| n.* = .at(r);
