@@ -4,7 +4,7 @@
 //! spacing, width and enclosure only.
 //!
 //! Contents:
-//! - tests: notch and corner scores against the plain checks' findings
+//! - tests: notch and corner scores against the plain checks' findings; a corner score that ignores a facing gap
 
 const std = @import("std");
 const testing = std.testing;
@@ -70,4 +70,26 @@ test "corner scores multiply over the plain check's findings" {
     try common.runRules(&sink, &built.store, &common.single(score(.corner, 0.999)));
     try testing.expectEqual(@as(u32, 1), sink.out.len());
     try testing.expectApproxEqRel(design, sink.out.get(0).measured.float(), 1e-15);
+}
+
+test "a corner score reads diagonal corners only, never a facing gap" {
+    // Oracle: hand-worked. Two squares corner to corner 96 by 128 apart
+    // (the corners exactly 160 apart, no facing edges) and, far away, two
+    // squares facing across a 150 gap. Corner-to-corner at the recommended
+    // 200 finds the diagonal pair only: s = (160 - 100)/100 = 0.6, the
+    // design 1 - 0.5 (1 - 0.6) = 0.8, below 0.9: one violation measuring
+    // 0.8. Plain spacing would also read the 150 gap (s = 0.5, a 0.75 term)
+    // and score below 0.8.
+    var lb = LayoutBuilder.init(1);
+    _ = try lb.rect(gpa, 0, 0, 0, 100, 100);
+    _ = try lb.rect(gpa, 0, 196, 228, 296, 328);
+    _ = try lb.rect(gpa, 0, 1_000, 0, 1_100, 100);
+    _ = try lb.rect(gpa, 0, 1_250, 0, 1_350, 100);
+    var built = try common.finish(&lb);
+    defer built.deinit();
+    var sink: common.Sink = .{};
+    defer sink.deinit();
+    try common.runRules(&sink, &built.store, &common.single(score(.corner, 0.9)));
+    try testing.expectEqual(@as(u32, 1), sink.out.len());
+    try testing.expectApproxEqRel(@as(f64, 0.8), sink.out.get(0).measured.float(), 1e-12);
 }
