@@ -12,6 +12,8 @@
 //! - `nets`: `extractNetsInto`, `extractPointsInto`
 //! - `solve`: `SolveScratch`, `solveInto` and its steps; `transient`: `Stimulus`, `transientInto`
 //! - `probe`: `Probe`, `ProbeScratch`, `effectiveResistanceInto`; `attribution`: `dominantLoad`
+//! - `elim`: `ElimGraph`, the Kron elimination both probe and ldl run; `ldl`: `Factor`, `factorInto`, `solveInPlace`: one
+//!   factorisation of a grounded network, solved for many right-hand sides
 //! - `intent`: `PowerIntent`, `Role`, `no_domain`, `resolvePowerIntentInto`: domains, roles and strategies on the devices
 
 pub const grid = @import("grid.zig");
@@ -22,6 +24,8 @@ pub const nets = @import("nets.zig");
 pub const solve = @import("solve.zig");
 pub const transient = @import("transient.zig");
 pub const probe = @import("probe.zig");
+pub const elim = @import("elim.zig");
+pub const ldl = @import("ldl.zig");
 pub const attribution = @import("attribution.zig");
 pub const intent = @import("intent.zig");
 
@@ -38,6 +42,8 @@ test {
     _ = solve;
     _ = transient;
     _ = probe;
+    _ = elim;
+    _ = ldl;
     _ = attribution;
     _ = intent;
 }

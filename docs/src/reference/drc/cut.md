@@ -86,7 +86,7 @@ Two cuts whose centres are 280 nm apart break the 300 nm limit. The point is mid
 centres.
 
 **Status and limits.** Implemented. The `CENTERTOCENTER` cells of a `LEF58_SPACINGTABLE` cut-class
-table are part of [DRC-063](#drc-063-cut-class-spacing-tables), where they are not yet checked.
+table are part of [DRC-063](#drc-063-cut-class-spacing-tables).
 
 **Sources.** LEF/DEF 5.8 cut-layer `SPACING ... CENTERTOCENTER`; `LEF58_SPACINGTABLE ...
 CENTERTOCENTER`.
@@ -157,6 +157,7 @@ apart, the two middle cuts have three neighbours closer than 120 nm, so their fi
 | `within` | length | How close, strictly, a neighbour must be to count. |
 | `center` | word | Measure every distance between centres, not edges. |
 | `except_same_pg_net` | layer | The power and ground metal: two cuts on one of its nets are exempt (`EXCEPTSAMEPGNET`). |
+| `exact_aligned` | count | LEF58 `ADJACENTCUTS n EXACTALIGNED k`: no public text defines it, so a row stating it is refused by name (see [DRC-053](overlay.md#drc-053-exact-width-match-across-layers)). |
 
 **Status and limits.** Implemented. An array is a cluster of more than `array` cuts, not a count of
 rows and columns. A single long row of cuts is held too, which is stricter than "more than 4 rows
@@ -182,6 +183,28 @@ edge, taking cuts as drawn.
 
 - Apart along both axes, a pair needs the larger of its two cells.
 - Touching or overlapping, it needs the largest cell of its two classes.
+- With `prl_space`, a pair whose parallel run (the larger overlap of the two cuts' x and y
+  projections) exceeds `prl` reads each cell's second value instead.
+- A class pair listed in `center_to_center` is measured centre to centre. One listed in
+  `center_and_edge` is measured centre to centre when its run exceeds `prl` (against the second
+  value), and edge to edge otherwise.
+- Two cuts of one class that are exactly aligned (equal y spans side by side in a row, equal x spans
+  in a column; `exact_axis` keeps one of the two) take that class's `exact_aligned` space in place
+  of the cell.
+- `nets: same` holds only pairs on one net (`SAMENET`), and `nets: different` only pairs on two, so
+  a plain table beside a `SAMENET` one leaves it the same-net pairs. `same_metal: <metal>` holds
+  only cuts that overlap one merged figure of that metal (`SAMEMETAL`, the metal below in LEF), and
+  `except_same_metal` the other pairs.
+- Between two cut layers (`LAYER`), the table holds each cut of the first layer against each cut of
+  the second; its rows are the first layer's classes and its columns the second's, and it need not
+  be symmetric. A stacked pair, one cut covering the other, is allowed unless `no_stack`
+  (`NOSTACK`).
+
+`orthogonal_space` is LEF `SPACINGTABLE ORTHOGONAL`. Two cuts apart along one axis by a gap under a
+row's `within`, whose projections across it overlap, span a region: the gap, over their shared run.
+Any third cut whose projection along that axis meets the region's (touching counts) must be at least
+the row's `space` from the region across. A pair whose gap is under several rows takes the largest
+space. One finding per pair and third cut, measuring the gap across.
 
 ![A 170 nm square licon 400 nm from the side of a slotted licon, against 510 nm; two slots 400 nm apart end to end pass 350 nm](../../diagrams/drc-063.svg)
 
@@ -191,6 +214,10 @@ edge, taking cuts as drawn.
 rule <id> cut_class_space(<cut layer>;
     short: [<length>, ..], long: [<length>, ..],
     space: [[<length>, ..], ..])
+rule <id> cut_class_space(<cut layer>, <second cut layer>;
+    short: [<length>, ..], long: [<length>, ..],
+    space: [[<length>, ..], ..], no_stack: <bool>)
+rule <id> orthogonal_space(<cut layer>; within: [<length>, ..], space: [<length>, ..])
 ```
 
 ```text
@@ -226,12 +253,28 @@ A square licon 400 nm from the long side of a 0.19 µm by 2 µm slot breaks the 
 |---|---|---|
 | `short` | list of lengths | Each class's shorter side. |
 | `long` | list of lengths | Each class's longer side, in the same order. |
-| `space` | rows of lengths | The table: two rows and two columns per class, END then SIDE. It must be symmetric, every cell above 0. |
+| `space` | rows of lengths | The table: two rows and two columns per class, END then SIDE. On one layer it must be symmetric; every cell above 0. |
+| `prl_space` | rows of lengths | Optional. The cells' second values, the same shape as `space`. |
+| `prl` | length | Optional, 0 when left out. The run a pair must exceed to read `prl_space`, and the `CENTERANDEDGE` switch. |
+| `center_to_center` | list of counts | Optional. Class index pairs `[i, j, ..]` measured centre to centre. |
+| `center_and_edge` | list of counts | Optional. Class index pairs measured centre to centre past `prl`, edge to edge short of it. |
+| `exact_aligned` | list of lengths or `none` | Optional. Per class, the space of two exactly aligned cuts of it. |
+| `exact_axis` | `horizontal` or `vertical` | Optional. The one alignment `exact_aligned` reads; both when left out. |
+| `nets` | `same` or `different` | Optional. Only pairs on one net, or on two. The layout must carry nets, or the rule is refused. |
+| `net_metal` | layer | With `nets`: the metal a cut takes its net from, the one net of its shapes under the cut (a drawn cut is on no net of its own; a cut over none, or over two nets, refuses the rule). |
+| `same_metal`, `except_same_metal` | layer | Optional, at most one. Only pairs sharing a figure of that metal, or only pairs sharing none. |
+| `same_mask` | bool | Refused by name when true: mask colours are not read here. |
+| `no_stack` | bool | Between two layers only: a stacked pair is held too. |
+| `within`, `space` (`orthogonal_space`) | lists of lengths | One to four rows, `within` falling and `space` rising. |
 
-**Status and limits.** Partial. Only the class-pair SIDE and END cells are checked. The table's
-second parallel-run value, `CENTERTOCENTER` and `CENTERANDEDGE` cells, `SAMENET` and `SAMEMETAL`
-tables, `LAYER` tables between two cut layers, `EXACTALIGNEDSPACING` and LEF `SPACINGTABLE
-ORTHOGONAL` are not checked. See [issue 6, cut-class spacing tables](https://github.com/OpenFAT/GPurify/issues/6).
+**Status and limits.** Partial. `LEF58_SPACINGTABLE`'s `DEFAULT`, `SAMEVIA`, `NONZEROENCLOSURE`,
+`NOPRL`, `PRL HORIZONTAL`/`VERTICAL`/`MAXXY`, `PRLTWOSIDES` and `ENDEXTENSION`/`SIDEEXTENSION`
+qualifiers have no deck spelling. Manhattan geometry is the definition: a layer that is not
+rectilinear is refused. Where OpenROAD's detailed router reads a cell otherwise, the difference is
+a recorded line of tests/xcheck/tritonroute.differences.tsv: it exempts every same-net pair of a
+`LAYER` table, measures the larger of a `CENTERANDEDGE` pair's two values centre to centre when the
+first is the larger, and looks for an exactly aligned pair only within the table's widest cell. See
+[issue 6, cut-class spacing tables](https://github.com/OpenFAT/GPurify/issues/6).
 
 **Sources.** `LEF58_SPACINGTABLE` with `CUTCLASS`; LEF/DEF 5.8 `SPACINGTABLE ORTHOGONAL`; SkyWater
 SKY130 rules licon.2 to licon.2d; the OpenROAD detailed router's cut-class spacing check.
@@ -434,10 +477,13 @@ passes both.
 | `within` | length | Only cuts closer than this to each other count as one via (`min_cuts`); the reach for counting neighbours (`redundant_via`). |
 | `length` | length | A wide wire's region must be longer than this to hold the thin wires beside it. |
 | `distance` | length | How close to the wide wire a thin wire's via must be to be held. |
+| `area`, `same_metal_overlap`, `fully_enclosed` | area, bool, bool | `LEF58_MINIMUMCUT`'s `AREA`, `SAMEMETALOVERLAP` and `FULLYENCLOSED`: a `min_cuts` row stating one (a bool stated true) is refused by name when the deck loads. |
 
 **Status and limits.** Partial. `LEF58_MINIMUMCUT`'s `CUTCLASS` is this rule written on a layer of
 that class's cuts. `LEF58_MINIMUMCUT`'s `AREA`, `SAMEMETALOVERLAP` and `FULLYENCLOSED` forms are not
-checked: no public text defines them.
+checked: no public text defines them (LEF/DEF 5.8 has none of them, and the OpenROAD router parses
+them but skips the rule with a warning), so a row stating one is refused by name rather than read as
+if it were absent.
 
 **Sources.** LEF/DEF 5.8 `MINIMUMCUT` (Example 1-14, Figure 1-11); `LEF58_MINIMUMCUT`;
 GlobalFoundries GF180MCU rule MT30.8a; SkyWater SKY130 rule x.18; the OpenROAD detailed router's
@@ -609,12 +655,18 @@ refuses a layer with a 45° edge. Both layouts must be on the same grid.
 nodes reserve room beside the sides and past the ends of an oblong cut, so lithography can print
 it. LEF states this as `LEF58_KEEPOUTZONE`.
 
-**How GPurify measures it.** GPurify builds two zones round each cut of `class`, an oblong
-`short` by `long` size either way round.
+**How GPurify measures it.** GPurify builds two zones round each cut of `class`, a `short` by
+`long` size either way round.
 
 - The side zone is the cut lengthened by `side_forward` at both ends and widened by `side_side` on
   both sides.
 - The end zone is the cut lengthened by `end_side` at both ends and widened by `end_forward`.
+
+In the `EXTENSION` form (`side` and `forward` in place of the four reaches) there is one zone: the
+cut lengthened by `forward` at both ends and widened by `side` on both sides. A square class has no
+long axis, so each of its zones must grow alike along and across (`side_side` equal to
+`side_forward` and `end_side` to `end_forward`, or `side` to `forward`); otherwise the row is
+refused by name (`class`).
 
 Any other cut overlapping either zone with some area is a violation; touching a zone is not inside
 it. With `to`, only cuts of that size count. The violation measures the other cut's area inside the
@@ -627,6 +679,8 @@ two zones together.
 ```text
 rule <id> keep_out_zone(<cut layer>; class: <length> x <length>, to: <length> x <length> | none,
     end_side: <length>, end_forward: <length>, side_side: <length>, side_forward: <length>)
+rule <id> keep_out_zone(<cut layer>; class: <length> x <length>, to: <length> x <length> | none,
+    side: <length>, forward: <length>)
 ```
 
 ```text
@@ -653,16 +707,22 @@ it. The point is the centre of the part inside.
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `class` | length `x` length | The cut size the zones are built round. It must be oblong; a square class is refused. |
+| `class` | length `x` length | The cut size the zones are built round. A square class needs zones that grow alike both ways. |
 | `to` | length `x` length, or `none` | Count only other cuts of this size; `none` counts every cut. |
 | `end_side` | length | How far the end zone reaches past each end. |
 | `end_forward` | length | How far the end zone reaches past each long side. |
 | `side_side` | length | How far the side zone reaches past each long side. |
 | `side_forward` | length | How far the side zone reaches past each end. |
+| `side`, `forward` | length | The `EXTENSION` form's one zone: how far it reaches past each long side, and past each end. |
+| `spiral` | length | Optional. `SPIRALEXTENSION`: 0 loads; any other value is refused by name. |
+| `except_exact_aligned` | length | Optional. `EXCEPTEXACTALIGNED`: refused by name when stated. |
+| `same_mask` | bool | Optional. `SAMEMASK`: refused by name when true, as mask colours are not read here. |
 
-**Status and limits.** Partial. The `EXTENSION` form without `ENDEXTENSION`, `SPIRALEXTENSION` and
-`EXCEPTEXACTALIGNED` are not checked: the OpenROAD router reads them but never checks them, and no
-public text defines them. A square class is refused, since the router skips square vias.
+**Status and limits.** Partial. Some forms are refused by name, as follows. Manhattan geometry is the definition: a
+layer that is not rectilinear is refused. A non-zero `SPIRALEXTENSION` and `EXCEPTEXACTALIGNED`
+have no public definition (the OpenROAD router reads them but never checks them), so a row stating
+one is refused when the deck loads. The OpenROAD router skips the `EXTENSION` form and square vias,
+so it never flags them: those differences are recorded in tests/xcheck/tritonroute.differences.tsv.
 
 **Sources.** `LEF58_KEEPOUTZONE`, as the OpenROAD detailed router checks it
 ([OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD)).

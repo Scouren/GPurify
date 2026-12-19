@@ -69,6 +69,9 @@ pub const RuleSet = struct {
     cut_short: Csr(Dbu) = .{},
     cut_long: Csr(Dbu) = .{},
     cut_space: Csr(Dbu) = .{},
+    cut_prl_space: Csr(Dbu) = .{},
+    cut_measure: Csr(tables.CutMeasure) = .{},
+    cut_exact: Csr(?Dbu) = .{},
     class_class: Csr(Dbu) = .{},
     class_prl: Csr(?Dbu) = .{},
     class_space: Csr(Dbu) = .{},
@@ -158,12 +161,15 @@ pub const RuleSet = struct {
     }
 
     pub fn cutClassTable(rs: *const RuleSet, i: u32) tables.CutClassTable {
-        return .{ .short = rs.cut_short.get(i), .long = rs.cut_long.get(i), .space = rs.cut_space.get(i) };
+        return .{ .short = rs.cut_short.get(i), .long = rs.cut_long.get(i), .space = rs.cut_space.get(i), .prl_space = rs.cut_prl_space.get(i), .measure = rs.cut_measure.get(i), .exact = rs.cut_exact.get(i) };
     }
 
     pub fn addCutClassTable(rs: *RuleSet, gpa: Allocator, t: tables.CutClassTable) Allocator.Error!u32 {
         _ = try rs.cut_short.push(gpa, t.short);
         _ = try rs.cut_long.push(gpa, t.long);
+        _ = try rs.cut_prl_space.push(gpa, t.prl_space);
+        _ = try rs.cut_measure.push(gpa, t.measure);
+        _ = try rs.cut_exact.push(gpa, t.exact);
         return rs.cut_space.push(gpa, t.space);
     }
 

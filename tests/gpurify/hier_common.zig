@@ -10,6 +10,7 @@
 //! - `pub const Both = struct`, `pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
 //! - `pub fn expectSame(strings: *const StrTable, b: *const Both) !void`
 //! - `pub fn cpu(threads: u16) Device`
+//! - `pub const Json = struct { json, flatless }`, `pub fn runJson(a: Allocator, cells: []const gds.Structure, deck: []const u8, mode: gpurify.hier_drc.Mode) !Json`
 
 const std = @import("std");
 const testing = std.testing;
@@ -35,7 +36,8 @@ const io = testing.io;
 /// computed cell by cell (one per operation `need.localDerived` takes,
 /// then layers made from those, two and three deep, then edge layers and
 /// a rule of each edge kind on them, the Euclidean one also with a limit
-/// that reaches across neighbouring placements),
+/// that reaches across neighbouring placements, then a sized layer of a
+/// sized layer, whose frames grow by both sizings),
 /// then rules the table sends flat: a density, an end of line and an
 /// angle over every layer. `ab_counted` is read by no rule: without the
 /// flat store its figures are only counted, to number those above it.
@@ -77,6 +79,7 @@ pub const test_deck =
     \\layer ea_apart = a.edges().not_interacting(v)
     \\layer eab_by_v = ab.edges().interacting(v)
     \\layer ea_in_b = ea_v.inside_part(b)
+    \\layer grow_grow = a.sized(10nm).sized(12nm)
     \\rule a.width width(a) >= 40nm
     \\rule a.max_width width(a) <= 300nm
     \\rule v.size size(v) == 30nm x 30nm
@@ -141,6 +144,7 @@ pub const test_deck =
     \\rule e.euclid enclosure(eab_by_v, b, euclidean) >= 20nm
     \\rule e.euclid.far enclosure(ea_v, b, euclidean) >= 90nm
     \\rule e.forbidden forbidden(ea_in_b or (ea_h and b.edges()))
+    \\rule ggrow.space space(grow_grow) >= 30nm
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
     \\rule all.angle angle(; allowed: [0deg, 90deg])
@@ -181,9 +185,31 @@ pub const Both = struct {
     }
 };
 
+/// One run's JSON report, and whether it left out the flat store.
+pub const Json = struct { json: []const u8, flatless: bool };
+
 /// CPU kernels on `threads` workers.
 pub fn cpu(threads: u16) Device {
     return .{ .backend = .cpu, .min_work = .never, .threads = threads };
+}
+
+/// One DRC-only run of `cells` under `deck` as the CLI runs it, in `mode`:
+/// its JSON report, in `a`.
+pub fn runJson(a: Allocator, cells: []const gds.Structure, deck: []const u8, mode: gpurify.hier_drc.Mode) !Json {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(a, cells, &bytes);
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
+    var run_arena: std.heap.ArenaAllocator = .init(gpa);
+    defer run_arena.deinit();
+    var diag: gpurify.RunDiagnostic = .{};
+    const r = try gpurify.run(gpa, run_arena.allocator(), io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &.{}, &diag);
+    const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
+    return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null };
 }
 
 /// `cells` written as GDSII and loaded with `deck` from a scratch directory.

@@ -65,11 +65,14 @@
 //! | `max_space(C[, A]) <= len` | `max_cut_spacing` | `drc.Rule.max_cut_spacing` | a cut with no other cut's centre within the limit (`LEF58_MAXSPACING`) | DRC-034 |
 //! | `via_array_space(L; array: count) >= len` | `via_array_spacing` | `drc.Rule.via_array_spacing` | cuts in a large cluster too close | DRC-062 |
 //! | `space(L, center) >= len`, `adjacent_space(L[, center]; cuts: count, within: len) >= len` | `cut_spacing` | `drc.Rule.cut_spacing` | cut centres too close, or cuts with many close neighbours too close | DRC-061, DRC-062 |
-//! | `cut_class_space(L; short: [..], long: [..], space: [[..]])` | `cut_class_spacing` | `drc.Rule.cut_class_spacing` | two cuts closer than their cut-class cell | DRC-063, DRC-064 |
+//! | `cut_class_space(L[, L2]; short: [..], long: [..], space: [[..]], ..)` | `cut_class_spacing` | `drc.Rule.cut_class_spacing` | two cuts closer than their cut-class cell (second values, centre measures, nets, metal, exact alignment) | DRC-063, DRC-064 |
+//! | `orthogonal_space(L; within: [..], space: [..])` | `cut_orthogonal_spacing` | `drc.Rule.cut_orthogonal_spacing` | a third cut too close across the run between two close cuts | DRC-063 |
 //! | `patterning(L; colors: count) >= len` | `multi_patterning` | `drc.Rule.multi_patterning` | shapes that cannot be split onto that many masks | DRC-100, DRC-101 |
 //! | `patterning(L, A1, ..; colors: count) >= len` | `anchored_patterning` | `drc.Rule.anchored_patterning` | pre-coloured shapes whose masks no split honours | DRC-101, DRC-102 |
 //! | `sadp(L; different, same, track_width, track_space)` | `sadp` | `drc.Rule.sadp` | a self-aligned double patterning colour cycle with an odd number of different-colour pairs, or a line spanning an even number of tracks | DRC-128 |
 //! | `sadp_line_end(L; adjacent, tip, overlap, corner, offset)` | `sadp_line_end` | `drc.Rule.sadp_line_end` | gridded SADP line ends too close on one track, or overlapping, apart or offset too little on adjacent tracks | DRC-128 |
+//! | `cut_width(C, horizontal) >= len`, `cut_length(C, vertical) >= len` (or `<=`), `cut_tip(..)`, `cut_side(..)`, `cut_corner(..) >= len` | `cut_mask` | `drc.Rule.cut_mask` | a self-aligned patterning cut too narrow along the lines it cuts, too short or long across them, or two cuts too close end to end, side by side or corner to corner | DRC-128 |
+//! | `lele_conflict(L) >= len` | `lele_conflict` | `drc.Rule.lele_conflict` | an odd cycle of the layer's two-mask (LELE) split at the same-mask space, edge by edge, the edge to widen carrying the fix | DRC-100 |
 //! | `forbidden(L)` | `forbidden` | `drc.Rule.forbidden` | every shape on `L` | DRC-005, DRC-006, DRC-018, DRC-050, DRC-074, DRC-090, DRC-095, DRC-097, ERC-A10 |
 //! | `contains(outer, inner) >= count` (or `<=`, `==`) | `must_contain` | `drc.Rule.must_contain` | an outer shape holding too few, or too many, inner shapes | DRC-048, DRC-049, DRC-085, DRC-090 |
 //! | `inside(inner, outer)` | `must_be_inside` | `drc.Rule.must_be_inside` | an inner shape not entirely inside outer | DRC-007, DRC-048 |
@@ -107,7 +110,7 @@
 //! | `cover_density(L, C[, boundary]; window, step, cover: [..], density: [..], inclusive)` | `cover_density` | `drc.Rule.cover_density` | a window whose density is below the band its coverage by another layer picks | DRC-076 |
 //! | `origin(L)` | `origin` | `drc.Rule.origin` | a layer whose box does not start at the origin | DRC-095, DRC-097 |
 //! | `protrusion_width(L; wide: len) >= len` | `protrusion_width` | `drc.Rule.protrusion_width` | a part narrower than the limit attached to a part at least `wide` wide | DRC-125 |
-//! | `keep_out_zone(L; class: s x l, to: s x l \| none, end_side, end_forward, side_side, side_forward)` | `keep_out_zone` | `drc.Rule.keep_out_zone` | another cut inside a cut class's side or end keep-out zone | DRC-126 |
+//! | `keep_out_zone(L; class: s x l, to: s x l \| none, end_side, end_forward, side_side, side_forward \| side, forward)` | `keep_out_zone` | `drc.Rule.keep_out_zone` | another cut inside a cut class's side or end keep-out zone | DRC-126 |
 //! | `two_width_table(L; width: [..], prl: [..], space: [[..]])` | `two_width_spacing_table` | `drc.Rule.two_width_spacing_table` | two shapes closer than the cell both their widths select | DRC-027 |
 //! | `span_length(L; x: [..], y: [..])` | `span_length` | `drc.Rule.span_length` | a span of a shape not on the list of legal spans | DRC-036 |
 //! | `corner_space(L; corner_to_corner: bool, except_eol: len \| none) >= len` | `convex_corner_spacing` | `drc.Rule.convex_corner_spacing` | facing convex corners closer than the limit, by the larger axis gap, ends of line exempt | DRC-031, DRC-032 |
@@ -166,11 +169,21 @@
 //! | `rail_clamp(; patterns)` | `rail_clamp` | `erc.RuleSet.tables.rail_clamp` | a supply pair with no listed clamp pattern between its power and ground | ERC-C1 |
 //! | `pattern_bounds(; patterns)` | `pattern_bounds` | `erc.RuleSet.tables.pattern_bounds` | a matched part outside its pattern's `w`, `l`, `nf` or `area` bound | ERC-C1, ERC-C11 |
 //! | `matching(group; tolerance)` | `matching` | `erc.RuleSet.tables.matching` | a matched group's unit of another model or size, a channel across the others, or a device off the group's common centroid | ERC-H2 |
+//! | `matching_current(group; balanced)` | `matching_current` | `erc.RuleSet.tables.matching_current` | a matched device whose units carry current against the group's direction, unless `balanced` and equally many each way | ERC-H2 |
+//! | `matching_dummies(group; within, ties)` | `matching_dummies` | `erc.RuleSet.tables.matching_dummies` | a unit side along the channel with neither a unit nor a tied-off dummy within `within` | ERC-H2 |
+//! | `matching_surroundings(group, layers..; window, mirror)` | `matching_surroundings` | `erc.RuleSet.tables.matching_surroundings` | a unit whose geometry within `window` differs from the first unit's, by layer and location | ERC-H2 |
+//! | `matching_well(group, od, well; tolerance, max)` | `matching_well` | `erc.RuleSet.tables.matching_well` | a unit further from the well edge (LDE `SC`) than its group's nearest by more than `tolerance` | ERC-H2 |
+//! | `matching_symmetry(group; axis, tolerance)` | `matching_symmetry` | `erc.RuleSet.tables.matching_symmetry` | a unit whose mirror image about the group's axis is no unit of its model | ERC-H2 |
+//! | `matching_alignment(group; tolerance)` | `matching_alignment` | `erc.RuleSet.tables.matching_alignment` | a unit sharing no row or column with another unit | ERC-H2 |
+//! | `matching_cluster(group; radius)` | `matching_cluster` | `erc.RuleSet.tables.matching_cluster` | a unit further than `radius` from its group's centroid | ERC-H2 |
+//! | `matching_mismatch(group; max_sigma_vt, max_sigma_beta)` | `matching_mismatch` | `erc.RuleSet.tables.matching_mismatch` | a device pair whose Pelgrom σ from the deck's `matching` coefficients exceeds a limit | ERC-H2 |
 //! | `floating_supply()` | `floating_supply` | `erc.RuleSet.tables.floating_supply` | a piece of a declared supply cut off from the piece its grid is fed through | ERC-E9 |
 //! | `combinational_loop()` | `combinational_loop` | `erc.RuleSet.tables.combinational_loop` | a cycle of channel-connected components, each driving the next through a gate | ERC-G8 |
 //! | `gate_path(; ground, max_devices)` | `gate_path` | `erc.RuleSet.tables.gate_path` | a transistor gate whose shortest path to ground (or power) passes more than `max_devices` devices | ERC-H3 |
 //! | `net_type(; net, path, break, exclude)` | `net_type` | `erc.RuleSet.tables.net_type` | a net whose own net types meet `net` and whose path's types meet `path`, over the intent's net types | ERC-H3 |
 //! | `hot_carrier(; models, max_length)` | `hot_carrier` | `erc.RuleSet.tables.hot_carrier` | a minimum-length transistor used in both directions, each side driven high and low without it | ERC-F4 |
+//! | `esd_transient(pad; pulse, voltage, clamps, trigger, holding, on_resistance, failure_current, thermal_resistance, heat_capacity, max_temperature_rise, protected, failure, bus_inductance, package_inductance, body_capacitance, discharge_resistance)` | `esd_transient` | `erc.RuleSet.tables.esd_transient` | each pin zapped by an HBM or CDM pulse against each supply its clamps reach, walked in time with snapback clamps that trigger competitively and heat up: a protected device whose voltage across peaks past its failure voltage, a clamp past its failure current or temperature-rise limit | ERC-C8, ERC-C9 |
+//! | `esd_bump_p2p(bump; nets, current, max_resistance, max_density, max_current_per_cut)` | `esd_bump_p2p` | `erc.RuleSet.tables.esd_bump_p2p` | on each named net, a bump pair whose point-to-point resistance is over `max_resistance`, or a segment or cut that the current forced between some bump pair overloads; one factorisation per net, a translated copy of a solved net reusing its solve | ERC-C7 |
 //! | `esd_window(pad; clamps, current, clamp_resistance, holding, trigger, protected, failure)` | `esd_window` | `erc.RuleSet.tables.esd_window` | under a forced current with each clamp held at its own holding voltage, a protected device whose terminals see its failure voltage, a snapback clamp triggering at or past it, or one holding below the operating voltage; refused without the deck's values | ERC-C8 |
 //! | `sim_dc_path(; max_current, shunt)` | `sim_dc_path` | `erc.RuleSet.tables.sim_dc_path` | at a circuit simulator's DC operating point, with every supply on and then in each declared power state, a supply on sourcing more than `max_current`; refused without a simulator | ERC-H5 |
 //! | `sim_floating_gate(; start, time, max_drift, shunt)` | `sim_floating_gate` | `erc.RuleSet.tables.sim_floating_gate` | a gate net no terminal holds at DC drifting more than `max_drift` from `start` over `time` in a simulated transient under the `shunt` leakage | ERC-H5 |
@@ -179,7 +192,9 @@
 //! | `hot_carrier_stress(; models, channel, max_vds, min_vgs)` | `hot_carrier_stress` | `erc.RuleSet.tables.hot_carrier_stress` | a transistor that can conduct (gate-source at least `min_vgs`) with its drain-source above the deck's hot-carrier voltage | ERC-F4 |
 //! | `safe_operating_area(; models, channel, vgs: [..], vds: [..])` | `safe_operating_area` | `erc.RuleSet.tables.safe_operating_area` | a power transistor whose (Vgs, Vds) can leave the deck's allowed region, Vds above the boundary through the knots | ERC-F4 |
 //! | `floating_well(well, tap)` | `floating_well` | `erc.RuleSet.tables.floating_well` | a well with no tap | DRC-085, ERC-G2 |
-//! | `latchup_victim(aggressor, region, tap; within, max_distance, pad, bias, forward)` | `latchup_victim` | `erc.RuleSet.tables.latchup_victim` | a region near an injecting (pad-connected) junction too far from a tap | ERC-D5 |
+//! | `latchup_victim(aggressor, region, tap; within, max_distance, pad, bias, forward, overshoot, undershoot)` | `latchup_victim` | `erc.RuleSet.tables.latchup_victim` | the part of a region near an injecting (pad-connected, or forward-biased, a pad's over- and undershoot included) junction too far from a tap | ERC-D5 |
+//! | `latchup_margin(aggressor, region, tap; within, injection, decay, sheet, trigger, pad, bias, forward, overshoot, undershoot)` | `latchup_margin` | `erc.RuleSet.tables.latchup_margin` | a victim whose well a first-order lateral injection raises past the voltage that turns its junction on | ERC-D5 |
+//! | `pocket_spacing(pocket; space, inner, outer, min_delta)` | `pocket_spacing` | `erc.RuleSet.tables.pocket_spacing` | two pockets at different voltages closer than `space` with no double guard ring between them | ERC-D6 |
 //! | `missing_tie(region, tap; max_distance)` | `missing_tie` | `erc.RuleSet.tables.missing_tie` | a region too far from a tap | ERC-D1 |
 //! | `multiple_drivers(; max)` | `multiple_drivers` | `erc.RuleSet.tables.multiple_drivers` | a net with too many drivers | ERC-G3 |
 //! | `soft_connection(layers..)` | `soft_connection` | `erc.RuleSet.tables.soft_connection` | a net held together only through high-resistance layers | LVS-003, ERC-G5 |
@@ -209,7 +224,7 @@
 //! | `lvs.unpaired_device` | `lvs.Discrepancy.unpaired_device` | a device with no partner on the other side | LVS-011, LVS-012, LVS-013, LVS-049 |
 //! | `lvs.unpaired_net` | `lvs.Discrepancy.unpaired_net` | a net with no partner on the other side | LVS-001, LVS-015, LVS-016 |
 //! | `lvs.terminal_mismatch` | `lvs.Discrepancy.terminal_mismatch` | paired devices whose terminals reach different nets | LVS-015 |
-//! | `lvs.parameter_mismatch` | `lvs.Discrepancy.parameter_mismatch` | paired devices whose parameters differ beyond the tolerance | LVS-014, LVS-076 |
+//! | `lvs.parameter_mismatch` | `lvs.Discrepancy.parameter_mismatch` | paired devices whose parameters differ beyond the tolerance | LVS-014, LVS-076, LVS-084 |
 //! | `lvs.undeclared_param` | `lvs.Discrepancy.undeclared_param` | a parameter the reference card states that the layout does not measure | LVS-020 |
 //! | `lvs.model_mismatch` | `lvs.Discrepancy.model_mismatch` | two devices wired alike whose models differ | LVS-013 |
 //! | `lvs.class_imbalance` | `lvs.Discrepancy.class_imbalance` | a class with different member counts on the two sides | LVS-012, LVS-015, LVS-049 |
@@ -241,8 +256,10 @@
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
 //! - `topology`: `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
-//!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`); aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
-//!   `DeviceTable`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
+//!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`),
+//!   `lde` (`Measured`, `Row`, `measureInto`, `wpe`), `props` (`applyInto`, `NamedTable`: device property programs, L11);
+//!   aliases `NetId`, `NetTable`, `extractNetsInto`, `DeviceId`,
+//!   `DeviceTable`, `DeviceMeasure`, `TerminalRole`, `recogniseInto`, `refuseConductingChannels`, `PortTable`, `bindPortsInto`
 //! - `drc` (drc/root.zig): `Kind`, `Rule`, `RuleSet`, `fromDeck`, `run`, the kind tables and families
 //! - `erc` (erc/root.zig): facts, voltage, the power grid and its solves, the kind tables, `RuleSet`, `check`
 //! - `deck`: `compile` (`CompiledDeck`, `compile`, `fromDeck`), `source` (`sourceOf`, `print`), `builder`
@@ -291,11 +308,16 @@ pub const topology = struct {
     pub const soft = @import("topology/soft.zig");
     /// Device parameters measured from the drawn geometry (`measure edges`).
     pub const measure = @import("topology/measure/root.zig");
+    /// Layout-dependent effects: STI stress and well-proximity distances.
+    pub const lde = @import("topology/lde/root.zig");
+    /// Device property programs (L11) run over the recognised devices.
+    pub const props = @import("topology/props/root.zig");
     pub const NetId = net.NetId;
     pub const NetTable = net.NetTable;
     pub const extractNetsInto = net.extractNetsInto;
     pub const DeviceId = device.DeviceId;
     pub const DeviceTable = device.DeviceTable;
+    pub const DeviceMeasure = device.DeviceMeasure;
     pub const TerminalRole = device.TerminalRole;
     pub const recogniseInto = device.recogniseInto;
     pub const refuseConductingChannels = channel.refuseConductingChannels;
@@ -343,6 +365,7 @@ test {
     _ = topology.port;
     _ = topology.taps;
     _ = topology.measure;
+    _ = topology.props;
     _ = drc;
     _ = erc;
     _ = deck.compile;

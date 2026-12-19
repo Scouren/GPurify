@@ -8,17 +8,20 @@
 //! - `parseDeck`, `parseSource`, `parseDeckFiles`, `parseSourceFiles` (parse/root.zig); `include`, `DeckFile`, `Files` (include.zig); `lower` (lower/root.zig); `print`, `PrintError` (print/)
 //! - `fromTables`, `fromControls` (decompile.zig); `kinds` (kinds.zig)
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
+//! - `props` (props.zig): device property programs, as written and compiled (L11)
 //! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
 //! - `recipe` (recipe.zig): the `recipe` statements' table
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
-//! - tables.zig: `Deck`, `DerivedSupply`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `Resistance`, `ResistanceModel`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`, `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`, `max_merge_nodes`, `max_name_pattern`, `ProcessStack`, `absoluteUnit`, `pinNames`
+//! - tables.zig: `Deck`, `DerivedSupply`, `Reports`, `Edits`, `FillSpec`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `Resistance`, `ResistanceModel`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `MatchingRow`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`, `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`, `max_merge_nodes`, `max_name_pattern`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `Patterns`, `max_cell_selections`
+//! - multi_patterning.zig: `Decompose`
 //! - source.zig: `DeckSource`, `DerivedSource`, `RuleSource`, `ParamSource`, `NamedSource`, `ConnectivitySource`, `DeviceSource`, `MatchingSource`, `DerivedSupplySource`, `StackSource`, `CornerSource`, `LvsSrc`
 
 const tables = @import("tables.zig");
 const layers = @import("layers.zig");
+const multi_patterning = @import("multi_patterning.zig");
 const source = @import("source.zig");
 const diagnostic = @import("diagnostic.zig");
 
@@ -39,6 +42,8 @@ pub const kinds = @import("kinds.zig");
 pub const expr = @import("expr.zig");
 /// The measure language's sources, columns and per-deck program table.
 pub const measure = @import("measure.zig");
+/// Device property programs: their functions, as written, and compiled.
+pub const props = @import("props.zig");
 /// The `hierarchy` controls' table and the run-time refusal of what this
 /// build cannot honour.
 pub const hierarchy = @import("hierarchy.zig");
@@ -93,6 +98,7 @@ pub const DeviceKind = tables.DeviceKind;
 pub const DeviceGeometry = tables.DeviceGeometry;
 pub const Matching = tables.Matching;
 pub const MatchingBasis = tables.MatchingBasis;
+pub const MatchingRow = tables.MatchingRow;
 pub const LvsControls = tables.LvsControls;
 pub const UnusedFilter = tables.UnusedFilter;
 pub const ModelParam = tables.ModelParam;
@@ -132,6 +138,7 @@ pub const DerivedOp = layers.DerivedOp;
 pub const Range = layers.Range;
 pub const Patterns = layers.Patterns;
 pub const max_cell_selections = layers.max_cell_selections;
+pub const Decompose = multi_patterning.Decompose;
 
 pub const DeckSource = source.DeckSource;
 pub const DerivedSource = source.DerivedSource;
@@ -152,11 +159,15 @@ test {
     _ = @import("lex.zig");
     _ = @import("expr.zig");
     _ = @import("measure.zig");
+    _ = @import("props.zig");
+    _ = @import("parse/props.zig");
+    _ = @import("lower/props.zig");
     _ = @import("include.zig");
     _ = @import("hierarchy.zig");
     _ = @import("recipe.zig");
     _ = @import("pattern.zig");
     _ = @import("layers.zig");
     _ = @import("units.zig");
+    _ = @import("kinds.zig");
     _ = @import("print/root.zig").print_layers;
 }

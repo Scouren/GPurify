@@ -110,12 +110,15 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "via_array_spacing", "a cut-array source" },
     .{ "cut_spacing", "a cut-centre distance column" },
     .{ "cut_class_spacing", "a cut-class column of pairs" },
+    .{ "cut_orthogonal_spacing", "a source of cuts across the run between two close cuts" },
     .{ "cut_area_change", "a cut-area source across layers" },
     .{ "keep_out_zone", "a keep-out region source" },
     .{ "multi_patterning", "a graph colouring over the pair graph" },
     .{ "anchored_patterning", "a graph colouring over the pair graph" },
     .{ "sadp", "a graph colouring over the pair graph" },
     .{ "sadp_line_end", "a graph colouring and an end-of-line classification" },
+    .{ "cut_mask", "a merged-rectangle source with each pair's relation along the lines" },
+    .{ "lele_conflict", "a graph two-colouring over the pair graph" },
     .{ "forbidden", "a presence source" },
     .{ "must_contain", "a two-layer containment source" },
     .{ "must_be_inside", "a two-layer containment source" },
@@ -154,7 +157,7 @@ fn reportOf(a: Allocator, root: std.Io.Dir, decks: []const gpurify.NamedDeck, de
     const r = try gpurify.run(gpa, a, io, root, .{ .layout = layout, .deck = deck }, .{ .checks = .{ .drc = true } }, decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "deck", .layout_path = layout };
     var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     return out.written();
 }
 

@@ -198,7 +198,7 @@ test "cut class tables are complete symmetric and distinct" {
     // class (short equal to long, valid) broken one condition at a time.
     const T = tables.CutClassTable;
     const flat = [16]Dbu{ 170, 170, 510, 510, 170, 170, 510, 510, 510, 510, 350, 510, 510, 510, 510, 510 };
-    try testing.expect((T{ .short = &.{ 170, 190 }, .long = &.{ 170, 2000 }, .space = &flat }).isValid());
+    try testing.expect((T{ .short = &.{ 170, 190 }, .long = &.{ 170, 2000 }, .space = &flat }).isValid(false));
     var asymmetric = flat;
     asymmetric[1] = 200;
     var zero = flat;
@@ -213,7 +213,7 @@ test "cut class tables are complete symmetric and distinct" {
         .{ .short = &.{ 170, 190 }, .long = &.{ 170, 2000 }, .space = &zero },
         .{ .short = &.{ 170, 190 }, .long = &.{ 170, 2000 }, .space = &asymmetric },
     };
-    for (broken) |b| try testing.expect(!b.isValid());
+    for (broken) |b| try testing.expect(!b.isValid(false));
 }
 
 test "class tables hold what each kind reads" {
@@ -313,7 +313,7 @@ test "validate holds each value to its stated range" {
     // Oracle: `Rule::validate`'s rustdoc and each variant's: a via
     // redundancy's `space` is "0 or more"; a DFM score's recommended value
     // lies above its required one (refused with their difference); a keep-out
-    // zone's class is oblong (its long side past its short one, refused with
+    // zone's class has its long side at least its short one (refused with
     // the difference), its `to` class positive, its zone reaches 0 or more.
     // Each value is read at the line and one unit past it.
     const a = common.a;
@@ -340,7 +340,13 @@ test "validate holds each value to its stated range" {
         }
     }.f;
     try testing.expectEqual(@as(?i64, null), try validated(zone(.{ 100, 101 }, .{ 1, 1 }, .{ 0, 0 }, .{ 0, 0 })));
-    try testing.expectEqual(@as(?i64, 0), try validated(zone(.{ 100, 100 }, null, .{ 10, 80 }, .{ 50, 20 })));
+    // A square class (D28) loads when its zones grow alike along and
+    // across, and is a malformed table otherwise.
+    try testing.expectEqual(@as(?i64, null), try validated(zone(.{ 100, 100 }, null, .{ 30, 30 }, .{ 20, 20 })));
+    var squares: RuleSet = .{};
+    defer squares.deinit(gpa);
+    var square_diag: check.drc.params.Diagnostic = .{};
+    try testing.expectError(error.BadTable, check.drc.validate.validate(common.rule_id, zone(.{ 100, 100 }, null, .{ 10, 80 }, .{ 50, 20 }), &squares, &square_diag));
     try testing.expectEqual(@as(?i64, -1), try validated(zone(.{ 100, 99 }, null, .{ 10, 80 }, .{ 50, 20 })));
     try testing.expectEqual(@as(?i64, 0), try validated(zone(.{ 0, 300 }, null, .{ 10, 80 }, .{ 50, 20 })));
     try testing.expectEqual(@as(?i64, 0), try validated(zone(.{ 100, 300 }, .{ 0, 100 }, .{ 10, 80 }, .{ 50, 20 })));

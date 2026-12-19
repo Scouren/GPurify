@@ -21,7 +21,7 @@ pex_partial
 pex_scale [resistance <f>] [capacitance <f>] [coupling <f>] [inductance <f>] [nets "<net>" ...]
 resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
 pex_fill <layer> floating|grounded|ignored
-pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde]
+pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde] [gate_sheet <res>] [trench_contact <res·len>]
 pex_tsv <cut layer> length <len> liner <len> liner_k <k>
 pex_substrate ports [<layer>, ...] backside grounded|floating profile [(<len>, <ohm·cm>), ...]
 ```
@@ -384,11 +384,11 @@ line, stated once. Which treatment a foundry signs off with is its own; no open 
 ## Device-region capacitance
 
 ```text
-pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde]
+pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde] [gate_sheet <res>] [trench_contact <res·len>]
 ```
 
 ```text
-pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.2aF/um lde
+pex_device "nfet" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.2aF/um lde gate_sheet 10ohm trench_contact 50ohm·um
 ```
 
 `pex_device` gives a transistor model's capacitance inside the device that its SPICE model leaves
@@ -402,8 +402,40 @@ cross-section, which no open PDK publishes.
 `lde` writes BSIM4's layout-dependent effects on every SPICE card of the model that `pex --format
 spice` writes: `sa`, `sb` and `sd` (length of diffusion) and, when the model's row names a well,
 `sca`, `scb`, `scc` and `sc` (well proximity), measured as the model's `lvs lde` row says (see
-[LVS-074](../lvs/devices.md#lvs-074-layout-dependent-effect-parameters)). A model with `lde` needs an `lvs lde` row. A line states the two
-capacitances, `lde`, or both.
+[LVS-074](../lvs/devices.md#lvs-074-layout-dependent-effect-parameters)). A model with `lde` needs an `lvs lde` row.
+
+`gate_sheet` is the gate's sheet resistance per square, positive. With it, every gate of the model
+gets a node inside the device: the card's gate terminal sits on that node, which a resistor joins
+to the poly region the gate touches (report P13). The resistor is the distributed gate's, set by
+where the gate is contacted. A contact is a cut of a `connect via` with a plate on the model's gate
+layer (the first layer of its `terminals`), whose centre lies on the gate's poly: the gate net's
+pieces on that layer that hold the channel's centre, or whose boxes touch one that does. Each
+contact feeds the gate at its place along the channel's width, one past an end at that end. A
+stretch of length \( s \) between two contacts gives \( s/(12L) \) squares, an end stretch fed
+from one side \( s/(3L) \), and each stretch counts weighted by its share of the gate squared,
+\( (s/W)^2 \), since it charges that share of the gate's capacitance. So a gate contacted past
+one end gets \( R_{sh} W/(3L) \), one contacted past both ends, or at its middle, \( R_{sh}
+W/(12L) \). A device of \( n \) fingers is \( n \) cards, each with its own resistor, so the
+fingers together give \( R_{sh} W/(3 L n^2) \) for a total width \( W \) contacted at one end.
+A gate with no contact on its poly is taken as fed from one end. The width runs along the axis the
+gate's poly continues past the channel on (its end cap); where both or neither do, the channel's
+side nearer the measured \( W \). A finned device (no measured \( W \)) gets no node. An
+extraction `c` or `cc` keeps no resistance and makes no node inside a device. The poly region's own
+resistance is extracted as before, the stretch over the channel included, so that stretch is
+counted twice; a foundry deck's gate sheet value is not public, and no shipped deck states one.
+
+`trench_contact` is the source's and the drain's contact resistance times the gate's width, in
+`ohm·um` (or `ohm.um`), positive. A trench contact runs the channel's width along each side, so
+each of the model's sources and drains gets a node inside the device, the card's terminal on it,
+behind \( \mathit{trench\_contact} / W \) from the diffusion region it touches. Like
+`gate_sheet`, it makes no node in a `c` or `cc` extraction, and its value is the foundry's.
+
+Two MOS channels that overlap in plan are a stacked pair, as in a complementary FET (CFET), one
+transistor built over the other. The parasitics inside and between stacked transistors are not
+modelled, so when a `pex_device` line names either's model the PEX stage is refused, naming the two
+devices and the CFET.
+
+A line states the two capacitances, `lde`, `gate_sheet`, `trench_contact`, or more than one.
 
 ## Through-silicon vias
 

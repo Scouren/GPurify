@@ -107,7 +107,7 @@ pub const Owned = struct {
                 if (shape == no_shape) continue;
                 const k = std.mem.findScalar(LayerId, o.e.layers, layer).?;
                 const lo: u64 = o.e.bases.items[it.base + k];
-                const flat: u64 = o.e.flatOf(it.child, k);
+                const flat: u64 = o.e.flatOf(it.child, k, it.mask);
                 const id: u64 = @backingInt(shape);
                 if (id < lo or id >= lo + @as(u64, it.rows) * it.cols * flat) {
                     all = false;
@@ -129,13 +129,14 @@ pub const Owned = struct {
 const Mine = struct {
     e: *const Eval,
     child: geom.hier.CellId,
+    mask: u16,
 
     pub fn keeps(m: Mine, v: Violation, layers: [2]LayerId) bool {
         assert(v.shape_a != no_shape or v.shape_b != no_shape);
         for ([_]geom.PolyId{ v.shape_a, v.shape_b }, layers) |shape, layer| {
             if (shape == no_shape) continue;
             const k = std.mem.findScalar(LayerId, m.e.layers, layer).?;
-            if (@backingInt(shape) < m.e.flatOf(m.child, k)) return true;
+            if (@backingInt(shape) < m.e.flatOf(m.child, k, m.mask)) return true;
         }
         return false;
     }
@@ -365,9 +366,9 @@ fn template(e: *Eval, it: Item, st: Stencil, mask: u64) Error!u32 {
     }
     const without = try residue.trial(e, blocks.items);
     try placeAt(e, it, orient, .{ 0, 0 }, &blocks);
-    const found = try residue.check(e, blocks.items);
+    const found = try residue.check(e, blocks.items, false);
     assert(found.examined >= without.examined);
-    const end = residue.keep(e, found.rows, Mine{ .e = e, .child = it.child });
+    const end = residue.keep(e, found.rows, Mine{ .e = e, .child = it.child, .mask = it.mask });
     const insts_at: u32 = @intCast(e.insts.items.len);
     try e.results.append(e.arena, .{ .found = .{ .start = found.rows.start, .end = end }, .insts = .{ .start = insts_at, .end = insts_at }, .examined = found.examined - without.examined, .total = end - found.rows.start });
     const id: u32 = @intCast(e.results.items.len - 1);
@@ -386,8 +387,8 @@ fn placeAt(e: *Eval, it: Item, orient: geom.hier.Place, o: [2]i32, blocks: *std.
     p.dx = std.math.add(i64, std.math.mul(i64, dc, it.col[0]) catch return error.FallBack, std.math.mul(i64, dr, it.row[0]) catch return error.FallBack) catch return error.FallBack;
     p.dy = std.math.add(i64, std.math.mul(i64, dc, it.col[1]) catch return error.FallBack, std.math.mul(i64, dr, it.row[1]) catch return error.FallBack) catch return error.FallBack;
     const base: u32 = @intCast(e.bases.items.len);
-    for (0..e.layers.len) |k| try e.bases.append(e.arena, @as(u32, @intCast(rel)) * e.flatOf(it.child, k));
-    const one: Item = .{ .child = it.child, .first = p, .col = .{ 0, 0 }, .row = .{ 0, 0 }, .cols = 1, .rows = 1, .base = base };
+    for (0..e.layers.len) |k| try e.bases.append(e.arena, @as(u32, @intCast(rel)) * e.flatOf(it.child, k, it.mask));
+    const one: Item = .{ .child = it.child, .first = p, .col = .{ 0, 0 }, .row = .{ 0, 0 }, .cols = 1, .rows = 1, .base = base, .mask = it.mask };
     try e.flatten(one, 0, blocks);
 }
 

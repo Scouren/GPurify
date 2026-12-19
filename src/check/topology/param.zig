@@ -4,6 +4,7 @@
 //!
 //! Contents:
 //! - `pub const DeviceParam = enum(u8)`, `pub const DeviceMeasure = union(enum)`
+//! - `pub fn spiceName(param: DeviceParam) []const u8`
 
 const geom = @import("geom");
 const Dbu = geom.Dbu;
@@ -85,3 +86,37 @@ pub const DeviceMeasure = union(enum) {
     /// a gate's `w` when its two sides differ, its `l` = area / `w`.
     length_ratio: struct { num: DbuArea, den: u32 },
 };
+
+/// The SPICE name `param` is compared and written under; a property
+/// program (L11) names the measure it replaces by it.
+pub fn spiceName(param: DeviceParam) []const u8 {
+    return switch (param) {
+        .width => "w",
+        .length => "l",
+        .area => "area",
+        .perimeter => "perim",
+        .fins => "nfin",
+        .fingers => "nf",
+        .source_area => "as",
+        .drain_area => "ad",
+        .source_perimeter => "ps",
+        .drain_perimeter => "pd",
+        .emitter_area => "ae",
+        .emitter_perimeter => "pe",
+        .emitters => "ne",
+        .base_area => "ab",
+        .base_perimeter => "pb",
+        .collector_area => "ac",
+        .collector_perimeter => "pc",
+        .quarter_turns => "nturns",
+        .sides => "nsides",
+        .outer_diameter => "dout",
+        .inner_diameter => "din",
+        .trace_width => "w",
+        .spacing => "s",
+        .source_junction_area => "asej",
+        .drain_junction_area => "adej",
+        .source_junction_perimeter => "psej",
+        .drain_junction_perimeter => "pdej",
+    };
+}

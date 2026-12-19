@@ -1,7 +1,8 @@
 //! Whether every ERC row holds values its kind can: every limit, rating
 //! and lifetime finite and positive, every distance positive, every
-//! fraction in `0 ..= 1` (a duty cycle also above 0), a `density_cmp` or
-//! `esd_path` row bounding something, a `well_bias` row naming a model, the
+//! fraction in `0 ..= 1` (a duty cycle also above 0), every tolerance at
+//! least 0, a `density_cmp`, `esd_path` or `matching_mismatch` row bounding
+//! something, a `well_bias` row naming a model, the
 //! model and clamp lists of the kinds that need one not empty, the AC and
 //! voltage tables in order, and `max_drivers`/`max_gates` at least 1. The
 //! deck builder holds each row to this as it is filed; a table built in
@@ -169,6 +170,12 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
         .latchup_victim => {
             try c.length("within", t.latchup_victim.within.items[r]);
             try c.length("max_distance", t.latchup_victim.max_distance.items[r]);
+            try more.shoot(c, t.latchup_victim.shoot.items[r]);
+        },
+        .latchup_margin => try more.latchupMargin(c, &t.latchup_margin, r),
+        .pocket_spacing => {
+            try c.length("space", t.pocket_spacing.space.items[r]);
+            try c.notNegative("min_delta", t.pocket_spacing.min_delta.items[r].raw);
         },
         .gate_oxide => try more.modelLimit(c, &t.gate_oxide, r),
         .drain_source => try more.modelLimit(c, &t.drain_source, r),
@@ -199,7 +206,27 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
         .sim_dc_path => try simulated.simDcPath(c, &t.sim_dc_path, r),
         .sim_floating_gate => try simulated.simFloatingGate(c, &t.sim_floating_gate, r),
         .sim_operating => try simulated.simOperating(c, &t.sim_operating, r),
+        .esd_bump_p2p => try window.esdBumpP2p(c, &t.esd_bump_p2p, r),
+        .esd_transient => try window.esdTransient(c, &t.esd_transient, r),
+        .matching_dummies => try c.length("within", t.matching_dummies.within.items[r]),
+        .matching_surroundings => try c.length("window", t.matching_surroundings.window.items[r]),
+        .matching_well => {
+            try c.notNegative("tolerance", @floatFromInt(t.matching_well.tolerance.items[r]));
+            try c.length("max", t.matching_well.max.items[r]);
+        },
+        .matching_symmetry => try c.notNegative("tolerance", @floatFromInt(t.matching_symmetry.tolerance.items[r])),
+        .matching_alignment => try c.notNegative("tolerance", @floatFromInt(t.matching_alignment.tolerance.items[r])),
+        .matching_cluster => try c.length("radius", t.matching_cluster.radius.items[r]),
+        // A row bounding neither sigma would check nothing.
+        .matching_mismatch => {
+            const m = &t.matching_mismatch;
+            const vt = m.max_sigma_vt_mv.items[r];
+            const beta = m.max_sigma_beta.items[r];
+            if (vt == null and beta == null) return c.missing("max_sigma_vt");
+            if (vt) |v| try c.positive("max_sigma_vt", v);
+            if (beta) |v| try c.positive("max_sigma_beta", v);
+        },
         // Nothing beyond the layers and models each row names.
-        .domain_crossing, .dynamic_ir_drop, .floating_gate, .floating_well, .matching, .floating_supply, .combinational_loop, .gate_path, .guard_ring_bias, .ir_drop, .missing_isolation, .missing_level_shifter, .mixed_tag, .net_type, .soft_connection, .supply_short, .supply_path, .tie_high_low, .unconnected_pin, .undriven_gate, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply, .esd_stage, .rail_clamp, .pattern_bounds => {},
+        .domain_crossing, .dynamic_ir_drop, .floating_gate, .floating_well, .matching, .floating_supply, .combinational_loop, .gate_path, .guard_ring_bias, .ir_drop, .missing_isolation, .missing_level_shifter, .mixed_tag, .net_type, .soft_connection, .supply_short, .supply_path, .tie_high_low, .unconnected_pin, .undriven_gate, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply, .esd_stage, .rail_clamp, .pattern_bounds, .matching_current => {},
     }
 }

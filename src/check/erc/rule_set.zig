@@ -18,6 +18,7 @@ const geom = @import("geom");
 const LayerId = geom.LayerId;
 const Connectivity = @import("ingest").deck.Connectivity;
 const DerivedSupply = @import("ingest").deck.DerivedSupply;
+const MatchingRow = @import("ingest").deck.MatchingRow;
 const Kind = @import("kinds.zig").Kind;
 const RuleHead = @import("head.zig").RuleHead;
 const topology = @import("topology/root.zig").tables;
@@ -26,11 +27,14 @@ const antenna = @import("antenna/root.zig").tables;
 const electrical = @import("electrical/root.zig").tables;
 const esd = @import("esd/root.zig").tables;
 const latchup = @import("latchup/root.zig").tables;
+const matching = @import("matching/root.zig").tables;
 const domain = @import("domain/root.zig").tables;
 const pattern = @import("pattern/root.zig");
 const stress = @import("stress.zig");
 const esd_window = @import("esd/window.zig");
 const sim = @import("sim/tables.zig");
+const esd_bumps = @import("esd/bumps.zig");
+const esd_transient = @import("esd/transient/root.zig");
 const lde = @import("lde.zig");
 
 /// One table per kind, each field named for its kind.
@@ -70,6 +74,9 @@ pub const RuleSet = struct {
     /// The deck's `derived_supply` statements (a view): nets every voltage
     /// row's propagation holds at a stated range.
     derived_supplies: []const DerivedSupply = &.{},
+    /// The deck's `matching` statements (a view): each device model's
+    /// mismatch coefficients, which `matching_mismatch` rows read.
+    coefficients: []const MatchingRow = &.{},
 
     pub fn deinit(rs: *RuleSet, gpa: Allocator) void {
         inline for (@typeInfo(Tables).@"struct".field_names) |k| deinitTable(gpa, &@field(rs.tables, k));
@@ -137,7 +144,7 @@ pub fn TableOf(comptime k: Kind) type {
         .floating_gate => topology.FloatingGateTable,
         .floating_well => topology.FloatingWellTable,
         .power_switch => domain.PowerSwitchTable,
-        .matching => latchup.MatchingTable,
+        .matching => matching.MatchingTable,
         .floating_supply => supply.FloatingSupplyTable,
         .forward_diode => latchup.ForwardDiodeTable,
         .combinational_loop => topology.CombinationalLoopTable,
@@ -179,6 +186,18 @@ pub fn TableOf(comptime k: Kind) type {
         .sim_dc_path => sim.SimDcPathTable,
         .sim_floating_gate => sim.SimFloatingGateTable,
         .sim_operating => sim.SimOperatingTable,
+        .esd_bump_p2p => esd_bumps.EsdBumpP2pTable,
+        .esd_transient => esd_transient.EsdTransientTable,
+        .latchup_margin => latchup.LatchupMarginTable,
+        .pocket_spacing => latchup.PocketSpacingTable,
+        .matching_current => matching.CurrentTable,
+        .matching_dummies => matching.DummiesTable,
+        .matching_surroundings => matching.SurroundingsTable,
+        .matching_well => matching.WellTable,
+        .matching_symmetry => matching.SymmetryTable,
+        .matching_alignment => matching.AlignmentTable,
+        .matching_cluster => matching.ClusterTable,
+        .matching_mismatch => matching.MismatchTable,
         .lde_limit => lde.LdeLimitTable,
     };
 }

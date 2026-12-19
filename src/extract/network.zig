@@ -12,10 +12,12 @@
 //! Contents:
 //! - `pub const NodeId = enum(u32)`, `NodeId.ground`, `NodeId.at(index: usize) NodeId`
 //! - `pub const Kind = enum(u8) { resistance, ground_cap, coupling_cap, inductance, mutual_inductance, substrate_resistance }`
+//! - `pub const Terminal = enum(u8) { gate, source, drain }`
 //! - `pub const ParasiticNetwork = struct`, `ParasiticNetwork.empty`, `deinit`, `clear`, `nodeCount`, `elementCount`,
 //!   `push(n: *ParasiticNetwork, gpa: Allocator, from: NodeId, to: NodeId, kind: Kind, value: f64) Allocator.Error!void`,
 //!   `firstNode(n, net: u32) ?NodeId`, `sortCanonical(n: *ParasiticNetwork, gpa: Allocator) Allocator.Error!void`,
-//!   `capacitancePerNetInto(n, gpa: Allocator, out: *std.ArrayList(f64)) Allocator.Error!void`
+//!   `capacitancePerNetInto(n, gpa: Allocator, out: *std.ArrayList(f64)) Allocator.Error!void`,
+//!   `innerNode(n, device: u32, terminal: Terminal) ?NodeId`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -56,6 +58,10 @@ pub const Kind = enum(u8) {
     substrate_resistance,
 };
 
+/// A device terminal that may sit on a node inside the device (report
+/// P13): the far end of its gate or contact resistance.
+pub const Terminal = enum(u8) { gate, source, drain };
+
 /// Invariant: every net's nodes occupy one contiguous run of `node_net`, in
 /// ascending net order, and the elements are in canonical order
 /// (`sortCanonical`). The extraction entry points establish both; `push`
@@ -73,6 +79,13 @@ pub const ParasiticNetwork = struct {
     to: std.ArrayList(NodeId) = .empty,
     kind: std.ArrayList(Kind) = .empty,
     value: std.ArrayList(f64) = .empty,
+    /// Cold, one row per node inside a device (device_region.zig): the
+    /// device's row in the engine's device table, which terminal sits on
+    /// it, and the node, a node of the terminal's net. Ascending by device
+    /// then terminal.
+    inner_device: std.ArrayList(u32) = .empty,
+    inner_terminal: std.ArrayList(Terminal) = .empty,
+    inner_node: std.ArrayList(NodeId) = .empty,
 
     pub const empty: ParasiticNetwork = .{};
 
@@ -147,6 +160,18 @@ pub const ParasiticNetwork = struct {
                 if (near == null or net != near.?) out.items[net] += value;
             }
         }
+    }
+
+    /// The node inside `device` its `terminal` sits on; null when it sits
+    /// on the region it touches. A binary search over the ascending rows.
+    pub fn innerNode(n: *const ParasiticNetwork, device: u32, terminal: Terminal) ?NodeId {
+        const devices = n.inner_device.items;
+        assert(devices.len == n.inner_node.items.len and devices.len == n.inner_terminal.items.len);
+        var at_ = std.sort.lowerBound(u32, devices, device, orderU32);
+        while (at_ < devices.len and devices[at_] == device) : (at_ += 1) {
+            if (n.inner_terminal.items[at_] == terminal) return n.inner_node.items[at_];
+        }
+        return null;
     }
 
     fn netOf(n: *const ParasiticNetwork, node: NodeId) ?u32 {

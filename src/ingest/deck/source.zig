@@ -28,6 +28,7 @@ const ParamValue = tables.ParamValue;
 const UnusedFilter = tables.UnusedFilter;
 const FilterSides = tables.FilterSides;
 const Measures = @import("measure.zig").Measures;
+const props = @import("props.zig");
 const HierarchySource = @import("hierarchy.zig").HierarchySource;
 const RecipeSource = @import("recipe.zig").RecipeSource;
 const Patterns = @import("pattern.zig").Patterns;
@@ -82,6 +83,8 @@ pub const DeckSource = struct {
     reports: tables.Reports = .{},
     /// The `measure` rules' programs (D50, D55); each rule's row is in `rules`.
     measures: Measures = .{},
+    /// The device property programs, macros and device lines' (L11).
+    programs: props.Programs = .{},
     /// The `hierarchy` statements, as written.
     hierarchy: HierarchySource = .{},
     /// The `recipe` statements, as written (D56).
@@ -203,6 +206,8 @@ pub const DeviceSource = struct {
     fins: ?[]const u8 = null,
     /// `measure edges`.
     measure: tables.DeviceGeometry = .box,
+    /// `properties ..`: the program computing its named properties (L11).
+    properties: ?props.Call = null,
 };
 
 /// One `matching` statement: `matching "<model>" pair|single <key> <value> ..`.

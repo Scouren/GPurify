@@ -1,6 +1,7 @@
 //! Rules whose chains read more drawn layers than a rule names itself,
 //! up to `hier_drc.cells.max_layers`: ihp_sg13g2's Gat.a3 reads 13 under
-//! 15 derived layers, its `gate_dev` 10 and gf180mcu's `nfet_06v0_g` 9.
+//! 15 derived layers, its `gate_dev` 10 and gf180mcu's `nfet_06v0_g` 9;
+//! and a chain of `hier_drc.need.max_derived` derived layers.
 //! Random hierarchies on 14 drawn layers, compared with the flat run's
 //! rows and its report's bytes.
 //!
@@ -8,18 +9,17 @@
 
 const std = @import("std");
 const testing = std.testing;
-const Allocator = std.mem.Allocator;
 const gpurify = @import("gpurify");
 const hier_drc = gpurify.hier_drc;
 const testgen = @import("testgen");
 const gds = testgen.gds;
 const common = @import("hier_common.zig");
 const gpa = testing.allocator;
-const io = testing.io;
 
 /// Fourteen drawn layers; `wide` ors 13 of them, `pair` is stored after
-/// it (so its numbers count `wide`'s figures), and `tie` reads all 14
-/// under two derived layers.
+/// it (so its numbers count `wide`'s figures), `tie` reads all 14 under
+/// two derived layers, and `k20` is a chain of `hier_drc.need.max_derived`
+/// (20) derived layers, as long as ihp_sg13g2's Ant.h.
 const wide_deck =
     \\grid 1nm
     \\layer d1 = gds(1, 0)
@@ -39,10 +39,31 @@ const wide_deck =
     \\layer wide = d1 or d2 or d3 or d4 or d5 or d6 or d7 or d8 or d9 or d10 or d11 or d12 or d13
     \\layer pair = d1 and d14
     \\layer tie = wide not d14
+    \\layer k1 = d1 or d2
+    \\layer k2 = k1 not d4
+    \\layer k3 = k2 or d5
+    \\layer k4 = k3 not d6
+    \\layer k5 = k4 or d7
+    \\layer k6 = k5 not d8
+    \\layer k7 = k6 or d9
+    \\layer k8 = k7 not d10
+    \\layer k9 = k8 or d11
+    \\layer k10 = k9 not d12
+    \\layer k11 = k10 or d13
+    \\layer k12 = k11 not d14
+    \\layer k13 = k12 or d2
+    \\layer k14 = k13 not d3
+    \\layer k15 = k14 or d4
+    \\layer k16 = k15 not d5
+    \\layer k17 = k16 or d6
+    \\layer k18 = k17 not d7
+    \\layer k19 = k18 or d8
+    \\layer k20 = k19 not d9
     \\rule wide.space space(wide) >= 30nm
     \\rule pair.width width(pair) >= 20nm
     \\rule tie.notch notch(tie) >= 25nm
     \\rule d14.wide.enc enclosure(d14, wide) >= 10nm
+    \\rule k20.space space(k20) >= 30nm
     \\
 ;
 
@@ -52,27 +73,6 @@ const wide_layers = blk: {
     for (&pairs, 1..) |*p, d| p.* = .{ @intCast(d), 0 };
     break :blk pairs;
 };
-
-// ---- private ----
-
-/// One DRC-only run of `cells` under `wide_deck` as the CLI runs it: its
-/// JSON report, and whether it left out the flat store.
-fn runJson(a: Allocator, cells: []const gds.Structure, mode: hier_drc.Mode) !struct { json: []const u8, flatless: bool } {
-    var tmp = testing.tmpDir(.{});
-    defer tmp.cleanup();
-    var bytes: std.ArrayList(u8) = .empty;
-    try gds.writeLibrary(a, cells, &bytes);
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = wide_deck });
-    var run_arena: std.heap.ArenaAllocator = .init(gpa);
-    defer run_arena.deinit();
-    var diag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, run_arena.allocator(), io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &.{}, &diag);
-    const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-    var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.summary);
-    return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null };
-}
 
 // ---- tests ----
 
@@ -108,8 +108,8 @@ test "chains of up to 14 drawn layers build no flat store and report the flat ru
         defer arena_state.deinit();
         const a = arena_state.allocator();
         const cells = try testgen.hier.generate(a, .{ .seed = 9200 + seed, .cells = 7, .layers = &wide_layers, .spread = if (seed % 2 == 0) 4 else 20 });
-        const flat = try runJson(a, cells, .flat);
-        const hier = try runJson(a, cells, .hierarchical);
+        const flat = try common.runJson(a, cells, wide_deck, .flat);
+        const hier = try common.runJson(a, cells, wide_deck, .hierarchical);
         testing.expect(hier.flatless) catch |err| {
             std.debug.print("seed {d}\n", .{9200 + seed});
             return err;

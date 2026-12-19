@@ -521,8 +521,43 @@ tap keeps it from triggering.
 layer, on a pad net when `pad` is given. With `bias` and `forward`, it keeps an aggressor only when
 its net's voltage range can pass the range of the `bias` polygon it lies in
 ([how a voltage reaches a net](voltage.md#erc-f1-static-voltage-propagation)). Every `region`
-polygon within `within` of a kept aggressor is then held to `max_distance` from a tap, measured as
-for [ERC-D1](#erc-d1-maximum-distance-to-a-well-or-substrate-tap).
+polygon within `within` of a kept aggressor is then a victim.
+
+A victim is measured on its part in reach only: the region's rectangles cut to each aggressor
+rectangle grown by `within` on both axes. That part is held to `max_distance` from a tap, measured
+as for [ERC-D1](#erc-d1-maximum-distance-to-a-well-or-substrate-tap). The finding sits at the
+part's point furthest from a tap. Its marker is the part's bounding box, and a property named for
+the region layer gives the part's area. A long victim tapped at its far end is therefore flagged
+only by how far its near part lies from the tap.
+
+**Off-chip over- and undershoot.** A pad driven from off-chip can swing past its own rails. With
+`overshoot`, the highest voltage of a pad net is raised by that much before the `bias` test; with
+`undershoot`, its lowest is lowered by that much. A P+ pad diffusion in an n-well on its own
+supply then injects (the pad's 1.8 V plus 0.5 V passes the well's 1.8 V), and so does an N+ pad
+diffusion in a substrate on ground with an undershoot. A pad net no supply reaches has no rails to
+bound it: with an over- or undershoot it is an aggressor wherever its `bias` polygon's voltage is
+known. Both options need `pad` and `bias`.
+
+**The substrate-current model (`latchup_margin`).** The same victims, measured by the voltage a
+lateral injection raises at the victim's far end instead of by distance. Each aggressor in reach
+injects `injection` (J, a current per width of junction), which decays laterally with distance
+over the length `decay` (λ). The victim's part is read as a one-dimensional strip of the well's
+`sheet` resistance (ρ, ohms per square) running D from its tap to its far end, D being the part's
+furthest distance from a tap. The aggressor lies g past that end, g being the victim's least
+distance to it. The strip collects, per unit length at distance u from its tap,
+J·e^(-(g + D - u)/λ)/λ. That current flows back to the tap, so the voltage at the far end is
+
+```text
+V = ρ · J · Σ_aggressors e^(-g/λ) · (D - λ + λ·e^(-D/λ))
+```
+
+the integral ∫₀ᴰ u·J·e^(-(g + D - u)/λ)/λ du times ρ. The width cancels: a wider strip collects
+more current through a proportionally lower resistance. V is compared against `trigger`, the
+voltage that turns the victim's junction on (about 0.6 V for silicon at room temperature); a
+victim with V above it is flagged, the finding measuring V in millivolts at the part's furthest
+point. The margin is `trigger` minus V. Moving a victim away from its aggressors or adding a tap
+can only lower V. Below D/λ = 0.005 the bracket is computed from its series,
+D²/(2λ) - D³/(6λ²) + …, where the closed form would cancel.
 
 ![Cross-section: a pdiff on VDDIO 3.3 V in an n-well on VDD 1.8 V injects; the ndiff victim beside it is 18 µm from its p-tap against 5 µm](../../diagrams/erc-d5.svg)
 
@@ -530,7 +565,12 @@ for [ERC-D1](#erc-d1-maximum-distance-to-a-well-or-substrate-tap).
 
 ```text
 rule <id> latchup_victim(<aggressor>, <region>, <tap>; within: <length>, max_distance: <length>,
-    pad: <layer> | none, bias: <layer> | none, forward: above | below | none)
+    pad: <layer> | none, bias: <layer> | none, forward: above | below | none
+    [, overshoot: <voltage> | none] [, undershoot: <voltage> | none])
+rule <id> latchup_margin(<aggressor>, <region>, <tap>; within: <length>,
+    injection: <current per width>, decay: <length>, sheet: <resistance>, trigger: <voltage>
+    [, pad: <layer> | none] [, bias: <layer> | none] [, forward: above | below | none]
+    [, overshoot: <voltage> | none] [, undershoot: <voltage> | none])
 ```
 
 ```text
@@ -588,12 +628,37 @@ be checked.
 | `pad` | layer or `none` | Only aggressors on a net holding a polygon of this layer count. |
 | `bias` | layer or `none` | The well or substrate layer an aggressor lies in. |
 | `forward` | `above`, `below` or `none` | `above`: the aggressor can rise above its `bias` polygon's lowest voltage (P+ in an n-well). `below`: it can fall below the highest (N+ in the substrate). |
+| `overshoot` | voltage or `none` (optional) | How far above its highest rail a pad net is driven from off-chip. Needs `pad` and `bias`. |
+| `undershoot` | voltage or `none` (optional) | How far below its lowest rail a pad net is driven from off-chip. Needs `pad` and `bias`. |
 
-**Status and limits.** Partial. Over- and undershoot from off-chip are not modelled from voltages:
-a pad diffusion is selected by `pad` alone. The whole victim polygon is held to `max_distance`,
-not only its part within `within` of the aggressor; the foundry rule does not say which. An
-aggressor or `bias` polygon no supply reaches cannot be judged and is not selected. A row with
-`bias` reports `skipped` without `--intent`. As in ERC-D2, a `pad` layer must be a conductor.
+`latchup_margin` takes `within` and the selection options above (`pad`, `bias`, `forward`,
+`overshoot`, `undershoot`, each optional), and in place of `max_distance`:
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `injection` | current per width (`uA/um`, `mA/um`, `A/m`) | J: the current an aggressor injects per width of junction. |
+| `decay` | length | λ: the distance over which that current falls by e. |
+| `sheet` | resistance (`ohm`, `kohm`) | ρ: the victim well's sheet resistance, ohms per square. |
+| `trigger` | voltage | The voltage at the victim's far end that turns its junction on. |
+
+A strip 20 µm long, tapped at its near end, with an aggressor 5 µm past its far end, of sheet 1 kΩ,
+injection 1 µA/µm and decay 10 µm, rises to V = 1000 · 1 · e^-0.5 · (20 - 10 + 10·e^-2) µm =
+6.886 mV: well under a 600 mV trigger.
+
+**Status and limits.** Implemented. Aggressors are selected by the `pad` layer, not by a pad's
+domain. The part in reach grows each aggressor rectangle by `within` on both axes, a square: near
+an aggressor's corner the part reaches up to √2 times `within`, so it can only over-report. The
+region and aggressor layers must be rectilinear; a row whose region, aggressor or tap layer is not
+is refused. An aggressor or `bias` polygon no supply reaches cannot be judged and is not selected,
+except a pad with an over- or undershoot. A row with `bias` reports `skipped` without `--intent`.
+As in ERC-D2, a `pad` layer must be a conductor.
+
+The substrate model is first order, and its values come from the deck. It reads each victim as a
+one-dimensional strip from its tap to its part's furthest point, with the aggressor on the line
+beyond that point. Where a tap lies between the victim and the aggressor, the carriers are
+collected near the tap and the real voltage is lower: the model over-reports there. The injected current does not depend on how far the junction
+is forward-biased, the parasitic bipolars' gain is not modelled, and several aggressors add
+linearly. The well's sheet resistance is one value per row, with no depth or vertical current.
 
 **Sources.** [ESDA TR18.0-02-20, latch-up EDA](https://www.esda.org/store/standards/product/307/esd-tr18-0-02-20/)
 section 2.2.3; [GlobalFoundries GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_man.html)
@@ -604,19 +669,71 @@ section 14.3.2, rules IO.1 (b) and IO.3 (b); Siemens Calibre PERC public materia
 
 ### ERC-D6: Double guard ring round high-voltage devices
 
-**What it catches.** A high-voltage device not surrounded by both rings the foundry asks for: an
-inner P+ substrate ring on ground and an outer N+ ring in an n-well on the highest supply.
-High-voltage devices inject more current, so the two rings collect electrons and holes on their way
-to neighbouring low-voltage pockets.
+**What it catches.** Two isolated pockets (wells or deep wells) at different voltages placed too
+close together with no double guard ring between them, and a high-voltage device not surrounded by
+both rings the foundry asks for: an inner P+ substrate ring on ground and an outer N+ ring in an
+n-well on the highest supply. High-voltage devices inject more current, so the two rings collect
+electrons and holes on their way to neighbouring low-voltage pockets.
 
-**How GPurify measures it.** No dedicated check. Write two `guard_ring` rows, one per ring, and two
-`guard_ring_bias` rows for their rails. Each `guard_ring` row needs the target in a hole of that
-ring ([ERC-D2](#erc-d2-guard-ring-round-a-pad-diffusion)); each `guard_ring_bias` row needs the
-ring on its rail ([ERC-D3](#erc-d3-guard-ring-or-well-tied-to-the-correct-rail)).
+**How GPurify measures it.** The `pocket_spacing` kind takes every outer polygon of the `pocket`
+layer and pairs them. A pair is checked when the two pockets lie on different nets whose
+propagated voltages ([how a voltage reaches a net](voltage.md#erc-f1-static-voltage-propagation))
+can differ by more than `min_delta`; a pocket no supply reaches counts as differing. Such a pair
+closer than `space` (Euclidean, zero where they touch) is flagged, unless a double guard ring
+stands between them: one pocket in a hole of an `inner` ring figure, that whole figure in a hole of
+an `outer` ring figure, and the other pocket outside that outer hole. The ring layers are merged
+first, so a ring drawn as overlapping bars is one figure with a hole. The finding sits at the
+middle of the gap between the two pockets' boxes and measures the distance, rounded down, against
+`space`; it names both pockets.
+
+The rings themselves are checked as before: two `guard_ring` rows, one per ring, each needing the
+target in a hole of that ring ([ERC-D2](#erc-d2-guard-ring-round-a-pad-diffusion)), and two
+`guard_ring_bias` rows for their rails
+([ERC-D3](#erc-d3-guard-ring-or-well-tied-to-the-correct-rail)).
 
 ![Top view: a high-voltage diffusion inside a p-tap ring on VSS, with no n-tap ring around it](../../diagrams/erc-d6.svg)
 
 **In the deck.**
+
+```text
+rule <id> pocket_spacing(<pocket>; space: <length>
+    [, inner: <layer> | none] [, outer: <layer> | none] [, min_delta: <voltage>])
+```
+
+```text
+grid 1nm
+layer nwell = gds(1, 0)
+layer text = gds(1, 1)
+layer pring = gds(2, 0)
+layer nring = gds(3, 0)
+connect conductors [nwell]
+connect label text names nwell
+rule HV.pocket pocket_spacing(nwell; space: 10um, inner: pring, outer: nring)
+```
+
+With the [design intent](../design-intent.md) declaring VDD1 at 1800 mV and VSS1 as its ground,
+an n-well on VDD1 at 0 to 5 µm and one on VSS1 at 9 to 14 µm (both 0 to 5 µm high), and no rings:
+
+```sh
+gpurify erc pockets.gds --deck pockets.deck --intent domains.json
+```
+
+**Example violation.**
+
+```text
+rules:
+  HV.pocket: ran, examined 2 shapes, found 1 violations
+violations: 1
+  HV.pocket error layer nwell at (7000 nm, 2500 nm) measured 4000 nm against limit 10000 nm on shape 0 and shape 1
+...
+```
+
+The two wells differ by 1.8 V and are 4 µm apart against 10 µm. A `pring` ring with its hole
+round the first well, inside an `nring` ring whose hole the second well lies outside, clears it;
+the `pring` ring alone does not.
+
+The ring rows for the same devices:
+
 
 ```text
 rule <id> guard_ring(<hv target>, <p ring>; ...)
@@ -682,21 +799,33 @@ violations: 1
 The p-tap ring on VSS surrounds the high-voltage diffusion and passes. No n-tap ring surrounds it,
 so `HV.ring.n` measures 0 rings against 1.
 
-**Options.** The options of `guard_ring` ([ERC-D2](#erc-d2-guard-ring-round-a-pad-diffusion)) and
-`guard_ring_bias` ([ERC-D3](#erc-d3-guard-ring-or-well-tied-to-the-correct-rail)).
+**Options.**
 
-**Status and limits.** Expressible. The rows check each ring on its own: nothing checks that the
-p-ring lies inside the n-ring. The shipped GF180MCU deck carries the foundry KLayout deck's
-ring rules. From `ldnmos.rb`: MDN.17, a `warning` `guard_ring` row, the 10 V LDNMOS (its NCOMP,
-Poly2 under Dualgate and MVSD, all under LDMOS_XTOR) in the hole of a PCOMP ring; and MDN.17.pcomp,
-a `forbidden` row, an LDNMOS region holding no PCOMP. From `ldpmos.rb`: MDP.17a, a `guard_ring` row,
-the LDPMOS's MVPSD (in DNWELL, under LDMOS_XTOR) in the hole of an NCOMP ring in DNWELL when an
-NCOMP outside DNWELL and Nwell lies within 40 µm; and MDP.17c, a `forbidden` row, a DNWELL ring
-holding no NCOMP tap. The manual's §14.3.4 asks for the double ring between high- and low-voltage
-devices as a guideline, with no rule or value, so no row checks that one ring lies inside the
-other or which rail each ring is on. The cross-check runs GPurify's DRC only and does not run the
-LDMOS unit cells, so the ledger marks all four not compared. The spacing rules between isolated
-high-voltage pockets in TR18.0-02 section 3.3 are not written.
+| Parameter | Value | Meaning |
+|---|---|---|
+| `space` | length | The least distance between two pockets at different voltages. |
+| `inner` | layer or `none` (optional) | The inner ring of a double guard ring. Given with `outer`, or neither. |
+| `outer` | layer or `none` (optional) | The outer ring of a double guard ring. |
+| `min_delta` | voltage (optional, default 0) | Pockets whose voltages can differ by no more than this are not checked. |
+
+The ring rows take the options of `guard_ring` ([ERC-D2](#erc-d2-guard-ring-round-a-pad-diffusion))
+and `guard_ring_bias` ([ERC-D3](#erc-d3-guard-ring-or-well-tied-to-the-correct-rail)).
+
+**Status and limits.** Implemented. `pocket_spacing` reports `skipped` without `--intent`, and is
+refused when a ring layer is not rectilinear. The double ring is read from the rings' shapes only:
+which rail each ring sits on is `guard_ring_bias`'s question. Pockets are compared by their own
+polygons, so two touching polygons of one well are two pockets unless drawn merged.
+
+The shipped GF180MCU deck carries the foundry KLayout deck's ring rules. From `ldnmos.rb`: MDN.17,
+a `warning` `guard_ring` row, the 10 V LDNMOS (its NCOMP, Poly2 under Dualgate and MVSD, all under
+LDMOS_XTOR) in the hole of a PCOMP ring; and MDN.17.pcomp, a `forbidden` row, an LDNMOS region
+holding no PCOMP. From `ldpmos.rb`: MDP.17a, a `guard_ring` row, the LDPMOS's MVPSD (in DNWELL,
+under LDMOS_XTOR) in the hole of an NCOMP ring in DNWELL when an NCOMP outside DNWELL and Nwell
+lies within 40 µm; and MDP.17c, a `forbidden` row, a DNWELL ring holding no NCOMP tap. The
+manual's §14.3.4 asks for the double ring between high- and low-voltage devices as a guideline,
+with no rule or value, so the shipped deck has no `pocket_spacing` row: a deck that sets a space
+writes one. The cross-check runs GPurify's DRC only and does not run the LDMOS unit cells, so the
+ledger marks all four not compared.
 
 **Sources.** [GlobalFoundries GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_man.html)
 section 14.3.4; [ESDA TR18.0-02-20, latch-up EDA](https://www.esda.org/store/standards/product/307/esd-tr18-0-02-20/)
@@ -915,3 +1044,62 @@ only in public summaries; GPurify follows the patent.
 
 **Sources.** [US patent 5,638,286](https://patents.google.com/patent/US5638286A);
 [Hogan and Medhat (Siemens), "Circuit Reliability Verification For Automotive Electronics", 2021](https://semiengineering.com/circuit-reliability-verification-for-automotive-electronics/).
+
+## Mapping onto the ESDA and Siemens latch-up checks
+
+ESDA TR18.0-02 sets out what a latch-up check in an EDA flow looks at, and Siemens describes the
+Calibre PERC latch-up guard-ring check publicly as roughly fourteen checks derived from it, in five
+categories: the guard ring's existence, its width, its spacing, its connectivity, and victims left
+unprotected in an injector's danger zone. Each row below names the check, the source, the GPurify
+kinds that hold it and the catalog row that lists them, or why GPurify refuses it. A test compares
+this table with the catalog, name by name.
+
+| Check | Source | GPurify | Catalog |
+|---|---|---|---|
+| Distance from a diffusion to its well or substrate tap | TR18-02:3.1.1 | `max_distance_to_tap`, `missing_tie` | ERC-D1 |
+| Well and substrate tie area against the channel area it serves | TR18-02:Annex A | `tie_area` | ERC-D1b |
+| A guard ring round each I/O injector, closed round it (Siemens: existence) | TR18-02:3.1.2 | `guard_ring`, `esd_latchup` | ERC-D2 |
+| The guard ring's least width, `guard_ring`'s `min_width` (Siemens: width) | TR18-02:3.1.2 | `guard_ring` | ERC-D2 |
+| The guard ring's greatest space to the injector, `guard_ring`'s `max_space` (Siemens: spacing) | TR18-02:3.1.2 | `guard_ring` | ERC-D2 |
+| The guard ring or well tied to the right rail (Siemens: connectivity) | Siemens | `guard_ring_bias`, `well_bias` | ERC-D3 |
+| The guard ring's resistance and current under injection | TR18-02:2.3 | `p2p_resistance`, `em_current_density`, `esd_path` | ERC-D4 |
+| A victim in an injector's reach held to a tighter tap distance, or by the substrate model (Siemens: unprotected victims) | TR18-02:2.2.3 | `latchup_victim`, `latchup_margin` | ERC-D5 |
+| Isolated pockets at different voltages apart or double-ringed | TR18-02:3.3 | `pocket_spacing`, `guard_ring`, `guard_ring_bias` | ERC-D6 |
+| The resistance of the ESD discharge path between pins | TR18-02:Fig21 | `p2p_resistance`, `esd_path`, `esd_pin_pair` | ERC-C6 |
+| Each of the fourteen Siemens checks by its own name and limit | Siemens | refused: the public description names the five categories, not the fourteen checks or their limits; each category is held by its row above, and a check that differs from its category cannot be mapped without the vendor's documentation | — |
+
+## Foundry latch-up rules
+
+Every latch-up rule of the two foundry decks with an open KLayout deck to compare against, and the
+shipped deck's rule for it. `Foundry deck` is the rule the foundry's KLayout deck reports, `—` when
+it has none (the GF180MCU KLayout deck carries no electrical rule). A test compares this table with
+the cross-check ledgers (`tests/xcheck/gf180mcu.tsv`, `tests/xcheck/ihp_sg13g2.tsv`) and the
+shipped decks, name by name.
+
+| PDK | Foundry rule | Foundry deck | GPurify rules | Kinds | Notes |
+|---|---|---|---|---|---|
+| gf180mcu | LU.9_10 | — | LU.9_10 | `supply_short` | N-tap and P-tap on one net. |
+| gf180mcu | MDN.17 | MDN.17 | MDN.17, MDN.17.pcomp | `guard_ring`, `forbidden` | The LDNMOS in a PCOMP ring's hole, and an LDNMOS region holding no PCOMP ([ERC-D6](#erc-d6-double-guard-ring-round-high-voltage-devices)). |
+| gf180mcu | MDP.17a | MDP.17a | MDP.17a | `guard_ring` | The LDPMOS in an NCOMP ring in DNWELL when an outside NCOMP is within 40 µm. |
+| gf180mcu | MDP.17c | MDP.17c | MDP.17c | `forbidden` | A DNWELL ring holding no NCOMP tap. |
+| gf180mcu | LU.1 | — | LU.1 | `conditional_tie` | Tap distance set by the neighbouring well's space ([ERC-D1a](#erc-d1a-tap-distance-set-by-the-space-to-a-neighbouring-well)). |
+| gf180mcu | LU.2 | — | LU.2 | `conditional_tie` | As LU.1. |
+| gf180mcu | LU.3 | — | LU.3 | `conditional_tie` | As LU.1. |
+| gf180mcu | LU.4 | — | LU.4 | `conditional_tie` | As LU.1. |
+| gf180mcu | LU.1_MV | — | LU.1_MV | `missing_tie` | Medium-voltage tap distance. |
+| gf180mcu | LU.2_MV | — | LU.2_MV | `missing_tie` | Medium-voltage tap distance. |
+| gf180mcu | LU.5 | — | LU.5 | `guard_ring` | The native device's ring ([ERC-D7](#erc-d7-native-device-guard-ring)). |
+| gf180mcu | IO.1 | — | IO.1 | `guard_ring` | The ring round an N+ pad diffusion ([ERC-D2](#erc-d2-guard-ring-round-a-pad-diffusion)). |
+| gf180mcu | IO.1b | — | IO.1b | `latchup_victim` | The victim near an N+ pad diffusion ([ERC-D5](#erc-d5-voltage-aware-aggressor-and-victim)). |
+| gf180mcu | IO.2 | — | IO.2 | `guard_ring` | The ring's width. |
+| gf180mcu | IO.3 | — | IO.3 | `guard_ring` | The ring round a P+ pad diffusion. |
+| gf180mcu | IO.3b | — | IO.3b | `latchup_victim` | The victim near a P+ pad diffusion. |
+| gf180mcu | IO.4 | — | IO.4 | `guard_ring` | The ring's width. |
+| gf180mcu | latchup_mk_OFFGRID | latchup_mk_OFFGRID | refused | — | Refused: the deck does not declare layer latchup_mk, so a layout drawing it is refused. |
+| gf180mcu | latchup_mk_ACUTE | latchup_mk_ACUTE | refused | — | Refused: as latchup_mk_OFFGRID. |
+| ihp_sg13g2 | LU.a | LU.a | LU.a | `missing_tie` | Tap distance in an n-well. |
+| ihp_sg13g2 | LU.b | LU.b | LU.b | `missing_tie` | Tap distance in the substrate. |
+| ihp_sg13g2 | LU.c | LU.c | refused | — | Refused: the abutted tie's reach is measured through the diffusion it abuts, from that diffusion's contacts; no kind measures one shape's reach from another's cuts. |
+| ihp_sg13g2 | LU.c1 | LU.c1 | refused | — | Refused: as LU.c, for a substrate tie. |
+| ihp_sg13g2 | LU.d | LU.d | LU.d | `enclosure` | Contact enclosure by a lone n-well tie. |
+| ihp_sg13g2 | LU.d1 | LU.d1 | LU.d1 | `enclosure` | Contact enclosure by a lone substrate tie. |

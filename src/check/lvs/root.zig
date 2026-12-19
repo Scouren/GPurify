@@ -7,7 +7,7 @@
 //! engine/run.rs `run_lvs`):
 //!
 //! 1. `fromLayoutInto` (project.zig): the extraction as a `Graph`;
-//! 2. `addLdeParams` (lde/root.zig, lde/scan.zig): BSIM4 `sa`, `sb`, `sd`, `sca`..`scc` per `lvs lde` row;
+//! 2. `addLdeParams` (lde.zig, measuring with topology/lde/): BSIM4 `sa`, `sb`, `sd`, `sca`..`scc` per `lvs lde` row;
 //! 3. `checkLayout` (checks.zig), `checkParamRanges`, `checkDeviceCounts`
 //!    (records.zig): the reference-free rows, after `internRuleIds`;
 //! 4. `addBlackBoxes` (blackbox/root.zig): each `lvs blackbox` placement one
@@ -43,7 +43,7 @@
 //!   `keepOneName`: `lvs open_names keep_one`
 //! - shorts/root.zig: short and open isolation (`isolateShorts`, `isolateOpens`)
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
-//! - controls.zig, retain.zig, prepare.zig, lde/root.zig, lde/scan.zig, blackbox/root.zig, blackbox/member.zig, blackbox/pins.zig, checks.zig, records.zig, gates.zig
+//! - controls.zig, retain.zig, prepare.zig, lde.zig, blackbox/root.zig, blackbox/member.zig, blackbox/pins.zig, checks.zig, records.zig, gates.zig
 //! - swappable.zig `swapCellPins`, `rootsInto`: `lvs swappable` pins of a cell
 //! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`; names.zig `userNamesInto`, `equivalenceSeedsInto`
 pub const graph = @import("graph.zig");
@@ -63,7 +63,7 @@ pub const conventions = @import("conventions.zig");
 pub const refine = @import("refine/root.zig");
 pub const interpret = @import("interpret.zig");
 pub const compare = @import("compare.zig");
-pub const lde = @import("lde/root.zig");
+pub const lde = @import("lde.zig");
 pub const blackbox = @import("blackbox/root.zig");
 pub const swappable = @import("swappable.zig");
 pub const checks = @import("checks.zig");

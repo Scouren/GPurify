@@ -37,6 +37,7 @@
   - [Devices](reference/deck/devices.md)
   - [Rules and stages](reference/deck/rules.md)
   - [Measure rules](reference/deck/measure.md)
+  - [Device property programs](reference/deck/properties.md)
   - [Names, loops and switches](reference/deck/reuse.md)
   - [Waivers](reference/deck/waivers.md)
   - [LVS controls](reference/deck/lvs-controls.md)
