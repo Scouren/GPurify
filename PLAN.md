@@ -291,15 +291,25 @@ awaiting audit, `done` merged and green.
 | 2 | E-VOLT | done (c91f0e2): supply voltages through devices, hot-carrier and SOA stress checks, ESD design window (E04, E10, E12) |
 | 2 | P-OUT | done in part (c91f0e2): network reduction (coupling ratio, R-only, series, TICER, pi) and reduced-net SPEF/DSPF. Open, round 2 wip: P34, P36, P38, P39, P40 |
 | 2 | L-CMP | done (c91f0e2): property tolerances, filters, reduction and merge rules, gate recognition in any input order, equivalence points (L20, L23, L25, L27, L28). Open: a Netgen netlist-vs-netlist harness |
-| 5 | X-SVRF | done in part (c91f0e2): SVRF/PVL/PXL lowered to the deck tables, `deck --from`, encrypted decks refused; FreePDK45 ledger 115 agree, 1 differs, 14 theirs_missing, 42 ours_missing. Open: DEVICE, DENSITY and option statements |
+| 5 | X-SVRF | done in part (c91f0e2): SVRF/PVL/PXL lowered to the deck tables, `deck --from`, encrypted decks refused; FreePDK45 ledger 115 agree, 1 differs, 14 theirs_missing, 42 ours_missing. Open: DEVICE, DENSITY and option statements. Round 4 (f482ff8): NET AREA RATIO to antenna rows with `stage:`; FreePDK45 ledger 151 agree, 1 differs, 15 theirs_missing, 5 ours_missing (the five are rules the Calibre deck lacks). Still refused: DENSITY, ACCUMULATE, device property programs |
 | 2 | D-NET | done (c91f0e2): DRC layer selection by net (D53, #19), held to an independent flood fill and KLayout |
 | 2 | P-RES | done (316ae92): `resistance path|mesh`, regions solved between their terminals, point-to-point through plates (P25, P26), held to closed forms, a Laplace reference and ngspice |
 | 2 | L-HIER | steps 1 and 2 done (c91f0e2, 316ae92): per-cell extraction joined at placements, `lvs hierarchical`, `lvs same_cells`. Round 3 wip: steps 3 and 4, Netgen, the load path without flattening |
 | 2 | D-S1 | done in part (316ae92): LEF spacing tables, end-of-line qualifiers, influence spacing (D11 to D15 in part). Open: WRONGDIRECTION, EXCEPTEOL, EXCEPTWITHIN, RANGE and the corner over-hold, the D13 qualifiers, D14; a boundary regression test (audit fault survived) |
-| 2 | D-S2 | wip (launched 13 Dec 2026 at 316ae92): D16 to D21, issues #3, #4, #5 |
-| 2 | D-E | wip (launched 13 Dec 2026 at 316ae92): D22 to D24 |
-| 2 | L-BOX | wip (launched 13 Dec 2026 at 316ae92): L29 (#9), L26 |
-| 2 | E-SIM | wip (launched 13 Dec 2026 at 316ae92): E08, E09 |
+| 2 | D-S2 | done in part (cbcc1e1): D16 to D21 rows; see the catalog notes for what stays open |
+| 2 | D-E | done (f83fc49): D22 to D24 |
+| 2 | L-BOX | done in part (e939fbf, c267738): black boxes and the straddle case (L29, L26) |
+| 2 | E-SIM | done in part (c267738, f7a1f95, 8b4a684): simulated ERC kinds, ESD export (E08, E09); the JSON refusal regressions landed |
+| 2 | D-W, P-DEV | done in part (a89d9d7, d62c1e8): wide-metal and width rows; device-region parasitics (P13; poly over channel counted twice, PEX-011 partial) |
+| 2 | E-ESD | done in part (241d0e7): ESD bump point-to-point and transient; the rule-kinds table split into kinds/{drc,edge,erc}.zig landed with it |
+| 2 | D-C, E-LATCH, D-MP, E-ANALOG | done in part (d62c1e8): cut classes, latch-up margin and pocket spacing, LELE and SADP decomposition (KLayout comparison not run), eight matching constraints (MP.3/6/8/9/11-13 refused: rule text not in the tree) |
+| 2 | L-PROP | done in part (2259d39): LVS property programs (L11); printing a program back is refused |
+| 2 | P-PAT | done in part (dadef4e, 136107a): pattern-table capacitance, `gpurify characterise`, `pex_field` engine choice (P01, P02, P04). Total C within 12 % of the field solve; single couplings off by up to 128 % at crossings |
+| 2 | E-THERMAL | done in part (cca2aa8): thermal map co-solved with the supply currents, FIT budget, `--thermal-map`, `--power` (ERC-E15 partial: one device thermal resistance per deck, signal nets add no heat) |
+| 2 | D-DFM | done in part (8533fd5): defect-area critical area, CMP planarisation, ranged multi-layer patterns, DFM scores, `lde_limit`, via-doubling census (DRC-117 implemented). The corner-score regression test is pending |
+| 2 | E-GRID2 | round 1 reported, not yet audited: RLC transient with feed, package and wire inductance, timing windows and VCD loads (E22, E23). Round 2 wip: command-line options and reports |
+| 2 | P-STACK | wip (launched 14 Dec 2026): ITF and ICT readers committed in its worktree; the process-effects engine (P10 to P12) not yet built |
+| 1 | HIER | rounds 5 to 10 merged (through e4d13be, dc3620c): per-cell DRC for more operations, edge layers, with_text per cell. Round 11 not started |
 | 2 | the rest | - |
 | 3 | all | - |
 | 4 | all | - |
