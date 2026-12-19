@@ -70,6 +70,13 @@ pub const Code = enum(u16) {
     E3604 = 3604,
     E3701 = 3701,
     E3702 = 3702,
+    E3901 = 3901,
+    E3902 = 3902,
+    E3903 = 3903,
+    E3904 = 3904,
+    E3905 = 3905,
+    E3906 = 3906,
+    E3907 = 3907,
 
     /// What the code means, one line; the message adds the particulars.
     pub fn title(c: Code) []const u8 {
@@ -108,6 +115,13 @@ pub const Code = enum(u16) {
             .E3604 => "a supply selection in a deck with no `lvs supply` names",
             .E3701 => "a malformed pattern statement",
             .E3702 => "a pattern named twice",
+            .E3901 => "a property program reading a layer or terminal its device does not",
+            .E3902 => "properties of a program that refer to each other in a cycle",
+            .E3903 => "a property program dividing by a constant zero",
+            .E3904 => "an unknown property macro, or the wrong number of layers for it",
+            .E3905 => "a malformed property program, or a name given twice",
+            .E3906 => "a geometry function given the wrong kind of argument",
+            .E3907 => "a property of a type no device states, or replacing a fixed measure of another dimension",
         };
     }
 };

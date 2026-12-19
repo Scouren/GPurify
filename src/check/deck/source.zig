@@ -74,6 +74,7 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.edits = d.edits;
     doc.reports = d.reports;
     doc.measures = d.measures;
+    doc.programs = d.programs;
     doc.patterns = d.patterns;
     doc.duplicate_cells = if (d.layout.duplicate_cells == .refuse) null else d.layout.duplicate_cells;
     doc.text_depth = if (d.layout.text_depth == .top) null else d.layout.text_depth;

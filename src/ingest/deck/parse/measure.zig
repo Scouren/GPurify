@@ -92,12 +92,12 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
         } else if (std.mem.eql(u8, part.name, "where")) {
             if (row.where != measure.no_node) return p.failCode(part.span, .E3110, "`where` is given twice", .{});
             if (row.require != measure.no_node) return p.failCode(part.span, .E3110, "`where` comes before `require`", .{});
-            const w = try parse_expr.expression(p, shape);
+            const w = try parse_expr.expression(p, .{ .measure = shape });
             if (!w.ty.condition) return p.failCode(w.span, .E3103, "`where` needs a condition, got a number", .{});
             row.where = w.node;
         } else if (std.mem.eql(u8, part.name, "require")) {
             if (row.require != measure.no_node) return p.failCode(part.span, .E3110, "`require` is given twice", .{});
-            const r = try parse_expr.expression(p, shape);
+            const r = try parse_expr.expression(p, .{ .measure = shape });
             switch (m.exprs.tag.items[r.node]) {
                 .lt, .le, .gt, .ge, .eq, .ne => {},
                 else => return p.failCode(r.span, .E3107, "`require` is one comparison (`measured >= limit`); its two sides are what the report shows", .{}),
@@ -132,7 +132,7 @@ fn propertyList(p: *Parser, shape: Shape, at: u32) PErr!u8 {
         if (count == measure.max_properties) return p.failCode(name.span, .E3110, "a measure attaches at most {d} properties", .{measure.max_properties});
         for (m.properties.items[at..]) |prev| if (std.mem.eql(u8, prev.name, name.name)) return p.failCode(name.span, .E3110, "property `{s}` is given twice", .{name.name});
         _ = try p.expect("=");
-        const v = try parse_expr.expression(p, shape);
+        const v = try parse_expr.expression(p, .{ .measure = shape });
         if (v.ty.condition) return p.failCode(v.span, .E3104, "a property is a number, got a condition", .{});
         if (v.ty.length < 0 or v.ty.length > 2) return p.failCode(v.span, .E3111, "a property is a power of length {d}; a report shows a length, an area or a bare number", .{v.ty.length});
         try m.properties.append(p.arena, .{ .name = name.name, .node = v.node });
