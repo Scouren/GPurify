@@ -632,7 +632,7 @@ pex_partial
 ```
 
 **Status and limits.** Partial. Without `pex_partial`, refused: a layout that fails LVS, black boxes,
-must-connect joins, and label shorts and opens. A terminal attaches at the node of the region it touches, not at a point inside the device.
+must-connect joins, and label shorts and opens. A terminal attaches at the node of the region it touches; with a `pex_device "<model>" gate_sheet` line, a gate of that model attaches at a node inside the device, behind its distributed resistance, and with `trench_contact` its source and drain each behind the contact's (report P13, [extraction](../deck/extraction.md)), and a reduction keeps that node.
 With a `pex_device "<model>" lde` line each card of that model also carries BSIM4's
 layout-dependent effects, measured as its `lvs lde` row says: `sa`, `sb`, `sd` (length of
 diffusion; `sd` only with a neighbouring gate within the row's `max`) and, with a well, `sca`,

@@ -20,8 +20,8 @@
 //! - `rule_set`: `RuleSet`, `Tables`, `TableOf`, `Slot`, `deinitTable`; `scratch`: `Scratch`
 //! - the helpers families share: `clamp_reach` (`clampRails`, `clampReachInto`, `reverseBiased`), `rings`
 //!   (`narrowRingsInto`, `encloses`, `regionDist2`, `padNetsInto`), `em_allowed` (`allowedCurrent`)
-//! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`, `build_pattern`, `build_window`, `build_sim`: the kind builders; `validate` (validate/)
-//! - the families: `topology` (topology/), `matching`, `domain` (domain/, with `domain.devices`), `supply` (supply/), `antenna` (antenna/),
+//! - `compile`: `fromDeck`; `build_row`, `build_stage`, `build_esd`, `build_layout`, `build_domain`, `build_pattern`, `build_window`, `build_sim`, `build_matching`: the kind builders; `validate` (validate/)
+//! - the families: `topology` (topology/), `matching` (matching/), `domain` (domain/, with `domain.devices`), `supply` (supply/), `antenna` (antenna/),
 //!   `electrical` (electrical/), `thermal` (thermal/: the die's thermal map, the electro-thermal co-solve, EM in FIT), `reliability`, `stress` (static hot-carrier and safe-operating-area stress), `esd` (esd/), `latchup` (latchup/), `pattern` (pattern/: the circuit-pattern
 //!   kinds, their library, device graph and matcher), `sim` (sim/: the kinds a circuit simulator answers, their benches); each folder holds its family's parts
 //! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
@@ -45,10 +45,11 @@ pub const build_domain = @import("build_domain.zig");
 pub const build_pattern = @import("build_pattern.zig");
 pub const build_window = @import("build_window.zig");
 pub const build_sim = @import("build_sim.zig");
+pub const build_matching = @import("build_matching.zig");
 pub const validate = @import("validate/root.zig");
 pub const compile = @import("compile.zig");
 pub const topology = @import("topology/root.zig");
-pub const matching = @import("matching.zig");
+pub const matching = @import("matching/root.zig");
 pub const domain = @import("domain/root.zig");
 pub const supply = @import("supply/root.zig");
 pub const antenna = @import("antenna/root.zig");
@@ -101,6 +102,8 @@ test {
     _ = build_window;
     _ = build_sim;
     _ = sim;
+    _ = build_matching;
+    _ = matching;
     _ = domain;
     _ = esd;
     _ = pattern;

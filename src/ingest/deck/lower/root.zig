@@ -33,6 +33,7 @@ const Error = diagnostic.Error;
 const Diag = diagnostic.Diag;
 const lower_tables = @import("tables.zig");
 const lower_nets = @import("nets.zig");
+const lower_props = @import("props.zig");
 
 /// What every lowering step allocates with and reports through.
 pub const Ctx = struct {
@@ -117,6 +118,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
     var devices = try buildDevices(c, doc.devices.items, &layers);
     devices.netlist_scale_nm = doc.netlist_scale_nm;
     devices.netlist_positional_wl = doc.netlist_positional_wl;
+    try lower_props.compile(c, doc, &layers, &devices);
     return lower_tables.finish(c, doc, layers, rules, connectivity, devices);
 }
 
@@ -199,7 +201,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
             if (layers.isEdges(o) != edges) return c.malformed("layer {s}: cannot combine an edge layer with a polygon layer", .{row.name});
         },
         .part, .with_length, .oriented, .extended => if (!edges) return c.malformed("layer {s}: the operation needs an edge layer, not polygons", .{row.name}),
-        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
+        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
         .interacting, .in_cells => {},
     }
     const takes_argument = switch (row.op) {

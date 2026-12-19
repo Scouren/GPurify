@@ -824,8 +824,11 @@ The second V1 stops 2 nm short of the M2 wire's top and bottom edges, so it miss
 match by 2 nm. The first V1 spans the wire and passes.
 
 **Status and limits.** Partial. The check is the ASAP7 V1.M2.AUX.2 form only. LEF58 `SPACING
-EXACTALIGNED`, the spacing of exactly aligned line ends, is not checked: no public text defines
-it. A layer with a 45° edge is refused.
+EXACTALIGNED` is not checked: no public text defines it. Its cut form, `ADJACENTCUTS n EXACTALIGNED
+k`, is the only one OpenROAD's reader parses (its router skips the rule), and an `adjacent_space`
+row stating `exact_aligned: k` is refused by name when the deck loads. The metal form, the spacing
+of exactly aligned line ends, has no reader and no deck spelling. A layer with a 45° edge is
+refused.
 
 **Sources.** ASAP7 rule V1.M2.AUX.2 ([ASAP7 PDK](https://github.com/The-OpenROAD-Project/asap7));
 LEF58 `SPACING EXACTALIGNED`.

@@ -34,6 +34,7 @@ const DeckSource = @import("../source.zig").DeckSource;
 const Deck = @import("../tables.zig").Deck;
 const lower = @import("../lower/root.zig").lower;
 pub const statements_mod = @import("statements.zig");
+const parse_props = @import("props.zig");
 const rules = @import("rules.zig");
 const lvs = @import("lvs.zig");
 const pex = @import("pex.zig");
@@ -165,6 +166,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "if")) return ifBlock(p);
     if (eql(w, "connect")) return statements_mod.connect(p);
     if (eql(w, "device")) return statements_mod.device(p);
+    if (eql(w, "properties")) return parse_props.macro(p);
     if (eql(w, "matching")) return statements_mod.matching(p);
     if (eql(w, "pex")) return pex.pex(p);
     if (eql(w, "pex_fill")) return pex.pexFill(p);
@@ -197,7 +199,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
     if (eql(w, "layout")) return parse_layout.layout(p);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_reduce, temperature, lvs, extraction, resistance, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, properties, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_reduce, temperature, lvs, extraction, resistance, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

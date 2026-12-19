@@ -23,13 +23,15 @@
 //!   `EdgeEnclosure`, `EuclideanEnclosure`, `Count`, `AspectRatio`, `EdgeFacingSpace`, `RegionDensity`, `AllowedWidth`,
 //!   `ViaRedundancy`, `DfmScore`, `CutAreaChange`, `MeanCriticalArea`, `CoverDensity`,
 //!   `ProtrusionWidth`, `MinInteriorAngle`, `MinStep`, `MinStepAdjacent`, `ForbiddenSpacing`, `SpanPair`, `Along`,
-//!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`,
-//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`
+//!   `EolWithinSpacing`, `EolKeepOut`, `EolExtensionSpacing`, `SideLengthTwo`, `KeepOutZone`, `Relation`,
+//!   `CutClassSpacing`, `CutOrthogonalSpacing`,
+//!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`,
+//!   `CutMask`, `LeleConflict`
 //! - `pub const DfmCheck`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
 //!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
 //!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `CornerRow`, `ExceptSame`,
-//!   `LineEnds`, `Pair`, `WidthList`
+//!   `LineEnds`, `Pair`, `WidthList`, `CutMeasure`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -100,6 +102,12 @@ pub const MultiPatterning = struct { layer: LayerId, colors: u8, color_spacing: 
 pub const AnchoredPatterning = struct { layer: LayerId, anchors: [4]?LayerId, colors: u8, color_spacing: Dbu };
 pub const Sadp = struct { layer: LayerId, different: Dbu, same: Dbu, track: ?Pair };
 pub const SadpLineEnd = struct { layer: LayerId, ends: LineEnds };
+/// A self-aligned patterning cut-mask rule (the Siemens SAMP cut-mask
+/// series' kinds): the cuts of `layer`, each a merged rectangle cutting
+/// lines that run vertically (`vertical`) or horizontally, held by
+/// `measure` to `limit`, a minimum or, for a length with `maximum`, a
+/// maximum.
+pub const CutMask = struct { layer: LayerId, vertical: bool, measure: CutMeasure, limit: Dbu, maximum: bool };
 pub const MustContain = struct { outer: LayerId, inner: LayerId, min_count: u32, max_count: u32 };
 pub const MustBeInside = struct { inner: LayerId, outer: LayerId };
 pub const NetSpacing = struct { layer: LayerId, other: ?LayerId, same_net: bool, limit: Dbu };
@@ -138,7 +146,37 @@ pub const EolKeepOut = struct { layer: LayerId, eol_width: Dbu, backward: Dbu, s
 pub const EolExtensionSpacing = struct { layer: LayerId, rows: [3]?EolExtension, side_length: ?SideLengthTwo, limit: Dbu };
 /// `MINLENGTH minLength [TWOSIDES]` of an extension spacing.
 pub const SideLengthTwo = struct { length: Dbu, two_sides: bool };
-pub const KeepOutZone = struct { layer: LayerId, class: Pair, to: ?Pair, end: Pair, side: Pair };
+/// `LEF58_KEEPOUTZONE`: round each cut of `class`, a side zone grown by
+/// `side` (across, along) and, in the `ENDEXTENSION` form, an end zone
+/// grown by `end` (along, across); the `EXTENSION` form has the side zone
+/// only.
+pub const KeepOutZone = struct { layer: LayerId, class: Pair, to: ?Pair, end: ?Pair, side: Pair };
+/// Which pairs a cut-class table holds by a relation: all, those on one
+/// net (or one metal figure), or those on different ones.
+pub const Relation = enum(u8) { any, same, different };
+/// LEF58 `SPACINGTABLE ... CUTCLASS` on `layer`, or between `layer`'s cuts
+/// and `other`'s (`LAYER`): `table` names the class table; a pair whose run
+/// exceeds `prl` reads each cell's second value; `nets` (`SAMENET`) and
+/// `metal` (`SAMEMETAL`, the figures of `metal_layer`) select the pairs held;
+/// `exact_axis` the alignments `EXACTALIGNEDSPACING` reads;
+/// between layers, a stacked pair (one cut covering the other) is held only
+/// with `no_stack`.
+pub const CutClassSpacing = struct {
+    layer: LayerId,
+    other: ?LayerId = null,
+    table: u32,
+    prl: Dbu = 0,
+    nets: Relation = .any,
+    metal: Relation = .any,
+    metal_layer: ?LayerId = null,
+    /// With `nets`: the metal a cut takes its net from, this row's own.
+    net_metal: ?LayerId = null,
+    exact_axis: Along = .both,
+    no_stack: bool = false,
+};
+/// LEF `SPACINGTABLE ORTHOGONAL {WITHIN cutWithin SPACING orthoSpacing}...`:
+/// one to four rows, `within` falling.
+pub const CutOrthogonalSpacing = struct { layer: LayerId, rows: [4]?Pair };
 pub const ConvexCornerSpacing = struct { layer: LayerId, corner_to_corner: bool, except_eol: ?Dbu, limit: Dbu };
 pub const ExactPitch = struct { layer: LayerId, vertical: bool, pitch: Dbu };
 /// `SPACINGTABLE INFLUENCE`: one to four rows, their widths rising.
@@ -288,6 +326,17 @@ pub const CornerRow = struct { width: Dbu, x: Dbu, y: Dbu };
 /// `EXCEPTSAMENET` or `EXCEPTSAMEMETAL`: which pairs a corner rule skips.
 pub const ExceptSame = enum(u8) { none, net, metal };
 
+/// What a cut-mask rule measures. A cut's width runs along the lines it
+/// cuts, its length across them; between two cuts, `tip` is the gap across
+/// the lines where their spans along the lines overlap (end to end),
+/// `side` the gap along them where their spans across overlap (side by
+/// side), and `corner` the corner-to-corner distance where neither does.
+pub const CutMeasure = enum(u8) { width, length, tip, side, corner };
+
+/// LELE decomposition conflicts (D43): the odd cycles of `layer`'s
+/// two-mask split at same-mask space `limit`.
+pub const LeleConflict = struct { layer: LayerId, limit: Dbu };
+
 /// An SADP line-end rule's five lengths.
 pub const LineEnds = struct { adjacent: Dbu, tip: Dbu, overlap: Dbu, corner: Dbu, offset: Dbu };
 
@@ -338,7 +387,7 @@ pub const Rule = union(Kind) {
     max_cut_spacing: MaxCutSpacing,
     via_array_spacing: ViaArraySpacing,
     cut_spacing: CutSpacing,
-    cut_class_spacing: LayerTable,
+    cut_class_spacing: CutClassSpacing,
     multi_patterning: MultiPatterning,
     anchored_patterning: AnchoredPatterning,
     sadp: Sadp,
@@ -383,6 +432,9 @@ pub const Rule = union(Kind) {
     on_track: OnTrack,
     max_wire_spacing: MaxWireSpacing,
     width_table: WidthTable,
+    cut_orthogonal_spacing: CutOrthogonalSpacing,
+    cut_mask: CutMask,
+    lele_conflict: LeleConflict,
 };
 
 /// The row type of kind `k`.

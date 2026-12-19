@@ -10,11 +10,15 @@
 //!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
 //!   `extendedInto`, `withLengthInto` (edges.zig)
+//! - `Near`, `nearPairsInto`, `Conflicts`, `leleInto`, `leleMaskInto`, `SadpPart`, `sadpInto` (decompose.zig)
+//! - `TrackScheme`, `Grid`, `trackMaskInto`, `trackCutsInto` (tracks.zig)
 
 const size = @import("size.zig");
 const measure = @import("measure.zig");
 const relate = @import("relate.zig");
 const edges = @import("edges.zig");
+const decompose = @import("decompose.zig");
+const tracks = @import("tracks.zig");
 
 pub const Error = size.Error;
 pub const mergeInto = size.mergeInto;
@@ -51,3 +55,16 @@ pub const edgePartInto = edges.edgePartInto;
 pub const edgeInteractingInto = edges.edgeInteractingInto;
 pub const extendedInto = edges.extendedInto;
 pub const withLengthInto = edges.withLengthInto;
+
+pub const Near = decompose.Near;
+pub const nearPairsInto = decompose.nearPairsInto;
+pub const Conflicts = decompose.Conflicts;
+pub const leleInto = decompose.leleInto;
+pub const leleMaskInto = decompose.leleMaskInto;
+pub const SadpPart = decompose.SadpPart;
+pub const sadpInto = decompose.sadpInto;
+
+pub const TrackScheme = tracks.TrackScheme;
+pub const Grid = tracks.Grid;
+pub const trackMaskInto = tracks.trackMaskInto;
+pub const trackCutsInto = tracks.trackCutsInto;

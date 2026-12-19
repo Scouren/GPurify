@@ -38,7 +38,7 @@ const MacroPinAntenna = @import("antenna/root.zig").tables.MacroPinAntenna;
 const RuleSet = @import("rule_set.zig").RuleSet;
 const Scratch = @import("scratch.zig").Scratch;
 const topology = @import("topology/root.zig");
-const matching = @import("matching.zig");
+const matching = @import("matching/root.zig");
 const domain = @import("domain/root.zig");
 const domain_devices = @import("domain/root.zig");
 const supply = @import("supply/root.zig");
@@ -131,6 +131,14 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try topology.checkNetType(r, d, in.facts, in.net_types, &t.net_type);
     try topology.checkCombinationalLoop(r, d, in.intent, &t.combinational_loop);
     try matching.checkMatching(r, d, &t.matching);
+    try matching.checkCurrent(r, d, &t.matching_current);
+    try matching.checkDummies(r, d, in.intent, in.ports, &t.matching_dummies);
+    try matching.checkSurroundings(r, d, &t.matching_surroundings);
+    try matching.checkWell(r, d, &t.matching_well);
+    try matching.checkSymmetry(r, d, &t.matching_symmetry);
+    try matching.checkAlignment(r, d, &t.matching_alignment);
+    try matching.checkCluster(r, d, &t.matching_cluster);
+    try matching.checkMismatch(r, d, grid, rs.coefficients, &t.matching_mismatch);
     try domain_devices.checkPowerSwitch(r, d, in.intent, in.power_intent, in.switched, in.states, &t.power_switch);
     try domain_devices.checkHotCarrier(r, d, in.intent, &t.hot_carrier);
     try domain_devices.checkWellSharing(r, d, &t.well_sharing);
@@ -196,7 +204,9 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try latchup.checkGuardRing(r, d, &t.guard_ring, scratch);
     try latchup.checkForwardDiode(r, d, in.intent, in.voltage, &t.forward_diode);
     try latchup.checkConditionalTie(r, d, &t.conditional_tie, scratch);
-    try latchup.checkLatchupVictim(r, d, in.intent, in.voltage, &t.latchup_victim, scratch);
+    try latchup.checkLatchupVictim(r, d, in.intent, in.voltage, rs.layer_names, &t.latchup_victim, scratch);
+    try latchup.checkLatchupMargin(r, d, in.intent, in.voltage, rs.layer_names, grid, &t.latchup_margin, scratch);
+    try latchup.checkPocketSpacing(r, d, in.intent, in.voltage, &t.pocket_spacing, scratch);
 
     try domain.checkGateOxide(r, d, in.intent, in.voltage, &t.gate_oxide);
     try domain.checkDrainSource(r, d, in.intent, in.voltage, &t.drain_source);

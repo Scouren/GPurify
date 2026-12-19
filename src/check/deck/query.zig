@@ -47,6 +47,7 @@ const Microamps = @import("../report.zig").Microamps;
 const ModelLimitTable = @import("../erc/domain/root.zig").tables.ModelLimitTable;
 const CompiledDeck = @import("compile.zig").CompiledDeck;
 const Matching = @import("ingest").deck.Matching;
+const pairCoefficients = @import("../erc/matching/root.zig").pairCoefficients;
 
 /// The enclosure rules between one inner and one outer layer. A rule with
 /// a wire band counts as if it held every wire: the strictest it can be.
@@ -258,10 +259,10 @@ pub fn cutSpacing(cd: *const CompiledDeck, cut: LayerId, center: bool) ?Dbu {
     return best;
 }
 
-/// The first `cut_class_spacing` table on `cut`.
+/// The first one-layer `cut_class_spacing` table on `cut`.
 pub fn cutClassSpacing(cd: *const CompiledDeck, cut: LayerId) ?CutClassTable {
     const t = cd.drc.table(.cut_class_spacing);
-    for (t.items(.layer), t.items(.table)) |on, i| if (on == cut) return cd.drc.cutClassTable(i);
+    for (t.items(.layer), t.items(.other), t.items(.table)) |on, other, i| if (on == cut and other == null) return cd.drc.cutClassTable(i);
     return null;
 }
 
@@ -362,15 +363,7 @@ pub fn fetLimits(cd: *const CompiledDeck, model: StrId) FetLimits {
 /// coefficients times √2, since two independent devices' difference has
 /// twice one's variance. Null when no `matching` statement names it.
 pub fn matching(cd: *const CompiledDeck, model: StrId) ?Matching {
-    for (cd.deck.matching) |row| if (row.model == model) {
-        var pair = row.stated;
-        if (row.basis == .single) {
-            inline for (.{ "avt", "abeta", "ar", "ka" }) |f| if (@field(pair, f)) |v| {
-                @field(pair, f) = v * std.math.sqrt2;
-            };
-        }
-        return pair;
-    };
+    for (cd.deck.matching) |row| if (row.model == model) return pairCoefficients(row);
     return null;
 }
 

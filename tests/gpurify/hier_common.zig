@@ -10,6 +10,7 @@
 //! - `pub const Both = struct`, `pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
 //! - `pub fn expectSame(strings: *const StrTable, b: *const Both) !void`
 //! - `pub fn cpu(threads: u16) Device`
+//! - `pub const Json = struct { json, flatless }`, `pub fn runJson(a: Allocator, cells: []const gds.Structure, deck: []const u8, mode: gpurify.hier_drc.Mode) !Json`
 
 const std = @import("std");
 const testing = std.testing;
@@ -184,9 +185,31 @@ pub const Both = struct {
     }
 };
 
+/// One run's JSON report, and whether it left out the flat store.
+pub const Json = struct { json: []const u8, flatless: bool };
+
 /// CPU kernels on `threads` workers.
 pub fn cpu(threads: u16) Device {
     return .{ .backend = .cpu, .min_work = .never, .threads = threads };
+}
+
+/// One DRC-only run of `cells` under `deck` as the CLI runs it, in `mode`:
+/// its JSON report, in `a`.
+pub fn runJson(a: Allocator, cells: []const gds.Structure, deck: []const u8, mode: gpurify.hier_drc.Mode) !Json {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(a, cells, &bytes);
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
+    var run_arena: std.heap.ArenaAllocator = .init(gpa);
+    defer run_arena.deinit();
+    var diag: gpurify.RunDiagnostic = .{};
+    const r = try gpurify.run(gpa, run_arena.allocator(), io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &.{}, &diag);
+    const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
+    return .{ .json = out.written(), .flatless = r.loaded.hierarchy != null };
 }
 
 /// `cells` written as GDSII and loaded with `deck` from a scratch directory.

@@ -1,8 +1,8 @@
 //! The value checks `root.zig` composes (`Check`: finite, positive,
 //! not negative, a positive length, a fraction), and the longer per-kind
 //! checks: the AC current tables, `em_thermal`, `esd_cross_domain`,
-//! `esd_path`, `conditional_tie`, the model limits, `reliability` and
-//! `voltage_spacing`. In: one row of one table. Out: nothing, or the first
+//! `esd_path`, `conditional_tie`, the latch-up shoot and `latchup_margin`,
+//! the model limits, `reliability` and `voltage_spacing`. In: one row of one table. Out: nothing, or the first
 //! failing value as a named error with the row and parameter in the
 //! `Diagnostic`. Ported from crates/check/src/erc/ruleset.rs (`Check`,
 //! `check_row`'s longer arms).
@@ -12,7 +12,7 @@
 //!   `nonPositive`, `missing`, `wrong`, `badTable`, `notAFraction`
 //! - `pub fn span(items: anytype, start: []const u32, r: u32) @TypeOf(items)`, `pub fn empty(start: []const u32, r: u32) bool`
 //! - `pub fn emAc(c: Check, t: *const EmAcTable, r: u32) Error!void`, `emThermal`, `esdCrossDomain`, `esdPath`,
-//!   `conditionalTie`, `modelLimit`, `reliability`, `voltageSpacing`
+//!   `conditionalTie`, `shoot`, `latchupMargin`, `modelLimit`, `reliability`, `voltageSpacing`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -181,6 +181,25 @@ pub fn conditionalTie(c: Check, t: *const latchup.ConditionalTieTable, r: u32) E
     for (limits) |v| try c.length("max_distance", v);
     // One more limit than thresholds, thresholds ascending.
     if (limits.len != spacing.len + 1 or !strictlyRising(Dbu, spacing)) return c.wrong("max_distance");
+}
+
+/// A pad's over- and undershoot, each finite and at least 0: a negative
+/// shoot would pull a pad inside its rails.
+pub fn shoot(c: Check, s: ?latchup.Shoot) Error!void {
+    const v = s orelse return;
+    try c.notNegative("overshoot", v.over.raw);
+    try c.notNegative("undershoot", v.under.raw);
+}
+
+/// The injection model's values each finite and positive: a zero decay
+/// length divides by zero, a zero trigger flags every victim.
+pub fn latchupMargin(c: Check, t: *const latchup.LatchupMarginTable, r: u32) Error!void {
+    try c.length("within", t.within.items[r]);
+    try c.positive("injection", t.injection.items[r].raw);
+    try c.length("decay", t.decay.items[r]);
+    try c.positive("sheet", t.sheet.items[r].raw);
+    try c.positive("trigger", t.trigger.items[r].raw);
+    try shoot(c, t.shoot.items[r]);
 }
 
 pub fn modelLimit(c: Check, t: *const domain.ModelLimitTable, r: u32) Error!void {

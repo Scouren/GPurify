@@ -99,6 +99,9 @@ pub const DeviceTable = struct {
     refused_listed: std.ArrayList(u32) = .empty,
     net_start: std.ArrayList(u32) = .empty,
     net_device: std.ArrayList(DeviceId) = .empty,
+    /// Each device's property-program measures (L11) under names no fixed
+    /// measure of it has; empty when no recogniser has a program.
+    named: @import("props/root.zig").NamedTable = .{},
 
     pub fn deinit(t: *DeviceTable, gpa: Allocator) void {
         inline for (@typeInfo(DeviceTable).@"struct".field_names) |name| @field(t, name).deinit(gpa);
@@ -270,6 +273,8 @@ pub fn recogniseInto(gpa: Allocator, store: *const GeometryStore, nets: *const N
     std.mem.sortUnstable([2]u32, w.emitter_pairs.items, {}, params.lessPair);
     w.measurer.settle();
     for (w.matched.items, 0..) |m, device| try emitDevice(gpa, store, nets, recognition, &w, m, @intCast(device), out);
+    // A recogniser's property program (L11) over its devices, by batch.
+    if (recognition.code.programs.len > 0) try @import("props/root.zig").applyMatched(gpa, store, &nets.holes, recognition, w.matched.items, w.bound_poly.items, w.served.items, out);
     try buildReverseIndex(gpa, nets, w.attach.items, out);
 }
 

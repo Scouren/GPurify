@@ -5,13 +5,16 @@ test {
     _ = @import("gpurify/export.zig");
     _ = @import("gpurify/corners.zig");
     _ = @import("gpurify/rdb.zig");
+    _ = @import("gpurify/decompose_masks.zig");
     _ = @import("gpurify/shorts.zig");
     _ = @import("gpurify/rdb/hier.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rdb/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/xref/klayout.zig");
     _ = @import("gpurify/deck_dump.zig");
     _ = @import("gpurify/pex_spice.zig");
+    _ = @import("gpurify/props_netlist.zig");
     _ = @import("gpurify/pex_lde.zig");
+    _ = @import("gpurify/pex_inner.zig");
     _ = @import("gpurify/pex_reduce.zig");
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");
@@ -52,6 +55,7 @@ test {
     _ = @import("gpurify/hier_sized.zig");
     _ = @import("gpurify/hier_wide.zig");
     _ = @import("gpurify/hier_select.zig");
+    _ = @import("gpurify/hier_text.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");

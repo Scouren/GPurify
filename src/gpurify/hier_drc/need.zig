@@ -34,7 +34,7 @@
 //!   layers in turn) runs per cell
 //!   too, as does one reading a cell selection of a drawn layer
 //!   (`in_cells`, `not_in_cells`), which the evaluation holds as a layer
-//!   of its own (`select`). One that reads a derived polygon layer names its shapes by the
+//!   of its own (`select`), or figures holding a root's text (`with_text`). One that reads a derived polygon layer names its shapes by the
 //!   flat store's numbers, which hold the derived polygon layers' rings
 //!   after the drawn ones, layer by layer: they are counted cell by cell
 //!   when every derived polygon layer up to the one it reads is computed
@@ -77,8 +77,10 @@ const root = @import("root.zig");
 const Mode = root.Mode;
 
 /// The derived layers one rule computes per frame, those it reads and
-/// those they are made from: asap7's two-sided gate edges take eight.
-pub const max_derived = 16;
+/// those they are made from: asap7's two-sided gate edges take eight,
+/// ihp_sg13g2's Ant.h twenty (its `with_text` over a chain of nineteen).
+/// A derived layer costs an evaluation nothing per cell.
+pub const max_derived = 20;
 
 /// What a run will do, as far as the flat store is concerned: what a
 /// caller asks load for before the deck is read.
@@ -286,7 +288,9 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// (`part`), or one direction (`oriented`); over drawn layers or layers
 /// computed so in turn. Or a cell selection of a drawn layer (`in_cells`,
 /// `not_in_cells`): its rings, each kept by its placement path, which the
-/// evaluation carries (`select`). Each keeps only its operands' material or
+/// evaluation carries (`select`). Or the figures holding a root's text on
+/// a drawn layer (`with_text`): only the roots' frame holds texts, and
+/// each text isolates as a point (`cells.Eval.texting`). Each keeps only its operands' material or
 /// boundary, merged figures whole, so the drawn layers under it bound the
 /// result's halo. A polygon layer stores its figures by least vertex, so
 /// the flat store's number of one is found from its least vertex
@@ -400,7 +404,10 @@ fn addChain(table: *const LayerTable, l: LayerId, drawn: u32, layers: *RuleLayer
     if (table.op(l).? == .in_cells) return addLayer(&layers.ids, &layers.len, l);
     if (std.mem.findScalar(LayerId, layers.derivedSlice(), l) != null) return true;
     if (!addLayer(&layers.derived, &layers.derived_len, l)) return false;
-    for (table.operands(l)) |o| {
+    const operands = table.operands(l);
+    // `with_text` reads its second operand's texts, not its rings.
+    const read = if (table.op(l).? == .with_text) operands[0..1] else operands;
+    for (read) |o| {
         assert(@backingInt(o) < @backingInt(l));
         const ok = if (@backingInt(o) < drawn) addLayer(&layers.ids, &layers.len, o) else addChain(table, o, drawn, layers);
         if (!ok) return false;
@@ -425,6 +432,9 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         .sized => {},
         // A drawn layer's rings, each kept by its placement path (`select`).
         .in_cells => return @backingInt(table.operands(layer)[0]) < drawn,
+        // Whole figures kept by the roots' texts on a drawn layer, which
+        // only the roots' frame holds (`cells.Eval.texting`).
+        .with_text => if (@backingInt(table.operands(layer)[1]) >= drawn) return false,
         else => return false,
     }
     for (table.operands(layer)) |o| {

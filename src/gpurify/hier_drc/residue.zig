@@ -18,11 +18,12 @@
 //! A cell selection's rings (its operand's, those the evaluation keeps:
 //! `cells.Eval.ownOf`) are appended on its own layer among the derived
 //! layers, in id order, as the flat store holds them: after the drawn
-//! layers and every lower derived layer.
+//! layers and every lower derived layer. A `with_text` layer is derived
+//! with the roots' texts in the roots' frame, with none elsewhere.
 //!
 //! Contents:
 //! - `pub const Found = struct { rows: Rows, examined: u64 }`, `pub const Trial = struct { examined: u64, found: u64 }`
-//! - `pub fn check(e: *Eval, blocks: []const Block) Error!Found`
+//! - `pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found`
 //! - `pub fn trial(e: *Eval, blocks: []const Block) Error!Trial`
 //! - `pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32`
 
@@ -63,7 +64,8 @@ const BaseOrder = struct {
 /// Checks the rings of `blocks` with the evaluation's rule; `FallBack` when
 /// the kernel did not run to completion or a ring leaves the domain once
 /// placed. Every block's base names `layers.len` rows of `Eval.bases`.
-pub fn check(e: *Eval, blocks: []const Block) Error!Found {
+/// The roots' frame (`root`) derives `with_text` with the roots' texts.
+pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found {
     const w = e.layers.len;
     assert(w >= 1 and w <= max_layers);
     const first: u32 = @intCast(e.found.items.len);
@@ -114,7 +116,11 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
         }
         const l = e.derived[d];
         d += 1;
-        try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
+        if (e.table.?.op(l).? == .with_text) {
+            const none: std.MultiArrayList(ingest.provenance.PlacedLabel) = .empty;
+            const texts = if (root) e.texts.? else none.slice();
+            try ingest.layout.deriveTextLayerInto(e.arena, &store, e.table.?, l, texts, e.strings.?);
+        } else try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
         // A layer this frame cannot compute fails closed: a frame alone
         // does not show whether the flat run computes it.
         if (store.isUncomputed(l)) return error.FallBack;
@@ -159,7 +165,7 @@ pub fn check(e: *Eval, blocks: []const Block) Error!Found {
 /// What checking `blocks` alone examines and how many findings it gives;
 /// the findings are dropped (`check`, then truncated).
 pub fn trial(e: *Eval, blocks: []const Block) Error!Trial {
-    const found = try check(e, blocks);
+    const found = try check(e, blocks, false);
     assert(found.rows.end == e.found.items.len);
     truncate(e, found.rows.start);
     assert(e.found_markers.items.len == e.found.items.len);

@@ -96,7 +96,7 @@ pub const rows = [_]Kind{
     erc("ir_drop", &.{}, false, &.{}),
     erc("dynamic_ir_drop", &.{}, false, &.{}),
     erc("em_thermal", &.{0}, true, &.{ p("max_density", "max_density", .current_per_width), p("max_current_per_cut", "max_current_per_cut", .current), p("blech_limit", "blech_limit", .current), p("reference_temperature", "reference_temperature", .temperature), p("activation_energy", "activation_energy_ev", .energy), p("current_exponent", "current_exponent", .scalar), p("thermal_conductivity", "thermal_conductivity", .thermal_conductivity), p("spreading", "heat_spreading", .scalar), p("sigma", "sigma", .scalar), p("limit_failure", "limit_failure", .fraction), p("max_failure", "max_failure", .fraction), omitted("lifetime", "lifetime_hours", .time), omitted("max_fit", "max_fit", .scalar) }),
-    erc("latchup_victim", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("max_distance", "max_distance", .length), opt("pad", "pad", .layer), opt("bias", "bias", .layer), opt("forward", "forward", .{ .word = &.{ "above", "below" } }) }),
+    erc("latchup_victim", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("max_distance", "max_distance", .length), opt("pad", "pad", .layer), opt("bias", "bias", .layer), opt("forward", "forward", .{ .word = &.{ "above", "below" } }), shoot[0], shoot[1] }),
     erc("missing_tie", &.{ 0, 1 }, false, &.{p("max_distance", "max_distance", .length)}),
     erc("multiple_drivers", &.{}, false, &.{p("max", "max_drivers", .count)}),
     erc("p2p_resistance", &.{}, false, &.{p("max", "max_resistance", .resistance)}),
@@ -142,7 +142,27 @@ pub const rows = [_]Kind{
     // (LEF58_VOLTAGESPACING, sky130 hvnwell.8): one layer, or two.
     over(erc("voltage_space", &.{0}, false, voltage_space), .{ .engine = "voltage_spacing" }),
     over(erc("voltage_space", &.{ 0, 1 }, false, voltage_space), .{ .engine = "voltage_spacing" }),
+    // The voltage a first-order lateral injection raises at a victim's
+    // well, against the voltage that turns its junction on (ERC-D5).
+    erc("latchup_margin", &.{ 0, 1, 2 }, false, &.{ p("within", "within", .length), p("injection", "injection", .current_per_width), p("decay", "decay", .length), p("sheet", "sheet", .resistance), p("trigger", "trigger", .voltage), omitted("pad", "pad", .layer), omitted("bias", "bias", .layer), omitted("forward", "forward", .{ .word = &.{ "above", "below" } }), shoot[0], shoot[1] }),
+    // Pockets at different voltages apart, or a double guard ring between
+    // them (ERC-D6, GF180MCU §14.3.4).
+    erc("pocket_spacing", &.{0}, false, &.{ p("space", "space", .length), omitted("inner", "inner", .layer), omitted("outer", "outer", .layer), omitted("min_delta", "min_delta", .voltage) }),
+    // The analog matching constraints over the same group marker (catalog
+    // ERC-H2): current direction, dummies, surroundings, well proximity,
+    // placement, and the `matching` statements' predicted mismatch.
+    erc("matching_current", &.{0}, false, &.{p("balanced", "balanced", .bool)}),
+    erc("matching_dummies", &.{0}, false, &.{ p("within", "within", .length), omitted("ties", "tie", .names) }),
+    erc("matching_surroundings", &.{ 0, 1 }, true, &.{ p("window", "window", .length), p("mirror", "mirror", .bool) }),
+    erc("matching_well", &.{ 0, 1, 2 }, false, &.{ p("tolerance", "tolerance", .length), p("max", "max", .length) }),
+    erc("matching_symmetry", &.{0}, false, &.{ p("axis", "axis", .{ .word = &.{ "vertical", "horizontal", "point" } }), p("tolerance", "tolerance", .length) }),
+    erc("matching_alignment", &.{0}, false, &.{p("tolerance", "tolerance", .length)}),
+    erc("matching_cluster", &.{0}, false, &.{p("radius", "radius", .length)}),
+    erc("matching_mismatch", &.{0}, false, &.{ omitted("max_sigma_vt", "max_sigma_vt", .voltage), omitted("max_sigma_beta", "max_sigma_beta", .fraction) }),
     // The die's electro-thermal co-solve (ERC-E15): a slab per listed layer
     // over the substrate, the supply grid re-solved at each wire's temperature.
     erc("thermal_map", &.{0}, true, &.{ p("cell", "cell", .length), p("conductivity", "conductivity", .scalar_list), p("tcr", "tcr", .scalar_list), p("substrate_thickness", "substrate_thickness", .length), p("substrate_conductivity", "substrate_conductivity", .thermal_conductivity), p("sink_temperature", "sink_temperature", .temperature), p("ambient_temperature", "ambient_temperature", .temperature), p("film", "film_coefficient", .scalar), p("device_resistance", "device_thermal_resistance", .scalar), p("max_temperature", "max_temperature", .temperature), p("tolerance", "tolerance", .scalar), p("max_iterations", "max_iterations", .count) }),
 };
+
+/// A pad's off-chip over- and undershoot (ERC-D5), each omittable.
+const shoot = [2]Param{ .{ .name = "overshoot", .engine = "overshoot", .dim = .voltage, .none = true, .omit = true }, .{ .name = "undershoot", .engine = "undershoot", .dim = .voltage, .none = true, .omit = true } };

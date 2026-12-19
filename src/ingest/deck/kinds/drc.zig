@@ -27,6 +27,9 @@ const short = params.short;
 const enclosure_any = params.enclosure_any;
 const enclosure_any_extra = params.enclosure_any_extra;
 const adjacent = params.adjacent;
+const cut_class_table = params.cut_class_table;
+const min_cuts_refused = params.min_cuts_refused;
+const keep_out_refused = params.keep_out_refused;
 const eol_parallel = params.eol_parallel;
 const eol_side_length = params.eol_side_length;
 const forbidden_span = params.forbidden_span;
@@ -38,6 +41,7 @@ const eol_wrong_dir = params.eol_wrong_dir;
 const eol_enclose_cut = params.eol_enclose_cut;
 const p = params.p;
 const opt = params.opt;
+const omitted = params.omitted;
 const drc = params.drc;
 const over = params.over;
 const opposite = params.opposite;
@@ -226,9 +230,9 @@ pub const rows = [_]Kind{
     drc("redundant_via", .ge, "redundant_via", &.{0}, p("", "min_count", .count), &.{p("within", "within", .length)}),
     // LEF MINIMUMCUT on the wide layer, the via's far metal third:
     // `min_cuts(via1, met2, met1; width: 1um) >= 2` is MINIMUMCUT 2 WIDTH 1.0
-    // FROMBELOW on met2.
-    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &.{p("width", "width", .length)}),
-    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &.{ p("width", "width", .length), p("within", "within", .length) }),
+    // FROMBELOW on met2; with `min_cuts_refused`'s options.
+    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &([_]Param{p("width", "width", .length)} ++ min_cuts_refused)),
+    drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &([_]Param{ p("width", "width", .length), p("within", "within", .length) } ++ min_cuts_refused)),
     // LEF MINIMUMCUT ... LENGTH length WITHIN distance: the thin wires
     // beside a wide one longer than `length`, with or without `within`.
     drc("min_cuts", .ge, "minimum_cut", &.{ 0, 1, 2 }, p("", "min_count", .count), &.{ p("width", "width", .length), p("length", "length", .length), p("distance", "distance", .length) }),
@@ -268,8 +272,9 @@ pub const rows = [_]Kind{
     over(drc("adjacent_space", .ge, "cut_spacing", &.{0}, limit, adjacent), .{ .fixed = &.{.{ "center", false }} }),
     over(drc("adjacent_space", .ge, "cut_spacing", &.{0}, limit, adjacent), .{ .modifier = "center", .fixed = &.{.{ "center", true }} }),
     // LEF58_SPACINGTABLE on a cut layer, by cut class: `short`/`long` are the
-    // classes' sizes, `space` two rows and columns per class (END, SIDE).
-    drc("cut_class_space", .absent, "cut_class_spacing", &.{0}, null, &.{ p("short", "class_short", .length_list), p("long", "class_long", .length_list), p("space", "space", .length_rows) }),
+    // classes' sizes, `space` two rows and columns per class (END, SIDE),
+    // with `cut_class_table`'s options.
+    drc("cut_class_space", .absent, "cut_class_spacing", &.{0}, null, &cut_class_table),
     drc("patterning", .ge, "multi_patterning", &.{0}, p("", "color_spacing", .length), &.{p("colors", "colors", .count)}),
     // A corner whose angle inside its shape is under the limit (IHP 3.1
     // "acute angles <87 degree"); with no layer, every drawn layer.
@@ -349,8 +354,9 @@ pub const rows = [_]Kind{
     // `influence_space(L; width: [..], within: [..], space: [..])`.
     drc("influence_space", .absent, "influence_spacing", &.{0}, null, &.{ p("width", "width", .length_list), p("within", "within", .length_list), p("space", "space", .length_list) }),
     // Another cut inside a cut class's keep-out zones (`LEF58_KEEPOUTZONE
-    // CUTCLASS c1 [TO c2] ENDEXTENSION .. SIDEEXTENSION ..`).
-    drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &.{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("end_side", "end_side", .length), p("end_forward", "end_forward", .length), p("side_side", "side_side", .length), p("side_forward", "side_forward", .length) }),
+    // CUTCLASS c1 [TO c2] ENDEXTENSION .. SIDEEXTENSION ..`), with
+    // `keep_out_refused`'s options.
+    drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &([_]Param{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("end_side", "end_side", .length), p("end_forward", "end_forward", .length), p("side_side", "side_side", .length), p("side_forward", "side_forward", .length) } ++ keep_out_refused)),
     // A gap in a forbidden range between facing edges that run alongside
     // (`LEF58_TWOWIRESFORBIDDENSPACING`).
     drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length) }),
@@ -358,4 +364,33 @@ pub const rows = [_]Kind{
     // [EXACTSPANLENGTH] MAXSPANLENGTH b [EXACTSPANLENGTH] PRL p` on a layer
     // whose preferred direction is `along`.
     drc("forbidden_space", .absent, "forbidden_spacing", &.{0}, null, &.{ p("min", "min", .length), p("max", "max", .length), p("prl", "prl", .length), opt("span", "", .{ .group = forbidden_span }), opt("along", "along", .{ .word = &.{ "horizontal", "vertical" } }) }),
+    // D26: `cut_class_space` between two cut layers (`LAYER`): rows for the
+    // first layer's cuts, and `no_stack` (`NOSTACK`).
+    drc("cut_class_space", .absent, "cut_class_spacing", &.{ 0, 1 }, null, &(cut_class_table ++ [_]Param{omitted("no_stack", "no_stack", .bool)})),
+    // D26: LEF `SPACINGTABLE ORTHOGONAL {WITHIN cutWithin SPACING orthoSpacing}...`.
+    drc("orthogonal_space", .absent, "cut_orthogonal_spacing", &.{0}, null, &.{ p("within", "within", .length_list), p("space", "space", .length_list) }),
+    // D28: LEF58_KEEPOUTZONE's `EXTENSION side forward` form, one zone,
+    // with `keep_out_refused`'s options.
+    drc("keep_out_zone", .absent, "keep_out_zone", &.{0}, null, &([_]Param{ p("class", "short", .{ .length_pair = "long" }), opt("to", "to_short", .{ .length_pair = "to_long" }), p("side", "extension_side", .length), p("forward", "extension_forward", .length) } ++ keep_out_refused)),
+    // Cut-mask rules of SADP, SAQP and SALELE (D42; the Siemens SAMP
+    // cut-mask series names the kinds): `cut_width(cut, horizontal) >= 20nm`
+    // holds each cut's extent along the horizontal lines it cuts,
+    // `cut_length` its extent across them (`>=` or `<=`), `cut_tip`,
+    // `cut_side` and `cut_corner` the gap between two cuts end to end, side
+    // by side and corner to corner. The modifier names the direction of the
+    // lines, not of the cut; each name's rows fix `vertical` and the measure.
+    over(drc("cut_width", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "width", true } } }),
+    over(drc("cut_width", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "width", true } } }),
+    over(drc("cut_length", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "length", true }, .{ "maximum", false } } }),
+    over(drc("cut_length", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "length", true }, .{ "maximum", false } } }),
+    over(drc("cut_length", .le, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "length", true }, .{ "maximum", true } } }),
+    over(drc("cut_length", .le, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "length", true }, .{ "maximum", true } } }),
+    over(drc("cut_tip", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "tip", true } } }),
+    over(drc("cut_tip", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "tip", true } } }),
+    over(drc("cut_side", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "side", true } } }),
+    over(drc("cut_side", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "side", true } } }),
+    over(drc("cut_corner", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "horizontal", .fixed = &.{ .{ "vertical", false }, .{ "corner", true } } }),
+    over(drc("cut_corner", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "corner", true } } }),
+    // D43: each odd cycle of the LELE split at the same-mask space.
+    drc("lele_conflict", .ge, "lele_conflict", &.{0}, limit, &.{}),
 };
