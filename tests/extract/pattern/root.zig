@@ -210,6 +210,33 @@ test "a conductor on another layer beside an edge, neither over nor under it, fl
     }
 }
 
+test "a crossing corner counts only where both wires' sides are exposed there" {
+    // Oracle: hand-counted corners. An m2 line 0.3 um wide along y crosses
+    // an m1 line 0.2 um wide along x; a second m2 shape of the same net,
+    // 1 um by 0.4 um, abuts the m2 line's left side over the crossing (the
+    // region's rectangles split at that side). The m1 line crosses both m2
+    // rectangles: at the m2 line's left corners its side is covered by the
+    // shape, at the shape's right corners by the line, so only the line's
+    // right two and the shape's left two count: 4. The coupling with 1 aF
+    // per corner less the coupling with none is that count.
+    const boxes = [_]fixture.Box{
+        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 10_000, 200 } },
+        .{ .layer = 2, .net = 1, .r = .{ 5_000, -4_900, 5_300, 5_100 } },
+        .{ .layer = 2, .net = 1, .r = .{ 4_000, -100, 5_000, 300 } },
+    };
+    var one = table;
+    one.corner_af = &.{1};
+    var none = table;
+    none.corner_af = &.{0};
+    var with: ParasiticNetwork = .empty;
+    defer with.deinit(gpa);
+    try extractedWith(one, &boxes, &with);
+    var without: ParasiticNetwork = .empty;
+    defer without.deinit(gpa);
+    try extractedWith(none, &boxes, &without);
+    try testing.expectApproxEqAbs(4.0, coupling(&with) - coupling(&without), 1e-9);
+}
+
 test "every exposed convex corner takes the layer's end term: four on a line, five on an L" {
     // Oracle: hand-summed. With 2 aF per corner, a lone 10 um by 0.2 um m1
     // line is 60 + 2 x 400 + 16 = 876 aF plus 4 x 2; an L of the same line
