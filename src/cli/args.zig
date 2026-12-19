@@ -2,6 +2,8 @@
 //! it, and on which backend. Ported from src/cli/args.rs.
 //!
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
+//! `gpurify erc --deck <deck> --reference <netlist> [options]` (no layout:
+//! the netlist's topological rules alone),
 //! `gpurify xor <layout> <other> --deck <deck>`,
 //! `gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck>`, or
 //! `gpurify system <system.json> --reference <netlist>`. Which options a
@@ -421,7 +423,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (power != null and !takes.currents) return usage(arena, message, "{s} takes no --power", .{word});
     if (power != null and reference.items.len == 0) return usage(arena, message, "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device", .{});
     if (esd_netlist != null and takes.intent and intent == null) return usage(arena, message, "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's", .{});
-    if (sub == .erc and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
+    // `erc` with a reference and no layout checks the netlist alone (E02).
+    const netlist_only = sub == .erc and n == 0 and reference.items.len > 0;
+    if (netlist_only and (currents != null or power != null)) return usage(arena, message, "erc on a netlist alone takes no --currents or --power: LVS places them on a layout", .{});
+    if (sub == .erc and !netlist_only and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
@@ -501,8 +506,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         cli.command = .{ .system = layouts.items[0] };
         return cli;
     }
-    if (n == 0) return usage(arena, message, "{s} needs a layout file: {s} <layout> --deck <deck>", .{ word, word });
-    cli.inputs.layout = layouts.items[0];
+    if (n == 0 and !netlist_only) return usage(arena, message, "{s} needs a layout file: {s} <layout> --deck <deck>", .{ word, word });
+    cli.inputs.layout = if (netlist_only) "" else layouts.items[0];
     cli.inputs.deck = deck orelse return usage(arena, message, "--deck <deck> is required", .{});
     if (!is_lib) cli.inputs.lef = lef.items;
     cli.command = if (is_lib)
@@ -513,7 +518,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .{ .xor = layouts.items[1] }
     else
         .check;
-    assert(cli.inputs.layout.len > 0 and cli.inputs.deck.len > 0);
+    assert((cli.inputs.layout.len > 0) != netlist_only and cli.inputs.deck.len > 0);
     return cli;
 }
 
@@ -830,6 +835,8 @@ test "every malformed command line is refused with its message" {
         .{ "erc t --deck d --esd-netlist e.sp", "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's" },
         .{ "drc t --deck d --esd-netlist e.sp", "drc takes no --esd-netlist" },
         .{ "erc t --deck d --reference r", "erc takes --reference only with --currents or --power, which LVS places through it" },
+        .{ "erc --deck d --reference r --currents c", "erc on a netlist alone takes no --currents or --power: LVS places them on a layout" },
+        .{ "erc --deck d --intent i.json", "erc needs a layout file: erc <layout> --deck <deck>" },
         .{ "erc t --deck d --currents c", "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device" },
         .{ "lvs t --deck d --reference r --currents c", "lvs takes no --currents" },
         .{ "erc t --deck d --power p", "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device" },
@@ -866,6 +873,19 @@ test "every malformed command line is refused with its message" {
         std.debug.print("command line: {s}\n", .{c[0]});
         return err;
     };
+}
+
+test "erc with a reference and no layout checks the netlist alone" {
+    // Oracle: construct-from-answer, against the netlist-only row of
+    // docs/src/reference/cli.md (report E02): no layout, the reference and
+    // the intent read back as given, ERC alone selected.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cli = try parseLine(arena.allocator(), "erc --deck d --reference top.spice --intent i.json");
+    try testing.expectEqualStrings("", cli.inputs.layout);
+    try testing.expectEqualStrings("top.spice", cli.inputs.reference[0]);
+    try testing.expectEqualStrings("i.json", cli.inputs.intent.?);
+    try testing.expect(cli.command == .check and cli.options.checks.erc and !cli.options.checks.drc and !cli.options.checks.lvs);
 }
 
 test "erc reads a current file with its reference" {

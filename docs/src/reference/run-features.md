@@ -305,12 +305,19 @@ value that is not finite refuses the rule and discards its violations. The same 
 its runs decks built in code, each named as the shipped decks are.
 
 **In the deck.** A DRC rule over shapes, holes, pairs of shapes, edges, density windows or a whole
-layer is written in the deck itself as a
-`measure` rule, with no code (see [Measure rules](deck/measure.md)). Any other custom rule is
-code, not deck text.
+layer, and an ERC rule over nets or devices, is written in the deck itself as a `measure` rule,
+with no code (see [Measure rules](deck/measure.md) and its [ERC rules](deck/measure.md#erc-rules)).
+Any other custom rule is code, not deck text.
 
-**Status and limits.** Partial. Custom ERC rules are not supported, in code or in the deck. A
-`measure` rule reads shapes, holes, pairs of shapes, edges, density windows and whole layers only (see
+```text
+rule fg measure(nets, where: gates > 0 and not port, require: terminals > gates)
+```
+
+**Status and limits.** Partial. A custom ERC rule in code is not supported. An ERC `measure` rule
+reads terminal counts by role, ports, supplies, paths to a supply and propagated voltages; it
+cannot follow a path through a chosen device kind or read geometry, and a rule using what it
+cannot say is refused by name at deck load. A DRC `measure` rule reads shapes, holes, pairs of
+shapes, edges, density windows and whole layers only (see
 [DRC-115](drc/dfm.md#drc-115-equation-based-drc)), and there is no scripting language. Open issue:
 [FLOW-006: User-programmable rules](https://github.com/OpenFAT/GPurify/issues/14).
 

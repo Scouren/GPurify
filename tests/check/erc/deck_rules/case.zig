@@ -7,6 +7,7 @@
 //! - `pub const header`: the deck lines every case's rules follow
 //! - `pub const Setup = struct`, `pub const Row = struct`, `pub const Found = struct`, `pub const Result = struct`, `deinit`
 //! - `pub fn run(s: Setup) !Result`
+//! - `pub fn randomSpec(arena: Allocator, rng: *testgen.Rng) !nl.NetlistSpec`
 //! - `pub fn rowOf(r: *const Result, id: []const u8) !Row`, `pub fn itemsOf(r: *const Result, arena: Allocator, id: []const u8) ![]const u32`
 
 const std = @import("std");
@@ -141,6 +142,26 @@ pub fn itemsOf(r: *const Result, arena: Allocator, id: []const u8) ![]const u32 
     for (r.found) |f| if (std.mem.eql(u8, f.rule, id)) try out.append(arena, f.item);
     std.mem.sortUnstable(u32, out.items, {}, std.sort.asc(u32));
     return out.items;
+}
+
+/// A random netlist: 3 to 9 nets, 1 to 10 devices, each a transistor of
+/// either model on random nets or a resistor; nets 0 and 1 are the rails.
+pub fn randomSpec(arena: std.mem.Allocator, rng: *testgen.Rng) !nl.NetlistSpec {
+    const nets: u32 = @intCast(3 + rng.below(7));
+    const devices = try arena.alloc(nl.DeviceSpec, 1 + rng.below(10));
+    for (devices) |*d| {
+        const pick = rng.below(5);
+        if (pick == 4) {
+            const pins = try arena.alloc(nl.TerminalSpec, 2);
+            for (pins, 0..) |*p, k| p.* = .{ .role = .{ .pin = @intCast(k) }, .net = @intCast(rng.below(nets)) };
+            d.* = .{ .kind = .resistor, .model = "res", .terminals = pins };
+            continue;
+        }
+        const terms = try arena.alloc(nl.TerminalSpec, 4);
+        for (terms, [_]check.topology.TerminalRole{ .gate, .source, .drain, .bulk }) |*p, role| p.* = .{ .role = role, .net = @intCast(rng.below(nets)) };
+        d.* = .{ .kind = .mos, .model = if (pick < 2) "nch" else "pch", .terminals = terms };
+    }
+    return .{ .nets = nets, .devices = devices };
 }
 
 // ---- private ----

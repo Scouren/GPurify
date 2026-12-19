@@ -109,6 +109,7 @@ pub fn writeReportWith(w: *Writer, header: *const Header, strings: *const StrTab
                 .empty_layer => "skipped:empty_layer",
                 .earlier_stage => "skipped:earlier_stage",
                 .not_selected => "not_selected",
+                .needs_layout => "skipped:needs_layout",
             },
         });
         try w.writeByte('"');
@@ -231,6 +232,10 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try w.writeAll(",\"terminal\":");
             try writeString(w, strings.resolve(load.terminal));
             try w.writeByte('}');
+        }
+        if (v.subjectOf(row)) |x| {
+            try w.print(",\"{t}\":", .{x.what});
+            try writeString(w, strings.resolve(x.name));
         }
         try writeProperties(w, strings, grid, v, row);
         try w.writeByte('}');

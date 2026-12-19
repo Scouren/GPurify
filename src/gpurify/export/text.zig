@@ -114,6 +114,7 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, re
                 .empty_layer => "skipped, the layer it names holds no geometry",
                 .earlier_stage => "skipped, an earlier stage of the deck found errors; fix those first",
                 .not_selected => "not selected",
+                .needs_layout => "skipped, it needs a layout and the run read a netlist alone",
             }}),
         }
         try w.print(", examined {d} shapes, found {d} violations\n", .{ run.examined, run.violations });
@@ -251,6 +252,7 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         if (r.shape_b != report.no_shape) try w.print(" and shape {d}", .{@backingInt(r.shape_b)});
         if (v.labelsOf(row)) |names| try w.print(" labels {s} and {s}", .{ strings.resolve(names[0]), strings.resolve(names[1]) });
         if (v.loadOf(row)) |load| try w.print(" loaded most by {s} {s}", .{ strings.resolve(load.instance), strings.resolve(load.terminal) });
+        if (v.subjectOf(row)) |x| try w.print(" {t} {s}", .{ x.what, strings.resolve(x.name) });
         if (v.fixOf(row)) |fix| {
             try w.writeAll(" fix ");
             try writeMeasurement(w, grid, fix);

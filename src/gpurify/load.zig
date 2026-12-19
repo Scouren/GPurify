@@ -13,7 +13,7 @@
 //! returns (`ingest.gds.readFile`), and never held whole.
 //!
 //! Contents:
-//! - `pub const Inputs = struct`, `pub const Loaded = struct`
+//! - `pub const Inputs = struct`, `pub const Loaded = struct`, `pub const netlist_grid: Grid`
 //! - `pub const DeckFn`, `pub const NamedDeck = struct { name, build }`
 //! - `pub const Stage = enum`, `pub const Diagnostic = struct`, `pub const Error`
 //! - `pub fn load(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded`
@@ -47,10 +47,14 @@ const hier_drc = @import("hier_drc/root.zig");
 const top_cell = @import("top_cell.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
 
+/// A run with no layout reads its deck's lengths on a 1 nm grid.
+pub const netlist_grid: Grid = Grid.init(1000) catch unreachable;
+
 /// What a run was asked to work on: paths under the caller's `dir`.
 pub const Inputs = struct {
     /// GDSII, whose `UNITS` record sets the run's grid, or a DEF (`*.def`),
-    /// whose `UNITS DISTANCE MICRONS` does, drawn with `lef`.
+    /// whose `UNITS DISTANCE MICRONS` does, drawn with `lef`. Empty: no
+    /// layout, and ERC checks `reference` alone (`netlist_grid`, report E02).
     layout: []const u8,
     /// The LEF files a DEF reads, technology first; empty for GDSII.
     lef: []const []const u8 = &.{},
@@ -145,6 +149,9 @@ pub const Loaded = struct {
     /// the flat store all the same, so a hierarchical DRC reads it instead
     /// of reading it again (`hier_drc.agrees` asserts it counts to `store`).
     read_hierarchy: ?geom.hier.HierStore = null,
+    /// No layout was read (`Inputs.layout` empty): ERC checks `reference`
+    /// alone, and `store` and `provenance` are empty.
+    netlist_only: bool = false,
     /// The cell names the layout defines more than once, in string order,
     /// each read as the deck's `layout duplicate_cells` says; empty when
     /// none is, or the layout is a DEF.
@@ -332,6 +339,17 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     const deck_in = try deckIn(arena, io, dir, inputs.deck, decks, diag);
 
     var out: Loaded = .{ .strings = .empty, .grid = undefined, .deck = undefined, .store = .empty, .provenance = .{}, .reference = null, .intent = null, .design = null };
+    if (inputs.layout.len == 0) {
+        // A netlist alone: no layout to read, so no store and no labels.
+        assert(inputs.reference.len > 0);
+        out.grid = netlist_grid;
+        out.netlist_only = true;
+        out.deck = try compileDeck(arena, deck_in, out.grid, &out.strings, diag);
+        var read = try readRest(gpa, arena, io, dir, inputs, &out, diag);
+        // Each device's full name, which a finding names it by.
+        if (read.reference.?.subcktCount() == 1) try check.erc.netlist.internNamesInto(arena, &read.reference.?, &read.strings);
+        return read;
+    }
     // ponytail: the parsed library interns into `strings`, so it shares the
     // load arena and outlives its last read; a second table if that matters.
     const parsed = if (gds == null and isDef(inputs.layout))
@@ -390,7 +408,14 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 
-    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, &out, diag);
+    return readRest(gpa, arena, io, dir, inputs, &out, diag);
+}
+
+/// The reference, the intent, the report ids, the currents, the power
+/// table and the temporary labels, after the layout (or without one).
+fn readRest(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, out: *Loaded, diag: *Diagnostic) Error!Loaded {
+    assert(inputs.layout.len > 0 or inputs.reference.len > 0);
+    if (inputs.reference.len != 0) out.reference = try readReference(gpa, arena, io, dir, inputs.reference, inputs.netlist, &out.deck.deck, &out.strings, out, diag);
     if (inputs.intent) |path| {
         diag.* = .{ .stage = .intent, .path = path };
         out.intent = try ingest.intent.readIntent(arena, arena, io, dir, path, &out.strings, &diag.intent);
@@ -407,7 +432,8 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         const d = &out.deck.deck;
         out.short_labels = try short_labels.bindInto(arena, text, out.grid, &d.layers, &d.connectivity, &out.store, &out.strings, &diag.line, &diag.label);
     }
-    return out;
+    assert((out.reference != null) == (inputs.reference.len != 0));
+    return out.*;
 }
 
 /// A carried deck named `deck`, else the text of the file `deck`.

@@ -56,6 +56,7 @@ const Key = struct {
 };
 
 pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, out: *Outputs) Allocator.Error!StageStatus {
+    if (loaded.netlist_only) return runNetlistErc(scratch, run_arena, loaded, out);
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
         var names: std.ArrayList(u8) = .empty;
         for (extracted.ports.namesOf(net), 0..) |name, i| {
@@ -132,6 +133,29 @@ pub fn designExtent(loaded: *const Loaded) Bbox {
 }
 
 // ---- private ----
+
+/// ERC on the reference netlist alone (report E02): its topological rules
+/// and deck `measure` rules; every other row `skipped: needs_layout`.
+fn runNetlistErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!StageStatus {
+    const flat = &(loaded.reference orelse unreachable); // load reads it when there is no layout
+    if (flat.subcktCount() != 1) return .{ .refused = "the reference netlist has no unique top subcircuit to check" };
+    var nd: erc.netlist.NetlistDesign = .{};
+    defer nd.deinit(scratch);
+    try erc.netlist.designInto(scratch, flat, &loaded.strings, &nd);
+    const deck = &loaded.deck.deck;
+    var violations: report.Violations = .{};
+    var runs: std.ArrayList(report.RuleRun) = .empty;
+    try erc.netlist.check(scratch, &loaded.deck.erc, .{
+        .design = nd.design(),
+        .ports = &nd.ports,
+        .intent = if (loaded.intent) |*i| i else null,
+        .strings = &loaded.strings,
+        .process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity },
+        .temperature = if (loaded.intent) |i| i.temperature orelse deck.temperature else deck.temperature,
+    }, &violations, &runs);
+    try run_.appendStage(run_arena, out, &violations, runs.items);
+    return .ran;
+}
 
 /// LVS's distances of the transistors the `lvs lde` rows name, for the
 /// `lde_limit` rows: measured once, by `lvs.lde.measureInto`, so the limits

@@ -37,26 +37,6 @@ fn deckRules(arena: std.mem.Allocator) ![]const u8 {
     return text.items;
 }
 
-/// A random netlist: 3 to 9 nets, 1 to 10 devices, each a transistor of
-/// either model on random nets or a resistor; nets 0 and 1 are the rails.
-fn randomSpec(arena: std.mem.Allocator, rng: *testgen.Rng) !nl.NetlistSpec {
-    const nets: u32 = @intCast(3 + rng.below(7));
-    const devices = try arena.alloc(nl.DeviceSpec, 1 + rng.below(10));
-    for (devices) |*d| {
-        const pick = rng.below(5);
-        if (pick == 4) {
-            const pins = try arena.alloc(nl.TerminalSpec, 2);
-            for (pins, 0..) |*p, k| p.* = .{ .role = .{ .pin = @intCast(k) }, .net = @intCast(rng.below(nets)) };
-            d.* = .{ .kind = .resistor, .model = "res", .terminals = pins };
-            continue;
-        }
-        const terms = try arena.alloc(nl.TerminalSpec, 4);
-        for (terms, [_]check.topology.TerminalRole{ .gate, .source, .drain, .bulk }) |*p, role| p.* = .{ .role = role, .net = @intCast(rng.below(nets)) };
-        d.* = .{ .kind = .mos, .model = if (pick < 2) "nch" else "pch", .terminals = terms };
-    }
-    return .{ .nets = nets, .devices = devices };
-}
-
 test "each re-expressed kind flags what its compiled kind flags on random netlists" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -67,7 +47,7 @@ test "each re-expressed kind flags what its compiled kind flags on random netlis
     var rng = testgen.Rng.init(0xE01);
     var hits: [twins.len]usize = @splat(0);
     for (0..150) |seed| {
-        const spec = try randomSpec(a, &rng);
+        const spec = try case.randomSpec(a, &rng);
         var labelled: std.ArrayList(u32) = .empty;
         for (0..spec.nets) |n| if (rng.below(3) == 0) try labelled.append(a, @intCast(n));
         var r = try case.run(.{ .spec = spec, .rails = if (seed % 10 == 9) null else .{ 0, 1 }, .labelled = labelled.items, .rules = rules });

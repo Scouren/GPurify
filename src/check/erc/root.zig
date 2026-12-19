@@ -26,6 +26,7 @@
 //!   kinds, their library, device graph and matcher), `sim` (sim/: the kinds a circuit simulator answers, their benches); each folder holds its family's parts;
 //!   `lde` (`lde_limit`: LVS's layout-dependent distances held to deck limits);
 //!   `deck_rules` (deck_rules/: the deck's `measure` rules over nets and devices, report E01)
+//!   `netlist` (netlist.zig: ERC on a netlist alone, its topological rules, report E02)
 //! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
 //! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `check`, `fromDeck`, `TerminalCurrents`
 
@@ -65,6 +66,7 @@ pub const pattern = @import("pattern/root.zig");
 pub const sim = @import("sim/root.zig");
 pub const lde = @import("lde.zig");
 pub const deck_rules = @import("deck_rules/root.zig");
+pub const netlist = @import("netlist.zig");
 pub const run_ = @import("run.zig");
 pub const check_ = @import("check.zig");
 
@@ -113,4 +115,5 @@ test {
     _ = pattern;
     _ = lde;
     _ = deck_rules;
+    _ = netlist;
 }
