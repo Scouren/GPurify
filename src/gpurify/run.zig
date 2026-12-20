@@ -59,6 +59,7 @@ const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
 const early = @import("early/root.zig");
 const incremental = @import("incremental/root.zig");
+const erc_debug = @import("erc_debug.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -256,6 +257,9 @@ pub const Outputs = struct {
     /// (`tile.edgeUsed`); null otherwise. Not in the report, which any
     /// edge leaves the same.
     tile_raised: ?[2]geom.Dbu = null,
+    /// The deck's `report path` lines answered (erc_debug.zig): each named
+    /// resistance finding's path, layers and heat map; empty without them.
+    debug: check.erc.debug.Debug = .{},
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -380,6 +384,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
     try tagRuns(run_arena, out, .lvs);
     try checks_after.applyWaivers(run_arena, loaded, out);
+    if (options.checks.erc) try erc_debug.explainInto(run_arena, loaded, extracted, out);
     return summarize(run_arena, out, .{ drc, erc, lvs_status, pex });
 }
 

@@ -421,6 +421,11 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
+    for (d.reports.path.items) |r| {
+        try out.print(a, "report path {s}", .{r.rule});
+        if (r.pitch > 0) try out.print(a, " heatmap {s}", .{try p.dbu(r.pitch)});
+        try out.append(a, '\n');
+    }
     for (d.pex_models.device.items) |dev| {
         try out.print(a, "pex_device {s}", .{try p.quoted(dev.model)});
         const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !(dev.lde or dev.gate_sheet_ohm > 0.0 or dev.trench_contact_ohm_um > 0.0);

@@ -181,4 +181,5 @@ test {
     _ = @import("cap_patterns.zig");
     _ = @import("voltage_values.zig");
     _ = @import("nets.zig");
+    _ = @import("debug_lines.zig");
 }

@@ -36,6 +36,12 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     const sensitivities = try lower_stack.buildSensitivities(c, doc, &layers, connectivity);
     const stages = try buildStages(c, doc);
     const waivers = try buildWaivers(c, doc, &layers);
+    for (doc.reports.path.items) |r| {
+        const known = for (doc.rules.items) |rule| {
+            if (std.mem.eql(u8, rule.id, r.rule)) break true;
+        } else false;
+        if (!known) return c.malformed("report path {s}: no rule of the deck has that id", .{r.rule});
+    }
     const boundary: ?LayerId = if (doc.boundary) |name| blk: {
         const layer = try c.layerOf(&layers, name, "boundary");
         if (layers.isDerived(layer)) return c.malformed("boundary {s}: a derived layer; the die outline is drawn", .{name});

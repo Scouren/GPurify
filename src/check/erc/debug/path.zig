@@ -21,7 +21,7 @@
 //! component, the rest of the network left out (it carries no current).
 //!
 //! Contents:
-//! - `pub const Network = struct`, `nodeCount(n) u32`
+//! - `pub const Network = struct`, `nodeCount(n) u32`, `ofRow(nets: *const NetNetworks, row: u32) Network`
 //! - `pub const Error = error{ Disconnected, Singular }`
 //! - `pub const Work = struct`, `deinit`
 //! - `pub fn pairInto(gpa: Allocator, net: Network, ends: [2]u32, head: Head, work: *Work, out: *Debug) (Error || Allocator.Error)!void`
@@ -43,6 +43,7 @@ const ElimGraph = power.elim.ElimGraph;
 const Factor = power.ldl.Factor;
 const table = @import("table.zig");
 const Debug = table.Debug;
+const NetNetworks = power.grid.NetNetworks;
 
 /// A resistor network as the debug reads it; every slice is borrowed.
 /// Node `i` sits at `at[i]` on shape `poly[i]`; edge `e` joins `from[e]`
@@ -57,6 +58,13 @@ pub const Network = struct {
 
     pub fn nodeCount(n: Network) u32 {
         return @intCast(n.at.len);
+    }
+
+    /// Row `row` of `nets`, which must have been built with its edge layers
+    /// (`power.nets.extractNetsInto` or `extractPointsInto`).
+    pub fn ofRow(nets: *const NetNetworks, row: u32) Network {
+        const e = nets.edgesOf(row);
+        return .{ .at = nets.atOf(row), .poly = nets.nodesOf(row), .from = e.from, .to = e.to, .ohms = e.resistance, .layer = nets.edgeLayersOf(row) };
     }
 };
 

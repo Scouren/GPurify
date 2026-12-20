@@ -112,6 +112,7 @@ test {
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");
+    _ = @import("gpurify/path_debug.zig");
     _ = @import("gpurify/erc_dynamic.zig");
     _ = @import("gpurify/esd_netlist.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");

@@ -357,9 +357,10 @@ pub fn widen(p: *Parser) PErr!void {
 }
 
 /// `report p2p "<net>" at [(x, y), ..] [transfer]`, `report coupling
-/// "<net>" "<net>"`, or `report cluster <len>`.
+/// "<net>" "<net>"`, `report cluster <len>`, or `report path <rule id>
+/// [heatmap <len>]`.
 pub fn report(p: *Parser) PErr!void {
-    const word = try p.ident("p2p, coupling or cluster");
+    const word = try p.ident("p2p, coupling, cluster or path");
     if (eql(word.name, "p2p")) {
         const net = try netName(p);
         _ = try p.expect("at");
@@ -391,7 +392,9 @@ pub fn report(p: *Parser) PErr!void {
             return p.fail(word.span, "report cluster is already stated", .{});
         }
         p.out.reports.cluster = reach;
-    } else return p.fail(word.span, "unknown report `{s}`; expected p2p, coupling or cluster", .{word.name});
+    } else if (eql(word.name, "path")) {
+        try reportPath(p);
+    } else return p.fail(word.span, "unknown report `{s}`; expected p2p, coupling, cluster or path", .{word.name});
 }
 
 /// `waive <rule id> <layer>`: the rule is checked when the deck is lowered,
@@ -464,6 +467,22 @@ pub fn netlistPositionalWl(p: *Parser, span: Span) PErr!void {
 }
 
 // ---- private ----
+
+/// `report path <rule id> [heatmap <len>]`: the rule is checked when the
+/// deck is lowered, since it may come later.
+fn reportPath(p: *Parser) PErr!void {
+    const id = try p.ident("the id of a resistance rule");
+    for (p.out.reports.path.items) |r| if (eql(r.rule, id.name)) return p.fail(id.span, "report path {s} is already stated", .{id.name});
+    var pitch: Dbu = 0;
+    if (!p.lineEnd()) {
+        const key = try p.ident("`heatmap` or the end of the line");
+        if (!eql(key.name, "heatmap")) return p.fail(key.span, "unknown report path key `{s}`; expected heatmap", .{key.name});
+        const v = try p.value();
+        pitch = try convert.length(p, v, "heatmap");
+        if (pitch <= 0) return p.fail(v.span(), "heatmap pitch must be positive", .{});
+    }
+    try p.out.reports.path.append(p.arena, .{ .rule = id.name, .pitch = pitch });
+}
 
 fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);

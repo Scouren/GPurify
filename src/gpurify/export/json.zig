@@ -31,7 +31,7 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
 //! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
-//! - `pub const Extra = struct { thermal, dynamic }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
+//! - `pub const Extra = struct { thermal, dynamic, debug }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
 //!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
 //!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
@@ -58,6 +58,8 @@ const Summary = text_.Summary;
 const ThermalOut = @import("check").erc.thermal.out.ThermalOut;
 const thermal_ = @import("thermal.zig");
 const dynamic_ = @import("dynamic.zig");
+const debug_ = @import("debug.zig");
+const Debug = @import("check").erc.debug.Debug;
 const DynamicOut = @import("check").erc.power.drops.DynamicOut;
 const assert = std.debug.assert;
 
@@ -65,9 +67,10 @@ const assert = std.debug.assert;
 /// which JSON cannot carry (RFC 8259 §6), refused before the first byte.
 pub const Error = error{Unrepresentable} || Writer.Error;
 
-/// The tables a run may add after `runs`: the thermal map's wires and the
-/// dynamic IR drop report (dynamic.zig); null writes none.
-pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null };
+/// The tables a run may add after `runs`: the thermal map's wires, the
+/// dynamic IR drop report (dynamic.zig) and the path debug (debug.zig);
+/// null writes none.
+pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null };
 
 /// The report, rows in their tables' own order: sort them canonically first.
 /// `strings` resolves every rule id; `grid` turns dbu into nm. `layer` is
@@ -140,6 +143,7 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
     try w.writeByte(']');
     if (extra.thermal) |t| try thermal_.writeJson(w, strings, layers, t);
     if (extra.dynamic) |d| try dynamic_.writeJson(w, strings, d);
+    if (extra.debug) |d| try debug_.writeJson(w, strings, layers, grid, d);
     try w.writeAll(",\"summary\":{");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
     for (stages) |stage| {
