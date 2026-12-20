@@ -45,7 +45,7 @@ const Extracted = @import("../extracted.zig").Extracted;
 const run_ = @import("../run.zig");
 const checks_pex = @import("../checks_pex.zig");
 const subckt_build = @import("../subckt_build.zig");
-const sys = @import("checks.zig");
+const Bump = @import("bonds.zig").Bump;
 
 /// The assembly's network, its nets named, and each net's port node
 /// (`.ground`: none), as `export.spef.writeSpef` takes them. A name's
@@ -56,15 +56,17 @@ pub const Assembly = struct {
     pin_node: []const NodeId = &.{},
 };
 
-/// What a system run assembled: the description, every die as read and
-/// extracted (`dies[i]`, `extracted[i]` are `spec.dies[i]`), each bond's
+/// What a system run assembled: the description, every die as read, the
+/// deck it was extracted with (its system `tsv` joined) and its extraction
+/// (`dies[i]`, `decks[i]`, `extracted[i]` are `spec.dies[i]`), each bond's
 /// faces' bumps and bonded pairs, and per die net (`offset[die] + net`) its
 /// assembled net, whose name is `net_name[class]`.
 pub const Inputs = struct {
     spec: *const System,
     dies: []const Die,
+    decks: []const ingest.deck.Deck,
     extracted: []const *const Extracted,
-    faces: []const [2][]const sys.Bump,
+    faces: []const [2][]const Bump,
     pairs: []const []const [2]u32,
     class: []const u32,
     offset: []const u32,
@@ -77,7 +79,7 @@ pub const Inputs = struct {
 /// network has nodes inside devices, or a bond with bonded bumps states no
 /// interface values.
 pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly, why: *[]const u8) Allocator.Error!bool {
-    assert(in.dies.len == in.spec.dies.len and in.extracted.len == in.dies.len);
+    assert(in.dies.len == in.spec.dies.len and in.extracted.len == in.dies.len and in.decks.len == in.dies.len);
     assert(in.faces.len == in.spec.bonds.len and in.pairs.len == in.faces.len);
     for (in.spec.bonds, in.pairs, 0..) |bond, pairs, b| {
         if (pairs.len == 0 or in.spec.bond_interface[b] != null) continue;
@@ -87,8 +89,10 @@ pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly,
     // Each die's network and port nodes, as `gpurify pex` extracts it.
     const networks = try arena.alloc(ParasiticNetwork, in.dies.len);
     const pins = try arena.alloc([]NodeId, in.dies.len);
-    for (in.dies, in.extracted, in.spec.dies, networks, pins) |*die, extracted, spec, *network, *pin| {
-        const loaded: Loaded = .{ .strings = in.strings.*, .grid = die.grid, .deck = die.deck, .store = die.store, .provenance = die.provenance, .reference = null, .intent = null, .design = null };
+    for (in.dies, in.decks, in.extracted, in.spec.dies, networks, pins) |*die, deck, extracted, spec, *network, *pin| {
+        var compiled = die.deck;
+        compiled.deck = deck;
+        const loaded: Loaded = .{ .strings = in.strings.*, .grid = die.grid, .deck = compiled, .store = die.store, .provenance = die.provenance, .reference = null, .intent = null, .design = null };
         var outputs: run_.Outputs = .{};
         const status = try checks_pex.runPex(arena, arena, device, &loaded, extracted, &.{}, null, .{}, &outputs);
         network.* = outputs.parasitics orelse {

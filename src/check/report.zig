@@ -254,13 +254,14 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
-/// The net or device a finding with no shape is about, by its netlist
-/// name: a netlist-only ERC run's findings (report E02).
+/// The net, device or die a finding with no shape is about, by its name:
+/// a netlist-only ERC run's findings (report E02), a system run's per die
+/// (report L10).
 pub const Subject = struct {
     what: What,
     name: StrId,
 
-    pub const What = enum(u8) { net, device };
+    pub const What = enum(u8) { net, device, die };
 };
 
 /// A named value a `measure` rule attaches to its finding (catalog

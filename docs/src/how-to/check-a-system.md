@@ -4,8 +4,8 @@
 
 ## Before you start
 
-- Each die has a GDS layout and a deck. The deck declares the bump layer as a conductor and connects it to the die's wiring with a `connect via` line. Every die is on the same grid.
-- Every bump is a rectangle on its die's bump layer, and each signal that crosses a bond has a label on its die.
+- Each die has a GDS layout with one top cell, and a deck. The deck declares the bump layer as a conductor and connects it to the die's wiring with a `connect via` line. Each die may be on its own grid: GPurify checks the assembly on the least common multiple of 1 nm and every die's grid, so no coordinate is rounded.
+- A bump is any shape on its die's bump layer, a rectangle, an octagon or any other outline, and each signal that crosses a bond has a label on its die.
 - You have a system netlist (SPICE or Spectre) with one top subcircuit. It places one instance per active die, named as the die, and its ports are the package pins. A die no instance names, such as a passive interposer, is wiring only.
 - You know your assembly limits: the largest centre-to-centre offset of two bonded bumps, and the least gap to a bump that should not bond. Your packager or foundry states them; GPurify has no defaults.
 
@@ -43,7 +43,9 @@ XB mid out RB
    }
    ```
 
-   `mirror` flips a die face down: GPurify reflects it in its x axis, then turns it counter-clockwise by `rotate` (0, 90, 180 or 270), then moves its origin to `origin_nm`, as a GDS reference places a cell. Each bond names a layer on two different dies. Two bumps bond where they overlap with some area; bumps that only touch do not bond.
+   `mirror` flips a die face down: GPurify reflects it in its x axis, then turns it counter-clockwise by `rotate` (0, 90, 180 or 270), then moves its origin to `origin_nm`, as a GDS reference places a cell. `"face": "down"` says the same as `"mirror": true` (`"up"`, the default, as `false`); state one or the other. Each bond names a layer on two different dies. Two bumps bond where their placed outlines overlap with some area, worked out exactly: bumps that only touch, along an edge or at a corner, do not bond, and an overlap of a fraction of a grid unit does. One layer may bond to several dies, as an interposer's top face does: each of its bumps then counts the bumps it bonds on all of them.
+
+   A die whose through-silicon vias join its front to a back face states them: `"tsv": { "layer": "tsv", "front": "met1", "back": "bbump" }`. Its deck must declare the three layers, and the front and back must be conductors; GPurify joins them wherever a `tsv` shape overlaps both, as one more `connect via` line of that die's deck. A die stack then bonds the middle die's back face (`bbump`) to the die below it.
 
 2. Run the check with the system file and the system netlist. `system` takes no `--deck`, because each die names its own.
 
@@ -54,9 +56,11 @@ XB mid out RB
    ```text
    rules:
      system.unbonded_bump: ran, examined 2 shapes, found 0 violations
+     system.multi_bonded_bump: ran, examined 2 shapes, found 0 violations
      system.bump_offset: ran, examined 1 shapes, found 0 violations
      system.open: ran, examined 4 shapes, found 0 violations
      system.short: ran, examined 4 shapes, found 0 violations
+     system.die_mismatch: ran, examined 2 shapes, found 0 violations
    violations: 0
    summary:
      drc: not selected
@@ -64,7 +68,7 @@ XB mid out RB
      lvs: ran
      pex: not selected
      0 rules skipped
-     4 rules clean
+     6 rules clean
      0 violations: 0 errors, 0 warnings
    ```
 
@@ -79,6 +83,7 @@ XB mid out RB
    ```text
    rules:
      system.unbonded_bump: ran, examined 2 shapes, found 0 violations
+     system.multi_bonded_bump: ran, examined 2 shapes, found 0 violations
      system.bump_offset: ran, examined 1 shapes, found 1 violations
    ...
    violations: 1
@@ -94,12 +99,15 @@ XB mid out RB
 
    | Row | What it flags |
    |---|---|
-   | `system.unbonded_bump` | A bump that bonds nothing on the die it faces: missing, or misaligned so far that the bumps do not overlap. |
+   | `system.unbonded_bump` | A bump that bonds nothing on the dies it faces: missing, or misaligned so far that the bumps do not overlap. |
+   | `system.multi_bonded_bump` | A bump that bonds two or more bumps: they are shorted through it. |
+   | `system.bump_overlap` | Two bonded bumps sharing less area than the bond's `min_overlap_nm2`. |
    | `system.bump_offset` | Two bonded bumps whose centres are further apart than the bond's `max_offset_nm`. |
    | `system.bump_space` | A bump closer than the bond's `min_space_nm` to a bump of the facing die that it does not bond. |
    | `system.open` | A netlist pin on no labelled net, or a netlist net that the assembly leaves in pieces. |
    | `system.short` | An assembled net that carries pins of two netlist nets. |
-   | `lvs.*` | The assembled dies against the flattened system netlist, device by device, as [LVS checks](../reference/lvs/README.md) describes. |
+   | `lvs.*` | The assembled dies against the flattened system netlist, device by device, as [LVS checks](../reference/lvs/README.md) describes. Each row names its device or net with its die first: `XB: nmos at (1.5, 0) um`, `XB.out`, or the netlist's `XB.M1`. |
+   | `system.die_mismatch` | A die whose extraction alone does not match its own subcircuit of the system netlist: the fault is inside that die, not in the bonds. Measured as the number of discrepancies; the row names the die. |
    | `system.esd_d2d`, `system.esd_package`, `system.esd_iec` | A bump or package pin with no clamp path to a power and a ground rail (step 5). |
 
    When the dies come apart, every device and net that crosses the bond fails to pair, so expect `lvs.unpaired_device` and `lvs.unpaired_net` rows beside the `system.unbonded_bump` that causes them. Fix the bump first.
@@ -113,6 +121,8 @@ XB mid out RB
 ## What GPurify does not cover
 
 - Pins are compared by name: the label at a die's bump is its pin. A bus wired in the wrong order is a short and an open, even where the devices alone would match.
+- A die turns by quarter turns only and is not magnified beyond its grid's change; a layout with several top cells is refused, as the single-die commands refuse it.
+- A through-silicon via is a connection only: its resistance, its capacitance and its coupling to its neighbours are [3D extraction](../reference/pex/README.md), and a TSV landing on nothing is not reported.
 - The ESD rows check that a protection path exists. They do not check its resistance, the clamps' size, or the board. What a system-level IEC 61000-4-2 discharge delivers to a pin depends on the board's protection and needs simulation.
 - A system run runs no DRC, ERC or PEX on the dies. Check each die on its own with `drc`, `erc` and `pex` first.
 

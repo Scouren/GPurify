@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Error`, `pub const Diagnostic`, `Diagnostic.text(d: *const Diagnostic) []const u8`
-//! - `pub const System`, `pub const DieSpec`, `pub const Face`, `pub const BondLimits`, `pub const BondInterface`, `pub const EsdSpec`
+//! - `pub const System`, `pub const DieSpec`, `pub const Tsv`, `pub const Face`, `pub const BondLimits`, `pub const BondInterface`, `pub const EsdSpec`
 //! - `pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag: *Diagnostic) Error!System`
 //! - `pub fn readSystem(arena: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, diag: *Diagnostic) Error!System`
 
@@ -21,9 +21,11 @@ pub const Error = error{
     /// Not JSON of the schema (an unknown or repeated key, a wrong type), or
     /// a value the schema refuses: no die, a die named twice or not at all,
     /// a rotation that is not a quarter turn, an origin that is not a
-    /// number, a face naming an unlisted die, a bond between a die and
-    /// itself, a bond limit below 0, a bond interface value below 0 or
-    /// given without its pair, or an `esd` section naming no clamp,
+    /// number, a `face` other than `up` or `down` or stated beside
+    /// `mirror`, a `tsv` joining a layer to itself, a face naming an
+    /// unlisted die, a bond between a die and itself, a bond limit below
+    /// 0, a bond interface value below 0 or given without its pair, or an
+    /// `esd` section naming no clamp,
     /// with no package face, or naming system pins without system clamps
     /// (or the reverse).
     Malformed,
@@ -79,7 +81,14 @@ pub const DieSpec = struct {
     /// (reflection in x, a die flipped face down): a GDSII reference's order.
     quarter_turns: u2,
     mirror: bool,
+    /// The die's through-silicon vias, if the system states them.
+    tsv: ?Tsv,
 };
+
+/// Through-silicon vias: each shape of `layer` joins the shapes of `front`
+/// it overlaps to those of `back`, as a `connect via layer [front, back]`
+/// line of the die's deck would. Layer names of that deck.
+pub const Tsv = struct { layer: []const u8, front: []const u8, back: []const u8 };
 
 /// One face of a die: the deck layer whose shapes are its bumps, TSV
 /// landings or bond pads.
@@ -87,8 +96,9 @@ pub const Face = struct { die: u32, layer: []const u8 };
 
 /// What a bond's bumps are held to, each null when unstated: the largest
 /// centre-to-centre offset of two bonded bumps and the least gap to an
-/// unbonded facing bump, nanometres, 0 or more.
-pub const BondLimits = struct { max_offset_nm: ?f64 = null, min_space_nm: ?f64 = null };
+/// unbonded facing bump, nanometres, and the least area two bonded bumps
+/// share, square nanometres; each 0 or more.
+pub const BondLimits = struct { max_offset_nm: ?f64 = null, min_space_nm: ?f64 = null, min_overlap_nm2: ?f64 = null };
 
 /// One bonded bump pair as a circuit (a micro-bump, a hybrid-bond pad or
 /// a copper pillar): the series resistance across the interface, ohms,
@@ -115,13 +125,16 @@ const SystemWire = struct {
         intent: ?[]const u8 = null,
         origin_nm: [2]f64 = .{ 0, 0 },
         rotate: u32 = 0,
-        mirror: bool = false,
+        mirror: ?bool = null,
+        face: ?[]const u8 = null,
+        tsv: ?Tsv = null,
     },
     bonds: []const struct {
         a: FaceWire,
         b: FaceWire,
         max_offset_nm: ?f64 = null,
         min_space_nm: ?f64 = null,
+        min_overlap_nm2: ?f64 = null,
         resistance_ohm: ?f64 = null,
         capacitance_ff: ?f64 = null,
     } = &.{},
@@ -138,10 +151,12 @@ const FaceWire = struct { die: []const u8, layer: []const u8 };
 /// Parses and validates a system description; relative paths are taken
 /// from `base`, the file's directory. Schema (Rust `parse_system`): `dies`
 /// required and not empty, each `name`, `layout`, `deck`, optional `intent`,
-/// `origin_nm` ([0, 0]), `rotate` (0, 90, 180 or 270), `mirror` (false);
-/// optional `bonds` (`a`, `b` faces, `max_offset_nm`, `min_space_nm`, and
-/// `resistance_ohm` with `capacitance_ff`, both or neither),
-/// `package` face, `esd` (`clamps`, `system_clamps`, `system_pins`).
+/// `origin_nm` ([0, 0]), `rotate` (0, 90, 180 or 270), `mirror` (false) or
+/// `face` (`up`, or `down`: mirrored), `tsv` (`layer`, `front`, `back`);
+/// optional `bonds` (`a`, `b` faces, `max_offset_nm`, `min_space_nm`,
+/// `min_overlap_nm2`, and `resistance_ohm` with `capacitance_ff`, both or
+/// neither), `package` face, `esd` (`clamps`, `system_clamps`,
+/// `system_pins`).
 pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag: *Diagnostic) Error!System {
     const wire = blk: {
         var scanner: std.json.Scanner = .initCompleteInput(arena, source);
@@ -159,6 +174,12 @@ pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag:
         for (dies[0..k]) |seen| if (std.mem.eql(u8, seen.name, die.name)) return malformed(diag, "die {s} is listed twice", .{die.name});
         if (die.rotate % 90 != 0 or die.rotate >= 360) return malformed(diag, "die {s}: rotate is {d}, not 0, 90, 180 or 270", .{ die.name, die.rotate });
         if (!(std.math.isFinite(die.origin_nm[0]) and std.math.isFinite(die.origin_nm[1]))) return malformed(diag, "die {s}: origin_nm is not a number", .{die.name});
+        const face_down = if (die.face) |f| blk: {
+            if (die.mirror != null) return malformed(diag, "die {s}: states both face and mirror; face down is the mirror", .{die.name});
+            if (!std.mem.eql(u8, f, "up") and !std.mem.eql(u8, f, "down")) return malformed(diag, "die {s}: face is {s}, not up or down", .{ die.name, f });
+            break :blk std.mem.eql(u8, f, "down");
+        } else die.mirror orelse false;
+        if (die.tsv) |t| if (std.mem.eql(u8, t.front, t.back)) return malformed(diag, "die {s}: its tsv joins {s} to itself", .{ die.name, t.front });
         spec.* = .{
             .name = die.name,
             .layout = try join(arena, base, die.layout),
@@ -166,18 +187,19 @@ pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag:
             .intent = if (die.intent) |path| try join(arena, base, path) else null,
             .origin_nm = die.origin_nm,
             .quarter_turns = @intCast(die.rotate / 90),
-            .mirror = die.mirror,
+            .mirror = face_down,
+            .tsv = die.tsv,
         };
     }
     const bonds = try arena.alloc([2]Face, wire.bonds.len);
     const bond_limits = try arena.alloc(BondLimits, wire.bonds.len);
     const bond_interface = try arena.alloc(?BondInterface, wire.bonds.len);
     for (wire.bonds, bonds, bond_limits, bond_interface) |bond, *pair, *limits, *interface| {
-        for ([_]?f64{ bond.max_offset_nm, bond.min_space_nm, bond.resistance_ohm, bond.capacitance_ff }, [_][]const u8{ "max_offset_nm", "min_space_nm", "resistance_ohm", "capacitance_ff" }) |value, name| {
+        for ([_]?f64{ bond.max_offset_nm, bond.min_space_nm, bond.min_overlap_nm2, bond.resistance_ohm, bond.capacitance_ff }, [_][]const u8{ "max_offset_nm", "min_space_nm", "min_overlap_nm2", "resistance_ohm", "capacitance_ff" }) |value, name| {
             const v = value orelse continue;
             if (!(std.math.isFinite(v) and v >= 0)) return malformed(diag, "a bond's {s} is not a number of 0 or more", .{name});
         }
-        limits.* = .{ .max_offset_nm = bond.max_offset_nm, .min_space_nm = bond.min_space_nm };
+        limits.* = .{ .max_offset_nm = bond.max_offset_nm, .min_space_nm = bond.min_space_nm, .min_overlap_nm2 = bond.min_overlap_nm2 };
         if ((bond.resistance_ohm == null) != (bond.capacitance_ff == null)) return malformed(diag, "a bond states one of resistance_ohm and capacitance_ff: its interface needs both", .{});
         interface.* = if (bond.resistance_ohm) |r| .{ .resistance_ohm = r, .capacitance_ff = bond.capacitance_ff.? } else null;
         pair.* = .{ try face(dies, bond.a, diag), try face(dies, bond.b, diag) };
@@ -306,6 +328,47 @@ test "every malformed description is refused with its reason" {
         try std.testing.expectError(error.Malformed, parseSystem(a, c[0], "", &diag));
         if (std.mem.indexOf(u8, diag.text(), c[1]) == null) {
             std.debug.print("{s}: {s}\n", .{ c[0], diag.text() });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "face, tsv and an overlap limit read back, and their refusals" {
+    // Oracle: construct-from-answer against `parseSystem`'s schema: `face:
+    // down` is a mirrored die and `face: up` an unmirrored one, a `tsv`
+    // reads back as written, `min_overlap_nm2` sits beside the other limits;
+    // a face that is neither, a face beside a mirror, a tsv joining a layer
+    // to itself and a negative overlap are refused with their reasons.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: Diagnostic = .{};
+    const system = try parseSystem(a,
+        \\{ "dies": [
+        \\    { "name": "A", "layout": "a.gds", "deck": "d", "face": "down",
+        \\      "tsv": { "layer": "tsv", "front": "met1", "back": "bm1" } },
+        \\    { "name": "B", "layout": "b.gds", "deck": "d", "face": "up" } ],
+        \\  "bonds": [{ "a": { "die": "A", "layer": "bm1" }, "b": { "die": "B", "layer": "bump" },
+        \\              "min_overlap_nm2": 2500 }] }
+    , "", &diag);
+    try std.testing.expect(system.dies[0].mirror);
+    try std.testing.expect(!system.dies[1].mirror);
+    try std.testing.expectEqualStrings("tsv", system.dies[0].tsv.?.layer);
+    try std.testing.expectEqualStrings("met1", system.dies[0].tsv.?.front);
+    try std.testing.expectEqualStrings("bm1", system.dies[0].tsv.?.back);
+    try std.testing.expectEqual(null, system.dies[1].tsv);
+    try std.testing.expectEqual(BondLimits{ .min_overlap_nm2 = 2500 }, system.bond_limits[0]);
+    const one = "{{ \"dies\": [{{ \"name\": \"A\", \"layout\": \"a.gds\", \"deck\": \"d\"{s} }}]{s} }}";
+    const cases = [_][3][]const u8{
+        .{ ", \"face\": \"sideways\"", "", "not up or down" },
+        .{ ", \"face\": \"down\", \"mirror\": true", "", "both face and mirror" },
+        .{ ", \"tsv\": { \"layer\": \"t\", \"front\": \"m\", \"back\": \"m\" }", "", "joins m to itself" },
+        .{ "", ", \"bonds\": [{ \"a\": { \"die\": \"A\", \"layer\": \"x\" }, \"b\": { \"die\": \"A\", \"layer\": \"y\" }, \"min_overlap_nm2\": -1 }]", "min_overlap_nm2 is not a number of 0 or more" },
+    };
+    for (cases) |c| {
+        try std.testing.expectError(error.Malformed, parseSystem(a, try std.fmt.allocPrint(a, one, .{ c[0], c[1] }), "", &diag));
+        if (std.mem.indexOf(u8, diag.text(), c[2]) == null) {
+            std.debug.print("{s}{s}: {s}\n", .{ c[0], c[1], diag.text() });
             return error.TestUnexpectedResult;
         }
     }
