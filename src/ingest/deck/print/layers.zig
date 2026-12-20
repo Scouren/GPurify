@@ -140,6 +140,11 @@ pub const Printer = struct {
                 if (end[1] != 0 or end[0] > p.source.texts.items.len) return p.unprintable("layer {s}: no cell-name pattern", .{r.name});
                 break :blk p.call(r, if (c.keep) "in_cells" else "not_in_cells", try p.quotedAll(p.source.texts.items[c.first..end[0]], ", "));
             },
+            .placements => |c| blk: {
+                const end = @addWithOverflow(c.first, c.count);
+                if (end[1] != 0 or end[0] > p.source.texts.items.len) return p.unprintable("layer {s}: no cell-name pattern", .{r.name});
+                break :blk try std.fmt.allocPrint(p.arena, "placements({s})", .{try p.quotedAll(p.source.texts.items[c.first..end[0]], ", ")});
+            },
             .nets => |c| blk: {
                 const end = @addWithOverflow(c.first, c.count);
                 if (end[1] != 0 or end[0] > p.source.texts.items.len) return p.unprintable("layer {s}: no net-name pattern", .{r.name});

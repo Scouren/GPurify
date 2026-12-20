@@ -58,9 +58,19 @@ violations: 2
 The seal ring starts at (1 µm, 1 µm), 1414 nm from the origin. A 2 µm × 10 µm met1 shape at
 x = 53 µm lies outside the ring, 20 µm² against a limit of 0.
 
-**Status and limits.** Partial. SkyWater SKY130 rule x.27 is not checked: when a seal ring is
-present, a part-number block must be placed unless a text says it is not needed. No check states a
-condition on one layer's presence, and no public deck marks the part-number cell.
+A rule that holds only when another thing is present (SkyWater SKY130 x.27: a seal ring asks for
+a part-number block placement unless a text says it is not needed) is written with `extent()`, the
+whole chip as one box, and `placements("pattern", ..)`, one box per placement of a named cell:
+
+```text
+layer partnum = placements("*partnum*block*")
+layer waived = extent().with_text(note, "partnum_not_necessary")
+layer chip_ok = extent().interacting(partnum or waived)
+rule x.27 forbidden(seal.not_interacting(chip_ok))
+```
+
+**Status and limits.** Implemented. The part-number cell is found by its name, since no public
+deck marks it, so the pattern is the deck's. Rule x.27 is not in the shipped sky130 deck.
 
 **Sources.** IHP SG13G2 rules Seal.a to Seal.n
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); SkyWater SKY130 rules x.19 and x.27
@@ -168,8 +178,12 @@ The pattern of 17 `?` then `*` matches names of 17 characters or more. The cell
 layer it reads, so a long-named cell with nothing on that layer is not reported. Patterns may not
 use `[`, `]`, `{`, `}` or `\`, and a deck holds at most 64 `.in_cells` and `.not_in_cells`
 selections. The seal ring's corner at the
-origin is `origin`, under [DRC-095](#drc-095-seal-ring). SkyWater SKY130 rules x.26 and x.27,
-which hold each placement of a parametrised cell, are missing.
+origin is `origin`, under [DRC-095](#drc-095-seal-ring). A rule on each placement of a
+parametrised cell takes `placements("pattern", ..)`, one box per placement of a matching cell, the
+bounding box of what it holds. SkyWater SKY130 x.26, an `advSeal_6um` placement must overlap
+diffusion, is
+`forbidden(placements("advSeal_6um*").not_interacting(diff))`; x.27 is under
+[DRC-095](#drc-095-seal-ring). Rules x.26 and x.27 are not in the shipped sky130 deck.
 
 **Sources.** SkyWater SKY130 rules x.12 to x.29
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

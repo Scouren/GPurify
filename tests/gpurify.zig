@@ -142,6 +142,7 @@ test {
     _ = @import("gpurify/dim_directional.zig");
     _ = @import("gpurify/dim_integrity.zig");
     _ = @import("gpurify/lay_cells.zig");
+    _ = @import("gpurify/lay_placements.zig");
     _ = @import("gpurify/lay_chip.zig");
     _ = @import("gpurify/lay_classes.zig");
     _ = @import("gpurify/lay_contain.zig");

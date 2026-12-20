@@ -264,7 +264,7 @@ fn localRules(scratch: Allocator, deck: *const CompiledDeck, strings: *const Str
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(at)));
         l.* = if (layers.op(layer)) |op| switch (op) {
             // A mask split reads whole components, which no window bounds.
-            .with_text, .texts_outside, .in_cells, .nets, .nets_touching, .supply_nets, .extent, .decompose => true,
+            .with_text, .texts_outside, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .extent, .decompose => true,
             else => false,
         } else false;
         for (layers.operands(layer)) |o| l.* = l.* or labelled[@backingInt(o)];

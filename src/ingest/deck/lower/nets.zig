@@ -98,7 +98,7 @@ pub fn checkSelections(c: Ctx, doc: *const DeckSource, layers: *const LayerTable
             .nets_touching => if (operands.len != 2 or @backingInt(operands[1]) >= first) return c.malformed("E3603: layer {s} reads the nets, so its layer must be derived before them", .{name}),
             .supply_nets => if (doc.lvs.supply.items.len == 0) return c.malformed("E3604: layer {s} selects supply nets, and the deck names none", .{name}),
             // `selectsByNet` holds only for the three above.
-            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .decompose => unreachable,
+            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => unreachable,
         }
     }
 }

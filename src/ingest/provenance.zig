@@ -11,6 +11,7 @@
 //! - `pub const Provenance`, `Provenance.deinit(p: *Provenance, gpa: Allocator) void`,
 //!   `Provenance.label(p: *Provenance, gpa: Allocator, poly: PolyId, name: StrId) Allocator.Error!void`,
 //!   `Provenance.labels(p: *const Provenance) []const Label`,
+//!   `Provenance.placeBox(p: *Provenance, gpa: Allocator, tag: u64, box: Bbox) Allocator.Error!void`,
 //!   `Provenance.placeLabel(p: *Provenance, gpa: Allocator, label: PlacedLabel) Allocator.Error!void`,
 //!   `Provenance.setBlackBoxes(p: *Provenance, gpa: Allocator, boxes: []const BlackBox) Allocator.Error!void`,
 //!   `Provenance.blackBoxCount(p: *const Provenance) u32`,
@@ -85,6 +86,11 @@ pub const Provenance = struct {
     box_run_start: std.ArrayList(u32) = .empty,
     box_run_end: std.ArrayList(u32) = .empty,
     box_run_box: std.ArrayList(u32) = .empty,
+    /// One box per placement a `placements` layer selects, in walk order:
+    /// the extent of the drawn shapes the placement placed, and its tag,
+    /// bit `k` for the deck's `k`th `placements` layer.
+    placement_box: std.ArrayList(Bbox) = .empty,
+    placement_tag: std.ArrayList(u64) = .empty,
     /// The files the deck's `include` lines read, in the order first read;
     /// borrowed from the deck, which owns them.
     deck_includes: []const []const u8 = &.{},
@@ -104,6 +110,8 @@ pub const Provenance = struct {
         p.box_run_start.deinit(gpa);
         p.box_run_end.deinit(gpa);
         p.box_run_box.deinit(gpa);
+        p.placement_box.deinit(gpa);
+        p.placement_tag.deinit(gpa);
     }
 
     /// Attaches a net label to a polygon, after any existing labels of the
@@ -120,6 +128,14 @@ pub const Provenance = struct {
     /// against it without sorting.
     pub fn labels(p: *const Provenance) []const Label {
         return p.labelled.items;
+    }
+
+    /// Records one selected placement's box and its `placements` tag.
+    pub fn placeBox(p: *Provenance, gpa: Allocator, tag: u64, box: Bbox) Allocator.Error!void {
+        assert(tag != 0 and !box.isEmpty());
+        assert(p.placement_box.items.len == p.placement_tag.items.len);
+        try p.placement_box.append(gpa, box);
+        try p.placement_tag.append(gpa, tag);
     }
 
     /// Records a `TEXT` where the layout drew it, bound to nothing yet.

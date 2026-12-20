@@ -710,6 +710,42 @@ test "a cell selection takes a drawn layer and glob patterns" {
     try oneError(many.items, "at most 64");
 }
 
+test "placements boxes placements by cell name and prints as written" {
+    // Oracle: the `placements` operation of docs/src/reference/deck/layers.md:
+    // no receiver, every drawn layer an operand (as `extent()`), the
+    // `in_cells` pattern rules, at most `max_cell_selections` layers; and
+    // the round trip law: `print` is the parser's inverse.
+    const text = "layer pad = placements(\"PAD_*\", \"pad?\")\nlayer seal = placements(\"advSeal_6um*\").not_interacting(met1)\n";
+    var o = try ok(text);
+    defer o.deinit();
+    const t = &o.d().layers;
+    const pad = o.layer("pad");
+    const op = t.op(pad).?;
+    try testing.expect(op == .placements and op.placements.keep and op.placements.count == 2);
+    try testing.expectEqual(@as(usize, t.derived_start), t.operands(pad).len);
+    try testing.expectEqualStrings("pad?", t.cellSelection(op)[1]);
+    try oneError("layer y = placements(PAD)\n", "expected a cell-name pattern in quotes");
+    try oneError("layer y = placements(\"\")\n", "an empty pattern matches no cell");
+    try oneError("layer y = placements(\"[AB]\")\n", "takes `*` and `?` only");
+    const gpa = testing.allocator;
+    var many: std.ArrayList(u8) = .empty;
+    defer many.deinit(gpa);
+    for (0..ingest.deck.max_cell_selections + 1) |i| try many.print(gpa, "layer s{d} = placements(\"C{d}\")\n", .{ i, i });
+    try oneError(many.items, "at most 64 `placements` layers");
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: ingest.deck.Diag = .{};
+    const decl = "grid 1nm\nlayer met1 = gds(68, 20)\n";
+    const src = try ingest.deck.parseSource(a, gpa, decl ++ text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try ingest.deck.print(a, &src, try .init(1000), &why);
+    try testing.expect(std.mem.indexOf(u8, printed, "placements(\"PAD_*\", \"pad?\")") != null);
+    const again = try ingest.deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expectEqual(src.derived.items.len, again.derived.items.len);
+    for (src.derived.items, again.derived.items) |x, y| try testing.expectEqual(x.op, y.op);
+}
+
 test "an ignored pair is listed and may not repeat or be declared" {
     // Oracle: docs/src/reference/deck/layers.md (Ignored GDS layers): "A pair
     // is ignored once, and a pair cannot be both ignored and declared", in
