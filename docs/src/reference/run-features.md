@@ -482,9 +482,22 @@ gpurify drc synth/edited.gds --deck synth/synth.deck --incremental st    # re-ch
 The re-check is 2.0x to 2.4x faster than the full run, by medians of runs under the same load; its
 report is the full run's, byte for byte. It keeps 586 regions of the four local rules and checks
 the one new square in each; reading the layout, building the flat layout, hashing its shapes, the
-two density rules (which run whole) and writing the 24.8 MB state are the time left. The first run
-is about 1.7x slower than a run without `--incremental`: it runs each local rule one region at a
-time, and writes the state.
+two density rules (which run whole) and writing the 24.8 MB state are the time left.
+
+A first run, with no state yet, cuts every local rule into regions and runs them on the same
+workers as a plain run, and writes the state. At commit `1c0a2a8`, the same layout and machine
+under a load average of 8 to 10, wall time of each run:
+
+| Run | Threads | Time (s) | Median |
+|---|---|---|---|
+| Plain run, unedited | 4 | 6.82, 7.01, 6.20, 6.27, 7.04 | 6.82 |
+| First `--incremental` run, unedited | 4 | 6.40, 6.50, 6.80, 6.75, 7.05 | 6.75 |
+| Plain run, unedited | 1 | 6.07, 5.48, 5.32 | 5.48 |
+| First `--incremental` run, unedited | 1 | 6.05, 5.66, 6.15 | 6.05 |
+
+So the first run costs 0.99x a plain run on 4 threads and 1.10x on 1. Before that commit it ran the
+regions one at a time and cost about 1.7x. Its report is the plain run's, and its state is the same
+bytes on 1 and 4 threads.
 
 **Status and limits.** Partial. ERC, LVS and PEX run whole. Net rules (`net_spacing`, `nets:`
 selections) run whole rather than on the nets an edit changed. A run under `--hierarchy
