@@ -84,6 +84,7 @@
   - [Connectivity checks](reference/erc/classic.md)
   - [Programmable electrical checks](reference/erc/perc.md)
   - [Planarity checks](reference/erc/planarity.md)
+  - [Hierarchical ERC](reference/erc/hierarchy.md)
 - [PEX checks](reference/pex/README.md)
   - [Resistance extraction](reference/pex/resistance.md)
   - [Capacitance extraction](reference/pex/capacitance.md)
