@@ -8,7 +8,8 @@
 //! `system <system.json> --reference <netlist>`, `compare <reference>
 //! <candidate>`, `deck <deck> --format json`, `characterise <deck>` or `lvs
 //! --xref <file.lvsdb>` (cli/args.zig, cli/compare.zig, cli/deck.zig,
-//! cli/characterise.zig, cli/xref.zig). `--deck` names a deck file
+//! cli/characterise.zig, cli/xref.zig), or `serve --deck <deck>`, a
+//! resident process answering JSON requests on stdin (cli/serve/). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
 //! Every refusal is decided before the report's first byte, so a refused
 //! run leaves stdout empty. The text and JSON reports are then written to
@@ -38,6 +39,7 @@ const options = @import("cli/options.zig");
 const parasitics = @import("cli/parasitics.zig");
 const select = @import("cli/select.zig");
 const incremental = @import("cli/incremental.zig");
+const serve = @import("cli/serve/session.zig");
 
 /// Written into every report header and printed by `--version`: the
 /// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
@@ -104,6 +106,13 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
+    // A deck held resident, and one request a line on standard input.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "serve")) {
+        const buffer = try env.gpa.alloc(u8, serve.max_line);
+        defer env.gpa.free(buffer);
+        var in = std.Io.File.stdin().reader(env.io, buffer);
+        return serve.run(env.gpa, env.io, env.dir, argv[1..], &in.interface, out, err, tool_version);
+    }
     // One deck and no layout: its pattern capacitance tables.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "characterise")) return characterise_cli.run(arena, env.io, env.dir, argv[1..], cpuThreads(), out, err);
     var message: []const u8 = "";
@@ -629,6 +638,7 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = serve;
     _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/dynamic.zig");
@@ -639,6 +649,7 @@ test {
     _ = @import("cli/tests/incremental.zig");
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/select.zig");
+    _ = @import("cli/tests/serve.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
