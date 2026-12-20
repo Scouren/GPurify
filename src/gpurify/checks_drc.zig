@@ -91,9 +91,15 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
     const hierarchy: ?*const geom.hier.HierStore = if (loaded.hierarchy) |*h| h else if (mode == .flat) null else if (loaded.read_hierarchy) |*h| h else if (try hier_drc.prepare(scratch, loaded, &store)) &store else null;
     // Read from the library the flat store was flattened from.
     if (hierarchy) |h| if (loaded.hierarchy == null) assert(hier_drc.agrees(loaded, h));
+    // An asked tile edge too small for the layout is raised, and recorded.
+    var used = how;
+    if (how.mode == .tiled) if (hierarchy) |h| {
+        used.tile.size = tile.edgeUsed(how.tile.size, h);
+        if (used.tile.size != how.tile.size) out.tile_raised = .{ how.tile.size.?, used.tile.size.? };
+    };
     const stages = deck.deck.stages.name.len;
     if (stages == 0) {
-        try rulesInto(scratch, gpa, device, plan, how, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, plan, used, hierarchy, request, resident, loaded, extracted, &deck.drc, deck.custom.items, deck.measures.items, &violations, &runs);
         try run_.appendStage(run_arena, out, &violations, runs.items);
         return .ran;
     }
@@ -122,7 +128,7 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
             for (measures.items) |rule| try out.runs.append(run_arena, held(rule.id));
             continue;
         }
-        try rulesInto(scratch, gpa, device, plan, how, hierarchy, request, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
+        try rulesInto(scratch, gpa, device, plan, used, hierarchy, request, resident, loaded, extracted, &staged, customs.items, measures.items, &violations, &runs);
         dirty = std.mem.findScalar(report.Severity, violations.severity.items, .@"error") != null;
         try run_.appendStage(run_arena, out, &violations, runs.items);
     }
