@@ -254,6 +254,20 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
             const l = try r.two();
             break :blk .{ .edge_enclosure_round = .{ .edges = l[0], .outer = l[1], .limit = try r.length("limit") } };
         },
+        .pad_shape => blk: {
+            const shape: @import("rows.zig").PadShape = .{ .layer = try r.one(), .circle = try r.optFlag("circle"), .octagon = try r.optFlag("octagon") };
+            if (!(shape.circle or shape.octagon)) return r.fail(error.MissingParam, "circle");
+            break :blk .{ .pad_shape = shape };
+        },
+        // D29: no public source states the geometry either condition
+        // holds, so a row stating one is refused by its name, and a row
+        // stating neither says nothing.
+        .slot_pattern => {
+            _ = try r.two();
+            if (try r.optFlag("stagger")) return r.fail(error.UndefinedCondition, "stagger");
+            if (r.stated("max_space")) return r.fail(error.UndefinedCondition, "max_space");
+            return r.fail(error.MissingParam, "stagger");
+        },
         .enclosure_euclidean => blk: {
             const l = try r.two();
             break :blk .{ .enclosure_euclidean = .{ .outer = l[0], .inner = l[1], .limit = try r.length("limit"), .by_outer = try r.flag("by_outer") } };

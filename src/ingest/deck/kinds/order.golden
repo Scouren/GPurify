@@ -159,6 +159,8 @@ lele_conflict - ge lele_conflict { 0 } more=false limit=limit
 diag_width - ge diag_width { 0 } more=false limit=limit
 diag_space - ge diag_spacing { 0 } more=false limit=limit
 diag_edge_length - ge diag_min_edge_length { 0 } more=false limit=limit
+pad_shape - absent pad_shape { 0 } more=false limit=- circle:circle octagon:octagon
+slot_pattern - absent slot_pattern { 0, 1 } more=false limit=- stagger:stagger max_space:max_space
 length - ge edge_min_length { 0 } more=false limit=limit
 space - ge edge_spacing { 0 } more=false limit=limit
 space - ge edge_spacing { 0, 1 } more=false limit=limit
