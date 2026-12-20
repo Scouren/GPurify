@@ -13,11 +13,19 @@
 //! than its reach (the per-cell route's `.figure` and `.reach` kinds,
 //! held to the flat run by `hier_drc`'s and PAR's differentials) and
 //! `regions.splittable` takes it on this store (its layers computed
-//! polygons, rectilinear unless its kind measures any angle alike). Every
-//! other rule runs whole: a kind that reads windows over the die
-//! (`global`), the nets (`nets`), or that no differential holds per
-//! cluster (`unproven`); the deck's custom and measure rules; and a rule
-//! whose region did not run.
+//! polygons, rectilinear unless its kind measures any angle alike). A
+//! net kind whose verdict reads the nets only by equality within its
+//! reach (`net_regions`: `net_spacing`) goes by region too, over its
+//! layers and the drawn layers its derived ones take nets from, each
+//! region run with its rows' nets; its regions also hold their rows' net
+//! classes (state.zig), and a region is reused only while the net column
+//! parts its rows the same way, so an edit that joins or splits nets
+//! re-checks exactly the regions whose rows it joined or split. The net
+//! column itself is the extraction's, traced whole. Every other rule runs
+//! whole: a kind that reads windows over the die (`global`), the nets
+//! otherwise (`nets`), or that no differential holds per cluster
+//! (`unproven`); the deck's custom and measure rules; and a rule whose
+//! region did not run.
 //!
 //! A region is a union of whole clusters (rows within the rule's reach of
 //! each other, transitively, on every layer it reads), so the rule's
@@ -37,17 +45,18 @@
 //! made); one store for every `run` of a session. cli/incremental.zig
 //! holds the first two by the state's deck and options keys. What the
 //! cache checks itself, per region: every row still there by content, in
-//! the same order, the same reach, no other row within it, and that each
+//! the same order, the same reach, no other row within it, for a net rule
+//! the same net classes, and that each
 //! region it runs again ran and made no column a state cannot hold.
 //!
 //! Cites: regions.zig (subStore, assign, toFlat), hier_drc/kinds.zig
 //! (route, haloOf).
 //!
 //! Contents:
-//! - `pub const Options = struct { region_rows, force_halo }`
-//! - `pub const Route = enum { regions, global, nets, unproven }`, `pub fn routeOf(kind: Kind) Route`
+//! - `pub const Options = struct { region_rows, force_halo, ignore_nets }`
+//! - `pub const Route = enum { regions, net_regions, global, nets, unproven }`, `pub fn routeOf(kind: Kind) Route`
 //! - `pub const Trace = struct`, `Trace.Whole = enum { kind, layers, region }`, `pub const Session = struct`, `Session.init`
-//! - `pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const RuleSet, store: *const GeometryStore, strings: *const StrTable, request: Request, taken: []bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
+//! - `pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, strings: *const StrTable, request: Request, taken: []bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void`
 //! - `pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -70,6 +79,7 @@ const Request = check.drc.Request;
 const Kind = check.drc.Kind;
 const regions = @import("../regions.zig");
 const route = @import("../hier_drc/root.zig").kinds;
+const no_net = check.proximity.no_net;
 const keys = @import("keys.zig");
 const tasks = @import("tasks.zig");
 const schedule = @import("../schedule.zig");
@@ -87,10 +97,13 @@ pub const Options = struct {
     /// Tests only: every rule's reach replaced by this, a mutation the
     /// differential against the full run must catch.
     force_halo: ?Dbu = null,
+    /// Tests only: a net rule's region reused whatever its rows' nets now,
+    /// the stale reuse the differential must catch.
+    ignore_nets: bool = false,
 };
 
 /// How a DRC kind runs under `--incremental` (module doc).
-pub const Route = enum { regions, global, nets, unproven };
+pub const Route = enum { regions, net_regions, global, nets, unproven };
 
 /// What the cache did with one rule.
 pub const Trace = struct {
@@ -134,6 +147,10 @@ pub const Session = struct {
 /// A row with no counterpart.
 const none = std.math.maxInt(u32);
 
+/// The most layers a rule reads here: its own and, for a net rule, the
+/// drawn layers its derived layers take their nets from.
+const max_layers = 14;
+
 /// One rule's course through `run`: why it runs whole, or its entry,
 /// its previous regions, what planning found, and its tasks
 /// `first..first + count` of the stage's.
@@ -171,12 +188,14 @@ const Planning = struct {
     session: *const Session,
     rules: *const RuleSet,
     store: *const GeometryStore,
+    nets: ?[]const u32,
     plans: []Plan,
 
     fn one(p: *const Planning, k: usize) void {
         const plan = &p.plans[k];
         if (plan.trace.whole != null) return;
-        planRegions(p.gpa, p.session, p.rules, plan.at, p.store, plan.old, plan.entry.halo, &plan.planned) catch |err| {
+        const nets = if (plan.entry.nets) p.nets.? else null;
+        planRegions(p.gpa, p.session, p.rules, plan.at, p.store, nets, plan.old, plan.entry.halo, &plan.planned) catch |err| {
             plan.planned.err = err;
         };
     }
@@ -188,7 +207,15 @@ pub fn routeOf(kind: Kind) Route {
     return switch (route.route(kind)) {
         .figure, .reach => .regions,
         .flat_global => .global,
-        .flat_nets => .nets,
+        .flat_nets => switch (kind) {
+            // Pairs within the limit, each judged by whether its two rows'
+            // nets are one (spacing/net.zig `Need`), a derived row's net
+            // taken from the drawn rows it overlaps: the verdict reads the
+            // nets only by equality, within the reach. `examined` counts
+            // the pairs of the relation within the limit.
+            .net_spacing => .net_regions,
+            else => .nets,
+        },
         .flat_unproven => .unproven,
     };
 }
@@ -199,8 +226,10 @@ pub fn routeOf(kind: Kind) Route {
 /// same at every call of one session. The regions to run again, of every
 /// rule, run together on the device's workers (tasks.zig). Asserts
 /// `taken` has one flag per rule, none set.
-pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const RuleSet, store: *const GeometryStore, strings: *const StrTable, request: Request, taken: []bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, strings: *const StrTable, request: Request, taken: []bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     assert(taken.len == rules.len());
+    // A net column that does not cover the store is none.
+    const nets: ?[]const u32 = if (poly_net) |n| (if (n.len == store.polyCount()) n else null) else null;
     for (taken) |t| assert(!t);
     if (!session.prepared) try prepare(gpa, session, store);
     assert(session.next.rows.items.len == store.polyCount());
@@ -220,17 +249,26 @@ pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const Rule
         const rule = rules.get(@intCast(at));
         const id = rules.id.items[at];
         var plan: Plan = .{ .trace = .{ .rule = id }, .entry = undefined, .at = @intCast(at) };
-        if (routeOf(std.meta.activeTag(rule)) != .regions) {
+        const by_nets = routeOf(std.meta.activeTag(rule)) == .net_regions;
+        const reach: ?Dbu = switch (routeOf(std.meta.activeTag(rule))) {
+            .regions => regions.splittable(rule, store, 1),
+            .net_regions => netSplittable(rules, @intCast(at), store, nets),
+            .global, .nets, .unproven => null,
+        };
+        if (routeOf(std.meta.activeTag(rule)) != .regions and !by_nets) {
             plan.trace.whole = .kind;
-        } else if (regions.splittable(rule, store, 1)) |halo| {
+        } else if (reach) |halo| {
             const name = strings.resolve(id);
-            plan.entry = try state_.Rule.init(session.arena, name, session.options.force_halo orelse halo);
+            plan.entry = try state_.Rule.init(session.arena, name, session.options.force_halo orelse halo, by_nets);
             plan.old = if (session.previous) |p| p.find(name) else null;
+            if (plan.old) |o| if (o.nets != by_nets) {
+                plan.old = null;
+            };
         } else plan.trace.whole = .layers;
         plans.appendAssumeCapacity(plan);
     }
     // The regions kept and to run, rule by rule on the workers.
-    const planning: Planning = .{ .gpa = gpa, .session = session, .rules = rules, .store = store, .plans = plans.items };
+    const planning: Planning = .{ .gpa = gpa, .session = session, .rules = rules, .store = store, .nets = nets, .plans = plans.items };
     tasks.each(schedule.workers(device), plans.items.len, &planning, Planning.one);
     for (plans.items) |*plan| if (plan.trace.whole == null) {
         if (plan.planned.err) |err| return err;
@@ -238,7 +276,8 @@ pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const Rule
         const old = plan.old;
         for (kept.k.items, 0..) |k, c| {
             const rows = kept.rows.items[kept.start.items[c]..kept.start.items[c + 1]];
-            try plan.entry.addRegion(session.arena, rows, old.?.examined.items[k], &old.?.found, old.?.foundOf(k));
+            const classes = if (plan.entry.nets) try classesOf(session.arena, nets.?, rows) else null;
+            try plan.entry.addRegion(session.arena, rows, classes, old.?.examined.items[k], &old.?.found, old.?.foundOf(k));
             plan.trace.kept += 1;
             plan.trace.found_kept += old.?.foundOf(k)[1] - old.?.foundOf(k)[0];
         }
@@ -253,7 +292,7 @@ pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const Rule
         gpa.free(results);
     }
     @memset(results, .{});
-    tasks.runAll(gpa, device, rules, store, request, work.items, results);
+    tasks.runAll(gpa, device, rules, store, nets, request, work.items, results);
     // The answers in rule order; the first error in rule order is returned.
     for (plans.items, 0..) |*plan, at| {
         const id = rules.id.items[at];
@@ -273,7 +312,8 @@ pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const Rule
         }
         const entry = &plan.entry;
         for (mine, work.items[plan.first..][0..plan.count]) |*r, t| {
-            try entry.addRegion(session.arena, t.rows, r.runs.items[0].examined, &r.found, .{ 0, r.found.len() });
+            const classes = if (entry.nets) try classesOf(session.arena, nets.?, t.rows) else null;
+            try entry.addRegion(session.arena, t.rows, classes, r.runs.items[0].examined, &r.found, .{ 0, r.found.len() });
             plan.trace.ran += 1;
             plan.trace.rows_ran += t.rows.len;
         }
@@ -365,9 +405,11 @@ fn runEnd(hashes: []const u128, order: []const u32, from: usize) usize {
 /// Rule `at` region by region (module doc), into `out`: the previous
 /// regions still valid, and every other row of its layers clustered and
 /// dealt into new regions, one task each. Reads `session` only.
-fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, at: u32, store: *const GeometryStore, old: ?*const state_.Rule, halo: Dbu, out: *Planned) Error!void {
-    var buf: [7]LayerId = undefined;
-    const layers = regions.layersOf(rules.get(at), &buf);
+fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, at: u32, store: *const GeometryStore, nets: ?[]const u32, old: ?*const state_.Rule, halo: Dbu, out: *Planned) Error!void {
+    var buf: [max_layers]LayerId = undefined;
+    const layers = layersOf(rules, at, &buf);
+    var classes: std.ArrayList(u32) = .empty;
+    defer classes.deinit(gpa);
     // Each previous region whose rows are all here, in order: a candidate.
     const covered = try gpa.alloc(bool, store.polyCount());
     defer gpa.free(covered);
@@ -387,7 +429,13 @@ fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, a
             if (now == none or (j > 0 and now <= mapped.items[mapped.items.len - 1])) break false;
             try mapped.append(gpa, now);
         } else true;
-        if (!whole) {
+        // A net rule's region: its rows' nets must part them as before.
+        const parted = !whole or nets == null or session.options.ignore_nets or blk: {
+            classes.clearRetainingCapacity();
+            try classesInto(gpa, nets.?, mapped.items[start..], &classes);
+            break :blk std.mem.eql(u32, classes.items, o.classesOf(@intCast(k)));
+        };
+        if (!whole or !parted) {
             mapped.shrinkRetainingCapacity(start);
             continue;
         }
@@ -456,8 +504,86 @@ fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, a
         if (local.len == 0) continue;
         const flat = try gpa.alloc(u32, local.len);
         for (flat, local) |*f, r| f.* = if (whole) @backingInt(r) else @backingInt(rest.items[@backingInt(r)]);
-        out.tasks.appendAssumeCapacity(.{ .rule = at, .rows = flat });
+        out.tasks.appendAssumeCapacity(.{ .rule = at, .rows = flat, .nets = nets != null });
     }
+}
+
+/// Rule `at`'s layers, ascending and distinct: `regions.layersOf`, and for
+/// `net_spacing` each derived layer's net sources (`RuleSet.netSources`),
+/// which its verdict reads through the overlap.
+fn layersOf(rules: *const RuleSet, at: u32, out: *[max_layers]LayerId) []const LayerId {
+    var own: [7]LayerId = undefined;
+    const base = regions.layersOf(rules.get(at), &own);
+    var n: usize = 0;
+    for (base) |l| {
+        out[n] = l;
+        n += 1;
+    }
+    if (rules.get(at) == .net_spacing) for (base) |l| for (rules.netSources(l)) |src| {
+        if (std.mem.indexOfScalar(LayerId, out[0..n], src) != null) continue;
+        assert(n < max_layers);
+        out[n] = src;
+        n += 1;
+    };
+    std.mem.sort(LayerId, out[0..n], {}, lessLayer);
+    return out[0..n];
+}
+
+/// A net rule's reach when it may run region by region: a net column,
+/// every layer it reads (`layersOf`) computed polygons, rectilinear, and
+/// at least one row; else null.
+fn netSplittable(rules: *const RuleSet, at: u32, store: *const GeometryStore, nets: ?[]const u32) ?Dbu {
+    if (nets == null) return null;
+    const rule = rules.get(at);
+    const limit = switch (rule) {
+        .net_spacing => |r| r.limit,
+        else => unreachable,
+    };
+    var buf: [max_layers]LayerId = undefined;
+    var rows: u64 = 0;
+    for (layersOf(rules, at, &buf)) |l| {
+        if (@backingInt(l) >= store.layerCount()) return null;
+        if (store.isUncomputed(l) or store.edgesOnLayer(l).len != 0) return null;
+        const r = store.polysOnLayer(l);
+        rows += r.len();
+        for (r.start..r.end) |row| {
+            const ring = store.polyVerts(@fromBackingInt(@as(u32, @intCast(row))));
+            for (ring.xs, ring.ys, 0..) |x, y, i| {
+                const j = if (i + 1 == ring.xs.len) 0 else i + 1;
+                if (x != ring.xs[j] and y != ring.ys[j]) return null;
+            }
+        }
+    }
+    return if (rows == 0) null else limit;
+}
+
+/// Each of `rows`' net class (state.zig): the place in `rows` of the first
+/// row on its net, `no_class` for a row on no net.
+fn classesInto(gpa: Allocator, nets: []const u32, rows: []const u32, out: *std.ArrayList(u32)) Allocator.Error!void {
+    try out.ensureUnusedCapacity(gpa, rows.len);
+    var first: std.AutoHashMapUnmanaged(u32, u32) = .empty;
+    defer first.deinit(gpa);
+    for (rows, 0..) |r, j| {
+        const net = nets[r];
+        if (net == no_net) {
+            out.appendAssumeCapacity(state_.no_class);
+            continue;
+        }
+        const got = try first.getOrPut(gpa, net);
+        if (!got.found_existing) got.value_ptr.* = @intCast(j);
+        out.appendAssumeCapacity(got.value_ptr.*);
+    }
+}
+
+/// `classesInto`, in `arena`.
+fn classesOf(arena: Allocator, nets: []const u32, rows: []const u32) Allocator.Error![]const u32 {
+    var out: std.ArrayList(u32) = .empty;
+    try classesInto(arena, nets, rows, &out);
+    return out.items;
+}
+
+fn lessLayer(_: void, a: LayerId, b: LayerId) bool {
+    return @backingInt(a) < @backingInt(b);
 }
 
 /// Whether `v` carries no sparse column a state does not hold.
@@ -496,11 +622,13 @@ fn lessPoly(_: void, a: PolyId, b: PolyId) bool {
 
 test "every kind the per-cell route takes goes by region, the rest whole" {
     // Oracle: the definition, by hand: min_spacing is a reach kind,
-    // min_width a figure kind, density global, net_spacing nets,
-    // eol_spacing unproven.
+    // min_width a figure kind, density global, net_spacing a net kind
+    // judged by net equality, stack_spacing another net kind, eol_spacing
+    // unproven.
     try std.testing.expectEqual(Route.regions, routeOf(.min_spacing));
     try std.testing.expectEqual(Route.regions, routeOf(.min_width));
     try std.testing.expectEqual(Route.global, routeOf(.density));
-    try std.testing.expectEqual(Route.nets, routeOf(.net_spacing));
+    try std.testing.expectEqual(Route.net_regions, routeOf(.net_spacing));
+    try std.testing.expectEqual(Route.nets, routeOf(.stack_spacing));
     try std.testing.expectEqual(Route.unproven, routeOf(.eol_spacing));
 }

@@ -260,6 +260,51 @@ test "a state written under another reach reuses no region of that rule" {
     try testing.expect(second.kept > 0 and second.ran > 0);
 }
 
+test "a net rule re-checks only the regions whose nets an edit changed" {
+    // Oracle: the full run of the same file, and hand-worked: met1 squares
+    // A and B 200 nm apart on two nets break `nets: different` at 300 nm
+    // (one finding); five more squares 6 um apart are regions of their
+    // own. Joining A and B by two vias and a met2 bar, no met1 row moved,
+    // puts them on one net: the full run drops the finding, and so must
+    // the recheck, which runs A and B's region again and keeps the five.
+    // With the net classes ignored (`ignore_nets`) the region is reused
+    // stale and the comparison goes red.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const text = params_deck ++ "rule met1.dn space(met1; nets: different) >= 300nm\n";
+    try tmp.dir.writeFile(io, .{ .sub_path = "params.deck", .data = text });
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var layout: Layout = .{ .pairs = &.{.{ 7, 0 }}, .field = 50_000 };
+    for ([_]i32{ 0, 1200, 10_000, 16_000, 22_000, 28_000, 34_000 }) |x| try layout.polys.append(a, try squareOn(a, 7, x, 0, 1000));
+    for ([_]bool{ false, true }) |ignore| {
+        const how: harness.How = .{ .options = .{ .region_rows = 1, .ignore_nets = ignore } };
+        var edited = layout;
+        edited.polys = try layout.polys.clone(a);
+        var first: Reuse = .{};
+        const state = try compare(a, tmp.dir, &edited, "params.deck", &.{}, null, how, &first);
+        const before = try harness.runOnce(a, tmp.dir, .{ .layout = "edited.gds", .deck = "params.deck" }, &.{}, .{});
+        try testing.expect(std.mem.indexOf(u8, before.report, "\"rule\":\"met1.dn\",\"layer\"") != null);
+        // Two vias, one in each square, under one met2 bar.
+        try edited.polys.appendSlice(a, &.{ try squareOn(a, 8, 400, 400, 200), try squareOn(a, 8, 1600, 400, 200), .{ .layer = 9, .datatype = 0, .pts = try a.dupe([2]i32, &.{ .{ 300, 300 }, .{ 1900, 300 }, .{ 1900, 700 }, .{ 300, 700 } }) } });
+        var second: Reuse = .{};
+        const got = compare(a, tmp.dir, &edited, "params.deck", &.{}, state, how, &second);
+        if (ignore) {
+            try testing.expectError(error.TestExpectedEqual, got);
+            continue;
+        }
+        _ = try got;
+        const after = try harness.runOnce(a, tmp.dir, .{ .layout = "edited.gds", .deck = "params.deck" }, &.{}, .{ .session = true, .previous = state, .options = how.options });
+        try testing.expect(std.mem.indexOf(u8, after.report, "\"rule\":\"met1.dn\",\"layer\"") == null);
+        // The net rule went by region: five regions kept, A and B's run again.
+        const at = for (after.names, 0..) |n, k| (if (std.mem.eql(u8, n, "met1.dn")) break k) else return error.TestUnexpectedResult;
+        try testing.expectEqual(null, after.trace[at].whole);
+        try testing.expectEqual(5, after.trace[at].kept);
+        try testing.expectEqual(1, after.trace[at].ran);
+    }
+}
+
 test "with every reach forced to 0 the seeded comparison fails" {
     // Oracle: the mutation the module doc names: the shipped sky130 deck's
     // seeded comparison, every reach forced to 0, must find a difference
@@ -356,6 +401,12 @@ test "the route table is printed in the docs" {
         }
     }
     try testing.expectEqual(rows, std.mem.count(u8, page, "\n| `"));
+}
+
+/// A square of side `side` on GDS layer `layer`, its low corner at
+/// (`x`, `y`).
+fn squareOn(a: Allocator, layer: u16, x: i32, y: i32, side: i32) !harness.Poly {
+    return .{ .layer = layer, .datatype = 0, .pts = try a.dupe([2]i32, &.{ .{ x, y }, .{ x + side, y }, .{ x + side, y + side }, .{ x, y + side } }) };
 }
 
 /// The drawn polygons of `path` in `dir`, loaded under `deck`.

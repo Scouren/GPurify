@@ -8,7 +8,11 @@
 //! its rows as indices into `rows` (the store's flat order, ascending), the
 //! `examined` count the rule reported on the region alone, and its
 //! findings with each shape column holding a row's place in the region
-//! (`no_shape` for none). Nothing in a state names a path, a time, a
+//! (`no_shape` for none). A rule that reads nets (cache.zig's
+//! `net_regions` route) also holds each row's net class: the place in its
+//! region of the first row on the same net, `no_class` for a row on no
+//! net, so a region is reused only while its rows' nets part them the same
+//! way. Nothing in a state names a path, a time, a
 //! thread count or an interned id: the same inputs give the same bytes.
 //!
 //! The file, little-endian throughout: `magic`, the format (u32), the
@@ -16,8 +20,10 @@
 //! (16 bytes each), the body's length (u64), a digest (16 bytes: BLAKE3
 //! of every byte before it, then of the body), then the body: the row
 //! hashes (u32 count, u128 each); the rules (u32 count), each its name
-//! (u16 length, bytes), its reach (i64), its region count (u32), the region offsets
-//! (count + 1, u32), the region rows (u32), the `examined` counts (u64),
+//! (u16 length, bytes), its reach (i64), whether it holds net classes (u8),
+//! its region count (u32), the region offsets (count + 1, u32), the region
+//! rows (u32), with net classes one more u32 per row, the `examined`
+//! counts (u64),
 //! the finding offsets (count + 1, u32), then the findings column by
 //! column (layer u16, severity u8, measurement kind u8, point i64 x and y,
 //! measured and limit i128, the two shapes u32) and their markers (u32
@@ -31,8 +37,8 @@
 //! another option set's state by name.
 //!
 //! Contents:
-//! - `pub const magic`, `pub const format: u32`, `pub const Keys = struct { deck, options, layout }`
-//! - `pub const Rule = struct`, `Rule.init`, `Rule.regionCount`, `Rule.rowsOf`, `Rule.foundOf`, `Rule.addRegion`
+//! - `pub const magic`, `pub const format: u32`, `pub const Keys = struct { deck, options, layout }`, `pub const no_class`
+//! - `pub const Rule = struct`, `Rule.init`, `Rule.regionCount`, `Rule.rowsOf`, `Rule.classesOf`, `Rule.foundOf`, `Rule.addRegion`
 //! - `pub const State = struct { keys, rows, rules }`, `State.find(s, name) ?*const Rule`
 //! - `pub const Decoded = union(enum) { ok, truncated, corrupt, stale }`
 //! - `pub fn encode(arena: Allocator, state: *const State, tool_version: []const u8) Allocator.Error![]u8`
@@ -54,7 +60,10 @@ const Key = keys.Key;
 pub const magic = "gpurify incremental state\n";
 
 /// The layout of the bytes after `magic`; a reader refuses any other.
-pub const format: u32 = 1;
+pub const format: u32 = 2;
+
+/// The net class of a row on no net.
+pub const no_class: u32 = std.math.maxInt(u32);
 
 /// What a state was written for: the deck, the options and the layout
 /// (keys.zig).
@@ -70,17 +79,20 @@ pub const Rule = struct {
     /// The reach its regions were clustered at; a region is reused only
     /// under the same reach.
     halo: i64,
+    /// Whether `net_class` holds one class per row of `rows`.
+    nets: bool = false,
     start: std.ArrayList(u32) = .empty,
     rows: std.ArrayList(u32) = .empty,
+    net_class: std.ArrayList(u32) = .empty,
     examined: std.ArrayList(u64) = .empty,
     found_start: std.ArrayList(u32) = .empty,
     /// The findings; `rule` holds a placeholder the reader overwrites.
     found: Violations = .{},
 
     /// A rule with no region yet.
-    pub fn init(arena: Allocator, name: []const u8, halo: i64) Allocator.Error!Rule {
+    pub fn init(arena: Allocator, name: []const u8, halo: i64, nets: bool) Allocator.Error!Rule {
         assert(halo >= 0);
-        var r: Rule = .{ .name = try arena.dupe(u8, name), .halo = halo };
+        var r: Rule = .{ .name = try arena.dupe(u8, name), .halo = halo, .nets = nets };
         try r.start.append(arena, 0);
         try r.found_start.append(arena, 0);
         return r;
@@ -98,18 +110,30 @@ pub const Rule = struct {
         return r.rows.items[r.start.items[k]..r.start.items[k + 1]];
     }
 
+    /// Region `k`'s net classes, one per row; asserts the rule holds them.
+    pub fn classesOf(r: *const Rule, k: u32) []const u32 {
+        assert(r.nets and k < r.regionCount());
+        return r.net_class.items[r.start.items[k]..r.start.items[k + 1]];
+    }
+
     /// Region `k`'s findings: rows `[0]` to `[1]` of `found`.
     pub fn foundOf(r: *const Rule, k: u32) [2]u32 {
         assert(k < r.regionCount());
         return .{ r.found_start.items[k], r.found_start.items[k + 1] };
     }
 
-    /// Appends a region: `rows` (ascending), its `examined` count and rows
-    /// `from[0]..from[1]` of `found_in`, whose shapes are places in `rows`.
-    /// Asserts each shape names a place or none.
-    pub fn addRegion(r: *Rule, arena: Allocator, rows: []const u32, examined: u64, found_in: *const Violations, from: [2]u32) Allocator.Error!void {
+    /// Appends a region: `rows` (ascending), with nets their classes, its
+    /// `examined` count and rows `from[0]..from[1]` of `found_in`, whose
+    /// shapes are places in `rows`. Asserts each shape names a place or
+    /// none, and classes given exactly when the rule holds them.
+    pub fn addRegion(r: *Rule, arena: Allocator, rows: []const u32, classes: ?[]const u32, examined: u64, found_in: *const Violations, from: [2]u32) Allocator.Error!void {
         assert(rows.len > 0);
+        assert(r.nets == (classes != null));
         for (rows[1..], rows[0 .. rows.len - 1]) |b, a| assert(a < b);
+        if (classes) |c| {
+            assert(c.len == rows.len);
+            try r.net_class.appendSlice(arena, c);
+        }
         try r.rows.appendSlice(arena, rows);
         try r.start.append(arena, @intCast(r.rows.items.len));
         try r.examined.append(arena, examined);
@@ -210,9 +234,11 @@ pub fn encode(arena: Allocator, state: *const State, tool_version: []const u8) A
         try w.int(u16, @intCast(r.name.len));
         try body.appendSlice(arena, r.name);
         try w.int(i64, r.halo);
+        try w.int(u8, @intFromBool(r.nets));
         try w.int(u32, r.regionCount());
         try w.ints(u32, r.start.items);
         try w.ints(u32, r.rows.items);
+        if (r.nets) try w.ints(u32, r.net_class.items);
         try w.ints(u64, r.examined.items);
         try w.ints(u32, r.found_start.items);
         try writeFound(w, &r.found);
@@ -302,18 +328,21 @@ fn readBody(arena: Allocator, in: *In, state: *State) (In.Error || Allocator.Err
     const row_count = try in.int(u32);
     state.rows = .fromOwnedSlice(try in.ints(arena, u128, row_count));
     const rule_count = try in.int(u32);
-    // Each rule takes at least its 14 fixed bytes.
-    if ((in.bytes.len - in.at) / 14 < rule_count) return error.Short;
+    // Each rule takes at least its 15 fixed bytes.
+    if ((in.bytes.len - in.at) / 15 < rule_count) return error.Short;
     for (0..rule_count) |_| {
         const name = try in.take(try in.int(u16));
         const halo = try in.int(i64);
         if (halo < 0) return error.Range;
-        var r = try Rule.init(arena, name, halo);
+        const nets = try in.int(u8);
+        if (nets > 1) return error.Range;
+        var r = try Rule.init(arena, name, halo, nets == 1);
         const regions = try in.int(u32);
         if (regions == std.math.maxInt(u32)) return error.Range;
         r.start = .fromOwnedSlice(try in.ints(arena, u32, regions + 1));
         try offsets(r.start.items);
         r.rows = .fromOwnedSlice(try in.ints(arena, u32, r.start.items[regions]));
+        if (r.nets) r.net_class = .fromOwnedSlice(try in.ints(arena, u32, r.start.items[regions]));
         r.examined = .fromOwnedSlice(try in.ints(arena, u64, regions));
         r.found_start = .fromOwnedSlice(try in.ints(arena, u32, regions + 1));
         try offsets(r.found_start.items);
@@ -321,6 +350,10 @@ fn readBody(arena: Allocator, in: *In, state: *State) (In.Error || Allocator.Err
             const rows = r.rowsOf(@intCast(k));
             if (rows.len == 0) return error.Range;
             for (rows, 0..) |row, j| if (row >= row_count or (j > 0 and rows[j - 1] >= row)) return error.Range;
+            // A class is the first place of its net: at or before its row's, and its own.
+            if (r.nets) for (r.classesOf(@intCast(k)), 0..) |c, j| {
+                if (c != no_class and (c > j or r.classesOf(@intCast(k))[c] != c)) return error.Range;
+            };
         }
         try readFound(arena, in, &r);
         if (state.find(name) != null) return error.Range;

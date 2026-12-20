@@ -14,8 +14,8 @@
 //! them.
 //!
 //! Contents:
-//! - `pub const Task = struct { rule, rows }`, `pub const Result = struct`, `Result.deinit`
-//! - `pub fn runAll(gpa: Allocator, device: Device, rules: *const RuleSet, store: *const GeometryStore, request: Request, tasks: []const Task, results: []Result) void`
+//! - `pub const Task = struct { rule, rows, nets }`, `pub const Result = struct`, `Result.deinit`
+//! - `pub fn runAll(gpa: Allocator, device: Device, rules: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, tasks: []const Task, results: []Result) void`
 //! - `pub fn each(workers: u16, n: usize, ctx: anytype, comptime f: fn (@TypeOf(ctx), usize) void) void`
 
 const std = @import("std");
@@ -36,8 +36,8 @@ const regions = @import("../regions.zig");
 const schedule = @import("../schedule.zig");
 
 /// One region to run: rule `rule` of the set over flat rows `rows`,
-/// ascending.
-pub const Task = struct { rule: u32, rows: []const u32 };
+/// ascending, with `nets` the net column's values of those rows.
+pub const Task = struct { rule: u32, rows: []const u32, nets: bool = false };
 
 /// One task's answer: its findings (shapes as places in `rows`) and run
 /// row, or its error.
@@ -58,6 +58,7 @@ const Run = struct {
     kernels: Device,
     rules: *const RuleSet,
     store: *const GeometryStore,
+    poly_net: ?[]const u32,
     request: Request,
     tasks: []const Task,
     results: []Result,
@@ -77,19 +78,25 @@ const Run = struct {
         var one_store: GeometryStore = .empty;
         defer one_store.deinit(gpa);
         try regions.subStore(gpa, run.store, @ptrCast(task.rows), &one_store);
-        try check.drc.runRule(gpa, s, run.rules, task.rule, &one_store, null, run.request, &result.found, &result.runs);
+        // A net rule reads its rows' nets, in the region's row order.
+        const nets: ?[]u32 = if (task.nets) try gpa.alloc(u32, task.rows.len) else null;
+        defer if (nets) |own| gpa.free(own);
+        if (nets) |own| for (own, task.rows) |*o, r| {
+            o.* = run.poly_net.?[r];
+        };
+        try check.drc.runRule(gpa, s, run.rules, task.rule, &one_store, nets, run.request, &result.found, &result.runs);
         assert(result.runs.items.len == 1);
     }
 };
 
 /// Runs every task (module doc) into `results`, one per task.
-pub fn runAll(gpa: Allocator, device: Device, rules: *const RuleSet, store: *const GeometryStore, request: Request, tasks: []const Task, results: []Result) void {
+pub fn runAll(gpa: Allocator, device: Device, rules: *const RuleSet, store: *const GeometryStore, poly_net: ?[]const u32, request: Request, tasks: []const Task, results: []Result) void {
     assert(tasks.len == results.len);
     if (tasks.len == 0) return;
     const w: u16 = @intCast(@min(schedule.workers(device), tasks.len));
     var kernels = device;
     kernels.threads = @max(1, device.threads / w);
-    const run: Run = .{ .gpa = gpa, .kernels = kernels, .rules = rules, .store = store, .request = request, .tasks = tasks, .results = results };
+    const run: Run = .{ .gpa = gpa, .kernels = kernels, .rules = rules, .store = store, .poly_net = poly_net, .request = request, .tasks = tasks, .results = results };
     each(w, tasks.len, &run, Run.one);
 }
 

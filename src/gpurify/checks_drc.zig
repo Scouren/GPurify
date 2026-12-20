@@ -165,7 +165,7 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.
     if (how.incremental) |session| if (hierarchy == null) {
         const taken = try scratch.alloc(bool, all_rules.len());
         @memset(taken, false);
-        try incremental.cache.run(gpa, session, device, all_rules, &loaded.store, &loaded.strings, request, taken, &cached.violations, &cached.runs);
+        try incremental.cache.run(gpa, session, device, all_rules, &loaded.store, nets, &loaded.strings, request, taken, &cached.violations, &cached.runs);
         rest.order = .empty;
         rest.id = .empty;
         rest.severity = .empty;
