@@ -16,8 +16,9 @@
 //! drops properties: an `S_GDS_PROPERTY` string on a shape or text is
 //! interned as a `PROPVALUE` is, and a property on a placement is refused
 //! as one on an `SREF` is; `XNAME` (30, 31) is read and ignored (a name no
-//! accepted record uses); `CIRCLE` (27) is refused (no polygon with integer
-//! vertices is a circle), and so are `XELEMENT` and `XGEOMETRY` (32, 33),
+//! accepted record uses); `CIRCLE` (27) is read by `shapes.zig` as a
+//! polygon of grid points within a stated error (`geom.arc`);
+//! `XELEMENT` and `XGEOMETRY` (32, 33) are refused,
 //! whose meaning is not public; `CBLOCK` (34) is inflated (DEFLATE, RFC
 //! 1951). The table offsets are read and not used: names resolve after the
 //! whole file, so strict and non-strict files read alike.
@@ -264,7 +265,7 @@ pub const Reader = struct {
                     try place.text(r, c);
                     r.owner = .element;
                 },
-                20...26 => {
+                20...27 => {
                     try shapes.shape(r, c, @intCast(id));
                     r.owner = .element;
                 },
@@ -278,7 +279,7 @@ pub const Reader = struct {
                     if (base != null) return c.fail(error.UnsupportedRecord);
                     try r.cblock(c);
                 },
-                // CIRCLE, XELEMENT, XGEOMETRY (module doc), and every id past 34.
+                // XELEMENT, XGEOMETRY (module doc), and every id past 34.
                 else => return c.fail(error.UnsupportedRecord),
             }
         }

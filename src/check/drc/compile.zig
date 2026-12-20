@@ -87,6 +87,10 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
             .length, .ratio, .count, .area, .layer, .model => return c.r.fail(error.WrongParamType, "warning"),
         } else false;
         try rs.push(gpa, spec.id, rule, if (warning) .warning else .@"error");
+        if (c.r.optional("rule_tolerance")) |v| switch (v) {
+            .length => |t| if (t > 0) try rs.setTolerance(gpa, spec.id, t) else return c.r.fail(error.NonPositiveLimit, "rule_tolerance"),
+            .flag, .ratio, .count, .area, .layer, .model => return c.r.fail(error.WrongParamType, "rule_tolerance"),
+        };
     }
     return rs;
 }

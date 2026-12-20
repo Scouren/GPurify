@@ -2,7 +2,8 @@
 //! [cmp value]` → one `RuleSource` row, its kind picked from the kind table by
 //! name, modifier, layer count, comparison and the named arguments given. A
 //! layer expression among the arguments becomes a derived layer named
-//! `<rule id>@k`. Rules: docs/src/reference/deck/rules.md. Ported from
+//! `<rule id>@k`. `rule <id> [warning] [tolerance <length>] <kind>(..)`:
+//! a tolerance is the `tolerance` param of a kind with a length limit. Rules: docs/src/reference/deck/rules.md. Ported from
 //! crates/ingest/src/deck/parse.rs (`rule`, `stage`, `rule_id`, `args`,
 //! `positional`, `pick`, `cmp_text`).
 //!
@@ -39,8 +40,12 @@ pub fn rule(p: *Parser) PErr!void {
     p.context = id;
     p.inline_count = 0;
     const warning = p.eat("warning");
+    const tolerance: ?Val = if (p.eat("tolerance")) try p.value() else null;
     const name = try p.ident("a check kind");
-    if (std.mem.eql(u8, name.name, "measure")) return append(p, try parse_measure.measureRule(p, id, warning));
+    if (std.mem.eql(u8, name.name, "measure")) {
+        if (tolerance) |v| return p.fail(v.span(), "a `measure` rule takes no tolerance", .{});
+        return append(p, try parse_measure.measureRule(p, id, warning));
+    }
     _ = try p.expect("(");
     var positional: std.ArrayList(Val) = .empty;
     var named: std.ArrayList(Named) = .empty;
@@ -79,6 +84,11 @@ pub fn rule(p: *Parser) PErr!void {
     };
     for (kind.fixed) |f| try out.append(p.arena, .{ .name = f[0], .value = .{ .value = .{ .flag = f[1] } } });
     if (warning) try out.append(p.arena, .{ .name = "warning", .value = .{ .value = .{ .flag = true } } });
+    if (tolerance) |v| {
+        const length = if (kind.limit) |l| l.dim == .length else false;
+        if (!length) return p.fail(v.span(), "`{s}` compares no length: a tolerance is a distance under a length limit", .{name.name});
+        try params_mod.param(p, v, kinds.tolerance, &out);
+    }
     try append(p, .{ .id = id, .kind = kind.engine, .layers = layers.items, .params = out.items });
 }
 

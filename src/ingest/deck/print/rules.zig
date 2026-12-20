@@ -43,7 +43,8 @@ pub fn rule(p: *const Printer, r: RuleSource) PrintError![]const u8 {
         try named.append(p.arena, try std.fmt.allocPrint(p.arena, "{s}: {s}", .{ prm.name, try value(p, r, prm) }));
     }
     var text: std.ArrayList(u8) = .empty;
-    try text.print(p.arena, "rule {s}{s} {s}({s}", .{ r.id, if (warning) " warning" else "", kind.name, try std.mem.join(p.arena, ", ", positional.items) });
+    const tolerance = if ((try stated(p, r, kinds.tolerance.engine)).len == 0) "" else try std.fmt.allocPrint(p.arena, " tolerance {s}", .{try value(p, r, kinds.tolerance)});
+    try text.print(p.arena, "rule {s}{s}{s} {s}({s}", .{ r.id, if (warning) " warning" else "", tolerance, kind.name, try std.mem.join(p.arena, ", ", positional.items) });
     if (named.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", named.items)});
     try text.append(p.arena, ')');
     if (kind.limit) |limit| {

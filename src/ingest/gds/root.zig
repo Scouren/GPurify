@@ -66,7 +66,7 @@ pub const Error = error{
     /// missing what it needs (no `LAYER`/`DATATYPE`/`XY`, a boundary under
     /// three vertices, a `TEXT` without exactly one point, a reference
     /// without its name or points, a `PATH` of odd or non-positive `WIDTH`
-    /// or a `PATHTYPE` other than 0, 2 or 4). `diag.record` and `diag.offset`.
+    /// or a `PATHTYPE` other than 0, 1, 2 or 4). `diag.record` and `diag.offset`.
     UnsupportedRecord,
     /// A placement that would move geometry off the integer grid: absolute
     /// `STRANS`, a magnification not a whole number from 1 to 10^6, an angle

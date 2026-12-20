@@ -89,12 +89,12 @@ const Reader = struct {
         if (width <= 0 or @rem(width, 2) != 0) return rec.unsupported(diag, .width, start);
         const half = @divExact(width, 2);
         const caps: [2]i64 = switch (pathtype) {
-            0 => .{ 0, 0 },
+            0, 1 => .{ 0, 0 },
             2 => .{ half, half },
             4 => ext,
             else => return rec.unsupported(diag, .pathtype, start),
         };
-        try r.build.stroke(first, layer.?, datatype.?, half, caps);
+        try r.build.stroke(first, layer.?, datatype.?, half, caps, pathtype == 1);
         return end;
     }
 
