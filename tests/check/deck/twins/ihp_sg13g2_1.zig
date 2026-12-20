@@ -23,6 +23,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("activ_filler", .{ 1, 22 });
     try b.layer("gatpoly", .{ 5, 0 });
     try b.layer("gatpoly_filler", .{ 5, 22 });
+    try b.layer("gatpoly_nofill", .{ 5, 23 });
     try b.layer("cont", .{ 6, 0 });
     try b.layer("nsd", .{ 7, 0 });
     try b.layer("nsd_block", .{ 7, 21 });
@@ -263,6 +264,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("GFil.f", row(.min_spacing_diff, .{ .a = l("gatpoly_filler"), .b = l("trans") }, .{ .limit = 1100 }));
     try b.rule("GFil.g", row(.global_density, .{ .layer = l("gatpoly_den"), .boundary = l("prboundary") }, .{ .limit = 0.15, .maximum = false }));
     try b.rule("GFil.j", row(.min_extension, .{ .layer = l("gatpoly_filler"), .reference = l("activ_filler") }, .{ .limit = 180 }));
+    try b.rule("GFil.i", row(.forbidden, .{ .layer = l("gatpoly_nofill").withBboxMax(&.{.{ .above = 400_000 }}) }, .{}));
     try b.rule("pSD.a", row(.min_width, .{ .layer = l("psd") }, .{ .limit = 310 }));
     try b.rule("pSD.b", row(.min_spacing, .{ .layer = l("psd") }, .{ .limit = 310 }));
     try b.rule("pSD.b.notch", row(.notch, .{ .layer = l("psd") }, .{ .limit = 310 }));

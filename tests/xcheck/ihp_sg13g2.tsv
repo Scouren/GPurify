@@ -453,7 +453,7 @@ CntB.a1	CntB.a1	CntB.a1	agrees
 -	CntB.h	CntB.h	ours_missing	ContBar rules: need a square/bar shape class (deck note)
 -	CntB.h1	CntB.h1	ours_missing	ContBar rules: need a square/bar shape class (deck note)
 -	CntB.j	CntB.j	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	GFil.i	GFil.i	ours_missing	GatPoly:nofill maximum area: not expressible (deck note)
+GFil.i	GFil.i	GFil.i	agrees	maximum no-fill extent as forbidden(gatpoly_nofill.with_bbox_max(> 400um)), [DRC] 5_9_gatpolyfiller.drc
 Gat.a3	Gat.a3	Gat.a3	agrees	
 Gat.a4	Gat.a4	Gat.a4	agrees	
 Gat.f	Gat.f	Gat.f	agrees	
