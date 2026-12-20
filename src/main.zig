@@ -374,6 +374,11 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
+    // A --tile too small for the layout ran at a larger edge: say which.
+    if (out.outputs.tile_raised) |r| {
+        const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);
+        try err.print("note: tile: --tile {d} um raised to {d} um, the least edge that keeps the layout within {d} tiles per axis\n", .{ @as(f64, @floatFromInt(r[0])) / per_um, @as(f64, @floatFromInt(r[1])) / per_um, gpurify.tile.tiles.max_axis_tiles });
+    }
     const w = window orelse return out;
     const outside = try select.keepWindow(arena, &out.outputs, w);
     const s = out.summary;

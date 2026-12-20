@@ -1,7 +1,8 @@
 //! `--hierarchy hierarchical` end to end through the command line, which
 //! loads and checks in steps (main.zig `selectedRun`): the run leaves out
 //! the flat layout when nothing in it reads it (hier_drc/need.zig), says
-//! why on stderr when something does, and its report is the flat run's.
+//! why on stderr when something does, and its report is the flat run's;
+//! `--hierarchy tiled` says on stderr when it raised `--tile`.
 //!
 //! Contents: tests only.
 
@@ -92,5 +93,40 @@ test "drc --hierarchy hierarchical gives the flat run's bytes with --rdb and wit
         try testing.expectEqualStrings(got[0][1], got[1][1]);
         try testing.expectEqualStrings(got[0][2], got[1][2]);
         try testing.expectEqualStrings(rdb[0], rdb[1]);
+    }
+}
+
+test "drc --hierarchy tiled names the tile edge it raised, and reports what flat does" {
+    // Oracle: arithmetic by hand. The layout spans x 0 to 2_000_020 nm,
+    // 2_000_021 points, and ceil(2_000_021 / 1024) = 1954 nm is the least
+    // edge within 1024 tiles per axis: --tile 0.5 runs at 1.954 um and
+    // says so; --tile 2 is over it and runs as asked, without a note.
+    // stdout and the exit code are the flat run's either way.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cells = [_]gds.Structure{
+        .{ .name = "C", .rects = &.{ .{ 1, 0, .{ 0, 0, 20, 100 } }, .{ 1, 0, .{ 50, 0, 70, 100 } } } },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "C", .at = .{ 0, 0 } }, .{ .cell = "C", .at = .{ 1_999_950, 0 } } } },
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer a = gds(1, 0)\nrule a.width width(a) >= 40nm\nrule a.space space(a) >= 50nm\n" });
+    const flat = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--hierarchy", "flat" });
+    // Findings: each cell's two bars are 30 nm apart, and 20 nm wide.
+    try testing.expect(flat[1].len != 0 and flat[0] != 0);
+    const Case = struct { tile: []const u8, note: []const u8 };
+    const cases = [_]Case{
+        .{ .tile = "0.5", .note = "note: tile: --tile 0.5 um raised to 1.954 um, the least edge that keeps the layout within 1024 tiles per axis\n" },
+        .{ .tile = "2", .note = "" },
+    };
+    for (cases) |case| {
+        const got = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--hierarchy", "tiled", "--tile", case.tile });
+        try testing.expectEqual(flat[0], got[0]);
+        try testing.expectEqualStrings(flat[1], got[1]);
+        try testing.expectEqualStrings(try std.mem.concat(arena, u8, &.{ case.note, flat[2] }), got[2]);
     }
 }

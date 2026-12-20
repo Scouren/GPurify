@@ -15,11 +15,12 @@
 //!
 //! The tile edge is the command line's (`Options.size`) or one chosen
 //! from each rule's ring count (`tiles.tileEdge`); the report does not
-//! depend on it.
+//! depend on it. An asked edge under the layout's longer side over
+//! `tiles.max_axis_tiles` is raised to it (`edgeUsed`), and the run says so.
 //!
 //! Contents:
 //! - `pub const Options = struct { size }`, `pub const Path = enum { tiled, untiled }`, `pub const Trace = struct`
-//! - `pub fn edgeOf(um: ?f64, grid: Grid) ?Dbu`
+//! - `pub fn edgeOf(um: ?f64, grid: Grid) ?Dbu`, `pub fn edgeUsed(size: ?Dbu, hs: *const HierStore) ?Dbu`
 //! - `pub fn tileable(rs: *const RuleSet, table: *const LayerTable, at: u32, hs: *const HierStore, layers: *need.RuleLayers) ?Dbu`
 //! - `pub fn run(gpa: Allocator, device: Device, resident: ?*ResidentStore, rs: *const RuleSet, loaded: *const Loaded, hs: *const HierStore, poly_net: ?[]const u32, request: Request, options: Options, out: *Violations, runs: *std.ArrayList(RuleRun), trace: ?*Trace) Error!void`
 //! - `reach`: the tiling table; `tiles`: one rule tiled; `walk`: a tile's rings from the hierarchy
@@ -29,6 +30,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
+const Bbox = geom.Bbox;
 const Grid = geom.Grid;
 const Device = geom.Device;
 const ResidentStore = geom.ResidentStore;
@@ -77,6 +79,24 @@ pub fn edgeOf(um: ?f64, grid: Grid) ?Dbu {
     assert(grid.dbu_per_um > 0);
     const units = @min(@round(e * @as(f64, @floatFromInt(grid.dbu_per_um))), @as(f64, @floatFromInt(geom.max_abs_dbu)));
     return @max(1, @as(Dbu, @intFromFloat(units)));
+}
+
+/// The edge every tiled rule of a run over `hs` uses when `size` is
+/// asked: `size`, raised to the whole layout's longer side over
+/// `tiles.max_axis_tiles` when under it. No rule's layers span more
+/// than the whole layout, so `tiles.tileEdge` raises it no further.
+/// Null when none is asked.
+pub fn edgeUsed(size: ?Dbu, hs: *const HierStore) ?Dbu {
+    const s = size orelse return null;
+    assert(s >= 1);
+    var box = Bbox.empty;
+    for (hs.roots.items) |root| {
+        const rows = hs.layerRows(root);
+        for (hs.layer_box.items[rows.start..rows.end]) |b| box = box.merge(b);
+    }
+    const used = if (box.isEmpty()) s else tiles.tileEdge(s, box, 0);
+    assert(used >= s);
+    return used;
 }
 
 /// The reach of rule `at` when it runs tiled (module doc), else null;
