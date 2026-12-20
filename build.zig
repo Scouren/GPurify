@@ -139,6 +139,10 @@ pub fn build(b: *Build) void {
     // one corpus case against Rust's golden bytes (tests/golden.rs's job:
     // exit code, stdout, stderr).
     const test_cli = b.step("test-cli", "Run the CLI's tests and the binary against a golden");
+    // The built binary, for the test that kills it part way (--checkpoint).
+    const bin = b.addOptions();
+    bin.addOptionPath("gpurify", exe.getEmittedBin());
+    const bin_import: Import = .{ .name = "bin", .module = bin.createModule() };
     // The CLI's tests also read goldens and the reference page under the
     // root (`paths`) and draw synthetic layouts (`testgen`).
     const cli_tests = b.addRunArtifact(b.addTest(.{ .name = "cli", .root_module = b.createModule(.{
@@ -146,7 +150,7 @@ pub fn build(b: *Build) void {
         .target = target,
         .optimize = optimize,
         .link_libc = gpu,
-        .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "testgen", .module = testgen }, paths_import, build_info_import },
+        .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "testgen", .module = testgen }, paths_import, build_info_import, bin_import },
     }) }));
     cli_tests.has_side_effects = true; // reads tests/ and docs/ files the cache cannot see
     test_cli.dependOn(&cli_tests.step);

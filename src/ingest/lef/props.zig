@@ -12,6 +12,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const lex = @import("../lefdef/root.zig").lex;
 const Lexer = lex.Lexer;
 const Error = lex.Error;
@@ -30,35 +31,41 @@ pub fn mustJoinAllPorts(lx: *const Lexer, value: []const u8) Error!bool {
 }
 
 /// Reads `LEF58_CELLEDGESPACINGTABLE`, `CELLEDGESPACINGTABLE [NODEFAULT]
-/// { EDGETYPE type type [options] spacing }… ;`; any other property is
-/// skipped.
+/// { EDGETYPE type type [EXCEPTABUTTED] [EXCEPTNONFILLERINBETWEEN]
+/// [OPTIONAL] [SOFT] [EXACT] spacing }… ;`; any other property is skipped.
 pub fn libraryProperty(arena: Allocator, lx: *const Lexer, dbu: i64, lef: *Lef, name: []const u8, value: []const u8) Error!void {
     if (!std.mem.eql(u8, name, "LEF58_CELLEDGESPACINGTABLE")) return;
     var words = std.mem.tokenizeAny(u8, unquote(value), " \t\r\n\x0b\x0c;");
     if (!eql(words.next(), "CELLEDGESPACINGTABLE")) return lx.fail("LEF58_CELLEDGESPACINGTABLE does not start CELLEDGESPACINGTABLE", .{});
-    if (eql(words.peek(), "NODEFAULT")) _ = words.next();
+    if (eql(words.peek(), "NODEFAULT")) {
+        _ = words.next();
+        lef.cell_edge_no_default = true;
+    }
+    const before = lef.cell_edge_spacing.items.len;
     while (words.next()) |word| {
         if (!std.mem.eql(u8, word, "EDGETYPE")) return lx.fail("LEF58_CELLEDGESPACINGTABLE: {s} where EDGETYPE belongs", .{word});
         const first = words.next() orelse return early(lx);
         const second = words.next() orelse return early(lx);
-        var undefined_options: std.ArrayList([]const u8) = .empty;
         var entry: lef_file.CellEdgeSpacing = .{ .first = first, .second = second };
-        while (true) {
+        // At most the five options, then the spacing.
+        for (0..6) |_| {
             const option = words.next() orelse return early(lx);
             if (std.mem.eql(u8, option, "EXCEPTABUTTED")) {
                 entry.except_abutted = true;
-            } else if (for ([_][]const u8{ "EXCEPTNONFILLERINBETWEEN", "OPTIONAL", "SOFT", "EXACT" }) |u| {
-                if (std.mem.eql(u8, option, u)) break true;
-            } else false) {
-                try undefined_options.append(arena, option);
+            } else if (std.mem.eql(u8, option, "EXCEPTNONFILLERINBETWEEN")) {
+                entry.except_non_filler = true;
+            } else if (std.mem.eql(u8, option, "OPTIONAL") or std.mem.eql(u8, option, "SOFT")) {
+                entry.advisory = true;
+            } else if (std.mem.eql(u8, option, "EXACT")) {
+                entry.exact = true;
             } else {
                 entry.spacing = lex.exactUnits(option, dbu) orelse return lx.fail("LEF58_CELLEDGESPACINGTABLE: spacing {s} is not a whole number of database units", .{option});
                 break;
             }
-        }
-        entry.undefined = undefined_options.items;
+        } else return lx.fail("LEF58_CELLEDGESPACINGTABLE: an EDGETYPE entry repeats an option", .{});
         try lef.cell_edge_spacing.append(arena, entry);
     }
+    assert(lef.cell_edge_spacing.items.len >= before);
 }
 
 /// Reads a macro's `LEF58_EDGETYPE` value: `EDGETYPE {RIGHT | LEFT | TOP |

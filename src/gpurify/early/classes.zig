@@ -113,8 +113,9 @@ pub fn measureClass(source: Source) Class {
 }
 
 /// The class a derived layer's operation gives every rule reading it: a
-/// layer selected by net reads the nets; the layout's extent and a mask
-/// split (whole components) read the whole layout; every other operation
+/// layer selected by net reads the nets; the layout's extent, the
+/// placements' boxes and a mask split (whole components) read the whole
+/// layout; every other operation
 /// reads its operands' shapes within its own lengths.
 pub fn layerClass(op: DerivedOp) Class {
     return switch (op) {
@@ -122,7 +123,8 @@ pub fn layerClass(op: DerivedOp) Class {
         .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented => .local,
         .with_text, .texts_outside, .extended, .in_cells => .local,
         .nets, .nets_touching, .supply_nets => .connectivity,
-        .extent, .decompose => .global,
+        // A placement's box spans its whole cell.
+        .extent, .placements, .decompose => .global,
     };
 }
 

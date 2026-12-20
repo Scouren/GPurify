@@ -35,6 +35,8 @@
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
 //! - `asked`: whether a rule record is one the run was asked to check (selection.zig)
 //! - `early`: the early-stage rule subset, `classes`, `Class`, `Options`, `Selection`, `select`, `classOf`, `workOf` (early/root.zig)
+//! - `checkpoint`: checkpoint and resume, `Session`, `Mode`, `Key`, `Code`, `Refusal`, `key.keyOf`,
+//!   units of DRC rules and of the ERC, LVS and PEX stages (checkpoint/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
@@ -100,6 +102,7 @@ pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
+pub const checkpoint = @import("checkpoint/root.zig");
 pub const early = @import("early/root.zig");
 pub const asked = @import("selection.zig").asked;
 pub const regions = @import("regions.zig");

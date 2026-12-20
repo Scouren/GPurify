@@ -1,0 +1,12 @@
+# Ledger: cell edge-type spacing (def.cell_edge_spacing) against OpenROAD's
+# detailed-placement check (dpl check_placement, DPL-0009), case by case,
+# verdict by verdict. tests/gpurify/celledge_openroad.zig holds every line
+# to it under -Dcomparison-tests; a case missing here gives the same verdict
+# on both sides.
+#   case     the case's name in tests/gpurify/celledge_cases.zig
+#   ours     flagged or clean: def.cell_edge_spacing (a warning counts as flagged)
+#   theirs   flagged or clean: OpenROAD 26Q2
+#   cause    the reading that makes them differ
+non_filler.other_between	clean	flagged	dpl reads EXCEPTNONFILLERINBETWEEN and ignores it; GPurify exempts the pair, as the keyword names, when a non-filler cell lies between the edges
+default.nodefault	clean	flagged	dpl reads NODEFAULT and still types untyped sides DEFAULT; GPurify types no side DEFAULT under NODEFAULT, as the keyword names
+abutted.except	clean	flagged	dpl stores EXCEPTABUTTED and ignores it; GPurify exempts a zero gap, as the keyword names

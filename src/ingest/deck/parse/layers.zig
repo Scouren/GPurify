@@ -155,6 +155,14 @@ fn layerTerm(p: *Parser) PErr!LExpr {
         _ = try p.expect("(");
         _ = try p.expect(")");
         break :blk .{ .call = .{ .op = .extent, .operands = &.{} } };
+    } else if (p.is("placements") and std.mem.eql(u8, p.text(p.peekAt(1)), "(")) blk: {
+        // `placements("pattern", ..)`: one box per matching placement,
+        // every drawn layer its operand (lowered).
+        const word = p.bump();
+        const sel = try cellPatterns(p);
+        if (p.placement_selections >= max_cell_selections) return p.failTok(word, "a deck holds at most {d} `placements` layers", .{max_cell_selections});
+        p.placement_selections += 1;
+        break :blk .{ .call = .{ .op = .{ .placements = .{ .keep = true, .first = sel[0], .count = sel[1] } }, .operands = &.{} } };
     } else blk: {
         const word = try p.ident("a layer");
         // `met1.sized(..)` lexes as one word.
@@ -351,6 +359,16 @@ fn extended(p: *Parser) PErr!DerivedOp {
 /// `in_cells("pattern", ..)` on a drawn receiver.
 fn inCells(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!DerivedOp {
     if (!(receiver == .layer and p.isDrawn(receiver.layer))) return p.fail(span, "`.{s}` selects a drawn layer's shapes by the cell they are drawn in; apply it to a `gds(..)` layer", .{op});
+    const sel = try cellPatterns(p);
+    // Each selection is one bit of a placement's tag.
+    if (p.cell_selections >= max_cell_selections) return p.fail(span, "a deck holds at most {d} `.in_cells` and `.not_in_cells` selections", .{max_cell_selections});
+    p.cell_selections += 1;
+    return .{ .in_cells = .{ .keep = eql(op, "in_cells"), .first = sel[0], .count = sel[1] } };
+}
+
+/// `("pattern", ..)`, cell-name patterns, appended to the texts: their
+/// first index and count.
+fn cellPatterns(p: *Parser) PErr![2]u32 {
     _ = try p.expect("(");
     const first: u32 = @intCast(p.out.texts.items.len);
     while (true) {
@@ -365,10 +383,8 @@ fn inCells(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!Derived
     }
     _ = try p.expect(")");
     const count: u32 = @as(u32, @intCast(p.out.texts.items.len)) - first;
-    // Each selection is one bit of a placement's tag.
-    if (p.cell_selections >= max_cell_selections) return p.fail(span, "a deck holds at most {d} `.in_cells` and `.not_in_cells` selections", .{max_cell_selections});
-    p.cell_selections += 1;
-    return .{ .in_cells = .{ .keep = eql(op, "in_cells"), .first = first, .count = count } };
+    std.debug.assert(count >= 1);
+    return .{ first, count };
 }
 
 /// A selection by net reads a named layer, checked a conductor once the

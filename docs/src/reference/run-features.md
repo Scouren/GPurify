@@ -1,8 +1,8 @@
 # Run features
 
 These features change how a run is organised rather than what a rule measures. They cover
-waivers, staged decks, routed designs, custom rules, layout edits, re-checks after an edit and the
-triage of large result sets.
+waivers, staged decks, routed designs, custom rules, layout edits, re-checks after an edit, the
+triage of large result sets and the checkpoint a long run resumes from.
 
 ## Waivers and stages
 
@@ -768,6 +768,69 @@ results.
 
 **Sources.** Siemens Calibre nmDRC-Recon fact sheet (an automatic early-stage rule subset);
 GPurify-specific classes and budget.
+
+## Long runs
+
+### FLOW-014: Checkpoint and resume
+
+**What it catches.** The hours a long signoff run loses when the machine, the job scheduler or
+the user stops it part way. A run that keeps what it has finished can carry on from there instead
+of starting again.
+
+**How GPurify measures it.** `--checkpoint <dir>` writes each unit of the run to the directory the
+moment it finishes: each DRC rule (a deck rule, a custom rule or a measure rule) and each of the
+ERC, LVS and PEX stages. A unit is one file, written to a temporary name, synced, then renamed, so
+a run stopped at any instant leaves only whole units. `--resume <dir>` reads the units there, runs
+the ones that are missing, and writes them too; its report is the uninterrupted run's, byte for
+byte, whatever the thread count of either run.
+
+Every unit file carries a checksum and the content hashes of the run's deck (every file it
+includes), layout (and LEF files), other inputs (the reference, intent, currents, power, activity,
+windows, labels and simulator models) and options, and the tool version. The hashes are the
+128-bit BLAKE3 content keys `--incremental` uses for the same deck and layout
+(src/gpurify/incremental/keys.zig), one scheme for both. A resume fails closed:
+
+- a unit file whose checksum fails, that is cut short or that does not decode is run again, and a
+  note on standard error names it;
+- a unit written for another deck, layout, input set, option set or tool version refuses the run
+  before any check, naming the file and the code: E4601 deck, E4602 layout, E4603 other inputs,
+  E4604 options, E4605 tool version or file format;
+- `--checkpoint` on a directory that already holds units refuses with E4606 (resume it, or name
+  another); a directory that cannot be created or read, or an input that cannot be read again to
+  hash it, refuses with E4607;
+- `--incremental` with `--checkpoint` or `--resume` refuses with E4608 before either directory is
+  written: a run keeps one of the two.
+
+`--early-rules` and `--hierarchy tiled` (with a `--tile` raised to fit the layout, and its note)
+resume to the uninterrupted run's standard output and standard error alike.
+
+A unit whose own computation fails (memory runs out inside one worker) stops the run with that
+error and a note naming the unit; the units the other workers finished are kept, and a resume
+runs the failed one again. A unit the disk refuses to take is named in a note and the run goes on.
+
+**In the deck.** Nothing is needed.
+
+**Example output.** A run killed part way, then resumed with one unit file damaged:
+
+```sh
+gpurify all top.gds --deck asap7 --checkpoint run.ck
+# killed
+gpurify all top.gds --deck asap7 --resume run.ck
+```
+
+```text
+note: checkpoint: unit stage.erc (`erc`) was damaged (checksum); it runs again
+```
+
+The report that follows is the uninterrupted run's.
+
+**Status and limits.** Partial. A tiled rule (`--hierarchy tiled`) is one unit, not one unit per
+tile, so a kill inside a long tiled rule loses that rule's tiles. ERC, LVS and PEX are each one
+unit, so a kill inside one of them loses that stage.
+
+**Sources.** GPurify-specific; no commercial verifier documents its checkpoint format.
+
+## Debugging and what-if
 
 ### FLOW-016: Keyed and stale waivers
 

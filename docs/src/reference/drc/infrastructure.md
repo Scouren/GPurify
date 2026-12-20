@@ -70,6 +70,7 @@ A 170 nm licon on the gate, where poly crosses diff, is a 28 900 nm² shape on `
 | `.with_text(T, "pattern")` / `.without_text(T, "pattern")` | text layer, pattern | The shapes holding a text on drawn layer `T` that matches, or the others. `*` matches any run of characters, `?` one. |
 | `T.texts_outside(L)` | layer | Each text on `T` that lies on no shape of `L`, as a one-grid-unit box. |
 | `.in_cells("pattern", ..)` / `.not_in_cells("pattern", ..)` | patterns | The shapes of a drawn layer placed under a cell whose name matches, or the others. At most 64 per deck. |
+| `placements("pattern", ..)` | patterns | One box per placement of a cell whose name matches: the bounding box of what that placement holds, unmerged. At most 64 per deck. |
 
 Bounds are one or two comparisons with `>=`, `>`, `<=` or `<`, or a single `==`:
 `with_area(>= 1um2)`, `with_width(> 1um, <= 3um)`. Bounds nothing can satisfy are an error.

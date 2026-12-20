@@ -228,7 +228,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
                 try writeString(w, t.text(x.text));
                 if (x.any_case) try w.writeAll(",\"any_case\":true");
             },
-            .in_cells => {
+            .in_cells, .placements => {
                 try w.writeAll(",\"cells\":");
                 try strs(w, t.cellSelection(op));
             },
@@ -259,7 +259,7 @@ fn opWord(op: ingest_deck.DerivedOp) []const u8 {
         .nets_touching => |keep| if (keep) "nets_touching" else "nets_not_touching",
         .supply_nets => |keep| if (keep) "supply_nets" else "signal_nets",
         .decompose => |m| m.word(),
-        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .extent, .with_area, .with_width, .edges, .with_length, .texts_outside, .extended => @tagName(op),
+        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .extent, .placements, .with_area, .with_width, .edges, .with_length, .texts_outside, .extended => @tagName(op),
     };
 }
 
