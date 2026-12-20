@@ -13,6 +13,7 @@
 //! - `pub const Cells = struct`, `pub const Shorts = struct`, `pub const Report = struct`
 //! - `pub const Inputs = struct`
 //! - `pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report) Allocator.Error!void`
+//! - `pub fn placeName(arena: Allocator, grid: Grid, what: []const u8, x: i64, y: i64) Allocator.Error![]const u8`
 //! - `pub const pairs`, `counts`, `places`, `settings`, `early`, `cell_pairs` (the tables' files)
 
 const std = @import("std");
@@ -179,6 +180,20 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report)
     assert(out.pairs.reference_device_status.len == in.reference.deviceCount());
 }
 
+/// `what at (x, y) um`: a point of `grid` in micrometres, as every LVS
+/// report names an unlabelled net or a layout device.
+pub fn placeName(arena: Allocator, grid: Grid, what: []const u8, x: i64, y: i64) Allocator.Error![]const u8 {
+    var text: std.Io.Writer.Allocating = .init(arena);
+    const w = &text.writer;
+    const per_um: f64 = @floatFromInt(grid.dbu_per_um);
+    w.print("{s} at (", .{what}) catch return error.OutOfMemory;
+    float.display(w, @as(f64, @floatFromInt(x)) / per_um) catch return error.OutOfMemory;
+    w.writeAll(", ") catch return error.OutOfMemory;
+    float.display(w, @as(f64, @floatFromInt(y)) / per_um) catch return error.OutOfMemory;
+    w.writeAll(") um") catch return error.OutOfMemory;
+    return text.written();
+}
+
 // ---- private ----
 
 fn cellsInto(arena: Allocator, scratch: Allocator, netlist: *const Netlist, strings: *const StrTable, out: *Cells) Allocator.Error!void {
@@ -285,16 +300,4 @@ fn layoutNetNames(arena: Allocator, in: Inputs, origin: *const pairs.Origin) All
         name.* = try placeName(arena, loaded.grid, "net", extent.xlo, extent.ylo);
     }
     return names;
-}
-
-fn placeName(arena: Allocator, grid: Grid, what: []const u8, x: i64, y: i64) Allocator.Error![]const u8 {
-    var text: std.Io.Writer.Allocating = .init(arena);
-    const w = &text.writer;
-    const per_um: f64 = @floatFromInt(grid.dbu_per_um);
-    w.print("{s} at (", .{what}) catch return error.OutOfMemory;
-    float.display(w, @as(f64, @floatFromInt(x)) / per_um) catch return error.OutOfMemory;
-    w.writeAll(", ") catch return error.OutOfMemory;
-    float.display(w, @as(f64, @floatFromInt(y)) / per_um) catch return error.OutOfMemory;
-    w.writeAll(") um") catch return error.OutOfMemory;
-    return text.written();
 }
