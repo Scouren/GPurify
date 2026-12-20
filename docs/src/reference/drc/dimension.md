@@ -479,8 +479,11 @@ violations: 1
 An 80 µm square plate has 6400 µm², over the 5625 µm² limit. A `forbidden` finding reports the
 shape's area against 0, at a corner of the shape.
 
-**Status and limits.** Expressible. The shipped IHP SG13G2 deck carries MIM.g this way, and the
-GF180MCU deck carries MIMTM.8b.
+**Status and limits.** Implemented, with the general checks. The shipped IHP SG13G2 deck carries
+MIM.g and LBE.b1 this way, and the GF180MCU deck carries MIMTM.8b; each is held to the foundry's
+KLayout deck on its test cells (the ledgers under `tests/xcheck/`). A no-fill region's largest
+extent (IHP GFil.i) is a bounding-box limit, under [DRC-074](density.md#drc-074-no-fill-and-exclusion-regions).
+The shipped SKY130 deck has no capm.12 or pad.3: no pinned SkyWater source states their values.
 
 **Sources.** IHP SG13G2 rules MIM.g, GFil.i and LBE.b1; SkyWater SKY130 rules capm.12 and pad.3.
 

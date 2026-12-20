@@ -108,6 +108,11 @@ pub const DerivedOp = union(enum) {
     /// `in_cells` (`keep`) or `not_in_cells`: drawn shapes of operand 0 placed
     /// under a cell matching one of patterns `first..first + count`.
     in_cells: Patterns,
+    /// `placements("pattern", ..)`: one box per placement of a cell
+    /// matching one of patterns `first..first + count` (`keep` is true),
+    /// the extent of the drawn shapes it places, unmerged; a placement
+    /// placing none has no box. Every drawn layer is an operand.
+    placements: Patterns,
     /// `nets` (`keep`) or `not_nets`: the shapes of conductor operand 0 on
     /// a net carrying a name (a layout label) that matches one of patterns
     /// `first..first + count`, or on a net carrying none that does.
@@ -130,7 +135,7 @@ pub const DerivedOp = union(enum) {
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => false,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -140,7 +145,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .decompose => false,
+            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
         };
     }
 };
@@ -150,7 +155,8 @@ pub const DerivedOp = union(enum) {
 pub const Patterns = struct { keep: bool, first: u32, count: u32 };
 
 /// The most `in_cells` and `not_in_cells` selections a deck may hold: each
-/// is one bit of the 64-bit tag a flattened shape carries.
+/// is one bit of the 64-bit tag a flattened shape carries. The same bound
+/// holds the `placements` layers, one bit each of a placement box's tag.
 pub const max_cell_selections = 64;
 
 /// Layer names and stream pairs to ids. Drawn layers come first, ascending
@@ -321,9 +327,12 @@ pub const LayerTable = struct {
         return t.texts.items[index];
     }
 
-    /// An `in_cells` op's patterns.
+    /// An `in_cells` or `placements` op's patterns.
     pub fn cellSelection(t: *const LayerTable, derived: DerivedOp) []const []const u8 {
-        const sel = derived.in_cells;
+        const sel = switch (derived) {
+            .in_cells, .placements => |sel| sel,
+            else => unreachable, // else: only these two select by cell name
+        };
         return t.texts.items[sel.first..][0..sel.count];
     }
 };

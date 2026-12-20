@@ -158,6 +158,8 @@ pub const Parser = struct {
     ignored_at: std.ArrayList(struct { pair: [2]u16, span: Span }) = .empty,
     /// `.in_cells` and `.not_in_cells` parsed so far.
     cell_selections: usize = 0,
+    /// `placements(..)` layers parsed so far.
+    placement_selections: usize = 0,
     /// Layers derived from the nets (a selection by net, or made from one):
     /// what extraction may not read (E3601).
     net_layers: std.StringHashMapUnmanaged(void) = .empty,

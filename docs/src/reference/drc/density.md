@@ -246,8 +246,10 @@ violations: 2
 A filler square sits 300 nm above the metal1 wire against IHP's 420 nm minimum, and an 800 nm
 filler is under the 1 µm minimum width.
 
-**Status and limits.** Expressible. Write each fill rule with the general checks. To add fill
-rather than check it, use the `fill` command.
+**Status and limits.** Expressible. Write each fill rule with the general checks. The shipped IHP
+SG13G2 deck carries AFil, GFil, M1Fil to M5Fil and TM1Fil to TM2Fil this way, held to IHP's
+KLayout deck on its test cells. The shipped GF180MCU deck leaves out DCF, DPF and DM: it checks
+fill only through density. To add fill rather than check it, use the `fill` command.
 
 **Sources.** IHP SG13G2 layout rules AFil, GFil and MFil
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); GlobalFoundries GF180MCU DCF, DPF and
@@ -293,7 +295,19 @@ A 2 µm filler square reaches 1 µm into the no-fill region, an overlap of 2 µm
 only touches the region too, write `metal1_filler.interacting(metal1_nofill)` instead; to keep fill
 a distance away, write `space(metal1_filler, metal1_nofill) >= <length>`.
 
+A limit on the size of a no-fill region itself is a bounding-box selection: IHP GFil.i, at most
+400 µm by 400 µm of GatPoly no-fill, is
+
+```text
+layer gatpoly_nofill = gds(5, 23)
+rule GFil.i forbidden(gatpoly_nofill.with_bbox_max(> 400um))
+```
+
+as IHP's KLayout deck writes it.
+
 **Status and limits.** Expressible. Write it with `forbidden` on a derived layer, or with `space`.
+The shipped IHP SG13G2 deck carries GFil.i, held to IHP's KLayout deck on its test cells. The
+shipped GF180MCU deck leaves out DCF.8a, DPF.15 and DM.8 with the rest of its fill rules.
 
 **Sources.** GlobalFoundries GF180MCU DCF.8a, DPF.15 and DM.8
 ([GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/));

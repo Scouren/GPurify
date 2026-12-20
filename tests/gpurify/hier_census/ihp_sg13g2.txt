@@ -1,4 +1,4 @@
-rules 418, per cell 366 (by the flat store's derived ids 0); flat: 52 (flat kind on drawn layers 21, flat kind on a derived layer 31, local kind on a derived layer 0)
+rules 419, per cell 367 (by the flat store's derived ids 0); flat: 52 (flat kind on drawn layers 21, flat kind on a derived layer 31, local kind on a derived layer 0)
 deck level: none
 angle flat drawn Angle
 density flat derived AFil.g2

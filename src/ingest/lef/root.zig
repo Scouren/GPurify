@@ -105,9 +105,14 @@ pub const CellEdgeSpacing = struct {
     spacing: i64 = 0,
     /// `EXCEPTABUTTED`: two edges that touch are exempt.
     except_abutted: bool = false,
-    /// Options no public text defines (`EXCEPTNONFILLERINBETWEEN`,
-    /// `OPTIONAL`, `SOFT`, `EXACT`); an entry with any is not checked.
-    undefined: []const []const u8 = &.{},
+    /// `EXCEPTNONFILLERINBETWEEN`: two edges with a non-filler cell
+    /// between them are exempt.
+    except_non_filler: bool = false,
+    /// `OPTIONAL` or `SOFT`: the entry is advisory, its findings warnings.
+    advisory: bool = false,
+    /// `EXACT`: only a gap of exactly `spacing` is flagged (OpenROAD
+    /// 26Q2 dpl's reading).
+    exact: bool = false,
 };
 
 /// The side of a cell an `EdgeType` types, in the macro's own frame.
@@ -160,6 +165,8 @@ pub const Lef = struct {
     ndrs: std.ArrayList(Ndr) = .empty,
     macros: std.ArrayList(Macro) = .empty,
     cell_edge_spacing: std.ArrayList(CellEdgeSpacing) = .empty,
+    /// `CELLEDGESPACINGTABLE NODEFAULT`: an untyped side is no `DEFAULT` edge.
+    cell_edge_no_default: bool = false,
 };
 
 /// Reads one LEF file into `lef`, every length converted to `dbu` units per
