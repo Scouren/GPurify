@@ -109,12 +109,14 @@ test {
     _ = @import("check/drc/octilinear.zig");
     _ = @import("check/drc/drc_octilinear.zig");
     _ = @import("check/drc/diagonal_kinds.zig");
+    _ = @import("check/drc/pad_kinds.zig");
     _ = @import("check/drc/edge_round.zig");
     _ = @import("check/drc/angle_reach.zig");
     _ = @import("check/drc/tolerance.zig");
     _ = @import("check/drc/shape_octilinear.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_any.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_pad.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/lvtn_magic.zig");
     _ = @import("check/drc/drc_kinds/root.zig");

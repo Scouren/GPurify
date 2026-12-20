@@ -67,6 +67,7 @@ pub fn drcClass(kind: DrcKind) Class {
         .eol_within_spacing, .eol_keep_out, .eol_extension_spacing, .protrusion_width, .keep_out_zone, .two_width_spacing_table => .local,
         .span_length, .convex_corner_spacing, .influence_spacing, .corner_spacing, .on_track, .max_wire_spacing => .local,
         .diag_width, .diag_spacing, .diag_min_edge_length, .edge_enclosure_round => .local,
+        .pad_shape => .local,
         // Read the nets.
         .max_distance_to_tap, .stack_spacing, .net_spacing, .defect_area => .connectivity,
         // Windows over the die, totals and scores, the die's extent,
@@ -75,6 +76,8 @@ pub fn drcClass(kind: DrcKind) Class {
         .density, .global_density, .density_balance, .cover_density, .region_density, .count, .total_area, .origin => .global,
         // A rectangle's pitch is to its nearest neighbour, however far.
         .exact_pitch => .global,
+        // Never runs: compile refuses every row; global is the safe class.
+        .slot_pattern => .global,
         .critical_area, .mean_critical_area, .via_redundancy, .dfm_score, .pattern_match, .cut_area_change => .global,
         .multi_patterning, .anchored_patterning, .sadp, .sadp_line_end, .cut_mask, .lele_conflict => .global,
     };

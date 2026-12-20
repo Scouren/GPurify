@@ -127,6 +127,8 @@ pub fn sourceOf(kind: Kind) Source {
         .diag_width,
         .diag_spacing,
         .diag_min_edge_length,
+        .pad_shape,
+        .slot_pattern,
         .enclosure_euclidean,
         .edge_width,
         .edge_facing_space,
