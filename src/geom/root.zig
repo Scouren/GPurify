@@ -28,7 +28,9 @@
 //! - `view`: `ValidatedLayer`, `Polygon`, `validateLayer`, `ringDefect`
 //! - `index`: `SpatialIndex`, `candidatePairsInto`, `crossLayerPairsInto`
 //! - `rects`: `decomposeInto`, `coveredArea`, `clippedArea`
-//! - `relation`: `pairThreshold2`, `projectedReach2`, `pairThresholdAny`
+//! - `relation`: `pairThreshold2`, `projectedReach2`, `pairThresholdAny`, `rightOfTwice2`
+//! - `diagonal`: `isDiagonal`, `edgesInto`, `narrowestWidth`, `spaceTwice2` (D03)
+//! - `arc`: `segments`, `errorBound`, `point`, `circleInto`, `capInto` (circles and round ends as rings, D02)
 //! - `width`: `narrowestFacing`, `narrowestWidth`, `narrowestWidth2`, `narrowestNeck`, `narrowestPair2`, `narrowestPairAny`, `polyEdges`
 //! - `boolean`: `unionInto`, `intersectionInto`, `subtractionInto`, `canonicalRingsInto`
 //! - `derive`: sizing, selections, holes, extents and edge layers (derive/)
@@ -54,6 +56,8 @@ pub const view = @import("view.zig");
 pub const index = @import("index.zig");
 pub const rects = @import("rects.zig");
 pub const relation = @import("relation.zig");
+pub const diagonal = @import("diagonal.zig");
+pub const arc = @import("arc.zig");
 pub const width = @import("width.zig");
 pub const boolean = @import("boolean/root.zig");
 pub const derive = @import("derive/root.zig");
@@ -118,6 +122,8 @@ test {
     _ = index;
     _ = rects;
     _ = relation;
+    _ = diagonal;
+    _ = arc;
     _ = width;
     _ = boolean;
     _ = derive;

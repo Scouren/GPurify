@@ -20,6 +20,7 @@
 //! - `pub fn protrusionWidth(c: *const Ctx, r: ProtrusionWidth) Error!Verdict`
 //! - `pub const edges` (edges.zig): `minEdgeLength`
 //! - `pub const step` (step.zig): `minStep`, `minStepAdjacent`
+//! - `pub const diagonal_limits` (diagonal.zig): `diagWidth`, `diagSpacing`, `diagMinEdgeLength` (D03)
 
 const std = @import("std");
 const geom = @import("geom");
@@ -43,6 +44,7 @@ const diagonal = @import("../diagonal.zig");
 const max_rects = @import("../max_rects.zig");
 pub const edges = @import("edges.zig");
 pub const step = @import("step.zig");
+pub const diagonal_limits = @import("diagonal.zig");
 
 /// Min width (`.width`: Euclidean at concave corners) and notch (`.notch`:
 /// facing edges across empty space only). One violation per offending

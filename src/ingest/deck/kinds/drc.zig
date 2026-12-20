@@ -403,4 +403,9 @@ pub const rows = [_]Kind{
     over(drc("cut_corner", .ge, "cut_mask", &.{0}, limit, &.{}), .{ .modifier = "vertical", .fixed = &.{ .{ "vertical", true }, .{ "corner", true } } }),
     // D43: each odd cycle of the LELE split at the same-mask space.
     drc("lele_conflict", .ge, "lele_conflict", &.{0}, limit, &.{}),
+    // D03: LEF 5.8 `DIAGWIDTH`, `DIAGSPACING` and `DIAGMINEDGELENGTH`, the
+    // limits a layer states for its diagonal edges apart from the axis ones.
+    drc("diag_width", .ge, "diag_width", &.{0}, limit, &.{}),
+    drc("diag_space", .ge, "diag_spacing", &.{0}, limit, &.{}),
+    drc("diag_edge_length", .ge, "diag_min_edge_length", &.{0}, limit, &.{}),
 };

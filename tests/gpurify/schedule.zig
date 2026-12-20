@@ -213,6 +213,26 @@ test "every shipped deck reports the sequential run's bytes under every schedule
     }
 }
 
+test "the any-angle kinds and a tolerance report the sequential run's bytes under every schedule" {
+    // Oracle: the sequential run (1 thread, deck order), on three seeded
+    // layouts whose every edge is diagonal: each schedule, 1 to 4 threads,
+    // shuffled, split into regions, writes the same JSON bytes, and every
+    // rule ran and some found.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "any.deck", .data = any_angle_deck });
+    for (0..3) |k| {
+        try tmp.dir.writeFile(io, .{ .sub_path = "turned.gds", .data = try turnedLayout(a, k + 7, 60) });
+        const rules = try expectEverySchedule(tmp.dir, .{ .layout = "turned.gds", .deck = "any.deck" }, &.{});
+        try testing.expectEqual(7, rules);
+        const json = try jsonReport(a, tmp.dir, .{ .layout = "turned.gds", .deck = "any.deck" }, &.{}, schedules[0]);
+        for ([_][]const u8{ "dw", "ds", "de", "er", "wt", "st" }) |rule| try testing.expect(countOf(json, rule) > 0);
+    }
+}
+
 test "a staged deck with measure rules reports the sequential run's bytes under every schedule" {
     // Oracle: the sequential run, on the fixture deck split into two
     // stages with measure rules in each: on DRC_ANG_FAIL the first stage
@@ -236,6 +256,46 @@ test "a staged deck with measure rules reports the sequential run's bytes under 
         const rules = try expectEverySchedule(tmp.dir, .{ .layout = layout, .deck = "staged.deck" }, &.{});
         try testing.expect(rules >= 10);
     }
+}
+
+/// D02-D04's any-angle kinds and a tolerance, over `turnedLayout`.
+const any_angle_deck =
+    \\grid 1nm
+    \\layer m1 = gds(1, 0)
+    \\layer m2 = gds(3, 0)
+    \\layer e = m1.edges()
+    \\rule dw diag_width(m1) >= 300nm
+    \\rule ds diag_space(m1) >= 400nm
+    \\rule de diag_edge_length(m1) >= 500nm
+    \\rule er enclosure(e, m2, round) >= 200nm
+    \\rule el length(e) >= 500nm
+    \\rule wt tolerance 5nm width(m1) >= 300nm
+    \\rule st tolerance 5nm space(m1) >= 400nm
+    \\
+;
+
+/// Seeded rectangles on m1 (`per_layer`, 20 to 400 nm a side) and m2
+/// (a quarter as many, up to 1.2 µm), in a 4 µm square, each turned by
+/// `(x, y) → (3x − 4y, 4x + 3y)`: every edge diagonal at 3-4-5.
+fn turnedLayout(a: Allocator, seed: u64, per_layer: u32) ![]const u8 {
+    var prng: std.Random.DefaultPrng = .init(seed);
+    const random = prng.random();
+    var polys: std.ArrayList(struct { u16, u16, []const [2]i32 }) = .empty;
+    for ([_]struct { u16, u32, i32 }{ .{ 1, per_layer, 400 }, .{ 3, per_layer / 4, 1200 } }) |l| {
+        for (0..l[1]) |_| {
+            const x = random.intRangeLessThan(i32, 0, 4_000);
+            const y = random.intRangeLessThan(i32, 0, 4_000);
+            const w = random.intRangeLessThan(i32, 20, l[2]);
+            const h = random.intRangeLessThan(i32, 20, l[2]);
+            const box = [4][2]i32{ .{ x, y }, .{ x + w, y }, .{ x + w, y + h }, .{ x, y + h } };
+            const ring = try a.alloc([2]i32, 4);
+            for (ring, box) |*q, p| q.* = .{ 3 * p[0] - 4 * p[1], 4 * p[0] + 3 * p[1] };
+            try polys.append(a, .{ l[0], 0, ring });
+        }
+    }
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeLibrary(a, &.{.{ .name = "TOP", .polys = polys.items }}, &bytes);
+    return bytes.items;
 }
 
 /// Counts its call and flags every shape of its input.

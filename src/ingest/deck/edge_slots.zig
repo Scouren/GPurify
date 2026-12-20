@@ -20,6 +20,7 @@ pub const edge_kinds: []const EdgeKind = &.{
     .{ .engine = "edge_spacing", .slots = &.{ true, true } },
     .{ .engine = "edge_enclosure", .slots = &.{ true, false } },
     .{ .engine = "edge_enclosure_euclidean", .slots = &.{ true, false } },
+    .{ .engine = "edge_enclosure_round", .slots = &.{ true, false } },
     .{ .engine = "edge_width", .slots = &.{true} },
     .{ .engine = "edge_facing_space", .slots = &.{true} },
 };

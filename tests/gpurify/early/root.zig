@@ -369,3 +369,26 @@ test "an early run of a staged deck holds back what the full run holds back" {
 test {
     _ = @import("classes.zig");
 }
+
+test "an early run keeps a rule's tolerance: a finding within it is dropped as in the full run" {
+    // Oracle: by hand. The second m1 rectangle is 90 nm wide: `m1.w` flags
+    // it, and `m1.wt`, the same rule with a 10 nm tolerance, does not
+    // (|90 - 100| <= 10). The early run gives the full run's bytes for both.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    try writeHand(a, tmp.dir, hand_deck ++ "rule m1.wt tolerance 10nm width(m1) >= 100nm\n");
+    const full = try common.runDrc(a, tmp.dir, "hand.gds", "hand.deck", .{});
+    const early = try common.runDrc(a, tmp.dir, "hand.gds", "hand.deck", .{ .early = .{} });
+    const got = try expectFiltered(a, &full, &early);
+    try testing.expectEqualStrings("m1.s,m1.w,m1.wt,v1.en", try joined(a, got.ran));
+    var rows: [2]u32 = @splat(0);
+    for (early.outputs.violations.rule.items) |id| {
+        const name = early.loaded.strings.resolve(id);
+        if (std.mem.eql(u8, name, "m1.w")) rows[0] += 1;
+        if (std.mem.eql(u8, name, "m1.wt")) rows[1] += 1;
+    }
+    try testing.expectEqual([2]u32{ 1, 0 }, rows);
+}

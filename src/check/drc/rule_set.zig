@@ -10,6 +10,7 @@
 //!   `Csr.push(c, gpa: Allocator, items: []const T) Allocator.Error!u32`
 //! - `pub const Tables`, `pub const RuleSet = struct`, `RuleSet.deinit`, `RuleSet.len(rs) u32`,
 //!   `RuleSet.push(rs, gpa: Allocator, id: StrId, rule: Rule, severity: Severity) Allocator.Error!void`,
+//!   `RuleSet.toleranceOf(rs, id: StrId) Dbu`, `RuleSet.setTolerance(rs, gpa: Allocator, id: StrId, t: Dbu) Allocator.Error!void`,
 //!   `RuleSet.get(rs, at: u32) Rule`, `RuleSet.table(rs, comptime k: Kind) *const std.MultiArrayList(Row(k))`,
 //!   `RuleSet.spacingTable(rs, i: u32) SpacingTable`, `cutClassTable`, `classTable`, `spanTable`,
 //!   `coverBands`, `cutAreaBands`, `defectSizes`, `addSpacingTable`, `addCutClassTable`,
@@ -58,6 +59,11 @@ pub const RuleSet = struct {
     /// `.warning` for a row the deck writes `warning` (catalog DRC-110):
     /// every finding of it is a warning; its outcome is unchanged.
     severity: std.ArrayList(Severity) = .empty,
+    /// Sparse, by rule id: the rules the deck gives a distance tolerance
+    /// (`rule <id> tolerance <length> ..`, D02) and each one's, positive.
+    /// A rule absent here has none. A subset of the rules shares it.
+    tolerance_rule: std.ArrayList(StrId) = .empty,
+    tolerance: std.ArrayList(Dbu) = .empty,
     tables: Tables = .{},
     /// The deck's first derived layer: it and every higher id are computed.
     /// Null when every layer is drawn (a set built in code).
@@ -135,6 +141,22 @@ pub const RuleSet = struct {
         rs.order.appendAssumeCapacity(.{ .kind = rule, .row = row });
         rs.id.appendAssumeCapacity(id);
         rs.severity.appendAssumeCapacity(severity);
+    }
+
+    /// The distance tolerance the deck gives rule `id`, or 0 (off).
+    pub fn toleranceOf(rs: *const RuleSet, id: StrId) Dbu {
+        assert(rs.tolerance_rule.items.len == rs.tolerance.items.len);
+        const at = std.mem.indexOfScalar(StrId, rs.tolerance_rule.items, id) orelse return 0;
+        assert(rs.tolerance.items[at] > 0);
+        return rs.tolerance.items[at];
+    }
+
+    /// Gives rule `id` the distance tolerance `t`. Asserts it is positive.
+    pub fn setTolerance(rs: *RuleSet, gpa: Allocator, id: StrId, t: Dbu) Allocator.Error!void {
+        assert(t > 0);
+        try rs.tolerance_rule.ensureUnusedCapacity(gpa, 1);
+        try rs.tolerance.append(gpa, t);
+        rs.tolerance_rule.appendAssumeCapacity(id);
     }
 
     /// Rule `at` in deck order, gathered from its kind's table.

@@ -536,6 +536,30 @@ test "warning marks a design rule as it does an electrical one" {
     try expectStrings(&.{"limit=180dbu"}, got[1].params);
 }
 
+test "a tolerance lowers as a length, prints back, and needs a length limit" {
+    // Oracle: docs/src/reference/deck/rules.md (Tolerance): `rule <id>
+    // [warning] tolerance <length> <check>` is the `tolerance` length after
+    // the rule's own parameters, 10 nm at 1 nm a unit is 10 dbu; law (round
+    // trip): `print` writes it back where it was read; a check comparing no
+    // length (area) and a `measure` rule take none.
+    var o = try ok("rule c1 warning tolerance 10nm space(met1) >= 220nm\nrule c2 space(met1) >= 180nm\n");
+    defer o.deinit();
+    const got = try o.rules();
+    try expectStrings(&.{ "limit=220dbu", "warning=true", "rule_tolerance=10dbu" }, got[0].params);
+    try expectStrings(&.{"limit=180dbu"}, got[1].params);
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: ingest.deck.Diag = .{};
+    const src = try ingest.deck.parseSource(a, gpa, "grid 1nm\nlayer met1 = gds(1, 0)\nrule c1 warning tolerance 2nm space(met1) >= 220nm\n", try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try ingest.deck.print(a, &src, try .init(1000), &why);
+    try testing.expect(std.mem.indexOf(u8, printed, "rule c1 warning tolerance 2nm space(met1) >= 220nm") != null);
+    try oneError("rule c3 tolerance 2nm area(met1) >= 1um2\n", "a tolerance is a distance under a length limit");
+    try oneError("rule c4 tolerance 2nm measure(edges(met1), require: length >= 100nm)\n", "a `measure` rule takes no tolerance");
+}
+
 test "presence net table and attached rows lower" {
     // Oracle: the rule reference table in src/check/root.zig (Deck, Kind) for
     // each row's kind, and the deck's values on the 1 nm grid by hand (280 nm

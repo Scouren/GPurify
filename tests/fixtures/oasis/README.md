@@ -13,6 +13,12 @@ For `tests/ingest/oasis/` (the OASIS reader, writer and edit) and
 - `records/klayout.txt`: what KLayout 0.30.12 reads from each probe, the
   golden the reader is compared with, made by
   `for f in records/*.oas; do klayout -b -rd files=$f -r dump.rb; done`.
+- `curves/*.oas`: `CIRCLE` probes (also from `gen.py`), read as polygons
+  within `geom.arc`'s stated error; `curves/klayout.txt` is KLayout 0.30.12's
+  reading of them, made as `records/klayout.txt` is
+  (`klayout -b -rd files=curves/circle.oas,curves/circles.oas -r dump.rb`).
+  KLayout flattens every circle into 32 points; the difference is checked
+  in `tests/ingest/oasis/records.zig`.
 - `refused/*.oas`: probes GPurify refuses (also from `gen.py`); the error
   and record each is refused with are in `tests/ingest/oasis/records.zig`.
 - `klayout/<stem>.<mode>.oas`: KLayout 0.30.12's OASIS of three GDSII

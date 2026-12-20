@@ -87,6 +87,10 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
             .length, .ratio, .count, .area, .layer, .model => return c.r.fail(error.WrongParamType, "warning"),
         } else false;
         try rs.push(gpa, spec.id, rule, if (warning) .warning else .@"error");
+        if (c.r.optional("rule_tolerance")) |v| switch (v) {
+            .length => |t| if (t > 0) try rs.setTolerance(gpa, spec.id, t) else return c.r.fail(error.NonPositiveLimit, "rule_tolerance"),
+            .flag, .ratio, .count, .area, .layer, .model => return c.r.fail(error.WrongParamType, "rule_tolerance"),
+        };
     }
     return rs;
 }
@@ -242,6 +246,13 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .edge_enclosure_euclidean => blk: {
             const l = try r.two();
             break :blk .{ .edge_enclosure_euclidean = .{ .edges = l[0], .outer = l[1], .limit = try r.length("limit") } };
+        },
+        .diag_width => .{ .diag_width = try layerLimit(r) },
+        .diag_spacing => .{ .diag_spacing = try layerLimit(r) },
+        .diag_min_edge_length => .{ .diag_min_edge_length = try layerLimit(r) },
+        .edge_enclosure_round => blk: {
+            const l = try r.two();
+            break :blk .{ .edge_enclosure_round = .{ .edges = l[0], .outer = l[1], .limit = try r.length("limit") } };
         },
         .enclosure_euclidean => blk: {
             const l = try r.two();

@@ -166,6 +166,10 @@ pub const specs = .{
     .cut_mask = spec(struct { layer: Expr }, struct { vertical: bool, width: ?bool = null, length: ?bool = null, tip: ?bool = null, side: ?bool = null, corner: ?bool = null, maximum: ?bool = null, limit: Dbu }),
     .lele_conflict = spec(struct { layer: Expr }, struct { limit: Dbu }),
     .defect_area = spec(struct { layer: Expr }, struct { fault: u32, per: u32, sizes: []const Dbu, limit: ?DbuArea = null, failure_limit: ?f64 = null, per_defect: ?DbuArea = null }),
+    .diag_width = spec(struct { layer: Expr }, struct { limit: Dbu }),
+    .diag_spacing = spec(struct { layer: Expr }, struct { limit: Dbu }),
+    .diag_min_edge_length = spec(struct { layer: Expr }, struct { limit: Dbu }),
+    .edge_enclosure_round = spec(struct { edges: Expr, outer: Expr }, struct { limit: Dbu }),
     // ERC
     .antenna = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, diode_layer: ?[]const u8 = null, diode_area: ?DbuArea = null, diode_min: ?DbuArea = null, oxide: ?u32 = null }),
     .antenna_electrical = spec(struct { gate: Expr, collectors: []const []const u8 }, struct { max_ratio: f64, sidewall_thickness: ?Dbu = null, cut_factor: f64, diode_layer: ?[]const u8 = null, diode_credit: f64, diode_bonus: f64, area_minus_diode: f64, gate_plus_diode: f64, diode_reduce_area: []const DbuArea = &.{}, diode_reduce: []const f64 = &.{}, diode_max_ratio_area: []const DbuArea = &.{}, diode_max_ratio: []const f64 = &.{}, exempt_layer: ?[]const u8 = null, oxide: ?u32 = null }),

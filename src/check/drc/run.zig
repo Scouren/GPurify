@@ -23,6 +23,7 @@ const geom = @import("geom");
 const Device = geom.Device;
 const ResidentStore = geom.ResidentStore;
 const LayerId = geom.LayerId;
+const Dbu = geom.Dbu;
 const GeometryStore = geom.GeometryStore;
 const report = @import("../report.zig");
 const Violations = report.Violations;
@@ -144,6 +145,7 @@ pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: 
     // Unasked, no kind marks anything.
     if (!request.markers) assert(out.marker_row.items.len == marked);
     if (rs.severity.items[at] == .warning) @memset(out.severity.items[before..], .warning);
+    try dropWithin(gpa, out, before, rs.toleranceOf(c.rule));
     try report.recordRun(gpa, runs, out, before, c.rule, verdict.outcome, verdict.examined);
     // A rule over every layer (`angle` or `off_grid` with none,
     // `via_stack`) declares none; any other reports only on its own.
@@ -154,6 +156,30 @@ pub fn runRule(gpa: Allocator, s: *Scratch, rs: *const RuleSet, at: u32, store: 
 }
 
 // ---- private ----
+
+/// Drops each length finding from row `before` on whose reported value is
+/// within `tolerance` of its limit (D02: a near-miss on a flattened curve),
+/// keeping the rest in order with their markers. 0 keeps every row.
+fn dropWithin(gpa: Allocator, out: *Violations, before: u32, tolerance: Dbu) Allocator.Error!void {
+    assert(tolerance >= 0 and before <= out.len());
+    if (tolerance == 0) return;
+    const near = struct {
+        fn near(v: *const Violations, row: u32, t: Dbu) bool {
+            return v.kind.items[row] == .length and @abs(v.measured.items[row] - v.limit.items[row]) <= t;
+        }
+    }.near;
+    const any = for (before..out.len()) |row| {
+        if (near(out, @intCast(row), tolerance)) break true;
+    } else false;
+    if (!any) return;
+    var kept: Violations = .{};
+    defer kept.deinit(gpa);
+    for (before..out.len()) |row| if (!near(out, @intCast(row), tolerance)) try kept.pushRow(gpa, out, @intCast(row));
+    const total = out.len();
+    out.truncate(before);
+    try out.extend(gpa, &kept);
+    assert(out.len() < total);
+}
 
 /// One rule row, by kind.
 fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
@@ -252,5 +278,9 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .sadp_line_end => |r| patterning.sadpLineEnd(c, r),
         .cut_mask => |r| patterning.cutMask(c, r),
         .lele_conflict => |r| patterning.leleConflict(c, r),
+        .diag_width => |r| width.diagonal_limits.diagWidth(c, r),
+        .diag_spacing => |r| width.diagonal_limits.diagSpacing(c, r),
+        .diag_min_edge_length => |r| width.diagonal_limits.diagMinEdgeLength(c, r),
+        .edge_enclosure_round => |r| edge.round.enclosureRound(c, r),
     };
 }
