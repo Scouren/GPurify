@@ -262,6 +262,55 @@ test "a budgeted early run gives the same bytes on 1 job and on N, in any order"
     }
 }
 
+test "a local kind reading a layer derived from the nets or the whole layout is left out, through any chain" {
+    // Oracle: the classes of the derived operations by hand: `nets`,
+    // `nets_touching` and `supply_nets` read the nets; `extent()` and a
+    // mask split (`lele`) read the whole layout; `sized` and `not` read
+    // their operands within their own lengths, so a layer built on one of
+    // the former keeps its class. A width rule is local on a drawn layer
+    // and on a layer only sized from it, and on no other. Names compared.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    try writeHand(a, tmp.dir,
+        \\grid 1nm
+        \\layer m1 = gds(1, 0)
+        \\layer v1 = gds(2, 0)
+        \\layer m2 = gds(3, 0)
+        \\connect conductors [m1, m2]
+        \\connect via v1 [m2, m1]
+        \\layer fat = m1.sized(10nm)
+        \\layer onnet = m1.nets("*")
+        \\layer onnet_fat = onnet.sized(10nm)
+        \\layer touching = m1.nets_touching(v1)
+        \\lvs supply "VDD"
+        \\layer supply = m1.supply_nets()
+        \\layer box = extent()
+        \\layer inner = box.sized(-10nm)
+        \\layer gap = inner not m1
+        \\layer mask = m1.lele(mask: 1, space: 80nm)
+        \\layer mask_fat = mask.sized(10nm)
+        \\rule w.drawn width(m1) >= 100nm
+        \\rule w.fat width(fat) >= 100nm
+        \\rule w.onnet width(onnet) >= 100nm
+        \\rule w.onnet_fat width(onnet_fat) >= 100nm
+        \\rule w.touching width(touching) >= 100nm
+        \\rule w.supply width(supply) >= 100nm
+        \\rule w.box width(box) >= 100nm
+        \\rule w.gap width(gap) >= 100nm
+        \\rule w.mask width(mask) >= 100nm
+        \\rule w.mask_fat width(mask_fat) >= 100nm
+        \\
+    );
+    const full = try common.runDrc(a, tmp.dir, "hand.gds", "hand.deck", .{});
+    const early = try common.runDrc(a, tmp.dir, "hand.gds", "hand.deck", .{ .early = .{} });
+    const got = try expectFiltered(a, &full, &early);
+    try testing.expectEqualStrings("w.drawn,w.fat", try joined(a, got.ran));
+    try testing.expectEqualStrings("w.box,w.gap,w.mask,w.mask_fat,w.onnet,w.onnet_fat,w.supply,w.touching", try joined(a, got.unrun));
+}
+
 test "a class recipe states a rule's class, and a rule in two refuses the run" {
     // Oracle: docs/src/reference/run-features.md (FLOW-013): `class_global`
     // holds a width rule out of the early run, `class_local` brings a
