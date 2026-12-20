@@ -278,6 +278,7 @@ A violation object:
 | `at` | `{"unit": "nm", "x": ..., "y": ...}`, the point, as in the text report. |
 | `measured`, `limit` | `{"kind": ..., "unit": ..., "value": ...}`. `kind` is `length`, `area`, `count`, `ratio`, `voltage`, `current` or `resistance`; `unit` is `nm`, `nm^2`, `mV`, `uA`, `ohm`, or `""` for a count or ratio. |
 | `shapes` | `[a, b]`, the two shape numbers; `b` is `null` for a rule that measures one shape. |
+| `net`, `device`, `die` | The net, device or die a row with no shape is about, by name: a netlist-only ERC row's net or device; on a [system run](../how-to/check-a-system.md), an LVS row's device or net, which begins with its die's name, and a `system.die_mismatch` row's die. Present only on such a row; the text report prints it after the shapes, as `net <name>`, `device <name>` or `die <name>`. |
 | `labels` | `[a, b]`, the two labels a short joins. Present only on a row about such a short (`lvs.net_seed_conflict`, `lvs.short_path`). |
 | `fix` | The fix hint, in the form of `measured`. Present only when the rule gives one. |
 | `load` | `{"instance": ..., "terminal": ...}`, the terminal that loads the place most. Present only with `--currents`. |

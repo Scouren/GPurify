@@ -22,6 +22,7 @@
 //! - `pub fn systemSpice(arena, cells, ports, instances) ![]const u8`
 //! - `pub fn checkDies(arena, dies, system, reference, diag) !Ran`, `pub fn ran(arena, dies, system, reference) !Ran`
 //! - `pub fn expectRows(got, want) !void`
+//! - `pub fn unplaced(arena, layout, place) !Layout`, `pub fn inverters(arena) !struct { Circuit, Circuit, []const u8 }`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,6 +33,7 @@ const check = @import("check");
 const report = check.report;
 const Measurement = report.Measurement;
 const gpurify = @import("gpurify");
+const testgen = @import("testgen");
 const harness = @import("../harness.zig");
 const Layout = harness.Layout;
 const circuit = @import("../lvs_circuit.zig");
@@ -41,13 +43,16 @@ const gpa = testing.allocator;
 
 /// The deck of every die: the enumeration's, with two bump faces, `bump`
 /// toward the other die and `c4` toward the package, each reached from
-/// met1 through its own cut.
+/// met1 through its own cut, and a back face `bbump` that only a system
+/// file's `tsv` (on layer `tsv`) joins to the die.
 pub const deck = circuit.mos_deck ++ circuit.extra_deck ++
     \\layer bump = gds(20, 0)
     \\layer vbump = gds(21, 0)
     \\layer c4 = gds(22, 0)
     \\layer vc4 = gds(23, 0)
-    \\connect conductors [bump, c4]
+    \\layer tsv = gds(24, 0)
+    \\layer bbump = gds(25, 0)
+    \\connect conductors [bump, c4, bbump]
     \\connect via vbump [met1, bump]
     \\connect via vc4 [met1, c4]
     \\
@@ -113,7 +118,9 @@ pub const Place = struct {
 };
 
 /// One die of a test system.
-pub const DieSpec = struct { name: []const u8, layout: Layout, place: Place = .{}, intent: ?[]const u8 = null };
+/// Its layout is written on `grid` units per µm, each coordinate the
+/// integer it is.
+pub const DieSpec = struct { name: []const u8, layout: Layout, place: Place = .{}, intent: ?[]const u8 = null, grid: u32 = 1000 };
 
 /// What a system run gave, names resolved; everything in its arena.
 pub const Ran = struct {
@@ -243,7 +250,9 @@ pub fn checkDies(arena: Allocator, dies: []const DieSpec, system: []const u8, re
     const intents = try arena.alloc(?ingest.intent.DesignIntent, dies.len);
     for (dies, read, intents) |d, *r, *intent| {
         var load_diag: gpurify.LoadDiagnostic = .{};
-        r.* = try gpurify.readDie(arena, try harness.written(arena, deck, &d.layout), deck, "system.deck", &strings, &load_diag);
+        const gds = try arena.dupe(u8, try harness.written(arena, deck, &d.layout));
+        testgen.gds.setGrid(gds, d.grid);
+        r.* = try gpurify.readDie(arena, gds, deck, "system.deck", &strings, &load_diag);
         intent.* = null;
         if (d.intent) |text| {
             var intent_diag: ingest.intent.Diagnostic = .{};
@@ -281,16 +290,10 @@ pub fn expectRows(got: []const Row, want: []const Row) !void {
     }
 }
 
-// ---- private ----
-
-fn lessAt(_: void, a: Row, b: Row) bool {
-    return a.at[0] < b.at[0] or (a.at[0] == b.at[0] and a.at[1] < b.at[1]);
-}
-
 /// `layout` drawn so that `place` puts it back where it was: every point
 /// through `Place.undo`, a reflected outline reversed to stay
 /// counter-clockwise. The drawer draws one flat cell, with no instances.
-fn unplaced(arena: Allocator, layout: *const Layout, place: Place) !Layout {
+pub fn unplaced(arena: Allocator, layout: *const Layout, place: Place) !Layout {
     std.debug.assert(layout.cells.items.len == 0 and layout.instances.items.len == 0); // a flat die
     var out: Layout = .{};
     for (layout.shapes.items) |sh| {
@@ -308,7 +311,7 @@ fn unplaced(arena: Allocator, layout: *const Layout, place: Place) !Layout {
 /// Die `XA`: an inverter from `in` to `out`. Die `XB`: an inverter from
 /// `a` to `q`. `XA.out` drives `XB.a` through bump slot 0; `vss` and `vdd`
 /// meet in slots 1 and 2. Returns both circuits and the system netlist.
-fn inverters(arena: Allocator) !struct { Circuit, Circuit, []const u8 } {
+pub fn inverters(arena: Allocator) !struct { Circuit, Circuit, []const u8 } {
     const a = try named(arena, &.{ "in", "out", "vss", "vdd" }, &.{ Dev.mos(.n, 0, 2, 1), Dev.mos(.p, 0, 3, 1) });
     const b = try named(arena, &.{ "a", "q", "vss", "vdd" }, &.{ Dev.mos(.n, 0, 2, 1), Dev.mos(.p, 0, 3, 1) });
     const reference = try systemSpice(arena, &.{ .{ "INV_A", &a }, .{ "INV_B", &b } }, &.{ "in", "q", "vss", "vdd" }, &.{
@@ -316,6 +319,12 @@ fn inverters(arena: Allocator) !struct { Circuit, Circuit, []const u8 } {
         .{ "XB", "INV_B", &.{ "mid", "q", "vss", "vdd" } },
     });
     return .{ a, b, reference };
+}
+
+// ---- private ----
+
+fn lessAt(_: void, a: Row, b: Row) bool {
+    return a.at[0] < b.at[0] or (a.at[0] == b.at[0] and a.at[1] < b.at[1]);
 }
 
 /// `XA` and `XB` bonded face to face, `XB` drawn so that `place` puts its
@@ -487,4 +496,6 @@ test "composed placements are one then the other" {
 test {
     _ = @import("stacks.zig");
     _ = @import("esd.zig");
+    _ = @import("assembly.zig");
+    _ = @import("bonding.zig");
 }
