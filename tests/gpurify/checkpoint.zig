@@ -49,6 +49,7 @@ const changed_options = .{
     .{ "random_walk", 0.5 },
     .{ "loops", @as(@FieldType(gpurify.RunOptions, "loops"), .{ .ladder = true }) },
     .{ "drc_mode", .flat },
+    .{ "erc_hierarchical", true },
     .{ "tile_um", 2.0 },
     .{ "shorts", @as(@FieldType(gpurify.RunOptions, "shorts"), .{ .supplies_first = true }) },
     .{ "reads_layout", true },
