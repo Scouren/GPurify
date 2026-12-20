@@ -11,7 +11,7 @@
 //! - `pub const TapTable = struct`, `deinit`, `clear(t)`, `push(t, gpa: Allocator, shape: u32, along: Dbu) Allocator.Error!u32`,
 //!   `pushLinks(t, gpa: Allocator, store: *const GeometryStore, links: []const Link, shape_of: []const u32) Allocator.Error!u32`,
 //!   `finish(t, gpa: Allocator, shapes: u32) Allocator.Error!void`, `chainOf(t, shape: u32) [2]u32`
-//! - `pub const Link = struct { a: u32, b: u32, layer: LayerId, cut: u32 }`
+//! - `pub const Link = struct { a: u32, b: u32, layer: LayerId, cut: u32 }`, `pub const side_lo: u32`, `pub const side_hi: u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -25,12 +25,20 @@ const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
 const not_a_node = @import("grid.zig").not_a_node;
-const tapOn = @import("chain.zig").tapOn;
+const chain = @import("chain.zig");
+const tapOn = chain.tapOn;
 const testing = std.testing;
 
 /// Two connected polygons, the layer joining them, and the cut polygon
-/// both ends are tapped under (`not_a_node` for a metal touch).
+/// both ends are tapped under: for a metal touch `not_a_node` (one link at
+/// the contact's centre), or `side_lo`/`side_hi` (one link at each end of
+/// the edge two shapes share side by side, chain.sideContact).
 pub const Link = struct { a: u32, b: u32, layer: LayerId, cut: u32 };
+
+/// `Link.cut` of the link at the low end of a shared side.
+pub const side_lo: u32 = not_a_node - 1;
+/// `Link.cut` of the link at the high end of a shared side.
+pub const side_hi: u32 = not_a_node - 2;
 
 /// The shapes of one net a device can draw current from: their boxes, for
 /// "which holds this point", and a uniform grid over their centres for
@@ -227,13 +235,21 @@ pub const TapTable = struct {
     }
 
     /// Requests both ends of every link, `a` then `b`: under the cut for a
-    /// via, else where the other shape lands. `shape_of` maps a polygon to
-    /// its shape index. Returns the first request index.
+    /// via, at its end of the shared edge for a side link, else where the
+    /// other shape lands. `shape_of` maps a polygon to its shape index.
+    /// Returns the first request index.
     pub fn pushLinks(t: *TapTable, gpa: Allocator, store: *const GeometryStore, links: []const Link, shape_of: []const u32) Allocator.Error!u32 {
         const first: u32 = @intCast(t.req_shape.items.len);
         for (links) |l| {
             const host_a = store.polyBbox(@fromBackingInt(l.a));
             const host_b = store.polyBbox(@fromBackingInt(l.b));
+            if (l.cut == side_lo or l.cut == side_hi) {
+                const ends = chain.sideContact(host_a, host_b).?;
+                const along = ends[@intFromBool(l.cut == side_hi)];
+                _ = try t.push(gpa, shape_of[l.a], along);
+                _ = try t.push(gpa, shape_of[l.b], along);
+                continue;
+            }
             const at_a, const at_b = if (l.cut == not_a_node) .{ host_b, host_a } else blk: {
                 const under = store.polyBbox(@fromBackingInt(l.cut));
                 break :blk .{ under, under };

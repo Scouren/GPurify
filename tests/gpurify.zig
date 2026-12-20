@@ -116,6 +116,7 @@ test {
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");
     _ = @import("gpurify/path_debug.zig");
+    _ = @import("gpurify/erc_touch.zig");
     _ = @import("gpurify/waivers_keyed.zig");
     _ = @import("gpurify/whatif.zig");
     _ = @import("gpurify/erc_dynamic.zig");
