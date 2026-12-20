@@ -46,6 +46,7 @@ test {
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");
     _ = @import("gpurify/hier_flatless.zig");
+    _ = @import("gpurify/tile/root.zig");
     _ = @import("gpurify/hier_metamorphic.zig");
     _ = @import("gpurify/hier_arrays.zig");
     _ = @import("gpurify/hier_census.zig");
