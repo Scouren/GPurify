@@ -68,10 +68,11 @@ const RuleRun = report.RuleRun;
 const RuleSet = check.drc.RuleSet;
 const Request = check.drc.Request;
 const Kind = check.drc.Kind;
-const Scratch = check.drc.scratch.Scratch;
 const regions = @import("../regions.zig");
 const route = @import("../hier_drc/root.zig").kinds;
 const keys = @import("keys.zig");
+const tasks = @import("tasks.zig");
+const schedule = @import("../schedule.zig");
 const state_ = @import("state.zig");
 const State = state_.State;
 
@@ -133,6 +134,54 @@ pub const Session = struct {
 /// A row with no counterpart.
 const none = std.math.maxInt(u32);
 
+/// One rule's course through `run`: why it runs whole, or its entry,
+/// its previous regions, what planning found, and its tasks
+/// `first..first + count` of the stage's.
+const Plan = struct {
+    trace: Trace,
+    entry: state_.Rule,
+    at: u32,
+    old: ?*const state_.Rule = null,
+    planned: Planned = .{},
+    first: u32 = 0,
+    count: u32 = 0,
+};
+
+/// What `planRegions` found for one rule, on `gpa`: the previous regions
+/// kept (their index in the old rule and their rows here, CSR) and the
+/// regions to run again; or its error.
+const Planned = struct {
+    kept: struct { k: std.ArrayList(u32) = .empty, rows: std.ArrayList(u32) = .empty, start: std.ArrayList(u32) = .empty } = .{},
+    tasks: std.ArrayList(tasks.Task) = .empty,
+    err: ?Error = null,
+
+    fn deinit(p: *Planned, gpa: Allocator) void {
+        p.kept.k.deinit(gpa);
+        p.kept.rows.deinit(gpa);
+        p.kept.start.deinit(gpa);
+        for (p.tasks.items) |t| gpa.free(t.rows);
+        p.tasks.deinit(gpa);
+    }
+};
+
+/// The planning of every rule by region, one rule a call (`tasks.each`):
+/// each writes only its own plan's `planned`.
+const Planning = struct {
+    gpa: Allocator,
+    session: *const Session,
+    rules: *const RuleSet,
+    store: *const GeometryStore,
+    plans: []Plan,
+
+    fn one(p: *const Planning, k: usize) void {
+        const plan = &p.plans[k];
+        if (plan.trace.whole != null) return;
+        planRegions(p.gpa, p.session, p.rules, plan.at, p.store, plan.old, plan.entry.halo, &plan.planned) catch |err| {
+            plan.planned.err = err;
+        };
+    }
+};
+
 /// The route of every DRC kind: the per-cell route table read for the
 /// cache, one exhaustive switch, so a new route is a compile error here.
 pub fn routeOf(kind: Kind) Route {
@@ -147,32 +196,86 @@ pub fn routeOf(kind: Kind) Route {
 /// Answers every rule of `rules` the cache takes (module doc): its
 /// findings into `out` (flat rows, the rule's id), its run into `runs`,
 /// `taken[at]` set, its regions into `session.next`. `store` must be the
-/// same at every call of one session. Asserts `taken` has one flag per
-/// rule, none set.
+/// same at every call of one session. The regions to run again, of every
+/// rule, run together on the device's workers (tasks.zig). Asserts
+/// `taken` has one flag per rule, none set.
 pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const RuleSet, store: *const GeometryStore, strings: *const StrTable, request: Request, taken: []bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     assert(taken.len == rules.len());
     for (taken) |t| assert(!t);
     if (!session.prepared) try prepare(gpa, session, store);
     assert(session.next.rows.items.len == store.polyCount());
+    var plans: std.ArrayList(Plan) = .empty;
+    defer {
+        for (plans.items) |*p| p.planned.deinit(gpa);
+        plans.deinit(gpa);
+    }
+    var work: std.ArrayList(tasks.Task) = .empty;
+    defer {
+        for (work.items) |t| gpa.free(t.rows);
+        work.deinit(gpa);
+    }
+    // Each rule's route; a rule by region gets its entry and old regions.
+    try plans.ensureTotalCapacity(gpa, rules.len());
     for (0..rules.len()) |at| {
         const rule = rules.get(@intCast(at));
         const id = rules.id.items[at];
+        var plan: Plan = .{ .trace = .{ .rule = id }, .entry = undefined, .at = @intCast(at) };
         if (routeOf(std.meta.activeTag(rule)) != .regions) {
-            try session.trace.append(session.arena, .{ .rule = id, .whole = .kind });
+            plan.trace.whole = .kind;
+        } else if (regions.splittable(rule, store, 1)) |halo| {
+            const name = strings.resolve(id);
+            plan.entry = try state_.Rule.init(session.arena, name, session.options.force_halo orelse halo);
+            plan.old = if (session.previous) |p| p.find(name) else null;
+        } else plan.trace.whole = .layers;
+        plans.appendAssumeCapacity(plan);
+    }
+    // The regions kept and to run, rule by rule on the workers.
+    const planning: Planning = .{ .gpa = gpa, .session = session, .rules = rules, .store = store, .plans = plans.items };
+    tasks.each(schedule.workers(device), plans.items.len, &planning, Planning.one);
+    for (plans.items) |*plan| if (plan.trace.whole == null) {
+        if (plan.planned.err) |err| return err;
+        const kept = &plan.planned.kept;
+        const old = plan.old;
+        for (kept.k.items, 0..) |k, c| {
+            const rows = kept.rows.items[kept.start.items[c]..kept.start.items[c + 1]];
+            try plan.entry.addRegion(session.arena, rows, old.?.examined.items[k], &old.?.found, old.?.foundOf(k));
+            plan.trace.kept += 1;
+            plan.trace.found_kept += old.?.foundOf(k)[1] - old.?.foundOf(k)[0];
+        }
+        plan.first = @intCast(work.items.len);
+        plan.count = @intCast(plan.planned.tasks.items.len);
+        try work.appendSlice(gpa, plan.planned.tasks.items);
+        plan.planned.tasks.clearRetainingCapacity();
+    };
+    const results = try gpa.alloc(tasks.Result, work.items.len);
+    defer {
+        for (results) |*r| r.deinit(gpa);
+        gpa.free(results);
+    }
+    @memset(results, .{});
+    tasks.runAll(gpa, device, rules, store, request, work.items, results);
+    // The answers in rule order; the first error in rule order is returned.
+    for (plans.items, 0..) |*plan, at| {
+        const id = rules.id.items[at];
+        if (plan.trace.whole != null) {
+            try session.trace.append(session.arena, plan.trace);
             continue;
         }
-        const halo = regions.splittable(rule, store, 1) orelse {
-            try session.trace.append(session.arena, .{ .rule = id, .whole = .layers });
+        const mine = results[plan.first..][0..plan.count];
+        for (mine) |r| if (r.err) |err| return err;
+        const whole = for (mine) |r| {
+            if (r.runs.items[0].outcome != .ran or !onlyMarkers(&r.found)) break true;
+        } else false;
+        if (whole) {
+            plan.trace.whole = .region;
+            try session.trace.append(session.arena, plan.trace);
             continue;
-        };
-        const name = strings.resolve(id);
-        var entry = try state_.Rule.init(session.arena, name, session.options.force_halo orelse halo);
-        var trace: Trace = .{ .rule = id };
-        const old = if (session.previous) |p| p.find(name) else null;
-        if (!try byRegions(gpa, session, device, rules, @intCast(at), store, old, request, &entry, &trace)) {
-            trace.whole = .region;
-            try session.trace.append(session.arena, trace);
-            continue;
+        }
+        const entry = &plan.entry;
+        for (mine, work.items[plan.first..][0..plan.count]) |*r, t| {
+            try entry.addRegion(session.arena, t.rows, r.runs.items[0].examined, &r.found, .{ 0, r.found.len() });
+            plan.trace.ran += 1;
+            plan.trace.rows_ran += t.rows.len;
         }
         // The answer, in flat rows: a state row is a store row.
         const before = out.len();
@@ -185,14 +288,14 @@ pub fn run(gpa: Allocator, session: *Session, device: Device, rules: *const Rule
                 try out.pushRow(gpa, &entry.found, @intCast(row));
                 const last = out.len() - 1;
                 out.rule.items[last] = id;
-                for ([_]*PolyId{ &out.shape_a.items[last], &out.shape_b.items[last] }) |s| {
-                    if (s.* != report.no_shape) s.* = @fromBackingInt(rows[@backingInt(s.*)]);
+                for ([_]*PolyId{ &out.shape_a.items[last], &out.shape_b.items[last] }) |sh| {
+                    if (sh.* != report.no_shape) sh.* = @fromBackingInt(rows[@backingInt(sh.*)]);
                 }
             }
         }
         try runs.append(gpa, .{ .rule = id, .outcome = .ran, .examined = examined, .violations = out.len() - before });
-        try session.next.rules.append(session.arena, entry);
-        try session.trace.append(session.arena, trace);
+        try session.next.rules.append(session.arena, entry.*);
+        try session.trace.append(session.arena, plan.trace);
         taken[at] = true;
     }
 }
@@ -259,12 +362,10 @@ fn runEnd(hashes: []const u128, order: []const u32, from: usize) usize {
     return end;
 }
 
-/// Rule `at` region by region into `entry` (module doc): the previous
-/// regions still valid kept, every other row of its layers run again.
-/// False when a region did not run, or ran with a column a state does not
-/// hold: the caller runs the rule whole.
-fn byRegions(gpa: Allocator, session: *Session, device: Device, rules: *const RuleSet, at: u32, store: *const GeometryStore, old: ?*const state_.Rule, request: Request, entry: *state_.Rule, trace: *Trace) Error!bool {
-    const halo = entry.halo;
+/// Rule `at` region by region (module doc), into `out`: the previous
+/// regions still valid, and every other row of its layers clustered and
+/// dealt into new regions, one task each. Reads `session` only.
+fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, at: u32, store: *const GeometryStore, old: ?*const state_.Rule, halo: Dbu, out: *Planned) Error!void {
     var buf: [7]LayerId = undefined;
     const layers = regions.layersOf(rules.get(at), &buf);
     // Each previous region whose rows are all here, in order: a candidate.
@@ -323,56 +424,40 @@ fn byRegions(gpa: Allocator, session: *Session, device: Device, rules: *const Ru
         }
         if (!changed) break;
     } else unreachable;
+    try out.kept.start.append(gpa, 0);
     for (kept.items, 0..) |k, c| if (!dropped[c]) {
-        const rows = mapped.items[mapped_start.items[c]..mapped_start.items[c + 1]];
-        try entry.addRegion(session.arena, rows, old.?.examined.items[k], &old.?.found, old.?.foundOf(k));
-        trace.kept += 1;
-        trace.found_kept += old.?.foundOf(k)[1] - old.?.foundOf(k)[0];
+        try out.kept.k.append(gpa, k);
+        try out.kept.rows.appendSlice(gpa, mapped.items[mapped_start.items[c]..mapped_start.items[c + 1]]);
+        try out.kept.start.append(gpa, @intCast(out.kept.rows.items.len));
     };
-    // The rest, clustered and dealt into new regions, each run alone.
+    // The rest, clustered and dealt into new regions.
     var rest: std.ArrayList(PolyId) = .empty;
     defer rest.deinit(gpa);
     for (layers) |l| {
         const r = store.polysOnLayer(l);
         for (r.start..r.end) |row| if (!covered[row]) try rest.append(gpa, @fromBackingInt(@as(u32, @intCast(row))));
     }
-    if (rest.items.len == 0) return true;
+    if (rest.items.len == 0) return;
     std.mem.sort(PolyId, rest.items, {}, lessPoly);
+    const count: u16 = @intCast(@min(std.math.maxInt(u16), (rest.items.len + session.options.region_rows - 1) / session.options.region_rows));
+    // Every row of the layers left (a first run): cluster on the store
+    // itself; its rows on these layers are `rest`, in the same order.
     var part: GeometryStore = .empty;
     defer part.deinit(gpa);
-    try regions.subStore(gpa, store, rest.items, &part);
-    const count: u16 = @intCast(@min(std.math.maxInt(u16), (rest.items.len + session.options.region_rows - 1) / session.options.region_rows));
-    var assignment = try regions.assign(gpa, &part, layers, halo, count, 0);
+    var all: u64 = 0;
+    for (layers) |l| all += store.polysOnLayer(l).len();
+    const whole = all == rest.items.len;
+    if (!whole) try regions.subStore(gpa, store, rest.items, &part);
+    var assignment = try regions.assign(gpa, if (whole) store else &part, layers, halo, count, 0);
     defer assignment.deinit(gpa);
-    var s: Scratch = .{ .p = .{ .device = device } };
-    defer s.deinit(gpa);
-    var found: Violations = .{};
-    defer found.deinit(gpa);
-    var ran: std.ArrayList(RuleRun) = .empty;
-    defer ran.deinit(gpa);
-    var flat: std.ArrayList(u32) = .empty;
-    defer flat.deinit(gpa);
+    try out.tasks.ensureUnusedCapacity(gpa, assignment.regionCount());
     for (0..assignment.regionCount()) |k| {
         const local = assignment.of(@intCast(k));
         if (local.len == 0) continue;
-        flat.clearRetainingCapacity();
-        for (local) |r| try flat.append(gpa, @backingInt(rest.items[@backingInt(r)]));
-        var one: GeometryStore = .empty;
-        defer one.deinit(gpa);
-        try regions.subStore(gpa, &part, local, &one);
-        found.truncate(0);
-        ran.clearRetainingCapacity();
-        try check.drc.runRule(gpa, &s, rules, at, &one, null, request, &found, &ran);
-        s.release(gpa);
-        s.p.validated.deinit(gpa);
-        s.p.validated = .{};
-        assert(ran.items.len == 1);
-        if (ran.items[0].outcome != .ran or !onlyMarkers(&found)) return false;
-        try entry.addRegion(session.arena, flat.items, ran.items[0].examined, &found, .{ 0, found.len() });
-        trace.ran += 1;
-        trace.rows_ran += local.len;
+        const flat = try gpa.alloc(u32, local.len);
+        for (flat, local) |*f, r| f.* = if (whole) @backingInt(r) else @backingInt(rest.items[@backingInt(r)]);
+        out.tasks.appendAssumeCapacity(.{ .rule = at, .rows = flat });
     }
-    return true;
 }
 
 /// Whether `v` carries no sparse column a state does not hold.
