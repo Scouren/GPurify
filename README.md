@@ -76,6 +76,7 @@ gpurify fill|enhance <layout> <out.gds|out.oas> --deck <deck>
 gpurify system <system.json> --reference <netlist>
 gpurify compare <reference.spef> <candidate.spef>
 gpurify deck <file|shipped deck> --format json
+gpurify serve --deck <file|shipped deck>
 ```
 
 A layout is GDSII or OASIS, or DEF with `--lef`. Common options: `--reference` (the LVS

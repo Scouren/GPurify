@@ -650,6 +650,7 @@ test {
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/serve.zig");
+    if (@import("paths").comparison_tests) _ = @import("cli/tests/serve_klayout.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
