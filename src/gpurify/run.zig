@@ -58,6 +58,7 @@ const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
 const early = @import("early/root.zig");
+const checkpoint = @import("checkpoint/root.zig");
 const incremental = @import("incremental/root.zig");
 
 /// Which checks to run; the default selects none, which passes having
@@ -140,6 +141,10 @@ pub const RunOptions = struct {
     /// net's worst node through the walk (`Outputs.dynamic.wave`), for
     /// `--dynamic-waves`: a second walk of that row.
     dynamic_waves: bool = false,
+    /// The checkpoint every DRC rule and every ERC, LVS and PEX stage is a
+    /// unit of (checkpoint/root.zig): restored when the session holds it,
+    /// stored the moment it finishes. Null: none. The report is the same.
+    checkpoint: ?*checkpoint.Session = null,
     /// The incremental session (incremental/root.zig, catalog FLOW-008):
     /// the DRC stage answers the rules its region cache takes from the
     /// previous run's state and fills the next one; the report is the
@@ -360,17 +365,18 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = off.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, off) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) }, .incremental = options.incremental }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) }, .checkpoint = options.checkpoint, .incremental = options.incremental }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
-    const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
+    const ck = options.checkpoint;
+    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
+    const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out }) else .not_selected;
+    const pex: StageStatus = if (options.checks.pex) try unit(gpa, run_arena, ck, .pex, out, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out }) else .not_selected;
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.
@@ -437,6 +443,20 @@ fn domain(gpa: Allocator, comptime f: anytype, args: anytype) @typeInfo(@TypeOf(
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     return @call(.auto, f, .{scratch.allocator()} ++ args);
+}
+
+/// `domain(gpa, f, args)` as checkpoint unit `stage` (checkpoint/stage.zig):
+/// restored into `out` when the session holds it, else run and stored.
+fn unit(gpa: Allocator, run_arena: Allocator, session: ?*checkpoint.Session, comptime stage: checkpoint.stage.Stage, out: *Outputs, comptime f: anytype, args: anytype) Error!StageStatus {
+    const s = session orelse return domain(gpa, f, args);
+    if (try checkpoint.stage.restore(s, run_arena, stage, out)) |status| return status;
+    const before = checkpoint.stage.lengths(out);
+    const status = domain(gpa, f, args) catch |e| {
+        try s.failUnit(stage.name());
+        return e;
+    };
+    try checkpoint.stage.store(s, gpa, stage, out, before, status);
+    return status;
 }
 
 /// Rust sorts by the rule's `StrId` (a stable sort, so equal ids keep order).

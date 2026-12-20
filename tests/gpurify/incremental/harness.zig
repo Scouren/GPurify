@@ -129,7 +129,7 @@ pub const How = struct {
 };
 
 /// One run's report bytes, and with a session its state's bytes and trace.
-pub const Ran = struct { report: []const u8, state: []const u8 = "", trace: []const incremental.cache.Trace = &.{}, loaded_rules: u32 };
+pub const Ran = struct { report: []const u8, state: []const u8 = "", trace: []const incremental.cache.Trace = &.{}, names: []const []const u8 = &.{}, loaded_rules: u32 };
 
 /// One run of `inputs` (module doc), every result in `a`.
 pub fn runOnce(a: Allocator, dir: std.Io.Dir, inputs: gpurify.Inputs, decks: []const gpurify.NamedDeck, how: How) !Ran {
@@ -160,6 +160,9 @@ pub fn runOnce(a: Allocator, dir: std.Io.Dir, inputs: gpurify.Inputs, decks: []c
     if (how.session) {
         ran.state = try a.dupe(u8, try incremental.state.encode(ra, &session.next, "test"));
         ran.trace = try a.dupe(incremental.cache.Trace, session.trace.items);
+        const names = try a.alloc([]const u8, session.trace.items.len);
+        for (names, session.trace.items) |*n, t| n.* = try a.dupe(u8, r.loaded.strings.resolve(t.rule));
+        ran.names = names;
     }
     return ran;
 }

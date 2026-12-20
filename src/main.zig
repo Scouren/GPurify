@@ -338,6 +338,11 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
 fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) Failure!gpurify.Run {
     var diag: gpurify.RunDiagnostic = .{};
     var out: gpurify.Run = undefined;
+    // `--incremental` with `--checkpoint` or `--resume`: refused first.
+    if (cli_.checkpoint) |ck| if (cli_.incremental != null) {
+        var refusal: gpurify.checkpoint.Refusal = undefined;
+        gpurify.checkpoint.refuseIncremental(arena, ck.dir, &refusal) catch |e| return selectRefusal(e, refusal.text, err);
+    };
     // `--incremental`: the previous state, refused before anything runs
     // when it is another deck's or another option set's.
     const opened = if (cli_.incremental != null) try incremental.open(arena, env.io, env.dir, cli_, tool_version, err) else null;
@@ -383,11 +388,25 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     try gpurify.deriveByNet(arena, &out.loaded, &out.extracted);
+    // `--checkpoint` or `--resume`: refused before any check runs, its
+    // notes on stderr whether the checks finish or fail.
+    var session: ?gpurify.checkpoint.Session = null;
+    defer if (session) |*s| s.close();
+    if (cli_.checkpoint) |ck| {
+        var refusal: gpurify.checkpoint.Refusal = undefined;
+        session = gpurify.checkpoint.begin(arena, env.io, env.dir, ck.dir, ck.mode, tool_version, inputs, &gpurify.pdks.decks, &out.loaded, &run_options, &refusal) catch |e| switch (e) {
+            error.Refused => return selectRefusal(error.Refused, refusal.text, err),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        run_options.checkpoint = &session.?;
+    }
     out.outputs = .{};
     out.summary = gpurify.runChecks(env.gpa, arena, &out.loaded, &out.extracted, run_options, &out.outputs) catch |e| {
+        if (session) |*s| try s.writeNotes(err);
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
+    if (session) |*s| try s.writeNotes(err);
     // A --tile too small for the layout ran at a larger edge: say which.
     if (out.outputs.tile_raised) |r| {
         const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);
@@ -617,6 +636,7 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");

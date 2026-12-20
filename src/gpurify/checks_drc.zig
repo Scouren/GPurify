@@ -48,11 +48,14 @@ const integration = @import("integration.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const tile = @import("tile/root.zig");
 const schedule = @import("schedule.zig");
+const checkpoint = @import("checkpoint/root.zig");
 const incremental = @import("incremental/root.zig");
 
 /// How the stage runs the deck's rules: the mode, under `.tiled` the tile
-/// edge, and the incremental session, if any (`RunOptions.incremental`).
-pub const How = struct { mode: hier_drc.Mode, tile: tile.Options = .{}, incremental: ?*incremental.Session = null };
+/// edge, the checkpoint each rule is a unit of, and the incremental
+/// session (`RunOptions.checkpoint`, `RunOptions.incremental`; null for
+/// none, and never both).
+pub const How = struct { mode: hier_drc.Mode, tile: tile.Options = .{}, checkpoint: ?*checkpoint.Session = null, incremental: ?*incremental.Session = null };
 
 /// Findings and run rows computed on `gpa`, appended to the stage's lists
 /// on `scratch` once the check that made them is done.
@@ -150,6 +153,7 @@ pub fn runDrc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, device: 
 /// per cell, custom or measure, computes on `gpa`, and its findings are
 /// copied into `scratch`.
 fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.Plan, how: How, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, all_rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    if (how.checkpoint != null) return checkpointedInto(scratch, gpa, device, plan, how, hierarchy, request, resident, loaded, extracted, all_rules, customs, measures, violations, runs);
     const nets = extracted.nets.netColumn();
     // Flat or per cell, the rules compute on `gpa`, which frees each
     // rule's working memory (and each per-cell evaluation's arena) as it
@@ -165,7 +169,7 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.
     if (how.incremental) |session| if (hierarchy == null) {
         const taken = try scratch.alloc(bool, all_rules.len());
         @memset(taken, false);
-        try incremental.cache.run(gpa, session, device, all_rules, &loaded.store, &loaded.strings, request, taken, &cached.violations, &cached.runs);
+        try incremental.cache.run(gpa, session, device, all_rules, &loaded.store, nets, &loaded.strings, request, taken, &cached.violations, &cached.runs);
         rest.order = .empty;
         rest.id = .empty;
         rest.severity = .empty;
@@ -194,6 +198,65 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.
     runs.clearRetainingCapacity();
     try found.appendTo(scratch, violations, runs);
     try cached.appendTo(scratch, violations, runs);
+    try extrasInto(scratch, gpa, device, resident, loaded, extracted, rules, customs, measures, violations, runs);
+}
+
+/// `rulesInto` under a checkpoint (checkpoint/drc.zig): the jobs the
+/// directory holds are restored, the rest run as a set of their own, each
+/// stored the moment it finishes: by its worker on the rule scheduler,
+/// else one job at a time here. A job that fails is named to the session,
+/// the jobs stored before it kept.
+fn checkpointedInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.Plan, how: How, hierarchy: ?*const geom.hier.HierStore, request: Request, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
+    // The CLI refuses --incremental with a checkpoint (E4608): one cache.
+    assert(how.incremental == null);
+    var units = try checkpoint.drc.Plan.init(scratch, how.checkpoint.?, loaded, rules, customs, measures);
+    violations.truncate(0);
+    runs.clearRetainingCapacity();
+    try violations.extend(scratch, &units.restored);
+    try runs.appendSlice(scratch, units.restored_runs.items);
+    if (hierarchy == null and !schedule.sequential(device, plan)) {
+        var found: Found = .{};
+        defer found.deinit(gpa);
+        const in: schedule.Inputs = .{ .store = &loaded.store, .nets = &extracted.nets, .poly_net = extracted.nets.netColumn(), .grid = loaded.grid, .strings = &loaded.strings, .exprs = loaded.deck.deck.measures.exprs.slice(), .request = request, .done = &units };
+        try schedule.run(gpa, device, plan, .{ .rules = &units.rules, .customs = units.customs, .measures = units.measures }, in, &found.violations, &found.runs);
+        return found.appendTo(scratch, violations, runs);
+    }
+    var bare = how;
+    bare.checkpoint = null;
+    const n_rules = units.rules.len();
+    const n_customs = units.customs.len;
+    // Each job's findings, on `scratch` as the stage's own lists are.
+    var job_found: Violations = .{};
+    var job_runs: std.ArrayList(RuleRun) = .empty;
+    for (0..units.pending()) |job| {
+        job_found.truncate(0);
+        job_runs.clearRetainingCapacity();
+        // Job `job` alone: a one-rule view of the set, or one custom or
+        // one measure rule.
+        const done = if (job < n_rules) blk: {
+            var rule = units.rules;
+            rule.order = .fromOwnedSlice(units.rules.order.items[job..][0..1]);
+            rule.id = .fromOwnedSlice(units.rules.id.items[job..][0..1]);
+            rule.severity = .fromOwnedSlice(units.rules.severity.items[job..][0..1]);
+            break :blk rulesInto(scratch, gpa, device, plan, bare, hierarchy, request, resident, loaded, extracted, &rule, &.{}, &.{}, &job_found, &job_runs);
+        } else if (job < n_rules + n_customs)
+            extrasInto(scratch, gpa, device, resident, loaded, extracted, rules, units.customs[job - n_rules ..][0..1], &.{}, &job_found, &job_runs)
+        else
+            extrasInto(scratch, gpa, device, resident, loaded, extracted, rules, &.{}, units.measures[job - n_rules - n_customs ..][0..1], &job_found, &job_runs);
+        done catch |e| {
+            try units.fail(job);
+            return e;
+        };
+        units.store(gpa, job, &job_found, job_runs.items);
+        try violations.extend(scratch, &job_found);
+        try runs.appendSlice(scratch, job_runs.items);
+    }
+    assert(runs.items.len == units.restored_runs.items.len + units.pending());
+}
+
+/// `customs`, then `measures`, appended to `violations` and `runs`: they
+/// always read the flat store, and draw no markers.
+fn extrasInto(scratch: Allocator, gpa: Allocator, device: Device, resident: *ResidentStore, loaded: *const Loaded, extracted: *const Extracted, rules: *const RuleSet, customs: []const CustomRule, measures: []const Measure, violations: *Violations, runs: *std.ArrayList(RuleRun)) Error!void {
     {
         var custom: Found = .{};
         defer custom.deinit(gpa);
@@ -202,7 +265,7 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.
     }
     var measured: Found = .{};
     defer measured.deinit(gpa);
-    try check.deck.measure.run(gpa, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, nets, &measured.violations, &measured.runs);
+    try check.deck.measure.run(gpa, device, resident, measures, loaded.deck.deck.measures.exprs.slice(), rules, &loaded.store, extracted.nets.netColumn(), &measured.violations, &measured.runs);
     try measured.appendTo(scratch, violations, runs);
 }
 

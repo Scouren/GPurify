@@ -1,8 +1,8 @@
 # Run features
 
 These features change how a run is organised rather than what a rule measures. They cover
-waivers, staged decks, routed designs, custom rules, layout edits, re-checks after an edit and the
-triage of large result sets.
+waivers, staged decks, routed designs, custom rules, layout edits, re-checks after an edit, the
+triage of large result sets and the checkpoint a long run resumes from.
 
 ## Waivers and stages
 
@@ -430,12 +430,15 @@ and its count of examined shapes add up over the regions. The state keeps each r
 by hash, and its findings. On the next run, a region is reused when every shape in it is still
 there, in the same order, and no other shape lies within the rule's reach of them. Only the
 shapes left over are checked again. [Which kinds go by region](drc/incremental.md) lists the
-route of every kind. Density, design-wide, net, stack and colouring kinds run whole, as do custom
-and measure rules. Stages and waivers apply after the regions are put together, so they behave as
+route of every kind. A `net_spacing` rule goes by region too, and a region of it is reused only
+while the nets part its shapes as before, so an edit that joins or splits two nets re-checks the
+regions whose shapes it joined or split. The nets themselves are still traced over the whole
+layout. Density, design-wide, stack, tap and colouring kinds run whole, as do custom and measure
+rules. Stages and waivers apply after the regions are put together, so they behave as
 in a full run.
 
-ERC, LVS and PEX run whole under `--incremental`. Nothing in them is narrowed to the nets an edit
-changed.
+ERC, LVS and PEX run whole under `--incremental`: every ERC check, the whole LVS comparison and
+every PEX extraction. Nothing in them is narrowed to the nets an edit changed.
 
 **In the deck.** Nothing to write in the deck.
 
@@ -482,14 +485,32 @@ gpurify drc synth/edited.gds --deck synth/synth.deck --incremental st    # re-ch
 The re-check is 2.0x to 2.4x faster than the full run, by medians of runs under the same load; its
 report is the full run's, byte for byte. It keeps 586 regions of the four local rules and checks
 the one new square in each; reading the layout, building the flat layout, hashing its shapes, the
-two density rules (which run whole) and writing the 24.8 MB state are the time left. The first run
-is about 1.7x slower than a run without `--incremental`: it runs each local rule one region at a
-time, and writes the state.
+two density rules (which run whole) and writing the 24.8 MB state are the time left.
 
-**Status and limits.** Partial. ERC, LVS and PEX run whole. Net rules (`net_spacing`, `nets:`
-selections) run whole rather than on the nets an edit changed. A run under `--hierarchy
-hierarchical` or `tiled` runs every rule as it would without `--incremental`, and the state it
-leaves holds no regions. A state holds one hash per shape: if two different shapes shared a
+A first run, with no state yet, cuts every local rule into regions and runs them on the same
+workers as a plain run, and writes the state. At commit `1c0a2a8`, the same layout and machine
+under a load average of 8 to 10, wall time of each run:
+
+| Run | Threads | Time (s) | Median |
+|---|---|---|---|
+| Plain run, unedited | 4 | 6.82, 7.01, 6.20, 6.27, 7.04 | 6.82 |
+| First `--incremental` run, unedited | 4 | 6.40, 6.50, 6.80, 6.75, 7.05 | 6.75 |
+| Plain run, unedited | 1 | 6.07, 5.48, 5.32 | 5.48 |
+| First `--incremental` run, unedited | 1 | 6.05, 5.66, 6.15 | 6.05 |
+
+So the first run costs 0.99x a plain run on 4 threads and 1.10x on 1. Before that commit it ran the
+regions one at a time and cost about 1.7x. Its report is the plain run's, and its state is the same
+bytes on 1 and 4 threads.
+
+**Status and limits.** Partial. ERC, LVS and PEX run whole. The nets are traced over the whole
+layout on every run. Of the net kinds only `net_spacing` goes by region; `stack_spacing`,
+`max_distance_to_tap` and `defect_area` run whole. A run under `--hierarchy hierarchical` or
+`tiled` runs every rule as it would without `--incremental`, and the state it leaves holds no
+regions: a region is keyed on the hashes of flat shapes, which those runs never build, and their
+own units do not key one yet. A cell's findings depend on what its placements put within reach of
+it, not only on the cell, so a cell key would hash the cell's subtree and every placement's
+surroundings. A tile's edge is chosen from the layout, so an edit can move every tile, and the
+shapes a tile reads come from expanding the hierarchy, the work the key would have to repeat. A state holds one hash per shape: if two different shapes shared a
 128-bit hash, a region could be reused over the wrong shape. The odds are negligible, but not
 zero. Open issue:
 [FLOW-008: Incremental / ECO re-verification](https://github.com/OpenFAT/GPurify/issues/16).
@@ -768,3 +789,64 @@ results.
 
 **Sources.** Siemens Calibre nmDRC-Recon fact sheet (an automatic early-stage rule subset);
 GPurify-specific classes and budget.
+
+## Long runs
+
+### FLOW-014: Checkpoint and resume
+
+**What it catches.** The hours a long signoff run loses when the machine, the job scheduler or
+the user stops it part way. A run that keeps what it has finished can carry on from there instead
+of starting again.
+
+**How GPurify measures it.** `--checkpoint <dir>` writes each unit of the run to the directory the
+moment it finishes: each DRC rule (a deck rule, a custom rule or a measure rule) and each of the
+ERC, LVS and PEX stages. A unit is one file, written to a temporary name, synced, then renamed, so
+a run stopped at any instant leaves only whole units. `--resume <dir>` reads the units there, runs
+the ones that are missing, and writes them too; its report is the uninterrupted run's, byte for
+byte, whatever the thread count of either run.
+
+Every unit file carries a checksum and the content hashes of the run's deck (every file it
+includes), layout (and LEF files), other inputs (the reference, intent, currents, power, activity,
+windows, labels and simulator models) and options, and the tool version. The hashes are the
+128-bit BLAKE3 content keys `--incremental` uses for the same deck and layout
+(src/gpurify/incremental/keys.zig), one scheme for both. A resume fails closed:
+
+- a unit file whose checksum fails, that is cut short or that does not decode is run again, and a
+  note on standard error names it;
+- a unit written for another deck, layout, input set, option set or tool version refuses the run
+  before any check, naming the file and the code: E4601 deck, E4602 layout, E4603 other inputs,
+  E4604 options, E4605 tool version or file format;
+- `--checkpoint` on a directory that already holds units refuses with E4606 (resume it, or name
+  another); a directory that cannot be created or read, or an input that cannot be read again to
+  hash it, refuses with E4607;
+- `--incremental` with `--checkpoint` or `--resume` refuses with E4608 before either directory is
+  written: a run keeps one of the two.
+
+`--early-rules` and `--hierarchy tiled` (with a `--tile` raised to fit the layout, and its note)
+resume to the uninterrupted run's standard output and standard error alike.
+
+A unit whose own computation fails (memory runs out inside one worker) stops the run with that
+error and a note naming the unit; the units the other workers finished are kept, and a resume
+runs the failed one again. A unit the disk refuses to take is named in a note and the run goes on.
+
+**In the deck.** Nothing is needed.
+
+**Example output.** A run killed part way, then resumed with one unit file damaged:
+
+```sh
+gpurify all top.gds --deck asap7 --checkpoint run.ck
+# killed
+gpurify all top.gds --deck asap7 --resume run.ck
+```
+
+```text
+note: checkpoint: unit stage.erc (`erc`) was damaged (checksum); it runs again
+```
+
+The report that follows is the uninterrupted run's.
+
+**Status and limits.** Partial. A tiled rule (`--hierarchy tiled`) is one unit, not one unit per
+tile, so a kill inside a long tiled rule loses that rule's tiles. ERC, LVS and PEX are each one
+unit, so a kill inside one of them loses that stage.
+
+**Sources.** GPurify-specific; no commercial verifier documents its checkpoint format.
