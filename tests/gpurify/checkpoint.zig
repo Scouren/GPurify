@@ -57,6 +57,7 @@ const changed_options = .{
     .{ "lvs_report", true },
     .{ "lvs_mode", .early },
     .{ "dynamic_waves", true },
+    .{ "floorplan", true },
 };
 
 /// The `RunOptions` fields the key leaves out (checkpoint/key.zig), or
