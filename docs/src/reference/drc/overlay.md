@@ -730,7 +730,8 @@ that gap (gf180mcu ESD.4a uses `euclidean`). `length` and `round` measure edges 
 45° edges `space` pairs every two edges whose lines are not perpendicular (two 45° apart where
 they face each other), and the plain `enclosure` reads the strip square to a 45° edge; each value
 is compared exactly and reported rounded down. `space`, the plain and `euclidean` `enclosure`
-refuse edges at any other angle.
+refuse edges at any other angle: each cuts an edge where it stops facing the other, a point off the
+grid at such angles, which these checks do not yet carry as an exact fraction.
 
 **Sources.** SkyWater SKY130 rules difftap.4 to difftap.7 and licon.5b
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

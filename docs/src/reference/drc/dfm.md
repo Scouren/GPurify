@@ -500,8 +500,13 @@ validity checks, `origin`, `redundant_via`, `via_array_spacing`, `length` and
 `src/check/drc/angles.zig` states, for every kind, the widest layer it measures (any angle, 45°,
 boxes only, or axis-parallel), and a test runs each kind on a slanted layout and holds its
 outcome to that table. Every other check reports `refused` on such a layer, and so do the layer
-operations `.with_rect` and `.extended`. There is no tolerance option, since the measurement is
-exact, and no true curves: GDSII has none, so a curve arrives as a polygon. See
+operations `.with_rect` and `.extended`. A curve arrives as a polygon: GDSII has no curves, and an OASIS
+`CIRCLE` or a GDSII round-ended path (`PATHTYPE` 1) is read as a ring of grid points, the fewest (a
+multiple of 8) whose chords leave the arc by at most half a unit, each rounded to the nearest grid
+point. The ring is within the chord's sagitta plus √2/2 of the true circle (under 1.21 grid units
+below a radius of about 6.8 million units). KLayout reads 32 points a circle, so a large circle
+differs between the two tools. A rule over such a layer may state a distance tolerance
+([Tolerance](../deck/rules.md#tolerance)): a near-miss within it of the limit is not flagged. See
 [issue 18, all-angle DRC](https://github.com/OpenFAT/GPurify/issues/18).
 
 **Sources.** Siemens Calibre; Silvaco; Empyrean; J. D. Hobby, "Practical segment intersection with

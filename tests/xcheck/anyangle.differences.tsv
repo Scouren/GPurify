@@ -1,0 +1,15 @@
+# The differences between GPurify and KLayout on the random any-angle and
+# curved structures of tests/check/drc/klayout_any.zig: rule, seed/structure,
+# GPurify's least value, KLayout's, cause ("-" is no finding). Rewrite with
+# -Dupdate-goldens=true and review.
+de	d02a/86	8	9	Overlapping shapes: each tool cuts the crossing edges at its own grid-rounded intersection point, so the short diagonal piece of the merged outline is 8 long in GPurify's merge and 9 in KLayout's (not run by hand)
+de	d02a/89	5	11	Overlapping shapes: each tool cuts the crossing edges at its own grid-rounded intersection point; GPurify's merge leaves a diagonal piece 5 long that KLayout's merge does not (not run by hand)
+de	d02b/107	2	6	Overlapping shapes: each tool cuts the crossing edges at its own grid-rounded intersection point; GPurify's merge leaves a diagonal piece 2 long that KLayout's merge does not (not run by hand)
+ds	d02a/8	52	-	diag_space reads each drawn polygon's own diagonal edges, as space reads drawn shapes: the slanted box drawn inside the axis box keeps its diagonal edges, 52 from the circle; KLayout sees only the merged outline, where those edges are interior (run by hand: KLayout's merged figure is the axis box)
+ds	d02b/83	13	14	A large triangle crosses a box: the grid-rounded vertices where the merged outline cuts the triangle's edge differ by one unit between the tools, so the gap to the next shape reads 13 here and 14 in KLayout (not run by hand)
+ds	d02b/97	34	48	diag_space reads each drawn polygon's own diagonal edges: part of the first triangle's edge lies inside the box it overlaps and is 34 from the next shape; KLayout sees only the merged outline, 48 away (run by hand)
+dw	d02a/30	19	0	The slanted box crosses the axis box and its grid-rounded corner at (258,307) is just under 90 degrees; KLayout's width check pairs adjacent edges meeting under 90 degrees and reports 0, GPurify pairs no adjacent edges and reads 19, the triangle's narrow pair (run by hand: KLayout width_check lists (240,316;258,307)|(258,307;231,253) d=0)
+sp	d02b/174	1	0	The two triangles are 0.604 apart (exact, computed by hand): KLayout floors to 0; GPurify's space reads a gap under one unit as 1 so that only touching reads 0 (src/check/rects.zig segDist2)
+sp	d02b/194	1	0	The two triangles are less than one unit apart without touching: KLayout floors to 0; GPurify's space reads a gap under one unit as 1 so that only touching reads 0 (src/check/rects.zig segDist2)
+sp	d02b/83	13	14	A large triangle crosses a box: the grid-rounded vertices where the merged outline cuts the triangle's edge differ by one unit between the tools, so the gap to the next shape reads 13 here and 14 in KLayout (not run by hand)
+w	d02a/30	19	0	The slanted box crosses the axis box and its grid-rounded corner at (258,307) is just under 90 degrees; KLayout's width check pairs adjacent edges meeting under 90 degrees and reports 0, GPurify pairs no adjacent edges and reads 19, the triangle's narrow pair (run by hand: KLayout width_check lists (240,316;258,307)|(258,307;231,253) d=0)
