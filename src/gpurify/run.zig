@@ -37,6 +37,7 @@ const lvs = check.lvs;
 const extract = @import("extract");
 const ParasiticNetwork = extract.network.ParasiticNetwork;
 const load_ = @import("load.zig");
+const tile = @import("tile/root.zig");
 const Inputs = load_.Inputs;
 const Loaded = load_.Loaded;
 const NamedDeck = load_.NamedDeck;
@@ -97,6 +98,9 @@ pub const RunOptions = struct {
     /// (`hier_drc`); both give the same report. Null leaves it to the
     /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
     drc_mode: ?hier_drc.Mode = null,
+    /// Under `drc_mode = .tiled`, the tile edge in um (`tile.edgeOf`);
+    /// null chooses one per rule. The report does not depend on it.
+    tile_um: ?f64 = null,
     /// Each DRC finding's marker geometry (`Violations.markerOf`), for a
     /// results database; off, none is computed and the table stays empty.
     markers: bool = false,
@@ -118,7 +122,7 @@ pub const RunOptions = struct {
     /// rule. A name the deck does not state refuses the selected checks
     /// (E3404).
     recipe: ?[]const u8 = null,
-    /// The early-stage subset (early/root.zig, catalog FLOW-012): of the
+    /// The early-stage subset (early/root.zig, catalog FLOW-013): of the
     /// selected rules, only those classed local run, within the budget;
     /// every other one is recorded `skipped: not_early` or `over_budget`,
     /// which does not fail the run. Null: every selected rule.
@@ -279,9 +283,15 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     asked.request = requestOf(options);
     asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
-    // Without a flat store there is nothing to extract, and nothing reads it.
-    out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
-    try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
+    // Without a flat store there is nothing to extract, and nothing reads
+    // it; a netlist alone has no polygons, and its ERC reads the netlist.
+    assert(!out.loaded.netlist_only or std.meta.eql(options.checks, Checks{ .erc = true }));
+    if (out.loaded.hierarchy != null or out.loaded.netlist_only) {
+        out.extracted = .{};
+    } else {
+        out.extracted = try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+        try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
+    }
     out.outputs = .{};
     out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
     return out;
@@ -338,7 +348,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = off.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, off) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, drc_mode, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) } }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
@@ -384,7 +394,7 @@ pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Al
     var unselected: u32 = 0;
     for (out.runs.items) |r| {
         const ran = r.outcome == .ran;
-        const asked = r.outcome.asked();
+        const asked = selection.asked(r.outcome);
         clean += @intFromBool(ran and r.violations == 0);
         skipped += @intFromBool(!ran and asked);
         unselected += @intFromBool(!asked);

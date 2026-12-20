@@ -37,6 +37,7 @@ const esd_bumps = @import("esd/bumps.zig");
 const esd_transient = @import("esd/transient/root.zig");
 const thermal = @import("thermal/root.zig").tables;
 const lde = @import("lde.zig");
+const deck_rules = @import("deck_rules/root.zig");
 
 /// One table per kind, each field named for its kind.
 pub const Tables = blk: {
@@ -79,8 +80,12 @@ pub const RuleSet = struct {
     /// The deck's `matching` statements (a view): each device model's
     /// mismatch coefficients, which `matching_mismatch` rows read.
     coefficients: []const MatchingRow = &.{},
+    /// The deck's `measure` rules over nets or devices (report E01), run
+    /// after every kind's table, in deck order.
+    measures: deck_rules.Rules = .{},
 
     pub fn deinit(rs: *RuleSet, gpa: Allocator) void {
+        rs.measures.deinit(gpa);
         inline for (@typeInfo(Tables).@"struct".field_names) |k| deinitTable(gpa, &@field(rs.tables, k));
         rs.order.deinit(gpa);
         rs.patterns.deinit(gpa);

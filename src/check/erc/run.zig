@@ -1,7 +1,8 @@
 //! The rule dispatch: every table of a `RuleSet` run once, in Rust's family
 //! order, each recording exactly one `RuleRun` per row (none for an empty
 //! table). In: the rule set and everything one run reads (`RunInputs`).
-//! Out: violations and runs appended. The rows that derate to the sign-off
+//! Out: violations and runs appended; the deck's `measure` rules over nets
+//! and devices run last (deck_rules/). The rows that derate to the sign-off
 //! temperature are refused (or skipped without intent) when the run has
 //! none. Ported from crates/check/src/erc/ruleset.rs (`RuleSet::run`,
 //! `RunInputs`).
@@ -56,6 +57,7 @@ const sim = @import("sim/root.zig");
 const latchup = @import("latchup/root.zig");
 const lde = @import("lde.zig");
 const pattern = @import("pattern/root.zig");
+const deck_rules = @import("deck_rules/root.zig");
 
 /// Everything one run reads.
 pub const RunInputs = struct {
@@ -235,6 +237,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try domain.checkDomainSupply(r, d, in.intent, in.power_intent, &t.domain_supply);
     try pattern.checkPatterns(r, d, in.intent, in.power_intent, &rs.patterns, &t.esd_stage, &t.rail_clamp, &t.pattern_bounds);
     try lde.checkLdeLimit(r, d, in.lde, &t.lde_limit);
+    try deck_rules.run(r, d, .{ .ports = in.ports, .intent = in.intent, .voltage = in.voltage }, &rs.measures);
 }
 
 // ---- private ----

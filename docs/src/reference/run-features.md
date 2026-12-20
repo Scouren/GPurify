@@ -305,12 +305,19 @@ value that is not finite refuses the rule and discards its violations. The same 
 its runs decks built in code, each named as the shipped decks are.
 
 **In the deck.** A DRC rule over shapes, holes, pairs of shapes, edges, density windows or a whole
-layer is written in the deck itself as a
-`measure` rule, with no code (see [Measure rules](deck/measure.md)). Any other custom rule is
-code, not deck text.
+layer, and an ERC rule over nets or devices, is written in the deck itself as a `measure` rule,
+with no code (see [Measure rules](deck/measure.md) and its [ERC rules](deck/measure.md#erc-rules)).
+Any other custom rule is code, not deck text.
 
-**Status and limits.** Partial. Custom ERC rules are not supported, in code or in the deck. A
-`measure` rule reads shapes, holes, pairs of shapes, edges, density windows and whole layers only (see
+```text
+rule fg measure(nets, where: gates > 0 and not port, require: terminals > gates)
+```
+
+**Status and limits.** Partial. A custom ERC rule in code is not supported. An ERC `measure` rule
+reads terminal counts by role, ports, supplies, paths to a supply and propagated voltages; it
+cannot follow a path through a chosen device kind or read geometry, and a rule using what it
+cannot say is refused by name at deck load. A DRC `measure` rule reads shapes, holes, pairs of
+shapes, edges, density windows and whole layers only (see
 [DRC-115](drc/dfm.md#drc-115-equation-based-drc)), and there is no scripting language. Open issue:
 [FLOW-006: User-programmable rules](https://github.com/OpenFAT/GPurify/issues/14).
 
@@ -606,9 +613,43 @@ with OpenRAM's KLayout deck for the process and one differs, as
 decks of [Foreign decks](deck/svrf.md#what-it-was-checked-against) write them; GPurify-specific
 translation.
 
+### FLOW-012: Tiled DRC with halos sized by rule reach
+
+**What it catches.** Nothing new: the same violations as a flat run, found on a layout cut into
+tiles, so that the memory a rule needs follows one tile and the shapes near it rather than the
+whole layout, and a layout past the flat layout's 2^28-shape cap can still be checked.
+
+**How GPurify measures it.** `--hierarchy tiled` cuts the plane into square tiles on a grid from
+the origin. For each rule whose kind tiles ([which kinds tile](drc/tiling.md)), a tile reads from
+the layout's hierarchy only the shapes that touch the tile grown by the rule's reach: its largest
+distance, or 0 for a width, area or other figure rule. Cells placed elsewhere are not expanded.
+The tile groups its shapes into clusters, shapes within the reach of each other, and checks the
+clusters that lie wholly inside it. A cluster that crosses the tile's edge is passed on, once, to
+a grid of tiles twice as wide, and so on up to one tile as large as the layout. Every cluster is
+checked once, whole, so the report is byte for byte the flat run's, whatever the tile edge and
+however many threads run the tiles. `--tile <um>` sets the edge; by default each rule gets an
+edge that puts about 65,536 of its shapes in a tile. A rule whose kind does not tile runs as
+`--hierarchy hierarchical` runs it. When nothing else in the run reads the flat layout, it is not
+built: before tiling, the flat layout was capped at 2^28 shapes (`ingest.layout.max_flat_polygons`,
+checked when the layout is flattened); a tiled run reads the hierarchy, whose cap is 2^32 - 1
+shapes (`geom.hier.max_ids`, the 32-bit shape numbers a report names).
+
+**In the deck.** Nothing to write in the deck. Run `gpurify drc layout.gds --deck d --hierarchy
+tiled`, and add `--tile 50` for 50 um tiles.
+
+**Status and limits.** Partial. A rule on a derived layer or a cell selection runs untiled (once
+per cell, or flat), as does one on a layer with a slanted edge when its kind chooses how to measure
+by the layer's angles. A cluster that crosses a tile edge is kept whole until a tile holds it: a
+layer drawn as one connected group within a spacing rule's reach, such as a dense power grid, is
+checked in one piece, so memory then follows that group, not the tile. Each tile scans a cell's
+own shapes and placements in full when it reaches the cell. LVS, ERC and PEX are not tiled. The
+tile edge has no deck control.
+
+**Sources.** Siemens Calibre and KLayout tiled modes; GPurify-specific halo and cluster scheme.
+
 ## Early results
 
-### FLOW-012: Early-stage rule subset
+### FLOW-013: Early-stage rule subset
 
 **What it catches.** The errors a dirty, early layout is full of (widths, spacings, enclosures),
 sooner. Early in a design, most violations are local, and the rules that trace nets or read the

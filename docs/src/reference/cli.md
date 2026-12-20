@@ -24,7 +24,7 @@ syntax](#option-syntax) says how an option takes its value.
 | Command | Arguments | What it does |
 |---|---|---|
 | `drc` | `<layout>` | Checks the deck's design rules. |
-| `erc` | `<layout>` | Checks the deck's electrical rules. |
+| `erc` | `<layout>`, or none with `--reference` | Checks the deck's electrical rules; on a netlist alone, the rules that need no layout ([ERC-H6](erc/perc.md#erc-h6-netlist-only-pre-layout-erc)). |
 | `lvs` | `<layout>` | Checks the layout's connectivity and compares it with the reference netlist. Requires `--reference`. |
 | `pex` | `<layout>` | Extracts parasitic resistance, capacitance and, for field-solved nets, inductance. |
 | `all` | `<layout>` | Runs DRC, ERC, LVS and PEX. A check whose input is missing is skipped, which fails the run. |
@@ -48,7 +48,7 @@ OASIS, so its output must be named `*.oas`.
 | Option | Value | Default | Commands | Meaning |
 |---|---|---|---|---|
 | `--deck` | file or shipped name | None, required | every command but `system`, `compare`, `deck` and `characterise` | The deck: a path, or `sky130`, `gf180mcu`, `ihp_sg13g2` or `asap7` (also `generic_finfet`). A shipped name wins over a file of that name. |
-| `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (only with `--currents` or `--power`) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
+| `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (with `--currents` or `--power`, or with no layout to check the netlist alone) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
 | `--define` | `NAME` or `NAME=VALUE` | None | any command given `--reference`, but `system` | Defines a Verilog macro before the reference is read, so `` `ifdef USE_POWER_PINS `` selects the powered ports. Repeat for more. See [Netlists](lvs/netlists.md#reading-options). |
 | `--tie-low`, `--tie-high` | net name | None | as `--define` | The supply net a Verilog constant's 0 bits (`1'b0`) or 1 bits connect to. A constant whose bit has no tie net is refused. |
 | `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
@@ -95,7 +95,8 @@ OASIS, so its output must be named `*.oas`.
 | `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
 | `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare`, `deck` and `characterise` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
-| `--hierarchy` | `flat`, `hierarchical` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). |
+| `--hierarchy` | `flat`, `hierarchical`, `tiled` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `all` | How DRC runs the deck; it wins over the deck's line. `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). `tiled` checks the rules whose kind tiles tile by tile from the hierarchy, the rest as `hierarchical`; see [FLOW-012](run-features.md#flow-012-tiled-drc-with-halos-sized-by-rule-reach). |
+| `--tile` | a length in um | an edge per rule from its shape count | `drc`, `all` | The tile edge under `--hierarchy tiled`; the report does not depend on it. |
 | `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |
 | `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |

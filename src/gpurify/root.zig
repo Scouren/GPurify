@@ -26,10 +26,12 @@
 //! - `simulate`: `Simulator`, `Simulation`, `simulateInto`, the ERC simulator driver (simulate.zig)
 //! - `rail_grid`: `gridInto`, `writeRail`, the supply grid for rail analysis (rail_grid.zig)
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
+//! - `tile`: tiled DRC, `Options`, `run`, the tiling table `reach` (tile/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
+//! - `asked`: whether a rule record is one the run was asked to check (selection.zig)
 //! - `early`: the early-stage rule subset, `classes`, `Class`, `Options`, `Selection`, `select`, `classOf`, `workOf` (early/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
@@ -85,12 +87,14 @@ pub const esd_netlist = @import("esd_netlist.zig");
 pub const simulate = @import("simulate.zig");
 pub const rail_grid = @import("rail_grid.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
+pub const tile = @import("tile/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
 pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
 pub const early = @import("early/root.zig");
+pub const asked = @import("selection.zig").asked;
 pub const regions = @import("regions.zig");
 pub const power_table = @import("power_table.zig");
 const run_ = @import("run.zig");

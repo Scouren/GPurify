@@ -127,6 +127,7 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
                 .not_selected => "not_selected",
                 .not_early => "not_selected:early",
                 .over_budget => "not_reached:budget",
+                .needs_layout => "skipped:needs_layout",
             },
         });
         try w.writeByte('"');
@@ -250,6 +251,10 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try w.writeAll(",\"terminal\":");
             try writeString(w, strings.resolve(load.terminal));
             try w.writeByte('}');
+        }
+        if (v.subjectOf(row)) |x| {
+            try w.print(",\"{t}\":", .{x.what});
+            try writeString(w, strings.resolve(x.name));
         }
         try writeProperties(w, strings, grid, v, row);
         try w.writeByte('}');

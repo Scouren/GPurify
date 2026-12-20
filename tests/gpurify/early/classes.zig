@@ -390,3 +390,30 @@ test "every kind hier_drc runs per cell is classed local, and its flat kinds by 
         } else try testing.expect(got != .connectivity);
     }
 }
+
+test "every kind TILE tiles is classed local, and each untiled one by why it is untiled" {
+    // Oracle: TILE's tiling table (src/gpurify/tile/reach.zig), held by
+    // the tiled-against-flat differential: a tiled kind's verdict sums
+    // over clusters farther apart than its reach, which is locality; an
+    // untiled kind reads nets or the whole die. An unproven kind may be
+    // local or global, never connectivity. A disagreement is an exception
+    // named here with its reason; there is none.
+    const exceptions = [_]struct { []const u8, []const u8 }{};
+    var a_state: std.heap.ArenaAllocator = .init(gpa);
+    defer a_state.deinit();
+    const a = a_state.allocator();
+    var off: std.ArrayList([]const u8) = .empty;
+    for (std.enums.values(check.drc.Kind)) |k| {
+        const got = classes.drcClass(k);
+        const agrees = switch (gpurify.tile.reach.tiling(k)) {
+            .tiled => got == .local,
+            .nets => got == .connectivity,
+            .global => got == .global,
+            .unproven => got != .connectivity,
+        };
+        if (!agrees) try off.append(a, k.name());
+    }
+    var named: std.ArrayList([]const u8) = .empty;
+    for (exceptions) |e| try named.append(a, e[0]);
+    try testing.expectEqualStrings(try std.mem.join(a, "\n", named.items), try std.mem.join(a, "\n", off.items));
+}

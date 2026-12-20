@@ -100,11 +100,11 @@ pub fn ruleBytes(a: Allocator, r: *const gpurify.Run, rule: geom.StrId) ![]const
     return out.written();
 }
 
-/// The names of `r`'s rule records the run was asked to check (`Outcome.asked`)
+/// The names of `r`'s rule records the run was asked to check (`gpurify.asked`)
 /// or not, sorted.
 pub fn names(a: Allocator, r: *const gpurify.Run, asked: bool) ![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    for (r.outputs.runs.items) |run| if (run.outcome.asked() == asked) try out.append(a, r.loaded.strings.resolve(run.rule));
+    for (r.outputs.runs.items) |run| if (gpurify.asked(run.outcome) == asked) try out.append(a, r.loaded.strings.resolve(run.rule));
     std.mem.sort([]const u8, out.items, {}, lessName);
     return out.items;
 }

@@ -1,4 +1,4 @@
-//! The early-stage rule subset (gap report S13, catalog FLOW-012): on an
+//! The early-stage rule subset (gap report S13, catalog FLOW-013): on an
 //! early, dirty layout, run the rules that are cheap and local first and
 //! report fast. In: the loaded deck and store, the rules the run already
 //! leaves out (`RunOptions.deselected`) and the `Options`. Out: the rules

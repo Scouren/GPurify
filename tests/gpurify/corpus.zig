@@ -394,6 +394,7 @@ fn outcomeName(o: report_.Outcome) []const u8 {
             .not_selected => "Skipped(NotSelected)",
             .not_early => "Skipped(NotEarly)",
             .over_budget => "Skipped(OverBudget)",
+            .needs_layout => "Skipped(NeedsLayout)",
         },
     };
 }

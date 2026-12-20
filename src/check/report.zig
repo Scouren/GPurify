@@ -36,6 +36,7 @@
 //! - `pub const nowhere: Point`, `pub const no_layer: LayerId`, `pub const no_shape: PolyId`
 //! - `pub fn ruleId(strings: *const StrTable, name: []const u8) StrId`
 //! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`,
+//!   `pub const Subject = struct { what: Subject.What, name: StrId }`,
 //!   `pub const Property = struct { name: StrId, value: Measurement }`
 //! - `pub const Place = union(enum(u8)) { none, step, cut }`,
 //!   `Place.write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void`
@@ -48,6 +49,8 @@
 //!   `setFix(v: *Violations, gpa: Allocator, row: u32, fix: Measurement) Allocator.Error!void`,
 //!   `loadOf(v: *const Violations, row: u32) ?Load`,
 //!   `setLoad(v: *Violations, gpa: Allocator, row: u32, load: Load) Allocator.Error!void`,
+//!   `subjectOf(v: *const Violations, row: u32) ?Subject`,
+//!   `setSubject(v: *Violations, gpa: Allocator, row: u32, subject: Subject) Allocator.Error!void`,
 //!   `labelsOf(v: *const Violations, row: u32) ?[2]StrId`,
 //!   `setLabels(v: *Violations, gpa: Allocator, row: u32, names: [2]StrId) Allocator.Error!void`,
 //!   `addProperty(v: *Violations, gpa: Allocator, row: u32, p: Property) Allocator.Error!void`,
@@ -59,7 +62,7 @@
 //!   `extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void`,
 //!   `truncate(v: *Violations, new_len: u32) void`,
 //!   `sortCanonical(v: *Violations, gpa: Allocator) Allocator.Error!void`
-//! - `pub const RuleRun = struct`, `pub const Outcome = union(enum)`, `Outcome.asked(o: Outcome) bool`, `pub const Verdict = struct`,
+//! - `pub const RuleRun = struct`, `pub const Outcome = union(enum)`, `pub const Verdict = struct`,
 //!   `pub const refused: Verdict`, `pub const SkipReason = enum(u8)`
 //! - `pub fn recordRun(gpa: Allocator, runs: *std.ArrayList(RuleRun), out: *const Violations, violations_before: u32, rule: StrId, outcome: Outcome, examined: u64) Allocator.Error!void`
 
@@ -251,61 +254,21 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
+/// The net or device a finding with no shape is about, by its netlist
+/// name: a netlist-only ERC run's findings (report E02).
+pub const Subject = struct {
+    what: What,
+    name: StrId,
+
+    pub const What = enum(u8) { net, device };
+};
+
 /// A named value a `measure` rule attaches to its finding (catalog
 /// DRC-115, D54): a length, an area, a count or a ratio.
 pub const Property = struct { name: StrId, value: Measurement };
-/// What a finding's marker draws, in grid units, as KLayout's report
-/// database and the ASCII results format carry it (gap report F02).
-pub const MarkerShape = enum(u8) {
-    /// Two directed edges, points 0 to 1 and 2 to 3: the two sides a width,
-    /// spacing or enclosure measured between.
-    edge_pair,
-    /// One directed edge, points 0 to 1.
-    edge,
-    /// An axis-aligned box, its low corner then its high corner.
-    box,
-    /// One open ring of at least three points, the closing edge implied.
-    polygon,
-
-    /// Whether `points` points make this shape.
-    pub fn fits(s: MarkerShape, points: usize) bool {
-        return switch (s) {
-            .edge_pair => points == 4,
-            .edge, .box => points == 2,
-            .polygon => points >= 3,
-        };
-    }
-};
-
-/// One finding's marker. Read from `Violations.markerOf`, `points` borrows
-/// the table's and is invalidated by the table's next write.
-pub const Marker = struct { shape: MarkerShape, points: []const Point };
-
-/// Where a short isolation row sits among its short's rows (catalog
-/// LVS-005): the writers print it, and the canonical order lists a short's
-/// routes route by route and step by step, and its cut shape by shape.
-pub const Place = union(enum(u8)) {
-    none,
-    /// A step of route `route` of the `routes` listed, from 1; the row's
-    /// `measured` is the step, its `limit` the route's steps.
-    step: struct { route: u16, routes: u16 },
-    /// A shape of the short's minimum cut; `measured` is its place in the
-    /// cut, from 1, and `limit` the cut's size.
-    cut,
-
-    /// The place in words, with the row's counts `measured` and `limit`:
-    /// `route 2 of 3, step 4 of 5`, `shape 1 of a 2-shape cut`. Asserts a
-    /// place and counts from 1.
-    pub fn write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void {
-        assert(p != .none);
-        assert(measured >= 1 and measured <= limit);
-        switch (p) {
-            .none => unreachable,
-            .step => |s| try w.print("route {d} of {d}, step {d} of {d}", .{ s.route, s.routes, measured, limit }),
-            .cut => try w.print("shape {d} of a {d}-shape cut", .{ measured, limit }),
-        }
-    }
-};
+pub const MarkerShape = canonical.MarkerShape;
+pub const Marker = canonical.Marker;
+pub const Place = canonical.Place;
 
 /// Every violation from a run, SoA. Invariant: every row column holds `len()`
 /// rows; `fix_row` and `load_row` ascend only until the next `setFix` or
@@ -331,6 +294,10 @@ pub const Violations = struct {
     /// ERC-E14).
     load_row: std.ArrayList(u32) = .empty,
     load: std.ArrayList(Load) = .empty,
+    /// Sparse names: row `subject_row[i]` has no shape and is about
+    /// `subject[i]` (a netlist-only ERC run).
+    subject_row: std.ArrayList(u32) = .empty,
+    subject: std.ArrayList(Subject) = .empty,
     /// Label pairs: row `label_row[i]`, strictly ascending, is about a
     /// short between the two labels `labels[i]` (`lvs.net_seed_conflict`,
     /// `lvs.short_path` and the short isolation rows; catalog LVS-005).
@@ -435,6 +402,27 @@ pub const Violations = struct {
         v.load_row.appendAssumeCapacity(row);
     }
 
+    /// Row `row`'s named net or device, or null for most rows.
+    /// ponytail: a linear scan, as `fixOf`.
+    pub fn subjectOf(v: *const Violations, row: u32) ?Subject {
+        const k = std.mem.indexOfScalar(u32, v.subject_row.items, row) orelse return null;
+        return v.subject.items[k];
+    }
+
+    /// Attaches (or replaces) row `row`'s named net or device. Asserts the
+    /// row exists and has no shape to name it instead.
+    pub fn setSubject(v: *Violations, gpa: Allocator, row: u32, subject: Subject) Allocator.Error!void {
+        assert(row < v.len());
+        assert(v.shape_a.items[row] == no_shape);
+        if (std.mem.indexOfScalar(u32, v.subject_row.items, row)) |k| {
+            v.subject.items[k] = subject;
+            return;
+        }
+        try v.subject_row.ensureUnusedCapacity(gpa, 1);
+        try v.subject.append(gpa, subject);
+        v.subject_row.appendAssumeCapacity(row);
+    }
+
     /// Row `row`'s two shorted labels, or null for most rows.
     /// `O(log labels)`.
     pub fn labelsOf(v: *const Violations, row: u32) ?[2]StrId {
@@ -536,6 +524,7 @@ pub const Violations = struct {
         try v.push(gpa, other.get(row));
         if (other.fixOf(row)) |fix| try v.setFix(gpa, v.len() - 1, fix);
         if (other.loadOf(row)) |load| try v.setLoad(gpa, v.len() - 1, load);
+        if (other.subjectOf(row)) |x| try v.setSubject(gpa, v.len() - 1, x);
         if (other.labelsOf(row)) |names| {
             try v.setLabels(gpa, v.len() - 1, names);
             v.setPlace(v.len() - 1, other.placeOf(row));
@@ -555,6 +544,8 @@ pub const Violations = struct {
         try v.fix_value.ensureUnusedCapacity(gpa, other.fix_value.items.len);
         try v.load_row.ensureUnusedCapacity(gpa, other.load_row.items.len);
         try v.load.ensureUnusedCapacity(gpa, other.load.items.len);
+        try v.subject_row.ensureUnusedCapacity(gpa, other.subject_row.items.len);
+        try v.subject.ensureUnusedCapacity(gpa, other.subject.items.len);
         try v.label_row.ensureUnusedCapacity(gpa, other.label_row.items.len);
         try v.labels.ensureUnusedCapacity(gpa, other.labels.items.len);
         try v.label_place.ensureUnusedCapacity(gpa, other.label_place.items.len);
@@ -576,6 +567,8 @@ pub const Violations = struct {
         v.fix_value.appendSliceAssumeCapacity(other.fix_value.items);
         for (other.load_row.items) |r| v.load_row.appendAssumeCapacity(base + r);
         v.load.appendSliceAssumeCapacity(other.load.items);
+        for (other.subject_row.items) |r| v.subject_row.appendAssumeCapacity(base + r);
+        v.subject.appendSliceAssumeCapacity(other.subject.items);
         for (other.label_row.items) |r| v.label_row.appendAssumeCapacity(base + r);
         v.labels.appendSliceAssumeCapacity(other.labels.items);
         v.label_place.appendSliceAssumeCapacity(other.label_place.items);
@@ -588,24 +581,9 @@ pub const Violations = struct {
     pub fn truncate(v: *Violations, new_len: u32) void {
         assert(new_len <= v.len());
         inline for (row_columns) |name| @field(v, name).shrinkRetainingCapacity(new_len);
-        var kept: usize = 0;
-        for (v.fix_row.items, v.fix_value.items) |r, f| {
-            if (r >= new_len) continue;
-            v.fix_row.items[kept] = r;
-            v.fix_value.items[kept] = f;
-            kept += 1;
-        }
-        v.fix_row.shrinkRetainingCapacity(kept);
-        v.fix_value.shrinkRetainingCapacity(kept);
-        var loads: usize = 0;
-        for (v.load_row.items, v.load.items) |r, l| {
-            if (r >= new_len) continue;
-            v.load_row.items[loads] = r;
-            v.load.items[loads] = l;
-            loads += 1;
-        }
-        v.load_row.shrinkRetainingCapacity(loads);
-        v.load.shrinkRetainingCapacity(loads);
+        keepBelow(Measurement, &v.fix_row, &v.fix_value, new_len);
+        keepBelow(Load, &v.load_row, &v.load, new_len);
+        keepBelow(Subject, &v.subject_row, &v.subject, new_len);
         var pairs: usize = 0;
         for (v.label_row.items, v.labels.items, v.label_place.items) |r, l, p| {
             if (r >= new_len) continue;
@@ -663,6 +641,7 @@ pub const Violations = struct {
         for (perm, 0..) |old, new| inverse[old] = @intCast(new);
         for (v.fix_row.items) |*r| r.* = inverse[r.*];
         for (v.load_row.items) |*r| r.* = inverse[r.*];
+        for (v.subject_row.items) |*r| r.* = inverse[r.*];
         for (pairs, v.label_row.items, v.labels.items, v.label_place.items) |*p, r, l, place| p.* = .{ .row = inverse[r], .names = l, .place = place };
         std.mem.sortUnstable(LabelPair, pairs, {}, LabelPair.before);
         for (pairs, v.label_row.items, v.labels.items, v.label_place.items) |p, *r, *l, *place| {
@@ -678,6 +657,20 @@ pub const Violations = struct {
 
     const row_columns = .{ "rule", "layer", "severity", "at", "kind", "measured", "limit", "shape_a", "shape_b" };
     const marker_columns = .{ "marker_row", "marker_shape", "marker_start", "marker_points" };
+
+    /// Keeps the sparse entries of rows below `new_len`, in order.
+    fn keepBelow(comptime T: type, rows: *std.ArrayList(u32), vals: *std.ArrayList(T), new_len: u32) void {
+        assert(rows.items.len == vals.items.len);
+        var kept: usize = 0;
+        for (rows.items, vals.items) |r, x| {
+            if (r >= new_len) continue;
+            rows.items[kept] = r;
+            vals.items[kept] = x;
+            kept += 1;
+        }
+        rows.shrinkRetainingCapacity(kept);
+        vals.shrinkRetainingCapacity(kept);
+    }
 
     fn ensureUnusedCapacity(v: *Violations, gpa: Allocator, n: usize) Allocator.Error!void {
         inline for (row_columns) |name| try @field(v, name).ensureUnusedCapacity(gpa, n);
@@ -728,7 +721,7 @@ pub const Violations = struct {
 pub const RuleRun = struct {
     /// The deck's id for the rule, or the LVS report id, interned.
     rule: StrId,
-    /// Anything but `.ran` fails the run, but an unasked rule (`Outcome.asked`).
+    /// Anything but `.ran` fails the run, but an unasked rule (gpurify's `selection.asked`).
     outcome: Outcome,
     /// Items examined: polygons, figures, pairs, edges, windows...; zero with
     /// `.ran` means there was nothing to measure, not "did not run".
@@ -738,7 +731,7 @@ pub const RuleRun = struct {
 };
 
 /// Whether a rule executed; anything but `.ran` fails the run, but a rule
-/// never asked for (`asked`).
+/// never asked for (gpurify's `selection.asked`).
 pub const Outcome = union(enum) {
     /// Executed to completion.
     ran,
@@ -746,12 +739,6 @@ pub const Outcome = union(enum) {
     skipped: SkipReason,
     /// The input was outside what the tool represents exactly: fail closed.
     refused,
-
-    /// False for a rule never asked for, skipped for a reason from
-    /// `not_selected` on (`SkipReason`'s last three): not a failure.
-    pub fn asked(o: Outcome) bool {
-        return o != .skipped or @backingInt(o.skipped) < @backingInt(SkipReason.not_selected);
-    }
 };
 
 /// How one rule row ended, and how many of its items it examined: a
@@ -761,8 +748,8 @@ pub const Verdict = struct { outcome: Outcome, examined: u64 };
 /// The verdict of input a rule cannot represent exactly.
 pub const refused: Verdict = .{ .outcome = .refused, .examined = 0 };
 
-/// Why a rule did not run; each but the last three, which say the rule was
-/// never asked for (`Outcome.asked`), fails the run.
+/// Why a rule did not run; each fails the run but the reasons that say the
+/// rule was never asked for (gpurify's `selection.asked`).
 pub const SkipReason = enum(u8) {
     /// The rule needs design intent and none was supplied.
     no_design_intent,
@@ -774,13 +761,16 @@ pub const SkipReason = enum(u8) {
     earlier_stage,
     /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`,
     /// `--recipe`).
-    /// Does not fail the run (`Outcome.asked`): the rule was never asked
+    /// Does not fail the run: the rule was never asked
     /// for, and it never counts as clean.
     not_selected,
     /// `--early-rules` and the rule is not classed local; as `not_selected`.
     not_early,
     /// `--early-budget` ran out before the rule; as `not_selected`.
     over_budget,
+    /// The run read a netlist and no layout, and the rule measures
+    /// geometry (report E02).
+    needs_layout,
 };
 
 /// The interned id of rule `name`, or `maxInt(u32)` when its engine missed

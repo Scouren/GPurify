@@ -100,11 +100,13 @@ pub fn ercClass(kind: ErcKind) Class {
 }
 
 /// The class of a `measure` rule by its source: figures, holes, pairs
-/// within their `within` and boundary runs are local; windows over the die
-/// and the whole layer are not.
+/// within their `within` and boundary runs are local; nets and devices
+/// read the connectivity; windows over the die and the whole layer read
+/// the whole layout.
 pub fn measureClass(source: Source) Class {
     return switch (source) {
         .figures, .holes, .pairs, .edges => .local,
+        .nets, .devices => .connectivity,
         .windows, .layer => .global,
     };
 }

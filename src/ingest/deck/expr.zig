@@ -9,11 +9,12 @@
 //! A type is a number of some power of length (`length` the exponent: 1 a
 //! length in grid units, 2 an area in square grid units, 0 a bare number) or
 //! a condition. Lengths and areas are stored as `f64` grid units, exact
-//! below 2^53.
+//! below 2^53. A rule over the extracted netlist (an ERC source) also reads
+//! voltages: a bare power of length carrying `volt`, stored in millivolts.
 //!
 //! Contents:
 //! - `pub const Tag = enum(u8)`, `Tag.arity(t: Tag) u2`, `Tag.symbol(t: Tag) []const u8`
-//! - `pub const Ty = packed struct(u16)`, `Ty.number(length: i8) Ty`, `pub const condition: Ty`, `Ty.eql(a: Ty, b: Ty) bool`
+//! - `pub const Ty = packed struct(u16)`, `Ty.number(length: i8) Ty`, `pub const condition: Ty`, `pub const voltage: Ty`, `Ty.eql(a: Ty, b: Ty) bool`
 //! - `pub const Node = struct`, `pub const Exprs = struct`, `Exprs.len`, `Exprs.node`, `Exprs.push`, `Exprs.select`,
 //!   `Exprs.slice(e: *const Exprs) ExprTable`
 //! - `pub const ExprTable = struct`, `ExprTable.node(t: ExprTable, i: u32) Node`
@@ -101,7 +102,10 @@ pub const Ty = packed struct(u16) {
     length: i8 = 0,
     condition: bool = false,
     count: bool = false,
-    _pad: u6 = 0,
+    /// A voltage in mV; only with `length` 0. Added to, compared with and
+    /// divided by voltages only; scaled by bare numbers.
+    volt: bool = false,
+    _pad: u5 = 0,
 
     /// A number of length power `length`.
     pub fn number(length: i8) Ty {
@@ -110,12 +114,15 @@ pub const Ty = packed struct(u16) {
 
     /// Same type, ignoring `count`.
     pub fn eql(a: Ty, b: Ty) bool {
-        return a.condition == b.condition and a.length == b.length;
+        return a.condition == b.condition and a.length == b.length and a.volt == b.volt;
     }
 };
 
 /// The type of a comparison, `and`, `or` and `not`.
 pub const condition: Ty = .{ .condition = true };
+
+/// The type of a voltage, in mV.
+pub const voltage: Ty = .{ .volt = true };
 
 /// The largest power of length a node may carry: an area times an area is
 /// the most any rule needs.
@@ -213,21 +220,22 @@ pub fn resultOf(tag: Tag, a: Ty, b: Ty) Typing {
         .neg, .abs => return if (a.condition) .wants_number else .{ .ok = a },
         .sqrt => {
             if (a.condition) return .wants_number;
-            if (@rem(a.length, 2) != 0) return .beyond;
+            if (@rem(a.length, 2) != 0 or a.volt) return .beyond;
             return .{ .ok = .number(@divExact(a.length, 2)) };
         },
         .add, .sub, .min, .max, .select => {
             if (tag == .select and a.condition and b.condition) return .{ .ok = condition };
             if (a.condition or b.condition) return .wants_number;
-            if (a.length != b.length) return .mismatch;
-            return .{ .ok = .{ .length = a.length, .count = a.count and b.count } };
+            if (a.length != b.length or a.volt != b.volt) return .mismatch;
+            return .{ .ok = .{ .length = a.length, .count = a.count and b.count, .volt = a.volt } };
         },
         .lt, .le, .gt, .ge, .eq, .ne => {
             if (a.condition or b.condition) return .wants_number;
-            return if (a.length == b.length) .{ .ok = condition } else .mismatch;
+            return if (a.length == b.length and a.volt == b.volt) .{ .ok = condition } else .mismatch;
         },
         .mul, .div => {
             if (a.condition or b.condition) return .wants_number;
+            if (a.volt or b.volt) return voltScaled(tag, a, b);
             const power = if (tag == .mul) @as(i16, a.length) + b.length else @as(i16, a.length) - b.length;
             if (@abs(power) > max_length_power) return .beyond;
             return .{ .ok = .{ .length = @intCast(power), .count = tag == .mul and a.count and b.count } };
@@ -235,7 +243,40 @@ pub fn resultOf(tag: Tag, a: Ty, b: Ty) Typing {
     }
 }
 
+// ---- private ----
+
+/// `a * b` or `a / b` where one side is a voltage: a voltage scaled by a
+/// bare number, or the bare ratio of two voltages; anything else is past
+/// what a report can show.
+fn voltScaled(tag: Tag, a: Ty, b: Ty) Typing {
+    assert(tag == .mul or tag == .div);
+    assert(a.volt or b.volt);
+    if (a.length != 0 or b.length != 0) return .beyond;
+    if (a.volt and b.volt) return if (tag == .div) .{ .ok = .number(0) } else .beyond;
+    if (b.volt and tag == .div) return .beyond;
+    return .{ .ok = voltage };
+}
+
 // ---- tests ----
+
+test "voltages add to voltages and scale by bare numbers" {
+    // Oracle: dimensional analysis by hand: mV + mV is mV, mV / mV a bare
+    // ratio, mV * mV and 1 / mV no quantity a report shows, mV + nm nothing.
+    const v = voltage;
+    const bare: Ty = .number(0);
+    try std.testing.expect(resultOf(.add, v, v).ok.volt);
+    try std.testing.expectEqual(Typing.mismatch, resultOf(.add, v, bare));
+    try std.testing.expectEqual(Typing.mismatch, resultOf(.ge, v, .number(1)));
+    try std.testing.expect(resultOf(.le, v, v).ok.condition);
+    try std.testing.expect(!resultOf(.div, v, v).ok.volt);
+    try std.testing.expect(resultOf(.mul, bare, v).ok.volt);
+    try std.testing.expect(resultOf(.div, v, bare).ok.volt);
+    try std.testing.expectEqual(Typing.beyond, resultOf(.mul, v, v));
+    try std.testing.expectEqual(Typing.beyond, resultOf(.div, bare, v));
+    try std.testing.expectEqual(Typing.beyond, resultOf(.mul, v, .number(1)));
+    try std.testing.expectEqual(Typing.beyond, resultOf(.sqrt, v, v));
+    try std.testing.expect(!voltage.eql(bare));
+}
 
 test "types follow the dimensions" {
     // Oracle: dimensional analysis by hand: a length times a length is an

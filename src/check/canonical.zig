@@ -11,8 +11,15 @@
 //! on the set of rows and the string table, never on arrival order or the
 //! thread count.
 //!
+//! It also holds the marker and place value types its key reads, which
+//! report.zig re-exports.
+//!
 //! Contents:
 //! - `pub const no_marker: u32`
+//! - `pub const MarkerShape = enum(u8) { edge_pair, edge, box, polygon }`, `MarkerShape.fits(s, points: usize) bool`,
+//!   `pub const Marker = struct { shape: MarkerShape, points: []const Point }`
+//! - `pub const Place = union(enum(u8)) { none, step, cut }`,
+//!   `Place.write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void`
 //! - `pub fn order(gpa: Allocator, v: *const Violations, marker_of: []const u32, perm: []u32) Allocator.Error!void`
 
 const std = @import("std");
@@ -20,12 +27,66 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const PolyId = geom.PolyId;
+const Point = geom.Point;
 const report = @import("report.zig");
 const Violations = report.Violations;
 const Kind = report.Kind;
 
 /// `marker_of`'s entry for a row with no marker.
 pub const no_marker: u32 = std.math.maxInt(u32);
+
+/// What a finding's marker draws, in grid units, as KLayout's report
+/// database and the ASCII results format carry it (gap report F02).
+pub const MarkerShape = enum(u8) {
+    /// Two directed edges, points 0 to 1 and 2 to 3: the two sides a width,
+    /// spacing or enclosure measured between.
+    edge_pair,
+    /// One directed edge, points 0 to 1.
+    edge,
+    /// An axis-aligned box, its low corner then its high corner.
+    box,
+    /// One open ring of at least three points, the closing edge implied.
+    polygon,
+
+    /// Whether `points` points make this shape.
+    pub fn fits(s: MarkerShape, points: usize) bool {
+        return switch (s) {
+            .edge_pair => points == 4,
+            .edge, .box => points == 2,
+            .polygon => points >= 3,
+        };
+    }
+};
+
+/// One finding's marker. Read from `Violations.markerOf`, `points` borrows
+/// the table's and is invalidated by the table's next write.
+pub const Marker = struct { shape: MarkerShape, points: []const Point };
+
+/// Where a short isolation row sits among its short's rows (catalog
+/// LVS-005): the writers print it, and the canonical order lists a short's
+/// routes route by route and step by step, and its cut shape by shape.
+pub const Place = union(enum(u8)) {
+    none,
+    /// A step of route `route` of the `routes` listed, from 1; the row's
+    /// `measured` is the step, its `limit` the route's steps.
+    step: struct { route: u16, routes: u16 },
+    /// A shape of the short's minimum cut; `measured` is its place in the
+    /// cut, from 1, and `limit` the cut's size.
+    cut,
+
+    /// The place in words, with the row's counts `measured` and `limit`:
+    /// `route 2 of 3, step 4 of 5`, `shape 1 of a 2-shape cut`. Asserts a
+    /// place and counts from 1.
+    pub fn write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void {
+        assert(p != .none);
+        assert(measured >= 1 and measured <= limit);
+        switch (p) {
+            .none => unreachable,
+            .step => |s| try w.print("route {d} of {d}, step {d} of {d}", .{ s.route, s.routes, measured, limit }),
+            .cut => try w.print("shape {d} of a {d}-shape cut", .{ measured, limit }),
+        }
+    }
+};
 
 /// The sort's context: the table, each row's marker (`no_marker` for
 /// none; empty when no row has one), and each row's label pair

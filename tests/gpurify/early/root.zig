@@ -1,5 +1,5 @@
 //! The early-stage rule subset (src/gpurify/early/root.zig, catalog
-//! FLOW-012) against the full run. The oracle throughout is the full run
+//! FLOW-013) against the full run. The oracle throughout is the full run
 //! of the same deck on the same layout: an early report must hold, for
 //! every rule it ran, that rule's record and findings byte for byte, and
 //! list every other rule of the deck by name as not run. The class of a
@@ -105,6 +105,32 @@ fn lessName(_: void, x: []const u8, y: []const u8) bool {
 }
 
 // ---- tests ----
+
+test "each skip reason says whether the run was asked for the rule, by name" {
+    // Oracle: docs/src/reference/report.md and outcomes.md, read by hand:
+    // a rule left out by --rule, --skip-rule, a recipe, --early-rules or
+    // --early-budget was never asked for; every other skip fails the run.
+    // The list names every reason, so a new one fails here until it is
+    // given its answer.
+    var a_state: std.heap.ArenaAllocator = .init(gpa);
+    defer a_state.deinit();
+    const a = a_state.allocator();
+    var got: std.ArrayList(u8) = .empty;
+    for (std.enums.values(@import("check").report.SkipReason)) |why|
+        try got.print(a, "{t}={}\n", .{ why, gpurify.asked(.{ .skipped = why }) });
+    try testing.expectEqualStrings(
+        \\no_design_intent=true
+        \\not_in_deck=true
+        \\empty_layer=true
+        \\earlier_stage=true
+        \\not_selected=false
+        \\not_early=false
+        \\over_budget=false
+        \\needs_layout=true
+        \\
+    , got.items);
+    try testing.expect(gpurify.asked(.ran) and gpurify.asked(.refused));
+}
 
 test "an early report is the full report filtered to the rules it ran, on every shipped deck's layouts" {
     // Oracle: the full run (module doc), on the nine ASAP7 cells under the
@@ -221,7 +247,7 @@ test "a budgeted early run gives the same bytes on 1 job and on N, in any order"
         try tmp.dir.writeFile(io, .{ .sub_path = "random.gds", .data = try common.gdsOf(a, try common.randomRects(a, deck.name, 100 + k, 6, 0)) });
         const probe = try common.runDrc(a, tmp.dir, "random.gds", deck.name, .{ .early = .{} });
         var work: u64 = 0;
-        for (probe.outputs.runs.items) |run| if (run.outcome.asked()) {
+        for (probe.outputs.runs.items) |run| if (gpurify.asked(run.outcome)) {
             work += gpurify.early.workOf(&probe.loaded, run.rule);
         };
         const budget: gpurify.early.Options = .{ .budget = work / 2 };
@@ -237,7 +263,7 @@ test "a budgeted early run gives the same bytes on 1 job and on N, in any order"
 }
 
 test "a class recipe states a rule's class, and a rule in two refuses the run" {
-    // Oracle: docs/src/reference/run-features.md (FLOW-012): `class_global`
+    // Oracle: docs/src/reference/run-features.md (FLOW-013): `class_global`
     // holds a width rule out of the early run, `class_local` brings a
     // window density in, and a rule two class recipes hold refuses every
     // selected check with E3405, naming it, rather than run or drop it.
