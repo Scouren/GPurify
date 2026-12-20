@@ -45,6 +45,7 @@ test {
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/schedule.zig");
+    _ = @import("gpurify/checkpoint.zig");
     _ = @import("gpurify/early/root.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");

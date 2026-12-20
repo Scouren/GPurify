@@ -16,13 +16,25 @@ for line. See [FLOW-008](../run-features.md#flow-008-incremental-re-verification
   or when one of its regions is skipped or refused.
 - **global**: the kind counts or measures windows over the whole die
   (density, counts, multi-patterning colouring). It runs whole.
-- **nets**: the kind reads nets or the extraction. It runs whole.
+- **net_regions**: the kind reads nets, but only by whether two shapes
+  within its reach are on one net (`space(...; nets: same)` and
+  `nets: different`). It goes by region as above, and a region is reused
+  only while its shapes' nets part them as before: an edit that joins or
+  splits nets anywhere re-checks the regions whose shapes it joined or
+  split. Its layers include the drawn layers a derived layer takes its
+  nets from. The nets themselves are still traced over the whole layout.
+- **nets**: the kind reads nets or the extraction in another way (the
+  lowest net of a stack, a tap's distance along a net, a union over the
+  layer). It runs whole.
 - **unproven**: the kind is local, but no test holds it to the flat run
   group by group yet. It runs whole.
 
 The deck's custom and measure rules run whole, as do ERC, LVS and PEX.
 A run under `--hierarchy hierarchical` or `tiled` runs every rule as it
-would without `--incremental`.
+would without `--incremental`: a region is keyed on flat shapes, which
+those runs do not build, and a cell or a tile does not key one yet
+([FLOW-008](../run-features.md#flow-008-incremental-re-verification)
+says why).
 
 | Kind | Route |
 |---|---|
@@ -79,7 +91,7 @@ would without `--incremental`.
 | `forbidden` | regions |
 | `must_contain` | unproven |
 | `must_be_inside` | unproven |
-| `net_spacing` | nets |
+| `net_spacing` | net_regions |
 | `spacing_table` | unproven |
 | `attached_wide_spacing` | regions |
 | `edge_min_length` | regions |
