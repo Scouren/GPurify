@@ -11,6 +11,7 @@ const report = check.report;
 const Graph = check.lvs.Graph;
 const testgen = @import("testgen");
 const sys = @import("gpurify").system.checks;
+const bonds_ = @import("gpurify").system.bonds;
 const gpa = testing.allocator;
 
 const Dev = struct { u32, []const u32 };
@@ -36,7 +37,7 @@ const World = struct {
     }
 };
 
-const Face = struct { err: ?anyerror, bumps: []const sys.Bump, net: check.topology.NetId };
+const Face = struct { err: ?anyerror, bumps: []const bonds_.Bump, net: check.topology.NetId };
 
 // ---- private ----
 
@@ -44,7 +45,7 @@ fn rect(xlo: i64, ylo: i64, xhi: i64, yhi: i64) Bbox {
     return Bbox.point(xlo, ylo).include(xhi, yhi);
 }
 
-fn bump(net: u32, at: Bbox) sys.Bump {
+fn bump(net: u32, at: Bbox) bonds_.Bump {
     return .{ .poly = @fromBackingInt(net), .net = @fromBackingInt(net), .at = at };
 }
 
@@ -103,14 +104,14 @@ fn face(a: Allocator, extra: ?struct { []const i64, []const i64 }, connected: bo
     try check.topology.extractNetsInto(a, &store, &.{ .conductors = if (connected) &.{metal} else &.{}, .intra_layer_touch = true }, &nets);
     const devices: check.topology.DeviceTable = .{};
     const design: check.lvs.Design = .{ .store = &store, .nets = &nets, .devices = &devices };
-    const placement: sys.Placement = .{ .dx = 100, .dy = 200 };
-    var out: std.ArrayList(sys.Bump) = .empty;
+    const placement: bonds_.Placement = .{ .dx = 100, .dy = 200 };
+    var out: std.ArrayList(bonds_.Bump) = .empty;
     var bad: geom.PolyId = undefined;
     try out.append(a, bump(9, rect(0, 0, 1, 1)));
-    try sys.bumpsInto(a, design, @fromBackingInt(7), placement, &out, &bad);
+    try bonds_.bumpsInto(a, design, @fromBackingInt(7), placement, &out, &bad);
     try testing.expectEqual(0, out.items.len);
     var err: ?anyerror = null;
-    sys.bumpsInto(a, design, metal, placement, &out, &bad) catch |e| {
+    bonds_.bumpsInto(a, design, metal, placement, &out, &bad) catch |e| {
         err = e;
     };
     return .{ .err = err, .bumps = out.items, .net = nets.netOf(ids.of(@fromBackingInt(@intCast(0)))) };
@@ -121,7 +122,7 @@ test "a placement reflects then turns then moves" {
     // counter-clockwise takes (x, y) to (-y, x): (-1, 3), two turns (-3, -1),
     // five turns are one; the move is added last. A box maps to a box.
     const at = struct {
-        fn f(p: sys.Placement) [2]i64 {
+        fn f(p: bonds_.Placement) [2]i64 {
             const q = p.apply(.{ .x = 3, .y = 1 });
             return .{ q.x, q.y };
         }
@@ -132,7 +133,7 @@ test "a placement reflects then turns then moves" {
     try testing.expectEqual([2]i64{ -3, -1 }, at(.{ .quarter_turns = 2 }));
     try testing.expectEqual([2]i64{ -1, 3 }, at(.{ .quarter_turns = 5 }));
     // Reflected to (3, -1), then turned to (1, 3), then moved.
-    const p: sys.Placement = .{ .mirror = true, .quarter_turns = 1, .dx = 10, .dy = 20 };
+    const p: bonds_.Placement = .{ .mirror = true, .quarter_turns = 1, .dx = 10, .dy = 20 };
     try testing.expectEqual([2]i64{ 11, 23 }, at(p));
     try testing.expectEqual(rect(10, 20, 12, 24), p.applyBox(rect(0, 0, 4, 2)));
 }
@@ -142,17 +143,17 @@ test "bumps bond where they share area and not where they touch" {
     // drawn on it, a bump shifted half a width still shares area, one only
     // touching shares none, one far away nothing; ascending whatever order
     // `b` is in; a pad wider than `b`'s cells finds every bump under it.
-    const a = [_]sys.Bump{ bump(0, rect(0, 0, 10, 10)), bump(1, rect(100, 0, 110, 10)), bump(2, rect(200, 0, 210, 10)), bump(3, rect(300, 0, 310, 10)) };
-    const b = [_]sys.Bump{ bump(9, rect(305, 5, 315, 15)), bump(8, rect(210, 0, 220, 10)), bump(7, rect(100, 0, 110, 10)), bump(6, rect(0, 0, 10, 10)), bump(5, rect(5000, 0, 5010, 10)) };
+    const a = [_]bonds_.Bump{ bump(0, rect(0, 0, 10, 10)), bump(1, rect(100, 0, 110, 10)), bump(2, rect(200, 0, 210, 10)), bump(3, rect(300, 0, 310, 10)) };
+    const b = [_]bonds_.Bump{ bump(9, rect(305, 5, 315, 15)), bump(8, rect(210, 0, 220, 10)), bump(7, rect(100, 0, 110, 10)), bump(6, rect(0, 0, 10, 10)), bump(5, rect(5000, 0, 5010, 10)) };
     var out: std.ArrayList([2]u32) = .empty;
     defer out.deinit(gpa);
-    try sys.bondedPairsInto(gpa, &a, &b, &out);
+    try bonds_.bondedPairsInto(gpa, &a, &b, &out);
     try testing.expectEqualSlices([2]u32, &.{ .{ 0, 3 }, .{ 1, 2 }, .{ 3, 0 } }, out.items);
-    try sys.bondedPairsInto(gpa, &a, &.{}, &out);
+    try bonds_.bondedPairsInto(gpa, &a, &.{}, &out);
     try testing.expectEqual(0, out.items.len);
-    try sys.bondedPairsInto(gpa, &.{}, &b, &out);
+    try bonds_.bondedPairsInto(gpa, &.{}, &b, &out);
     try testing.expectEqual(0, out.items.len);
-    try sys.bondedPairsInto(gpa, &.{bump(0, rect(-50, -50, 400, 60))}, &b, &out);
+    try bonds_.bondedPairsInto(gpa, &.{bump(0, rect(-50, -50, 400, 60))}, &b, &out);
     try testing.expectEqualSlices([2]u32, &.{ .{ 0, 0 }, .{ 0, 1 }, .{ 0, 2 }, .{ 0, 3 } }, out.items);
 }
 
@@ -162,14 +163,18 @@ test "a bump with no mate is unbonded" {
     // centre, measured 0 against 1; all four were examined.
     var w: World = try .init();
     defer w.deinit();
-    const a = [_]sys.Bump{ bump(0, rect(0, 0, 10, 10)), bump(1, rect(100, 0, 110, 10)) };
-    const b = [_]sys.Bump{ bump(2, rect(0, 0, 10, 10)), bump(3, rect(200, 0, 210, 10)) };
+    const a = [_]bonds_.Bump{ bump(0, rect(0, 0, 10, 10)), bump(1, rect(100, 0, 110, 10)) };
+    const b = [_]bonds_.Bump{ bump(2, rect(0, 0, 10, 10)), bump(3, rect(200, 0, 210, 10)) };
     var pairs: [1][]const [2]u32 = undefined;
-    try sys.checkBonds(w.arena(), &.{.{ &a, &b }}, &w.strings, &w.out, &w.runs, &pairs);
+    try bonds_.checkBonds(w.arena(), &.{ &a, &b }, &.{.{ 0, 1 }}, &w.strings, &w.out, &w.runs, &pairs);
     try testing.expectEqualSlices([2]u32, &.{.{ 0, 0 }}, pairs[0]);
-    try testing.expectEqual(1, w.runs.items.len);
-    try testing.expectEqual(4, w.runs.items[0].examined);
-    try testing.expectEqual(2, w.runs.items[0].violations);
+    // The second run, `system.multi_bonded_bump`, examined the same four
+    // and found none: every bonded bump bonds one.
+    try testing.expectEqual(2, w.runs.items.len);
+    for (w.runs.items, [2]u32{ 2, 0 }) |r, n| {
+        try testing.expectEqual(4, r.examined);
+        try testing.expectEqual(n, r.violations);
+    }
     try testing.expectEqual(geom.Point{ .x = 105, .y = 5 }, w.out.at.items[0]);
     try testing.expectEqual(@as(u32, 1), @backingInt(w.out.shape_a.items[0]));
     try testing.expectEqual(geom.Point{ .x = 205, .y = 5 }, w.out.at.items[1]);
@@ -284,14 +289,14 @@ test "a bond offset over its limit is one row at the middle of the centres" {
     var w: World = try .init();
     defer w.deinit();
     const rule = report.ruleId(&w.strings, "system.bump_offset");
-    const a = [_]sys.Bump{bump(1, rect(0, 0, 10, 10))};
-    const b = [_]sys.Bump{bump(2, rect(3, 4, 13, 14))};
-    const bonds = [2][2][]const sys.Bump{ .{ &a, &b }, .{ &a, &b } };
+    const a = [_]bonds_.Bump{bump(1, rect(0, 0, 10, 10))};
+    const b = [_]bonds_.Bump{bump(2, rect(3, 4, 13, 14))};
+    const bonds = [2][2][]const bonds_.Bump{ .{ &a, &b }, .{ &a, &b } };
     const pairs = [2][]const [2]u32{ &.{.{ 0, 0 }}, &.{.{ 0, 0 }} };
     for ([_]struct { i64, bool }{ .{ 4, true }, .{ 5, false } }) |row| {
         w.out = .{};
         w.runs = .empty;
-        try sys.checkAlignment(w.arena(), &bonds, &pairs, &.{ .{ row[0], null }, .{ null, 1 } }, &w.strings, &w.out, &w.runs);
+        try bonds_.checkAlignment(w.arena(), &bonds, &pairs, &.{ .{ row[0], null }, .{ null, 1 } }, &w.strings, &w.out, &w.runs);
         const found = try rowsOf(w.arena(), &w.out, rule);
         if (row[1]) {
             try testing.expectEqual(1, found.len);
@@ -305,7 +310,7 @@ test "a bond offset over its limit is one row at the middle of the centres" {
     }
     w.out = .{};
     w.runs = .empty;
-    try sys.checkAlignment(w.arena(), bonds[0..1], pairs[0..1], &.{.{ null, null }}, &w.strings, &w.out, &w.runs);
+    try bonds_.checkAlignment(w.arena(), bonds[0..1], pairs[0..1], &.{.{ null, null }}, &w.strings, &w.out, &w.runs);
     try testing.expect(w.runs.items.len == 0 and w.out.len() == 0);
 }
 
@@ -318,12 +323,12 @@ test "a facing bump closer than the space is a row at the middle of the gap" {
     var w: World = try .init();
     defer w.deinit();
     const rule = report.ruleId(&w.strings, "system.bump_space");
-    const a = [_]sys.Bump{bump(1, rect(0, 0, 10, 10))};
-    const b = [_]sys.Bump{ bump(2, rect(0, 0, 10, 10)), bump(3, rect(13, 14, 23, 24)), bump(4, rect(-5, 2, -2, 8)) };
+    const a = [_]bonds_.Bump{bump(1, rect(0, 0, 10, 10))};
+    const b = [_]bonds_.Bump{ bump(2, rect(0, 0, 10, 10)), bump(3, rect(13, 14, 23, 24)), bump(4, rect(-5, 2, -2, 8)) };
     for ([_]struct { i64, []const [4]i64 }{ .{ 6, &.{ .{ 11, 12, 5, 3 }, .{ -1, 5, 2, 4 } } }, .{ 5, &.{.{ -1, 5, 2, 4 }} } }) |row| {
         w.out = .{};
         w.runs = .empty;
-        try sys.checkAlignment(w.arena(), &.{.{ &a, &b }}, &.{&.{.{ 0, 0 }}}, &.{.{ null, row[0] }}, &w.strings, &w.out, &w.runs);
+        try bonds_.checkAlignment(w.arena(), &.{.{ &a, &b }}, &.{&.{.{ 0, 0 }}}, &.{.{ null, row[0] }}, &w.strings, &w.out, &w.runs);
         const found = try rowsOf(w.arena(), &w.out, rule);
         try testing.expectEqual(row[1].len, found.len);
         for (row[1], found) |want, v| {
@@ -343,11 +348,13 @@ test "a facing bump closer than the space is a row at the middle of the gap" {
     try testing.expectEqual(@as(i128, 0), check.rects.bboxGap2(p, rect(5, 5, 20, 20)));
 }
 
-test "a face is its rectangles on nets and nothing else" {
-    // Oracle: `bumpsInto`'s doc. On a conductor a rectangle is a bump on its
-    // net, placed; a quadrilateral that is no rectangle and an L of six
-    // vertices refuse as not rectangles; on a layer the deck does not
-    // connect the rectangle is on no net; a layer past the store's holds none.
+test "a face is its outlines on nets, placed, and nothing else" {
+    // Oracle: `bumpsInto`'s doc, the placed outlines worked by hand. On a
+    // conductor a rectangle is a bump on its net, its box moved by (100,
+    // 200) and no outline kept; a diamond and an L keep their vertices
+    // moved; the diamond drawn clockwise is a hole; on a layer the deck
+    // does not connect the rectangle is on no net; a layer past the
+    // store's holds none.
     var w: World = try .init();
     defer w.deinit();
     {
@@ -357,8 +364,107 @@ test "a face is its rectangles on nets and nothing else" {
         try testing.expectEqual(1, f.bumps.len);
         try testing.expectEqual(rect(100, 200, 110, 220), f.bumps[0].at);
         try testing.expectEqual(f.net, f.bumps[0].net);
+        try testing.expectEqual(0, f.bumps[0].ring.xs.len);
     }
-    try testing.expectEqual(error.NotRectangle, (try face(w.arena(), .{ &.{ 30, 40, 30, 20 }, &.{ 0, 10, 20, 10 } }, true)).err.?);
-    try testing.expectEqual(error.NotRectangle, (try face(w.arena(), .{ &.{ 20, 40, 40, 30, 30, 20 }, &.{ 0, 0, 20, 20, 10, 10 } }, true)).err.?);
+    {
+        const f = try face(w.arena(), .{ &.{ 30, 40, 30, 20 }, &.{ 0, 10, 20, 10 } }, true);
+        try testing.expect(f.err == null);
+        try testing.expectEqual(2, f.bumps.len);
+        try testing.expectEqual(rect(120, 200, 140, 220), f.bumps[1].at);
+        try testing.expectEqualSlices(i64, &.{ 130, 140, 130, 120 }, f.bumps[1].ring.xs);
+        try testing.expectEqualSlices(i64, &.{ 200, 210, 220, 210 }, f.bumps[1].ring.ys);
+    }
+    {
+        const f = try face(w.arena(), .{ &.{ 20, 40, 40, 30, 30, 20 }, &.{ 0, 0, 20, 20, 10, 10 } }, true);
+        try testing.expect(f.err == null);
+        try testing.expectEqualSlices(i64, &.{ 120, 140, 140, 130, 130, 120 }, f.bumps[1].ring.xs);
+    }
+    try testing.expectEqual(error.Hole, (try face(w.arena(), .{ &.{ 30, 20, 30, 40 }, &.{ 0, 10, 20, 10 } }, true)).err.?);
     try testing.expectEqual(error.NoNet, (try face(w.arena(), null, false)).err.?);
+}
+
+test "a placement scales onto the assembly's grid before it turns" {
+    // Oracle: hand-derived. A die on 1000 units per um placed on a 3000
+    // grid multiplies by 3 first: (3, 1) becomes (9, 3), reflected (9, -3),
+    // turned (3, 9), moved (13, 29).
+    const p: bonds_.Placement = .{ .scale = 3, .mirror = true, .quarter_turns = 1, .dx = 10, .dy = 20 };
+    try testing.expectEqual(geom.Point{ .x = 13, .y = 29 }, p.apply(.{ .x = 3, .y = 1 }));
+    try testing.expectEqual(rect(10, 20, 16, 32), p.applyBox(rect(0, 0, 4, 2)));
+}
+
+test "polygon bumps bond where they share area, and a bump of two partners is a row" {
+    // Oracle: hand-derived overlaps. A diamond of half-diagonal 10 at
+    // (10, 10) meets the square [20,30]x[5,15] at its right corner only
+    // (touching: no bond) and the square [19,29]x[5,15] over a triangle of
+    // area 1 (a bond). A wide pad across both squares of the far face
+    // bonds both: `system.multi_bonded_bump` at its centre, measured 2
+    // against 1; nothing else is unbonded but the touching square.
+    var w: World = try .init();
+    defer w.deinit();
+    const a = w.arena();
+    const diamond: bonds_.Bump = .{ .poly = @fromBackingInt(0), .net = @fromBackingInt(0), .at = rect(0, 0, 20, 20), .ring = .{ .xs = &.{ 10, 20, 10, 0 }, .ys = &.{ 0, 10, 20, 10 } } };
+    const touching = bump(1, rect(20, 5, 30, 15));
+    var out: std.ArrayList([2]u32) = .empty;
+    defer out.deinit(gpa);
+    try bonds_.bondedPairsInto(gpa, &.{diamond}, &.{touching}, &out);
+    try testing.expectEqual(0, out.items.len);
+    try bonds_.bondedPairsInto(gpa, &.{diamond}, &.{bump(1, rect(19, 5, 29, 15))}, &out);
+    try testing.expectEqualSlices([2]u32, &.{.{ 0, 0 }}, out.items);
+
+    const near = [_]bonds_.Bump{ diamond, bump(2, rect(100, 0, 140, 10)) };
+    const far = [_]bonds_.Bump{ touching, bump(3, rect(100, 0, 110, 10)), bump(4, rect(130, 0, 140, 10)) };
+    var pairs: [1][]const [2]u32 = undefined;
+    try bonds_.checkBonds(a, &.{ &near, &far }, &.{.{ 0, 1 }}, &w.strings, &w.out, &w.runs, &pairs);
+    try testing.expectEqualSlices([2]u32, &.{ .{ 1, 1 }, .{ 1, 2 } }, pairs[0]);
+    const unbonded = try rowsOf(a, &w.out, w.strings.get("system.unbonded_bump").?);
+    try testing.expectEqual(2, unbonded.len);
+    try testing.expectEqualSlices(geom.Point, &.{ .{ .x = 10, .y = 10 }, .{ .x = 25, .y = 10 } }, &.{ unbonded[0].at, unbonded[1].at });
+    const multi = try rowsOf(a, &w.out, w.strings.get("system.multi_bonded_bump").?);
+    try testing.expectEqual(1, multi.len);
+    try testing.expectEqual(geom.Point{ .x = 120, .y = 5 }, multi[0].at);
+    try testing.expect(multi[0].measured.eql(.count(2)) and multi[0].limit.eql(.count(1)));
+}
+
+test "an interposer face meeting two dies counts partners on both" {
+    // Oracle: hand-derived. An interposer face of three bumps at x = 0, 100
+    // and 200 meets die A's bump at 0 and die B's at 200: held to A alone
+    // the bumps at 100 and 200 would be unbonded, but a face's bumps count
+    // partners on every die it meets, so only the one at 100 is, at its
+    // centre (105, 5); each bump examined once: 3 + 1 + 1.
+    var w: World = try .init();
+    defer w.deinit();
+    const interposer = [_]bonds_.Bump{ bump(0, rect(0, 0, 10, 10)), bump(1, rect(100, 0, 110, 10)), bump(2, rect(200, 0, 210, 10)) };
+    const a = [_]bonds_.Bump{bump(3, rect(0, 0, 10, 10))};
+    const b = [_]bonds_.Bump{bump(4, rect(200, 0, 210, 10))};
+    var pairs: [2][]const [2]u32 = undefined;
+    try bonds_.checkBonds(w.arena(), &.{ &interposer, &a, &b }, &.{ .{ 1, 0 }, .{ 0, 2 } }, &w.strings, &w.out, &w.runs, &pairs);
+    try testing.expectEqualSlices([2]u32, &.{.{ 0, 0 }}, pairs[0]);
+    try testing.expectEqualSlices([2]u32, &.{.{ 2, 0 }}, pairs[1]);
+    try testing.expectEqual(1, w.out.len());
+    try testing.expectEqual(geom.Point{ .x = 105, .y = 5 }, w.out.get(0).at);
+    try testing.expectEqual(5, w.runs.items[0].examined);
+}
+
+test "bonded bumps sharing less than the stated area are a row" {
+    // Oracle: hand-derived areas. Squares [0,10]^2 and [9,19]x[0,10] share
+    // 1 x 10 = 10 square units: under a minimum of 11 a row measured 10,
+    // at the middle of their centres (5, 5) and (14, 5), floored (9, 5);
+    // at a minimum of 10 none. A diamond of area 200 over a square holding
+    // it shares all 200. No limit stated: no run.
+    var w: World = try .init();
+    defer w.deinit();
+    const a = [_]bonds_.Bump{ bump(1, rect(0, 0, 10, 10)), .{ .poly = @fromBackingInt(5), .net = @fromBackingInt(5), .at = rect(100, 0, 120, 20), .ring = .{ .xs = &.{ 110, 120, 110, 100 }, .ys = &.{ 0, 10, 20, 10 } } } };
+    const b = [_]bonds_.Bump{ bump(2, rect(9, 0, 19, 10)), bump(6, rect(100, 0, 120, 20)) };
+    const pairs = [_][]const [2]u32{&.{ .{ 0, 0 }, .{ 1, 1 } }};
+    try bonds_.checkOverlap(w.arena(), &.{.{ &a, &b }}, &pairs, &.{null}, &w.strings, &w.out, &w.runs);
+    try testing.expect(w.runs.items.len == 0 and w.out.len() == 0);
+    try bonds_.checkOverlap(w.arena(), &.{.{ &a, &b }}, &pairs, &.{10}, &w.strings, &w.out, &w.runs);
+    try testing.expectEqual(0, w.out.len());
+    try bonds_.checkOverlap(w.arena(), &.{.{ &a, &b }}, &pairs, &.{11}, &w.strings, &w.out, &w.runs);
+    try testing.expectEqual(1, w.out.len());
+    const row = w.out.get(0);
+    try testing.expect(row.measured.eql(.area(10)) and row.limit.eql(.area(11)));
+    try testing.expectEqual(geom.Point{ .x = 9, .y = 5 }, row.at);
+    try bonds_.checkOverlap(w.arena(), &.{.{ &a, &b }}, &pairs, &.{201}, &w.strings, &w.out, &w.runs);
+    try testing.expect(w.out.get(w.out.len() - 1).measured.eql(.area(200)));
 }
