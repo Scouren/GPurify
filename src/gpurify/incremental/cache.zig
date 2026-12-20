@@ -30,6 +30,16 @@
 //! findings and count are. Every other row runs again, clustered and
 //! dealt into new regions of about `Options.region_rows` rows.
 //!
+//! What the caller guarantees, unchecked here: `previous` was written by
+//! a run of the same deck (a rule is found by its name alone, so another
+//! rule under the same name would reuse the wrong findings) with the same
+//! marker request (a region's findings carry markers or not as they were
+//! made); one store for every `run` of a session. cli/incremental.zig
+//! holds the first two by the state's deck and options keys. What the
+//! cache checks itself, per region: every row still there by content, in
+//! the same order, the same reach, no other row within it, and that each
+//! region it runs again ran and made no column a state cannot hold.
+//!
 //! Cites: regions.zig (subStore, assign, toFlat), hier_drc/kinds.zig
 //! (route, haloOf).
 //!

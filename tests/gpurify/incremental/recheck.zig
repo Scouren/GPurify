@@ -235,6 +235,31 @@ test "with every reach forced to 0 a recheck misses a spacing finding" {
     }
 }
 
+test "a state written under another reach reuses no region of that rule" {
+    // Oracle: the full run of the same file. A state written with every
+    // reach forced to 0 holds one region per square; read by a run under
+    // the true reaches over the same two met1 squares 90 nm apart, a
+    // spacing rule's regions are cut at another reach and must all run
+    // again (reused, they would miss the pair's finding), while the
+    // figure rules, whose reach is 0 both times, keep theirs.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "params.deck", .data = params_deck });
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var layout: Layout = .{ .pairs = &.{.{ 7, 0 }}, .field = 10_000 };
+    for ([_]i32{ 0, 1090 }) |x| try layout.polys.append(a, .{ .layer = 7, .datatype = 0, .pts = try a.dupe([2]i32, &.{ .{ x, 0 }, .{ x + 1000, 0 }, .{ x + 1000, 1000 }, .{ x, 1000 } }) });
+    // The forced run itself misses the pair: only its state is read.
+    try tmp.dir.writeFile(io, .{ .sub_path = "edited.gds", .data = try layout.gds(a) });
+    const forced = try harness.runOnce(a, tmp.dir, .{ .layout = "edited.gds", .deck = "params.deck" }, &.{}, .{ .session = true, .options = .{ .region_rows = 1, .force_halo = 0 } });
+    const state = forced.state;
+    var second: Reuse = .{};
+    _ = try compare(a, tmp.dir, &layout, "params.deck", &.{}, state, .{ .options = .{ .region_rows = 1 } }, &second);
+    // The figure rules kept their regions: the comparison reused something.
+    try testing.expect(second.kept > 0 and second.ran > 0);
+}
+
 test "with every reach forced to 0 the seeded comparison fails" {
     // Oracle: the mutation the module doc names: the shipped sky130 deck's
     // seeded comparison, every reach forced to 0, must find a difference
