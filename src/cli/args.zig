@@ -154,6 +154,9 @@ pub const Cli = struct {
     sim_models: []const []const u8 = &.{},
     /// `--ladder` and `--touchstone`: where the loop solve is written.
     loop_files: loops.Files = .{},
+    /// `--incremental DIR`: where the run reads and writes its state
+    /// (cli/incremental.zig, catalog FLOW-008).
+    incremental: ?[]const u8 = null,
 };
 
 /// `Usage`: the command line is malformed; `message` says how.
@@ -211,6 +214,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var threads: ?u16 = null;
     var hierarchy: ?gpurify.hier_drc.Mode = null;
     var tile_um: ?f64 = null;
+    var incremental: ?[]const u8 = null;
     var random_walk: ?f64 = null;
     var output: ?[]const u8 = null;
     var triplet: ?[3][]const u8 = null;
@@ -349,6 +353,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 if (!(um > 0 and std.math.isFinite(um))) return usage(arena, message, "--tile wants a positive length in um, got {s}", .{v});
                 break :blk um;
             },
+            .incremental => incremental = v,
             // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
             .define => {
                 const at = std.mem.indexOfScalar(u8, v, '=') orelse v.len;
@@ -445,6 +450,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (esd_netlist != null and takes.intent and intent == null) return usage(arena, message, "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's", .{});
     // `erc` with a reference and no layout checks the netlist alone (E02).
     const netlist_only = sub == .erc and n == 0 and reference.items.len > 0;
+    if (netlist_only and incremental != null) return usage(arena, message, "--incremental keeps the state of a layout's checks, and erc on a netlist alone reads no layout", .{});
     if (netlist_only and (currents != null or power != null)) return usage(arena, message, "erc on a netlist alone takes no --currents or --power: LVS places them on a layout", .{});
     if (sub == .erc and !netlist_only and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
@@ -522,6 +528,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .dynamic_waves = dynamic_waves,
         .sim_models = sim_models.items,
         .loop_files = loop_files,
+        .incremental = incremental,
     };
     if (sub == .system) {
         if (n == 0) return usage(arena, message, "system needs a system description: system <system.json> --reference <netlist>", .{});

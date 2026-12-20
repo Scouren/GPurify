@@ -64,6 +64,7 @@
   - [Manufacturability checks](reference/drc/dfm.md)
   - [Device checks](reference/drc/device.md)
   - [Tiled DRC: which kinds tile](reference/drc/tiling.md)
+  - [Incremental DRC: which kinds go by region](reference/drc/incremental.md)
   - [Layout integrity checks](reference/drc/integrity.md)
   - [Chip-level checks](reference/drc/chip.md)
   - [Rule infrastructure](reference/drc/infrastructure.md)

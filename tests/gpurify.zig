@@ -77,7 +77,7 @@ test {
     _ = @import("gpurify/triage.zig");
     _ = @import("gpurify/edits.zig");
     _ = @import("gpurify/oasis/root.zig");
-    _ = @import("gpurify/incremental.zig");
+    _ = @import("gpurify/incremental/root.zig");
     _ = @import("gpurify/def.zig");
     _ = @import("gpurify/resistance.zig");
     _ = @import("gpurify/antenna_pins.zig");

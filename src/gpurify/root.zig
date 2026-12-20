@@ -18,7 +18,7 @@
 //!   `xor`: `Xor`, `run` (xor.zig)
 //! - `fill`: `fillInto`, `fillGds` (fill.zig); `enhance`: `enhanceGds` (enhance.zig);
 //!   `layout_file`: an edit's bytes in its output file's format, `encode`, `isOasisPath` (layout_file.zig);
-//!   `incremental`: `DrcState`, `check`, `recheck`, `reach` (incremental.zig)
+//!   `incremental`: `Session`, `State`, `keys`, `state`, `cache`; `DrcState`, `check`, `recheck`, `reach` (incremental/root.zig)
 //! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels`; `system.checks`: bumps, bonds,
 //!   alignment, `assemble`, pins, ESD rails (system/root.zig)
 //! - `subckt_build`: `buildInto`, the netlist in the reference's terms (subckt_build.zig)
@@ -80,7 +80,7 @@ pub const xor = @import("xor.zig");
 pub const fill = @import("fill.zig");
 pub const enhance = @import("enhance.zig");
 pub const layout_file = @import("layout_file.zig");
-pub const incremental = @import("incremental.zig");
+pub const incremental = @import("incremental/root.zig");
 pub const system = @import("system/root.zig");
 pub const subckt_build = @import("subckt_build.zig");
 pub const esd_netlist = @import("esd_netlist.zig");

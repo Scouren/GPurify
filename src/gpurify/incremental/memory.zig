@@ -46,7 +46,7 @@ const RuleRun = report.RuleRun;
 const drc = check_.drc;
 const RuleSet = drc.RuleSet;
 const CompiledDeck = check_.deck.CompiledDeck;
-const root = @import("triage.zig").root;
+const root = @import("../triage.zig").root;
 
 /// A DRC run's layout and findings, in the caller's arena.
 pub const DrcState = struct {

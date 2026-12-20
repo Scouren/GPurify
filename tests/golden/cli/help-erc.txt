@@ -35,6 +35,7 @@ options:
   --short-labels <file>                Temporary labels, NAME LAYER X Y in um, that seed short isolation alone.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
+  --incremental <dir>                  Keeps the run's state in this directory: the next run over an edited layout re-checks only the DRC regions the edit reached. The report is the same.
   --rdb <file>                         Also writes every finding with its marker shape as a results database.
   --rdb-format <lyrdb|ascii>           The --rdb file's format. Default lyrdb.
   --heatmap <file>                     Also writes the number of violations per window over the die, as JSON.
