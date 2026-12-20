@@ -85,13 +85,13 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
         else => {}, // else: only `with_text` names a text pattern here
     };
     // What the parser refuses, refused for a source built by hand too.
-    var selections: usize = 0;
+    var selections: [2]usize = .{ 0, 0 };
     for (doc.derived.items) |row| {
         const sel = switch (row.op) {
-            .in_cells => |sel| sel,
-            else => continue, // else: only `in_cells` selects by cell
+            .in_cells, .placements => |sel| sel,
+            else => continue, // else: only these two select by cell
         };
-        selections += 1;
+        selections[@intFromBool(row.op == .placements)] += 1;
         const end = @addWithOverflow(sel.first, sel.count);
         if (end[1] != 0 or sel.count == 0 or end[0] > texts) return c.malformed("layer {s}: its cell-name patterns are missing", .{row.name});
         for (doc.texts.items[sel.first..end[0]]) |pattern| {
@@ -100,7 +100,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
             }
         }
     }
-    if (selections > layers_mod.max_cell_selections) return c.malformed("a deck holds at most {d} cell selections", .{layers_mod.max_cell_selections});
+    if (@max(selections[0], selections[1]) > layers_mod.max_cell_selections) return c.malformed("a deck holds at most {d} cell selections and {d} placements layers", .{ layers_mod.max_cell_selections, layers_mod.max_cell_selections });
     try layers.ignored.appendSlice(arena, doc.ignored.items);
     std.mem.sortUnstable([2]u16, layers.ignored.items, {}, lessPair);
     for (doc.rules.items) |rule| for (rule.params) |param| switch (param.value) {
@@ -132,9 +132,11 @@ fn pushDerived(c: Ctx, doc: *const DeckSource, layers: *LayerTable, by_net: ?[]c
     for (doc.derived.items, 0..) |row, i| {
         if (by_net) |net| if (net[i] != want) continue;
         if (layers.id(c.strings, row.name) != null) return c.malformed("layer {s} is declared twice", .{row.name});
-        // `extent()` names no layer: every drawn layer is its operand.
-        const drawn: u16 = if (row.op == .extent) layers.derived_start else 0;
-        if (row.op == .extent and row.layers.len != 0) return c.malformed("layer {s}: extent() takes no layer", .{row.name});
+        // `extent()` and `placements(..)` name no layer: every drawn
+        // layer is an operand.
+        const whole = row.op == .extent or row.op == .placements;
+        const drawn: u16 = if (whole) layers.derived_start else 0;
+        if (whole and row.layers.len != 0) return c.malformed("layer {s}: {s}() takes no layer", .{ row.name, @tagName(row.op) });
         const operands = try c.arena.alloc(LayerId, row.layers.len + drawn);
         for (row.layers, operands[0..row.layers.len]) |name, *o| o.* = try c.layerOf(layers, name, row.name);
         for (operands[row.layers.len..], 0..) |*o, k| o.* = @fromBackingInt(@as(u16, @intCast(k)));
@@ -201,7 +203,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
             if (layers.isEdges(o) != edges) return c.malformed("layer {s}: cannot combine an edge layer with a polygon layer", .{row.name});
         },
         .part, .with_length, .oriented, .extended => if (!edges) return c.malformed("layer {s}: the operation needs an edge layer, not polygons", .{row.name}),
-        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
+        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .placements, .rectangles, .with_bbox, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
         .interacting, .in_cells => {},
     }
     const takes_argument = switch (row.op) {

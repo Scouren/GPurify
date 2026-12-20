@@ -36,6 +36,7 @@ layer activ_mask     = gds(1, 20)
 layer activ_filler   = gds(1, 22)
 layer gatpoly        = gds(5, 0)
 layer gatpoly_filler = gds(5, 22)
+layer gatpoly_nofill = gds(5, 23)
 layer cont           = gds(6, 0)
 layer nsd            = gds(7, 0)
 layer nsd_block      = gds(7, 21)
@@ -328,6 +329,10 @@ rule GFil.e.nBuLay   space(gatpoly_filler, nbl) >= 1.1um
 rule GFil.f space(gatpoly_filler, trans) >= 1.1um
 rule GFil.g global_density(gatpoly_den, prboundary) >= 15%
 rule GFil.j extension(gatpoly_filler, activ_filler) >= 180nm
+# GFil.i "Max. GatPoly:nofill area is 400 um x 400 um": a no-fill region whose
+# bounding box is longer than 400 um on a side, as [DRC] 5_9_gatpolyfiller.drc
+# (with_bbox_max).
+rule GFil.i forbidden(gatpoly_nofill.with_bbox_max(> 400um))
 
 # 5.10 pSD (abutted ties, where Activ crosses a pSD edge, are left to pSD.e/f)
 rule pSD.a  width(psd) >= 310nm
@@ -930,8 +935,8 @@ rule Gat.f forbidden(gate.non_rectangles())
 #   0.16 um wide bars, which are ContBars (CntB.a1 holds their length).
 # - Seal.e/f/k/l/m/n, Padb.*, Padc.* (bump/pillar options), Pad.*R, npn*.bR/cR,
 #   MIM.gR, TM2.bR and other "R" rules are recommended or option-specific.
-# - Slt.i (6 % slit density in plates over 35 x 35 um), GFil.i (GatPoly:nofill
-#   400 x 400) and TSV_G.* (TSV option) are not expressible.
+# - Slt.i (6 % slit density in plates over 35 x 35 um) and TSV_G.* (TSV option)
+#   are not expressible.
 # - NWell >= 3.0 um for the generated nBuLay is read as "wider than 3.0 um": a
 #   well exactly 3.0 um wide generates none.
 # - Abutted ties (N+ and P+ Activ touching under one silicide) extract as two

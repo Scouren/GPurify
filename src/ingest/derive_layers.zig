@@ -1,7 +1,8 @@
 //! Derived layers: a store holding drawn layers only, the deck's
 //! `LayerTable`, the placed labels and the rows' cell tags → every derived
 //! layer computed through geom's derive operations and appended to the
-//! store, one forward pass in id order (operands only name lower ids). The
+//! store, one forward pass in id order (operands only name lower ids); a
+//! `placements` layer copies the walk's boxes (`Provenance.placement_box`). The
 //! layers that read the nets (`LayerTable.netStart` on) wait for a second
 //! pass after extraction. A layer that cannot be computed is left empty and
 //! marked, so only the rules that read it refuse. Ported from crates/ingest/src/layout.rs
@@ -88,7 +89,7 @@ const Pass = struct {
     fn computedInto(d: *Pass, layer: LayerId) Allocator.Error!void {
         const op = d.layers.op(layer).?;
         const operands = d.layers.operands(layer);
-        assert(op != .in_cells and !op.selectsByNet());
+        assert(op != .in_cells and op != .placements and !op.selectsByNet());
         d.clearRings();
         const edge_layer = d.layers.isEdges(layer);
         const computed = if (edge_layer) d.edgeLayer(op, operands) else d.polygonLayer(op, operands);
@@ -162,7 +163,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -199,7 +200,7 @@ const Pass = struct {
             .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
             // A cell selection and a selection by net copy rows instead.
-            .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
+            .edges, .part, .with_length, .oriented, .in_cells, .placements, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
@@ -235,7 +236,7 @@ const Pass = struct {
                 .cuts => |x| try derive.trackCutsInto(gpa, a, x.grid, x.extension, out),
             },
             // `polygonLayer` handles these, or never routes them here.
-            .@"and", .@"or", .not, .extended, .extent, .edges, .part, .with_length, .oriented, .in_cells, .nets, .nets_touching, .supply_nets => unreachable,
+            .@"and", .@"or", .not, .extended, .extent, .edges, .part, .with_length, .oriented, .in_cells, .placements, .nets, .nets_touching, .supply_nets => unreachable,
         }
     }
 
@@ -300,6 +301,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
     var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.placed.slice(), .strings = strings };
     defer d.deinit();
     var selection: u6 = 0;
+    var placement: u6 = 0;
     const first_net = layers.netStart();
     assert(first_net >= layers.derived_start and first_net <= layers.len());
     for (layers.derived_start..first_net) |i| {
@@ -314,6 +316,17 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
             for (rows.start..rows.end) |row| {
                 const tagged = row < cell_tags.len and cell_tags[row] & bit != 0;
                 if (tagged == op.in_cells.keep) try d.pushRing(store.polyVerts(@fromBackingInt(@intCast(row))));
+            }
+            try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
+            continue;
+        }
+        // The walk's boxes, one row each, unmerged.
+        if (op == .placements) {
+            const bit = @as(u64, 1) << placement;
+            placement +%= 1;
+            for (provenance.placement_box.items, provenance.placement_tag.items) |b, tag| {
+                if (tag & bit == 0) continue;
+                try d.pushRing(.{ .xs = &.{ b.xlo, b.xhi, b.xhi, b.xlo }, .ys = &.{ b.ylo, b.ylo, b.yhi, b.yhi } });
             }
             try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
             continue;

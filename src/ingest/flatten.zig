@@ -1,6 +1,7 @@
 //! Flatten: a parsed `Library` and the deck's `LayerTable` → one flat,
-//! layer-sorted `GeometryStore` of the drawn layers, the placed `TEXT`s, and
-//! each stored row's `in_cells` tag. A depth-first walk from each root in
+//! layer-sorted `GeometryStore` of the drawn layers, the placed `TEXT`s,
+//! each stored row's `in_cells` tag, and each box a `placements` layer
+//! selects (`Provenance.placement_box`). A depth-first walk from each root in
 //! file order, each cell's own shapes before its references', an array row
 //! by row: that order fixes every `PolyId`, and so the report bytes. Every
 //! transform is exact or refused. Derived layers come next (`layoutInto`
@@ -18,6 +19,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
+const Bbox = geom.Bbox;
 const LayerId = geom.LayerId;
 const StrTable = geom.StrTable;
 const GeometryStore = geom.GeometryStore;
@@ -27,6 +29,7 @@ const Diagnostic = gds.Diagnostic;
 const Library = gds.Library;
 const Xform = gds.Xform;
 const LayerTable = @import("deck/layers.zig").LayerTable;
+const DerivedOp = @import("deck/layers.zig").DerivedOp;
 const provenance_mod = @import("provenance.zig");
 const Provenance = provenance_mod.Provenance;
 const no_box = provenance_mod.no_box;
@@ -75,6 +78,11 @@ const Walk = struct {
     tag: u64 = 0,
     /// One tag per pushed ring, in arrival order, while `own` is not empty.
     tags: std.ArrayList(u64) = .empty,
+    /// Each cell's `placements` tag; empty when the deck has no such layer.
+    place_own: std.ArrayList(u64) = .empty,
+    /// The open placements a `placements` layer selects, innermost last:
+    /// each one's tag and the extent of the rings pushed under it so far.
+    frames: std.ArrayList(struct { tag: u64, box: Bbox }) = .empty,
     /// Each cell's largest |coordinate| over its own elements, 0 for none.
     max_coord: std.ArrayList(u64) = .empty,
     /// `emit`'s placed vertices, before the domain check.
@@ -96,7 +104,7 @@ const Walk = struct {
     row_box: std.ArrayList(u32) = .empty,
 
     fn deinit(w: *Walk) void {
-        inline for (.{ &w.builder, &w.own, &w.tags, &w.max_coord, &w.rx, &w.ry, &w.tx, &w.ty, &w.boxed, &w.boxes_below, &w.row_box }) |list| list.deinit(w.gpa);
+        inline for (.{ &w.builder, &w.own, &w.tags, &w.place_own, &w.frames, &w.max_coord, &w.rx, &w.ry, &w.tx, &w.ty, &w.boxed, &w.boxes_below, &w.row_box }) |list| list.deinit(w.gpa);
     }
 
     /// Emits one cell's geometry under `at`, then recurses into its
@@ -106,6 +114,8 @@ const Walk = struct {
         assert(level <= counting.max_hierarchy_depth);
         const parent = w.tag;
         if (w.own.items.len != 0) w.tag |= w.own.items[cell];
+        const framed = w.place_own.items.len != 0 and w.place_own.items[cell] != 0;
+        if (framed) try w.frames.append(w.gpa, .{ .tag = w.place_own.items[cell], .box = .empty });
         const entry = w.lib.cells.get(cell);
         if (!try w.emitPlaced(entry.elem_start, entry.elem_end, w.max_coord.items[cell], at)) {
             for (entry.elem_start..entry.elem_end) |e| try w.emit(@intCast(e), at);
@@ -137,6 +147,10 @@ const Walk = struct {
             };
         }
         w.tag = parent;
+        if (framed) {
+            const f = w.frames.pop().?;
+            if (!f.box.isEmpty()) try w.provenance.placeBox(w.out, f.tag, f.box);
+        }
     }
 
     /// The deck layer for a stream pair; null drops it. A pair the deck
@@ -235,6 +249,10 @@ const Walk = struct {
         }
         _ = try w.builder.push(w.gpa, id, xs, ys);
         if (w.own.items.len != 0) try w.tags.append(w.gpa, w.tag);
+        if (w.frames.items.len != 0) {
+            const box: Bbox = .ofPoints(xs, ys);
+            for (w.frames.items) |*f| f.box = f.box.merge(box);
+        }
         if (w.boxed.items.len != 0) try w.row_box.append(w.gpa, w.box);
     }
 };
@@ -333,11 +351,14 @@ fn walkInto(
 
     var w: Walk = .{ .gpa = scratch, .out = gpa, .lib = lib, .layers = layers, .unknown = unknown, .depth = depth, .provenance = provenance, .counts = counts.items, .diag = diag };
     defer w.deinit();
-    try ownTags(scratch, lib, layers, strings, &w.own);
+    try ownTags(scratch, lib, layers, strings, .in_cells, &w.own);
+    try ownTags(scratch, lib, layers, strings, .placements, &w.place_own);
     try maxCoords(scratch, lib, &w.max_coord);
     try boxedCells(scratch, lib, provenance, &w.boxed, &w.boxes_below);
     try w.builder.ensureUnusedCapacity(scratch, lib.elems.len, lib.xs.items.len);
     provenance.placed.clearRetainingCapacity();
+    provenance.placement_box.clearRetainingCapacity();
+    provenance.placement_tag.clearRetainingCapacity();
 
     var roots: std.ArrayList(u32) = .empty;
     defer roots.deinit(scratch);
@@ -381,18 +402,20 @@ fn inDomain(v: i64, diag: *Diagnostic) Error!Dbu {
 }
 
 /// Each cell's tag into `own`: bit `k` when its name matches one of the
-/// deck's `k`th `in_cells` selection's patterns. Empty without a selection.
-fn ownTags(gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, own: *std.ArrayList(u64)) Allocator.Error!void {
+/// deck's `k`th `which` selection's patterns (`in_cells` or `placements`).
+/// Empty without such a selection.
+fn ownTags(gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, comptime which: std.meta.Tag(DerivedOp), own: *std.ArrayList(u64)) Allocator.Error!void {
+    comptime assert(which == .in_cells or which == .placements);
     own.clearRetainingCapacity();
     var any = false;
-    for (layers.derived_ops.items) |op| any = any or op == .in_cells;
+    for (layers.derived_ops.items) |op| any = any or op == which;
     if (!any) return;
     for (lib.cells.items(.name)) |name_id| {
         const name = strings.resolve(name_id);
         var tag: u64 = 0;
         var k: u6 = 0;
         for (layers.derived_ops.items) |op| {
-            if (op != .in_cells) continue;
+            if (op != which) continue;
             for (layers.cellSelection(op)) |pattern| {
                 if (globMatches(pattern, name)) tag |= @as(u64, 1) << k;
             }

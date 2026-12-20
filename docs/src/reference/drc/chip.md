@@ -58,9 +58,19 @@ violations: 2
 The seal ring starts at (1 µm, 1 µm), 1414 nm from the origin. A 2 µm × 10 µm met1 shape at
 x = 53 µm lies outside the ring, 20 µm² against a limit of 0.
 
-**Status and limits.** Partial. SkyWater SKY130 rule x.27 is not checked: when a seal ring is
-present, a part-number block must be placed unless a text says it is not needed. No check states a
-condition on one layer's presence, and no public deck marks the part-number cell.
+A rule that holds only when another thing is present (SkyWater SKY130 x.27: a seal ring asks for
+a part-number block placement unless a text says it is not needed) is written with `extent()`, the
+whole chip as one box, and `placements("pattern", ..)`, one box per placement of a named cell:
+
+```text
+layer partnum = placements("*partnum*block*")
+layer waived = extent().with_text(note, "partnum_not_necessary")
+layer chip_ok = extent().interacting(partnum or waived)
+rule x.27 forbidden(seal.not_interacting(chip_ok))
+```
+
+**Status and limits.** Implemented. The part-number cell is found by its name, since no public
+deck marks it, so the pattern is the deck's. Rule x.27 is not in the shipped sky130 deck.
 
 **Sources.** IHP SG13G2 rules Seal.a to Seal.n
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); SkyWater SKY130 rules x.19 and x.27
@@ -168,8 +178,12 @@ The pattern of 17 `?` then `*` matches names of 17 characters or more. The cell
 layer it reads, so a long-named cell with nothing on that layer is not reported. Patterns may not
 use `[`, `]`, `{`, `}` or `\`, and a deck holds at most 64 `.in_cells` and `.not_in_cells`
 selections. The seal ring's corner at the
-origin is `origin`, under [DRC-095](#drc-095-seal-ring). SkyWater SKY130 rules x.26 and x.27,
-which hold each placement of a parametrised cell, are missing.
+origin is `origin`, under [DRC-095](#drc-095-seal-ring). A rule on each placement of a
+parametrised cell takes `placements("pattern", ..)`, one box per placement of a matching cell, the
+bounding box of what it holds. SkyWater SKY130 x.26, an `advSeal_6um` placement must overlap
+diffusion, is
+`forbidden(placements("advSeal_6um*").not_interacting(diff))`; x.27 is under
+[DRC-095](#drc-095-seal-ring). Rules x.26 and x.27 are not in the shipped sky130 deck.
 
 **Sources.** SkyWater SKY130 rules x.12 to x.29
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2
@@ -190,8 +204,9 @@ well rules at the boundary that neither cell's own DRC can see.
 library's `LEF58_CELLEDGESPACINGTABLE`. Each typed edge moves with its placed cell, so a mirrored
 cell's `LEFT` edge lies on its right. Any two parallel typed edges of different cells that share a
 stretch of positive length are held to the last table entry naming their two types, in either
-order. The gap is the distance between the two edges; it is reported at the middle of the gap and
-of the shared stretch.
+order. When the table names the type `DEFAULT`, each side of a placed cell that no `EDGETYPE`
+statement types is a whole `DEFAULT` edge; filler cells have no edges. The gap is the distance
+between the two edges; it is reported at the middle of the gap and of the shared stretch.
 
 ![Two INV cells 0.2 µm apart, their typed GAP edges facing across a gap the table asks to be 0.4 µm](../../diagrams/drc-127.svg)
 
@@ -200,10 +215,9 @@ and the run reads a DEF layout:
 
 ```text
 PROPERTYDEFINITIONS
-  LIBRARY LEF58_CELLEDGESPACINGTABLE STRING ;
+  LIBRARY LEF58_CELLEDGESPACINGTABLE STRING "CELLEDGESPACINGTABLE EDGETYPE GAP GAP 0.4 ; " ;
   MACRO LEF58_EDGETYPE STRING ;
 END PROPERTYDEFINITIONS
-PROPERTY LEF58_CELLEDGESPACINGTABLE "CELLEDGESPACINGTABLE EDGETYPE GAP GAP 0.4 ; " ;
 ...
 MACRO INV
   CLASS CORE ;
@@ -248,14 +262,25 @@ against the table's 400 nm. For this rule the examined count is the number of ty
 | `HALFROW n` | The same in half rows. |
 | `RANGE b e` | Types the stretch from `b` to `e` along a top or bottom side. |
 | `EXCEPTABUTTED` | Exempts two edges that touch (a gap of 0). |
+| `EXCEPTNONFILLERINBETWEEN` | Exempts two edges with a non-filler cell's box between them across their shared stretch. |
+| `OPTIONAL`, `SOFT` | The entry's findings are warnings, not errors. |
+| `EXACT` | Flags only a gap of exactly the spacing. |
+| `DEFAULT` (a type) | Names every side no `EDGETYPE` statement types. |
+| `NODEFAULT` | After `CELLEDGESPACINGTABLE`: no side is `DEFAULT`. |
 
-**Status and limits.** Partial. A table entry with `EXCEPTNONFILLERINBETWEEN`, `OPTIONAL`, `SOFT` or
-`EXACT` is not checked, since no public text defines them, and there is no `DEFAULT` type for
-untyped sides. Filler cells (`CORE SPACER`) have no typed edges. The check runs only on a DEF layout.
+A library property is read where the LEF states it: as the value in `PROPERTYDEFINITIONS`, which
+OpenROAD also reads, or in a `PROPERTY` statement.
+
+**Status and limits.** Implemented. No public text defines the options, so GPurify follows OpenROAD
+26Q2's detailed-placement check (`check_placement`, DPL-0009), compared case by case: `EXACT` as
+dpl reads it, `OPTIONAL` and `SOFT` checked as dpl checks them but reported as warnings. Three
+readings follow the keyword's name where dpl ignores it, each recorded with its case:
+`EXCEPTABUTTED`, `EXCEPTNONFILLERINBETWEEN` and `NODEFAULT`. Filler cells (`CORE SPACER`) have no
+edges. The check runs only on a DEF layout.
 
 **Sources.** ISPD 2014 detailed-placement contest, benchmark suite A; ICCAD 2017 contest problem C;
 LEF/DEF 5.8 Language Reference, `LEF58_EDGETYPE` and `LEF58_CELLEDGESPACINGTABLE`; OpenROAD detailed
-placement.
+placement (`check_placement`), compared in `tests/xcheck/openroad_edge_spacing.differences.tsv`.
 
 ### DRC-129: Inter-die alignment and overlap
 

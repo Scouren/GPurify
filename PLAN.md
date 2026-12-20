@@ -311,12 +311,14 @@ awaiting audit, `done` merged and green.
 | 2 | P-STACK | done in part (e59cc2a, 08566c6): ITF and ICT readers, process effects on analytical and pattern-priced resistance, LEF RC defaults (P10 to P12); effects inside the field solve, the backside stack (P16) and lowering ITF/ICT into deck `pex` rows are out |
 | 1 | HIER | rounds 5 to 10 merged (through e4d13be, dc3620c): per-cell DRC for more operations, edge layers, with_text per cell. Round 11 not started |
 | 2 | E-RULES | done in part (c5abfa9, 741a9db): ERC rules in the deck over nets and devices, netlist-only ERC; `through`-device paths have no column (FLOW-006, ERC-H6 partial) |
-| 2 | D-A2 | round 2 reported, in merge before audit: LEF diagonal kinds, round edge enclosure, true curves (OASIS CIRCLE, GDS round path ends), a per-rule tolerance, a KLayout comparison with 11 recorded differences; off-45 edge enclosure and edge space still refused |
-| 2 | D-M | wip (launched 20 Dec 2026) |
+| 2 | D-A2 | done in part (84e67c8): LEF diagonal kinds, round edge enclosure, true curves (OASIS CIRCLE, GDS round paths), `rule NAME tolerance`, KLayout any-angle comparison. Open: off-45 edge enclosure and edge space, angle tolerance, a KLayout comparison for round enclosure |
+| 2 | D-M | done in part (a01780a): cell edge-type spacing options held to OpenROAD (D35), `placements("pattern")` (D34 partial, D32), IHP GFil.i shipped (D36). Open: D05, D29, D30, D31, D33 (round 2) |
+| 2 | L-3D, E-DEBUG | wip (launched 20 Dec 2026) |
 | 2 | the rest | - |
 | 3 | TILE | done in part (8684a9d, 1739ca9): `--hierarchy tiled`, `--tile <um>`, a raised tile edge reported; the flat cap lift measured (3e8 shapes, 15 min, 336 MB peak, ReleaseFast); LVS, ERC and PEX stay untiled |
 | 3 | EARLY | done in part (88fc031, 7a290eb): `drc --early-rules`, `--early-budget`, the class table (S13); DRC only |
-| 3 | INCR, CKPT | wip (launched 20 Dec 2026) |
+| 3 | INCR | done in part (0cd6413): `--incremental <dir>`, a saved DRC region cache keyed on content hashes. Round 2 wip: first-run cost, changed-nets scope, ERC/LVS/PEX, hierarchical and tiled routes |
+| 3 | CKPT | wip, round 2 |
 | 3 | the rest | - |
 | 4 | all | - |
 | 5 | all | - |

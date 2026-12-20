@@ -33,6 +33,8 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
+    _ = @import("gpurify/celledge_cases.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/celledge_openroad.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/erc_netlist.zig");
@@ -140,6 +142,7 @@ test {
     _ = @import("gpurify/dim_directional.zig");
     _ = @import("gpurify/dim_integrity.zig");
     _ = @import("gpurify/lay_cells.zig");
+    _ = @import("gpurify/lay_placements.zig");
     _ = @import("gpurify/lay_chip.zig");
     _ = @import("gpurify/lay_classes.zig");
     _ = @import("gpurify/lay_contain.zig");
