@@ -136,6 +136,25 @@ test "a voltage compares at its boundary and examines only what the supplies rea
     for (r.found) |f| if (std.mem.eql(u8, f.rule, "LT")) try testing.expect(f.net);
 }
 
+test "a net reached by both rails reads its low end as vmin and its high end as vmax" {
+    // Oracle: the header's paths: OUT and MID join through d3 and reach VDD
+    // (1800 mV) through d1 and d4 and VSS (0 V) through d0 and d2, so each
+    // spans 0 to 1800 mV. A limit of 900 mV lies between the ends: `vmin`
+    // holds below it and `vmax` above it, and the reverse fails at both.
+    var r = try case.run(.{ .spec = spec, .rails = .{ vdd, vss }, .rules =
+        \\rule LO measure(nets, where: not supply and not ground, require: vmin < 900mV)
+        \\rule HI measure(nets, where: not supply and not ground, require: vmax > 900mV)
+        \\rule LO2 measure(nets, where: not supply and not ground, require: vmin >= 900mV)
+        \\rule HI2 measure(nets, where: not supply and not ground, require: vmax <= 900mV)
+    });
+    defer r.deinit();
+    try expectItems(&r, "LO", &.{});
+    try expectItems(&r, "HI", &.{});
+    try expectItems(&r, "LO2", &.{ out, mid });
+    try expectItems(&r, "HI2", &.{ out, mid });
+    try testing.expectEqual(@as(u64, 2), (try case.rowOf(&r, "LO")).examined);
+}
+
 test "a finding carries its properties by name" {
     // Oracle: the header's counts on FLOAT: one gate, one terminal.
     var r = try case.run(.{ .spec = spec, .rules =
