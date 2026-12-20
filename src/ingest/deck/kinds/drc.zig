@@ -408,4 +408,12 @@ pub const rows = [_]Kind{
     drc("diag_width", .ge, "diag_width", &.{0}, limit, &.{}),
     drc("diag_space", .ge, "diag_spacing", &.{0}, limit, &.{}),
     drc("diag_edge_length", .ge, "diag_min_edge_length", &.{0}, limit, &.{}),
+    // D33: a bump or pillar pad opening's shape (IHP Padb.f, Padc.f): each
+    // merged figure of none of the stated classes, `pad_shape(sbump;
+    // octagon: true, circle: true)`.
+    drc("pad_shape", .absent, "pad_shape", &.{0}, null, &.{ omitted("circle", "circle", .bool), omitted("octagon", "octagon", .bool) }),
+    // D29: slot patterns over wide metal that no public source states as
+    // geometry (GF180 MSLOT.6 stagger, MSLOT.4b maximum slot space), slots
+    // first: the row is refused at load by the parameter's name.
+    drc("slot_pattern", .absent, "slot_pattern", &.{ 0, 1 }, null, &.{ omitted("stagger", "stagger", .bool), omitted("max_space", "max_space", .length) }),
 };

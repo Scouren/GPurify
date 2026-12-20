@@ -42,6 +42,7 @@ const width = @import("width/root.zig");
 const width_edges = @import("width/root.zig").edges;
 const width_step = @import("width/root.zig").step;
 const pattern = @import("pattern.zig");
+const pad = @import("pad.zig");
 const spacing = @import("spacing/root.zig");
 const spacing_ends = @import("spacing/root.zig").ends;
 const spacing_net = @import("spacing/root.zig").net;
@@ -282,5 +283,8 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .diag_spacing => |r| width.diagonal_limits.diagSpacing(c, r),
         .diag_min_edge_length => |r| width.diagonal_limits.diagMinEdgeLength(c, r),
         .edge_enclosure_round => |r| edge.round.enclosureRound(c, r),
+        .pad_shape => |r| pad.padShape(c, r),
+        // Compile refuses every slot_pattern row.
+        .slot_pattern => unreachable,
     };
 }
