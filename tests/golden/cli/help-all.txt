@@ -39,6 +39,8 @@ options:
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
   --hierarchy <flat|hierarchical|tiled> How DRC runs the deck. Default: the deck's hierarchy line, else flat. The report is the same.
   --tile <um>                          Under --hierarchy tiled, the tile edge in um. Default chosen per rule from its shape count. The report is the same.
+  --checkpoint <dir>                   Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none.
+  --resume <dir>                       Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same.
   --incremental <dir>                  Keeps the run's state in this directory: the next run over an edited layout re-checks only the DRC regions the edit reached. The report is the same.
   --rdb <file>                         Also writes every finding with its marker shape as a results database.
   --rdb-format <lyrdb|ascii>           The --rdb file's format. Default lyrdb.

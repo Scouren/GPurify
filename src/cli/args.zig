@@ -19,7 +19,9 @@
 //! decides). `--rdb`, `--heatmap` and `--dump-layers` write a check's
 //! markers, heat map and derived layers beside its report. `--top`,
 //! `--cell`, `--rule`, `--skip-rule` and `--area` select what is checked;
-//! the `--short-*` options what short isolation looks at. `--loop` with
+//! the `--short-*` options what short isolation looks at; `--checkpoint`
+//! and `--resume` (one, not both) the directory a run keeps its finished
+//! units in (gpurify/checkpoint/root.zig). `--loop` with
 //! `--return` solves loops over `--frequency` and `--sweep` (loops.zig),
 //! written by `--ladder` and `--touchstone`.
 //!
@@ -30,7 +32,7 @@
 //! - `pub const Backend = enum { auto, cpu, cuda, hip }`
 //! - `pub const RdbFormat = enum { lyrdb, ascii }`, `pub const Markers = struct`
 //! - `pub const Selection = struct { rules, skip_rules, area_um }`
-//! - `pub const Cli = struct`, `pub const Error = error{ Usage, OutOfMemory }`
+//! - `pub const Cli = struct`, `pub const Checkpoint = struct { dir, mode }`, `pub const Error = error{ Usage, OutOfMemory }`
 //! - `pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) Error!Cli`
 
 const std = @import("std");
@@ -154,10 +156,16 @@ pub const Cli = struct {
     sim_models: []const []const u8 = &.{},
     /// `--ladder` and `--touchstone`: where the loop solve is written.
     loop_files: loops.Files = .{},
+    /// `--checkpoint DIR` (fresh) or `--resume DIR`: where the run keeps
+    /// each finished rule and stage (catalog FLOW-014).
+    checkpoint: ?Checkpoint = null,
     /// `--incremental DIR`: where the run reads and writes its state
     /// (cli/incremental.zig, catalog FLOW-008).
     incremental: ?[]const u8 = null,
 };
+
+/// A run's checkpoint directory and whether it starts it or resumes it.
+pub const Checkpoint = struct { dir: []const u8, mode: gpurify.checkpoint.Mode };
 
 /// `Usage`: the command line is malformed; `message` says how.
 pub const Error = error{ Usage, OutOfMemory };
@@ -238,6 +246,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var early = false;
     var early_rules = false;
     var early_budget: ?u64 = null;
+    var checkpoint: ?Checkpoint = null;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
 
@@ -386,6 +395,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 .supplies => true,
             },
             .@"short-labels" => short_labels = v,
+            .checkpoint, .@"resume" => {
+                if (checkpoint != null) return usage(arena, message, "--checkpoint and --resume were both given; a run starts a checkpoint directory or resumes one", .{});
+                checkpoint = .{ .dir = v, .mode = if (f == .checkpoint) .fresh else .@"resume" };
+            },
             .@"lvs-report" => lvs_report = v,
             .l2n => l2n = v,
             .lvsdb => lvsdb = v,
@@ -528,6 +541,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .dynamic_waves = dynamic_waves,
         .sim_models = sim_models.items,
         .loop_files = loop_files,
+        .checkpoint = checkpoint,
         .incremental = incremental,
     };
     if (sub == .system) {
@@ -925,6 +939,9 @@ test "every malformed command line is refused with its message" {
         .{ "drc t --deck d --hierarchy deep", "unknown --hierarchy deep; expected flat, hierarchical or tiled" },
         .{ "drc t --deck d --tile 5", "--tile sizes the tiles of --hierarchy tiled, which was not given" },
         .{ "drc t --deck d --hierarchy tiled --tile 0", "--tile wants a positive length in um, got 0" },
+        .{ "drc t --deck d --checkpoint c --resume c", "--checkpoint and --resume were both given; a run starts a checkpoint directory or resumes one" },
+        .{ "all t --deck d --resume c --checkpoint c", "--checkpoint and --resume were both given; a run starts a checkpoint directory or resumes one" },
+        .{ "xor t u --deck d --resume c", "xor takes no --resume" },
         .{ "erc t --deck d --hierarchy flat", "erc takes no --hierarchy" },
         .{ "xor t u --deck d --hierarchy hierarchical", "xor takes no --hierarchy" },
     };
