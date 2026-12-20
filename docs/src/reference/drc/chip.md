@@ -307,10 +307,13 @@ solder spreads.
 
 **How GPurify measures it.** `gpurify system` places each die as the system file says and finds
 the bumps that bond: two bumps of facing layers that overlap with some area. For each bonded pair
-it measures the distance between the two bumps' centres against the bond's `max_offset_nm`,
-reported at the middle of the two centres. For each bump and each bump of the facing die it does
-not bond, it measures the gap between them, edge to edge, against `min_space_nm`, reported at the
-middle of the gap. A die is placed by quarter turns only, so no rotation can be off.
+it measures the distance between the centres of the two bumps' boxes against the bond's
+`max_offset_nm`, reported at the middle of the two centres, and the area the two outlines share,
+exactly, against `min_overlap_nm2`, reported at the same place. For each bump and each bump of the
+facing die it does not bond, it measures the gap between them, edge to edge, against
+`min_space_nm`, reported at the middle of the gap. Bumps may be any outline; the gap between two
+that are not both rectangles is the least distance between their edges. A die is placed by
+quarter turns only, so no rotation can be off.
 
 ![Two bonded 20 µm bumps offset 4 µm against a 2 µm limit, and a chip bump 26 µm from an interposer bump it does not bond, against a 30 µm space](../../diagrams/drc-129.svg)
 
@@ -359,9 +362,11 @@ does not bond, against a 30 µm space.
 |---|---|---|
 | `max_offset_nm` | whole nm | The largest distance between the centres of two bonded bumps. Left out, offsets are not checked. |
 | `min_space_nm` | whole nm | The least gap from a bump to a facing bump it does not bond. Left out, spacing is not checked. |
+| `min_overlap_nm2` | whole nm² | The least area two bonded bumps share, `system.bump_overlap`. Left out, overlap is not checked. |
 
 **Status and limits.** Implemented. No public deck states these limits; the packager or foundry
-supplies them. Each bump must be a rectangle on a conductor of its die's deck. A bump that bonds
-nothing is `system.unbonded_bump`, part of system LVS.
+supplies them. Each bump is a shape of any outline on a conductor of its die's deck. A bump that
+bonds nothing is `system.unbonded_bump`, and one that bonds two or more `system.multi_bonded_bump`,
+part of system LVS.
 
 **Sources.** Siemens Calibre 3DSTACK.
