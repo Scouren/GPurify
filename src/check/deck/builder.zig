@@ -321,6 +321,12 @@ pub const DeckBuilder = struct {
             w += 1;
         };
         b.doc.waivers.shrinkRetainingCapacity(w);
+        var keyed: usize = 0;
+        for (b.doc.keyed_waivers.items) |waiver| if (b.stated(waiver.rule)) {
+            b.doc.keyed_waivers.items[keyed] = waiver;
+            keyed += 1;
+        };
+        b.doc.keyed_waivers.shrinkRetainingCapacity(keyed);
         // And its path report, in a list of its own: `reports` is shared.
         var paths: @TypeOf(b.doc.reports.path) = .empty;
         for (b.doc.reports.path.items) |r| if (b.stated(r.rule)) try paths.append(arena, r);

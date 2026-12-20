@@ -14,6 +14,8 @@
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
 //! - `foreign_deck`: the SVRF, PVL and PXL front end, `foreign_deck.translate` (ingest/foreign/root.zig)
 //! - `integration`: the DEF integration checks (integration.zig)
+//! - `waiver_keys`: `Keys`, `writeLines`, `lineOf` (waiver_keys.zig: keyed and stale waivers, E41)
+//! - `whatif`: `parseEdits`, `editedRun`, `compareInto`, `writeText` (whatif.zig); `floorplan`: `refuseMissingInto` (floorplan.zig) (E42)
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
 //! - `fill`: `fillInto`, `fillGds` (fill.zig); `enhance`: `enhanceGds` (enhance.zig);
@@ -42,6 +44,7 @@
 //!   - `json`: `writeReport`, `writeReportWith`, `writeString`
 //!   - `thermal`: `writeText`, `writeJson`, `writeGrid`, the thermal map's wire table and grid file
 //!   - `debug`: `writeText`, `writeJson`, the `report path` lines' paths, layers and heat maps
+//!   - `stale`: `writeText`, `writeJson`, the waivers that covered nothing
 //!   - `dynamic`: `writeText`, `writeJson`, `writeWaves`, the dynamic IR drop report's tables and wave file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
@@ -77,6 +80,9 @@ pub const characterise = @import("characterise.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
 pub const p2p = @import("p2p.zig");
+pub const waiver_keys = @import("waiver_keys.zig");
+pub const whatif = @import("whatif.zig");
+pub const floorplan = @import("floorplan.zig");
 pub const xor = @import("xor.zig");
 pub const fill = @import("fill.zig");
 pub const enhance = @import("enhance.zig");
@@ -165,6 +171,7 @@ pub const @"export" = struct {
     pub const thermal = @import("export/thermal.zig");
     pub const dynamic = @import("export/dynamic.zig");
     pub const debug = @import("export/debug.zig");
+    pub const stale = @import("export/stale.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");

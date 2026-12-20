@@ -1,11 +1,14 @@
 # Waivers
 
 A waiver excuses the violations of one rule at known places, such as an IP block's accepted
-exceptions. In GPurify a waiver is geometry: a shape drawn in the layout on a layer the deck names
-for the rule.
+exceptions. A waiver is either geometry, a shape drawn in the layout on a layer the deck names for
+the rule, or a key naming what the violation is about: its net, its device, or its two shapes.
 
 ```text
 waive <rule id> <layer>
+waive <rule id> net "<name pattern>"
+waive <rule id> device "<name pattern>"
+waive <rule id> path (<x>, <y>) (<x>, <y>)
 ```
 
 ```text
@@ -26,11 +29,43 @@ Because the waiver is a shape, a waiver drawn inside a cell waives at every plac
 however the placement is rotated or mirrored, as Calibre Auto-Waivers' waivers on their own
 geometry layer do.
 
+## Keyed waivers
+
+A keyed waiver covers a violation of its rule by what it is about, wherever it lies:
+
+- `net "<pattern>"`: the violation's net. On a netlist run, the net the finding names; on a layout,
+  every label name of the net of either of its shapes. The pattern is a glob: `*` any run of
+  characters, `?` one.
+- `device "<pattern>"`: the violation's device. On a netlist run, the instance name the finding
+  names; on a layout, the device whose marker is either of its shapes, by the name the extracted
+  netlist gives it when no reference does (`M3`, `R0`: its family letter and layout index).
+- `path (x, y) (x, y)`: a violation between two shapes, such as a point-to-point resistance, whose
+  one shape holds one point and other shape the other, in either order, edges included.
+
+A violation no key of that kind can name (no net, no device, one shape) is covered by none.
+
+## Stale waivers
+
+A waiver of a rule that ran and covered no violation is stale: the layout or the design moved and
+the waiver no longer matches. The text report lists each after the violations, by its line,
+
+```text
+stale waiver: waive M1.W net "OLD*"
+```
+
+and the JSON report under `stale_waivers`. A waiver of a rule the run did not check is not judged.
+
+## Writing a waiver file
+
+`gpurify.waiver_keys.writeLines` writes one keyed line per violation of a run, by device when the
+violation names one, else by net, each line once. The file is deck text: `include` it, and the same
+run waives every violation it was written from. The command line has no option for it yet.
+
 ## Rules for waivers
 
 - The waiver layer is a layer of the deck, usually a drawn layer kept for waivers alone.
-- A rule may have several waiver layers, one `waive` line each. The same rule and layer twice is
-  an error.
+- A rule may have several waivers, one `waive` line each. The same rule and layer, or the same
+  rule and key, twice is an error.
 - The rule must be one of the deck's. A waiver for a misspelt rule would waive nothing, so the
   deck is refused instead. The `waive` line may come before or after its rule.
 - Inside a `for` loop, the id may hold `{name}` like a rule id (see

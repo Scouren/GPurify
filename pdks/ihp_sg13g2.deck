@@ -712,6 +712,14 @@ rule EM.Metal5    em_current_density(metal5, via4; max_density: 2mA/um, max_curr
 rule EM.TopMetal1 em_current_density(topmetal1, topvia1_m5; max_density: 15mA/um, max_current_per_cut: 1.4mA, narrow: none)
 rule EM.TopMetal2 em_current_density(topmetal2, topvia2; max_density: 16mA/um, max_current_per_cut: 10mA, narrow: none)
 
+# Presets (report E42), each a recipe a run selects with --recipe: the grid
+# checks, the EM rows above [PS] §2.15 and IR drop, whose limits are the
+# design intent's; the ESD check, pad clamping by the kit's ESD cells
+# ([LR] §6.8, below). No ESD resistance or current limit is preset: the kit
+# publishes none.
+recipe grid { EM.* ir_drop }
+recipe esd { ESD.pad }
+
 # [PS] §1: thin oxide for 1.2 V logic, thick oxide for a 3.3 V supply. The
 # PDK publishes no absolute maximum, so the nominal supply is the limit.
 let lv_mos = ["sg13_lv_nmos", "sg13_lv_pmos"]

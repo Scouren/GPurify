@@ -1,6 +1,7 @@
-//! The deck lines of the resistance debug (reports E40, E41): `report
-//! path <rule id> [heatmap <len>]` read, printed and read back, and each
-//! misuse refused by name. New in the Zig port.
+//! The deck lines of the resistance debug (reports E40, E41, E42):
+//! `report path <rule id> [heatmap <len>]` and the keyed `waive` lines
+//! read, printed and read back, each misuse refused by name; and the
+//! shipped decks' grid and ESD presets. New in the Zig port.
 
 const std = @import("std");
 const testing = std.testing;
@@ -11,8 +12,32 @@ const ok = fx.ok;
 const oneError = fx.oneError;
 const malformed = fx.malformed;
 const gpa = testing.allocator;
+const paths = @import("paths");
+const geom = @import("geom");
 
 const p2p_rule = "rule r1 p2p_resistance(; max: 1ohm)\nrule r2 p2p_resistance(; max: 2ohm)\n";
+
+// ---- private ----
+
+/// Each recipe of shipped deck `name`, by name, with its rule ids.
+fn presets(a: std.mem.Allocator, name: []const u8, strings: *geom.StrTable) !deck.recipe.Recipes {
+    const path = try std.fmt.allocPrint(a, "{s}/pdks/{s}.deck", .{ paths.root, name });
+    const text = try std.Io.Dir.cwd().readFileAlloc(testing.io, path, a, .unlimited);
+    var diag: deck.Diag = .{};
+    const src = try deck.parseSource(a, gpa, text, try .init(1000), &diag);
+    const d = try deck.lower(a, gpa, &src, strings, &diag);
+    return d.recipes;
+}
+
+/// Two name lists, compared in order.
+fn expectNames(want: []const []const u8, got: []const []const u8) !void {
+    const same = want.len == got.len and for (want, got) |w, g| {
+        if (!std.mem.eql(u8, w, g)) break false;
+    } else true;
+    if (same) return;
+    std.debug.print("want {any}\n got {any}\n", .{ want, got });
+    return error.TestExpectedEqual;
+}
 
 test "report path reads its rule and pitch, prints, and reads back the same" {
     // Oracle: construct-from-answer and round trip. 2 µm at the 5 nm grid
@@ -55,4 +80,77 @@ test "report path refuses each misuse by name" {
     };
     for (bad) |b| try oneError(b[0], b[1]);
     try malformed(p2p_rule ++ "report path r9\n", "report path r9: no rule of the deck has that id");
+}
+
+test "keyed waive lines read their key, print, and read back the same" {
+    // Oracle: construct-from-answer and round trip: each key lands as
+    // written (a path's points at the 1 nm deck grid), the layer form is
+    // untouched beside them, and the printed deck parses to the same lines.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const lines = "waive r1 met1\nwaive r1 net \"VDD*\"\nwaive r2 device \"X1.M?\"\nwaive r2 path (1um, 2um) (3um, 4um)\n";
+    var diag: deck.Diag = .{};
+    const src = try deck.parseSource(a, gpa, fx.head ++ p2p_rule ++ lines, try .init(1000), &diag);
+    try testing.expectEqual(@as(usize, 1), src.waivers.items.len);
+    const keyed = src.keyed_waivers.items;
+    try testing.expectEqual(@as(usize, 3), keyed.len);
+    try testing.expectEqualStrings("VDD*", keyed[0].key.net);
+    try testing.expectEqualStrings("X1.M?", keyed[1].key.device);
+    try testing.expectEqual([2][2]i64{ .{ 1000, 2000 }, .{ 3000, 4000 } }, keyed[2].key.path);
+    var why: []const u8 = "";
+    const printed = try deck.print(a, &src, try .init(1000), &why);
+    try testing.expect(std.mem.indexOf(u8, printed, "waive r1 net \"VDD*\"\nwaive r2 device \"X1.M?\"\nwaive r2 path (1000nm, 2000nm) (3000nm, 4000nm)\n") != null);
+    const again = try deck.parseSource(a, gpa, printed, try .init(1000), &diag);
+    try testing.expectEqual(keyed.len, again.keyed_waivers.items.len);
+    for (keyed, again.keyed_waivers.items) |x, y| try testing.expect(std.meta.eql(std.meta.activeTag(x.key), std.meta.activeTag(y.key)));
+    var o = try ok(p2p_rule ++ lines);
+    defer o.deinit();
+    try testing.expectEqual(@as(usize, 3), o.d().keyed_waivers.len);
+}
+
+test "keyed waive lines refuse each misuse by name" {
+    // Oracle: definition (fail closed): an unknown key, a key stated twice
+    // for one rule, a path point that is not (x, y), and a rule the deck
+    // lacks are each refused, the message naming what is wrong.
+    const bad = [_][2][]const u8{
+        .{ p2p_rule ++ "waive r1 cell \"A\"\n", "unknown waiver key `cell`" },
+        .{ p2p_rule ++ "waive r1 net \"A\"\nwaive r1 net \"A\"\n", "`r1` is already waived by this net" },
+        .{ p2p_rule ++ "waive r1 path (1um) (2um, 3um)\n", "expected a point (x, y)" },
+    };
+    for (bad) |b| try oneError(b[0], b[1]);
+    try malformed(p2p_rule ++ "waive r9 net \"A\"\n", "waive r9: no rule of the deck has that id");
+}
+
+test "the shipped decks' presets hold exactly their sourced grid and ESD rules" {
+    // Oracle: the decks' own text, read by hand (report E42): each preset
+    // lists the rows its comment cites, in deck order; asap7, whose
+    // manual states no current density or ESD limit, ships IR drop alone.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const Want = struct { deck: []const u8, recipes: []const []const u8, grid: []const []const u8, esd: []const []const u8 };
+    const wants = [_]Want{
+        .{ .deck = "sky130", .recipes = &.{ "grid", "esd" }, .grid = &.{ "ir_drop", "EM.met1_mcon", "EM.met2_via1", "EM.met3_via2", "EM.met4_via3", "EM.met5_via4" }, .esd = &.{ "esd.pad", "vgs.esd_nfet" } },
+        .{ .deck = "gf180mcu", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.14.3_Mn", "EM.14.3_MT", "EM.14.4_Vn", "EM.14.4_CO", "ir_drop" }, .esd = &.{ "ESD.1", "ESD.2", "ESD.2.notch", "ESD.3a", "ESD.4b", "ESD.5a", "ESD.5b", "ESD.8", "ESD.clamp_path", "ESD.3b", "ESD.7", "ESD.9", "ESD.4a", "ESD.6", "ESD.pl" } },
+        .{ .deck = "ihp_sg13g2", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.Metal1", "EM.Metal2", "EM.Metal3", "EM.Metal4", "EM.Metal5", "EM.TopMetal1", "EM.TopMetal2", "ir_drop" }, .esd = &.{"ESD.pad"} },
+        .{ .deck = "asap7", .recipes = &.{"grid"}, .grid = &.{"ir_drop"}, .esd = &.{} },
+    };
+    for (wants) |want| {
+        var strings: geom.StrTable = .empty;
+        defer strings.deinit(gpa);
+        const r = try presets(a, want.deck, &strings);
+        var names: std.ArrayList([]const u8) = .empty;
+        for (r.name) |n| try names.append(a, strings.resolve(n));
+        try expectNames(want.recipes, names.items);
+        for ([_][]const u8{ "grid", "esd" }, [_][]const []const u8{ want.grid, want.esd }) |preset, rules| {
+            const found = r.find(&strings, preset) orelse {
+                try testing.expectEqual(@as(usize, 0), rules.len);
+                continue;
+            };
+            var ids: std.ArrayList([]const u8) = .empty;
+            for (found) |id| try ids.append(a, strings.resolve(id));
+            try expectNames(rules, ids.items);
+        }
+    }
 }

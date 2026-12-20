@@ -1,4 +1,4 @@
-//! The deck's `report path` line through a whole ERC run (catalog ERC-C16,
+//! The deck's `report path` line through a whole ERC run (catalog ERC-E16,
 //! report E40): a drawn rail's `p2p_resistance` finding explained as its
 //! least resistive path, its per-layer breakdown and its heat map, the
 //! report writers' keys for them, and the refusal of a rule of another
@@ -63,7 +63,7 @@ fn rail(arena: Allocator, loads: []const i64, strap: bool) !Layout {
 }
 
 fn ercWith(arena: Allocator, layout: Layout, lines: []const u8) !gpurify.Run {
-    var f: Fixture = .init("erc/path_debug", &.{"ERC-C16"}, try std.mem.concat(arena, u8, &.{ deck, lines }), .{ .erc = true });
+    var f: Fixture = .init("erc/path_debug", &.{"ERC-E16"}, try std.mem.concat(arena, u8, &.{ deck, lines }), .{ .erc = true });
     f.layout = layout;
     return harness.run(arena, &f);
 }
@@ -197,8 +197,14 @@ test "report path names a rule of another kind as refused, and the writers carry
     const layers = &r.loaded.deck.deck.layers;
     var text: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".debug.writeText(&text.writer, &r.loaded.strings, layers, r.loaded.grid, d);
-    try testing.expect(std.mem.startsWith(u8, text.written(), "path p2p ("));
-    try testing.expect(std.mem.indexOf(u8, text.written(), "\n  segment met1 (") != null);
+    // The lines docs/src/reference/erc/electromigration.md (ERC-E16) shows.
+    const head = "path p2p (4000 nm, 500 nm) to (16000 nm, 500 nm): reported 1.4999999999999998 ohm, solved 1.5 ohm\n" ++
+        "  segment met1 (4000 nm, 500 nm) to (10000 nm, 500 nm): 0.75 ohm, share 0.75 ohm\n" ++
+        "  segment met1 (10000 nm, 500 nm) to (16000 nm, 500 nm): 0.75 ohm, share 0.75 ohm\n  layer met1: 1.5 ohm\n";
+    testing.expect(std.mem.startsWith(u8, text.written(), head)) catch |e| {
+        std.debug.print("got:\n{s}\n", .{text.written()});
+        return e;
+    };
     try testing.expect(std.mem.indexOf(u8, text.written(), "\npath ir refused: ir is no p2p_resistance rule") != null);
     var json: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".debug.writeJson(&json.writer, &r.loaded.strings, layers, r.loaded.grid, d);

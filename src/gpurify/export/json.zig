@@ -31,7 +31,7 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
 //! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
-//! - `pub const Extra = struct { thermal, dynamic, debug }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
+//! - `pub const Extra = struct { thermal, dynamic, debug, stale_waivers }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
 //!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
 //!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
@@ -68,9 +68,9 @@ const assert = std.debug.assert;
 pub const Error = error{Unrepresentable} || Writer.Error;
 
 /// The tables a run may add after `runs`: the thermal map's wires, the
-/// dynamic IR drop report (dynamic.zig) and the path debug (debug.zig);
-/// null writes none.
-pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null };
+/// dynamic IR drop report (dynamic.zig), the path debug (debug.zig) and
+/// the stale waivers (stale.zig); null or empty writes none.
+pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{} };
 
 /// The report, rows in their tables' own order: sort them canonically first.
 /// `strings` resolves every rule id; `grid` turns dbu into nm. `layer` is
@@ -144,6 +144,7 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
     if (extra.thermal) |t| try thermal_.writeJson(w, strings, layers, t);
     if (extra.dynamic) |d| try dynamic_.writeJson(w, strings, d);
     if (extra.debug) |d| try debug_.writeJson(w, strings, layers, grid, d);
+    try @import("stale.zig").writeJson(w, extra.stale_waivers);
     try w.writeAll(",\"summary\":{");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
     for (stages) |stage| {

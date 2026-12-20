@@ -1,4 +1,4 @@
-//! The deck's `report path` lines (catalog ERC-C16, report E40): for each
+//! The deck's `report path` lines (catalog ERC-E16, report E40): for each
 //! `p2p_resistance` finding of a named rule, kept or waived, its least
 //! resistive path, per-layer breakdown and, given a pitch, the heat map of
 //! resistance from its first endpoint over the net. In: a run's loaded

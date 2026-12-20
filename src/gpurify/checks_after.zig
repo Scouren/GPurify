@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
 //! - `pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void`
-//! - `pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
+//! - `pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -23,6 +23,7 @@ const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const shorts = @import("shorts.zig");
+const waiver_keys = @import("waiver_keys.zig");
 
 /// A staged deck: the first stage (deck order) whose DRC or ERC rules
 /// report an error is the last one reported. Every rule of a later stage
@@ -65,23 +66,38 @@ pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     try run_.appendStage(run_arena, out, &violations, runs.items);
 }
 
-/// The deck's waivers (`waive <rule> <layer>`): a violation whose marker
-/// lies on a shape of a layer that waives its rule, the boundary counting
-/// as on it, moves to `out.waived`, and its rule's `RuleRun.violations`
-/// drops by one. Waivers are geometry in the layout, as Calibre
-/// Auto-Waivers keeps them on "a specific geometry layer", so a waiver
-/// drawn in a cell waives at every placement of it.
+/// The deck's waivers: by layer (`waive <rule> <layer>`), a violation
+/// whose marker lies on a shape of a layer that waives its rule, the
+/// boundary counting as on it; by key (`waive <rule> net|device|path`,
+/// waiver_keys.zig), one whose net, device or two shapes the key names.
+/// A covered violation moves to `out.waived` and its rule's
+/// `RuleRun.violations` drops by one. A waiver of a rule that ran and
+/// covers nothing is stale: its deck line joins `out.stale_waivers`, in
+/// deck order, layer waivers first. Layer waivers are geometry in the
+/// layout, as Calibre Auto-Waivers keeps them on "a specific geometry
+/// layer", so one drawn in a cell waives at every placement of it.
 ///
 /// ponytail: every waived rule's violation tests every shape of its waiver
 /// layers; a spatial index if waiver layers grow to thousands of shapes.
-pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void {
-    const waivers = loaded.deck.deck.waivers;
-    if (waivers.len == 0) return;
+pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!void {
+    const deck = &loaded.deck.deck;
+    const layered = deck.waivers;
+    const keyed = deck.keyed_waivers;
+    if (layered.len + keyed.len == 0) return;
+    const used = try run_arena.alloc(u32, layered.len + keyed.len);
+    @memset(used, 0);
+    var keys: waiver_keys.Keys = .{ .loaded = loaded, .extracted = extracted };
     var kept: Violations = .{};
     for (out.violations.rule.items, out.violations.at.items, 0..) |rule, at, row| {
-        const waived = for (waivers) |w| {
-            if (w.rule == rule and covers(loaded, w.layer, at)) break true;
-        } else false;
+        var waived = false;
+        for (layered, used[0..layered.len]) |w, *n| if (w.rule == rule and covers(loaded, w.layer, at)) {
+            n.* += 1;
+            waived = true;
+        };
+        for (keyed, used[layered.len..]) |w, *n| if (w.rule == rule and try keys.matches(run_arena, &out.violations, @intCast(row), w.key)) {
+            n.* += 1;
+            waived = true;
+        };
         if (!waived) {
             try kept.pushRow(run_arena, &out.violations, @intCast(row));
             continue;
@@ -93,9 +109,21 @@ pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) 
         try out.waived.pushRow(run_arena, &out.violations, @intCast(row));
     }
     out.violations = kept;
+    for (layered, used[0..layered.len]) |w, n| if (n == 0 and ran(out, w.rule)) {
+        try out.stale_waivers.append(run_arena, try waiver_keys.lineOf(run_arena, loaded, w.rule, .{ .layer = w.layer }));
+    };
+    for (keyed, used[layered.len..]) |w, n| if (n == 0 and ran(out, w.rule)) {
+        try out.stale_waivers.append(run_arena, try waiver_keys.lineOf(run_arena, loaded, w.rule, .{ .key = w.key }));
+    };
 }
 
 // ---- private ----
+
+/// Whether `rule` ran in this run: only then can its waiver be stale.
+fn ran(out: *const Outputs, rule: StrId) bool {
+    for (out.runs.items) |r| if (r.rule == rule) return r.outcome == .ran;
+    return false;
+}
 
 fn held(loaded: *const Loaded, rule: StrId, dirty: u16) bool {
     const stage = loaded.deck.deck.stages.of(rule) orelse return false;

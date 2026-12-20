@@ -1,4 +1,4 @@
-//! The path debug in the report (catalog ERC-C16, report E40). In: the
+//! The path debug in the report (catalog ERC-E16, report E40). In: the
 //! `Debug` table a run's `report path` lines filled (`Outputs.debug`).
 //! Out: its lines in the text report and its `path_debug` and
 //! `path_refused` keys in the JSON one. A run without `report path` lines
