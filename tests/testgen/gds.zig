@@ -12,6 +12,7 @@
 //! - `pub fn writeStore(gpa: Allocator, store: *const GeometryStore, layers: *const LayerTable, cell_name: []const u8, out: *std.ArrayList(u8)) Error!void`
 //! - `pub fn writeStoreLabelled(gpa: Allocator, store: *const GeometryStore, layers: *const LayerTable, labels: []const Label, cell_name: []const u8, out: *std.ArrayList(u8)) Error!void`
 //! - `pub fn writeLibrary(gpa: Allocator, cells: []const Structure, out: *std.ArrayList(u8)) Error!void`
+//! - `pub fn setGrid(bytes: []u8, dbu_per_um: u32) void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -186,6 +187,19 @@ pub fn writeLibrary(gpa: Allocator, cells: []const Structure, out: *std.ArrayLis
         try putRecord(gpa, out, endstr, &.{});
     }
     try putRecord(gpa, out, endlib, &.{});
+}
+
+/// Restates a library these writers wrote as on a grid of `dbu_per_um`
+/// units per µm, every coordinate the integer it was: a die drawn on
+/// another grid. Asserts `bytes` begins with this file's library head.
+pub fn setGrid(bytes: []u8, dbu_per_um: u32) void {
+    std.debug.assert(dbu_per_um >= 1);
+    // HEADER (6 bytes), BGNLIB (28), LIBNAME (4 + its padded name), UNITS.
+    var at: usize = 6 + 28;
+    at += std.mem.readInt(u16, bytes[at..][0..2], .big);
+    std.debug.assert(std.mem.readInt(u16, bytes[at + 2 ..][0..2], .big) == units);
+    const per_um: f64 = @floatFromInt(dbu_per_um);
+    bytes[at + 4 ..][0..16].* = real8(1.0 / per_um) ++ real8(1e-6 / per_um);
 }
 
 // ---- private ----
