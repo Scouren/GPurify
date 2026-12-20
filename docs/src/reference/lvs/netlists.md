@@ -214,7 +214,7 @@ The reader names the subcircuit where the cycle closes.
 
 **What it catches.** An assembly of dies (chiplets on an interposer, a 2.5D or 3D stack) whose bumps do not join what the system netlist joins. A bump that lands on nothing leaves its net open between the dies, and a bump on the wrong net shorts two signals. Each die can pass LVS on its own while the assembly is wired wrongly.
 
-**How GPurify measures it.** `gpurify system` reads a system description and the system netlist. It extracts each die with its own deck, names its labelled nets `<die>.<label>`, and places it: mirrored in x when asked, turned by quarter turns, then moved to its origin. On each bonded pair of faces, two bumps bond when their placed rectangles share area; touching is not bonding. A bump that bonds nothing is `system.unbonded_bump`, at its placed centre, measured 0 against 1. The dies' nets are then merged through the bonds. Each die instance of the system netlist's top pairs with the die of the same name, and its ports are compared pin by pin. A system net whose pins land on two or more assembled nets is `system.open`, one row for each net past the first, measured 2 against 1; a pin no label names is measured 0 against 1. An assembled net that holds pins of two or more system nets is `system.short`. Last, the whole assembly is compared device by device with the flattened system netlist, as a single layout is.
+**How GPurify measures it.** `gpurify system` reads a system description and the system netlist. It extracts each die with its own deck, and with its through-silicon vias when the description states them (a `tsv` layer joining a front conductor to a back one, as one more `connect via` line of that die's deck), names its labelled nets `<die>.<label>`, and places it on the assembly's grid: the least common multiple of 1 nm and every die's grid, so each die's coordinates scale onto it by a whole factor and nothing is rounded. A die is mirrored in x when asked (`mirror`, or `face: "down"`), turned by quarter turns, then moved to its origin. Two bumps of a bonded pair of faces bond when their placed outlines, of any shape, share area, decided in exact arithmetic: touching along an edge or at a corner is not bonding, and an overlap of half a square grid unit is. A face may meet several dies, as an interposer's does; its bumps count their partners on all of them. A bump that bonds nothing is `system.unbonded_bump`, at its placed centre, measured 0 against 1; one that bonds two or more is `system.multi_bonded_bump`, measured their count against 1. The dies' nets are then merged through the bonds, and through an interposer's own wiring, which is a die no instance names. Each die instance of the system netlist's top pairs with the die of the same name, and its ports are compared pin by pin. A system net whose pins land on two or more assembled nets is `system.open`, one row for each net past the first, measured 2 against 1; a pin no label names is measured 0 against 1. An assembled net that holds pins of two or more system nets is `system.short`. The whole assembly is then compared device by device with the flattened system netlist, as a single layout is, and each row names its die's device or net (`XB: nmos at (1.5, 0) um`, `XB.out`, or the netlist's `XB.M1`). Last, each die is compared alone with its own subcircuit: a die that does not match is `system.die_mismatch`, measured its discrepancies against 0 and naming the die, so a fault inside one die is told from a fault in the bonds.
 
 ![Two inverter dies joined by bumps on met2; Xb's VSS bump lies 0.8 µm off Xa's, so both are unbonded and VSS is open](../../diagrams/lvs-073.svg)
 
@@ -223,10 +223,11 @@ The reader names the subcircuit where the cycle closes.
 ```text
 {
   "dies": [
-    { "name": "<instance>", "layout": "<gds>", "deck": "<deck>", "origin_nm": [<x>, <y>], "rotate": <degrees>, "mirror": <bool> }
+    { "name": "<instance>", "layout": "<gds>", "deck": "<deck>", "origin_nm": [<x>, <y>], "rotate": <degrees>, "mirror": <bool>,
+      "tsv": { "layer": "<cut>", "front": "<conductor>", "back": "<conductor>" } }
   ],
   "bonds": [
-    { "a": { "die": "<instance>", "layer": "<layer>" }, "b": { "die": "<instance>", "layer": "<layer>" } }
+    { "a": { "die": "<instance>", "layer": "<layer>" }, "b": { "die": "<instance>", "layer": "<layer>" }, "min_overlap_nm2": <area> }
   ],
   "package": { "die": "<instance>", "layer": "<layer>" }
 }
@@ -300,13 +301,16 @@ violations: 22
 | `origin_nm` | `[x, y]`, nanometres | Where the die's origin lands, a whole number of grid units. Default `[0, 0]`. |
 | `rotate` | 0, 90, 180 or 270 | Counter-clockwise turn in degrees, after `mirror`. Default 0. |
 | `mirror` | `true` or `false` | Reflect the die in x (y to −y), a die flipped face down. Default `false`. |
+| `face` | `"up"` or `"down"` | The same as `mirror` `false` or `true`; state one of the two. |
+| `tsv` | `layer`, `front`, `back` | The die's through-silicon vias: deck layer `layer` joins conductor `front` to conductor `back` where it overlaps both. |
 | `bonds` | list | Pairs of faces `a` and `b` on two different dies, each a `die` and a deck `layer` whose shapes are the bumps. |
 | `max_offset_nm` | nanometres | On a bond: the largest centre-to-centre offset of two bonded bumps, reported as `system.bump_offset`. |
 | `min_space_nm` | nanometres | On a bond: the least gap to a facing bump it does not bond, reported as `system.bump_space`. |
+| `min_overlap_nm2` | square nanometres | On a bond: the least area two bonded bumps share, reported as `system.bump_overlap`. |
 | `package` | a face | The face that meets the package. Its bumps carry the top's ports, which are then held as pins too. |
 | `esd` | object | The package and system-level ESD checks, described with the ERC checks. |
 
-**Status and limits.** Partial. Every bump must be a rectangle, and every die must share one grid; otherwise the run is refused. A bump's size is not checked, and 3D parasitics across the bond are not extracted. The report lists the rows and the summary, without a `rules:` block or an `lvs:` verdict line. Every instance the system netlist's top places must be a die of the description.
+**Status and limits.** Partial. A die turns by quarter turns only, its layout must have one top cell, and a bump with a hole is refused, each by name. A TSV is a connection only: one that lands on nothing is not reported, and 3D parasitics across bonds and TSVs are not extracted (PEX-015). The report lists the rows and the summary, without a `rules:` block or an `lvs:` verdict line. Every instance the system netlist's top places must be a die of the description.
 
 **Sources.** Siemens Calibre 3DSTACK (fact sheet 82850-D2, 2022; manual not public).
 
