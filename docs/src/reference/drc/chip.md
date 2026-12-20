@@ -190,8 +190,9 @@ well rules at the boundary that neither cell's own DRC can see.
 library's `LEF58_CELLEDGESPACINGTABLE`. Each typed edge moves with its placed cell, so a mirrored
 cell's `LEFT` edge lies on its right. Any two parallel typed edges of different cells that share a
 stretch of positive length are held to the last table entry naming their two types, in either
-order. The gap is the distance between the two edges; it is reported at the middle of the gap and
-of the shared stretch.
+order. When the table names the type `DEFAULT`, each side of a placed cell that no `EDGETYPE`
+statement types is a whole `DEFAULT` edge; filler cells have no edges. The gap is the distance
+between the two edges; it is reported at the middle of the gap and of the shared stretch.
 
 ![Two INV cells 0.2 µm apart, their typed GAP edges facing across a gap the table asks to be 0.4 µm](../../diagrams/drc-127.svg)
 
@@ -200,10 +201,9 @@ and the run reads a DEF layout:
 
 ```text
 PROPERTYDEFINITIONS
-  LIBRARY LEF58_CELLEDGESPACINGTABLE STRING ;
+  LIBRARY LEF58_CELLEDGESPACINGTABLE STRING "CELLEDGESPACINGTABLE EDGETYPE GAP GAP 0.4 ; " ;
   MACRO LEF58_EDGETYPE STRING ;
 END PROPERTYDEFINITIONS
-PROPERTY LEF58_CELLEDGESPACINGTABLE "CELLEDGESPACINGTABLE EDGETYPE GAP GAP 0.4 ; " ;
 ...
 MACRO INV
   CLASS CORE ;
@@ -248,14 +248,25 @@ against the table's 400 nm. For this rule the examined count is the number of ty
 | `HALFROW n` | The same in half rows. |
 | `RANGE b e` | Types the stretch from `b` to `e` along a top or bottom side. |
 | `EXCEPTABUTTED` | Exempts two edges that touch (a gap of 0). |
+| `EXCEPTNONFILLERINBETWEEN` | Exempts two edges with a non-filler cell's box between them across their shared stretch. |
+| `OPTIONAL`, `SOFT` | The entry's findings are warnings, not errors. |
+| `EXACT` | Flags only a gap of exactly the spacing. |
+| `DEFAULT` (a type) | Names every side no `EDGETYPE` statement types. |
+| `NODEFAULT` | After `CELLEDGESPACINGTABLE`: no side is `DEFAULT`. |
 
-**Status and limits.** Partial. A table entry with `EXCEPTNONFILLERINBETWEEN`, `OPTIONAL`, `SOFT` or
-`EXACT` is not checked, since no public text defines them, and there is no `DEFAULT` type for
-untyped sides. Filler cells (`CORE SPACER`) have no typed edges. The check runs only on a DEF layout.
+A library property is read where the LEF states it: as the value in `PROPERTYDEFINITIONS`, which
+OpenROAD also reads, or in a `PROPERTY` statement.
+
+**Status and limits.** Implemented. No public text defines the options, so GPurify follows OpenROAD
+26Q2's detailed-placement check (`check_placement`, DPL-0009), compared case by case: `EXACT` as
+dpl reads it, `OPTIONAL` and `SOFT` checked as dpl checks them but reported as warnings. Three
+readings follow the keyword's name where dpl ignores it, each recorded with its case:
+`EXCEPTABUTTED`, `EXCEPTNONFILLERINBETWEEN` and `NODEFAULT`. Filler cells (`CORE SPACER`) have no
+edges. The check runs only on a DEF layout.
 
 **Sources.** ISPD 2014 detailed-placement contest, benchmark suite A; ICCAD 2017 contest problem C;
 LEF/DEF 5.8 Language Reference, `LEF58_EDGETYPE` and `LEF58_CELLEDGESPACINGTABLE`; OpenROAD detailed
-placement.
+placement (`check_placement`), compared in `tests/xcheck/openroad_edge_spacing.differences.tsv`.
 
 ### DRC-129: Inter-die alignment and overlap
 

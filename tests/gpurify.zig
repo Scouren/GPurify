@@ -33,6 +33,8 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
+    _ = @import("gpurify/def_edges.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/def_edges_openroad.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
     _ = @import("gpurify/erc_netlist.zig");
