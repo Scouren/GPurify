@@ -72,6 +72,7 @@ const cases = [_]Case{
     .{ .flag = .tile, .line = &.{ "drc", "t.gds", "--deck", "d", "--hierarchy", "tiled" }, .value = "2.5" },
     .{ .flag = .checkpoint, .line = drc, .value = "run.ck" },
     .{ .flag = .@"resume", .line = drc, .value = "run.ck" },
+    .{ .flag = .incremental, .line = drc, .value = "state" },
     .{ .flag = .rdb, .line = drc, .value = "r.lyrdb" },
     .{ .flag = .@"rdb-format", .line = &.{ "drc", "t.gds", "--deck", "d", "--rdb", "r.db" }, .value = "ascii" },
     .{ .flag = .heatmap, .line = drc, .value = "h.json" },

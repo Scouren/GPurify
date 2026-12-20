@@ -3,7 +3,8 @@
 //! bytes whatever the thread count or the allocator. In: a type and a
 //! value (`encode`), or bytes and an arena (`decode`). Out: the bytes on a
 //! writer, or the value with every slice and pointer in the arena; `digest`
-//! is the SHA-256 of the bytes, the content hash of a value.
+//! is the content key of the bytes (incremental/keys.zig's `ofBytes`:
+//! BLAKE3, length-prefixed), the content hash of a value.
 //!
 //! The format follows the type: an integer in its whole bytes, a float as
 //! its bits, a bool as one byte, an enum as its tag integer, a packed
@@ -27,19 +28,18 @@
 //!
 //! Contents:
 //! - `pub const Error = error{ Corrupt, OutOfMemory }`
-//! - `pub const Digest = [32]u8`
+//! - `pub const Digest = content.Key` ([16]u8)
 //! - `pub const EncodeError = Writer.Error || Allocator.Error`
 //! - `pub fn encode(gpa: Allocator, w: *Writer, comptime T: type, value: *const T) EncodeError!void`
 //! - `pub fn decode(arena: Allocator, r: *Reader, comptime T: type) Error!T`
 //! - `pub fn digest(gpa: Allocator, comptime T: type, value: *const T) Allocator.Error!Digest`
-//! - `pub const Digesting = struct`, `Digesting.init`, `Digesting.final`: a writer whose bytes go to SHA-256
 
 const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const Reader = std.Io.Reader;
-const Sha256 = std.crypto.hash.sha2.Sha256;
+const content = @import("../incremental/keys.zig");
 const assert = std.debug.assert;
 const StrTable = @import("geom").StrTable;
 
@@ -47,47 +47,12 @@ const StrTable = @import("geom").StrTable;
 /// (`Corrupt`), or the arena is out of memory.
 pub const Error = error{ Corrupt, OutOfMemory };
 
-/// A SHA-256 digest.
-pub const Digest = [Sha256.digest_length]u8;
+/// A content key, as incremental state keys its inputs.
+pub const Digest = content.Key;
 
 /// Why `encode` stopped: the writer failed, or a hash map's sort found no
 /// memory.
 pub const EncodeError = Writer.Error || Allocator.Error;
-
-/// A writer that hashes what it is given and keeps nothing: `digest`'s,
-/// and the unit file's checksum (file.zig). Unbuffered.
-pub const Digesting = struct {
-    sha: Sha256 = .init(.{}),
-    writer: Writer,
-
-    /// A digesting writer; use it in place (`&d.writer`), never copied.
-    pub fn init() Digesting {
-        return .{ .writer = .{ .buffer = &.{}, .vtable = &.{ .drain = drain } } };
-    }
-
-    /// The digest of every byte written.
-    pub fn final(d: *Digesting) Digest {
-        d.writer.flush() catch unreachable; // `drain` never fails
-        assert(d.writer.end == 0);
-        return d.sha.finalResult();
-    }
-
-    // ---- private ----
-
-    fn drain(w: *Writer, data: []const []const u8, splat: usize) Writer.Error!usize {
-        const d: *Digesting = @alignCast(@fieldParentPtr("writer", w));
-        d.sha.update(w.buffered());
-        w.end = 0;
-        var n: usize = 0;
-        for (data[0 .. data.len - 1]) |s| {
-            d.sha.update(s);
-            n += s.len;
-        }
-        const last = data[data.len - 1];
-        for (0..splat) |_| d.sha.update(last);
-        return n + last.len * splat;
-    }
-};
 
 /// Writes `value` in the codec's format (module doc); `gpa` holds a hash
 /// map's sorted keys while it is written, nothing after.
@@ -244,14 +209,14 @@ pub fn decode(arena: Allocator, r: *Reader, comptime T: type) Error!T {
     }
 }
 
-/// The SHA-256 of `value`'s encoding: equal values, equal digests.
+/// The content key of `value`'s encoding: equal values, equal keys.
 pub fn digest(gpa: Allocator, comptime T: type, value: *const T) Allocator.Error!Digest {
-    var d: Digesting = .init();
-    encode(gpa, &d.writer, T, value) catch |e| switch (e) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.WriteFailed => unreachable, // `drain` never fails
+    var bytes: Writer.Allocating = .init(gpa);
+    defer bytes.deinit();
+    encode(gpa, &bytes.writer, T, value) catch |e| switch (e) {
+        error.OutOfMemory, error.WriteFailed => return error.OutOfMemory, // an allocating writer fails only for memory
     };
-    return d.final();
+    return content.ofBytes(bytes.written());
 }
 
 // ---- private ----
@@ -432,14 +397,20 @@ test "every kind of field round-trips and a truncation or a stray tag is Corrupt
 }
 
 test "equal values have equal digests and a changed field changes it" {
-    // Oracle: the SHA-256 of the bytes `encode` writes, computed apart.
+    // Oracle: BLAKE3 (std) of the bytes `encode` writes after their u64
+    // length, cut to 16 bytes, computed apart from incremental/keys.zig.
     const T = struct { a: u32, b: []const u8 };
     const x: T = .{ .a = 1, .b = "abc" };
     var bytes: Writer.Allocating = .init(testing.allocator);
     defer bytes.deinit();
     try encode(testing.allocator, &bytes.writer, T, &x);
-    var want: Digest = undefined;
-    Sha256.hash(bytes.written(), &want, .{});
+    var b3: std.crypto.hash.Blake3 = .init(.{});
+    var len: [8]u8 = undefined;
+    std.mem.writeInt(u64, &len, bytes.written().len, .little);
+    b3.update(&len);
+    b3.update(bytes.written());
+    var want: [16]u8 = undefined;
+    b3.final(&want);
     try testing.expectEqualSlices(u8, &want, &try digest(testing.allocator, T, &x));
     const y: T = .{ .a = 1, .b = "abd" };
     try testing.expect(!std.mem.eql(u8, &try digest(testing.allocator, T, &x), &try digest(testing.allocator, T, &y)));

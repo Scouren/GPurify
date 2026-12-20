@@ -25,6 +25,7 @@
 //! Contents:
 //! - `pub const Mode = enum { fresh, @"resume" }`, `pub const Code = enum`, `pub const Refusal = struct { code, text }`
 //! - `pub const OpenError`, `pub const Key` (file.zig's)
+//! - `pub fn refuseIncremental(arena: Allocator, path: []const u8, refusal: *Refusal) OpenError!void` (always refuses)
 //! - `pub fn begin(arena: Allocator, io: Io, dir: Dir, path: []const u8, mode: Mode, tool: []const u8, inputs: Inputs, decks: []const NamedDeck, loaded: *const Loaded, options: *const RunOptions, refusal: *Refusal) OpenError!Session`
 //! - `pub const Session = struct`, `Session.open`, `Session.close`, `Session.restore`, `Session.reject`,
 //!   `Session.store`, `Session.failUnit`, `Session.writtenCount`, `Session.writeNotes`
@@ -77,6 +78,9 @@ pub const Code = enum {
     /// The directory cannot be created, listed or read, or an input
     /// cannot be read again to hash it.
     E4607,
+    /// `--incremental` was given with `--checkpoint` or `--resume`: each
+    /// would answer rules from its own store, so a run takes one.
+    E4608,
 };
 
 /// A refusal: its code and the line that says it, naming the directory
@@ -262,16 +266,25 @@ pub const Session = struct {
 
 /// The run's key (key.zig), then its session on `path` under `dir`: the
 /// command line's one call, after the load and before the checks. An
-/// input the key cannot read again refuses with E4607.
+/// input the key cannot read again refuses with E4607, an incremental
+/// session with E4608.
 pub fn begin(arena: Allocator, io: Io, dir: Dir, path: []const u8, mode: Mode, tool: []const u8, inputs: Inputs, decks: []const NamedDeck, loaded: *const Loaded, options: *const RunOptions, refusal: *Refusal) OpenError!Session {
     assert(path.len != 0);
     assert(options.checkpoint == null);
+    if (options.incremental != null) try refuseIncremental(arena, path, refusal);
     var why: []const u8 = "";
     const run_key = key.keyOf(arena, io, dir, tool, inputs, decks, loaded, options, &why) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Unreadable => return refuse(arena, refusal, .E4607, "{s}", .{why}),
     };
     return Session.open(arena, io, dir, path, mode, run_key, refusal);
+}
+
+/// The E4608 refusal of a run given `--incremental` with checkpoint
+/// directory `path`; the command line asks it before opening either.
+pub fn refuseIncremental(arena: Allocator, path: []const u8, refusal: *Refusal) OpenError!void {
+    assert(path.len != 0);
+    return refuse(arena, refusal, .E4608, "checkpoint {s}: --incremental cannot be given with --checkpoint or --resume; a run keeps one of the two", .{path});
 }
 
 // ---- private ----

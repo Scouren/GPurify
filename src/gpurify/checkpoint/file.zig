@@ -8,7 +8,8 @@
 //! Layout, in the codec's format (codec.zig): the `Header` (magic, format,
 //! the key: tool version and the deck, layout, inputs and options content
 //! hashes; the unit's name and label), the payload as a length-prefixed
-//! byte string, then the SHA-256 of every byte before it. The checksum is
+//! byte string, then the content key (incremental/keys.zig's `ofBytes`:
+//! BLAKE3, 16 bytes) of every byte before it. The checksum is
 //! checked first: a file whose checksum fails is damaged whatever else it
 //! says, so a flipped byte inside the key reads as damage, never as a run
 //! of another deck.
@@ -23,7 +24,7 @@
 //! - `pub const Key = struct { tool, deck, layout, inputs, options }`
 //! - `pub const Header = struct { magic, format, key, name, label }`
 //! - `pub const Verified = union(enum) { unit, damaged }`, `pub const Damage = enum`
-//! - `pub fn encodeInto(gpa: Allocator, w: *Writer, header: *const Header, payload: []const u8) codec.EncodeError!void`
+//! - `pub fn encodeInto(gpa: Allocator, bytes: *Writer.Allocating, header: *const Header, payload: []const u8) codec.EncodeError!void`
 //! - `pub fn write(gpa: Allocator, io: Io, dir: Dir, header: *const Header, payload: []const u8) WriteError!void`
 //! - `pub fn verify(arena: Allocator, bytes: []const u8) Allocator.Error!Verified`
 
@@ -34,7 +35,7 @@ const Io = std.Io;
 const Dir = Io.Dir;
 const Writer = Io.Writer;
 const Reader = Io.Reader;
-const Sha256 = std.crypto.hash.sha2.Sha256;
+const keys = @import("../incremental/keys.zig");
 const codec = @import("codec.zig");
 const Digest = codec.Digest;
 
@@ -88,41 +89,15 @@ pub const Verified = union(enum) {
 /// The errors `write` passes on: the directory's, the disk's, memory.
 pub const WriteError = Dir.RenameError || Io.File.OpenError || Io.File.SyncError || Io.File.Writer.Error || Writer.Error || Allocator.Error;
 
-/// A writer that copies every byte to two others.
-const Tee = struct {
-    a: *Writer,
-    b: *Writer,
-    writer: Writer = .{ .buffer = &.{}, .vtable = &.{ .drain = drain } },
-
-    fn drain(w: *Writer, data: []const []const u8, splat: usize) Writer.Error!usize {
-        const t: *Tee = @alignCast(@fieldParentPtr("writer", w));
-        assert(w.end == 0);
-        var n: usize = 0;
-        for (data[0 .. data.len - 1]) |s| {
-            try t.a.writeAll(s);
-            try t.b.writeAll(s);
-            n += s.len;
-        }
-        const last = data[data.len - 1];
-        for (0..splat) |_| {
-            try t.a.writeAll(last);
-            try t.b.writeAll(last);
-        }
-        return n + last.len * splat;
-    }
-};
-
-/// The whole file's bytes for `header` and `payload`, checksum last.
-pub fn encodeInto(gpa: Allocator, w: *Writer, header: *const Header, payload: []const u8) codec.EncodeError!void {
+/// The whole file's bytes for `header` and `payload`, checksum last, in
+/// `bytes` (empty on entry).
+pub fn encodeInto(gpa: Allocator, bytes: *Writer.Allocating, header: *const Header, payload: []const u8) codec.EncodeError!void {
     assert(std.mem.eql(u8, &header.magic, &magic));
-    assert(header.name.len != 0);
-    var d: codec.Digesting = .init();
-    var tee: Tee = .{ .a = w, .b = &d.writer };
-    try codec.encode(gpa, &tee.writer, Header, header);
-    try codec.encode(gpa, &tee.writer, []const u8, &payload);
-    try tee.writer.flush();
-    const sum = d.final();
-    try w.writeAll(&sum);
+    assert(bytes.written().len == 0 and header.name.len != 0);
+    try codec.encode(gpa, &bytes.writer, Header, header);
+    try codec.encode(gpa, &bytes.writer, []const u8, &payload);
+    const sum = keys.ofBytes(bytes.written());
+    try bytes.writer.writeAll(&sum);
 }
 
 /// Writes the unit atomically: `<name>.unit.tmp`, synced, renamed over
@@ -131,7 +106,7 @@ pub fn encodeInto(gpa: Allocator, w: *Writer, header: *const Header, payload: []
 pub fn write(gpa: Allocator, io: Io, dir: Dir, header: *const Header, payload: []const u8) WriteError!void {
     var bytes: Writer.Allocating = .init(gpa);
     defer bytes.deinit();
-    try encodeInto(gpa, &bytes.writer, header, payload);
+    try encodeInto(gpa, &bytes, header, payload);
     var names: [2][]const u8 = undefined;
     names[0] = try std.mem.concat(gpa, u8, &.{ header.name, suffix, ".tmp" });
     defer gpa.free(names[0]);
@@ -149,10 +124,9 @@ pub fn write(gpa: Allocator, io: Io, dir: Dir, header: *const Header, payload: [
 /// checksum first, then the layout. Allocates the header's strings and the
 /// payload's copy in `arena`.
 pub fn verify(arena: Allocator, bytes: []const u8) Allocator.Error!Verified {
-    if (bytes.len < Sha256.digest_length) return .{ .damaged = .checksum };
-    const body = bytes[0 .. bytes.len - Sha256.digest_length];
-    var sum: Digest = undefined;
-    Sha256.hash(body, &sum, .{});
+    if (bytes.len < @sizeOf(Digest)) return .{ .damaged = .checksum };
+    const body = bytes[0 .. bytes.len - @sizeOf(Digest)];
+    const sum = keys.ofBytes(body);
     if (!std.mem.eql(u8, &sum, bytes[body.len..])) return .{ .damaged = .checksum };
     var r: Reader = .fixed(body);
     const header = codec.decode(arena, &r, Header) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else .{ .damaged = .layout };

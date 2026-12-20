@@ -59,6 +59,7 @@ const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
 const early = @import("early/root.zig");
 const checkpoint = @import("checkpoint/root.zig");
+const incremental = @import("incremental/root.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -144,6 +145,12 @@ pub const RunOptions = struct {
     /// unit of (checkpoint/root.zig): restored when the session holds it,
     /// stored the moment it finishes. Null: none. The report is the same.
     checkpoint: ?*checkpoint.Session = null,
+    /// The incremental session (incremental/root.zig, catalog FLOW-008):
+    /// the DRC stage answers the rules its region cache takes from the
+    /// previous run's state and fills the next one; the report is the
+    /// same. The cache runs on the flat route only: a per-cell or tiled
+    /// DRC run leaves every rule to its route. Null: no state.
+    incremental: ?*incremental.Session = null,
 };
 
 /// The `--loop` solve (checks_pex.zig): the signal and return nets' label
@@ -249,6 +256,11 @@ pub const Outputs = struct {
     /// report's load and feed tables and `--dynamic-waves`; `solved` false
     /// otherwise.
     dynamic: check.erc.power.drops.DynamicOut = .{},
+    /// Under `drc_mode = .tiled`, the asked tile edge and the edge the
+    /// tiles had, in database units, when the asked one was raised
+    /// (`tile.edgeUsed`); null otherwise. Not in the report, which any
+    /// edge leaves the same.
+    tile_raised: ?[2]geom.Dbu = null,
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -353,7 +365,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = off.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, off) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) }, .checkpoint = options.checkpoint }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) }, .checkpoint = options.checkpoint, .incremental = options.incremental }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const ck = options.checkpoint;

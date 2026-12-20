@@ -33,6 +33,8 @@ const Setup = struct {
     markers: bool = false,
     deselect: []const []const u8 = &.{},
     tool: []const u8 = "test",
+    /// The run also keeps an incremental state (refused with a checkpoint).
+    incremental: bool = false,
 };
 
 /// A checkpoint for one run: its directory under the test's, how it is
@@ -89,11 +91,11 @@ fn runCase(a: Allocator, dir: std.Io.Dir, case: Case, decks: []const gpurify.Nam
     var ran: Ran = .{};
     var session: ?checkpoint.Session = null;
     defer if (session) |*s| s.close();
+    var cache: gpurify.incremental.Session = .init(ra, null, .{});
+    if (setup.incremental) options.incremental = &cache;
     if (ck) |c| {
-        var why: []const u8 = "";
-        const key = try checkpoint.key.keyOf(ra, io, dir, setup.tool, inputs, decks, &loaded, &options, &why);
         var refusal: checkpoint.Refusal = undefined;
-        session = checkpoint.Session.open(ra, io, dir, c.path, c.mode, key, &refusal) catch |e| switch (e) {
+        session = checkpoint.begin(ra, io, dir, c.path, c.mode, setup.tool, inputs, decks, &loaded, &options, &refusal) catch |e| switch (e) {
             error.Refused => return .{ .refusal = .{ .code = refusal.code, .text = try a.dupe(u8, refusal.text) } },
             else => |x| return x,
         };
@@ -339,8 +341,9 @@ test "a damaged, cut or misnamed unit of each kind runs again, named, and is rew
 
 test "a directory from another deck, layout, input set, option set or tool refuses by code" {
     // Oracle: the codes the reference page lists for each mismatch (E4601
-    // to E4607), each from a run that changes that one input; the refusal
-    // comes before any check, so the directory is unchanged.
+    // to E4607), each from a run that changes that one input, and E4608 for
+    // a run that also keeps an incremental state; the refusal comes before
+    // any check, so the directory is unchanged and no other is made.
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -375,6 +378,8 @@ test "a directory from another deck, layout, input set, option set or tool refus
         .{ .E4605, base, .{ .tool = "other" }, resume_ck },
         .{ .E4606, base, .{}, .{ .path = "ck", .mode = .fresh } },
         .{ .E4607, base, .{}, .{ .path = "d.deck", .mode = .@"resume" } },
+        .{ .E4608, base, .{ .incremental = true }, resume_ck },
+        .{ .E4608, base, .{ .incremental = true }, .{ .path = "fresh", .mode = .fresh } },
     };
     for (cases) |c| {
         const got = try runCase(a, tmp.dir, c[1], &decks, c[2], c[3]);
@@ -389,6 +394,7 @@ test "a directory from another deck, layout, input set, option set or tool refus
     try tmp.dir.writeFile(io, .{ .sub_path = "d.deck", .data = params_deck ++ "# edited\n" });
     try testing.expectEqual(.E4601, (try runCase(a, tmp.dir, base, &decks, .{}, resume_ck)).refusal.?.code);
     const after = try listing(a, tmp.dir, "ck");
+    try testing.expectError(error.FileNotFound, tmp.dir.access(io, "fresh", .{}));
     try testing.expectEqual(before.len, after.len);
     for (before, after) |x, y| for (x, y) |p, q| try testing.expectEqualStrings(p, q);
 }

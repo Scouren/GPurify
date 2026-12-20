@@ -261,7 +261,7 @@ instead of in a separate batch run later. Live DRC shortens the loop between dra
 **How GPurify measures it.** GPurify gives an editor or a layout generator two pieces of it. The
 `gpurify deck` command writes a deck's compiled layers and rules as one JSON document. It adds the
 values a generator asks for, such as minimum width, spacing and enclosure. The tool then reads
-GPurify's own parse of the deck rather than the deck language. A program built on GPurify's library can re-check a layout
+GPurify's own parse of the deck rather than the deck language. A run with `--incremental` re-checks a layout
 after each edit, as [FLOW-008](#flow-008-incremental-re-verification) describes.
 
 **In the deck.** Nothing to write in the deck.
@@ -413,20 +413,85 @@ Synopsys IC Validator; Cadence Pegasus.
 again. A router or an editor that changes a few shapes needs an answer in the time of the change,
 not in the time of a full run.
 
-**How GPurify measures it.** A program built on GPurify's library checks a layout once, then checks
-it again after each edit. Local rules, such as width, spacing, enclosure, area, notch and cut
-rules, run again only on the groups of shapes within their reach of what the edit added or removed.
-The reach is the largest distance any local rule measures, plus what the deck's sized and extended
-layers grow. GPurify keeps the previous findings elsewhere. Density, design-wide, net, stack,
-pattern and colouring rules run on the whole layout. The result equals a full DRC run on the edited
-layout.
+**How GPurify measures it.** `--incremental <dir>` keeps a state file in `<dir>`. A run reads the
+state the previous run left, checks, and writes the state for the next run. The report is the same
+bytes as a run without `--incremental`.
 
-**In the deck.** Nothing to write in the deck. The command line keeps no state between runs, so
-there is no command for it.
+The state is keyed on contents, never on paths or times. It records the deck's text and every file
+the deck includes, the options that change what the state holds, and one hash per shape of the
+layout. A state written for another deck is refused by name, before anything runs, and so is a
+state written with other options: findings with markers (`--rdb`, `--area`) and without. A state
+that is truncated, corrupt or written by another GPurify version is set aside with a note, and the
+run checks everything and replaces it.
 
-**Status and limits.** Partial. Only DRC is re-checked: not ERC, LVS or PEX. The re-check extracts
-no nets, and it applies no stages, waivers or custom rules. It does not narrow a re-check to the
-nets an edit changed. Open issue:
+For DRC, a rule whose kind goes by region cuts its shapes into regions. A region is a union of
+groups of shapes, where each shape of a group lies within the rule's reach of another one. The rule's findings
+and its count of examined shapes add up over the regions. The state keeps each region's shapes,
+by hash, and its findings. On the next run, a region is reused when every shape in it is still
+there, in the same order, and no other shape lies within the rule's reach of them. Only the
+shapes left over are checked again. [Which kinds go by region](drc/incremental.md) lists the
+route of every kind. Density, design-wide, net, stack and colouring kinds run whole, as do custom
+and measure rules. Stages and waivers apply after the regions are put together, so they behave as
+in a full run.
+
+ERC, LVS and PEX run whole under `--incremental`. Nothing in them is narrowed to the nets an edit
+changed.
+
+**In the deck.** Nothing to write in the deck.
+
+```sh
+gpurify drc top.gds --deck top.deck --incremental .gpurify
+# edit top.gds
+gpurify drc top.gds --deck top.deck --incremental .gpurify
+```
+
+The second run prints the report a full run prints. On stderr, it says how many rules went by
+region, how many regions it reused, and how many it checked again over how many shapes. After one
+added square on the synthetic layout below:
+
+```text
+note: incremental: 4 of 6 DRC rules by region, 586 regions reused, 4 checked again over 4 shapes
+```
+
+A program built on GPurify's library can also re-check a layout held in memory after each edit
+(`gpurify.incremental.recheck`). It re-runs the local rules only on the groups of shapes within
+their reach of what the edit added or removed, and keeps the previous findings elsewhere.
+
+**Speed.** Measured on the synthetic layout of [Scale](../explanation/scale.md) (seed 1, 949,817
+shapes drawn, 2,389,549 shapes on the rule layers), its deck of six rules, and one m1 square of
+150 nm added to the top cell. GPurify built ReleaseFast at commit `a387215`, on a machine with 4
+CPU cores and no GPU, shared with other work (load average 3 to 5). Wall time of each run; a semicolon separates two series run at different loads:
+
+```text
+zig build synth -- --seed 1 --shapes 1000000 --out synth
+gpurify drc synth/synth.gds --deck synth/synth.deck --incremental st     # first run: writes the state
+# edited.gds: synth.gds with one BOUNDARY on gds(1, 0) from (300000, 300000) to (300150, 300150) nm
+gpurify drc synth/edited.gds --deck synth/synth.deck                     # full run
+gpurify drc synth/edited.gds --deck synth/synth.deck --incremental st    # re-check, from the first run's state
+```
+
+| Run | Threads | Time (s) |
+|---|---|---|
+| Full run, unedited | 4 | 3.59, 3.33, 3.40, 5.31 |
+| First `--incremental` run, unedited (no state yet) | 4 | 5.50, 5.92, 5.99, 5.99 |
+| Full run, edited | 4 | 3.75, 3.91, 3.84; 5.42, 5.84, 5.18 |
+| `--incremental` re-check, edited | 4 | 1.75, 1.74, 1.73; 2.28, 2.23, 1.87 |
+| Full run, edited | 1 | 5.56, 5.63, 5.64 |
+| `--incremental` re-check, edited | 1 | 2.62, 2.81, 2.87 |
+
+The re-check is 2.0x to 2.4x faster than the full run, by medians of runs under the same load; its
+report is the full run's, byte for byte. It keeps 586 regions of the four local rules and checks
+the one new square in each; reading the layout, building the flat layout, hashing its shapes, the
+two density rules (which run whole) and writing the 24.8 MB state are the time left. The first run
+is about 1.7x slower than a run without `--incremental`: it runs each local rule one region at a
+time, and writes the state.
+
+**Status and limits.** Partial. ERC, LVS and PEX run whole. Net rules (`net_spacing`, `nets:`
+selections) run whole rather than on the nets an edit changed. A run under `--hierarchy
+hierarchical` or `tiled` runs every rule as it would without `--incremental`, and the state it
+leaves holds no regions. A state holds one hash per shape: if two different shapes shared a
+128-bit hash, a region could be reused over the wrong shape. The odds are negligible, but not
+zero. Open issue:
 [FLOW-008: Incremental / ECO re-verification](https://github.com/OpenFAT/GPurify/issues/16).
 
 **Sources.** Cadence Pegasus; Synopsys StarRC datasheet.
@@ -628,11 +693,18 @@ clusters that lie wholly inside it. A cluster that crosses the tile's edge is pa
 a grid of tiles twice as wide, and so on up to one tile as large as the layout. Every cluster is
 checked once, whole, so the report is byte for byte the flat run's, whatever the tile edge and
 however many threads run the tiles. `--tile <um>` sets the edge; by default each rule gets an
-edge that puts about 65,536 of its shapes in a tile. A rule whose kind does not tile runs as
+edge that puts about 65,536 of its shapes in a tile. A grid never has more than 1024 tiles
+along an axis: a `--tile` under the layout's longer side over 1024 is raised to that, and the run
+says so on stderr (`note: tile: --tile 0.5 um raised to 1.954 um, ...`). A rule whose kind does not tile runs as
 `--hierarchy hierarchical` runs it. When nothing else in the run reads the flat layout, it is not
 built: before tiling, the flat layout was capped at 2^28 shapes (`ingest.layout.max_flat_polygons`,
 checked when the layout is flattened); a tiled run reads the hierarchy, whose cap is 2^32 - 1
 shapes (`geom.hier.max_ids`, the 32-bit shape numbers a report names).
+
+Measured: a synthetic layout of 3 x 10^8 shapes, past the old cap, checked tiled on 4 CPU threads
+in ReleaseFast, took 15 minutes at a peak of 336 MB and reported its generator's violations
+(`zig build test-gpurify -Doptimize=ReleaseFast -Dslow-tests=true -Dtest-filter="past the flat
+cap"`, tests/gpurify/tile/slow.zig).
 
 **In the deck.** Nothing to write in the deck. Run `gpurify drc layout.gds --deck d --hierarchy
 tiled`, and add `--tile 50` for 50 um tiles.
@@ -712,9 +784,11 @@ a run stopped at any instant leaves only whole units. `--resume <dir>` reads the
 the ones that are missing, and writes them too; its report is the uninterrupted run's, byte for
 byte, whatever the thread count of either run.
 
-Every unit file carries a SHA-256 checksum and the content hashes of the run's deck (every file it
+Every unit file carries a checksum and the content hashes of the run's deck (every file it
 includes), layout (and LEF files), other inputs (the reference, intent, currents, power, activity,
-windows, labels and simulator models) and options, and the tool version. A resume fails closed:
+windows, labels and simulator models) and options, and the tool version. The hashes are the
+128-bit BLAKE3 content keys `--incremental` uses for the same deck and layout
+(src/gpurify/incremental/keys.zig), one scheme for both. A resume fails closed:
 
 - a unit file whose checksum fails, that is cut short or that does not decode is run again, and a
   note on standard error names it;
@@ -723,7 +797,12 @@ windows, labels and simulator models) and options, and the tool version. A resum
   E4604 options, E4605 tool version or file format;
 - `--checkpoint` on a directory that already holds units refuses with E4606 (resume it, or name
   another); a directory that cannot be created or read, or an input that cannot be read again to
-  hash it, refuses with E4607.
+  hash it, refuses with E4607;
+- `--incremental` with `--checkpoint` or `--resume` refuses with E4608 before either directory is
+  written: a run keeps one of the two.
+
+`--early-rules` and `--hierarchy tiled` (with a `--tile` raised to fit the layout, and its note)
+resume to the uninterrupted run's standard output and standard error alike.
 
 A unit whose own computation fails (memory runs out inside one worker) stops the run with that
 error and a note naming the unit; the units the other workers finished are kept, and a resume

@@ -50,7 +50,7 @@ const extracted_ = @import("extracted.zig");
 const Extracted = extracted_.Extracted;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
-const incremental = @import("incremental.zig");
+const incremental = @import("incremental/root.zig");
 
 /// What `enhanceGds` kept, and per `via_redundancy` rule on drawn layers,
 /// in deck order, its via census before and after the kept edits (in the
