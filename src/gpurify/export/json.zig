@@ -125,6 +125,8 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
                 .empty_layer => "skipped:empty_layer",
                 .earlier_stage => "skipped:earlier_stage",
                 .not_selected => "not_selected",
+                .not_early => "not_selected:early",
+                .over_budget => "not_reached:budget",
                 .needs_layout => "skipped:needs_layout",
             },
         });

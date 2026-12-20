@@ -112,30 +112,50 @@ fn lessString(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.order(u8, a, b) == .lt;
 }
 
-fn randomRect(rng: *testgen.Rng) Rect {
+fn randomRect(rng: *testgen.Rng, field: i64) Rect {
     const layer: i64 = @intCast(rng.below(3));
     const w = rng.range(5, 60) * 10;
     const h = rng.range(5, 60) * 10;
-    const x = rng.range(0, 2000) * 10;
-    const y = rng.range(0, 2000) * 10;
+    const x = rng.range(0, field) * 10;
+    const y = rng.range(0, field) * 10;
     return .{ layer, x, y, x + w, y + h };
+}
+
+/// A wire 20 to 40 nm wide and 100 to 600 nm long, either way, on any
+/// layer: line ends for the line-end kinds.
+fn randomWire(rng: *testgen.Rng, field: i64) Rect {
+    const layer: i64 = @intCast(rng.below(3));
+    const thin = rng.range(2, 4) * 10;
+    const long = rng.range(10, 60) * 10;
+    const x = rng.range(0, field) * 10;
+    const y = rng.range(0, field) * 10;
+    return if (rng.below(2) == 0) .{ layer, x, y, x + long, y + thin } else .{ layer, x, y, x + thin, y + long };
 }
 
 /// One seed: a random layout, then three rounds of random edits, each
 /// rechecked from the last.
 fn agree(seed: u64) !void {
-    var w: World = try .init();
+    _ = try agreeOn(deck_text, seed, 2000, 120, randomRect);
+}
+
+/// `agree` on the deck `text` (declaring `m1`, `v1`, `m2`), up to `most`
+/// rectangles `shape` draws with corners in a `field` x 10 nm square. Returns how many
+/// findings the full checks made, and how many rule rows did not run.
+fn agreeOn(text: []const u8, seed: u64, field: i64, most: i64, shape: fn (*testgen.Rng, i64) Rect) !struct { found: usize, unran: usize } {
+    var w: World = try .initWith(text);
     defer w.deinit();
     const a = w.arena.allocator();
     var rng: testgen.Rng = .init(seed);
     var rects: std.ArrayList(Rect) = .empty;
-    for (0..@intCast(rng.range(10, 120))) |_| try rects.append(a, randomRect(&rng));
+    for (0..@intCast(rng.range(10, most))) |_| try rects.append(a, shape(&rng, field));
     var state = try incremental.check(a, &w.deck, try w.store(rects.items));
+    var found: usize = 0;
+    var unran: usize = 0;
     for (0..3) |_| {
         for (0..@intCast(rng.range(0, 3))) |_| if (rects.items.len != 0) {
             _ = rects.orderedRemove(@intCast(rng.below(rects.items.len)));
         };
-        for (0..@intCast(rng.range(0, 3))) |_| try rects.insert(a, @intCast(rng.below(rects.items.len + 1)), randomRect(&rng));
+        for (0..@intCast(rng.range(0, 3))) |_| try rects.insert(a, @intCast(rng.below(rects.items.len + 1)), shape(&rng, field));
         if (rects.items.len != 0 and rng.below(2) == 0) {
             const at: usize = @intCast(rng.below(rects.items.len));
             const dx = rng.range(-30, 30) * 10;
@@ -149,8 +169,11 @@ fn agree(seed: u64) !void {
             std.debug.print("seed {d}\n", .{seed});
             return err;
         };
+        found += full.violations.len();
+        for (full.runs.items) |r| unran += @intFromBool(r.outcome != .ran);
         state = edited;
     }
+    return .{ .found = found, .unran = unran };
 }
 
 test "a recheck finds what a full check finds" {
@@ -217,4 +240,54 @@ test "a recheck reruns a rule on extent() over the whole layout when an edit far
     const edited = try incremental.recheck(a, a, &w.deck, &w.strings, &state, try w.store(&after));
     try testing.expectEqual(0, w.row(&edited, "free.a").violations);
     try expectSameReport(a, &w, &edited, &full);
+}
+
+test "a recheck of the far-reaching kinds whole_kinds leaves out finds what a full check finds" {
+    // Oracle: the metamorphic relation of "a recheck finds what a full
+    // check finds", on one deck per kind the early class table holds
+    // non-local and whole_kinds does not list (stack_spacing,
+    // max_distance_to_tap, lele_conflict, region_density, sadp,
+    // sadp_line_end), so the deck's reach is that rule's own: shapes dense
+    // enough to chain far past it, over 40 random layouts of three edits
+    // each. It holds: these kinds reach only through chains of shapes
+    // within the rule's own lengths, which the recheck's clusters follow,
+    // and stack_space needs nets, which a recheck has none of. Each kind
+    // must find something (stack_space: run in neither), so the relation
+    // is never vacuous; with the reach forced to 0 it fails.
+    const head =
+        \\grid 1nm
+        \\layer m1 = gds(1, 0)
+        \\layer v1 = gds(2, 0)
+        \\layer m2 = gds(3, 0)
+        \\connect conductors [m1, m2]
+        \\connect via v1 [m1, m2]
+        \\
+    ;
+    // Each rule, whether it reads the nets, and whether it wants wires.
+    const rules = .{
+        .{ "rule k stack_space(v1, v1, m2) >= 200nm\n", true, false },
+        .{ "rule k tap_distance(m1, v1) <= 1um\n", false, false },
+        .{ "rule k lele_conflict(m1) >= 80nm\n", false, false },
+        .{ "rule k region_density(v1, m2) <= 20%\n", false, false },
+        .{ "rule k sadp(m2; different: 72nm, same: 120nm, track_width: none, track_space: none)\n", false, false },
+        .{ "rule k sadp_line_end(m2; adjacent: 24nm, tip: 32nm, overlap: 58nm, corner: 22nm, offset: 44nm)\n", false, true },
+    };
+    inline for (rules) |r| {
+        var found: usize = 0;
+        var unran: usize = 0;
+        for (0..40) |seed| {
+            const got = agreeOn(head ++ r[0], seed, 300, 200, if (r[2]) randomWire else randomRect) catch |err| {
+                std.debug.print("{s}", .{r[0]});
+                return err;
+            };
+            found += got.found;
+            unran += got.unran;
+        }
+        // stack_space reads the nets, which a recheck never traces: it
+        // runs in neither run. Every other kind finds something.
+        testing.expect(if (r[1]) found == 0 and unran == 40 * 3 else found > 0 and unran == 0) catch |err| {
+            std.debug.print("{s}found {d}, rows not run {d}\n", .{ r[0], found, unran });
+            return err;
+        };
+    }
 }

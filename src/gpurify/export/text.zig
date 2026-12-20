@@ -73,8 +73,9 @@ pub const Summary = struct {
     warnings: u32,
     rules_clean: u32,
     rules_skipped: u32,
-    /// Rules the command line did not select (`skipped: not_selected`):
-    /// neither clean nor skipped, and printed only when there are any.
+    /// Rules the run was not asked to check (`gpurify.asked`: not
+    /// selected, outside the early subset, past its budget): neither clean
+    /// nor skipped, and printed only when there are any.
     rules_not_selected: u32 = 0,
     /// The window, `x0, y0, x1, y1` in um, outside which findings are not
     /// reported (`gpurify --area`); null for the whole layout.
@@ -114,6 +115,8 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, re
                 .empty_layer => "skipped, the layer it names holds no geometry",
                 .earlier_stage => "skipped, an earlier stage of the deck found errors; fix those first",
                 .not_selected => "not selected",
+                .not_early => "not selected (early)",
+                .over_budget => "not reached (budget)",
                 .needs_layout => "skipped, it needs a layout and the run read a netlist alone",
             }}),
         }

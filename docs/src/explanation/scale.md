@@ -498,6 +498,31 @@ into place. The findings themselves are still held whole until the run ends: wai
 `--area` and clustering read the whole findings table, and nothing hands the report a rule's
 findings as the rule finishes.
 
+## The early subset
+
+[`--early-rules`](../reference/cli.md#the-early-subset) runs the deck's four local rules (width,
+spacing, enclosure, area) and leaves out the two density rules, which read windows of the whole
+layout. On the seed-1 layout of 2,849,817 flat shapes, GPurify built ReleaseFast, the same
+machine as above under a load average of 10 to 12 from other work, three runs each, wall time:
+
+```text
+zig build synth -- --seed 1 --shapes 3000000 --out synth
+gpurify drc synth/synth.gds --deck synth/synth.deck --threads <t>
+gpurify drc synth/synth.gds --deck synth/synth.deck --threads <t> --early-rules
+```
+
+| Threads | Full deck (s) | `--early-rules` (s) | Speed-up, medians |
+|---|---|---|---|
+| 4 | 20.8, 21.3, 22.2 | 15.8, 15.6, 16.2 | 1.35x |
+| 1 | 20.8, 21.2, 19.4 | 13.4, 14.6, 12.0 | 1.56x |
+
+The early run reports the six width, spacing, enclosure and area findings the full run reports,
+byte for byte, and lists the two density rules as `not selected (early)`. The saving is the
+density windows alone: reading, flattening and the local checks are the same work in both runs,
+so a deck with more global and connectivity rules saves more, and this one, two rules of six,
+saves little. The machine was shared, so the 4-thread runs are no faster than the 1-thread ones
+here; the times carry that noise.
+
 ## What these numbers do not show
 
 - No GPU: the machine has none, so every number here is CPU time.

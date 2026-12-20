@@ -721,7 +721,7 @@ pub const Violations = struct {
 pub const RuleRun = struct {
     /// The deck's id for the rule, or the LVS report id, interned.
     rule: StrId,
-    /// Anything but `.ran` fails the run, but `skipped: not_selected`.
+    /// Anything but `.ran` fails the run, but an unasked rule (gpurify's `selection.asked`).
     outcome: Outcome,
     /// Items examined: polygons, figures, pairs, edges, windows...; zero with
     /// `.ran` means there was nothing to measure, not "did not run".
@@ -730,8 +730,8 @@ pub const RuleRun = struct {
     violations: u32,
 };
 
-/// Whether a rule executed; anything but `.ran` fails the run, but
-/// `skipped: not_selected`.
+/// Whether a rule executed; anything but `.ran` fails the run, but a rule
+/// never asked for (gpurify's `selection.asked`).
 pub const Outcome = union(enum) {
     /// Executed to completion.
     ran,
@@ -748,7 +748,8 @@ pub const Verdict = struct { outcome: Outcome, examined: u64 };
 /// The verdict of input a rule cannot represent exactly.
 pub const refused: Verdict = .{ .outcome = .refused, .examined = 0 };
 
-/// Why a rule did not run; each but `not_selected` fails the run.
+/// Why a rule did not run; each fails the run but the reasons that say the
+/// rule was never asked for (gpurify's `selection.asked`).
 pub const SkipReason = enum(u8) {
     /// The rule needs design intent and none was supplied.
     no_design_intent,
@@ -760,9 +761,13 @@ pub const SkipReason = enum(u8) {
     earlier_stage,
     /// The run was asked for other rules (`gpurify --rule`, `--skip-rule`,
     /// `--recipe`).
-    /// The one reason that does not fail the run: the rule was never asked
+    /// Does not fail the run: the rule was never asked
     /// for, and it never counts as clean.
     not_selected,
+    /// `--early-rules` and the rule is not classed local; as `not_selected`.
+    not_early,
+    /// `--early-budget` ran out before the rule; as `not_selected`.
+    over_budget,
     /// The run read a netlist and no layout, and the rule measures
     /// geometry (report E02).
     needs_layout,

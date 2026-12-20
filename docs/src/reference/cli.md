@@ -84,6 +84,8 @@ OASIS, so its output must be named `*.oas`.
 | `--rule` | rule id | every rule | `drc`, `erc`, `all` | Runs this deck rule, and no rule not named. Repeat for more. See [Selecting rules](#selecting-rules). |
 | `--skip-rule` | rule id | None | `drc`, `erc`, `all` | Does not run this deck rule. Repeat for more. |
 | `--recipe` | recipe name | every rule | `drc`, `erc`, `all` | Runs the deck recipe of this name: its rules alone. `--rule` and `--skip-rule` narrow it. See [Recipes](deck/recipes.md). |
+| `--early-rules` | None | every rule | `drc` | Runs only the selected rules classed local, which need no nets and read no whole layout; every other rule is listed `not selected (early)`. See [The early subset](#the-early-subset). |
+| `--early-budget` | work units, a whole number | no bound | `drc`, with `--early-rules` | Runs the local rules cheapest first while their work sums to at most this; the rest are listed `not reached (budget)`. |
 | `--area` | `x0,y0,x1,y1` in um | the whole layout | `drc` | Reports only the findings that touch this window. See [Selecting an area](#selecting-an-area). |
 | `--short-net` | label text | every name | `drc`, `erc`, `lvs`, `pex`, `all` | Isolates only the shorts naming this net, and only its opens. Repeat for more. See [Short isolation](#short-isolation). |
 | `--short-ignore` | deck layer name | None | as `--short-net` | Leaves this layer's shapes out of the short analysis. Repeat for more. |
@@ -175,6 +177,30 @@ rule it does not hold is not selected. `--rule` and `--skip-rule` then narrow th
 `--skip-rule` leaves one of them out, and `--rule` names the ones to keep, each of which the
 recipe must hold; a `--rule` outside the recipe is refused, as is a recipe the deck does not state
 (E3404). A `--skip-rule` outside the recipe changes nothing.
+
+### The early subset
+
+`--early-rules` runs, of the rules otherwise selected (by `--rule`, `--skip-rule`, `--recipe`), only
+the ones classed **local**: a rule whose findings for a shape depend only on the shapes within the
+rule's own reach, such as a width, a spacing or an enclosure. A rule that reads nets (a net
+spacing, a distance to a tap) is classed **connectivity**, and one that reads the whole layout or a
+window of it (a density, a count, a pitch to the nearest neighbour however far, a mask
+decomposition) is classed **global**. A rule is classed by its kind and by every derived layer it
+reads: a layer made from nets is connectivity, one made from the extent of the layout global, and
+the wider class wins. Each rule not run is listed by name as `not selected (early)`; it never counts
+as clean and does not fail the run. Every rule the early subset runs reports the same record and the
+same findings, byte for byte, as the full run. A deck may state a rule's class itself with the
+reserved [recipes](deck/recipes.md#class-recipes) `class_local`, `class_connectivity` and
+`class_global`.
+
+`--early-budget <work>` bounds the subset by work, never by time: a local rule's work is 1 plus the
+shapes (polygon and edge rows of the flat layout) on the layers it reads. The local rules are taken
+cheapest first, ties in deck order, while their work sums to at most `<work>`; the first that does
+not fit and every rule after it are listed `not reached (budget)`. The choice depends only on the
+layout and the deck, so 1 job and N jobs report the same bytes. `--early-budget 0` runs no rule and
+says so.
+
+The measured speed-up is in [Scale](../explanation/scale.md#the-early-subset).
 
 ### Selecting an area
 

@@ -57,6 +57,7 @@ const PexShapes = @import("pex_corners.zig").Shapes;
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
+const early = @import("early/root.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -121,6 +122,11 @@ pub const RunOptions = struct {
     /// rule. A name the deck does not state refuses the selected checks
     /// (E3404).
     recipe: ?[]const u8 = null,
+    /// The early-stage subset (early/root.zig, catalog FLOW-013): of the
+    /// selected rules, only those classed local run, within the budget;
+    /// every other one is recorded `skipped: not_early` or `over_budget`,
+    /// which does not fail the run. Null: every selected rule.
+    early: ?early.Options = null,
     /// Fill `Outputs.lvs_report` (lvs_result/root.zig).
     lvs_report: bool = false,
     /// The LVS comparison's mode: `early` compares blocks by name and pins
@@ -320,6 +326,16 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
         const refused: StageStatus = .{ .refused = why };
         return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
     }, options.deselected) else options.deselected;
+    // The early subset leaves out more, each with its own reason; a deck
+    // whose class recipes contradict refuses (fail closed).
+    const sel: early.Selection = if (options.early) |e| try early.select(run_arena, loaded, deselected, e) else .{};
+    if (sel.refusal) |why| {
+        const c = options.checks;
+        const refused: StageStatus = .{ .refused = why };
+        return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
+    }
+    const unrun = [_]struct { []const geom.StrId, report.SkipReason }{ .{ deselected, .not_selected }, .{ sel.not_early, .not_early }, .{ sel.unreached, .over_budget } };
+    const off = if (options.early != null) try sel.joined(run_arena, deselected) else deselected;
     const staged = loaded.deck.deck.stages.name.len != 0;
     // The store's device copy for every DRC kernel call; uploaded by the
     // first call that goes to the GPU, so an all-CPU run uploads nothing.
@@ -329,17 +345,17 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // Deselected rules: DRC never runs them, ERC's are withdrawn after it;
     // a staged deck runs every rule, so its hold-back sees what a whole run
     // sees, and withdraws them after it.
-    const prefilter = deselected.len != 0 and !staged;
-    const kept = if (prefilter) try selection.without(run_arena, loaded, deselected) else loaded;
+    const prefilter = off.len != 0 and !staged;
+    const kept = if (prefilter) try selection.without(run_arena, loaded, off) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) } }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
-    if (options.checks.drc and prefilter) try selection.recordUnrun(run_arena, loaded, deselected, out);
+    if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
-    if (!staged) try selection.withhold(run_arena, deselected, out);
+    if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
-    if (staged) try selection.withhold(run_arena, deselected, out);
+    if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     const lvs_status: StageStatus = if (options.checks.lvs) try domain(gpa, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex: StageStatus = if (options.checks.pex) try domain(gpa, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out }) else .not_selected;
@@ -378,7 +394,7 @@ pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Al
     var unselected: u32 = 0;
     for (out.runs.items) |r| {
         const ran = r.outcome == .ran;
-        const asked = !(r.outcome == .skipped and r.outcome.skipped == .not_selected);
+        const asked = selection.asked(r.outcome);
         clean += @intFromBool(ran and r.violations == 0);
         skipped += @intFromBool(!ran and asked);
         unselected += @intFromBool(!asked);

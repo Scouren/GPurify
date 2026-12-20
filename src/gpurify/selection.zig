@@ -10,10 +10,13 @@
 //! Read once per rule, never per shape.
 //!
 //! Contents:
+//! - `pub fn asked(o: Outcome) bool`: false for a rule the run was never asked to check
 //! - `pub fn outsideRecipe(run_arena: Allocator, loaded: *const Loaded, recipe: []const StrId, deselected: []const StrId) Allocator.Error![]const StrId`
 //! - `pub fn without(run_arena: Allocator, loaded: *const Loaded, deselected: []const StrId) Allocator.Error!*const Loaded`
-//! - `pub fn recordUnrun(run_arena: Allocator, loaded: *const Loaded, deselected: []const StrId, out: *Outputs) Allocator.Error!void`
-//! - `pub fn withhold(run_arena: Allocator, deselected: []const StrId, out: *Outputs) Allocator.Error!void`
+//! - `pub fn recordUnrun(run_arena: Allocator, loaded: *const Loaded, deselected: []const StrId, out: *Outputs) Allocator.Error!void`,
+//!   `pub fn recordUnrunAs(run_arena: Allocator, loaded: *const Loaded, ids: []const StrId, reason: SkipReason, out: *Outputs) Allocator.Error!void`
+//! - `pub fn withhold(run_arena: Allocator, deselected: []const StrId, out: *Outputs) Allocator.Error!void`,
+//!   `pub fn withholdAs(run_arena: Allocator, ids: []const StrId, reason: SkipReason, out: *Outputs) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -23,8 +26,23 @@ const StrId = geom.StrId;
 const check = @import("check");
 const report = check.report;
 const RuleRun = report.RuleRun;
+const SkipReason = report.SkipReason;
+const Outcome = report.Outcome;
 const Loaded = @import("load.zig").Loaded;
 const Outputs = @import("run.zig").Outputs;
+
+/// False for a rule the run was never asked to check (`not_selected`,
+/// `not_early`, `over_budget`): it neither fails the run nor counts as
+/// clean. Every other outcome was asked for, so a skip fails the run.
+pub fn asked(o: Outcome) bool {
+    return switch (o) {
+        .ran, .refused => true,
+        .skipped => |why| switch (why) {
+            .no_design_intent, .not_in_deck, .empty_layer, .earlier_stage, .needs_layout => true,
+            .not_selected, .not_early, .over_budget => false,
+        },
+    };
+}
 
 /// `deselected` and every deck rule `recipe` (one recipe's rules,
 /// `Recipes.find`) does not hold, ascending and each once: the rules a run
@@ -73,12 +91,19 @@ pub fn without(run_arena: Allocator, loaded: *const Loaded, deselected: []const 
 /// rule of `loaded`, appended to `out.runs`: what `without` kept DRC from
 /// running.
 pub fn recordUnrun(run_arena: Allocator, loaded: *const Loaded, deselected: []const StrId, out: *Outputs) Allocator.Error!void {
-    assert(isAscending(deselected));
+    return recordUnrunAs(run_arena, loaded, deselected, .not_selected, out);
+}
+
+/// `recordUnrun` for the rules `ids` (ascending), each row `skipped:
+/// reason`, a reason the run was not asked for (`asked`).
+pub fn recordUnrunAs(run_arena: Allocator, loaded: *const Loaded, ids: []const StrId, reason: SkipReason, out: *Outputs) Allocator.Error!void {
+    assert(isAscending(ids));
+    assert(!asked(.{ .skipped = reason }));
     const before = out.runs.items.len;
     // One row per rule, however many deck rows it compiled to.
-    for (deselected) |id| if (isDrc(loaded, id))
-        try out.runs.append(run_arena, .{ .rule = id, .outcome = .{ .skipped = .not_selected }, .examined = 0, .violations = 0 });
-    assert(out.runs.items.len - before <= deselected.len);
+    for (ids) |id| if (isDrc(loaded, id))
+        try out.runs.append(run_arena, .{ .rule = id, .outcome = .{ .skipped = reason }, .examined = 0, .violations = 0 });
+    assert(out.runs.items.len - before <= ids.len);
 }
 
 /// Every row of a deselected rule in `out` becomes `skipped: not_selected`
@@ -86,14 +111,21 @@ pub fn recordUnrun(run_arena: Allocator, loaded: *const Loaded, deselected: []co
 /// `out.violations`: idempotent, so a spine step that rewrites rows (a
 /// staged deck's hold-back) can be followed by it again.
 pub fn withhold(run_arena: Allocator, deselected: []const StrId, out: *Outputs) Allocator.Error!void {
-    assert(isAscending(deselected));
-    if (deselected.len == 0) return;
-    for (out.runs.items) |*r| if (contains(deselected, r.rule)) {
-        r.* = .{ .rule = r.rule, .outcome = .{ .skipped = .not_selected }, .examined = 0, .violations = 0 };
+    return withholdAs(run_arena, deselected, .not_selected, out);
+}
+
+/// `withhold` for the rules `ids` (ascending), each row becoming `skipped:
+/// reason`, a reason the run was not asked for (`asked`).
+pub fn withholdAs(run_arena: Allocator, ids: []const StrId, reason: SkipReason, out: *Outputs) Allocator.Error!void {
+    assert(isAscending(ids));
+    assert(!asked(.{ .skipped = reason }));
+    if (ids.len == 0) return;
+    for (out.runs.items) |*r| if (contains(ids, r.rule)) {
+        r.* = .{ .rule = r.rule, .outcome = .{ .skipped = reason }, .examined = 0, .violations = 0 };
     };
     var kept: report.Violations = .{};
     for (out.violations.rule.items, 0..) |rule, row| {
-        if (!contains(deselected, rule)) try kept.pushRow(run_arena, &out.violations, @intCast(row));
+        if (!contains(ids, rule)) try kept.pushRow(run_arena, &out.violations, @intCast(row));
     }
     assert(kept.len() <= out.violations.len());
     out.violations = kept;
