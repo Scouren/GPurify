@@ -244,6 +244,11 @@ pub const Outputs = struct {
     /// report's load and feed tables and `--dynamic-waves`; `solved` false
     /// otherwise.
     dynamic: check.erc.power.drops.DynamicOut = .{},
+    /// Under `drc_mode = .tiled`, the asked tile edge and the edge the
+    /// tiles had, in database units, when the asked one was raised
+    /// (`tile.edgeUsed`); null otherwise. Not in the report, which any
+    /// edge leaves the same.
+    tile_raised: ?[2]geom.Dbu = null,
 };
 
 /// What happened at a glance; `passed` is the criterion.

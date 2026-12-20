@@ -628,11 +628,18 @@ clusters that lie wholly inside it. A cluster that crosses the tile's edge is pa
 a grid of tiles twice as wide, and so on up to one tile as large as the layout. Every cluster is
 checked once, whole, so the report is byte for byte the flat run's, whatever the tile edge and
 however many threads run the tiles. `--tile <um>` sets the edge; by default each rule gets an
-edge that puts about 65,536 of its shapes in a tile. A rule whose kind does not tile runs as
+edge that puts about 65,536 of its shapes in a tile. A grid never has more than 1024 tiles
+along an axis: a `--tile` under the layout's longer side over 1024 is raised to that, and the run
+says so on stderr (`note: tile: --tile 0.5 um raised to 1.954 um, ...`). A rule whose kind does not tile runs as
 `--hierarchy hierarchical` runs it. When nothing else in the run reads the flat layout, it is not
 built: before tiling, the flat layout was capped at 2^28 shapes (`ingest.layout.max_flat_polygons`,
 checked when the layout is flattened); a tiled run reads the hierarchy, whose cap is 2^32 - 1
 shapes (`geom.hier.max_ids`, the 32-bit shape numbers a report names).
+
+Measured: a synthetic layout of 3 x 10^8 shapes, past the old cap, checked tiled on 4 CPU threads
+in ReleaseFast, took 15 minutes at a peak of 336 MB and reported its generator's violations
+(`zig build test-gpurify -Doptimize=ReleaseFast -Dslow-tests=true -Dtest-filter="past the flat
+cap"`, tests/gpurify/tile/slow.zig).
 
 **In the deck.** Nothing to write in the deck. Run `gpurify drc layout.gds --deck d --hierarchy
 tiled`, and add `--tile 50` for 50 um tiles.

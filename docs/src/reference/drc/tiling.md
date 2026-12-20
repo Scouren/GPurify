@@ -20,6 +20,20 @@ table below says. GPurify reads this table from the code
 An untiled rule runs as `--hierarchy hierarchical` would run it: once per
 cell when it can, else on the flat layout.
 
+`--tile <um>` sets the tile edge. A grid never has more than 1024 tiles
+along an axis, so a `--tile` under the layout's longer side over 1024 is
+raised to that edge, and the run says so on stderr, for example:
+
+    note: tile: --tile 0.5 um raised to 1.954 um, the least edge that keeps the layout within 1024 tiles per axis
+
+The report is the same at any edge. The edge has no deck control.
+
+Measured past the old 2^28-shape flat cap: a synthetic layout of
+3 x 10^8 shapes, run tiled on 4 CPU threads in ReleaseFast, took 15
+minutes at a peak of 336 MB and reported its generator's violations:
+
+    zig build test-gpurify -Doptimize=ReleaseFast -Dslow-tests=true -Dtest-filter="past the flat cap"
+
 | Kind | Tiling |
 |---|---|
 | `min_width` | tiled |
