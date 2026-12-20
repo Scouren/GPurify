@@ -318,7 +318,7 @@ awaiting audit, `done` merged and green.
 | 3 | TILE | done in part (8684a9d, 1739ca9): `--hierarchy tiled`, `--tile <um>`, a raised tile edge reported; the flat cap lift measured (3e8 shapes, 15 min, 336 MB peak, ReleaseFast); LVS, ERC and PEX stay untiled |
 | 3 | EARLY | done in part (88fc031, 7a290eb): `drc --early-rules`, `--early-budget`, the class table (S13); DRC only |
 | 3 | INCR | done in part (0cd6413, 60dde78): `--incremental <dir>`, a saved DRC region cache keyed on content hashes; first run 0.99x a plain run at 4 threads; `net_spacing` re-checks only regions whose nets changed. Open: the other net rules, incremental net tracing, ERC/LVS/PEX, hierarchical and tiled routes |
-| 3 | CKPT | done in part (a7544b3): `--checkpoint <dir>`, BLAKE3 keys shared with incremental, E4608. Open: regression tests for a stale unit label and a changed check set |
+| 3 | CKPT | done (a7544b3, regression tests merged): `--checkpoint <dir>`, BLAKE3 keys shared with incremental, E4608 |
 | 3 | the rest | - |
 | 4 | all | - |
 | 5 | all | - |
