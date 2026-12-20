@@ -85,6 +85,7 @@ pub const test_deck =
     \\rule v.size size(v) == 30nm x 30nm
     \\rule a.notch notch(a) >= 35nm
     \\rule a.space space(a) >= 50nm
+    \\rule a.space.tol tolerance 6nm space(a) >= 50nm
     \\rule a.b.space space(a, b) >= 25nm
     \\rule a.area area(a) >= 5000nm2
     \\rule a.area.except area(a; except_min_width: 60nm, except_edge_length: 250nm, except_min_size: [45nm x 120nm], rect_width: 80nm) >= 20000nm2

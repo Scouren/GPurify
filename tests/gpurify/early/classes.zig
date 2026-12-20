@@ -49,6 +49,7 @@ const extra_deck =
     \\layer v2 = gds(4, 0)
     \\layer m3 = gds(5, 0)
     \\layer p = gds(6, 0)
+    \\layer pe = p.edges()
     \\connect conductors [m1, m2, m3]
     \\connect via v1 [m2, m1]
     \\connect via v2 [m3, m2]
@@ -81,6 +82,10 @@ const extra_deck =
     \\rule trk on_track(m2, horizontal; pitch: 200nm, offset: 100nm, count: none)
     \\rule mxw max_wire_space(m1) <= 2um
     \\rule ort orthogonal_space(v1; within: [100nm], space: [200nm])
+    \\rule dw diag_width(p) >= 300nm
+    \\rule ds diag_space(p) >= 400nm
+    \\rule de diag_edge_length(p) >= 500nm
+    \\rule er enclosure(pe, m2, round) >= 200nm
     \\rule fig measure(figures(m1), require: area >= 0.5um2)
     \\rule hole measure(holes(m1), require: area >= 0.01um2)
     \\rule pair measure(pairs(m1; within: 200nm), require: space >= 150nm)

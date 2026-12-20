@@ -320,8 +320,13 @@ validated("sum_ok", "records", 2, "sum", False)
 validated("crc_bad", "refused", 1, "crc", True)
 validated("sum_bad", "refused", 2, "sum", True)
 
+# Curves: a CIRCLE reads as a polygon within a stated error (geom/arc.zig);
+# radius 10 at the origin, radius 1000 at (5000, -3000), and a radius the
+# modal variable carries over to a second circle at (9000, 0).
+file("circle", cell("TOP", u(27) + bytes([0x3B]) + u(1) + u(0) + u(10) + s(0) + s(0)), "curves")
+file("circles", cell("TOP", u(27) + bytes([0x3B]) + u(1) + u(0) + u(1000) + s(5000) + s(-3000) + u(27) + bytes([0x18]) + s(9000) + s(0)), "curves")
+
 # Refused: what GPurify's store cannot hold, or what no reader can read.
-file("circle", cell("TOP", u(27) + bytes([0x3B]) + u(1) + u(0) + u(10) + s(0) + s(0)), "refused")
 file("xelement", cell("TOP", u(32) + u(1) + string("x")), "refused")
 file("xgeometry", cell("TOP", u(33) + bytes([0x03]) + u(1) + u(1) + u(0) + string("x")), "refused")
 file("prop_on_placement", cell("A", rect(1, 0, 1, 1, 0, 0)) + cell("TOP", place17("A", 0, 0, 0, 0) + gdsprop), "refused")

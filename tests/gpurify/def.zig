@@ -592,6 +592,26 @@ test "a LEF's RC fills a layer the deck gives no pex row, and only that" {
     }
 }
 
+test "a LEF's DIAGWIDTH becomes a diag_width rule on the deck's layer" {
+    // Oracle: hand-worked 3-4-5 bar (catalog DRC-038, LEF/DEF 5.8
+    // DIAGWIDTH): (0,0)-(40,30)-(34,38)-(-6,8) scaled ×40 is 0.4 µm wide
+    // between its long diagonal sides. DIAGWIDTH 0.41 flags the figure once,
+    // at exactly 400 units; DIAGWIDTH 0.4 is met.
+    const bar = "SPECIALNETS 1 ;\n- d + POLYGON met1 ( 1000 1000 ) ( 2600 2200 ) ( 2360 2520 ) ( 760 1320 ) ;\nEND SPECIALNETS";
+    for ([2][]const u8{ "0.41", "0.4" }, [2]usize{ 1, 0 }) |limit, want| {
+        const stated = try std.mem.concat(gpa, u8, &.{ "WIDTH 0.2 ; DIAGWIDTH ", limit, " ; END met1" });
+        defer gpa.free(stated);
+        const diag_lef = try std.mem.replaceOwned(u8, gpa, lef, "WIDTH 0.2 ; END met1", stated);
+        defer gpa.free(diag_lef);
+        var c: Case = try .init(try design(gpa, bar), diag_lef, deck);
+        defer c.deinit();
+        const r = try c.run(.{ .drc = true });
+        const found = try lengths(c.arena(), &r, "LEF.met1.DIAGWIDTH");
+        try testing.expectEqual(want, found.len);
+        for (found) |m| try testing.expectEqual(400, m);
+    }
+}
+
 test "a def on a layer the deck lacks is refused" {
     // Oracle: `load`'s documented errors (the lefdef stage) and
     // `lefdef.toGds`'s refusal of a layer the deck lacks; an unreadable LEF

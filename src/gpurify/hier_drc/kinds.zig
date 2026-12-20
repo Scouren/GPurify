@@ -103,6 +103,8 @@ pub fn route(kind: Kind) Route {
         .cut_mask => .flat_unproven,
         // A component of any size takes one split.
         .lele_conflict => .flat_global,
+        // D03 and D04: not yet proved per cell.
+        .diag_width, .diag_spacing, .diag_min_edge_length, .edge_enclosure_round => .flat_unproven,
         // Every shape on the layer, alone; `examined` counts shapes and
         // edges (presence.zig).
         .forbidden => .figure,

@@ -269,6 +269,52 @@ test "a path running back over itself reads as the region it sweeps" {
     try expectOneHoledPolygon(&r, 6000 * 5000 - 2000 * 1000);
 }
 
+test "a round-ended path reads as its box and the two halves of one flattened circle" {
+    // Oracle: metamorphic, exact: the centreline (0,0) (1000,0), width 200,
+    // round ends (`PATHTYPE` 1) is the 1000 x 200 box plus a half circle of
+    // radius 100 at each end, and the two halves are `geom.arc`'s ring of
+    // radius 100 cut along the axis (whose points there are exact), so
+    // twice the area is the box's plus the ring's by the shoelace formula,
+    // the extent is -100..1100 x -100..100, and the vertex count is the
+    // box's 4 plus the ring's less its two axis points.
+    var t: Setup = try .init();
+    defer t.deinit();
+    const head = try fixture.library(gpa, &.{}, 1e-9);
+    defer gpa.free(head);
+    var bytes: std.ArrayList(u8) = .empty;
+    defer bytes.deinit(gpa);
+    try bytes.appendSlice(gpa, head[0 .. head.len - 4]);
+    try fixture.record(&bytes, gpa, 0x0502, &@as([24]u8, @splat(0)));
+    try fixture.record(&bytes, gpa, 0x0606, "TOP\x00");
+    try fixture.record(&bytes, gpa, 0x0900, &.{});
+    try fixture.record(&bytes, gpa, 0x0D02, &.{ 0, 68 });
+    try fixture.record(&bytes, gpa, 0x0E02, &.{ 0, 20 });
+    try fixture.record(&bytes, gpa, 0x2102, &.{ 0, 1 });
+    try fixture.record(&bytes, gpa, 0x0F03, &be(i32, 200));
+    try fixture.record(&bytes, gpa, 0x1003, &(be(i32, 0) ++ be(i32, 0) ++ be(i32, 1000) ++ be(i32, 0)));
+    try fixture.record(&bytes, gpa, 0x1100, &.{});
+    try fixture.record(&bytes, gpa, 0x0700, &.{});
+    try fixture.record(&bytes, gpa, 0x0400, &.{});
+    var r: fx.Read = .{};
+    defer r.deinit();
+    try r.run(bytes.items, &t.layers, .reject);
+    try testing.expectEqual(1, r.store.polyCount());
+    const v = r.store.polyVerts(pid(0));
+    var circle: std.ArrayList([2]i64) = .empty;
+    defer circle.deinit(gpa);
+    try geom.arc.circleInto(gpa, 100, &circle);
+    try testing.expectEqual(4 + circle.items.len - 2, v.xs.len);
+    try testing.expectEqual(Bbox{ .xlo = -100, .ylo = -100, .xhi = 1100, .yhi = 100 }, r.store.polyBbox(pid(0)));
+    var twice: i128 = 0;
+    for (v.xs, v.ys, 0..) |x, y, i| twice += @as(i128, x) * v.ys[(i + 1) % v.xs.len] - @as(i128, v.xs[(i + 1) % v.xs.len]) * y;
+    var ring_twice: i128 = 0;
+    for (circle.items, 0..) |a, i| {
+        const b = circle.items[(i + 1) % circle.items.len];
+        ring_twice += @as(i128, a[0]) * b[1] - @as(i128, b[0]) * a[1];
+    }
+    try testing.expectEqual(2 * 1000 * 200 + ring_twice, @as(i128, @intCast(@abs(twice))));
+}
+
 test "a keyhole leaving along the hole's side reads back with its hole" {
     // Oracle: `KLayout` 0.30.8 — merging this ring gives one polygon with one
     // hole of area 1 199 825 (testing-plan F2, finding N-f2-1). The poly ring

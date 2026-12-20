@@ -22,6 +22,7 @@
 //! - `pub fn pairThreshold2(relation: Relation, metric: Metric, zero: Zero, a: Seg, b: Seg) ?i128`
 //! - `pub fn projectedReach2(relation: Relation, zero: Zero, a: Seg, b: Seg, v: Point) ?i128`
 //! - `pub fn pairThresholdAny(relation: Relation, zero: Zero, a: Seg, b: Seg) ?Twice`
+//! - `pub fn rightOfTwice2(e: Seg, other: Seg) ?Twice`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -145,6 +146,19 @@ pub fn pairThresholdAny(relation: Relation, zero: Zero, a: Seg, b: Seg) ?Twice {
     const second = nearAny(zero, f[0], f[1]) orelse return null;
     const first = nearAny(zero, f[1], f[0]) orelse return null;
     return if (first.lessThan(second)) second else first;
+}
+
+/// The Euclidean distance, as a `Twice`, from `e` to the part of `other`
+/// on `e`'s right, `e`'s line included (in GPurify's orientation the side
+/// away from `e`'s material), at any angle; null when no point of `other`
+/// lies strictly right of `e`'s line. Exact (`i256`). Asserts `e` has
+/// length.
+pub fn rightOfTwice2(e: Seg, other: Seg) ?Twice {
+    const ee: E = .of(e);
+    assert(!ee.degenerate());
+    if (ee.sideOf(.{ other.a.x, other.a.y }) >= 0 and ee.sideOf(.{ other.b.x, other.b.y }) >= 0) return null;
+    // A point strictly right leaves `innerEnd` a part.
+    return nearAny(.when_touching, ee, .of(other)).?;
 }
 
 // ---- private ----

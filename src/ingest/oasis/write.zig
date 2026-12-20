@@ -15,6 +15,7 @@
 //! writer refuses with the same error and `diag`. On top, what OASIS cannot
 //! say is refused (`UnsupportedRecord`): a cell name that is not an
 //! n-string (printable, no space), a `TEXT` string that is not an a-string,
+//! a round-ended `PATH` (`PATHTYPE` 1: OASIS has no round extension),
 //! a second `UNITS`, an element before its structure's `STRNAME` and an
 //! element of two `XY` records; `NoUnits` when a structure comes before
 //! `UNITS`.
@@ -362,7 +363,8 @@ pub fn fromGds(gpa: Allocator, gds_bytes: []const u8, diag: *Diagnostic) Error![
                 const e = try w.element(record.next);
                 switch (record.tag) {
                     .boundary, .box => try w.boundary(e),
-                    .path => try w.path(e),
+                    // OASIS states no round extension (`PATHTYPE` 1).
+                    .path => if (e.pathtype == 1) return rec.unsupported(diag, .pathtype, at) else try w.path(e),
                     .sref, .aref => try w.placement(e, record.tag == .aref),
                     .text => try w.text(e, at),
                     // else: the enclosing prong lists exactly these six

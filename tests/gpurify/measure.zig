@@ -123,6 +123,10 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "must_contain", "a two-layer containment source" },
     .{ "must_be_inside", "a two-layer containment source" },
     .{ "pattern_match", "a pattern source" },
+    .{ "diag_width", "a widths source over diagonal edges at any angle" },
+    .{ "diag_spacing", "a spacings source over diagonal edges at any angle" },
+    .{ "diag_min_edge_length", "an edge source filtered to diagonal directions" },
+    .{ "edge_enclosure_round", "an edge-layer source with a Euclidean distance to any outer edge" },
 };
 
 // ---- private ----

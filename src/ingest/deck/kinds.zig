@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub const Dim = union(enum)`, `pub const Param`, `pub const Cmp`, `pub const Fixed`, `pub const Kind`
+//! - `pub const tolerance: Param`
 //! - `pub const Unit`, `pub const units: []const Unit` (from units.zig)
 //! - `pub const kinds: []const Kind` (the rows: kinds/drc.zig, kinds/edge.zig, kinds/erc.zig; shared parameters and row constructors: kinds/params.zig)
 //! - `pub const pex_keys`, `pub const optional_pex_keys`
@@ -187,6 +188,11 @@ pub const Kind = struct {
     fixed: []const Fixed = &.{},
 };
 
+/// A rule's distance tolerance, `rule <id> tolerance <length> <kind>(..)`:
+/// a finding whose reported length is within it of the limit is dropped.
+/// Any kind with a length limit takes it; absent, it is off.
+pub const tolerance: Param = .{ .name = "tolerance", .engine = "rule_tolerance", .dim = .length };
+
 /// The units a deck number may carry (units.zig).
 pub const Unit = units_table.Unit;
 pub const units = units_table.units;
@@ -221,7 +227,7 @@ pub const kinds: []const Kind = &(drc_rows.rows ++ edge_rows.rows ++ erc_rows.ro
 
 /// The rows `kinds` held when the table was split by domain
 /// (kinds/order.golden); a row added or removed changes both.
-const row_count = 264;
+const row_count = 268;
 
 comptime {
     assert(kinds.len == row_count);

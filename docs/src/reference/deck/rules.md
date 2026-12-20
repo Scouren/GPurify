@@ -44,6 +44,22 @@ rule M1.SR  warning space(met1) >= 400nm
 A warning rule that could not look at the layout, because it was skipped or refused, still fails
 the run.
 
+## Tolerance
+
+A rule may state a distance tolerance after its id (and after `warning`): a finding whose reported
+length is within the tolerance of the limit is dropped. It is off unless stated. It is meant for
+curved layouts, such as photonics, where a curve arrives as a polygon whose flattening leaves
+near-misses of a grid unit or two; state it on the rules over such layers, since it holds every
+finding of its rule. Only a check that compares a length takes one, and a `measure` rule takes none.
+
+```text
+rule WG.S tolerance 2nm space(wg) >= 200nm
+```
+
+A finding reported at 198 nm or more is dropped; one at 197 nm stays. The reported value is the
+exact distance rounded down, so the rule passes every distance of at least the limit less the
+tolerance.
+
 ## Arguments
 
 Inside the parentheses come the layers first, then the named parameters:

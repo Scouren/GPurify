@@ -494,10 +494,19 @@ The square's corner is 4.90 nm from the triangle's slanted edge, reported as 4 n
 
 **Status and limits.** Partial. These checks measure layers with edges at any angle: `width`,
 `notch`, `space` (one layer and two), `area`, `hole_area`, `edge_length`, `forbidden`, `inside`,
-`contains`, and `enclosure` on every side, `noncoincident`, `opposite` and `adjacent`. Every other
-check reports `refused` on such a layer, and so do the layer
-operations `.with_rect` and `.extended`. There is no tolerance option, since the measurement is
-exact, and no true curves: GDSII has none, so a curve arrives as a polygon. See
+`contains`, `enclosure` and `noncoincident`, `off_grid`, `angle`, `interior_angle`, the polygon
+validity checks, `origin`, `redundant_via`, `via_array_spacing`, `length` and
+`enclosure(…, round)` on an edge layer, and the diagonal kinds of DRC-038. The table in
+`src/check/drc/angles.zig` states, for every kind, the widest layer it measures (any angle, 45°,
+boxes only, or axis-parallel), and a test runs each kind on a slanted layout and holds its
+outcome to that table. Every other check reports `refused` on such a layer, and so do the layer
+operations `.with_rect` and `.extended`. A curve arrives as a polygon: GDSII has no curves, and an OASIS
+`CIRCLE` or a GDSII round-ended path (`PATHTYPE` 1) is read as a ring of grid points, the fewest (a
+multiple of 8) whose chords leave the arc by at most half a unit, each rounded to the nearest grid
+point. The ring is within the chord's sagitta plus √2/2 of the true circle (under 1.21 grid units
+below a radius of about 6.8 million units). KLayout reads 32 points a circle, so a large circle
+differs between the two tools. A rule over such a layer may state a distance tolerance
+([Tolerance](../deck/rules.md#tolerance)): a near-miss within it of the limit is not flagged. See
 [issue 18, all-angle DRC](https://github.com/OpenFAT/GPurify/issues/18).
 
 **Sources.** Siemens Calibre; Silvaco; Empyrean; J. D. Hobby, "Practical segment intersection with

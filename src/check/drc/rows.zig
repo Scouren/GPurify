@@ -456,6 +456,10 @@ pub const Rule = union(Kind) {
     cut_mask: CutMask,
     lele_conflict: LeleConflict,
     defect_area: DefectArea,
+    diag_width: LayerLimit,
+    diag_spacing: LayerLimit,
+    diag_min_edge_length: LayerLimit,
+    edge_enclosure_round: EdgeEnclosure,
 };
 
 /// The row type of kind `k`.
