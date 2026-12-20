@@ -35,6 +35,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
+    _ = @import("gpurify/erc_netlist.zig");
     _ = @import("gpurify/include.zig");
     _ = @import("gpurify/hierarchy.zig");
     _ = @import("gpurify/recipe.zig");
@@ -42,6 +43,7 @@ test {
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/schedule.zig");
+    _ = @import("gpurify/early/root.zig");
     _ = @import("gpurify/hier_store.zig");
     _ = @import("gpurify/hier_drc.zig");
     _ = @import("gpurify/hier_inputs.zig");

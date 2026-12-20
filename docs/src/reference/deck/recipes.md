@@ -52,6 +52,21 @@ narrow its rules, and a `--rule` the recipe does not hold is refused (see
 which joins the rules outside it to `RunOptions.deselected`. `gpurify deck` refuses a deck that states a recipe, since the JSON dump has no place
 for one yet.
 
+## Class recipes
+
+Three recipe names are reserved for the [early subset](../cli.md#the-early-subset):
+`class_local`, `class_connectivity` and `class_global`. A rule one of them holds takes that class
+in an early run, whatever its kind would give it; a run without `--early-rules` treats them as any
+other recipe. A deck states one when it knows better than the kind table, for instance to keep a
+rule out of the early subset:
+
+```text
+recipe class_global { m1.eol }
+```
+
+A rule two of them hold has no one class: an early run refuses every check it selects with error
+E3405, rather than pick one.
+
 ## Errors
 
 | Code | Meaning | Where it points |
@@ -60,3 +75,4 @@ for one yet.
 | E3402 | A recipe name, or an entry within one recipe, is stated twice | The second name or entry |
 | E3403 | Anything else: no name, no `{`, no `}` on the line, or no entry | The statement up to where it goes wrong, or the name |
 | E3404 | A run selects a recipe the deck does not state | The refused checks' reason |
+| E3405 | An early run (`--early-rules`) over a deck where two class recipes hold one rule | The refused checks' reason |

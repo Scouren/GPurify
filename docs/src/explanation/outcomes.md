@@ -23,6 +23,8 @@ A rule you left out with `--rule`, `--skip-rule` or a [recipe](../reference/deck
 (`--recipe`) is reported `not selected`. It did not look at the layout either, so it is never
 counted clean; but you asked for that, so it does not fail the run, and the summary counts it on
 its own line.
+The [early subset](../reference/cli.md#the-early-subset) (`--early-rules`) leaves rules out the
+same way, as `not selected (early)`, and its work budget as `not reached (budget)`.
 
 ## The same three outcomes for each check
 

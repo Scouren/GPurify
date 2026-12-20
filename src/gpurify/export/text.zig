@@ -73,8 +73,9 @@ pub const Summary = struct {
     warnings: u32,
     rules_clean: u32,
     rules_skipped: u32,
-    /// Rules the command line did not select (`skipped: not_selected`):
-    /// neither clean nor skipped, and printed only when there are any.
+    /// Rules the run was not asked to check (`gpurify.asked`: not
+    /// selected, outside the early subset, past its budget): neither clean
+    /// nor skipped, and printed only when there are any.
     rules_not_selected: u32 = 0,
     /// The window, `x0, y0, x1, y1` in um, outside which findings are not
     /// reported (`gpurify --area`); null for the whole layout.
@@ -114,6 +115,9 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, re
                 .empty_layer => "skipped, the layer it names holds no geometry",
                 .earlier_stage => "skipped, an earlier stage of the deck found errors; fix those first",
                 .not_selected => "not selected",
+                .not_early => "not selected (early)",
+                .over_budget => "not reached (budget)",
+                .needs_layout => "skipped, it needs a layout and the run read a netlist alone",
             }}),
         }
         try w.print(", examined {d} shapes, found {d} violations\n", .{ run.examined, run.violations });
@@ -251,6 +255,7 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         if (r.shape_b != report.no_shape) try w.print(" and shape {d}", .{@backingInt(r.shape_b)});
         if (v.labelsOf(row)) |names| try w.print(" labels {s} and {s}", .{ strings.resolve(names[0]), strings.resolve(names[1]) });
         if (v.loadOf(row)) |load| try w.print(" loaded most by {s} {s}", .{ strings.resolve(load.instance), strings.resolve(load.terminal) });
+        if (v.subjectOf(row)) |x| try w.print(" {t} {s}", .{ x.what, strings.resolve(x.name) });
         if (v.fixOf(row)) |fix| {
             try w.writeAll(" fix ");
             try writeMeasurement(w, grid, fix);

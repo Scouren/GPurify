@@ -664,3 +664,44 @@ lacks a value, refuses its row. Without `--intent` the rows are skipped. The CLI
 
 **Sources.** Siemens Calibre PERC and Insight Analyzer, public product material (simulation-based
 reliability checks); the ngspice manual (batch mode, `.option rshunt`, `meas`).
+
+## Before layout
+
+### ERC-H6: Netlist-only (pre-layout) ERC
+
+**What it catches.** The connectivity faults of a circuit before anyone draws it: a gate no
+device drives, a supply driving a gate, a net with no path to a supply, a well bias that leaves a
+junction forward, a device that joins two supplies. Each is found in the schematic's netlist,
+weeks before the layout exists.
+
+**How GPurify measures it.** Given a reference netlist and no layout, GPurify reads the one top
+subcircuit, flattened, as the design: every net, and every device card with its terminals by
+role (a MOS card's drain, gate, source and bulk; a bipolar card's collector, base and emitter; a
+resistor's or capacitor's two pins and an optional bulk). The top subcircuit's ports and the
+netlist's global nets are the ports. The rows that read only connectivity and the intent then run
+as they do on a layout: `floating_gate`, `fanout`, `multiple_drivers`, `supply_path`,
+`gate_path`, `net_type`, `combinational_loop`, `tie_high_low`, `gate_oxide`, `drain_source`,
+`well_bias`, and every `measure` rule over `nets` or `devices`. A finding names its net or device
+instead of a shape. Every other row is `skipped` because it needs a layout, never clean, so the
+run does not pass.
+
+**In the deck.** The deck is the layout run's deck; nothing changes in it.
+
+```sh
+gpurify erc --deck d.deck --reference top.sp --intent i.json
+```
+
+With a deck holding `rule fg floating_gate(; labels_are_ports: true)` and
+`rule pin unconnected_pin(met1)`, a netlist whose net `FLOAT` reaches only a gate gives a
+finding of `fg` naming `net FLOAT` and `pin` skipped, as its run object in the JSON report says:
+`"outcome":"skipped:needs_layout"`.
+
+**Status and limits.** Partial. The netlist must hold one top subcircuit after flattening; more
+is refused by name. Card parameters are not read, so a `fanout` by gate area or load is refused.
+A supply in the intent is found by its net name among the top subcircuit's nets. Geometric rows
+(antenna, wells and ties, latch-up, ESD, electromigration, the electrical layout checks) do not
+run. The text and JSON reports name the net or device; the marker outputs (`--rdb`, `--heatmap`)
+place findings by shape and carry no name.
+
+**Sources.** Siemens Calibre PERC, public product material (netlist-based reliability checks run
+before layout); the SPICE card order of ngspice's manual.

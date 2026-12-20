@@ -60,7 +60,7 @@ One line per rule the run selected, in the order the rule ids first appear in th
 | Field | Meaning |
 |---|---|
 | `<rule>` | The rule id from the deck. |
-| `<outcome>` | `ran`, `refused`, `skipped, <reason>`, or `not selected` for a rule `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left out, which does not fail the run. A refused rule that can say why adds it in parentheses: `refused (ngspice is not on PATH)` for a [simulated rule](erc/perc.md#erc-h5-simulated-dynamic-checks) without its simulator. |
+| `<outcome>` | `ran`, `refused`, `skipped, <reason>`, or `not selected` for a rule `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left out, `not selected (early)` for one `--early-rules` left out and `not reached (budget)` for one `--early-budget` left out (see [The early subset](cli.md#the-early-subset)), none of which fails the run. A refused rule that can say why adds it in parentheses: `refused (ngspice is not on PATH)` for a [simulated rule](erc/perc.md#erc-h5-simulated-dynamic-checks) without its simulator. |
 | `examined <n>` | How many items the rule looked at: shapes for a width or area rule, pairs of shapes within reach for a spacing rule, edges or density windows for others. 0 means the rule found nothing of its kind in the layout. |
 | `found <m>` | How many violations it reported, waived ones not included. |
 
@@ -197,7 +197,7 @@ summary:
 | `area` | Only with `--area`: the window the findings were filtered to ([Selecting an area](cli.md#selecting-an-area)). |
 | `violations outside the area` | Only with `--area`: the violations the rules found outside the window. The rules ran on the whole layout, and their `rules:` lines count these too, so a rule with findings only outside the window is not clean. |
 | `rules skipped` | Rules that did not run, skipped and refused together. |
-| `rules not selected` | Only when `--rule`, `--skip-rule` or a [recipe](deck/recipes.md) left some out: the deck rules the run was not asked to check. They are neither skipped nor clean, and do not fail the run. |
+| `rules not selected` | Only when `--rule`, `--skip-rule`, a [recipe](deck/recipes.md), `--early-rules` or `--early-budget` left some out: the deck rules the run was not asked to check. They are neither skipped nor clean, and do not fail the run. |
 | `rules clean` | Rules that ran and found no violation. |
 | `violations` | Every violation not waived (with `--area`, those in the window), split into errors and warnings. |
 
@@ -287,7 +287,9 @@ A run object has `rule`, `domain`, `outcome`, `examined` and `violations`. `doma
 the rule belongs to: `"drc"`, `"erc"`, `"lvs"` or `"pex"`. `outcome` is `"ran"`, `"refused"`, or
 `"skipped:<reason>"`, where the reason is `no_design_intent`, `not_in_deck`, `empty_layer` or
 `earlier_stage`, or `"not_selected"` for a rule `--rule`, `--skip-rule` or a
-[recipe](deck/recipes.md) left out (in the text report, `not selected`). A refused rule that can say
+[recipe](deck/recipes.md) left out (in the text report, `not selected`), `"not_selected:early"` for
+one `--early-rules` left out (`not selected (early)`), or `"not_reached:budget"` for one
+`--early-budget` left out (`not reached (budget)`). A refused rule that can say
 why has `why` between `outcome` and `examined`, as the text report's parentheses.
 
 The summary object has `drc`, `erc`, `lvs` and `pex`, each `{"status": ...}` with `status` one of

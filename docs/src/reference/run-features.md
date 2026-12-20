@@ -305,12 +305,19 @@ value that is not finite refuses the rule and discards its violations. The same 
 its runs decks built in code, each named as the shipped decks are.
 
 **In the deck.** A DRC rule over shapes, holes, pairs of shapes, edges, density windows or a whole
-layer is written in the deck itself as a
-`measure` rule, with no code (see [Measure rules](deck/measure.md)). Any other custom rule is
-code, not deck text.
+layer, and an ERC rule over nets or devices, is written in the deck itself as a `measure` rule,
+with no code (see [Measure rules](deck/measure.md) and its [ERC rules](deck/measure.md#erc-rules)).
+Any other custom rule is code, not deck text.
 
-**Status and limits.** Partial. Custom ERC rules are not supported, in code or in the deck. A
-`measure` rule reads shapes, holes, pairs of shapes, edges, density windows and whole layers only (see
+```text
+rule fg measure(nets, where: gates > 0 and not port, require: terminals > gates)
+```
+
+**Status and limits.** Partial. A custom ERC rule in code is not supported. An ERC `measure` rule
+reads terminal counts by role, ports, supplies, paths to a supply and propagated voltages; it
+cannot follow a path through a chosen device kind or read geometry, and a rule using what it
+cannot say is refused by name at deck load. A DRC `measure` rule reads shapes, holes, pairs of
+shapes, edges, density windows and whole layers only (see
 [DRC-115](drc/dfm.md#drc-115-equation-based-drc)), and there is no scripting language. Open issue:
 [FLOW-006: User-programmable rules](https://github.com/OpenFAT/GPurify/issues/14).
 
@@ -621,11 +628,18 @@ clusters that lie wholly inside it. A cluster that crosses the tile's edge is pa
 a grid of tiles twice as wide, and so on up to one tile as large as the layout. Every cluster is
 checked once, whole, so the report is byte for byte the flat run's, whatever the tile edge and
 however many threads run the tiles. `--tile <um>` sets the edge; by default each rule gets an
-edge that puts about 65,536 of its shapes in a tile. A rule whose kind does not tile runs as
+edge that puts about 65,536 of its shapes in a tile. A grid never has more than 1024 tiles
+along an axis: a `--tile` under the layout's longer side over 1024 is raised to that, and the run
+says so on stderr (`note: tile: --tile 0.5 um raised to 1.954 um, ...`). A rule whose kind does not tile runs as
 `--hierarchy hierarchical` runs it. When nothing else in the run reads the flat layout, it is not
 built: before tiling, the flat layout was capped at 2^28 shapes (`ingest.layout.max_flat_polygons`,
 checked when the layout is flattened); a tiled run reads the hierarchy, whose cap is 2^32 - 1
 shapes (`geom.hier.max_ids`, the 32-bit shape numbers a report names).
+
+Measured: a synthetic layout of 3 x 10^8 shapes, past the old cap, checked tiled on 4 CPU threads
+in ReleaseFast, took 15 minutes at a peak of 336 MB and reported its generator's violations
+(`zig build test-gpurify -Doptimize=ReleaseFast -Dslow-tests=true -Dtest-filter="past the flat
+cap"`, tests/gpurify/tile/slow.zig).
 
 **In the deck.** Nothing to write in the deck. Run `gpurify drc layout.gds --deck d --hierarchy
 tiled`, and add `--tile 50` for 50 um tiles.
@@ -639,3 +653,53 @@ own shapes and placements in full when it reaches the cell. LVS, ERC and PEX are
 tile edge has no deck control.
 
 **Sources.** Siemens Calibre and KLayout tiled modes; GPurify-specific halo and cluster scheme.
+
+## Early results
+
+### FLOW-013: Early-stage rule subset
+
+**What it catches.** The errors a dirty, early layout is full of (widths, spacings, enclosures),
+sooner. Early in a design, most violations are local, and the rules that trace nets or read the
+whole layout cost the most and say the least until those are fixed.
+
+**How GPurify measures it.** `--early-rules` runs only the rules classed local: a rule whose
+findings for a shape depend only on the shapes within its own reach. Each rule kind has one class
+in a table the compiler holds complete (src/gpurify/early/classes.zig): local, connectivity (reads
+nets) or global (reads the whole layout or a window of it), and each derived layer a rule reads
+can widen it. A deck may restate a rule's class with the reserved recipes `class_local`,
+`class_connectivity` and `class_global`. `--early-budget <work>` bounds the subset by work, 1 plus
+the shapes on a rule's layers, cheapest rules first; it never reads a clock, so 1 job and N jobs
+give the same bytes. See [The early subset](cli.md#the-early-subset).
+
+**In the deck.** Nothing is needed. To restate a class:
+
+```text
+recipe class_global { m1.eol }
+```
+
+**Example output.** The six-rule deck of the [end-to-end benchmark](../explanation/scale.md#the-early-subset):
+
+```sh
+gpurify drc synth.gds --deck synth.deck --early-rules
+```
+
+```text
+  m1.density.min: not selected (early), examined 0 shapes, found 0 violations
+  m1.density.max: not selected (early), examined 0 shapes, found 0 violations
+...
+  2 rules not selected
+```
+
+Every rule the subset runs reports the record and the findings it reports in the full run, byte
+for byte.
+
+**Status and limits.** Partial. Only `gpurify drc` offers the subset; ERC rules are classed but
+`erc` and `all` do not take the option. The class table is held by a locality relation (shapes far
+beyond reach, and any net numbering, leave a local rule's findings unchanged) on seeded layouts
+over every shipped deck; for 19 local kinds those layouts find nothing in either run, so the
+relation holds for them vacuously, and they are listed by name in
+tests/gpurify/early/classes.zig. The subset is chosen once before the run, not refined from its
+results.
+
+**Sources.** Siemens Calibre nmDRC-Recon fact sheet (an automatic early-stage rule subset);
+GPurify-specific classes and budget.

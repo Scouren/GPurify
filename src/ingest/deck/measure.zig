@@ -7,7 +7,7 @@
 //! docs/src/reference/deck/measure.md.
 //!
 //! Contents:
-//! - `pub const Source = enum(u8)`, `Source.layers(s: Source) [2]u8`
+//! - `pub const Source = enum(u8)`, `Source.layers(s: Source) [2]u8`, `Source.isErc(s: Source) bool`
 //! - `pub const Column = struct`, `pub const columns: []const Column`,
 //!   `pub fn column(source: Source, name: []const u8) ?u8`
 //! - `pub const Param = struct`, `pub const params: []const Param`,
@@ -38,13 +38,23 @@ pub const Source = enum(u8) {
     windows,
     /// The whole layer, one row.
     layer,
+    /// Each net of the extracted netlist (ERC, report E01).
+    nets,
+    /// Each device of the listed models (ERC, report E01).
+    devices,
 
-    /// The least and most layers the source takes.
+    /// The least and most layers the source takes; an ERC source none.
     pub fn layers(s: Source) [2]u8 {
         return switch (s) {
             .figures, .holes, .edges, .windows, .layer => .{ 1, 1 },
             .pairs => .{ 1, 2 },
+            .nets, .devices => .{ 0, 0 },
         };
+    }
+
+    /// Whether ERC runs the rule over the netlist, not DRC over shapes.
+    pub fn isErc(s: Source) bool {
+        return s == .nets or s == .devices;
     }
 };
 
@@ -77,6 +87,39 @@ pub const columns: []const Column = &.{
     .{ .source = .layer, .name = "area", .ty = .number(2), .manhattan = true, .doc = "the area the merged layer covers, holes excluded" },
     .{ .source = .layer, .name = "perimeter", .ty = .number(1), .manhattan = true, .doc = "the merged layer's boundary length, holes included" },
     .{ .source = .layer, .name = "figures", .ty = .{ .count = true }, .doc = "how many merged figures the layer has" },
+    .{ .source = .nets, .name = "gates", .ty = .{ .count = true }, .doc = "MOS gate terminals on the net" },
+    .{ .source = .nets, .name = "sources", .ty = .{ .count = true }, .doc = "MOS source terminals on the net" },
+    .{ .source = .nets, .name = "drains", .ty = .{ .count = true }, .doc = "MOS drain terminals on the net" },
+    .{ .source = .nets, .name = "bulks", .ty = .{ .count = true }, .doc = "MOS bulk terminals on the net" },
+    .{ .source = .nets, .name = "bases", .ty = .{ .count = true }, .doc = "bipolar base terminals on the net" },
+    .{ .source = .nets, .name = "emitters", .ty = .{ .count = true }, .doc = "bipolar emitter terminals on the net" },
+    .{ .source = .nets, .name = "collectors", .ty = .{ .count = true }, .doc = "bipolar collector terminals on the net" },
+    .{ .source = .nets, .name = "pins", .ty = .{ .count = true }, .doc = "pins of resistors, capacitors, diodes, inductors and cells on the net" },
+    .{ .source = .nets, .name = "terminals", .ty = .{ .count = true }, .doc = "device terminals on the net, of every role" },
+    .{ .source = .nets, .name = "devices", .ty = .{ .count = true }, .doc = "distinct devices with a terminal on the net" },
+    .{ .source = .nets, .name = "port", .ty = expr.condition, .doc = "the net is named from outside: a layout label, or a port of the netlist's top cell" },
+    .{ .source = .nets, .name = "supply", .ty = expr.condition, .doc = "the design intent declares the net a power supply" },
+    .{ .source = .nets, .name = "ground", .ty = expr.condition, .doc = "the design intent declares the net a ground" },
+    .{ .source = .nets, .name = "power_path", .ty = expr.condition, .doc = "the net is a declared power supply, or MOS channels and resistor pins join it to one without crossing another supply" },
+    .{ .source = .nets, .name = "ground_path", .ty = expr.condition, .doc = "the net is a declared ground, or MOS channels and resistor pins join it to one without crossing another supply" },
+    .{ .source = .nets, .name = "vmax", .ty = expr.voltage, .doc = "the highest voltage the declared supplies reach the net with" },
+    .{ .source = .nets, .name = "vmin", .ty = expr.voltage, .doc = "the lowest voltage the declared supplies reach the net with" },
+    .{ .source = .devices, .name = "gate_supply", .ty = expr.condition, .doc = "the device's gate is on a declared power supply" },
+    .{ .source = .devices, .name = "gate_ground", .ty = expr.condition, .doc = "the device's gate is on a declared ground" },
+    .{ .source = .devices, .name = "source_supply", .ty = expr.condition, .doc = "the device's source is on a declared power supply" },
+    .{ .source = .devices, .name = "source_ground", .ty = expr.condition, .doc = "the device's source is on a declared ground" },
+    .{ .source = .devices, .name = "drain_supply", .ty = expr.condition, .doc = "the device's drain is on a declared power supply" },
+    .{ .source = .devices, .name = "drain_ground", .ty = expr.condition, .doc = "the device's drain is on a declared ground" },
+    .{ .source = .devices, .name = "bulk_supply", .ty = expr.condition, .doc = "the device's bulk is on a declared power supply" },
+    .{ .source = .devices, .name = "bulk_ground", .ty = expr.condition, .doc = "the device's bulk is on a declared ground" },
+    .{ .source = .devices, .name = "power_terminals", .ty = .{ .count = true }, .doc = "the device's terminals on declared power supplies" },
+    .{ .source = .devices, .name = "ground_terminals", .ty = .{ .count = true }, .doc = "the device's terminals on declared grounds" },
+    .{ .source = .devices, .name = "gate_vmax", .ty = expr.voltage, .doc = "the highest voltage the supplies reach the gate with" },
+    .{ .source = .devices, .name = "gate_vmin", .ty = expr.voltage, .doc = "the lowest voltage the supplies reach the gate with" },
+    .{ .source = .devices, .name = "channel_vmax", .ty = expr.voltage, .doc = "the highest voltage the supplies reach the source or the drain with, over the ends they reach" },
+    .{ .source = .devices, .name = "channel_vmin", .ty = expr.voltage, .doc = "the lowest voltage the supplies reach the source or the drain with, over the ends they reach" },
+    .{ .source = .devices, .name = "bulk_vmax", .ty = expr.voltage, .doc = "the highest voltage the supplies reach the bulk with" },
+    .{ .source = .devices, .name = "bulk_vmin", .ty = expr.voltage, .doc = "the lowest voltage the supplies reach the bulk with" },
 };
 
 /// A named parameter of a source's line: a positive length, after the
@@ -105,7 +148,7 @@ pub const Shape = struct {
     /// Whether `c` can be measured on this source as stated.
     pub fn fits(s: Shape, c: Column) bool {
         assert(c.source == s.source);
-        assert(s.layer_count >= 1);
+        assert(s.layer_count >= 1 or s.source.isErc());
         return (!c.manhattan or s.manhattan) and (!c.one_layer or s.layer_count == 1);
     }
 };

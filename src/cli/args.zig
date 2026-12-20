@@ -2,6 +2,8 @@
 //! it, and on which backend. Ported from src/cli/args.rs.
 //!
 //! `gpurify <drc|erc|lvs|pex|all|lib> <layout> --deck <deck> [options]`,
+//! `gpurify erc --deck <deck> --reference <netlist> [options]` (no layout:
+//! the netlist's topological rules alone),
 //! `gpurify xor <layout> <other> --deck <deck>`,
 //! `gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck>`, or
 //! `gpurify system <system.json> --reference <netlist>`. Which options a
@@ -230,6 +232,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var l2n: ?[]const u8 = null;
     var lvsdb: ?[]const u8 = null;
     var early = false;
+    var early_rules = false;
+    var early_budget: ?u64 = null;
     var seen: std.EnumSet(Flag) = .empty;
     var options_end = false;
 
@@ -255,10 +259,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         const row = options.rows.get(f);
         if (row.value == null) {
             if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
-            if (f == .early) {
+            if (f == .early or f == .@"early-rules") {
                 if (seen.contains(f)) return usage(arena, message, "{s} was given twice", .{name});
                 seen.insert(f);
-                early = true;
+                if (f == .early) early = true else early_rules = true;
                 continue;
             }
             // `deck`'s own switch: the takes check below refuses it here.
@@ -362,6 +366,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .rule => try rules.append(arena, v),
             .@"skip-rule" => try skip_rules.append(arena, v),
             .recipe => recipe = v,
+            .@"early-budget" => early_budget = std.fmt.parseInt(u64, v, 10) catch
+                return usage(arena, message, "--early-budget wants a whole number of work units, 0 or more, got {s}", .{v}),
             .area => area_um = areaOf(v) orelse
                 return usage(arena, message, "--area wants x0,y0,x1,y1 in um with x0 < x1 and y0 < y1, got {s}", .{v}),
             .@"short-net" => try short_nets.append(arena, v),
@@ -382,7 +388,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             // `deck`'s own: the takes check below refuses them here.
             .from, .precision => {},
             // A switch was answered above: it takes no value.
-            .help, .version, .early, .partial => unreachable,
+            .help, .version, .early, .@"early-rules", .partial => unreachable,
         }
     }
 
@@ -437,7 +443,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (power != null and reference.items.len == 0) return usage(arena, message, "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device", .{});
     if ((vcd != null or windows != null) and takes.currents and currents == null) return usage(arena, message, "--vcd and --windows need --currents: they name the simulated instances it places", .{});
     if (esd_netlist != null and takes.intent and intent == null) return usage(arena, message, "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's", .{});
-    if (sub == .erc and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
+    // `erc` with a reference and no layout checks the netlist alone (E02).
+    const netlist_only = sub == .erc and n == 0 and reference.items.len > 0;
+    if (netlist_only and (currents != null or power != null)) return usage(arena, message, "erc on a netlist alone takes no --currents or --power: LVS places them on a layout", .{});
+    if (sub == .erc and !netlist_only and reference.items.len > 0 and currents == null and power == null) return usage(arena, message, "erc takes --reference only with --currents or --power, which LVS places through it", .{});
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (tile_um != null and hierarchy != .tiled) return usage(arena, message, "--tile sizes the tiles of --hierarchy tiled, which was not given", .{});
@@ -472,6 +481,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (markers.dump_layers != null and seen.contains(.cell)) return usage(arena, message, "--dump-layers adds the derived layers to a top cell of the file, and a cell --cell names may be placed many times, each placement taking them: name a top cell with --top", .{});
     for (rules.items) |r| for (skip_rules.items) |s| if (std.mem.eql(u8, r, s))
         return usage(arena, message, "--rule {s} and --skip-rule {s} ask for the same rule both ways", .{ r, s });
+    if (early_budget != null and !early_rules) return usage(arena, message, "--early-budget bounds the --early-rules subset, which was not asked for", .{});
     if (sub == .system and deck != null) return usage(arena, message, "system takes no --deck: each die names its deck in the system file", .{});
     // Every option the table does not give this command, after the
     // messages above that say more.
@@ -495,7 +505,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = hierarchy, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -519,8 +529,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         cli.command = .{ .system = layouts.items[0] };
         return cli;
     }
-    if (n == 0) return usage(arena, message, "{s} needs a layout file: {s} <layout> --deck <deck>", .{ word, word });
-    cli.inputs.layout = layouts.items[0];
+    if (n == 0 and !netlist_only) return usage(arena, message, "{s} needs a layout file: {s} <layout> --deck <deck>", .{ word, word });
+    cli.inputs.layout = if (netlist_only) "" else layouts.items[0];
     cli.inputs.deck = deck orelse return usage(arena, message, "--deck <deck> is required", .{});
     if (!is_lib) cli.inputs.lef = lef.items;
     cli.command = if (is_lib)
@@ -531,7 +541,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .{ .xor = layouts.items[1] }
     else
         .check;
-    assert(cli.inputs.layout.len > 0 and cli.inputs.deck.len > 0);
+    assert((cli.inputs.layout.len > 0) != netlist_only and cli.inputs.deck.len > 0);
     return cli;
 }
 
@@ -793,6 +803,29 @@ test "the lvs report and early flags read back as given" {
     _ = try refusal(a, "lvs t --deck d --reference r --early --early");
 }
 
+test "the early-rules switch and its budget read back as given" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options: --early-rules, --early-budget): the switch alone asks for
+    // the subset with no budget, the budget reads back in work units, 0
+    // included; a budget without the switch, a budget that is not a whole
+    // number, the switch twice and either on a command other than drc are
+    // refused.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqual(null, (try parseLine(a, "drc t --deck d")).options.early);
+    try testing.expectEqual(null, (try parseLine(a, "drc t --deck d --early-rules")).options.early.?.budget);
+    try testing.expectEqual(@as(?u64, 0), (try parseLine(a, "drc t --deck d --early-rules --early-budget 0")).options.early.?.budget);
+    try testing.expectEqual(@as(?u64, 12345), (try parseLine(a, "drc t --deck d --early-budget=12345 --early-rules")).options.early.?.budget);
+    _ = try refusal(a, "drc t --deck d --early-budget 10");
+    _ = try refusal(a, "drc t --deck d --early-rules --early-budget -1");
+    _ = try refusal(a, "drc t --deck d --early-rules --early-budget 1.5");
+    _ = try refusal(a, "drc t --deck d --early-rules --early-rules");
+    _ = try refusal(a, "drc t --deck d --early-rules=yes");
+    _ = try refusal(a, "erc t --deck d --early-rules");
+    _ = try refusal(a, "all t --deck d --early-rules");
+}
+
 test "every malformed command line is refused with its message" {
     // Oracle: the command line docs/src/reference/cli.md documents (Rust's
     // args.rs table, plus --backend and --threads): each line breaks one rule,
@@ -848,6 +881,8 @@ test "every malformed command line is refused with its message" {
         .{ "erc t --deck d --esd-netlist e.sp", "--esd-netlist needs the design intent (--intent): the supplies a pin discharges into are the intent's" },
         .{ "drc t --deck d --esd-netlist e.sp", "drc takes no --esd-netlist" },
         .{ "erc t --deck d --reference r", "erc takes --reference only with --currents or --power, which LVS places through it" },
+        .{ "erc --deck d --reference r --currents c", "erc on a netlist alone takes no --currents or --power: LVS places them on a layout" },
+        .{ "erc --deck d --intent i.json", "erc needs a layout file: erc <layout> --deck <deck>" },
         .{ "erc t --deck d --currents c", "--currents needs the reference netlist (--reference): LVS is what places each simulated instance on a layout device" },
         .{ "lvs t --deck d --reference r --currents c", "lvs takes no --currents" },
         .{ "erc t --deck d --power p", "--power needs the reference netlist (--reference): LVS is what places each instance on a layout device" },
@@ -890,6 +925,19 @@ test "every malformed command line is refused with its message" {
         std.debug.print("command line: {s}\n", .{c[0]});
         return err;
     };
+}
+
+test "erc with a reference and no layout checks the netlist alone" {
+    // Oracle: construct-from-answer, against the netlist-only row of
+    // docs/src/reference/cli.md (report E02): no layout, the reference and
+    // the intent read back as given, ERC alone selected.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cli = try parseLine(arena.allocator(), "erc --deck d --reference top.spice --intent i.json");
+    try testing.expectEqualStrings("", cli.inputs.layout);
+    try testing.expectEqualStrings("top.spice", cli.inputs.reference[0]);
+    try testing.expectEqualStrings("i.json", cli.inputs.intent.?);
+    try testing.expect(cli.command == .check and cli.options.checks.erc and !cli.options.checks.drc and !cli.options.checks.lvs);
 }
 
 test "erc reads a current file with its reference" {

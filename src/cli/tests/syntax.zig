@@ -18,6 +18,7 @@ const Case = struct { flag: Flag, line: []const []const u8, value: []const u8 };
 
 const drc = &[_][]const u8{ "drc", "t.gds", "--deck", "d" };
 const reading = &[_][]const u8{ "lvs", "t.gds", "--deck", "d", "--reference", "r.v" };
+const early = &[_][]const u8{ "drc", "t.gds", "--deck", "d", "--early-rules" };
 const pex = &[_][]const u8{ "pex", "t.gds", "--deck", "d" };
 const looped = &[_][]const u8{ "pex", "t.gds", "--deck", "d", "--loop", "s", "--return", "g" };
 
@@ -57,6 +58,7 @@ const cases = [_]Case{
     .{ .flag = .rule, .line = drc, .value = "m1.1" },
     .{ .flag = .@"skip-rule", .line = drc, .value = "m1.2" },
     .{ .flag = .recipe, .line = drc, .value = "quick" },
+    .{ .flag = .@"early-budget", .line = early, .value = "10" },
     .{ .flag = .area, .line = drc, .value = "0,-1,1.5,2" },
     .{ .flag = .@"short-net", .line = drc, .value = "VDD" },
     .{ .flag = .@"short-ignore", .line = drc, .value = "poly" },

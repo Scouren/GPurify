@@ -161,7 +161,7 @@ fn oneRoot(arena: Allocator, gds: []const u8, err: *Writer, layout: []const u8) 
 /// and a rule not asked for is not one.
 fn selected(arena: Allocator, runs: Runs) Allocator.Error!Runs {
     var kept: std.ArrayList(std.meta.Elem(Runs)) = try .initCapacity(arena, runs.len);
-    for (runs) |r| if (!(r.outcome == .skipped and r.outcome.skipped == .not_selected)) kept.appendAssumeCapacity(r);
+    for (runs) |r| if (gpurify.asked(r.outcome)) kept.appendAssumeCapacity(r);
     assert(kept.items.len <= runs.len);
     return kept.items;
 }

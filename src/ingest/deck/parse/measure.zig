@@ -7,6 +7,9 @@
 //!
 //! Contents:
 //! - `pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource`
+//!
+//! An ERC source (`nets`, `devices("m", ...)`) takes no layers: its rule
+//! runs in ERC over the extracted netlist (report E01).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -26,6 +29,10 @@ const Source = measure.Source;
 const Shape = measure.Shape;
 const parse_rules = @import("rules.zig");
 const parse_expr = @import("expr.zig");
+const Ty = @import("../expr.zig").Ty;
+
+/// The most device models one `devices` source lists.
+const max_models = 64;
 
 /// Reads the body after `measure`, up to its closing `)`, and appends its
 /// `MeasureRule`; the caller appends the returned rule row. On an error
@@ -47,28 +54,38 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
     }
     if (m.rules.items.len >= measure.max_rules) return p.failTok(p.peek(), "a deck holds at most {d} `measure` rules", .{measure.max_rules});
     _ = try p.expect("(");
-    const head = try p.ident("a measure source (figures, holes, pairs, edges, windows or layer)");
-    const src = std.meta.stringToEnum(Source, head.name) orelse return p.failCode(head.span, .E3108, "unknown measure source `{s}`; expected figures, holes, pairs, edges, windows or layer", .{head.name});
-    _ = try p.expect("(");
+    const head = try p.ident("a measure source (figures, holes, pairs, edges, windows, layer, nets or devices)");
+    const src = std.meta.stringToEnum(Source, head.name) orelse return p.failCode(head.span, .E3108, "unknown measure source `{s}`; expected figures, holes, pairs, edges, windows, layer, nets or devices", .{head.name});
     var positional: std.ArrayList(Val) = .empty;
     var named: std.ArrayList(Named) = .empty;
-    try parse_rules.args(p, &positional, &named);
+    // `nets` is written bare; every other source takes a parenthesised list.
+    if (src != .nets) {
+        _ = try p.expect("(");
+        try parse_rules.args(p, &positional, &named);
+    }
     const close_source = p.toks[p.pos - 1];
     const source_span: Span = .{ .start = head.span.start, .end = close_source.end };
     var params: std.ArrayList(NamedSource) = .empty;
-    const manhattan = positional.items.len > 0 and positional.items[positional.items.len - 1] == .word and std.mem.eql(u8, positional.items[positional.items.len - 1].word.name, "manhattan");
-    if (manhattan) {
-        _ = positional.pop();
-        try params.append(p.arena, .{ .name = "manhattan", .value = .{ .value = .{ .flag = true } } });
+    var layers: []const []const u8 = &.{};
+    var manhattan = false;
+    if (src.isErc()) {
+        try models(p, src, positional.items, named.items, source_span, &params);
+    } else {
+        manhattan = positional.items.len > 0 and positional.items[positional.items.len - 1] == .word and std.mem.eql(u8, positional.items[positional.items.len - 1].word.name, "manhattan");
+        if (manhattan) {
+            _ = positional.pop();
+            try params.append(p.arena, .{ .name = "manhattan", .value = .{ .value = .{ .flag = true } } });
+        }
+        const range = src.layers();
+        const n = positional.items.len;
+        if (n < range[0] or n > range[1]) return p.failCode(source_span, .E3108, "{s} takes {d}{s} layer{s}, got {d}", .{ head.name, range[0], if (range[1] > range[0]) " or 2" else "", if (range[1] > 1) "s" else "", n });
+        const named_layers = try p.arena.alloc([]const u8, n);
+        for (positional.items, named_layers) |v, *l| l.* = try p.layerName(v);
+        layers = named_layers;
+        try lengths(p, src, named.items, source_span, &params);
     }
-    const range = src.layers();
-    const n = positional.items.len;
-    if (n < range[0] or n > range[1]) return p.failCode(source_span, .E3108, "{s} takes {d}{s} layer{s}, got {d}", .{ head.name, range[0], if (range[1] > range[0]) " or 2" else "", if (range[1] > 1) "s" else "", n });
-    const layers = try p.arena.alloc([]const u8, n);
-    for (positional.items, layers) |v, *l| l.* = try p.layerName(v);
-    try lengths(p, src, named.items, source_span, &params);
     if (warning) try params.append(p.arena, .{ .name = "warning", .value = .{ .value = .{ .flag = true } } });
-    const shape: Shape = .{ .source = src, .layer_count = @intCast(n), .manhattan = manhattan };
+    const shape: Shape = .{ .source = src, .layer_count = @intCast(layers.len), .manhattan = manhattan };
     var row: measure.MeasureRule = .{ .rule = id, .source = src, .require = measure.no_node, .first = first, .last = measure.no_node };
     var given_message = false;
     var given_property = false;
@@ -98,11 +115,16 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
         } else if (std.mem.eql(u8, part.name, "require")) {
             if (row.require != measure.no_node) return p.failCode(part.span, .E3110, "`require` is given twice", .{});
             const r = try parse_expr.expression(p, .{ .measure = shape });
-            switch (m.exprs.tag.items[r.node]) {
-                .lt, .le, .gt, .ge, .eq, .ne => {},
-                else => return p.failCode(r.span, .E3107, "`require` is one comparison (`measured >= limit`); its two sides are what the report shows", .{}),
-            }
-            const power = m.exprs.ty.items[m.exprs.lhs.items[r.node]].length;
+            const comparison = switch (m.exprs.tag.items[r.node]) {
+                .lt, .le, .gt, .ge, .eq, .ne => true,
+                else => false,
+            };
+            // A rule over nets or devices may require a condition: its
+            // violation shows the condition held 0 times where 1 was required.
+            if (!comparison and !(shape.source.isErc() and r.ty.condition)) return p.failCode(r.span, .E3107, "`require` is one comparison (`measured >= limit`), or a condition over nets or devices; its two sides are what the report shows", .{});
+            const side = if (comparison) m.exprs.ty.items[m.exprs.lhs.items[r.node]] else Ty{};
+            const power = side.length;
+            assert(power == 0 or !side.volt);
             if (power < 0 or power > 2) return p.failCode(r.span, .E3111, "`require` compares a power of length {d}; a report shows a length, an area or a bare number", .{power});
             row.require = r.node;
         } else return p.failCode(part.span, .E3110, "unknown part `{s}` of a measure; expected where:, require:, message: or property:", .{part.name});
@@ -121,6 +143,26 @@ pub fn measureRule(p: *Parser, id: []const u8, warning: bool) PErr!RuleSource {
 }
 
 // ---- private ----
+
+/// An ERC source's arguments: `nets` takes none; `devices` one or more
+/// device models in quotes, each once, as `model` parameters (lowering
+/// refuses a model no `device` statement declares).
+fn models(p: *Parser, src: Source, positional: []const Val, named: []const Named, span: Span, params: *std.ArrayList(NamedSource)) PErr!void {
+    assert(src.isErc());
+    if (named.len > 0) return p.failCode(named[0].span, .E3108, "{s} takes no parameter `{s}`", .{ @tagName(src), named[0].name });
+    if (src == .nets) {
+        assert(positional.len == 0);
+        return;
+    }
+    if (positional.len == 0) return p.failCode(span, .E3108, "devices takes one or more device models in quotes: devices(\"nfet\")", .{});
+    if (positional.len > max_models) return p.failCode(span, .E3110, "devices lists at most {d} models", .{max_models});
+    for (positional, 0..) |v, i| {
+        if (v != .str) return p.failCode(v.span(), .E3108, "devices takes device models in quotes, got {s}", .{try v.shown(p.scratch)});
+        for (positional[0..i]) |w| if (std.mem.eql(u8, w.str.text, v.str.text)) return p.failCode(v.span(), .E3110, "model \"{s}\" is given twice", .{v.str.text});
+        try params.append(p.arena, .{ .name = "model", .value = .{ .model = v.str.text } });
+    }
+    assert(params.items.len >= positional.len);
+}
 
 /// `name = expr[, name = expr ...]` after `property:`, each a number of at
 /// most an area, each name once; appended from `at`. Returns how many.

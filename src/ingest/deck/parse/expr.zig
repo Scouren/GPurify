@@ -150,8 +150,9 @@ fn atom(p: *Parser, scope: Scope, depth: u32) PErr!Typed {
     return p.failTok(t, "expected a number, a name or `(`, found {s}", .{try p.found(t)});
 }
 
-/// A number and its unit: a length or area on the grid, or a bare number
-/// (a whole one is a count), `%` a hundredth.
+/// A number and its unit: a length or area on the grid, a voltage in mV
+/// (an ERC source's rule only), or a bare number (a whole one is a count),
+/// `%` a hundredth.
 fn literal(p: *Parser, scope: Scope, v: Val) PErr!Typed {
     assert(v == .num);
     const n = v.num;
@@ -173,7 +174,13 @@ fn literal(p: *Parser, scope: Scope, v: Val) PErr!Typed {
                 ty = .number(2);
                 break @floatFromInt(try convert.area(p, v, "an area in an expression"));
             },
-            else => return p.failCode(span, .E3105, "{s} is {s}; an expression reads lengths, areas and bare numbers", .{ try v.shown(p.scratch), kinds.dimName(u.dim) }),
+            // Only a rule over nets or devices reads a voltage.
+            .voltage => if (scope == .measure and scope.measure.source.isErc()) {
+                ty = expr.voltage;
+                const d = Dec.parse(n.text, n.neg) orelse return p.fail(span, "number too long", .{});
+                break d.shifted(u.shift).toF64();
+            } else return p.failCode(span, .E3105, "{s} is a voltage; only a rule over nets or devices reads voltages", .{try v.shown(p.scratch)}),
+            else => return p.failCode(span, .E3105, "{s} is {s}; an expression reads lengths, areas and bare numbers{s}", .{ try v.shown(p.scratch), kinds.dimName(u.dim), if (scope == .measure and scope.measure.source.isErc()) ", and voltages" else "" }),
         }
     } else return p.failCode(span, .E3105, "unknown unit `{s}` (write a blank around `/`: `100nm / 2`)", .{n.unit});
     if (!(@abs(value) < 0x1p53)) return p.failCode(span, .E3111, "{s} is past 2^53 grid units, where a number stops being exact", .{try v.shown(p.scratch)});
@@ -255,6 +262,7 @@ fn typed(p: *Parser, tag: Tag, a: Ty, b: Ty, span: Span) PErr!Ty {
 }
 
 fn dimension(ty: Ty) []const u8 {
+    if (ty.volt) return "a voltage";
     return switch (ty.length) {
         0 => "a bare number",
         1 => "a length",

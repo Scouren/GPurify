@@ -1,5 +1,6 @@
 //! A `measure` rule back to text: its `RuleSource` row (layers, the
-//! source's parameters, `manhattan`, `warning`) and its program, each expression written with
+//! source's parameters, `manhattan`, `warning`; an ERC source's models)
+//! and its program, each expression written with
 //! the fewest parentheses that read back to the same nodes. A literal is
 //! written in its dimension's deck unit (`nm`, `nm2`, a bare number, `%`
 //! for a fraction that is no count), so it reads back to the same value and
@@ -30,7 +31,12 @@ pub fn measureRule(p: *const Printer, r: RuleSource, warning: bool) PrintError![
     var layers: std.ArrayList([]const u8) = .empty;
     for (r.layers) |layer| try layers.append(p.arena, if (print_layers.hidden(layer)) try p.expr(try p.row(layer)) else layer);
     var lengths: std.ArrayList([]const u8) = .empty;
+    var models: std.ArrayList([]const u8) = .empty;
     for (r.params) |prm| {
+        if (row.source == .devices and std.mem.eql(u8, prm.name, "model") and prm.value == .model) {
+            try models.append(p.arena, prm.value.model);
+            continue;
+        }
         if (prm.value != .value) return p.unprintable("rule {s}: parameter {s} is no value", .{ r.id, prm.name });
         const v = prm.value.value;
         if (std.mem.eql(u8, prm.name, "manhattan") and v == .flag and v.flag) {
@@ -40,9 +46,19 @@ pub fn measureRule(p: *const Printer, r: RuleSource, warning: bool) PrintError![
         } else if (!(std.mem.eql(u8, prm.name, "warning") and v == .flag)) return p.unprintable("rule {s}: a measure takes no parameter {s}", .{ r.id, prm.name });
     }
     var text: std.ArrayList(u8) = .empty;
-    try text.print(p.arena, "rule {s}{s} measure({s}({s}", .{ r.id, if (warning) " warning" else "", @tagName(row.source), try std.mem.join(p.arena, ", ", layers.items) });
-    if (lengths.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", lengths.items)});
-    try text.appendSlice(p.arena, ")");
+    try text.print(p.arena, "rule {s}{s} measure(", .{ r.id, if (warning) " warning" else "" });
+    switch (row.source) {
+        .nets => try text.appendSlice(p.arena, "nets"),
+        .devices => {
+            if (models.items.len == 0) return p.unprintable("rule {s}: devices names no model", .{r.id});
+            try text.print(p.arena, "devices({s})", .{try p.quotedAll(models.items, ", ")});
+        },
+        else => {
+            try text.print(p.arena, "{s}({s}", .{ @tagName(row.source), try std.mem.join(p.arena, ", ", layers.items) });
+            if (lengths.items.len > 0) try text.print(p.arena, "; {s}", .{try std.mem.join(p.arena, ", ", lengths.items)});
+            try text.appendSlice(p.arena, ")");
+        },
+    }
     if (row.where != measure.no_node) try text.print(p.arena, ", where: {s}", .{try node(p, e, row.where, 0, 0)});
     try text.print(p.arena, ", require: {s}", .{try node(p, e, row.require, 0, 0)});
     if (row.message.len > 0) try text.print(p.arena, ", message: {s}", .{try p.quoted(row.message)});
@@ -89,12 +105,14 @@ fn node(p: *const Printer, e: ExprTable, i: u32, min: u8, depth: u32) PrintError
     return if (power(n.tag) < min) std.fmt.allocPrint(a, "({s})", .{text}) else text;
 }
 
-/// A literal in its deck unit: a length in `nm`, an area in `nm2`, a count
+/// A literal in its deck unit: a voltage in `mV`, a length in `nm`, an area in `nm2`, a count
 /// as a whole number, any other bare number as itself (`%` when whole, so
 /// it reads back as no count).
 fn literal(p: *const Printer, v: f64, ty: expr.Ty) PrintError![]const u8 {
     if (!(v >= 0) or !(v < 0x1p53)) return p.unprintable("the literal {d} is negative or past 2^53; a deck writes `-` and a magnitude", .{v});
     const whole = @floor(v) == v;
+    // A voltage in mV, written as a decimal so it reads back exactly.
+    if (ty.volt) return std.fmt.allocPrint(p.arena, "{d}mV", .{v});
     switch (ty.length) {
         1, 2 => {
             if (!whole) return p.unprintable("the literal {d} is no whole number of grid units", .{v});
