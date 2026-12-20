@@ -37,6 +37,7 @@ test "a state reads back and writes again the same bytes" {
     try testing.expectEqual(@as(i128, 90), r.found.measured.items[1]);
     try testing.expectEqual(@as(usize, 1), r.found.marker_row.items.len);
     try testing.expect(back.find("m2.space") == null);
+    try testing.expectEqualSlices(u32, &.{ 0, state.no_class, 0 }, back.find("m1.dn").?.classesOf(0));
 }
 
 test "a damaged state is named for what it is, never read" {
@@ -64,13 +65,14 @@ test "a damaged state is named for what it is, never read" {
     try testing.expectEqualStrings("written by gpurify 1.2.3, this is 1.2.4", (try state.decode(arena, bytes, "1.2.4")).stale);
     const old = try arena.dupe(u8, bytes);
     old[state.magic.len] = 7;
-    try testing.expectEqualStrings("state format 7, this build reads format 1", (try state.decode(arena, old, "1.2.3")).stale);
+    try testing.expectEqualStrings("state format 7, this build reads format 2", (try state.decode(arena, old, "1.2.3")).stale);
     const long = try std.mem.concat(arena, u8, &.{ bytes, "x" });
     try testing.expectEqualStrings("bytes past the end of the state", (try state.decode(arena, long, "1.2.3")).corrupt);
     try testing.expectEqualStrings("not an incremental state (no header)", (try state.decode(arena, "gds", "1.2.3")).corrupt);
 }
 
-/// Four rows, one rule of two regions, three findings, one marked.
+/// Four rows, one rule of two regions, three findings, one marked, and a
+/// net rule of one region.
 fn sample(arena: Allocator) !state.State {
     var s: state.State = .{ .keys = .{ .deck = @splat(1), .options = @splat(2), .layout = @splat(3) } };
     try s.rows.appendSlice(arena, &.{ 11, 22, 33, 44 });
@@ -88,9 +90,13 @@ fn sample(arena: Allocator) !state.State {
         });
     }
     try found.setMarker(arena, 1, .{ .shape = .box, .points = &.{ .{ .x = 0, .y = 0 }, .{ .x = 5, .y = 9 } } });
-    var r = try state.Rule.init(arena, "m1.space", 120);
-    try r.addRegion(arena, &.{ 0, 2 }, 2, &found, .{ 0, 1 });
-    try r.addRegion(arena, &.{ 1, 3 }, 2, &found, .{ 1, 3 });
+    var r = try state.Rule.init(arena, "m1.space", 120, false);
+    try r.addRegion(arena, &.{ 0, 2 }, null, 2, &found, .{ 0, 1 });
+    try r.addRegion(arena, &.{ 1, 3 }, null, 2, &found, .{ 1, 3 });
     try s.rules.append(arena, r);
+    // A net rule: rows 0, 1 and 3 in one region, 0 and 3 on one net, 1 on none.
+    var n = try state.Rule.init(arena, "m1.dn", 300, true);
+    try n.addRegion(arena, &.{ 0, 1, 3 }, &.{ 0, state.no_class, 0 }, 1, &found, .{ 2, 3 });
+    try s.rules.append(arena, n);
     return s;
 }
