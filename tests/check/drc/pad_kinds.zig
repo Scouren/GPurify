@@ -38,6 +38,21 @@ const disc = [_][2]i64{
     .{ 0, 670 },    .{ 0, 330 },    .{ 97, 230 },  .{ 230, 97 },
 };
 
+/// 8-gons in a 1000 box, 2 horizontal and 2 vertical edges, corner `k`
+/// (counter-clockwise from the lower left) cut `(cx[k], cy[k])`, slope
+/// cy/cx; area 1000000 - sum(cx * cy) / 2. Two diagonals at 30 degrees
+/// (300, 173), two at 45: 858100.
+const skew_pair = cut(.{ 300, 300, 300, 300 }, .{ 173, 300, 173, 300 });
+/// Two at 30 degrees, two at 60 (173, 300): 896200.
+const skew_all = cut(.{ 300, 173, 300, 173 }, .{ 173, 300, 173, 300 });
+/// Corner 0 at 393/400 = 0.9825, under tan(44.5) = 0.98269: 786400.
+const under = cut(.{ 400, 300, 300, 300 }, .{ 393, 300, 300, 300 });
+/// Corner 0 at 408/400 = 1.02, over tan(45.5) = 1.01761: 783400.
+const over = cut(.{ 400, 300, 300, 300 }, .{ 408, 300, 300, 300 });
+/// Corner 0 at 394/400 = 0.985 and corner 2 at 407/400 = 1.0175, both
+/// inside the band: an octagon, 749800.
+const inside = cut(.{ 400, 300, 400, 300 }, .{ 394, 300, 407, 300 });
+
 const rules =
     \\rule both pad_shape(met1; circle: true, octagon: true)
     \\rule circ pad_shape(met1; circle: true)
@@ -54,6 +69,14 @@ fn moved(comptime ring: []const [2]i64, dx: i64, dy: i64) [ring.len][2]i64 {
     var out: [ring.len][2]i64 = undefined;
     for (ring, &out) |p, *q| q.* = .{ p[0] + dx, p[1] + dy };
     return out;
+}
+
+fn cut(cx: [4]i64, cy: [4]i64) [8][2]i64 {
+    const s = 1000;
+    return .{
+        .{ cx[0], 0 },     .{ s - cx[1], 0 }, .{ s, cy[1] },     .{ s, s - cy[2] },
+        .{ s - cx[2], s }, .{ cx[3], s },     .{ 0, s - cy[3] }, .{ 0, cy[0] },
+    };
 }
 
 /// Compiles `rule`; the error and the parameter the diagnostic names, or
@@ -95,6 +118,29 @@ test "pad_shape flags each merged figure of no allowed class, under every symmet
         .{ .id = "both", .findings = &flagged },
         .{ .id = "circ", .findings = &(flagged ++ [_]Finding{ .area(8200), .area(8200) }) },
         .{ .id = "octo", .findings = &(flagged ++ [_]Finding{.area(784978)}) },
+    });
+}
+
+test "an 8-gon in a square box is an octagon only when its four diagonals are within 44.5 to 45.5 degrees" {
+    // Oracle: hand-worked slopes and areas (the constants' comments): 30
+    // and 60 degree diagonals, and one diagonal just under or just over the
+    // band, are no octagon, so every row flags them; the 8-gon just inside
+    // the band on both sides is one, allowed by the octagon rows. None has
+    // 16 vertices, so none is a circle.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var l: common.Layout = .{};
+    defer l.deinit();
+    try l.polygon("met1", &skew_pair);
+    try l.polygon("met1", &moved(&skew_all, 2000, 0));
+    try l.polygon("met1", &moved(&under, 4000, 0));
+    try l.polygon("met1", &moved(&over, 6000, 0));
+    try l.polygon("met1", &moved(&inside, 8000, 0));
+    const flagged = [_]Finding{ .area(858100), .area(896200), .area(786400), .area(783400) };
+    try common.checkEverywhere("pad_shape octagons", try common.deck(arena.allocator(), rules), &l, &.{
+        .{ .id = "both", .findings = &flagged },
+        .{ .id = "circ", .findings = &(flagged ++ [_]Finding{.area(749800)}) },
+        .{ .id = "octo", .findings = &flagged },
     });
 }
 
