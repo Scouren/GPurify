@@ -58,6 +58,7 @@ const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
 const early = @import("early/root.zig");
+const incremental = @import("incremental/root.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -139,6 +140,12 @@ pub const RunOptions = struct {
     /// net's worst node through the walk (`Outputs.dynamic.wave`), for
     /// `--dynamic-waves`: a second walk of that row.
     dynamic_waves: bool = false,
+    /// The incremental session (incremental/root.zig, catalog FLOW-008):
+    /// the DRC stage answers the rules its region cache takes from the
+    /// previous run's state and fills the next one; the report is the
+    /// same. The cache runs on the flat route only: a per-cell or tiled
+    /// DRC run leaves every rule to its route. Null: no state.
+    incremental: ?*incremental.Session = null,
 };
 
 /// The `--loop` solve (checks_pex.zig): the signal and return nets' label
@@ -353,7 +360,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = off.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, off) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
-    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) } }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
+    const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) }, .incremental = options.incremental }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const erc: StageStatus = if (options.checks.erc) try domain(gpa, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
