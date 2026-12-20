@@ -19,6 +19,7 @@ options:
   --vcd <file>                         A value change dump (VCD text; FSDB is refused): each simulated instance switches at its signals' toggles in dynamic_ir_drop. Needs --currents.
   --windows <file>                     Timing windows, a table of instance (or glob), start and width: each instance switches once in its window in dynamic_ir_drop. Needs --currents.
   --dynamic-waves <file>               Also writes the RLC dynamic_ir_drop walk's drop at each supply net's worst node, step by step, as a plain table.
+  --noise-map <file>                   Also writes the substrate_noise rows' transfer impedances, victim noise and the die's noise map, as CSV.
   --sim-models <file>                  A device model file the simulated rules' ngspice benches include. Repeat for more.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).

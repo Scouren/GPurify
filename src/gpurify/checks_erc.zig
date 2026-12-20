@@ -16,11 +16,13 @@
 //! stage. The first walked RLC `dynamic_ir_drop` row's report is copied to
 //! `Outputs.dynamic`. The simulated rows' benches run before the check
 //! (simulate.zig); no simulator, or none on PATH, refuses those rows,
-//! each with its reason in `Outputs.refusals`.
+//! each with its reason in `Outputs.refusals`. The `substrate_noise` rows
+//! are answered on PEX's substrate network first (substrate/noise.zig),
+//! their CSV copied to `Outputs.noise_map` when asked.
 //!
 //! Contents:
 //! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool,
-//!   out: *Outputs) Allocator.Error!StageStatus`
+//!   noise_map: bool, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn designExtent(loaded: *const Loaded) Bbox`
 
 const std = @import("std");
@@ -43,6 +45,7 @@ const CompareOptions = check.lvs.CompareOptions;
 const placeCurrents = @import("currents.zig").placeCurrents;
 const placePower = @import("power_table.zig").placePower;
 const simulate = @import("simulate.zig");
+const substrate_noise = @import("substrate/noise.zig");
 const Simulator = simulate.Simulator;
 const StrId = geom.StrId;
 const run_ = @import("run.zig");
@@ -61,7 +64,7 @@ const Key = struct {
     }
 };
 
-pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool, noise_map: bool, out: *Outputs) Allocator.Error!StageStatus {
     if (loaded.netlist_only) return runNetlistErc(scratch, run_arena, loaded, out);
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
         var names: std.ArrayList(u8) = .empty;
@@ -105,6 +108,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     defer thermal.deinit(scratch);
     const distances = try ldeDistances(scratch, loaded, extracted);
     defer scratch.free(distances);
+    const noise = try substrate_noise.answersInto(scratch, run_arena, loaded, extracted, die, noise_map, &out.refusals);
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
         .ports = &extracted.ports,
@@ -120,6 +124,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         .heat = heat,
         .thermal = &thermal,
         .lde = .{ .rows = deck.lvs.lde, .measured = distances },
+        .substrate_noise = noise.inputs,
         .activity = if (switching) &activity else null,
         .dynamic = &dynamic,
     };
@@ -129,6 +134,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);
+    out.noise_map = noise.map;
     return .ran;
 }
 

@@ -240,9 +240,15 @@ to check isolation.
 
 **How GPurify measures it.** GPurify models the silicon under the drawn die as horizontal layers of
 uniform resistivity, from the deck's profile, with insulating sides. Every shape of a net on a port
-layer is one contact on the top face, all of that net's shapes at one potential. GPurify solves the
-silicon on a graded grid and writes the port admittance as resistors: one between every two port
-nets, and one from each to the backside when the backside is grounded.
+layer is one contact on the top face, all of that net's shapes at one potential, ideal or behind the
+layer's specific contact resistivity. A well or diffusion on a `pex_junction` layer is a doped
+volume down to its depth, its boundary one node, joined to its net through the junction's
+capacitance at its reverse bias. Implant regions (`pex_doping`) change the resistivity under their
+shapes down to their depth, and trenches (`pex_trench`) carry no current there. GPurify solves the
+silicon on a graded grid, the cells above the deepest volume or region one by one and the layers
+below them through their lateral modes, and writes the port admittance as resistors: one between
+every two ports, and one from each to the backside when the backside is grounded. A junction adds a
+capacitor from its net to its silicon node.
 
 ![Two substrate taps t1 and t2 on a two-layer silicon profile over a grounded backside, extracted as resistors of 1.78 MΩ between t1 and t2 and 47.3 kΩ from each to ground](../../diagrams/pex-013.svg)
 
@@ -290,11 +296,27 @@ of one net, the same values are comments, `// substrate t1 t2 1775788.233788`.
 | `ports` | list of layers | Conductor layers whose shapes contact the silicon. Each net's shapes on them are one contact. |
 | `backside` | `grounded` or `floating` | A grounded backside is a contact at ground; a floating one carries no current. |
 | `profile` | list of (thickness, resistivity) | The silicon's layers from the top down. Resistivity is in Ω·cm, written as a bare number. |
+| `pex_junction <layer>` | depth, area and sidewall capacitance, grading, potential, bias | A well or diffusion layer: each net's connected shapes a doped volume, `C = (A·area + P·sidewall) / (1 + bias/potential)^grading`. |
+| `pex_contact <layer>` | resistivity, Ω·µm² | A port layer's specific contact resistivity, a film over each shape. |
+| `pex_doping <layer>` | depth, resistivity (Ω·cm) | An implant: under the shapes, down to the depth, this resistivity. |
+| `pex_trench <layer>` | depth | A shallow or deep trench: under the shapes, down to the depth, an insulator. |
 
-**Status and limits.** Partial. The profile is the deck's, and no open PDK publishes one. Not
-modelled: junction and substrate capacitance (a well is a contact, not a doped volume), lateral
-doping changes, contact resistance and trench isolation. A grid of more than 1500 lines on an axis
-is refused. Open issue:
+The statements are in [the deck reference](../deck/extraction.md#substrate-network). Each is
+checked against a closed form or a reference: the junction capacitance against the abrupt and
+linearly graded depletion widths from the doping (Sze, *Physics of Semiconductor Devices*, §2.3); a
+well filling the die, a contact film and stacked implants against Ohm's law in series; an implant
+over the whole die against the profile with that layer, bit for bit; a trench through the slab
+against an exact zero coupling; a wall partway down against the conformal map of a thin barrier in a
+channel, `ΔR = 4ρ/(πW) · ln csc(π(D − d)/2D)` (within 3 %, the wall's tip resolved to the grid).
+
+The ERC rule `substrate_noise` drives this network with currents at aggressor nets and reads the
+noise at victim nets, with a noise map over the die
+([ERC-E16](../erc/electromigration.md#erc-e16-substrate-noise-analysis-and-noise-maps)).
+
+**Status and limits.** Partial. The profile is the deck's, and no open PDK publishes one. A grid of
+more than 1500 lines on an axis is refused: the lateral modes are dense. The silicon's own
+capacitance (its dielectric relaxation) is out, so noise is quasi-static through the silicon, and a
+junction's capacitance is its small-signal value at the stated bias. Open issue:
 [PEX-013: Substrate network extraction](https://github.com/OpenFAT/GPurify/issues/12).
 
 **Sources.** GPurify-specific; substrate extraction is offered by the Synopsys StarRC and Cadence

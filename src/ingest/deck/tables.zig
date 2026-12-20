@@ -9,7 +9,7 @@
 //! - `pub const Deck`, `pub const DerivedSupply`
 //! - `pub const Reports`, `P2p`, `Coupling`, `Edits`, `FillSpec`, `WidenSpec`
 //! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
-//!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
+//!   `SubstrateModel`, `JunctionModel`, `ContactModel`, `RegionModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
 //! - `pub const Selection`, `Selection.any(s: Selection) bool`
 //! - `pub const ScaleRow`, `ScaleRow.keys`
@@ -232,6 +232,14 @@ pub const PexModels = struct {
     tsv: std.ArrayList(TsvModel) = .empty,
     /// `pex_substrate ...`, at most one (PEX-013).
     substrate: ?SubstrateModel = null,
+    /// The `pex_junction` lines (P30): wells and diffusions as doped
+    /// volumes behind a junction capacitance, in deck order.
+    junctions: std.ArrayList(JunctionModel) = .empty,
+    /// The `pex_contact` lines (P30): a substrate port layer's specific
+    /// contact resistivity.
+    contacts: std.ArrayList(ContactModel) = .empty,
+    /// The `pex_doping` and `pex_trench` lines (P30), in deck order.
+    regions: std.ArrayList(RegionModel) = .empty,
     /// The `pex_reduce` lines (PEX-008, P32, P33).
     reduction: Reduction = .{},
     /// The `pex_select` lines (P34).
@@ -389,6 +397,19 @@ pub const SubstrateModel = struct {
     /// Each layer's `(thickness nm, resistivity Ω·cm)`, top-down.
     layers: []const [2]f64,
 };
+
+/// One `pex_junction <layer> depth <d> area <c> sidewall <c> grading <m>
+/// potential <v> bias <v>` line: depth in nm, zero-bias capacitance in
+/// aF/µm² and aF/µm, potential and reverse bias in mV.
+pub const JunctionModel = struct { layer: []const u8, depth_nm: f64, area_af_um2: f64, sidewall_af_um: f64, grading: f64, potential_mv: f64, bias_mv: f64 };
+
+/// One `pex_contact <layer> resistivity <ρc>` line, ρc in Ω·µm².
+pub const ContactModel = struct { layer: []const u8, ohm_um2: f64 };
+
+/// One `pex_doping <layer> depth <d> resistivity <ρ>` line (Ω·cm), or a
+/// `pex_trench <layer> depth <d>` line, an insulator (`ohm_cm` infinite);
+/// depth in nm.
+pub const RegionModel = struct { layer: []const u8, depth_nm: f64, ohm_cm: f64 };
 
 /// One `pex_tsv` line.
 pub const TsvModel = struct { layer: []const u8, length_nm: f64, liner_nm: f64, liner_k: f64 };

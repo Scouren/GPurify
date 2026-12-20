@@ -257,6 +257,7 @@ pub const specs = .{
     .matching_mismatch = spec(struct { group: Expr }, struct { max_sigma_vt: ?f64 = null, max_sigma_beta: ?f64 = null }),
     .thermal_map = spec(struct { layers: []const []const u8 }, struct { cell: Dbu, conductivity: []const f64, tcr: []const f64, substrate_thickness: Dbu, substrate_conductivity: f64, sink_temperature: f64, ambient_temperature: f64, film_coefficient: f64, device_thermal_resistance: f64, max_temperature: f64, tolerance: f64, max_iterations: u32 }),
     .lde_limit = spec(struct {}, struct { model: []const []const u8, measure: u32, min: Dbu }),
+    .substrate_noise = spec(struct {}, struct { aggressor: []const []const u8, current: []const f64, victim: []const []const u8, quiet: []const []const u8 = &.{}, frequency: []const f64 = &.{}, max: f64 }),
 };
 
 /// Every kind, DRC then ERC, by the name a deck row resolves to.

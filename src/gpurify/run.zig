@@ -141,6 +141,9 @@ pub const RunOptions = struct {
     /// net's worst node through the walk (`Outputs.dynamic.wave`), for
     /// `--dynamic-waves`: a second walk of that row.
     dynamic_waves: bool = false,
+    /// The `substrate_noise` rows also write their transfer impedances,
+    /// noise and face map (`Outputs.noise_map`), for `--noise-map`.
+    noise_map: bool = false,
     /// The checkpoint every DRC rule and every ERC, LVS and PEX stage is a
     /// unit of (checkpoint/root.zig): restored when the session holds it,
     /// stored the moment it finishes. Null: none. The report is the same.
@@ -256,6 +259,9 @@ pub const Outputs = struct {
     /// report's load and feed tables and `--dynamic-waves`; `solved` false
     /// otherwise.
     dynamic: check.erc.power.drops.DynamicOut = .{},
+    /// The `substrate_noise` rows' CSV (gpurify/substrate/noise.zig), for
+    /// `--noise-map`; empty unless asked and a row solved.
+    noise_map: []const u8 = "",
     /// Under `drc_mode = .tiled`, the asked tile edge and the edge the
     /// tiles had, in database units, when the asked one was raised
     /// (`tile.edgeUsed`); null otherwise. Not in the report, which any
@@ -369,7 +375,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const ck = options.checkpoint;
-    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, options.noise_map, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);

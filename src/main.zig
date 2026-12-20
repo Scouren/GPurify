@@ -310,6 +310,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     if (cli_.command == .check) try markers.writeEsdNetlist(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, &header, err);
     if (cli_.command == .check) try markers.writeThermalMap(env.io, env.dir, arena, cli_, ran.outputs, err);
+    if (cli_.command == .check) try markers.writeNoiseMap(env.io, env.dir, cli_, ran.outputs, err);
     if (cli_.command == .check) try markers.writeDynamicWaves(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     // The loop lines join the held report lines; its files refuse here,
     // still before the first byte.

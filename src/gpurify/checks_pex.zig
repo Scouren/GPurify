@@ -57,6 +57,7 @@ const pex_resistance = @import("pex_resistance.zig");
 const pex_inner = @import("pex_inner.zig");
 const pex_effects = @import("pex_effects.zig");
 const pex_patterns = @import("pex_patterns.zig");
+const substrate = @import("substrate/root.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -130,21 +131,14 @@ const Pex = struct {
         for (deck.pex_models.tsv.items) |m| if (deck.layers.id(&loaded.strings, m.layer)) |layer|
             try tsvs.append(scratch, .{ .layer = layer, .length_nm = m.length_nm, .liner_nm = m.liner_nm, .liner_k = m.liner_k });
         try extract.tsv.addInto(scratch, &net, p.store, poly_net, vias, tsvs.items, grid);
-        if (deck.pex_models.substrate) |model| {
-            var ports: std.ArrayList(LayerId) = .empty;
-            for (model.ports) |name| if (deck.layers.id(&loaded.strings, name)) |l| try ports.append(scratch, l);
-            // nm and Ω·cm to µm and Ω·µm.
-            const layers = try scratch.alloc([2]f64, model.layers.len);
-            for (model.layers, layers) |l, *o| o.* = .{ l[0] / 1000.0, l[1] * 1e4 };
-            const profile: extract.substrate.Profile = .{ .layers = layers, .backside = if (model.grounded) .grounded else .floating };
+        if (try substrate.modelOf(scratch, loaded)) |model| {
             var sub_refusal: extract.substrate.Refusal = .{};
-            extract.substrate.addInto(scratch, p.device.threads, &net, p.store, poly_net, profile, ports.items, designExtent(loaded), grid, &sub_refusal) catch |err| {
-                why.* = switch (err) {
-                    error.TooLarge => try std.fmt.allocPrint(p.run_arena, "pex_substrate: the substrate grid needs {d} lines on an axis, more than {d}", .{ sub_refusal.lines, extract.substrate.max_lines }),
-                    error.NoConvergence => "pex_substrate: the substrate solve did not converge",
-                    error.OutOfMemory => return error.OutOfMemory,
-                };
-                return null;
+            extract.substrate.addInto(scratch, p.device.threads, &net, p.store, poly_net, model, designExtent(loaded), grid, &sub_refusal) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => |e| {
+                    why.* = try substrate.refusalText(p.run_arena, e, sub_refusal);
+                    return null;
+                },
             };
         }
         var fill_refusal: extract.fill.Refusal = .{};

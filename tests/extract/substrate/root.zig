@@ -73,7 +73,7 @@ fn solve(profile: substrate.Profile, domain: Rect, ports: []const []const Rect, 
     var lines: substrate.Lines = .empty;
     defer lines.deinit(gpa);
     var refusal: substrate.Refusal = .{};
-    try substrate.linesInto(gpa, profile, domain, xs.items, ys.items, level, &lines, &refusal);
+    try substrate.linesInto(gpa, profile, domain, xs.items, ys.items, &.{}, level, &lines, &refusal);
     const ny = lines.y.items.len;
     const held = try gpa.alloc(u32, lines.x.items.len * ny);
     defer gpa.free(held);
@@ -87,7 +87,7 @@ fn solve(profile: substrate.Profile, domain: Rect, ports: []const []const Rect, 
             } else substrate.no_port;
         }
     }
-    try substrate.admittanceInto(gpa, 8, profile, &lines, held, @intCast(ports.len), out);
+    try substrate.admittanceInto(gpa, 8, profile, &lines, .{ .held = held }, @intCast(ports.len), out, null);
 }
 
 /// Three contacts of unequal size at unequal spacing, one an L of two
@@ -219,7 +219,7 @@ test "a net's port shapes become its substrate resistance to ground" {
     try n.node_layer.append(gpa, @fromBackingInt(0));
     var refusal: substrate.Refusal = .{};
     const profile: substrate.Profile = .{ .layers = &.{ .{ 2.0, 100.0 }, .{ 5.0, 1000.0 } }, .backside = .grounded };
-    try substrate.addInto(gpa, 8, &n, &store, &.{ 0, 0 }, profile, &.{@fromBackingInt(0)}, .{ .xlo = 0, .ylo = 0, .xhi = 10_000, .yhi = 10_000 }, .{ .dbu_per_um = 1000 }, &refusal);
+    try substrate.addInto(gpa, 8, &n, &store, &.{ 0, 0 }, .{ .profile = profile, .ports = &.{@fromBackingInt(0)} }, .{ .xlo = 0, .ylo = 0, .xhi = 10_000, .yhi = 10_000 }, .{ .dbu_per_um = 1000 }, &refusal);
     try testing.expectEqual(1, n.elementCount());
     try testing.expectEqual(extract.network.Kind.substrate_resistance, n.kind.items[0]);
     try testing.expectEqual(extract.network.NodeId.ground, n.to.items[0]);
@@ -227,5 +227,8 @@ test "a net's port shapes become its substrate resistance to ground" {
 }
 
 test {
+    _ = @import("medium.zig");
+    _ = @import("junction.zig");
+    _ = @import("noise.zig");
     if (paths.slow_tests) _ = @import("slow.zig");
 }

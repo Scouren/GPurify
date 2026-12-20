@@ -96,7 +96,7 @@ pub fn ercClass(kind: ErcKind) Class {
         // Whole-net sums, network solves, simulations and die-wide maps.
         .antenna, .antenna_electrical, .antenna_well, .antenna_technology, .density_cmp, .ir_drop, .dynamic_ir_drop, .em_thermal => .global,
         .p2p_resistance, .esd_path, .esd_pin_pair, .esd_clamp_resistance, .esd_bump_p2p, .esd_transient, .combinational_loop => .global,
-        .sim_dc_path, .sim_floating_gate, .sim_operating, .latchup_margin, .thermal_map => .global,
+        .sim_dc_path, .sim_floating_gate, .sim_operating, .latchup_margin, .thermal_map, .substrate_noise => .global,
     };
 }
 

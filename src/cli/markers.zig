@@ -5,7 +5,9 @@
 //! (`--esd-netlist`, report E09, gpurify/esd_netlist.zig), and its thermal
 //! map as a grid file (`--thermal-map`, catalog ERC-E15,
 //! gpurify/export/thermal.zig), and its dynamic IR drop probe waves as a
-//! table (`--dynamic-waves`, catalog ERC-E11, gpurify/export/dynamic.zig). In: the run's loaded layout and its
+//! table (`--dynamic-waves`, catalog ERC-E11, gpurify/export/dynamic.zig),
+//! and its substrate noise as CSV (`--noise-map`, reports E30, P31,
+//! gpurify/substrate/noise.zig). In: the run's loaded layout and its
 //! outputs. Out: the files, each written whole under a temporary name
 //! and renamed into place, and a refusal on stderr for
 //! anything they cannot say. The stdout report is unchanged by any of them.
@@ -15,6 +17,7 @@
 //! - `pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
 //! - `pub fn writeEsdNetlist(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, extracted: ?*const gpurify.Extracted, head: *const gpurify.@"export".Header, err: *Writer) Error!void`
 //! - `pub fn writeThermalMap(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
+//! - `pub fn writeNoiseMap(io: std.Io, dir: std.Io.Dir, cli_: *const args.Cli, outputs: *const gpurify.Outputs, err: *Writer) Error!void`
 //! - `pub fn writeDynamicWaves(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, outputs: *const gpurify.Outputs,
 //!   err: *Writer) Error!void`
 
@@ -135,6 +138,16 @@ pub fn writeThermalMap(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *con
     var bytes: Writer.Allocating = .init(arena);
     try gpurify.@"export".thermal.writeGrid(&bytes.writer, &outputs.thermal);
     try save(io, dir, path, bytes.written(), err);
+}
+
+/// Writes the CSV `cli_.noise_map` names; nothing when it names none.
+/// Refused on `err` when no `substrate_noise` row solved.
+pub fn writeNoiseMap(io: std.Io, dir: std.Io.Dir, cli_: *const args.Cli, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
+    const path = cli_.noise_map orelse return;
+    assert(cli_.command == .check and cli_.options.checks.erc and cli_.options.noise_map);
+    assert(path.len > 0);
+    if (outputs.noise_map.len == 0) return refuse(err, "--noise-map: no substrate_noise row solved, so the run has no noise to write", .{});
+    try save(io, dir, path, outputs.noise_map, err);
 }
 
 // ---- private ----

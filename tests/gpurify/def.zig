@@ -658,6 +658,102 @@ test "two taps on a floating backside are one resistor between their nets" {
     try testing.expect(card);
 }
 
+test "a well's junction is a c card in dspf and a comment in spef" {
+    // Oracle: closed form (PEX-013, the SPICE depletion law): the 10 × 10
+    // µm well, 100 µm² and 40 µm of sidewall at 500 aF/µm² and 200 aF/µm,
+    // reverse biased 1.6 V against 0.8 V with grading ½, is `58 / √3 =
+    // 33.486 fF` from `vdd` to its silicon side; DSPF writes it as a `C`
+    // card, SPEF (whose sections cannot hold it) as a comment.
+    const well_lef = "VERSION 5.8 ;\nUNITS DATABASE MICRONS 1000 ; END UNITS\nLAYER tap TYPE ROUTING ; WIDTH 1 ; END tap\nLAYER nwell TYPE ROUTING ; WIDTH 1 ; END nwell\nEND LIBRARY\n";
+    const well_deck =
+        \\grid 1nm
+        \\extraction rcc coupling_halo 10
+        \\layer tap = gds(1, 0)
+        \\layer nwell = gds(2, 0)
+        \\connect conductors [tap, nwell]
+        \\connect touch_within_layer
+        \\connect label tap names tap
+        \\connect label nwell names nwell
+        \\pex tap thickness 100nm height 0nm sheet 1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+        \\pex nwell thickness 100nm height 0nm sheet 1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+        \\pex_substrate ports [tap] backside grounded profile [(2um, 1), (5um, 10)]
+        \\pex_junction nwell depth 2um area 500aF/um2 sidewall 200aF/um grading 0.5 potential 800mV bias 1600mV
+        \\
+    ;
+    var c: Case = try .init(try design(gpa, "SPECIALNETS 2 ;\n- vdd + RECT nwell ( 0 0 ) ( 10000 10000 ) ;\n- vss + RECT tap ( 20000 0 ) ( 22000 2000 ) ;\nEND SPECIALNETS"), well_lef, well_deck);
+    defer c.deinit();
+    const s = try c.substrate();
+    const r = try c.run(.{ .pex = true });
+    const network = &r.outputs.parasitics.?;
+    var caps: usize = 0;
+    for (network.kind.items, network.value.items) |k, v| if (k == .junction_cap) {
+        caps += 1;
+        try testing.expectApproxEqRel(58.0 / @sqrt(3.0), v, 1e-12);
+    };
+    try testing.expectEqual(1, caps);
+    try testing.expect(std.mem.indexOf(u8, s.spef, "// junction vdd") != null);
+    var lines = std.mem.splitScalar(u8, s.dspf, '\n');
+    const card = while (lines.next()) |l| (if (l.len > 0 and l[0] == 'C' and std.mem.indexOf(u8, l, "vdd") != null) break true) else false;
+    try testing.expect(card);
+}
+
+test "a substrate noise row flags a victim over its limit" {
+    // Oracle: hand-worked two-port on the network PEX writes (E30, P31):
+    // with PEX's resistors between taps `a` and `b` and from each to the
+    // grounded backside, 100 µA into `a` lifts `b` by `I·g_ab / det(Y)`
+    // (Cramer's rule on the 2 × 2 nodal matrix), against ERC's own solve
+    // of the admittance. A limit a hair under it flags `b` once with that
+    // voltage; a hair over, nothing, the victim examined; a victim no label
+    // names refuses the row with its reason.
+    const nets = "SPECIALNETS 2 ;\n- a + RECT tap ( 0 0 ) ( 2000 2000 ) ;\n- b + RECT tap ( 8000 0 ) ( 10000 2000 ) ;\nEND SPECIALNETS";
+    var p: Case = try .init(try design(gpa, nets), tap_lef, tapDeck("grounded"));
+    defer p.deinit();
+    const s = try p.substrate();
+    try testing.expectEqual(3, s.resistors.len);
+    // The two resistors to ground in either order: `det` is symmetric in them.
+    var grounds: [2]f64 = undefined;
+    var gab: f64 = 0;
+    var n_ground: usize = 0;
+    for (s.resistors) |r| if (r[0] == 1) {
+        grounds[n_ground] = 1.0 / r[1];
+        n_ground += 1;
+    } else {
+        gab = 1.0 / r[1];
+    };
+    try testing.expectEqual(2, n_ground);
+    const ga = grounds[0];
+    const gb = grounds[1];
+    const det = (ga + gab) * (gb + gab) - gab * gab;
+    const expected_mv = 100e-6 * gab / det * 1e3;
+    for ([_]f64{ 0.999, 1.001 }, [_]usize{ 1, 0 }) |scale, want| {
+        const rule = try std.fmt.allocPrint(p.arena(), "rule noise substrate_noise(; aggressors: [\"a\"], currents: [100uA], victims: [\"b\"], max: {d}mV)\n", .{expected_mv * scale});
+        const deck_text = try std.mem.concat(p.arena(), u8, &.{ tapDeck("grounded"), rule });
+        var c: Case = try .init(try design(gpa, nets), tap_lef, deck_text);
+        defer c.deinit();
+        const r = try c.run(.{ .erc = true });
+        const run = runRow(&r, "noise");
+        try testing.expectEqual(.ran, run.outcome);
+        try testing.expectEqual(1, run.examined);
+        const id = r.loaded.strings.get("noise").?;
+        var found: usize = 0;
+        for (0..r.outputs.violations.len()) |k| {
+            const v = r.outputs.violations.get(@intCast(k));
+            if (v.rule != id) continue;
+            found += 1;
+            try testing.expectApproxEqRel(expected_mv, v.measured.float(), 1e-9);
+        }
+        try testing.expectEqual(want, found);
+    }
+    const unnamed = comptime tapDeck("grounded") ++ "rule noise substrate_noise(; aggressors: [\"a\"], currents: [100uA], victims: [\"c\"], max: 1mV)\n";
+    var q: Case = try .init(try design(gpa, nets), tap_lef, unnamed);
+    defer q.deinit();
+    const r = try q.run(.{ .erc = true });
+    try testing.expectEqual(.refused, runRow(&r, "noise").outcome);
+    const id = r.loaded.strings.get("noise").?;
+    const why = for (r.outputs.refusals.items) |f| (if (f.rule == id) break f.why) else "";
+    try testing.expect(std.mem.indexOf(u8, why, "\"c\" labels no one net") != null);
+}
+
 test "macro pin antenna data follows lef appendix c examples 1 and 2" {
     // Oracle: LEF/DEF 5.8 Appendix C, Examples 1 and 2 hand-derived (cut
     // factor 10): G1's CAR is pin A's 1.0 plus 2/1, 10·0.2/1, 9/3, 10·0.2/3

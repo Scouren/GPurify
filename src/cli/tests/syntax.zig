@@ -38,6 +38,7 @@ const cases = [_]Case{
     .{ .flag = .vcd, .line = &.{ "erc", "t.gds", "--deck", "d", "--reference", "r.sp", "--currents", "c.txt" }, .value = "d.vcd" },
     .{ .flag = .windows, .line = &.{ "erc", "t.gds", "--deck", "d", "--reference", "r.sp", "--currents", "c.txt" }, .value = "w.txt" },
     .{ .flag = .@"dynamic-waves", .line = &.{ "erc", "t.gds", "--deck", "d" }, .value = "waves.txt" },
+    .{ .flag = .@"noise-map", .line = &.{ "erc", "t.gds", "--deck", "d" }, .value = "noise.csv" },
     .{ .flag = .@"sim-models", .line = &.{ "erc", "t.gds", "--deck", "d" }, .value = "models.sp" },
     .{ .flag = .quasistatic, .line = pex, .value = "n1" },
     .{ .flag = .@"random-walk", .line = &.{ "pex", "t.gds", "--deck", "d", "--quasistatic", "n1" }, .value = "0.01" },

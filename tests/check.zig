@@ -92,6 +92,7 @@ test {
     _ = @import("check/deck/twins.zig");
     _ = @import("check/deck/kinds.zig");
     _ = @import("check/deck/dfm_kinds.zig");
+    _ = @import("check/deck/noise_kind.zig");
     _ = @import("check/catalog.zig");
     _ = @import("check/doc_counts.zig");
     _ = @import("check/oracles.zig");

@@ -88,7 +88,7 @@ pub fn treat(gpa: Allocator, network: *ParasiticNetwork, fills: []const Fill, re
         switch (kind) {
             .ground_cap, .coupling_cap => {},
             // A fill piece's resistance and inductance carry no current.
-            .resistance, .inductance, .mutual_inductance, .substrate_resistance => continue,
+            .resistance, .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => continue,
         }
         for ([2][2]End{ .{ a, b }, .{ b, a } }) |pair| {
             const here = pair[0];
@@ -320,7 +320,7 @@ fn readBack(n: *const ParasiticNetwork) [3]f64 {
         switch (kind) {
             .coupling_cap => out[0] += v,
             .ground_cap => out[if (on_a) 1 else 2] += v,
-            .resistance, .inductance, .mutual_inductance, .substrate_resistance => {},
+            .resistance, .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => {},
         }
     }
     return out;
