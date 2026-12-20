@@ -1165,13 +1165,37 @@ grid 1nm
 extraction rcc coupling_halo 10
 layer tap = gds(1, 0)
 connect conductors [tap]
+connect touch_within_layer
 connect label tap names tap
 pex tap thickness 100nm height 0nm sheet 1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
 pex_substrate ports [tap] backside grounded profile [(2um, 1), (5um, 10)]
 rule SN.b substrate_noise(; aggressors: ["a"], currents: [100uA], victims: ["b"], max: 1mV)
 ```
 
-EXAMPLE_PLACEHOLDER
+**Example violation.** The layout `taps.def` (with `tech.lef`) is a 200 µm die with two 2 µm
+square taps on the deck above, `a` at the origin and `b` 8 µm to its right. 100 µA into `a` at DC,
+`gpurify erc taps.def --lef tech.lef --deck noise.deck --noise-map noise.csv`:
+
+```text
+rules:
+  SN.b: ran, examined 1 shapes, found 1 violations
+violations: 1
+  SN.b error layer tap at (8000 nm, 0 nm) measured 2253.5846393721386 mV against limit 1 mV on shape 1
+...
+wrote noise.csv
+```
+
+The 2 µm of 1 Ω·cm spreads the current far before it crosses the 10 Ω·cm layer to the grounded
+backside, so `b` sees most of `a`'s own 3.13 V: a transfer impedance of 22.5 kΩ. `noise.csv` opens
+with
+
+```text
+noise,SN.b,0,b,2.2535846393721386e3
+transfer,SN.b,0,a,b,2.2535846393721386e4,0.000
+map,SN.b,0,0,0,3.1323415141405317e3
+```
+
+and goes on with a `map` line for each top-face grid node, x and y in µm.
 
 **Options.**
 
