@@ -45,6 +45,11 @@
 //! stops at. A refusal is a job's recorded outcome, as in the sequential
 //! stage, and never an error.
 //!
+//! Checkpoint: with `Inputs.done` (checkpoint/drc.zig), each job is stored
+//! as a unit the moment it finishes, by the worker that ran it (a split
+//! rule once its regions are merged), so a failing job leaves every other
+//! finished job's unit on disk, and the first failing job is named to it.
+//!
 //! Contents:
 //! - `pub const Order = union(enum) { deck, shuffled: u64 }`, `pub const Plan = struct`, `pub const split_rows`
 //! - `pub const Jobs = struct`, `Jobs.len(j: Jobs) u32`
@@ -77,6 +82,7 @@ const ExprTable = @import("ingest").deck.expr.ExprTable;
 const NetTable = check.topology.net.NetTable;
 const Error = @import("run.zig").Error;
 const regions = @import("regions.zig");
+const checkpoint = @import("checkpoint/root.zig");
 
 /// The order workers take tasks in. The merge is in deck order whatever
 /// this says.
@@ -133,6 +139,8 @@ pub const Inputs = struct {
     /// The deck's expression table, for measure rules.
     exprs: ExprTable,
     request: Request,
+    /// Each finished job's unit, stored by its worker; null for none.
+    done: ?*const checkpoint.drc.Plan = null,
 };
 
 /// The most workers a stage runs, as the kernels cap their own threads.
@@ -222,7 +230,10 @@ const Stage = struct {
             if (t >= n) return;
             const task = stage.tasks[t];
             switch (task.part) {
-                Task.whole => stage.results[task.job] = stage.runJob(&s, task.job, &stage.found[task.job]),
+                Task.whole => {
+                    stage.results[task.job] = stage.runJob(&s, task.job, &stage.found[task.job]);
+                    stage.stored(task.job);
+                },
                 Task.clusters => stage.cluster(&stage.splits[stage.split_of[task.job]]),
                 else => stage.runRegion(&s, &stage.splits[stage.split_of[task.job]], task.part),
             }
@@ -249,6 +260,14 @@ const Stage = struct {
         }
         const k = job - drc - custom;
         return check.deck.measure.run(gpa, stage.kernels, null, jobs.measures[k .. k + 1], in.exprs, jobs.rules, in.store, in.poly_net, &f.violations, &f.runs);
+    }
+
+    /// Stores job `job`'s unit when it ran and a checkpoint is asked for.
+    fn stored(stage: *const Stage, job: u32) void {
+        const done = stage.in.done orelse return;
+        _ = stage.results[job] catch return;
+        const f = &stage.found[job];
+        done.store(stage.gpa, job, &f.violations, f.runs.items);
     }
 
     /// A split rule's cluster task: its regions' rows, then `ready`.
@@ -386,8 +405,12 @@ pub fn run(gpa: Allocator, device: Device, plan: Plan, jobs: Jobs, in: Inputs, o
     for (splits.items) |*sp| {
         assert(sp.left.load(.monotonic) == 0);
         results[sp.job] = mergeRegions(gpa, &stage, sp, &found[sp.job]);
+        stage.stored(sp.job);
     }
-    for (results) |r| try r;
+    for (results, 0..) |r, j| r catch |e| {
+        if (in.done) |done| try done.fail(j);
+        return e;
+    };
     for (found) |*f| {
         try out.extend(gpa, &f.violations);
         try runs.appendSlice(gpa, f.runs.items);

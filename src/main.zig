@@ -369,11 +369,25 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     try gpurify.deriveByNet(arena, &out.loaded, &out.extracted);
+    // `--checkpoint` or `--resume`: refused before any check runs, its
+    // notes on stderr whether the checks finish or fail.
+    var session: ?gpurify.checkpoint.Session = null;
+    defer if (session) |*s| s.close();
+    if (cli_.checkpoint) |ck| {
+        var refusal: gpurify.checkpoint.Refusal = undefined;
+        session = gpurify.checkpoint.begin(arena, env.io, env.dir, ck.dir, ck.mode, tool_version, inputs, &gpurify.pdks.decks, &out.loaded, &run_options, &refusal) catch |e| switch (e) {
+            error.Refused => return selectRefusal(error.Refused, refusal.text, err),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        run_options.checkpoint = &session.?;
+    }
     out.outputs = .{};
     out.summary = gpurify.runChecks(env.gpa, arena, &out.loaded, &out.extracted, run_options, &out.outputs) catch |e| {
+        if (session) |*s| try s.writeNotes(err);
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
+    if (session) |*s| try s.writeNotes(err);
     const w = window orelse return out;
     const outside = try select.keepWindow(arena, &out.outputs, w);
     const s = out.summary;
@@ -596,6 +610,7 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");
