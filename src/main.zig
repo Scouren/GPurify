@@ -37,6 +37,7 @@ const xref_cli = @import("cli/xref.zig");
 const options = @import("cli/options.zig");
 const parasitics = @import("cli/parasitics.zig");
 const select = @import("cli/select.zig");
+const incremental = @import("cli/incremental.zig");
 
 /// Written into every report header and printed by `--version`: the
 /// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
@@ -331,13 +332,20 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
 /// `gpurify.run` with the command line's selection (cli/select.zig) between
 /// its steps: the rules not selected and the `--area` window are refused or
 /// resolved after the load and before any check, and the findings outside
-/// the window are withdrawn after every check, before the report.
+/// the window are withdrawn after every check, before the report. Under
+/// `--incremental` the state is read before the load and written after the
+/// checks (cli/incremental.zig).
 fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) Failure!gpurify.Run {
     var diag: gpurify.RunDiagnostic = .{};
     var out: gpurify.Run = undefined;
+    // `--incremental`: the previous state, refused before anything runs
+    // when it is another deck's or another option set's.
+    const opened = if (cli_.incremental != null) try incremental.open(arena, env.io, env.dir, cli_, tool_version, err) else null;
+    var run_options = cli_.options;
+    if (opened) |o| run_options.incremental = o.session;
     // Load may leave out the flat store when nothing in the run reads it.
     var inputs = cli_.inputs;
-    inputs.request = gpurify.requestOf(cli_.options);
+    inputs.request = gpurify.requestOf(run_options);
     out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
@@ -358,7 +366,6 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     var why: []const u8 = "";
     const area = cli_.selection.area_um;
     const window = if (area) |a| select.windowOf(arena, out.loaded.grid, a, &why) catch |e| return selectRefusal(e, why, err) else null;
-    var run_options = cli_.options;
     // The simulated ERC rows run ngspice from PATH in the working directory.
     run_options.simulator = .{ .io = env.io, .dir = env.dir, .models = cli_.sim_models };
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
@@ -374,6 +381,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
+    if (opened) |o| try incremental.save(arena, env.io, env.dir, &o, tool_version, err);
     const w = window orelse return out;
     const outside = try select.keepWindow(arena, &out.outputs, w);
     const s = out.summary;
@@ -592,6 +600,7 @@ test {
     _ = deck_cli;
     _ = errors;
     _ = help;
+    _ = incremental;
     _ = loops;
     _ = markers;
     _ = options;
@@ -602,6 +611,7 @@ test {
     _ = @import("cli/tests/foreign.zig");
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/hierarchy.zig");
+    _ = @import("cli/tests/incremental.zig");
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/shorts.zig");
