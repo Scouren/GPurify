@@ -35,7 +35,33 @@ const Setup = struct {
     tool: []const u8 = "test",
     /// The run also keeps an incremental state (refused with a checkpoint).
     incremental: bool = false,
+    /// Changes one option once the inputs are loaded (`setOption`).
+    change: ?*const fn (*gpurify.RunOptions) void = null,
 };
+
+/// Each keyed `RunOptions` field and a value other than the base run's:
+/// a resume with any one of them changed must refuse with E4604.
+/// (`deselected` and `markers` are varied by the cases' own setup.)
+const changed_options = .{
+    .{ "checks", @as(@FieldType(gpurify.RunOptions, "checks"), .{ .drc = true }) },
+    .{ "lvs", @as(@FieldType(gpurify.RunOptions, "lvs"), .{ .max_rounds = 7 }) },
+    .{ "quasistatic_nets", &[_][]const u8{"vdd"} },
+    .{ "random_walk", 0.5 },
+    .{ "loops", @as(@FieldType(gpurify.RunOptions, "loops"), .{ .ladder = true }) },
+    .{ "drc_mode", .flat },
+    .{ "tile_um", 2.0 },
+    .{ "shorts", @as(@FieldType(gpurify.RunOptions, "shorts"), .{ .supplies_first = true }) },
+    .{ "reads_layout", true },
+    .{ "recipe", "x" },
+    .{ "early", @as(@FieldType(gpurify.RunOptions, "early"), .{ .budget = 5 }) },
+    .{ "lvs_report", true },
+    .{ "lvs_mode", .early },
+    .{ "dynamic_waves", true },
+};
+
+/// The `RunOptions` fields the key leaves out (checkpoint/key.zig), or
+/// varied elsewhere: with `changed_options`, every field.
+const unkeyed_options = [_][]const u8{ "device", "schedule", "simulator", "checkpoint", "incremental", "deselected", "markers" };
 
 /// A checkpoint for one run: its directory under the test's, how it is
 /// used, and where the test hook stops it.
@@ -91,6 +117,7 @@ fn runCase(a: Allocator, dir: std.Io.Dir, case: Case, decks: []const gpurify.Nam
     var ran: Ran = .{};
     var session: ?checkpoint.Session = null;
     defer if (session) |*s| s.close();
+    if (setup.change) |change| change(&options);
     var cache: gpurify.incremental.Session = .init(ra, null, .{});
     if (setup.incremental) options.incremental = &cache;
     if (ck) |c| {
@@ -123,6 +150,15 @@ fn runCase(a: Allocator, dir: std.Io.Dir, case: Case, decks: []const gpurify.Nam
         ran.notes = notes.items;
     }
     return ran;
+}
+
+/// Sets `RunOptions` field `name` to `value`.
+fn setOption(comptime name: []const u8, comptime value: anytype) *const fn (*gpurify.RunOptions) void {
+    return struct {
+        fn set(o: *gpurify.RunOptions) void {
+            @field(o, name) = value;
+        }
+    }.set;
 }
 
 fn lessId(_: void, x: geom.StrId, y: geom.StrId) bool {
@@ -298,10 +334,12 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
     }
 }
 
-test "a damaged, cut or misnamed unit of each kind runs again, named, and is rewritten" {
+test "a damaged, cut, misnamed or mislabeled unit of each kind runs again, named, and is rewritten" {
     // Oracle: the uninterrupted run's bytes; the damaged file's own first
     // bytes, which the resume must write again (the encoding is a function
-    // of the unit); and the unit's name in the one note.
+    // of the unit); and the unit's name in the one note. A mislabeled unit
+    // is whole and valid, its own payload under another unit's label: a
+    // unit name that maps to another rule than the run asks for.
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -312,7 +350,7 @@ test "a damaged, cut or misnamed unit of each kind runs again, named, and is rew
     const decks = [_]gpurify.NamedDeck{.{ .name = "custom", .build = buildCustom }};
     const case: Case = .{ .layout = try std.fmt.allocPrint(a, "{s}/tests/fixtures/drc/DRC_MW_FAIL.gds", .{paths.root}), .deck = "custom" };
     const reference = try runCase(a, tmp.dir, case, &decks, .{}, null);
-    for (kinds, 0..) |stem, n| for ([_][]const u8{ "flip", "cut", "swap" }) |damage| {
+    for (kinds, 0..) |stem, n| for ([_][]const u8{ "flip", "cut", "swap", "relabel" }) |damage| {
         const path = try std.fmt.allocPrint(a, "{s}-{d}", .{ damage, n });
         const whole = try runCase(a, tmp.dir, case, &decks, .{}, .{ .path = path, .mode = .fresh });
         try expectSame(reference, whole);
@@ -322,7 +360,18 @@ test "a damaged, cut or misnamed unit of each kind runs again, named, and is rew
         const written = if (std.mem.eql(u8, damage, "flip")) blk: {
             bad[bad.len / 3] ^= 1;
             break :blk bad;
-        } else if (std.mem.eql(u8, damage, "cut")) bad[0 .. bad.len / 2] else blk: {
+        } else if (std.mem.eql(u8, damage, "cut")) bad[0 .. bad.len / 2] else if (std.mem.eql(u8, damage, "relabel")) blk: {
+            // This unit's own payload under the next kind's label, its
+            // checksum valid.
+            const other = (try unitNamed(a, tmp.dir, path, kinds[(n + 1) % kinds.len])).?;
+            const own = (try checkpoint.file.verify(a, good)).unit;
+            var header = own.header;
+            header.label = (try checkpoint.file.verify(a, try tmp.dir.readFileAlloc(io, other, a, .unlimited))).unit.header.label;
+            try testing.expect(!std.mem.eql(u8, header.label, own.header.label));
+            var relabeled: std.Io.Writer.Allocating = .init(a);
+            try checkpoint.file.encodeInto(a, &relabeled, &header, own.payload);
+            break :blk relabeled.written();
+        } else blk: {
             // Another unit's whole, valid file under this unit's name.
             const other = (try unitNamed(a, tmp.dir, path, kinds[(n + 1) % kinds.len])).?;
             break :blk try tmp.dir.readFileAlloc(io, other, a, .unlimited);
@@ -341,9 +390,11 @@ test "a damaged, cut or misnamed unit of each kind runs again, named, and is rew
 
 test "a directory from another deck, layout, input set, option set or tool refuses by code" {
     // Oracle: the codes the reference page lists for each mismatch (E4601
-    // to E4607), each from a run that changes that one input, and E4608 for
-    // a run that also keeps an incremental state; the refusal comes before
-    // any check, so the directory is unchanged and no other is made.
+    // to E4607; E4604 for every keyed option field in turn, the table
+    // checked against the struct's fields), each from a run that changes
+    // that one input, and E4608 for a run that also keeps an incremental
+    // state; the refusal comes before any check, so the directory is
+    // unchanged and no other is made.
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -389,6 +440,21 @@ test "a directory from another deck, layout, input set, option set or tool refus
         };
         try testing.expectEqual(c[0], refusal.code);
         try testing.expect(std.mem.startsWith(u8, refusal.text, @tagName(c[0])));
+    }
+    // Every keyed option, changed alone; the table names every field.
+    comptime for (@typeInfo(gpurify.RunOptions).@"struct".field_names) |f| {
+        var named = false;
+        for (unkeyed_options) |u| named = named or std.mem.eql(u8, u, f);
+        for (changed_options) |c| named = named or std.mem.eql(u8, c[0], f);
+        if (!named) @compileError("RunOptions." ++ f ++ " is neither in changed_options nor in unkeyed_options");
+    };
+    inline for (changed_options) |c| {
+        const got = try runCase(a, tmp.dir, base, &decks, .{ .change = setOption(c[0], c[1]) }, resume_ck);
+        const refusal = got.refusal orelse {
+            std.debug.print("RunOptions.{s} changed: wanted E4604, the run went ahead\n", .{c[0]});
+            return error.TestExpectedRefusal;
+        };
+        try testing.expectEqualStrings("E4604", @tagName(refusal.code));
     }
     // A deck file changed by one comment line is another deck.
     try tmp.dir.writeFile(io, .{ .sub_path = "d.deck", .data = params_deck ++ "# edited\n" });
