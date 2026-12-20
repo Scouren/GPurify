@@ -5,7 +5,7 @@ Checks the deck's design rules.
 
 options:
   --deck <file|name>                   The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet).
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.

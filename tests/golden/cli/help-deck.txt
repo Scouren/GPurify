@@ -4,7 +4,7 @@ usage: gpurify deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <
 Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck.
 
 options:
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --from <svrf|pvl|pxl>                Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck. Standard error names each statement left out.
   --precision <units>                  With --from: database units per um, for a deck that states none.
   --partial                            With --from: writes the GPurify deck even when statements were left out, and exits 0.

@@ -149,7 +149,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .sweep = .{ .value = "<start:stop:per-decade>", .takes = on(&.{.pex}), .help = "--loop frequencies from start to stop Hz, log-spaced, this many a decade (1 to 100)." },
     .ladder = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net." },
     .touchstone = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments." },
-    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare, .characterise }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only." },
+    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare, .characterise }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only." },
     .from = .{ .value = "<svrf|pvl|pxl>", .takes = on(&.{.deck}), .help = "Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck. Standard error names each statement left out." },
     .precision = .{ .value = "<units>", .takes = on(&.{.deck}), .help = "With --from: database units per um, for a deck that states none." },
     .partial = .{ .value = null, .takes = on(&.{.deck}), .help = "With --from: writes the GPurify deck even when statements were left out, and exits 0." },

@@ -221,7 +221,10 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
 /// for both; the text report is its violations and summary (src/cli/mod.rs).
 fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, out: *Writer, err: *Writer) Failure!u8 {
     var diag: gpurify.system.Diagnostic = .{};
-    const ran = gpurify.system.run(env.gpa, arena, env.io, env.dir, path, cli_.inputs.reference[0], &diag) catch |e| {
+    // SPEF and DSPF carry the assembly's network (PEX-015).
+    var assembly: gpurify.system.pex.Assembly = .{};
+    const pex_request: ?gpurify.system.Pex = if (cli_.format == .spef or cli_.format == .dspf) .{ .device = cli_.options.device, .out = &assembly } else null;
+    const ran = gpurify.system.run(env.gpa, arena, env.io, env.dir, path, cli_.inputs.reference[0], pex_request, &diag) catch |e| {
         try errors.writeSystem(err, e, &diag);
         return error.Reported;
     };
@@ -236,7 +239,23 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
                 error.WriteFailed => return error.WriteFailed,
             };
         },
-        .text, .spef, .dspf, .spice, .gpdb, .rail => {
+        .spef, .dspf => {
+            const ex = gpurify.@"export";
+            const header: ex.Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path };
+            // Held whole: a refusal writes nothing to standard output.
+            var held: Writer.Allocating = .init(arena);
+            var wd: ex.Diagnostic = .{};
+            const written = if (cli_.format == .spef)
+                ex.spef.writeSpef(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd)
+            else
+                ex.dspf.writeDspf(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd);
+            written catch |e| switch (e) {
+                error.OutOfMemory, error.WriteFailed => |x| return x,
+                else => return fail(err, "{t}: {t}: {s} net {d}", .{ cli_.format, e, wd.what, wd.net }),
+            };
+            try out.writeAll(held.written());
+        },
+        .text, .spice, .gpdb, .rail => {
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },

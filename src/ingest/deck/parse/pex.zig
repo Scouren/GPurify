@@ -172,24 +172,47 @@ pub fn pexDevice(p: *Parser) PErr!void {
     try p.out.pex_models.device.append(p.arena, .{ .model = model, .gate_contact_af_um = r.values[0] orelse 0.0, .gate_diffusion_af_um = r.values[1] orelse 0.0, .lde = r.lde, .gate_sheet_ohm = r.sheet orelse 0.0, .trench_contact_ohm_um = r.trench orelse 0.0 });
 }
 
-/// `pex_tsv <layer> length <l> liner <t> liner_k <k>`, every value
-/// required and positive.
+/// `pex_tsv <layer> length <l> liner <t> liner_k <k> [resistivity <ρ>]
+/// [doping <N> substrate p|n bias <V>] [coupling_reach <d>]`: the first
+/// three required, every length, `liner_k`, `resistivity` and `doping`
+/// positive, the depletion's three keys together or none.
 pub fn pexTsv(p: *Parser) PErr!void {
     const layer = try p.layerWord();
     const Reader = struct {
-        values: [3]?f64 = .{ null, null, null },
+        /// length, liner, liner_k, resistivity, doping, bias, coupling_reach.
+        values: [7]?f64 = @splat(null),
+        substrate: ?@FieldType(tables.TsvDepletion, "substrate") = null,
         pub fn read(r: *@This(), q: *Parser, at: usize, key: []const u8) PErr!bool {
+            if (at == 7) {
+                const word = try q.ident("p or n");
+                const kind = std.meta.stringToEnum(@FieldType(tables.TsvDepletion, "substrate"), word.name) orelse
+                    return q.fail(word.span, "unknown substrate `{s}`; expected p or n", .{word.name});
+                defer r.substrate = kind;
+                return r.substrate == null;
+            }
             const v = try q.value();
-            const number = try convert.physical(q, v, if (at == 2) .scalar else .length, key);
-            if (!(number > 0.0 and std.math.isFinite(number))) return q.fail(v.span(), "{s} must be positive", .{key});
+            const dim: kinds.Dim = switch (at) {
+                0, 1, 6 => .length,
+                2, 4 => .scalar,
+                3 => .resistance_width,
+                5 => .voltage,
+                else => unreachable,
+            };
+            const number = try convert.physical(q, v, dim, key);
+            if (!std.math.isFinite(number)) return q.fail(v.span(), "{s} must be finite", .{key});
+            if (at != 5 and !(number > 0.0)) return q.fail(v.span(), "{s} must be positive", .{key});
             return replace(&r.values[at], number);
         }
     };
     var r: Reader = .{};
-    const keys = "length, liner or liner_k";
-    try p.keyed("pex_tsv", &.{ "length", "liner", "liner_k" }, keys, keys, &r);
-    if (r.values[0] == null or r.values[1] == null or r.values[2] == null) return p.failTok(p.peek(), "pex_tsv states length, liner and liner_k", .{});
-    try p.out.pex_models.tsv.append(p.arena, .{ .layer = layer, .length_nm = r.values[0].?, .liner_nm = r.values[1].?, .liner_k = r.values[2].? });
+    const keys = "length, liner, liner_k, resistivity, doping, bias, coupling_reach or substrate";
+    try p.keyed("pex_tsv", &.{ "length", "liner", "liner_k", "resistivity", "doping", "bias", "coupling_reach", "substrate" }, keys, keys, &r);
+    const v = r.values;
+    if (v[0] == null or v[1] == null or v[2] == null) return p.failTok(p.peek(), "pex_tsv states length, liner and liner_k", .{});
+    const stated = @as(u2, @intFromBool(v[4] != null)) + @intFromBool(v[5] != null) + @intFromBool(r.substrate != null);
+    if (stated != 0 and stated != 3) return p.failTok(p.peek(), "pex_tsv states doping, substrate and bias together, or none of them", .{});
+    const depletion: ?tables.TsvDepletion = if (stated == 3) .{ .doping_per_cm3 = v[4].?, .substrate = r.substrate.?, .bias_mv = v[5].? } else null;
+    try p.out.pex_models.tsv.append(p.arena, .{ .layer = layer, .length_nm = v[0].?, .liner_nm = v[1].?, .liner_k = v[2].?, .resistivity_ohm_um = v[3], .depletion = depletion, .coupling_reach_nm = v[6] });
 }
 
 /// `pex_substrate ports [layers] backside grounded|floating profile

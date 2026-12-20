@@ -11,7 +11,7 @@ options:
   --tie-high <net>                     The supply net a Verilog constant's 1 bits connect to.
   --case <sensitive|insensitive>       Whether SPICE and CDL names compare without case. Default sensitive.
   --bus <square|angle>                 How a Verilog bus bit is named: d[3] or d<3>. Default square.
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.

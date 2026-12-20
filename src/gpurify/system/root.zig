@@ -15,14 +15,17 @@
 //! dies' graphs through the bonds and compares the pins by name; compares
 //! the merged graph with the flattened netlist, every net of the top a
 //! port; with an `esd` section, holds die-to-die bumps to their own die's
-//! clamps and package pins to the assembly's.
+//! clamps and package pins to the assembly's. Asked for parasitics (a
+//! `Pex` request, `--format spef|dspf`), extracts each die's network and
+//! joins them through the bonds (pex.zig, catalog PEX-015).
 //!
 //! Contents:
-//! - `pub const SystemRun = struct { strings, grid, outputs, summary }`, `pub const Error`, `pub const Diagnostic`
-//! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, diag: *Diagnostic) Error!SystemRun`
-//! - `pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, out: *Outputs, diag: *Diagnostic) Error!Summary`
+//! - `pub const SystemRun = struct { strings, grid, outputs, summary }`, `pub const Error`, `pub const Diagnostic`, `pub const Pex = struct { device, out }`
+//! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, parasitics: ?Pex, diag: *Diagnostic) Error!SystemRun`
+//! - `pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, parasitics: ?Pex, out: *Outputs, diag: *Diagnostic) Error!Summary`
 //! - `pub fn allModels(arena: Allocator, dies: []const Die) Allocator.Error!DeviceRecognition`
 //! - `pub const checks` (checks.zig): bumps, bonds, alignment, `assemble`, pins, ESD rails
+//! - `pub const pex` (pex.zig): the assembly's parasitic network
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -53,6 +56,7 @@ const StageStatus = run_.StageStatus;
 const sys = @import("checks.zig");
 const reference_ = @import("../reference.zig");
 const paramNames = @import("../checks_lvs.zig").paramNames;
+pub const pex = @import("pex.zig");
 pub const checks = sys;
 
 /// What a system run produced, with the table its names are in and the
@@ -74,6 +78,12 @@ pub const Diagnostic = struct {
     why: []const u8 = "",
 };
 
+/// A request for the assembly's parasitics: where the field solves run,
+/// and the table the network goes to (empty on entry). A die whose
+/// extraction refuses, or a bond with bumps and no interface values,
+/// fails the run with `Assembly`.
+pub const Pex = struct { device: geom.Device, out: *pex.Assembly };
+
 /// One die, extracted and projected, with where it sits.
 const Placed = struct { extracted: Extracted, graph: Graph, placement: sys.Placement };
 
@@ -89,7 +99,7 @@ const Assembly = struct {
 
 /// Reads a system description and the system netlist (paths under `dir`),
 /// then checks them.
-pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, diag: *Diagnostic) Error!SystemRun {
+pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, parasitics: ?Pex, diag: *Diagnostic) Error!SystemRun {
     const spec = try ingest.system.readSystem(run_arena, io, dir, system_path, &diag.system);
     var out: SystemRun = .{ .strings = .empty, .grid = undefined, .outputs = .{}, .summary = undefined };
     const dies = try run_arena.alloc(Die, spec.dies.len);
@@ -113,7 +123,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, sy
     const models = try allModels(run_arena, dies);
     const reference = try reference_.readReferenceText(run_arena, text, std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre"), &models, &out.strings, &diag.load.netlist);
     out.grid = dies[0].grid;
-    out.summary = try checkSystem(gpa, run_arena, &spec, dies, intents, &reference, &out.strings, &out.outputs, diag);
+    out.summary = try checkSystem(gpa, run_arena, &spec, dies, intents, &reference, &out.strings, parasitics, &out.outputs, diag);
     return out;
 }
 
@@ -131,8 +141,9 @@ pub fn allModels(arena: Allocator, dies: []const Die) Allocator.Error!DeviceReco
 
 /// Checks a system whose dies are read (`dies[i]`, `intents[i]` belong to
 /// `spec.dies[i]`), `reference` the system netlist as read, every name in
-/// `strings`, into `out` (empty on entry).
-pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, out: *Outputs, diag: *Diagnostic) Error!Summary {
+/// `strings`, into `out` (empty on entry); with `parasitics`, the
+/// assembly's network too.
+pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, parasitics: ?Pex, out: *Outputs, diag: *Diagnostic) Error!Summary {
     std.debug.assert(dies.len == spec.dies.len and intents.len == spec.dies.len);
     const a = run_arena;
     const grid = dies[0].grid;
@@ -202,6 +213,12 @@ pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, di
     try run_.tagRuns(a, out, .lvs);
     const erc: StageStatus = if (spec.esd) |esd| try esdRows(a, spec, esd, placed, intents, faces, package, &layout, at, strings, out, diag) else .not_selected;
     try run_.tagRuns(a, out, .erc);
+    if (parasitics) |request| {
+        const extracted = try a.alloc(*const Extracted, placed.len);
+        for (placed, extracted) |*p, *e| e.* = &p.extracted;
+        const in: pex.Inputs = .{ .spec = spec, .dies = dies, .extracted = extracted, .faces = faces, .pairs = pairs, .class = at.class, .offset = at.offset, .net_name = layout.net_name.items, .strings = strings };
+        if (!try pex.extractInto(a, request.device, in, request.out, &diag.why)) return error.Assembly;
+    }
     return run_.summarize(run_arena, out, .{ .not_selected, erc, lvs_status, .not_selected });
 }
 

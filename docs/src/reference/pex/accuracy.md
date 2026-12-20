@@ -595,6 +595,17 @@ the fill nets from the output:
 - `grounded`: each piece is tied to ground, so a net's coupling to it becomes capacitance to ground.
 - `ignored`: the fill is left out, and every element touching it is dropped.
 
+A cluster of up to 2,048 coupled floating pieces is eliminated as one dense matrix. A larger cluster
+is eliminated piece by piece instead (the star-mesh transform, fewest couplings first), which is the
+same reduction to round-off and is refused only when it would pass 16,777,216 couplings.
+
+When every net a fill cluster couples to is field solved (`pex_field` or `--quasistatic`), the
+pieces enter the field solve as conductors of their own: floating pieces carry no charge, and the
+solver's capacitance matrix is reduced over them by the Schur complement
+\\( C_{ss} - C_{sf} C_{ff}^{-1} C_{fs} \\); grounded pieces are held at 0 V, so their rows leave
+the matrix and a solved net's charge on them is capacitance to ground. A cluster that also touches
+a net priced by closed forms stays with the closed forms, so a piece is never priced twice.
+
 ![Bars a and b on met1 with three met1_fill squares between them; one square couples 28.7 aF to each bar and 188 aF to ground, reduced to 0.0818 fF a to b](../../diagrams/pex-012.svg)
 
 **In the deck.**
@@ -648,12 +659,12 @@ each bar's 980.9 aF to ground. With `grounded`, each bar's ground capacitance is
 
 **Status and limits.** Partial. The treatment is the deck's; no open deck states one, and which a
 foundry signs off with is its own. Not done: virtual fill (the fill a fill tool would insert, before
-it is drawn), and fill in the field solve: a field-solved net's coupling to fill is the closed form's.
-More than 2048 floating pieces coupled into one cluster are refused. A fill piece's resistance plays
-no part.
+it is drawn); the fill must be drawn. A fill cluster that couples to a closed-form net is priced by
+the closed forms even beside a field-solved net. A fill piece's resistance plays no part.
 
 **Sources.** The Synopsys StarRC and Cadence Quantus datasheets, for the floating and grounded
-treatments. Kron, *Tensor Analysis of Networks* (1939), for the elimination.
+treatments. Kron, *Tensor Analysis of Networks* (1939), for the elimination; Rosen, "A new network
+theorem", *Journal of the IEE* 62 (1924), for the star-mesh transform.
 
 ### PEX-015: 3D-IC extraction
 
@@ -670,7 +681,23 @@ its liner capacitance to ground on the node of the net it lands on,
 
 where \\( l \\) is the `length`, \\( t \\) the `liner` thickness, \\( k \\) the `liner_k` and
 \\( r = \sqrt{A/\pi} \\) for a cut of area \\( A \\). The cut's resistance is the `pex` row's
-resistance per cut, in series between the layers it joins. For a 5 µm square cut,
+resistance per cut, in series between the layers it joins; with `resistivity`, it is the copper
+column's own, \\( \rho l / A \\), so a wider cut has less.
+
+With `doping`, `substrate` and `bias`, the TSV, its liner and the silicon are a MOS capacitor
+(Katti et al., section II-B). A depletion region grows from the liner's outer radius
+\\( r_{ox} \\) to \\( r_d \\) until its charge, \\( qN\pi(r_d^2 - r_{ox}^2) \\) per length, holds the
+bias across the liner and the silicon; it stops growing at inversion, where the silicon's potential
+reaches \\( 2\phi_F \\). Its capacitance \\( 2\pi\varepsilon_{si} l / \ln(r_d/r_{ox}) \\) is in
+series with the liner's. A bias that accumulates the silicon leaves the liner's alone. Silicon is
+taken at 300 K: \\( \varepsilon_{si} = 11.9 \\), \\( n_i = 9.65 \times 10^9 \\) cm⁻³.
+
+With `coupling_reach`, two cuts of different nets whose centres are within it couple through the
+silicon: each cut's capacitance above, in series with the silicon between their two depletion edges,
+the capacitance of two parallel cylinders of radii \\( a \\), \\( b \\) at pitch \\( p \\),
+\\( 2\pi\varepsilon_{si} l / \operatorname{acosh}((p^2 - a^2 - b^2)/2ab) \\). This is Xu,
+Pavlidis and De Micheli's pair model with the silicon lossless, its high-frequency limit. Two cuts
+whose depletion edges meet are refused, since the model has no value there. For a 5 µm square cut,
 \\( r = 2.821 \\) µm. With a 50 µm length and a 200 nm liner of \\( k = 3.9 \\),
 \\( C = 2\pi \times 8.854 \times 10^{-3} \times 3.9 \times 50 / \ln(3.021/2.821) = 158.4 \\) fF.
 
@@ -679,7 +706,7 @@ resistance per cut, in series between the layers it joins. For a 5 µm square cu
 **In the deck.**
 
 ```text
-pex_tsv <cut layer> length <length> liner <length> liner_k <k>
+pex_tsv <cut layer> length <length> liner <length> liner_k <k> [resistivity <res·len>] [doping <N> substrate p|n bias <V>] [coupling_reach <length>]
 ```
 
 ```text
@@ -723,14 +750,40 @@ the substrate: 25.78 aF/µm² × 100 µm² plus 40.57 aF/µm × 40 µm.
 | `length` | length | The TSV's length through the silicon. Positive. |
 | `liner` | length | The oxide liner's thickness. Positive. |
 | `liner_k` | number | The liner's relative permittivity. Positive. |
+| `resistivity` | resistance × length (`ohm·um`) | The fill's resistivity: each cut's resistance is \\( \rho l / A \\). Positive. Without it, the `pex` row's per cut. |
+| `doping` | number, cm⁻³ | The silicon's doping. Positive. With `substrate` and `bias`: all three or none. |
+| `substrate` | `p` or `n` | The silicon's type. |
+| `bias` | voltage | The TSV's bias against the silicon; negative is allowed. |
+| `coupling_reach` | length | The farthest centre-to-centre pitch at which two cuts couple. Positive. Without it, no cut couples to another. |
+
+**Across dies.** `gpurify system <system.json> --reference <netlist> --format spef` (or `dspf`)
+writes one file for the whole assembly. Each die is extracted alone with its own deck, as
+`gpurify pex` extracts it, so a die's TSVs follow its own `pex_tsv` lines and an interposer or
+redistribution layer is a die whose deck states its own stack. The dies' nets are joined as system
+LVS joins them, each named `<die>.<label>` by its lowest named member. Every bonded bump pair is a
+π: the bond's `resistance_ohm` between the two dies' nets, and half its `capacitance_ff` to
+ground on each side. A bond in the system file states both values, or neither:
+
+```json
+"bonds": [{ "a": { "die": "Xint", "layer": "ubump" }, "b": { "die": "Xcpu", "layer": "bump" },
+            "resistance_ohm": 0.025, "capacitance_ff": 12.5 }]
+```
+
+A bond whose bumps meet and that states neither is refused rather than priced at zero, as is a die
+whose own extraction refuses or whose network has nodes inside devices.
 
 **Status and limits.** Partial. The values are the deck's; no open PDK has a TSV. Not modelled: the
-depletion capacitance in series with the liner, TSV-to-TSV coupling through the silicon,
-micro-bumps, and interposer wiring.
+coupling between two dies' facing layers across a face-to-face bond (each die's field ends at its
+own top), the loss in the silicon (its conductance), a third TSV's shielding of two others, and a
+bump's geometry: its resistance and capacitance are the system file's per pair.
 
 **Sources.** Katti, Stucchi, De Meyer and Dehaene, "Electrical modeling and characterization of
 through silicon via for three-dimensional ICs", IEEE Transactions on Electron Devices 57(1), 2010,
-equation 2. The Synopsys StarRC datasheet and Siemens Calibre 3DSTACK, for 3D-IC extraction.
+equation 2 and section II-B. Xu, Pavlidis and De Micheli, "Analytical models for the inductance and
+capacitance of through-silicon vias", IEEE Transactions on Electron Devices 57(12), 2010. Smythe,
+*Static and Dynamic Electricity* (1950), §4.13, for two parallel cylinders. Sze and Ng, *Physics of
+Semiconductor Devices*, 3rd ed. (2007), Appendix G, for silicon. The Synopsys StarRC datasheet and
+Siemens Calibre 3DSTACK, for 3D-IC extraction.
 
 ### PEX-018: Automatic engine choice
 

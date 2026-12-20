@@ -313,19 +313,25 @@ pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: 
         arrays.clearRetainingCapacity();
         cut_ohm.clearRetainingCapacity();
         const effect = problem.effects.viaOf(cut_layer);
+        const law = for (problem.cut_laws) |c| (if (c.layer == cut_layer) break c.ohm_um2) else null;
         const cuts = store.polysOnLayer(cut_layer);
         for (landing[cuts.start..cuts.end], covered[cuts.start..cuts.end], cuts.start..) |*l, *cover, row| {
             defer cover.* = .{ 0, 0 };
             defer l.* = .{ no_region, no_region };
             if (l[0] == no_region or l[1] == no_region) continue;
             try arrays.append(gpa, l.*);
-            const e = effect orelse continue;
+            if (effect == null and law == null) continue;
             if (!stack_mod.described(problem.stack, cut_layer)) continue;
             const box = store.polyBbox(@fromBackingInt(@intCast(row)));
             const area: f64 = @floatFromInt(box.area());
             const per_um: f64 = @floatFromInt(problem.grid.dbu_per_um);
+            const per_cut = if (law) |ohm_um2| lawOhm(store, @fromBackingInt(@intCast(row)), ohm_um2, per_um) else problem.stack.sheet_res_ohm_sq[@backingInt(cut_layer)];
+            const e = effect orelse {
+                try cut_ohm.append(gpa, per_cut);
+                continue;
+            };
             var clamped = false;
-            const ohm = process.cutOhm(e, problem.stack.sheet_res_ohm_sq[@backingInt(cut_layer)], area / (per_um * per_um), @min(1.0, @min(cover[0], cover[1]) / area), null, &clamped) catch |err| {
+            const ohm = process.cutOhm(e, per_cut, area / (per_um * per_um), @min(1.0, @min(cover[0], cover[1]) / area), null, &clamped) catch |err| {
                 refusal.layer = cut_layer;
                 return err;
             };
@@ -337,7 +343,7 @@ pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: 
             refusal.layer = cut_layer;
             return error.UndescribedVia;
         }
-        if (effect != null) {
+        if (effect != null or law != null) {
             try parallelInto(gpa, arrays.items, cut_ohm.items, out);
             continue;
         }
@@ -355,6 +361,15 @@ pub fn viasInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: 
 }
 
 // ---- private ----
+
+/// A cut's resistance under its layer's area law: `ohm_um2` over its drawn
+/// area in µm².
+fn lawOhm(store: *const GeometryStore, cut: PolyId, ohm_um2: f64, per_um: f64) f64 {
+    const ring = store.polyVerts(cut);
+    const area = @as(f64, @floatFromInt(@abs(geom.ops.area2(ring.xs, ring.ys)))) / 2.0 / (per_um * per_um);
+    assert(area > 0.0 and ohm_um2 > 0.0);
+    return ohm_um2 / area;
+}
 
 /// One resistor per pair of landings: the cuts that join the same two
 /// regions in parallel, `1 / Σ 1/Rᵢ`, in ascending order of the pair.

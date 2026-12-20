@@ -20,7 +20,7 @@ options:
   --windows <file>                     Timing windows, a table of instance (or glob), start and width: each instance switches once in its window in dynamic_ir_drop. Needs --currents.
   --dynamic-waves <file>               Also writes the RLC dynamic_ir_drop walk's drop at each supply net's worst node, step by step, as a plain table.
   --sim-models <file>                  A device model file the simulated rules' ngspice benches include. Repeat for more.
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.

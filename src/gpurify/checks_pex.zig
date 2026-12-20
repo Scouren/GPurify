@@ -109,9 +109,14 @@ const Pex = struct {
             why.* = refused;
             return null;
         };
+        var tsvs: std.ArrayList(extract.tsv.Tsv) = .empty;
+        for (deck.pex_models.tsv.items) |m| if (deck.layers.id(&loaded.strings, m.layer)) |layer|
+            try tsvs.append(scratch, .{ .layer = layer, .length_nm = m.length_nm, .liner_nm = m.liner_nm, .liner_k = m.liner_k, .resistivity_ohm_um = m.resistivity_ohm_um, .depletion = m.depletion, .coupling_reach_nm = m.coupling_reach_nm });
+        var cut_laws: std.ArrayList(extract.analytical.CutLaw) = .empty;
+        try extract.tsv.cutLawsInto(scratch, tsvs.items, &cut_laws);
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
@@ -126,10 +131,14 @@ const Pex = struct {
             return null;
         }
         try extract.device_region.addInto(scratch, &net, try p.mosColumns(), deck.pex_models.device.items, grid);
-        var tsvs: std.ArrayList(extract.tsv.Tsv) = .empty;
-        for (deck.pex_models.tsv.items) |m| if (deck.layers.id(&loaded.strings, m.layer)) |layer|
-            try tsvs.append(scratch, .{ .layer = layer, .length_nm = m.length_nm, .liner_nm = m.liner_nm, .liner_k = m.liner_k });
-        try extract.tsv.addInto(scratch, &net, p.store, poly_net, vias, tsvs.items, grid);
+        var tsv_refusal: extract.tsv.Refusal = .{};
+        extract.tsv.addInto(scratch, &net, p.store, poly_net, vias, tsvs.items, grid, &tsv_refusal) catch |err| {
+            why.* = switch (err) {
+                error.Overlap => try std.fmt.allocPrint(p.run_arena, "pex_tsv: the depletion edges of TSV cuts PolyId({d}) and PolyId({d}) meet, where no pair model holds", .{ @backingInt(tsv_refusal.a), @backingInt(tsv_refusal.b) }),
+                error.OutOfMemory => return error.OutOfMemory,
+            };
+            return null;
+        };
         if (deck.pex_models.substrate) |model| {
             var ports: std.ArrayList(LayerId) = .empty;
             for (model.ports) |name| if (deck.layers.id(&loaded.strings, name)) |l| try ports.append(scratch, l);
@@ -150,7 +159,7 @@ const Pex = struct {
         var fill_refusal: extract.fill.Refusal = .{};
         extract.fill.treat(scratch, &net, try p.fillNets(), &fill_refusal) catch |err| {
             why.* = switch (err) {
-                error.Cluster => try std.fmt.allocPrint(p.run_arena, "{d} floating fill pieces couple into one cluster, over the {d} one dense reduction holds", .{ fill_refusal.pieces, extract.fill.max_cluster }),
+                error.Cluster => try std.fmt.allocPrint(p.run_arena, "{d} floating fill pieces couple into one cluster whose elimination passes {d} couplings", .{ fill_refusal.pieces, extract.fill.max_edges }),
                 error.OutOfMemory => return error.OutOfMemory,
             };
             return null;
@@ -219,10 +228,15 @@ const Pex = struct {
         var solved: ParasiticNetwork = .empty;
         var diag: extract.capacitance.Diagnostic = .{};
         const problem: extract.capacitance.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.global, .stack = stack, .grid = loaded.grid };
+        // The fill clusters every neighbour of which is solved join the
+        // field as conductors, then leave the matrix by their treatment.
+        var in_field: std.ArrayList(extract.fill.Fill) = .empty;
+        try extract.fill.inFieldInto(scratch, net, try p.fillNets(), p.selected, &in_field);
+        const conductors = try withFill(scratch, p.selected, in_field.items);
         if (p.random_walk) |target| {
-            if (try p.walkSolve(problem, target, &matrix, &solved, why) == null) return null;
+            if (try p.walkSolve(problem, conductors, target, &matrix, why) == null) return null;
         } else {
-            const accuracy = extract.quasistatic.extractInto(scratch, p.device, problem, p.selected, &matrix, &solved, &diag) catch |err| {
+            const accuracy = extract.capacitance.extractInto(scratch, p.device, problem, conductors, &matrix, &diag) catch |err| {
                 why.* = try solveRefusal(p.run_arena, loaded, err, diag);
                 return null;
             };
@@ -231,6 +245,14 @@ const Pex = struct {
                 return null;
             }
         }
+        extract.fill.reduceMatrix(scratch, &matrix, in_field.items) catch |err| switch (err) {
+            error.Singular => {
+                why.* = "field solve: the floating fill's rows of the solved matrix are not positive definite, so no charge-free state of the fill was solved";
+                return null;
+            },
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        try extract.quasistatic.readInto(scratch, problem, &matrix, &solved);
         var inductance: extract.henry.InductMatrix = .{};
         var refusal: extract.henry.Refusal = .{};
         const henry: extract.henry.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.global, .vias = vias, .stack = stack, .grid = loaded.grid };
@@ -246,18 +268,20 @@ const Pex = struct {
             };
             return null;
         };
+        extract.fill.dropBetween(net, p.selected, in_field.items);
         try extract.quasistatic.overlay(scratch, net, &solved);
     }
 
-    /// The selected nets' capacitance by floating random walk to `target`
-    /// into `solved`; null with `why` set when the solve refuses, stops on
-    /// its walk budget, or is not reciprocal within its errors.
-    fn walkSolve(p: Pex, problem: extract.capacitance.Problem, target: f64, matrix: *extract.capacitance.CapMatrix, solved: *ParasiticNetwork, why: *[]const u8) Allocator.Error!?void {
+    /// The capacitance of `conductors` (the selected nets and the fill in
+    /// the field) by floating random walk to `target` into `matrix`; null
+    /// with `why` set when the solve refuses, stops on its walk budget, or
+    /// is not reciprocal within its errors.
+    fn walkSolve(p: Pex, problem: extract.capacitance.Problem, conductors: []const u32, target: f64, matrix: *extract.capacitance.CapMatrix, why: *[]const u8) Allocator.Error!?void {
         var result: extract.frw.Result = .empty;
         defer result.deinit(p.scratch);
         var diag: extract.frw.ExtractDiagnostic = .{};
         const options: extract.frw.Options = .{ .target = target, .threads = p.device.threads };
-        const report = extract.quasistatic.extractRandomWalkInto(p.scratch, problem, p.selected, options, matrix, &result, solved, &diag) catch |err| {
+        const report = extract.frw.extractInto(p.scratch, problem, conductors, options, matrix, &result, &diag) catch |err| {
             why.* = try walkRefusal(p.run_arena, p.loaded, err, diag);
             return null;
         };
@@ -512,6 +536,18 @@ fn stackOf(s: *const ProcessStack) extract.Stack {
 fn roleNet(terms: topology.device.Terminals, role: std.meta.Tag(topology.TerminalRole)) u32 {
     for (terms.nets, terms.roles) |n, r| if (r == role) return @backingInt(n);
     return extract.none;
+}
+
+/// `selected` and the fill nets of `in_field`, both ascending and
+/// disjoint, merged ascending.
+fn withFill(scratch: Allocator, selected: []const u32, in_field: []const extract.fill.Fill) Allocator.Error![]const u32 {
+    if (in_field.len == 0) return selected;
+    const out = try scratch.alloc(u32, selected.len + in_field.len);
+    for (selected, out[0..selected.len]) |n, *o| o.* = n;
+    for (in_field, out[selected.len..]) |f, *o| o.* = f.net;
+    std.mem.sort(u32, out, {}, std.sort.asc(u32));
+    for (1..out.len) |i| std.debug.assert(out[i - 1] < out[i]);
+    return out;
 }
 
 fn dedup(sorted: []u32) []u32 {

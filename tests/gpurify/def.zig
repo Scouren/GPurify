@@ -468,6 +468,64 @@ test "fill between two plates is in series, grounded or gone" {
     }
 }
 
+test "fill between two field-solved plates is solved in the field" {
+    // Oracle: closed form within its accuracy. Nets a (met1) and b (met2),
+    // both field solved, with a 10 × 10 µm fill piece between them 0.1 µm
+    // from each: floating, the piece shields the direct path and couples
+    // a to b by the two parallel-plate gaps in series, C₁/2 (C₁ = ε₀k·100
+    // µm²/0.1 µm); grounded, the piece takes both to ground and a–b is the
+    // fringe around its edges alone; ignored, a–b is the plates' own, C₁/3
+    // over 0.3 µm. Palmer's fringe term, 2 (d/πW)(1 + ln(2πW/d)), is 4.7 %
+    // for a 0.1 µm gap and 12 % for 0.3 µm: floating to 10 %, ignored to
+    // 15 %, grounded to 5 % of C₁/2. The closed forms the fill was priced
+    // by before read C₁/3 + C₁/2 floating.
+    const lib = try std.mem.concat(gpa, u8, &.{ lef_head, "LAYER fillm TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END fillm\nEND LIBRARY\n" });
+    defer gpa.free(lib);
+    const c1 = 8.8541878128 * 3.9 * 100.0 / 0.1 / 1000.0;
+    // (treatment, closed form fF, its accuracy fF)
+    for ([_]struct { []const u8, f64, f64 }{ .{ "floating", c1 / 2.0, 0.1 * c1 / 2.0 }, .{ "grounded", 0.0, 0.05 * c1 / 2.0 }, .{ "ignored", c1 / 3.0, 0.15 * c1 / 3.0 } }) |row| {
+        const d = try std.fmt.allocPrint(gpa,
+            \\grid 1nm
+            \\extraction rcc coupling_halo 10
+            \\layer met1 = gds(1, 0)
+            \\layer via1 = gds(2, 0)
+            \\layer met2 = gds(3, 0)
+            \\layer fillm = gds(4, 0)
+            \\connect conductors [met1, fillm, met2]
+            \\connect touch_within_layer
+            \\connect via via1 [met1, met2]
+            \\connect label met1 names met1
+            \\connect label met2 names met2
+            \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+            \\pex fillm thickness 100nm height 1200nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+            \\pex met2 thickness 100nm height 1400nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+            \\pex via1 thickness 100nm height 1100nm sheet 2ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+            \\pex_fill fillm {s}
+            \\pex_field nets "a" "b"
+            \\
+        , .{row[0]});
+        defer gpa.free(d);
+        var c: Case = try .init(try design(gpa,
+            \\SPECIALNETS 2 ;
+            \\- a + RECT met1 ( 0 0 ) ( 10000 10000 ) ;
+            \\- b + RECT met2 ( 0 0 ) ( 10000 10000 ) ;
+            \\END SPECIALNETS
+            \\FILLS 1 ;
+            \\- LAYER fillm RECT ( 0 0 ) ( 10000 10000 ) ;
+            \\END FILLS
+        ), lib, d);
+        defer c.deinit();
+        const r = try c.run(.{ .pex = true });
+        const network = r.outputs.parasitics.?;
+        var cc: f64 = 0;
+        for (network.kind.items, network.value.items) |k, v| cc += if (k == .coupling_cap) v else 0.0;
+        if (@abs(cc - row[1]) > row[2]) {
+            std.debug.print("{s}: a–b {d} fF, closed form {d} fF\n", .{ row[0], cc, row[1] });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
 test "point to point resistance and net coupling are reported" {
     // Oracle: closed forms (PEX-016). Between x = 10 and 60 µm along a
     // 0.2 µm wire of 0.1 Ω/□ the resistance is 0.1 · 50 / 0.2 = 25 Ω (0

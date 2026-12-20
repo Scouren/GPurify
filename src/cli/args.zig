@@ -483,7 +483,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
-    if ((format == .spef or format == .dspf or format == .spice or format == .gpdb) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
+    // A system writes its assembly's network (PEX-015) as SPEF or DSPF.
+    const assembly_format = sub == .system and (format == .spef or format == .dspf);
+    if ((format == .spef or format == .dspf or format == .spice or format == .gpdb) and !takes.checks.pex and !assembly_format) return usage(arena, message, "--format {t} is not something this check produces", .{format});
     if (format == .rail and !takes.checks.erc) return usage(arena, message, "--format rail is not something this check produces", .{});
     if (output != null and format != .spef and format != .dspf and format != .spice) return usage(arena, message, "-o names where --format spef, dspf or spice writes each corner, and the format is {t}", .{format});
     if (triplet != null and format != .spef) return usage(arena, message, "--triplet names the corners of SPEF's min:typ:max slots, and the format is {t}", .{format});
@@ -714,6 +716,11 @@ test "system takes its description and netlist" {
     try testing.expectEqualStrings("sys.spice", cli.inputs.reference[0]);
     try testing.expectEqual(Format.json, cli.format);
     try testing.expectEqual(gpurify.Checks{}, cli.options.checks);
+    // The assembly's parasitics (PEX-015): SPEF or DSPF, one file.
+    for ([_]Format{ .spef, .dspf }) |format| {
+        const line = try std.fmt.allocPrint(arena.allocator(), "system stack.json --reference sys.spice --format {t}", .{format});
+        try testing.expectEqual(format, (try parseLine(arena.allocator(), line)).format);
+    }
 }
 
 test "xor takes its two layouts in order, and no other check has a second" {
@@ -862,7 +869,8 @@ test "every malformed command line is refused with its message" {
         .{ "system s.json", "system requires one system netlist (--reference)" },
         .{ "system s.json --reference a --reference b", "system requires one system netlist (--reference)" },
         .{ "system s.json --reference r --intent i", "system takes no --intent" },
-        .{ "system s.json --reference r --format spef", "--format spef is not something this check produces" },
+        .{ "system s.json --reference r --format spice", "--format spice is not something this check produces" },
+        .{ "system s.json --reference r --format gpdb", "--format gpdb is not something this check produces" },
         .{ "xor t --deck d", "xor compares two layout files: xor <layout> <other> --deck <deck>" },
         .{ "xor t u v --deck d", "two layout files, but a third was given: v" },
         .{ "xor t u --deck d --intent i", "xor takes no --intent" },

@@ -19,7 +19,7 @@ options:
   --sweep <start:stop:per-decade>      --loop frequencies from start to stop Hz, log-spaced, this many a decade (1 to 100).
   --ladder <file>                      Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net.
   --touchstone <file>                  Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments.
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   -o <file>                            With --format spef, dspf or spice, also writes each process corner, alone, to <file>.<corner>.
   --triplet <min,typ,max>              With --format spef, writes these three corners' values (nominal names the nominal) as each min:typ:max triplet.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
