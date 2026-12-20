@@ -184,6 +184,8 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
         },
         .cut_mask => |r| try v.length(r.limit),
         .lele_conflict => |r| try v.length(r.limit),
+        .diag_width, .diag_spacing, .diag_min_edge_length => |r| try v.length(r.limit),
+        .edge_enclosure_round => |r| try v.length(r.limit),
         .sadp_line_end => |r| try v.lengths(&.{ r.ends.adjacent, r.ends.tip, r.ends.overlap, r.ends.corner, r.ends.offset }),
         .sadp => |r| {
             try v.lengths(&.{ r.different, r.same });

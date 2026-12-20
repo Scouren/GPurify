@@ -241,5 +241,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig"), @import("early/classes.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig"), @import("drc_lef.zig"), @import("early/classes.zig") }) |file| refAll(file);
 }

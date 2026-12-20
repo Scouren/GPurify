@@ -17,7 +17,6 @@ const io = testing.io;
 const refusals = [_]struct { []const u8, gds.Error, u16 }{
     .{ "angle45.oas", error.UnsupportedTransform, 18 },
     .{ "cblock_method.oas", error.UnsupportedRecord, 34 },
-    .{ "circle.oas", error.UnsupportedRecord, 27 },
     .{ "crc_bad.oas", error.ChecksumMismatch, 2 },
     .{ "diagonal_path.oas", error.UnsupportedTransform, 22 },
     .{ "far.oas", error.CoordinateOutOfRange, 20 },
@@ -35,6 +34,13 @@ const refusals = [_]struct { []const u8, gds.Error, u16 }{
     .{ "wide_int.oas", error.ValueOutOfRange, 20 },
     .{ "xelement.oas", error.UnsupportedRecord, 32 },
     .{ "xgeometry.oas", error.UnsupportedRecord, 33 },
+};
+
+/// Each circle of `curves/`: file, centre and radius, as `gen.py` writes it.
+const circles = [_]struct { []const u8, [2]i64, i64 }{
+    .{ "circle.oas", .{ 0, 0 }, 10 },
+    .{ "circles.oas", .{ 5000, -3000 }, 1000 },
+    .{ "circles.oas", .{ 9000, 0 }, 1000 },
 };
 
 // ---- private ----
@@ -61,6 +67,37 @@ fn listing(arena: std.mem.Allocator, sub: []const u8) ![][]const u8 {
         }
     }.less);
     return names.items;
+}
+
+/// The points of a `dump.rb` line, `l/d poly x,y x,y ...`.
+fn pointsOf(arena: std.mem.Allocator, line: []const u8) ![][2]i64 {
+    var words = std.mem.tokenizeScalar(u8, line, ' ');
+    _ = words.next();
+    _ = words.next();
+    var out: std.ArrayList([2]i64) = .empty;
+    while (words.next()) |w| {
+        const comma = std.mem.indexOfScalar(u8, w, ',').?;
+        try out.append(arena, .{ try std.fmt.parseInt(i64, w[0..comma], 10), try std.fmt.parseInt(i64, w[comma + 1 ..], 10) });
+    }
+    return out.items;
+}
+
+/// The largest distance of `ring`'s vertices from the circle at `centre`
+/// of `radius`, either side.
+fn farthest(ring: []const [2]i64, centre: [2]i64, radius: i64) f64 {
+    var most: f64 = 0;
+    for (ring) |p| {
+        const d = std.math.hypot(@as(f64, @floatFromInt(p[0] - centre[0])), @as(f64, @floatFromInt(p[1] - centre[1])));
+        most = @max(most, @abs(d - @as(f64, @floatFromInt(radius))));
+    }
+    return most;
+}
+
+/// The ring of `rings` whose first vertex lies within ten units of the
+/// circle at `centre` of `radius` (the test's circles lie far apart).
+fn around(rings: []const [][2]i64, centre: [2]i64, radius: i64) []const [2]i64 {
+    for (rings) |ring| if (farthest(ring[0..1], centre, radius) <= 10) return ring;
+    unreachable;
 }
 
 /// CRC-32 (IEEE 802.3, reflected, polynomial 0xEDB88320), one bit at a time.
@@ -116,8 +153,8 @@ test "every hand-built record reads as KLayout reads it" {
 
 test "every refused probe is refused with its error at its record" {
     // Oracle: the reader's policy, the GDSII reader's (module doc of
-    // oasis/read.zig): what the store cannot hold exactly (a circle, an
-    // off-quarter angle, a fractional magnification, a diagonal path, a
+    // oasis/read.zig): what the store cannot hold exactly (an off-quarter
+    // angle, a fractional magnification, a diagonal path, a
     // coordinate past 2^40, an integer past 64 bits), what the format
     // forbids (mixed reference-number forms, a name never defined, a record
     // outside a cell, an END of other than 256 bytes, a signature that does
@@ -143,6 +180,53 @@ test "every refused probe is refused with its error at its record" {
             std.debug.print("{s}: {t} at record {d} ({t}), want {t} at {d}\n", .{ r[0], err, diag.record, diag.format, r[1], r[2] });
             return error.TestUnexpectedResult;
         }
+    }
+}
+
+test "a CIRCLE reads as geom.arc's ring, which KLayout flattens coarser" {
+    // Oracle: the format and `geom.arc` (its own tests bound the error by
+    // brute force): each circle reads as the ring `circleInto` builds,
+    // placed at the record's position, every vertex within √2/2 of the true
+    // circle; and KLayout 0.30.12 (curves/klayout.txt) as a recorded
+    // difference: it reads each circle too, as 32 points whatever the
+    // radius, whose distance from the circle is under its 32-gon's sagitta
+    // plus a unit, 5.8 at radius 1000 against GPurify's 1.2.
+    var state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer state.deinit();
+    const arena = state.allocator();
+    const golden = try fixture(arena, "curves/klayout.txt");
+    var kl: std.ArrayList([][2]i64) = .empty;
+    var lines = std.mem.tokenizeScalar(u8, golden, '\n');
+    while (lines.next()) |line| if (!std.mem.startsWith(u8, line, "==")) try kl.append(arena, try pointsOf(arena, line));
+    try testing.expectEqual(circles.len, kl.items.len);
+    var got: std.ArrayList([][2]i64) = .empty;
+    for ([_][]const u8{ "circle.oas", "circles.oas" }) |name| {
+        const bytes = try fixture(arena, try std.fmt.allocPrint(arena, "curves/{s}", .{name}));
+        var strings: geom.StrTable = .empty;
+        defer strings.deinit(testing.allocator);
+        var diag: gds.Diagnostic = .{};
+        var lib = try gds.Library.parse(testing.allocator, bytes, &strings, &diag);
+        defer lib.deinit(testing.allocator);
+        for (try flat.linesOf(arena, &lib, &strings)) |line| try got.append(arena, try pointsOf(arena, line));
+    }
+    try testing.expectEqual(circles.len, got.items.len);
+    for (circles) |c| {
+        const ring = around(got.items, c[1], c[2]);
+        const theirs = around(kl.items, c[1], c[2]);
+        var want: std.ArrayList([2]i64) = .empty;
+        try geom.arc.circleInto(arena, c[2], &want);
+        try testing.expectEqual(want.items.len, ring.len);
+        for (want.items) |w| {
+            const at: [2]i64 = .{ c[1][0] + w[0], c[1][1] + w[1] };
+            const has = for (ring) |p| {
+                if (std.meta.eql(p, at)) break true;
+            } else false;
+            try testing.expect(has);
+        }
+        try testing.expect(farthest(ring, c[1], c[2]) <= std.math.sqrt2 / 2.0);
+        try testing.expectEqual(@as(usize, 32), theirs.len);
+        const r: f64 = @floatFromInt(c[2]);
+        try testing.expect(farthest(theirs, c[1], c[2]) <= r * (1 - @cos(std.math.pi / 32.0)) + 1);
     }
 }
 

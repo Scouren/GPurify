@@ -130,3 +130,7 @@ minutes at a peak of 336 MB and reported its generator's violations:
 | `cut_mask` | unproven |
 | `lele_conflict` | global |
 | `defect_area` | nets |
+| `diag_width` | unproven |
+| `diag_spacing` | unproven |
+| `diag_min_edge_length` | unproven |
+| `edge_enclosure_round` | unproven |

@@ -686,7 +686,10 @@ edges, edge to edge and Euclidean, `enclosure` how far `L` covers each edge's ou
 straight out from the edge along its length. `enclosure(E, L, euclidean)` measures as KLayout's
 `enclosed(euclidian)` does instead: each edge of `L`'s boundary that faces an edge from outside
 it, Euclidean, so also past the edge's ends, one finding per pair; an edge that no edge of `L`
-faces (one outside `L`) is not reported.
+faces (one outside `L`) is not reported. `enclosure(E, L, round)` reads each edge once: the least
+Euclidean distance from the edge to the boundary of `L` on its outside, in every direction, so a
+gap that opens diagonally past the edge's end counts; an edge whose outside `L` does not cover is
+0. Edges and `L` may be at any angle.
 
 ![A tap butting a 200 nm tall diff, the 200 nm butting edge marked, against a 290 nm minimum length](../../diagrams/drc-051.svg)
 
@@ -697,6 +700,7 @@ rule <id> length(<edges>) >= <length>
 rule <id> space(<edges>[, <edges>]) >= <length>
 rule <id> enclosure(<edges>, <layer>) >= <length>
 rule <id> enclosure(<edges>, <layer>, euclidean) >= <length>
+rule <id> enclosure(<edges>, <layer>, round) >= <length>
 ```
 
 ```text
@@ -720,11 +724,14 @@ violations: 1
 The tap butts the diff along a 200 nm edge at x = 1000 nm, under the 290 nm limit. An edge
 finding names no shape.
 
-**Status and limits.** Partial. The edge `enclosure` measures straight out from each edge, so it
-misses a gap that opens only diagonally past an edge's end, and can pass a layout a sign-off
-deck would flag; `euclidean` measures that gap (gf180mcu ESD.4a uses it). 45° edges are measured: `length` is Euclidean, `space` pairs every two edges
-whose lines are not perpendicular (two 45° apart where they face each other), and `enclosure` reads the strip square to a 45° edge; each value is compared exactly and
-reported rounded down. Edges at any other angle are refused.
+**Status and limits.** Partial. The plain edge `enclosure` measures straight out from each edge,
+so it misses a gap that opens only diagonally past an edge's end; `euclidean` and `round` measure
+that gap (gf180mcu ESD.4a uses `euclidean`). `length` and `round` measure edges at any angle. On
+45° edges `space` pairs every two edges whose lines are not perpendicular (two 45° apart where
+they face each other), and the plain `enclosure` reads the strip square to a 45° edge; each value
+is compared exactly and reported rounded down. `space`, the plain and `euclidean` `enclosure`
+refuse edges at any other angle: each cuts an edge where it stops facing the other, a point off the
+grid at such angles, which these checks do not yet carry as an exact fraction.
 
 **Sources.** SkyWater SKY130 rules difftap.4 to difftap.7 and licon.5b
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

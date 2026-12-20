@@ -1,5 +1,5 @@
-//! OASIS shapes: a `RECTANGLE`, `POLYGON`, `PATH`, `TRAPEZOID` or
-//! `CTRAPEZOID` record (20-26) → one ring per position appended to the
+//! OASIS shapes: a `RECTANGLE`, `POLYGON`, `PATH`, `TRAPEZOID`,
+//! `CTRAPEZOID` or `CIRCLE` record (20-27) → one ring per position appended to the
 //! `Library`, each closed by the GDSII reader's own `ring` (repeats and the
 //! closing point dropped, a keyhole split, a clockwise ring reversed) or,
 //! for a path, stroked by its own `stroke`: a shape reads the same from
@@ -7,13 +7,16 @@
 //! is the GDSII `PATHTYPE` 4 stroke; a half-width of 0 is refused as a
 //! GDSII width of 0 is. Trapezoid and the 26 CTRAPEZOID types: SEMI P39,
 //! their records' figures, each vertex checked against KLayout 0.30.12
-//! reading the same bytes.
+//! reading the same bytes. A `CIRCLE` is flattened as `geom.arc` states:
+//! `segments(r)` grid points, within `errorBound(r)` (under one grid unit
+//! below a radius of about 6.8 million) of the true circle.
 //!
 //! Contents:
 //! - `pub fn shape(r: *Reader, c: *Cursor, id: u8) Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
+const geom = @import("geom");
 const Error = @import("../gds/root.zig").Error;
 const wire = @import("wire.zig");
 const Cursor = wire.Cursor;
@@ -60,7 +63,7 @@ const ctraps = [26][4][4]i8{
 /// repetition, `D` and `L` the datatype and layer; the top three are the
 /// record's own (module doc of each reader below).
 pub fn shape(r: *Reader, c: *Cursor, id: u8) Error!void {
-    assert(id >= 20 and id <= 26);
+    assert(id >= 20 and id <= 27);
     try r.inCell(c);
     const m = &r.modal;
     const info = try c.byte();
@@ -75,6 +78,7 @@ pub fn shape(r: *Reader, c: *Cursor, id: u8) Error!void {
         22 => try pathOf(r, c, info),
         23, 24, 25 => try trapezoid(r, c, info, id),
         26 => try ctrapezoid(r, c, info),
+        27 => try circle(r, c, info),
         else => unreachable, // asserted above
     };
     const xy = try r.position(c, info, .geometry);
@@ -202,6 +206,21 @@ fn ctrapezoid(r: *Reader, c: *Cursor, info: u8) Error!?Path {
     return null;
 }
 
+/// `CIRCLE`, `00r`: r a radius follows. The ring is `geom.arc`'s
+/// flattening about the position; a radius of 0, or past `2^40`, is
+/// refused.
+fn circle(r: *Reader, c: *Cursor, info: u8) Error!?Path {
+    const m = &r.modal;
+    if (info & 0xc0 != 0) return c.fail(error.UnsupportedRecord);
+    if (info & 0x20 != 0) m.circle_radius = try c.length();
+    const radius = m.circle_radius orelse return c.fail(error.UnsupportedRecord);
+    if (radius <= 0 or radius > 1 << 40) return c.fail(error.UnsupportedRecord);
+    assert(r.rel.items.len == 0);
+    try geom.arc.circleInto(r.gpa, radius, &r.rel);
+    try r.rel.append(r.gpa, r.rel.items[0]);
+    return null;
+}
+
 fn ctrapCorners(kind: u8) usize {
     return if (kind >= 16 and kind <= 23) 3 else 4;
 }
@@ -225,7 +244,7 @@ fn emit(r: *Reader, c: *Cursor, xy: [2]i64, rep: ?Repetition, pair: [2]u16, path
             try lib.ys.append(r.gpa, try c.add(origin[1], p[1]));
         }
         if (path) |s| {
-            r.el.stroke(first, pair[0], pair[1], s.half, s.caps) catch |err| return c.fail(err);
+            r.el.stroke(first, pair[0], pair[1], s.half, s.caps, false) catch |err| return c.fail(err);
         } else if (!try r.el.ring(first, pair[0], pair[1])) return c.fail(error.UnsupportedRecord);
     }
 }

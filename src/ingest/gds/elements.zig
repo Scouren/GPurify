@@ -1,7 +1,9 @@
 //! GDSII elements: the records from an element's opening record through its
 //! `ENDEL` → one row appended to a `Library` table. A `BOUNDARY` or `BOX`
 //! becomes one counter-clockwise ring with repeated vertices and the closing
-//! point dropped; a `PATH` is stroked exactly into its `2n`-point outline; an
+//! point dropped; a `PATH` is stroked exactly into its `2n`-point outline,
+//! a `PATHTYPE` 1 end a half circle flattened as `geom.arc` states (its
+//! error under one grid unit); an
 //! `SREF`/`AREF` becomes a `Ref` whose array pitch divides exactly; a `TEXT`
 //! keeps its layer, type, point and string. Cites: the GDSII Stream Format
 //! manual, release 6.0 (`PATHTYPE` 0/2/4 end caps). Ported from
@@ -19,7 +21,7 @@
 //!   `Reader.reference(r: Reader, next: usize, start: usize, array: bool) Error!usize`,
 //!   `Reader.text(r: Reader, next: usize, start: usize) Error!usize`,
 //!   `Reader.ring(r: Reader, first: usize, layer: u16, datatype: u16) Error!bool`,
-//!   `Reader.stroke(r: Reader, first: usize, layer: u16, datatype: u16, half: i64, caps: [2]i64) Error!void`
+//!   `Reader.stroke(r: Reader, first: usize, layer: u16, datatype: u16, half: i64, caps: [2]i64, round: bool) Error!void`
 //! - `pub fn magnification(m: f64) ?i64`, `pub fn quadrant(degrees: f64) ?u2`
 //!
 //! `ring`, `stroke`, `magnification` and `quadrant` are shared with the
@@ -49,6 +51,8 @@ pub const Scratch = struct {
     dirs: std.ArrayList([2]i64) = .empty,
     left: std.ArrayList([2]i64) = .empty,
     right: std.ArrayList([2]i64) = .empty,
+    /// A round end's arc vertices (`geom.arc.capInto`).
+    cap: std.ArrayList([2]i64) = .empty,
     keyhole: keyhole.Scratch = .{},
 
     pub fn deinit(s: *Scratch, gpa: Allocator) void {
@@ -57,6 +61,7 @@ pub const Scratch = struct {
         s.dirs.deinit(gpa);
         s.left.deinit(gpa);
         s.right.deinit(gpa);
+        s.cap.deinit(gpa);
     }
 };
 
@@ -102,7 +107,8 @@ pub const Reader = struct {
     /// Consumes a `PATH`, stroking its `n`-point centreline into a `2n`-point
     /// counter-clockwise ring. Exact or refused: every segment axis-parallel
     /// and non-degenerate, an even positive width, no reversing vertex,
-    /// `PATHTYPE` 0, 2 or 4.
+    /// `PATHTYPE` 0, 1, 2 or 4; type 1's round ends are half circles of the
+    /// half-width, flattened (`geom.arc`).
     pub fn path(r: Reader, next: usize, start: usize) Error!usize {
         const lib = r.lib;
         const first = lib.xs.items.len;
@@ -137,21 +143,24 @@ pub const Reader = struct {
         if (width <= 0 or @rem(width, 2) != 0) return rec.unsupported(r.diag, .width, start);
         const half = @divExact(width, 2);
         const caps: [2]i64 = switch (pathtype) {
-            0 => .{ 0, 0 },
+            0, 1 => .{ 0, 0 },
             2 => .{ half, half },
             4 => ext,
             else => return rec.unsupported(r.diag, .pathtype, start),
         };
-        try r.stroke(first, layer.?, datatype.?, half, caps);
+        try r.stroke(first, layer.?, datatype.?, half, caps, pathtype == 1);
         return end;
     }
 
     /// Strokes the centreline `lib.xs/ys[first..]`, at least two points,
     /// into its `2n`-point counter-clockwise outline `half` either side,
     /// its first and last vertex moved out along their segment by `caps`,
-    /// and appends it. Exact or `UnsupportedTransform`: every segment
-    /// axis-parallel and non-degenerate, no reversing vertex.
-    pub fn stroke(r: Reader, first: usize, layer: u16, datatype: u16, half: i64, caps: [2]i64) Error!void {
+    /// or, `round`, each end closed by a half circle of radius `half`
+    /// (`geom.arc.capInto`), and appends it. Exact but for the round ends,
+    /// or `UnsupportedTransform`: every segment axis-parallel and
+    /// non-degenerate, no reversing vertex.
+    pub fn stroke(r: Reader, first: usize, layer: u16, datatype: u16, half: i64, caps: [2]i64, round: bool) Error!void {
+        assert(!round or (caps[0] == 0 and caps[1] == 0));
         const lib = r.lib;
         const s = r.scratch;
         // The centreline leaves the coordinate columns; the outline replaces it.
@@ -187,13 +196,16 @@ pub const Reader = struct {
             try s.left.append(r.gpa, corner(half, 1, pts[i], arrive, leave));
             try s.right.append(r.gpa, corner(half, -1, pts[i], arrive, leave));
         }
-        // Right side forward, then left back: counter-clockwise.
+        // Right side forward, the end's arc, then left back and the start's
+        // arc: counter-clockwise.
         for (s.right.items) |p| try r.pushVertex(p);
+        if (round) try r.arc(pts[n - 1], half, back);
         var i = s.left.items.len;
         while (i > 0) {
             i -= 1;
             try r.pushVertex(s.left.items[i]);
         }
+        if (round) try r.arc(pts[0], half, .{ -front[0], -front[1] });
         // A path running back over itself strokes an outline that revisits
         // a vertex: read as a written keyhole is, the region it sweeps.
         if (try keyhole.pushKeyhole(r.gpa, lib, &s.keyhole, first, layer, datatype)) return;
@@ -343,6 +355,14 @@ pub const Reader = struct {
         if (payload.len % 8 != 0) return rec.truncated(r.diag, at);
         var k: usize = 0;
         while (k < payload.len) : (k += 8) try r.pushVertex(rec.xy(payload[k..][0..8]));
+    }
+
+    /// Pushes a round end's arc about `centre` heading `dir`.
+    fn arc(r: Reader, centre: [2]i64, half: i64, dir: [2]i64) Allocator.Error!void {
+        const cap = &r.scratch.cap;
+        cap.clearRetainingCapacity();
+        try geom.arc.capInto(r.gpa, centre, half, dir, cap);
+        for (cap.items) |p| try r.pushVertex(p);
     }
 
     fn pushVertex(r: Reader, p: [2]i64) Allocator.Error!void {

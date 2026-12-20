@@ -15,6 +15,7 @@
 //!
 //! Contents:
 //! - `kinds`: `Kind`, `byName`, `count`
+//! - `angles`: `Reach`, `reach` (how far each kind reads slanted geometry, D02)
 //! - `rows`: `Rule`, `Row`, the row types and their small types
 //! - `tables`: `SpacingTable`, `CutClassTable`, `ClassTable`, `SpanTable`, `CoverBands`, `CutAreaBands`, `DefectSizes`
 //! - `rule_set`: `RuleSet`, `Slot`, `Csr`
@@ -26,6 +27,7 @@
 //! - aliases: `Kind`, `Rule`, `RuleSet`, `Error`, `Diagnostic`, `fromDeck`, `run`, `runWith`, `runRule`, `Request`
 
 pub const kinds = @import("kinds.zig");
+pub const angles = @import("angles.zig");
 pub const rows = @import("rows.zig");
 pub const tables = @import("tables.zig");
 pub const rule_set = @import("rule_set.zig");
@@ -70,6 +72,7 @@ pub const Request = run_.Request;
 
 test {
     _ = kinds;
+    _ = angles;
     _ = rows;
     _ = tables;
     _ = rule_set;

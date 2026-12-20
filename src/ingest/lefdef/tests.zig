@@ -358,6 +358,20 @@ test "a routing layer's RC values read as written" {
     try testing.expectError(error.Invalid, lefdef.readLefInto(f.arena(), "LAYER M1\n RESISTANCE RPERSQ -1 ;\nEND M1\n", 1000, &other, &f.diag));
 }
 
+test "a routing layer's diagonal limits read in database units" {
+    // Oracle: LEF/DEF 5.8 DIAGWIDTH, DIAGSPACING, DIAGMINEDGELENGTH, hand
+    // converted at 1000 units per µm: 0.2, 0.25, 0.1 µm are 200, 250, 100;
+    // an unstated one stays null; zero is refused.
+    const f = try Fixture.init();
+    defer f.deinit();
+    var lef: Lef = .{};
+    try lefdef.readLefInto(f.arena(), "LAYER M1\n TYPE ROUTING ;\n DIAGWIDTH 0.2 ;\n DIAGSPACING 0.25 ;\n DIAGMINEDGELENGTH 0.1 ;\nEND M1\nLAYER M2\n TYPE ROUTING ;\n DIAGSPACING 0.3 ;\nEND M2\n", 1000, &lef, &f.diag);
+    try testing.expectEqual([3]?i64{ 200, 250, 100 }, lef.layers.items[0].diag);
+    try testing.expectEqual([3]?i64{ null, 300, null }, lef.layers.items[1].diag);
+    var other: Lef = .{};
+    try testing.expectError(error.Invalid, lefdef.readLefInto(f.arena(), "LAYER M1\n DIAGWIDTH 0 ;\nEND M1\n", 1000, &other, &f.diag));
+}
+
 test "the written stream reads back shape for shape" {
     // Oracle: round trip through the GDS reader: the GDSII `toGds` writes is
     // read back and flattened at the DEF's units, every shape on its layer at

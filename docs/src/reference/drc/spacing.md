@@ -1012,7 +1012,12 @@ state separate diagonal limits because a diagonal gap prints differently from an
 
 **How GPurify measures it.** GPurify measures between 45° edges exactly, Euclidean, square to the
 edges. An axis edge and a 45° edge at 135° to each other are paired as KLayout's Euclidean width
-pairs them.
+pairs them. `diag_width`, `diag_space` and `diag_edge_length` hold diagonal edges, at any angle,
+to limits of their own: the narrowest width between two diagonal edges of one merged figure, the
+least Euclidean distance between diagonal edges of two drawn shapes in different figures, and the
+length of each straight diagonal run. A DEF run lowers a LEF routing layer's `DIAGWIDTH`,
+`DIAGSPACING` and `DIAGMINEDGELENGTH` to these rules, named `LEF.<layer>.<keyword>`, on the deck
+layer of the same name where the deck states no rule of that kind.
 
 ![Two parallel metal1 strips at 45° whose edges are 0.177 µm apart, against a 0.22 µm minimum](../../diagrams/drc-038.svg)
 
@@ -1021,6 +1026,9 @@ pairs them.
 ```text
 rule <id> space(<layer>) >= <length>
 rule <id> width(<layer>) >= <length>
+rule <id> diag_width(<layer>) >= <length>
+rule <id> diag_space(<layer>) >= <length>
+rule <id> diag_edge_length(<layer>) >= <length>
 ```
 
 ```text
@@ -1042,9 +1050,9 @@ violations: 1
 Two 45° strips offset 250 nm along x are 250/√2 ≈ 176.8 nm apart, floored to 176 nm, against 220 nm.
 The point lies on the gap's centre line.
 
-**Status and limits.** Partial. LEF `DIAGWIDTH`, `DIAGSPACING` and `DIAGMINEDGELENGTH` as limits for
-diagonal edges only are not a check of their own: the plain checks hold diagonal and orthogonal
-edges to one limit.
+**Status and limits.** Partial. The diagonal kinds measure only diagonal edge against diagonal
+edge: a diagonal edge's end against an axis edge is the plain checks' reading. A built-in deck gets
+no rules from the LEF, only a deck file does. The diagonal kinds have no KLayout comparison yet.
 
 **Sources.** LEF/DEF 5.8 `DIAGWIDTH`, `DIAGSPACING` and `DIAGMINEDGELENGTH`; IHP SG13G2 rules M1.g,
 M1.i, Mn.g and Mn.i.

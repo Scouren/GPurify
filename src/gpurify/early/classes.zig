@@ -66,6 +66,7 @@ pub fn drcClass(kind: DrcKind) Class {
         .min_interior_angle, .polygon_validity, .min_step, .min_step_adjacent, .tip_spacing_table, .forbidden_spacing => .local,
         .eol_within_spacing, .eol_keep_out, .eol_extension_spacing, .protrusion_width, .keep_out_zone, .two_width_spacing_table => .local,
         .span_length, .convex_corner_spacing, .influence_spacing, .corner_spacing, .on_track, .max_wire_spacing => .local,
+        .diag_width, .diag_spacing, .diag_min_edge_length, .edge_enclosure_round => .local,
         // Read the nets.
         .max_distance_to_tap, .stack_spacing, .net_spacing, .defect_area => .connectivity,
         // Windows over the die, totals and scores, the die's extent,
