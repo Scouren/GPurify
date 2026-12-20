@@ -430,12 +430,15 @@ and its count of examined shapes add up over the regions. The state keeps each r
 by hash, and its findings. On the next run, a region is reused when every shape in it is still
 there, in the same order, and no other shape lies within the rule's reach of them. Only the
 shapes left over are checked again. [Which kinds go by region](drc/incremental.md) lists the
-route of every kind. Density, design-wide, net, stack and colouring kinds run whole, as do custom
-and measure rules. Stages and waivers apply after the regions are put together, so they behave as
+route of every kind. A `net_spacing` rule goes by region too, and a region of it is reused only
+while the nets part its shapes as before, so an edit that joins or splits two nets re-checks the
+regions whose shapes it joined or split. The nets themselves are still traced over the whole
+layout. Density, design-wide, stack, tap and colouring kinds run whole, as do custom and measure
+rules. Stages and waivers apply after the regions are put together, so they behave as
 in a full run.
 
-ERC, LVS and PEX run whole under `--incremental`. Nothing in them is narrowed to the nets an edit
-changed.
+ERC, LVS and PEX run whole under `--incremental`: every ERC check, the whole LVS comparison and
+every PEX extraction. Nothing in them is narrowed to the nets an edit changed.
 
 **In the deck.** Nothing to write in the deck.
 
@@ -499,10 +502,15 @@ So the first run costs 0.99x a plain run on 4 threads and 1.10x on 1. Before tha
 regions one at a time and cost about 1.7x. Its report is the plain run's, and its state is the same
 bytes on 1 and 4 threads.
 
-**Status and limits.** Partial. ERC, LVS and PEX run whole. Net rules (`net_spacing`, `nets:`
-selections) run whole rather than on the nets an edit changed. A run under `--hierarchy
-hierarchical` or `tiled` runs every rule as it would without `--incremental`, and the state it
-leaves holds no regions. A state holds one hash per shape: if two different shapes shared a
+**Status and limits.** Partial. ERC, LVS and PEX run whole. The nets are traced over the whole
+layout on every run. Of the net kinds only `net_spacing` goes by region; `stack_spacing`,
+`max_distance_to_tap` and `defect_area` run whole. A run under `--hierarchy hierarchical` or
+`tiled` runs every rule as it would without `--incremental`, and the state it leaves holds no
+regions: a region is keyed on the hashes of flat shapes, which those runs never build, and their
+own units do not key one yet. A cell's findings depend on what its placements put within reach of
+it, not only on the cell, so a cell key would hash the cell's subtree and every placement's
+surroundings. A tile's edge is chosen from the layout, so an edit can move every tile, and the
+shapes a tile reads come from expanding the hierarchy, the work the key would have to repeat. A state holds one hash per shape: if two different shapes shared a
 128-bit hash, a region could be reused over the wrong shape. The odds are negligible, but not
 zero. Open issue:
 [FLOW-008: Incremental / ECO re-verification](https://github.com/OpenFAT/GPurify/issues/16).

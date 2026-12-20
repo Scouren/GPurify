@@ -31,7 +31,10 @@ for line. See [FLOW-008](../run-features.md#flow-008-incremental-re-verification
 
 The deck's custom and measure rules run whole, as do ERC, LVS and PEX.
 A run under `--hierarchy hierarchical` or `tiled` runs every rule as it
-would without `--incremental`.
+would without `--incremental`: a region is keyed on flat shapes, which
+those runs do not build, and a cell or a tile does not key one yet
+([FLOW-008](../run-features.md#flow-008-incremental-re-verification)
+says why).
 
 | Kind | Route |
 |---|---|
