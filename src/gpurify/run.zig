@@ -277,9 +277,15 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     asked.request = requestOf(options);
     asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
-    // Without a flat store there is nothing to extract, and nothing reads it.
-    out.extracted = if (out.loaded.hierarchy != null) .{} else try extracted_.extract(run_arena, &out.loaded, &diag.extract);
-    try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
+    // Without a flat store there is nothing to extract, and nothing reads
+    // it; a netlist alone has no polygons, and its ERC reads the netlist.
+    assert(!out.loaded.netlist_only or std.meta.eql(options.checks, Checks{ .erc = true }));
+    if (out.loaded.hierarchy != null or out.loaded.netlist_only) {
+        out.extracted = .{};
+    } else {
+        out.extracted = try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+        try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
+    }
     out.outputs = .{};
     out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
     return out;

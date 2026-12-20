@@ -36,6 +36,7 @@ const simulated = @import("build_sim.zig");
 const build_matching = @import("build_matching.zig");
 const thermal = @import("thermal/root.zig");
 const lde = @import("lde.zig");
+const deck_rules = @import("deck_rules/root.zig");
 
 /// What a kind builder reads and writes.
 pub const Ctx = struct {
@@ -77,6 +78,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
         try rs.file(gpa, kind);
         try validate.validateRow(&rs, kind, rs.head(kind).len() - 1, diag);
     }
+    try deck_rules.compileInto(gpa, d, strings, &rs.measures);
     rs.connectivity = d.connectivity;
     rs.derived_supplies = d.derived_supplies;
     rs.coefficients = d.matching;

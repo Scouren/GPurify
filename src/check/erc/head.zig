@@ -8,7 +8,7 @@
 //! `push_device`).
 //!
 //! Contents:
-//! - `pub const Design = struct { store, nets, devices }`
+//! - `pub const Design = struct { store, nets, devices, names }`, `pub const Names = struct { net, device }`
 //! - `pub const RuleHead = struct`, `deinit`, `len(h) u32`, `push(h, gpa: Allocator, rule: StrId, severity: Severity) Allocator.Error!void`
 //! - `pub const Record = struct { gpa, out, runs }`, `fillRows(r, head: *const RuleHead, outcome: Outcome) Allocator.Error!void`,
 //!   `skipRows(r, head) Allocator.Error!void`, `noTemperature(r, usable: bool, head) Allocator.Error!void`,
@@ -42,7 +42,14 @@ pub const Design = struct {
     store: *const GeometryStore,
     nets: *const NetTable,
     devices: *const DeviceTable,
+    /// A netlist-only design's net and device names (report E02): its nets
+    /// have no polygon and its devices `report.no_shape` markers, so each
+    /// finding names its net or device instead. Null for a layout.
+    names: ?*const Names = null,
 };
+
+/// Each net's and each device's netlist name, by `NetId` and `DeviceId`.
+pub const Names = struct { net: []const StrId, device: []const StrId };
 
 /// The deck id and severity of each row of one kind's table. Invariant:
 /// the columns are parallel; every other per-row column of the table has
@@ -96,9 +103,11 @@ pub const Record = struct {
         try r.fillRows(head, if (usable) .refused else .{ .skipped = .no_design_intent });
     }
 
-    /// One violation at device `device`'s marker polygon.
+    /// One violation at device `device`'s marker polygon, or naming it in
+    /// a netlist-only design.
     pub fn deviceViolation(r: Record, design: Design, device: u32, rule: StrId, severity: Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
         const marker = design.devices.marker.items[device];
+        if (marker == report.no_shape) return r.named(design.names.?.device[device], .device, rule, severity, measured, limit);
         try r.out.push(r.gpa, .{
             .rule = rule,
             .layer = design.store.polyLayer(marker),
@@ -112,11 +121,15 @@ pub const Record = struct {
     }
 
     /// One violation per flagged net, at its lowest polygon's first
-    /// vertex; a net with no polygon is skipped.
+    /// vertex; a net with no polygon is named in a netlist-only design and
+    /// skipped in a layout.
     pub fn netViolations(r: Record, design: Design, flagged: []const u32, rule: StrId, severity: Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
         for (flagged) |n| {
             const polys = design.nets.polysOf(@fromBackingInt(n));
-            if (polys.len == 0) continue;
+            if (polys.len == 0) {
+                if (design.names) |names| try r.named(names.net[n], .net, rule, severity, measured, limit);
+                continue;
+            }
             const poly = polys[0];
             try r.out.push(r.gpa, .{
                 .rule = rule,
@@ -129,6 +142,12 @@ pub const Record = struct {
                 .shape_b = report.no_shape,
             });
         }
+    }
+
+    /// One violation with no shape, naming net or device `name`.
+    fn named(r: Record, name: StrId, what: report.Subject.What, rule: StrId, severity: Severity, measured: Measurement, limit: Measurement) Allocator.Error!void {
+        try r.out.push(r.gpa, .{ .rule = rule, .layer = report.no_layer, .severity = severity, .at = report.nowhere, .measured = measured, .limit = limit, .shape_a = report.no_shape, .shape_b = report.no_shape });
+        try r.out.setSubject(r.gpa, r.out.len() - 1, .{ .what = what, .name = name });
     }
 };
 

@@ -35,6 +35,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     _ = @import("gpurify/engine.zig");
     _ = @import("gpurify/measure.zig");
+    _ = @import("gpurify/erc_netlist.zig");
     _ = @import("gpurify/include.zig");
     _ = @import("gpurify/hierarchy.zig");
     _ = @import("gpurify/recipe.zig");

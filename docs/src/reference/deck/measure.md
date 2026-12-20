@@ -72,7 +72,8 @@ beyond an area, are refused. `holes` is a count: compare it with a whole number.
 
 - **`where`** (optional) is a condition. Items it is false for are not checked and not counted as
   examined.
-- **`require`** is one comparison. Each item for which it is false is a violation. Its measured
+- **`require`** is one comparison, or, over `nets` or `devices`, any condition. Each item for
+  which it is false is a violation; a bare condition measures 0 against a limit of 1. Its measured
   value is the left side and its limit the right side: lengths and areas round down, and the limit
   rounds up for `>=` and `>`.
 - **`message`** (optional) is text kept with the rule.
@@ -123,10 +124,10 @@ Each error in a `measure` rule names its code, line and column:
 | E3102 | The two sides have different dimensions |
 | E3103 | A number where a condition is needed (`where`, `not`, `and`, `or`, `if`) |
 | E3104 | A condition where a number is needed, a property among them |
-| E3105 | A unit the language does not read (only lengths, areas, bare numbers and `%`) |
+| E3105 | A unit the language does not read (only lengths, areas, bare numbers and `%`, and `V` and `mV` over `nets` or `devices`) |
 | E3106 | An unknown function, or the wrong number of arguments |
-| E3107 | `require` is not one comparison |
-| E3108 | An unknown source, the wrong number of layers, or an unknown modifier or parameter |
+| E3107 | `require` is not one comparison (or, over `nets` or `devices`, not a condition) |
+| E3108 | An unknown source, the wrong number of layers, or an unknown modifier or parameter; `devices` with no model, or a model not in quotes |
 | E3109 | A column the source cannot measure as stated (`run` without `manhattan` or over two layers, `area` or `perimeter` of `layer` without `manhattan`) |
 | E3110 | A part missing (`require`, `within` on `pairs`, `window` or `step` on `windows`), given twice, or unknown; a property named twice, or more than eight |
 | E3111 | A quantity past what the language carries: a number of 2^53 or more, more than four lengths multiplied, `sqrt` of an odd power, or a `require` side or a property beyond an area |
@@ -155,7 +156,67 @@ widths of one shape (`width`, `notch`), pairs of facing edges and end-of-line ru
 enclosure and extension between layers, two-layer and banded densities, and nets.
 tests/gpurify/measure.zig names each check with what it lacks.
 
+## ERC rules
+
+Two more sources select the items of the extracted netlist (report E01). They run with the ERC
+check, after its built-in rows, and read no layers.
+
+| Source | One item | Columns |
+|---|---|---|
+| `nets` | Each net | `gates`, `sources`, `drains`, `bulks`, `bases`, `emitters`, `collectors`, `pins` (terminals of that role on the net), `terminals` (every terminal), `devices` (distinct devices); `port` (the net carries a label), `supply`, `ground` (the intent declares it a power or a ground supply), `power_path`, `ground_path` (a path through channels, resistors, inductors and diodes reaches a power or a ground supply); `vmax`, `vmin` (the voltage range the supplies propagate onto it) |
+| `devices("m", ...)` | Each device of a listed model | `gate_supply`, `gate_ground`, `source_supply`, `source_ground`, `drain_supply`, `drain_ground`, `bulk_supply`, `bulk_ground` (that terminal is on a power or a ground supply); `power_terminals`, `ground_terminals` (how many of its terminals are); `gate_vmax`, `gate_vmin`, `bulk_vmax`, `bulk_vmin` (that terminal's net's range); `channel_vmax`, `channel_vmin` (the extremes over its source and drain) |
+
+A voltage is written `1.8V` or `1800mV`, and only in a rule over `nets` or `devices`. A voltage
+adds to a voltage, scales by a bare number, and divides by a voltage to a bare number.
+
+```text
+rule fg measure(nets, where: gates > 0 and not port, require: terminals > gates)
+rule tie measure(nets, where: supply or ground, require: gates == 0)
+rule well measure(devices("nfet", "pfet"), require: bulk_supply or bulk_ground)
+rule short measure(devices("rpoly"), require: not (power_terminals > 0 and ground_terminals > 0))
+rule hv warning measure(devices("pfet"), require: channel_vmax <= bulk_vmin, property: v = channel_vmax)
+```
+
+A finding of a net sits at the net's lowest shape and one of a device at its marker; on a netlist
+alone (`gpurify erc --reference`), each names its net or device instead.
+
+- A model that no `device` statement declares refuses the deck by name.
+- A rule reading a voltage examines only the items whose voltages the supplies reach. With no
+  supply declared, it is refused; a rule reading `supply`, `ground`, a path or a terminal's rail
+  is `skipped` (no design intent).
+- A compared value or a property that is not finite or reaches 2^53 refuses the rule.
+
+Built-in ERC rows written in the language, each held to its row on random netlists
+(tests/check/erc/deck_rules/twins.zig):
+
+| Built-in | As a measure rule |
+|---|---|
+| `floating_gate(; labels_are_ports: false)` | `measure(nets, where: gates > 0, require: terminals > gates)` |
+| `floating_gate(; labels_are_ports: true)` | `measure(nets, where: gates > 0 and not port, require: terminals > gates)` |
+| `tie_high_low()` | `measure(nets, where: supply or ground, require: gates == 0)` |
+| `supply_path(; both: false, labels_are_ports: false)` | `measure(nets, where: not supply and not ground and terminals > 0, require: power_path or ground_path)` |
+| `supply_path(; both: true, labels_are_ports: false)` | `measure(nets, where: not supply and not ground and terminals > 0, require: power_path and ground_path)` |
+| `well_bias(; pmos: ["p"], nmos: none)` | `measure(devices("p"), require: channel_vmax <= bulk_vmin)` |
+| `well_bias(; pmos: none, nmos: ["n"])` | `measure(devices("n"), require: channel_vmin >= bulk_vmax)` |
+
+A missing well tie (`devices(...), require: bulk_supply or bulk_ground`) and a device joining two
+supplies (`devices("r"), require: not (power_terminals > 0 and ground_terminals > 0)`) have no
+built-in row with the same meaning: `floating_well` and `missing_tie` measure well shapes. They are
+held to hand-worked netlists instead (tests/check/erc/deck_rules/hand.zig).
+
+Not expressible, and why:
+
+- `supply_path` with `through`, `pin_models`, `min_width` or `labels_are_ports: true`, and
+  `gate_path`: a path through a chosen device kind or within a count of devices is no column.
+- `multiple_drivers`, `fanout` by gate area or load, `net_type`, `combinational_loop`: counted
+  drivers, weighted loads, intent net types and loops are no column.
+- `gate_oxide`, `drain_source` and the other voltage rows with per-model tables: a rule has no
+  table lookup by model and size.
+- Every geometric ERC row (antenna, wells, ties, latch-up, ESD, electrical): a rule over nets or
+  devices reads no shape.
+
 ## Limits
 
 - `gpurify deck` refuses a deck holding a `measure` rule: the JSON dump has no place for one yet.
-- ERC rules cannot be written as measure rules.
+- An ERC measure rule cannot follow a path through a chosen device kind, count devices between
+  two nets, or read geometry; see [ERC rules](#erc-rules) for what it cannot say.
