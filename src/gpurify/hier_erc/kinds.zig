@@ -22,11 +22,14 @@
 //!
 //! Contents:
 //! - `pub const Route = enum { cell, flat }`, `pub fn route(kind: Kind) Route`
+//! - `pub fn allCell(rs: *const RuleSet) bool`
 //! - `pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
-const Kind = @import("check").erc.Kind;
+const erc = @import("check").erc;
+const Kind = erc.Kind;
+const RuleSet = erc.RuleSet;
 
 /// How a kind is checked under a hierarchical ERC run.
 pub const Route = enum {
@@ -77,6 +80,14 @@ pub fn route(kind: Kind) Route {
         .matching, .matching_current, .matching_dummies, .matching_surroundings, .matching_well, .matching_symmetry => .flat,
         .matching_alignment, .matching_cluster, .matching_mismatch, .lde_limit => .flat,
     };
+}
+
+/// Whether every rule of `rs` routes `.cell` and it has no `measure`
+/// rule (those read the flat extraction): a hierarchical ERC run of `rs`
+/// then reads no flat layout. True for no rule.
+pub fn allCell(rs: *const RuleSet) bool {
+    for (rs.order.items) |slot| if (route(slot.kind) == .flat) return false;
+    return rs.measures.rule.items.len == 0;
 }
 
 /// The table, one line per kind in kind order: `name route`.

@@ -21,7 +21,9 @@
 //! Under `How.hierarchical` the `.cell` kinds' rows run cell by cell
 //! (hier_erc/root.zig) and the rest on the flat extraction; when the
 //! hierarchy cannot hold the flat answer every row runs flat, the reason
-//! in `Outputs.erc_flat_because`.
+//! in `Outputs.erc_flat_because`. When load left out the flat layout it
+//! checked those rows already (`Loaded.erc_cells`, every row `.cell`), and
+//! the stage reports them.
 //!
 //! Contents:
 //! - `pub const How = struct { dynamic_waves, hierarchical }`
@@ -60,6 +62,9 @@ const hier_erc = @import("hier_erc/root.zig");
 /// the `.cell` kinds run cell by cell.
 pub const How = struct { dynamic_waves: bool = false, hierarchical: bool = false };
 
+/// Why ERC skips a layout with no geometry.
+const no_die = "the layout holds no geometry, so no die boundary bounds a density";
+
 /// One placed macro pin wanting its polygon: its conductor, its shape's
 /// bbox and its values.
 const Wanted = struct { layer: LayerId, bbox: [4]i64, values: []const PinValue };
@@ -74,6 +79,7 @@ const Key = struct {
 
 pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How, out: *Outputs) Allocator.Error!StageStatus {
     if (loaded.netlist_only) return runNetlistErc(scratch, run_arena, loaded, out);
+    if (loaded.erc_cells) |*done| return reportCells(run_arena, loaded, done, out);
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
         var names: std.ArrayList(u8) = .empty;
         for (extracted.ports.namesOf(net), 0..) |name, i| {
@@ -83,7 +89,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         return .{ .refused = try std.fmt.allocPrint(run_arena, "one net carries the labels {s}, a short between named nets, so design intent cannot say which of them it is", .{names.items}) };
     };
     const die = designExtent(loaded);
-    if (die.isEmpty()) return .{ .skipped = "the layout holds no geometry, so no die boundary bounds a density" };
+    if (die.isEmpty()) return .{ .skipped = no_die };
 
     var why: []const u8 = "";
     const pins = antennaPins(scratch, run_arena, loaded, &why) catch |err| switch (err) {
@@ -145,8 +151,10 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
 
 /// The die every density divides by: the deck's `boundary` layer if it is
 /// drawn, else the union of every drawn (not derived) polygon's bbox;
-/// `Bbox.empty` for an empty store.
+/// `Bbox.empty` for an empty store. Without the flat store, the same
+/// boxes from the hierarchy's roots (a derived `boundary` is not there).
 pub fn designExtent(loaded: *const Loaded) Bbox {
+    if (loaded.hierarchy) |*hs| return hierExtent(loaded, hs);
     const store = &loaded.store;
     if (loaded.deck.deck.boundary) |layer| if (@backingInt(layer) < store.layerCount()) {
         const outline = unionOf(store.layerBboxes(layer));
@@ -256,6 +264,35 @@ fn ldeDistances(scratch: Allocator, loaded: *const Loaded, extracted: *const Ext
     for (measured.items, out) |m, *d| d.* = .{ .device = m.device, .sa = m.sa, .sb = m.sb, .sd = m.sd, .well = m.single() };
     std.debug.assert(out.len == measured.items.len);
     return out;
+}
+
+/// `designExtent` from the hierarchy: each root's subtree box per layer,
+/// which `geom.hier` merges from its rings and its placements' corners.
+fn hierExtent(loaded: *const Loaded, hs: *const geom.hier.HierStore) Bbox {
+    const layers = &loaded.deck.deck.layers;
+    var outline = Bbox.empty;
+    var die = Bbox.empty;
+    for (hs.roots.items) |root| {
+        const rows = hs.layerRows(root);
+        for (rows.start..rows.end) |row| {
+            const layer = hs.layer_id.items[row];
+            const box = hs.layer_box.items[row];
+            if (loaded.deck.deck.boundary != null and loaded.deck.deck.boundary.? == layer) outline = outline.merge(box);
+            if (!layers.isDerived(layer)) die = die.merge(box);
+        }
+    }
+    return if (outline.isEmpty()) die else outline;
+}
+
+/// ERC on a layout load read without the flat store: the rows it checked
+/// cell by cell (`Loaded.erc_cells`); skipped on no geometry, as flat.
+fn reportCells(run_arena: Allocator, loaded: *const Loaded, done: *const hier_erc.Done, out: *Outputs) Allocator.Error!StageStatus {
+    assert(loaded.hierarchy != null);
+    assert(hier_erc.kinds.allCell(&loaded.deck.erc));
+    if (designExtent(loaded).isEmpty()) return .{ .skipped = no_die };
+    try run_.appendStage(run_arena, out, &done.violations, done.runs.items);
+    out.erc_trace = done.trace;
+    return .ran;
 }
 
 fn unionOf(boxes: []const Bbox) Bbox {

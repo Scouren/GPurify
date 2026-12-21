@@ -178,7 +178,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .@"short-labels" = .{ .value = "<file>", .takes = checking, .help = "Temporary labels, NAME LAYER X Y in um, that seed short isolation alone." },
     .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck, .characterise, .serve }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
     .threads = .{ .value = "<count>", .takes = but(&.{ .compare, .deck }), .help = "CPU worker threads, 1 to 65535. Default one per CPU." },
-    .hierarchy = .{ .value = "<flat|hierarchical|tiled>", .takes = on(&.{ .drc, .erc, .all }), .help = "How DRC and ERC run the deck. Default: the deck's hierarchy line for DRC, else flat; flat for ERC, whose hierarchical run checks its per-cell kinds once per cell. The report is the same." },
+    .hierarchy = .{ .value = "<flat|hierarchical|tiled>", .takes = on(&.{ .drc, .erc, .all }), .help = "How DRC and ERC run the deck. Default: the deck's hierarchy line, else flat. ERC's hierarchical run checks its per-cell kinds once per cell; tiled is DRC's alone. The report is the same." },
     .tile = .{ .value = "<um>", .takes = on(&.{ .drc, .all }), .help = "Under --hierarchy tiled, the tile edge in um. Default chosen per rule from its shape count. The report is the same." },
     .checkpoint = .{ .value = "<dir>", .takes = checking, .help = "Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none." },
     .@"resume" = .{ .value = "<dir>", .takes = checking, .help = "Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same." },

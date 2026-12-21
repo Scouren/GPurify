@@ -138,7 +138,8 @@ test "erc --hierarchy hierarchical reports what flat does, and says why when it 
     // whose gate net reaches only the gate, placed as drawn, reflected and
     // a quarter turn: three floating gates either way. A deck with a global
     // layer makes the run flat (hier_lvs.flatReason) and stderr says so
-    // first; otherwise stderr is the flat run's.
+    // first, for the flat layout and for ERC; otherwise stderr is the flat
+    // run's.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -158,7 +159,9 @@ test "erc --hierarchy hierarchical reports what flat does, and says why when it 
     const Case = struct { deck: []const u8, note: []const u8 };
     const cases = [_]Case{
         .{ .deck = head ++ tail, .note = "" },
-        .{ .deck = head ++ "connect global sub\n" ++ tail, .note = "note: hierarchy: erc runs flat: the deck states a global layer, one net across every cell\n" },
+        // Every row is per cell, so load tries without the flat layout first.
+        .{ .deck = head ++ "connect global sub\n" ++ tail, .note = "note: hierarchy: the flat layout is built: ERC's rules could not be checked cell by cell without it: the deck states a global layer, one net across every cell\n" ++
+            "note: hierarchy: erc runs flat: the deck states a global layer, one net across every cell\n" },
     };
     for (cases) |case| {
         try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = case.deck });

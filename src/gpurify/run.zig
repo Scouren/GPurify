@@ -107,9 +107,11 @@ pub const RunOptions = struct {
     /// (`hier_drc`); both give the same report. Null leaves it to the
     /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
     drc_mode: ?hier_drc.Mode = null,
-    /// ERC's `.cell` kinds once per cell master, every other kind on the
-    /// flat extraction (`hier_erc`); both give the same report.
-    erc_hierarchical: bool = false,
+    /// How the ERC runs the deck: flat, or its `.cell` kinds once per cell
+    /// master and every other kind on the flat extraction (`hier_erc`);
+    /// both give the same report. Null leaves it to the deck's `hierarchy`
+    /// control as for DRC (`hier_drc.modeOf`); `.tiled` runs flat.
+    erc_mode: ?hier_drc.Mode = null,
     /// Under `drc_mode = .tiled`, the tile edge in um (`tile.edgeOf`);
     /// null chooses one per rule. The report does not depend on it.
     tile_um: ?f64 = null,
@@ -236,7 +238,7 @@ pub const Outputs = struct {
     /// Why a deck stating `lvs hierarchical` was compared flat all the
     /// same; null otherwise.
     lvs_flat_because: ?[]const u8 = null,
-    /// Why a hierarchical ERC run (`RunOptions.erc_hierarchical`) checked
+    /// Why a hierarchical ERC run (`RunOptions.erc_mode`) checked
     /// every rule flat all the same; null otherwise.
     erc_flat_because: ?[]const u8 = null,
     /// What a hierarchical ERC run did (hier_erc/root.zig); zeros when it
@@ -341,8 +343,16 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
 /// caller that loads and checks in steps (the CLI) asks the same.
 pub fn requestOf(options: RunOptions) hier_drc.need.Request {
     const c = options.checks;
-    const r: hier_drc.need.Request = .{ .others = c.erc or c.lvs or c.pex, .mode = options.drc_mode, .layout_out = options.reads_layout };
-    assert(r.others or !(c.erc or c.lvs or c.pex));
+    const r: hier_drc.need.Request = .{
+        .others = c.lvs or c.pex,
+        .mode = if (c.drc) options.drc_mode else options.erc_mode,
+        .layout_out = options.reads_layout,
+        .drc = c.drc,
+        .erc = c.erc,
+        .erc_mode = options.erc_mode,
+    };
+    assert(r.others == (c.lvs or c.pex));
+    assert(r.erc == c.erc and r.drc == c.drc);
     return r;
 }
 
@@ -391,7 +401,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const ck = options.checkpoint;
-    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = options.erc_hierarchical }, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = hier_drc.modeOf(options.erc_mode, &loaded.deck.deck.hierarchy) == .hierarchical }, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);
