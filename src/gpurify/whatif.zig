@@ -5,24 +5,30 @@
 //! rule the old and new finding count and worst value (`compareInto`).
 //!
 //! An edit is a layer's sheet resistance in place of the deck's `pex`
-//! value, or a rectangle drawn on a drawn layer in the top cell: a strap,
-//! one via of an array. The rectangles are written into a copy of the
-//! layout's bytes (ingest.gds.edit), which is loaded as the file would be,
-//! so the edited run is the run of a layout with the edit drawn in, byte
-//! for byte; the sheet values replace the loaded stack's before the checks.
-//! A removed shape set is not supported: `remove` is refused by name, as
-//! is an edit on a derived or unknown layer and a DEF layout.
+//! value, a rectangle drawn on a drawn layer in the top cell (a strap,
+//! one via of an array), or a rectangle cut out of the top cell's shapes
+//! on a drawn layer (whatif_cut.zig). The cuts, then the rectangles, are
+//! written into a copy of the layout's bytes (ingest.gds.edit), which is
+//! loaded as the file would be, so the edited run is the run of a layout
+//! with the edit drawn in, byte for byte; the sheet values replace the
+//! loaded stack's before the checks. Refused by name: an edit on a
+//! derived or unknown layer, a DEF layout, an OASIS layout to cut, and a
+//! cut that leaves a shape under its rectangle (a placed cell's, a path).
+//! The command line's `--whatif <file>` reads the side file
+//! (src/cli/debug.zig); the JSON report carries the rows (`writeJson`).
 //!
 //! The side file, one edit per line, `#` a comment:
 //! - `sheet <layer> <value>ohm`
 //! - `add <layer> (<x>, <y>) (<x>, <y>)`, the corners in `um` or `nm`
+//! - `remove <layer> (<x>, <y>) (<x>, <y>)`, the same
 //!
 //! Contents:
-//! - `pub const Edit = union(enum) { sheet, add }`, `pub const Error`
+//! - `pub const Edit = union(enum) { sheet, add, remove }`, `pub const Error`
 //! - `pub fn parseEdits(arena: Allocator, text: []const u8, dbu_per_um: i64, why: *[]const u8) Error![]const Edit`
 //! - `pub fn editedRun(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, edits: []const Edit, why: *[]const u8, diag: *Diagnostic) Error!Run`
 //! - `pub const Row = struct`, `pub fn compareInto(arena: Allocator, before: *const Outputs, after: *const Outputs, out: *std.ArrayList(Row)) Allocator.Error!void`
 //! - `pub fn writeText(w: *std.Io.Writer, strings: *const StrTable, rows: []const Row) std.Io.Writer.Error!void`
+//! - `pub fn writeJson(w: *std.Io.Writer, strings: *const StrTable, grid: Grid, rows: []const Row) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,6 +38,7 @@ const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const Grid = geom.Grid;
 const ingest = @import("ingest");
 const check = @import("check");
 const Measurement = check.report.Measurement;
@@ -44,11 +51,16 @@ const Run = run_.Run;
 const RunOptions = run_.RunOptions;
 const Outputs = run_.Outputs;
 const Diagnostic = run_.Diagnostic;
+const json = @import("export/json.zig");
+const whatif_cut = @import("whatif_cut.zig");
+const StreamBox = ingest.gds.edit.StreamBox;
 
 /// One edit, as the side file states it.
 pub const Edit = union(enum) {
     sheet: struct { layer: []const u8, ohm_sq: f64 },
     add: struct { layer: []const u8, box: Bbox },
+    /// Cut before any `add` is drawn, whatever the file order.
+    remove: struct { layer: []const u8, box: Bbox },
 };
 
 /// `Refused`, with `why` set: a malformed edit, or one the run cannot
@@ -82,15 +94,14 @@ pub fn parseEdits(arena: Allocator, text: []const u8, dbu_per_um: i64, why: *[]c
             const v = try value(arena, why, number, words[2], "ohm");
             if (!(v > 0.0)) return refuse(arena, why, "line {d}: a sheet resistance is positive", .{number});
             try out.append(arena, .{ .sheet = .{ .layer = words[1], .ohm_sq = v } });
-        } else if (std.mem.eql(u8, verb, "add") and n == 6) {
+        } else if ((std.mem.eql(u8, verb, "add") or std.mem.eql(u8, verb, "remove")) and n == 6) {
             var c: [4]Dbu = undefined;
             for (words[2..6], &c) |word, *d| d.* = try length(arena, why, number, word, dbu_per_um);
             const box = Bbox{ .xlo = @min(c[0], c[2]), .ylo = @min(c[1], c[3]), .xhi = @max(c[0], c[2]), .yhi = @max(c[1], c[3]) };
-            if (box.xlo == box.xhi or box.ylo == box.yhi) return refuse(arena, why, "line {d}: an added rectangle has area", .{number});
-            try out.append(arena, .{ .add = .{ .layer = words[1], .box = box } });
-        } else if (std.mem.eql(u8, verb, "remove")) {
-            return refuse(arena, why, "line {d}: remove is not supported: a what-if run adds shapes and changes sheet resistance, and cannot take shapes away", .{number});
-        } else return refuse(arena, why, "line {d}: expected `sheet <layer> <value>ohm` or `add <layer> (x, y) (x, y)`", .{number});
+            if (box.xlo == box.xhi or box.ylo == box.yhi) return refuse(arena, why, "line {d}: the rectangle has no area", .{number});
+            for (c) |d| if (std.math.cast(i32, d) == null) return refuse(arena, why, "line {d}: {d} is past GDSII's 32-bit coordinates", .{ number, d });
+            try out.append(arena, if (verb[0] == 'a') .{ .add = .{ .layer = words[1], .box = box } } else .{ .remove = .{ .layer = words[1], .box = box } });
+        } else return refuse(arena, why, "line {d}: expected `sheet <layer> <value>ohm`, `add <layer> (x, y) (x, y)` or `remove <layer> (x, y) (x, y)`", .{number});
     }
     return out.items;
 }
@@ -103,23 +114,34 @@ pub fn editedRun(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.D
     asked.request = run_.requestOf(options);
     const first = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
     const layers = &first.deck.deck.layers;
-    var boxes: std.ArrayList(ingest.gds.edit.StreamBox) = .empty;
+    // Removals cut the drawn layout first; additions draw on what is left.
+    var boxes: std.ArrayList(StreamBox) = .empty;
+    var cuts: std.ArrayList(StreamBox) = .empty;
     for (edits) |e| {
         const name = switch (e) {
             inline else => |x| x.layer,
         };
         const id = layers.id(&first.strings, name) orelse return refuse(run_arena, why, "what-if: the deck has no layer {s}", .{name});
         const stream = layers.streams.items[@backingInt(id)];
-        if (e == .add) {
-            if (std.meta.eql(stream, @TypeOf(layers.*).derived_stream)) return refuse(run_arena, why, "what-if: {s} is a derived layer; add shapes to a drawn layer", .{name});
-            try boxes.append(run_arena, .{ .stream = stream, .box = e.add.box });
-        }
+        const box = switch (e) {
+            .sheet => continue,
+            inline .add, .remove => |x| x.box,
+        };
+        if (std.meta.eql(stream, @TypeOf(layers.*).derived_stream)) return refuse(run_arena, why, "what-if: {s} is a derived layer; add or remove shapes on a drawn layer", .{name});
+        try (if (e == .add) &boxes else &cuts).append(run_arena, .{ .stream = stream, .box = box });
     }
     const bytes = ingest.gds.readGdsBytes(run_arena, io, dir, inputs.layout) catch |e| return refuse(run_arena, why, "what-if: {s}: {t}", .{ inputs.layout, e });
     var gdiag: ingest.gds.Diagnostic = .{};
-    const edited = if (boxes.items.len == 0) bytes else ingest.gds.edit.withBoxesIn(run_arena, bytes, null, boxes.items, &gdiag) catch |e| return refuse(run_arena, why, "what-if: {s}: {t}", .{ inputs.layout, e });
+    const cut = if (cuts.items.len == 0) bytes else whatif_cut.withoutBoxes(run_arena, bytes, cuts.items, &gdiag) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.NotRectilinear => return refuse(run_arena, why, "what-if: remove: a shape a removed rectangle overlaps has a diagonal edge; remove cuts rectilinear shapes", .{}),
+        error.UnknownFormat => return refuse(run_arena, why, "what-if: remove edits a GDSII layout; {s} is not one", .{inputs.layout}),
+        else => return refuse(run_arena, why, "what-if: {s}: {t}", .{ inputs.layout, e }),
+    };
+    const edited = if (boxes.items.len == 0) cut else ingest.gds.edit.withBoxesIn(run_arena, cut, null, boxes.items, &gdiag) catch |e| return refuse(run_arena, why, "what-if: {s}: {t}", .{ inputs.layout, e });
     var out: Run = undefined;
     out.loaded = try load_.loadBytes(gpa, run_arena, io, dir, asked, edited, decks, &diag.load);
+    for (edits) |e| if (e == .remove) try refuseLeft(run_arena, &out.loaded, e.remove.layer, e.remove.box, why);
     const stack = &out.loaded.deck.deck.stack;
     for (edits) |e| if (e == .sheet) {
         if (stack.sheet_res_ohm_sq.len == 0) return refuse(run_arena, why, "what-if: sheet {s}: the deck states no `pex` stack", .{e.sheet.layer});
@@ -164,7 +186,38 @@ pub fn writeText(w: *std.Io.Writer, strings: *const StrTable, rows: []const Row)
     }
 }
 
+/// `,"whatif":[{"rule", "before", "after", "worst_before",
+/// "worst_after"}]`, every row, each worst a measurement as a finding's
+/// (`null` for none); nothing for no rows.
+pub fn writeJson(w: *std.Io.Writer, strings: *const StrTable, grid: Grid, rows: []const Row) std.Io.Writer.Error!void {
+    if (rows.len == 0) return;
+    try w.writeAll(",\"whatif\":[");
+    for (rows, 0..) |r, i| {
+        if (i > 0) try w.writeByte(',');
+        try w.writeAll("{\"rule\":");
+        try json.writeString(w, strings.resolve(r.rule));
+        try w.print(",\"before\":{d},\"after\":{d},\"worst_before\":", .{ r.before, r.after });
+        if (r.worst_before) |m| try json.writeMeasurement(w, grid, m) else try w.writeAll("null");
+        try w.writeAll(",\"worst_after\":");
+        if (r.worst_after) |m| try json.writeMeasurement(w, grid, m) else try w.writeAll("null");
+        try w.writeByte('}');
+    }
+    try w.writeByte(']');
+}
+
 // ---- private ----
+
+/// Refuses a removal that left a shape of `layer` under `box`: one the
+/// top cell does not draw as a boundary, which the cut does not reach.
+fn refuseLeft(arena: Allocator, loaded: *const load_.Loaded, layer: []const u8, box: Bbox, why: *[]const u8) Error!void {
+    if (loaded.hierarchy != null) return refuse(arena, why, "what-if: remove {s}: this run reads the layout by cell, and a cut is checked on the flat layout", .{layer});
+    const id = loaded.deck.deck.layers.id(&loaded.strings, layer).?;
+    switch (try whatif_cut.coveredUnder(arena, &loaded.store, id, box)) {
+        .none => {},
+        .shape => return refuse(arena, why, "what-if: remove {s}: a shape the top cell does not draw as a boundary (a placed cell's, or a path) is still under the rectangle", .{layer}),
+        .not_rectilinear => return refuse(arena, why, "what-if: remove {s}: a shape with a diagonal edge comes within the rectangle", .{layer}),
+    }
+}
 
 fn refuse(arena: Allocator, why: *[]const u8, comptime fmt: []const u8, args: anytype) Error {
     why.* = try std.fmt.allocPrint(arena, fmt, args);
