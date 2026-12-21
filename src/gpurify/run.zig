@@ -52,6 +52,7 @@ const simulate = @import("simulate.zig");
 const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
+const hier_erc = @import("hier_erc/root.zig");
 const checks_pex = @import("checks_pex.zig");
 const PexShapes = @import("pex_corners.zig").Shapes;
 const checks_after = @import("checks_after.zig");
@@ -106,6 +107,9 @@ pub const RunOptions = struct {
     /// (`hier_drc`); both give the same report. Null leaves it to the
     /// deck's `hierarchy` control (`hier_drc.modeOf`: this wins when set).
     drc_mode: ?hier_drc.Mode = null,
+    /// ERC's `.cell` kinds once per cell master, every other kind on the
+    /// flat extraction (`hier_erc`); both give the same report.
+    erc_hierarchical: bool = false,
     /// Under `drc_mode = .tiled`, the tile edge in um (`tile.edgeOf`);
     /// null chooses one per rule. The report does not depend on it.
     tile_um: ?f64 = null,
@@ -232,6 +236,12 @@ pub const Outputs = struct {
     /// Why a deck stating `lvs hierarchical` was compared flat all the
     /// same; null otherwise.
     lvs_flat_because: ?[]const u8 = null,
+    /// Why a hierarchical ERC run (`RunOptions.erc_hierarchical`) checked
+    /// every rule flat all the same; null otherwise.
+    erc_flat_because: ?[]const u8 = null,
+    /// What a hierarchical ERC run did (hier_erc/root.zig); zeros when it
+    /// ran flat.
+    erc_trace: hier_erc.Trace = .{},
     /// Analytical with any field-solved nets laid over it, reduced to the
     /// deck's extraction type; non-null only when PEX ran.
     parasitics: ?ParasiticNetwork = null,
@@ -381,7 +391,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const ck = options.checkpoint;
-    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, options.dynamic_waves, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = options.erc_hierarchical }, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);

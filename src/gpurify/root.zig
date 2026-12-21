@@ -30,6 +30,7 @@
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `tile`: tiled DRC, `Options`, `run`, the tiling table `reach` (tile/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
+//! - `hier_erc`: hierarchical ERC, its route table `kinds` (hier_erc/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
@@ -98,6 +99,7 @@ pub const rail_grid = @import("rail_grid.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const tile = @import("tile/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
+pub const hier_erc = @import("hier_erc/root.zig");
 pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");

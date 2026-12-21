@@ -416,6 +416,8 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     if (session) |*s| try s.writeNotes(err);
+    // A hierarchical ERC run that had to check every rule flat says why.
+    if (out.outputs.erc_flat_because) |because| try err.print("note: hierarchy: erc runs flat: {s}\n", .{because});
     // A --tile too small for the layout ran at a larger edge: say which.
     if (out.outputs.tile_raised) |r| {
         const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);

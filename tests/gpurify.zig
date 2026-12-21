@@ -57,6 +57,7 @@ test {
     _ = @import("gpurify/hier_census.zig");
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
+    _ = @import("gpurify/hier_erc.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
