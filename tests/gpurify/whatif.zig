@@ -138,6 +138,41 @@ test "an added strap's what-if run is the run of the layout with the strap drawn
     try testing.expect(std.mem.startsWith(u8, text.written(), "whatif p2p: 1 -> 1 violations, worst 1.4999999999999998 ohm -> "));
 }
 
+test "a removed notch's what-if run is the run of the layout drawn without it, byte for byte" {
+    // Oracle: the real run with the notch left undrawn (the rail drawn as
+    // the three rectangles around it), JSON bytes compared; and the chain
+    // model's closed form: 4 squares to the notch, 4 µm at 0.5 µm wide
+    // (8), 4 after it, and at each end of the narrow piece a link between
+    // the two centre lines, 250 nm at 500 nm wide (half a square): 17 ×
+    // 0.125 Ω. Rayleigh's bound by the slabs alone, 16 squares, is below.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var drawn_tmp = testing.tmpDir(.{});
+    defer drawn_tmp.cleanup();
+    const deck = try deckWith(a, "0.125");
+    try write(a, tmp.dir, deck, &try rail(a, false));
+    var notched: Layout = .{};
+    for ([_][4]i64{ .{ 0, 0, 8000, 1000 }, .{ 12_000, 0, 20_000, 1000 }, .{ 8000, 0, 12_000, 500 } }) |r| try notched.rect(a, "met1", r[0], r[1], r[2], r[3]);
+    try notched.label(a, "met1_text", 10_000, 500, "VDD");
+    for ([_]i64{ 4000, 16_000 }) |x| {
+        try notched.rect(a, "mk", x - 100, -100, x + 100, 100);
+        try notched.rect(a, "poly", x - 100, -400, x + 100, -50);
+    }
+    try write(a, drawn_tmp.dir, deck, &notched);
+    var why: []const u8 = "";
+    const after = edited(a, tmp.dir, "remove met1 (8um, 500nm) (12um, 1.5um)\n", &why) catch |e| {
+        std.debug.print("refused: {s}\n", .{why});
+        return e;
+    };
+    const drawn = try plain(a, drawn_tmp.dir, .{ .checks = .{ .erc = true } });
+    try testing.expectApproxEqRel(2.125, try worst(&drawn), 1e-9);
+    try testing.expect(try worst(&drawn) >= 2.0);
+    try testing.expectEqualStrings(try json(a, &drawn), try json(a, &after));
+}
+
 test "a sheet what-if run is the run of the deck with that sheet resistance, byte for byte" {
     // Oracle: the real run with the deck edited, JSON bytes compared; and
     // the closed form: a bar's resistance is linear in its sheet
@@ -166,7 +201,7 @@ test "a sheet what-if run is the run of the deck with that sheet resistance, byt
 }
 
 test "a what-if edit the run cannot make is refused by name" {
-    // Oracle: definition (fail closed): a removal, an unknown layer, a
+    // Oracle: definition (fail closed): an empty removal, an unknown layer, a
     // derived layer and an edit without its unit are each refused, the
     // reason naming what is wrong; none runs as if unedited.
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -176,7 +211,8 @@ test "a what-if edit the run cannot make is refused by name" {
     defer tmp.cleanup();
     try write(a, tmp.dir, try deckWith(a, "0.125"), &try rail(a, false));
     const cases = [_][2][]const u8{
-        .{ "remove met1 (0um, 0um) (1um, 1um)\n", "line 1: remove is not supported" },
+        .{ "remove met1 (0um, 0um) (0um, 1um)\n", "line 1: the rectangle has no area" },
+        .{ "remove fat (0um, 0um) (1um, 1um)\n", "what-if: fat is a derived layer" },
         .{ "add met9 (0um, 0um) (1um, 1um)\n", "what-if: the deck has no layer met9" },
         .{ "add fat (0um, 0um) (1um, 1um)\n", "what-if: fat is a derived layer" },
         .{ "\nsheet met1 0.25\n", "line 2: 0.25 needs its unit, ohm" },

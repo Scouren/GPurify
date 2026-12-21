@@ -22,7 +22,7 @@ pex_scale [resistance <f>] [capacitance <f>] [coupling <f>] [inductance <f>] [ne
 resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
 pex_fill <layer> floating|grounded|ignored
 pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde] [gate_sheet <res>] [trench_contact <res·len>]
-pex_tsv <cut layer> length <len> liner <len> liner_k <k>
+pex_tsv <cut layer> length <len> liner <len> liner_k <k> [resistivity <res·len>] [doping <N> substrate p|n bias <V>] [coupling_reach <len>]
 pex_substrate ports [<layer>, ...] backside grounded|floating profile [(<len>, <ohm·cm>), ...]
 ```
 
@@ -426,7 +426,8 @@ piece, not a signal.
 - `grounded` ties each piece to ground, so a net's coupling to it is capacitance to ground.
 - `ignored` leaves the fill out.
 
-Either way the fill's own nets are gone from the output. The layer is a conductor with a `pex`
+Fill between field-solved nets is solved with them, each piece a conductor of its own. Either way
+the fill's own nets are gone from the output. The layer is a conductor with a `pex`
 line, stated once. Which treatment a foundry signs off with is its own; no open deck states one.
 
 ## Device-region capacitance
@@ -488,7 +489,7 @@ A line states the two capacitances, `lde`, `gate_sheet`, `trench_contact`, or mo
 ## Through-silicon vias
 
 ```text
-pex_tsv <cut layer> length <len> liner <len> liner_k <k>
+pex_tsv <cut layer> length <len> liner <len> liner_k <k> [resistivity <res·len>] [doping <N> substrate p|n bias <V>] [coupling_reach <len>]
 ```
 
 ```text
@@ -505,8 +506,12 @@ liner's capacitance to the via's net,
 
 where \\( k \\) is `liner_k`, \\( l \\) the `length`, \\( t \\) the `liner` thickness and \\( r \\)
 the cut's radius (Katti et al., IEEE Transactions on Electron Devices, 2010). The cut's resistance
-is the `pex` row's per cut. All three values are required and positive, and the layer is a
-`connect via` cut layer, stated once. No open PDK has a TSV, so the values are the deck's.
+is the `pex` row's per cut, or with `resistivity` the copper column's \\( \rho l / A \\). With
+`doping`, `substrate` and `bias` (all three or none), the silicon's depletion capacitance is in
+series with the liner's, up to inversion. With `coupling_reach`, two cuts of different nets within
+that pitch couple through the silicon. `length`, `liner` and `liner_k` are required; every value
+but `bias` is positive, and the layer is a `connect via` cut layer, stated once. No open PDK has a
+TSV, so the values are the deck's. See [PEX-015](../pex/accuracy.md#pex-015-3d-ic-extraction).
 
 ## Substrate network
 
