@@ -47,8 +47,8 @@
 //! - `quasistatic`: `extractInto`, `extractInductanceInto`, `overlay` (quasistatic.zig)
 //! - `compare`: `Comparison`, `Metric`, `Errors`, `errors`, `compareInto` (compare.zig)
 //! - `foreign`: `Read`, `Error`, `Diagnostic` (foreign.zig); `spef.readInto`, `spef.rnet` (spef/), `dspf.readInto`
-//! - `fill`: `Treatment`, `Fill`, `treat` (fill.zig)
-//! - `tsv`: `Tsv`, `linerCapacitanceFf`, `addInto` (tsv.zig)
+//! - `fill`: `Treatment`, `Fill`, `treat`, `max_dense`, `inFieldInto`, `dropBetween`, `reduceMatrix` (fill/root.zig)
+//! - `tsv`: `Tsv`, `Depletion`, `linerCapacitanceFf`, `depletionRadiusUm`, `capacitanceFf`, `cylindersFf`, `cutLawsInto`, `addInto` (tsv.zig)
 //! - `process`: `Effects`, `Layer`, `Via`, `Profile`, `Colour`, `Density`, `Clamps`, the tables (process/root.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
@@ -102,7 +102,7 @@ pub const compare = @import("compare.zig");
 pub const foreign = @import("foreign.zig");
 pub const spef = @import("spef/root.zig");
 pub const dspf = @import("dspf.zig");
-pub const fill = @import("fill.zig");
+pub const fill = @import("fill/root.zig");
 pub const tsv = @import("tsv.zig");
 pub const process = @import("process/root.zig");
 pub const device_region = @import("device_region.zig");

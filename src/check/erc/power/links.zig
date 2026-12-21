@@ -47,7 +47,8 @@ pub const Linked = struct { links: []const Link, first: u32 };
 
 /// Every connection between two conductor polygons, by kind.
 pub const Connections = struct {
-    /// Touching pairs on one conductor layer.
+    /// Touching pairs on one conductor layer; a pair sharing a side twice,
+    /// one link at each end of the shared edge (`taps.side_lo`, `side_hi`).
     metal: std.ArrayList(Link) = .empty,
     /// Pairs joined by one cut, with the cut (four cuts, four rows).
     via: std.ArrayList(Link) = .empty,
@@ -106,7 +107,14 @@ pub fn connectionsInto(gpa: Allocator, store: *const GeometryStore, connectivity
         defer pairs.deinit(gpa);
         for (connectivity.conductors) |layer| {
             try net_.intraLayerEdgesInto(gpa, store, layer, &pairs);
-            for (pairs.items) |p| try out.metal.append(gpa, .{ .a = p[0], .b = p[1], .layer = layer, .cut = not_a_node });
+            for (pairs.items) |p| {
+                const side = chain.sideContact(store.polyBbox(@fromBackingInt(p[0])), store.polyBbox(@fromBackingInt(p[1])));
+                if (side == null) {
+                    try out.metal.append(gpa, .{ .a = p[0], .b = p[1], .layer = layer, .cut = not_a_node });
+                    continue;
+                }
+                for ([_]u32{ taps_.side_lo, taps_.side_hi }) |end| try out.metal.append(gpa, .{ .a = p[0], .b = p[1], .layer = layer, .cut = end });
+            }
         }
     }
     var cuts: std.ArrayList([3]u32) = .empty;
@@ -177,8 +185,12 @@ pub fn edgesInto(gpa: Allocator, store: *const GeometryStore, process: Process, 
         const from = taps.req_node.items[metal.first + 2 * k];
         const to = taps.req_node.items[metal.first + 2 * k + 1];
         const width = chain.conductorWidth(store.polyBbox(@fromBackingInt(l.a)), store.polyBbox(@fromBackingInt(l.b)));
-        // The shapes touch: the two taps coincide, so this is the floor.
-        const length = chain.runLength(nodeAt(store, shape, taps, from), nodeAt(store, shape, taps, to));
+        // The shapes touch: the two taps coincide, so this is the floor. A
+        // side link's taps sit on two centre lines across a shared edge,
+        // and no transverse resistance is modelled within a conductor's
+        // cut, so none across the edge either: the floor itself.
+        const side = l.cut == taps_.side_lo or l.cut == taps_.side_hi;
+        const length = if (side) 1 else chain.runLength(nodeAt(store, shape, taps, from), nodeAt(store, shape, taps, to));
         try out.append(gpa, .{ .from = from, .to = to, .ohms = sheet[@backingInt(l.layer)] * chain.squares(length, width), .width = width, .length = length, .layer = l.layer, .kind = .metal });
     }
     for (via.links, 0..) |l, k| {

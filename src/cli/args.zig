@@ -41,6 +41,7 @@ const assert = std.debug.assert;
 const gpurify = @import("gpurify");
 const options = @import("options.zig");
 const loops = @import("loops.zig");
+const debug = @import("debug.zig");
 const Flag = options.Flag;
 const spelling = options.spelling;
 const testing = std.testing;
@@ -162,6 +163,8 @@ pub const Cli = struct {
     /// `--incremental DIR`: where the run reads and writes its state
     /// (cli/incremental.zig, catalog FLOW-008).
     incremental: ?[]const u8 = null,
+    /// `--whatif FILE` and `--write-waivers FILE` (cli/debug.zig).
+    debug: debug.Files = .{},
 };
 
 /// A run's checkpoint directory and whether it starts it or resumes it.
@@ -245,6 +248,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var lvsdb: ?[]const u8 = null;
     var early = false;
     var early_rules = false;
+    var floorplan = false;
+    var debug_files: debug.Files = .{};
     var early_budget: ?u64 = null;
     var checkpoint: ?Checkpoint = null;
     var seen: std.EnumSet(Flag) = .empty;
@@ -272,10 +277,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         const row = options.rows.get(f);
         if (row.value == null) {
             if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
-            if (f == .early or f == .@"early-rules") {
+            if (f == .early or f == .@"early-rules" or f == .floorplan) {
                 if (seen.contains(f)) return usage(arena, message, "{s} was given twice", .{name});
                 seen.insert(f);
-                if (f == .early) early = true else early_rules = true;
+                if (f == .early) early = true else if (f == .floorplan) floorplan = true else early_rules = true;
                 continue;
             }
             // `deck`'s own switch: the takes check below refuses it here.
@@ -363,6 +368,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 break :blk um;
             },
             .incremental => incremental = v,
+            .whatif => debug_files.whatif = v,
+            .@"write-waivers" => debug_files.waivers = v,
             // `--define NAME[=VALUE]`: a Verilog macro defined before reading.
             .define => {
                 const at = std.mem.indexOfScalar(u8, v, '=') orelse v.len;
@@ -406,7 +413,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             // `deck`'s own: the takes check below refuses them here.
             .from, .precision => {},
             // A switch was answered above: it takes no value.
-            .help, .version, .early, .@"early-rules", .partial => unreachable,
+            .help, .version, .early, .@"early-rules", .floorplan, .partial => unreachable,
         }
     }
 
@@ -485,7 +492,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     const shaped = defines.items.len > 0 or reading.tie_low != null or reading.tie_high != null or reading.case != .sensitive or reading.bus != .square;
     if (shaped and (reference.items.len == 0 or sub == .system)) return usage(arena, message, "--define, --tie-low, --tie-high, --case and --bus say how a --reference is read, and {s} reads none", .{word});
     // A check with no parasitic network would write an empty file that reads as clean.
-    if ((format == .spef or format == .dspf or format == .spice or format == .gpdb) and !takes.checks.pex) return usage(arena, message, "--format {t} is not something this check produces", .{format});
+    // A system writes its assembly's network (PEX-015) as SPEF or DSPF.
+    const assembly_format = sub == .system and (format == .spef or format == .dspf);
+    if ((format == .spef or format == .dspf or format == .spice or format == .gpdb) and !takes.checks.pex and !assembly_format) return usage(arena, message, "--format {t} is not something this check produces", .{format});
     if (format == .rail and !takes.checks.erc) return usage(arena, message, "--format rail is not something this check produces", .{});
     if (output != null and format != .spef and format != .dspf and format != .spice) return usage(arena, message, "-o names where --format spef, dspf or spice writes each corner, and the format is {t}", .{format});
     if (triplet != null and format != .spef) return usage(arena, message, "--triplet names the corners of SPEF's min:typ:max slots, and the format is {t}", .{format});
@@ -526,7 +535,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_hierarchical = checks.erc and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_hierarchical = checks.erc and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .floorplan = floorplan },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -545,7 +554,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .loop_files = loop_files,
         .checkpoint = checkpoint,
         .incremental = incremental,
+        .debug = debug_files,
     };
+    if (debug.usageOf(&cli)) |why| return usage(arena, message, "{s}", .{why});
     if (sub == .system) {
         if (n == 0) return usage(arena, message, "system needs a system description: system <system.json> --reference <netlist>", .{});
         if (reference.items.len != 1) return usage(arena, message, "system requires one system netlist (--reference)", .{});
@@ -716,6 +727,11 @@ test "system takes its description and netlist" {
     try testing.expectEqualStrings("sys.spice", cli.inputs.reference[0]);
     try testing.expectEqual(Format.json, cli.format);
     try testing.expectEqual(gpurify.Checks{}, cli.options.checks);
+    // The assembly's parasitics (PEX-015): SPEF or DSPF, one file.
+    for ([_]Format{ .spef, .dspf }) |format| {
+        const line = try std.fmt.allocPrint(arena.allocator(), "system stack.json --reference sys.spice --format {t}", .{format});
+        try testing.expectEqual(format, (try parseLine(arena.allocator(), line)).format);
+    }
 }
 
 test "xor takes its two layouts in order, and no other check has a second" {
@@ -869,7 +885,8 @@ test "every malformed command line is refused with its message" {
         .{ "system s.json", "system requires one system netlist (--reference)" },
         .{ "system s.json --reference a --reference b", "system requires one system netlist (--reference)" },
         .{ "system s.json --reference r --intent i", "system takes no --intent" },
-        .{ "system s.json --reference r --format spef", "--format spef is not something this check produces" },
+        .{ "system s.json --reference r --format spice", "--format spice is not something this check produces" },
+        .{ "system s.json --reference r --format gpdb", "--format gpdb is not something this check produces" },
         .{ "xor t --deck d", "xor compares two layout files: xor <layout> <other> --deck <deck>" },
         .{ "xor t u v --deck d", "two layout files, but a third was given: v" },
         .{ "xor t u --deck d --intent i", "xor takes no --intent" },

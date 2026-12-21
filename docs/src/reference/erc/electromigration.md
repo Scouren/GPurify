@@ -1189,9 +1189,14 @@ in `gpurify.path_heat`.
 
 **Options.** `heatmap <len>`: the grid's pitch, positive.
 
-**Status and limits.** Partial. Only `p2p_resistance` findings are explained: the ESD checks'
-resistances (`esd_path`, `esd_pin_pair`, `esd_bump_p2p`, `esd_clamp_resistance`) and the IR-drop
-grid are not, and a `report path` line naming such a rule is a refusal by name. A layout read as
+**Status and limits.** Partial. `p2p_resistance`, `esd_clamp_resistance` and `esd_bump_p2p`
+findings are explained; a clamp's or bump pair's over the stress network its check built on the
+finding's net (the pad to the clamp's marker held, or every bump of the net tapped), without a heat
+map. `esd_pin_pair` and `esd_path` are refused by name: their stress spans every net the pins'
+clamps reach, joined by the clamps and held at every pin of the sink net, and a finding names its
+source and one held pin, not those nets and clamps. A bump rule's current-density findings are
+counted in one refusal. The IR-drop grid is not explained, and a `report path` line naming any
+other rule is a refusal by name. A layout read as
 cells (`--hierarchy`) or a netlist alone has no network to explain, also refused by name. A heat-map
 point is reported at the network node that taps it, on the shape's centre line.
 

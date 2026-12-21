@@ -37,3 +37,6 @@ result-*
 # Docs: the built book and the SVGs docs/diagrams/render.sh writes
 docs/book/
 docs/src/diagrams/
+
+# Python: the KLayout macro test imports tools/klayout/gpurify_live.py in place
+__pycache__/

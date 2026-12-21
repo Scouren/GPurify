@@ -19,7 +19,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 
 /// Every command, in the order help lists them.
-pub const Command = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system, compare, deck, characterise };
+pub const Command = enum { drc, erc, lvs, pex, all, lib, xor, fill, enhance, system, compare, deck, characterise, serve };
 
 /// A set of commands: the ones an option is given to.
 pub const Commands = std.EnumSet(Command);
@@ -41,6 +41,7 @@ pub const commands: std.enums.EnumArray(Command, About) = .init(.{
     .compare = .{ .usage = "compare <reference> <candidate> [--spec <compare.json>]", .about = "Compares two parasitic netlists (SPEF or DSPF) net by net." },
     .deck = .{ .usage = "deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]", .about = "Compiles a deck without a layout and writes it as JSON, or translates an SVRF, PVL or PXL deck into a GPurify deck." },
     .characterise = .{ .usage = "characterise <deck> [--threads <count>]", .about = "Writes the deck's pattern capacitance tables, solved by the field solver over its process stack, as deck lines to include." },
+    .serve = .{ .usage = "serve --deck <deck> [--threads <count>]", .about = "Holds the deck and a layout resident, reads one JSON request a line on standard input (load, edit, check, results, net, save, shutdown) and answers each on standard output." },
 });
 
 /// Every option, in the order help lists them. `o` is spelled `-o`.
@@ -99,6 +100,9 @@ pub const Flag = enum {
     checkpoint,
     @"resume",
     incremental,
+    whatif,
+    floorplan,
+    @"write-waivers",
     rdb,
     @"rdb-format",
     heatmap,
@@ -149,7 +153,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .sweep = .{ .value = "<start:stop:per-decade>", .takes = on(&.{.pex}), .help = "--loop frequencies from start to stop Hz, log-spaced, this many a decade (1 to 100)." },
     .ladder = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes each --loop net's R(f) and L(f) as a passive SPICE subcircuit named after the net." },
     .touchstone = .{ .value = "<file>", .takes = on(&.{.pex}), .help = "Writes the --loop nets' S-parameters as Touchstone, one port per net, named in its comments." },
-    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare, .characterise }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only." },
+    .format = .{ .value = "<text|json|spef|dspf|spice>", .takes = but(&.{ .lib, .compare, .characterise, .serve }), .help = "What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only." },
     .from = .{ .value = "<svrf|pvl|pxl>", .takes = on(&.{.deck}), .help = "Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck. Standard error names each statement left out." },
     .precision = .{ .value = "<units>", .takes = on(&.{.deck}), .help = "With --from: database units per um, for a deck that states none." },
     .partial = .{ .value = null, .takes = on(&.{.deck}), .help = "With --from: writes the GPurify deck even when statements were left out, and exits 0." },
@@ -172,13 +176,16 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .@"short-window" = .{ .value = "<x0,y0,x1,y1>", .takes = checking, .help = "Isolates shorts on the shapes that meet this window, corners in um." },
     .@"short-order" = .{ .value = "<names|supplies>", .takes = checking, .help = "supplies: the shorts naming a deck supply first, the rest held back. Default names." },
     .@"short-labels" = .{ .value = "<file>", .takes = checking, .help = "Temporary labels, NAME LAYER X Y in um, that seed short isolation alone." },
-    .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck, .characterise }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
+    .backend = .{ .value = "<auto|cpu|cuda|hip>", .takes = but(&.{ .compare, .deck, .characterise, .serve }), .help = "Where kernels run. Default auto: the first GPU that loads, else the CPU." },
     .threads = .{ .value = "<count>", .takes = but(&.{ .compare, .deck }), .help = "CPU worker threads, 1 to 65535. Default one per CPU." },
     .hierarchy = .{ .value = "<flat|hierarchical|tiled>", .takes = on(&.{ .drc, .erc, .all }), .help = "How DRC and ERC run the deck. Default: the deck's hierarchy line for DRC, else flat; flat for ERC, whose hierarchical run checks its per-cell kinds once per cell. The report is the same." },
     .tile = .{ .value = "<um>", .takes = on(&.{ .drc, .all }), .help = "Under --hierarchy tiled, the tile edge in um. Default chosen per rule from its shape count. The report is the same." },
     .checkpoint = .{ .value = "<dir>", .takes = checking, .help = "Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none." },
     .@"resume" = .{ .value = "<dir>", .takes = checking, .help = "Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same." },
     .incremental = .{ .value = "<dir>", .takes = checking, .help = "Keeps the run's state in this directory: the next run over an edited layout re-checks only the DRC regions the edit reached. The report is the same." },
+    .whatif = .{ .value = "<file>", .takes = on(&.{ .drc, .erc, .all }), .help = "Runs the checks again with this file's edits, a sheet, add or remove line each, and reports that run with each rule's findings before and after." },
+    .floorplan = .{ .value = null, .takes = on(&.{ .erc, .all }), .help = "A floorplan-stage run: refuses each grid or ESD rule over a layer with no shapes, naming it, rather than reading it as clean." },
+    .@"write-waivers" = .{ .value = "<file>", .takes = checking, .help = "Also writes a waiver file, a keyed waive line per finding, that waives every finding of this run when the deck includes it." },
     .rdb = .{ .value = "<file>", .takes = checking, .help = "Also writes every finding with its marker shape as a results database." },
     .@"rdb-format" = .{ .value = "<lyrdb|ascii>", .takes = checking, .help = "The --rdb file's format. Default lyrdb." },
     .heatmap = .{ .value = "<file>", .takes = checking, .help = "Also writes the number of violations per window over the die, as JSON." },

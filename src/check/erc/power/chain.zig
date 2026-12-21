@@ -13,6 +13,7 @@
 //! - `pub fn tapOn(host: Bbox, other: Bbox) Dbu`, `pub fn tapPoint(host: Bbox, along: Dbu) Point`
 //! - `pub const ChainProfile = struct`, `deinit`, `build(p, gpa: Allocator, store: *const GeometryStore, poly: PolyId) Allocator.Error!void`,
 //!   `segment(p, from: Dbu, to: Dbu) Segment`, `pub const Segment = struct { squares: f64, narrow: Dbu }`
+//! - `pub fn sideContact(a: Bbox, b: Bbox) ?[2]Dbu`
 //! - `pub fn conductorWidth(a: Bbox, b: Bbox) Dbu`, `pub fn runLength(from: Point, to: Point) Dbu`,
 //!   `pub fn viaLength(process: Process, lower: LayerId, upper: LayerId) Dbu`, `pub fn squares(length: Dbu, width: Dbu) f64`
 
@@ -130,6 +131,23 @@ pub fn tapPoint(host: Bbox, along: Dbu) Point {
     return if (chainIsHorizontal(host)) .{ .x = along, .y = middle.y } else .{ .x = middle.x, .y = along };
 }
 
+/// Where two shapes of one layer abut side by side: the ends, on their
+/// common chain axis, of the edge they share, when both chains lie along
+/// it and it is longer than the narrower shape is wide. Such shapes are
+/// one conductor of their summed width over the run, and a single link at
+/// its centre would leave one of them a dead end. Null for a corner, a T,
+/// a cross, a short abutment, shapes apart, and shapes that overlap
+/// (their widths do not sum: a centre link keeps the union's squares).
+pub fn sideContact(a: Bbox, b: Bbox) ?[2]Dbu {
+    const horizontal = chainIsHorizontal(a);
+    if (horizontal != chainIsHorizontal(b)) return null;
+    const meet = a.intersection(b) orelse return null;
+    const ends: [2]Dbu = if (horizontal) .{ meet.xlo, meet.xhi } else .{ meet.ylo, meet.yhi };
+    const across: Dbu = if (horizontal) meet.yhi - meet.ylo else meet.xhi - meet.xlo;
+    if (across != 0 or ends[1] - ends[0] <= conductorWidth(a, b)) return null;
+    return ends;
+}
+
 /// The narrower shape's narrow dimension, floored at one unit.
 pub fn conductorWidth(a: Bbox, b: Bbox) Dbu {
     return @max(@min(narrowSide(a), narrowSide(b)), 1);
@@ -243,6 +261,20 @@ test "widening a shape can only lower the squares a segment costs" {
     for ([_]Dbu{ 0, 10, 40 }) |from| for ([_]Dbu{ 50, 80, 100 }) |to| {
         try testing.expect(fat.segment(from, to).squares <= thin.segment(from, to).squares);
     };
+}
+
+test "only shapes abutting along a run longer than they are wide share a side" {
+    // Oracle: definition (sideContact): a bar on a rail's edge shares the
+    // bar's span; a T, a corner, a short abutment, an overlap and shapes
+    // apart share none; a quarter turn shares the same span on y.
+    const rail: Bbox = .{ .xlo = 0, .ylo = 0, .xhi = 20, .yhi = 2 };
+    try testing.expectEqual([2]Dbu{ 6, 14 }, sideContact(rail, .{ .xlo = 6, .ylo = 2, .xhi = 14, .yhi = 4 }).?);
+    try testing.expectEqual([2]Dbu{ 6, 14 }, sideContact(.{ .xlo = 0, .ylo = 0, .xhi = 2, .yhi = 20 }, .{ .xlo = -2, .ylo = 6, .xhi = 0, .yhi = 14 }).?);
+    try testing.expectEqual(null, sideContact(rail, .{ .xlo = 9, .ylo = 2, .xhi = 11, .yhi = 30 }));
+    try testing.expectEqual(null, sideContact(rail, .{ .xlo = 20, .ylo = 2, .xhi = 30, .yhi = 4 }));
+    try testing.expectEqual(null, sideContact(rail, .{ .xlo = 6, .ylo = 2, .xhi = 7, .yhi = 3 }));
+    try testing.expectEqual(null, sideContact(rail, .{ .xlo = 6, .ylo = 1, .xhi = 14, .yhi = 3 }));
+    try testing.expectEqual(null, sideContact(rail, .{ .xlo = 6, .ylo = 3, .xhi = 14, .yhi = 5 }));
 }
 
 test "run and via lengths, squares and widths are their closed forms" {

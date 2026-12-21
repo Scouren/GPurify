@@ -13,6 +13,7 @@
 //! - `pub fn extractRandomWalkInto(gpa: Allocator, problem: capacitance.Problem, selected: []const u32, options: frw.Options, matrix: *CapMatrix, result: *frw.Result, out: *ParasiticNetwork, diag: *frw.ExtractDiagnostic) frw.ExtractError!frw.Report`
 //! - `pub fn extractInductanceInto(gpa: Allocator, threads: u16, problem: henry.Problem, selected: []const u32, matrix: *InductMatrix, out: *ParasiticNetwork, refusal: *henry.Refusal) henry.Error!void`
 //! - `pub fn overlay(gpa: Allocator, network: *ParasiticNetwork, solved: *const ParasiticNetwork) Allocator.Error!void`
+//! - `pub fn readInto(gpa: Allocator, problem: capacitance.Problem, matrix: *const CapMatrix, out: *ParasiticNetwork) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -45,7 +46,7 @@ const picohenries_per_henry: f64 = 1e12;
 pub fn extractInto(gpa: Allocator, device: Device, problem: capacitance.Problem, selected: []const u32, matrix: *CapMatrix, out: *ParasiticNetwork, diag: *capacitance.Diagnostic) capacitance.Error!capacitance.Accuracy {
     out.clear();
     const accuracy = try capacitance.extractInto(gpa, device, problem, selected, matrix, diag);
-    try networkInto(gpa, problem, matrix, out);
+    try readInto(gpa, problem, matrix, out);
     return accuracy;
 }
 
@@ -58,7 +59,7 @@ pub fn extractInto(gpa: Allocator, device: Device, problem: capacitance.Problem,
 pub fn extractRandomWalkInto(gpa: Allocator, problem: capacitance.Problem, selected: []const u32, options: frw.Options, matrix: *CapMatrix, result: *frw.Result, out: *ParasiticNetwork, diag: *frw.ExtractDiagnostic) frw.ExtractError!frw.Report {
     out.clear();
     const report = try frw.extractInto(gpa, problem, selected, options, matrix, result, diag);
-    try networkInto(gpa, problem, matrix, out);
+    try readInto(gpa, problem, matrix, out);
     return report;
 }
 
@@ -175,14 +176,12 @@ pub fn overlay(gpa: Allocator, network: *ParasiticNetwork, solved: *const Parasi
     try network.sortCanonical(gpa);
 }
 
-// ---- private ----
-
-/// One node per net, anchored on the net's lowest layer that is not global
-/// (a global layer carries nothing of the network); `maxInt(u16)` for a net
-/// with no such layer.
-/// `matrix` read out into `out` (empty): one anchor per net, its row sum
-/// to ground and its couplings to every later net.
-fn networkInto(gpa: Allocator, problem: capacitance.Problem, matrix: *const CapMatrix, out: *ParasiticNetwork) Allocator.Error!void {
+/// `matrix` read out into `out` (empty): one node per net, anchored on the
+/// net's lowest layer that is not global (`maxInt(u16)` for a net with no
+/// such layer), its row sum to ground and its couplings to every later net,
+/// as `extractInto` writes them; for a matrix a caller solved or reduced
+/// itself (fill in the field, fill/field.zig).
+pub fn readInto(gpa: Allocator, problem: capacitance.Problem, matrix: *const CapMatrix, out: *ParasiticNetwork) Allocator.Error!void {
     assert(out.elementCount() == 0 and out.nodeCount() == 0);
     const n = matrix.dim();
     try pushAnchors(gpa, problem.store, problem.nets, problem.global, matrix.net.items, out);
@@ -200,6 +199,8 @@ fn networkInto(gpa: Allocator, problem: capacitance.Problem, matrix: *const CapM
         }
     }
 }
+
+// ---- private ----
 
 fn pushAnchors(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, order: []const u32, out: *ParasiticNetwork) Allocator.Error!void {
     try out.node_net.appendSlice(gpa, order);

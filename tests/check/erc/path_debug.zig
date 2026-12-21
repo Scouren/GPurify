@@ -105,8 +105,9 @@ fn draw(state: *u64, lo: i64, hi: i64) u32 {
 
 test "a series chain's path is the chain and each layer is its own resistor" {
     // Oracle: closed form. Three resistors in series, 1, 2 and 3 ohms on
-    // three layers: the only path, each step sharing its own resistance,
-    // and each layer's row its resistor, 6 ohms in all.
+    // three layers: the only path, each step on its own resistor's layer
+    // sharing its own resistance, and each layer's row its resistor, 6
+    // ohms in all.
     var n = try Hand.init(4, &.{ .{ 0, 1, 1.0, 10 }, .{ 1, 2, 2.0, 11 }, .{ 2, 3, 3.0, 12 } });
     defer n.deinit();
     var out: Debug = .{};
@@ -118,7 +119,8 @@ test "a series chain's path is the chain and each layer is its own resistor" {
     try testing.expectApproxEqAbs(6.0, out.solved.items[0].raw, 1e-12);
     const segs = out.segmentsOf(0);
     try testing.expectEqual(3, segs.end - segs.start);
-    for ([_]f64{ 1, 2, 3 }, segs.start..segs.end) |want, s| {
+    for ([_]f64{ 1, 2, 3 }, [_]u16{ 10, 11, 12 }, segs.start..segs.end) |want, layer, s| {
+        try testing.expectEqual(layer, @backingInt(out.seg_layer.items[s]));
         try testing.expectApproxEqAbs(want, out.seg_ohms.items[s].raw, 1e-12);
         try testing.expectApproxEqAbs(want, out.seg_share.items[s].raw, 1e-12);
     }
