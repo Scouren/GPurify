@@ -36,6 +36,7 @@
 //!   every node a writer names, which a reduction keeps (pex_reduce.zig)
 //! - `pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const geom.GeometryStore, nets: *const extract.NetPolys, field_solved: []const u32, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
 //!   each device terminal's region node, before any node inside a device
+//! - `pub fn layoutName(arena: Allocator, kind: DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -222,6 +223,23 @@ pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *co
         .r, .rc, .rcc => false,
     } };
     for (sites.net, local, out) |n, l, *o| o.* = place.nodeOf(n, l);
+}
+
+/// A device's name by family letter and layout index: `M3`, `Q0`; a
+/// resistor or capacitor with a body (`terminals` 3) is a call of its PDK
+/// model, `XR3`, since a primitive card's third token is its value.
+pub fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8 {
+    const letter: u8 = switch (kind) {
+        .mos => 'M',
+        .bjt => 'Q',
+        .resistor => 'R',
+        .capacitor => 'C',
+        .diode => 'D',
+        .inductor => 'L',
+        .cell => 'X',
+    };
+    const call = (kind == .resistor or kind == .capacitor) and terminals > 2;
+    return std.fmt.allocPrint(arena, "{s}{c}{d}", .{ if (call) "X" else "", letter, d });
 }
 
 // ---- private ----
@@ -476,23 +494,6 @@ fn cardName(arena: Allocator, reference: *const @import("ingest").netlist.Netlis
     const at = path orelse return own;
     if (std.ascii.toLower(own[0]) == 'x') return std.fmt.allocPrint(arena, "{s}.{s}", .{ at, own });
     return std.fmt.allocPrint(arena, "{c}.{s}.{s}", .{ own[0], at, own });
-}
-
-/// A device's name by family letter and layout index: `M3`, `Q0`; a
-/// resistor or capacitor with a body (`terminals` 3) is a call of its PDK
-/// model, `XR3`, since a primitive card's third token is its value.
-fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8 {
-    const letter: u8 = switch (kind) {
-        .mos => 'M',
-        .bjt => 'Q',
-        .resistor => 'R',
-        .capacitor => 'C',
-        .diode => 'D',
-        .inductor => 'L',
-        .cell => 'X',
-    };
-    const call = (kind == .resistor or kind == .capacitor) and terminals > 2;
-    return std.fmt.allocPrint(arena, "{s}{c}{d}", .{ if (call) "X" else "", letter, d });
 }
 
 /// Two cards of one name are one instance to a simulator.

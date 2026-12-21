@@ -1135,3 +1135,65 @@ device the deck's `lvs ignore` leaves out, and a net LVS reduction removes, carr
 
 **Sources.** Cadence Voltus and Siemens Calibre PERC simulation-driven EM and IR; ESPice `--emir`
 (`espice-emir/1`).
+
+### ERC-E16: Point-to-point resistance debug
+
+**What it catches.** Nothing new: it says why a `p2p_resistance` finding measures what it does. A
+point-to-point resistance is one number for a whole network; to fix it a designer needs the route
+the current prefers, which steps of it cost the most, which layers carry the loss, and how the
+resistance grows across the net.
+
+**How GPurify measures it.** For each finding of the rule a `report path` line names, kept or
+waived, the run builds the net's resistor network as the check did and finds the same pair of
+points (the net's worst pair, the earliest on a tie). It then drives one ampere from the first point
+to the second, the second grounded, solving the network exactly (sparse elimination of the points'
+component); the first point's voltage is the resistance, and must equal the finding's.
+
+- **The path.** The route whose own resistances sum least (Dijkstra on the resistors), listed step
+  by step from the first point: each step's layer, its own resistance, and its share, the voltage
+  it drops per ampere. The shares sum to the finding's value whatever the route (Kirchhoff's
+  voltage law), while the route's own resistances sum to at least it: parallel metal off the route
+  can only lower the resistance (Rayleigh).
+- **The layers.** Each layer's share is the power its resistors dissipate, \\( \sum i^2 r \\) per
+  square ampere; the shares of all layers sum to the finding's value (Tellegen's theorem).
+- **The heat map.** With `heatmap <len>`, the resistance from the first point to every point of a
+  grid of that pitch, anchored at the first point, that lies on a shape of the net: zero at the
+  first point, and equal at points the layout makes symmetric. At most 4096 points per finding; a
+  finer pitch is refused by name.
+
+**In the deck.**
+
+```text
+rule P2P.vdd p2p_resistance(; max: 1ohm)
+report path P2P.vdd heatmap 1um
+```
+
+**Example output.** A 20 µm by 1 µm met1 rail of 0.125 Ω/□ with loads at 4 µm and 16 µm, against a
+0.01 Ω limit (`report path p2p`, tests/gpurify/path_debug.zig):
+
+```text
+path p2p (4000 nm, 500 nm) to (16000 nm, 500 nm): reported 1.4999999999999998 ohm, solved 1.5 ohm
+  segment met1 (4000 nm, 500 nm) to (10000 nm, 500 nm): 0.75 ohm, share 0.75 ohm
+  segment met1 (10000 nm, 500 nm) to (16000 nm, 500 nm): 0.75 ohm, share 0.75 ohm
+  layer met1: 1.5 ohm
+```
+
+The rail is one bar of 0.125 Ω/□ over 12 squares; its label at 10 µm is a node of the network, so
+the path has two steps of 6 squares each. The reported value is the check's own solve, the solved one
+the debug's, which agree to rounding.
+
+The text report prints these lines after the violations, the JSON report holds them under
+`path_debug` (and a refusal under `path_refused`), and the results database (`--rdb`) draws each step
+as an edge in the category `gpurify.path`, its resistance and share as text, and each heat-map point
+in `gpurify.path_heat`.
+
+**Options.** `heatmap <len>`: the grid's pitch, positive.
+
+**Status and limits.** Partial. Only `p2p_resistance` findings are explained: the ESD checks'
+resistances (`esd_path`, `esd_pin_pair`, `esd_bump_p2p`, `esd_clamp_resistance`) and the IR-drop
+grid are not, and a `report path` line naming such a rule is a refusal by name. A layout read as
+cells (`--hierarchy`) or a netlist alone has no network to explain, also refused by name. A heat-map
+point is reported at the network node that taps it, on the shape's centre line.
+
+**Sources.** Siemens Calibre PERC P2P and Cadence Voltus resistance debug (least resistive path,
+per-layer contribution, resistance maps); GPurify's laws as above.

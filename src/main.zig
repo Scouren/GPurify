@@ -319,7 +319,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try writeText(out, ran);
             try out.writeAll(held.written());
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -360,6 +360,13 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     if (out.loaded.duplicate_cells.len != 0) {
         try err.print("note: layout: cells defined more than once, read by `layout duplicate_cells {t}`:", .{out.loaded.deck.deck.layout.duplicate_cells});
         for (out.loaded.duplicate_cells) |name| try err.print(" {s}", .{out.loaded.strings.resolve(name)});
+        try err.writeAll("\n");
+    }
+    // A layout that places cells magnified says which: each is read at
+    // the whole scaling its placements state (catalog DRC-124).
+    if (out.loaded.magnified.len != 0) {
+        try err.writeAll("note: layout: cells placed magnified, read at the scaling each placement states:");
+        for (out.loaded.magnified) |name| try err.print(" {s}", .{out.loaded.strings.resolve(name)});
         try err.writeAll("\n");
     }
     // A hierarchical run that had to build the flat layout says why.
@@ -434,6 +441,8 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
     try gpurify.@"export".dynamic.writeText(w, strings, &o.dynamic);
+    try gpurify.@"export".debug.writeText(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.debug);
+    try gpurify.@"export".stale.writeText(w, o.stale_waivers.items);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
@@ -641,6 +650,7 @@ test {
     _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/incremental.zig");
     _ = @import("cli/tests/loops.zig");
+    _ = @import("cli/tests/magnified.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");

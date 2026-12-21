@@ -26,6 +26,7 @@ const parser = @import("../parser.zig");
 const Parser = parser.Parser;
 const PErr = parser.PErr;
 const Span = parser.Span;
+const Token = @import("../lex.zig").Token;
 const Val = parser.Val;
 const tables = @import("../tables.zig");
 const source = @import("../source.zig");
@@ -357,9 +358,10 @@ pub fn widen(p: *Parser) PErr!void {
 }
 
 /// `report p2p "<net>" at [(x, y), ..] [transfer]`, `report coupling
-/// "<net>" "<net>"`, or `report cluster <len>`.
+/// "<net>" "<net>"`, `report cluster <len>`, or `report path <rule id>
+/// [heatmap <len>]`.
 pub fn report(p: *Parser) PErr!void {
-    const word = try p.ident("p2p, coupling or cluster");
+    const word = try p.ident("p2p, coupling, cluster or path");
     if (eql(word.name, "p2p")) {
         const net = try netName(p);
         _ = try p.expect("at");
@@ -391,16 +393,24 @@ pub fn report(p: *Parser) PErr!void {
             return p.fail(word.span, "report cluster is already stated", .{});
         }
         p.out.reports.cluster = reach;
-    } else return p.fail(word.span, "unknown report `{s}`; expected p2p, coupling or cluster", .{word.name});
+    } else if (eql(word.name, "path")) {
+        try reportPath(p);
+    } else return p.fail(word.span, "unknown report `{s}`; expected p2p, coupling, cluster or path", .{word.name});
 }
 
-/// `waive <rule id> <layer>`: the rule is checked when the deck is lowered,
-/// since it may come later; a rule may have several waiver layers, each once.
+/// `waive <rule id> <layer>`, or keyed by what a finding is about:
+/// `waive <rule id> net "<glob>"`, `device "<glob>"` or `path (x, y)
+/// (x, y)` (report E41). The rule is checked when the deck is lowered,
+/// since it may come later; a rule may have several waivers, each once.
 pub fn waive(p: *Parser) PErr!void {
     const t = p.peek();
     if (t.tok != .rule_id) return p.failTok(t, "expected the id of the rule to waive", .{});
     _ = p.bump();
     const rule = try parse_rules.ruleId(p, t);
+    // A key word followed by its value; a bare word is a layer.
+    const word = p.peek();
+    const after = p.peekAt(1);
+    if (word.tok == .ident and (after.tok == .str or after.tok == .punct)) return waiveKeyed(p, rule, word);
     const on = try p.layerWord();
     for (p.out.waivers.items) |w| if (eql(w.rule, rule) and eql(w.layer, on)) {
         return p.failTok(p.toks[p.pos - 1], "`{s}` is already waived by `{s}`", .{ rule, on });
@@ -464,6 +474,55 @@ pub fn netlistPositionalWl(p: *Parser, span: Span) PErr!void {
 }
 
 // ---- private ----
+
+/// The keyed forms of `waive`; `word` is the key, not yet taken.
+fn waiveKeyed(p: *Parser, rule: []const u8, word: Token) PErr!void {
+    _ = p.bump();
+    const name = p.text(word);
+    const key: tables.WaiverKey = if (eql(name, "net"))
+        .{ .net = try p.quoted("a net name pattern in quotes") }
+    else if (eql(name, "device"))
+        .{ .device = try p.quoted("a device name pattern in quotes") }
+    else if (eql(name, "path"))
+        .{ .path = .{ try point(p), try point(p) } }
+    else
+        return p.failTok(word, "unknown waiver key `{s}`; expected net, device or path", .{name});
+    for (p.out.keyed_waivers.items) |w| if (eql(w.rule, rule) and std.meta.activeTag(w.key) == std.meta.activeTag(key) and sameKey(w.key, key)) {
+        return p.failTok(word, "`{s}` is already waived by this {s}", .{ rule, name });
+    };
+    try p.out.keyed_waivers.append(p.arena, .{ .rule = rule, .key = key });
+}
+
+/// One `(x, y)` point of a `waive .. path` line.
+fn point(p: *Parser) PErr![2]Dbu {
+    const v = try p.value();
+    if (v != .tuple or v.tuple.items.len != 2) return p.fail(v.span(), "expected a point (x, y)", .{});
+    return .{ try convert.length(p, v.tuple.items[0], "x"), try convert.length(p, v.tuple.items[1], "y") };
+}
+
+fn sameKey(a: tables.WaiverKey, b: tables.WaiverKey) bool {
+    return switch (a) {
+        .net => |x| eql(x, b.net),
+        .device => |x| eql(x, b.device),
+        .path => |x| std.meta.eql(x, b.path),
+    };
+}
+
+/// `report path <rule id> [heatmap <len>]`: the rule is checked when the
+/// deck is lowered, since it may come later.
+fn reportPath(p: *Parser) PErr!void {
+    const id = try p.ident("the id of a resistance rule");
+    for (p.out.reports.path.items) |r| if (eql(r.rule, id.name)) return p.fail(id.span, "report path {s} is already stated", .{id.name});
+    var pitch: Dbu = 0;
+    if (!p.lineEnd()) {
+        const key = try p.ident("`heatmap` or the end of the line");
+        if (!eql(key.name, "heatmap")) return p.fail(key.span, "unknown report path key `{s}`; expected heatmap", .{key.name});
+        const v = try p.value();
+        pitch = try convert.length(p, v, "heatmap");
+        if (pitch <= 0) return p.fail(v.span(), "heatmap pitch must be positive", .{});
+    }
+    try p.out.reports.path.append(p.arena, .{ .rule = id.name, .pitch = pitch });
+}
 
 fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);

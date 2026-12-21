@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Deck`, `pub const DerivedSupply`
-//! - `pub const Reports`, `P2p`, `Coupling`, `Edits`, `FillSpec`, `WidenSpec`
+//! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `WidenSpec`
 //! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `SubstrateModel`, `TsvModel`, `DeviceParasitics`
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
@@ -94,6 +94,9 @@ pub const Deck = struct {
     stages: Stages = .{},
     /// Each `waive` line: a rule and the layer whose shapes waive it.
     waivers: []const Waiver = &.{},
+    /// Each `waive <rule> net|device|path` line: a rule and what its
+    /// waived findings are about (report E41), in deck order.
+    keyed_waivers: []const KeyedWaiver = &.{},
     /// The drawn layer whose shapes' extent is the die; null: the drawn
     /// layers' extent is the die.
     boundary: ?LayerId = null,
@@ -184,7 +187,15 @@ pub const Reports = struct {
     coupling: std.ArrayList(Coupling) = .empty,
     /// `report cluster <len>`, at most once (catalog FLOW-010).
     cluster: ?Dbu = null,
+    /// `report path <rule id> [heatmap <len>]`, in deck order, each rule
+    /// once (catalog ERC-E16).
+    path: std.ArrayList(PathReport) = .empty,
 };
+
+/// A resistance rule whose findings a run explains: each one's least
+/// resistive path, its per-layer breakdown and, when `pitch` is positive,
+/// the resistance from its first end over a grid of that pitch.
+pub const PathReport = struct { rule: []const u8, pitch: Dbu = 0 };
 
 /// A net and two or more points on it; `transfer` (`report p2p .. transfer`)
 /// also asks for the transfer resistances, the first point the return.
@@ -618,6 +629,18 @@ pub const Connectivity = struct {
 };
 
 pub const Waiver = struct { rule: StrId, layer: LayerId };
+
+/// A waiver keyed by what a finding is about rather than where it lies.
+pub const KeyedWaiver = struct { rule: StrId, key: WaiverKey };
+
+/// `net`: a glob over the names of a finding's net; `device`: a glob over
+/// its device's name; `path`: two points, one on each of its two shapes,
+/// in either order.
+pub const WaiverKey = union(enum) {
+    net: []const u8,
+    device: []const u8,
+    path: [2][2]Dbu,
+};
 
 /// How to recognise devices: one row per `device` statement. A terminal's
 /// role is its position: `mos` gate, source, drain, bulk; `bjt` base,

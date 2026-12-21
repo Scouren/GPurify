@@ -111,6 +111,8 @@ pub const Kind = enum(u8) {
     diag_spacing,
     diag_min_edge_length,
     edge_enclosure_round,
+    pad_shape,
+    slot_pattern,
 
     /// The name a deck row resolves to.
     pub fn name(k: Kind) []const u8 {
@@ -134,8 +136,8 @@ test "the kind list is Rust's 83 names in variant order, then GPurify's own" {
     // D12's `influence_spacing`, D16's `corner_spacing`, D19's `on_track`,
     // D18's `max_wire_spacing`, D06's `width_table`, D26's `cut_orthogonal_spacing`, D42's `cut_mask`, D43's `lele_conflict`,
     // D47's `defect_area`, D03's three diagonal kinds, D04's
-    // `edge_enclosure_round`.
-    const own = [_][]const u8{ "edge_enclosure_euclidean", "enclosure_euclidean", "influence_spacing", "corner_spacing", "on_track", "max_wire_spacing", "width_table", "cut_orthogonal_spacing", "cut_mask", "lele_conflict", "defect_area", "diag_width", "diag_spacing", "diag_min_edge_length", "edge_enclosure_round" };
+    // `edge_enclosure_round`, D33's `pad_shape`, D29's `slot_pattern`.
+    const own = [_][]const u8{ "edge_enclosure_euclidean", "enclosure_euclidean", "influence_spacing", "corner_spacing", "on_track", "max_wire_spacing", "width_table", "cut_orthogonal_spacing", "cut_mask", "lele_conflict", "defect_area", "diag_width", "diag_spacing", "diag_min_edge_length", "edge_enclosure_round", "pad_shape", "slot_pattern" };
     try std.testing.expectEqual(@as(u32, 83 + own.len), count);
     try std.testing.expectEqual(Kind.min_width, byName("min_width").?);
     try std.testing.expectEqualStrings("exact_pitch", @as(Kind, @fromBackingInt(82)).name());

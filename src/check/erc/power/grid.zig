@@ -18,7 +18,8 @@
 //!   `pushNode(g, gpa: Allocator, node: Node) Allocator.Error!void`, `pushEdge(g, gpa: Allocator, edge: Edge) Allocator.Error!void`,
 //!   `pub const Node`, `pub const Edge`
 //! - `pub const NetNetworks = struct`, `deinit`, `len(n) u32`, `clear(n)`, `nodesOf(n, row: u32) []const PolyId`,
-//!   `atOf(n, row) []const Point`, `terminalsOf(n, row) []const u32`, `edgesOf(n, row) Edges`, `pub const Edges`
+//!   `atOf(n, row) []const Point`, `terminalsOf(n, row) []const u32`, `edgesOf(n, row) Edges`, `pub const Edges`,
+//!   `edgeLayersOf(n, row) []const LayerId`
 //! - `pub const PowerSolution = struct`, `deinit`, `isConsistentWith(s, g: *const PowerGrid) bool`
 //! - `pub const Solved = struct { grid: *const PowerGrid, solution: *const PowerSolution }`
 //! - `pub const Power = union(enum) { no_supply, solved: Solved, failed: PowerError }`
@@ -223,6 +224,10 @@ pub const NetNetworks = struct {
     edge_from: std.ArrayList(u32) = .empty,
     edge_to: std.ArrayList(u32) = .empty,
     edge_resistance: std.ArrayList(Ohms) = .empty,
+    /// Each edge's conductor, or its cut for a via (path debug, report
+    /// E40); parallel to the other edge columns when a builder fills it,
+    /// empty in a network built by hand without layers.
+    edge_layer: std.ArrayList(LayerId) = .empty,
 
     /// One row's edges.
     pub const Edges = struct { from: []const u32, to: []const u32, resistance: []const Ohms };
@@ -259,6 +264,12 @@ pub const NetNetworks = struct {
         const from = n.edge_start.items[row];
         const to = n.edge_start.items[row + 1];
         return .{ .from = n.edge_from.items[from..to], .to = n.edge_to.items[from..to], .resistance = n.edge_resistance.items[from..to] };
+    }
+
+    /// One row's edge layers. Asserts the network was built with them.
+    pub fn edgeLayersOf(n: *const NetNetworks, row: u32) []const LayerId {
+        std.debug.assert(n.edge_layer.items.len == n.edge_from.items.len);
+        return n.edge_layer.items[n.edge_start.items[row]..n.edge_start.items[row + 1]];
     }
 };
 

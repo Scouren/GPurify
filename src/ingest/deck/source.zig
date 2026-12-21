@@ -6,7 +6,7 @@
 //! Ported from crates/ingest/src/deck/source.rs (types) and mod.rs (`LvsSrc`).
 //!
 //! Contents:
-//! - `pub const DeckSource`, `DrawnLayer`, `DerivedSupplySource`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`
+//! - `pub const DeckSource`, `DrawnLayer`, `DerivedSupplySource`, `PexRow`, `Temperature`, `StageSource`, `WaiverSource`, `KeyedWaiverSource`
 //! - `pub const CornerSource`, `CornerState`, `SensitivitySource`, `DerivedSource`, `RuleSource`, `NamedSource`, `ParamSource`
 //! - `pub const ConnectivitySource`, `ViaSource`, `LabelSource`, `DeviceSource`, `MatchingSource`, `StackSource`
 //! - `pub const LvsSrc`, `ToleranceSrc`, `RangeSrc`, `CountSrc`, `LdeSrc`, `LdeWellSrc`, `ModelPin`, `NamePair`, `SwappableSrc`,
@@ -70,6 +70,8 @@ pub const DeckSource = struct {
     /// The `stage` lines, each with the ids of the rules written after it.
     stages: std.ArrayList(StageSource) = .empty,
     waivers: std.ArrayList(WaiverSource) = .empty,
+    /// The `waive <rule> net|device|path` lines, in deck order.
+    keyed_waivers: std.ArrayList(KeyedWaiverSource) = .empty,
     /// `boundary <layer>`.
     boundary: ?[]const u8 = null,
     /// The `derived_supply` statements, one per net, in deck order.
@@ -115,6 +117,8 @@ pub const PexRow = struct { layer: []const u8, row: StackSource };
 pub const Temperature = struct { operating_k: f64, nominal_k: f64 };
 pub const StageSource = struct { name: []const u8, rules: std.ArrayList([]const u8) = .empty };
 pub const WaiverSource = struct { rule: []const u8, layer: []const u8 };
+/// `waive <rule> net "<glob>"`, `device "<glob>"` or `path (x, y) (x, y)`.
+pub const KeyedWaiverSource = struct { rule: []const u8, key: tables.WaiverKey };
 
 /// One `corner` line: `corner <corner> <layer> <key> <value> ..`.
 pub const CornerSource = struct { corner: []const u8, layer: []const u8, values: tables.CornerValues };

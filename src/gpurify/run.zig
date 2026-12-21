@@ -61,6 +61,8 @@ const selection = @import("selection.zig");
 const early = @import("early/root.zig");
 const checkpoint = @import("checkpoint/root.zig");
 const incremental = @import("incremental/root.zig");
+const erc_debug = @import("erc_debug.zig");
+const floorplan = @import("floorplan.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -81,6 +83,10 @@ pub const Checks = struct {
 /// How to run.
 pub const RunOptions = struct {
     checks: Checks = .{},
+    /// A floorplan-stage run (report E42, floorplan.zig): each grid or ESD
+    /// rule over a layer with no shape is refused, naming the layers,
+    /// rather than read as clean.
+    floorplan: bool = false,
     /// LVS settings; only `max_rounds` is read: the tolerance is the deck's
     /// `lvs tolerance default`, the parameter names always `w`, `l`, ....
     lvs: lvs.CompareOptions = .{},
@@ -273,6 +279,12 @@ pub const Outputs = struct {
     /// (`tile.edgeUsed`); null otherwise. Not in the report, which any
     /// edge leaves the same.
     tile_raised: ?[2]geom.Dbu = null,
+    /// The deck's `report path` lines answered (erc_debug.zig): each named
+    /// resistance finding's path, layers and heat map; empty without them.
+    debug: check.erc.debug.Debug = .{},
+    /// The deck line of each waiver of a rule that ran and covered no
+    /// finding, in deck order, layer waivers first (checks_after.zig).
+    stale_waivers: std.ArrayList([]const u8) = .empty,
 };
 
 /// What happened at a glance; `passed` is the criterion.
@@ -392,6 +404,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = hier_drc.modeOf(options.erc_mode, &loaded.deck.deck.hierarchy) == .hierarchical }, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
+    if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
@@ -405,7 +418,8 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
     if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
     try tagRuns(run_arena, out, .lvs);
-    try checks_after.applyWaivers(run_arena, loaded, out);
+    try checks_after.applyWaivers(run_arena, loaded, extracted, out);
+    if (options.checks.erc) try erc_debug.explainInto(run_arena, loaded, extracted, out);
     return summarize(run_arena, out, .{ drc, erc, lvs_status, pex });
 }
 

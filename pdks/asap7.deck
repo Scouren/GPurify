@@ -398,6 +398,11 @@ for (v, below, above) in se_vias {
 # Electrical: the voltage-drop limits come from the intent file, not the DRM.
 rule ir_drop ir_drop()
 
+# Preset (report E42), a recipe a run selects with --recipe: the grid check.
+# The DRM states no current density or ESD limit, so no EM row and no ESD
+# preset.
+recipe grid { ir_drop }
+
 # Connectivity. The metals and their vias [DRM Table 2.3.1], and the
 # middle of line down to the transistors (see SD above).
 connect conductors [SD, NTAP, PTAP, GATE_FET, LISD, LIG, M1, M2, M3, M4, M5, M6, M7, M8, M9]

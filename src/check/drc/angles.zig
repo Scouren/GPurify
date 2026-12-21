@@ -56,6 +56,7 @@ pub fn reach(k: Kind) Reach {
         .diag_width,
         .diag_spacing,
         .diag_min_edge_length,
+        .pad_shape,
         => .any,
         .max_cut_spacing,
         .cut_spacing,
@@ -134,6 +135,7 @@ pub fn reach(k: Kind) Reach {
         .cut_mask,
         .lele_conflict,
         .defect_area,
+        .slot_pattern,
         => .rectilinear,
     };
 }
@@ -149,5 +151,5 @@ test "the any-angle kinds include the families D02 names first" {
     }
     var counts: [4]u32 = @splat(0);
     for (std.enums.values(Kind)) |k| counts[@backingInt(reach(k))] += 1;
-    try std.testing.expectEqualSlices(u32, &.{ 59, 12, 3, 24 }, &counts);
+    try std.testing.expectEqualSlices(u32, &.{ 60, 12, 3, 25 }, &counts);
 }

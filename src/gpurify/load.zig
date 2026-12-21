@@ -176,6 +176,10 @@ pub const Loaded = struct {
     /// each read as the deck's `layout duplicate_cells` says; empty when
     /// none is, or the layout is a DEF.
     duplicate_cells: []const StrId = &.{},
+    /// The cell names the checked layout places magnified (a GDSII `MAG`
+    /// other than 1), each once, in name order, each read at the whole
+    /// scaling its placements state; empty when none is.
+    magnified: []const StrId = &.{},
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -372,6 +376,29 @@ fn portNamesInto(arena: Allocator, deck: *ingest.deck.Deck, provenance: *const i
     deck.lvs.port_names = try ingest.portNames(arena, provenance, layers, store, polygons);
 }
 
+/// The names of the cells `lib` places with a magnification, each once,
+/// in name order (catalog DRC-124).
+fn magnifiedCells(arena: Allocator, lib: *const ingest.gds.Library, strings: *const StrTable) Allocator.Error![]const StrId {
+    var out: std.ArrayList(StrId) = .empty;
+    for (lib.refs.items(.place), lib.refs.items(.cell)) |place, cell| {
+        assert(place.mag >= 1);
+        if (place.mag != 1) try out.append(arena, cell);
+    }
+    std.mem.sort(StrId, out.items, strings, nameLess);
+    var kept: usize = 0;
+    for (out.items) |name| {
+        if (kept != 0 and out.items[kept - 1] == name) continue;
+        out.items[kept] = name;
+        kept += 1;
+    }
+    assert(kept <= lib.refs.len);
+    return out.items[0..kept];
+}
+
+fn nameLess(strings: *const StrTable, a: StrId, b: StrId) bool {
+    return std.mem.lessThan(u8, strings.resolve(a), strings.resolve(b));
+}
+
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
     const deck_in = try deckIn(arena, io, dir, inputs.deck, decks, diag);
 
@@ -419,6 +446,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
     const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
+    out.magnified = try magnifiedCells(arena, &lib, &out.strings);
     if (inputs.lvs_by_cell) {
         // LVS cell by cell: the hierarchy alone, or why not.
         out.by_cell_because = try lvs_by_cell.hierarchyInto(arena, &lib, inputs, &out);

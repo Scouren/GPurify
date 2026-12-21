@@ -83,6 +83,11 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
     try cornerLines(&p, &out);
     for (doc.sensitivities.items) |line| try out.print(arena, "sensitivity {s} {t} step {s}{s}\n", .{ line.layer, line.parameter, try p.number(line.step), if (line.parameter == .dielectric) "" else "nm" });
     for (doc.waivers.items) |w| try out.print(arena, "waive {s} {s}\n", .{ w.rule, w.layer });
+    for (doc.keyed_waivers.items) |w| switch (w.key) {
+        .net => |g| try out.print(arena, "waive {s} net {s}\n", .{ w.rule, try p.quoted(g) }),
+        .device => |g| try out.print(arena, "waive {s} device {s}\n", .{ w.rule, try p.quoted(g) }),
+        .path => |e| try out.print(arena, "waive {s} path ({s}, {s}) ({s}, {s})\n", .{ w.rule, try p.dbu(e[0][0]), try p.dbu(e[0][1]), try p.dbu(e[1][0]), try p.dbu(e[1][1]) }),
+    };
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
     for (doc.derived_supplies.items) |row| {
         try out.print(arena, "derived_supply {s} min {s}mV max {s}mV", .{ try p.quoted(row.net), try p.number(row.min_mv), try p.number(row.max_mv) });
@@ -421,6 +426,11 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     }
     for (d.reports.coupling.items) |c| try out.print(a, "report coupling {s} {s}\n", .{ try p.quoted(c.a), try p.quoted(c.b) });
     if (d.reports.cluster) |reach| try out.print(a, "report cluster {s}\n", .{try p.dbu(reach)});
+    for (d.reports.path.items) |r| {
+        try out.print(a, "report path {s}", .{r.rule});
+        if (r.pitch > 0) try out.print(a, " heatmap {s}", .{try p.dbu(r.pitch)});
+        try out.append(a, '\n');
+    }
     for (d.pex_models.device.items) |dev| {
         try out.print(a, "pex_device {s}", .{try p.quoted(dev.model)});
         const caps = dev.gate_contact_af_um != 0.0 or dev.gate_diffusion_af_um != 0.0 or !(dev.lde or dev.gate_sheet_ohm > 0.0 or dev.trench_contact_ohm_um > 0.0);
