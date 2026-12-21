@@ -15,6 +15,7 @@ test {
     _ = @import("ingest/foreign/svrf.zig");
     _ = @import("ingest/foreign/lvs.zig");
     _ = @import("ingest/foreign/antenna.zig");
+    _ = @import("ingest/foreign/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/foreign/coverage.zig");
     _ = @import("ingest/netlist/root.zig");
     _ = @import("ingest/netlist/params.zig");

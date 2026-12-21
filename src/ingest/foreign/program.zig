@@ -81,6 +81,24 @@ pub const Node = struct {
         expand_out,
         /// The layout's drawn extent (SVRF `EXTENT`, PVL `extent`); `a`, `b` unused.
         extent,
+        /// `a` = polygon operand: its shapes' boundaries, as an edge layer.
+        edges,
+        /// `a` = operand; `b` = extra offset of `[NumId dx, NumId dy]`, both of one sign.
+        size_xy,
+        /// `a` = operand; `b` = extra offset of `[n, (Cmp, NumId) * n]`, n in 1..2.
+        with_width,
+        with_bbox_max,
+        with_bbox_min,
+        /// `a` = operand; `b` unused.
+        squares,
+        non_rectangles,
+        non_squares,
+        /// `a` = edge operand; `b` = extra offset of `[NumId begin, NumId end,
+        /// NumId out, NumId in]`: a box round each edge (KLayout `extended`).
+        extended,
+        /// `a` = edge operand; `b` unused: its edges along that axis.
+        horizontal,
+        vertical,
     };
 
     comptime {
@@ -105,6 +123,26 @@ pub const Check = enum(u8) {
     /// Every vertex of one layer on a lattice; the limit is the lattice
     /// pitch in database units, a whole number.
     off_grid,
+    /// The space across a notch of one shape (KLayout `notch`).
+    notch,
+    /// The space between different shapes of one layer, no notch (KLayout `isolated`).
+    isolated,
+    /// Layer 1's shapes enclosed by layer 2, edge pairs measured Euclidean
+    /// with layer 1's shapes as the subjects (KLayout `enclosed`).
+    enclosed_euclidean,
+    /// The same with layer 2's shapes as the subjects (KLayout `enclosing`).
+    enclosing_euclidean,
+    /// The narrowest width of the area two layers share (KLayout `overlap`).
+    overlap,
+    /// The space between two layers across facing edges only (KLayout
+    /// `separation` with the `projection` metric).
+    space_projection,
+    /// The space between parallel edges of one layer facing away from each
+    /// other, measured square across (KLayout `space` with `projection`).
+    facing_space,
+    /// The width between parallel edges of one layer facing each other,
+    /// measured square across (KLayout `width` with `projection`).
+    edge_width,
 };
 
 /// The devices a `device` row describes.
@@ -242,6 +280,7 @@ pub const Program = struct {
         switch (n.tag) {
             .@"and", .@"or", .not, .xor, .coincident, .inside_part, .outside_part => assert(n.a < p.nodes.len and n.b < p.nodes.len),
             .size, .select, .holes, .extents, .rectangles, .with_area, .with_length, .expand_out => assert(n.a < p.nodes.len),
+            .edges, .size_xy, .with_width, .with_bbox_max, .with_bbox_min, .squares, .non_rectangles, .non_squares, .extended, .horizontal, .vertical => assert(n.a < p.nodes.len),
             .layer => assert(n.a < p.names.items.len),
             .extent => assert(n.a == 0 and n.b == 0),
         }

@@ -1,9 +1,11 @@
 //! The foreign-deck front end's diagnostic catalogue: every reason a
-//! statement of an SVRF, PVL or PXL deck is refused or noted, by a stable
+//! statement of an SVRF, PVL or PXL deck, a KLayout DRC or LVS script or a
+//! Magic technology file is refused or noted, by a stable
 //! code. Codes are never renumbered or reused; tests pin the code, not the
 //! message. The thousands digit is the deck reader (3), the hundreds the
 //! foreign front end (8); `E` refuses, `N` notes a statement that changes
-//! no check. Cites docs/src/reference/deck/svrf.md.
+//! no check. Cites docs/src/reference/deck/svrf.md and
+//! docs/src/reference/deck/klayout.md.
 //!
 //! Contents:
 //! - `pub const Code = enum(u16)`, `Code.title(c: Code) []const u8`, `Code.refuses(c: Code) bool`
@@ -39,6 +41,19 @@ pub const Code = enum(u16) {
     /// A statement whose translation GPurify's deck parser rejects: a gap
     /// in the lowering, reported with the parser's message, never written.
     E3813 = 3813,
+    /// KLayout script: a Ruby construct outside the DSL's call chains (a
+    /// `def`, `class`, `case`, loop, block, lambda, hash or multiple
+    /// assignment): refused by name, its lines not read.
+    E3820 = 3820,
+    /// KLayout script or Magic technology file: a method, function, section
+    /// or keyword the reader does not lower, by name.
+    E3821 = 3821,
+    /// KLayout script: a condition over a value only Ruby can compute;
+    /// neither branch is read.
+    E3822 = 3822,
+    /// KLayout script: a check's edge pairs used other than written to an
+    /// output (`.polygons`, `.second_edges`, an `if` on them).
+    E3823 = 3823,
     /// A statement that sets how a run reports (a results path, a report
     /// limit, a title): it changes no check, so the deck carries nothing for it.
     N3851 = 3851,
@@ -71,6 +86,10 @@ pub const Code = enum(u16) {
             .E3811 => "a name declared twice",
             .E3812 => "an expression nested past its bound",
             .E3813 => "a translation GPurify's deck parser rejects",
+            .E3820 => "a Ruby construct outside the KLayout DSL's call chains",
+            .E3821 => "a method, function or keyword the reader does not lower",
+            .E3822 => "a condition the reader cannot evaluate",
+            .E3823 => "a check's edge pairs used other than as an output",
             .N3851 => "run control: changes no check",
             .N3852 => "a macro definition: checks nothing until invoked",
             .N3853 => "the layout's own precision: GPurify always reads on the layout's grid",
@@ -83,7 +102,7 @@ pub const Code = enum(u16) {
     /// rather than noted.
     pub fn refuses(c: Code) bool {
         return switch (c) {
-            .E3801, .E3802, .E3803, .E3804, .E3805, .E3806, .E3807, .E3808, .E3809, .E3810, .E3811, .E3812, .E3813 => true,
+            .E3801, .E3802, .E3803, .E3804, .E3805, .E3806, .E3807, .E3808, .E3809, .E3810, .E3811, .E3812, .E3813, .E3820, .E3821, .E3822, .E3823 => true,
             .N3851, .N3852, .N3853, .N3854, .N3855 => false,
         };
     }

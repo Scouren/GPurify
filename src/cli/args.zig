@@ -411,7 +411,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .lvsdb => lvsdb = v,
             .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" => return usage(arena, message, "{s} belongs to the cross-reference query, which runs nothing: gpurify lvs --xref <file.lvsdb> --xref-net <net>", .{name}),
             // `deck`'s own: the takes check below refuses them here.
-            .from, .precision => {},
+            .from, .precision, .rd => {},
             // A switch was answered above: it takes no value.
             .help, .version, .early, .@"early-rules", .floorplan, .partial => unreachable,
         }

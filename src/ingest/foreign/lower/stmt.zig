@@ -408,7 +408,7 @@ pub const Pass = struct {
                 },
                 else => try s.length(limit),
             };
-            if (check != .space and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
+            if (check != .space and check != .facing_space and check != .edge_width and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
             lines[0] = switch (check) {
                 .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
                 .space => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
@@ -429,6 +429,17 @@ pub const Pass = struct {
                 .enclosure_opposite => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, opposite) >= {s}", .{ a.items, b.items, v }),
                 .area => try std.fmt.allocPrint(s.arena, "area({s}) >= {s}", .{ a.items, v }),
                 .off_grid => try std.fmt.allocPrint(s.arena, "off_grid({s}; pitch: {s})", .{ a.items, v }),
+                .notch => try std.fmt.allocPrint(s.arena, "notch({s}) >= {s}", .{ a.items, v }),
+                .isolated => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
+                .enclosed_euclidean => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, euclidean) >= {s}", .{ a.items, b.items, v }),
+                .enclosing_euclidean => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, euclidean_outer) >= {s}", .{ a.items, b.items, v }),
+                .overlap => try std.fmt.allocPrint(s.arena, "overlap({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .space_projection => try std.fmt.allocPrint(s.arena, "space({s}, {s}, projection) >= {s}", .{ a.items, b.items, v }),
+                .facing_space, .edge_width => blk: {
+                    var e: std.ArrayList(u8) = .empty;
+                    if (try expr.operand(s, @fromBackingInt(@intCast(items[0])), &e) == .polygon) try e.appendSlice(s.arena, ".edges()");
+                    break :blk try std.fmt.allocPrint(s.arena, "{s}({s}) >= {s}", .{ if (check == .facing_space) "facing_space" else "width", e.items, v });
+                },
             };
             if (check == .space and ka == .polygon) lines[1] = try std.fmt.allocPrint(s.arena, "notch({s}) >= {s}", .{ a.items, v });
         }
