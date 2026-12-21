@@ -71,6 +71,8 @@ pub fn layersOf(rule: Rule) Layers {
         .exact_pitch => |r| one(r.layer),
         .edge_enclosure_euclidean, .edge_enclosure_round => |r| of(r.edges, r.outer, null),
         .diag_width, .diag_spacing, .diag_min_edge_length => |r| one(r.layer),
+        .pad_shape => |r| one(r.layer),
+        .slot_pattern => |r| of(r.slots, r.metal, null),
         .enclosure_euclidean => |r| of(r.outer, r.inner, null),
         .edge_spacing => |r| of(r.a, r.b, null),
         .net_spacing => |r| of(r.layer, r.other, null),

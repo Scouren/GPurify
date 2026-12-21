@@ -14,7 +14,7 @@
 //! - `pub const Rule = union(Kind)`, `pub fn Row(comptime k: Kind) type`
 //! - one row type per kind (or shared by kinds with the same fields):
 //!   `LayerLimit`, `LayerArea`, `MinArea`, `LayerOnly`, `AnyLayer`, `TwoLayers`, `Enclosure`,
-//!   `PlainEnclosure`, `FullWidth`, `CutSize`, `EolSpacing`, `PrlSpacing`, `WideSpacing`,
+//!   `PlainEnclosure`, `FullWidth`, `CutSize`, `PadShape`, `SlotPattern`, `EolSpacing`, `PrlSpacing`, `WideSpacing`,
 //!   `AttachedWideSpacing`, `Cheesing`, `Density`, `GlobalDensity`, `CriticalArea`,
 //!   `DensityBalance`, `MinExtension`, `GateCorner`, `MaxDistanceToTap`, `OffGrid`, `Angle`,
 //!   `RedundantVia`, `MinimumCut`, `ViaStack`, `MetalWidthVia`, `StackSpacing`, `MaxCutSpacing`,
@@ -68,6 +68,11 @@ pub const Enclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu, wire:
 pub const PlainEnclosure = struct { outer: LayerId, inner: LayerId, limit: Dbu };
 pub const FullWidth = struct { outer: LayerId, inner: LayerId };
 pub const CutSize = struct { layer: LayerId, width: Dbu, height: Dbu };
+/// The pad opening classes a figure may take (D33); at least one is true.
+pub const PadShape = struct { layer: LayerId, circle: bool, octagon: bool };
+/// A slot pattern no public source states as geometry (D29): compile
+/// refuses every row, so none reaches a run.
+pub const SlotPattern = struct { slots: LayerId, metal: LayerId };
 pub const EolSpacing = struct { layer: LayerId, eol_width: Dbu, limit: Dbu };
 pub const PrlSpacing = struct { layer: LayerId, prl_threshold: Dbu, limit: Dbu };
 pub const WideSpacing = struct { layer: LayerId, width_threshold: Dbu, limit: Dbu };
@@ -460,6 +465,8 @@ pub const Rule = union(Kind) {
     diag_spacing: LayerLimit,
     diag_min_edge_length: LayerLimit,
     edge_enclosure_round: EdgeEnclosure,
+    pad_shape: PadShape,
+    slot_pattern: SlotPattern,
 };
 
 /// The row type of kind `k`.

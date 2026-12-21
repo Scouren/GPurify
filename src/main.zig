@@ -381,6 +381,13 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         for (out.loaded.duplicate_cells) |name| try err.print(" {s}", .{out.loaded.strings.resolve(name)});
         try err.writeAll("\n");
     }
+    // A layout that places cells magnified says which: each is read at
+    // the whole scaling its placements state (catalog DRC-124).
+    if (out.loaded.magnified.len != 0) {
+        try err.writeAll("note: layout: cells placed magnified, read at the scaling each placement states:");
+        for (out.loaded.magnified) |name| try err.print(" {s}", .{out.loaded.strings.resolve(name)});
+        try err.writeAll("\n");
+    }
     // A hierarchical run that had to build the flat layout says why.
     if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
         try err.writeAll("note: hierarchy: the flat layout is built: ");
@@ -657,6 +664,7 @@ test {
     _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/incremental.zig");
     _ = @import("cli/tests/loops.zig");
+    _ = @import("cli/tests/magnified.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");

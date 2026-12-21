@@ -44,6 +44,7 @@ const cases = [_]Case{
     .{ .kind = .diag_width, .rule = "diag_width(met1) >= 5nm" },
     .{ .kind = .diag_spacing, .rule = "diag_space(met1) >= 5nm" },
     .{ .kind = .diag_min_edge_length, .rule = "diag_edge_length(met1) >= 5nm" },
+    .{ .kind = .pad_shape, .rule = "pad_shape(met1; circle: true)" },
     .{ .kind = .max_cut_spacing, .rule = "max_space(met1) <= 2um" },
     .{ .kind = .cut_spacing, .rule = "adjacent_space(met1; cuts: 3, within: 120nm) >= 5nm" },
     .{ .kind = .metal_width_via, .rule = "via_map(met1, met2, region;\n    below_min: 10nm, below_max: 199nm, above_min: 10nm, above_max: 199nm,\n    cut: 10nm x 10nm)" },

@@ -412,7 +412,7 @@ fixed answer:
 | Two cells with the same name | Refuses the layout: which one a reference places is not stated. |
 | Placement turned by other than a multiple of 90° | Refuses the layout. |
 | Magnification that is not a whole number from 1 to 1000000 | Refuses the layout. |
-| Whole-number magnification | Reads the cell scaled by it. |
+| Whole-number magnification | Reads the cell scaled by it, exactly, and names each cell placed so in a note on stderr. |
 | Absolute magnification or angle | Refuses the layout. |
 | `PATH` of odd, zero or negative width, or path type other than 0, 2 or 4 | Refuses the layout. |
 | `PATH` with a diagonal or zero-length segment, or one that turns back on itself | Refuses the layout. |
@@ -438,7 +438,10 @@ The top cell places `NOPE`, which the file does not define; GPurify exits with 1
 nothing.
 
 **Status and limits.** Partial. GPurify has no severity per case: each case is either refused,
-which stops the run with no report, or read as stated without a note. A spike and a magnified
-placement are read silently, where Calibre lets the deck choose an error or a warning for each.
+which stops the run with no report, or read as stated. A magnified placement is read and noted
+(`note: layout: cells placed magnified, read at the scaling each placement states: <cells>`, the
+path that names duplicate cells), not refused: a whole-number magnification scales every vertex
+exactly, so the layout read is the one the file states. A spike is read silently. Calibre lets the
+deck choose an error or a warning for each.
 
 **Sources.** Siemens Calibre's `LAYOUT INPUT EXCEPTION SEVERITY` and `DRC MAXIMUM VERTEX`.
