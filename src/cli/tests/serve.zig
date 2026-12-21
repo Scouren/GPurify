@@ -309,6 +309,73 @@ test "serve: the net under a point is the traced net, with its label's name" {
     try testing.expectEqualStrings("{\"ok\":true,\"op\":\"net\",\"found\":false}", lines.next().?);
 }
 
+test "serve: a window with unequal x and y bounds reports what drc --area of that window does" {
+    // Oracle: the cold run `gpurify drc t.gds --deck sky130 --format json
+    // --area 0,3,2,9` (um; sky130 layouts here are 1000 dbu per um) of the
+    // same file, byte for byte, and its exit code against `passed`. Three
+    // 100 nm met1 bars, each a width finding: one inside the window, one
+    // inside its transpose [3000,0,9000,2000] only, one outside both, so a
+    // window read with x and y swapped keeps different findings.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(arena, tmp.dir, &.{
+        .{ 68, 20, .{ 500, 5000, 600, 6000 } },
+        .{ 68, 20, .{ 5000, 500, 6000, 600 } },
+        .{ 68, 20, .{ 12000, 12000, 12100, 13000 } },
+    });
+    const out = try session(arena, tmp.dir, &.{ "--deck", "sky130" },
+        \\{"op":"load","layout":"t.gds"}
+        \\{"op":"check","window":[0,3000,2000,9000]}
+        \\
+    );
+    var lines = std.mem.splitScalar(u8, out, '\n');
+    _ = lines.next();
+    _ = lines.next();
+    const line = lines.next().?;
+    try expectOk(line);
+    const cold = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "sky130", "--format", "json", "--area", "0,3,2,9" });
+    try testing.expectEqualStrings(cold[1], reportOf(line));
+    try testing.expectEqual(cold[0] == 0, std.mem.indexOf(u8, line, "\"passed\":true") != null);
+}
+
+test "serve: a point in an L-shaped net's bounding box but off its shape is not on that net" {
+    // Oracle: hand-worked: a met1 L (labelled A) whose notch holds a met1
+    // square (labelled B), 500 nm from the L. A point in the square is on
+    // B, alone; a point in the notch beside the square is on no shape,
+    // though it lies inside the L's bounding box.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &.{.{
+        .name = "TOP",
+        .polys = &.{
+            .{ 68, 20, &.{ .{ 0, 0 }, .{ 2000, 0 }, .{ 2000, 500 }, .{ 500, 500 }, .{ 500, 2000 }, .{ 0, 2000 } } },
+            .{ 68, 20, &.{ .{ 1000, 1000 }, .{ 1500, 1000 }, .{ 1500, 1500 }, .{ 1000, 1500 } } },
+        },
+        .texts = &.{ .{ 68, 5, 250, 250, "A" }, .{ 68, 5, 1250, 1250, "B" } },
+    }}, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    const out = try session(arena, tmp.dir, &.{ "--deck", "sky130" },
+        \\{"op":"load","layout":"t.gds"}
+        \\{"op":"net","layer":"met1","at":[1200,1200]}
+        \\{"op":"net","layer":"met1","at":[1700,1700]}
+        \\{"op":"net","layer":"met1","at":[250,1800]}
+        \\
+    );
+    var lines = std.mem.splitScalar(u8, out, '\n');
+    _ = lines.next();
+    _ = lines.next();
+    try testing.expectEqualStrings("{\"ok\":true,\"op\":\"net\",\"found\":true,\"net\":1,\"names\":[\"B\"],\"shapes\":1,\"box\":[1000,1000,1500,1500]}", lines.next().?);
+    try testing.expectEqualStrings("{\"ok\":true,\"op\":\"net\",\"found\":false}", lines.next().?);
+    try testing.expectEqualStrings("{\"ok\":true,\"op\":\"net\",\"found\":true,\"net\":0,\"names\":[\"A\"],\"shapes\":1,\"box\":[0,0,2000,2000]}", lines.next().?);
+}
+
 /// Each shipped deck, the drawn layers the edits draw on (a metal, its
 /// via, the metal above) and a seed.
 const Shipped = struct { name: []const u8, layers: [3][2]u16, seed: u64 };
