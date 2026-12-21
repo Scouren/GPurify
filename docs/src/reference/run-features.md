@@ -258,35 +258,54 @@ IC Validator.
 **What it catches.** A design-rule violation at the moment a layout editor or a generator draws it,
 instead of in a separate batch run later. Live DRC shortens the loop between drawing and fixing.
 
-**How GPurify measures it.** GPurify gives an editor or a layout generator two pieces of it. The
-`gpurify deck` command writes a deck's compiled layers and rules as one JSON document. It adds the
-values a generator asks for, such as minimum width, spacing and enclosure. The tool then reads
-GPurify's own parse of the deck rather than the deck language. A run with `--incremental` re-checks a layout
-after each edit, as [FLOW-008](#flow-008-incremental-re-verification) describes.
+**How GPurify measures it.** [`gpurify serve`](serve.md) reads and validates the deck once and
+keeps it, with one layout, in memory. An editor or a generator sends it one JSON request per line:
+load a layout, add or remove shapes in a cell, check DRC (in a window or on the whole layout) or
+ERC, list the findings, ask for the net under a point, save. Each check answers with the JSON report
+that `gpurify drc` or `gpurify erc --format json` writes for a file holding the same layout state.
+After an edit, DRC re-runs only the regions the edit reaches, as
+[FLOW-008](#flow-008-incremental-re-verification) does, and the answer counts the regions reused and
+re-checked. A malformed request answers with its code (E4801 to E4810) and leaves the process and
+its state as they were.
+
+The KLayout macro `tools/klayout/gpurify_live.py` sends KLayout's edits to serve, as boxes and
+polygons added and removed per cell, and shows the findings in the marker browser. With its live
+toggle on, it checks the visible area after each committed edit
+([Check live in KLayout](../how-to/check-live-in-klayout.md)). `gpurify deck` writes a deck's
+compiled layers and rules as JSON, with the values a generator asks for, such as minimum width,
+spacing and enclosure ([Dump a deck as JSON](../how-to/dump-a-deck.md)).
 
 **In the deck.** Nothing to write in the deck.
 
 ```sh
-gpurify deck waive.deck --format json
+gpurify serve --deck asap7
 ```
 
-**Example output.**
+**Example violation.** The ASAP7 inverter cell, loaded, checked, and then given an M1 box 18
+database units (4.5 nm) wide:
 
 ```json
-{"format":"gpurify-deck/1","deck":"waive.deck","grid_nm":5,
-"layers":[
-{"id":0,"name":"met1","gds":[68,20]},
-{"id":1,"name":"waive_m1","gds":[255,1]}
-],
-"rules":[
-{"id":"m1.1","kind":"min_width","keyword":"width","domain":"drc","severity":"error","layers":[0],"params":[{"name":"limit","value":140,"unit":"nm"}]}
-],
-...
+{"id":1,"op":"load","layout":"inv.gds"}
+{"id":1,"ok":true,"op":"load","layout":"inv.gds","dbu_per_um":4000}
+{"id":2,"op":"check"}
+{"id":2,"ok":true,"op":"check","passed":true,"reused":0,"rechecked":62,"report":{...}}
+{"id":3,"op":"edit","cell":"INVx1_ASAP7_75t_R","add":[{"layer":"M1","box":[0,0,18,400]}]}
+{"id":3,"ok":true,"op":"edit","added":1,"removed":0}
+{"id":4,"op":"check"}
+{"id":4,"ok":true,"op":"check","passed":false,"reused":54,"rechecked":8,"report":{...}}
+{"id":5,"op":"results"}
+{"id":5,"ok":true,"op":"results","current":true,"findings":[{"rule":"M1.W.1","layer":"M1","severity":"error","at":[9,218],"box":[0,-36,648,218]},...]}
 ```
 
-Every length is a whole number of nanometres, and a value the deck does not state is `null`.
+The second check reuses the 54 regions the box does not reach and finds M1.W.1 (4.5 nm against
+18 nm), M1.S.1 and M1.S.3, the three findings a cold `gpurify drc` of the edited file reports.
 
-**Status and limits.** Partial. GPurify has no editor integration that checks as you draw.
+**Status and limits.** Partial. serve talks to one client over standard input and output; there is
+no socket. Edits are GDSII boundaries and boxes in one cell at a time. An OASIS layout loads and
+checks, but cannot be edited. ERC, net tracing, and the DRC kinds that do not go by region run
+whole on each check, and LVS and PEX are not offered. The KLayout macro reloads the whole layout
+for an instance, path, text or holed polygon change. Its menu entries and live toggle are not run
+by the tests; its edit path and batch mode are. There is no Magic integration.
 Open issue: [FLOW-005: In-design / live DRC](https://github.com/OpenFAT/GPurify/issues/13).
 
 **Sources.** Siemens Calibre RealTime; Synopsys IC Validator Live; Cadence Pegasus.

@@ -40,7 +40,8 @@
 //!   units of DRC rules and of the ERC, LVS and PEX stages (checkpoint/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
-//! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
+//! - `Die`, `loadDie`, `readDie`, `loadDeck`, `DeckSource`, `readDeck`, `compileDeck`, `Prepared`, `prepare`, `loadPrepared` (load.zig)
+//! - `serve`: a resident deck and layout, edited and checked again, `Resident`, `Checked`, `Shape` (serve/root.zig)
 //! - `power_table`: `Row`, `parsePower`, `placePower`, `--power`'s heat (power_table.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
@@ -105,6 +106,7 @@ pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
 pub const checkpoint = @import("checkpoint/root.zig");
+pub const serve = @import("serve/root.zig");
 pub const early = @import("early/root.zig");
 pub const asked = @import("selection.zig").asked;
 pub const regions = @import("regions.zig");
@@ -126,6 +128,12 @@ pub const Die = load_.Die;
 pub const loadDie = load_.loadDie;
 pub const readDie = load_.readDie;
 pub const loadDeck = load_.loadDeck;
+pub const DeckSource = load_.DeckSource;
+pub const readDeck = load_.readDeck;
+pub const compileDeck = load_.compileDeck;
+pub const Prepared = load_.Prepared;
+pub const prepare = load_.prepare;
+pub const loadPrepared = load_.loadPrepared;
 pub const internReportIds = load_.internReportIds;
 pub const loadHierarchy = load_.loadHierarchy;
 
