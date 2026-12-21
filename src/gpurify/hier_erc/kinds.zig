@@ -68,7 +68,7 @@ pub fn route(kind: Kind) Route {
         .power_switch, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply => .flat,
         // Whole-net sums, network solves, simulations and die-wide maps.
         .density_cmp, .electromigration, .em_current_density, .em_rms, .em_peak, .em_thermal, .ir_drop, .dynamic_ir_drop => .flat,
-        .p2p_resistance, .sim_dc_path, .sim_floating_gate, .sim_operating, .thermal_map => .flat,
+        .p2p_resistance, .sim_dc_path, .sim_floating_gate, .sim_operating, .thermal_map, .substrate_noise => .flat,
         // ESD and latch-up read pads, clamps and paths across the die.
         .esd_cross_domain, .esd_exposed, .esd_ground_coupling, .esd_latchup, .esd_parasitic, .esd_path, .esd_pin_pair => .flat,
         .esd_clamp_resistance, .esd_topological, .esd_window, .esd_bump_p2p, .esd_transient, .esd_stage, .rail_clamp => .flat,
