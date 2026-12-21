@@ -252,9 +252,9 @@ const Caps = struct { ab: f64 = 0, ag: f64 = 0, bg: f64 = 0, af: f64 = 0, bf: f6
 
 // ---- private ----
 
-/// One PEX run of `deck` over `nets`: nets a, b and f's capacitances.
-fn fieldCaps(deck: []const u8, nets: []const u8, lib: []const u8) !Caps {
-    var c: Case = try .init(try design(gpa, nets), lib, deck);
+/// One PEX run of `deck_text` over `nets`: nets a, b and f's capacitances.
+fn fieldCaps(deck_text: []const u8, nets: []const u8, lib: []const u8) !Caps {
+    var c: Case = try .init(try design(gpa, nets), lib, deck_text);
     defer c.deinit();
     const r = try c.run(.{ .pex = true });
     const network = r.outputs.parasitics.?;
@@ -529,6 +529,7 @@ test "fill between two field-solved plates is solved in the field" {
         \\connect via via1 [met1, met2]
         \\connect label met1 names met1
         \\connect label met2 names met2
+        \\connect label fillm names fillm
         \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
         \\pex fillm thickness 100nm height 1200nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
         \\pex met2 thickness 100nm height 1400nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
