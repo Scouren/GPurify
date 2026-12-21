@@ -36,6 +36,7 @@ options:
   --checkpoint <dir>                   Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none.
   --resume <dir>                       Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same.
   --incremental <dir>                  Keeps the run's state in this directory: the next run over an edited layout re-checks only the DRC regions the edit reached. The report is the same.
+  --write-waivers <file>               Also writes a waiver file, a keyed waive line per finding, that waives every finding of this run when the deck includes it.
   --rdb <file>                         Also writes every finding with its marker shape as a results database.
   --rdb-format <lyrdb|ascii>           The --rdb file's format. Default lyrdb.
   --heatmap <file>                     Also writes the number of violations per window over the die, as JSON.
