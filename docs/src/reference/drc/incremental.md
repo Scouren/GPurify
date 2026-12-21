@@ -136,3 +136,5 @@ says why).
 | `diag_spacing` | unproven |
 | `diag_min_edge_length` | unproven |
 | `edge_enclosure_round` | unproven |
+| `pad_shape` | unproven |
+| `slot_pattern` | unproven |

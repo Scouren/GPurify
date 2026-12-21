@@ -105,6 +105,8 @@ pub fn route(kind: Kind) Route {
         .lele_conflict => .flat_global,
         // D03 and D04: not yet proved per cell.
         .diag_width, .diag_spacing, .diag_min_edge_length, .edge_enclosure_round => .flat_unproven,
+        // D33 and D29: not yet proved per cell (`slot_pattern` never runs).
+        .pad_shape, .slot_pattern => .flat_unproven,
         // Every shape on the layer, alone; `examined` counts shapes and
         // edges (presence.zig).
         .forbidden => .figure,

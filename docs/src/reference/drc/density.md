@@ -371,7 +371,11 @@ The cheesing area and the slit density limits are illustrative.
 **Status and limits.** Partial. The slot geometry (width, length, enclosure, spacing to vias) is
 written with the general checks. Not checked: GlobalFoundries GF180MCU MSLOT.4b, a maximum slot
 spacing, because the manual does not say which slots it holds and GlobalFoundries' own deck checks
-only the minimum; and MSLOT.6, staggered slots, which the manual states with no geometry.
+only the minimum; and MSLOT.6, staggered slots, which the manual states with no geometry. Both
+have a row that fails closed: `slot_pattern(<slots>, <metal>; stagger: true)` and
+`slot_pattern(<slots>, <metal>; max_space: <length>)` are refused when the deck loads, by the
+condition's name, so a deck that asks for them is not run as if they held. The shipped GF180MCU
+deck leaves them out, since a refused row refuses the whole deck.
 
 **Sources.** IHP SG13G2 layout rules Slt.a to Slt.i
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); GlobalFoundries GF180MCU MSLOT
