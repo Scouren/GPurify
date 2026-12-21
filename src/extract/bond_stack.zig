@@ -55,6 +55,9 @@ pub const Joined = struct {
 /// rows pass a layer id.
 pub const Error = error{ DielectricConflict, NoDielectric, TooManyRows } || Allocator.Error;
 
+/// `Profile`'s one-height tolerance, 1e-12 m, in nanometres.
+const same_nm: f64 = 1e-3;
+
 /// `a` and `b` joined into `out`, every column in `arena`. Asserts both
 /// faces are positive and finite.
 pub fn joinInto(arena: Allocator, a: Side, b: Side, out: *Joined) Error!void {
@@ -143,11 +146,13 @@ fn band(arena: Allocator, start: *std.ArrayList(f64), eps: *std.ArrayList(f64), 
     try eps.append(arena, e);
 }
 
-/// The permittivity just above `z` in the joined bands.
+/// The permittivity just above `z` in the joined bands: a band starting
+/// within `same_nm` of `z` counts as starting at it, as `Profile` reads the
+/// joined stack back (a turned-over height is `top − z` in floating point).
 fn at(start: []const f64, eps: []const f64, z: f64) f64 {
     assert(start.len == eps.len and start.len > 0);
     var i: usize = 0;
-    while (i + 1 < start.len and start[i + 1] <= z) i += 1;
+    while (i + 1 < start.len and start[i + 1] <= z + same_nm) i += 1;
     return eps[i];
 }
 
