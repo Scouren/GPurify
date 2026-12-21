@@ -5,7 +5,7 @@ Checks the deck's design rules.
 
 options:
   --deck <file|name>                   The deck: a path, or a shipped deck: sky130, gf180mcu, ihp_sg13g2 or asap7 (also generic_finfet).
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --lef <file>                         A LEF file a DEF layout reads, technology LEF first. For lib, the macro's LEF (one).
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
   --cell <cell>                        Checks this cell, top or not, and what it places, as its own top.
@@ -28,6 +28,8 @@ options:
   --checkpoint <dir>                   Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none.
   --resume <dir>                       Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same.
   --incremental <dir>                  Keeps the run's state in this directory: the next run over an edited layout re-checks only the DRC regions the edit reached. The report is the same.
+  --whatif <file>                      Runs the checks again with this file's edits, a sheet, add or remove line each, and reports that run with each rule's findings before and after.
+  --write-waivers <file>               Also writes a waiver file, a keyed waive line per finding, that waives every finding of this run when the deck includes it.
   --rdb <file>                         Also writes every finding with its marker shape as a results database.
   --rdb-format <lyrdb|ascii>           The --rdb file's format. Default lyrdb.
   --heatmap <file>                     Also writes the number of violations per window over the die, as JSON.

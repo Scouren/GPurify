@@ -27,7 +27,8 @@
 //! drawn shapes (`PatternEffects`).
 //!
 //! Contents:
-//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps, patterns }`
+//! - `pub const CutLaw = struct { layer: LayerId, ohm_um2: f64 }`
+//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps, patterns, cut_laws }`
 //! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge, EffectsUnmodelled, PatternEffects } || process.Error || Allocator.Error`
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
@@ -59,6 +60,11 @@ const pattern = @import("pattern/root.zig");
 const trapezoid = @import("trapezoid.zig");
 const process = @import("process/root.zig");
 
+/// A cut layer whose every cut reads `ohm_um2 / area`, its drawn area in
+/// µm²: a filled cylinder of resistivity `ρ` and length `L` has `ohm_um2 =
+/// ρ·L`.
+pub const CutLaw = struct { layer: LayerId, ohm_um2: f64 };
+
 /// What the closed forms read: the store and its nets, the deck's `connect`
 /// lines as plain columns, its stack, its coupling reach and the grid.
 pub const Problem = struct {
@@ -87,6 +93,9 @@ pub const Problem = struct {
     /// its capacitance from them, validated against `stack` by the caller
     /// (`pattern.table.validate`). Null: closed forms throughout.
     patterns: ?pattern.Table = null,
+    /// Cut layers whose cuts' resistance is a law of their area (a TSV's
+    /// `resistivity`, tsv.zig), in place of the stack's value per cut.
+    cut_laws: []const CutLaw = &.{},
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer

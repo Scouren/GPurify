@@ -246,7 +246,42 @@ const c20_def =
     \\
 ;
 
+/// What a field solve gave nets a, b and f, fF: their couplings and
+/// their ground capacitances; 0 for a net not drawn.
+const Caps = struct { ab: f64 = 0, ag: f64 = 0, bg: f64 = 0, af: f64 = 0, bf: f64 = 0, fg: f64 = 0 };
+
 // ---- private ----
+
+/// One PEX run of `deck_text` over `nets`: nets a, b and f's capacitances.
+fn fieldCaps(deck_text: []const u8, nets: []const u8, lib: []const u8) !Caps {
+    var c: Case = try .init(try design(gpa, nets), lib, deck_text);
+    defer c.deinit();
+    const r = try c.run(.{ .pex = true });
+    const network = r.outputs.parasitics.?;
+    var ids: [3]?u32 = undefined;
+    for (&ids, [_][]const u8{ "a", "b", "f" }) |*id, name| id.* = if (r.loaded.strings.get(name)) |s| (if (r.extracted.ports.netOf(s)) |n| @backingInt(n) else null) else null;
+    var out: Caps = .{};
+    for (network.from.items, network.to.items, network.kind.items, network.value.items) |from, to, kind, value| {
+        const x = network.node_net.items[@backingInt(from)];
+        switch (kind) {
+            .ground_cap => for (ids, [_]*f64{ &out.ag, &out.bg, &out.fg }) |id, slot| {
+                if (id == null or id.? != x) continue;
+                slot.* += value;
+            },
+            .coupling_cap => {
+                const y = network.node_net.items[@backingInt(to)];
+                const pair = [2]u32{ @min(x, y), @max(x, y) };
+                for ([_]struct { usize, usize }{ .{ 0, 1 }, .{ 0, 2 }, .{ 1, 2 } }, [_]*f64{ &out.ab, &out.af, &out.bf }) |ends, slot| {
+                    const i, const j = ends;
+                    if (ids[i] == null or ids[j] == null) continue;
+                    if (pair[0] == @min(ids[i].?, ids[j].?) and pair[1] == @max(ids[i].?, ids[j].?)) slot.* += value;
+                }
+            },
+            else => {},
+        }
+    }
+    return out;
+}
 
 fn tapDeck(comptime backside: []const u8) []const u8 {
     return
@@ -465,6 +500,67 @@ test "fill between two plates is in series, grounded or gone" {
         };
         try testing.expect(@abs(cc - row[1]) < 1e-9 * row[1]);
         try testing.expect(@abs(ga - row[2]) < 1e-9 * c1);
+    }
+}
+
+test "fill between two field-solved plates is solved in the field" {
+    // Oracle: a reference composition. Nets a (met1) and b (met2), both
+    // field solved, with a 1 × 1 µm fill piece between them 0.1 µm from
+    // each. Solved once with the piece as a named, field-solved net f, its
+    // Maxwell matrix gives every coupling and ground capacitance; a floating
+    // piece is then the one-conductor Schur complement, a–b gaining
+    // c_af c_bf / (c_af + c_bf + c_fg) and a's ground c_af c_fg / (…); a
+    // grounded piece adds c_af to a's ground and leaves a–b; an ignored
+    // piece is the solve with no fill drawn. Both sides are one solver on
+    // one mesh, so they agree to its iteration tolerance; the ignored case
+    // solves the same problem and agrees to round-off. The closed forms the
+    // fill was priced by before give a–b several times larger.
+    const lib = try std.mem.concat(gpa, u8, &.{ lef_head, "LAYER fillm TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END fillm\nEND LIBRARY\n" });
+    defer gpa.free(lib);
+    const deck_head =
+        \\grid 1nm
+        \\extraction rcc coupling_halo 10
+        \\layer met1 = gds(1, 0)
+        \\layer via1 = gds(2, 0)
+        \\layer met2 = gds(3, 0)
+        \\layer fillm = gds(4, 0)
+        \\connect conductors [met1, fillm, met2]
+        \\connect touch_within_layer
+        \\connect via via1 [met1, met2]
+        \\connect label met1 names met1
+        \\connect label met2 names met2
+        \\connect label fillm names fillm
+        \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+        \\pex fillm thickness 100nm height 1200nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+        \\pex met2 thickness 100nm height 1400nm sheet 0.1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+        \\pex via1 thickness 100nm height 1100nm sheet 2ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+        \\
+    ;
+    const plates =
+        \\- a + RECT met1 ( 0 0 ) ( 1000 1000 ) ;
+        \\- b + RECT met2 ( 0 0 ) ( 1000 1000 ) ;
+        \\
+    ;
+    const fill = "FILLS 1 ;\n- LAYER fillm RECT ( 0 0 ) ( 1000 1000 ) ;\nEND FILLS\n";
+    const named = try fieldCaps(deck_head ++ "pex_field nets \"a\" \"b\" \"f\"\n", "SPECIALNETS 3 ;\n" ++ plates ++ "- f + RECT fillm ( 0 0 ) ( 1000 1000 ) ;\nEND SPECIALNETS\n", lib);
+    const k = named.af + named.bf + named.fg;
+    const floating = try fieldCaps(deck_head ++ "pex_fill fillm floating\npex_field nets \"a\" \"b\"\n", "SPECIALNETS 2 ;\n" ++ plates ++ "END SPECIALNETS\n" ++ fill, lib);
+    const grounded = try fieldCaps(deck_head ++ "pex_fill fillm grounded\npex_field nets \"a\" \"b\"\n", "SPECIALNETS 2 ;\n" ++ plates ++ "END SPECIALNETS\n" ++ fill, lib);
+    const ignored = try fieldCaps(deck_head ++ "pex_fill fillm ignored\npex_field nets \"a\" \"b\"\n", "SPECIALNETS 2 ;\n" ++ plates ++ "END SPECIALNETS\n" ++ fill, lib);
+    const bare = try fieldCaps(deck_head ++ "pex_field nets \"a\" \"b\"\n", "SPECIALNETS 2 ;\n" ++ plates ++ "END SPECIALNETS\n", lib);
+    const scale = named.ag + named.af + named.ab;
+    const solver = 1e-3 * scale;
+    const rows = [_]struct { []const u8, Caps, Caps, f64 }{
+        .{ "floating", floating, .{ .ab = named.ab + named.af * named.bf / k, .ag = named.ag + named.af * named.fg / k, .bg = named.bg + named.bf * named.fg / k }, solver },
+        .{ "grounded", grounded, .{ .ab = named.ab, .ag = named.ag + named.af, .bg = named.bg + named.bf }, solver },
+        .{ "ignored", ignored, bare, 1e-9 * scale },
+    };
+    for (rows) |row| {
+        const got, const want, const tolerance = .{ row[1], row[2], row[3] };
+        if (@abs(got.ab - want.ab) > tolerance or @abs(got.ag - want.ag) > tolerance or @abs(got.bg - want.bg) > tolerance) {
+            std.debug.print("{s}: got {any}, want {any}\n", .{ row[0], got, want });
+            return error.TestUnexpectedResult;
+        }
     }
 }
 

@@ -1,14 +1,25 @@
 //! The deck's `report path` lines (catalog ERC-E16, report E40): for each
-//! `p2p_resistance` finding of a named rule, kept or waived, its least
-//! resistive path, per-layer breakdown and, given a pitch, the heat map of
-//! resistance from its first endpoint over the net. In: a run's loaded
-//! layout, its extraction and its findings. Out: `Outputs.debug`.
+//! `p2p_resistance`, `esd_clamp_resistance` or `esd_bump_p2p` resistance
+//! finding of a named rule, kept or waived, its least resistive path,
+//! per-layer breakdown and, for `p2p_resistance` given a pitch, the heat
+//! map of resistance from its first endpoint over the net. In: a run's
+//! loaded layout, its extraction and its findings. Out: `Outputs.debug`.
 //!
-//! The finding's pair is found again as the check found it: the same
+//! A p2p finding's pair is found again as the check found it: the same
 //! per-net networks (`erc.power_nets.extractNetsInto`), the same probe,
-//! the worst pair, the earliest on a tie. Any other rule kind, a layout the
-//! networks cannot be built from, or a heat map over `max_heat_points` is
-//! a refusal row naming the rule and why, never a silent omission.
+//! the worst pair, the earliest on a tie. A clamp or bump finding's network
+//! is the check's stress network rebuilt on the finding's net
+//! (`erc.power_extract.extractStressInto`): a clamp's from the pad to the
+//! clamp's marker, a bump pair's with every bump of the net tapped; the
+//! path runs between the finding's two shapes' nodes. A bump rule's
+//! current findings are counted in one refusal. `esd_pin_pair` and
+//! `esd_path` are refused: their stress spans every net the pins' clamps
+//! reach through the intent, joined by the clamps and held at every pin
+//! of the sink net, and the finding names its source and one held pin,
+//! not those nets and clamps. Any other rule kind, a layout the networks
+//! cannot be built from, or a heat map over `max_heat_points` (or on an
+//! ESD rule) is a refusal row naming the rule and why, never a silent
+//! omission.
 //!
 //! Contents:
 //! - `pub const max_heat_points: u32`
@@ -36,6 +47,19 @@ const Outputs = @import("run.zig").Outputs;
 /// The most grid points one heat map solves for; a finer pitch is refused.
 pub const max_heat_points: u32 = 4096;
 
+/// The rule kinds whose resistance findings `report path` explains.
+const Explained = enum {
+    p2p_resistance,
+    esd_clamp_resistance,
+    esd_bump_p2p,
+
+    fn of(k: Explained) erc.Kind {
+        return switch (k) {
+            inline else => |t| @field(erc.Kind, @tagName(t)),
+        };
+    }
+};
+
 /// What one `explainInto` call builds once and reuses.
 const State = struct {
     arena: Allocator,
@@ -53,6 +77,8 @@ const State = struct {
     points: std.ArrayList(Point) = .empty,
     tapped: NetNetworks = .{},
     nodes: std.ArrayList(u32) = .empty,
+    stress: erc.power_extract.StressGrid = .{},
+    pins: std.ArrayList(PolyId) = .empty,
 
     fn refuse(s: *State, rule: StrId, comptime fmt: []const u8, args: anytype) Allocator.Error!void {
         try s.out.refuse(s.arena, rule, try std.fmt.allocPrint(s.arena, fmt, args));
@@ -117,6 +143,44 @@ const State = struct {
         if (pitch > 0) try s.heat(rule, name, net_row, at, pitch);
     }
 
+    /// One `esd_clamp_resistance` or `esd_bump_p2p` resistance finding,
+    /// over the stress network its check built on the finding's net: a
+    /// clamp's from the pad (`shape_a`) to the clamp's marker (`shape_b`)
+    /// held; a bump pair's with every bump of the net on the finding's
+    /// layer tapped on its own shape, between `shape_a` and `shape_b`.
+    fn explainStress(s: *State, table: *const Violations, row: u32, pitch: Dbu, bump: bool) Allocator.Error!void {
+        const rule = table.rule.items[row];
+        const name = s.loaded.strings.resolve(rule);
+        if (pitch > 0) return s.refuse(rule, "{s}: a heat map is drawn over a p2p_resistance net; state no pitch for an ESD rule", .{name});
+        const ends = [2]PolyId{ table.shape_a.items[row], table.shape_b.items[row] };
+        const nets = &s.extracted.nets;
+        const net = nets.netOf(ends[0]);
+        s.pins.clearRetainingCapacity();
+        if (bump) {
+            for (nets.polysOf(net)) |q| if (s.loaded.store.polyLayer(q) == table.layer.items[row] and !nets.holes.isHole(q)) try s.pins.append(s.arena, q);
+        } else try s.pins.appendSlice(s.arena, &ends);
+        const nets_one = [1]@TypeOf(net){net};
+        var diag: erc.power_grid.PowerDiag = .{};
+        erc.power_extract.extractStressInto(s.arena, &s.loaded.store, nets, &s.extracted.devices, s.process(), .{ .nets = &nets_one, .source = s.pins.items[0], .current = .{ .raw = 1e6 }, .sink = net, .pins = s.pins.items[1..], .devices = &.{}, .device_resistance = .{ .raw = 1.0 }, .tap_own = bump }, &s.stress, &diag) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return s.refuse(rule, "{s}: the stress network could not be built again ({t})", .{ name, e }),
+        };
+        if (s.stress.pin_node.items.len + 1 != s.pins.items.len) return s.refuse(rule, "{s}: a pin has no node of its own on the net", .{name});
+        var node: [2]u32 = undefined;
+        for (ends, &node) |end, *n| {
+            const k = std.mem.indexOfScalar(PolyId, s.pins.items, end) orelse return s.refuse(rule, "{s}: the finding's shape is no pin of its net", .{name});
+            n.* = if (k == 0) s.stress.entry else s.stress.pin_node.items[k - 1];
+        }
+        if (node[0] == node[1]) return s.refuse(rule, "{s}: the finding's two shapes tap one node", .{name});
+        const g = &s.stress.grid;
+        const view: Network = .{ .at = g.node_at.items, .poly = g.node_poly.items, .from = g.edge_from.items, .to = g.edge_to.items, .ohms = g.edge_resistance.items, .layer = g.edge_layer.items };
+        const reported = table.get(row).measured.float();
+        debug.path.pairInto(s.arena, view, node, .{ .rule = rule, .reported = .{ .raw = reported }, .pitch = 0 }, &s.work, s.out) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return s.refuse(rule, "{s}: the path solve failed ({t})", .{ name, e }),
+        };
+    }
+
     /// The heat map: every grid point of `pitch` from `origin` that lies on
     /// a shape of the row, the origin itself included (it reads zero),
     /// tapped with the origin into one network.
@@ -167,20 +231,40 @@ pub fn explainInto(arena: Allocator, loaded: *const Loaded, extracted: *const Ex
     const wanted = loaded.deck.deck.reports.path.items;
     if (wanted.len == 0) return;
     var s: State = .{ .arena = arena, .loaded = loaded, .extracted = extracted, .out = &out.debug };
-    const p2p = loaded.deck.erc.head(.p2p_resistance).rule.items;
+    const rules = &loaded.deck.erc;
     for (wanted) |want| {
         const rule = loaded.strings.get(want.rule).?;
-        if (std.mem.indexOfScalar(StrId, p2p, rule) == null) {
-            try s.refuse(rule, "{s} is no p2p_resistance rule, and report path explains p2p_resistance findings alone", .{want.rule});
+        const kind: Explained = for (std.enums.values(Explained)) |k| {
+            if (std.mem.indexOfScalar(StrId, rules.head(k.of()).rule.items, rule) != null) break k;
+        } else {
+            for ([_]erc.Kind{ .esd_pin_pair, .esd_path }) |k| {
+                if (std.mem.indexOfScalar(StrId, rules.head(k).rule.items, rule) == null) continue;
+                try s.refuse(rule, "{s} is an {t} rule: its stress spans every net the pins' clamps reach, joined by the clamps and held at every pin of the sink net, and its finding names the source and one held pin, not those nets and clamps; report path explains p2p_resistance, esd_clamp_resistance and esd_bump_p2p findings", .{ want.rule, k });
+                break;
+            } else try s.refuse(rule, "{s} is no p2p_resistance, esd_clamp_resistance or esd_bump_p2p rule, and report path explains their findings alone", .{want.rule});
+            continue;
+        };
+        // A stress network is built per finding; it needs the flat layout
+        // as the per-net networks do.
+        const flat = !loaded.netlist_only and loaded.hierarchy == null;
+        if (if (kind == .p2p_resistance) !try s.built() else !flat) {
+            try s.refuse(rule, "{s}: {s}", .{ want.rule, if (kind == .p2p_resistance) s.why else "the stress network needs the flat layout, and this run has none" });
             continue;
         }
-        if (!try s.built()) {
-            try s.refuse(rule, "{s}: {s}", .{ want.rule, s.why });
-            continue;
-        }
+        var currents: u32 = 0;
         for ([_]*const Violations{ &out.violations, &out.waived }) |table| {
-            for (table.rule.items, 0..) |r, row| if (r == rule) try s.explain(table, @intCast(row), want.pitch);
+            for (table.rule.items, 0..) |r, row| if (r == rule) {
+                if (table.get(@intCast(row)).measured.kind != .resistance) {
+                    currents += 1;
+                    continue;
+                }
+                switch (kind) {
+                    .p2p_resistance => try s.explain(table, @intCast(row), want.pitch),
+                    .esd_clamp_resistance, .esd_bump_p2p => try s.explainStress(table, @intCast(row), want.pitch, kind == .esd_bump_p2p),
+                }
+            };
         }
+        if (currents > 0) try s.refuse(rule, "{s}: {d} current findings measure no resistance, and are not explained", .{ want.rule, currents });
     }
     assert(out.debug.refused_rule.items.len == out.debug.refused_why.items.len);
 }

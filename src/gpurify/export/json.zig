@@ -31,11 +31,12 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
 //! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
-//! - `pub const Extra = struct { thermal, dynamic, debug, stale_waivers }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
+//! - `pub const Extra = struct { thermal, dynamic, debug, stale_waivers, whatif }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
 //!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
 //!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
 //! - `pub fn representable(violations: *const Violations, waived: *const Violations) bool`
+//! - `pub fn writeMeasurement(w: *std.Io.Writer, grid: Grid, m: Measurement) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const Writer = std.Io.Writer;
@@ -60,6 +61,7 @@ const thermal_ = @import("thermal.zig");
 const dynamic_ = @import("dynamic.zig");
 const debug_ = @import("debug.zig");
 const Debug = @import("check").erc.debug.Debug;
+const WhatifRow = @import("../whatif.zig").Row;
 const DynamicOut = @import("check").erc.power.drops.DynamicOut;
 const assert = std.debug.assert;
 
@@ -69,8 +71,9 @@ pub const Error = error{Unrepresentable} || Writer.Error;
 
 /// The tables a run may add after `runs`: the thermal map's wires, the
 /// dynamic IR drop report (dynamic.zig), the path debug (debug.zig) and
-/// the stale waivers (stale.zig); null or empty writes none.
-pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{} };
+/// the stale waivers (stale.zig) and a what-if run's rows (whatif.zig);
+/// null or empty writes none.
+pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{}, whatif: []const WhatifRow = &.{} };
 
 /// The report, rows in their tables' own order: sort them canonically first.
 /// `strings` resolves every rule id; `grid` turns dbu into nm. `layer` is
@@ -145,6 +148,7 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
     if (extra.dynamic) |d| try dynamic_.writeJson(w, strings, d);
     if (extra.debug) |d| try debug_.writeJson(w, strings, layers, grid, d);
     try @import("stale.zig").writeJson(w, extra.stale_waivers);
+    try @import("../whatif.zig").writeJson(w, strings, grid, extra.whatif);
     try w.writeAll(",\"summary\":{");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
     for (stages) |stage| {
@@ -194,6 +198,29 @@ pub fn writeString(w: *Writer, text: []const u8) Writer.Error!void {
 /// byte asks this first.
 pub fn representable(violations: *const Violations, waived: *const Violations) bool {
     return allFinite(violations) and allFinite(waived);
+}
+
+/// One measurement tagged with its kind and unit; lengths in nm, areas nm^2.
+pub fn writeMeasurement(w: *Writer, grid: Grid, m: Measurement) Writer.Error!void {
+    const unit = switch (m.kind) {
+        .length => "nm",
+        .area => "nm^2",
+        .ratio, .count => "",
+        .voltage => "mV",
+        .current => "uA",
+        .resistance => "ohm",
+    };
+    try w.print("{{\"kind\":\"{s}\",\"unit\":\"{s}\",\"value\":", .{ @tagName(m.kind), unit });
+    switch (m.kind) {
+        .length => try float.fixed6(w, grid.toLength(@intCast(m.raw)).raw),
+        .area => {
+            const per_dbu = 1000.0 / @as(f64, @floatFromInt(grid.dbu_per_um));
+            try float.fixed6(w, @as(f64, @floatFromInt(m.raw)) * per_dbu * per_dbu);
+        },
+        .count => try w.print("{d}", .{m.raw}),
+        .ratio, .voltage, .current, .resistance => try float.fixed6(w, m.float()),
+    }
+    try w.writeByte('}');
 }
 
 // ---- private ----
@@ -288,27 +315,4 @@ fn writeProperties(w: *Writer, strings: *const StrTable, grid: Grid, v: *const V
 fn writeShape(w: *Writer, shape: PolyId) Writer.Error!void {
     if (shape == report.no_shape) return w.writeAll("null");
     try w.print("{d}", .{@backingInt(shape)});
-}
-
-/// One measurement tagged with its kind and unit; lengths in nm, areas nm^2.
-fn writeMeasurement(w: *Writer, grid: Grid, m: Measurement) Writer.Error!void {
-    const unit = switch (m.kind) {
-        .length => "nm",
-        .area => "nm^2",
-        .ratio, .count => "",
-        .voltage => "mV",
-        .current => "uA",
-        .resistance => "ohm",
-    };
-    try w.print("{{\"kind\":\"{s}\",\"unit\":\"{s}\",\"value\":", .{ @tagName(m.kind), unit });
-    switch (m.kind) {
-        .length => try float.fixed6(w, grid.toLength(@intCast(m.raw)).raw),
-        .area => {
-            const per_dbu = 1000.0 / @as(f64, @floatFromInt(grid.dbu_per_um));
-            try float.fixed6(w, @as(f64, @floatFromInt(m.raw)) * per_dbu * per_dbu);
-        },
-        .count => try w.print("{d}", .{m.raw}),
-        .ratio, .voltage, .current, .resistance => try float.fixed6(w, m.float()),
-    }
-    try w.writeByte('}');
 }

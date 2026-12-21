@@ -13,6 +13,7 @@ gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
 gpurify deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]
 gpurify characterise <deck> [--threads <count>]
+gpurify serve --deck <deck> [--threads <count>]
 gpurify --help | gpurify <command> --help | gpurify --version
 ```
 
@@ -36,6 +37,7 @@ syntax](#option-syntax) says how an option takes its value.
 | `compare` | `<reference> <candidate>` | Compares two parasitic netlists (SPEF or DSPF) net by net. |
 | `deck` | `<deck>` | Compiles a deck without a layout and writes it as JSON: layers, rules, connectivity, devices, LVS and PEX settings, and each layer's worked-out limits. [Dump a deck as JSON](../how-to/dump-a-deck.md) reads one. With `--from`, translates a Calibre SVRF, Pegasus PVL or IC Validator PXL deck into a GPurify deck instead ([Foreign decks](deck/svrf.md)). |
 | `characterise` | `<deck>` | Solves the deck's process stack with the boundary-element field solver over canonical patterns (isolated line, line beside line, line over and under a plane, crossing lines) and writes the area, fringe and coupling tables as deck lines with their provenance, to include from the deck. The deck's layers, widths and spacings choose the patterns. See [Pattern capacitance](deck/extraction.md#pattern-capacitance). |
+| `serve` | none | Holds the deck and one layout in memory and answers one JSON request per line on standard input (load, edit, check, results, net, save, shutdown) with one JSON line on standard output. Each check answers what `drc` or `erc --format json` answers for the same layout state, re-checking only the regions an edit reaches. Takes only `--deck` and `--threads`. See [Resident process](serve.md). |
 
 A layout is a GDSII or OASIS file, plain or gzip-compressed, or a DEF file when its name ends in
 `.def`. GDSII and OASIS are told apart by their first bytes, never by the file name. `fill`,
@@ -93,13 +95,16 @@ OASIS, so its output must be named `*.oas`.
 | `--short-window` | `x0,y0,x1,y1` in um | the whole layout | as `--short-net` | The short analysis looks only at shapes meeting this box. |
 | `--short-order` | `supplies`, `names` | `names` | as `--short-net` | `supplies`: the shorts naming a deck `lvs supply` net first; the others are counted, not analysed. |
 | `--short-labels` | file | None | as `--short-net` | Temporary labels for this run's short analysis only. See [Short isolation](#short-isolation). |
-| `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare`, `deck` and `characterise` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
-| `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads. |
+| `--backend` | `auto`, `cpu`, `cuda`, `hip` | `auto` | every command but `compare`, `deck`, `characterise` and `serve` | Where kernels run. `auto` uses the first GPU that loads, CUDA before HIP, else the CPU. A named GPU backend that does not load is refused. |
+| `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads; for `serve`, each check's. |
 | `--hierarchy` | `flat`, `hierarchical`, `tiled` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `erc`, `all` | How DRC and ERC run the deck; it wins over the deck's line. For ERC, `hierarchical` checks the per-cell kinds once per cell and the nets crossing cells once, with the same report as `flat`, and leaves out the flat layout when every ERC rule is per cell and nothing else reads it; `tiled` is refused for `erc` and runs ERC flat under `all`. See [ERC-I1](erc/hierarchy.md#erc-i1-hierarchical-erc). For DRC, `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). `tiled` checks the rules whose kind tiles tile by tile from the hierarchy, the rest as `hierarchical`; see [FLOW-012](run-features.md#flow-012-tiled-drc-with-halos-sized-by-rule-reach). |
 | `--tile` | a length in um | an edge per rule from its shape count | `drc`, `all` | The tile edge under `--hierarchy tiled`; the report does not depend on it. |
 | `--checkpoint` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Writes each DRC rule and each ERC, LVS and PEX stage to the directory as it finishes, so `--resume` can continue a run that was stopped. The directory is created if need be and must hold no unit (E4606). Not with `--incremental` (E4608). See [FLOW-014](run-features.md#flow-014-checkpoint-and-resume). |
 | `--resume` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Continues a `--checkpoint` run with the same command line: its finished units are read, not run again, and the report is the uninterrupted run's. A unit from another deck, layout, input or option set refuses by code; a damaged one runs again, named in a note. Not with `--checkpoint`, nor with `--incremental` (E4608). |
 | `--incremental` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Reads the state the previous run left in this directory and writes the next one: DRC re-checks only the regions an edit reached, and the report is the same. A state of another deck or other options is refused. See [FLOW-008](run-features.md#flow-008-incremental-re-verification). |
+| `--whatif` | file | None | `drc`, `erc`, `all` | Runs the checks again with the file's edits (`sheet <layer> <v>ohm`, `add <layer> (x, y) (x, y)`, `remove <layer> (x, y) (x, y)`, one a line) without touching the layout, and reports that run, then a `whatif` line per rule whose findings changed (JSON: `whatif`). Not with `--rule`, `--skip-rule`, `--area`, `--checkpoint`, `--resume` or `--incremental`. See [FLOW-017](run-features.md#flow-017-what-if-and-floorplan-stage-runs). |
+| `--floorplan` | none | Off | `erc`, `all` | A floorplan-stage run: each grid or ESD rule over a layer with no shapes is refused, naming the layers, and fails the run. See [FLOW-017](run-features.md#flow-017-what-if-and-floorplan-stage-runs). |
+| `--write-waivers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes a waiver file: one keyed `waive` line per finding, which waives every finding of this run when the deck includes it. A note counts the findings no net or device names. See [FLOW-016](run-features.md#flow-016-keyed-and-stale-waivers). |
 | `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |
 | `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
@@ -230,10 +235,10 @@ the window. Waived findings are filtered the same way.
 
 | Format | Commands | Output |
 |---|---|---|
-| `text` | every command but `lib` and `compare` | The text report. |
-| `json` | every command but `lib` and `compare` | The JSON report. |
-| `spef` | `pex`, `all` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). |
-| `dspf` | `pex`, `all` | A DSPF file with an instance section. |
+| `text` | every command but `lib`, `compare` and `serve` | The text report. |
+| `json` | every command but `lib`, `compare` and `serve` | The JSON report. |
+| `spef` | `pex`, `all`, `system` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). For `system`, the whole assembly's network in one file, each net named `<die>.<label>` as system LVS names it ([multi-die parasitics](pex/accuracy.md#pex-015-3d-ic-extraction)). |
+| `dspf` | `pex`, `all`, `system` | A DSPF file with an instance section; for `system`, the assembly's network without one. |
 | `spice` | `pex`, `all` | A `.subckt` of the extracted network and devices, for a simulator. |
 | `gpdb` | `pex`, `all` | The nominal and every corner's network in one binary [parasitic database](pex/database.md). |
 | `rail` | `erc`, `all` | The supply grid ERC solves for IR drop, as a SPICE deck a rail-analysis tool reads ([supply grid export](pex/rail.md)). |
@@ -244,6 +249,9 @@ Without a reference, GPurify writes the netlist with layout names and warns on s
 it cannot be back-annotated.
 
 `compare` takes only `--spec`. Without it the tolerance is 5%.
+
+`serve` takes only `--deck` and `--threads`. It writes one JSON line per request, and each check's
+answer carries the JSON report ([Resident process](serve.md)).
 
 `deck` takes `--format json`, which is also its default, or `--from` with `--precision` and `--partial`. It names the deck as `--deck` does, by path or shipped name, and refuses a deck with the message `drc` gives for it. With `--from` it reads a foreign deck file and the files it includes instead, and writes no JSON.
 
@@ -353,7 +361,7 @@ Standard error carries:
 
 | Code | Meaning |
 |---|---|
-| 0 | Pass. Every selected check ran, no rule was skipped or refused, and no error was found. Warnings do not fail a run. For `lib`, every file was written. For `compare`, every compared value is within the tolerance and both files hold the same nets. For `deck`, the deck compiled and the whole dump was written. |
-| 1 | Anything else: an error found, a rule or check skipped or refused, an input missing or refused, a command line refused. |
+| 0 | Pass. Every selected check ran, no rule was skipped or refused, and no error was found. Warnings do not fail a run. For `lib`, every file was written. For `compare`, every compared value is within the tolerance and both files hold the same nets. For `deck`, the deck compiled and the whole dump was written. For `serve`, the stream ended or `shutdown` came, whatever the checks found: each answer says how its own request went. |
+| 1 | Anything else: an error found, a rule or check skipped or refused, an input missing or refused, a command line refused. For `serve`, a command line refused, a deck that cannot be read, or standard input that cannot be read. |
 
 [How a run passes](../explanation/outcomes.md) explains why a skipped rule fails the run.

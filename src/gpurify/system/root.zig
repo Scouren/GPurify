@@ -19,17 +19,19 @@
 //! the flattened netlist, every net of the top a port, each row naming its
 //! die's device or net; compares each die alone with its cell; with an
 //! `esd` section, holds die-to-die bumps to their own die's clamps and
-//! package pins to the assembly's.
+//! package pins to the assembly's. Asked for parasitics (a `Pex`
+//! request, `--format spef|dspf`), extracts each die's network and joins
+//! them through the bonds (pex.zig, catalog PEX-015).
 //!
 //! Contents:
-//! - `pub const SystemRun = struct { strings, grid, outputs, summary }`, `pub const Error`, `pub const Diagnostic`
-//! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, diag: *Diagnostic) Error!SystemRun`
+//! - `pub const SystemRun = struct { strings, grid, outputs, summary }`, `pub const Error`, `pub const Diagnostic`, `pub const Pex = struct { device, out }`
+//! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, parasitics: ?Pex, diag: *Diagnostic) Error!SystemRun`
 //! - `pub fn allModels(arena: Allocator, dies: []const Die) Allocator.Error!DeviceRecognition`
 //! - `pub fn assemblyGrid(arena: Allocator, spec: *const System, dies: []const Die, diag: *Diagnostic) Error!Grid`
-//! - `pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, out: *Outputs, diag: *Diagnostic) Error!Summary`
+//! - `pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, parasitics: ?Pex, out: *Outputs, diag: *Diagnostic) Error!Summary`
 //! - `pub fn assembleSystem(run_arena: Allocator, spec: *const System, dies: []const Die, strings: *StrTable, out: *lvs.Graph, diag: *Diagnostic) Error!void`
 //! - `pub const checks` (checks.zig): `assemble`, pins, ESD rails; `pub const bonds` (bonds.zig): placement, bumps, bonds, alignment, overlap;
-//!   `pub const overlap` (overlap.zig): exact shared area
+//!   `pub const overlap` (overlap.zig): exact shared area; `pub const pex` (pex.zig): the assembly's parasitic network
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -63,6 +65,7 @@ const names = @import("names.zig");
 const alone = @import("alone.zig");
 pub const bonds = @import("bonds.zig");
 pub const overlap = @import("overlap.zig");
+pub const pex = @import("pex.zig");
 const Bump = bonds.Bump;
 pub const checks = sys;
 
@@ -85,8 +88,15 @@ pub const Diagnostic = struct {
     why: []const u8 = "",
 };
 
-/// One die, extracted on its own grid and projected, with where it sits.
-const Placed = struct { extracted: Extracted, graph: Graph, placement: bonds.Placement };
+/// A request for the assembly's parasitics: where the field solves run,
+/// and the table the network goes to (empty on entry). A die whose
+/// extraction refuses, or a bond with bumps and no interface values,
+/// fails the run with `Assembly`.
+pub const Pex = struct { device: geom.Device, out: *pex.Assembly };
+
+/// One die, extracted on its own grid and projected, with where it sits
+/// and the deck it was extracted with (its system `tsv` joined).
+const Placed = struct { extracted: Extracted, graph: Graph, placement: bonds.Placement, deck: ingest.deck.Deck };
 
 /// Where each die's nets landed in the assembled graph.
 const Assembly = struct {
@@ -112,7 +122,7 @@ const Built = struct {
 
 /// Reads a system description and the system netlist (paths under `dir`),
 /// then checks them.
-pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, diag: *Diagnostic) Error!SystemRun {
+pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, system_path: []const u8, reference_path: []const u8, parasitics: ?Pex, diag: *Diagnostic) Error!SystemRun {
     const spec = try ingest.system.readSystem(run_arena, io, dir, system_path, &diag.system);
     var out: SystemRun = .{ .strings = .empty, .grid = undefined, .outputs = .{}, .summary = undefined };
     const dies = try run_arena.alloc(Die, spec.dies.len);
@@ -136,7 +146,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, sy
     const models = try allModels(run_arena, dies);
     const reference = try reference_.readReferenceText(run_arena, text, std.mem.eql(u8, ext, ".scs") or std.mem.eql(u8, ext, ".spectre"), &models, &out.strings, &diag.load.netlist);
     out.grid = try assemblyGrid(run_arena, &spec, dies, diag);
-    out.summary = try checkSystem(gpa, run_arena, &spec, dies, intents, &reference, &out.strings, &out.outputs, diag);
+    out.summary = try checkSystem(gpa, run_arena, &spec, dies, intents, &reference, &out.strings, parasitics, &out.outputs, diag);
     return out;
 }
 
@@ -175,8 +185,9 @@ pub fn assemblyGrid(arena: Allocator, spec: *const System, dies: []const Die, di
 
 /// Checks a system whose dies are read (`dies[i]`, `intents[i]` belong to
 /// `spec.dies[i]`), `reference` the system netlist as read, every name in
-/// `strings`, into `out` (empty on entry), on `assemblyGrid`.
-pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, out: *Outputs, diag: *Diagnostic) Error!Summary {
+/// `strings`, into `out` (empty on entry), on `assemblyGrid`; with
+/// `parasitics`, the assembly's network too.
+pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, dies: []const Die, intents: []const ?DesignIntent, reference: *const Netlist, strings: *StrTable, parasitics: ?Pex, out: *Outputs, diag: *Diagnostic) Error!Summary {
     std.debug.assert(dies.len == spec.dies.len and intents.len == spec.dies.len);
     _ = gpa;
     const a = run_arena;
@@ -234,6 +245,16 @@ pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, di
     try run_.tagRuns(a, out, .lvs);
     const erc: StageStatus = if (spec.esd) |esd| try esdRows(a, spec, esd, b.placed, intents, b.faces, b.package, &b.layout, b.at, strings, out, diag) else .not_selected;
     try run_.tagRuns(a, out, .erc);
+    if (parasitics) |request| {
+        const extracted = try a.alloc(*const Extracted, b.placed.len);
+        const decks = try a.alloc(ingest.deck.Deck, b.placed.len);
+        for (b.placed, extracted, decks) |*p, *e, *d| {
+            e.* = &p.extracted;
+            d.* = p.deck;
+        }
+        const in: pex.Inputs = .{ .spec = spec, .dies = dies, .decks = decks, .extracted = extracted, .faces = b.faces, .pairs = b.pairs, .class = b.at.class, .offset = b.at.offset, .net_name = b.layout.net_name.items, .strings = strings };
+        if (!try pex.extractInto(a, request.device, in, request.out, &diag.why)) return error.Assembly;
+    }
     return run_.summarize(run_arena, out, .{ .not_selected, erc, lvs_status, .not_selected });
 }
 
@@ -320,8 +341,8 @@ fn place(arena: Allocator, spec: *const System, dies: []const Die, grid: Grid, s
     const out = try arena.alloc(Placed, dies.len);
     for (spec.dies, dies, out) |d, read, *p| {
         diag.what = d.name;
-        const deck = try withTsv(arena, d, &read, strings, diag);
-        p.extracted = try extracted_.extractLayout(arena, &read.store, &deck, &read.provenance, &diag.extract);
+        p.deck = try withTsv(arena, d, &read, strings, diag);
+        p.extracted = try extracted_.extractLayout(arena, &read.store, &p.deck, &read.provenance, &diag.extract);
         p.graph = .{};
         try lvs.fromLayoutInto(arena, &p.extracted.nets, &p.extracted.devices, &p.extracted.ports, strings, read.grid, &p.graph);
         for (p.graph.net_name.items) |*name| if (name.*) |label| {

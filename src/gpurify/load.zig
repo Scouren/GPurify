@@ -18,6 +18,10 @@
 //! - `pub const Stage = enum`, `pub const Diagnostic = struct`, `pub const Error`
 //! - `pub fn load(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded`
 //! - `pub fn loadBytes(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded`
+//! - `pub const DeckSource = struct { builtin, files, path }`, `pub fn readDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!DeckSource`
+//! - `pub fn compileDeck(arena: Allocator, d: DeckSource, grid: Grid, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck`
+//! - `pub const Prepared = struct { strings, grid, deck }`, `pub fn prepare(load_arena: Allocator, layout: []const u8, gds: []const u8, source: DeckSource, diag: *Diagnostic) Error!Prepared`
+//! - `pub fn loadPrepared(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: []const u8, prepared: *const Prepared, diag: *Diagnostic) Error!Loaded`
 //! - `pub const Die = struct { grid, deck, store, provenance }`
 //! - `pub fn loadDie(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, layout: []const u8, deck: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die`
 //! - `pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die`
@@ -229,8 +233,14 @@ pub const Error = ingest.gds.Error || compile.Error || ingest.netlist.Error ||
     ingest.intent.Error || ingest.currents.Error || lefdef.Error || short_labels.Error ||
     top_cell.Error || error{ Unreadable, SeveralNetlists, BadUnits };
 
-/// The deck to compile: a carried one, or file text named `path`.
-const DeckIn = struct { builtin: ?DeckFn, files: []const ingest.deck.DeckFile, path: []const u8 };
+/// A deck read and not yet compiled (`readDeck`): a carried one's
+/// builder, or the text of the file `path` and of every file it includes.
+pub const DeckSource = struct { builtin: ?DeckFn, files: []const ingest.deck.DeckFile, path: []const u8 };
+
+/// A layout's names and its deck compiled on its grid after them
+/// (`prepare`): what `loadPrepared` reads that layout, or an edit of it,
+/// with, compiling no deck again.
+pub const Prepared = struct { strings: StrTable, grid: Grid, deck: CompiledDeck };
 
 /// Reads every input (module doc), the layout from `inputs.layout`.
 pub fn load(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
@@ -286,8 +296,63 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
 /// `diag` a run's load gives for the same deck. The deck lives in
 /// `load_arena`.
 pub fn loadDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, grid: Grid, decks: []const NamedDeck, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck {
-    const d = try deckIn(load_arena, io, dir, deck, decks, diag);
+    const d = try readDeck(load_arena, io, dir, deck, decks, diag);
     return compileDeck(load_arena, d, grid, strings, diag);
+}
+
+/// A carried deck named `deck`, else the text of the file `deck` and of
+/// every file it includes, read into `load_arena`, compiled by nothing yet.
+pub fn readDeck(arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!DeckSource {
+    const builtin: ?DeckFn = for (decks) |d| (if (std.mem.eql(u8, d.name, deck)) break d.build) else null;
+    if (builtin != null) return .{ .builtin = builtin, .files = &.{}, .path = deck };
+    // The deck file, then each file its `include` lines name; one that
+    // cannot be read is the parser's coded error at the line naming it.
+    var files = try ingest.deck.Files.init(arena, deck, try readFile(arena, io, dir, deck, .deck, diag));
+    while (try files.next(arena)) |path| {
+        const text = dir.readFileAlloc(io, path, arena, .unlimited) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else null;
+        try files.provide(arena, path, text);
+    }
+    return .{ .builtin = null, .files = files.list.items, .path = deck };
+}
+
+/// `source` compiled on `grid` into `strings`, in `arena`: what a load
+/// does with the deck it read, the refusal in `diag` at the deck stage.
+pub fn compileDeck(arena: Allocator, d: DeckSource, grid: Grid, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck {
+    diag.* = .{ .stage = .deck, .path = d.path };
+    if (d.builtin) |build| return build(arena, arena, grid, strings, &diag.deck);
+    return compile.compileFiles(arena, arena, d.files, grid, strings, &diag.deck);
+}
+
+/// `gds`'s names and `source` compiled on its grid after them, in
+/// `load_arena`: the deck compiled once for every `loadPrepared` of this
+/// layout and of its edits. `layout` names the bytes in `diag`.
+pub fn prepare(load_arena: Allocator, layout: []const u8, gds: []const u8, source: DeckSource, diag: *Diagnostic) Error!Prepared {
+    var out: Prepared = .{ .strings = .empty, .grid = undefined, .deck = undefined };
+    diag.* = .{ .stage = .layout, .path = layout };
+    const lib = try parseKeeping(load_arena, gds, &out.strings, &diag.gds);
+    out.grid = try lib.grid(&diag.gds);
+    out.deck = try compileDeck(load_arena, source, out.grid, &out.strings, diag);
+    assert(out.strings.count() > 0 or lib.cells.len == 0);
+    return out;
+}
+
+/// `loadBytes` with the deck `prepare` compiled: the layout `gds`, which
+/// is the prepared one or an edit of it that adds and removes shapes
+/// alone (asserted: it names no new string, on the same grid), read into
+/// a copy of the prepared names, so every `StrId` is the one a `load` of
+/// the same bytes gives. No deck file is read and none is compiled.
+pub fn loadPrepared(gpa: Allocator, load_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: []const u8, prepared: *const Prepared, diag: *Diagnostic) Error!Loaded {
+    assert(inputs.layout.len > 0 and !isDef(inputs.layout));
+    var out: Loaded = .{ .strings = .empty, .grid = prepared.grid, .deck = prepared.deck, .store = .empty, .provenance = .{}, .reference = null, .intent = null, .design = null };
+    for (0..prepared.strings.count()) |at| _ = try out.strings.intern(load_arena, prepared.strings.resolve(@fromBackingInt(@intCast(at))));
+    diag.* = .{ .stage = .layout, .path = inputs.layout };
+    var lib = try parseKeeping(load_arena, gds, &out.strings, &diag.gds);
+    assert(out.strings.count() == prepared.strings.count());
+    assert((try lib.grid(&diag.gds)).dbu_per_um == prepared.grid.dbu_per_um);
+    var settled: std.ArrayList(StrId) = .empty;
+    try ingest.gds.duplicate_cells.settle(load_arena, &lib, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
+    out.duplicate_cells = settled.items;
+    return finish(gpa, load_arena, io, dir, inputs, &lib, &out, diag);
 }
 
 /// Whether `layout` names a DEF (`*.def`, any case).
@@ -400,7 +465,7 @@ fn nameLess(strings: *const StrTable, a: StrId, b: StrId) bool {
 }
 
 fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: ?[]const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Loaded {
-    const deck_in = try deckIn(arena, io, dir, inputs.deck, decks, diag);
+    const deck_in = try readDeck(arena, io, dir, inputs.deck, decks, diag);
 
     var out: Loaded = .{ .strings = .empty, .grid = undefined, .deck = undefined, .store = .empty, .provenance = .{}, .reference = null, .intent = null, .design = null };
     if (inputs.layout.len == 0) {
@@ -436,6 +501,14 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         break :blk lib;
     };
 
+    return finish(gpa, arena, io, dir, inputs, &parsed, &out, diag);
+}
+
+/// Everything after the deck is compiled and the library's duplicate
+/// cells settled: the checked cell's subtree, its hierarchy alone when
+/// nothing reads the flat store, else flattened, derived, boxed and
+/// labelled; then `readRest`.
+fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, parsed: *const ingest.gds.Library, out: *Loaded, diag: *Diagnostic) Error!Loaded {
     if (inputs.every_cell_a_box) {
         out.deck.deck.lvs.blackbox = &.{"*"};
         out.deck.deck.lvs.blackbox_side = &.{};
@@ -445,20 +518,20 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     // The checked cell's subtree; the hierarchy alone when nothing reads
     // the flat store, else flatten, derive, black boxes, labels.
     diag.* = .{ .stage = .layout, .path = inputs.layout };
-    const lib = try top_cell.select(arena, &parsed, &out.strings, inputs.top, &diag.top);
+    const lib = try top_cell.select(arena, parsed, &out.strings, inputs.top, &diag.top);
     out.magnified = try magnifiedCells(arena, &lib, &out.strings);
     if (inputs.lvs_by_cell) {
         // LVS cell by cell: the hierarchy alone, or why not.
-        out.by_cell_because = try lvs_by_cell.hierarchyInto(arena, &lib, inputs, &out);
+        out.by_cell_because = try lvs_by_cell.hierarchyInto(arena, &lib, inputs, out);
     } else if (inputs.request) |request| {
         // Temporary labels bind to the flat store's shapes.
         var asked = request;
         asked.short_labels = inputs.short_labels != null;
         asked.erc_inputs = inputs.intent != null or inputs.currents != null or inputs.power != null or inputs.vcd != null or inputs.windows != null;
-        try loadHierarchy(arena, &lib, asked, &out);
+        try loadHierarchy(arena, &lib, asked, out);
     }
     out.library = lib;
-    if (out.hierarchy != null and inputs.request != null and inputs.request.?.erc) try ercCellsInto(arena, &out);
+    if (out.hierarchy != null and inputs.request != null and inputs.request.?.erc) try ercCellsInto(arena, out);
     if (out.hierarchy == null) {
         // Flatten, derive, black boxes, labels.
         diag.* = .{ .stage = .layout, .path = inputs.layout };
@@ -475,7 +548,7 @@ fn loadFrom(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
     }
 
-    return readRest(gpa, arena, io, dir, inputs, &out, diag);
+    return readRest(gpa, arena, io, dir, inputs, out, diag);
 }
 
 /// The reference, the intent, the report ids, the currents, the power
@@ -505,26 +578,6 @@ fn readRest(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
     return out.*;
 }
 
-/// A carried deck named `deck`, else the text of the file `deck`.
-fn deckIn(arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!DeckIn {
-    const builtin: ?DeckFn = for (decks) |d| (if (std.mem.eql(u8, d.name, deck)) break d.build) else null;
-    if (builtin != null) return .{ .builtin = builtin, .files = &.{}, .path = deck };
-    // The deck file, then each file its `include` lines name; one that
-    // cannot be read is the parser's coded error at the line naming it.
-    var files = try ingest.deck.Files.init(arena, deck, try readFile(arena, io, dir, deck, .deck, diag));
-    while (try files.next(arena)) |path| {
-        const text = dir.readFileAlloc(io, path, arena, .unlimited) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else null;
-        try files.provide(arena, path, text);
-    }
-    return .{ .builtin = null, .files = files.list.items, .path = deck };
-}
-
-fn compileDeck(arena: Allocator, d: DeckIn, grid: Grid, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck {
-    diag.* = .{ .stage = .deck, .path = d.path };
-    if (d.builtin) |build| return build(arena, arena, grid, strings, &diag.deck);
-    return compile.compileFiles(arena, arena, d.files, grid, strings, &diag.deck);
-}
-
 fn readFile(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, stage: Stage, diag: *Diagnostic) Error![]const u8 {
     return dir.readFileAlloc(io, path, arena, .unlimited) catch |err| {
         if (err == error.OutOfMemory) return error.OutOfMemory;
@@ -540,7 +593,7 @@ fn readGds(gpa: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, diag: 
 
 /// A DEF states its grid in its UNITS; its LEFs are read on it, then the
 /// deck, whose layers the design is drawn on as GDSII and parsed back.
-fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, deck_in: DeckIn, out: *Loaded, diag: *Diagnostic) Error!ingest.gds.Library {
+fn readDefLayout(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, deck_in: DeckSource, out: *Loaded, diag: *Diagnostic) Error!ingest.gds.Library {
     const text = try readFile(arena, io, dir, inputs.layout, .lefdef, diag);
     diag.* = .{ .stage = .lefdef, .path = inputs.layout };
     const dbu = try lefdef.defUnits(arena, text, &diag.lefdef);

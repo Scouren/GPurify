@@ -410,7 +410,13 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     const d = p.source;
     const a = p.arena;
     for (d.pex_models.fill.items) |f| try out.print(a, "pex_fill {s} {s}\n", .{ f.layer, f.treatment.word() });
-    for (d.pex_models.tsv.items) |t| try out.print(a, "pex_tsv {s} length {s}nm liner {s}nm liner_k {s}\n", .{ t.layer, try p.number(t.length_nm), try p.number(t.liner_nm), try p.number(t.liner_k) });
+    for (d.pex_models.tsv.items) |t| {
+        try out.print(a, "pex_tsv {s} length {s}nm liner {s}nm liner_k {s}", .{ t.layer, try p.number(t.length_nm), try p.number(t.liner_nm), try p.number(t.liner_k) });
+        if (t.resistivity_ohm_um) |rho| try out.print(a, " resistivity {s}ohm·um", .{try p.number(rho)});
+        if (t.depletion) |dep| try out.print(a, " doping {s} substrate {t} bias {s}mV", .{ try p.number(dep.doping_per_cm3), dep.substrate, try p.number(dep.bias_mv) });
+        if (t.coupling_reach_nm) |reach| try out.print(a, " coupling_reach {s}nm", .{try p.number(reach)});
+        try out.append(a, '\n');
+    }
     if (d.pex_models.substrate) |s| {
         const layers = try a.alloc([]const u8, s.layers.len);
         for (s.layers, layers) |l, *text| text.* = try std.fmt.allocPrint(a, "({s}nm, {s})", .{ try p.number(l[0]), try p.number(l[1]) });

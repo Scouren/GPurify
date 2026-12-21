@@ -14,9 +14,10 @@
 //! "rule", "from", "to", "reported", "solved", "pitch", "segments":[{
 //! "layer", "from", "to", "ohms", "share"}], "layers":[{"layer", "ohms"}],
 //! "heat":[{"at", "ohms"}]}]` and `"path_refused":[{"rule", "why"}]`.
-//! Every resistance is the shortest decimal that reads back as the same
-//! `f64` (geom.float `display`), so a reader can sum the shares exactly
-//! as the run did.
+//! Numbers follow the other report tables: the text the shortest decimal
+//! that reads back as the same `f64` (geom.float `display`), the JSON six
+//! decimals of the exact value (`fixed6`), resistances in ohm, points and
+//! the pitch in nm.
 //!
 //! Contents:
 //! - `pub fn writeText(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, d: *const Debug) std.Io.Writer.Error!void`
@@ -91,11 +92,11 @@ pub fn writeJson(w: *Writer, strings: *const StrTable, layers: *const LayerTable
             try w.writeAll(",\"to\":");
             try jsonPoint(w, grid, d.to.items[k]);
             try w.writeAll(",\"reported\":");
-            try float.display(w, d.reported.items[k].raw);
+            try float.fixed6(w, d.reported.items[k].raw);
             try w.writeAll(",\"solved\":");
-            try float.display(w, d.solved.items[k].raw);
+            try float.fixed6(w, d.solved.items[k].raw);
             try w.writeAll(",\"pitch\":");
-            try float.display(w, grid.toLength(d.pitch.items[k]).raw);
+            try float.fixed6(w, grid.toLength(d.pitch.items[k]).raw);
             try w.writeAll(",\"segments\":[");
             const seg = d.segmentsOf(k);
             for (seg.start..seg.end) |s| {
@@ -107,9 +108,9 @@ pub fn writeJson(w: *Writer, strings: *const StrTable, layers: *const LayerTable
                 try w.writeAll(",\"to\":");
                 try jsonPoint(w, grid, d.seg_to.items[s]);
                 try w.writeAll(",\"ohms\":");
-                try float.display(w, d.seg_ohms.items[s].raw);
+                try float.fixed6(w, d.seg_ohms.items[s].raw);
                 try w.writeAll(",\"share\":");
-                try float.display(w, d.seg_share.items[s].raw);
+                try float.fixed6(w, d.seg_share.items[s].raw);
                 try w.writeByte('}');
             }
             try w.writeAll("],\"layers\":[");
@@ -119,7 +120,7 @@ pub fn writeJson(w: *Writer, strings: *const StrTable, layers: *const LayerTable
                 try w.writeAll("{\"layer\":");
                 try writeString(w, strings.resolve(layers.name(d.row_layer.items[r])));
                 try w.writeAll(",\"ohms\":");
-                try float.display(w, d.row_ohms.items[r].raw);
+                try float.fixed6(w, d.row_ohms.items[r].raw);
                 try w.writeByte('}');
             }
             try w.writeAll("],\"heat\":[");
@@ -129,7 +130,7 @@ pub fn writeJson(w: *Writer, strings: *const StrTable, layers: *const LayerTable
                 try w.writeAll("{\"at\":");
                 try jsonPoint(w, grid, d.heat_at.items[h]);
                 try w.writeAll(",\"ohms\":");
-                try float.display(w, d.heat_ohms.items[h].raw);
+                try float.fixed6(w, d.heat_ohms.items[h].raw);
                 try w.writeByte('}');
             }
             try w.writeAll("]}");
@@ -161,8 +162,8 @@ fn point(w: *Writer, grid: Grid, p: Point) Writer.Error!void {
 
 fn jsonPoint(w: *Writer, grid: Grid, p: Point) Writer.Error!void {
     try w.writeAll("{\"unit\":\"nm\",\"x\":");
-    try float.display(w, grid.toLength(p.x).raw);
+    try float.fixed6(w, grid.toLength(p.x).raw);
     try w.writeAll(",\"y\":");
-    try float.display(w, grid.toLength(p.y).raw);
+    try float.fixed6(w, grid.toLength(p.y).raw);
     try w.writeByte('}');
 }

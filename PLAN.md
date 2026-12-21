@@ -312,16 +312,22 @@ awaiting audit, `done` merged and green.
 | 1 | HIER | rounds 5 to 10 merged (through e4d13be, dc3620c): per-cell DRC for more operations, edge layers, with_text per cell. Round 11 not started |
 | 2 | E-RULES | done in part (c5abfa9, 741a9db): ERC rules in the deck over nets and devices, netlist-only ERC; `through`-device paths have no column (FLOW-006, ERC-H6 partial) |
 | 2 | D-A2 | done in part (84e67c8): LEF diagonal kinds, round edge enclosure, true curves (OASIS CIRCLE, GDS round paths), `rule NAME tolerance`, KLayout any-angle comparison. Open: off-45 edge enclosure and edge space, angle tolerance, a KLayout comparison for round enclosure |
-| 2 | D-M | done in part (a01780a): cell edge-type spacing options held to OpenROAD (D35), `placements("pattern")` (D34 partial, D32), IHP GFil.i shipped (D36). Open: D05, D29, D30, D31, D33 (round 2) |
-| 2 | L-3D, E-DEBUG | wip (launched 20 Dec 2026) |
+| 2 | D-M | done in part (a01780a, 28d579c): `pad_shape`, `slot_pattern`; cell edge-type spacing options held to OpenROAD (D35), `placements("pattern")` (D34 partial, D32), IHP GFil.i shipped (D36). Open: D05, D29, D30, D31, D33 (round 2) |
+| 2 | L-3D | done in part (bcd70bb): multi-die LVS through polygon bumps, TSVs as connect vias, interposer faces, an lcm assembly grid (L10; LVS-073 partial) |
+| 2 | E-DEBUG | done (7465deb, 955817f): least-resistance path reports, waivers by net, device and path, what-if remove and cut, floorplan-stage grid checks, `--whatif`, `--floorplan`, `--write-waivers` (E40 to E42); `esd_pin_pair` and `esd_path` paths are refused |
+| 2 | E-HIER | done in part (7465deb): a per-kind ERC route table, hierarchical net tracing, `--hier` for ERC, the flat run as the byte oracle (E43); round 2 wip |
+| 2 | P-3D | done in part (955817f): TSV resistance and depletion capacitance, TSV-TSV coupling, bond R and C, `system --format spef/dspf`, fill inside the field solve (P17, P18 partial); round 2 wip: inter-die coupling, virtual fill |
+| 2 | P-SUB | wip (launched 21 Dec 2026) |
 | 2 | the rest | - |
 | 3 | TILE | done in part (8684a9d, 1739ca9): `--hierarchy tiled`, `--tile <um>`, a raised tile edge reported; the flat cap lift measured (3e8 shapes, 15 min, 336 MB peak, ReleaseFast); LVS, ERC and PEX stay untiled |
 | 3 | EARLY | done in part (88fc031, 7a290eb): `drc --early-rules`, `--early-budget`, the class table (S13); DRC only |
 | 3 | INCR | done in part (0cd6413, 60dde78): `--incremental <dir>`, a saved DRC region cache keyed on content hashes; first run 0.99x a plain run at 4 threads; `net_spacing` re-checks only regions whose nets changed. Open: the other net rules, incremental net tracing, ERC/LVS/PEX, hierarchical and tiled routes |
 | 3 | CKPT | done (a7544b3, regression tests merged): `--checkpoint <dir>`, BLAKE3 keys shared with incremental, E4608 |
+| 3 | RESIDENT | done (78479b1, 720404e): `gpurify serve`, a resident deck and layout over a JSON line protocol, the KLayout live-check macro (S14, F12, issue #13) |
 | 3 | the rest | - |
 | 4 | all | - |
-| 5 | all | - |
+| 5 | FILL | wip (launched 21 Dec 2026) |
+| 5 | the rest | - |
 
 ### Work lists the comparison ledgers hold
 

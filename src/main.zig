@@ -8,7 +8,8 @@
 //! `system <system.json> --reference <netlist>`, `compare <reference>
 //! <candidate>`, `deck <deck> --format json`, `characterise <deck>` or `lvs
 //! --xref <file.lvsdb>` (cli/args.zig, cli/compare.zig, cli/deck.zig,
-//! cli/characterise.zig, cli/xref.zig). `--deck` names a deck file
+//! cli/characterise.zig, cli/xref.zig), or `serve --deck <deck>`, a
+//! resident process answering JSON requests on stdin (cli/serve/). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
 //! Every refusal is decided before the report's first byte, so a refused
 //! run leaves stdout empty. The text and JSON reports are then written to
@@ -32,12 +33,14 @@ const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
 const markers = @import("cli/markers.zig");
+const debug_cli = @import("cli/debug.zig");
 const lvs_report = @import("cli/lvs_report.zig");
 const xref_cli = @import("cli/xref.zig");
 const options = @import("cli/options.zig");
 const parasitics = @import("cli/parasitics.zig");
 const select = @import("cli/select.zig");
 const incremental = @import("cli/incremental.zig");
+const serve = @import("cli/serve/session.zig");
 
 /// Written into every report header and printed by `--version`: the
 /// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
@@ -104,6 +107,13 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
+    // A deck held resident, and one request a line on standard input.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "serve")) {
+        const buffer = try env.gpa.alloc(u8, serve.max_line);
+        defer env.gpa.free(buffer);
+        var in = std.Io.File.stdin().reader(env.io, buffer);
+        return serve.run(env.gpa, env.io, env.dir, argv[1..], &in.interface, out, err, tool_version);
+    }
     // One deck and no layout: its pattern capacitance tables.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "characterise")) return characterise_cli.run(arena, env.io, env.dir, argv[1..], cpuThreads(), out, err);
     var message: []const u8 = "";
@@ -221,7 +231,10 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
 /// for both; the text report is its violations and summary (src/cli/mod.rs).
 fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, out: *Writer, err: *Writer) Failure!u8 {
     var diag: gpurify.system.Diagnostic = .{};
-    const ran = gpurify.system.run(env.gpa, arena, env.io, env.dir, path, cli_.inputs.reference[0], &diag) catch |e| {
+    // SPEF and DSPF carry the assembly's network (PEX-015).
+    var assembly: gpurify.system.pex.Assembly = .{};
+    const pex_request: ?gpurify.system.Pex = if (cli_.format == .spef or cli_.format == .dspf) .{ .device = cli_.options.device, .out = &assembly } else null;
+    const ran = gpurify.system.run(env.gpa, arena, env.io, env.dir, path, cli_.inputs.reference[0], pex_request, &diag) catch |e| {
         try errors.writeSystem(err, e, &diag);
         return error.Reported;
     };
@@ -236,7 +249,23 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
                 error.WriteFailed => return error.WriteFailed,
             };
         },
-        .text, .spef, .dspf, .spice, .gpdb, .rail => {
+        .spef, .dspf => {
+            const ex = gpurify.@"export";
+            const header: ex.Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path };
+            // Held whole: a refusal writes nothing to standard output.
+            var held: Writer.Allocating = .init(arena);
+            var wd: ex.Diagnostic = .{};
+            const written = if (cli_.format == .spef)
+                ex.spef.writeSpef(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd)
+            else
+                ex.dspf.writeDspf(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd);
+            written catch |e| switch (e) {
+                error.OutOfMemory, error.WriteFailed => |x| return x,
+                else => return fail(err, "{t}: {t}: {s} net {d}", .{ cli_.format, e, wd.what, wd.net }),
+            };
+            try out.writeAll(held.written());
+        },
+        .text, .spice, .gpdb, .rail => {
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },
@@ -252,6 +281,8 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     const inputs = cli_.inputs;
     var run: gpurify.Run = undefined;
     var xor: gpurify.xor.Xor = undefined;
+    // `--whatif`: the report is the edited run's, these rows beside it.
+    var whatif_rows: []const gpurify.whatif.Row = &.{};
     const ran: Ran = switch (cli_.command) {
         .xor => |other| blk: {
             var diag: gpurify.xor.Diagnostic = .{};
@@ -265,6 +296,10 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
         },
         .check, .edit => blk: {
             run = try selectedRun(env, arena, cli_, err);
+            if (try debug_cli.whatIf(env.gpa, env.io, env.dir, arena, cli_, &run, err)) |edited| {
+                whatif_rows = edited.rows;
+                run = edited.run;
+            }
             break :blk .{ .loaded = &run.loaded, .extracted = &run.extracted, .outputs = &run.outputs, .summary = run.summary };
         },
         .lib, .system => unreachable, // dispatched before a run
@@ -311,6 +346,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     if (cli_.command == .check) try markers.writeEsdNetlist(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, &header, err);
     if (cli_.command == .check) try markers.writeThermalMap(env.io, env.dir, arena, cli_, ran.outputs, err);
     if (cli_.command == .check) try markers.writeDynamicWaves(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
+    try debug_cli.writeWaivers(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     // The loop lines join the held report lines; its files refuse here,
     // still before the first byte.
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.loaded, ran.outputs, err);
@@ -318,8 +354,9 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
         .text => {
             try writeText(out, ran);
             try out.writeAll(held.written());
+            try gpurify.whatif.writeText(out, strings, whatif_rows);
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items, .whatif = whatif_rows }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -641,8 +678,10 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = serve;
     _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
+    _ = @import("cli/tests/debug.zig");
     _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");
     _ = @import("cli/tests/foreign.zig");
@@ -652,6 +691,8 @@ test {
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/magnified.zig");
     _ = @import("cli/tests/select.zig");
+    _ = @import("cli/tests/serve.zig");
+    if (@import("paths").comparison_tests) _ = @import("cli/tests/klayout_live.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
