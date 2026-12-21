@@ -9,7 +9,7 @@
 //! - `pub const Deck`, `pub const DerivedSupply`
 //! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `WidenSpec`
 //! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
-//!   `TsvModel`, `DeviceParasitics`; re-exported from silicon.zig: `SubstrateModel` (its `JunctionModel`, `ContactModel`, `RegionModel` rows by `silicon.`)
+//!   `TsvModel`, `TsvDepletion`, `DeviceParasitics`; re-exported from silicon.zig: `SubstrateModel` (its `JunctionModel`, `ContactModel`, `RegionModel` rows by `silicon.`)
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
 //! - `pub const Selection`, `Selection.any(s: Selection) bool`
 //! - `pub const ScaleRow`, `ScaleRow.keys`
@@ -400,8 +400,19 @@ pub const FillTreatment = enum {
     }
 };
 
-/// One `pex_tsv` line.
-pub const TsvModel = struct { layer: []const u8, length_nm: f64, liner_nm: f64, liner_k: f64 };
+/// One `pex_tsv` line; each optional part null when the line states none:
+/// the fill metal's resistivity, Ω·µm (`resistivity`: each cut then reads
+/// `ρ·length / area` in place of the `pex` row's value per cut), the
+/// silicon's depletion around the liner (`doping`, `substrate`, `bias`,
+/// all three or none), and how far apart, nm, two cuts' centres may be and
+/// still couple through the silicon (`coupling_reach`).
+pub const TsvModel = struct { layer: []const u8, length_nm: f64, liner_nm: f64, liner_k: f64, resistivity_ohm_um: ?f64 = null, depletion: ?TsvDepletion = null, coupling_reach_nm: ?f64 = null };
+
+/// The MOS capacitor a TSV makes with its silicon: the substrate's
+/// doping, cm⁻³, its type, and the TSV's voltage over the flat-band
+/// voltage, mV (depleting a p substrate when positive, an n one when
+/// negative).
+pub const TsvDepletion = struct { doping_per_cm3: f64, substrate: enum { p, n }, bias_mv: f64 };
 
 /// One `pex_device` line, each capacitance per µm of gate width per side
 /// (both 0 when the line states none); `lde` writes the model's `lvs lde`

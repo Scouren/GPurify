@@ -351,7 +351,7 @@ test "a deck with pex models survives printing" {
         \\connect conductors [poly, diff, met1, fill1]
         \\connect via via1 [met1, fill1]
         \\device mos gate model "nfet" terminals [poly, diff, diff]
-        \\pex_tsv via1 length 50um liner 200nm liner_k 3.9
+        \\pex_tsv via1 length 50um liner 200nm liner_k 3.9 resistivity 0.0172ohm·um doping 1e15 substrate p bias 2V coupling_reach 20um
         \\pex fill1 thickness 360nm height 1376nm sheet 0.125ohm dielectric 3.9 area_cap 25.8aF/um2 fringe_cap 40.5aF/um
         \\pex_fill fill1 floating
         \\lvs lde "nfet" od diff max 2um
@@ -364,6 +364,11 @@ test "a deck with pex models survives printing" {
     try testing.expectEqual(@as(usize, 1), c.cd.deck.pex_models.fill.items.len);
     try testing.expectEqual(12.5, c.cd.deck.pex_models.device.items[0].gate_sheet_ohm);
     try testing.expectEqual(40.0, c.cd.deck.pex_models.device.items[0].trench_contact_ohm_um);
+    const tsv = c.cd.deck.pex_models.tsv.items[0];
+    try testing.expectEqual(0.0172, tsv.resistivity_ohm_um.?);
+    try testing.expectEqual(1e15, tsv.depletion.?.doping_per_cm3);
+    try testing.expectEqual(2000.0, tsv.depletion.?.bias_mv);
+    try testing.expectEqual(20_000.0, tsv.coupling_reach_nm.?);
     // A line with the gate's sheet resistance alone prints no capacitance.
     var g = try roundTripText("pex gate sheet", "grid 1nm\nlayer poly = gds(66, 20)\nlayer diff = gds(65, 20)\nlayer gate = poly and diff\nconnect conductors [poly, diff]\ndevice mos gate model \"nfet\" terminals [poly, diff, diff]\npex_device \"nfet\" gate_sheet 9ohm\n");
     defer g.deinit();
@@ -383,6 +388,11 @@ test "a deck with pex models survives printing" {
         .{ "floating", "sometimes" },
         .{ "pex_tsv via1", "pex_tsv met1" },
         .{ " liner_k 3.9", "" },
+        .{ " bias 2V", "" },
+        .{ "substrate p", "substrate q" },
+        .{ "resistivity 0.0172ohm·um", "resistivity 0ohm·um" },
+        .{ "coupling_reach 20um", "coupling_reach 20" },
+        .{ "doping 1e15", "doping 1e15 doping 1e16" },
         .{ "ports [diff]", "ports [gate]" },
         .{ "(3um, 10)", "(0um, 10)" },
         .{ " backside grounded", "" },
@@ -443,6 +453,30 @@ test "a deck with substrate statements survives printing" {
         .{ "pex_doping pplus depth 500nm", "pex_doping pplus" },
         .{ "pex_contact diff resistivity 300", "pex_contact diff" },
         .{ "pex_trench dti depth 6um", "pex_trench nolayer depth 6um" },
+    };
+    try expectRefusals(text, &swaps);
+}
+
+test "a tsv layer is no substrate port or junction" {
+    // Oracle: docs/src/reference/deck/extraction.md (Substrate network): a
+    // TSV's depletion is its `pex_tsv` line's (extract/tsv.zig), so the deck
+    // that names its cut layer a substrate port or a junction as well is
+    // refused, and the same deck without that is accepted.
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer met1 = gds(68, 20)
+        \\layer via1 = gds(68, 44)
+        \\connect conductors [diff, met1, via1]
+        \\connect via via1 [diff, met1]
+        \\pex_tsv via1 length 50um liner 200nm liner_k 3.9
+        \\pex_substrate ports [diff] backside grounded profile [(3um, 10), (300um, 0.01)]
+        \\
+    ;
+    try testing.expect(!common.refused(text));
+    const swaps = [_][2][]const u8{
+        .{ "ports [diff]", "ports [diff, via1]" },
+        .{ "(300um, 0.01)]\n", "(300um, 0.01)]\npex_junction via1 depth 1um area 1aF/um2 sidewall 1aF/um grading 0.5 potential 800mV bias 0mV\n" },
     };
     try expectRefusals(text, &swaps);
 }

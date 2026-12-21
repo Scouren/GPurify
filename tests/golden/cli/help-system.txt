@@ -5,7 +5,7 @@ Checks several dies, placed and bonded as the system file says, against one syst
 
 options:
   --reference <netlist>                The reference netlist: SPICE, CDL or Spectre. Repeat it to add Verilog (.v) files for the top level. erc takes it only with --currents or --power.
-  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all; deck writes json only.
+  --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
   --help                               Prints this help and exits. Also -h.

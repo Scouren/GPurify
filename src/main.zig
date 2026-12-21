@@ -33,6 +33,7 @@ const errors = @import("cli/errors.zig");
 const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
 const markers = @import("cli/markers.zig");
+const debug_cli = @import("cli/debug.zig");
 const lvs_report = @import("cli/lvs_report.zig");
 const xref_cli = @import("cli/xref.zig");
 const options = @import("cli/options.zig");
@@ -230,7 +231,10 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
 /// for both; the text report is its violations and summary (src/cli/mod.rs).
 fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, out: *Writer, err: *Writer) Failure!u8 {
     var diag: gpurify.system.Diagnostic = .{};
-    const ran = gpurify.system.run(env.gpa, arena, env.io, env.dir, path, cli_.inputs.reference[0], &diag) catch |e| {
+    // SPEF and DSPF carry the assembly's network (PEX-015).
+    var assembly: gpurify.system.pex.Assembly = .{};
+    const pex_request: ?gpurify.system.Pex = if (cli_.format == .spef or cli_.format == .dspf) .{ .device = cli_.options.device, .out = &assembly } else null;
+    const ran = gpurify.system.run(env.gpa, arena, env.io, env.dir, path, cli_.inputs.reference[0], pex_request, &diag) catch |e| {
         try errors.writeSystem(err, e, &diag);
         return error.Reported;
     };
@@ -245,7 +249,23 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
                 error.WriteFailed => return error.WriteFailed,
             };
         },
-        .text, .spef, .dspf, .spice, .gpdb, .rail => {
+        .spef, .dspf => {
+            const ex = gpurify.@"export";
+            const header: ex.Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path };
+            // Held whole: a refusal writes nothing to standard output.
+            var held: Writer.Allocating = .init(arena);
+            var wd: ex.Diagnostic = .{};
+            const written = if (cli_.format == .spef)
+                ex.spef.writeSpef(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd)
+            else
+                ex.dspf.writeDspf(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd);
+            written catch |e| switch (e) {
+                error.OutOfMemory, error.WriteFailed => |x| return x,
+                else => return fail(err, "{t}: {t}: {s} net {d}", .{ cli_.format, e, wd.what, wd.net }),
+            };
+            try out.writeAll(held.written());
+        },
+        .text, .spice, .gpdb, .rail => {
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },
@@ -261,6 +281,8 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     const inputs = cli_.inputs;
     var run: gpurify.Run = undefined;
     var xor: gpurify.xor.Xor = undefined;
+    // `--whatif`: the report is the edited run's, these rows beside it.
+    var whatif_rows: []const gpurify.whatif.Row = &.{};
     const ran: Ran = switch (cli_.command) {
         .xor => |other| blk: {
             var diag: gpurify.xor.Diagnostic = .{};
@@ -274,6 +296,10 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
         },
         .check, .edit => blk: {
             run = try selectedRun(env, arena, cli_, err);
+            if (try debug_cli.whatIf(env.gpa, env.io, env.dir, arena, cli_, &run, err)) |edited| {
+                whatif_rows = edited.rows;
+                run = edited.run;
+            }
             break :blk .{ .loaded = &run.loaded, .extracted = &run.extracted, .outputs = &run.outputs, .summary = run.summary };
         },
         .lib, .system => unreachable, // dispatched before a run
@@ -321,6 +347,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     if (cli_.command == .check) try markers.writeThermalMap(env.io, env.dir, arena, cli_, ran.outputs, err);
     if (cli_.command == .check) try markers.writeNoiseMap(env.io, env.dir, cli_, ran.outputs, err);
     if (cli_.command == .check) try markers.writeDynamicWaves(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
+    try debug_cli.writeWaivers(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     // The loop lines join the held report lines; its files refuse here,
     // still before the first byte.
     try loops.writeLoops(env.io, env.dir, arena, cli_.loop_files, if (cli_.format == .text) text else null, ran.loaded, ran.outputs, err);
@@ -328,8 +355,9 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
         .text => {
             try writeText(out, ran);
             try out.writeAll(held.written());
+            try gpurify.whatif.writeText(out, strings, whatif_rows);
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items, .whatif = whatif_rows }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -653,6 +681,7 @@ test {
     _ = serve;
     _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
+    _ = @import("cli/tests/debug.zig");
     _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");
     _ = @import("cli/tests/foreign.zig");

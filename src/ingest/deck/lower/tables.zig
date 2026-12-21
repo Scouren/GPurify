@@ -418,7 +418,8 @@ fn buildStages(c: Ctx, doc: *const DeckSource) Error!tables.Stages {
 
 /// `pex_junction`, `pex_contact`, `pex_doping` and `pex_trench`: each needs
 /// `pex_substrate` and a declared layer; a junction a conductor that is no
-/// substrate port, a contact one of its ports; at most
+/// substrate port, a contact one of its ports; no `pex_tsv` layer a port
+/// or a junction; at most
 /// `substrate_regions` region lines.
 fn checkSubstrateModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerTable, connectivity: tables.Connectivity) Error!void {
     const ports: []const []const u8 = if (models.substrate) |s| s.ports else &.{};
@@ -439,6 +440,13 @@ fn checkSubstrateModels(c: Ctx, models: *const tables.PexModels, layers: *const 
         const statement = if (std.math.isInf(r.ohm_cm)) "pex_trench" else "pex_doping";
         if (models.substrate == null) return c.malformed("{s} {s}: no pex_substrate states the silicon it changes", .{ statement, r.layer });
         _ = try c.layerOf(layers, r.layer, statement);
+    }
+    // A TSV's liner insulates it from the silicon, whose depletion around
+    // it is its `pex_tsv` line's (extract/tsv.zig): it is no substrate
+    // port, contact or junction, or the depletion would count twice.
+    for (models.tsv.items) |tsv| {
+        for (ports) |port| if (std.mem.eql(u8, port, tsv.layer)) return c.malformed("pex_tsv {s}: also a pex_substrate port; a TSV's liner insulates it from the silicon, its depletion is the pex_tsv line's", .{tsv.layer});
+        for (models.junctions.items) |j| if (std.mem.eql(u8, j.layer, tsv.layer)) return c.malformed("pex_tsv {s}: also a pex_junction layer; a TSV's depletion is the pex_tsv line's", .{tsv.layer});
     }
     if (models.regions.items.len > substrate_regions) return c.malformed("{d} pex_doping and pex_trench lines; one deck states at most {d}", .{ models.regions.items.len, substrate_regions });
 }

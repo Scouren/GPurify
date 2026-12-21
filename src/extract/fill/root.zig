@@ -2,7 +2,8 @@
 //! in which every fill piece was extracted as a net of its own, and how the
 //! deck treats each such net. Out: the network with every fill net's nodes
 //! and elements gone and their effect folded into the other nets' elements.
-//! Ported from crates/extract/src/fill.rs.
+//! Ported from crates/extract/src/fill.rs; clusters past `max_dense`
+//! pieces (cluster.zig) and fill in the field solve (field.zig) are new.
 //!
 //! The treatments are StarRC's and Quantus's: `grounded` fill turns a net's
 //! coupling to a piece into capacitance to ground; `ignored` fill is not
@@ -12,57 +13,52 @@
 //! nodal capacitance matrix, the nets' matrix becomes `Y_aa − Y_af Y_ff⁻¹
 //! Y_fa`. A net coupled to a lone piece by `c₁`, another by `c₂`, the piece
 //! to ground by `c_g`, gets `c₁c₂ / (c₁ + c₂ + c_g)` to the other net:
-//! series capacitors. Pieces coupled to each other are eliminated together.
-//! A fill net is one conductor; its resistance plays no part.
+//! series capacitors. Pieces coupled to each other are eliminated together,
+//! a cluster of up to `max_dense` by one dense factorisation and a larger
+//! one by star-mesh steps (cluster.zig). A fill net is one conductor; its
+//! resistance plays no part.
 //!
 //! Contents:
 //! - `pub const Treatment` (ingest's `FillTreatment`), `pub const Fill = struct { net: u32, treatment: Treatment }`
-//! - `pub const max_cluster: usize`
+//! - `pub const max_dense: usize`, `pub const max_edges` (cluster.zig)
 //! - `pub const Error = error{Cluster} || Allocator.Error`, `pub const Refusal = struct { pieces: usize }`
 //! - `pub fn treat(gpa: Allocator, network: *ParasiticNetwork, fills: []const Fill, refusal: *Refusal) Error!void`
+//! - `pub const inFieldInto`, `dropBetween`, `reduceMatrix`, `MatrixError` (field.zig)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const ingest = @import("ingest");
-const cholesky = @import("cholesky.zig");
-const network_mod = @import("network.zig");
+const network_mod = @import("../network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
+const cluster = @import("cluster.zig");
+const End = cluster.End;
+const Entry = cluster.Entry;
+const field = @import("field.zig");
+pub const inFieldInto = field.inFieldInto;
+pub const dropBetween = field.dropBetween;
+pub const reduceMatrix = field.reduceMatrix;
+pub const MatrixError = field.MatrixError;
+pub const max_edges = cluster.max_edges;
 
 /// How the deck treats fill (`pex_fill <layer> floating|grounded|ignored`).
 pub const Treatment = ingest.deck.FillTreatment;
 
 /// One fill net and its treatment.
-pub const Fill = struct { net: u32, treatment: Treatment };
+pub const Fill = field.Fill;
 
-/// The most floating pieces one cluster may hold: its reduction is a dense
-/// solve, 32 MiB at this size.
-// ponytail: dense per cluster; a sparse factorisation lifts it if a fill array ever couples into one cluster this large.
-pub const max_cluster: usize = 2048;
+/// The most floating pieces one cluster is reduced by a dense solve, 32
+/// MiB at this size; a larger one goes by star-mesh steps.
+pub const max_dense: usize = 2048;
 
 pub const Error = error{
-    /// Floating pieces couple into a cluster larger than `max_cluster`;
-    /// `Refusal.pieces` is its size.
+    /// The star-mesh elimination of one cluster of floating pieces passed
+    /// `max_edges` couplings; `Refusal.pieces` is the cluster's size.
     Cluster,
 } || Allocator.Error;
 
 pub const Refusal = struct { pieces: usize = 0 };
-
-/// One end of a capacitance: a net's node, a fill piece (its net), or ground.
-const End = struct {
-    tag: enum(u8) { node, fill, ground },
-    id: u32,
-
-    const ground: End = .{ .tag = .ground, .id = 0 };
-
-    fn eql(a: End, b: End) bool {
-        return a.tag == b.tag and a.id == b.id;
-    }
-};
-
-/// A floating piece's capacitance to another end, in the order found.
-const Entry = struct { piece: u32, there: End, ff: f64 };
 
 /// Folds every fill net of `fills` (ascending, distinct) into the rest of
 /// `network` by its treatment and removes its nodes; the other nets' nodes
@@ -193,10 +189,6 @@ fn eliminate(gpa: Allocator, entries: []Entry, net_of: []const u32, kept: *Paras
         members.clearRetainingCapacity();
         const r = parent[by_root[at]];
         while (at < by_root.len and parent[by_root[at]] == r) : (at += 1) try members.append(gpa, by_root[at]);
-        if (members.items.len > max_cluster) {
-            refusal.pieces = members.items.len;
-            return error.Cluster;
-        }
         nodes.clearRetainingCapacity();
         for (members.items) |k| {
             for (entries[run_start.items[k]..run_start.items[k + 1]]) |e| {
@@ -205,57 +197,11 @@ fn eliminate(gpa: Allocator, entries: []Entry, net_of: []const u32, kept: *Paras
         }
         std.mem.sortUnstable(u32, nodes.items, {}, std.sort.asc(u32));
         nodes.shrinkRetainingCapacity(dedup(nodes.items));
-        try reduceCluster(gpa, entries, run_start.items, p, members.items, nodes.items, net_of, kept);
-    }
-}
-
-/// One cluster's Schur complement onto its `nodes`: `M = Y_faᵀ Y_ff⁻¹
-/// Y_fa`, `M_ij` the capacitance node `i` sees to node `j` through the
-/// cluster, and what it sees to the cluster less all of `M`'s row, to
-/// ground. A cluster with no capacitance is singular and changes nothing.
-fn reduceCluster(gpa: Allocator, entries: []const Entry, run_start: []const u32, pieces: []const u32, members: []const u32, nodes: []const u32, net_of: []const u32, kept: *ParasiticNetwork) Allocator.Error!void {
-    const k = members.len;
-    const m = nodes.len;
-    const yff = try gpa.alloc(f64, k * k);
-    defer gpa.free(yff);
-    @memset(yff, 0.0);
-    const yfa = try gpa.alloc(f64, k * m);
-    defer gpa.free(yfa);
-    @memset(yfa, 0.0);
-    for (members, 0..) |piece, a| {
-        for (entries[run_start[piece]..run_start[piece + 1]]) |e| {
-            yff[a * k + a] += e.ff;
-            switch (e.there.tag) {
-                .ground => {},
-                .node => yfa[a * m + std.sort.binarySearch(u32, nodes, e.there.id, orderU32).?] -= e.ff,
-                .fill => {
-                    const other: u32 = @intCast(std.sort.binarySearch(u32, pieces, e.there.id, orderU32).?);
-                    yff[a * k + std.sort.binarySearch(u32, members, other, orderU32).?] -= e.ff;
-                },
-            }
-        }
-    }
-    if (!cholesky.factorInPlace(yff, k)) return;
-    // X = Y_ff⁻¹ Y_fa, column `j` at `x[j * k ..]`.
-    const x = try gpa.alloc(f64, m * k);
-    defer gpa.free(x);
-    for (0..m) |j| {
-        const column = x[j * k ..][0..k];
-        for (column, 0..) |*c, a| c.* = yfa[a * m + j];
-        cholesky.solveInPlace(yff, k, column);
-    }
-    for (0..m) |i| {
-        var to_cluster: f64 = 0.0;
-        for (0..k) |a| to_cluster += -yfa[a * m + i];
-        var through: f64 = 0.0;
-        for (0..m) |j| {
-            var mij: f64 = 0.0;
-            for (0..k) |a| mij += -yfa[a * m + i] * -x[j * k + a];
-            through += mij;
-            if (j > i and mij > 0.0 and net_of[nodes[i]] != net_of[nodes[j]]) try kept.push(gpa, .at(nodes[i]), .at(nodes[j]), .coupling_cap, mij);
-        }
-        const ground = to_cluster - through;
-        if (ground > 0.0) try kept.push(gpa, .at(nodes[i]), .ground, .ground_cap, ground);
+        const c: cluster.Cluster = .{ .entries = entries, .run_start = run_start.items, .pieces = p, .members = members.items, .nodes = nodes.items };
+        cluster.reduceInto(gpa, c, if (members.items.len <= max_dense) .dense else .star_mesh, net_of, kept) catch |err| {
+            if (err == error.Cluster) refusal.pieces = members.items.len;
+            return err;
+        };
     }
 }
 
@@ -294,6 +240,11 @@ fn orderU32(key: u32, item: u32) std.math.Order {
 }
 
 // ---- tests ----
+
+test {
+    _ = cluster;
+    _ = field;
+}
 
 /// Nets 0 (signal a), 1 and 2 (fill) and 3 (signal b), one node each;
 /// `caps` are `(near, far, fF)`, far `null` for ground.
@@ -366,4 +317,31 @@ test "grounded fill grounds and ignored fill drops" {
     var f = try treated(&.{ .{ 0, 1, 2.0 }, .{ 1, 2, 2.0 } }, &.{ .{ .net = 1, .treatment = .floating }, .{ .net = 2, .treatment = .grounded } });
     defer f.deinit(std.testing.allocator);
     try std.testing.expectEqual([3]f64{ 0.0, 1.0, 0.0 }, readBack(&f));
+}
+
+test "a chain past the dense limit is eliminated exactly" {
+    // Oracle: closed form: a, 3000 floating pieces and b in a chain of
+    // 3001 capacitors of 3 fF is 3/3001 fF from a to b, nothing to ground;
+    // the cluster is past `max_dense`, so star-mesh steps reduce it.
+    const gpa = std.testing.allocator;
+    const pieces = 3000;
+    comptime std.debug.assert(pieces > max_dense);
+    var n: ParasiticNetwork = .empty;
+    defer n.deinit(gpa);
+    var fills: std.ArrayList(Fill) = .empty;
+    defer fills.deinit(gpa);
+    for (0..pieces + 2) |net| {
+        try n.node_net.append(gpa, @intCast(net));
+        try n.node_layer.append(gpa, @fromBackingInt(0));
+        if (net > 0 and net <= pieces) try fills.append(gpa, .{ .net = @intCast(net), .treatment = .floating });
+        if (net > 0) try n.push(gpa, .at(net - 1), .at(net), .coupling_cap, 3.0);
+    }
+    try n.sortCanonical(gpa);
+    var refusal: Refusal = .{};
+    try treat(gpa, &n, fills.items, &refusal);
+    try std.testing.expectEqualSlices(u32, &.{ 0, pieces + 1 }, n.node_net.items);
+    const got = readBack(&n);
+    try std.testing.expectApproxEqRel(3.0 / 3001.0, got[0], 1e-9);
+    try std.testing.expectEqual(0.0, got[1]);
+    try std.testing.expectEqual(0.0, got[2]);
 }

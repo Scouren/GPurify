@@ -74,6 +74,8 @@ const cases = [_]Case{
     .{ .flag = .checkpoint, .line = drc, .value = "run.ck" },
     .{ .flag = .@"resume", .line = drc, .value = "run.ck" },
     .{ .flag = .incremental, .line = drc, .value = "state" },
+    .{ .flag = .whatif, .line = drc, .value = "e.txt" },
+    .{ .flag = .@"write-waivers", .line = drc, .value = "w.deck" },
     .{ .flag = .rdb, .line = drc, .value = "r.lyrdb" },
     .{ .flag = .@"rdb-format", .line = &.{ "drc", "t.gds", "--deck", "d", "--rdb", "r.db" }, .value = "ascii" },
     .{ .flag = .heatmap, .line = drc, .value = "h.json" },
