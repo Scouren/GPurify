@@ -84,7 +84,8 @@ netlist), `--intent` (ERC design intent), `--currents` (simulated currents
 for EM and IR drop), `--quasistatic <net>` (field-solve a net in PEX),
 `--format text|json|spef|dspf|spice`, `--backend auto|cpu|cuda|hip`,
 `--threads N` and `--hierarchy hierarchical` (DRC's local rules and ERC's
-per-cell net checks once per cell, with the flat report). The [command-line reference](https://openfat.github.io/GPurify/reference/cli.html)
+per-cell net checks once per cell, with the flat report; PEX's cell nets
+once per cell, written as a hierarchical netlist). The [command-line reference](https://openfat.github.io/GPurify/reference/cli.html)
 lists every command and option.
 
 ## Status

@@ -15,6 +15,12 @@
 //! `--format gpdb` writes the nominal network and every corner's into one
 //! binary database (P40, export/gpdb.zig) on standard output.
 //!
+//! After `--hierarchy hierarchical` (P35) standard output holds the
+//! hierarchical netlist (export/hier_spef.zig, hier_netlist.zig): SPEF a
+//! document per cell master then the top's, DSPF and SPICE a `.subckt`
+//! per master and the top's with its instance calls; `-o FILE` adds the
+//! same run's flat netlist as `FILE.flat`, and the corner files are flat.
+//!
 //! With the deck's `pex_reduce pi` (P32), SPEF writes each net a device
 //! terminal sits on as an `*R_NET` (export/rnet.zig), its loads the
 //! terminals under the names DSPF gives them.
@@ -82,7 +88,20 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
         error.Refused => return fail(err, "--format {t}: a label's layer is not valid geometry, so no port node can be placed on it", .{r.format}),
         error.OutOfMemory => return error.OutOfMemory,
     };
-    switch (r.format) {
+    if (o.pex_hier) |*hp| {
+        if (r.triplet != null) return fail(err, "--triplet writes the flat SPEF's slots, and --hierarchy hierarchical writes a hierarchical one; drop one of them", .{});
+        try writeHier(arena, r, ran, hp, &head, text, err);
+        // The flat network of the same run beside it.
+        if (r.output) |file| {
+            var bytes: Writer.Allocating = .init(arena);
+            var state = head;
+            state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
+            try writeOne(arena, r, ran, network, "nominal", &state, &s, pins, &bytes.writer, err);
+            const path = try std.fmt.allocPrint(arena, "{s}.flat", .{file});
+            r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+            try err.print("wrote {s}: the flat network\n", .{path});
+        }
+    } else switch (r.format) {
         .spef => if (r.triplet) |names| {
             var slots: [3]*const ParasiticNetwork = undefined;
             for (names, &slots) |name, *slot| slot.* = networkNamed(ran, name) orelse
@@ -121,6 +140,28 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
 }
 
 // ---- private ----
+
+/// The hierarchical netlist (export hier_spef.zig, hier_netlist.zig) of a
+/// `--hierarchy hierarchical` run to `w`. DSPF and SPICE carry no devices
+/// yet: a design with any is refused, its flat netlist written without
+/// the flag.
+fn writeHier(arena: Allocator, r: Request, ran: Ran, hp: *const gpurify.hier_pex.HierPex, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
+    var plan: ex.hier_spef.Plan = .{};
+    gpurify.hier_pex.planInto(arena, ran.loaded, ran.extracted, ran.outputs, &plan) catch |e| switch (e) {
+        error.Refused => return fail(err, "--format {t}: a label's layer is not valid geometry, so no port node can be placed on it", .{r.format}),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    var diag: ex.Diagnostic = .{};
+    switch (r.format) {
+        .spef => try refusal(err, .spef, ex.hier_spef.writeHierSpef(w, arena, hp, &plan, &ran.extracted.ports, head, &diag), &diag),
+        .dspf, .spice => {
+            if (ran.extracted.devices.len() > 0) return fail(err, "--format {t} --hierarchy hierarchical: the hierarchical netlist carries no devices yet, and this design has {d}; write it flat", .{ r.format, ran.extracted.devices.len() });
+            const spelling: ex.network.Spelling = if (r.format == .dspf) .dspf else .spice;
+            try refusal(err, r.format, ex.hier_netlist.writeHierNetlist(w, arena, hp, &plan, spelling, head, &diag), &diag);
+        },
+        .text, .json, .gpdb, .rail => unreachable, // the caller's format
+    }
+}
 
 /// `--triplet`'s name → its network: `nominal` or a deck corner; null for
 /// a name the deck does not state.

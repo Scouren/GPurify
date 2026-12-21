@@ -59,6 +59,7 @@ The same inputs always give a byte-identical file.
 | [Inductance extraction](inductance.md) | Self and mutual inductance of field-solved nets |
 | [Accuracy and field solving](accuracy.md) | What is closed form and what is field-solved, the measured accuracy, process corners, temperature, device-region, fill and through-silicon via effects |
 | [PEX output formats](output.md) | Extraction types, comparing two extractions, SPEF and DSPF, routed DEF designs, point-to-point reports and the simulator-ready netlist |
+| [Hierarchical extraction](hierarchy.md) | `--hierarchy hierarchical`: each cell extracted once, the rest in context, and the hierarchical SPEF, DSPF and SPICE netlists |
 
 To understand how GPurify models a wire before reading the entries, see
 [How parasitics are modelled](../../explanation/parasitics.md).

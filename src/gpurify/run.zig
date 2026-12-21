@@ -53,6 +53,7 @@ const checks_lvs = @import("checks_lvs.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const hier_lvs = @import("hier_lvs/root.zig");
 const hier_erc = @import("hier_erc/root.zig");
+const hier_pex = @import("hier_pex/root.zig");
 const checks_pex = @import("checks_pex.zig");
 const PexShapes = @import("pex_corners.zig").Shapes;
 const checks_after = @import("checks_after.zig");
@@ -110,6 +111,9 @@ pub const RunOptions = struct {
     /// ERC's `.cell` kinds once per cell master, every other kind on the
     /// flat extraction (`hier_erc`); both give the same report.
     erc_hierarchical: bool = false,
+    /// PEX once per cell master on the nets a placement holds alone, the
+    /// rest in context (`hier_pex`); the flat network is the same.
+    pex_hierarchical: bool = false,
     /// Under `drc_mode = .tiled`, the tile edge in um (`tile.edgeOf`);
     /// null chooses one per rule. The report does not depend on it.
     tile_um: ?f64 = null,
@@ -242,6 +246,14 @@ pub const Outputs = struct {
     /// What a hierarchical ERC run did (hier_erc/root.zig); zeros when it
     /// ran flat.
     erc_trace: hier_erc.Trace = .{},
+    /// Why a hierarchical PEX run (`RunOptions.pex_hierarchical`) ran
+    /// flat all the same; null otherwise.
+    pex_flat_because: ?[]const u8 = null,
+    /// A hierarchical PEX run's netlist (hier_pex/root.zig); null when
+    /// PEX ran flat.
+    pex_hier: ?hier_pex.HierPex = null,
+    /// What a hierarchical PEX run did; zeros when it ran flat.
+    pex_trace: hier_pex.Trace = .{},
     /// Analytical with any field-solved nets laid over it, reduced to the
     /// deck's extraction type; non-null only when PEX ran.
     parasitics: ?ParasiticNetwork = null,
@@ -399,7 +411,8 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
-    const pex: StageStatus = if (options.checks.pex) try unit(gpa, run_arena, ck, .pex, out, checks_pex.runPex, .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out }) else .not_selected;
+    const pex_args = .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out };
+    const pex: StageStatus = if (!options.checks.pex) .not_selected else if (options.pex_hierarchical) try unit(gpa, run_arena, ck, .pex, out, hier_pex.runPex, pex_args) else try unit(gpa, run_arena, ck, .pex, out, checks_pex.runPex, pex_args);
     try tagRuns(run_arena, out, .pex);
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.
