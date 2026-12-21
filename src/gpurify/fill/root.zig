@@ -64,8 +64,8 @@ pub const Options = struct {
 /// order, the coupling they add (empty without `critical`).
 pub const Filled = struct { layer: LayerId, squares: []const Bbox, coupling: []const NetCoupling = &.{} };
 
-/// A critical net and the lateral coupling fill added to it, fF
-/// (coupling.zig: exact for grounded fill, an upper bound for floating).
+/// A critical net and the capacitance fill added to it, fF, as PEX's
+/// `pex_fill` treatment folds each square in (coupling.zig).
 pub const NetCoupling = struct { net: []const u8, added_ff: f64 };
 
 /// `NotRectilinear`: a layer a line reads is not rectilinear, is an edge
@@ -152,6 +152,14 @@ fn fillOne(scratch: Allocator, arena: Allocator, loaded: *const Loaded, extracte
     // positive overlap only, so the buckets list it one unit farther.
     const near = [_]sites.Keep{.{ .rects = critical.rects, .clear = reach + 1 }};
     const delta = try scratch.alloc(f64, critical.count());
+    const lateral = try scratch.alloc(f64, critical.count());
+    // PEX's treatment of this fill layer (`pex_fill`), floating by default.
+    const treatment = for (loaded.deck.deck.pex_models.fill.items) |row| {
+        if (std.mem.eql(u8, row.layer, spec.layer)) break row.treatment;
+    } else .floating;
+    // One piece's network at a time, its memory kept between squares.
+    var piece: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer piece.deinit();
 
     var placed: std.ArrayList(Bbox) = .empty;
     if (die.isEmpty()) return .{ .layer = layer, .squares = &.{} };
@@ -175,8 +183,10 @@ fn fillOne(scratch: Allocator, arena: Allocator, loaded: *const Loaded, extracte
             const allowed = for (rules.items) |*w| (if (!w.allows(site)) break false) else true;
             if (!wanted or !allowed) continue;
             if (critical.count() > 0) {
-                @memset(delta, 0);
-                coupling.addSite(&critical, site, close.of(tiling.tileOf(@intCast(ix), @intCast(iy))), loaded.grid, delta);
+                @memset(lateral, 0);
+                const ground = coupling.addSite(&critical, site, close.of(tiling.tileOf(@intCast(ix), @intCast(iy))), loaded.grid, lateral);
+                _ = piece.reset(.retain_capacity);
+                try coupling.load(piece.allocator(), lateral, ground, treatment, layer, delta);
                 const within = for (added, delta) |a, d| (if (a + d > bound_ff) break false) else true;
                 if (!within) continue;
                 for (added, delta) |*a, d| a.* += d;

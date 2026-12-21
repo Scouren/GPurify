@@ -365,7 +365,8 @@ keeps neighbouring windows within a step of each other, and `density_cmp` keeps 
 a range of the densest. It can give several sizes, largest first, a row `stagger`, and a keep per
 avoided layer (`keep_by`). With `critical "<pattern>"` it keeps `critical_keep` from the matching
 nets, estimates the lateral coupling each square adds to them with the analytical extraction's
-parallel-plate term, refuses squares past `max_coupling`, and reports the added coupling per net.
+parallel-plate term, folds each square in as PEX's `pex_fill` treatment does (floating by
+default), refuses squares past `max_coupling`, and reports the added capacitance per net.
 Site blocking runs tile by tile on `--threads` threads; the output is the same bytes for any tile
 size and thread count.
 
@@ -426,9 +427,9 @@ to standard error; the report goes to standard output.
 | `keep` | length | The least distance from every shape of the `avoid` layers. Zero or more. |
 | `avoid` | list of layers | The layers fill keeps away from: the drawn metal and any no-fill layer. |
 
-**Status and limits.** Partial. Fill is square and floating: grounded fill tied to a net is not
-drawn. The coupling estimate is lateral and on the fill's own layer, which bounds floating fill
-from above; coupling to the layers above and below is not estimated. Fill reads the flat layout,
+**Status and limits.** Partial. Fill is square. `grounded` fill changes the estimate, but no
+connection to a ground net is drawn. The coupling estimate is lateral; coupling to the layers above
+and below, and between squares, is not estimated. Fill reads the flat layout,
 not the hierarchy. There is no OpenROAD `density_fill` differential yet. Two `fill` lines for one
 density layer each fill as if the other drew nothing. Every layer a line reads must be rectilinear.
 The optional keys are on the [fill and enhance](deck/fill-and-enhance.md) page. Open issue:

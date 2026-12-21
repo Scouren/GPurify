@@ -61,9 +61,13 @@ With `critical`, fill reads the deck's connectivity, finds every net whose name 
 square adds to each critical net as the analytical extraction's lateral term: a square edge facing
 a critical shape on the same layer across a gap `S` over a run `L` adds `ε₀ · k · t · L / S`, with
 the layer's `pex` thickness `t` and dielectric `k`, up to the `coupling_halo` reach of the
-`extraction` line. With `max_coupling`, a square that would push a net's total past the bound is not
-drawn. The command reports the added coupling per net. Fill is floating; the estimate is what
-grounded fill would add, which bounds the floating case from above.
+`extraction` line. The square's own capacitance to ground is the layer's `area_cap` and
+`fringe_cap` over its area and perimeter. What a net gains is what PEX's fill treatment makes of
+that square (the deck's `pex_fill` line for the fill layer, `floating` when there is none; see
+[extraction](extraction.md#metal-fill)): the lateral coupling whole for `grounded` fill, the
+coupling in series with the square's other capacitances for `floating` fill, nothing for
+`ignored`. With `max_coupling`, a square that would push a net's total past the bound is not
+drawn. The command reports the added capacitance per net.
 
 ### Refusals
 
@@ -157,7 +161,7 @@ grown by the margin the metal leaves round the via's own cut. The `via_redundanc
 
 ## Status and limits
 
-Fill is square and floating. Grounded fill tied to a net is not drawn, and the coupling estimate
-is lateral and same-layer only. See
+Fill is square. `grounded` fill changes the estimate, but no connection to a ground net is drawn.
+The coupling estimate is lateral only, and squares do not couple to each other in it. See
 [issue 15](https://github.com/OpenFAT/GPurify/issues/15) for fill and
 [issue 17](https://github.com/OpenFAT/GPurify/issues/17) for enhancement.

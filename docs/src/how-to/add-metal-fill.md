@@ -89,16 +89,16 @@
 
 6. To fill past the minimum, or to even out windows, add a target to the `fill` line: `cover_density 0.4` fills every window to 40%, `density_balance 0.1` keeps neighbouring windows within 10% of each other, and `density_cmp 0.2` keeps every window within 20% of the densest. To fill narrow gaps, give several sizes, largest first: `size [2um, 1um]`. To offset rows, add `stagger 1um`. To keep a different distance from one avoided layer, add `keep_by [(nofill, 0um)]`.
 
-7. To keep fill off timing-critical nets, name them and give them a larger keep-out: `critical "CLK*" critical_keep 2um`. The deck needs a `connect` stack, a `pex` line with thickness and dielectric for each avoided conductor, and `extraction rcc coupling_halo <n>`. Add `max_coupling 50aF` to bound the coupling fill may add to each net. Standard error reports it per net. On a 10 µm die with a 1 µm clock wire up one edge, 100 nm thick metal with k = 3.9, 1 µm squares 1 µm apart, five squares face the wire across 1 µm and each adds ε₀ · 3.9 · 0.1 µm · 1 µm / 1 µm = 3.45 aF:
+7. To keep fill off timing-critical nets, name them and give them a larger keep-out: `critical "CLK*" critical_keep 2um`. The deck needs a `connect` stack, a `pex` line with thickness and dielectric for each avoided conductor, and `extraction rcc coupling_halo <n>`. Add `max_coupling 50aF` to bound the coupling fill may add to each net. Standard error reports it per net. On a 10 µm die with a 1 µm clock wire up one edge, 100 nm thick metal with k = 3.9, 1 µm squares 1 µm apart, five floating squares face the wire across 1 µm. Each couples to it by ε₀ · 3.9 · 0.1 µm · 1 µm / 1 µm = 3.453 aF, in series with its own 190 aF to ground (30 aF/µm² area, 40 aF/µm fringe), and adds 3.391 aF:
 
    ```text
-   wrote filled.gds: 20 fill squares; CLK: 0.017266 fF coupling added
+   wrote filled.gds: 20 fill squares; CLK: 0.016957 fF coupling added
    ```
 
 ## What GPurify does not cover
 
 - `fill` reads `density` and `global_density` rules, and the targets its own line names. It does not balance two masks.
-- Fill is floating. Grounded fill tied to a net is not drawn, and the coupling estimate is lateral and on the fill's own layer only.
+- The estimate follows the deck's `pex_fill` treatment of the fill layer, floating by default. Grounded fill is not connected to a ground net: no strap or via is drawn. The estimate is lateral only, and squares do not couple to each other in it.
 - Two `fill` lines for one density layer each fill as if the other drew nothing.
 - A deck with no `fill` line writes the layout unchanged and reports `0 fill squares`.
 
