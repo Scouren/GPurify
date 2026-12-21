@@ -36,6 +36,12 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     const sensitivities = try lower_stack.buildSensitivities(c, doc, &layers, connectivity);
     const stages = try buildStages(c, doc);
     const waivers = try buildWaivers(c, doc, &layers);
+    const keyed_waivers = try c.arena.alloc(tables.KeyedWaiver, doc.keyed_waivers.items.len);
+    for (doc.keyed_waivers.items, keyed_waivers) |w, *o| {
+        if (!hasRule(doc, w.rule)) return c.malformed("waive {s}: no rule of the deck has that id", .{w.rule});
+        o.* = .{ .rule = try c.strings.intern(c.gpa, w.rule), .key = w.key };
+    }
+    for (doc.reports.path.items) |r| if (!hasRule(doc, r.rule)) return c.malformed("report path {s}: no rule of the deck has that id", .{r.rule});
     const boundary: ?LayerId = if (doc.boundary) |name| blk: {
         const layer = try c.layerOf(&layers, name, "boundary");
         if (layers.isDerived(layer)) return c.malformed("boundary {s}: a derived layer; the die outline is drawn", .{name});
@@ -95,6 +101,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         .sensitivities = sensitivities,
         .stages = stages,
         .waivers = waivers,
+        .keyed_waivers = keyed_waivers,
         .boundary = boundary,
         .pex_models = doc.pex_models,
         .edits = doc.edits,
@@ -163,6 +170,12 @@ fn checkHierarchy(c: Ctx, doc: *const DeckSource) Error!void {
 }
 
 /// A waiver for a rule the deck does not have would waive nothing, silently.
+/// Whether the deck states a rule of id `id`.
+fn hasRule(doc: *const DeckSource, id: []const u8) bool {
+    for (doc.rules.items) |r| if (std.mem.eql(u8, r.id, id)) return true;
+    return false;
+}
+
 fn buildWaivers(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error![]const tables.Waiver {
     for (doc.waivers.items, 0..) |w, at| {
         const known = for (doc.rules.items) |r| {

@@ -92,6 +92,7 @@ const Shared = struct {
             try out.edge_from.append(gpa, e.from);
             try out.edge_to.append(gpa, e.to);
             try out.edge_resistance.append(gpa, .{ .raw = e.ohms });
+            try out.edge_layer.append(gpa, e.layer);
         }
         try out.node_start.append(gpa, @intCast(out.node_poly.items.len));
         try out.terminal_start.append(gpa, @intCast(out.terminal.items.len));
