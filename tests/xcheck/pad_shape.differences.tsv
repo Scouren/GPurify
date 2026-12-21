@@ -1,0 +1,19 @@
+# Ledger: structures where GPurify's pad_shape and IHP's circle and octagon
+# classes run by KLayout (tests/check/drc/klayout_pad.rb) give different
+# verdicts, held by tests/check/drc/klayout_pad.zig under
+# -Dcomparison-tests=true.
+#   structure  seed/index
+#   gpurify    flagged or clean
+#   klayout    flagged or clean
+#   cause      why they differ
+# GPurify's side of each line is checked apart from the code, from the
+# vertices: each diagonal's |dy|/|dx| against tan(44.5) and tan(45.5).
+d33a/84	clean	flagged	skewed octagon, every diagonal within 44.5 to 45.5 degrees (farthest 177/174 at 45.490); KLayout with_abs_angle drops one (its angle reading near the bounds, klayout_pad.rb)
+d33a/128	flagged	clean	skewed octagon, diagonal 171/168 at 45.507 degrees, outside 44.5 to 45.5; KLayout with_abs_angle takes it (its angle reading near the bounds, klayout_pad.rb)
+d33a/148	flagged	clean	skewed octagon, diagonal 49/50 at 44.421 degrees, outside 44.5 to 45.5; KLayout with_abs_angle takes it (its angle reading near the bounds, klayout_pad.rb)
+d33a/241	clean	flagged	skewed octagon, every diagonal within 44.5 to 45.5 degrees (farthest 188/191 at 44.546); KLayout with_abs_angle drops one (its angle reading near the bounds, klayout_pad.rb)
+d33a/270	flagged	clean	skewed octagon, diagonal 143/146 at 44.405 degrees, outside 44.5 to 45.5; KLayout with_abs_angle takes it (its angle reading near the bounds, klayout_pad.rb)
+d33b/44	flagged	clean	skewed octagon, diagonal 139/136 at 45.625 degrees, outside 44.5 to 45.5; KLayout with_abs_angle takes it (its angle reading near the bounds, klayout_pad.rb)
+d33b/63	flagged	clean	skewed octagon, diagonal 135/132 at 45.644 degrees, outside 44.5 to 45.5; KLayout with_abs_angle takes it (its angle reading near the bounds, klayout_pad.rb)
+d33b/188	clean	flagged	skewed octagon, every diagonal within 44.5 to 45.5 degrees (farthest 128/126 at 45.451); KLayout with_abs_angle drops one (its angle reading near the bounds, klayout_pad.rb)
+d33b/241	flagged	clean	skewed octagon, diagonal 163/160 at 45.532 degrees, outside 44.5 to 45.5; KLayout with_abs_angle takes it (its angle reading near the bounds, klayout_pad.rb)

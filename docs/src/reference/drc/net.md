@@ -109,9 +109,13 @@ The high-voltage n-well on `VDDH` is 1.5 µm from an n-well on `VDD`, against 2 
 midway across the gap.
 
 **Status and limits.** Partial. `nets: same` is refused between two layers: one net's shapes on two
-layers overlap wherever a cut joins them. sky130 nwell.7 and vhvi.8 need deep n-well and the
-vhvi-tagged well as nets, which no shipped deck connects. sky130's text tags (`shv_nwell`) are not
-read. The shipped sky130 deck does not carry hvnwell.8 yet.
+layers overlap wherever a cut joins them. sky130 nwell.7 needs deep n-well as a net: a deck opts in
+by listing it as a conductor and joining it to each n-well it overlaps, with the lines it already
+has (`layer dnwell_tie = dnwell and nwell`, `connect conductors [nwell, dnwell]`,
+`connect via dnwell_tie [nwell, dnwell]`, then `space(nwell, dnwell; nets: different) >= 4.5um`).
+The shipped sky130 deck does not, since that would change its extraction and LVS goldens. vhvi.8
+needs the vhvi-tagged well, whose rule text no pinned source states. sky130's text tags
+(`shv_nwell`) are not read. The shipped sky130 deck does not carry hvnwell.8 yet.
 
 **Sources.** [SkyWater SKY130](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)
 rules nwell.7, hvnwell.8, hv.nwell.1 and vhvi.8; IHP SG13G2 rules NW.b1 and NBL.c.
@@ -299,7 +303,9 @@ A met1 wire touches no device: 0 device terminals against at least 1. The point 
 wire.
 
 **Status and limits.** Partial. sky130 x.22's exemption labels (`poly_float` to `m5_tie`) and its
-`areaid.stdcell` exclusion are not read; write the exclusion as a derived layer. LEF's own
+`areaid.stdcell` exclusion are not read; write the exclusion as a derived layer. No pinned public
+source (open_pdks, sky130_fd_pr, the sky130 KLayout PDK) states those labels, so they stay unread
+until one does. LEF's own
 `LEF58_MUSTJOINALLPORTS` is checked under LVS (`lvs must_join_all_ports`, LVS-002), not by this
 rule. Implicit joins are tracked in
 [issue 7](https://github.com/OpenFAT/GPurify/issues/7).

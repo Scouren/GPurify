@@ -89,6 +89,14 @@ opening's size, `space` between pads, `enclosure` or `inside` for the metal unde
 derived layer picks out the pad, such as the passivation opening over the pad marker. `inside`
 reports each inner shape not wholly on the outer layer, with the area left outside.
 
+The opening's shape has a check of its own: `pad_shape` merges the layer and flags each figure
+that is not of an allowed class, reporting its area. The classes are IHP's own (its KLayout
+deck's `get_circle` and `get_octagon`, the only public statement of them): an octagon has a square
+box, 8 vertices, 2 horizontal edges, 2 vertical and 4 at 44.5 to 45.5 degrees; a circle has a
+square box, no hole, at least 16 vertices and a box area 1.270 to 1.276 times its own (a disc's
+is 4/π, 1.2732). Circuit-under-pad rules (GF180MCU CUP) are compositions: CUP.2's metal width
+under a pad is `width` on the metal interacting the pad and not the guard-ring marker.
+
 ![An 80 µm dfpad opening whose topmetal2 stops 2 µm short of its right edge; the uncovered strip is flagged](../../diagrams/drc-096.svg)
 
 **In the deck.** Use the general checks on the pad layers.
@@ -96,6 +104,7 @@ reports each inner shape not wholly on the outer layer, with the area left outsi
 ```text
 rule <id> width(<pad>) <= <length>
 rule <id> inside(<pad>, <top metal>)
+rule <id> pad_shape(<opening>; circle: true, octagon: true)
 ```
 
 ```text
@@ -121,8 +130,15 @@ violations: 1
 
 The 80 µm pad's top metal ends at x = 78 µm, leaving a 2 µm × 80 µm strip, 160 µm², uncovered.
 
-**Status and limits.** Expressible. Pad, bump and pillar rules are compositions of the general
-checks; there is no pad-specific check.
+**Status and limits.** Implemented. Pad, bump, pillar and circuit-under-pad rules are compositions
+of the general checks, and the opening's shape (IHP Padb.f, Padc.f) is `pad_shape`, compared with
+IHP's classes run by KLayout on seeded octagons, polygons and circles (tests/xcheck/pad_shape.differences.tsv).
+IHP's deck states the diagonal as `with_angle(44.5, 45.5, absolute)`; KLayout 0.30.12 reads that
+upper bound as exclusive and selects no 45-degree edge, so that deck run there flags every
+octagon. GPurify takes the bound inclusive (no grid edge lies at exactly 45.5 degrees) and compares
+each diagonal's slope with tan(44.5°) and tan(45.5°) exactly; KLayout's angle selection strays
+near the bounds, and the skewed octagons where the two differ are the ledger's lines. The shipped IHP deck leaves the pad, solder-bump
+and copper-pillar options out (its note).
 
 **Sources.** IHP SG13G2 rules Pad, Padb and Padc
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); GlobalFoundries GF180MCU pad and
