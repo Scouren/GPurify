@@ -41,14 +41,17 @@ largest cluster first, with their count and bounding box. The distance is zero o
 
 ## Resistance paths
 
-`report path <rule id>` explains every finding of a `p2p_resistance` rule, waived ones included,
-after an ERC run: the least resistive path between the finding's two points, step by step with each
-step's own resistance and its share of the finding's value, and each layer's share. With
-`heatmap <len>`, it adds the resistance from the finding's first point to every point of a grid of
-that pitch, anchored at that point, that lies on the net's shapes. Each rule once; see
+`report path <rule id>` explains every finding of a `p2p_resistance` or `esd_clamp_resistance`
+rule, waived ones included, after an ERC run: the least resistive path between the finding's two
+points (for a clamp, the pad's tap and the clamp's), step by step with each step's own resistance
+and its share of the finding's value, and each layer's share. With `heatmap <len>`, on a
+`p2p_resistance` rule, it adds the resistance from the finding's first point to every point of a
+grid of that pitch, anchored at that point, that lies on the net's shapes. Each rule once; see
 [ERC-E16](../erc/electromigration.md#erc-e16-point-to-point-resistance-debug) for the lines it
 prints and what the numbers mean. The rule must be one of the deck's; a rule of another kind is
-named as refused when the run is made.
+named as refused when the run is made. `esd_pin_pair` and `esd_path` are refused with the reason:
+their stress spans every net the pins' clamps reach, joined by the clamps and held at every pin of
+the sink net, and a finding names its source and one held pin, not those nets and clamps.
 
 ## Example
 

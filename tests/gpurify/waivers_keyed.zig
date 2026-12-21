@@ -181,6 +181,50 @@ test "a path key and a net key each waive their own rail's finding, and an empty
     try testing.expectEqual(@as(usize, 0), by_net.outputs.stale_waivers.items.len);
 }
 
+test "a path key waives a finding between two shapes in either order of its points" {
+    // Oracle: definition (FLOW-016: "one shape holds one point and other
+    // shape the other, in either order"). VDD's rail drawn as two
+    // abutting halves puts the loads at 4 and 16 µm, so the p2p finding's
+    // two shapes, on different halves; the key written left to right and
+    // right to left each waive it, and neither is stale.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var l: Layout = .{};
+    try l.rect(a, "met1", 0, 0, 10_000, 1000);
+    try l.rect(a, "met1", 10_000, 0, 20_000, 1000);
+    try l.label(a, "met1_text", 10_000, 500, "VDD");
+    for ([_]i64{ 4000, 16_000 }) |x| {
+        try l.rect(a, "mk", x - 100, -100, x + 100, 100);
+        try l.rect(a, "poly", x - 100, -400, x + 100, -50);
+    }
+    for ([_][]const u8{ "waive p2p path (2um, 0.5um) (18um, 0.5um)\n", "waive p2p path (18um, 0.5um) (2um, 0.5um)\n" }) |line| {
+        var f: Fixture = .init("erc/waivers_keyed/halves", &.{"FLOW-016"}, try std.mem.concat(a, u8, &.{ rail_deck, line }), .{ .erc = true });
+        f.layout = l;
+        const r = try harness.run(a, &f);
+        const w = &r.outputs.waived;
+        testing.expectEqual(@as(u32, 1), w.len()) catch |e| {
+            std.debug.print("{s}: {d} kept, {d} waived\n", .{ line, r.outputs.violations.len(), w.len() });
+            return e;
+        };
+        try testing.expect(w.shape_a.items[0] != w.shape_b.items[0]);
+        try testing.expectEqual(@as(u32, 0), r.outputs.violations.len());
+        try testing.expectEqual(@as(usize, 0), r.outputs.stale_waivers.items.len);
+    }
+}
+
+test "a keyed waiver of a rule the run did not check is not stale" {
+    // Oracle: definition (FLOW-016: "a waiver of a rule the run did not
+    // check is not judged"). The ERC run checks p2p, not the DRC rule w:
+    // `waive w net "VDD"` is not stale, while `waive p2p net "NONE"`,
+    // whose rule ran and which covers nothing, is.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const r = try railRun(a, "rule w width(met1) >= 400nm\nwaive w net \"VDD\"\nwaive p2p net \"NONE\"\n");
+    try expectNames(&.{"waive p2p net \"NONE\""}, r.outputs.stale_waivers.items);
+}
+
 test "a waiver file written from a run waives exactly that run's findings when read back" {
     // Oracle: round trip (write, read, apply). The file `writeLines`
     // writes from an unwaived run, appended to the deck, leaves no finding

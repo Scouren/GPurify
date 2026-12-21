@@ -1,8 +1,8 @@
 //! The deck's `report path` line through a whole ERC run (catalog ERC-E16,
 //! report E40): a drawn rail's `p2p_resistance` finding explained as its
 //! least resistive path, its per-layer breakdown and its heat map, the
-//! report writers' keys for them, and the refusal of a rule of another
-//! kind. The engine's laws on hand and random networks are
+//! report writers' keys for them, an ESD clamp's resistance explained over
+//! its stress network, and the refusal of a rule of another kind. The engine's laws on hand and random networks are
 //! tests/check/erc/path_debug.zig's.
 
 const std = @import("std");
@@ -10,6 +10,7 @@ const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const gpurify = @import("gpurify");
 const harness = @import("harness.zig");
+const esd_netlist = @import("esd_netlist.zig");
 const Fixture = harness.Fixture;
 const Layout = harness.Layout;
 const check = @import("check");
@@ -193,7 +194,7 @@ test "report path names a rule of another kind as refused, and the writers carry
     var refused: std.ArrayList([]const u8) = .empty;
     for (d.refused_rule.items) |id| try refused.append(a, r.loaded.strings.resolve(id));
     try expectNames(&.{"ir"}, refused.items);
-    try testing.expect(std.mem.indexOf(u8, d.refused_why.items[0], "no p2p_resistance rule") != null);
+    try testing.expect(std.mem.indexOf(u8, d.refused_why.items[0], "ir is no p2p_resistance, esd_clamp_resistance or esd_bump_p2p rule") != null);
     const layers = &r.loaded.deck.deck.layers;
     var text: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".debug.writeText(&text.writer, &r.loaded.strings, layers, r.loaded.grid, d);
@@ -205,14 +206,97 @@ test "report path names a rule of another kind as refused, and the writers carry
         std.debug.print("got:\n{s}\n", .{text.written()});
         return e;
     };
-    try testing.expect(std.mem.indexOf(u8, text.written(), "\npath ir refused: ir is no p2p_resistance rule") != null);
+    try testing.expect(std.mem.indexOf(u8, text.written(), "\npath ir refused: ir is no p2p_resistance, esd_clamp_resistance or esd_bump_p2p rule") != null);
     var json: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".debug.writeJson(&json.writer, &r.loaded.strings, layers, r.loaded.grid, d);
     try testing.expect(std.mem.startsWith(u8, json.written(), ",\"path_debug\":[{\"rule\":\"p2p\","));
+    // JSON numbers as every report table writes them (geom.float fixed6),
+    // the text's shortest form only in the text.
+    try testing.expect(std.mem.indexOf(u8, json.written(), "\"reported\":1.500000,\"solved\":1.500000,\"pitch\":0.000000,") != null);
     try testing.expect(std.mem.indexOf(u8, json.written(), ",\"path_refused\":[{\"rule\":\"ir\",") != null);
     const empty: Violations = .{};
     const report: gpurify.@"export".rdb.Report = .{ .top = "top", .grid = r.loaded.grid, .strings = &r.loaded.strings, .rules = &r.loaded.deck.deck.rules, .layers = layers, .runs = &.{}, .violations = &empty, .debug = d };
     var db: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".rdb.writeLyrdb(a, &db.writer, &report, null);
     try testing.expect(std.mem.indexOf(u8, db.written(), "<category>'gpurify.path'</category>") != null);
+}
+
+test "report path explains an ESD clamp's resistance from the pad to the clamp, and refuses esd_path by name" {
+    // Oracle: slab closed form: the pad strip (0.0625 Ω/sq, 1 µm wide) is
+    // stressed from its tap at its centre, 10 µm, to the clamp's at 18
+    // µm: 8 squares, 0.5 Ω; the path's shares and the layer rows each sum
+    // to it (Kirchhoff, Tellegen). esd_path's stress is not rebuilt from
+    // its finding: refused, naming why.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const d = esd_netlist.deck ++ "report path ecr\nreport path ep\n";
+    const r = try esd_netlist.ercOf(a, d, try esd_netlist.strips(a, &.{18_000}), true);
+    const dbg = &r.outputs.debug;
+    var refused: std.ArrayList([]const u8) = .empty;
+    for (dbg.refused_rule.items) |id| try refused.append(a, r.loaded.strings.resolve(id));
+    try expectNames(&.{"ep"}, refused.items);
+    try testing.expect(std.mem.indexOf(u8, dbg.refused_why.items[0], "ep is an esd_path rule: its stress spans every net") != null);
+    try testing.expectEqual(@as(u32, 1), dbg.len());
+    try testing.expectEqualStrings("ecr", r.loaded.strings.resolve(dbg.rule.items[0]));
+    try testing.expectApproxEqRel(0.5, dbg.reported.items[0].raw, 1e-9);
+    try testing.expectApproxEqRel(0.5, dbg.solved.items[0].raw, 1e-9);
+    var shares: f64 = 0;
+    for (dbg.seg_share.items) |s| shares += s.raw;
+    try testing.expectApproxEqRel(0.5, shares, 1e-9);
+    try testing.expectEqual(@as(usize, 1), dbg.row_layer.items.len);
+    try testing.expectEqualStrings("pad", r.loaded.strings.resolve(r.loaded.deck.deck.layers.name(dbg.row_layer.items[0])));
+    try testing.expectApproxEqRel(0.5, dbg.row_ohms.items[0].raw, 1e-9);
+}
+
+test "report path explains a bump pair's resistance over cuts and bar, and counts its current findings in one refusal" {
+    // Oracle: closed form (tests/check/erc/esd_bumps.zig): bumps at 2 and
+    // 18 µm on a 1 µm met1 bar of 0.125 Ω/sq, each through one 0.25 Ω cut:
+    // 0.25 + 16 × 0.125 + 0.25 = 2.5 Ω, met1's share 2 Ω and the cuts'
+    // 0.5 Ω (Tellegen). The 100 mA the pair carries breaks 50 mA/µm on
+    // the bar: current findings, refused once, by count.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const d =
+        \\grid 1nm
+        \\layer pad = gds(1, 0)
+        \\layer met1 = gds(2, 0)
+        \\layer padv = gds(4, 0)
+        \\layer m1txt = gds(2, 1)
+        \\connect conductors [pad, met1]
+        \\connect touch_within_layer
+        \\connect via padv [met1, pad]
+        \\connect label m1txt names met1
+        \\pex pad thickness 100nm height 500nm sheet 0.0625ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
+        \\pex met1 thickness 100nm height 100nm sheet 0.125ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
+        \\pex padv thickness 100nm height 400nm sheet 0.25ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
+        \\rule bp esd_bump_p2p(pad; nets: ["VSS"], current: 100mA, max_resistance: 0.1ohm, max_density: 50mA/um, max_current_per_cut: none)
+        \\report path bp
+        \\
+    ;
+    var l: Layout = .{};
+    try l.rect(a, "met1", 0, 0, 20_000, 1000);
+    try l.label(a, "m1txt", 100, 500, "VSS");
+    for ([_]i64{ 2000, 18_000 }) |x| {
+        try l.rect(a, "pad", x - 500, 0, x + 500, 1000);
+        try l.rect(a, "padv", x - 100, 400, x + 100, 600);
+    }
+    var f: Fixture = .init("erc/path_debug/bumps", &.{"ERC-C7"}, d, .{ .erc = true });
+    f.layout = l;
+    const r = try harness.run(a, &f);
+    const dbg = &r.outputs.debug;
+    try testing.expectEqual(@as(u32, 1), dbg.len());
+    try testing.expectApproxEqRel(dbg.reported.items[0].raw, dbg.solved.items[0].raw, 1e-9);
+    try testing.expectApproxEqAbs(2.5, dbg.solved.items[0].raw, 1e-3);
+    var by_layer: [2]f64 = .{ 0, 0 };
+    for (dbg.row_layer.items, dbg.row_ohms.items) |id, ohms| {
+        const name = r.loaded.strings.resolve(r.loaded.deck.deck.layers.name(id));
+        if (std.mem.eql(u8, name, "met1")) by_layer[0] += ohms.raw;
+        if (std.mem.eql(u8, name, "padv")) by_layer[1] += ohms.raw;
+    }
+    try testing.expectApproxEqAbs(2.0, by_layer[0], 1e-3);
+    try testing.expectApproxEqAbs(0.5, by_layer[1], 1e-3);
+    try testing.expectEqual(@as(usize, 1), dbg.refused_why.items.len);
+    try testing.expect(std.mem.indexOf(u8, dbg.refused_why.items[0], " current findings measure no resistance, and are not explained") != null);
 }
