@@ -366,6 +366,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
         try err.writeAll("note: hierarchy: the flat layout is built: ");
         try need.write(err, &out.loaded.deck.drc, &out.loaded.strings);
+        if (out.loaded.erc_cells_because) |because| try err.print(": {s}", .{because});
         try err.writeAll("\n");
     };
     var why: []const u8 = "";
