@@ -59,7 +59,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     } else null;
     try checkPexModels(c, &doc.pex_models, &layers, connectivity);
     try checkReduction(c, doc.pex_models.reduction, (doc.extraction orelse tables.Extraction{}).kind, corners.len + sensitivities.len != 0);
-    try checkEdits(c, &doc.edits, &layers);
+    try checkEdits(c, &doc.edits, &layers, connectivity, &stack, doc.extraction orelse .{});
     for (doc.pex_models.device.items, 0..) |device, at| {
         const mos = for (doc.devices.items) |d| {
             if (std.mem.eql(u8, d.model, device.model) and d.kind == .mos) break true;
@@ -332,11 +332,29 @@ fn checkReduction(c: Ctx, r: tables.Reduction, kind: tables.ExtractionKind, vari
         return c.malformed("pex_reduce pi: the deck states process corners or sensitivities, and a reduced net's pi model and delays are written for the nominal stack only", .{});
 }
 
-fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable) Error!void {
+/// Every layer an edit names is declared and draws where it must. A
+/// timing-aware `fill` line estimates the coupling it adds as the
+/// analytical extraction does (E3006): the deck states a `coupling_halo`,
+/// an `avoid` layer is a conductor, and each conductor it avoids has a
+/// stack row with a thickness and a dielectric.
+fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable, connectivity: tables.Connectivity, stack: *const tables.ProcessStack, extraction: tables.Extraction) Error!void {
     for (edits.fill.items) |fill| {
         try drawnLayer(c, layers, fill.layer, "fill");
         _ = try c.layerOf(layers, fill.density, "fill");
         for (fill.avoid) |layer| _ = try c.layerOf(layers, layer, "fill");
+        if (fill.critical == null) continue;
+        if (extraction.coupling_halo == null) return c.malformed("E3006: fill {s} critical: the deck states no `coupling_halo` on its `extraction` line, so no coupling reach is the deck's", .{fill.layer});
+        var conductors: usize = 0;
+        for (fill.avoid) |name| {
+            const id = layers.id(c.strings, name).?;
+            if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) continue;
+            conductors += 1;
+            const row = @backingInt(id);
+            const t = if (row < stack.thickness_nm.len) stack.thickness_nm[row] else 0;
+            const k = if (row < stack.dielectric_k.len) stack.dielectric_k[row] else 0;
+            if (!(t > 0 and k > 0)) return c.malformed("E3006: fill {s} critical: conductor {s} has no `pex` thickness and dielectric, so its coupling to fill cannot be estimated", .{ fill.layer, name });
+        }
+        if (conductors == 0) return c.malformed("E3006: fill {s} critical: no avoid layer is a `connect conductors` layer, so no net is near the fill", .{fill.layer});
     }
     for (edits.widen.items) |widen| try drawnLayer(c, layers, widen.layer, "widen");
 }

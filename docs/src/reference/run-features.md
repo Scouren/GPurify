@@ -341,6 +341,15 @@ left to right. It takes one only while a window that holds it is below a `densit
 `global_density` minimum, and only if no window that holds it would then pass a maximum. A window
 with no room left stays short, and its rule reports it.
 
+The line can raise the targets: `cover_density` fills every window to a fraction, `density_balance`
+keeps neighbouring windows within a step of each other, and `density_cmp` keeps every window within
+a range of the densest. It can give several sizes, largest first, a row `stagger`, and a keep per
+avoided layer (`keep_by`). With `critical "<pattern>"` it keeps `critical_keep` from the matching
+nets, estimates the lateral coupling each square adds to them with the analytical extraction's
+parallel-plate term, refuses squares past `max_coupling`, and reports the added coupling per net.
+Site blocking runs tile by tile on `--threads` threads; the output is the same bytes for any tile
+size and thread count.
+
 ![A 40 µm die with met1 bars along the bottom and top and a nofill box in the middle; 80 fill squares bring each of four 20 µm windows to 0.3 density](../diagrams/flow-007.svg)
 
 GPurify writes the input layout to the output file with the squares added to its top cell. It then
@@ -398,10 +407,12 @@ to standard error; the report goes to standard output.
 | `keep` | length | The least distance from every shape of the `avoid` layers. Zero or more. |
 | `avoid` | list of layers | The layers fill keeps away from: the drawn metal and any no-fill layer. |
 
-**Status and limits.** Partial. Fill is square, single-size and on one grid: no staggered or
-multi-size fill. It reads no `density_balance`, `cover_density` or `density_cmp` rules, and it is
-not timing-aware. Two `fill` lines for one density layer each fill as if the other drew nothing.
-Every layer a line reads must be rectilinear. Open issue:
+**Status and limits.** Partial. Fill is square and floating: grounded fill tied to a net is not
+drawn. The coupling estimate is lateral and on the fill's own layer, which bounds floating fill
+from above; coupling to the layers above and below is not estimated. Fill reads the flat layout,
+not the hierarchy. There is no OpenROAD `density_fill` differential yet. Two `fill` lines for one
+density layer each fill as if the other drew nothing. Every layer a line reads must be rectilinear.
+The optional keys are on the [fill and enhance](deck/fill-and-enhance.md) page. Open issue:
 [FLOW-007: Fill insertion](https://github.com/OpenFAT/GPurify/issues/15).
 
 **Sources.** KLayout `Cell#fill_region`; OpenROAD `density_fill`; Siemens Calibre SmartFill;

@@ -119,7 +119,7 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         .system => |path| return system(env, arena, &parsed, path, out, err),
         // An edit writes its layout, then reports DRC on what it wrote.
         .edit => |edit| {
-            try writeEdit(env, arena, parsed.inputs, edit.edit, edit.output, err);
+            try writeEdit(env, arena, parsed.inputs, edit.edit, edit.output, parsed.options.device.threads, err);
             parsed.inputs.layout = edit.output;
         },
         .check, .xor => {},
@@ -165,23 +165,28 @@ fn cpuThreads() u16 {
 
 /// `fill` or `enhance`: the edited layout written to `output`, and what was
 /// added, on stderr (stdout carries the report).
-fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit, output: []const u8, err: *Writer) Failure!void {
+fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit, output: []const u8, threads: u16, err: *Writer) Failure!void {
     const decks = &gpurify.pdks.decks;
     var note: []const u8 = undefined;
     const bytes = switch (edit) {
         .fill => blk: {
-            var counts: std.ArrayList(u32) = .empty;
+            var filled: std.ArrayList(gpurify.fill.Filled) = .empty;
             var diag: gpurify.fill.Diagnostic = .{};
-            const bytes = gpurify.fill.fillGds(env.gpa, arena, env.io, env.dir, inputs, decks, &counts, &diag) catch |e| {
+            const bytes = gpurify.fill.fillGds(env.gpa, arena, env.io, env.dir, inputs, decks, .{ .threads = threads }, &filled, &diag) catch |e| {
                 if (e == error.OutOfMemory) return error.OutOfMemory;
-                if (e == error.NotRectilinear or e == error.NoDensityRule) {
+                if (e == error.NotRectilinear or e == error.NoDensityRule or e == error.TooManySites) {
                     _ = fail(err, "fill {s}: layer {s}: {t}", .{ diag.fill, diag.layer, e });
+                } else if (isExtractError(e)) {
+                    try errors.writeExtract(err, e, &diag.extract);
                 } else try errors.writeLoad(err, e, &diag.load);
                 return error.Reported;
             };
             var total: u64 = 0;
-            for (counts.items) |c| total += c;
+            for (filled.items) |f| total += f.squares.len;
             note = try std.fmt.allocPrint(arena, "{d} fill squares", .{total});
+            for (filled.items) |f| for (f.coupling) |c| {
+                note = try std.fmt.allocPrint(arena, "{s}; {s}: {d:.6} fF coupling added", .{ note, c.net, c.added_ff });
+            };
             break :blk bytes;
         },
         .enhance => blk: {
@@ -214,6 +219,12 @@ fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit
         return error.Reported;
     };
     try err.print("wrote {s}: {s}\n", .{ output, note });
+}
+
+/// Whether `e` is an extraction error (a fill line's critical nets).
+fn isExtractError(e: anyerror) bool {
+    inline for (@typeInfo(gpurify.ExtractError).error_set.error_names.?) |name| if (e == @field(anyerror, name)) return true;
+    return false;
 }
 
 /// `system`: several dies and their netlist, checked as one assembly. A

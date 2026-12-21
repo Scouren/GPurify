@@ -5,7 +5,7 @@ draws density fill, and `widen` widens power straps. Neither is a check. Each co
 edited layout, then runs the deck's DRC rules on what it wrote, so the rules check the edit.
 
 ```text
-fill <layer> for <density layer> size <len> space <len> keep <len> avoid [<layer>, ...]
+fill <layer> for <density layer> size <len> space <len> keep <len> avoid [<layer>, ...] [<optional keys>]
 widen <layer> net "<pattern>" by <len>
 ```
 
@@ -28,11 +28,59 @@ measure `<density layer>`, usually the metal and its fill together:
   window it lies in is below a minimum, and only if no window it lies in then passes a maximum.
   Fill brings each window up to its minimum and never past a maximum.
 
-A window with no room left stays short, and its rule reports it. Every value is required: `size`
-and `space` are positive, `keep` is zero or more. A `fill` line whose density layer no `density`
-or `global_density` rule measures is refused when fill runs, since nothing says how much to draw.
-Fill does not read `density_balance`, `cover_density` or `density_cmp` rules, and two `fill` lines
-for one density layer each fill as if the other drew nothing.
+A window with no room left stays short, and its rule reports it. `size`, `space`, `keep` and
+`avoid` are required: `size` and `space` are positive, `keep` is zero or more. A `fill` line whose
+density layer no `density` or `global_density` rule measures is refused when fill runs, since
+nothing says how much to draw. Two `fill` lines for one density layer each fill as if the other
+drew nothing.
+
+### Optional keys
+
+| Key | Value | Meaning |
+|---|---|---|
+| `size` | `[<len>, <len>, ..]` | Several square sizes, largest first. Each size fills the whole die on its own grid before the next, and keeps `space` from the squares already drawn, so smaller squares go into the gaps. |
+| `keep_by` | `[(<layer>, <len>), ..]` | A keep for one `avoid` layer in place of `keep`. Zero is allowed. |
+| `stagger` | length | Row `k` of the grid starts `k × stagger` along, taken modulo the pitch `size + space`. Less than the smallest pitch. |
+| `cover_density` | fraction in (0, 1] | Each window's target is at least this, not only its rule's minimum. |
+| `density_balance` | fraction in (0, 1) | Adjacent windows differ by at most this: a window's target is raised to within this of its neighbours, step by step across the grid. |
+| `density_cmp` | fraction in (0, 1) | A planarity range: every window's target is at least the densest window's level less this. |
+| `critical` | `"<pattern>"` | The nets that are timing-critical, by name pattern (`*` and `?`). |
+| `critical_keep` | length | The keep from a critical net's shapes on the `avoid` layers. At least `keep`. |
+| `max_coupling` | capacitance | The most coupling the fill may add to each critical net. |
+
+The window targets come from the windows of the line's `density` rules, measured before fill. A
+window's target is the largest of its rule's minimum, `cover_density`, the levels `density_balance`
+asks for, and the densest window's level less `density_cmp`. A maximum still caps every window.
+`density_balance` raises a window to `level - gap × steps` for every other window `steps` windows
+away along rows and columns, where `level` is that window's density or its own other target.
+
+### Timing-aware fill
+
+With `critical`, fill reads the deck's connectivity, finds every net whose name matches, and keeps
+`critical_keep` from those nets' shapes on the `avoid` layers. It estimates the coupling each
+square adds to each critical net as the analytical extraction's lateral term: a square edge facing
+a critical shape on the same layer across a gap `S` over a run `L` adds `ε₀ · k · t · L / S`, with
+the layer's `pex` thickness `t` and dielectric `k`, up to the `coupling_halo` reach of the
+`extraction` line. With `max_coupling`, a square that would push a net's total past the bound is not
+drawn. The command reports the added coupling per net. Fill is floating; the estimate is what
+grounded fill would add, which bounds the floating case from above.
+
+### Refusals
+
+| Code | Meaning |
+|---|---|
+| E3001 | A length out of range: `size` or `space` not positive, `keep` negative, `stagger` not less than the smallest pitch, `critical_keep` less than `keep` |
+| E3002 | A density target out of range: `cover_density` outside (0, 1], `density_balance` or `density_cmp` outside (0, 1) |
+| E3003 | Sizes that do not strictly decrease, or an empty size list |
+| E3004 | A `keep_by` layer not on the `avoid` list, or given twice |
+| E3005 | `critical` without `critical_keep`, `critical_keep` or `max_coupling` without `critical`, an empty pattern, or `max_coupling` not positive |
+| E3006 | `critical` in a deck without what the estimate reads: no `coupling_halo`, an `avoid` conductor without `pex` thickness and dielectric, or no `avoid` layer a conductor |
+
+### Scale
+
+`gpurify fill` blocks grid sites tile by tile, each tile against the shapes near it, on
+`--threads` threads, then takes squares in one pass in raster order. A layout's fill is the same
+bytes for any tile size and any thread count.
 
 ```text
 grid 5nm
@@ -109,6 +157,7 @@ grown by the margin the metal leaves round the via's own cut. The `via_redundanc
 
 ## Status and limits
 
-Fill is density-driven only; it does not read timing. See
+Fill is square and floating. Grounded fill tied to a net is not drawn, and the coupling estimate
+is lateral and same-layer only. See
 [issue 15](https://github.com/OpenFAT/GPurify/issues/15) for fill and
 [issue 17](https://github.com/OpenFAT/GPurify/issues/17) for enhancement.

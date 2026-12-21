@@ -82,11 +82,13 @@ const Work = struct {
 
     /// Fills in.gds into out.gds; each line's square count.
     fn fill(w: *Work) ![]const u32 {
-        var counts: std.ArrayList(u32) = .empty;
+        var filled: std.ArrayList(gpurify.fill.Filled) = .empty;
         var diag: gpurify.fill.Diagnostic = .{};
-        const bytes = try gpurify.fill.fillGds(gpa, w.arena(), io, w.tmp.dir, inputs("in.gds"), &.{}, &counts, &diag);
+        const bytes = try gpurify.fill.fillGds(gpa, w.arena(), io, w.tmp.dir, inputs("in.gds"), &.{}, .{}, &filled, &diag);
         try w.tmp.dir.writeFile(io, .{ .sub_path = "out.gds", .data = bytes });
-        return counts.items;
+        const counts = try w.arena().alloc(u32, filled.items.len);
+        for (filled.items, counts) |f, *c| c.* = @intCast(f.squares.len);
+        return counts;
     }
 
     /// Enhances in.gds into out.gds.

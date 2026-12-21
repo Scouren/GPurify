@@ -18,7 +18,7 @@
 //! - `whatif`: `parseEdits`, `editedRun`, `compareInto`, `writeText` (whatif.zig); `floorplan`: `refuseMissingInto` (floorplan.zig) (E42)
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
-//! - `fill`: `fillInto`, `fillGds` (fill.zig); `enhance`: `enhanceGds` (enhance.zig);
+//! - `fill`: `fillInto`, `fillGds` (fill/root.zig); `enhance`: `enhanceGds` (enhance.zig);
 //!   `layout_file`: an edit's bytes in its output file's format, `encode`, `isOasisPath` (layout_file.zig);
 //!   `incremental`: `Session`, `State`, `keys`, `state`, `cache`; `DrcState`, `check`, `recheck`, `reach` (incremental/root.zig)
 //! - `system`: `SystemRun`, `run`, `checkSystem`, `allModels`; `system.checks`: bumps, bonds,
@@ -87,7 +87,7 @@ pub const waiver_keys = @import("waiver_keys.zig");
 pub const whatif = @import("whatif.zig");
 pub const floorplan = @import("floorplan.zig");
 pub const xor = @import("xor.zig");
-pub const fill = @import("fill.zig");
+pub const fill = @import("fill/root.zig");
 pub const enhance = @import("enhance.zig");
 pub const layout_file = @import("layout_file.zig");
 pub const incremental = @import("incremental/root.zig");

@@ -182,4 +182,5 @@ test {
     _ = @import("voltage_values.zig");
     _ = @import("nets.zig");
     _ = @import("debug_lines.zig");
+    _ = @import("fill.zig");
 }
