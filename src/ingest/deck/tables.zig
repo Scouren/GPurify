@@ -401,22 +401,13 @@ pub const SubstrateModel = struct {
     layers: []const [2]f64,
 };
 
-/// One `pex_tsv` line; each optional part null when the line states none.
-pub const TsvModel = struct {
-    layer: []const u8,
-    length_nm: f64,
-    liner_nm: f64,
-    liner_k: f64,
-    /// The fill metal's resistivity, Ω·µm (`resistivity`): each cut then
-    /// reads `ρ·length / area` in place of the `pex` row's value per cut.
-    resistivity_ohm_um: ?f64 = null,
-    /// The silicon's depletion around the liner (`doping`, `substrate`,
-    /// `bias`, all three or none).
-    depletion: ?TsvDepletion = null,
-    /// How far apart, nm, two cuts' centres may be and still couple
-    /// through the silicon (`coupling_reach`).
-    coupling_reach_nm: ?f64 = null,
-};
+/// One `pex_tsv` line; each optional part null when the line states none:
+/// the fill metal's resistivity, Ω·µm (`resistivity`: each cut then reads
+/// `ρ·length / area` in place of the `pex` row's value per cut), the
+/// silicon's depletion around the liner (`doping`, `substrate`, `bias`,
+/// all three or none), and how far apart, nm, two cuts' centres may be and
+/// still couple through the silicon (`coupling_reach`).
+pub const TsvModel = struct { layer: []const u8, length_nm: f64, liner_nm: f64, liner_k: f64, resistivity_ohm_um: ?f64 = null, depletion: ?TsvDepletion = null, coupling_reach_nm: ?f64 = null };
 
 /// The MOS capacitor a TSV makes with its silicon: the substrate's
 /// doping, cm⁻³, its type, and the TSV's voltage over the flat-band
