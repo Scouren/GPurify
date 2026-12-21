@@ -70,7 +70,7 @@ pub fn writeMarkers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
             .every, .only => if (def) loaded.design.?.def.design else try oneRoot(arena, gds, err, layout),
         };
         if (top.len == 0 or std.mem.findAny(u8, top, " \t\r\n") != null) return refuse(err, "--rdb: the layout's top cell \"{s}\" is not one word, which a results database names its cell by", .{top});
-        const report: rdb.Report = .{ .top = top, .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = layers, .runs = try selected(arena, outputs.runs.items), .violations = &outputs.violations };
+        const report: rdb.Report = .{ .top = top, .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = layers, .runs = try selected(arena, outputs.runs.items), .violations = &outputs.violations, .debug = &outputs.debug };
         var bytes: Writer.Allocating = .init(arena);
         switch (m.rdb_format) {
             .lyrdb => rdb.writeLyrdb(arena, &bytes.writer, &report, if (m.heatmap != null) &heat else null) catch return error.OutOfMemory,

@@ -27,6 +27,7 @@ const RuleTable = ingest.deck.RuleTable;
 const check = @import("check");
 const RuleRun = check.report.RuleRun;
 const Violations = check.report.Violations;
+const Debug = check.erc.debug.Debug;
 
 /// One run's report, as both writers read it. Every pointer is borrowed.
 pub const Report = struct {
@@ -41,6 +42,9 @@ pub const Report = struct {
     runs: []const RuleRun,
     /// The findings, in canonical order (each rule's rows contiguous).
     violations: *const Violations,
+    /// The `report path` lines' answers (`Outputs.debug`); null or empty
+    /// writes no path categories.
+    debug: ?*const Debug = null,
 };
 
 /// The categories, SoA: rule `rule[k]` holds rows `first[k]..` of the

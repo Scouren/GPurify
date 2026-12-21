@@ -49,8 +49,28 @@ E3404, rather than check every rule or none:
 `gpurify drc`, `erc` and `all` select one with `--recipe <name>`; `--rule` and `--skip-rule`
 narrow its rules, and a `--rule` the recipe does not hold is refused (see
 [Selecting rules](../cli.md#selecting-rules)). The library selects one with `RunOptions.recipe`,
-which joins the rules outside it to `RunOptions.deselected`. `gpurify deck` refuses a deck that states a recipe, since the JSON dump has no place
-for one yet.
+which joins the rules outside it to `RunOptions.deselected`. The deck dump (`gpurify deck`) lists each recipe under `recipes`, its name and the rule ids it
+holds, in deck order.
+
+## Shipped presets
+
+The shipped decks state recipes for the supply grid and ESD checks, so a run of those alone,
+or a [floorplan-stage run](../run-features.md#flow-017-what-if-and-floorplan-stage-runs), needs
+no rule list. Each holds rules the deck already states, with the limits and sources of those
+rules; a preset adds no number of its own.
+
+| Deck | `grid` | `esd` |
+|---|---|---|
+| `sky130` | `EM.*` (the per-layer current density rows), `ir_drop` | `esd.pad`, `vgs.esd_nfet` |
+| `gf180mcu` | `EM.*` (tables 14.3 and 14.4), `ir_drop` | `ESD.*`: the ESD marker rows and `ESD.clamp_path` |
+| `ihp_sg13g2` | `EM.*` (the per-metal rows), `ir_drop` | `ESD.pad` |
+| `asap7` | `ir_drop`: the manual states no current limit | none: the manual states no ESD rule |
+
+```sh
+gpurify erc top.gds --deck sky130 --recipe grid --currents currents.json
+```
+
+No preset carries an ESD resistance or current limit: none of the kits publishes one.
 
 ## Class recipes
 

@@ -20,9 +20,15 @@
 //! are answered on PEX's substrate network first (substrate/noise.zig),
 //! their CSV copied to `Outputs.noise_map` when asked.
 //!
+//! Under `How.hierarchical` the `.cell` kinds' rows run cell by cell
+//! (hier_erc/root.zig) and the rest on the flat extraction; when the
+//! hierarchy cannot hold the flat answer every row runs flat, the reason
+//! in `Outputs.erc_flat_because`.
+//!
 //! Contents:
-//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool,
-//!   noise_map: bool, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub const How = struct { dynamic_waves, hierarchical, noise_map }`
+//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How,
+//!   out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn designExtent(loaded: *const Loaded) Bbox`
 
 const std = @import("std");
@@ -51,6 +57,11 @@ const StrId = geom.StrId;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
+const hier_erc = @import("hier_erc/root.zig");
+
+/// How the stage runs: whether the RLC walk keeps its waves, and whether
+/// the `.cell` kinds run cell by cell.
+pub const How = struct { dynamic_waves: bool = false, hierarchical: bool = false, noise_map: bool = false };
 
 /// One placed macro pin wanting its polygon: its conductor, its shape's
 /// bbox and its values.
@@ -64,7 +75,7 @@ const Key = struct {
     }
 };
 
-pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, dynamic_waves: bool, noise_map: bool, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How, out: *Outputs) Allocator.Error!StageStatus {
     if (loaded.netlist_only) return runNetlistErc(scratch, run_arena, loaded, out);
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
         var names: std.ArrayList(u8) = .empty;
@@ -93,7 +104,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         error.Refused => return .{ .refused = why },
         error.OutOfMemory => return error.OutOfMemory,
     };
-    var dynamic: erc.power.drops.DynamicOut = .{ .want_waves = dynamic_waves };
+    var dynamic: erc.power.drops.DynamicOut = .{ .want_waves = how.dynamic_waves };
     defer dynamic.deinit(scratch);
     var heat: erc.thermal.out.Heat = .{};
     if (loaded.power) |table| heat = placePower(scratch, run_arena, table, loaded, extracted, options, &why) catch |err| switch (err) {
@@ -108,7 +119,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     defer thermal.deinit(scratch);
     const distances = try ldeDistances(scratch, loaded, extracted);
     defer scratch.free(distances);
-    const noise = try substrate_noise.answersInto(scratch, run_arena, loaded, extracted, die, noise_map, &out.refusals);
+    const noise = try substrate_noise.answersInto(scratch, run_arena, loaded, extracted, die, how.noise_map, &out.refusals);
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
         .ports = &extracted.ports,
@@ -130,7 +141,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
-    try erc.check(scratch, &loaded.deck.erc, inputs, &violations, &runs);
+    try checkRules(scratch, run_arena, loaded, inputs, how.hierarchical, &violations, &runs, out);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);
@@ -156,6 +167,23 @@ pub fn designExtent(loaded: *const Loaded) Bbox {
 }
 
 // ---- private ----
+
+/// Every ERC row into `violations` and `runs`: flat, or the `.cell` kinds
+/// cell by cell and the rest flat (`hier_erc`), which skips the flat
+/// check when no row, `measure` rule or simulated current is left for it.
+fn checkRules(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, hierarchical: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun), out: *Outputs) Allocator.Error!void {
+    const rs = &loaded.deck.erc;
+    if (!hierarchical) return erc.check(scratch, rs, inputs, violations, runs);
+    if (try hier_erc.checkCells(scratch, run_arena, .{ .rs = rs, .loaded = loaded }, violations, runs, &out.erc_trace)) |why| {
+        out.erc_flat_because = why;
+        out.erc_trace = .{};
+        assert(violations.len() == 0 and runs.items.len == 0);
+        return erc.check(scratch, rs, inputs, violations, runs);
+    }
+    const view = try hier_erc.flatView(scratch, rs);
+    if (view.isEmpty() and rs.measures.rule.items.len == 0 and inputs.currents == null) return;
+    try erc.check(scratch, &view, inputs, violations, runs);
+}
 
 /// `--vcd` and `--windows` placed on the instances `--currents` names
 /// (erc/power/switching.zig `placeInto`), in `run_arena`; refused, `why`

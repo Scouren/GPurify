@@ -27,7 +27,8 @@
 //!   `lde` (`lde_limit`: LVS's layout-dependent distances held to deck limits);
 //!   `substrate_noise` (`substrate_noise`: PEX's substrate noise at victim nets held to deck limits);
 //!   `deck_rules` (deck_rules/: the deck's `measure` rules over nets and devices, report E01)
-//!   `netlist` (netlist.zig: ERC on a netlist alone, its topological rules, report E02)
+//!   `netlist` (netlist.zig: ERC on a netlist alone, its topological rules, report E02);
+//!   `debug` (debug/: why a resistance finding is what it is, report E40)
 //! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
 //! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `check`, `fromDeck`, `TerminalCurrents`
 
@@ -69,6 +70,7 @@ pub const lde = @import("lde.zig");
 pub const substrate_noise = @import("substrate_noise.zig");
 pub const deck_rules = @import("deck_rules/root.zig");
 pub const netlist = @import("netlist.zig");
+pub const debug = @import("debug/root.zig");
 pub const run_ = @import("run.zig");
 pub const check_ = @import("check.zig");
 
@@ -118,4 +120,5 @@ test {
     _ = lde;
     _ = deck_rules;
     _ = netlist;
+    _ = debug;
 }

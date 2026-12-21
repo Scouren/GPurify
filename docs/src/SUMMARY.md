@@ -20,6 +20,7 @@
 - [Add metal fill](how-to/add-metal-fill.md)
 - [Add redundant vias and widen straps](how-to/enhance-a-layout.md)
 - [Compare two layouts](how-to/compare-layouts.md)
+- [Check live in KLayout](how-to/check-live-in-klayout.md)
 - [Check a multi-die system](how-to/check-a-system.md)
 - [Characterise a cell library](how-to/characterise-a-library.md)
 - [Dump a deck as JSON](how-to/dump-a-deck.md)
@@ -30,6 +31,7 @@
 
 - [Command line](reference/cli.md)
 - [Report format](reference/report.md)
+- [Resident process: gpurify serve](reference/serve.md)
 - [Shipped decks](reference/shipped-decks.md)
 - [Deck language](reference/deck/README.md)
   - [Layers](reference/deck/layers.md)
@@ -84,6 +86,7 @@
   - [Connectivity checks](reference/erc/classic.md)
   - [Programmable electrical checks](reference/erc/perc.md)
   - [Planarity checks](reference/erc/planarity.md)
+  - [Hierarchical ERC](reference/erc/hierarchy.md)
 - [PEX checks](reference/pex/README.md)
   - [Resistance extraction](reference/pex/resistance.md)
   - [Capacitance extraction](reference/pex/capacitance.md)

@@ -311,7 +311,7 @@ channel, `ΔR = 4ρ/(πW) · ln csc(π(D − d)/2D)` (within 3 %, the wall's tip
 
 The ERC rule `substrate_noise` drives this network with currents at aggressor nets and reads the
 noise at victim nets, with a noise map over the die
-([ERC-E16](../erc/electromigration.md#erc-e16-substrate-noise-analysis-and-noise-maps)).
+([ERC-E17](../erc/electromigration.md#erc-e17-substrate-noise-analysis-and-noise-maps)).
 
 **Status and limits.** Partial. The profile is the deck's, and no open PDK publishes one. A grid of
 more than 1500 lines on an axis is refused: the lateral modes are dense. The silicon's own

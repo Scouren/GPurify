@@ -76,13 +76,15 @@ gpurify fill|enhance <layout> <out.gds|out.oas> --deck <deck>
 gpurify system <system.json> --reference <netlist>
 gpurify compare <reference.spef> <candidate.spef>
 gpurify deck <file|shipped deck> --format json
+gpurify serve --deck <file|shipped deck>
 ```
 
 A layout is GDSII or OASIS, or DEF with `--lef`. Common options: `--reference` (the LVS
 netlist), `--intent` (ERC design intent), `--currents` (simulated currents
 for EM and IR drop), `--quasistatic <net>` (field-solve a net in PEX),
-`--format text|json|spef|dspf|spice`, `--backend auto|cpu|cuda|hip` and
-`--threads N`. The [command-line reference](https://openfat.github.io/GPurify/reference/cli.html)
+`--format text|json|spef|dspf|spice`, `--backend auto|cpu|cuda|hip`,
+`--threads N` and `--hierarchy hierarchical` (DRC's local rules and ERC's
+per-cell net checks once per cell, with the flat report). The [command-line reference](https://openfat.github.io/GPurify/reference/cli.html)
 lists every command and option.
 
 ## Status
@@ -96,9 +98,9 @@ which says what a `partial` or `missing` row lacks.
 |---|---:|---:|---:|---:|
 | DRC | 61 | 4 | 41 | 0 |
 | LVS | 36 | 1 | 24 | 0 |
-| ERC | 71 | 3 | 16 | 0 |
+| ERC | 71 | 3 | 18 | 0 |
 | PEX | 8 | 0 | 10 | 0 |
-| Flow | 2 | 0 | 12 | 0 |
+| Flow | 2 | 0 | 14 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
 with general deck operations. Open work is tracked in

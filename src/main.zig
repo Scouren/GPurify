@@ -8,7 +8,8 @@
 //! `system <system.json> --reference <netlist>`, `compare <reference>
 //! <candidate>`, `deck <deck> --format json`, `characterise <deck>` or `lvs
 //! --xref <file.lvsdb>` (cli/args.zig, cli/compare.zig, cli/deck.zig,
-//! cli/characterise.zig, cli/xref.zig). `--deck` names a deck file
+//! cli/characterise.zig, cli/xref.zig), or `serve --deck <deck>`, a
+//! resident process answering JSON requests on stdin (cli/serve/). `--deck` names a deck file
 //! or a shipped deck (`sky130`, `gf180mcu`, `ihp_sg13g2`, `asap7`, or `generic_finfet`, asap7's old name).
 //! Every refusal is decided before the report's first byte, so a refused
 //! run leaves stdout empty. The text and JSON reports are then written to
@@ -38,6 +39,7 @@ const options = @import("cli/options.zig");
 const parasitics = @import("cli/parasitics.zig");
 const select = @import("cli/select.zig");
 const incremental = @import("cli/incremental.zig");
+const serve = @import("cli/serve/session.zig");
 
 /// Written into every report header and printed by `--version`: the
 /// package version build.zig.zon states (Rust's `CARGO_PKG_VERSION`, which
@@ -104,6 +106,13 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "lvs") and xref_cli.asked(argv[1..])) return xref_cli.run(arena, env.io, env.dir, argv[1..], out, err);
     // One deck and no layout: the deck dump.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "deck")) return deck_cli.run(arena, env.io, env.dir, argv[1..], out, err);
+    // A deck held resident, and one request a line on standard input.
+    if (argv.len > 0 and std.mem.eql(u8, argv[0], "serve")) {
+        const buffer = try env.gpa.alloc(u8, serve.max_line);
+        defer env.gpa.free(buffer);
+        var in = std.Io.File.stdin().reader(env.io, buffer);
+        return serve.run(env.gpa, env.io, env.dir, argv[1..], &in.interface, out, err, tool_version);
+    }
     // One deck and no layout: its pattern capacitance tables.
     if (argv.len > 0 and std.mem.eql(u8, argv[0], "characterise")) return characterise_cli.run(arena, env.io, env.dir, argv[1..], cpuThreads(), out, err);
     var message: []const u8 = "";
@@ -320,7 +329,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try writeText(out, ran);
             try out.writeAll(held.written());
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -408,6 +417,8 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     if (session) |*s| try s.writeNotes(err);
+    // A hierarchical ERC run that had to check every rule flat says why.
+    if (out.outputs.erc_flat_because) |because| try err.print("note: hierarchy: erc runs flat: {s}\n", .{because});
     // A --tile too small for the layout ran at a larger edge: say which.
     if (out.outputs.tile_raised) |r| {
         const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);
@@ -439,6 +450,8 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
     try gpurify.@"export".dynamic.writeText(w, strings, &o.dynamic);
+    try gpurify.@"export".debug.writeText(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.debug);
+    try gpurify.@"export".stale.writeText(w, o.stale_waivers.items);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
@@ -637,6 +650,7 @@ test {
     _ = markers;
     _ = options;
     _ = select;
+    _ = serve;
     _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/dynamic.zig");
@@ -648,6 +662,8 @@ test {
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/magnified.zig");
     _ = @import("cli/tests/select.zig");
+    _ = @import("cli/tests/serve.zig");
+    if (@import("paths").comparison_tests) _ = @import("cli/tests/klayout_live.zig");
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");

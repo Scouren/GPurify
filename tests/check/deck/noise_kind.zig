@@ -51,7 +51,7 @@ test "the substrate noise form survives printing" {
 }
 
 test "a substrate noise row a solve cannot read is refused" {
-    // Oracle: the refusals docs/src/reference/erc/electromigration.md (ERC-E16)
+    // Oracle: the refusals docs/src/reference/erc/electromigration.md (ERC-E17)
     // states: a current per aggressor, a positive limit, no negative
     // frequency, an aggressor and a victim named.
     const swaps = [_][2][]const u8{

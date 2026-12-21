@@ -49,6 +49,7 @@ const changed_options = .{
     .{ "random_walk", 0.5 },
     .{ "loops", @as(@FieldType(gpurify.RunOptions, "loops"), .{ .ladder = true }) },
     .{ "drc_mode", .flat },
+    .{ "erc_hierarchical", true },
     .{ "tile_um", 2.0 },
     .{ "shorts", @as(@FieldType(gpurify.RunOptions, "shorts"), .{ .supplies_first = true }) },
     .{ "reads_layout", true },
@@ -58,6 +59,7 @@ const changed_options = .{
     .{ "lvs_mode", .early },
     .{ "dynamic_waves", true },
     .{ "noise_map", true },
+    .{ "floorplan", true },
 };
 
 /// The `RunOptions` fields the key leaves out (checkpoint/key.zig), or
@@ -444,6 +446,7 @@ test "a directory from another deck, layout, input set, option set or tool refus
     }
     // Every keyed option, changed alone; the table names every field.
     comptime for (@typeInfo(gpurify.RunOptions).@"struct".field_names) |f| {
+        @setEvalBranchQuota(100_000);
         var named = false;
         for (unkeyed_options) |u| named = named or std.mem.eql(u8, u, f);
         for (changed_options) |c| named = named or std.mem.eql(u8, c[0], f);

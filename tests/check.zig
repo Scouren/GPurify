@@ -131,6 +131,7 @@ test {
     _ = @import("check/erc/net_facts.zig");
     _ = @import("check/erc/power_grid_laws.zig");
     _ = @import("check/erc/effective_resistance_laws.zig");
+    _ = @import("check/erc/path_debug.zig");
     _ = @import("check/erc/reference_solve.zig");
     _ = @import("check/erc/reference_voltage.zig");
     _ = @import("check/erc/voltage_drop/root.zig");

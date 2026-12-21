@@ -152,6 +152,7 @@ Each page holds one entry per check, in catalog order.
 | [Connectivity checks](classic.md) | ERC-G1 to ERC-G9 | Floating gates and wells, shorts, multiple drivers, soft connections and unconnected pins | Some rules |
 | [Programmable electrical checks](perc.md) | ERC-H1 to ERC-H6 | Path checks by net type, analog matching groups and fan-out; DC currents, floating-gate drift and operating points by simulation; the connectivity checks on a netlist alone | Some rules |
 | [Planarity checks](planarity.md) | ERC-B1 | Metal density and predicted polish thickness out of range | No |
+| [Hierarchical ERC](hierarchy.md) | ERC-I1 | Nothing by itself: which rules run once per cell under `--hierarchy hierarchical` | No |
 
 For why the power-grid numbers come out as they do, see
 [How GPurify computes IR drop and electromigration](../../explanation/ir-drop-and-em.md).

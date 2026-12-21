@@ -57,6 +57,7 @@ test {
     _ = @import("gpurify/hier_census.zig");
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
+    _ = @import("gpurify/hier_erc.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
@@ -78,6 +79,7 @@ test {
     _ = @import("gpurify/triage.zig");
     _ = @import("gpurify/edits.zig");
     _ = @import("gpurify/oasis/root.zig");
+    _ = @import("gpurify/serve.zig");
     _ = @import("gpurify/incremental/root.zig");
     _ = @import("gpurify/def.zig");
     _ = @import("gpurify/resistance.zig");
@@ -115,6 +117,9 @@ test {
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");
+    _ = @import("gpurify/path_debug.zig");
+    _ = @import("gpurify/waivers_keyed.zig");
+    _ = @import("gpurify/whatif.zig");
     _ = @import("gpurify/erc_dynamic.zig");
     _ = @import("gpurify/esd_netlist.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");

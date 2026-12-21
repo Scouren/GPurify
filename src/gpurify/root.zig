@@ -14,6 +14,8 @@
 //! - `pdks`: the four shipped decks, `pdks.decks` by name (pdks.zig)
 //! - `foreign_deck`: the SVRF, PVL and PXL front end, `foreign_deck.translate` (ingest/foreign/root.zig)
 //! - `integration`: the DEF integration checks (integration.zig)
+//! - `waiver_keys`: `Keys`, `writeLines`, `lineOf` (waiver_keys.zig: keyed and stale waivers, E41)
+//! - `whatif`: `parseEdits`, `editedRun`, `compareInto`, `writeText` (whatif.zig); `floorplan`: `refuseMissingInto` (floorplan.zig) (E42)
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
 //! - `fill`: `fillInto`, `fillGds` (fill.zig); `enhance`: `enhanceGds` (enhance.zig);
@@ -28,6 +30,7 @@
 //! - `hier_drc`: hierarchical DRC, `Mode`, `Path`, `run`, the route table `kinds` (hier_drc/root.zig)
 //! - `tile`: tiled DRC, `Options`, `run`, the tiling table `reach` (tile/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
+//! - `hier_erc`: hierarchical ERC, its route table `kinds` (hier_erc/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
@@ -37,12 +40,15 @@
 //!   units of DRC rules and of the ERC, LVS and PEX stages (checkpoint/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
-//! - `Die`, `loadDie`, `readDie`, `loadDeck` (load.zig)
+//! - `Die`, `loadDie`, `readDie`, `loadDeck`, `DeckSource`, `readDeck`, `compileDeck`, `Prepared`, `prepare`, `loadPrepared` (load.zig)
+//! - `serve`: a resident deck and layout, edited and checked again, `Resident`, `Checked`, `Shape` (serve/root.zig)
 //! - `power_table`: `Row`, `parsePower`, `placePower`, `--power`'s heat (power_table.zig)
 //! - `export`: the report writers (export/*.zig)
 //!   - `header`: `Header`, `Error`, `Diagnostic`; `LayerTable` (ingest), the writers' layer names
 //!   - `json`: `writeReport`, `writeReportWith`, `writeString`
 //!   - `thermal`: `writeText`, `writeJson`, `writeGrid`, the thermal map's wire table and grid file
+//!   - `debug`: `writeText`, `writeJson`, the `report path` lines' paths, layers and heat maps
+//!   - `stale`: `writeText`, `writeJson`, the waivers that covered nothing
 //!   - `dynamic`: `writeText`, `writeJson`, `writeWaves`, the dynamic IR drop report's tables and wave file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
@@ -78,6 +84,9 @@ pub const characterise = @import("characterise.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
 pub const p2p = @import("p2p.zig");
+pub const waiver_keys = @import("waiver_keys.zig");
+pub const whatif = @import("whatif.zig");
+pub const floorplan = @import("floorplan.zig");
 pub const xor = @import("xor.zig");
 pub const fill = @import("fill.zig");
 pub const enhance = @import("enhance.zig");
@@ -91,11 +100,13 @@ pub const rail_grid = @import("rail_grid.zig");
 pub const hier_drc = @import("hier_drc/root.zig");
 pub const tile = @import("tile/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
+pub const hier_erc = @import("hier_erc/root.zig");
 pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
 pub const checkpoint = @import("checkpoint/root.zig");
+pub const serve = @import("serve/root.zig");
 pub const early = @import("early/root.zig");
 pub const asked = @import("selection.zig").asked;
 pub const regions = @import("regions.zig");
@@ -117,6 +128,12 @@ pub const Die = load_.Die;
 pub const loadDie = load_.loadDie;
 pub const readDie = load_.readDie;
 pub const loadDeck = load_.loadDeck;
+pub const DeckSource = load_.DeckSource;
+pub const readDeck = load_.readDeck;
+pub const compileDeck = load_.compileDeck;
+pub const Prepared = load_.Prepared;
+pub const prepare = load_.prepare;
+pub const loadPrepared = load_.loadPrepared;
 pub const internReportIds = load_.internReportIds;
 pub const loadHierarchy = load_.loadHierarchy;
 
@@ -166,6 +183,8 @@ pub const @"export" = struct {
     pub const variation = @import("export/variation.zig");
     pub const thermal = @import("export/thermal.zig");
     pub const dynamic = @import("export/dynamic.zig");
+    pub const debug = @import("export/debug.zig");
+    pub const stale = @import("export/stale.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");

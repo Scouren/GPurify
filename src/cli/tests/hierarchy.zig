@@ -2,7 +2,9 @@
 //! loads and checks in steps (main.zig `selectedRun`): the run leaves out
 //! the flat layout when nothing in it reads it (hier_drc/need.zig), says
 //! why on stderr when something does, and its report is the flat run's;
-//! `--hierarchy tiled` says on stderr when it raised `--tile`.
+//! `--hierarchy tiled` says on stderr when it raised `--tile`; `erc
+//! --hierarchy hierarchical` reports what flat does, and says on stderr
+//! when it ran flat.
 //!
 //! Contents: tests only.
 
@@ -128,5 +130,43 @@ test "drc --hierarchy tiled names the tile edge it raised, and reports what flat
         try testing.expectEqual(flat[0], got[0]);
         try testing.expectEqualStrings(flat[1], got[1]);
         try testing.expectEqualStrings(try std.mem.concat(arena, u8, &.{ case.note, flat[2] }), got[2]);
+    }
+}
+
+test "erc --hierarchy hierarchical reports what flat does, and says why when it runs flat" {
+    // Oracle: the flat run (flat is ERC's default). A cell with one NMOS
+    // whose gate net reaches only the gate, placed as drawn, reflected and
+    // a quarter turn: three floating gates either way. A deck with a global
+    // layer makes the run flat (hier_lvs.flatReason) and stderr says so
+    // first; otherwise stderr is the flat run's.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cells = [_]gds.Structure{
+        .{ .name = "N", .rects = &.{ .{ 1, 0, .{ 0, 0, 1000, 400 } }, .{ 3, 0, .{ -100, -100, 1100, 500 } }, .{ 2, 0, .{ 400, -300, 600, 700 } } } },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "N" }, .{ .cell = "N", .reflect = true, .at = .{ 5000, 0 } }, .{ .cell = "N", .quarter_turns = 1, .at = .{ 10_000, 0 } } } },
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    const head = "grid 1nm\nlayer diff = gds(1, 0)\nlayer poly = gds(2, 0)\nlayer nsdm = gds(3, 0)\nlayer sub = gds(60, 0)\n" ++
+        "layer diff_active = diff not poly\nlayer gate = poly and diff\nlayer gate_n = gate and nsdm\n" ++
+        "connect conductors [diff_active, poly]\nconnect touch_within_layer\n";
+    const tail = "device mos gate_n model \"nmos\" terminals [poly, diff_active, diff_active]\nrule fg floating_gate(; labels_are_ports: false)\n";
+    const Case = struct { deck: []const u8, note: []const u8 };
+    const cases = [_]Case{
+        .{ .deck = head ++ tail, .note = "" },
+        .{ .deck = head ++ "connect global sub\n" ++ tail, .note = "note: hierarchy: erc runs flat: the deck states a global layer, one net across every cell\n" },
+    };
+    for (cases) |case| {
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = case.deck });
+        const flat = try runIn(arena, tmp.dir, &.{ "erc", "t.gds", "--deck", "t.deck" });
+        const hier = try runIn(arena, tmp.dir, &.{ "erc", "t.gds", "--deck", "t.deck", "--hierarchy", "hierarchical" });
+        try testing.expect(std.mem.indexOf(u8, flat[1], "fg: ran, examined 3 shapes, found 3 violations") != null);
+        try testing.expectEqual(flat[0], hier[0]);
+        try testing.expectEqualStrings(flat[1], hier[1]);
+        try testing.expectEqualStrings(try std.mem.concat(arena, u8, &.{ case.note, flat[2] }), hier[2]);
     }
 }
