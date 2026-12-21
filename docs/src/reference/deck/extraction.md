@@ -20,7 +20,7 @@ pex_exclude <marker layer>
 pex_partial
 pex_scale [resistance <f>] [capacitance <f>] [coupling <f>] [inductance <f>] [nets "<net>" ...]
 resistance path|mesh cell <len> [plate <ratio>] [nets "<net>" ...]
-pex_fill <layer> floating|grounded|ignored
+pex_fill <layer> floating|grounded|ignored [virtual]
 pex_device "<model>" [gate_contact_cap <c/len> gate_diffusion_cap <c/len>] [lde] [gate_sheet <res>] [trench_contact <res·len>]
 pex_tsv <cut layer> length <len> liner <len> liner_k <k> [resistivity <res·len>] [doping <N> substrate p|n bias <V>] [coupling_reach <len>]
 pex_substrate ports [<layer>, ...] backside grounded|floating profile [(<len>, <ohm·cm>), ...]
@@ -406,7 +406,7 @@ resistance path cell 50nm plate 0.5 nets "VDD" "VSS"
 ## Metal fill
 
 ```text
-pex_fill <layer> floating|grounded|ignored
+pex_fill <layer> floating|grounded|ignored [virtual]
 ```
 
 ```text
@@ -428,7 +428,8 @@ piece, not a signal.
 
 Fill between field-solved nets is solved with them, each piece a conductor of its own. Either way
 the fill's own nets are gone from the output. The layer is a conductor with a `pex`
-line, stated once. Which treatment a foundry signs off with is its own; no open deck states one.
+line, stated once. `virtual` draws the fill inside the run from the layer's `fill` line, as
+`gpurify fill` would draw it, and writes no shape; the deck must state that `fill` line. Which treatment a foundry signs off with is its own; no open deck states one.
 
 ## Device-region capacitance
 

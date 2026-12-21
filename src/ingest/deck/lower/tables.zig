@@ -57,7 +57,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
         }
         break :blk .{ .operating_k = t.operating_k, .nominal_k = t.nominal_k, .rows = rows };
     } else null;
-    try checkPexModels(c, &doc.pex_models, &layers, connectivity);
+    try checkPexModels(c, &doc.pex_models, &layers, connectivity, &doc.edits);
     try checkReduction(c, doc.pex_models.reduction, (doc.extraction orelse tables.Extraction{}).kind, corners.len + sensitivities.len != 0);
     try checkEdits(c, &doc.edits, &layers);
     for (doc.pex_models.device.items, 0..) |device, at| {
@@ -199,8 +199,8 @@ fn buildWaivers(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error
 /// and `pex_fill` layer a conductor, each fill layer once, each
 /// `pex_exclude` marker a declared layer, each process effect on a
 /// conductor (a `pex_via` on a cut) with declared masks and one sheet
-/// source.
-fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerTable, connectivity: tables.Connectivity) Error!void {
+/// source, each virtual fill layer drawn by a `fill` line.
+fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerTable, connectivity: tables.Connectivity, edits: *const tables.Edits) Error!void {
     for (models.tsv.items, 0..) |tsv, at| {
         const id = try c.layerOf(layers, tsv.layer, "pex_tsv");
         if (std.mem.indexOfScalar(LayerId, connectivity.via_cut, id) == null) return c.malformed("pex_tsv {s}: not a `connect via` cut layer", .{tsv.layer});
@@ -236,6 +236,8 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         const id = try c.layerOf(layers, fill.layer, "pex_fill");
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) return c.malformed("pex_fill {s}: not a `connect conductors` layer, so it holds no net", .{fill.layer});
         for (models.fill.items[0..at]) |e| if (std.mem.eql(u8, e.layer, fill.layer)) return c.malformed("pex_fill {s}: stated twice", .{fill.layer});
+        const drawn = for (edits.fill.items) |f| (if (std.mem.eql(u8, f.layer, fill.layer)) break true) else false;
+        if (fill.virtual and !drawn) return c.malformed("pex_fill {s} virtual: no `fill {s}` line draws it", .{ fill.layer, fill.layer });
     }
 }
 

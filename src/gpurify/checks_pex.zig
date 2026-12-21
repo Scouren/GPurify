@@ -7,7 +7,8 @@
 //! Closed forms over every net, or the deck's pattern tables
 //! (pex_patterns.zig); the named nets and those its `pex_field` policy
 //! sends field-solved for capacitance and inductance and laid over them; device-region, TSV,
-//! substrate and fill effects; reduced to the deck's extraction type,
+//! substrate and fill effects, the deck's virtual fill drawn first
+//! (pex_fill.zig); reduced to the deck's extraction type,
 //! scaled by its `pex_scale` lines (pex_scale.zig), kept to its
 //! `pex_select` nets (pex_select.zig) and reduced by its
 //! `pex_reduce` lines (pex_reduce.zig), over the shapes its `pex_exclude`
@@ -26,6 +27,7 @@
 //! - `pub const no_halo`, `pub fn couplingHalo(extraction: ingest.deck.Extraction) ?f64`
 //! - `pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytical.Error, layer: LayerId) Allocator.Error![]const u8`
 //! - `pub fn solveRefusal(arena: Allocator, loaded: *const Loaded, err: extract.capacitance.Error, diag: extract.capacitance.Diagnostic) Allocator.Error![]const u8`
+//! - `pub fn stackOf(s: *const ProcessStack) extract.Stack`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -57,6 +59,7 @@ const pex_resistance = @import("pex_resistance.zig");
 const pex_inner = @import("pex_inner.zig");
 const pex_effects = @import("pex_effects.zig");
 const pex_patterns = @import("pex_patterns.zig");
+const pex_fill = @import("pex_fill.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -87,6 +90,8 @@ const Pex = struct {
     clamps: ?*extract.process.Clamps = null,
     /// The deck's pattern capacitance tables (pex_patterns.zig).
     patterns: ?pex_patterns.Tables = null,
+    /// The virtual fill's nets, after the design's (pex_fill.zig).
+    virtual: []const extract.fill.Fill = &.{},
 
     /// One stack's network in the run arena, or null with `why` set.
     fn network(p: Pex, stack_in: *const ProcessStack, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
@@ -187,7 +192,7 @@ const Pex = struct {
     /// `shapes`; `p` itself with no edits; null with `why` set.
     fn over(p: Pex, edits: []const ingest.deck.CornerEdit, shapes: *pex_corners.Shapes, why: *[]const u8) Allocator.Error!?Pex {
         if (edits.len == 0) return p;
-        if (try pex_corners.editedInto(p.scratch, p.store, p.poly_net, p.extracted.nets.netCount(), edits, shapes)) |r| {
+        if (try pex_corners.editedInto(p.scratch, p.store, p.poly_net, p.extracted.nets.netCount() + @as(u32, @intCast(p.virtual.len)), edits, shapes)) |r| {
             why.* = try pex_corners.refusalText(p.run_arena, p.loaded, p.extracted, r);
             return null;
         }
@@ -326,7 +331,8 @@ const Pex = struct {
     }
 
     /// Every net drawn only on `pex_fill` layers, ascending, with the
-    /// treatment of the first fill layer (deck order) it is on.
+    /// treatment of the first fill layer (deck order) it is on; then the
+    /// virtual fill's.
     fn fillNets(p: Pex) Allocator.Error![]const extract.fill.Fill {
         const loaded = p.loaded;
         const deck = &loaded.deck.deck;
@@ -337,8 +343,7 @@ const Pex = struct {
             try treatments.append(p.scratch, row.treatment);
         };
         var out: std.ArrayList(extract.fill.Fill) = .empty;
-        if (layers.items.len == 0) return out.items;
-        for (0..p.extracted.nets.netCount()) |n| {
+        if (layers.items.len != 0) for (0..p.extracted.nets.netCount()) |n| {
             const polys = p.extracted.nets.polysOf(@fromBackingInt(@as(u32, @intCast(n))));
             if (polys.len == 0) continue;
             const all_fill = for (polys) |poly| {
@@ -349,7 +354,8 @@ const Pex = struct {
                 if (for (polys) |poly| (if (loaded.store.polyLayer(poly) == l) break true) else false) break t;
             } else unreachable; // every polygon is on a fill layer
             try out.append(p.scratch, .{ .net = @intCast(n), .treatment = first });
-        }
+        };
+        try out.appendSlice(p.scratch, p.virtual);
         return out.items;
     }
 };
@@ -384,6 +390,16 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
             pex.poly_net = s.poly_net.items;
             pex.nets = &s.nets;
             out.pex_shapes = s;
+        },
+    }
+    switch (try pex_fill.virtualShapes(scratch, run_arena, loaded, pex.store, pex.poly_net, extracted.nets.netCount())) {
+        .none => {},
+        .refused => |why| return .{ .refused = why },
+        .filled => |f| {
+            pex.store = &f.shapes.store;
+            pex.poly_net = f.shapes.poly_net.items;
+            pex.nets = &f.shapes.nets;
+            pex.virtual = f.fills;
         },
     }
     const deck = &loaded.deck.deck;
@@ -503,6 +519,11 @@ pub fn solveRefusal(arena: Allocator, loaded: *const Loaded, err: extract.capaci
     return std.fmt.allocPrint(arena, "layer {s}: {s}", .{ try layerName(arena, loaded, diag.layer), mesh });
 }
 
+/// A deck's process stack as the field solver's plain columns.
+pub fn stackOf(s: *const ProcessStack) extract.Stack {
+    return .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k, .side_k = s.side_k };
+}
+
 // ---- private ----
 
 /// Why a random-walk solve produced no capacitance, naming the deck layer
@@ -526,10 +547,6 @@ fn walkRefusal(arena: Allocator, loaded: *const Loaded, err: extract.frw.Extract
 /// A corner's refusal, under the corner's name.
 fn cornerRefusal(arena: Allocator, loaded: *const Loaded, name: geom.StrId, why: []const u8) Allocator.Error![]const u8 {
     return std.fmt.allocPrint(arena, "corner {s}: {s}", .{ loaded.strings.resolve(name), why });
-}
-
-fn stackOf(s: *const ProcessStack) extract.Stack {
-    return .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k, .side_k = s.side_k };
 }
 
 /// The net of the first terminal in `role`, `extract.none` without one.

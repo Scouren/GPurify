@@ -116,6 +116,8 @@ test {
     _ = @import("gpurify/lvs_relations/root.zig");
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/system_pex.zig");
+    _ = @import("gpurify/system_joint.zig");
+    _ = @import("gpurify/virtual_fill.zig");
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");
     _ = @import("gpurify/path_debug.zig");

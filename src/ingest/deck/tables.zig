@@ -235,7 +235,8 @@ pub const WidenSpec = struct {
 
 /// The parasitic models beyond the `pex` stack, by layer name as written.
 pub const PexModels = struct {
-    /// `pex_fill <layer> floating|grounded|ignored` (catalog PEX-012).
+    /// `pex_fill <layer> floating|grounded|ignored [virtual]` (catalog
+    /// PEX-012); `virtual`: drawn by the layer's `fill` line in the run.
     fill: std.ArrayList(FillRow) = .empty,
     /// `pex_device "<model>" gate_contact_cap <c> gate_diffusion_cap <c>` (PEX-011).
     device: std.ArrayList(DeviceParasitics) = .empty,
@@ -377,7 +378,7 @@ pub const Reduction = struct {
     }
 };
 
-pub const FillRow = struct { layer: []const u8, treatment: FillTreatment };
+pub const FillRow = struct { layer: []const u8, treatment: FillTreatment, virtual: bool = false };
 
 /// How PEX treats metal fill, as StarRC and Quantus offer it.
 pub const FillTreatment = enum {

@@ -409,7 +409,7 @@ fn expression(p: *const Printer, out: *std.ArrayList(u8), program: []const sourc
 fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     const d = p.source;
     const a = p.arena;
-    for (d.pex_models.fill.items) |f| try out.print(a, "pex_fill {s} {s}\n", .{ f.layer, f.treatment.word() });
+    for (d.pex_models.fill.items) |f| try out.print(a, "pex_fill {s} {s}{s}\n", .{ f.layer, f.treatment.word(), if (f.virtual) " virtual" else "" });
     for (d.pex_models.tsv.items) |t| {
         try out.print(a, "pex_tsv {s} length {s}nm liner {s}nm liner_k {s}", .{ t.layer, try p.number(t.length_nm), try p.number(t.liner_nm), try p.number(t.liner_k) });
         if (t.resistivity_ohm_um) |rho| try out.print(a, " resistivity {s}ohm·um", .{try p.number(rho)});
