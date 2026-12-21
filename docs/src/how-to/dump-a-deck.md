@@ -46,6 +46,8 @@
    ],
    ```
 
+   After `rules` comes `recipes`, one per [recipe](../reference/deck/recipes.md) the deck states: its `name` and the rule ids it holds.
+
    A layer `id` is its index in `layers`, and every other key names layers by that id. Drawn layers come first, sorted by name, then derived layers in the order the deck declares them. A rule's `layers` are in the order the check takes them, which for an enclosure is outer first: `[0,2]` is `met1` around `via`, though the deck writes `enclosure(via, met1)`.
 
 4. Read the answers for the layer you generate. `answers.layers` has one entry per layer id, with the deck's values already worked out:

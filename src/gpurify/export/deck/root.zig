@@ -48,6 +48,8 @@
 //!   `model` (a device model) or `name` (a quoted non-model name). A list
 //!   is one entry per element, in order; a parameter written `none` is
 //!   absent.
+//! - `recipes`: one per `recipe` statement, in the deck's order: `name`
+//!   and `rules`, the rule ids it holds in deck order.
 //! - `connectivity`: `conductors`, `vias` (`cut`, `connects: [a, b]`),
 //!   `soft_vias` (`cut`, `connects: [upper, lower]`; only when the deck
 //!   states one), `touch_within_layer`, `global`, `labels` (`layer`,
@@ -142,12 +144,11 @@ pub const format = "gpurify-deck/1";
 pub const Error = answers.Error;
 
 /// The statement of `cd` the dump has no place for, as a phrase for the
-/// refusal ("a `recipe` statement"), or null. `writeDeck` refuses a deck
+/// refusal ("a `pattern` statement"), or null. `writeDeck` refuses a deck
 /// that has one.
 pub fn unrepresented(cd: *const CompiledDeck) ?[]const u8 {
     const d = &cd.deck;
     if (d.hierarchy.count() > 0) return "a `hierarchy` control";
-    if (d.recipes.len() > 0) return "a `recipe` statement";
     if (d.patterns.count() > 0) return "a `pattern` statement";
     return null;
 }
@@ -172,6 +173,8 @@ pub fn writeDeck(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, string
     try layers(w, cd, strings);
     try w.writeAll(",\n\"rules\":[");
     try rules(w, cd, strings);
+    try w.writeAll(",\n\"recipes\":[");
+    try recipes(w, cd, strings);
     try w.writeAll(",\n\"connectivity\":");
     try connectivity(w, cd);
     try w.writeAll(",\n\"devices\":[");
@@ -294,6 +297,23 @@ fn rules(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!vo
         try w.writeAll("]}");
     }
     try close(w, t.spec.len);
+}
+
+fn recipes(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!void {
+    const t = &cd.deck.recipes;
+    assert(t.start.len == t.len() + 1);
+    for (0..t.len()) |i| {
+        try item(w, i);
+        try w.writeAll("{\"name\":");
+        try writeString(w, strings.resolve(t.name[i]));
+        try w.writeAll(",\"rules\":[");
+        for (t.rules[t.start[i]..t.start[i + 1]], 0..) |rule, k| {
+            if (k > 0) try w.writeByte(',');
+            try writeString(w, strings.resolve(rule));
+        }
+        try w.writeAll("]}");
+    }
+    try close(w, t.len());
 }
 
 /// The deck spelling of engine kind `kind`: its first kind-table row's.
@@ -623,7 +643,8 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
     // The answers follow each query's definition: met1's narrowest width 140,
     // its one spacing 140 at either query, its density row a maximum; via in
     // met1 30 on all sides; nfet's oxide limit 1800 mV and its pair coefficient
-    // as stated. Every other answer is null or empty.
+    // as stated; the recipe `m1.*` holds the four m1 rules in deck order.
+    // Every other answer is null or empty.
     const small_deck =
         \\grid 5nm
         \\layer met1 = gds(68, 20)
@@ -644,6 +665,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\lvs range "nfet" w >= 420nm
         \\pex met1 thickness 360nm height 1000nm sheet 0.125ohm dielectric 4 area_cap 25aF/um2 fringe_cap 40aF/um
         \\corner slow met1 sheet 0.15ohm
+        \\recipe metal { m1.* }
         \\
     ;
     const testing = std.testing;
@@ -673,6 +695,9 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\{"id":"m1.d","kind":"density","keyword":"density","domain":"drc","severity":"error","layers":[0],"params":[{"name":"window","value":700000,"unit":"nm"},{"name":"step","value":70000,"unit":"nm"},{"name":"limit","value":0.77,"unit":"1"},{"name":"maximum","value":true}]},
         \\{"id":"via.e","kind":"min_enclosure","keyword":"enclosure","domain":"drc","severity":"error","layers":[0,2],"params":[{"name":"limit","value":30,"unit":"nm"}]},
         \\{"id":"GOX","kind":"gate_oxide","keyword":"gate_oxide","domain":"erc","severity":"error","layers":[],"params":[{"name":"model","model":"nfet"},{"name":"max_voltage","value":1800,"unit":"mV"}]}
+        \\],
+        \\"recipes":[
+        \\{"name":"metal","rules":["m1.1","m1.2","m1.6","m1.d"]}
         \\],
         \\"connectivity":{"conductors":[1,0],"vias":[{"cut":2,"connects":[1,0]}],"touch_within_layer":false,"global":[],"labels":[]},
         \\"devices":[

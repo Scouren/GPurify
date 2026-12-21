@@ -649,6 +649,14 @@ rule EM.met3_via2 em_current_density(met3, via2; max_density: 6.8mA/um, max_curr
 rule EM.met4_via3 em_current_density(met4, via3_m3; max_density: 6.8mA/um, max_current_per_cut: 0.48mA, narrow: none)
 rule EM.met5_via4 em_current_density(met5, via4_m4; max_density: 10.17mA/um, max_current_per_cut: 2.49mA, narrow: none)
 
+# Presets (report E42), each a recipe a run selects with --recipe: the grid
+# checks, the EM rows above [S8] and IR drop, whose limits are the design
+# intent's; the ESD checks, clamp presence on pads with the PDK's ESD clamp
+# models and their gate limit [S7]. No ESD resistance or current limit is
+# preset: the PDK publishes none.
+recipe grid { EM.* ir_drop }
+recipe esd { esd.pad vgs.esd_nfet }
+
 # Maximum metal density [S8]: 700um windows stepped by 70um, met1-met4 (met5
 # states none). The router's limit, not a sign-off rule ([S1] m1.pd.1-m4.pd.1
 # are recommended only), so an ERC warning over whole windows only.

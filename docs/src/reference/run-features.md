@@ -190,7 +190,7 @@ rules:
   m2.s: ran, examined 1 shapes, found 0 violations
   def.fill_outside_die: ran, examined 1 shapes, found 1 violations
   def.component_outside_die: ran, examined 4 shapes, found 0 violations
-  def.component_overlap: ran, examined 4 shapes, found 1 violations
+  def.component_overlap: ran, examined 1 shapes, found 1 violations
   def.off_site: ran, examined 2 shapes, found 1 violations
   def.pin_off_track: ran, examined 2 shapes, found 1 violations
   def.off_manufacturing_grid: ran, examined 7 shapes, found 0 violations
@@ -850,3 +850,95 @@ tile, so a kill inside a long tiled rule loses that rule's tiles. ERC, LVS and P
 unit, so a kill inside one of them loses that stage.
 
 **Sources.** GPurify-specific; no commercial verifier documents its checkpoint format.
+
+## Debugging and what-if
+
+### FLOW-016: Keyed and stale waivers
+
+**What it catches.** A waiver that no longer covers anything, and the need to draw a shape for every
+accepted exception. Exceptions are usually about a net, a device or a pair of points, not a place,
+and a waiver left behind after the layout moved hides nothing but still reads as an exception.
+
+**How GPurify measures it.** Beside the layer waivers of [Waivers](deck/waivers.md), a `waive` line
+may name a net, a device or a path by key: a net or device name glob, or two points one on each of
+the violation's shapes. Each waived violation stays listed under `waived`. After the waivers are
+applied, every waiver of a rule that ran and covered nothing is named as stale, by its line, in the
+text report and under `stale_waivers` in the JSON one. `gpurify.waiver_keys.writeLines` writes a
+waiver file from a run's violations, one keyed line each, which waives them all when included.
+
+**In the deck.**
+
+```text
+waive P2P.vdd net "VDD*"
+waive short device "R1"
+waive P2P.vdd path (2um, 0.5um) (18um, 0.5um)
+```
+
+**Example output.**
+
+```text
+waived: 1
+  short error at nowhere measured 0 against limit 1 on device R1
+...
+stale waiver: waive short device "R9"
+```
+
+**Status and limits.** Partial. On a layout a device is named by its extracted layout name (`M3`),
+not by a reference instance path, even when LVS pairs it. The command line has no option to write a
+waiver file. A finding with no net, device or second shape is covered by no key.
+
+**Sources.** Siemens Calibre Auto-Waivers and Cadence PVS waivers (waivers by net, cell and
+location, and reports of waivers that matched nothing).
+
+### FLOW-017: What-if and floorplan-stage runs
+
+**What it catches.** The effect of a fix before it is drawn: whether a wider strap, one more via or
+a lower sheet resistance brings a resistance or current check under its limit. And, early in a
+design, a supply grid or ESD network that is not drawn yet: a grid rule over layers that hold no
+shapes finds nothing, which a plain run reports as clean.
+
+**How GPurify measures it.** `gpurify.whatif.editedRun` re-runs the checks with edits read from a
+side file, one per line, `#` a comment:
+
+```text
+# a met2 strap over the loads, one via at each end, and a thinner met1
+add met2 (6um, 0um) (14um, 1um)
+add via1 (6000nm, 400nm) (6200nm, 600nm)
+add via1 (13800nm, 400nm) (14um, 0.6um)
+sheet met1 0.25ohm
+```
+
+An `add` writes the rectangle into a copy of the layout's GDSII bytes, in the top cell on the
+drawn layer's stream, and the copy is loaded as the file would be, so the edited run is the run of
+a layout with the shape drawn in, byte for byte. A `sheet` replaces the layer's `pex` sheet
+resistance for that run. The layout file is not touched. `compareInto` and `writeText` then put
+each rule's finding count and worst value beside the unedited run's, one line per rule that
+changed.
+
+`RunOptions.floorplan` makes an ERC run a floorplan-stage run: each grid or ESD rule that ran
+(IR drop, electromigration, point-to-point resistance, every ESD kind) over a layer with no shape
+is refused, its refusal naming those layers, and the run does not pass. A rule reads its own layer
+arguments, or, without any, every conductor and via cut of the connectivity. Its findings stay
+listed. The shipped decks name their grid and ESD rules as the `grid` and `esd`
+[presets](deck/recipes.md#shipped-presets), so `--recipe grid` runs them alone.
+
+**Example output.**
+
+```text
+whatif p2p: 1 -> 1 violations, worst 1.4999999999999998 ohm -> 3.0000000000000004 ohm
+```
+
+```text
+rules:
+  p2p: refused (floorplan: no shape on met2, via1 yet, so the rule is not clean), examined 1 shapes, found 1 violations
+```
+
+**Status and limits.** Partial. What-if and floorplan-stage runs are library calls: the command
+line has no option for either yet. An edit removes no shape (`remove` is refused by name), adds
+rectangles only, to drawn layers only, and edits a GDSII or OASIS layout, not DEF; each of these is
+refused, naming what is wrong. A sheet edit needs the deck's `pex` stack. The presets hold the
+rules each kit publishes limits for: no deck states an ESD resistance or current limit, and
+`asap7` states no current density.
+
+**Sources.** Siemens Calibre PERC and Ansys RedHawk what-if analysis (resistance and current
+re-runs with edits not drawn in the layout), Cadence Voltus early-stage grid analysis.

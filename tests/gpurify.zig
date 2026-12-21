@@ -57,6 +57,7 @@ test {
     _ = @import("gpurify/hier_census.zig");
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
+    _ = @import("gpurify/hier_erc.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
@@ -116,6 +117,9 @@ test {
     _ = @import("gpurify/system_pex.zig");
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");
+    _ = @import("gpurify/path_debug.zig");
+    _ = @import("gpurify/waivers_keyed.zig");
+    _ = @import("gpurify/whatif.zig");
     _ = @import("gpurify/erc_dynamic.zig");
     _ = @import("gpurify/esd_netlist.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");

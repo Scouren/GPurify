@@ -1,12 +1,14 @@
 # Report lines
 
 `report` lines add measurements to the text report, after the summary. None is a check: each
-prints a number and passes or fails nothing, and none reaches the JSON, SPEF or DSPF output.
+prints a number and passes or fails nothing. Only `report path` also reaches the JSON report and
+the results database; the others reach no JSON, SPEF or DSPF output.
 
 ```text
 report p2p "<net>" at [(<x>, <y>), (<x>, <y>), ...] [transfer]
 report coupling "<net>" "<net>"
 report cluster <len>
+report path <rule id> [heatmap <len>]
 ```
 
 ## Point-to-point resistance
@@ -36,6 +38,17 @@ pieces, is an error when the measurement is made.
 `report cluster <len>`, at most once, lists after any check's violations one line per cluster: the
 violations of one rule whose reported points lie within that distance of each other, chained,
 largest cluster first, with their count and bounding box. The distance is zero or more.
+
+## Resistance paths
+
+`report path <rule id>` explains every finding of a `p2p_resistance` rule, waived ones included,
+after an ERC run: the least resistive path between the finding's two points, step by step with each
+step's own resistance and its share of the finding's value, and each layer's share. With
+`heatmap <len>`, it adds the resistance from the finding's first point to every point of a grid of
+that pitch, anchored at that point, that lies on the net's shapes. Each rule once; see
+[ERC-E16](../erc/electromigration.md#erc-e16-point-to-point-resistance-debug) for the lines it
+prints and what the numbers mean. The rule must be one of the deck's; a rule of another kind is
+named as refused when the run is made.
 
 ## Example
 

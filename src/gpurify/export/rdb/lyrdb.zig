@@ -5,7 +5,10 @@
 //! or `polygon:`, micrometres at the grid's precision) and its numbers as
 //! text; a finding with no marker is the degenerate edge at its point. A
 //! heat map adds the category `gpurify.heatmap`, one box per window with
-//! findings. Cites: KLayout's report database format
+//! findings. A run's path debug (`report path`) adds `gpurify.path`, one
+//! edge per step of each explained finding's least resistive path with its
+//! resistance and share, and `gpurify.path_heat`, one point per heat-map
+//! grid point with its resistance from the finding's first end. Cites: KLayout's report database format
 //! (klayout.de/rdb_format.html), as `rdb::Database::save` writes it and
 //! `RBA::ReportDatabase#load` reads it.
 //!
@@ -27,11 +30,16 @@ const Report = categories_.Report;
 const Categories = categories_.Categories;
 const writeUm = categories_.writeUm;
 const HeatMap = @import("heatmap.zig").HeatMap;
+const Debug = check.erc.debug.Debug;
+const float = geom.float;
 
 pub const Error = Allocator.Error || Writer.Error;
 
 /// The heat map's category name.
 const heat_category = "gpurify.heatmap";
+/// The path debug's category names.
+const path_category = "gpurify.path";
+const path_heat_category = "gpurify.path_heat";
 
 /// Writes `report` (and `heat`, when given) as one `.lyrdb` document, items
 /// in table order, so the bytes are a function of the report alone.
@@ -58,6 +66,11 @@ pub fn writeLyrdb(gpa: Allocator, w: *Writer, report: *const Report, heat: ?*con
         try w.print("  <category>\n   <name>{s}</name>\n   <description>violations per window, ", .{heat_category});
         try writeUm(w, h.window, report.grid.dbu_per_um);
         try w.writeAll(" um square</description>\n   <categories>\n   </categories>\n  </category>\n");
+    }
+    const debug: ?*const Debug = if (report.debug) |d| (if (d.len() > 0) d else null) else null;
+    if (debug != null) {
+        try w.print("  <category>\n   <name>{s}</name>\n   <description>least resistive path steps of report path, resistance and share in ohm</description>\n   <categories>\n   </categories>\n  </category>\n", .{path_category});
+        try w.print("  <category>\n   <name>{s}</name>\n   <description>resistance in ohm from the finding's first end, per heat-map point</description>\n   <categories>\n   </categories>\n  </category>\n", .{path_heat_category});
     }
     try w.writeAll(" </categories>\n <cells>\n  <cell>\n   <name>");
     try xml(w, report.top);
@@ -90,10 +103,49 @@ pub fn writeLyrdb(gpa: Allocator, w: *Writer, report: *const Report, heat: ?*con
         try value(w, .{ .shape = .box, .points = &box }, report.grid.dbu_per_um);
         try w.print("</value>\n    <value>text: '{d} violations'</value>\n   </values>\n  </item>\n", .{n});
     };
+    if (debug) |d| try pathItems(w, report, d);
     try w.writeAll(" </items>\n</report-database>\n");
 }
 
 // ---- private ----
+
+/// The path debug's items: each step as an edge, each heat point as a
+/// degenerate edge, entry by entry.
+fn pathItems(w: *Writer, report: *const Report, d: *const Debug) Writer.Error!void {
+    const per_um = report.grid.dbu_per_um;
+    for (0..d.len()) |i| {
+        const k: u32 = @intCast(i);
+        const rule = report.strings.resolve(d.rule.items[k]);
+        const seg = d.segmentsOf(k);
+        for (seg.start..seg.end) |s| {
+            try itemHead(w, report, path_category);
+            try w.writeAll("    <value>");
+            const ends = [2]Point{ d.seg_from.items[s], d.seg_to.items[s] };
+            try value(w, .{ .shape = .edge, .points = &ends }, per_um);
+            try w.writeAll("</value>\n    <value>text: '");
+            try xml(w, rule);
+            try w.writeAll(" ");
+            try xml(w, report.strings.resolve(report.layers.name(d.seg_layer.items[s])));
+            try w.writeAll(" ");
+            try float.display(w, d.seg_ohms.items[s].raw);
+            try w.writeAll(" ohm, share ");
+            try float.display(w, d.seg_share.items[s].raw);
+            try w.writeAll(" ohm'</value>\n   </values>\n  </item>\n");
+        }
+        const heat = d.heatOf(k);
+        for (heat.start..heat.end) |h| {
+            try itemHead(w, report, path_heat_category);
+            try w.writeAll("    <value>");
+            const at = [2]Point{ d.heat_at.items[h], d.heat_at.items[h] };
+            try value(w, .{ .shape = .edge, .points = &at }, per_um);
+            try w.writeAll("</value>\n    <value>text: '");
+            try xml(w, rule);
+            try w.writeAll(" ");
+            try float.display(w, d.heat_ohms.items[h].raw);
+            try w.writeAll(" ohm'</value>\n   </values>\n  </item>\n");
+        }
+    }
+}
 
 /// An item's fixed lines, up to its first value.
 fn itemHead(w: *Writer, report: *const Report, category: []const u8) Writer.Error!void {

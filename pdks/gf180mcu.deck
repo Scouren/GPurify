@@ -573,6 +573,14 @@ rule EM.14.3_MT em_current_density(metaltop_con; max_density: 3.77mA/um, max_cur
 rule EM.14.4_Vn em_current_density(via1, via2, via3, via4, via5_nomim; max_density: 2.09mA/um, max_current_per_cut: 0.58mA, narrow: none)
 rule EM.14.4_CO em_current_density(contact; max_density: 2.09mA/um, max_current_per_cut: 0.43mA, narrow: none)
 
+# Presets (report E42), each a recipe a run selects with --recipe: the grid
+# checks, the EM rows above [DRM 54, tables 14.3 and 14.4] and IR drop, whose
+# limits are the design intent's; the ESD rows ESD.*, the ESD marker
+# geometry [DRM] and pad clamping (ESD.clamp_path, below).
+# No ESD resistance or current limit is preset: the DRM publishes none.
+recipe grid { EM.* ir_drop }
+recipe esd { ESD.* }
+
 # --- Electrical ---
 # LU.9 / LU.10: Nwell taps go to the most positive supply and substrate taps to
 # the lowest, so one net carrying both is a supply short [DRM 55].

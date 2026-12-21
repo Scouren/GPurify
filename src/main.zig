@@ -338,7 +338,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try writeText(out, ran);
             try out.writeAll(held.written());
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -426,6 +426,8 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         return error.Reported;
     };
     if (session) |*s| try s.writeNotes(err);
+    // A hierarchical ERC run that had to check every rule flat says why.
+    if (out.outputs.erc_flat_because) |because| try err.print("note: hierarchy: erc runs flat: {s}\n", .{because});
     // A --tile too small for the layout ran at a larger edge: say which.
     if (out.outputs.tile_raised) |r| {
         const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);
@@ -457,6 +459,8 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
     try gpurify.@"export".dynamic.writeText(w, strings, &o.dynamic);
+    try gpurify.@"export".debug.writeText(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.debug);
+    try gpurify.@"export".stale.writeText(w, o.stale_waivers.items);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
