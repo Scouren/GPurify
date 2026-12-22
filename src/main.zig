@@ -447,7 +447,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     };
     if (session) |*s| try s.writeNotes(err);
     // A hierarchical ERC or PEX run that had to run flat says why.
-    for ([_]?[]const u8{ out.outputs.erc_flat_because, out.outputs.pex_flat_because }, [_][]const u8{ "erc", "pex" }) |why, stage| if (why) |because| try err.print("note: hierarchy: {s} runs flat: {s}\n", .{ stage, because });
+    for ([_]?[]const u8{ out.outputs.erc_flat_because, out.outputs.pex_flat_because }, [_][]const u8{ "erc", "pex" }) |said, stage| if (said) |because| try err.print("note: hierarchy: {s} runs flat: {s}\n", .{ stage, because });
     // A --tile too small for the layout ran at a larger edge: say which.
     if (out.outputs.tile_raised) |r| {
         const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);
