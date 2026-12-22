@@ -54,6 +54,8 @@
   - [Circuit patterns](reference/deck/pattern.md)
   - [Layout reading](reference/deck/layout.md)
   - [Foreign decks: SVRF, PVL and PXL](reference/deck/svrf.md)
+  - [Foreign decks: KLayout DRC and LVS scripts](reference/deck/klayout.md)
+  - [Foreign decks: Magic technology files](reference/deck/magic.md)
 - [Design intent file](reference/design-intent.md)
 - [DRC checks](reference/drc/README.md)
   - [Spacing checks](reference/drc/spacing.md)

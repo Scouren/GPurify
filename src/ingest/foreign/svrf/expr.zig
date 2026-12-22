@@ -185,7 +185,7 @@ test "infix and prefix forms give the same rows; NOT INTERACT is a negated selec
     const a = arena.allocator();
     const lex = @import("../lex.zig");
     const Line = @import("../lines.zig").Line;
-    const vars: std.StringHashMapUnmanaged(@import("../../deck/units.zig").Dec) = .empty;
+    var vars: @import("../cursor.zig").Vars = .{};
     const texts = [_][]const u8{ "(bulk NOT pwell) AND nwell", "AND (NOT Bulk pwell) NWELL", "g NOT INTERACT vth" };
     var shapes: [3][]const Node.Tag = undefined;
     var p: Program = .{};

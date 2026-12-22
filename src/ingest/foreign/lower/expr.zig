@@ -119,6 +119,51 @@ pub fn print(s: *State, n: NodeId, out: *std.ArrayList(u8)) Fail!Kind {
             try out.print(s.arena, ".extended(begin: 0um, end: 0um, out: {s}, in: 0um)", .{try s.length(by)});
             return .polygon;
         },
+        .edges => {
+            try polygon(s, a, out, "edges");
+            try out.appendSlice(s.arena, ".edges()");
+            return .edge;
+        },
+        .size_xy => {
+            const row = s.prog.items(node.b);
+            const dx = s.prog.num(@fromBackingInt(@intCast(row[0])));
+            const dy = s.prog.num(@fromBackingInt(@intCast(row[1])));
+            if ((dx.m < 0 and dy.m > 0) or (dx.m > 0 and dy.m < 0)) return s.refuse("sized(dx, dy) growing one way and shrinking the other", .E3804);
+            try polygon(s, a, out, "sized");
+            try out.print(s.arena, ".sized({s}, {s})", .{ try s.length(dx), try s.length(dy) });
+            return .polygon;
+        },
+        .with_width, .with_bbox_max, .with_bbox_min => {
+            try polygon(s, a, out, @tagName(node.tag));
+            try out.print(s.arena, ".{s}(", .{@tagName(node.tag)});
+            try bounds(s, node.b, false, out);
+            try out.appendSlice(s.arena, ")");
+            return .polygon;
+        },
+        .squares, .non_rectangles, .non_squares => {
+            try polygon(s, a, out, @tagName(node.tag));
+            try out.print(s.arena, ".{s}()", .{@tagName(node.tag)});
+            return .polygon;
+        },
+        .horizontal, .vertical => {
+            if (try operand(s, a, out) != .edge) return s.refuse("an axis selection of a polygon layer", .E3804);
+            try out.print(s.arena, ".{s}()", .{@tagName(node.tag)});
+            return .edge;
+        },
+        .extended => {
+            if (try operand(s, a, out) != .edge) return s.refuse("extended of a polygon layer", .E3804);
+            const row = s.prog.items(node.b);
+            assert(row.len == 4);
+            var parts: [4][]const u8 = undefined;
+            for (row, &parts) |id, *part| {
+                const d = s.prog.num(@fromBackingInt(@intCast(id)));
+                if (d.m < 0) return s.refuse("extended by a negative length", .E3804);
+                part.* = try s.length(d);
+            }
+            if (s.prog.num(@fromBackingInt(@intCast(row[2]))).m == 0 and s.prog.num(@fromBackingInt(@intCast(row[3]))).m == 0) return s.refuse("extended with no width out or in", .E3804);
+            try out.print(s.arena, ".extended(begin: {s}, end: {s}, out: {s}, in: {s})", .{ parts[0], parts[1], parts[2], parts[3] });
+            return .polygon;
+        },
     }
 }
 

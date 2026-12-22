@@ -289,8 +289,8 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
                 if (f == .early) early = true else if (f == .eco) eco = true else if (f == .floorplan) floorplan = true else early_rules = true;
                 continue;
             }
-            // `deck`'s own switch: the takes check below refuses it here.
-            if (f == .partial) {
+            // `deck`'s own switches: the takes check below refuses them here.
+            if (f == .partial or f == .@"assume-unread-unrelated") {
                 seen.insert(f);
                 continue;
             }
@@ -418,9 +418,9 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .lvsdb => lvsdb = v,
             .xref, .@"xref-net", .@"xref-device", .@"xref-shapes" => return usage(arena, message, "{s} belongs to the cross-reference query, which runs nothing: gpurify lvs --xref <file.lvsdb> --xref-net <net>", .{name}),
             // `deck`'s own: the takes check below refuses them here.
-            .from, .precision => {},
+            .from, .precision, .rd => {},
             // A switch was answered above: it takes no value.
-            .help, .version, .early, .@"early-rules", .floorplan, .eco, .partial => unreachable,
+            .help, .version, .early, .@"early-rules", .floorplan, .eco, .partial, .@"assume-unread-unrelated" => unreachable,
         }
     }
 

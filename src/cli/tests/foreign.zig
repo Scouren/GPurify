@@ -95,9 +95,102 @@ test "deck --from svrf writes the translation, names what it leaves out, and drc
     try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "M1.S.notch").?, "found 0 violations"));
 }
 
+test "deck leaves out what a missing include may set, and says so when told to assume it sets nothing" {
+    // Oracle: spec example, written by hand from
+    // docs/src/reference/deck/svrf.md (Text not read): rules.svrf does not
+    // exist, so its `VARIABLE W` could be another number.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "top.svrf", .data = "PRECISION 1000\nLAYER M1 1\nVARIABLE W 0.1\nINCLUDE rules.svrf\na { INTERNAL M1 < W }\n" });
+    const strict = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf", "--partial" });
+    try testing.expectEqualStrings("grid 0.001um\n", strict[1]);
+    try testing.expectEqualStrings(
+        \\top.svrf:2: E3807: LAYER m1: `include rules.svrf at top.svrf:4`, not read, may set what it reads
+        \\top.svrf:4: E3808: include rules.svrf
+        \\top.svrf:5: E3807: rule check a: `include rules.svrf at top.svrf:4`, not read, may set what it reads
+        \\
+    , strict[2]);
+    const assumed = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf", "--assume-unread-unrelated", "--partial" });
+    try testing.expectEqualStrings(
+        \\# Assumed (--assume-unread-unrelated): this text, not read, sets nothing the deck reads:
+        \\#   include rules.svrf at top.svrf:4
+        \\grid 0.001um
+        \\layer m1 = gds(1, 0)
+        \\rule a width(m1) >= 0.1um
+        \\
+    , assumed[1]);
+    try testing.expectEqualStrings(
+        \\top.svrf:4: E3808: include rules.svrf
+        \\top.svrf:4: N3857: include rules.svrf: not read, assumed to set nothing the rest of the deck reads
+        \\
+    , assumed[2]);
+}
+
+test "a translated Magic overhang finds the short side of a gate, and only it" {
+    // Oracle: hand-derived geometry. Magic composes diffusion under poly
+    // into the one type nmos, so its types never overlap. Gate one leaves
+    // 100 nm of diffusion on its left, under the 250 nm overhang, and
+    // 300 nm on its right; gate two leaves 100 nm of poly below it, under
+    // the 150 nm overhang, and 200 nm above. Each rule fires once.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.tech", .data =
+        \\tech
+        \\ gate
+        \\end
+        \\planes
+        \\ active
+        \\end
+        \\types
+        \\ active ndiff
+        \\ active poly
+        \\ active nmos
+        \\end
+        \\cifinput
+        \\style s
+        \\ scalefactor 5
+        \\ layer ndiff DIFF
+        \\ and-not POLY
+        \\ layer poly POLY
+        \\ and-not DIFF
+        \\ layer nmos DIFF
+        \\ and POLY
+        \\ calma DIFF 1 0
+        \\ calma POLY 2 0
+        \\end
+        \\drc
+        \\ overhang ndiff nmos 5 "Diffusion overhang of gate < %d (poly.7)"
+        \\ overhang poly nmos 3 "Poly overhang of gate < %d (poly.8)"
+        \\end
+        \\
+    });
+    const deck = try runIn(arena, tmp.dir, &.{ "deck", "g.tech", "--from", "magic", "--partial" });
+    try testing.expectEqual(0, deck[0]);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.deck", .data = deck[1] });
+    const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{
+        .{ 1, 0, .{ 0, 0, 600, 400 } },     .{ 2, 0, .{ 100, -200, 300, 600 } },
+        .{ 1, 0, .{ 2000, 0, 3000, 400 } }, .{ 2, 0, .{ 2400, -100, 2600, 600 } },
+    } }};
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.gds", .data = bytes.items });
+    const drc = try runIn(arena, tmp.dir, &.{ "drc", "g.gds", "--deck", "g.deck" });
+    try testing.expectEqual(1, drc[0]);
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.7").?, "found 1 violations"));
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.8").?, "found 1 violations"));
+}
+
 test "deck refuses --precision and --partial without --from, and --from with --format" {
     // Oracle: spec example (docs/src/reference/cli.md, `deck`): the
-    // translation options go with --from alone, and --from writes no JSON.
+    // translation options go with --from alone, and --from writes no JSON;
+    // `--rd` goes with a KLayout or Magic reader, and a KLayout global
+    // wants `name=value` where a Magic `#ifdef` name may stand alone.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -107,9 +200,15 @@ test "deck refuses --precision and --partial without --from, and --from with --f
     for ([_][]const []const u8{
         &.{ "deck", "top.svrf", "--partial" },
         &.{ "deck", "top.svrf", "--precision", "1000" },
+        &.{ "deck", "top.svrf", "--assume-unread-unrelated" },
+        &.{ "deck", "top.svrf", "--from", "magic", "--assume-unread-unrelated" },
         &.{ "deck", "top.svrf", "--from", "svrf", "--format", "json" },
         &.{ "deck", "top.svrf", "--from", "calibre" },
         &.{ "deck", "top.svrf", "--from", "svrf", "--precision", "0" },
+        &.{ "deck", "top.svrf", "--rd", "a=1" },
+        &.{ "deck", "top.svrf", "--from", "svrf", "--rd", "a=1" },
+        &.{ "deck", "top.svrf", "--from", "klayout-drc", "--rd", "a" },
+        &.{ "deck", "top.svrf", "--from", "magic", "--rd", "=1" },
     }) |argv| {
         const got = try runIn(arena, tmp.dir, argv);
         try testing.expectEqual(1, got[0]);
