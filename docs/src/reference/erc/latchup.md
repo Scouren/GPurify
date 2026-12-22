@@ -1095,8 +1095,6 @@ shipped decks, name by name.
 | gf180mcu | IO.3 | — | IO.3 | `guard_ring` | The ring round a P+ pad diffusion. |
 | gf180mcu | IO.3b | — | IO.3b | `latchup_victim` | The victim near a P+ pad diffusion. |
 | gf180mcu | IO.4 | — | IO.4 | `guard_ring` | The ring's width. |
-| gf180mcu | latchup_mk_OFFGRID | latchup_mk_OFFGRID | refused | — | Refused: the deck does not declare layer latchup_mk, so a layout drawing it is refused. |
-| gf180mcu | latchup_mk_ACUTE | latchup_mk_ACUTE | refused | — | Refused: as latchup_mk_OFFGRID. |
 | ihp_sg13g2 | LU.a | LU.a | LU.a | `missing_tie` | Tap distance in an n-well. |
 | ihp_sg13g2 | LU.b | LU.b | LU.b | `missing_tie` | Tap distance in the substrate. |
 | ihp_sg13g2 | LU.c | LU.c | refused | — | Refused: the abutted tie's reach is measured through the diffusion it abuts, from that diffusion's contacts; no kind measures one shape's reach from another's cuts. |

@@ -1,0 +1,112 @@
+# What each standard cell of sky130_fd_sc_hd, gf180mcu_fd_sc_mcu7t5v0 and
+# sg13g2_stdcell (tests/foundry/pdks.tsv) does not pass clean with its deck as
+# shipped: DRC, ERC, LVS against the PDK's netlist and PEX. The test "every PDK
+# standard cell runs" of tests/foundry/decks.zig holds it line by line under
+# -Dcomparison-tests=true (line format: tests/foundry/cells.zig), and rewrites it for
+# review under -Dupdate-goldens=true.
+#
+# Met only among neighbours, so no cell passes them alone:
+#   gf180mcu DF.13, DF.14, LU.3, LU.4 and floating_nwell, sky130 nwell.4: the
+#     tap is in another cell (filltie, tapvpwrvgnd_1).
+#   gf180mcu Mn.4, MT.3, PL.8, ihp_sg13g2 *.g to *.k, TMn.c, TMn.d and LBE.i:
+#     densities, of a die. The ihp_sg13g2 ones skip: a cell draws no prBoundary.
+#   sky130 nsd.10a, psd.10b and m1.6, ihp_sg13g2 pSD.k: areas of implant or metal
+#     that abutted cells join (each foundry's own deck flags its cell too).
+#   sky130 soft_connection and lpflow_lsbuf_lh_isowell_4's open pieces: a cell two rows
+#     high has two VGND rails, which only the taps or the next cells join.
+#   floating_gate: a cell's inputs are driven from outside. x.22 and
+#     unconnected_conductor: rails and pins that reach nothing in the cell.
+# Where the deck reads a rule harder than the foundry (gf180mcu.tsv has the row):
+#   gf180mcu CO.2b and CO.6a. DF.13 and DF.14 skip a cell that draws no diffusion for
+#     them to measure.
+# Not built, the deck's `unwritten` lines:
+#   sky130 metal_short.unrecognised: probe cells join their output to met5 through a
+#     `short` marker on met5.
+#   gf180mcu and ihp_sg13g2 diode.unrecognised: the antenna cells' diodes.
+# LVS, what stands between a cell and its netlist:
+#   gf180mcu: the netlists call the 5 V transistors nfet_05v0 and pfet_05v0, which the
+#     deck recognises as the 6 V ones, and give each a bulk (VNW, VPW), while the
+#     deck's wells are no nets. antenna: a two-pin `d` card is read as wanting more.
+#   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
+#     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
+#     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).
+#   sky130: diode_2 calls sky130_fd_pr__diode_pw2nd, defined nowhere; conb_1 and the
+#     fill cells leave VNB and VPB on nothing, and the layout's VNB label names no net;
+#     macro_sparecell's netlist orders its cells' pins as no other file does.
+#   sky130 a21bo_2 and its like, ihp_sg13g2 dlhq_1 and its like: a transistor whose
+#     first diffusion bends round it is measured with W and L exchanged.
+gf180mcu	drc	flags CO.2b	gf180mcu_fd_sc_mcu7t5v0__buf_16 gf180mcu_fd_sc_mcu7t5v0__buf_20 gf180mcu_fd_sc_mcu7t5v0__clkbuf_16 gf180mcu_fd_sc_mcu7t5v0__clkbuf_20 gf180mcu_fd_sc_mcu7t5v0__clkinv_16 gf180mcu_fd_sc_mcu7t5v0__clkinv_20 gf180mcu_fd_sc_mcu7t5v0__inv_16 gf180mcu_fd_sc_mcu7t5v0__inv_20 gf180mcu_fd_sc_mcu7t5v0__invz_16
+gf180mcu	drc	flags CO.6a	gf180mcu_fd_sc_mcu7t5v0__oai33_2
+gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags DF.13_5V	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags DF.14_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags DF.14_5V	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags M1.4	gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__tieh gf180mcu_fd_sc_mcu7t5v0__tiel
+gf180mcu	drc	flags M2.4	*
+gf180mcu	drc	flags M3.4	*
+gf180mcu	drc	flags M4.4	*
+gf180mcu	drc	flags M5.4	*
+gf180mcu	drc	flags MT.3	*
+gf180mcu	drc	flags PL.8	gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__clkinv_1 gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__tieh gf180mcu_fd_sc_mcu7t5v0__tiel
+gf180mcu	drc	skips DF.13_3.3V	gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.13_5V	gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.14_3.3V	gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.14_5V	gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	flags LU.3	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	flags LU.4	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	flags floating_gate	* but gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__fillcap_16 gf180mcu_fd_sc_mcu7t5v0__fillcap_32 gf180mcu_fd_sc_mcu7t5v0__fillcap_4 gf180mcu_fd_sc_mcu7t5v0__fillcap_64 gf180mcu_fd_sc_mcu7t5v0__fillcap_8 gf180mcu_fd_sc_mcu7t5v0__filltie gf180mcu_fd_sc_mcu7t5v0__hold gf180mcu_fd_sc_mcu7t5v0__tieh gf180mcu_fd_sc_mcu7t5v0__tiel
+gf180mcu	erc	flags floating_nwell	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	refuses diode.unrecognised	gf180mcu_fd_sc_mcu7t5v0__antenna
+gf180mcu	lvs	error TerminalCount	gf180mcu_fd_sc_mcu7t5v0__antenna
+gf180mcu	lvs	no netlist	gf180mcu_fd_sc_mcu7t5v0__sdffq_1 gf180mcu_fd_sc_mcu7t5v0__sdffq_2 gf180mcu_fd_sc_mcu7t5v0__sdffq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4
+gf180mcu	lvs	verdict mismatch	* but gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__sdffq_1 gf180mcu_fd_sc_mcu7t5v0__sdffq_2 gf180mcu_fd_sc_mcu7t5v0__sdffq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4 gf180mcu_fd_sc_mcu7t5v0__filltie
+ihp_sg13g2	drc	flags pSD.k	sg13g2_fill_1
+ihp_sg13g2	drc	skips AFil.g	*
+ihp_sg13g2	drc	skips AFil.g1	*
+ihp_sg13g2	drc	skips AFil.g2	*
+ihp_sg13g2	drc	skips AFil.g3	*
+ihp_sg13g2	drc	skips GFil.g	*
+ihp_sg13g2	drc	skips LBE.i	*
+ihp_sg13g2	drc	skips M1.j	*
+ihp_sg13g2	drc	skips M1.k	*
+ihp_sg13g2	drc	skips M1Fil.h	*
+ihp_sg13g2	drc	skips M1Fil.k	*
+ihp_sg13g2	drc	skips M2.j	*
+ihp_sg13g2	drc	skips M2.k	*
+ihp_sg13g2	drc	skips M2Fil.h	*
+ihp_sg13g2	drc	skips M2Fil.k	*
+ihp_sg13g2	drc	skips M3.j	*
+ihp_sg13g2	drc	skips M3.k	*
+ihp_sg13g2	drc	skips M3Fil.h	*
+ihp_sg13g2	drc	skips M3Fil.k	*
+ihp_sg13g2	drc	skips M4.j	*
+ihp_sg13g2	drc	skips M4.k	*
+ihp_sg13g2	drc	skips M4Fil.h	*
+ihp_sg13g2	drc	skips M4Fil.k	*
+ihp_sg13g2	drc	skips M5.j	*
+ihp_sg13g2	drc	skips M5.k	*
+ihp_sg13g2	drc	skips M5Fil.h	*
+ihp_sg13g2	drc	skips M5Fil.k	*
+ihp_sg13g2	drc	skips TM1.c	*
+ihp_sg13g2	drc	skips TM1.d	*
+ihp_sg13g2	drc	skips TM2.c	*
+ihp_sg13g2	drc	skips TM2.d	*
+ihp_sg13g2	erc	flags floating_gate	* but sg13g2_antennanp sg13g2_decap_4 sg13g2_decap_8 sg13g2_sighold sg13g2_tiehi sg13g2_tielo sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
+ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_antennanp sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
+ihp_sg13g2	erc	refuses diode.unrecognised	sg13g2_antennanp
+ihp_sg13g2	lvs	flags lvs.floating_net	sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
+ihp_sg13g2	lvs	verdict mismatch	sg13g2_antennanp sg13g2_dfrbp_1 sg13g2_dfrbp_2 sg13g2_dlhq_1 sg13g2_dlhr_1 sg13g2_dlhrq_1 sg13g2_dllr_1 sg13g2_sighold sg13g2_slgcp_1 sg13g2_tielo sg13g2_sdfrbpq_1 sg13g2_sdfrbpq_2 sg13g2_sdfrbp_2 sg13g2_sdfrbp_1 sg13g2_dfrbpq_2 sg13g2_dfrbpq_1 sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
+sky130	drc	flags m1.6	sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1
+sky130	drc	flags nsd.10a	sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	drc	flags psd.10b	sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	flags floating_gate	* but sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__decap_12 sky130_fd_sc_hd__decap_3 sky130_fd_sc_hd__decap_4 sky130_fd_sc_hd__decap_6 sky130_fd_sc_hd__decap_8 sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__fill_1 sky130_fd_sc_hd__fill_2 sky130_fd_sc_hd__fill_4 sky130_fd_sc_hd__fill_8 sky130_fd_sc_hd__lpflow_decapkapwr_12 sky130_fd_sc_hd__lpflow_decapkapwr_3 sky130_fd_sc_hd__lpflow_decapkapwr_4 sky130_fd_sc_hd__lpflow_decapkapwr_6 sky130_fd_sc_hd__lpflow_decapkapwr_8 sky130_fd_sc_hd__macro_sparecell sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tap_2 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	flags nwell.4	* but sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1 sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_2 sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_4 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_2 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_4 sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tap_2 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	flags soft_connection	sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1 sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_2 sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_4 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_2 sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_4
+sky130	erc	flags x.22	sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__fill_1 sky130_fd_sc_hd__fill_2 sky130_fd_sc_hd__fill_4 sky130_fd_sc_hd__fill_8 sky130_fd_sc_hd__lpflow_clkbufkapwr_1 sky130_fd_sc_hd__lpflow_clkbufkapwr_16 sky130_fd_sc_hd__lpflow_clkbufkapwr_2 sky130_fd_sc_hd__lpflow_clkbufkapwr_4 sky130_fd_sc_hd__lpflow_clkbufkapwr_8 sky130_fd_sc_hd__lpflow_clkinvkapwr_1 sky130_fd_sc_hd__lpflow_clkinvkapwr_16 sky130_fd_sc_hd__lpflow_clkinvkapwr_2 sky130_fd_sc_hd__lpflow_clkinvkapwr_4 sky130_fd_sc_hd__lpflow_clkinvkapwr_8 sky130_fd_sc_hd__lpflow_decapkapwr_12 sky130_fd_sc_hd__lpflow_decapkapwr_3 sky130_fd_sc_hd__lpflow_decapkapwr_4 sky130_fd_sc_hd__lpflow_decapkapwr_6 sky130_fd_sc_hd__lpflow_decapkapwr_8 sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tap_2 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	refuses metal_short.unrecognised	sky130_fd_sc_hd__probe_p_8 sky130_fd_sc_hd__probec_p_8
+sky130	lvs	error UndefinedSubckt	sky130_fd_sc_hd__diode_2
+sky130	lvs	flags lvs.floating_net	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
+sky130	lvs	flags lvs.label_conflict	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
+sky130	lvs	flags lvs.open_gap	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
+sky130	lvs	flags lvs.open_piece	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
+sky130	lvs	verdict mismatch	sky130_fd_sc_hd__a21bo_2 sky130_fd_sc_hd__and2b_4 sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__fa_1 sky130_fd_sc_hd__fill_1 sky130_fd_sc_hd__fill_2 sky130_fd_sc_hd__fill_4 sky130_fd_sc_hd__fill_8 sky130_fd_sc_hd__macro_sparecell sky130_fd_sc_hd__nor4bb_1 sky130_fd_sc_hd__nor4bb_2 sky130_fd_sc_hd__o21ba_1 sky130_fd_sc_hd__or3b_2 sky130_fd_sc_hd__or4b_2 sky130_fd_sc_hd__or4bb_1 sky130_fd_sc_hd__or4bb_2 sky130_fd_sc_hd__or4bb_4

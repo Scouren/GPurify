@@ -1,0 +1,5 @@
+.SUBCKT sg13g2_antennanp A VDD VSS
+*.PININFO A:I VDD:B VSS:B
+DD1 VSS A dantenna m=1 w=780n l=780n a=608.4f p=3.12u
+DD0 A VDD dpantenna m=1 w=1.05u l=1.34u a=1.407p p=4.78u
+.ENDS

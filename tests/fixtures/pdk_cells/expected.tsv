@@ -1,0 +1,96 @@
+# What each sampled standard cell does not pass clean with its deck as
+# shipped, held line by line by the test "pinned PDK cells" of
+# tests/foundry/root.zig (line format: tests/foundry/cells.zig), and rewritten
+# for review by -Dupdate-goldens=true.
+#
+# Met only among neighbours, so no cell passes them alone:
+#   gf180mcu DF.13, DF.14, LU.3, LU.4 and floating_nwell, sky130 nwell.4: the
+#     tap is in another cell (filltie, tapvpwrvgnd_1).
+#   gf180mcu Mn.4, MT.3, PL.8, ihp_sg13g2 *.g to *.k, TMn.c, TMn.d and LBE.i:
+#     densities, of a die. The ihp_sg13g2 ones skip: a cell draws no prBoundary.
+#   sky130 nsd.10a, psd.10b and m1.6, ihp_sg13g2 pSD.k: areas of implant or metal
+#     that abutted cells join (each foundry's own deck flags its cell too).
+#   floating_gate: a cell's inputs are driven from outside. x.22 and
+#     unconnected_conductor: rails and pins that reach nothing in the cell.
+# Not built, the deck's `unwritten` lines:
+#   sky130 metal_short.unrecognised: probe cells join their output to met5 through a
+#     `short` marker on met5.
+#   gf180mcu and ihp_sg13g2 diode.unrecognised: the antenna cells' diodes.
+# LVS, what stands between a cell and its netlist:
+#   gf180mcu: the netlists call the 5 V transistors nfet_05v0 and pfet_05v0, which the
+#     deck recognises as the 6 V ones, and give each a bulk (VNW, VPW), while the
+#     deck's wells are no nets. antenna: a two-pin `d` card is read as wanting more.
+#   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
+#     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
+#     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).
+#   sky130: diode_2 calls sky130_fd_pr__diode_pw2nd, defined nowhere; conb_1 and the
+#     fill cells leave VNB and VPB on nothing, and the layout's VNB label names no net;
+#     macro_sparecell's netlist orders its cells' pins as no other file does.
+#   sky130 a21bo_2 and its like, ihp_sg13g2 dlhq_1 and its like: a transistor whose
+#     first diffusion bends round it is measured with W and L exchanged.
+gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags DF.13_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags DF.14_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags DF.14_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	flags M1.4	* but gf180mcu_fd_sc_mcu7t5v0__nand2_1
+gf180mcu	drc	flags M2.4	*
+gf180mcu	drc	flags M3.4	*
+gf180mcu	drc	flags M4.4	*
+gf180mcu	drc	flags M5.4	*
+gf180mcu	drc	flags MT.3	*
+gf180mcu	drc	flags PL.8	* but gf180mcu_fd_sc_mcu7t5v0__nand2_1
+gf180mcu	drc	skips DF.13_3.3V	gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.13_5V	gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.14_3.3V	gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.14_5V	gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	flags LU.3	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	flags LU.4	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	flags floating_gate	gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__nand2_1
+gf180mcu	erc	flags floating_nwell	* but gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	erc	refuses diode.unrecognised	gf180mcu_fd_sc_mcu7t5v0__antenna
+gf180mcu	lvs	error TerminalCount	gf180mcu_fd_sc_mcu7t5v0__antenna
+gf180mcu	lvs	verdict mismatch	gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__nand2_1
+ihp_sg13g2	drc	flags pSD.k	sg13g2_fill_1
+ihp_sg13g2	drc	skips AFil.g	*
+ihp_sg13g2	drc	skips AFil.g1	*
+ihp_sg13g2	drc	skips AFil.g2	*
+ihp_sg13g2	drc	skips AFil.g3	*
+ihp_sg13g2	drc	skips GFil.g	*
+ihp_sg13g2	drc	skips LBE.i	*
+ihp_sg13g2	drc	skips M1.j	*
+ihp_sg13g2	drc	skips M1.k	*
+ihp_sg13g2	drc	skips M1Fil.h	*
+ihp_sg13g2	drc	skips M1Fil.k	*
+ihp_sg13g2	drc	skips M2.j	*
+ihp_sg13g2	drc	skips M2.k	*
+ihp_sg13g2	drc	skips M2Fil.h	*
+ihp_sg13g2	drc	skips M2Fil.k	*
+ihp_sg13g2	drc	skips M3.j	*
+ihp_sg13g2	drc	skips M3.k	*
+ihp_sg13g2	drc	skips M3Fil.h	*
+ihp_sg13g2	drc	skips M3Fil.k	*
+ihp_sg13g2	drc	skips M4.j	*
+ihp_sg13g2	drc	skips M4.k	*
+ihp_sg13g2	drc	skips M4Fil.h	*
+ihp_sg13g2	drc	skips M4Fil.k	*
+ihp_sg13g2	drc	skips M5.j	*
+ihp_sg13g2	drc	skips M5.k	*
+ihp_sg13g2	drc	skips M5Fil.h	*
+ihp_sg13g2	drc	skips M5Fil.k	*
+ihp_sg13g2	drc	skips TM1.c	*
+ihp_sg13g2	drc	skips TM1.d	*
+ihp_sg13g2	drc	skips TM2.c	*
+ihp_sg13g2	drc	skips TM2.d	*
+ihp_sg13g2	erc	flags floating_gate	* but sg13g2_antennanp sg13g2_fill_1
+ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_antennanp sg13g2_fill_1
+ihp_sg13g2	erc	refuses diode.unrecognised	sg13g2_antennanp
+ihp_sg13g2	lvs	flags lvs.floating_net	sg13g2_fill_1
+ihp_sg13g2	lvs	verdict mismatch	* but sg13g2_inv_1 sg13g2_nand2_1
+sky130	drc	flags nsd.10a	sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	drc	flags psd.10b	sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	flags floating_gate	* but sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	flags nwell.4	* but sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	flags x.22	sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__tapvpwrvgnd_1
+sky130	erc	refuses metal_short.unrecognised	sky130_fd_sc_hd__probe_p_8
+sky130	lvs	error UndefinedSubckt	sky130_fd_sc_hd__diode_2
+sky130	lvs	verdict mismatch	sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__a21bo_2

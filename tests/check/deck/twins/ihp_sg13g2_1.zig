@@ -81,6 +81,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("topmetal2_label", .{ 134, 25 });
     try b.layer("lbe", .{ 157, 0 });
     try b.layer("prboundary", .{ 189, 0 });
+    try @import("ihp_sg13g2_layers.zig").build(b);
     try b.derived("gate", l("gatpoly").@"and"(l("activ")));
     try b.derived("res_mk", l("polyres").@"or"(l("res")));
     try b.derived("nact", l("activ").not(l("psd")).group().not(l("nsd_block")));

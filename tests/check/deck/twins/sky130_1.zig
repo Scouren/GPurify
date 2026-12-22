@@ -93,12 +93,15 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.ignore(.{ 122, 16 });
     try b.layer("pwell_drawing", .{ 64, 44 });
     try b.layer("prBoundary", .{ 235, 4 });
+    try @import("sky130_layers.zig").build(b);
     try b.derived("nsd", l("diff").not(l("poly")).group().not(l("diff_rs")).group().@"and"(l("nsdm")));
     try b.derived("psd", l("diff").not(l("poly")).group().not(l("diff_rs")).group().@"and"(l("psdm")));
     try b.derived("ntap", l("tap").@"and"(l("nsdm")));
     try b.derived("ptap", l("tap").@"and"(l("psdm")));
-    try b.derived("poly_c", l("poly").not(l("poly_rs")));
-    try b.derived("li_c", l("li").not(l("li_rs")));
+    try b.derived("poly_c", l("poly").not(l("poly_rs")).group().not(l("poly_short")));
+    try b.derived("li_c", l("li").not(l("li_rs")).group().not(l("li1_short")));
+    try b.derived("poly_short_body", l("poly").@"and"(l("poly_short")));
+    try b.derived("li_short_body", l("li").@"and"(l("li1_short")));
     try b.derived("licon_nd", l("licon").@"and"(l("nsd")));
     try b.derived("licon_pd", l("licon").@"and"(l("psd")));
     try b.derived("licon_nt", l("licon").@"and"(l("ntap")));

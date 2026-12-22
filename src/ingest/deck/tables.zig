@@ -68,6 +68,9 @@ pub const Deck = struct {
     grid_nm: ?f64 = null,
     /// Drawn and derived layers, and the stream pairs the deck ignores.
     layers: LayerTable = .{},
+    /// The `unwritten` statements, in deck order: what the deck knows it
+    /// does not do with a layer it declares.
+    unwritten: []const @import("unwritten.zig").Unwritten = &.{},
     /// Every `rule` statement, in deck order.
     rules: RuleTable = .{},
     /// The `connect` statements: what carries a net, and how layers join.

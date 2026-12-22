@@ -64,6 +64,7 @@ const checkpoint = @import("checkpoint/root.zig");
 const incremental = @import("incremental/root.zig");
 const erc_debug = @import("erc_debug.zig");
 const floorplan = @import("floorplan.zig");
+const unwritten = @import("unwritten.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -437,6 +438,17 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
     if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
     try tagRuns(run_arena, out, .lvs);
+    // What the deck knows it leaves unwritten on a layer this layout draws:
+    // rules in the DRC stage, devices in the first stage that reads them.
+    const c = options.checks;
+    const all_off: ?report.SkipReason = if (options.recipe != null) .not_selected else if (options.early != null) .not_early else null;
+    if (c.drc) try unwritten.refuseInto(run_arena, loaded, .{ .what = .rules, .deselected = deselected, .all_off = all_off }, out);
+    try tagRuns(run_arena, out, .drc);
+    const reader: ?Domain = if (c.erc) .erc else if (c.lvs) .lvs else if (c.pex) .pex else null;
+    if (reader) |d| {
+        try unwritten.refuseInto(run_arena, loaded, .{ .what = .devices, .deselected = deselected, .all_off = all_off }, out);
+        try tagRuns(run_arena, out, d);
+    }
     try checks_after.applyWaivers(run_arena, loaded, extracted, out);
     if (options.checks.erc) try erc_debug.explainInto(run_arena, loaded, extracted, out);
     return summarize(run_arena, out, .{ drc, erc, lvs_status, pex });

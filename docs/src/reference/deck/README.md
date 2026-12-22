@@ -219,6 +219,7 @@ Either way the run stops before it reads the layout, and the exit code is 1.
 | `let`, `for`, `if` | Names for values, repeated statements, deck switches | [Names, loops and switches](reuse.md) |
 | `layer` | A drawn layer (`gds(L, D)`) or a derived layer | [Layers](layers.md) |
 | `ignore` | A GDS layer and datatype to drop | [Layers](layers.md#ignored-gds-layers) |
+| `unwritten` | Rules or devices the deck lacks for a layer it declares | [Layers](layers.md#layers-with-rules-the-deck-lacks) |
 | `boundary` | The layer that outlines the die | [Layers](layers.md#the-die-boundary) |
 | `rule` | A check, its layers and its limit | [Rules and stages](rules.md) |
 | `rule ... measure(...)` | A check as an expression over measured values | [Measure rules](measure.md) |

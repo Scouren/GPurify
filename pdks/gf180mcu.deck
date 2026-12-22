@@ -102,6 +102,69 @@ layer metal2_res = gds(110, 12)
 layer metal3_res = gds(110, 13)
 layer metal6_res = gds(110, 16)
 
+# Every other layer of [PV]'s layer list (generic_layers.rb), so that no layout is
+# refused for one. The layers whose rules or devices this deck lacks are named by
+# the `unwritten` lines at its end, and a run on a layout drawing one says so.
+# Memory and fuse areas: eFuse, SRAM, MTP, EEPROM and memory cells.
+layer efuse_mk = gds(80, 5)
+layer sramcore = gds(108, 5)
+layer mtpmark = gds(122, 5)
+layer ymtp_mk = gds(86, 17)
+layer neo_ee_mk = gds(88, 17)
+layer mcell_feol_mk = gds(11, 17)
+# Fuses and their passivation window.
+layer polyfuse = gds(220, 0)
+layer fusewindow_d = gds(96, 1)
+# Diode, bipolar, resistor, capacitor, inductor and RF device markers.
+layer diode_mk = gds(115, 5)
+layer well_diode_mk = gds(153, 51)
+layer mdiode = gds(116, 5)
+layer schottky_diode = gds(241, 0)
+layer zener = gds(178, 0)
+layer lvs_bjt = gds(118, 5)
+layer mim_l_mk = gds(117, 10)
+layer ind_mk = gds(151, 5)
+layer lvs_rf = gds(100, 5)
+layer lvs_drain = gds(100, 7)
+layer hvpolyrs = gds(123, 5)
+layer fhres = gds(227, 0)
+layer metal4_res = gds(110, 14)
+layer metal5_res = gds(110, 15)
+# I/O, guard-ring and latch-up markers.
+layer lvs_io = gds(119, 5)
+layer guard_ring_mk = gds(167, 5)
+layer latchup_mk = gds(137, 5)
+# Dummy COMP, and where no dummy goes.
+layer comp_dummy = gds(22, 4)
+layer ndmy = gds(111, 5)
+layer pmndmy = gds(152, 5)
+# Slots drawn on a layer of their own, each cut from its metal.
+layer metal1_slot = gds(34, 3)
+layer metal2_slot = gds(36, 3)
+layer metal3_slot = gds(42, 3)
+layer metal4_slot = gds(46, 3)
+layer metal5_slot = gds(81, 3)
+layer metaltop_slot = gds(53, 3)
+# Declared for the grid and the angles alone (GRID): [PV] reads no other property
+# of them that a rule of this stack needs. pr_bndry is the cell outline.
+layer pr_bndry = gds(0, 0)
+layer border = gds(63, 0)
+layer probe_mk = gds(13, 17)
+layer opc_drc = gds(124, 5)
+layer dev_wf_mk = gds(128, 17)
+layer metal1_blk = gds(34, 5)
+layer metal2_blk = gds(36, 5)
+layer metal3_blk = gds(42, 5)
+layer metal4_blk = gds(46, 5)
+layer metal5_blk = gds(81, 5)
+layer metaltop_blk = gds(53, 5)
+layer ubmpperi = gds(183, 0)
+layer ubmparray = gds(184, 0)
+layer ubmeplate = gds(185, 0)
+# Dropped: no mask, no rule, no device. Texts naming a library cell's vendor,
+# product, version and metric (gf180mcu_fd_sc_mcu7t5v0).
+ignore gds(63, 63)
+
 # Derived layers, as the KLayout decks define them [KL]
 layer ncomp = comp and nplus
 layer pcomp = comp and pplus
@@ -879,7 +942,8 @@ rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 #   rule LPW.2a_5V space(lvpwell_hv; nets: different) >= 1.7um
 #   rule NW.2b_3.3V space(nwell; nets: different) >= 1.4um
 #   rule NW.2b_5V space(nwell_hv; nets: different) >= 1.7um
-# DF.12 (COMP not under Nplus or Pplus): the schottky marker it exempts is not declared.
+# DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
+# against [PV]'s structures yet:
 #   rule DF.12 forbidden(comp.not_interacting(schottky_diode) not (nplus or pplus))
 # Which layer holds which is not confirmed against the manual:
 #   rule LPW.5 must_contain(dnwell, lvpwell.inside(res_mk))
@@ -917,3 +981,73 @@ rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 #   voltage rows use the nominal 3.3 V and 6 V), electromigration Blech
 #   length and activation energy (electromigration rows are left out; the
 #   instantaneous limits are in the EM.* rows).
+
+# --- Drawn, and not checked ---
+# The rules and devices this deck lacks that belong to a layer it declares: a run
+# on a layout drawing one reports the line refused, by these names ([PV]'s ids,
+# [KL]'s models), so no such region reads as clean. A line goes when its rules
+# are written.
+unwritten efuse.unwritten efuse_mk rules [
+    "EF.01", "EF.02", "EF.03", "EF.04a", "EF.04b", "EF.04c", "EF.04d", "EF.05", "EF.06",
+    "EF.07", "EF.08", "EF.09", "EF.10", "EF.11", "EF.12", "EF.13", "EF.14", "EF.15", "EF.16a",
+    "EF.16b", "EF.17", "EF.18", "EF.19", "EF.20", "EF.21", "EF.22a", "EF.22b"]
+unwritten sram.unwritten sramcore rules [
+    "S.CO.3_LV", "S.CO.4_LV", "S.CO.4_MV", "S.CO.6_ii_LV", "S.DF.16_LV", "S.DF.16_MV",
+    "S.DF.4c_LV", "S.DF.4c_MV", "S.DF.6_MV", "S.DF.7_MV", "S.DF.8_MV", "S.M1.1_LV",
+    "S.PL.5a_MV", "S.PL.5b_MV"]
+unwritten ymtp.unwritten ymtp_mk rules [
+    "Y.DF.16_LV", "Y.DF.16_MV", "Y.DF.6_MV", "Y.NW.2b_LV", "Y.NW.2b_MV", "Y.PL.1_LV",
+    "Y.PL.1_MV", "Y.PL.2_LV", "Y.PL.2_MV", "Y.PL.4_MV", "Y.PL.5a_LV", "Y.PL.5a_MV",
+    "Y.PL.5b_LV", "Y.PL.5b_MV"]
+unwritten mcell.unwritten mcell_feol_mk rules ["MC.1", "MC.2", "MC.3", "MC.4"]
+unwritten otp.unwritten otp_mk rules [
+    "O.CO.7", "O.DF.3a", "O.DF.6", "O.DF.9", "O.PL.2", "O.PL.3a", "O.PL.4", "O.PL.ORT",
+    "O.SB.11", "O.SB.13_LV", "O.SB.13_MV", "O.SB.2", "O.SB.3", "O.SB.4", "O.SB.5b_LV", "O.SB.9"]
+unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
+    "MDN.1", "MDN.10a", "MDN.10b", "MDN.10c", "MDN.10d", "MDN.10ei", "MDN.10eii", "MDN.10f",
+    "MDN.11", "MDN.12", "MDN.13a", "MDN.13b", "MDN.13c", "MDN.13d", "MDN.14", "MDN.15a",
+    "MDN.15b", "MDN.2a", "MDN.2b", "MDN.3a", "MDN.3b", "MDN.4a", "MDN.4b", "MDN.5ai",
+    "MDN.5aii", "MDN.5b", "MDN.5c", "MDN.6", "MDN.6a", "MDN.7", "MDN.7a", "MDN.8a", "MDN.8b",
+    "MDN.9", "MDP.1", "MDP.10", "MDP.10a", "MDP.10b", "MDP.11", "MDP.12", "MDP.13a", "MDP.13b",
+    "MDP.13c", "MDP.15", "MDP.16a", "MDP.16b", "MDP.1a", "MDP.2", "MDP.3", "MDP.3ai",
+    "MDP.3aii", "MDP.3b", "MDP.3c", "MDP.3d", "MDP.4", "MDP.4a", "MDP.4b", "MDP.5", "MDP.5a",
+    "MDP.6", "MDP.6a", "MDP.7", "MDP.8", "MDP.9a", "MDP.9b", "MDP.9c", "MDP.9d", "MDP.9ei",
+    "MDP.9eii", "MDP.9f"]
+unwritten bjt.unwritten [drc_bjt, lvs_bjt] rules ["BJT.1", "BJT.2", "BJT.3", "LVS_BJT.1"]
+unwritten guard_ring.unwritten guard_ring_mk rules ["GR.1", "GR.11", "GR.2", "GR.3", "GR.4", "GR.6"]
+unwritten slot.unwritten [
+    metal1_slot, metal2_slot, metal3_slot, metal4_slot, metal5_slot, metaltop_slot] rules [
+    "MSLOT1.0", "MSLOT1.1", "MSLOT1.2", "MSLOT1.3", "MSLOT1.4", "MSLOT1.5", "MSLOT1.7",
+    "MSLOT1.8", "MSLOT1.9", "MSLOT2.0", "MSLOT2.1", "MSLOT2.2", "MSLOT2.3", "MSLOT2.4",
+    "MSLOT2.5", "MSLOT2.7", "MSLOT2.8", "MSLOT2.9", "MSLOT3.0", "MSLOT3.1", "MSLOT3.2",
+    "MSLOT3.3", "MSLOT3.4", "MSLOT3.5", "MSLOT3.7", "MSLOT3.8", "MSLOT3.9", "MSLOT4.0",
+    "MSLOT4.1", "MSLOT4.2", "MSLOT4.3", "MSLOT4.4", "MSLOT4.5", "MSLOT4.7", "MSLOT4.8",
+    "MSLOT4.9", "MSLOT5.0", "MSLOT5.1", "MSLOT5.2", "MSLOT5.3", "MSLOT5.4", "MSLOT5.5",
+    "MSLOT5.7", "MSLOT5.8", "MSLOT5.9", "MSLOT6.0", "MSLOT6.1", "MSLOT6.2", "MSLOT6.3",
+    "MSLOT6.4", "MSLOT6.5", "MSLOT6.7", "MSLOT6.8", "MSLOT6.9"]
+unwritten exclude.unwritten [ndmy, pmndmy] rules ["DE.2", "DE.3", "DE.4"]
+unwritten dummy_comp.unwritten comp_dummy rules [
+    "DCF.11a", "DCF.12", "DCF.1a", "DCF.1b", "DCF.2b", "DCF.4", "DCF.5", "DCF.6a", "DCF.6b",
+    "DCF.6c", "DCF.6d", "DCF.8a"]
+unwritten dummy_poly2.unwritten poly2_dummy rules [
+    "DPF.1", "DPF.11", "DPF.14", "DPF.16", "DPF.19", "DPF.2b", "DPF.4", "DPF.5", "DPF.6a",
+    "DPF.6b", "DPF.6c", "DPF.6d", "DPF.8", "DPF.9"]
+unwritten dummy_metal.unwritten [
+    metal1_dummy, metal2_dummy, metal3_dummy, metal4_dummy, metal5_dummy, metaltop_dummy] rules [
+    "DM1.2b", "DM1.3", "DM1.8", "DM2.2b", "DM2.3", "DM2.8", "DM3.2b", "DM3.3", "DM3.8",
+    "DM4.2b", "DM4.3", "DM4.8", "DM5.2b", "DM5.3", "DM5.8", "DM6.2b", "DM6.3", "DM6.8"]
+unwritten lvs_io.unwritten lvs_io rules ["ESD.10"]
+unwritten fuse.unwritten [polyfuse, fusewindow_d] rules ["the fuse and fuse-window rules"]
+unwritten memory.unwritten [mtpmark, neo_ee_mk] rules ["the MTP and EEPROM rules"]
+unwritten memory.unrecognised [
+    efuse_mk, otp_mk, mtpmark, ymtp_mk, neo_ee_mk, mcell_feol_mk, polyfuse] devices [
+    "efuse", "the OTP, MTP, EEPROM and memory cells", "the poly fuse"]
+unwritten diode.unrecognised [diode_mk, well_diode_mk, mdiode, schottky_diode, zener] devices [
+    "diode_nd2ps_*", "diode_pd2nw_*", "diode_nw2ps_*", "diode_pw2dw_*", "diode_dw2ps_*",
+    "sc_diode", "the Zener diode"]
+unwritten bjt.unrecognised [drc_bjt, lvs_bjt] devices ["npn_*", "pnp_*"]
+unwritten ldmos.unrecognised [ldmos_xtor, mvsd, mvpsd, lvs_drain] devices ["nfet_10v0_asym", "pfet_10v0_asym"]
+unwritten passive.unrecognised [
+    metal4_res, metal5_res, hvpolyrs, fhres, cap_mk, mim_l_mk, ind_mk] devices [
+    "rm4", "rm5", "the high-voltage and high-sheet poly resistors", "cap_mim_*", "the inductors"]
+unwritten rf.unrecognised lvs_rf devices ["the RF transistors"]
