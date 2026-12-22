@@ -47,7 +47,6 @@
 00279	E3821	`v0.edges.and(m1ovlp5v0).space(23.nm,euclidian ...`: the edge method .space
 00280	E3821	`v0.edges.not_interacting(m1ovlp5v0).space ...`: the edge method .space
 00281	E3821	`v0.edges.and(m1ovlp5v0).separation(v0.edges ...`: the edge method .separation
-00283	E3823	`v0spaceortho.forget`: .forget on a check's edge pairs
 00285	E3804	`(lisd.enclosing(v0.not_interacting(lig), ...`: .enclosing with the option two_connected_sides_allowed
 00286	E3804	`lisd.enclosing(v0.interacting(lig),3.nm, ...`: .enclosing with the option one_side_allowed
 00287	E3804	`(v0.enclosing(lig,1.nm,projection,two_connected_sides_allowed ...`: .enclosing with the option two_connected_sides_allowed
@@ -78,7 +77,6 @@
 00334	E3821	`v1.edges.and(m2ovlp5v1).space(23.nm,euclidian ...`: the edge method .space
 00335	E3821	`v1.edges.not_interacting(m2ovlp5v1).space ...`: the edge method .space
 00336	E3821	`v1.edges.and(m2ovlp5v1).separation(v1.edges ...`: the edge method .separation
-00337	E3823	`v1spaceortho.forget`: .forget on a check's edge pairs
 00339	E3804	`v1.interacting(m1.enclosing(v1,2.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
 00340	E3804	`v1.interacting(m1.enclosing(v1,5.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
 00344	E3802	`((v1-m2)+(v1-m1)).output("V1.AUX.1""V1.AUX.1 : V1 must be inside M1 and M2" ...`: expected `)` before `V1.AUX.1 : V1 must be inside M1 and M2`

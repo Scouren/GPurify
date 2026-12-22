@@ -12,7 +12,11 @@
 //! clustered where they touch, GPurify's violation points for the row's
 //! rule ids are taken as they are; a point no KLayout box holds (each box
 //! grown by `slack` database units) is one of ours too many, and a
-//! cluster holding no point is one of theirs. Per `agrees` or `differs`
+//! cluster holding no point is one of theirs. Magic draws a distance
+//! error where the missing distance lies: a line 100 wide under a 140
+//! rule is a box from 100 to 140, past the shape, so a point (the middle
+//! of the measured span) also matches a Magic box within half its own
+//! measured distance (`Mark.reach`). Per `agrees` or `differs`
 //! row and layout, a row with either is a difference, `<layout> <ids>
 //! ours <n> theirs <m>`. An `agrees` row has none; a `differs` row has
 //! some, each line `tests/xcheck/klayout_<deck>.differences.tsv` records,
@@ -61,8 +65,12 @@ const max_text_pairs = 64;
 /// report for the scripts that read their own.
 const Case = struct { name: []const u8, gds: []const u8 };
 
+/// One flagged point, and how far from it a box may lie and still be the
+/// same finding: half the measured distance for Magic, else 0.
+const Mark = struct { at: [2]i64, reach: i64 = 0 };
+
 /// One rule on one layout: whether it ran, and every point it flagged.
-const Got = struct { ran: bool, at: std.ArrayList([2]i64) = .empty };
+const Got = struct { ran: bool, at: std.ArrayList(Mark) = .empty };
 
 /// Per ledger row: layouts compared, and each difference's key.
 const Tally = struct { compared: u32 = 0, flagged: u32 = 0, differences: std.ArrayList([]const u8) = .empty };
@@ -138,7 +146,7 @@ fn random(a: Allocator, text: []const u8, dbu: u32, dir: []const u8) ![]const u8
 
 /// GPurify's run of `deck` on `gds_path`, every stream pair of `pairs` the
 /// deck does not declare ignored: per rule id, its outcome and points.
-fn ours(gpa: Allocator, a: Allocator, deck: []const u8, dbu: u32, gds_path: []const u8, pairs: []const [2]u16, dir: []const u8) !std.StringArrayHashMapUnmanaged(Got) {
+fn ours(gpa: Allocator, a: Allocator, tool: Tool, deck: []const u8, dbu: u32, gds_path: []const u8, pairs: []const [2]u16, dir: []const u8) !std.StringArrayHashMapUnmanaged(Got) {
     var strings: geom.StrTable = .empty;
     var diag: ingest.deck.Diag = .{};
     const parsed = try ingest.deck.parseDeck(a, a, deck, try .init(dbu), &strings, &diag);
@@ -165,24 +173,28 @@ fn ours(gpa: Allocator, a: Allocator, deck: []const u8, dbu: u32, gds_path: []co
     var found: std.StringArrayHashMapUnmanaged(Got) = .empty;
     for (r.outputs.runs.items) |run| try found.put(a, try a.dupe(u8, r.loaded.strings.resolve(run.rule)), .{ .ran = run.outcome == .ran });
     const v = &r.outputs.violations;
-    for (v.rule.items, v.at.items) |rule, at| try found.getPtr(r.loaded.strings.resolve(rule)).?.at.append(a, .{ at.x, at.y });
+    for (v.rule.items, v.at.items, v.kind.items, v.measured.items) |rule, at, kind, measured| {
+        const reach: i64 = if (tool == .magic and kind == .length) @intCast(@divFloor(measured + 1, 2)) else 0;
+        try found.getPtr(r.loaded.strings.resolve(rule)).?.at.append(a, .{ .at = .{ at.x, at.y }, .reach = reach });
+    }
     return found;
 }
 
-/// `r` grown by `slack` on every side.
-fn grown(r: Rect) Rect {
-    return .{ r[0] - slack, r[1] - slack, r[2] + slack, r[3] + slack };
+/// `r` grown by `slack` and `reach` on every side.
+fn grown(r: Rect, reach: i64) Rect {
+    const by = slack + reach;
+    return .{ r[0] - by, r[1] - by, r[2] + by, r[3] + by };
 }
 
 /// How many of `points` no box of `boxes` holds, and how many clusters of
 /// touching boxes hold none of `points`.
-fn unmatched(a: Allocator, points: []const [2]i64, boxes: []const Rect) !struct { ours: u32, theirs: u32 } {
+fn unmatched(a: Allocator, points: []const Mark, boxes: []const Rect) !struct { ours: u32, theirs: u32 } {
     var extra: u32 = 0;
     const hit = try a.alloc(bool, boxes.len);
     @memset(hit, false);
     for (points) |p| {
         var inside = false;
-        for (boxes, hit) |b, *h| if (klayout.holds(grown(b), p)) {
+        for (boxes, hit) |b, *h| if (klayout.holds(grown(b, p.reach), p.at)) {
             inside = true;
             h.* = true;
         };
@@ -382,7 +394,7 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
             .magic => &.{},
         };
         for (kl.markers.keys()) |k| try categories.put(a, k, {});
-        try measured.append(a, .{ .name = c.name, .markers = kl, .us = try ours(gpa, a, deck, dbu, c.gds, pairs, sub) });
+        try measured.append(a, .{ .name = c.name, .markers = kl, .us = try ours(gpa, a, plan.tool, deck, dbu, c.gds, pairs, sub) });
     }
     const ledger = if (paths.update_goldens) try proposed(a, deck, plan.tool, categories.keys()) else try ledger_.read(a, ledger_path, text, problems);
     if (!paths.update_goldens) try ledger_.statusesDefinedInto(a, ledger_path, text, problems);
@@ -391,7 +403,7 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
     var refusals: std.ArrayList([]const u8) = .empty;
     for (measured.items) |m| for (ledger.items(.ours), ledger.items(.checks), ledger.items(.status), tallies) |ids, cs, status, *tally| {
         if (status != .agrees and status != .differs) continue;
-        var points: std.ArrayList([2]i64) = .empty;
+        var points: std.ArrayList(Mark) = .empty;
         var refused = false;
         for (ids) |id| {
             const got = m.us.get(id) orelse return error.TestRuleNotRun;
@@ -434,6 +446,25 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
 }
 
 // ---- tests ----
+
+test "a Magic box past the edge matches the point of the same finding and no other" {
+    // Oracle: spec example, Magic 8.3's own boxes on a drawn layout: met1
+    // from x = 0 to 100 under the 140 rule (met1.1) is the box 100..140, and
+    // met1 edges at 11000 and 11100 (met1.2) are 10960..11000 and
+    // 11100..11140; GPurify's points are the spans' middles, 50 and 11050.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const width = [_]Rect{.{ 100, 0, 140, 2000 }};
+    const gap = [_]Rect{ .{ 10960, 0, 11000, 1000 }, .{ 11100, 0, 11140, 1000 } };
+    try testing.expectEqual(0, (try unmatched(a, &.{.{ .at = .{ 50, 1000 }, .reach = 50 }}, &width)).ours);
+    try testing.expectEqual(0, (try unmatched(a, &.{.{ .at = .{ 11050, 500 }, .reach = 50 }}, &gap)).theirs);
+    // Without the reach neither side matches; beyond it, neither.
+    const missed = try unmatched(a, &.{.{ .at = .{ 50, 1000 } }}, &width);
+    try testing.expectEqual(1, missed.ours);
+    try testing.expectEqual(1, missed.theirs);
+    try testing.expectEqual(1, (try unmatched(a, &.{.{ .at = .{ 40, 1000 }, .reach = 50 }}, &width)).ours);
+}
 
 test "each translated KLayout DRC script and the script itself in KLayout agree rule by rule as its ledger says" {
     // Oracle: a second implementation. KLayout runs the script itself; the

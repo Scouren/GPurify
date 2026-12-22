@@ -117,13 +117,24 @@ Magic's own DRC (`magic -dnull`, style `drc(fast)`) of the same file, on standar
 sky130_fd_sc_hd and on a seeded random layout of rectangles on every GDS layer the translation
 reads (`tests/xcheck/klayout_sky130_magic.tsv`), markers compared by place as for KLayout.
 
-RESULTS
+Measured on 22 Dec 2026: of sky130.tech's 71 rule names, 10 agree with markers, 49 differ and 12
+are not translated. Seven differ on the six standard cells (li.1, li.3, li.c1, li.c2, licon.14,
+met1.2, poly.2). Six of them only miss errors that Magic's square corner reach finds; li.c2 gives
+false violations, across a gap that another type fills (Limits). The others differ on the random
+layout alone: there GPurify reports one place per shape where Magic marks every place, and reads
+filled gaps as empty. Each row counts how many of its differences these explain and how many are not
+traced; 13 rows on enclosure, area and extension have no traced cause.
 
 SCN3ME_SUBM.30.tech maps every GDS layer with a `*` datatype, so no type reads a layer and every
 rule is refused; its list of left-out lines says which.
 
 ## Limits
 
+- Magic's corner checks are not modelled: Magic reaches a corner with a square, GPurify measures
+  Euclidean, so a diagonal gap or step under the distance on both axes is an error in Magic only.
+- `spacing a b d touching_ok` with `a` within `b` measures the shapes of `a` across a gap that
+  other types of `b` fill (an obstruction, fill, or the li1 between two contacts). Magic takes
+  such a gap as no gap, so these are false violations.
 - Magic's paint order is not modelled: where a `cifinput` style relies on a later type painting
   over an earlier one on the same plane, the earlier type keeps the painted-over area.
 - Magic checks each cell of a hierarchy with its own `copyup` areas; GPurify reads the layout flat.

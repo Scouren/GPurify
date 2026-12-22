@@ -12,7 +12,7 @@
 //! - `pub fn named(a: Allocator, name: []const u8) !Deck`: the row of that name.
 //! - `pub fn checkout(a: Allocator, name: []const u8) ![]const u8`: `<foundry_root>/<name>-<commit>`, checked.
 //! - `pub fn path(a: Allocator, d: Deck) ![]const u8`: the file's absolute path.
-//! - `pub fn translate(a: Allocator, d: Deck) !foreign.Translation`: the file read and translated.
+//! - `pub fn translate(a: Allocator, d: Deck) !foreign.Translation`: the file and its includes read and translated.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -106,10 +106,14 @@ pub fn path(a: Allocator, d: Deck) ![]const u8 {
 
 /// `d` read and translated, its notes naming the file by its table path.
 pub fn translate(a: Allocator, d: Deck) !foreign.Translation {
-    const text = try std.Io.Dir.cwd().readFileAlloc(io, try path(a, d), a, .limited(max_file_bytes));
-    const files = [_]foreign.File{.{ .name = d.path, .text = text }};
-    return switch (try foreign.translate(a, testing.allocator, d.dialect, &files, .{ .precision = d.precision, .defines = d.defines })) {
-        .done => |t| t,
-        .need => error.TestUnexpectedInclude,
+    const full = try path(a, d);
+    const root = full[0 .. full.len - d.path.len];
+    var files: std.ArrayList(foreign.File) = .empty;
+    try files.append(a, .{ .name = d.path, .text = try std.Io.Dir.cwd().readFileAlloc(io, full, a, .limited(max_file_bytes)) });
+    while (files.items.len <= foreign.max_files) switch (try foreign.translate(a, testing.allocator, d.dialect, files.items, .{ .precision = d.precision, .defines = d.defines })) {
+        .done => |t| return t,
+        // An include, by its path within the checkout.
+        .need => |name| try files.append(a, .{ .name = name, .text = try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}{s}", .{ root, name }), a, .limited(max_file_bytes)) }),
     };
+    return error.TestTooManyFiles;
 }

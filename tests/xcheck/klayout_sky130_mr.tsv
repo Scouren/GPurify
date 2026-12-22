@@ -15,10 +15,10 @@ MR_hvtp.SP.1 MR_hvtp.SP.1.notch	MR_hvtp.SP.1	MR_hvtp.SP.1	agrees
 pwde.1	pwde.1	pwde.1	agrees	
 MR_pwde.SP.1 MR_pwde.SP.1.notch	MR_pwde.SP.1	MR_pwde.SP.1	agrees	
 hvtr.1	hvtr.1	hvtr.1	agrees	
-hvtr.2	hvtr.2	hvtr.2	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+hvtr.2	hvtr.2	hvtr.2	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks 7 of the 8 points)
 MR_hvtr.CON.1	MR_hvtr.CON.1	MR_hvtr.CON.1	agrees	
 lvtn.1a	lvtn.1a	lvtn.1a	agrees	
-lvtn.2 lvtn.2.notch	lvtn.2	lvtn.2	differs	KLayout's space is shielded and skips a pair with a third shape of the layer between them; GPurify measures across it (random layout)
+lvtn.2 lvtn.2.notch	lvtn.2	lvtn.2	differs	GPurify measures each drawn shape: one point lies between a drawn rectangle and its neighbour, across a third rectangle that merges with the first (random layout)
 MR_lvtn.OVL.2	MR_lvtn.OVL.2	MR_lvtn.OVL.2	agrees	
 MR_ncm.WID.1	MR_ncm.WID.1	MR_ncm.WID.1	agrees	
 ncm.2a ncm.2a.notch	ncm.2a	ncm.2a	agrees	
@@ -27,7 +27,7 @@ difftap.1_a	difftap.1_a	difftap.1_a	agrees
 difftap.2	difftap.2	difftap.2	agrees	
 -	difftap.1_b	difftap.1_b	ours_missing	
 MR_diff.WID.2	MR_diff.WID.2	MR_diff.WID.2	agrees	
-difftap.3 difftap.3.notch	difftap.3	difftap.3	differs	one KLayout marker on the random layout that GPurify does not report: not yet traced
+difftap.3 difftap.3.notch	difftap.3	difftap.3	differs	two shapes come within the space at two places: KLayout marks both, GPurify reports the pair once at its narrowest (random layout)
 tunm.1	tunm.1	tunm.1	agrees	
 tunm.2 tunm.2.notch	tunm.2	tunm.2	agrees	
 MR_tunm.CON.1	MR_tunm.CON.1	MR_tunm.CON.1	agrees	
@@ -43,7 +43,7 @@ MR_poly.WID.3	MR_poly.WID.3	MR_poly.WID.3	agrees
 ldntm.1	ldntm.1	ldntm.1	agrees	
 ldntm.2 ldntm.2.notch	ldntm.2	ldntm.2	agrees	
 MR_rpm.WID.1	MR_rpm.WID.1	MR_rpm.WID.1	agrees	
-MR_rpm.SP.1 MR_rpm.SP.1.notch	MR_rpm.SP.1	MR_rpm.SP.1	differs	KLayout's space is shielded and skips a pair with a third shape of the layer between them; GPurify measures across it (random layout)
+MR_rpm.SP.1 MR_rpm.SP.1.notch	MR_rpm.SP.1	MR_rpm.SP.1	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
 MR_rdl.WID.1	MR_rdl.WID.1	MR_rdl.WID.1	agrees	
 MR_rdl.SP.1 MR_rdl.SP.1.notch	MR_rdl.SP.1	MR_rdl.SP.1	agrees	
 MR_rdl.CON.1	MR_rdl.CON.1	MR_rdl.CON.1	agrees	
@@ -69,7 +69,7 @@ nsdm_psdm_overlap	nsdm_psdm_overlap	nsdm_psdm_overlap	agrees
 -	licon.1_c	licon.1_c	ours_missing	
 MR_licon.SP.1 MR_licon.SP.1.notch	MR_licon.SP.1	MR_licon.SP.1	agrees	
 -	licon.1	licon.1	ours_missing	
-licon.13	licon.13	licon.13	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+licon.13	licon.13	licon.13	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks both points)
 licon.13_a	licon.13_a	licon.13_a	agrees	
 licon.17	licon.17	licon.17	agrees	
 licon.6 licon.6._2	licon.6	licon.6	agrees	
@@ -90,16 +90,16 @@ MR_nsm.SP.1 MR_nsm.SP.1.notch	MR_nsm.SP.1	MR_nsm.SP.1	agrees
 MR_nsm.WID.1	MR_nsm.WID.1	MR_nsm.WID.1	agrees	
 MR_capm.WID.1	MR_capm.WID.1	MR_capm.WID.1	agrees	
 MR_capm.SP.1 MR_capm.SP.1.notch	MR_capm.SP.1	MR_capm.SP.1	agrees	
-MR_capm.SP.2 MR_capm.SP.2._2	MR_capm.SP.2	MR_capm.SP.2	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+MR_capm.SP.2 MR_capm.SP.2._2	MR_capm.SP.2	MR_capm.SP.2	differs	GPurify also reports the far edge of a shape whose near edge already fails (random layout, one point)
 MR_capm.ENC.1	MR_capm.ENC.1	MR_capm.ENC.1	agrees	
 MR_capm.ENC.2	MR_capm.ENC.2	MR_capm.ENC.2	agrees	
-MR_capm.SP.3	MR_capm.SP.3	MR_capm.SP.3	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+MR_capm.SP.3	MR_capm.SP.3	MR_capm.SP.3	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks 5 of the 7 points)
 MR_cap2m.WID.1	MR_cap2m.WID.1	MR_cap2m.WID.1	agrees	
 MR_cap2m.SP.1 MR_cap2m.SP.1.notch	MR_cap2m.SP.1	MR_cap2m.SP.1	agrees	
 MR_cap2m.SP.2 MR_cap2m.SP.2._2 MR_cap2m.SP.2._3	MR_cap2m.SP.2	MR_cap2m.SP.2	agrees	
 MR_cap2m.ENC.1 MR_cap2m.ENC.1._2	MR_cap2m.ENC.1	MR_cap2m.ENC.1	agrees	
 MR_cap2m.ENC.2	MR_cap2m.ENC.2	MR_cap2m.ENC.2	agrees	
-MR_cap2m.SP.3	MR_cap2m.SP.3	MR_cap2m.SP.3	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+MR_cap2m.SP.3	MR_cap2m.SP.3	MR_cap2m.SP.3	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks all 14 points)
 li.1	li.1	li.1	agrees	
 li.3 li.3.notch	li.3	li.3	agrees	
 -	li.5	li.5	ours_missing	
@@ -185,14 +185,14 @@ MR_via4.SP.1 MR_via4.SP.1.notch	MR_via4.SP.1	MR_via4.SP.1	agrees
 via4.4	via4.4	via4.4	agrees	
 -	MR_via4.CON.1	MR_via4.CON.1	ours_missing	
 MR_met5.WID.1	MR_met5.WID.1	MR_met5.WID.1	agrees	
-MR_met5.SP.1 MR_met5.SP.1.notch	MR_met5.SP.1	MR_met5.SP.1	differs	KLayout's space is shielded and skips a pair with a third shape of the layer between them; GPurify measures across it (random layout)
+MR_met5.SP.1 MR_met5.SP.1.notch	MR_met5.SP.1	MR_met5.SP.1	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
 m5.3	m5.3	m5.3	agrees	
 MR_met5.CON.1	MR_met5.CON.1	MR_met5.CON.1	agrees	
 MR_met5.AR.1	MR_met5.AR.1	MR_met5.AR.1	agrees	
 MR_met5.AR.2	MR_met5.AR.2	MR_met5.AR.2	agrees	
-pad.2 pad.2.notch	pad.2	pad.2	differs	KLayout's space is shielded and skips a pair with a third shape of the layer between them; GPurify measures across it (random layout)
+pad.2 pad.2.notch	pad.2	pad.2	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
 moduleCut.1	moduleCut.1	moduleCut.1	agrees	
-hvi.1	hvi.1	hvi.1	differs	one KLayout marker on the random layout that GPurify does not report: not yet traced
+hvi.1	hvi.1	hvi.1	differs	one shape is narrow at two places: KLayout marks both, GPurify reports the shape once at its narrowest (random layout)
 hvi.2a hvi.2a.notch	hvi.2a	hvi.2a	agrees	
 hvntm.1	hvntm.1	hvntm.1	agrees	
 hvntm.2 hvntm.2.notch	hvntm.2	hvntm.2	agrees	

@@ -215,7 +215,7 @@ F05	open	SOC	3Dblox input for multi-die assemblies
 F06	open	LIB	SDF output	
 F07	external		OpenAccess, Milkyway and NDM databases	closed databases
 F08	open	LIB	Mask-data formats such as MEBES	low priority
-F09	open	X-KL	Translators from KLayout DRC and LVS scripts and Magic technology files	in progress
+F09	partial	X-KL	Translators from KLayout DRC and LVS scripts and Magic technology files	run as shipped, the gf180mcu and IHP KLayout decks give no rule: gf180mcu loads its rules through Ruby into GF180_DRC_REGISTRY blocks over ctx layers; IHP takes layers from defs, values from JSON and guards from TABLES. With those wrappers removed by hand the reader expresses 136 of gf180mcu's 427 and 9 of IHP's 380 missing checks, and 32 of sky130's 55 from sky130A_mr.drc as shipped. Not read: universal DRC (.drc), with_angle, isolated, connect and antenna in DRC scripts. Known false violations: projection separation of overlapping shapes (needs space over edge layers with projection), Magic spacing across a gap other types fill. Not modelled: Magic corner reach, paint order, cif rules
 F10	partial	X-SVRF	SVRF, PVL and PXL front end for unencrypted decks a user is licensed to hold	DENSITY, ACCUMULATE, non-MOS devices, property programs
 F11	open	DECK-QA	Deck quality tooling	
 F12	partial	SHIP-API	In-design DRC	a socket; OASIS edits; the KLayout macro has not been tried in its window

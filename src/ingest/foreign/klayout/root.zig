@@ -5,13 +5,14 @@
 //! statements whose chain ends in `output`. A Ruby construct around them
 //! (`def`, `class`, a block, a loop) is refused with every line up to its
 //! `end` (E3820); a condition the reader cannot evaluate refuses both its
-//! branches (E3822); run control is noted (N3851). In: one file's text
-//! and the `-rd` values. Out: rows appended to a `Program`. Cites
+//! branches (E3822); run control is noted (N3851). In: the script and
+//! the files its `# %include` lines name (include.zig), and the `-rd`
+//! values. Out: rows appended to a `Program`. Cites
 //! docs/src/reference/deck/klayout.md.
 //!
 //! Contents:
 //! - `pub const Options`, `pub const Mode`
-//! - `pub fn read(arena: Allocator, text: []const u8, prog: *Program, options: Options) Allocator.Error!void`
+//! - `pub fn read(arena: Allocator, files: []const File, prog: *Program, options: Options) Allocator.Error!?[]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -21,6 +22,8 @@ const Program = program.Program;
 const Code = @import("../code.zig").Code;
 const Dec = @import("../../deck/units.zig").Dec;
 const num = @import("../lower/num.zig");
+const File = @import("../lines.zig").File;
+const include = @import("include.zig");
 const lex = @import("lex.zig");
 const Tokens = lex.Tokens;
 const Span = lex.Span;
@@ -39,7 +42,6 @@ pub const Options = struct {
     precision: Dec,
     /// `name=value` pairs: the globals `$name` as KLayout's `-rd` sets them, strings.
     defines: []const []const u8 = &.{},
-    file: u16 = 0,
 };
 
 const max_depth = 64;
@@ -49,7 +51,7 @@ const openers = [_][]const u8{ "if", "unless", "while", "until", "case", "def", 
 
 /// One open block: an `if` (its branch taken so far, the one being read)
 /// or a construct skipped whole.
-const Frame = struct { line: u32, skip: bool, outer: bool, taken: bool, on: bool };
+const Frame = struct { file: u16, line: u32, skip: bool, outer: bool, taken: bool, on: bool };
 
 const Runner = struct {
     r: *Reader,
@@ -69,6 +71,7 @@ const Runner = struct {
         const r = run.r;
         assert(span.end > span.start);
         r.line = run.toks.lines.items[span.start];
+        r.file = run.toks.files.items[span.start];
         r.last_drawn = null;
         const head = run.toks.text(span.start);
         const is_word = run.toks.tags.items[span.start] == .word;
@@ -100,11 +103,11 @@ const Runner = struct {
         if (opens and !closed) {
             if (run.depth == max_depth) return r.note("blocks nested deeper than 64", .E3812);
             const outer = run.on();
-            var f: Frame = .{ .line = r.line, .skip = true, .outer = outer, .taken = true, .on = false };
+            var f: Frame = .{ .file = r.file, .line = r.line, .skip = true, .outer = outer, .taken = true, .on = false };
             if (outer and block and (std.mem.eql(u8, head, "if") or std.mem.eql(u8, head, "unless"))) {
                 const negate = std.mem.eql(u8, head, "unless");
                 if (try run.condition(.{ .start = span.start + 1, .end = span.end }, negate)) |yes| {
-                    f = .{ .line = r.line, .skip = false, .outer = true, .taken = yes, .on = yes };
+                    f = .{ .file = r.file, .line = r.line, .skip = false, .outer = true, .taken = yes, .on = yes };
                 }
             } else if (outer) {
                 try r.note(try std.fmt.allocPrint(r.arena, "`{s}` and its lines up to `end`", .{try run.label(span)}), .E3820);
@@ -300,14 +303,14 @@ const Runner = struct {
     }
 };
 
-/// Reads the script `text` into `prog`.
-pub fn read(arena: Allocator, text: []const u8, prog: *Program, options: Options) Allocator.Error!void {
+/// Reads the script `files[0]` and what it includes into `prog`; or
+/// answers the path of an included file to read first.
+pub fn read(arena: Allocator, files: []const File, prog: *Program, options: Options) Allocator.Error!?[]const u8 {
     assert(num.gridOf(options.precision) != null);
-    const body = try lex.script(arena, text);
     var toks: Tokens = .{};
-    try lex.lex(arena, body, &toks);
+    if (try include.gather(arena, files, prog, &toks)) |need| return need;
     const spans = try lex.statements(arena, &toks);
-    var r: Reader = .{ .arena = arena, .prog = prog, .mode = options.mode, .file = options.file, .precision = options.precision };
+    var r: Reader = .{ .arena = arena, .prog = prog, .mode = options.mode, .file = 0, .precision = options.precision };
     for (options.defines) |d| {
         const eq = std.mem.indexOfScalar(u8, d, '=');
         const name = if (eq) |i| d[0..i] else d;
@@ -318,9 +321,11 @@ pub fn read(arena: Allocator, text: []const u8, prog: *Program, options: Options
     for (spans) |span| try run.statement(span);
     if (run.depth > 0) {
         r.line = run.frames[run.depth - 1].line;
+        r.file = run.frames[run.depth - 1].file;
         try r.note("a block with no `end`", .E3802);
     }
     assert(run.depth == 0 or prog.stmts.len > 0);
+    return null;
 }
 
 // ---- private ----

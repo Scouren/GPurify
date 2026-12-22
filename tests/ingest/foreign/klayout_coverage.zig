@@ -21,7 +21,9 @@ fn cover(a: std.mem.Allocator, d: sources.Deck, problems: *Problems) !void {
     for (t.notes, notes) |n, *line| {
         std.debug.assert(std.mem.indexOfAny(u8, n.what, "\t\n") == null);
         // The line number is padded so the golden's sorted order is the file's.
-        line.* = try std.fmt.allocPrint(a, "{d:0>5}\t{t}\t{s}", .{ n.line, n.code, n.what });
+        // A statement of an included file names that file.
+        const file = if (std.mem.eql(u8, n.file, d.path)) "" else try std.fmt.allocPrint(a, "{s}:", .{std.fs.path.basename(n.file)});
+        line.* = try std.fmt.allocPrint(a, "{s}{d:0>5}\t{t}\t{s}", .{ file, n.line, n.code, n.what });
     }
     try record.heldInto(a, try std.fmt.allocPrint(a, "tests/xcheck/klayout_{s}.notes.tsv", .{d.name}), "note", notes, problems);
     const text = t.text orelse return problems.append(a, try std.fmt.allocPrint(a, "{s}: nothing translated", .{d.name}));

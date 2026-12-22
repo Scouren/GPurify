@@ -177,6 +177,7 @@ pub fn method(r: *Reader, l: Layer, name: []const u8, a: []const Value) Fail!Val
 /// the edges along one axis.
 pub fn pairsMethod(r: *Reader, p: Pairs, name: []const u8, a: []const Value) Fail!Value {
     if (eql(name, "output")) return output(r, .{ .pairs = p }, a);
+    if (eql(name, "forget")) return .nil;
     if (eql(name, "polygons") and a.len == 0 and !p.polygons) {
         var q = p;
         q.polygons = true;
@@ -365,7 +366,8 @@ fn check(r: *Reader, l: Layer, c: CheckKind, a: []const Value) Fail!Value {
 /// as a box one database unit wide on the side away from its shape).
 fn output(r: *Reader, v: Value, a: []const Value) Fail!Value {
     if (a.len == 0 or a.len > 2 or a[0] != .string) return r.refuse(".output to a layer or report other than a category", .{}, .E3804);
-    for (a) |s| if (s != .string or s.string.interp) return r.refuse(".output with an interpolated or computed name", .{}, .E3801);
+    // The description is only the rule's comment: a `#{...}` in it stays as written.
+    if (a[0].string.interp or a[a.len - 1] != .string) return r.refuse(".output with an interpolated or computed name", .{}, .E3801);
     const base = try category(r.arena, a[0].string.text);
     const key = try std.ascii.allocLowerString(r.arena, base);
     const seen = r.outputs.get(key) orelse 0;

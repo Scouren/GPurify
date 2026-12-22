@@ -41,6 +41,7 @@ chains sky130A_mr.drc writes).
 | `a, b = l.andnot(o)`, `(a, b) = l.split_interacting(o)` | Two layers: the `and` and the `not`, or the selection and its rest. |
 | `$x = value`, `$x ||= value` | A global, as `--rd` sets it. |
 | `if c` ... `elsif c` ... `else` ... `end`, `unless c`, `statement if c` | The branch whose condition holds is read, the others are not. A condition reads numbers, strings, `true`, `false`, `nil`, globals, variables, `defined?`, `==`, `!=`, `<` and the other comparisons, `!`, `not`, `&&`, `||`, `and`, `or` and `c ? a : b`. A condition the reader cannot evaluate refuses the whole block (E3822). |
+| `# %include path` on its own line | The file, read where the line stands, its path relative to the file that names it. Its statements are named with its own file and line. A file that cannot be read, a cycle, or a chain 16 deep is refused (E3808). |
 | `def`, `class`, `module`, `case`, `while`, `until`, `begin`, `for`, a `do ... end` block | Refused with every line up to its `end` (E3820). |
 | `source`, `report`, `deep`, `flat`, `tiles`, `tile_borders`, `threads`, `verbose`, `log`, `info`, `puts`, `logger`, `require` | Noted: run control changes no check (N3851). |
 
@@ -101,6 +102,8 @@ A category written twice gives `cat._2` for the second.
 | `l.ongrid(g)` | `off_grid(l; pitch: g)` |
 | `.with_angle(0 \| 90)` after a projection `width` or `space` | The check's edges along that axis. |
 | `.polygons.without_area(0)` after a projection `enclosing`, `enclosed` or `separation` | The same rule: it drops only touching pairs. |
+| `.output("cat", "text")` | The text is the rule's comment. A `#{...}` in it stays as written; one in the category is refused (E3801). |
+| `.forget` | Nothing: it frees memory. |
 | `l.output("cat")` of a polygon layer | `forbidden(l)` |
 | `e.output("cat")` of an edge layer | `forbidden(e.extended(out: 1 database unit))`: each edge as a thin box beside it. |
 
@@ -155,11 +158,34 @@ and each cluster of touching KLayout boxes must hold a GPurify point. A row that
 layout says why in its note, and each such layout is a line of
 `tests/xcheck/klayout_<deck>.differences.tsv`.
 
-RESULTS
+Measured on 22 Dec 2026 (rows are the script's output categories):
 
-The gf180mcu and IHP scripts are Ruby programs: their checks are written inside `def`s, loops over
-tables of rules and lambdas, which the reader refuses by name. Their lists of left-out lines say
-which.
+| Script | Agree (with markers on some layout) | Differ | Not translated |
+|---|---|---|---|
+| sky130A_mr.drc | 147 (89) | 11 | 109 |
+| freepdk45.lydrc | 72 (66) | 5 | 80 |
+| asap7.lydrc | 103 (38) | 6 | 149 |
+
+The differences, each named in its row:
+
+- A projection separation: GPurify reports overlapping or abutting shapes at 0, KLayout never does
+  (POLY.5, IMPLANT.1, IMPLANT.2, ACTIVE.WELL.S.4, GCUT.*, SDT.GATE.S.2). These are false
+  violations, on clean cells too: check the rule on your layouts before you use it.
+- A pair of edges at a right angle beside a crossing of two layers: GPurify reports it, KLayout's
+  separation skips angles of 90° and more (CONTACT.6, hvtr.2, licon.13, MR_capm.SP.3,
+  MR_cap2m.SP.3).
+- Shielding: KLayout's `space` skips a pair with a third edge between them (METAL9.2,
+  MR_rpm.SP.1, MR_met5.SP.1, pad.2). lvtn.2 is the same gap across a third rectangle, met because
+  GPurify measures each drawn rectangle.
+- One report per shape or pair: GPurify gives the narrowest place, KLayout every place (V1.W.1,
+  difftap.3, hvi.1).
+- MR_capm.SP.2 has one more GPurify point, at the far edge of a shape already reported. V0.S.1's
+  second output is refused.
+
+Run as they are, the gf180mcu and IHP scripts give no rule. gf180mcu.drc loads its rule files through
+Ruby (`Dir`, `load`) into a registry of blocks; ihp-sg13g2.drc includes its rule files, which are
+read, but takes every layer from a function it defines (`get_polygons`) and every value from a JSON
+file. Both are refused by name, with each statement that depends on them.
 
 ## Limits
 

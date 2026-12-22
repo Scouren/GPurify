@@ -26,7 +26,7 @@ CONTACT.2 CONTACT.2.notch	CONTACT.2	CONTACT.2	agrees
 CONTACT.3	CONTACT.3	CONTACT.3	agrees	
 CONTACT.4	CONTACT.4	CONTACT.4	agrees	
 CONTACT.5	CONTACT.5	CONTACT.5	agrees	
-CONTACT.6	CONTACT.6	CONTACT.6	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+CONTACT.6	CONTACT.6	CONTACT.6	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks all 4 points); and KLayout reports two abutting shapes at 0, which the outside-edge form drops
 METAL1.1	METAL1.1	METAL1.1	agrees	
 METAL1.2 METAL1.2.notch	METAL1.2	METAL1.2	agrees	
 -	METAL1.3	METAL1.3	ours_missing	
@@ -110,7 +110,7 @@ VIA8.2 VIA8.2.notch	VIA8.2	VIA8.2	agrees
 VIA8.3	VIA8.3	VIA8.3	agrees	
 VIA8.4	VIA8.4	VIA8.4	agrees	
 METAL9.1	METAL9.1	METAL9.1	agrees	
-METAL9.2 METAL9.2.notch	METAL9.2	METAL9.2	differs	KLayout's space is shielded and skips a pair with a third shape of the layer between them; GPurify measures across it (random layout)
+METAL9.2 METAL9.2.notch	METAL9.2	METAL9.2	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
 -	METAL9.7	METAL9.7	ours_missing	
 -	METAL9.8	METAL9.8	ours_missing	
 -	METAL9.9	METAL9.9	ours_missing	

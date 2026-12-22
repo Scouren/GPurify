@@ -679,14 +679,16 @@ The Computer Journal 16(1), 1973; Siemens Calibre Vision AI.
 ### FLOW-011: Foreign rule-deck import
 
 **What it catches.** Nothing on its own: it brings a foundry's rules into GPurify. Many process
-design kits ship their rules only as a Calibre, Pegasus or IC Validator deck. Translating such a
-deck, and naming every statement the translation leaves out, lets GPurify check those rules without
-a hand port.
+design kits ship their rules only as a Calibre, Pegasus or IC Validator deck, a KLayout DRC or LVS
+script or a Magic technology file. Translating such a deck, and naming every statement the
+translation leaves out, lets GPurify check those rules without a hand port.
 
-**How GPurify measures it.** `gpurify deck --from` reads an unencrypted SVRF, PVL or PXL deck and
-writes a GPurify deck that GPurify's own deck parser has already read back. Each statement it does
-not translate is a line on standard error with its file, line and code.
-[Foreign decks](deck/svrf.md) lists how each statement is read.
+**How GPurify measures it.** `gpurify deck --from` reads an unencrypted SVRF, PVL or PXL deck, a
+KLayout script (`klayout-drc`, `klayout-lvs`) or a Magic technology file (`magic`) and writes a
+GPurify deck that GPurify's own deck parser has already read back. Each statement it does not
+translate is a line on standard error with its file, line and code.
+[Foreign decks](deck/svrf.md), [KLayout scripts](deck/klayout.md) and
+[Magic technology files](deck/magic.md) list how each statement is read.
 
 **In the deck.** Nothing to write in the deck.
 

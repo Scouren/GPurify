@@ -6,7 +6,6 @@
 00102	N3851	`info("DRC section")`
 00105	E3820	`def classify_by_width(layer,*dimensions)` and its lines up to `end`
 00122	E3822	the condition `poly_sep_active.polygons?`: .polygons? on a check's edge pairs
-00125	E3823	`poly_sep_active.forget`: .forget on a check's edge pairs
 00156	E3823	`cont_edges_with_less_enclosure=metal1.enclosing ...`: .second_edges on a check's edge pairs
 00157	E3807	`error_corners=cont_edges_with_less_enclosure ...`: cont_edges_with_less_enclosure, whose assignment is refused
 00158	E3807	`cont_edges_with_less_enclosure.forget`: cont_edges_with_less_enclosure, whose assignment is refused

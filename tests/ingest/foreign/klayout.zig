@@ -169,6 +169,39 @@ test "every construct outside the reader's subset is refused by name with its co
     , t.text.?);
 }
 
+test "a script's includes are read in place, their statements named by their own file and line" {
+    // Oracle: hand-derived from KLayout's `# %include` (the file is spliced
+    // where the line stands, its path relative to the includer): the rule
+    // in sub/rules.drc uses the layer the script assigned before it, the
+    // script's own later line keeps its number, and an include that cannot
+    // be read is refused, never dropped.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const top: foreign.File = .{ .name = "d/top.drc", .text = "m1 = input(68, 20)\n# %include sub/rules.drc\nm1.space(0.14).output(\"m1.2\")\nnosuch(1)\n" };
+    const asked = try foreign.translate(a, std.testing.allocator, .@"klayout-drc", &.{top}, .{});
+    try std.testing.expectEqualStrings("d/sub/rules.drc", asked.need);
+    const sub: foreign.File = .{ .name = "d/sub/rules.drc", .text = "v = 0.14\nl = m1.width(v.um)\nl.output(\"m1.1\", \"m1.1 : min #{v} um\")\nl.forget\nother(2)\n" };
+    const t = (try foreign.translate(a, std.testing.allocator, .@"klayout-drc", &.{ top, sub }, .{})).done;
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer m1 = gds(68, 20)
+        \\# m1.1 : min #{v} um
+        \\rule m1.1 width(m1) >= 0.14um
+        \\rule m1.2 space(m1) >= 0.14um
+        \\rule m1.2.notch notch(m1) >= 0.14um
+        \\
+    , t.text.?);
+    try std.testing.expectEqual(2, t.notes.len);
+    try std.testing.expectEqualStrings("d/top.drc", t.notes[0].file);
+    try std.testing.expectEqual(4, t.notes[0].line);
+    try std.testing.expectEqualStrings("d/sub/rules.drc", t.notes[1].file);
+    try std.testing.expectEqual(5, t.notes[1].line);
+    const lost = (try foreign.translate(a, std.testing.allocator, .@"klayout-drc", &.{ top, .{ .name = sub.name, .text = null } }, .{})).done;
+    try std.testing.expectEqual(.E3808, lost.notes[0].code);
+    try std.testing.expectEqual(2, lost.notes[0].line);
+}
+
 test "a KLayout LVS script's connections and MOS devices translate to connect and device lines" {
     // Oracle: spec example. The expected deck is written by hand from
     // docs/src/reference/deck/klayout.md's LVS table: KLayout's `connect`

@@ -44,8 +44,10 @@ pub const Tag = enum(u8) {
     bad,
 };
 
-/// Tokens as three columns; `lines` are 1-based line numbers.
+/// Tokens as columns; `lines` are 1-based line numbers of the file whose
+/// index is in `files` (filled by include.zig).
 pub const Tokens = struct {
+    files: std.ArrayList(u16) = .empty,
     tags: std.ArrayList(Tag) = .empty,
     lines: std.ArrayList(u32) = .empty,
     texts: std.ArrayList([]const u8) = .empty,

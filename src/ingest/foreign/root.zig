@@ -101,9 +101,9 @@ pub fn translate(arena: Allocator, gpa: Allocator, dialect: Dialect, files: []co
         .@"klayout-drc", .@"klayout-lvs" => {
             // KLayout's own default: a database unit of 1 nm.
             precision = precision orelse Dec{ .m = 1000, .e = 0 };
-            const text = files[0].text orelse "";
             if (files[0].text == null) try prog.refuse(arena, .{ .file = 0, .line = 1 }, "the script cannot be read", .E3808);
-            try klayout.read(arena, text, &prog, .{ .mode = if (dialect == .@"klayout-drc") .drc else .lvs, .precision = precision.?, .defines = options.defines });
+            const need = try klayout.read(arena, files, &prog, .{ .mode = if (dialect == .@"klayout-drc") .drc else .lvs, .precision = precision.?, .defines = options.defines });
+            if (need) |path| return .{ .need = path };
         },
         .magic => {
             // The layouts Magic's own GDS output writes: a database unit of 1 nm.
@@ -152,6 +152,7 @@ test {
     _ = @import("lower/num.zig");
     _ = @import("lower/root.zig");
     _ = @import("klayout/root.zig");
+    _ = @import("klayout/include.zig");
     _ = @import("klayout/lex.zig");
     _ = @import("klayout/state.zig");
     _ = @import("klayout/eval.zig");
