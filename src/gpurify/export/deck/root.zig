@@ -102,7 +102,7 @@
 //!   pair coefficients `matching` answers, or `null`).
 //!
 //! Not written: stages, waivers, the boundary layer, ignored stream pairs,
-//! the `pex_*` models, layout edits, reports, the `layout` controls and the
+//! `unwritten` lines, the `pex_*` models, layout edits, reports, the `layout` controls and the
 //! `derived_supply` statements.
 //!
 //! Contents:

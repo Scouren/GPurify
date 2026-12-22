@@ -10,7 +10,7 @@
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
 //! - `props` (props.zig): device property programs, as written and compiled (L11)
 //! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
-//! - `recipe` (recipe.zig): the `recipe` statements' table
+//! - `recipe` (recipe.zig): the `recipe` statements' table; `Unwritten` (unwritten.zig): the `unwritten` ones'
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `cap_patterns` (cap_patterns.zig): the `pex_patterns`, `pex_pattern` and `pex_field` lines
@@ -97,6 +97,7 @@ pub const RuleTable = tables.RuleTable;
 pub const Connectivity = tables.Connectivity;
 pub const Waiver = tables.Waiver;
 pub const KeyedWaiver = tables.KeyedWaiver;
+pub const Unwritten = @import("unwritten.zig").Unwritten;
 pub const WaiverKey = tables.WaiverKey;
 pub const PathReport = tables.PathReport;
 pub const DeviceRecognition = tables.DeviceRecognition;

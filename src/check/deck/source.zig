@@ -68,6 +68,11 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     }
     for (d.waivers) |w| try doc.waivers.append(arena, .{ .rule = strings.resolve(w.rule), .layer = layerName(cd, w.layer, strings) });
     for (d.keyed_waivers) |w| try doc.keyed_waivers.append(arena, .{ .rule = strings.resolve(w.rule), .key = w.key });
+    for (d.unwritten) |u| {
+        const on = try arena.alloc([]const u8, u.layers.len);
+        for (u.layers, on) |layer, *name| name.* = layerName(cd, layer, strings);
+        try doc.unwritten.append(arena, .{ .id = strings.resolve(u.id), .layers = on, .what = u.what, .names = u.names });
+    }
     doc.boundary = if (d.boundary) |l| layerName(cd, l, strings) else null;
     doc.extraction = if (std.meta.eql(d.extraction, ingest_deck.Extraction{})) null else d.extraction;
     doc.resistance = d.resistance;

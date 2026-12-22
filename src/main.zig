@@ -697,6 +697,7 @@ test {
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
+    _ = @import("cli/tests/unwritten.zig");
     _ = @import("cli/tests/xref.zig");
 }
 
