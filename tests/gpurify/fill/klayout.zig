@@ -80,20 +80,25 @@ fn theirs(w: *Work, stagger: i64) ![]const [4]i64 {
     return boxes.items;
 }
 
-/// Ten random layouts at `stagger`: GPurify's and KLayout's squares agree.
+/// Twenty random layouts at `stagger`: GPurify's and KLayout's squares
+/// agree. The odd seeds sit on a 100 nm grid, which the sites and the keep
+/// share, so a square often ends exactly at the keep.
 fn differential(stagger: i64) !void {
-    for (0..10) |seed| {
+    for (0..20) |seed| {
+        const snap: i64 = if (seed % 2 == 1) 100 else 1;
         var rng: std.Random.DefaultPrng = .init(seed);
         const r = rng.random();
         var rects: [9]Rect = undefined;
         rects[0] = .{ "die", 0, 0, 20_000, 20_000 };
         for (rects[1..8]) |*m| {
-            const x = r.intRangeLessThan(i64, 0, 18_000);
-            const y = r.intRangeLessThan(i64, 0, 18_000);
-            m.* = .{ "met1", x, y, x + r.intRangeAtMost(i64, 100, 2_000), y + r.intRangeAtMost(i64, 100, 2_000) };
+            const x = @divFloor(r.intRangeLessThan(i64, 0, 18_000), snap) * snap;
+            const y = @divFloor(r.intRangeLessThan(i64, 0, 18_000), snap) * snap;
+            const wide = @divFloor(r.intRangeAtMost(i64, 100, 2_000), snap) * snap;
+            const high = @divFloor(r.intRangeAtMost(i64, 100, 2_000), snap) * snap;
+            m.* = .{ "met1", x, y, x + wide, y + high };
         }
-        const nx = r.intRangeLessThan(i64, 0, 16_000);
-        const ny = r.intRangeLessThan(i64, 0, 16_000);
+        const nx = @divFloor(r.intRangeLessThan(i64, 0, 16_000), snap) * snap;
+        const ny = @divFloor(r.intRangeLessThan(i64, 0, 16_000), snap) * snap;
         rects[8] = .{ "nofill", nx, ny, nx + 3_000, ny + 3_000 };
         var w: Work = try .init(try deck(testing.allocator, stagger), &rects, &.{});
         defer w.deinit();
