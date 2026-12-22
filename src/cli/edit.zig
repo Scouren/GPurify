@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - `pub const Error = error{ Reported, OutOfMemory, WriteFailed }`
-//! - `pub fn write(gpa, io, dir, arena, inputs, edit, output, threads, err) Error!void`
+//! - `pub fn write(gpa, io, dir, arena, inputs, edit, output, options, err) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -19,25 +19,42 @@ pub const Error = error{ Reported, OutOfMemory, WriteFailed };
 
 /// `fill` or `enhance`: the edited layout written to `output`, and what was
 /// added, on stderr (stdout carries the report).
-pub fn write(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit, output: []const u8, threads: u16, err: *Writer) Error!void {
+pub fn write(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit, output: []const u8, options: gpurify.fill.Options, err: *Writer) Error!void {
     const decks = &gpurify.pdks.decks;
     var note: []const u8 = undefined;
     const bytes = switch (edit) {
         .fill => blk: {
             var filled: std.ArrayList(gpurify.fill.Filled) = .empty;
             var diag: gpurify.fill.Diagnostic = .{};
-            const bytes = gpurify.fill.fillGds(gpa, arena, io, dir, inputs, decks, .{ .threads = threads }, &filled, &diag) catch |e| {
+            const bytes = gpurify.fill.fillGds(gpa, arena, io, dir, inputs, decks, options, &filled, &diag) catch |e| {
                 if (e == error.OutOfMemory) return error.OutOfMemory;
                 if (e == error.NotRectilinear or e == error.NoDensityRule or e == error.TooManySites) {
                     fail(err, "fill {s}: layer {s}: {t}", .{ diag.fill, diag.layer, e });
+                } else if (e == error.NoGroundNet) {
+                    fail(err, "fill {s} ground \"{s}\": no net of that name has a shape on {s} for its cuts to land on", .{ diag.fill, diag.net, diag.layer });
+                } else if (e == error.EcoOasis) {
+                    fail(err, "{s}: --eco reads a GDSII layout: an OASIS record leans on the ones before it, so none can be taken out with the rest unchanged", .{inputs.layout});
+                } else if (e == error.SharedFillLayer) {
+                    fail(err, "--eco: two fill lines of the deck draw on one layer, so neither's earlier fill can be told from the other's", .{});
                 } else if (isExtractError(e)) {
                     try errors.writeExtract(err, e, &diag.extract);
                 } else try errors.writeLoad(err, e, &diag.load);
                 return error.Reported;
             };
             var total: u64 = 0;
-            for (filled.items) |f| total += f.squares.len;
+            var kept: u64 = 0;
+            var removed: u64 = 0;
+            var ties: [2]u64 = @splat(0);
+            for (filled.items) |f| {
+                total += f.squares.len;
+                kept += f.kept;
+                removed += f.removed;
+                ties[0] += f.cuts.len;
+                ties[1] += f.links.len;
+            }
             note = try std.fmt.allocPrint(arena, "{d} fill squares", .{total});
+            if (options.eco) note = try std.fmt.allocPrint(arena, "{s}, {d} kept, {d} removed, {d} added", .{ note, kept, removed, total - kept });
+            if (ties[0] + ties[1] > 0) note = try std.fmt.allocPrint(arena, "{s}, tied by {d} cuts and {d} links", .{ note, ties[0], ties[1] });
             for (filled.items) |f| for (f.coupling) |c| {
                 note = try std.fmt.allocPrint(arena, "{s}; {s}: {d:.6} fF coupling added", .{ note, c.net, c.added_ff });
             };

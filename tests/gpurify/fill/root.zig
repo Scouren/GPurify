@@ -132,5 +132,12 @@ test {
     _ = @import("shapes.zig");
     _ = @import("timing.zig");
     _ = @import("tiles.zig");
-    if (@import("paths").comparison_tests) _ = @import("klayout.zig");
+    _ = @import("bound.zig");
+    _ = @import("masks.zig");
+    _ = @import("ground.zig");
+    _ = @import("eco.zig");
+    if (@import("paths").comparison_tests) {
+        _ = @import("klayout.zig");
+        _ = @import("openroad.zig");
+    }
 }

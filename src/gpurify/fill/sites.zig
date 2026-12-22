@@ -22,7 +22,7 @@
 //! Contents:
 //! - `pub const Lattice = struct`, `Lattice.of`, `Lattice.offset`, `Lattice.site`
 //! - `pub const Keep = struct { rects, clear }`, `pub const Buckets = struct`, `Buckets.of`, `Buckets.deinit`
-//! - `pub const Tiling = struct`, `Tiling.deinit`, `Tiling.blocked`, `Tiling.tileOf`, `pub const max_sites`, `pub const Error`
+//! - `pub const Tiling = struct`, `Tiling.deinit`, `Tiling.blocked`, `Tiling.take`, `pub const max_sites`, `pub const Error`
 //! - `pub fn tilingInto(gpa: Allocator, lattice: Lattice, edge: u32, out: *Tiling) Error!void`
 //! - `pub fn bucketsInto(gpa: Allocator, t: *const Tiling, keeps: []const Keep, out: *Buckets) Allocator.Error!void`
 //! - `pub fn block(t: *Tiling, keeps: []const Keep, buckets: *const Buckets, threads: u16) void`
@@ -35,6 +35,7 @@ const geom = @import("geom");
 const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
 const hit = @import("windows.zig").hit;
+const grow = @import("near.zig").grow;
 const max_workers = @import("../schedule.zig").max_workers;
 
 /// One size's sites over the die (module doc); `cols` is the longest
@@ -112,12 +113,17 @@ pub const Tiling = struct {
         return t.bits.isSet(t.bit(ix, iy));
     }
 
-    /// The tile that holds site (`ix`, `iy`).
-    pub fn tileOf(t: *const Tiling, ix: u32, iy: u32) u32 {
-        return (iy / t.edge) * t.across + ix / t.edge;
+    /// Blocks site (`ix`, `iy`): a square is on it.
+    pub fn take(t: *Tiling, ix: u32, iy: u32) void {
+        t.bits.set(t.bit(ix, iy));
     }
 
     // ---- private ----
+
+    /// The tile that holds site (`ix`, `iy`).
+    fn tileOf(t: *const Tiling, ix: u32, iy: u32) u32 {
+        return (iy / t.edge) * t.across + ix / t.edge;
+    }
 
     fn bit(t: *const Tiling, ix: u32, iy: u32) usize {
         assert(ix < t.lattice.cols and iy < t.lattice.rows);
@@ -240,10 +246,6 @@ pub fn block(t: *Tiling, keeps: []const Keep, buckets: *const Buckets, threads: 
 }
 
 // ---- private ----
-
-fn grow(r: Bbox, by: Dbu) Bbox {
-    return .{ .xlo = r.xlo - by, .ylo = r.ylo - by, .xhi = r.xhi + by, .yhi = r.yhi + by };
-}
 
 /// The tiles (rows, then columns, each `[first, end)`) whose sites `g`
 /// can overlap under any row's shift; null when none.

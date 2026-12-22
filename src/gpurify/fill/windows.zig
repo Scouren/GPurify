@@ -16,7 +16,7 @@
 //! lowered; a maximum caps every target, since fill never passes one.
 //!
 //! Contents:
-//! - `pub const Windows = struct`, `Windows.wants`, `Windows.allows`, `Windows.add`, `Windows.fraction`
+//! - `pub const Windows = struct`, `Windows.wants`, `Windows.allows`, `Windows.densest`, `Windows.add`, `Windows.remove`, `Windows.fraction`
 //! - `pub const Targets = struct { cover, balance, cmp }`
 //! - `pub fn rulesInto(scratch: Allocator, loaded: *const Loaded, density: LayerId, covered: []const Bbox, out: *std.ArrayList(Windows)) Allocator.Error!Bbox`
 //! - `pub fn targetsInto(w: *Windows, scratch: Allocator, t: Targets) Allocator.Error!void`
@@ -81,13 +81,25 @@ pub const Windows = struct {
         return true;
     }
 
-    pub fn add(w: *Windows, b: Bbox) void {
+    /// The densest window `b` overlaps, 0 when it overlaps none.
+    pub fn densest(w: *const Windows, b: Bbox) f64 {
+        var most: i128 = 0;
         const u = w.under(b);
         var iy = u[0][0];
         while (iy < u[0][1]) : (iy += 1) {
             var ix = u[1][0];
-            while (ix < u[1][1]) : (ix += 1) w.covered[w.slot(ix, iy)] += overlap(b, w.window(ix, iy));
+            while (ix < u[1][1]) : (ix += 1) most = @max(most, w.covered[w.slot(ix, iy)]);
         }
+        return w.fraction(most);
+    }
+
+    pub fn add(w: *Windows, b: Bbox) void {
+        w.put(b, 1);
+    }
+
+    /// Takes back an `add` of `b`.
+    pub fn remove(w: *Windows, b: Bbox) void {
+        w.put(b, -1);
     }
 
     /// As `density` computes it, so a fraction this calls legal the rule does.
@@ -96,6 +108,15 @@ pub const Windows = struct {
     }
 
     // ---- private ----
+
+    fn put(w: *Windows, b: Bbox, sign: i2) void {
+        const u = w.under(b);
+        var iy = u[0][0];
+        while (iy < u[0][1]) : (iy += 1) {
+            var ix = u[1][0];
+            while (ix < u[1][1]) : (ix += 1) w.covered[w.slot(ix, iy)] += sign * overlap(b, w.window(ix, iy));
+        }
+    }
 
     /// The windows `b` overlaps with positive area: rows, then columns.
     fn under(w: *const Windows, b: Bbox) [2][2]i64 {

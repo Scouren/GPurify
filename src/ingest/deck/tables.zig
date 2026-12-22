@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Deck`, `pub const DerivedSupply`
-//! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `FillKeep`, `FillCritical`, `WidenSpec`
+//! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `FillKeep`, `FillCritical`, `FillMask`, `FillGround`, `tieOf`, `WidenSpec`
 //! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `TsvModel`, `TsvDepletion`, `DeviceParasitics`; re-exported from silicon.zig: `SubstrateModel` (its `JunctionModel`, `ContactModel`, `RegionModel` rows by `silicon.`)
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
@@ -210,6 +210,9 @@ pub const Edits = edit_rows.Edits;
 pub const FillSpec = edit_rows.FillSpec;
 pub const FillKeep = edit_rows.FillKeep;
 pub const FillCritical = edit_rows.FillCritical;
+pub const FillMask = edit_rows.FillMask;
+pub const FillGround = edit_rows.FillGround;
+pub const tieOf = edit_rows.tieOf;
 pub const WidenSpec = edit_rows.WidenSpec;
 
 /// The parasitic models beyond the `pex` stack, by layer name as written.

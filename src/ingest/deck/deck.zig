@@ -15,7 +15,7 @@
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `cap_patterns` (cap_patterns.zig): the `pex_patterns`, `pex_pattern` and `pex_field` lines
 //! - `Error`, `Diag`, `Diagnostic`, `Code`, `render`, `locate` (diagnostic.zig)
-//! - tables.zig: `Deck`, `DerivedSupply`, `Reports`, `Edits`, `FillSpec`, `FillKeep`, `FillCritical`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `TsvDepletion`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `Resistance`, `ResistanceModel`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `KeyedWaiver`, `WaiverKey`, `PathReport`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `MatchingRow`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`, `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`, `max_merge_nodes`, `max_name_pattern`, `ProcessStack`, `absoluteUnit`, `pinNames`
+//! - tables.zig: `Deck`, `DerivedSupply`, `Reports`, `Edits`, `FillSpec`, `FillKeep`, `FillCritical`, `FillMask`, `FillGround`, `tieOf`, `WidenSpec`, `PexModels`, `FillTreatment`, `SubstrateModel`, `TsvModel`, `TsvDepletion`, `DeviceParasitics`, `TemperatureLaw`, `Stages`, `ProcessCorner`, `CornerValues`, `CornerEdit`, `Sensitivity`, `SensitivityParameter`, `Extraction`, `ExtractionKind`, `Reduction`, `Resistance`, `ResistanceModel`, `RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`, `Connectivity`, `Waiver`, `KeyedWaiver`, `WaiverKey`, `PathReport`, `DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`, `Matching`, `MatchingBasis`, `MatchingRow`, `LvsControls`, `UnusedFilter`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `LdeWell`, `LvsLde`, `LvsCount`, `LvsRange`, `LvsLimit`, `LvsTolerance`, `LvsTarget`, `ReduceMode`, `LvsReduce`, `ParamFraction`, `ReductionPriority`, `MergeMode`, `MergeOp`, `MergeNode`, `LvsMerge`, `LvsTrace`, `Subtypes`, `FilterAs`, `FilterSides`, `LvsFilter`, `max_merge_nodes`, `max_name_pattern`, `ProcessStack`, `absoluteUnit`, `pinNames`
 //! - layers.zig: `LayerTable`, `DerivedOp`, `Range`, `Patterns`, `max_cell_selections`
 //! - multi_patterning.zig: `Decompose`
 //! - source.zig: `DeckSource`, `DerivedSource`, `RuleSource`, `ParamSource`, `NamedSource`, `ConnectivitySource`, `DeviceSource`, `MatchingSource`, `DerivedSupplySource`, `StackSource`, `CornerSource`, `LvsSrc`
@@ -73,6 +73,9 @@ pub const Edits = tables.Edits;
 pub const FillSpec = tables.FillSpec;
 pub const FillKeep = tables.FillKeep;
 pub const FillCritical = tables.FillCritical;
+pub const FillMask = tables.FillMask;
+pub const FillGround = tables.FillGround;
+pub const tieOf = tables.tieOf;
 pub const WidenSpec = tables.WidenSpec;
 pub const PexModels = tables.PexModels;
 pub const FillTreatment = tables.FillTreatment;

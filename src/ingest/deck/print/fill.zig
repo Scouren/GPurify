@@ -35,5 +35,14 @@ pub fn fill(p: *const Printer, f: FillSpec, out: *std.ArrayList(u8)) PrintError!
         try out.print(a, " critical {s} critical_keep {s}", .{ try p.quoted(c.net), try p.dbu(c.keep) });
         if (c.max_coupling_af) |af| try out.print(a, " max_coupling {s}aF", .{try p.number(af)});
     }
+    if (f.masks.len > 0) {
+        const pairs = try a.alloc([]const u8, f.masks.len);
+        for (f.masks, pairs) |m, *text| text.* = try std.fmt.allocPrint(a, "({s}, {s})", .{ m.layer, m.fill });
+        try out.print(a, " masks [{s}] mask_space {s}", .{ try std.mem.join(a, ", ", pairs), try p.dbu(f.mask_space) });
+    }
+    if (f.ground) |g| {
+        try out.print(a, " ground {s} tie {s} tie_size {s} tie_enclosure {s} tie_space {s}", .{ try p.quoted(g.net), g.tie, try p.dbu(g.size), try p.dbu(g.enclosure), try p.dbu(g.space) });
+        if (g.link) |w| try out.print(a, " link {s}", .{try p.dbu(w)});
+    }
     try out.append(a, '\n');
 }

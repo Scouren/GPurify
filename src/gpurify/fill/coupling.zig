@@ -23,10 +23,19 @@
 //! for ignored fill. Squares do not couple to each other here, so the
 //! pieces reduce one at a time and their loads add.
 //!
+//! That load is an estimate: a piece also couples to its neighbours and to
+//! the metal above and below, which raises a floating piece's load, never
+//! past the lateral coupling whole (tying a piece to ground only raises
+//! what a net sees of it). So `max_coupling` is held against the lateral
+//! coupling whole, whatever the treatment, and under it no square is drawn
+//! over or under a critical net (`Critical.crossing`), where the extraction
+//! would add plate coupling the sum has no term for. In the extraction's
+//! model, then, no net gains more than the bound.
+//!
 //! Contents:
 //! - `pub const Critical = struct`, `Critical.count`
 //! - `pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, c: FillCritical, avoid: []const LayerId, out: *Critical) Allocator.Error!void`
-//! - `pub fn addSite(c: *const Critical, site: Bbox, near: []const [2]u32, grid: Grid, per_net_ff: []f64) f64`
+//! - `pub fn addSite(c: *const Critical, site: Bbox, near: []const u32, grid: Grid, per_net_ff: []f64) f64`
 //! - `pub fn load(gpa: Allocator, lateral_ff: []const f64, ground_ff: f64, treatment: FillTreatment, fill_layer: LayerId, per_net_ff: []f64) Allocator.Error!void`
 
 const std = @import("std");
@@ -37,15 +46,14 @@ const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
 const Grid = geom.Grid;
 const LayerId = geom.LayerId;
-const ValidatedLayer = geom.ValidatedLayer;
 const ingest = @import("ingest");
+const nets = @import("nets.zig");
 const FillCritical = ingest.deck.FillCritical;
 const FillTreatment = ingest.deck.FillTreatment;
 const extract = @import("extract");
 const closed_form = extract.closed_form;
 const ParasiticNetwork = extract.network.ParasiticNetwork;
 const NodeId = extract.network.NodeId;
-const NetId = @import("check").topology.NetId;
 const Loaded = @import("../load.zig").Loaded;
 const Extracted = @import("../extracted.zig").Extracted;
 
@@ -64,6 +72,9 @@ pub const Critical = struct {
     /// (aF/µm): a square facing it has these to ground.
     area_af_um2: []const f64 = &.{},
     fringe_af_um: []const f64 = &.{},
+    /// The nets' rectangles on the conductors the line does not avoid,
+    /// under a `max_coupling`: fill over or under one would couple to it.
+    crossing: []const Bbox = &.{},
 
     /// How many nets are critical.
     pub fn count(c: *const Critical) usize {
@@ -71,32 +82,18 @@ pub const Critical = struct {
     }
 };
 
-/// The nets matching `c.net` with a shape on a conductor of `avoid`, and
-/// each one's merged rectangles per conductor, into `out` (in `scratch`).
-/// The deck was refused unless every such conductor has a thickness and a
-/// dielectric and the extraction states a `coupling_halo` (E3006).
+/// The nets matching `c.net`, and each one's merged rectangles on each
+/// conductor of `avoid`, into `out` (in `scratch`). The deck was refused
+/// unless every such conductor has a thickness and a dielectric and the
+/// extraction states a `coupling_halo` (E3006). With `max_coupling`, also
+/// their rectangles on every other conductor (`Critical.crossing`).
 pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, c: FillCritical, avoid: []const LayerId, out: *Critical) Allocator.Error!void {
     const deck = &loaded.deck.deck;
     const halo = deck.extraction.coupling_halo.?;
     assert(halo >= 0);
-    // The matching nets, in name order so the slots do not depend on net ids.
-    var nets: std.ArrayList(struct { net: NetId, name: []const u8 }) = .empty;
-    for (0..extracted.nets.netCount()) |n| {
-        const net: NetId = @fromBackingInt(@intCast(n));
-        for (extracted.ports.namesOf(net)) |id| {
-            const name = loaded.strings.resolve(id);
-            if (!ingest.globMatches(c.net, name)) continue;
-            try nets.append(scratch, .{ .net = net, .name = name });
-            break;
-        }
-    }
-    std.mem.sort(@TypeOf(nets.items[0]), nets.items, {}, struct {
-        fn less(_: void, a: @TypeOf(nets.items[0]), b: @TypeOf(nets.items[0])) bool {
-            return std.mem.order(u8, a.name, b.name) == .lt;
-        }
-    }.less);
-    const names = try scratch.alloc([]const u8, nets.items.len);
-    for (nets.items, names) |n, *name| name.* = n.name;
+    const found = try nets.matching(scratch, loaded, extracted, c.net);
+    const names = try scratch.alloc([]const u8, found.len);
+    for (found, names) |n, *name| name.* = n.name;
     var rects: std.ArrayList(Bbox) = .empty;
     var slot: std.ArrayList(u32) = .empty;
     var coefficient: std.ArrayList(f64) = .empty;
@@ -110,43 +107,32 @@ pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extr
         const thickness_nm = stack.thickness_nm[row];
         const k = closed_form.epsilon0_af_per_um * stack.dielectric_k[row] * thickness_nm / closed_form.nm_per_um;
         const r: Dbu = @intFromFloat(@min(thickness_nm * @as(f64, @floatFromInt(loaded.grid.dbu_per_um)) / closed_form.nm_per_um * halo, @as(f64, @floatFromInt(geom.max_abs_dbu))));
-        var drawn: ValidatedLayer = .empty;
-        // A layer fill reads was refused unless rectilinear (fill/root.zig).
-        if (try geom.view.validateLayer(scratch, &loaded.store, layer, .rectilinear, &drawn) != null) continue;
-        const keep = try scratch.alloc(bool, drawn.len());
-        for (nets.items, 0..) |n, s| {
-            for (keep, 0..) |*kp, p| kp.* = extracted.nets.netOf(drawn.get(@intCast(p)).provenance()) == n.net;
-            var mine: ValidatedLayer = .empty;
-            try drawn.selectInto(scratch, keep, &mine);
-            var merged: ValidatedLayer = .empty;
-            try geom.boolean.unionInto(scratch, &mine, &ValidatedLayer.empty, &merged);
-            var cut: std.ArrayList(Bbox) = .empty;
-            var start: std.ArrayList(u32) = .empty;
-            try geom.rects.decomposeInto(scratch, &merged, &cut, &start);
-            for (cut.items) |b| {
-                try rects.append(scratch, b);
-                try slot.append(scratch, @intCast(s));
-                try coefficient.append(scratch, k);
-                try reach.append(scratch, r);
-                try area.append(scratch, stack.area_cap_af_um2[row]);
-                try fringe.append(scratch, stack.fringe_cap_af_um[row]);
-            }
-        }
+        const on = try nets.rectsOn(scratch, loaded, extracted, found, layer);
+        try rects.appendSlice(scratch, on.rects);
+        try slot.appendSlice(scratch, on.slot);
+        try coefficient.appendNTimes(scratch, k, on.rects.len);
+        try reach.appendNTimes(scratch, r, on.rects.len);
+        try area.appendNTimes(scratch, stack.area_cap_af_um2[row], on.rects.len);
+        try fringe.appendNTimes(scratch, stack.fringe_cap_af_um[row], on.rects.len);
     }
-    out.* = .{ .names = names, .rects = rects.items, .slot = slot.items, .coefficient = coefficient.items, .reach = reach.items, .area_af_um2 = area.items, .fringe_af_um = fringe.items };
+    var crossing: std.ArrayList(Bbox) = .empty;
+    if (c.max_coupling_af != null) for (deck.connectivity.conductors) |layer| {
+        if (std.mem.indexOfScalar(LayerId, avoid, layer) != null) continue;
+        try crossing.appendSlice(scratch, (try nets.rectsOn(scratch, loaded, extracted, found, layer)).rects);
+    };
+    out.* = .{ .names = names, .rects = rects.items, .slot = slot.items, .coefficient = coefficient.items, .reach = reach.items, .area_af_um2 = area.items, .fringe_af_um = fringe.items, .crossing = crossing.items };
     assert(out.rects.len == out.reach.len);
 }
 
 /// Adds `site`'s lateral coupling, fF, to each critical net into
-/// `per_net_ff` (by slot), over the rectangles `near` names (`(keep,
-/// rectangle)` pairs, the rectangle an index of `c.rects`); returns the
+/// `per_net_ff` (by slot), over the rectangles `near` names (indices of
+/// `c.rects`, every one within its reach among them); returns the
 /// square's capacitance to ground, fF, by the first rectangle it faces
 /// (0 when it faces none).
-pub fn addSite(c: *const Critical, site: Bbox, near: []const [2]u32, grid: Grid, per_net_ff: []f64) f64 {
+pub fn addSite(c: *const Critical, site: Bbox, near: []const u32, grid: Grid, per_net_ff: []f64) f64 {
     assert(per_net_ff.len == c.count());
     var ground: ?f64 = null;
-    for (near) |pair| {
-        const i = pair[1];
+    for (near) |i| {
         const f = facing(site, c.rects[i]) orelse continue;
         if (f.gap > c.reach[i]) continue;
         per_net_ff[c.slot[i]] += closed_form.couplingCapacitance(c.coefficient[i], f.run, f.gap, grid);
@@ -159,14 +145,13 @@ pub fn addSite(c: *const Critical, site: Bbox, near: []const [2]u32, grid: Grid,
     return ground orelse 0;
 }
 
-/// The capacitance each net gains, fF, by slot into `per_net_ff`, from one
+/// Adds the capacitance each net gains, fF, by slot to `per_net_ff`, from one
 /// fill piece coupled to the nets by `lateral_ff` and to ground by
 /// `ground_ff`, as `extract.fill.treat` folds the piece into the nets
 /// under `treatment`. `gpa` holds only the piece's small network.
 pub fn load(gpa: Allocator, lateral_ff: []const f64, ground_ff: f64, treatment: FillTreatment, fill_layer: LayerId, per_net_ff: []f64) Allocator.Error!void {
     assert(lateral_ff.len == per_net_ff.len);
     assert(ground_ff >= 0);
-    @memset(per_net_ff, 0);
     var n: ParasiticNetwork = .empty;
     defer n.deinit(gpa);
     // One node per net the piece couples to, in slot order, then the piece.

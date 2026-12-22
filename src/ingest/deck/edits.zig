@@ -5,12 +5,17 @@
 //!
 //! Contents:
 //! - `pub const Edits = struct { fill, widen }`
-//! - `pub const FillSpec = struct`, `pub const FillKeep = struct { layer, keep }`, `pub const FillCritical = struct { net, keep, max_coupling_af }`
+//! - `pub const FillSpec = struct`, `pub const FillKeep = struct { layer, keep }`, `pub const FillCritical = struct { net, keep, max_coupling_af }`,
+//!   `pub const FillMask = struct { layer, fill }`, `pub const FillGround = struct { net, tie, size, enclosure, space, link }`
 //! - `pub const WidenSpec = struct { layer, net, by }`
+//! - `pub fn tieOf(layers: *const LayerTable, connectivity: Connectivity, cut: LayerId, on: LayerId) ?LayerId`
 
 const std = @import("std");
 const geom = @import("geom");
 const Dbu = geom.Dbu;
+const LayerId = geom.LayerId;
+const LayerTable = @import("layers.zig").LayerTable;
+const Connectivity = @import("tables.zig").Connectivity;
 
 /// What `gpurify fill` and `gpurify enhance` draw (catalog FLOW-007, FLOW-009).
 pub const Edits = struct {
@@ -52,6 +57,36 @@ pub const FillSpec = struct {
     /// `critical "<pattern>" critical_keep <len> [max_coupling <cap>]`:
     /// timing-aware fill.
     critical: ?FillCritical = null,
+    /// `masks [(<mask layer>, <fill layer>), ..] mask_space <len>`:
+    /// multi-patterning-aware fill, each square on one mask's fill layer.
+    /// Empty: fill on `layer` alone; else the first mask's `fill` is `layer`.
+    masks: []const FillMask = &.{},
+    /// The least distance from a square to a shape on its own mask.
+    mask_space: Dbu = 0,
+    /// `ground "<net>" tie <cut layer> ..`: each square tied to this net;
+    /// null leaves fill floating.
+    ground: ?FillGround = null,
+};
+
+/// One mask of a `masks` list: the layer that holds the mask's shapes and
+/// the drawn layer its fill goes on.
+pub const FillMask = struct { layer: []const u8, fill: []const u8 };
+
+/// How a `fill` line ties its squares to a ground net.
+pub const FillGround = struct {
+    /// A glob over net names: `*` any run, `?` one character.
+    net: []const u8,
+    /// The drawn cut layer that joins the fill layer to the conductor the
+    /// net is on, and its cut's side; positive.
+    tie: []const u8,
+    size: Dbu,
+    /// How far the square and the net's shape reach past a cut; zero or more.
+    enclosure: Dbu,
+    /// The least distance between two cuts; positive.
+    space: Dbu,
+    /// The width of a bar joining a square to a tied neighbour, where no
+    /// cut fits; null draws none.
+    link: ?Dbu = null,
 };
 
 /// One `keep_by` entry: an `avoid` layer and its keep.
@@ -78,3 +113,26 @@ pub const WidenSpec = struct {
     /// How far each long side moves out; positive.
     by: Dbu,
 };
+
+/// The conductor a cut on `cut` joins drawn layer `on` to: the other side
+/// of the first `connect via` row whose one side is `on`, or a union that
+/// holds it (`met1_all = met1 or met1_fill`); null when no row does.
+pub fn tieOf(layers: *const LayerTable, connectivity: Connectivity, cut: LayerId, on: LayerId) ?LayerId {
+    for (connectivity.via_cut, connectivity.via_connects) |c, pair| if (c == cut) {
+        if (holds(layers, pair[0], on)) return pair[1];
+        if (holds(layers, pair[1], on)) return pair[0];
+    };
+    return null;
+}
+
+// ---- private ----
+
+/// Whether every shape of `on` is part of `conductor`: the layer itself,
+/// or an `or` over it. A derived layer's operands come before it.
+fn holds(layers: *const LayerTable, conductor: LayerId, on: LayerId) bool {
+    if (conductor == on) return true;
+    if (!layers.isDerived(conductor)) return false;
+    const op = layers.op(conductor) orelse return false;
+    if (op != .@"or") return false;
+    return for (layers.operands(conductor)) |o| (if (holds(layers, o, on)) break true) else false;
+}

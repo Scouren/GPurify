@@ -95,10 +95,20 @@
    wrote filled.gds: 20 fill squares; CLK: 0.016957 fF coupling added
    ```
 
+8. To fill a double-patterned layer, give each mask its own fill layer: `masks [(met1_a, fill_a), (met1_b, fill_b)] mask_space 80nm`. To ground the fill, name the net and the cut to tie it with: `ground "VSS" tie via1 tie_size 200nm tie_enclosure 100nm tie_space 200nm link 300nm`.
+
+9. After a late edit to a filled layout, fill it again with `--eco`:
+
+   ```sh
+   gpurify fill routing_edited.gds routing_refilled.gds --deck fill.deck --eco
+   ```
+
+   Only the squares the edit blocks are taken out, and only windows left short are filled. Standard error counts them, as in `wrote routing_refilled.gds: 20 fill squares, 18 kept, 2 removed, 2 added`.
+
 ## What GPurify does not cover
 
-- `fill` reads `density` and `global_density` rules, and the targets its own line names. It does not balance two masks.
-- The estimate follows the deck's `pex_fill` treatment of the fill layer, floating by default. Grounded fill is not connected to a ground net: no strap or via is drawn. The estimate is lateral only, and squares do not couple to each other in it.
+- `fill` reads `density` and `global_density` rules, and the targets its own line names. It does not read `density_balance` rules between masks: `masks` fills them evenly, and the rule checks the result.
+- The coupling estimate is lateral only, and squares do not couple to each other in it. `max_coupling` is held to an upper bound instead, so it is not affected.
 - Two `fill` lines for one density layer each fill as if the other drew nothing.
 - A deck with no `fill` line writes the layout unchanged and reports `0 fill squares`.
 

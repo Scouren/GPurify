@@ -130,7 +130,7 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         .system => |path| return system(env, arena, &parsed, path, out, err),
         // An edit writes its layout, then reports DRC on what it wrote.
         .edit => |edit| {
-            try edit_cli.write(env.gpa, env.io, env.dir, arena, parsed.inputs, edit.edit, edit.output, parsed.options.device.threads, err);
+            try edit_cli.write(env.gpa, env.io, env.dir, arena, parsed.inputs, edit.edit, edit.output, .{ .threads = parsed.options.device.threads, .eco = edit.eco }, err);
             parsed.inputs.layout = edit.output;
         },
         .check, .xor => {},

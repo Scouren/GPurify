@@ -15,6 +15,7 @@ const geom = @import("geom");
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
 const tables = @import("../tables.zig");
+const edits_ = @import("../edits.zig");
 const Deck = tables.Deck;
 const LayerTable = @import("../layers.zig").LayerTable;
 const source = @import("../source.zig");
@@ -245,6 +246,10 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         for (models.fill.items[0..at]) |e| if (std.mem.eql(u8, e.layer, fill.layer)) return c.malformed("pex_fill {s}: stated twice", .{fill.layer});
         const drawn = for (edits.fill.items) |f| (if (std.mem.eql(u8, f.layer, fill.layer)) break true) else false;
         if (fill.virtual and !drawn) return c.malformed("pex_fill {s} virtual: no `fill {s}` line draws it", .{ fill.layer, fill.layer });
+        // A virtual square is a net of its own on one layer, drawn without
+        // its ties and beside no second mask's fill.
+        if (fill.virtual) for (edits.fill.items) |f| if (std.mem.eql(u8, f.layer, fill.layer) and (f.ground != null or f.masks.len > 0))
+            return c.malformed("pex_fill {s} virtual: its `fill` line states {s}, which virtual fill does not draw; run `gpurify fill` and extract its output", .{ fill.layer, if (f.ground != null) "ground" else "masks" });
     }
 }
 
@@ -351,6 +356,15 @@ fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable, con
         try drawnLayer(c, layers, fill.layer, "fill");
         _ = try c.layerOf(layers, fill.density, "fill");
         for (fill.avoid) |layer| _ = try c.layerOf(layers, layer, "fill");
+        for (fill.masks) |m| {
+            _ = try c.layerOf(layers, m.layer, "fill masks");
+            try drawnLayer(c, layers, m.fill, "fill masks");
+        }
+        if (fill.ground) |g| {
+            try drawnLayer(c, layers, g.tie, "fill tie");
+            if (fill.masks.len == 0) try tiedBy(c, layers, connectivity, g.tie, fill.layer);
+            for (fill.masks) |m| try tiedBy(c, layers, connectivity, g.tie, m.fill);
+        }
         if (fill.critical == null) continue;
         if (extraction.coupling_halo == null) return c.malformed("E3006: fill {s} critical: the deck states no `coupling_halo` on its `extraction` line, so no coupling reach is the deck's", .{fill.layer});
         var conductors: usize = 0;
@@ -366,6 +380,13 @@ fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable, con
         if (conductors == 0) return c.malformed("E3006: fill {s} critical: no avoid layer is a `connect conductors` layer, so no net is near the fill", .{fill.layer});
     }
     for (edits.widen.items) |widen| try drawnLayer(c, layers, widen.layer, "widen");
+}
+
+/// Refuses a grounded `fill` whose cut layer joins its fill layer `on` to
+/// no conductor (E3009).
+fn tiedBy(c: Ctx, layers: *const LayerTable, connectivity: tables.Connectivity, tie: []const u8, on: []const u8) Error!void {
+    if (edits_.tieOf(layers, connectivity, layers.id(c.strings, tie).?, layers.id(c.strings, on).?) != null) return;
+    return c.malformed("E3009: fill {s} ground: no `connect via {s} [..]` joins {s}, or a conductor it is part of, to another conductor, so no cut ties a square to the net", .{ on, tie, on });
 }
 
 fn drawnLayer(c: Ctx, layers: *const LayerTable, name: []const u8, what: []const u8) Error!void {

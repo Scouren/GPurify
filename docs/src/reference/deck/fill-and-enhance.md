@@ -47,6 +47,12 @@ drew nothing.
 | `critical` | `"<pattern>"` | The nets that are timing-critical, by name pattern (`*` and `?`). |
 | `critical_keep` | length | The keep from a critical net's shapes on the `avoid` layers. At least `keep`. |
 | `max_coupling` | capacitance | The most coupling the fill may add to each critical net. |
+| `masks` | `[(<mask layer>, <fill layer>), ..]` | Multi-patterning-aware fill: two to eight masks, each the layer that holds its shapes and the drawn layer its fill goes on. The first fill layer is the line's own. |
+| `mask_space` | length | The least distance between a square and any shape or square on its own mask. |
+| `ground` | `"<pattern>"` | Grounded fill: every square is tied to a net of this name. |
+| `tie` | layer | The drawn cut layer the ties are cuts on. A `connect via` line joins it to the fill layer (or a union holding it) and to the conductor the ground net is on. |
+| `tie_size`, `tie_enclosure`, `tie_space` | lengths | A cut's side, how far the square and the ground shape reach past it, and the least distance between two cuts. |
+| `link` | length | The width of a bar that ties a square to a tied neighbour where no cut fits. |
 
 The window targets come from the windows of the line's `density` rules, measured before fill. A
 window's target is the largest of its rule's minimum, `cover_density`, the levels `density_balance`
@@ -66,25 +72,87 @@ the layer's `pex` thickness `t` and dielectric `k`, up to the `coupling_halo` re
 that square (the deck's `pex_fill` line for the fill layer, `floating` when there is none; see
 [extraction](extraction.md#metal-fill)): the lateral coupling whole for `grounded` fill, the
 coupling in series with the square's other capacitances for `floating` fill, nothing for
-`ignored`. With `max_coupling`, a square that would push a net's total past the bound is not
-drawn. The command reports the added capacitance per net.
+`ignored`. The command reports that capacitance per net.
+
+The reported value is an estimate. It leaves out coupling between squares and to the metal above and
+below, which for floating fill can make a net gain more than reported, though never more than the
+lateral coupling whole. So `max_coupling` does not use it: a square is drawn only while each
+critical net's lateral coupling, summed whole whatever the treatment, stays within the bound, and,
+under `max_coupling`, no square is drawn over or under a critical net on a conductor the line does
+not avoid. No net then gains more than the bound in the analytical extraction. Two cases are outside
+it: a deck whose `pex_patterns` or `pex_field` lines measure these couplings another way, and, for
+the reported value alone, a line without `max_coupling` whose fill crosses under a critical net.
+
+### Multi-patterning-aware fill
+
+With `masks`, each square goes on one mask's fill layer. A mask layer is any layer of the deck, so
+the drawn metal can be split by the deck's own decomposition
+([LELE, SADP and track masks](../drc/multi-patterning.md#decomposition)) or drawn coloured:
+
+```text
+layer met1_a = met1.lele(mask: 1, space: 80nm)
+layer met1_b = met1.lele(mask: 2, space: 80nm)
+layer met1_all = met1 or fill_a or fill_b
+fill fill_a for met1_all size 200nm space 60nm keep 80nm avoid [met1] masks [(met1_a, fill_a), (met1_b, fill_b)] mask_space 80nm
+```
+
+A square may go on a mask only at least `mask_space` from every shape and square of that mask,
+corners measured straight as `space` rules measure them. Of the masks it may go on it takes the
+one that covers the least of its densest window, so the masks fill evenly. A square that can go on
+none is not drawn. The deck's `density_balance` rule on the two masks checks the result.
+
+### Grounded fill
+
+With `ground`, every square drawn is on the ground net. A square is tied by one cut on the `tie`
+layer, in the middle of what it shares with a shape of the net, or at a corner of that; or, with
+`link`, by a bar across the gap to a tied square no smaller than it. A square that can be tied
+neither way is not drawn, so without `link` grounded fill stays under and over the ground net's own
+shapes. A chain of bars stops where windows reach their targets: a short window with no ground shape
+of its own stays short, and its rule reports it, when the squares that would join it to one lie in a
+window that needs no more fill. Bars count towards density and coupling. The ground net is grounded fill in the coupling
+estimate. A layout with no net of that name on the conductor the cuts land on is refused.
+
+```text
+connect via via1 [met1_all, met2]
+fill met1_fill for met1_all size 1um space 500nm keep 500nm avoid [met1] ground "VSS" tie via1 tie_size 200nm tie_enclosure 100nm tie_space 200nm link 300nm
+```
+
+### ECO fill
+
+`gpurify fill --eco` reads a layout that already holds the fill of an earlier run and has been
+edited since. The earlier fill is every rectangle the top cell draws on a `fill` line's fill layers,
+and every rectangle on the `tie` layer inside one. The windows, their targets, the obstacles and the
+nets are read from the layout without it, as the first run read them. Each earlier square is then
+kept if it still may be drawn: clear of every obstacle, on its mask, tied, in no window past its
+maximum, within `max_coupling`. Windows that are then short are filled as usual.
+
+Squares kept, and everything else in the file, stay byte for byte as they were. A layout not edited
+gives its own bytes. An earlier square is not taken out because its window no longer needs it.
+
+An OASIS layout is refused, since its records lean on the ones before them, and so is a deck with
+two `fill` lines on one fill layer, since their squares cannot be told apart.
 
 ### Refusals
 
 | Code | Meaning |
 |---|---|
-| E3001 | A length out of range: `size` or `space` not positive, `keep` negative, `stagger` not less than the smallest pitch, `critical_keep` less than `keep` |
+| E3001 | A length out of range: `size`, `space`, `mask_space`, `tie_size`, `tie_space` or `link` not positive, `keep` or `tie_enclosure` negative, `stagger` not less than the smallest pitch, `critical_keep` less than `keep` |
 | E3002 | A density target out of range: `cover_density` outside (0, 1], `density_balance` or `density_cmp` outside (0, 1) |
 | E3003 | Sizes that do not strictly decrease, or an empty size list |
 | E3004 | A `keep_by` layer not on the `avoid` list, or given twice |
 | E3005 | `critical` without `critical_keep`, `critical_keep` or `max_coupling` without `critical`, an empty pattern, or `max_coupling` not positive |
 | E3006 | `critical` in a deck without what the estimate reads: no `coupling_halo`, an `avoid` conductor without `pex` thickness and dielectric, or no `avoid` layer a conductor |
+| E3007 | A `masks` list with fewer than two masks or more than eight, with a layer given twice, or whose first fill layer is not the line's; `masks` without `mask_space`, or the reverse |
+| E3008 | `ground` without `tie`, `tie_size`, `tie_enclosure` or `tie_space`, any of them or `link` without `ground`, an empty pattern, a cut and its enclosure wider than the largest square, or a link wider than the smallest |
+| E3009 | `ground` in a deck with no `connect via` line that joins the tie layer's cuts to the fill layer: the deck gives no via to tie it with |
 
 ### Scale
 
 `gpurify fill` blocks grid sites tile by tile, each tile against the shapes near it, on
-`--threads` threads, then takes squares in one pass in raster order. A layout's fill is the same
+`--threads` threads, then takes squares in raster order over the die. A layout's fill is the same
 bytes for any tile size and any thread count.
+
+### Example
 
 ```text
 grid 5nm
@@ -161,7 +229,7 @@ grown by the margin the metal leaves round the via's own cut. The `via_redundanc
 
 ## Status and limits
 
-Fill is square. `grounded` fill changes the estimate, but no connection to a ground net is drawn.
-The coupling estimate is lateral only, and squares do not couple to each other in it. See
+Fill is square. The coupling estimate is lateral, and squares do not couple to each other in it
+([Timing-aware fill](#timing-aware-fill)). Fill reads the flattened layout, not the hierarchy. See
 [issue 15](https://github.com/OpenFAT/GPurify/issues/15) for fill and
 [issue 17](https://github.com/OpenFAT/GPurify/issues/17) for enhancement.

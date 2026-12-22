@@ -1,0 +1,18 @@
+# Ledger: `gpurify fill` against OpenROAD's density_fill, case by case.
+# tests/gpurify/fill/openroad.zig holds every line to it under
+# -Dcomparison-tests; a case missing here gives the same squares on both
+# sides, and the deck's DRC finds nothing on either side's fill.
+#   case         the layout: random wires by seed, or rows of sky130 cells
+#   pieces       separate pieces of area a square may lie in
+#   ours         squares GPurify draws, filled to the end
+#   theirs       squares OpenROAD 26Q2 draws
+#   only_ours    squares OpenROAD does not draw
+#   only_theirs  squares GPurify does not draw
+#   worst        the largest window difference in density, ours less theirs
+#   short        windows OpenROAD brings to the target and GPurify does not
+#   cause        why they differ
+wires_0	3	147	150	0	3	-0.0175	0	OpenROAD starts its lattice again at the lower-left corner of each piece of free area; GPurify keeps one lattice from the die's corner, so fewer squares fit a piece that is off it
+wires_3	4	104	116	99	111	-0.0450	0	OpenROAD starts its lattice again at the lower-left corner of each piece of free area; GPurify keeps one lattice from the die's corner, so fewer squares fit a piece that is off it
+wires_4	2	140	144	0	4	-0.0400	1	OpenROAD starts its lattice again at the lower-left corner of each piece of free area; GPurify keeps one lattice from the die's corner, so fewer squares fit a piece that is off it
+wires_7	2	103	124	63	84	-0.0875	1	OpenROAD starts its lattice again at the lower-left corner of each piece of free area; GPurify keeps one lattice from the die's corner, so fewer squares fit a piece that is off it
+wires_11	4	125	140	60	75	-0.0750	1	OpenROAD starts its lattice again at the lower-left corner of each piece of free area; GPurify keeps one lattice from the die's corner, so fewer squares fit a piece that is off it

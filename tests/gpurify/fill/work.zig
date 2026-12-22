@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - `pub const Rect`, `pub const Label`, `pub const Work = struct`, `Work.init`, `Work.deinit`, `Work.arena`,
-//!   `Work.fill`, `Work.boxes`, `Work.drc`, `Work.densities`
+//!   `Work.fill`, `Work.eco`, `Work.off`, `Work.boxes`, `Work.drc`, `Work.densities`
 //! - `pub fn squares(arena: Allocator, side: i64, corners: []const [2]i64) ![]const [4]i64`
 //! - `pub fn lessBox(_: void, a: [4]i64, b: [4]i64) bool`
 
@@ -67,11 +67,42 @@ pub const Work = struct {
 
     /// Fills in.gds into out.gds; what each line drew, and the bytes.
     pub fn fill(w: *Work, options: gpurify.fill.Options) !struct { []const gpurify.fill.Filled, []const u8 } {
-        var filled: std.ArrayList(gpurify.fill.Filled) = .empty;
-        var diag: gpurify.fill.Diagnostic = .{};
-        const bytes = try gpurify.fill.fillGds(gpa, w.arena(), io, w.tmp.dir, inputs("in.gds"), &.{}, options, &filled, &diag);
-        try w.tmp.dir.writeFile(io, .{ .sub_path = "out.gds", .data = bytes });
-        return .{ filled.items, bytes };
+        return w.run("in.gds", "out.gds", options);
+    }
+
+    /// Fills `bytes`, an edited filled layout, written as edited.gds, into
+    /// eco.gds as `--eco` does.
+    pub fn eco(w: *Work, bytes: []const u8, options: gpurify.fill.Options) !struct { []const gpurify.fill.Filled, []const u8 } {
+        try w.tmp.dir.writeFile(io, .{ .sub_path = "edited.gds", .data = bytes });
+        var o = options;
+        o.eco = true;
+        return w.run("edited.gds", "eco.gds", o);
+    }
+
+    /// How many shapes of drawn layer `layer` in `layout` are off every net
+    /// whose name matches `net`, by the connectivity extraction: conductor
+    /// `on` is `layer` or holds it.
+    pub fn off(w: *Work, layout: []const u8, layer: []const u8, on: []const u8, net: []const u8) !usize {
+        const a = w.arena();
+        var diag: gpurify.LoadDiagnostic = .{};
+        const loaded = try gpurify.load(gpa, a, io, w.tmp.dir, inputs(layout), &.{}, &diag);
+        var why: gpurify.ExtractDiagnostic = .none;
+        const x = try gpurify.extract(a, &loaded, &why);
+        const conductor = loaded.deck.deck.layers.id(&loaded.strings, on).?;
+        var missing: usize = 0;
+        for (loaded.store.layerBboxes(loaded.deck.deck.layers.id(&loaded.strings, layer).?)) |b| {
+            const tied = for (0..loaded.store.polyCount()) |p| {
+                const poly: geom.PolyId = @fromBackingInt(@as(u32, @intCast(p)));
+                if (loaded.store.polyLayer(poly) != conductor) continue;
+                const ring = loaded.store.polyVerts(poly);
+                if (geom.Bbox.ofPoints(ring.xs, ring.ys).intersection(b) == null) continue;
+                if (!holdsPoint(ring.xs, ring.ys, @divFloor(b.xlo + b.xhi, 2), @divFloor(b.ylo + b.yhi, 2))) continue;
+                const names = x.ports.namesOf(x.nets.netOf(poly));
+                if (names.len == 1 and ingest.globMatches(net, loaded.strings.resolve(names[0]))) break true;
+            } else false;
+            missing += @intFromBool(!tied);
+        }
+        return missing;
     }
 
     /// The boxes on `layer` of `layout`, sorted.
@@ -113,6 +144,14 @@ pub const Work = struct {
 
     // ---- private ----
 
+    fn run(w: *Work, from: []const u8, to: []const u8, options: gpurify.fill.Options) !struct { []const gpurify.fill.Filled, []const u8 } {
+        var filled: std.ArrayList(gpurify.fill.Filled) = .empty;
+        var diag: gpurify.fill.Diagnostic = .{};
+        const bytes = try gpurify.fill.fillGds(gpa, w.arena(), io, w.tmp.dir, inputs(from), &.{}, options, &filled, &diag);
+        try w.tmp.dir.writeFile(io, .{ .sub_path = to, .data = bytes });
+        return .{ filled.items, bytes };
+    }
+
     fn inputs(layout: []const u8) gpurify.Inputs {
         return .{ .layout = layout, .deck = "test.deck" };
     }
@@ -131,6 +170,17 @@ pub fn lessBox(_: void, a: [4]i64, b: [4]i64) bool {
 }
 
 // ---- private ----
+
+/// Whether the ring holds (`x` + ½, `y` + ½), by counting the vertical
+/// edges to its left (every ring here is rectilinear).
+fn holdsPoint(xs: []const i64, ys: []const i64, x: i64, y: i64) bool {
+    var inside = false;
+    for (xs, ys, 0..) |x0, y0, i| {
+        const j = (i + 1) % xs.len;
+        if (x0 == xs[j] and x0 <= x and @min(y0, ys[j]) <= y and y < @max(y0, ys[j])) inside = !inside;
+    }
+    return inside;
+}
 
 fn lessString(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.order(u8, a, b) == .lt;

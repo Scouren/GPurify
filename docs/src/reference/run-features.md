@@ -366,7 +366,11 @@ a range of the densest. It can give several sizes, largest first, a row `stagger
 avoided layer (`keep_by`). With `critical "<pattern>"` it keeps `critical_keep` from the matching
 nets, estimates the lateral coupling each square adds to them with the analytical extraction's
 parallel-plate term, folds each square in as PEX's `pex_fill` treatment does (floating by
-default), refuses squares past `max_coupling`, and reports the added capacitance per net.
+default), and reports the added capacitance per net; `max_coupling` is held to an upper bound of
+it. With `masks` each square goes on the mask with less metal around it, `mask_space` from its own
+mask's shapes. With `ground` each square is tied to a net by a cut, or by a bar to a tied
+neighbour, and one that cannot be is not drawn. `--eco` re-fills an edited filled layout: it takes
+out the squares the edit blocks, fills what is then short and leaves every other byte alone.
 Site blocking runs tile by tile on `--threads` threads; the output is the same bytes for any tile
 size and thread count.
 
@@ -427,10 +431,10 @@ to standard error; the report goes to standard output.
 | `keep` | length | The least distance from every shape of the `avoid` layers. Zero or more. |
 | `avoid` | list of layers | The layers fill keeps away from: the drawn metal and any no-fill layer. |
 
-**Status and limits.** Partial. Fill is square. `grounded` fill changes the estimate, but no
-connection to a ground net is drawn. The coupling estimate is lateral; coupling to the layers above
-and below, and between squares, is not estimated. Fill reads the flat layout,
-not the hierarchy. There is no OpenROAD `density_fill` differential yet. Two `fill` lines for one
+**Status and limits.** Implemented. Fill is square. The reported coupling is lateral: coupling to
+the layers above and below, and between squares, is not in it, and `max_coupling` is held to an
+upper bound instead. With `link`, a window with no
+ground shape of its own can stay short beside one that is full. Fill reads the flat layout, not the hierarchy. Two `fill` lines for one
 density layer each fill as if the other drew nothing. Every layer a line reads must be rectilinear.
 The optional keys are on the [fill and enhance](deck/fill-and-enhance.md) page. Open issue:
 [FLOW-007: Fill insertion](https://github.com/OpenFAT/GPurify/issues/15).
