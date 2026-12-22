@@ -123,7 +123,7 @@ pub fn measureClass(source: Source) Class {
 pub fn layerClass(op: DerivedOp) Class {
     return switch (op) {
         .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents => .local,
-        .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented => .local,
+        .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented => .local,
         .with_text, .texts_outside, .extended, .in_cells => .local,
         .nets, .nets_touching, .supply_nets => .connectivity,
         // A placement's box spans its whole cell.

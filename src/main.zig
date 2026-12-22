@@ -204,7 +204,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
             var held: Writer.Allocating = .init(arena);
             var wd: ex.Diagnostic = .{};
             const written = if (cli_.format == .spef)
-                ex.spef.writeSpef(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd)
+                ex.spef.writeSpef(&held.writer, arena, &assembly.network, .{ .ports = &assembly.ports, .strings = &ran.strings, .pin_node = assembly.pin_node }, &header, &wd)
             else
                 ex.dspf.writeDspf(&held.writer, arena, &assembly.network, &assembly.ports, &ran.strings, assembly.pin_node, &header, &wd);
             written catch |e| switch (e) {
@@ -639,6 +639,7 @@ test {
     _ = @import("cli/tests/incremental.zig");
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/magnified.zig");
+    _ = @import("cli/tests/net_names.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/serve.zig");
     if (@import("paths").comparison_tests) _ = @import("cli/tests/klayout_live.zig");

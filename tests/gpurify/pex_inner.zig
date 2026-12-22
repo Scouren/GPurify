@@ -132,6 +132,32 @@ test "pex: a gate_sheet line puts the distributed gate's resistance between the 
     };
 }
 
+test "pex: a pex_device line on a gate that is no box is refused by name" {
+    // Oracle: spec example (catalog LVS-060's box rule): a gate stepped 50
+    // wider over its lower half has no width by its box, and its fringe
+    // capacitance, per width, is then unknown; the same line on the straight
+    // gate runs.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const c = try one(arena);
+    for ([2]bool{ false, true }) |stepped| {
+        var layout = try circuit.draw(arena, &c);
+        if (stepped) try layout.rect(arena, "poly", 650, 0, 700, 500);
+        const deck = try std.mem.concat(arena, u8, &.{ circuit.full_deck, pex_rows, "pex_device \"nmos\" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.3aF/um\n" });
+        var f: Fixture = .init("pex/inner", &.{"PEX-011"}, deck, .{ .pex = true });
+        f.layout = layout;
+        const r = try harness.run(arena, &f);
+        if (!stepped) {
+            try testing.expect(r.outputs.parasitics != null);
+            continue;
+        }
+        try testing.expect(r.outputs.parasitics == null);
+        const why = r.summary.pex.refused;
+        for ([_][]const u8{ "pex_device: MOS device 0 (nmos)", "not a rectangle", "`measure edges`" }) |part| try testing.expect(std.mem.find(u8, why, part) != null);
+    }
+}
+
 test "pex: fingers in parallel give the distributed gate's Rsh·W/(3·L·n²)" {
     // Oracle: the multi-finger closed form, `Rsh·W/(3·L·n²)` for a total
     // width W in n fingers each contacted at one end: two fingers of 500

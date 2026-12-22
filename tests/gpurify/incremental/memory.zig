@@ -244,6 +244,40 @@ test "a recheck reruns a rule on extent() over the whole layout when an edit far
     try expectSameReport(a, &w, &edited, &full);
 }
 
+test "a recheck follows a ring's hole to an edit at its far side" {
+    // Oracle: hand-derived, then the metamorphic relation above. Four m1
+    // bars make a ring 50 um across, one shape with a hole, its marker at
+    // the lower left. Cutting 1 nm out of the top bar, far from the marker,
+    // opens it: no finding. Putting the bar back finds it again.
+    const text =
+        \\grid 1nm
+        \\layer m1 = gds(1, 0)
+        \\layer v1 = gds(2, 0)
+        \\layer m2 = gds(3, 0)
+        \\rule ring forbidden(m1.with_holes(>= 1))
+        \\
+    ;
+    var w: World = try .initWith(text);
+    defer w.deinit();
+    const a = w.arena.allocator();
+    const bars = [_]Rect{ .{ 0, 0, 0, 50_000, 100 }, .{ 0, 0, 100, 100, 49_900 }, .{ 0, 49_900, 100, 50_000, 49_900 } };
+    const closed = bars ++ [_]Rect{.{ 0, 0, 49_900, 50_000, 50_000 }};
+    const cut = bars ++ [_]Rect{ .{ 0, 0, 49_900, 40_000, 50_000 }, .{ 0, 40_001, 49_900, 50_000, 50_000 } };
+    var state = try incremental.check(a, &w.deck, try w.store(&closed));
+    try testing.expectEqual(1, w.row(&state, "ring").violations);
+    for ([_][]const Rect{ &cut, &closed }, [_]u32{ 0, 1 }) |rects, want| {
+        const full = try incremental.check(a, &w.deck, try w.store(rects));
+        const edited = try incremental.recheck(a, a, &w.deck, &w.strings, &state, try w.store(rects));
+        try testing.expectEqual(want, w.row(&edited, "ring").violations);
+        try expectSameReport(a, &w, &edited, &full);
+        state = edited;
+    }
+    // And on random layouts dense with wires, whose rings open and close.
+    var found: usize = 0;
+    for (0..40) |seed| found += (try agreeOn(text, seed, 100, 200, randomWire)).found;
+    try testing.expect(found > 0);
+}
+
 test "a recheck of the far-reaching kinds whole_kinds leaves out finds what a full check finds" {
     // Oracle: the metamorphic relation of "a recheck finds what a full
     // check finds", on one deck per kind the early class table holds

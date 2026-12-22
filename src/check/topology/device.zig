@@ -99,6 +99,9 @@ pub const DeviceTable = struct {
     refused_marker: std.ArrayList(PolyId) = .empty,
     refused_bound: std.ArrayList(u32) = .empty,
     refused_listed: std.ArrayList(u32) = .empty,
+    /// The MOS devices, ascending, with no `w` and `l` because their row
+    /// measures the marker's box and the box is not the channel.
+    bent: std.ArrayList(DeviceId) = .empty,
     net_start: std.ArrayList(u32) = .empty,
     net_device: std.ArrayList(DeviceId) = .empty,
     /// Each device's property-program measures (L11) under names no fixed
@@ -373,7 +376,7 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
             .marker = marker,
             .row = @intCast(row),
             .at = @intCast(w.bound.items.len),
-            .axis = w.sides.items[offset].axis(),
+            .axis = w.sides.items[offset].axisOf(store, &nets.holes, marker, kind),
             .fins = if (fin_layer != null) w.fin_count.items[offset] else null,
             .how = how,
         });
@@ -565,15 +568,16 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
         if (geometry.length) |v| try pushParam(gpa, out, .length, v);
     } else if (m.how == .box and (kind == .mos or kind == .resistor) and m.axis != .unknown) {
         // W and L from the marker's box: L along the channel or body, W
-        // across. A finned MOS is sized by its fins and has no W; a bent
-        // resistor reads its box (`measure path` reads its centre path).
+        // across. A finned MOS is sized by its fins and has no W; a gate
+        // that is no box has no axis (`Sides.axisOf`), a bent resistor
+        // reads its box (`measure path` reads its centre path).
         const b = store.polyBbox(m.marker);
         const ex = b.xhi - b.xlo;
         const ey = b.yhi - b.ylo;
         const along_x = m.axis == .x;
         if (m.fins == null) try pushParam(gpa, out, .width, .{ .length = if (along_x) ey else ex });
         try pushParam(gpa, out, .length, .{ .length = if (along_x) ex else ey });
-    }
+    } else if (m.how == .box and kind == .mos) try out.bent.append(gpa, @fromBackingInt(device));
     const value: DeviceValue = if (m.row < recognition.value.len) recognition.value[m.row] else .{};
     if (m.fins) |count| try params.finnedInto(gpa, out, count, geometry, value);
     if (kind == .mos) try pushParam(gpa, out, .fingers, .{ .count = 1 });

@@ -26,6 +26,7 @@
 //! - `pub const Inputs = struct`, `pub const Error`
 //! - `pub const Compared = struct`, `Compared.rowOf(c: *const Compared, pair: u32) u32`
 //! - `pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void`
+//! - `Drawn.bent(d: Drawn, row: u32) bool`, for `markBentGates`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -99,6 +100,19 @@ pub const Compared = struct {
 
 /// Per pair and side, which of its pins its parents keep.
 const Marks = struct { layout: [][]bool, reference: [][]bool };
+
+/// A cell graph's own devices, each in the circuit of the cell that drew it
+/// (`lvs.records.markBentGates`).
+const Drawn = struct {
+    cell: *const CellGraph,
+    circuits: []const Circuit,
+
+    pub fn bent(d: Drawn, row: u32) bool {
+        if (row >= d.cell.own) return false;
+        const devices = &d.circuits[d.cell.origin_cell.items[row]].extracted.devices;
+        return lvs.records.isBent(devices, @fromBackingInt(d.cell.origin_row.items[row]));
+    }
+};
 
 /// Compares every pair the plan names into `out`.
 pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
@@ -185,6 +199,7 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
         try assignRoles(arena, &out.reference[row], role_of, swap, .reference);
         out.traced[row] = .{};
         try lvs.compareTraced(arena, &lg.g, &out.reference[row].g, in.options, in.controls, &out.traced[row]);
+        lvs.records.markBentGates(&out.traced[row], in.options.params, Drawn{ .cell = lg, .circuits = in.circuits });
         out.holds_failing[row] = false;
         for (lg.cell_pair.items) |q| {
             const r = out.row_of[q];

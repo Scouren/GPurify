@@ -18,8 +18,7 @@
 #   gf180mcu and ihp_sg13g2 diode.unrecognised: the antenna cells' diodes.
 # LVS, what stands between a cell and its netlist:
 #   gf180mcu: the netlists call the 5 V transistors nfet_05v0 and pfet_05v0, which the
-#     deck recognises as the 6 V ones, and give each a bulk (VNW, VPW), while the
-#     deck's wells are no nets. antenna: a two-pin `d` card is read as wanting more.
+#     deck recognises as the 6 V ones. antenna: a two-pin `d` card is read as wanting more.
 #   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
 #     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
 #     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).

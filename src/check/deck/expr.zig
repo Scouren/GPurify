@@ -21,7 +21,7 @@
 //! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `overlapping`, `covering`,
 //!   `notCovering`, `extended`, `interacting`, `notInteracting`, `inside`, `outside`, `insidePart`,
 //!   `outsidePart`, `holes`, `extents`, `edges`, `rectangles`, `nonRectangles`, `squares`,
-//!   `nonSquares`, `horizontal`, `vertical`, `withBboxMax`, `withBboxMin`, `withRect`, `withoutRect`,
+//!   `nonSquares`, `horizontal`, `vertical`, `withBboxMax`, `withBboxMin`, `withHoles`, `withRect`, `withoutRect`,
 //!   `withText`, `withTextAnyCase`, `withoutText`, `textsOutside`, `inCells`, `notInCells`,
 //!   `withArea`, `withWidth`, `withLength` (each `(comptime e: Expr, comptime ..) Expr`)
 //! - `pub fn lowerNamed(arena: Allocator, out: *Rows, name: []const u8, node: Node) Allocator.Error!void`
@@ -172,6 +172,12 @@ pub const Expr = struct {
         return comptime e.call(.{ .with_bbox = .{ .longer = false, .lo = r.lo, .hi = r.hi } }, null, &.{}).withFault(r.fault);
     }
 
+    /// A bound on the number of holes.
+    pub inline fn withHoles(comptime e: Expr, comptime bounds: []const Bound) Expr {
+        const r = comptime range("with_holes", bounds, identity);
+        return comptime e.call(.{ .with_holes = .{ .lo = r.lo, .hi = r.hi } }, null, &.{}).withFault(r.fault);
+    }
+
     pub inline fn withRect(comptime e: Expr, comptime w: Dbu, comptime h: Dbu) Expr {
         return comptime e.call(.{ .with_rect = .{ .keep = true, .w = w, .h = h } }, null, &.{});
     }
@@ -266,7 +272,7 @@ pub const Node = union(enum) {
 };
 
 /// One side of a range: the deck's `>=`, `>`, `<=`, `<` and `==`, on a
-/// length or an area.
+/// length, an area or a count.
 pub const Bound = union(enum) {
     at_least: i128,
     above: i128,

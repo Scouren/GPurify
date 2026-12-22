@@ -171,7 +171,7 @@ test "pex_reduce ticer keeps every net's capacitance at every corner and the wri
     var diag: ex.Diagnostic = .{};
     const head: ex.Header = .{ .tool_version = "test", .deck_path = "t.deck", .layout_path = "top" };
     var out: std.Io.Writer.Allocating = .init(a);
-    try ex.spef.writeSpefCorners(&out.writer, a, nominal, &.{&reduced.outputs.corners.items[0].network}, &reduced.extracted.ports, &reduced.loaded.strings, pins, &head, &diag);
+    try ex.spef.writeSpefCorners(&out.writer, a, nominal, &.{&reduced.outputs.corners.items[0].network}, .{ .ports = &reduced.extracted.ports, .strings = &reduced.loaded.strings, .pin_node = pins }, &head, &diag);
     const v = &reduced.outputs.variations.items[0];
-    try ex.spef.writeSpefSensitivity(&out.writer, a, nominal, &.{.{ .name = "met1_width", .step = v.sensitivity.step }}, &.{.{ &v.plus, &v.minus }}, &reduced.extracted.ports, &reduced.loaded.strings, pins, &head, &diag);
+    try ex.spef.writeSpefSensitivity(&out.writer, a, nominal, &.{.{ .name = "met1_width", .step = v.sensitivity.step }}, &.{.{ &v.plus, &v.minus }}, .{ .ports = &reduced.extracted.ports, .strings = &reduced.loaded.strings, .pin_node = pins }, &head, &diag);
 }

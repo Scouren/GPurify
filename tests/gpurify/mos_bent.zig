@@ -4,7 +4,9 @@
 //! Each transistor is a straight gate drawn at the origin, current along x,
 //! its source and drain leaving it straight, in an L (one arm past a gate's
 //! end), or in a U (that arm turned back over the gate's end), then moved by
-//! one of the eight grid symmetries to its place in a row of them. The same
+//! one of the eight grid symmetries to its place in a row of them. A gate
+//! that is itself bent, or wrapped at its end, has no `w` and `l` from its
+//! box, only by its edges. The same
 //! GDS is read by GPurify (the deck below) and by KLayout's
 //! `DeviceExtractorMOS4Transistor`, transistors paired by their place in the
 //! row.
@@ -87,6 +89,24 @@ const Drawing = std.ArrayList(std.meta.Child(@FieldType(testgen.gds.Structure, "
 
 /// `w`, `l` in nm by the transistor's place in the row.
 const Sized = std.AutoArrayHashMapUnmanaged(i64, [2]f64);
+
+/// A gate 150 thick that is no straight strip between two sides, with the
+/// `w` and `l` its edges give.
+const Bent = struct { name: []const u8, diffusion: []const Box, poly: []const Box, w: f64, l: f64 };
+
+/// By hand, `w` the mean of the gate's edge along its source and along its
+/// drain, `l` its area over `w`:
+/// L (800 + 800 + 650 + 650) / 2, 217500 nm2; U (700 + 800 + 700 + 550 +
+/// 500 + 550) / 2, 285000 nm2; step (500 + 300 + 500 + 350 + 300 + 650) / 2,
+/// 195000 nm2; ring (4 x 700 + 4 x 400) / 2, 330000 nm2; and a straight gate
+/// 600 wide whose source wraps its end for 100, (700 + 600) / 2, 90000 nm2.
+const bent_gates = [_]Bent{
+    .{ .name = "L", .diffusion = &.{.{ -400, -400, 1000, 1000 }}, .poly = &.{ .{ 200, 200, 350, 1060 }, .{ 200, 200, 1060, 350 } }, .w = 1450, .l = 150 },
+    .{ .name = "U", .diffusion = &.{.{ -400, -400, 1200, 700 }}, .poly = &.{ .{ 0, 0, 150, 760 }, .{ 0, 0, 800, 150 }, .{ 650, 0, 800, 760 } }, .w = 1900, .l = 150 },
+    .{ .name = "step", .diffusion = &.{.{ 0, -400, 1000, 850 }}, .poly = &.{ .{ -60, 0, 500, 150 }, .{ 350, 0, 500, 450 }, .{ 350, 300, 1060, 450 } }, .w = 1300, .l = 150 },
+    .{ .name = "ring", .diffusion = &.{.{ -400, -400, 1100, 1100 }}, .poly = &.{ .{ 0, 0, 700, 150 }, .{ 0, 550, 700, 700 }, .{ 0, 0, 150, 700 }, .{ 550, 0, 700, 700 } }, .w = 2200, .l = 150 },
+    .{ .name = "wrapped", .diffusion = &.{ .{ -400, 0, 500, 600 }, .{ -400, -300, 100, 0 } }, .poly = &.{.{ 0, 0, 150, 660 }}, .w = 650, .l = 90000.0 / 650.0 },
+};
 
 // ---- private ----
 
@@ -238,6 +258,88 @@ fn random(a: Allocator, seed: u64, n: usize) ![]Fet {
     return fets;
 }
 
+/// Every bent gate in every orientation, one a place, and the sizes above.
+fn writeBent(a: Allocator, dir: std.Io.Dir) !Sized {
+    var rects: Drawing = .empty;
+    var want: Sized = .empty;
+    for (bent_gates, 0..) |g, i| for (symmetries, 0..) |sym, j| {
+        const k = i * symmetries.len + j;
+        const at: i32 = @intCast(k * 2 * half);
+        for ([2]u16{ 1, 2 }, [2][]const Box{ g.diffusion, g.poly }) |layer, boxes| for (boxes) |b| try push(a, &rects, sym, at, layer, b);
+        try push(a, &rects, symmetries[0], at, 3, .{ 10 - half, 10 - half, half - 10, half - 10 });
+        try want.putNoClobber(a, @intCast(k), .{ g.w, g.l });
+    };
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = rects.items }}, &bytes);
+    try dir.writeFile(io, .{ .sub_path = "bent.gds", .data = bytes.items });
+    return want;
+}
+
+/// LVS of the L gate at the origin against a card of its edges' `w` and
+/// `l`, `how` the device line's `measure`, `lines` appended to the deck:
+/// whether it matched, and the undeclared parameters named as bent gates'.
+fn compared(a: Allocator, dir: std.Io.Dir, how: []const u8, lines: []const u8) !struct { bool, u32, []const u8 } {
+    const g = bent_gates[0];
+    var rects: Drawing = .empty;
+    for ([2]u16{ 1, 2 }, [2][]const Box{ g.diffusion, g.poly }) |layer, boxes| for (boxes) |b| try push(a, &rects, symmetries[0], 0, layer, b);
+    try push(a, &rects, symmetries[0], 0, 3, .{ -900, -900, 1500, 1500 });
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = rects.items }}, &bytes);
+    try dir.writeFile(io, .{ .sub_path = "bent.gds", .data = bytes.items });
+    const text = try std.mem.replaceOwned(u8, a, deck, "{s}", how);
+    try dir.writeFile(io, .{ .sub_path = "bent.deck", .data = try std.mem.concat(a, u8, &.{ text, "lvs tolerance default relative 1%\n", lines }) });
+    try dir.writeFile(io, .{ .sub_path = "bent.spice", .data = ".subckt TOP\nM0 d g s b nfet w=1450n l=150n\n.ends\n" });
+    var diag: gpurify.RunDiagnostic = .{};
+    const r = try gpurify.run(gpa, a, io, dir, .{ .layout = "bent.gds", .deck = "bent.deck", .reference = &.{"bent.spice"} }, .{ .checks = .{ .lvs = true } }, &.{}, &diag);
+    var out: std.Io.Writer.Allocating = .init(a);
+    const by_cell = std.mem.find(u8, lines, "hierarchical") != null;
+    const traced = if (by_cell) &r.outputs.lvs_cells.?.traced[0] else &r.outputs.lvs.?;
+    try gpurify.@"export".text.writeVerdict(&out.writer, &r.loaded.strings, traced.verdict, traced.found.items, false);
+    var named: u32 = 0;
+    for (traced.found.items) |d| named += @intFromBool(d == .undeclared_param and d.undeclared_param.bent_gate);
+    return .{ traced.verdict == .match, named, out.written() };
+}
+
+test "a bent, stepped, ring or end-wrapped gate has a w and l by its edges and none by its box" {
+    // Oracle: by hand (`bent_gates`): no box holds such a channel, so the
+    // box gives no number; the edges' means and the area over them are
+    // KLayout's too (compared below).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const want = try writeBent(a, tmp.dir);
+    try expectSizes(want, try ours(a, tmp.dir, " measure edges"));
+    const boxed = try ours(a, tmp.dir, "");
+    try testing.expectEqual(want.count(), boxed.count());
+    for (boxed.keys(), boxed.values()) |at, size| {
+        if (std.math.isNan(size[0]) and std.math.isNan(size[1])) continue;
+        std.debug.print("{s}, orientation {d}: w {d} l {d} from a box\n", .{ bent_gates[@intCast(@divFloor(at, 8))].name, @mod(at, 8), size[0], size[1] });
+        return error.TestSizedByBox;
+    }
+}
+
+test "LVS of an L gate says the gate is no rectangle and `measure edges` is the way out, which then matches" {
+    // Oracle: by hand, the card states the L's own w and l (`bent_gates`):
+    // measured by its edges it matches; by its box each of the two is
+    // undeclared, the sentence naming the cause and the remedy, compared
+    // flat or cell by cell.
+    for ([2][]const u8{ "", "lvs hierarchical\n" }) |lines| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        const boxed = try compared(a, tmp.dir, "", lines);
+        try testing.expect(!boxed[0]);
+        try testing.expectEqual(2, boxed[1]);
+        for ([2][]const u8{ "not a rectangle", "put `measure edges`" }) |part| try testing.expectEqual(2, std.mem.count(u8, boxed[2], part));
+        const edges = try compared(a, tmp.dir, " measure edges", lines);
+        try testing.expect(edges[0]);
+    }
+}
+
 test "w and l of a gate whose diffusion is an L or a U on either side, in the eight orientations" {
     // Oracle: by hand, the gate is drawn 650 wide and 150 long (and 420 by
     // 1000, longer than wide); its diffusions' arms carry no current across
@@ -280,4 +382,5 @@ test "w and l of bent diffusions agree with KLayout's MOS4 extractor" {
         try expectSizes(theirs, try ours(a, tmp.dir, ""));
         try expectSizes(theirs, try ours(a, tmp.dir, " measure edges"));
     }
+    try expectSizes(try writeBent(a, tmp.dir), try klayout(a, tmp.dir));
 }

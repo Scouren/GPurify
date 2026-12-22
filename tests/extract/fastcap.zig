@@ -9,11 +9,7 @@
 //! The problem both solve: conductors in one dielectric (`fixture.coarse`,
 //! k 3.9 everywhere) over a grounded substrate at z = 0. GPurify images
 //! every panel in that plane; FastCap has no ground plane, so each
-//! conductor is given its mirror image below z = 0 and the grounded-plane
-//! matrix is read from FastCap's doubled one by the method of images (exact
-//! for a grounded plane in one dielectric): `C = M[real][real] −
-//! M[real][image]`. Coordinates are written in µm, which FastCap reads as
-//! metres, so its picofarads are attofarads here (C scales with length).
+//! conductor is given its mirror image below z = 0 (run_fastcap.zig).
 //! FastCap solves in vacuum and the matrix is multiplied by εr, exact in
 //! one dielectric: its own `-p` factor scales this build's matrix by the
 //! factor's square (measured: `-p3.9` gave 15.21 times the vacuum matrix).
@@ -46,12 +42,12 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const testing = std.testing;
 const paths = @import("paths");
-const oracle = @import("testgen").oracle;
 const fixture = @import("fixture.zig");
 const Box = fixture.Box;
 const Case = fixture.Case;
 const values = @import("../foundry/values.zig");
 const differential = @import("differential.zig");
+const fastcap_run = @import("run_fastcap.zig");
 const Problems = @import("../foundry/ledger.zig").Problems;
 const gpa = testing.allocator;
 const io = testing.io;
@@ -140,9 +136,7 @@ pub fn fastcap(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32) !st
 /// images → the grounded-plane matrix in fF.
 fn fastcapAt(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32, h: f64) ![]f64 {
     assert(nets <= max_nets and h > 0);
-    var text: std.Io.Writer.Allocating = .init(a);
-    const w = &text.writer;
-    try w.writeAll("0 GPurify comparison structure\n");
+    var input: fastcap_run.Input = try .init(a, nets, true);
     const rows = fixture.coarse;
     for (boxes, 0..) |b, i| {
         const z0 = rows.height[b.layer];
@@ -164,19 +158,14 @@ fn fastcapAt(a: Allocator, dir: std.Io.Dir, boxes: []const Box, nets: u32, h: f6
                 }
                 const mid = [3]f64{ (corner[0][0] + corner[2][0]) / 2, (corner[0][1] + corner[2][1]) / 2, (corner[0][2] + corner[2][2]) / 2 };
                 if (inside(boxes, i, mid)) continue;
-                for ([_]f64{ 1, -1 }) |mirror| {
-                    try w.print("Q {s}{d}", .{ if (mirror > 0) "c" else "i", b.net });
-                    for (corner) |c| try w.print(" {e} {e} {e}", .{ c[0] / 1e3, c[1] / 1e3, mirror * c[2] / 1e3 });
-                    try w.writeByte('\n');
-                }
+                for (&corner) |*c| for (c) |*x| {
+                    x.* /= 1e3;
+                };
+                try input.quad(b.net, corner);
             };
         };
     }
-    const name = try std.fmt.allocPrint(a, "h{d}.qui", .{h});
-    try dir.writeFile(io, .{ .sub_path = name, .data = text.written() });
-    var diag: oracle.Diagnostic = .{};
-    const out = try oracle.run(a, io, dir, &.{ "fastcap", "-t1e-5", "-o3", name }, 1800, &diag);
-    return matrixOf(a, out, nets);
+    return fastcap_run.solve(a, dir, try std.fmt.allocPrint(a, "h{d}.qui", .{h}), &input, rows.k[0], 3);
 }
 
 /// Whether `p`, on a face of box `own`, lies in another box of the same
@@ -191,61 +180,6 @@ fn inside(boxes: []const Box, own: usize, p: [3]f64) bool {
         if (lo[0] <= p[0] and p[0] <= hi[0] and lo[1] <= p[1] and p[1] <= hi[1] and lo[2] <= p[2] and p[2] <= hi[2]) return true;
     }
     return false;
-}
-
-/// FastCap's printed matrix (rows `c<k>%GROUP1` and `i<k>%GROUP1` in the
-/// order it met the conductors, columns in the same order, in its unit) →
-/// `C = M[real][real] − M[real][image]` in fF, symmetrised.
-fn matrixOf(a: Allocator, out: []const u8, nets: u32) ![]f64 {
-    const head = "CAPACITANCE MATRIX, ";
-    const at = std.mem.lastIndexOf(u8, out, head) orelse return error.TestFastCapOutput;
-    var lines = std.mem.splitScalar(u8, out[at + head.len ..], '\n');
-    const unit = std.mem.trim(u8, lines.next().?, " \r");
-    // µm read as metres scale every length by 1e6, so one printed
-    // picofarad is one attofarad.
-    const af: f64 = if (std.mem.eql(u8, unit, "femtofarads")) 1e-3 else if (std.mem.eql(u8, unit, "picofarads")) 1 else if (std.mem.eql(u8, unit, "nanofarads")) 1e3 else if (std.mem.eql(u8, unit, "microfarads")) 1e6 else return error.TestFastCapUnit;
-    _ = lines.next(); // the column numbers
-    const side = 2 * nets;
-    const printed = try a.alloc(f64, side * side);
-    const order = try a.alloc(usize, side);
-    var n: usize = 0;
-    while (lines.next()) |line| {
-        var f = std.mem.tokenizeScalar(u8, line, ' ');
-        const label = f.next() orelse break;
-        if (n == side) return error.TestFastCapOutput;
-        order[n] = slot(label, nets) orelse return error.TestFastCapOutput;
-        _ = f.next(); // the row number
-        for (printed[n * side ..][0..side]) |*v| v.* = try std.fmt.parseFloat(f64, f.next() orelse return error.TestFastCapOutput);
-        n += 1;
-    }
-    if (n != side) return error.TestFastCapOutput;
-    // By slot: real conductor k is 2k, its image 2k + 1.
-    const m = try a.alloc(f64, side * side);
-    @memset(m, std.math.nan(f64));
-    for (0..side) |r| for (0..side) |col| {
-        m[order[r] * side + order[col]] = printed[r * side + col];
-    };
-    const c = try a.alloc(f64, nets * nets);
-    for (0..nets) |i| for (0..nets) |j| {
-        const rr = (m[(2 * i) * side + 2 * j] + m[(2 * j) * side + 2 * i]) / 2;
-        const ri = (m[(2 * i) * side + 2 * j + 1] + m[(2 * j) * side + 2 * i + 1]) / 2;
-        c[i * nets + j] = (rr - ri) * af / 1e3 * fixture.coarse.k[0];
-    };
-    for (c) |v| if (std.math.isNan(v)) return error.TestFastCapOutput;
-    return c;
-}
-
-/// `c<k>%GROUP1` → row 2k, `i<k>%GROUP1` → row 2k + 1.
-fn slot(label: []const u8, nets: u32) ?usize {
-    const end = std.mem.indexOfScalar(u8, label, '%') orelse return null;
-    if (end < 2) return null;
-    const k = std.fmt.parseInt(u32, label[1..end], 10) catch return null;
-    if (k >= nets) return null;
-    return switch (label[0]) {
-        'c' => 2 * k,
-        'i' => 2 * k + 1,
-        else => null,
-    };
 }
 
 /// The closed-form lower bound in fF on entry (0, 1), or (0, 0) for the

@@ -7,6 +7,7 @@
 //! - `pub fn withAreaInto(gpa: Allocator, a: *const ValidatedLayer, lo: i128, hi: i128, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn withWidthInto(gpa: Allocator, a: *const ValidatedLayer, lo: i128, hi: i128, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn withBboxInto(gpa: Allocator, a: *const ValidatedLayer, side: Side, lo: i128, hi: i128, out: *ValidatedLayer) Allocator.Error!void`, `pub const Side = enum { longer, shorter }`
+//! - `pub fn withHolesInto(gpa: Allocator, a: *const ValidatedLayer, lo: i128, hi: i128, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn withRectInto(gpa: Allocator, a: *const ValidatedLayer, w: Dbu, h: Dbu, keep: bool, out: *ValidatedLayer) Error!void`
 //! - `pub fn rectanglesInto(gpa: Allocator, a: *const ValidatedLayer, square: bool, keep: bool, out: *ValidatedLayer) Allocator.Error!void`
 
@@ -89,6 +90,23 @@ pub fn withBboxInto(gpa: Allocator, a: *const ValidatedLayer, side: Side, lo: i1
             .shorter => @min(b.width(), b.height()),
         };
         k.* = v >= lo and v <= hi;
+    }
+    try a.selectInto(gpa, keep, out);
+}
+
+/// KLayout `with_holes`: polygons of merged `a` with a number of holes in
+/// `lo..=hi`. The holes are the merged figure's, whatever its drawn form: a
+/// ring drawn as one polygon whose outline runs in along a cut line and back
+/// has one. A hole pinched to a point is two, since space does not pass
+/// through a corner; the `measure` language's `holes` counts the same rings.
+pub fn withHolesInto(gpa: Allocator, a: *const ValidatedLayer, lo: i128, hi: i128, out: *ValidatedLayer) Allocator.Error!void {
+    const keep = try gpa.alloc(bool, a.len());
+    defer gpa.free(keep);
+    for (keep, 0..) |*k, i| {
+        const rings = a.get(@intCast(i)).ringCount();
+        assert(rings >= 1);
+        const holes: i128 = rings - 1;
+        k.* = holes >= lo and holes <= hi;
     }
     try a.selectInto(gpa, keep, out);
 }

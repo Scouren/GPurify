@@ -18,11 +18,12 @@
 //!
 //! Internal nets have no label to name them (a cell's label is on every
 //! instance's net, an open in the flat file), so their names are the
-//! master's; a top net with no label is refused as the flat writer
-//! refuses it.
+//! master's. A top net with no label is `n<number>`, as in every format
+//! (network.zig), and a comment counts them. A net with neither a `*P` nor
+//! an `*I` has no `*CONN`: a reader takes no empty one.
 //!
 //! Contents:
-//! - `pub const Plan = struct`, `pub fn planInto(arena: Allocator, hp: *const HierPex, ports: *const PortTable, strings: *const StrTable, top_pin: []const NodeId, top_name: []const u8, out: *Plan) Allocator.Error!void`
+//! - `pub const Plan = struct`, `pub fn planInto(arena: Allocator, hp: *const HierPex, top: net.Given, top_pin: []const NodeId, top_name: []const u8, out: *Plan) Allocator.Error!void`
 //! - `pub fn writeHierSpef(w: *std.Io.Writer, gpa: Allocator, hp: *const HierPex, plan: *const Plan, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
@@ -30,7 +31,6 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
-const StrTable = geom.StrTable;
 const float = geom.float;
 const PortTable = @import("check").topology.PortTable;
 const network_mod = @import("extract").network;
@@ -50,9 +50,11 @@ pub const Plan = struct {
     /// Per master: `Names` over its classes (DSPF spelling, as SPEF
     /// escapes); a port's one node is its pin.
     master: []Names = &.{},
-    /// The top: each flat net's label, its pin node in the nominal context
-    /// network.
+    /// The top: each flat net's name (hier_pex/cards.zig `topNames`), its
+    /// pin node in the nominal context network, and which names are
+    /// GPurify's own.
     top: Names = .{ .net_name = &.{}, .spelling = .dspf },
+    top_generated: []const bool = &.{},
     top_name: []const u8 = "",
     /// Per flat net, the instance ports on it: `(instance, class)`, and the
     /// index of the node met among the net's, at
@@ -94,15 +96,16 @@ const Doc = struct {
             values = .{ &three[0], &three[1], &three[2] };
             count = 3;
         }
-        try d.head(h, diag);
+        try d.head(h, nominal, diag);
         try d.blocks(gpa, values[0..count], diag);
     }
 
-    fn head(d: *Doc, h: *const Header, diag: *Diagnostic) Error!void {
+    fn head(d: *Doc, h: *const Header, nominal: *const ParasiticNetwork, diag: *Diagnostic) Error!void {
         const w = d.w;
         try w.print("*SPEF \"IEEE 1481-1999\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ d.design, h.timestamp orelse "" });
         try w.print("*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"{s}\"\n// deck {s}\n// layout {s}\n", .{ h.tool_version, h.deck_path, h.layout_path });
         try header.writeState(w, "//", h);
+        if (d.hp != null) try net.writeGenerated(w, "//", nominal.node_net.items, d.plan.top_generated);
         try w.writeAll("*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n" ++
             "*T_UNIT 1 NS\n*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n");
         try w.writeAll("*PORTS\n");
@@ -151,7 +154,7 @@ const Doc = struct {
                 if (k > 0) try w.writeByte(':');
                 try float.fixed6(w, t.items[id]);
             }
-            try w.writeAll("\n*CONN\n");
+            try w.writeByte('\n');
             try d.conn(id, diag);
             _ = try d.section(values, element, element_end, incoming.items[mirror..mirror_end], .cap, diag);
             const resistors = try d.section(values, element, element_end, &.{}, .res, diag);
@@ -173,6 +176,8 @@ const Doc = struct {
     fn conn(d: *Doc, id: u32, diag: *Diagnostic) Error!void {
         const w = d.w;
         const pin = id < d.names.pin_node.len and d.names.pin_node[id] != .ground;
+        const at = d.hp != null and d.plan.conn_first[id + 1] > d.plan.conn_first[id];
+        if (pin or at) try w.writeAll("*CONN\n");
         if (pin) {
             try w.writeAll("*P ");
             try net.writeNameAs(w, id, d.names, diag);
@@ -247,8 +252,9 @@ const Doc = struct {
 };
 
 /// `hp`'s names into `out`: `top_pin` each flat net's pin node in the
-/// nominal context network (`.ground`: none), `top_name` the top cell's.
-pub fn planInto(arena: Allocator, hp: *const HierPex, ports: *const PortTable, strings: *const StrTable, top_pin: []const NodeId, top_name: []const u8, out: *Plan) Allocator.Error!void {
+/// nominal context network (`.ground`: none), `top` its name, `top_name`
+/// the top cell's.
+pub fn planInto(arena: Allocator, hp: *const HierPex, top: net.Given, top_pin: []const NodeId, top_name: []const u8, out: *Plan) Allocator.Error!void {
     out.* = .{ .top_name = top_name };
     out.master = try arena.alloc(Names, hp.masters.len);
     for (hp.masters, out.master) |*m, *names| {
@@ -268,9 +274,9 @@ pub fn planInto(arena: Allocator, hp: *const HierPex, ports: *const PortTable, s
         names.* = .{ .net_name = name, .spelling = .dspf, .pin_node = pin };
     }
     const net_count = top_pin.len;
-    const label = try arena.alloc(?[]const u8, net_count);
-    for (label, 0..) |*l, n| l.* = if (ports.nameOf(@fromBackingInt(@intCast(n)))) |id| strings.resolve(id) else null;
-    out.top = .{ .net_name = label, .spelling = .dspf, .pin_node = top_pin };
+    assert(top.name.len == net_count and top.generated.len == net_count);
+    out.top = .{ .net_name = top.name, .spelling = .dspf, .pin_node = top_pin };
+    out.top_generated = top.generated;
     // Instance ports by net: counted, then placed.
     out.conn_first = try arena.alloc(u32, net_count + 1);
     @memset(out.conn_first, 0);
@@ -305,8 +311,7 @@ pub fn planInto(arena: Allocator, hp: *const HierPex, ports: *const PortTable, s
 
 /// Writes every master's document, then the top's (module doc). Refuses
 /// as the flat writer does: a network out of canonical order, corners
-/// whose nodes differ, a non-finite value; a top net with no label, a
-/// split or shorted one.
+/// whose nodes differ, a non-finite value; a split or shorted label.
 pub fn writeHierSpef(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *const Plan, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void {
     assert(plan.master.len == hp.masters.len);
     for (hp.top) |*t| try net.checkCanonical(t, diag);
