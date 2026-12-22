@@ -2,7 +2,7 @@
 //! subset with statements the reader refuses mixed in (compound and
 //! multiple assignments, in-place methods, unread conditions, loops,
 //! blocks, methods, interpolated assignments), each run by KLayout itself
-//! under klayout_values.drc, which records what every output Ruby reached
+//! under values.drc, which records what every output Ruby reached
 //! checked. A rule the translation carries must be one Ruby ran once, with
 //! the same limit on the same layers; anything else it must refuse. Runs
 //! under -Dcomparison-tests=true.
@@ -311,7 +311,7 @@ const Writer = struct {
 };
 
 /// The translated deck's layers and rules, their expressions written as
-/// klayout_values.drc writes KLayout's: `S(x,d)` sized, `A`, `O` and `N`
+/// values.drc writes KLayout's: `S(x,d)` sized, `A`, `O` and `N`
 /// and, or and not.
 const Deck = struct {
     a: Allocator,
@@ -429,7 +429,7 @@ test "every rule translated from a random script is the one Ruby computes" {
         t.* = try write(a, &rng, k);
         try tmp.dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "{d}.drc", .{k}), .data = t.* });
     }
-    const harness = try std.fmt.allocPrint(a, "{s}/tests/ingest/foreign/klayout_values.drc", .{paths.root});
+    const harness = try std.fmt.allocPrint(a, "{s}/tests/ingest/foreign/klayout/values.drc", .{paths.root});
     const argv = [_][]const u8{
         "klayout", "-b",                                               "-r",  harness,
         "-rd",     "on=1",                                             "-rd", try std.fmt.allocPrint(a, "scripts={s}", .{dir}),

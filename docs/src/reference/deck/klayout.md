@@ -165,7 +165,7 @@ script's own:
 
 ## What it was checked against
 
-Values and branches are checked against Ruby: `tests/ingest/foreign/klayout_values.zig` writes 600
+Values and branches are checked against Ruby: `tests/ingest/foreign/klayout/values.zig` writes 600
 random scripts in the forms above with statements the reader refuses mixed in, KLayout runs them,
 and every rule of each translation must be one KLayout ran exactly once, with the same check, limit
 and layers.

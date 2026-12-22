@@ -2,7 +2,7 @@
 //! every foreign dialect: small decks that set a name, set it again in a
 //! statement or a branch the reader does not read, and use it. No rule may
 //! take the first value; a rule that reads nothing lost keeps its line.
-//! klayout_values.zig holds the KLayout reader against Ruby itself; the
+//! klayout/values.zig holds the KLayout reader against Ruby itself; the
 //! other languages' compilers are not public, so their cases are by hand.
 const std = @import("std");
 const foreign = @import("ingest").foreign;

@@ -2,7 +2,7 @@
 # Magic front ends (report F09) are held to. Each `source` is a checkout
 # pinned in tests/foundry/pdks.tsv or tests/xcheck/svrf_sources.tsv under
 # the build's -Dfoundry-root, or `-` for a file of this repository. The
-# coverage test (tests/ingest/foreign/klayout_coverage.zig) translates
+# coverage test (tests/ingest/foreign/klayout/coverage.zig) translates
 # each and holds every statement it refuses (E code) or notes (N code) to
 # tests/xcheck/klayout_<deck>.notes.tsv by name; the ledger test
 # (tests/gpurify/klayout_ledger.zig) runs the translated deck and the

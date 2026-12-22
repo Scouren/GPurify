@@ -3,7 +3,7 @@
 //! → the file in its pinned checkout under the build's -Dfoundry-root
 //! (tests/foundry/pdks.tsv, tests/xcheck/svrf_sources.tsv) or in this
 //! repository → its translation. Shared by the coverage goldens
-//! (klayout_coverage.zig) and the rule-by-rule ledger
+//! (coverage.zig) and the rule-by-rule ledger
 //! (tests/gpurify/klayout_ledger.zig).
 //!
 //! Contents:

@@ -6,7 +6,7 @@
 const std = @import("std");
 const ingest = @import("ingest");
 const foreign = ingest.foreign;
-const svrf = @import("svrf.zig");
+const svrf = @import("../svrf.zig");
 
 /// The fixture both the expected deck and the branch test read.
 const fixture =

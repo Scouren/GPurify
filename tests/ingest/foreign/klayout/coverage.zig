@@ -7,10 +7,10 @@
 //! under -Dfoundry-root.
 const std = @import("std");
 const testing = std.testing;
-const record = @import("../../foundry/record.zig");
-const sources = @import("klayout_sources.zig");
-const svrf = @import("svrf.zig");
-const Problems = @import("../../foundry/ledger.zig").Problems;
+const record = @import("../../../foundry/record.zig");
+const sources = @import("sources.zig");
+const svrf = @import("../svrf.zig");
+const Problems = @import("../../../foundry/ledger.zig").Problems;
 
 // ---- private ----
 

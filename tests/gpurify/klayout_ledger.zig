@@ -44,11 +44,11 @@ const ledger_ = @import("../foundry/ledger.zig");
 const Ledger = ledger_.Ledger;
 const Problems = ledger_.Problems;
 const klayout = @import("../foundry/klayout.zig");
-const magic = @import("../foundry/magic.zig");
+const magic = @import("../foundry/drc_magic.zig");
 const Rect = klayout.Rect;
 const pins = @import("../foundry/pins.zig");
 const record = @import("../foundry/record.zig");
-const sources = @import("../ingest/foreign/klayout_sources.zig");
+const sources = @import("../ingest/foreign/klayout/sources.zig");
 const io = testing.io;
 
 /// How far, in database units, a GPurify point may lie outside a KLayout
@@ -322,7 +322,7 @@ fn proposed(a: Allocator, deck: []const u8, tool: Tool, categories: []const []co
     // One row per rule id the categories name; categories sharing it share the row.
     var bases: std.StringArrayHashMapUnmanaged(std.ArrayList([]const u8)) = .empty;
     for (categories) |c| {
-        // Magic's categories are already rule names (foundry/magic.zig).
+        // Magic's categories are already rule names (foundry/drc_magic.zig).
         assert(tool == .klayout or std.mem.indexOfScalar(u8, c, ' ') == null);
         const base = try idOf(a, c);
         const g = try bases.getOrPut(a, try std.ascii.allocLowerString(a, base));

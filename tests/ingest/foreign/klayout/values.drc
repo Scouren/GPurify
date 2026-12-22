@@ -1,4 +1,4 @@
-# What KLayout's own Ruby computes for the scripts klayout_values.zig
+# What KLayout's own Ruby computes for the scripts values.zig
 # writes: `-rd scripts=<dir> -rd count=<n> -rd out=<file>`, the scripts
 # `<dir>/<k>.drc`. Each script runs as KLayout runs one, on real layers. A
 # layer carries the expression that made it, and a method that changed its

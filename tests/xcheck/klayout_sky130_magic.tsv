@@ -1,7 +1,7 @@
 # Ledger F09: open_pdks' sky130.tech (METAL5, MIM; cifinput style sky130, drc(fast)),
 # translated by `gpurify deck --from magic`, against Magic 8.3's own DRC (`drc listall why`) on six
 # sky130_fd_sc_hd cells and a seeded random layout (tests/gpurify/klayout_ledger.zig,
-# tests/foundry/magic.zig). A differs row names its cause.
+# tests/foundry/drc_magic.zig). A differs row names its cause.
 #   ours     the translation's rule ids (several: one category, more than one rule)
 #   foundry  the script's category; check is the same, spaces written _
 #   status   one of (tests/foundry/ledger.zig `Status`):
