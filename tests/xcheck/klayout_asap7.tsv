@@ -2,6 +2,17 @@
 # `gpurify deck --from klayout-drc`, against the script run in KLayout 0.30 on six ASAP7 cells and a
 # seeded random layout (tests/gpurify/klayout_ledger.zig). A differs row names its cause;
 # ours_missing rows are the script's outputs the translation refuses.
+#   ours     the translation's rule ids (several: one category, more than one rule)
+#   foundry  the script's category; check is the same, spaces written _
+#   status   one of (tests/foundry/ledger.zig `Status`):
+#     agrees          both flag the same places on every layout compared
+#     differs         on some layout one flags a place the other does not;
+#                     klayout_<deck>.differences.tsv names each
+#     ours_missing    the translation refuses the output, named in
+#                     klayout_<deck>.notes.tsv
+#     theirs_missing  not used: every translated rule comes from the script
+#     not_comparable  not used
+#   note     the cause of a difference
 ours	foundry	check	status	note
 WELL.W.1	WELL.W.1	WELL.W.1	agrees	
 WELL.W.2	WELL.W.2	WELL.W.2	agrees	
@@ -85,13 +96,13 @@ LIG.W.1	LIG.W.1	LIG.W.1	agrees
 -	LIG.S.1	LIG.S.1	ours_missing	
 -	LIG.S.3	LIG.S.3	ours_missing	
 -	LIG.S.4-5	LIG.S.4-5	ours_missing	
--	LIG.LISD.S.6LIG.LISD.S.6 : Min. spacing between LIG and LISD not on the same net : 14nm	LIG.LISD.S.6LIG.LISD.S.6 : Min. spacing between LIG and LISD not on the same net : 14nm	ours_missing	
--	LIG.LISD.S.7LIG.LISD.S.7 : Min. corner-to-corner spacing between LISD and LIG not on the same net : 15nm	LIG.LISD.S.7LIG.LISD.S.7 : Min. corner-to-corner spacing between LISD and LIG not on the same net : 15nm	ours_missing	
--	LIG.SDT.S.8LIG.SDT.S.8 : Min. spacing between LIG and SDT not on the same net : 14nm	LIG.SDT.S.8LIG.SDT.S.8 : Min. spacing between LIG and SDT not on the same net : 14nm	ours_missing	
--	LIG.LISD.S.9ALIG.LISD.S.9A : Min. vertical spacing between LIG and GATE (not cut using GCUT) : 14nm	LIG.LISD.S.9ALIG.LISD.S.9A : Min. vertical spacing between LIG and GATE (not cut using GCUT) : 14nm	ours_missing	
--	LIG.LISD.S.9BLIG.LISD.S.9B : Min. horizontal spacing between LIG and GATE (not cut using GCUT) : 17nm	LIG.LISD.S.9BLIG.LISD.S.9B : Min. horizontal spacing between LIG and GATE (not cut using GCUT) : 17nm	ours_missing	
--	LIG.GATE.S.10LIG.GATE.S.10 : Min. spacing between LIG and GATE (not cut using GCUT) forming a channel : 5nm	LIG.GATE.S.10LIG.GATE.S.10 : Min. spacing between LIG and GATE (not cut using GCUT) forming a channel : 5nm	ours_missing	
--	LIG.GCUT.S.11LIG.GCUT.S.11 : Min. vertical spacing between LIG and GCUT : 5nm	LIG.GCUT.S.11LIG.GCUT.S.11 : Min. vertical spacing between LIG and GCUT : 5nm	ours_missing	
+-	LIG.LISD.S.6LIG.LISD.S.6_:_Min._spacing_between_LIG_and_LISD_not_on_the_same_net_:_14nm	LIG.LISD.S.6LIG.LISD.S.6_:_Min._spacing_between_LIG_and_LISD_not_on_the_same_net_:_14nm	ours_missing	
+-	LIG.LISD.S.7LIG.LISD.S.7_:_Min._corner-to-corner_spacing_between_LISD_and_LIG_not_on_the_same_net_:_15nm	LIG.LISD.S.7LIG.LISD.S.7_:_Min._corner-to-corner_spacing_between_LISD_and_LIG_not_on_the_same_net_:_15nm	ours_missing	
+-	LIG.SDT.S.8LIG.SDT.S.8_:_Min._spacing_between_LIG_and_SDT_not_on_the_same_net_:_14nm	LIG.SDT.S.8LIG.SDT.S.8_:_Min._spacing_between_LIG_and_SDT_not_on_the_same_net_:_14nm	ours_missing	
+-	LIG.LISD.S.9ALIG.LISD.S.9A_:_Min._vertical_spacing_between_LIG_and_GATE_(not_cut_using_GCUT)_:_14nm	LIG.LISD.S.9ALIG.LISD.S.9A_:_Min._vertical_spacing_between_LIG_and_GATE_(not_cut_using_GCUT)_:_14nm	ours_missing	
+-	LIG.LISD.S.9BLIG.LISD.S.9B_:_Min._horizontal_spacing_between_LIG_and_GATE_(not_cut_using_GCUT)_:_17nm	LIG.LISD.S.9BLIG.LISD.S.9B_:_Min._horizontal_spacing_between_LIG_and_GATE_(not_cut_using_GCUT)_:_17nm	ours_missing	
+-	LIG.GATE.S.10LIG.GATE.S.10_:_Min._spacing_between_LIG_and_GATE_(not_cut_using_GCUT)_forming_a_channel_:_5nm	LIG.GATE.S.10LIG.GATE.S.10_:_Min._spacing_between_LIG_and_GATE_(not_cut_using_GCUT)_forming_a_channel_:_5nm	ours_missing	
+-	LIG.GCUT.S.11LIG.GCUT.S.11_:_Min._vertical_spacing_between_LIG_and_GCUT_:_5nm	LIG.GCUT.S.11LIG.GCUT.S.11_:_Min._vertical_spacing_between_LIG_and_GCUT_:_5nm	ours_missing	
 LIG.A.1	LIG.A.1	LIG.A.1	agrees	
 LIG.LISD.A.2	LIG.LISD.A.2	LIG.LISD.A.2	agrees	
 LIG.GATE.A.3	LIG.GATE.A.3	LIG.GATE.A.3	agrees	
@@ -111,11 +122,11 @@ V0.M1.EN.1	V0.M1.EN.1	V0.M1.EN.1	agrees
 -	V0.LISD.EN.3	V0.LISD.EN.3	ours_missing	
 -	V0.LIG.EN.4	V0.LIG.EN.4	ours_missing	
 V0.LIG.A.1	V0.LIG.A.1	V0.LIG.A.1	agrees	
--	V0.AUX.1-2V0.AUX.1-2 : V0 must always interact with M1 and [LISD|LIG]	V0.AUX.1-2V0.AUX.1-2 : V0 must always interact with M1 and [LISD|LIG]	ours_missing	
+-	V0.AUX.1-2V0.AUX.1-2_:_V0_must_always_interact_with_M1_and_[LISD|LIG]	V0.AUX.1-2V0.AUX.1-2_:_V0_must_always_interact_with_M1_and_[LISD|LIG]	ours_missing	
 -	V0.M1.AUX.3	V0.M1.AUX.3	ours_missing	
 M1.W.1	M1.W.1	M1.W.1	agrees	
 -	M1.S.1	M1.S.1	ours_missing	
--	  	  	ours_missing	
+-	__	__	ours_missing	
 -	M1.S.3	M1.S.3	ours_missing	
 -	M1.S.4-5	M1.S.4-5	ours_missing	
 -	M1.S.6	M1.S.6	ours_missing	
@@ -141,7 +152,7 @@ V1.S.1	V1.S.1	V1.S.1	agrees
 -	V1.S.4	V1.S.4	ours_missing	
 -	V1.M1.EN.1	V1.M1.EN.1	ours_missing	
 V1.M2.EN.2	V1.M2.EN.2	V1.M2.EN.2	agrees	
--	V1.AUX.1V1.AUX.1 : V1 must be inside M1 and M2	V1.AUX.1V1.AUX.1 : V1 must be inside M1 and M2	ours_missing	
+-	V1.AUX.1V1.AUX.1_:_V1_must_be_inside_M1_and_M2	V1.AUX.1V1.AUX.1_:_V1_must_be_inside_M1_and_M2	ours_missing	
 -	V1.M2.AUX.2	V1.M2.AUX.2	ours_missing	
 V2.W.1	V2.W.1	V2.W.1	agrees	
 V2.S.1	V2.S.1	V2.S.1	agrees	
@@ -150,7 +161,7 @@ V2.S.1	V2.S.1	V2.S.1	agrees
 -	V2.S.4	V2.S.4	ours_missing	
 -	V2.M2.EN.1	V2.M2.EN.1	ours_missing	
 V2.M3.EN.2	V2.M3.EN.2	V2.M3.EN.2	agrees	
--	V2.AUX.1V2.AUX.1 : V2 must be inside M2 and M3	V2.AUX.1V2.AUX.1 : V2 must be inside M2 and M3	ours_missing	
+-	V2.AUX.1V2.AUX.1_:_V2_must_be_inside_M2_and_M3	V2.AUX.1V2.AUX.1_:_V2_must_be_inside_M2_and_M3	ours_missing	
 -	V2.M3.AUX.2	V2.M3.AUX.2	ours_missing	
 V3.W.1	V3.W.1	V3.W.1	agrees	
 V3.S.1	V3.S.1	V3.S.1	agrees	
@@ -159,7 +170,7 @@ V3.S.1	V3.S.1	V3.S.1	agrees
 -	V3.S.4	V3.S.4	ours_missing	
 -	V3.M3.EN.1	V3.M3.EN.1	ours_missing	
 -	V3.M4.EN.2	V3.M4.EN.2	ours_missing	
--	V3.AUX.1V3.AUX.1 : V3 must be inside M3 and M4	V3.AUX.1V3.AUX.1 : V3 must be inside M3 and M4	ours_missing	
+-	V3.AUX.1V3.AUX.1_:_V3_must_be_inside_M3_and_M4	V3.AUX.1V3.AUX.1_:_V3_must_be_inside_M3_and_M4	ours_missing	
 -	V3.M4.AUX.2	V3.M4.AUX.2	ours_missing	
 M4.W.1	M4.W.1	M4.W.1	agrees	
 M4.W.2	M4.W.2	M4.W.2	agrees	
@@ -184,12 +195,12 @@ M5.W.2	M5.W.2	M5.W.2	agrees
 V4.W.1	V4.W.1	V4.W.1	agrees	
 V4.S.1_2_3 V4.S.1_2_3.notch	V4.S.1-2-3	V4.S.1-2-3	agrees	
 -	V4.M4.EN.1	V4.M4.EN.1	ours_missing	
--	V4.AUX.1V4.AUX.1 : V4 must be inside M4 and M5	V4.AUX.1V4.AUX.1 : V4 must be inside M4 and M5	ours_missing	
+-	V4.AUX.1V4.AUX.1_:_V4_must_be_inside_M4_and_M5	V4.AUX.1V4.AUX.1_:_V4_must_be_inside_M4_and_M5	ours_missing	
 -	V4.M5.AUX.2	V4.M5.AUX.2	ours_missing	
 V5.W.1	V5.W.1	V5.W.1	agrees	
 V5.S.1_2_3 V5.S.1_2_3.notch	V5.S.1-2-3	V5.S.1-2-3	agrees	
 -	V5.M5.EN.1	V5.M5.EN.1	ours_missing	
--	V5.AUX.1V5.AUX.1 : V5 must be inside M5 and M6	V5.AUX.1V5.AUX.1 : V5 must be inside M5 and M6	ours_missing	
+-	V5.AUX.1V5.AUX.1_:_V5_must_be_inside_M5_and_M6	V5.AUX.1V5.AUX.1_:_V5_must_be_inside_M5_and_M6	ours_missing	
 -	V5.M6.AUX.2	V5.M6.AUX.2	ours_missing	
 M6.W.1	M6.W.1	M6.W.1	agrees	
 M6.W.2	M6.W.2	M6.W.2	agrees	
@@ -214,12 +225,12 @@ M7.W.2	M7.W.2	M7.W.2	agrees
 V6.W.1	V6.W.1	V6.W.1	agrees	
 V6.S.1_2_3 V6.S.1_2_3.notch	V6.S.1-2-3	V6.S.1-2-3	agrees	
 -	V6.M6.EN.1	V6.M6.EN.1	ours_missing	
--	V6.AUX.1V6.AUX.1 : V6 must be inside M6 and M7	V6.AUX.1V6.AUX.1 : V6 must be inside M6 and M7	ours_missing	
+-	V6.AUX.1V6.AUX.1_:_V6_must_be_inside_M6_and_M7	V6.AUX.1V6.AUX.1_:_V6_must_be_inside_M6_and_M7	ours_missing	
 -	V6.M7.AUX.2	V6.M7.AUX.2	ours_missing	
 V7.W.1	V7.W.1	V7.W.1	agrees	
 V7.S.1_2_3 V7.S.1_2_3.notch	V7.S.1-2-3	V7.S.1-2-3	agrees	
 -	V7.M7.EN.1	V7.M7.EN.1	ours_missing	
--	V7.AUX.1V7.AUX.1 : V7 must be inside M7 and M8	V7.AUX.1V7.AUX.1 : V7 must be inside M7 and M8	ours_missing	
+-	V7.AUX.1V7.AUX.1_:_V7_must_be_inside_M7_and_M8	V7.AUX.1V7.AUX.1_:_V7_must_be_inside_M7_and_M8	ours_missing	
 -	V7.M8.AUX.2	V7.M8.AUX.2	ours_missing	
 M8.W.1	M8.W.1	M8.W.1	agrees	
 -	M8.W.2	M8.W.2	ours_missing	
@@ -255,9 +266,9 @@ V8.W.1	V8.W.1	V8.W.1	agrees
 V8.S.1_2 V8.S.1_2.notch	V8.S.1-2	V8.S.1-2	agrees	
 -	V8.M8.EN.1	V8.M8.EN.1	ours_missing	
 -	V8.M9.EN.2	V8.M9.EN.2	ours_missing	
--	V8.AUX.1V8.AUX.1 : V8 must be inside M8 and M9	V8.AUX.1V8.AUX.1 : V8 must be inside M8 and M9	ours_missing	
+-	V8.AUX.1V8.AUX.1_:_V8_must_be_inside_M8_and_M9	V8.AUX.1V8.AUX.1_:_V8_must_be_inside_M8_and_M9	ours_missing	
 V9.W.1	V9.W.1	V9.W.1	agrees	
 V9.S.1_2 V9.S.1_2.notch	V9.S.1-2	V9.S.1-2	agrees	
 -	V9.M9.EN.1	V9.M9.EN.1	ours_missing	
 -	V9.PAD.EN.2	V9.PAD.EN.2	ours_missing	
--	V9.AUX.1V9.AUX.1 : V9 must be inside M9 and PAD	V9.AUX.1V9.AUX.1 : V9 must be inside M9 and PAD	ours_missing	
+-	V9.AUX.1V9.AUX.1_:_V9_must_be_inside_M9_and_PAD	V9.AUX.1V9.AUX.1_:_V9_must_be_inside_M9_and_PAD	ours_missing	

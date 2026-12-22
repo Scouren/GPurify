@@ -23,7 +23,8 @@
 //! its cause in the row's note. A row not compared on a layout because
 //! GPurify refused one of its rules there is a line of
 //! `tests/xcheck/klayout_<deck>.refused.tsv`. Every translated rule has one
-//! row, and so has every category KLayout reports.
+//! row, and so has every category the tool reports, its spaces written `_`.
+//! Magic reports only what fires: a rule it never fired has a row too.
 //! Built only with `-Dcomparison-tests=true`; a missing `klayout` fails,
 //! never skips.
 //!
@@ -267,6 +268,35 @@ fn idOf(a: Allocator, category: []const u8) ![]const u8 {
     return out;
 }
 
+/// The markers with each category one word, as a ledger column holds it:
+/// each space `_`, no text at all `_`.
+fn worded(a: Allocator, found: *const klayout.Foundry) !klayout.Foundry {
+    var out: klayout.Foundry = .{};
+    for (found.markers.keys(), found.markers.values()) |name, boxes| {
+        const word = try a.dupe(u8, if (name.len == 0) "_" else name);
+        std.mem.replaceScalar(u8, word, ' ', '_');
+        const g = try out.markers.getOrPut(a, word);
+        if (!g.found_existing) g.value_ptr.* = .empty;
+        try g.value_ptr.appendSlice(a, boxes.items);
+    }
+    return out;
+}
+
+/// Adds the rules of `deck` no category names: Magic lists a rule only
+/// where it fires, so a rule absent from its list found nothing there. A
+/// rule's first id is its name; the readers' suffixes follow it.
+fn silent(a: Allocator, deck: []const u8, categories: *std.StringArrayHashMapUnmanaged(void)) !void {
+    var lines = std.mem.tokenizeScalar(u8, deck, '\n');
+    while (lines.next()) |line| if (std.mem.startsWith(u8, line, "rule ")) {
+        var f = std.mem.tokenizeScalar(u8, line, ' ');
+        _ = f.next();
+        const id = f.next().?;
+        for (categories.keys()) |c| {
+            if (owns(try idOf(a, c), id)) break;
+        } else try categories.put(a, id, {});
+    };
+}
+
 /// The rows measurement proposes: per KLayout category, the rule ids the
 /// translation wrote for it (the id, its `.notch` twin, `._2`... for a
 /// category written twice), `ours_missing` when none.
@@ -385,7 +415,7 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
         if (plan.report_switch) |s| try switches.append(a, .{ s, report });
         for (plan.extra) |e| try switches.append(a, .{ e[0], if (e[1].len == 0) c.gds else e[1] });
         const layout: klayout.Layout = .{ .name = c.name, .gds = c.gds, .style = .whole, .runs = &.{.{ .script = script, .switches = switches.items }} };
-        const kl = switch (plan.tool) {
+        var kl = switch (plan.tool) {
             .klayout => try klayout.foundry(a, &layout, sub),
             .magic => try magic.drc(a, .{ .tech = script, .defines = d.defines, .gds = c.gds, .cell = if (std.mem.eql(u8, c.name, "random")) "TOP" else c.name, .dbu = dbu }, sub),
         };
@@ -393,9 +423,11 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
             .klayout => (try klayout.prepare(a, &layout, sub)).pairs,
             .magic => &.{},
         };
+        kl = try worded(a, &kl);
         for (kl.markers.keys()) |k| try categories.put(a, k, {});
         try measured.append(a, .{ .name = c.name, .markers = kl, .us = try ours(gpa, a, plan.tool, deck, dbu, c.gds, pairs, sub) });
     }
+    if (plan.tool == .magic) try silent(a, deck, &categories);
     const ledger = if (paths.update_goldens) try proposed(a, deck, plan.tool, categories.keys()) else try ledger_.read(a, ledger_path, text, problems);
     if (!paths.update_goldens) try ledger_.statusesDefinedInto(a, ledger_path, text, problems);
     const tallies = try a.alloc(Tally, ledger.len);
@@ -464,6 +496,23 @@ test "a Magic box past the edge matches the point of the same finding and no oth
     try testing.expectEqual(1, missed.ours);
     try testing.expectEqual(1, missed.theirs);
     try testing.expectEqual(1, (try unmatched(a, &.{.{ .at = .{ 40, 1000 }, .reach = 50 }}, &width)).ours);
+}
+
+test "a rule Magic never fired still has a row, and a category is one word" {
+    // Oracle: hand-derived: Magic's list named m1.1 alone, so m1.2 (with
+    // its notch twin) is the one other rule to compare; a ledger column
+    // splits at spaces, so a category's text holds none.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var found: std.StringArrayHashMapUnmanaged(void) = .empty;
+    try found.put(a, "m1.1", {});
+    try silent(a, "layer m1 = gds(68, 20)\nrule m1.1 width(m1) >= 1um\nrule m1.2 space(m1) >= 1um\nrule m1.2.notch notch(m1) >= 1um\n", &found);
+    try testing.expectEqual(2, found.count());
+    try testing.expectEqualStrings("m1.2", found.keys()[1]);
+    var raw: klayout.Foundry = .{};
+    try raw.markers.put(a, "V1 must be inside", .empty);
+    try testing.expectEqualStrings("V1_must_be_inside", (try worded(a, &raw)).markers.keys()[0]);
 }
 
 test "each translated KLayout DRC script and the script itself in KLayout agree rule by rule as its ledger says" {

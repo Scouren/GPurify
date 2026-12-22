@@ -117,13 +117,14 @@ Magic's own DRC (`magic -dnull`, style `drc(fast)`) of the same file, on standar
 sky130_fd_sc_hd and on a seeded random layout of rectangles on every GDS layer the translation
 reads (`tests/xcheck/klayout_sky130_magic.tsv`), markers compared by place as for KLayout.
 
-Measured on 22 Dec 2026: of sky130.tech's 71 rule names, 10 agree with markers, 49 differ and 12
-are not translated. Seven differ on the six standard cells (li.1, li.3, li.c1, li.c2, licon.14,
-met1.2, poly.2). Six of them only miss errors that Magic's square corner reach finds; li.c2 gives
-false violations, across a gap that another type fills (Limits). The others differ on the random
-layout alone: there GPurify reports one place per shape where Magic marks every place, and reads
-filled gaps as empty. Each row counts how many of its differences these explain and how many are not
-traced; 13 rows on enclosure, area and extension have no traced cause.
+Measured on 22 Dec 2026: of sky130.tech's 94 rule names, 32 agree, 50 differ and 12 are not
+translated. Of the 32, 10 have markers; on the other 22 both tools find nothing on these layouts.
+Seven differ on the six standard cells (li.1, li.3, li.c1, li.c2, licon.14, met1.2, poly.2). Six of
+them only miss errors that Magic's square corner reach finds; li.c2 gives false violations, across a
+gap that another type fills (Limits). The others differ on the random layout alone: there GPurify
+reports one place per shape where Magic marks every place, and reads filled gaps as empty. Each row
+counts how many of its differences these explain and how many are not traced; 19 rows, most on
+enclosure, area and extension, have no traced cause.
 
 SCN3ME_SUBM.30.tech maps every GDS layer with a `*` datatype, so no type reads a layer and every
 rule is refused; its list of left-out lines says which.

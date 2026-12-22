@@ -2,6 +2,17 @@
 # translated by `gpurify deck --from magic`, against Magic 8.3's own DRC (`drc listall why`) on six
 # sky130_fd_sc_hd cells and a seeded random layout (tests/gpurify/klayout_ledger.zig,
 # tests/foundry/magic.zig). A differs row names its cause.
+#   ours     the translation's rule ids (several: one category, more than one rule)
+#   foundry  the script's category; check is the same, spaces written _
+#   status   one of (tests/foundry/ledger.zig `Status`):
+#     agrees          both flag the same places on every layout compared
+#     differs         on some layout one flags a place the other does not;
+#                     klayout_<deck>.differences.tsv names each
+#     ours_missing    the translation refuses the output, named in
+#                     klayout_<deck>.notes.tsv
+#     theirs_missing  not used: every translated rule comes from the script
+#     not_comparable  not used
+#   note     the cause of a difference
 ours	foundry	check	status	note
 li.3 li.3.notch li.3.2	li.3	li.3	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 22 GPurify points alone, 9 in a gap an obstruction or fill type fills, the rest not traced; 7 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 2 not traced
 li.1	li.1	li.1	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 4 GPurify points alone, not traced; 30 Magic places alone: 14 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 16 not traced
@@ -74,3 +85,26 @@ met3.4	met3.4	met3.4	differs	random layout: not traced
 li.6 li.6._2	li.6	li.6	differs	random layout: not traced
 rpm.7___rpm.3	rpm.7___rpm.3	rpm.7___rpm.3	differs	random layout: 21 GPurify points alone, 14 in a gap an obstruction or fill type fills, the rest not traced; 2 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
 diff_tap.10	diff_tap.10	diff_tap.10	differs	random layout: not traced
+diff_tap.14a	diff_tap.14a	diff_tap.14a	agrees	
+diff_tap.15a diff_tap.15a.notch	diff_tap.15a	diff_tap.15a	agrees	
+diff_tap.15b	diff_tap.15b	diff_tap.15b	agrees	
+diff_tap.24	diff_tap.24	diff_tap.24	differs	random layout: 2 GPurify points alone, not traced
+diff_tap.19	diff_tap.19	diff_tap.19	agrees	
+lvtn.10___lvtn.4b	lvtn.10___lvtn.4b	lvtn.10___lvtn.4b	agrees	
+hvntm.2___2___hvntm.3 hvntm.2___2___hvntm.3.notch	hvntm.2___2___hvntm.3	hvntm.2___2___hvntm.3	agrees	
+rpm.3___rpm.9___hvntm.3	rpm.3___rpm.9___hvntm.3	rpm.3___rpm.9___hvntm.3	agrees	
+hvtp.4	hvtp.4	hvtp.4	agrees	
+hvtp.4___varac.3	hvtp.4___varac.3	hvtp.4___varac.3	agrees	
+lvtn.3a	lvtn.3a	lvtn.3a	agrees	
+lvtn.9	lvtn.9	lvtn.9	agrees	
+licon.2 licon.2._2 licon.2._2.notch licon.2._3 licon.2._3.notch licon.2._4 licon.2._4.notch	licon.2	licon.2	agrees	
+licon.9___psdm.5a	licon.9___psdm.5a	licon.9___psdm.5a	agrees	
+licon.11 licon.11._2 licon.11._3 licon.11._4 licon.11._5	licon.11	licon.11	agrees	
+licon.10 licon.10._2	licon.10	licon.10	agrees	
+licon.5a licon.5a._2 licon.5a._3 licon.5a._4 licon.5a._5 licon.5a._6 licon.5a._7 licon.5a._8	licon.5a	licon.5a	agrees	
+licon.5b licon.5b._2 licon.5b._3 licon.5b._4	licon.5b	licon.5b	agrees	
+licon.8	licon.8	licon.8	agrees	
+poly.1b	poly.1b	poly.1b	agrees	
+P__poly.1a P__poly.1a._2	P__poly.1a	P__poly.1a	agrees	
+var.4 var.4._2	var.4	var.4	agrees	
+var.1	var.1	var.1	agrees	

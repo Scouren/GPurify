@@ -3,6 +3,17 @@
 # script run in KLayout 0.30 on OpenRAM's ten FreePDK45 library cells and a seeded random layout
 # (tests/gpurify/klayout_ledger.zig). A differs row names its cause; ours_missing rows are the
 # script's outputs the translation refuses (the refused file names the statements).
+#   ours     the translation's rule ids (several: one category, more than one rule)
+#   foundry  the script's category; check is the same, spaces written _
+#   status   one of (tests/foundry/ledger.zig `Status`):
+#     agrees          both flag the same places on every layout compared
+#     differs         on some layout one flags a place the other does not;
+#                     klayout_<deck>.differences.tsv names each
+#     ours_missing    the translation refuses the output, named in
+#                     klayout_<deck>.notes.tsv
+#     theirs_missing  not used: every translated rule comes from the script
+#     not_comparable  not used
+#   note     the cause of a difference
 ours	foundry	check	status	note
 WELL.1	WELL.1	WELL.1	agrees	
 WELL.4 WELL.4.notch	WELL.4	WELL.4	agrees	
@@ -123,34 +134,34 @@ METAL10.2 METAL10.2.notch	METAL10.2	METAL10.2	agrees
 -	METAL10.7	METAL10.7	ours_missing	
 -	METAL10.8	METAL10.8	ours_missing	
 -	METAL10.9	METAL10.9	ours_missing	
--	GRID: vertexes on layer well not on grid of 0.0025	GRID: vertexes on layer well not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer active not on grid of 0.0025	GRID: vertexes on layer active not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer vtg not on grid of 0.0025	GRID: vertexes on layer vtg not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer vth not on grid of 0.0025	GRID: vertexes on layer vth not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer pplus not on grid of 0.0025	GRID: vertexes on layer pplus not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer nplus not on grid of 0.0025	GRID: vertexes on layer nplus not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer poly not on grid of 0.0025	GRID: vertexes on layer poly not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer thkox not on grid of 0.0025	GRID: vertexes on layer thkox not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer cont not on grid of 0.0025	GRID: vertexes on layer cont not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal1 not on grid of 0.0025	GRID: vertexes on layer metal1 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via1 not on grid of 0.0025	GRID: vertexes on layer via1 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal2 not on grid of 0.0025	GRID: vertexes on layer metal2 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via2 not on grid of 0.0025	GRID: vertexes on layer via2 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal3 not on grid of 0.0025	GRID: vertexes on layer metal3 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via3 not on grid of 0.0025	GRID: vertexes on layer via3 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal4 not on grid of 0.0025	GRID: vertexes on layer metal4 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via4 not on grid of 0.0025	GRID: vertexes on layer via4 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal5 not on grid of 0.0025	GRID: vertexes on layer metal5 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via5 not on grid of 0.0025	GRID: vertexes on layer via5 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal6 not on grid of 0.0025	GRID: vertexes on layer metal6 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via6 not on grid of 0.0025	GRID: vertexes on layer via6 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal7 not on grid of 0.0025	GRID: vertexes on layer metal7 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via7 not on grid of 0.0025	GRID: vertexes on layer via7 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal8 not on grid of 0.0025	GRID: vertexes on layer metal8 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via8 not on grid of 0.0025	GRID: vertexes on layer via8 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal9 not on grid of 0.0025	GRID: vertexes on layer metal9 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer via9 not on grid of 0.0025	GRID: vertexes on layer via9 not on grid of 0.0025	ours_missing	
--	GRID: vertexes on layer metal10 not on grid of 0.0025	GRID: vertexes on layer metal10 not on grid of 0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_well_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_well_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_active_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_active_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_vtg_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_vtg_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_vth_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_vth_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_pplus_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_pplus_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_nplus_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_nplus_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_poly_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_poly_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_thkox_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_thkox_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_cont_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_cont_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal1_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal1_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via1_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via1_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal2_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal2_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via2_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via2_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal3_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal3_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via3_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via3_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal4_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal4_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via4_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via4_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal5_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal5_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via5_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via5_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal6_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal6_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via6_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via6_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal7_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal7_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via7_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via7_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal8_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal8_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via8_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via8_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal9_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal9_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_via9_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_via9_not_on_grid_of_0.0025	ours_missing	
+-	GRID:_vertexes_on_layer_metal10_not_on_grid_of_0.0025	GRID:_vertexes_on_layer_metal10_not_on_grid_of_0.0025	ours_missing	
 -	METAL1_ANTENNA	METAL1_ANTENNA	ours_missing	
 -	METAL2_ANTENNA	METAL2_ANTENNA	ours_missing	
 -	METAL3_ANTENNA	METAL3_ANTENNA	ours_missing	

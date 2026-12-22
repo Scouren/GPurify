@@ -3,6 +3,7 @@ random	diff_tap.10	ours 3	theirs 0
 random	diff_tap.11 diff_tap.11._2	ours 11	theirs 1
 random	diff_tap.14	ours 2	theirs 0
 random	diff_tap.23___diff_tap.22 diff_tap.23___diff_tap.22._2 diff_tap.23___diff_tap.22._3 diff_tap.23___diff_tap.22._4	ours 6	theirs 2
+random	diff_tap.24	ours 2	theirs 0
 random	diff_tap.3 diff_tap.3.notch diff_tap.3._2 diff_tap.3._3 diff_tap.3._4	ours 23	theirs 38
 random	diff_tap.8	ours 24	theirs 22
 random	diff_tap.9	ours 11	theirs 4
