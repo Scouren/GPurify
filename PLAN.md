@@ -48,8 +48,8 @@ Measured on 22 Dec 2026:
    its CI has never run on a hosted runner, and there is no release.
 
 Since then: the decks load every pinned standard cell (1 done), the suite runs
-in 17 to 19 minutes on the same shared machine (4 done), and 524 foundry checks
-are still without a rule of ours: 337 in gf180mcu, 132 in ihp_sg13g2, 55 in
+in 17 to 31 minutes on the same shared machine (4 done), and 471 foundry checks
+are still without a rule of ours: 337 in gf180mcu, 132 in ihp_sg13g2, 2 in
 sky130 (2). The cells showed a new one: as shipped, LVS was clean on 1 of 229
 gf180mcu cells and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes
 were misread. LVS-CELLS is for that; tests/xcheck/cells.tsv has the verdict on
@@ -80,12 +80,12 @@ every cell, 220 of gf180mcu's 229 matching now.
 | LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
 | DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | each `ours_missing` row of the gf180mcu ledger has a rule that agrees, or a named reason it cannot |
 | DECKS-IHP | its part of L19 E20 P24 F28 F30 | the same for ihp_sg13g2 |
-| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | the same for sky130; asap7's recognisers |
+| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | round 1 merged: 376 rows, 2 foundry checks without a rule (MR_hv.SP.10, MRW_licon.SP.15), both waiting for a gap selection; left: those, the switch, exemption and text tags the ledger names, asap7's recognisers |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured |
-| X-KL | F09 | rounds 1 and 2 merged: KLayout and Magic decks translated, what an unread statement could change is refused; left: the gf180mcu and IHP decks as shipped give no rule, then sizing, universal DRC and the rules that differ from Magic |
-| P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; left: a simulator and a timer read the netlists, one extraction per abutment context, nested levels |
-| P-3D | P17 P18 | in progress: FastCap on a TSV and a bond; fill beside closed-form nets |
-| FILL | F22 (#15) | merged; left: near-linear time off the lattice (about n^1.5 now) and three regression tests |
+| X-KL | F09 | rounds 1 to 3 merged: KLayout and Magic decks translated, what an unread statement could change is refused, a Magic rule that can report fewer places says so; paused; left: the gf180mcu and IHP decks as shipped give no rule, one note per deck for the corner reach, then sizing, universal DRC and the rules that differ from Magic |
+| P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; `subckt` cards merged; one extraction per abutment context measured and dropped: 25,357 of 25,565 placed cells of a sky130 block have surroundings of their own; left: a simulator and a timer read the netlists (OpenSTA refuses an empty *PORTS section), nested levels |
+| P-3D | P18 | done: FastCap on a TSV and a bond; fill beside closed-form nets. P17's coupling of whole dies is in 3D-REST |
+| FILL | F22 (#15) | merged; paused; left: near-linear time off the lattice, written on its branch (64k shapes from 84 s to 2 s) with five planted faults its tests do not catch, and three regression tests |
 
 ## Stage 2: right answers everywhere
 
@@ -123,7 +123,7 @@ Closes the partial rows of the four checkers.
 |---|---|
 | ENH | E38 F24 (#17) F25 |
 | INCR-REST | E44 F23 (#16) P37 S11 S13 S15 |
-| 3D-REST | L10 E13 E14 E15 E17 E18 |
+| 3D-REST | L10 E13 E14 E15 E17 E18 P17 |
 | SOC | D59 F05 F26 F27 |
 | DRC-DFM | D46 D48 D49 |
 | DIST | S09 P42 |
