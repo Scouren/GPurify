@@ -1,0 +1,23 @@
+# Ledger: GPurify's 3D-IC extraction against FastCap 2.0 (catalog PEX-015),
+# on the structures tests/gpurify/fastcap_3d.zig generates: a TSV's liner
+# (the coaxial closed form of src/extract/tsv.zig) and a face-to-face
+# bond's joint field solve (src/gpurify/system/joint.zig), each in fF,
+# held by tests/foundry/values.zig, keyed structure size entry.
+#   structure  tsv | bond
+#   size       tsv r1um: a 1 um radius cut in a 0.5 um liner;
+#              bond w1um: two 1 um plates across the bond
+#   entry      tsv dC: the liner capacitance of an 8 um TSV less a 4 um one;
+#              bond C<i><j>: the Maxwell entry between plates i and j,
+#              die B's substrate grounded (i <= j)
+#   status     agrees: ours is within the structure's bound of FastCap's
+#                value, the bound FastCap's own largest discretisation
+#                uncertainty in the structure (Richardson over three
+#                refinements), floored at its six printed digits
+#              differs: ours is not; ours stays within that bound of `ours`
+#   ours       our value for a differs row (fF); - for agrees
+#   note       why ours differs
+structure	size	entry	status	ours	note
+tsv	r1um	dC	agrees	-	
+bond	w1um	C00	agrees	-	
+bond	w1um	C01	agrees	-	
+bond	w1um	C11	agrees	-	

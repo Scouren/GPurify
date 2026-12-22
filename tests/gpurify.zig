@@ -26,6 +26,7 @@ test {
     _ = @import("gpurify/rail_export.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/fastcap_3d.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");

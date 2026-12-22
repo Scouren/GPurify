@@ -584,8 +584,8 @@ unnamed nets.
 
 **How GPurify measures it.** A net drawn only on a `pex_fill` layer is a fill piece, not a signal.
 GPurify extracts each piece like any net: a fill layer at the height and thickness of a metal layer
-couples sideways to that metal as if it were one layer. Then it applies the treatment, and removes
-the fill nets from the output:
+couples sideways to that metal as if it were one layer, by the metal's dielectric, coupling reach and
+process effects. Then it applies the treatment, and removes the fill nets from the output:
 
 - `floating`: each piece is a conductor with no charge. GPurify eliminates the pieces from the
   capacitance network together (a Kron reduction). Two nets coupled to a lone piece by
@@ -632,7 +632,8 @@ pex_fill met1_fill floating
 ```
 
 **Example output.** Nets `a` and `b` are met1 bars 10 µm × 0.5 µm, 2 µm apart. Between them sit
-three 1 µm met1_fill squares, each 0.5 µm from both bars:
+three 1 µm met1_fill squares at x = 1.5, 4.5 and 7.5 µm, each 0.5 µm from both bars (a test runs
+this deck on that layout and holds every number below):
 
 ```sh
 gpurify pex fillpex.gds --deck fillpex.deck --format spice > fillpex.sp
@@ -666,7 +667,9 @@ each bar's 980.9 aF to ground. With `grounded`, each bar's ground capacitance is
 **Status and limits.** Partial. The treatment is the deck's; no open deck states one, and which a
 foundry signs off with is its own. Virtual fill is the deck's own `fill` line, not a foundry fill
 tool's pattern. A fill cluster that couples to a closed-form net is priced by
-the closed forms even beside a field-solved net. A fill piece's resistance plays no part.
+the closed forms even beside a field-solved net. A coplanar fill piece's sideways coupling to a
+metal is the closed form's facing-sidewall term, with no fringe; field-solved, it is the field's.
+A fill piece's resistance plays no part.
 
 **Sources.** The Synopsys StarRC and Cadence Quantus datasheets, for the floating and grounded
 treatments. Kron, *Tensor Analysis of Networks* (1939), for the elimination; Rosen, "A new network
@@ -789,6 +792,12 @@ own on its side of the bond plane. The upper die's substrate is a plate held at 
 to each die's own solve is added to the assembly, couplings between the two dies' nets included, so
 a solved net's values are the region's. A face whose layer states no height and thickness is refused
 when the bond has such nets.
+
+Against FastCap 2.0, held by `tests/xcheck/fastcap_3d.tsv` (the comparison suite): the liner of a
+1 µm radius TSV in 0.5 µm of oxide reads 2.14042 fF over 4 µm of length where FastCap's three
+refinements extrapolate to 2.14018 ± 0.00026 fF; two 1 µm plates 0.5 µm apart across a bond couple by
+0.0936 fF where FastCap gives 0.0957 ± 0.0024 fF, and the plates' totals are 1.1 % and 1.2 % under
+FastCap's, inside its 2.5 % uncertainty on that structure.
 
 **Status and limits.** Partial. The values are the deck's; no open PDK has a TSV. Across a bond,
 only field-solved nets couple to the other die, the region is solved without fill that a die's own

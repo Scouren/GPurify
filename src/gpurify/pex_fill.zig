@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Virtual = union(enum) { none, filled, refused }`, `pub const Filled = struct { shapes, fills }`
+//! - `pub fn layersOf(scratch: Allocator, loaded: *const Loaded) Allocator.Error![]const LayerId`
 //! - `pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, store: *const GeometryStore, poly_net: []const u32, net_count: u32) Allocator.Error!Virtual`
 
 const std = @import("std");
@@ -31,6 +32,15 @@ pub const Virtual = union(enum) {
     filled: Filled,
     refused: []const u8,
 };
+
+/// Every `pex_fill` row's layer, drawn or virtual, in `scratch`: the
+/// analytical joins couple each sideways to a coplanar metal.
+pub fn layersOf(scratch: Allocator, loaded: *const Loaded) Allocator.Error![]const LayerId {
+    const deck = &loaded.deck.deck;
+    var out: std.ArrayList(LayerId) = .empty;
+    for (deck.pex_models.fill.items) |row| if (deck.layers.id(&loaded.strings, row.layer)) |l| try out.append(scratch, l);
+    return out.items;
+}
 
 /// `store` (with `poly_net` over `net_count` nets) and every virtual
 /// fill layer's squares, in `run_arena`.

@@ -15,6 +15,9 @@
 //! - The same pair drawn as one flat stack, die B's substrate drawn as a
 //!   plate held at ground, extracted by `gpurify pex` (a system of that
 //!   one die), equals the assembly.
+//!
+//! Contents: the tests, and for fastcap_3d.zig `pub const Pair`,
+//! `pub fn bonded(arena: Allocator, w: i64) !Pair`.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -25,6 +28,9 @@ const gpurify = @import("gpurify");
 const paths = @import("paths");
 const harness = @import("harness.zig");
 const Layout = harness.Layout;
+
+/// Two nets' ground capacitances and their coupling, fF.
+pub const Pair = struct { ground: [2]f64, coupling: f64 };
 
 /// Each die's deck: a met1 plate the field solver takes, and the pad face.
 const die_deck =
@@ -83,8 +89,19 @@ const device: geom.Device = .{ .backend = .cpu, .min_work = .always, .threads = 
 /// One die of a system: its name, deck, layout and face.
 const Die = struct { name: []const u8, deck: []const u8, layout: Layout, down: bool };
 
-/// Two nets' ground capacitances and their coupling, fF.
-const Pair = struct { ground: [2]f64, coupling: f64 };
+/// The bonded pair of `w` nm plates, assembled: each plate's ground
+/// capacitance and their coupling, fF.
+pub fn bonded(arena: Allocator, w: i64) !Pair {
+    var la: Layout = .{};
+    try plate(arena, &la, "met1", "met1_label", w, "a");
+    var lb: Layout = .{};
+    try plate(arena, &lb, "met1", "met1_label", w, "b");
+    const dies = [2]Die{ .{ .name = "XA", .deck = die_deck, .layout = la, .down = false }, .{ .name = "XB", .deck = die_deck, .layout = lb, .down = true } };
+    var strings: geom.StrTable = .empty;
+    var a: gpurify.system.pex.Assembly = .{};
+    try assembled(arena, &dies, &a, &strings);
+    return pairOf(&a, &strings, .{ "XA.a", "XB.b" }, null);
+}
 
 // ---- private ----
 
@@ -165,19 +182,6 @@ fn pairOf(a: *const gpurify.system.pex.Assembly, strings: *const geom.StrTable, 
         }
     }
     return out;
-}
-
-/// The bonded pair of `w` nm plates, assembled.
-fn bonded(arena: Allocator, w: i64) !Pair {
-    var la: Layout = .{};
-    try plate(arena, &la, "met1", "met1_label", w, "a");
-    var lb: Layout = .{};
-    try plate(arena, &lb, "met1", "met1_label", w, "b");
-    const dies = [2]Die{ .{ .name = "XA", .deck = die_deck, .layout = la, .down = false }, .{ .name = "XB", .deck = die_deck, .layout = lb, .down = true } };
-    var strings: geom.StrTable = .empty;
-    var a: gpurify.system.pex.Assembly = .{};
-    try assembled(arena, &dies, &a, &strings);
-    return pairOf(&a, &strings, .{ "XA.a", "XB.b" }, null);
 }
 
 fn relative(a: f64, b: f64) f64 {

@@ -28,7 +28,7 @@
 //!
 //! Contents:
 //! - `pub const CutLaw = struct { layer: LayerId, ohm_um2: f64 }`
-//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps, patterns, cut_laws }`
+//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps, patterns, cut_laws, fill }`
 //! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge, EffectsUnmodelled, PatternEffects } || process.Error || Allocator.Error`
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
@@ -96,6 +96,10 @@ pub const Problem = struct {
     /// Cut layers whose cuts' resistance is a law of their area (a TSV's
     /// `resistivity`, tsv.zig), in place of the stack's value per cut.
     cut_laws: []const CutLaw = &.{},
+    /// The deck's `pex_fill` layers: one at the height and thickness of
+    /// another conductor layer couples sideways to its shapes as if the two
+    /// were one layer (joins.zig `coupleInto`).
+    fill: []const LayerId = &.{},
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer
