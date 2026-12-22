@@ -47,6 +47,13 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
     assert(plan.master.len == hp.masters.len);
     for (hp.masters) |*m| try net.checkCanonical(&m.networks[0], diag);
     try net.checkCanonical(&hp.top[0], diag);
+    // Each master's devices: its first instance's.
+    const rep = try gpa.alloc([]const u32, hp.masters.len);
+    defer gpa.free(rep);
+    @memset(rep, &.{});
+    for (hp.inst_master, cards.inst) |m, devices| if (rep[m].len == 0) {
+        rep[m] = devices.items;
+    };
     try w.print("* {s} pex hierarchical: {s}, deck {s}\n", .{ head.tool_version, head.layout_path, head.deck_path });
     if (head.timestamp) |stamp| try w.print("* written: {s}\n", .{stamp});
     try header.writeState(w, "*", head);
@@ -55,13 +62,12 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
         try float.debug(w, cards.flat.unit_nm / 1e9);
         try w.writeAll(" m: a bench's .option scale must say the same\n");
     }
-    // Each master's devices: its first instance's.
-    const rep = try gpa.alloc([]const u32, hp.masters.len);
-    defer gpa.free(rep);
-    @memset(rep, &.{});
-    for (hp.inst_master, cards.inst) |m, devices| if (rep[m].len == 0) {
-        rep[m] = devices.items;
-    };
+    // A master's card is one card, however many instances call it.
+    var tied: subckt.Tied = .{};
+    defer tied.cards.deinit(gpa);
+    for (rep) |devices| for (devices) |d| try tied.add(gpa, &cards.flat, d);
+    for (cards.top) |d| try tied.add(gpa, &cards.flat, d);
+    try tied.write(w);
     for (hp.masters, plan.master, rep) |*m, names_, devices| {
         var names = names_;
         names.spelling = spelling;
@@ -74,9 +80,11 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
         try w.writeByte('\n');
         for (devices, 0..) |d, j| {
             try cardName(w, gpa, cards, d, j);
-            for (terminalsOf(cards, d), 0..) |t, k| {
+            const terminals = terminalsOf(cards, d);
+            for (0..nodesOf(cards, d)) |at| {
+                const k = @min(at, terminals.len - 1);
                 try w.writeByte(' ');
-                switch (t) {
+                switch (terminals[k]) {
                     .pin => try w.print("t{d}_{d}", .{ j, k }),
                     .inner => |in| if (in.node == .ground) try net.writeNameAs(w, in.class, names, diag) else try net.writeNodeAs(w, &m.networks[0], in.node, names, diag),
                 }
@@ -118,9 +126,11 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
     }
     for (cards.top, 0..) |d, j| {
         try cardName(w, gpa, cards, d, j);
-        for (cards.flat.terminal_start.items[d]..cards.flat.terminal_start.items[d + 1]) |row| {
+        const from = cards.flat.terminal_start.items[d];
+        const last = cards.flat.terminal_start.items[d + 1] - 1;
+        for (0..nodesOf(cards, d)) |k| {
             try w.writeByte(' ');
-            try topNode(w, network, cards, row, top, diag);
+            try topNode(w, network, cards, @min(from + k, last), top, diag);
         }
         try cardEnd(w, cards, d);
     }
@@ -135,6 +145,11 @@ fn terminalsOf(cards: *const Cards, d: u32) []const cards_.Terminal {
     return cards.terminal[starts[d]..starts[d + 1]];
 }
 
+/// How many nodes flat device `d`'s card has.
+fn nodesOf(cards: *const Cards, d: u32) usize {
+    return subckt.cardNodes(cards.flat.device_kind.items[d], terminalsOf(cards, d).len);
+}
+
 /// Flat terminal `row`'s node in the top's network, or its net's name
 /// where the network has none.
 fn topNode(w: *Writer, network: *const ParasiticNetwork, cards: *const Cards, row: usize, names: Names, diag: *Diagnostic) Error!void {
@@ -144,7 +159,7 @@ fn topNode(w: *Writer, network: *const ParasiticNetwork, cards: *const Cards, ro
 }
 
 fn cardName(w: *Writer, gpa: Allocator, cards: *const Cards, d: u32, j: usize) Error!void {
-    const name = try layoutName(gpa, cards.flat.device_kind.items[d], terminalsOf(cards, d).len, j);
+    const name = try layoutName(gpa, cards.flat.device_kind.items[d], cards.flat.device_called.items[d], terminalsOf(cards, d).len, j);
     defer gpa.free(name);
     try w.writeAll(name);
 }

@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const Line`, `pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8) Allocator.Error![]Line`
 //! - `pub const Set`, `pub const Def`, `pub const Fail`, `pub const max_types`
-//! - `pub const Tech = struct`, `Tech.refuse`, `Tech.note`, `Tech.where`, `Tech.fresh`, `Tech.lose`, `Tech.typeSet`, `Tech.samePlane`
+//! - `pub const Tech = struct`, `Tech.refuse`, `Tech.note`, `Tech.where`, `Tech.fresh`, `Tech.lose`, `Tech.typeSet`, `Tech.samePlane`, `Tech.onPlane`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -53,6 +53,9 @@ pub const Tech = struct {
     types: std.StringHashMapUnmanaged(u16) = .empty,
     /// Per type: the types a contact joins (empty for a plain type).
     residues: std.ArrayList([]const u16) = .empty,
+    /// Per type: whether Magic makes it where it paints two others, both
+    /// with a GDS layer, over each other.
+    composed: std.DynamicBitSetUnmanaged = .{},
     aliases: std.StringHashMapUnmanaged(Set) = .empty,
     /// Names (`met1`, `*met1`) a refused line may set, or two lines do: no
     /// list may read them.
@@ -64,6 +67,8 @@ pub const Tech = struct {
     defs: std.ArrayList(Def) = .empty,
     /// Per type: its derived layer, once a rule names it.
     layer: std.ArrayList(?StrId) = .empty,
+    /// Per plane: the layer all its types cover, once an `overhang` reads it.
+    covered: std.AutoHashMapUnmanaged(u8, NodeId) = .empty,
     /// Micrometres per Magic unit, from the `cifinput` style's `scalefactor`.
     lambda: ?Dec = null,
     taken: std.StringHashMapUnmanaged(void) = .empty,
@@ -123,15 +128,23 @@ pub const Tech = struct {
         return out;
     }
 
-    /// Whether some plane holds an image of every type of `set`.
-    pub fn samePlane(t: *const Tech, set: Set) bool {
+    /// The first plane that holds an image of every type of `set`, or null.
+    pub fn samePlane(t: *const Tech, set: Set) ?u8 {
         assert(set.bit_length == t.type_names.items.len);
         for (0..t.planes.count()) |p| {
             var it = set.iterator(.{});
             while (it.next()) |k| {
                 if (!t.onPlane(@intCast(k), @intCast(p))) break;
-            } else return true;
+            } else return @intCast(p);
         }
+        return null;
+    }
+
+    /// Whether type `k` has an image on plane `p`: its own plane, or a
+    /// plane one of its residues lies on.
+    pub fn onPlane(t: *const Tech, k: u16, p: u8) bool {
+        if (t.type_plane.items[k] == p) return true;
+        for (t.residues.items[k]) |r| if (t.type_plane.items[r] == p) return true;
         return false;
     }
 
@@ -183,14 +196,6 @@ pub const Tech = struct {
             if (std.mem.indexOfScalar(u16, rs, k) != null) set.set(c);
         };
         return set;
-    }
-
-    /// Whether type `k` has an image on plane `p`: its own plane, or a
-    /// plane one of its residues lies on.
-    fn onPlane(t: *const Tech, k: u16, p: u8) bool {
-        if (t.type_plane.items[k] == p) return true;
-        for (t.residues.items[k]) |r| if (t.type_plane.items[r] == p) return true;
-        return false;
     }
 };
 

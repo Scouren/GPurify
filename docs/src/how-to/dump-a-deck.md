@@ -58,6 +58,8 @@
 
    `spacing_nm` gives two values: the spacing between two wires of minimum width, and the strictest spacing any rule on the layer asks for, such as a wide-metal rule. `null` means the deck states no such rule, never zero. `answers.enclosures` holds one entry per pair of layers an enclosure rule names.
 
+   A foundry may give a marked area its own numbers, as SKY130 does for its SRAM core, so that the deck states the layer's general rule on the layer less that area (`nsdm not areaid_ce`). The entry of the layer itself (`nsdm`) then carries that general value, or the marked area's where it is the larger, so a shape drawn at it is legal in both. The marked area's own value is in the entry of its derived layer (`nsdm_core`).
+
 5. Query a shipped deck the same way. With `jq`, this prints the SKY130 `met1` answers that a router needs:
 
    ```sh

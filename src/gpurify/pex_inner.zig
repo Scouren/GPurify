@@ -23,8 +23,8 @@
 //! continues past the channel on (its end cap); where that is not one
 //! axis, the channel box's side nearer `W`. The squares are
 //! `extract.device_region.gateSquares` at the device's `W` and `L`. A
-//! device with no `W` (finned) or `L` has no row, nor a terminal that
-//! touches no region.
+//! device with no `W` (finned, `finNotes`) or `L` has no row, nor a
+//! terminal that touches no region.
 //!
 //! Two MOS channels whose boxes overlap in plan are a stacked pair (a
 //! complementary FET, one device over the other): the parasitics inside
@@ -38,6 +38,7 @@
 //! Contents:
 //! - `pub fn innerOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const GeometryStore, nets: *const NetPolys, field_solved: []const u32, network: *const ParasiticNetwork) subckt_build.Error!Inner`
 //! - `pub fn stackedOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!?[2]u32`
+//! - `pub fn finNotes(arena: Allocator, loaded: *const Loaded, devices: *const topology.DeviceTable) Allocator.Error![]const []const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -152,6 +153,25 @@ pub fn stackedOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     }
     assert(first == null or first.?[0] < first.?[1]);
     return first;
+}
+
+/// One line per `pex_device` model with MOS devices sized by their fins,
+/// which measure no width and so get none of the line's parasitics: a
+/// reader must not take their gates' capacitance and resistance for
+/// complete. In the deck's order.
+pub fn finNotes(arena: Allocator, loaded: *const Loaded, devices: *const topology.DeviceTable) Allocator.Error![]const []const u8 {
+    var notes: std.ArrayList([]const u8) = .empty;
+    for (loaded.deck.deck.pex_models.device.items) |m| {
+        var finned: u32 = 0;
+        for (devices.kind.items, devices.model.items, 0..) |kind, model, d| {
+            if (kind != .mos or !std.mem.eql(u8, m.model, loaded.strings.resolve(model))) continue;
+            const names = devices.paramsOf(@fromBackingInt(@as(u32, @intCast(d)))).names;
+            finned += @intFromBool(std.mem.findScalar(topology.device.DeviceParam, names, .width) == null and std.mem.findScalar(topology.device.DeviceParam, names, .fins) != null);
+        }
+        assert(finned <= devices.len());
+        if (finned > 0) try notes.append(arena, try std.fmt.allocPrint(arena, "pex_device {s}: {d} MOS device{s} sized by {s} fins {s} no width, so the capacitance and resistance this line gives a gate are left out there", .{ m.model, finned, if (finned == 1) "" else "s", if (finned == 1) "its" else "their", if (finned == 1) "has" else "have" }));
+    }
+    return notes.items;
 }
 
 // ---- private ----

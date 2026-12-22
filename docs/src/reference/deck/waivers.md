@@ -38,7 +38,9 @@ A keyed waiver covers a violation of its rule by what it is about, wherever it l
   characters, `?` one.
 - `device "<pattern>"`: the violation's device. On a netlist run, the instance name the finding
   names; on a layout, the device whose marker is either of its shapes, by the name the extracted
-  netlist gives it when no reference does (`M3`, `R0`: its family letter and layout index).
+  netlist gives it when no reference does (`M3`, `R0`: its family letter and layout index,
+  after an `X` when the deck calls the model a
+  [`subckt`](devices.md#models-that-are-subcircuits), `XM3`).
 - `path (x, y) (x, y)`: a violation between two shapes, such as a point-to-point resistance, whose
   one shape holds one point and other shape the other, in either order, edges included.
 

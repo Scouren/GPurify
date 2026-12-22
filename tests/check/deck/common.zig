@@ -82,7 +82,8 @@ pub fn shippedText(arena: std.mem.Allocator, name: []const u8) ![]const u8 {
 }
 
 /// `c` printed, compiled back into its strings with every rule typed the
-/// same, and printed again to the same text.
+/// same and every derived layer the same operation, and printed again to the
+/// same text.
 pub fn assertRoundTrip(what: []const u8, c: *Compiled) !void {
     const arena = c.arena.allocator();
     var why: []const u8 = "";
@@ -97,6 +98,14 @@ pub fn assertRoundTrip(what: []const u8, c: *Compiled) !void {
     };
     defer again.deinit(gpa);
     try assertSame(&c.cd, &again);
+    // The typed decks hold a derived layer by index: its operation and bounds.
+    const want = try deck.source.sourceOf(arena, &c.cd, &c.strings);
+    const have = try deck.source.sourceOf(arena, &again, &c.strings);
+    try testing.expectEqual(want.derived.items.len, have.derived.items.len);
+    for (want.derived.items, have.derived.items) |x, y| same(x, y) catch |e| {
+        std.debug.print("{s}: layer {s} prints as another operation\n", .{ what, x.name });
+        return e;
+    };
     const reprinted = try deck.source.print(arena, &again, &c.strings, &why);
     try testing.expectEqualStrings(printed, reprinted);
 }

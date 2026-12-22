@@ -17,8 +17,10 @@
 //! The default suite holds each ledger to its deck and its header (no
 //! KLayout, no checkout). `-Dcomparison-tests=true` adds decks.zig: KLayout
 //! running the foundry decks and GPurify on the foundry's structures and
-//! cells (compare.zig). ASAP7 has its own ledger and differential,
-//! tests/gpurify/asap7/klayout.zig.
+//! cells (compare.zig), and on the sky130 rules' own structures, which the
+//! default suite holds to the shipped deck alone (sky130_rules.zig), and on
+//! random shapes over its SRAM core's edge (sky130_core.zig). ASAP7 has its
+//! own ledger and differential, tests/gpurify/asap7/klayout.zig.
 //!
 //! The PEX bench (pex_bench.zig, also `-Dcomparison-tests=true`) holds the
 //! shipped decks' PEX to JKU's hand-computed bench values through its own
@@ -70,11 +72,13 @@ const value_ledgers = [_][]const u8{
 
 test {
     _ = @import("pins.zig");
+    _ = @import("sky130_rules.zig");
     _ = @import("library.zig");
     _ = cells;
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
+        _ = @import("sky130_core.zig");
         _ = @import("magic_stack.zig");
     }
 }

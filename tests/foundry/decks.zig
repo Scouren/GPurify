@@ -28,6 +28,7 @@ const cells = @import("cells.zig");
 const library = @import("library.zig");
 const Library = library.Library;
 const record = @import("record.zig");
+const sky130_rules = @import("sky130_rules.zig");
 const pins = @import("pins.zig");
 const checkout = pins.checkout;
 const need = pins.need;
@@ -202,8 +203,9 @@ test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
 test "foundry ledger: sky130 against sky130_klayout_pdk's sky130A_mr.drc" {
     // Oracle: a differential against the foundry's sky130A_mr.drc run by
     // KLayout on open_pdks' test_violators.gds (held to the foundry deck's
-    // findings), and the sky130_fd_sc_hd cells (clean), row by row of
-    // tests/xcheck/sky130.tsv.
+    // findings), the structures of sky130_rules.txt (a pass at each limit, a
+    // fail one grid step past it) and the sky130_fd_sc_hd cells (clean), row
+    // by row of tests/xcheck/sky130.tsv.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -216,7 +218,14 @@ test "foundry ledger: sky130 against sky130_klayout_pdk's sky130A_mr.drc" {
     const runs = try a.dupe(Run, &.{run});
     const violators = try need(a, try checkout(a, "open_pdks"), "sky130/klayout/test_violators.gds");
     const hd = try gdsUnder(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells"));
+    var bytes: std.ArrayList(u8) = .empty;
+    _ = try sky130_rules.draw(a, &bytes);
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "rules.gds", .data = bytes.items });
+    const rules = try std.fmt.allocPrint(a, "{s}/rules.gds", .{try tmp.dir.realPathFileAlloc(io, ".", a)});
     try held(a, "sky130", &.{
+        .{ .name = "sky130_rules", .gds = rules, .style = .gf, .runs = runs },
         .{ .name = "test_violators", .gds = violators, .style = .whole, .runs = runs },
         .{ .name = "sky130_fd_sc_hd", .gds = "", .style = .cells, .cells = hd, .runs = runs },
     });

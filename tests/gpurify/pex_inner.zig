@@ -98,6 +98,23 @@ fn innerOf(arena: Allocator, r: *gpurify.Run, d: u32, t: Terminal) !?Inner {
     return .{ .ohm = ohm, .on_card = on_card };
 }
 
+/// An `nmos` and, two columns on, a `pmos` crossed by two fins and sized by
+/// them, run with `lines` in the deck.
+fn finnedRun(arena: Allocator, lines: []const u8) !gpurify.Run {
+    const c = try Circuit.init(arena, 6, &.{ Dev.mos(.n, 0, 1, 2), Dev.mos(.p, 3, 4, 5) });
+    var layout = try circuit.draw(arena, &c);
+    const x = circuit.column(1);
+    for ([_]i64{ 200, 600 }) |y| try layout.rect(arena, "fin", x, y, x + 1150, y + 20);
+    const pmos = "device mos gate_p model \"pmos\" terminals [poly, diff_active, diff_active]";
+    const deck = try std.mem.replaceOwned(u8, arena, circuit.full_deck, pmos, "layer fin = gds(40, 0)\n" ++ pmos ++ " fins fin");
+    var f: Fixture = .init("pex/finned", &.{"PEX-011"}, try std.mem.concat(arena, u8, &.{ deck, pex_rows, lines }), .{ .pex = true });
+    f.layout = layout;
+    const r = try harness.run(arena, &f);
+    try testing.expect(r.summary.pex == .ran);
+    try testing.expectEqual(2, r.extracted.devices.len());
+    return r;
+}
+
 /// The one-`nmos` circuit, gate net 0, source 1, drain 2.
 fn one(arena: Allocator) !Circuit {
     return Circuit.init(arena, 3, &.{Dev.mos(.n, 0, 1, 2)});
@@ -218,6 +235,51 @@ test "pex: a reduction keeps the nodes inside, and a c extraction makes none" {
     try testing.expectApproxEqRel(50.0, drain.ohm, 1e-12);
     const lumped = try runOf(arena, &c, Symmetry.identity, .top, line, "extraction c coupling_halo 10\n");
     try testing.expectEqual(0, lumped.outputs.parasitics.?.inner_node.items.len);
+}
+
+test "pex: a transistor sized by its fins gets no gate parasitics and refuses nothing" {
+    // Oracle: metamorphic. Two transistors apart, a planar `nmos` and a
+    // `pmos` with two fins (so no width to take its line's values by): the
+    // network with a line on each is the network with the `nmos` line
+    // alone, element for element. The `nmos` line itself adds, by hand,
+    // (0.3 + 0.2) aF/um over its 1 um on each of its two sides, which an
+    // `rc` extraction grounds at both ends.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const planar = "pex_device \"nmos\" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.2aF/um\n";
+    const none = try finnedRun(arena, "");
+    const one_line = try finnedRun(arena, planar);
+    const both = try finnedRun(arena, planar ++ "pex_device \"pmos\" gate_contact_cap 0.3aF/um gate_diffusion_cap 0.2aF/um gate_sheet 10ohm trench_contact 50ohm·um\n");
+    const a = &one_line.outputs.parasitics.?;
+    const b = &both.outputs.parasitics.?;
+    try testing.expectEqualSlices(NodeId, a.from.items, b.from.items);
+    try testing.expectEqualSlices(NodeId, a.to.items, b.to.items);
+    try testing.expectEqualSlices(f64, a.value.items, b.value.items);
+    try testing.expectEqual(0, b.inner_node.items.len);
+    var added: f64 = 0.0;
+    for (a.value.items) |v| added += v;
+    for (none.outputs.parasitics.?.value.items) |v| added -= v;
+    try testing.expectApproxEqAbs(2.0 * 2.0 * 0.0005, added, 1e-9);
+}
+
+test "pex: a transistor left out for its fins is said to be, at every corner" {
+    // Oracle: definition. The network with the finned `pmos` left out names
+    // the model, how many and why, once, on the nominal network and on the
+    // corner's; a line on the planar `nmos` alone leaves nothing out.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const corner = "corner hot met1 sheet 0.12ohm\n";
+    const planar = try finnedRun(arena, "pex_device \"nmos\" gate_sheet 10ohm\n" ++ corner);
+    try testing.expectEqual(0, planar.outputs.pex_notes.len);
+    const finned = try finnedRun(arena, "pex_device \"pmos\" gate_sheet 10ohm\n" ++ corner);
+    try testing.expectEqual(1, finned.outputs.pex_notes.len);
+    const note = finned.outputs.pex_notes[0];
+    try testing.expect(std.mem.startsWith(u8, note, "pex_device pmos: 1 MOS device sized by its fins"));
+    const hot = finned.outputs.corners.items[0].notes;
+    try testing.expectEqualStrings(note, hot[hot.len - 1]);
+    try testing.expectEqual(hot.len - 1, planar.outputs.corners.items[0].notes.len);
 }
 
 test "pex: stacked transistors (a CFET) are refused by name" {

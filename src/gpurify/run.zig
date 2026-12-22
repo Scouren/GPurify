@@ -281,7 +281,8 @@ pub const Outputs = struct {
     /// (pex_exclude.zig); null: the loaded store, as drawn.
     pex_shapes: ?*const PexShapes = null,
     /// Header notes on the nominal network: each layer whose process
-    /// table was read outside its grid (pex_effects.zig).
+    /// table was read outside its grid (pex_effects.zig), then each
+    /// `pex_device` model whose devices have no width (pex_inner.zig).
     pex_notes: []const []const u8 = &.{},
     /// The die's thermal map a converged `thermal_map` row solved, for the
     /// report's wire table and `--thermal-map`; `solved` false otherwise.

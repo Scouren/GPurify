@@ -25,7 +25,7 @@ does not take is an error at its line.
 
 | Kind | Terminals, in order |
 |---|---|
-| `mos` | gate, source, drain, and optionally bulk |
+| `mos` | gate, source, drain, and optionally bulk (without one, a written netlist ties it to the source, and [says so](../pex/output.md)) |
 | `bjt` | base, emitter, collector, and optionally substrate |
 | `diode` | anode, cathode |
 | `capacitor` | top plate, bottom plate, and optionally body |
@@ -95,6 +95,9 @@ once, and only on its own kind:
 | `fin_pitch` | `mos` with `fins` | a length | Fin to fin: the transistor's `w` is its fins times the pitch |
 | `fin_width` | `mos` with `fins` and `measure edges` | a length | One fin's width: the transistor gets the BSIM-CMG junction terms `asej`, `adej`, `psej` and `pdej` ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
 
+A row of any kind can also end with the word `subckt`, which takes no value ([Models that are
+subcircuits](#models-that-are-subcircuits)).
+
 ### Gate conditions
 
 `on_gate_min` and `on_gate_max` tell the ERC voltage rules when a transistor conducts. A
@@ -130,6 +133,28 @@ device mos NMOS_RVT model "nmos_rvt" terminals [GATE_FET, SD, SD] fins FIN
 
 Here three fins pass under the gate marker, so the transistor's `nfin` is 3, and a reference card
 with `nfin=4` is a parameter mismatch.
+
+### Models that are subcircuits
+
+A simulator reads a model either as a `.model`, named on the family's own card (`M`, `Q`, `R`, `C`,
+`D`, `L`), or as a `.subckt`, which only an `X` card can call. Which one a model is, is a fact of
+the PDK's model files, and one PDK can have both. Say so with `subckt` at the end of the row:
+
+```text
+device mos   ngate model "sky130_fd_pr__nfet_01v8" terminals [poly, nsd, nsd, psub] subckt
+device diode dio   model "dnw"                     terminals [diff, nwell]
+```
+
+Every netlist GPurify writes then has `XM3 d g s b sky130_fd_pr__nfet_01v8 w=... l=...` where it
+would have `M3 ...`: SPICE, DSPF, the hierarchical netlists, the ESD sub-networks and the ERC
+simulator's benches. Only the name changes. Sizes stay in the unit of
+[`netlist_scale`](lvs-controls.md#netlist-scale), or in metres without it. A name from a matched
+reference is kept as it is. LVS reads an `X` card that names a deck's model as that device, with or
+without the word.
+
+When several rows name one model, all of them say `subckt` or none does: a row without it beside one
+with it is an error. A resistor or capacitor with a body is always an `X` card, since a primitive
+card's third token is its value.
 
 ## What LVS measures
 

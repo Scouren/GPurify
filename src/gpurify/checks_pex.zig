@@ -422,6 +422,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     if (!try pex_patterns.engineInto(scratch, run_arena, loaded, extracted, problem, unique, &engine, &why)) return .{ .refused = why };
     pex.selected = engine.nets;
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
+    const finned = try pex_inner.finNotes(run_arena, loaded, &extracted.devices);
     var solved_loops: ?run_.Loops = null;
     if (loops.signals.len > 0) if (!try pex.loops(&deck.stack, loops, &solved_loops, &why)) return .{ .refused = why };
     var corners: std.ArrayList(run_.Corner) = .empty;
@@ -433,7 +434,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         var corner_loops: ?run_.Loops = null;
         if (loops.signals.len > 0) if (!try at.loops(&corner.stack, loops, &corner_loops, &why)) return .{ .refused = try cornerRefusal(run_arena, loaded, corner.name, why) };
         const operating: ?f64 = if (deck.temperature) |t| t.raw else null;
-        try corners.append(run_arena, .{ .name = corner.name, .network = network, .temperature_k = corner.temperature_k orelse operating, .notes = try pex_corners.notesOf(run_arena, loaded, corner), .loops = corner_loops });
+        try corners.append(run_arena, .{ .name = corner.name, .network = network, .temperature_k = corner.temperature_k orelse operating, .notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_corners.notesOf(run_arena, loaded, corner), finned }), .loops = corner_loops });
     }
     var variations: std.ArrayList(run_.Variation) = .empty;
     for (deck.sensitivities) |s| {
@@ -451,7 +452,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         try variations.append(run_arena, .{ .sensitivity = s, .plus = two[0], .minus = two[1] });
     }
     out.parasitics = nominal;
-    out.pex_notes = try pex_effects.clampNotes(run_arena, loaded, &clamps);
+    out.pex_notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_effects.clampNotes(run_arena, loaded, &clamps), finned });
     out.loops = solved_loops;
     out.corners = corners;
     out.variations = variations;

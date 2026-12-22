@@ -6,7 +6,7 @@ with the sources of every number in its header.
 
 | Name | Process | Grid | Design rules | Electrical rules | Device models |
 |---|---|---|---:|---:|---:|
-| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 265 | 37 | 27 |
+| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 339 | 37 | 27 |
 | `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 280 | 58 | 27 |
 | `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 569 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |
@@ -38,12 +38,19 @@ MPW precheck KLayout deck for the MiM capacitor numbers and derived layers; the 
 table Ig; the open_pdks Magic technology file for layer heights, contact resistance and
 capacitance; the SKY130 parasitic tables; the `sky130_fd_sc_hd` technology LEF for
 electromigration limits and maximum density; Cadence's SKY130 rule manual of 22 July 2025 for
-rules the periphery table leaves unclear.
+rules the periphery table leaves unclear; SkyWater's KLayout deck `sky130A_mr.drc` (release
+2025.11.17) for the rules the periphery table lacks.
 
 **Covers.**
 
 - Design rules for every drawn layer from deep n-well to `met5`, the MiM capacitors, the pad and
   nitride seal, high-voltage (`hvi`) rules, grid and angle rules, butting-edge rules.
+- The SRAM core's own widths, spaces and enclosures inside `areaid.ce` (`.core` ids), and the
+  periphery's between a core shape and one outside it (`.cross` ids).
+- Seal-ring cuts: a ring's cut is one closed ring, held to its width, and allowed only inside
+  `areaid.seal`; every other cut is a box.
+- Thick oxide, redistribution metal, the 20 V p-well extension's width and space, and the layers
+  the foundry prohibits (`tunm`, `rdl`, `areaid.moduleCut`).
 - Antenna ratios (table Ig), electromigration limits per metal and via, and the operating voltage
   of each transistor family.
 - Connectivity from the wells to `met5`, with the substrate as a net.
@@ -56,14 +63,17 @@ rules the periphery table leaves unclear.
 
 **Does not cover.**
 
-- The SRAM core: the deck applies the periphery numbers everywhere, `areaid.ce` included, and a
-  layout that draws `areaid.ce` is refused by `core.unwritten`.
+- The whole SRAM core: a rule the foundry gives no core number applies there at its periphery
+  number, `poly.c2` is not written, and a layout that draws `areaid.ce` is refused by
+  `core.unwritten`.
+- Two of the foundry's checks: the 1.07 µm between n-diffusions in `hvi` with a p-tap in the gap
+  (`MR_hv.SP.10`), and the 0.58 µm between isolated slotted contacts (`MRW_licon.SP.15`).
 - The copper back end and its rules (`ct.irdrop` and `via.irdrop` among them).
 - Recommended density rules (`m1.pd.1` to `m4.pd.1`, `x.18`) and the waffle-drop window rules.
 - `difftap.6`, `difftap.16`, the `hv.*` and `vhvi.*` voltage-tag rules, `pwres.*`, `photo.*`,
-  `tunm.*`, `denmos.*`, `depmos.*`, `extd.*`, `uhvi.*`, `vpp.*`, `mf.*`, `rdl.*`, `indm.*`, and the
-  frame, die and seal-ring rules `x.12` to `x.29`.
-- `nwell.7`, `nwell.8`, `hv.nwell.1` and `vhvi.8`, which space wells by net.
+  `denmos.*`, `depmos.*`, `extd.*`, `uhvi.*`, `vpp.*`, `mf.*`, `indm.*`, and the frame, die and
+  seal-ring rules `x.12` to `x.29`, `x.25` and `x.26` excepted.
+- `nwell.7`, `hv.nwell.1` and `vhvi.8`, which space wells by net.
 - The `pd2nw` diode, the bipolar transistors, the 20 V devices, the native transistors and the
   metal resistors have no recogniser. VPP capacitors are fixed cells with no marker layer.
 - A `short` marker on poly or local interconnect splits the net, as in `sky130_fd_sc_hd__conb_1`,

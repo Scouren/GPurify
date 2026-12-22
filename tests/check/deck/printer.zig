@@ -62,6 +62,40 @@ test "every shipped deck survives printing" {
 
 // every_rust_twin_survives_printing: in twins.zig, beside the twins.
 
+test "a layer's bounds survive printing, each side on its own" {
+    // Oracle: round trip, each printed layer read back as the operation and
+    // bounds it had, for every operation that takes bounds, stated on both
+    // sides with different values, from above alone and from below alone;
+    // and the `with_holes` lines by hand, a strict bound on a count or a
+    // length being the next whole one.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(a, "grid 1nm\nlayer m = gds(1, 0)\nlayer e = m.edges()\n");
+    const ops = [_]struct { []const u8, []const u8, []const u8, []const u8 }{
+        .{ "m.with_holes", "2", "5", "" },
+        .{ "m.with_area", "2", "5", "um2" },
+        .{ "m.with_width", "200", "500", "nm" },
+        .{ "m.with_bbox_max", "200", "500", "nm" },
+        .{ "m.with_bbox_min", "200", "500", "nm" },
+        .{ "e.with_length", "200", "500", "nm" },
+    };
+    var n: u32 = 0;
+    for (ops) |o| for ([_][2][]const u8{ .{ ">=", "<=" }, .{ ">", "<" } }) |cmp| {
+        try text.print(a, "layer both{d} = {s}({s} {s}{s}, {s} {s}{s})\n", .{ n, o[0], cmp[0], o[1], o[3], cmp[1], o[2], o[3] });
+        try text.print(a, "layer upper{d} = {s}({s} {s}{s})\n", .{ n, o[0], cmp[1], o[2], o[3] });
+        try text.print(a, "layer lower{d} = {s}({s} {s}{s})\n", .{ n, o[0], cmp[0], o[1], o[3] });
+        n += 1;
+    };
+    var c = try roundTripText("bounds", text.items);
+    defer c.deinit();
+    try expectContains(try printOf(&c), &.{
+        "layer both0 = m.with_holes(>= 2, <= 5)\n", "layer upper0 = m.with_holes(<= 5)\n", "layer lower0 = m.with_holes(>= 2)\n",
+        "layer both1 = m.with_holes(>= 3, <= 4)\n", "layer upper1 = m.with_holes(<= 4)\n", "layer lower1 = m.with_holes(>= 3)\n",
+    });
+}
+
 test "a length no decimal states is refused" {
     // Oracle: hand-derived: 1 nm is 3 units of the grid, and one unit is
     // 1/3 nm.
@@ -240,7 +274,7 @@ test "a deck with netlist conventions and ignored pins survives printing" {
         \\layer diff = gds(65, 20)
         \\layer poly = gds(66, 20)
         \\device mos poly model "nfet" terminals [poly, diff, diff, diff]
-        \\device bjt diff model "npn" terminals [poly, diff, poly]
+        \\device bjt diff model "npn" terminals [poly, diff, poly] subckt
         \\lvs multiplier_name "mult"
         \\lvs reverse_wl
         \\lvs implied_mos_area 0.5um
@@ -259,6 +293,8 @@ test "a deck with netlist conventions and ignored pins survives printing" {
         "lvs ignore_pin \"nfet\" bulk",
         "lvs ignore_pin \"npn\" substrate",
         "netlist_positional_wl",
+        "device bjt diff model \"npn\" terminals [poly, diff, poly] subckt\n",
+        "terminals [poly, diff, diff, diff]\n",
     });
 }
 

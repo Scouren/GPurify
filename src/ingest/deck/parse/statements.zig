@@ -188,8 +188,14 @@ pub fn device(p: *Parser) PErr!void {
     var fins: ?[]const u8 = null;
     var measure: ?tables.DeviceGeometry = null;
     var call: ?props.Call = null;
+    var subckt = false;
     while (!p.lineEnd()) {
         const key = try p.ident("a device value");
+        if (eql(key.name, "subckt")) {
+            if (subckt) return p.fail(key.span, "`subckt` is given twice", .{});
+            subckt = true;
+            continue;
+        }
         if (eql(key.name, "properties")) {
             if (call != null) return p.failCode(key.span, .E3905, "`properties` is given twice", .{});
             call = try parse_props.clause(p, key.span);
@@ -248,7 +254,7 @@ pub fn device(p: *Parser) PErr!void {
         };
         const slot = for (slots) |s| {
             if (eql(s[0], key.name)) break s;
-        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max, vth, gamma, phi, fins, fin_width or fin_pitch (a mos), measure or properties", .{key.name});
+        } else return p.fail(key.span, "unknown device value `{s}`; expected sheet or corner (a resistor), area_cap or fringe_cap (a capacitor), inductance (an inductor), on_gate_min, on_gate_max, vth, gamma, phi, fins, fin_width or fin_pitch (a mos), measure, subckt or properties", .{key.name});
         if (slot[3] != kind) {
             const owner = wordOf(slot[3]);
             const own = wordOf(kind);
@@ -274,8 +280,12 @@ pub fn device(p: *Parser) PErr!void {
     // read the diffusion regions `measure edges` builds.
     if (fins == null and (value.fin_width != null or value.fin_pitch != null)) return p.failTok(p.peek(), "`fin_width` and `fin_pitch` size the fins of a `fins` layer; this row names none", .{});
     if (value.fin_width != null and measure != .edges) return p.failTok(p.peek(), "`fin_width` needs `measure edges`: the junctions are the source's and drain's regions", .{});
+    // A netlist names one model one way, whichever row found the device.
+    for (p.out.devices.items) |d| if (d.subckt != subckt and std.ascii.eqlIgnoreCase(d.model, model)) {
+        return p.fail(read_at, "the model \"{s}\" is a `subckt` on one `device` line and not on another", .{model});
+    };
     if (call) |c| try parse_props.bind(p, c, .{ .kind = kind, .marker = marker, .terminals = terminals, .fins = fins });
-    try p.out.devices.append(p.arena, .{ .kind = kind, .marker = marker, .model = model, .terminals = terminals, .value = value, .fins = fins, .measure = measure orelse .box, .properties = call });
+    try p.out.devices.append(p.arena, .{ .kind = kind, .marker = marker, .model = model, .terminals = terminals, .value = value, .fins = fins, .measure = measure orelse .box, .subckt = subckt, .properties = call });
 }
 
 /// `matching "<model>" pair|single <key> <value> ..`: a device model's
