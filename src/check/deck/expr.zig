@@ -18,6 +18,7 @@
 //! Contents:
 //! - `pub const Expr = struct`, `pub const Node = union(enum)`, `pub const Bound = union(enum)`
 //! - `pub inline fn layer(comptime name: []const u8) Expr`
+//! - `pub inline fn placements(comptime patterns: []const []const u8) Expr`
 //! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `overlapping`, `covering`,
 //!   `notCovering`, `extended`, `interacting`, `notInteracting`, `inside`, `outside`, `insidePart`,
 //!   `outsidePart`, `holes`, `extents`, `edges`, `rectangles`, `nonRectangles`, `squares`,
@@ -266,7 +267,7 @@ pub const Node = union(enum) {
         operands: []const Node,
         /// An unparenthesised fold, which a further operation of its kind extends.
         chain: bool,
-        /// `with_text`'s pattern, or `in_cells`' patterns.
+        /// `with_text`'s pattern, or `in_cells`' or `placements`' patterns.
         patterns: []const []const u8 = &.{},
     },
 };
@@ -292,6 +293,11 @@ const Range = struct { lo: i128, hi: i128, fault: ?[]const u8 };
 /// The plain layer `name`.
 pub inline fn layer(comptime name: []const u8) Expr {
     return .{ .node = .{ .layer = name } };
+}
+
+/// `placements("pattern", ..)`: one box per placement of a matching cell.
+pub inline fn placements(comptime patterns: []const []const u8) Expr {
+    return .{ .node = .{ .op = .{ .op = .{ .placements = .{ .keep = true, .first = 0, .count = 0 } }, .operands = &.{}, .chain = false, .patterns = patterns } } };
 }
 
 /// Appends the derived rows of `layer name = node`: its inner operations as

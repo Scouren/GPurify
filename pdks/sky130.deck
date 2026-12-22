@@ -47,15 +47,25 @@
 #        (ngspice holds it at 0): one resistor body's σ(R)/R over its drawn W·L in µm²
 #   [S13] The PDK's own layer lists, fossi-foundation/sky130_klayout_pdk at commit
 #        4ea0975391feacbdac697bf07029d8908d292613: tech/sky130/sky130.lyp and sky130.map
+#   [S14] SkyWater's current required rules, as the PDK's own KLayout deck states them:
+#        tech/sky130/drc/sky130A_mr.drc, release 2025.11.17_01.10, in [S13]'s repository
+#        and commit. Each check carries its rule's words and number; read for the rules
+#        [S1] lacks (the core's, the seal rings', the prohibited layers')
 #
 # Rule ids are the manual's: nwell.1, licon.5a, m1.4. The n+/p+ implant rules,
 # which the manual groups as "n/psd.x", are nsd.x and psd.x here, as [S3] names them.
 # The manual's x.6 makes every intra-layer spacing include a notch check, so each
 # space rule has a notch row, `<id>.notch`. Where one manual rule is two checks,
-# the second is `<id>.<what it covers>`.
+# the second is `<id>.<what it covers>`. A rule [S1] has no id for keeps [S14]'s
+# (MR_*, MRW_*).
 #
-# The rules marked P in the manual apply outside areaid.ce (SRAM core). This deck
-# applies them everywhere, so an SRAM core is held to the periphery numbers.
+# The rules marked P in the manual apply outside areaid.ce (SRAM core). Where
+# [S14] gives the core a number of its own (difftap.1, poly.2, nsd and psd.1 and
+# 2, licon.15, li.1, li.3, m2.4), the rule holds what lies outside the core or
+# crosses its edge, `<id>.core` what lies inside, and `<id>.cross` a pair with
+# one side on each side of the edge, at the periphery's number. m2.5 holds the
+# periphery alone, as [S14] scopes it: the core's m2.4 is narrower than it. Every
+# other rule applies everywhere, so a core is held to its periphery number.
 
 grid 5nm
 
@@ -666,6 +676,36 @@ layer hvntm_ndiff = hndiff.outside(areaid_ce)
 layer capm_m3_free = met3.not_interacting(capm)
 layer cap2m_m4_free = met4.not_interacting(cap2m)
 
+# The SRAM core's shapes apart from the periphery's [S14]: `_core` lies inside
+# areaid.ce, `_peri` outside it or across its edge, `_out` is what lies out of it.
+layer diff_core = diff.inside(areaid_ce)
+layer diff_peri = diff.interacting(diff not areaid_ce)
+layer poly_core = poly.inside(areaid_ce)
+layer poly_out = poly not areaid_ce
+layer nsdm_core = nsdm.inside(areaid_ce)
+layer nsdm_out = nsdm not areaid_ce
+layer nsdm_peri = nsdm.interacting(nsdm_out)
+layer psdm_core = psdm.inside(areaid_ce)
+layer psdm_out = psdm not areaid_ce
+layer psdm_peri = psdm.interacting(psdm_out)
+layer poly_licon_core = poly_licon.inside(areaid_ce)
+layer poly_licon_peri = poly_licon.interacting(poly_licon not areaid_ce)
+layer li_core = li.inside(areaid_ce)
+layer li_out = li not areaid_ce
+layer li_peri = li.interacting(li_out)
+layer via_core = via.inside(areaid_ce)
+layer via_peri = via.interacting(via not areaid_ce)
+# A seal ring's cut is one closed ring [S14]; every other cut is a box.
+layer mcon_ring = mcon.with_holes(>= 1)
+layer mcon_box = mcon.with_holes(== 0)
+layer via_ring = via.with_holes(>= 1)
+layer via_box = via.with_holes(== 0)
+layer via2_ring = via2.with_holes(>= 1)
+layer via2_box = via2.with_holes(== 0)
+layer via3_box = via3.with_holes(== 0)
+layer via4_ring = via4.with_holes(>= 1)
+layer via4_box = via4.with_holes(== 0)
+
 # Device markers [S5] (Magic's device extraction), models [S7]
 layer ngate = nfet not areaid_ed
 layer pgate = pfet not areaid_ed
@@ -707,6 +747,12 @@ rule nwell.2a space(nwell) >= 1270nm
 rule nwell.2a.notch notch(nwell) >= 1270nm
 rule nwell.5 enclosure(dnwell, nwell_filled) >= 400nm
 rule nwell.6 enclosure(nwell_hole, dnwell) >= 1030nm
+# The p-well drain extension of the 20 V devices [S14]; its spacing holds
+# inside the 20 V and vhvi markers alone.
+layer pwde_hv = pwde and (v20 or vhvi)
+rule pwde.1 width(pwde) >= 840nm
+rule pwde.2 space(pwde_hv) >= 1270nm
+rule pwde.2.notch notch(pwde_hv) >= 1270nm
 
 # --- Vt and core implants [S1] ---
 rule hvtp.1 width(hvtp) >= 380nm
@@ -719,6 +765,7 @@ rule hvtp.6 hole_area(hvtp) >= 0.265um2
 rule hvtr.1 width(hvtr) >= 380nm
 rule hvtr.2 space(hvtp, hvtr) >= 380nm
 rule hvtr.3 enclosure(hvtr_pfet, hvtr) >= 180nm
+rule hvtr.4 forbidden(hvtr and hvtp)  # [S14] MR_hvtr.CON.1, "hvtr must not overlap hvtp"
 rule lvtn.1a width(lvtn) >= 380nm
 rule lvtn.2 space(lvtn) >= 380nm
 rule lvtn.2.notch notch(lvtn) >= 380nm
@@ -730,6 +777,10 @@ rule lvtn.9 space(lvtn, hvtp) >= 380nm
 # selects the wells; an lvtn off every such well is not measured.
 layer nwell_novar = nwell.outside(var_channel)
 rule lvtn.10 enclosure(lvtn.interacting(nwell_novar), nwell_novar, noncoincident) >= 380nm
+# "lvtn must not straddle nwell" [S14]: an lvtn off a well in part has no edge
+# running inside one. An edge along the well's own is no straddle.
+layer lvtn_off_nwell = lvtn.interacting(lvtn not nwell)
+rule MR_lvtn.OVL.2 forbidden(lvtn_off_nwell.edges().inside_part(nwell))
 rule lvtn.12 space(lvtn, nwell_ce) >= 380nm
 rule lvtn.13 area(lvtn) >= 0.265um2
 rule lvtn.14 hole_area(lvtn) >= 0.265um2
@@ -743,7 +794,8 @@ rule ncm.7 area(ncm) >= 0.265um2
 rule ncm.8 hole_area(ncm) >= 0.265um2
 
 # --- Diffusion and tap [S1] ---
-rule difftap.1 width(diff) >= 150nm
+rule difftap.1 width(diff_peri) >= 150nm
+rule difftap.1.core width(diff_core) >= 140nm  # [S14] difftap.2
 rule difftap.1.tap width(tap) >= 150nm
 # Abutting diff and tap merge into one shape, so the spacing is between non-abutting ones.
 rule difftap.3 space(difftap) >= 270nm
@@ -760,9 +812,16 @@ rule poly.1b width(lvtn_pfet.edges() not diff.edges()) >= 350nm
 # difftap.2/2b, the channel width: the gate's sides on the diffusion's edge.
 rule difftap.2 width(gate_nsc.edges() and diff.edges()) >= 420nm
 rule difftap.2b width(gate_sc.edges() and diff.edges()) >= 360nm
-rule poly.2 space(poly) >= 210nm
-rule poly.2.notch notch(poly) >= 210nm
+rule poly.2 space(poly_out) >= 210nm
+rule poly.2.notch notch(poly_out) >= 210nm
+# The core's 0.16um [S14] MR_poly.SP.4 holds edges facing each other
+# (projection), not two corners.
+rule poly.2.core prl_space(poly and areaid_ce; prl: 5nm) >= 160nm
+rule poly.2.cross space(poly_out, poly_core) >= 210nm
 rule poly.3 width(poly_res) >= 330nm
+# "poly:res minimum length for rpoly_hp and rpoly_hp2K resistors" [S14]: the
+# bodies the two resistor implants mark.
+rule MR_poly.LEN.2 forbidden(poly_rs.interacting(rpm or urpm).with_bbox_max(< 660nm))
 # Euclidean, where the manual measures parallel edges only: stricter at corners.
 rule poly.4 space(poly_field, diff) >= 75nm
 rule poly.5 space(poly_off_tap, tap) >= 55nm
@@ -798,6 +857,9 @@ rule rpm.1h contains(prec_term_0p69, licon) <= 1
 rule rpm.1i contains(prec_term_1p41, licon) <= 2
 rule rpm.1j contains(prec_term_2p85, licon) <= 4
 rule rpm.1k contains(prec_term_5p73, licon) <= 8
+rule urpm.1 width(urpm) >= 1270nm  # [S14] MR_urpm.WID.1
+rule urpm.2 space(urpm) >= 840nm  # [S14] MR_urpm.SP.1
+rule urpm.2.notch notch(urpm) >= 840nm
 
 # --- Varactor [S1] ---
 rule varac.1 width(var_channel) >= 180nm
@@ -819,12 +881,24 @@ layer licon_slot = licon.rectangles().with_bbox_min(== 190nm).with_bbox_max(== 2
 rule npc.5 enclosure(poly.interacting(licon_slot), npc) <= 95nm
 
 # --- N+/P+ implants [S1] ---
-rule nsd.1 width(nsdm) >= 380nm
-rule psd.1 width(psdm) >= 380nm
-rule nsd.2 space(nsdm) >= 380nm
-rule nsd.2.notch notch(nsdm) >= 380nm
-rule psd.2 space(psdm) >= 380nm
-rule psd.2.notch notch(psdm) >= 380nm
+rule nsd.1 width(nsdm_peri) >= 380nm
+rule psd.1 width(psdm_peri) >= 380nm
+rule nsd.2 space(nsdm_out) >= 380nm
+rule nsd.2.notch notch(nsdm_out) >= 380nm
+rule psd.2 space(psdm_out) >= 380nm
+rule psd.2.notch notch(psdm_out) >= 380nm
+rule nsd.2.cross space(nsdm_out, nsdm_core) >= 380nm
+rule psd.2.cross space(psdm_out, psdm_core) >= 380nm
+# The core's [S14]: 0.29um corner to corner, 0.38um between parallel edges
+# (nsdm.6a, psdm.6a).
+rule nsd.1.core width(nsdm_core) >= 290nm
+rule psd.1.core width(psdm_core) >= 290nm
+rule nsd.2.core space(nsdm and areaid_ce) >= 290nm
+rule nsd.2.core.notch notch(nsdm and areaid_ce) >= 290nm
+rule psd.2.core space(psdm and areaid_ce) >= 290nm
+rule psd.2.core.notch notch(psdm and areaid_ce) >= 290nm
+rule nsdm.6a facing_space(nsdm_core.edges()) >= 380nm
+rule psdm.6a facing_space(psdm_core.edges()) >= 380nm
 # 5a, 5b and 7 on diff/tap with no butting partner; the butting edge needs edge checks.
 rule nsd.5a enclosure(ndiff_body, nsdm) >= 125nm
 rule psd.5a enclosure(pdiff_body, psdm) >= 125nm
@@ -866,7 +940,18 @@ rule licon.11 space(licon_dt, gate_nsc) >= 55nm
 rule licon.11a space(licon_dt, gate_sc) >= 50nm
 rule licon.13 space(npc, licon_dt) >= 90nm
 rule licon.14 space(poly_licon, difftap) >= 190nm
-rule licon.15 enclosure(poly_licon, npc) >= 100nm
+rule licon.15 enclosure(poly_licon_peri, npc) >= 100nm
+rule licon.15.core enclosure(poly_licon_core, npc) >= 45nm  # [S14] licon.6
+# [S14] on the precision resistors' slotted licons: "licon outside areaid:seal
+# must be orthogonal", "licon bar outside prec_resistor is prohibited", "licon
+# square interacting with rpm/urpm is prohibited", and the side-to-side space
+# of the bars the mask leaves 0.19um wide (those with a neighbour nearer than
+# 0.64um, which any pair this rule flags is).
+rule MR_licon.ANG.1 angle(licon.outside(areaid_seal); allowed: [0deg, 90deg])
+rule MR_licon.CON.13 forbidden(licon_slot.outside(prec_res))
+layer licon_square = licon.squares().with_bbox_min(== 170nm)
+rule MR_licon.CON.xx forbidden(licon_square.interacting(rpm or urpm))
+rule MRW_licon.SP.16 facing_space(licon_slot.edges().with_length(== 2um)) >= 510nm
 
 # --- Local interconnect, mcon [S1] ---
 # li.1a: li inside cells named s8rf2_xcmvpp_hd5_* (the VPP capacitors) is
@@ -876,15 +961,33 @@ rule licon.15 enclosure(poly_licon, npc) >= 100nm
 # holds every pair at 0.17um.
 layer li_vpp = li.in_cells("s8rf2_xcmvpp_hd5_*")
 layer li_not_vpp = li.not_in_cells("s8rf2_xcmvpp_hd5_*")
-rule li.1 width(li_not_vpp) >= 170nm
+rule li.1 width(li_not_vpp.interacting(li_not_vpp not areaid_ce)) >= 170nm
+rule li.1.core width(li_core) >= 140nm  # [S14] li.8
 rule li.1a width(li_vpp) >= 140nm
-rule li.3 space(li) >= 170nm
-rule li.3.notch notch(li) >= 170nm
+rule li.3 space(li_peri) >= 170nm
+rule li.3.notch notch(li_peri) >= 170nm
+rule li.3.cross space(li_out, li_core) >= 170nm
+rule li.3.core space(li and areaid_ce) >= 140nm  # [S14] li.7
+rule li.3.core.notch notch(li and areaid_ce) >= 140nm
 rule li.5 enclosure(licon, li, adjacent) >= 80nm
 rule li.6 area(li) >= 0.0561um2
 rule li.7 width(li_res) >= 290nm
-rule ct.1 size(mcon) == 170nm x 170nm
+rule ct.1 size(mcon_box) == 170nm x 170nm
 rule ct.2 space(mcon) >= 190nm
+# Seal-ring cuts [S14]: a ring as wide as the box cut (the maximum is under the
+# next grid step up), inside areaid.seal alone. [S14] states none for via3.
+rule MR_mcon.WID.2 width(mcon_ring) >= 170nm
+rule MR_mcon.WID.3 width(mcon_ring) <= 170nm
+rule MR_mcon.CON.1 forbidden(mcon_ring not areaid_seal)
+rule via.3 width(via_ring) >= 200nm
+rule via.3.max width(via_ring) <= 200nm
+rule via.3.seal forbidden(via_ring not areaid_seal)
+rule via2.3 width(via2_ring) >= 200nm
+rule via2.3.max width(via2_ring) <= 200nm
+rule via2.3.seal forbidden(via2_ring not areaid_seal)
+rule via4.3 width(via4_ring) >= 800nm
+rule via4.3.max width(via4_ring) <= 800nm
+rule via4.3.seal forbidden(via4_ring not areaid_seal)
 
 # --- Metal stack [S1] ---
 # (metal, id prefix, width = space, huge-metal rule id, huge-metal space).
@@ -907,10 +1010,13 @@ rule m3.6 area(met3) >= 0.24um2
 rule m4.4a area(met4) >= 0.24um2
 rule m1.7 hole_area(met1) >= 0.14um2
 rule m2.7 hole_area(met2) >= 0.14um2
+rule m3.7 hole_area(met3) >= 0.2um2  # [S14] MR_met3.AR.2
+rule m4.7 hole_area(met4) >= 0.2um2  # [S14] MR_met4.AR.2
 rule m5.1 width(met5) >= 1600nm
 rule m5.2 space(met5) >= 1600nm
 rule m5.2.notch notch(met5) >= 1600nm
 rule m5.4 area(met5) >= 4um2
+rule m5.7 hole_area(met5) >= 0.14um2  # [S14] MR_met5.AR.2
 
 # m1.4 is "exempted for cell names documented in rule m1.4a", which holds
 # those cells' mcon to 0.005um; [S3] scopes the pair with `select` the same way.
@@ -919,38 +1025,47 @@ layer mcon_m1_4 = mcon.not_in_cells("s8cell_ee_plus_sseln_a", "s8cell_ee_plus_ss
 rule m1.4 enclosure(mcon_m1_4, met1) >= 30nm
 rule m1.4a enclosure(mcon_m1_4a, met1) >= 5nm
 rule m1.5 enclosure(mcon, met1, adjacent) >= 60nm
-rule via.1a size(via) == 150nm x 150nm
+rule via.1a size(via_box) == 150nm x 150nm
 rule via.2 space(via) >= 170nm
 rule via.4a enclosure(via, met1) >= 55nm
 rule via.5a enclosure(via, met1, adjacent) >= 85nm
-rule m2.4 enclosure(via, met2) >= 55nm
-rule m2.5 enclosure(via, met2, adjacent) >= 85nm
-rule via2.1a size(via2) == 200nm x 200nm
+rule m2.4 enclosure(via_peri, met2) >= 55nm
+rule m2.4.core enclosure(via_core, met2) >= 45nm  # [S14] m2.4_b
+rule m2.5 enclosure(via_peri, met2, adjacent) >= 85nm
+rule via2.1a size(via2_box) == 200nm x 200nm
 rule via2.2 space(via2) >= 200nm
 rule via2.4 enclosure(via2, met2) >= 40nm
 rule via2.5 enclosure(via2, met2, adjacent) >= 85nm
 rule m3.4 enclosure(via2, met3) >= 65nm
-rule via3.1 size(via3) == 200nm x 200nm
+rule via3.1 size(via3_box) == 200nm x 200nm
 rule via3.2 space(via3) >= 200nm
 rule via3.4 enclosure(via3, met3) >= 60nm
 rule via3.5 enclosure(via3, met3, adjacent) >= 90nm
 rule m4.3 enclosure(via3, met4) >= 65nm
-rule via4.1 size(via4) == 800nm x 800nm
+rule via4.1 size(via4_box) == 800nm x 800nm
 rule via4.2 space(via4) >= 800nm
 rule via4.4 enclosure(via4, met4) >= 190nm
 rule m5.3 enclosure(via4, met5) >= 310nm
+
+# --- Redistribution [S14] ---
+rule rdl.1 width(rdl) >= 10um
+rule rdl.2 space(rdl) >= 10um
+rule rdl.2.notch notch(rdl) >= 10um
 
 # --- MiM capacitors [S3] ---
 rule capm.1 width(capm) >= 1um
 rule capm.2a space(capm) >= 840nm
 rule capm.3 enclosure(capm, met3) >= 140nm
 rule capm.4 enclosure(via3.interacting(capm), capm) >= 140nm
+# capm.5 and cap2m.5 hold a via wholly off the plate; capm.4 and cap2m.4 one on it.
+rule capm.5 space(via3.outside(capm), capm) >= 140nm  # [S14] MR_capm.SP.3
 rule capm.11 space(capm_m3_free, capm) >= 500nm
 rule capm.7 forbidden(capm.non_rectangles())
 rule cap2m.1 width(cap2m) >= 1um
 rule cap2m.2a space(cap2m) >= 840nm
 rule cap2m.3 enclosure(cap2m, met4) >= 140nm
 rule cap2m.4 enclosure(via4.interacting(cap2m), cap2m) >= 200nm
+rule cap2m.5 space(via4.outside(cap2m), cap2m) >= 200nm  # [S14] MR_cap2m.SP.3
 rule cap2m.11 space(cap2m_m4_free, cap2m) >= 500nm
 
 # --- Pad, nitride seal [S1] ---
@@ -983,6 +1098,19 @@ rule hvntm.3 enclosure(hvntm_ndiff, hvntm) >= 185nm
 rule hvntm.4 space(ndiff_lv, hvntm) >= 185nm
 rule hvntm.5 space(pdiff, hvntm) >= 185nm
 rule hvntm.6a space(iso_ptap, hvntm) >= 185nm
+
+# --- Thick oxide, SONOS and core implants [S14] ---
+layer thkox_out = thkox not areaid_ce
+rule thkox.1 width(thkox_out) >= 600nm
+rule thkox.2 space(thkox_out) >= 700nm
+rule thkox.2.notch notch(thkox_out) >= 700nm
+rule tunm.1 width(tunm) >= 410nm
+rule tunm.2 space(tunm) >= 500nm
+rule tunm.2.notch notch(tunm) >= 500nm
+layer ldntm_core = ldntm and areaid_ce
+rule ldntm.1 width(ldntm_core) >= 700nm
+rule ldntm.2 space(ldntm_core) >= 700nm
+rule ldntm.2.notch notch(ldntm_core) >= 700nm
 
 # --- Grid and angles [S1] x.1b, x.3a ---
 rule x.1b off_grid(; pitch: 5nm)
@@ -1250,10 +1378,21 @@ rule nsd.9 forbidden(difftap not (nsdm or psdm))
 rule rpm.8 forbidden((poly and rpm).interacting(poly not rpm))
 rule varac.7 forbidden(nwell.interacting(var_channel) and pdiff)
 rule nwell.9 inside(hv_nwell, hvi)
+# On one net the two wells may be as close as nwell.2a; [S1]'s wells tagged
+# shv_nwell or vhvi are not read.
+rule hvnwell.8 space(hv_nwell, nwell; nets: different) >= 2um
 rule difftap.21 forbidden((difftap and hvi).interacting(difftap not hvi))
 rule hvi.4 forbidden(hvi and tunm)
 rule hvntm.9 forbidden(hvntm and areaid_ce)
 rule hvntm.10 forbidden(hvntm.outside(hvi))
+
+# --- Prohibited layers and straddles [S14] ---
+rule MR_tunm.CON.1 forbidden(tunm)
+rule MR_rdl.CON.1 forbidden(rdl)
+rule moduleCut.1 forbidden(areaid_moduleCut)
+# "thkox must not straddle diff": [S14] measures it on hvi (75/20), where
+# difftap.21 holds it; here on the thkox layer (75/21) its words name.
+rule MR_thkox.CON.1 forbidden((diff and thkox).interacting(diff not thkox))
 
 # --- Retired fill layers [S11] ---
 # Warnings, as the rule manual's "Rules for Obsolete Fill Layers" (page 21)
@@ -1293,12 +1432,17 @@ rule licon.5b space(licon.inside(tap).edges(), butt) >= 60nm
 rule poly.6 space(gate, tap.interacting(diff)) >= 300nm
 rule hvntm.6b forbidden((ptap.edges() and diff.edges()).inside_part(hvntm))
 
+# --- Seal-ring placements [S1] ---
+# The last rule: only the flat layout numbers the shapes of the layers after a
+# `placements` layer, and a rule that reads one would no longer run per cell.
+# "advSeal_6um pcell must overlap diff": one box per placement of it.
+rule x.26 forbidden(placements("advSeal_6um*").not_interacting(diff))
+
 # --- Rules waiting on a check kind ---
 # licon.16 on source diff: needs the source terminal as a layer.
-# nwell.7 (nwell to dnwell on separate nets, 4.5um), nwell.8 (hv_nwell to
-#   nwell, 2um), hv.nwell.1 (2.5um), vhvi.8 (11.24um): net spacing needs
-#   conductors, and dnwell and the HV n-well (nwell under hvi, or tagged
-#   shv_nwell / vhvi) are not.
+# nwell.7 (nwell to dnwell on separate nets, 4.5um): dnwell is no conductor here.
+# hv.nwell.1 (2.5um), vhvi.8 (11.24um): the wells their texts tag (shv_nwell,
+#   vhvi); which layer carries the text is not in the sources above.
 
 # --- Left out ---
 # Not expressible yet: difftap.16 (tap bound by diffusion), difftap.6 ("diff
@@ -1319,16 +1463,18 @@ rule hvntm.6b forbidden((ptap.edges() and diff.edges()).inside_part(hvntm))
 # (waffle-drop window density: [S1] states no window step, and Cadence's
 # SKY130 DRM of 2025-07-22 lists m1-m4.RC.pd1-6 as obsolete and removed and
 # cmm*/waffleDrop as unsupported), the CU-flagged rules, ct/via*.irdrop among
-# them (Cu back end only; this deck is the Al back end), pwres.*, photo.*, tunm.*, denmos.*, depmos.*, extd.*, uhvi.*,
-# vpp.*, mf.*, rdl.*, indm.*, x.12-x.24 and x.26-x.29 (frame, die, seal ring,
-# and x.26 "advSeal_6um pcell must overlap diff", which is per placement, not
-# per shape). Cell-name scoped rules not written: li.3a (above), licon.11c/11d
+# them (Cu back end only; this deck is the Al back end), pwres.*, photo.*, denmos.*, depmos.*, extd.*, uhvi.*,
+# vpp.*, mf.*, indm.*, x.12-x.24 and x.27-x.29 (frame, die, seal ring;
+# x.27's exemption is a text whose layer the sources above do not name). Cell-name scoped rules not written: li.3a (above), licon.11c/11d
 # and x.15b (flow-specific), difftap.2a (no number for sky130), poly.2's
 # sr_bltd_eq exemption (it defers to the core rule poly.c2, absent here).
-# N/A in [S1] and absent from [S3]: capm.2b/5/6/8/10/12 as [S1] numbers them
+# N/A in [S1] and absent from [S3]: capm.2b/6/8/10/12 as [S1] numbers them
 #   ([S3] gives capm.2b as a bottom-plate spacing of 1.2um that needs same-net
-#   selection; capm.5 0.14um is via3 to capm, which conflicts with capm.4 over
-#   the plate, so it waits on a clearer source).
+#   selection).
+# In [S14] and not written: MR_hv.SP.10 (ndiff inside hvi, 1.07um) counts only a
+#   gap a p-tap lies in, and MRW_licon.SP.15 (0.58um between bars grown 0.03um)
+#   only the bars with no neighbour within 0.64um: no kind here reads what lies
+#   in a gap, or selects a shape by its distance to the next.
 # Devices: the substrate (psub), each n-well and each isolated p-well are
 #   nets, and every MOS has a bulk. pd2nw, the bipolars (npn, pnp) and the
 #   20V devices have no recogniser yet, nor do the native nfets (03v3_nvt,
@@ -1342,27 +1488,20 @@ rule hvntm.6b forbidden((ptap.edges() and diff.edges()).inside_part(hvntm))
 # run on a layout drawing one reports the line refused, by these names, so no
 # such region reads as clean. A line goes when its rules are written.
 # Ids with a prefix are [S3]'s; `x.*` is a family of [S1].
-unwritten core.unwritten areaid_ce rules [
-    "difftap.2", "MR_poly.SP.4", "MR_nsdm.WID.3", "MR_nsdm.SP.3", "nsdm.6a", "MR_psdm.WID.3",
-    "MR_psdm.SP.3", "psdm.6a", "licon.6", "li.7", "li.8", "m2.4_b"]
-unwritten tunm.unwritten tunm rules ["tunm.1", "tunm.2", "MR_tunm.CON.1"]
-unwritten thkox.unwritten thkox rules ["thkox.1", "thkox.2", "MR_thkox.CON.1"]
-unwritten ldntm.unwritten ldntm rules ["ldntm.1", "ldntm.2"]
+unwritten core.unwritten areaid_ce rules ["poly.c2"]
 unwritten hv.unwritten [diff_hv, vhvi, areaid_hvnwell] rules ["hv.*", "vhvi.*", "MR_hv.SP.10"]
-unwritten v20.unwritten [v20, areaid_extendedDrain, areaid_en20, pwde] rules ["pwde.1", "MR_pwde.SP.1", "uhvi.*", "extd.*", "denmos.*", "depmos.*"]
+unwritten v20.unwritten [v20, areaid_extendedDrain, areaid_en20] rules ["uhvi.*", "extd.*", "denmos.*", "depmos.*"]
 unwritten photo.unwritten areaid_photo rules ["photo.*"]
 unwritten vpp.unwritten capacitor rules ["vpp.*"]
 unwritten indm.unwritten [inductor, inductor_term1, inductor_term2, inductor_term3] rules ["indm.*"]
 unwritten mf.unwritten [met3_fuse, met4_fuse, met5_fuse, target] rules ["mf.*"]
 unwritten pwres.unwritten pwell_rs rules ["pwres.*"]
-unwritten rdl.unwritten [rdl, pmm2, pmm, ubm, bump, rdl_pin, rdl_res, rdl_short, rdl_cut] rules ["MR_rdl.WID.1", "MR_rdl.SP.1", "MR_rdl.CON.1", "rdl.*"]
+unwritten rdl.unwritten [pmm2, pmm, ubm, bump, rdl_pin, rdl_res, rdl_short, rdl_cut] rules ["the rules of the openings over rdl, of its bumps and of its other purposes"]
 unwritten frame.unwritten [
-    areaid_seal, areaid_frame, areaid_moduleCut, areaid_dieCut, areaid_frameRect,
+    areaid_seal, areaid_frame, areaid_dieCut, areaid_frameRect,
     areaid_waffleWindow, areaid_notCritSide, padCenter, areaid_deadZon, areaid_critCorner,
     areaid_critSid, areaid_opcDrop, areaid_etest] rules [
-    "x.12 to x.24", "x.26 to x.29", "moduleCut.1", "MR_mcon.WID.2", "MR_mcon.WID.3",
-    "MR_mcon.CON.1", "via.3", "via.3_a", "via.3_b", "via2.3", "via2.3_a", "via2.3_b", "via4.3",
-    "via4.3_a", "via4.3_b"]
+    "x.12 to x.24", "x.27 to x.29"]
 unwritten latchup.unwritten [
     areaid_sigPadDiff, areaid_sigPadWell, areaid_sigPadMetNtr, areaid_lowTapDensity,
     areaid_injection] rules [

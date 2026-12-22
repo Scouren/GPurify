@@ -1,0 +1,318 @@
+# Fixtures of pdks/sky130.deck's rules that open_pdks' test_violators.gds does
+# not draw: per rule one structure at the limit and one a grid step (5 nm)
+# past it, and the shapes the rule must leave alone.
+#
+#   <label>: <our rule ids>
+#     pass|fail <layer> <numbers>; <layer> <numbers>; ...
+#
+# <label> is the `foundry` column of the rule's row of tests/xcheck/sky130.tsv.
+# A shape is a layer of the deck and four numbers, a box x1 y1 x2 y2, or six
+# or more, a polygon's x y pairs, in nm; `@<cell>` before it draws it in a cell
+# of that name, placed there. Every rule listed must flag one of
+# its `fail` structures and none of its `pass`; each `fail` is flagged by one
+# of them. tests/foundry/sky130_rules.zig reads it.
+# Wells and implants
+pwde.1: pwde.1
+  pass pwde 0 0 840 2000
+  fail pwde 0 0 835 2000
+pwde.2: pwde.2 pwde.2.notch
+  pass v20 -500 -500 5000 3000; pwde 0 0 1000 2000; pwde 2270 0 3270 2000
+  fail v20 -500 -500 5000 3000; pwde 0 0 1000 2000; pwde 2265 0 3265 2000
+  pass v20 -500 -500 5000 3000; pwde 0 0 3270 0 3270 2000 2270 2000 2270 600 1000 600 1000 2000 0 2000
+  fail v20 -500 -500 5000 3000; pwde 0 0 3265 0 3265 2000 2265 2000 2265 600 1000 600 1000 2000 0 2000
+  fail vhvi -500 -500 5000 3000; pwde 0 0 1000 2000; pwde 2265 0 3265 2000
+  pass pwde 0 0 1000 2000; pwde 1500 0 2500 2000
+hvtr.4: hvtr.4
+  pass hvtr 0 0 500 500; hvtp 500 0 1000 500
+  fail hvtr 0 0 500 500; hvtp 495 0 1000 500
+lvtn.OVL.2: MR_lvtn.OVL.2
+  pass nwell 0 0 3000 3000; lvtn 500 500 2500 1500
+  pass nwell 0 0 3000 3000; lvtn -400 -400 3400 3400
+  pass nwell 0 0 3000 3000; lvtn 3400 500 4400 1500
+  fail nwell 0 0 3000 3000; lvtn 500 500 3005 1500
+hvnwell.8: hvnwell.8
+  pass nwell 0 0 3000 3000; hvi -700 -700 3700 3700; nwell 5000 0 8000 3000
+  fail nwell 0 0 3000 3000; hvi -700 -700 3700 3700; nwell 4995 0 7995 3000
+  pass nwell 0 0 3000 3000; hvi -700 -700 3700 3700; nwell 4995 0 7995 3000; tap 1000 500 2000 1500; nsdm 800 300 2200 1700; licon 1400 800 1570 970; tap 6000 500 7000 1500; nsdm 5800 300 7200 1700; licon 6400 800 6570 970; li 1200 700 7000 1100
+# The SRAM core and its edge
+difftap.2(core): difftap.1.core
+  pass areaid_ce -1000 -1000 6000 6000; diff 0 0 140 2000
+  fail areaid_ce -1000 -1000 6000 6000; diff 0 0 135 2000
+poly.2(core): poly.2.core
+  pass areaid_ce -1000 -1000 6000 6000; poly 0 0 150 2000; poly 310 0 460 2000
+  fail areaid_ce -1000 -1000 6000 6000; poly 0 0 150 2000; poly 305 0 455 2000
+  pass areaid_ce -1000 -1000 6000 6000; poly 0 0 150 1000; poly 250 1100 400 2000
+poly.2: poly.2 poly.2.notch
+  pass poly 0 0 150 2000; poly 360 0 510 2000
+  fail poly 0 0 150 2000; poly 355 0 505 2000
+  fail poly 0 0 505 0 505 2000 355 2000 355 600 150 600 150 2000 0 2000
+  pass areaid_ce -1000 -1000 6000 6000; poly 0 0 150 2000; poly 355 0 505 2000
+poly.2.cross: poly.2.cross
+  pass areaid_ce 0 0 750 2000; poly 500 100 650 1100; poly 860 100 1010 1100
+  fail areaid_ce 0 0 750 2000; poly 500 100 650 1100; poly 855 100 1005 1100
+nsd.1(core): nsd.1.core
+  pass areaid_ce -1000 -1000 6000 6000; nsdm 0 0 290 2000
+  fail areaid_ce -1000 -1000 6000 6000; nsdm 0 0 285 2000
+nsd.1: nsd.1
+  pass areaid_ce 0 0 3000 3000; nsdm -1000 500 1000 880
+  fail areaid_ce 0 0 3000 3000; nsdm -1000 500 1000 875
+  pass areaid_ce -1000 -1000 6000 6000; nsdm 0 0 290 2000
+nsd.2(core): nsd.2.core nsd.2.core.notch
+  pass areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 800; nsdm 1010 1010 1810 1810
+  fail areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 800; nsdm 1005 1005 1805 1805
+  fail areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 2000; nsdm 1085 0 1885 2000
+  fail areaid_ce -1000 -1000 6000 6000; nsdm 0 0 1885 0 1885 2000 1085 2000 1085 600 800 600 800 2000 0 2000
+nsdm.6a: nsdm.6a
+  pass areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 2000; nsdm 1180 0 1980 2000
+  fail areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 2000; nsdm 1175 0 1975 2000
+  pass areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 800; nsdm 1010 1010 1810 1810
+nsd.2: nsd.2 nsd.2.notch nsd.2.cross
+  pass nsdm 0 0 800 2000; nsdm 1180 0 1980 2000
+  fail nsdm 0 0 800 2000; nsdm 1175 0 1975 2000
+  fail nsdm 0 0 1975 0 1975 2000 1175 2000 1175 600 800 600 800 2000 0 2000
+  pass areaid_ce 0 0 1000 3000; nsdm 100 100 900 1100; nsdm 1280 100 2080 1100
+  fail areaid_ce 0 0 1000 3000; nsdm 100 100 900 1100; nsdm 1275 100 2075 1100
+  pass areaid_ce -1000 -1000 6000 6000; nsdm 0 0 800 2000; nsdm 1175 0 1975 2000
+psd.1(core): psd.1.core
+  pass areaid_ce -1000 -1000 6000 6000; psdm 0 0 290 2000
+  fail areaid_ce -1000 -1000 6000 6000; psdm 0 0 285 2000
+psd.1: psd.1
+  pass areaid_ce 0 0 3000 3000; psdm -1000 500 1000 880
+  fail areaid_ce 0 0 3000 3000; psdm -1000 500 1000 875
+  pass areaid_ce -1000 -1000 6000 6000; psdm 0 0 290 2000
+psd.2(core): psd.2.core psd.2.core.notch
+  pass areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 800; psdm 1010 1010 1810 1810
+  fail areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 800; psdm 1005 1005 1805 1805
+  fail areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 2000; psdm 1085 0 1885 2000
+  fail areaid_ce -1000 -1000 6000 6000; psdm 0 0 1885 0 1885 2000 1085 2000 1085 600 800 600 800 2000 0 2000
+psdm.6a: psdm.6a
+  pass areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 2000; psdm 1180 0 1980 2000
+  fail areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 2000; psdm 1175 0 1975 2000
+  pass areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 800; psdm 1010 1010 1810 1810
+psd.2: psd.2 psd.2.notch psd.2.cross
+  pass psdm 0 0 800 2000; psdm 1180 0 1980 2000
+  fail psdm 0 0 800 2000; psdm 1175 0 1975 2000
+  fail psdm 0 0 1975 0 1975 2000 1175 2000 1175 600 800 600 800 2000 0 2000
+  pass areaid_ce 0 0 1000 3000; psdm 100 100 900 1100; psdm 1280 100 2080 1100
+  fail areaid_ce 0 0 1000 3000; psdm 100 100 900 1100; psdm 1275 100 2075 1100
+  pass areaid_ce -1000 -1000 6000 6000; psdm 0 0 800 2000; psdm 1175 0 1975 2000
+licon.6(core): licon.15.core
+  pass areaid_ce -1000 -1000 6000 6000; poly -200 -200 370 370; licon 0 0 170 170; npc -45 -45 215 215
+  fail areaid_ce -1000 -1000 6000 6000; poly -200 -200 370 370; licon 0 0 170 170; npc -40 -45 215 215
+  fail areaid_ce -1000 -1000 6000 6000; poly -200 -200 370 370; licon 0 0 170 170
+licon.15: licon.15
+  pass poly -200 -200 370 370; licon 0 0 170 170; npc -100 -100 270 270
+  fail poly -200 -200 370 370; licon 0 0 170 170; npc -95 -100 270 270
+  pass areaid_ce -1000 -1000 6000 6000; poly -200 -200 370 370; licon 0 0 170 170; npc -45 -45 215 215
+li.8: li.1.core
+  pass areaid_ce -1000 -1000 6000 6000; li 0 0 140 2000
+  fail areaid_ce -1000 -1000 6000 6000; li 0 0 135 2000
+li.1: li.1
+  pass li 0 0 170 1000
+  fail li 0 0 165 1000
+  pass areaid_ce 0 0 3000 3000; li -1000 500 1000 670
+  fail areaid_ce 0 0 3000 3000; li -1000 500 1000 665
+  pass areaid_ce -1000 -1000 6000 6000; li 0 0 165 1000
+li.7(core): li.3.core li.3.core.notch
+  pass areaid_ce -1000 -1000 6000 6000; li 0 0 300 2000; li 440 0 740 2000
+  fail areaid_ce -1000 -1000 6000 6000; li 0 0 300 2000; li 435 0 735 2000
+  fail areaid_ce -1000 -1000 6000 6000; li 0 0 735 0 735 2000 435 2000 435 600 300 600 300 2000 0 2000
+li.3: li.3 li.3.notch
+  pass li 0 0 300 2000; li 470 0 770 2000
+  fail li 0 0 300 2000; li 465 0 765 2000
+  fail li 0 0 765 0 765 2000 465 2000 465 600 300 600 300 2000 0 2000
+  pass areaid_ce -1000 -1000 6000 6000; li 0 0 300 2000; li 465 0 765 2000
+li.3.cross: li.3.cross
+  pass areaid_ce 0 0 750 2000; li 350 100 650 1100; li 820 100 1120 1100
+  fail areaid_ce 0 0 750 2000; li 350 100 650 1100; li 815 100 1115 1100
+m2.4(core): m2.4.core
+  pass areaid_ce -1000 -1000 6000 6000; via 0 0 150 150; met2 -45 -45 195 195
+  fail areaid_ce -1000 -1000 6000 6000; via 0 0 150 150; met2 -40 -45 195 195
+  pass via 0 0 150 150; met2 -40 -45 195 195
+m2.4: m2.4
+  pass via 0 0 150 150; met2 -55 -55 205 205
+  fail via 0 0 150 150; met2 -50 -55 205 205
+  pass areaid_ce -1000 -1000 6000 6000; via 0 0 150 150; met2 -45 -45 195 195
+m2.5: m2.5
+  pass via 0 0 150 150; met2 -85 -55 235 205
+  fail via 0 0 150 150; met2 -80 -55 235 205
+  pass areaid_ce -1000 -1000 6000 6000; via 0 0 150 150; met2 -45 -45 195 195
+ldntm.1: ldntm.1
+  pass areaid_ce -1000 -1000 6000 6000; ldntm 0 0 700 2000
+  fail areaid_ce -1000 -1000 6000 6000; ldntm 0 0 695 2000
+ldntm.2: ldntm.2 ldntm.2.notch
+  pass areaid_ce -1000 -1000 6000 6000; ldntm 0 0 1000 2000; ldntm 1700 0 2700 2000
+  fail areaid_ce -1000 -1000 6000 6000; ldntm 0 0 1000 2000; ldntm 1695 0 2695 2000
+  pass areaid_ce -1000 -1000 6000 6000; ldntm 0 0 2700 0 2700 2000 1700 2000 1700 600 1000 600 1000 2000 0 2000
+  fail areaid_ce -1000 -1000 6000 6000; ldntm 0 0 2695 0 2695 2000 1695 2000 1695 600 1000 600 1000 2000 0 2000
+  pass ldntm 0 0 400 2000; ldntm 800 0 1200 2000
+# Thick oxide, SONOS, redistribution and the module cut
+thkox.1: thkox.1
+  pass thkox 0 0 600 2000
+  fail thkox 0 0 595 2000
+  pass areaid_ce -1000 -1000 6000 6000; thkox 0 0 300 2000
+thkox.2: thkox.2 thkox.2.notch
+  pass thkox 0 0 1000 2000; thkox 1700 0 2700 2000
+  fail thkox 0 0 1000 2000; thkox 1695 0 2695 2000
+  pass thkox 0 0 2700 0 2700 2000 1700 2000 1700 600 1000 600 1000 2000 0 2000
+  fail thkox 0 0 2695 0 2695 2000 1695 2000 1695 600 1000 600 1000 2000 0 2000
+  pass areaid_ce -1000 -1000 6000 6000; thkox 0 0 1000 2000; thkox 1400 0 2400 2000
+difftap.21: difftap.21
+  pass diff 0 0 1000 1000; hvi -300 -300 1300 1300
+  pass diff 0 0 1000 1000; hvi 1300 0 2300 1000
+  fail diff 0 0 1000 1000; hvi -300 -300 995 1300
+MR_thkox.CON.1: MR_thkox.CON.1
+  pass diff 0 0 1000 1000; thkox -300 -300 1300 1300
+  pass diff 0 0 1000 1000; thkox 1300 0 2300 1000
+  fail diff 0 0 1000 1000; thkox -300 -300 995 1300
+tunm.1: tunm.1
+  pass tunm 0 0 410 2000
+  fail tunm 0 0 405 2000
+tunm.2: tunm.2 tunm.2.notch
+  pass tunm 0 0 1000 2000; tunm 1500 0 2500 2000
+  fail tunm 0 0 1000 2000; tunm 1495 0 2495 2000
+  pass tunm 0 0 2500 0 2500 2000 1500 2000 1500 600 1000 600 1000 2000 0 2000
+  fail tunm 0 0 2495 0 2495 2000 1495 2000 1495 600 1000 600 1000 2000 0 2000
+tunm: MR_tunm.CON.1
+  pass met1 0 0 1000 1000
+  fail tunm 0 0 1000 1000
+rdl.1: rdl.1
+  pass rdl 0 0 10000 12000
+  fail rdl 0 0 9995 12000
+rdl.2: rdl.2 rdl.2.notch
+  pass rdl 0 0 10000 2000; rdl 20000 0 30000 2000
+  fail rdl 0 0 10000 2000; rdl 19995 0 29995 2000
+  fail rdl 0 0 29995 0 29995 24000 19995 24000 19995 10000 10000 10000 10000 24000 0 24000
+rdl: MR_rdl.CON.1
+  pass met5 0 0 2000 2000
+  fail rdl 0 0 10000 10000
+x.26: x.26
+  pass @advSeal_6um met1 0 0 5000 5000; diff 5000 0 6000 1000
+  fail @advSeal_6um met1 0 0 5000 5000; diff 5005 0 6000 1000
+  pass met1 0 0 5000 5000
+moduleCut: moduleCut.1
+  pass met1 0 0 1000 1000
+  fail areaid_moduleCut 0 0 1000 1000
+# Resistor implant, and the licons on it
+urpm.1: urpm.1
+  pass urpm 0 0 1270 2000
+  fail urpm 0 0 1265 2000
+urpm.2: urpm.2 urpm.2.notch
+  pass urpm 0 0 1500 2000; urpm 2340 0 3840 2000
+  fail urpm 0 0 1500 2000; urpm 2335 0 3835 2000
+  pass urpm 0 0 3840 0 3840 2000 2340 2000 2340 600 1500 600 1500 2000 0 2000
+  fail urpm 0 0 3835 0 3835 2000 2335 2000 2335 600 1500 600 1500 2000 0 2000
+poly.res: MR_poly.LEN.2
+  pass poly 0 0 1060 350; rpm -300 -300 1360 650; poly_rs 200 0 860 350
+  fail poly 0 0 1060 350; rpm -300 -300 1360 650; poly_rs 200 0 855 350
+  fail poly 0 0 1060 350; urpm -300 -300 1360 650; poly_rs 200 0 855 350
+licon.CON.13: MR_licon.CON.13
+  pass poly 0 0 4000 2850; psdm -200 -200 4200 3050; poly_rs 1500 0 2500 2850; rpm -200 -200 4200 3050; licon 400 400 590 2400
+  fail poly 0 0 4000 2850; psdm -200 -200 4200 3050; poly_rs 1500 0 2500 2850; licon 400 400 590 2400
+licon.CON.xx: MR_licon.CON.xx
+  pass poly 0 0 4000 2850; psdm -200 -200 4200 3050; poly_rs 1500 0 2500 2850; licon 400 400 570 570
+  fail poly 0 0 4000 2850; psdm -200 -200 4200 3050; poly_rs 1500 0 2500 2850; rpm -200 -200 4200 3050; licon 400 400 570 570
+  fail poly 0 0 4000 2850; psdm -200 -200 4200 3050; poly_rs 1500 0 2500 2850; urpm -200 -200 4200 3050; licon 400 400 570 570
+licon.SP.16: MRW_licon.SP.16
+  pass licon 0 0 190 2000; licon 700 0 890 2000
+  fail licon 0 0 190 2000; licon 695 0 885 2000
+licon.ANG.1: MR_licon.ANG.1
+  pass licon 0 0 170 170
+  fail licon 0 0 170 0 0 170
+  pass areaid_seal -500 -500 9000 9000; licon 0 0 170 0 0 170
+# MiM plates and the vias beside them
+capm.5: capm.5
+  pass capm 0 0 2000 2000; via3 2140 900 2340 1100
+  fail capm 0 0 2000 2000; via3 2135 900 2335 1100
+  pass capm 0 0 2000 2000; via3 140 900 340 1100
+cap2m.5: cap2m.5
+  pass cap2m 0 0 2000 2000; via4 2200 600 3000 1400
+  fail cap2m 0 0 2000 2000; via4 2195 600 2995 1400
+  pass cap2m 0 0 2000 2000; via4 200 600 1000 1400
+# Cuts: the box, and the seal ring
+ct.1: ct.1
+  pass mcon 0 0 170 170
+  fail mcon 0 0 170 175
+  fail mcon 0 0 165 170
+  fail mcon 0 0 170 0 170 170 165 170 165 165 0 165
+  pass areaid_seal -500 -500 9000 9000; mcon 0 0 3000 170; mcon 0 2830 3000 3000; mcon 0 170 170 2830; mcon 2830 170 3000 2830
+ct.ring.min: MR_mcon.WID.2
+  pass areaid_seal -500 -500 9000 9000; mcon 0 0 3000 170; mcon 0 2830 3000 3000; mcon 0 170 170 2830; mcon 2830 170 3000 2830
+  fail areaid_seal -500 -500 9000 9000; mcon 0 0 3000 165; mcon 0 2835 3000 3000; mcon 0 165 165 2835; mcon 2835 165 3000 2835
+ct.ring.max: MR_mcon.WID.3
+  pass areaid_seal -500 -500 9000 9000; mcon 0 0 3000 170; mcon 0 2830 3000 3000; mcon 0 170 170 2830; mcon 2830 170 3000 2830
+  fail areaid_seal -500 -500 9000 9000; mcon 0 0 3000 175; mcon 0 2825 3000 3000; mcon 0 175 175 2825; mcon 2825 175 3000 2825
+ct.ring.seal: MR_mcon.CON.1
+  pass areaid_seal -500 -500 9000 9000; mcon 0 0 3000 170; mcon 0 2830 3000 3000; mcon 0 170 170 2830; mcon 2830 170 3000 2830
+  fail areaid_seal 5 -500 9000 9000; mcon 0 0 3000 170; mcon 0 2830 3000 3000; mcon 0 170 170 2830; mcon 2830 170 3000 2830
+via.1a: via.1a
+  pass via 0 0 150 150
+  fail via 0 0 150 155
+  fail via 0 0 145 150
+  fail via 0 0 150 0 150 150 145 150 145 145 0 145
+  pass areaid_seal -500 -500 9000 9000; via 0 0 3000 200; via 0 2800 3000 3000; via 0 200 200 2800; via 2800 200 3000 2800
+via.ring.min: via.3
+  pass areaid_seal -500 -500 9000 9000; via 0 0 3000 200; via 0 2800 3000 3000; via 0 200 200 2800; via 2800 200 3000 2800
+  fail areaid_seal -500 -500 9000 9000; via 0 0 3000 195; via 0 2805 3000 3000; via 0 195 195 2805; via 2805 195 3000 2805
+via.ring.max: via.3.max
+  pass areaid_seal -500 -500 9000 9000; via 0 0 3000 200; via 0 2800 3000 3000; via 0 200 200 2800; via 2800 200 3000 2800
+  fail areaid_seal -500 -500 9000 9000; via 0 0 3000 205; via 0 2795 3000 3000; via 0 205 205 2795; via 2795 205 3000 2795
+via.ring.seal: via.3.seal
+  pass areaid_seal -500 -500 9000 9000; via 0 0 3000 200; via 0 2800 3000 3000; via 0 200 200 2800; via 2800 200 3000 2800
+  fail areaid_seal 5 -500 9000 9000; via 0 0 3000 200; via 0 2800 3000 3000; via 0 200 200 2800; via 2800 200 3000 2800
+via2.1a: via2.1a
+  pass via2 0 0 200 200
+  fail via2 0 0 200 205
+  fail via2 0 0 195 200
+  fail via2 0 0 200 0 200 200 195 200 195 195 0 195
+  pass areaid_seal -500 -500 9000 9000; via2 0 0 3000 200; via2 0 2800 3000 3000; via2 0 200 200 2800; via2 2800 200 3000 2800
+via2.ring.min: via2.3
+  pass areaid_seal -500 -500 9000 9000; via2 0 0 3000 200; via2 0 2800 3000 3000; via2 0 200 200 2800; via2 2800 200 3000 2800
+  fail areaid_seal -500 -500 9000 9000; via2 0 0 3000 195; via2 0 2805 3000 3000; via2 0 195 195 2805; via2 2805 195 3000 2805
+via2.ring.max: via2.3.max
+  pass areaid_seal -500 -500 9000 9000; via2 0 0 3000 200; via2 0 2800 3000 3000; via2 0 200 200 2800; via2 2800 200 3000 2800
+  fail areaid_seal -500 -500 9000 9000; via2 0 0 3000 205; via2 0 2795 3000 3000; via2 0 205 205 2795; via2 2795 205 3000 2795
+via2.ring.seal: via2.3.seal
+  pass areaid_seal -500 -500 9000 9000; via2 0 0 3000 200; via2 0 2800 3000 3000; via2 0 200 200 2800; via2 2800 200 3000 2800
+  fail areaid_seal 5 -500 9000 9000; via2 0 0 3000 200; via2 0 2800 3000 3000; via2 0 200 200 2800; via2 2800 200 3000 2800
+via3.1: via3.1
+  pass via3 0 0 200 200
+  fail via3 0 0 200 205
+  fail via3 0 0 195 200
+  fail via3 0 0 200 0 200 200 195 200 195 195 0 195
+  pass areaid_seal -500 -500 9000 9000; via3 0 0 3000 200; via3 0 2800 3000 3000; via3 0 200 200 2800; via3 2800 200 3000 2800
+via4.1: via4.1
+  pass via4 0 0 800 800
+  fail via4 0 0 800 805
+  fail via4 0 0 795 800
+  fail via4 0 0 800 0 800 800 795 800 795 795 0 795
+  pass areaid_seal -500 -500 9000 9000; via4 0 0 8000 800; via4 0 7200 8000 8000; via4 0 800 800 7200; via4 7200 800 8000 7200
+via4.ring.min: via4.3
+  pass areaid_seal -500 -500 9000 9000; via4 0 0 8000 800; via4 0 7200 8000 8000; via4 0 800 800 7200; via4 7200 800 8000 7200
+  fail areaid_seal -500 -500 9000 9000; via4 0 0 8000 795; via4 0 7205 8000 8000; via4 0 795 795 7205; via4 7205 795 8000 7205
+via4.ring.max: via4.3.max
+  pass areaid_seal -500 -500 9000 9000; via4 0 0 8000 800; via4 0 7200 8000 8000; via4 0 800 800 7200; via4 7200 800 8000 7200
+  fail areaid_seal -500 -500 9000 9000; via4 0 0 8000 805; via4 0 7195 8000 8000; via4 0 805 805 7195; via4 7195 805 8000 7195
+via4.ring.seal: via4.3.seal
+  pass areaid_seal -500 -500 9000 9000; via4 0 0 8000 800; via4 0 7200 8000 8000; via4 0 800 800 7200; via4 7200 800 8000 7200
+  fail areaid_seal 5 -500 9000 9000; via4 0 0 8000 800; via4 0 7200 8000 8000; via4 0 800 800 7200; via4 7200 800 8000 7200
+# Metal 1 over its cut, and its least area (the tap cells' pad, alone and on its rail)
+m1.5: m1.5
+  pass mcon 0 0 170 170; met1 -60 -30 230 400
+  fail mcon 0 0 170 170; met1 -55 -30 225 400; met1 0 200 600 400
+  fail mcon 0 0 170 170
+m1.6: m1.6
+  fail met1 0 0 290 230
+  pass met1 0 0 290 230; met1 290 0 1000 480
+  pass met1 0 0 290 290
+  fail met1 0 0 290 285
+# Metal holes
+m3.7: m3.7
+  pass met3 0 0 2400 1000; met3 0 1500 2400 2500; met3 0 1000 1000 1500; met3 1400 1000 2400 1500
+  fail met3 0 0 2400 1000; met3 0 1495 2400 2495; met3 0 1000 1000 1495; met3 1400 1000 2400 1495
+m4.7: m4.7
+  pass met4 0 0 2400 1000; met4 0 1500 2400 2500; met4 0 1000 1000 1500; met4 1400 1000 2400 1500
+  fail met4 0 0 2400 1000; met4 0 1495 2400 2495; met4 0 1000 1000 1495; met4 1400 1000 2400 1495
+m5.7: m5.7
+  pass met5 0 0 4350 2000; met5 0 2400 4350 4400; met5 0 2000 2000 2400; met5 2350 2000 4350 2400
+  fail met5 0 0 4350 2000; met5 0 2395 4350 4395; met5 0 2000 2000 2395; met5 2350 2000 4350 2395

@@ -443,6 +443,11 @@ That moves Ant.h per cell and Ant.i and Gat.f off the flat layout's numbers.
 | ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 365 (87%) | 366 (88%) | 114 | 0 | 21 | 31 | 0 |
 | sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 249 (94%) | 249 (94%) | 88 | 0 | 7 | 9 | 0 |
 
+sky130 has since grown to 332 rules: 312 (94%) run cell by cell, none by flat numbers, and 20 run
+flat (7 flat kinds on drawn layers, 11 on a derived layer, and two local kinds on a derived layer
+not computed per cell, one by an edge's length and one by cell placements). The table and the
+counts below are from before.
+
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
 what is left reads a derived layer: 55 rules, all of flat kinds, across the four
 decks, against 58 rules of flat kinds on drawn layers (asap7 has two more since its deck grew to
