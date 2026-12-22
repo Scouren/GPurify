@@ -31,7 +31,7 @@ pub fn build(b: *Build) void {
         b.pathJoin(&.{ b.graph.environ_map.get("HOME") orelse "/", ".cache/gpurify/foundry" });
     const update_goldens = b.option(bool, "update-goldens", "Write missing or changed tests/golden files, then fail so the change is reviewed") orelse false;
     const test_filters = b.option([]const []const u8, "test-filter", "Run only the suite tests whose names contain this (repeatable)") orelse &.{};
-    const slow_tests = b.option(bool, "slow-tests", "Run the field-solve tests too slow for Debug (on by default outside Debug)") orelse (optimize != .debug);
+    const slow_tests = b.option(bool, "slow-tests", "Run the slow tier too: TESTING.md (on by default outside Debug)") orelse (optimize != .debug);
     const alloc_traces = b.option(bool, "alloc-traces", "Record a stack trace at every test allocation, to find a leak a test reports (default false)") orelse false;
 
     const gompute_dep = b.dependency("gompute", .{});

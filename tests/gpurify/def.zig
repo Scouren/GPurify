@@ -88,9 +88,10 @@ const Case = struct {
         return gpurify.run(gpa, c.arena(), io, c.tmp.dir, c.inputs, .{ .checks = checks }, &.{}, &diag);
     }
 
-    const Substrate = struct { spef: []const u8, dspf: []const u8, resistors: []const struct { u1, f64 } };
+    const Substrate = struct { spef: []const u8, dspf: []const u8, resistors: []const struct { u1, f64 }, junctions: []const f64 };
 
-    /// PEX, both writers, and every substrate resistor: (to ground, ohms).
+    /// PEX, both writers, every substrate resistor (to ground, ohms) and
+    /// every junction capacitance, fF.
     fn substrate(c: *Case) !Substrate {
         const r = try c.run(.{ .pex = true });
         const network = &r.outputs.parasitics.?;
@@ -103,8 +104,13 @@ const Case = struct {
         var dspf: std.Io.Writer.Allocating = .init(c.arena());
         try gpurify.@"export".dspf.writeDspf(&dspf.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, pins, &header, &wdiag);
         var out: std.ArrayList(struct { u1, f64 }) = .empty;
-        for (network.to.items, network.kind.items, network.value.items) |to, k, v| if (k == .substrate_resistance) try out.append(c.arena(), .{ @intFromBool(to == .ground), v });
-        return .{ .spef = spef.written(), .dspf = dspf.written(), .resistors = out.items };
+        var junctions: std.ArrayList(f64) = .empty;
+        for (network.to.items, network.kind.items, network.value.items) |to, k, v| switch (k) {
+            .substrate_resistance => try out.append(c.arena(), .{ @intFromBool(to == .ground), v }),
+            .junction_cap => try junctions.append(c.arena(), v),
+            else => {},
+        };
+        return .{ .spef = spef.written(), .dspf = dspf.written(), .resistors = out.items, .junctions = junctions.items };
     }
 };
 
@@ -298,7 +304,12 @@ fn tapDeck(comptime backside: []const u8) []const u8 {
 
 /// A 200 µm die holding `nets`, owned by the caller.
 fn design(gpa_: Allocator, nets: []const u8) ![]u8 {
-    return std.fmt.allocPrint(gpa_, "VERSION 5.8 ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 1000 ;\nDIEAREA ( 0 0 ) ( 200000 200000 ) ;\n{s}\nEND DESIGN\n", .{nets});
+    return dieOf(gpa_, 200, nets);
+}
+
+/// A `side` µm die holding `nets`, owned by the caller.
+fn dieOf(gpa_: Allocator, side: u32, nets: []const u8) ![]u8 {
+    return std.fmt.allocPrint(gpa_, "VERSION 5.8 ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 1000 ;\nDIEAREA ( 0 0 ) ( {d}000 {d}000 ) ;\n{s}\nEND DESIGN\n", .{ side, side, nets });
 }
 
 fn runRow(r: *const gpurify.Run, name: []const u8) @import("check").report.RuleRun {
@@ -505,8 +516,8 @@ test "fill between two plates is in series, grounded or gone" {
 
 test "fill between two field-solved plates is solved in the field" {
     // Oracle: a reference composition. Nets a (met1) and b (met2), both
-    // field solved, with a 1 × 1 µm fill piece between them 0.1 µm from
-    // each. Solved once with the piece as a named, field-solved net f, its
+    // field solved, with a 0.4 × 0.4 µm fill piece between them 0.1 µm
+    // from each. Solved once with the piece as a named, field-solved net f, its
     // Maxwell matrix gives every coupling and ground capacitance; a floating
     // piece is then the one-conductor Schur complement, a–b gaining
     // c_af c_bf / (c_af + c_bf + c_fg) and a's ground c_af c_fg / (…); a
@@ -537,12 +548,12 @@ test "fill between two field-solved plates is solved in the field" {
         \\
     ;
     const plates =
-        \\- a + RECT met1 ( 0 0 ) ( 1000 1000 ) ;
-        \\- b + RECT met2 ( 0 0 ) ( 1000 1000 ) ;
+        \\- a + RECT met1 ( 0 0 ) ( 400 400 ) ;
+        \\- b + RECT met2 ( 0 0 ) ( 400 400 ) ;
         \\
     ;
-    const fill = "FILLS 1 ;\n- LAYER fillm RECT ( 0 0 ) ( 1000 1000 ) ;\nEND FILLS\n";
-    const named = try fieldCaps(deck_head ++ "pex_field nets \"a\" \"b\" \"f\"\n", "SPECIALNETS 3 ;\n" ++ plates ++ "- f + RECT fillm ( 0 0 ) ( 1000 1000 ) ;\nEND SPECIALNETS\n", lib);
+    const fill = "FILLS 1 ;\n- LAYER fillm RECT ( 0 0 ) ( 400 400 ) ;\nEND FILLS\n";
+    const named = try fieldCaps(deck_head ++ "pex_field nets \"a\" \"b\" \"f\"\n", "SPECIALNETS 3 ;\n" ++ plates ++ "- f + RECT fillm ( 0 0 ) ( 400 400 ) ;\nEND SPECIALNETS\n", lib);
     const k = named.af + named.bf + named.fg;
     const floating = try fieldCaps(deck_head ++ "pex_fill fillm floating\npex_field nets \"a\" \"b\"\n", "SPECIALNETS 2 ;\n" ++ plates ++ "END SPECIALNETS\n" ++ fill, lib);
     const grounded = try fieldCaps(deck_head ++ "pex_fill fillm grounded\npex_field nets \"a\" \"b\"\n", "SPECIALNETS 2 ;\n" ++ plates ++ "END SPECIALNETS\n" ++ fill, lib);
@@ -755,10 +766,10 @@ test "two taps on a floating backside are one resistor between their nets" {
 }
 
 test "a well's junction is a c card in dspf and a comment in spef" {
-    // Oracle: closed form (PEX-013, the SPICE depletion law): the 10 × 10
-    // µm well, 100 µm² and 40 µm of sidewall at 500 aF/µm² and 200 aF/µm,
-    // reverse biased 1.6 V against 0.8 V with grading ½, is `58 / √3 =
-    // 33.486 fF` from `vdd` to its silicon side; DSPF writes it as a `C`
+    // Oracle: closed form (PEX-013, the SPICE depletion law): the 4 × 4 µm
+    // well, 16 µm² and 16 µm of sidewall at 500 aF/µm² and 200 aF/µm,
+    // reverse biased 1.6 V against 0.8 V with grading ½, is `11.2 / √3 =
+    // 6.466 fF` from `vdd` to its silicon side; DSPF writes it as a `C`
     // card, SPEF (whose sections cannot hold it) as a comment.
     const well_lef = "VERSION 5.8 ;\nUNITS DATABASE MICRONS 1000 ; END UNITS\nLAYER tap TYPE ROUTING ; WIDTH 1 ; END tap\nLAYER nwell TYPE ROUTING ; WIDTH 1 ; END nwell\nEND LIBRARY\n";
     const well_deck =
@@ -776,17 +787,11 @@ test "a well's junction is a c card in dspf and a comment in spef" {
         \\pex_junction nwell depth 2um area 500aF/um2 sidewall 200aF/um grading 0.5 potential 800mV bias 1600mV
         \\
     ;
-    var c: Case = try .init(try design(gpa, "SPECIALNETS 2 ;\n- vdd + RECT nwell ( 0 0 ) ( 10000 10000 ) ;\n- vss + RECT tap ( 20000 0 ) ( 22000 2000 ) ;\nEND SPECIALNETS"), well_lef, well_deck);
+    var c: Case = try .init(try dieOf(gpa, 10, "SPECIALNETS 2 ;\n- vdd + RECT nwell ( 0 0 ) ( 4000 4000 ) ;\n- vss + RECT tap ( 7000 0 ) ( 9000 2000 ) ;\nEND SPECIALNETS"), well_lef, well_deck);
     defer c.deinit();
     const s = try c.substrate();
-    const r = try c.run(.{ .pex = true });
-    const network = &r.outputs.parasitics.?;
-    var caps: usize = 0;
-    for (network.kind.items, network.value.items) |k, v| if (k == .junction_cap) {
-        caps += 1;
-        try testing.expectApproxEqRel(58.0 / @sqrt(3.0), v, 1e-12);
-    };
-    try testing.expectEqual(1, caps);
+    try testing.expectEqual(1, s.junctions.len);
+    try testing.expectApproxEqRel(11.2 / @sqrt(3.0), s.junctions[0], 1e-12);
     try testing.expect(std.mem.indexOf(u8, s.spef, "// junction vdd") != null);
     var lines = std.mem.splitScalar(u8, s.dspf, '\n');
     const card = while (lines.next()) |l| (if (l.len > 0 and l[0] == 'C' and std.mem.indexOf(u8, l, "vdd") != null) break true) else false;
