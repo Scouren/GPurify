@@ -17,8 +17,9 @@ const geom = @import("geom");
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
 const ingest = @import("ingest");
-const What = @FieldType(ingest.deck.Unwritten, "what");
-const SkipReason = @import("check").report.SkipReason;
+const What = ingest.deck.unwritten.What;
+const check = @import("check");
+const SkipReason = check.report.SkipReason;
 const Loaded = @import("load.zig").Loaded;
 const Outputs = @import("run.zig").Outputs;
 
