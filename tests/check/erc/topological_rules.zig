@@ -242,6 +242,7 @@ test "a conductor on a net no device reaches is flagged" {
     defer s.deinit();
     var t: tables.UnconnectedPinTable = .{ .head = try common.head(id) };
     defer erc.rule_set.deinitTable(gpa, &t);
+    try t.exempt.append(gpa, null);
     try t.layer_start.appendSlice(gpa, &.{ 0, 1 });
     try t.layer.append(gpa, e.case.layers.rail);
     try topo.checkUnconnectedPin(s.record(), e.design(), &e.facts, &t);
@@ -259,6 +260,7 @@ test "an unconnected pin rule naming no layer examines nothing" {
     defer s.deinit();
     var t: tables.UnconnectedPinTable = .{ .head = try common.head(id) };
     defer erc.rule_set.deinitTable(gpa, &t);
+    try t.exempt.append(gpa, null);
     try t.layer_start.appendSlice(gpa, &.{ 0, 0 });
     try topo.checkUnconnectedPin(s.record(), e.design(), &e.facts, &t);
     const run = try common.runOf(s.runs.items, id);
