@@ -60,6 +60,7 @@ A 170 nm licon on the gate, where poly crosses diff, is a 28 900 nm² shape on `
 | `and`, `or`, `not` | layer | Intersection, union and difference, left to right. |
 | `.sized(len)` | length | Every shape grown by `len` on all sides, corners square; a negative `len` shrinks, and a part no wider than twice the shrink disappears. `.sized(-a).sized(a)` keeps the parts wider than `2a`. |
 | `.interacting(L)` / `.not_interacting(L)` | layer | The shapes that touch or overlap a shape on `L`, a shared corner included, or the others. |
+| `.interacting(L, lo, hi)` / `.not_interacting(L, lo, hi)` | layer, counts | The shapes that touch or overlap `lo` to `hi` shapes of `L`, or the others; without `hi`, `lo` or more. |
 | `.inside(L)` | layer | The shapes entirely covered by `L`; touching `L`'s boundary from inside counts. |
 | `.outside(L)` / `.not_overlapping(L)` | layer | The shapes that share no area with `L`; touching is outside. |
 | `.holes()` | none | Each hole, filled, islands in it included. |

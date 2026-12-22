@@ -53,6 +53,11 @@
 #         axis (KLayout moves every non-horizontal edge `dx` along x, every
 #         non-vertical one `dy` along y: a Minkowski sum with a segment)
 #   wch   the same chain `& met1`, as that deck takes it
+#   two   the area of each polygon of met1.interacting(met2, 2, 2), both merged
+#   notone  the same of the met1 polygons interacting(met2, 1, 1) leaves out.
+#         Not not_interacting(met2, 1, 1): KLayout 0.30 returns nothing from it
+#         where no polygon touches met2 at all, though not_interacting(met2, 1)
+#         returns every polygon there
 #   opp, adj  for each drawn polygon of met1: 0 when no one figure of met2
 #         covers it (GPurify's unhosted reading); else the largest whole
 #         limit L up to 41 at which the polygon's enclosed_check(figure, L,
@@ -249,6 +254,9 @@ def check(index, layers)
   wide = m1.merged.sized(-h, 0, 2).sized(0, -h, 2).sized(h, 0, 2).sized(0, h, 2)
   wide.merged.each { |p| out << ['wsz', p.area2 / 2] }
   (wide & m1).merged.each { |p| out << ['wch', p.area2 / 2] }
+  m1.merged.interacting(m2.merged, 2, 2).each { |p| out << ['two', p.area2 / 2] }
+  one = m1.merged.interacting(m2.merged, 1, 1).each.to_a
+  m1.merged.each { |p| out << ['notone', p.area2 / 2] unless one.include?(p) }
   shared = corners90((m1 & m2).merged)
   own = corners90(m1.merged)
   (shared & own).each { out << ['bd', 1] }

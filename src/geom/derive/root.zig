@@ -7,7 +7,7 @@
 //! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (size.zig)
 //! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withHolesInto`, `withRectInto`, `rectanglesInto` (measure.zig)
 //! - `interactingInto`, `insideInto`, `insideFlags`, `outsideInto`, `overlappingInto`, `overlappingFlags`,
-//!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
+//!   `coveringInto`, `touchingInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
 //!   `extendedInto`, `withLengthInto` (edges.zig)
 //! - `Near`, `nearPairsInto`, `Conflicts`, `leleInto`, `leleMaskInto`, `SadpPart`, `sadpInto` (decompose.zig)
@@ -36,6 +36,7 @@ pub const withRectInto = measure.withRectInto;
 pub const rectanglesInto = measure.rectanglesInto;
 
 pub const interactingInto = relate.interactingInto;
+pub const touchingInto = relate.touchingInto;
 pub const insideInto = relate.insideInto;
 pub const insideFlags = relate.insideFlags;
 pub const outsideInto = relate.outsideInto;

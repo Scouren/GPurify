@@ -1,8 +1,8 @@
 //! KLayout as the second checker of the DRC kinds extended to 45-degree
 //! edges (D01): the edge kinds, the Euclidean region enclosure, the
 //! opposite and adjacent enclosure, cut size, overlap, bend and the
-//! one-axis sizing chain of the wide parts, on random
-//! octilinear structures, against the same rules stated in KLayout's own
+//! one-axis sizing chain of the wide parts, and the counted `interacting`,
+//! on random octilinear structures, against the same rules stated in KLayout's own
 //! operations (klayout_45.rb says which operation states which
 //! reading). Findings are compared as name-and-place lists: per rule and
 //! structure, the sorted values each tool reports. Every structure where
@@ -52,11 +52,15 @@ const rules =
     \\rule wsz area(wsz_l) >= 1000000nm2
     \\layer wch_l = wsz_l and met1
     \\rule wch area(wch_l) >= 1000000nm2
+    \\layer two_l = met1.interacting(met2, 2, 2)
+    \\rule two area(two_l) >= 1000000nm2
+    \\layer notone_l = met1.not_interacting(met2, 1, 1)
+    \\rule notone area(notone_l) >= 1000000nm2
     \\rule opp enclosure(met1, met2, opposite) >= 41nm
     \\rule adj enclosure(met1, met2, adjacent) >= 41nm
     \\
 ;
-const rule_ids = [_][]const u8{ "len", "sp", "w", "fs", "fsp", "enc", "ence", "encr", "encro", "sepe", "ov", "cs", "bd", "wsz", "wch", "opp", "adj" };
+const rule_ids = [_][]const u8{ "len", "sp", "w", "fs", "fsp", "enc", "ence", "encr", "encro", "sepe", "ov", "cs", "bd", "wsz", "wch", "two", "notone", "opp", "adj" };
 /// Rules whose findings are compared by count, not value.
 const counted = [_][]const u8{ "enc", "bd" };
 

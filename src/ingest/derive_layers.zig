@@ -163,7 +163,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
+            .sized, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -197,7 +197,7 @@ const Pass = struct {
                 d.folded.clear();
                 if (!box.isEmpty()) try derive.boxesInto(gpa, &.{box}, &d.folded);
             },
-            .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
+            .sized, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
             // A cell selection and a selection by net copy rows instead.
             .edges, .part, .with_length, .oriented, .in_cells, .placements, .nets, .nets_touching, .supply_nets => unreachable,
@@ -216,6 +216,7 @@ const Pass = struct {
         switch (op) {
             .sized => |s| try derive.sizedInto(gpa, a, s.dx, s.dy, out),
             .interacting => |keep| try derive.interactingInto(gpa, a, b, keep, out),
+            .touching => |t| try derive.touchingInto(gpa, a, b, t.lo, t.hi, t.keep, out),
             .inside => try derive.insideInto(gpa, a, b, out),
             .outside => try derive.outsideInto(gpa, a, b, out),
             .overlapping => try derive.overlappingInto(gpa, a, b, true, out),

@@ -217,6 +217,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
         try ids(w, t.operands(id));
         switch (op) {
             .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .edges, .part, .oriented, .texts_outside, .nets_touching, .supply_nets => {},
+            .touching => |n| try range(w, "shapes", n.lo, if (n.hi == std.math.maxInt(u32)) std.math.maxInt(i128) else n.hi),
             .sized => |s| try w.print(",\"dx_nm\":{d},\"dy_nm\":{d}", .{ s.dx, s.dy }),
             .with_area => |r| try range(w, "nm2", r.lo, r.hi),
             .with_width => |r| try range(w, "2w2_nm2", r.lo, r.hi),
@@ -250,6 +251,7 @@ fn opWord(op: ingest_deck.DerivedOp) []const u8 {
     return switch (op) {
         .covering => |keep| if (keep) "covering" else "not_covering",
         .interacting => |keep| if (keep) "interacting" else "not_interacting",
+        .touching => |t| if (t.keep) "interacting" else "not_interacting",
         .part => |inside| if (inside) "inside_part" else "outside_part",
         .rectangles => |x| if (x.keep) (if (x.square) "squares" else "rectangles") else (if (x.square) "non_squares" else "non_rectangles"),
         .oriented => |vertical| if (vertical) "vertical" else "horizontal",

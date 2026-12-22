@@ -152,6 +152,8 @@ E holds the whole of a second, small `sel` shape.
 | `.sized(dx, dy)` | Every shape grown by `dx` left and right and by `dy` above and below. Both negative shrinks. One growing and one shrinking is an error; chain two `.sized` for that. |
 | `.interacting(L)` | The shapes that touch or overlap a shape on `L`. Sharing only a corner counts. |
 | `.not_interacting(L)` | The shapes that do not. |
+| `.interacting(L, lo, hi)` | The shapes that touch or overlap `lo` to `hi` shapes of `L`, counted after `L` merges. `.interacting(L, lo)` has no upper bound. `lo` is 1 or more. It takes no edge layer. |
+| `.not_interacting(L, lo, hi)`, `.not_interacting(L, lo)` | The other shapes: those touching fewer than `lo` or more than `hi`. |
 | `.inside(L)` | The shapes entirely covered by `L`. A shape may touch `L`'s boundary from inside. |
 | `.outside(L)` | The shapes that share no area with `L`. A shape that only touches `L` is outside. |
 | `.not_overlapping(L)` | The same as `.outside(L)`. |

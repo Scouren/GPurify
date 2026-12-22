@@ -304,7 +304,7 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// Whether derived layer `layer` of `table` (its first `drawn` layers
 /// drawn) is computed cell by cell where a rule reads it: a boolean
 /// (`and`, `or`, `not`) or a selection of whole figures (`interacting`,
-/// `not_interacting`, `inside`, `outside`, `overlapping`, `covering`,
+/// `not_interacting`, either with a count, `inside`, `outside`, `overlapping`, `covering`,
 /// `not_covering`: each relates a merged figure only to figures touching
 /// it), or of one merged figure alone (`holes`, `extents`, `with_area`,
 /// `with_width`, `rectangles`, `with_bbox`, `with_holes`: its filled holes, its box, or
@@ -454,7 +454,7 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         .edges, .@"and", .@"or", .not, .interacting, .part, .oriented => {},
         else => return false,
     } else switch (op) {
-        .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering => {},
+        .@"and", .@"or", .not, .interacting, .touching, .inside, .outside, .overlapping, .covering => {},
         // Of one merged figure alone, kept within its box.
         .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_holes => {},
         // Past its box by at most the sizing, which frames isolate.
