@@ -79,8 +79,11 @@ test "a device the parent changes at one placement refuses the hierarchical card
     // Oracle: the flat run's own cards, which hold two different devices,
     // so one card in the cell would be wrong at a placement. Untouched,
     // the two are one device and one card. The parent then changes the
-    // second transistor: more diffusion under the gate alone (another
-    // width), or sky130's low-Vt marker over it (another model); no
+    // second transistor: more diffusion under the gate alone (more channel
+    // on the same source and drain edges, so a longer one as the deck's
+    // `measure edges` reads it: the 0.15 um by 0.42 um channel and the
+    // 0.15 um by 0.18 um added, over 0.42 um, is 0.214 um), or sky130's
+    // low-Vt marker over it (another model); no
     // conductor's shape moves, so the cell still extracts the nets and only
     // the cards tell the placements apart. Diffusion widened source to
     // drain is a conductor's shape: the nets leave the cell, and both
@@ -89,10 +92,10 @@ test "a device the parent changes at one placement refuses the hierarchical card
     defer arena_state.deinit();
     const a = arena_state.allocator();
     const Rects = @FieldType(gds.Structure, "rects");
-    const Case = struct { change: enum { nothing, width, model, conductor }, rects: Rects };
+    const Case = struct { change: enum { nothing, length, model, conductor }, rects: Rects };
     const cases = [_]Case{
         .{ .change = .nothing, .rects = &.{} },
-        .{ .change = .width, .rects = &.{.{ 65, 20, .{ 20400, 420, 20550, 600 } }} },
+        .{ .change = .length, .rects = &.{.{ 65, 20, .{ 20400, 420, 20550, 600 } }} },
         .{ .change = .model, .rects = &.{.{ 125, 44, .{ 19800, -200, 21200, 800 } }} },
         .{ .change = .conductor, .rects = &.{.{ 65, 20, .{ 20000, 420, 21000, 600 } }} },
     };
@@ -105,9 +108,13 @@ test "a device the parent changes at one placement refuses the hierarchical card
         const placed = gpurify.hier_pex.cards.cardsInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &cards, &why);
         try testing.expectEqual(@as(usize, 2), cards.flat.deviceCount());
         const models = cards.flat.device_model.items;
-        const width = [2]f64{ try widthOf(&cards.flat, 0), try widthOf(&cards.flat, 1) };
+        const width = [2]f64{ try sizeOf(&cards.flat, 0, .width), try sizeOf(&cards.flat, 1, .width) };
+        const length = [2]f64{ try sizeOf(&cards.flat, 0, .length), try sizeOf(&cards.flat, 1, .length) };
         try testing.expectEqual(c.change != .model, std.mem.eql(u8, models[0], models[1]));
-        try testing.expectEqual(c.change == .nothing or c.change == .model, width[0] == width[1]);
+        try testing.expectEqual(c.change != .conductor, width[0] == width[1]);
+        try testing.expectEqual(c.change != .length, length[0] == length[1]);
+        // Whole grid units: 214 over 150.
+        if (c.change == .length) try testing.expectApproxEqAbs(600.0 / 420.0, @max(length[0], length[1]) / @min(length[0], length[1]), 0.5 / 150.0);
         switch (c.change) {
             .nothing => {
                 try placed;
@@ -117,7 +124,7 @@ test "a device the parent changes at one placement refuses the hierarchical card
                 try placed;
                 try testing.expectEqualSlices(u32, &.{ 0, 1 }, cards.top);
             },
-            .width, .model => {
+            .length, .model => {
                 try testing.expectError(error.Refused, placed);
                 try testing.expectEqualStrings("the devices of nfet differ between its placements X0 and X1, so no one subcircuit holds them", why);
                 try testing.expectError(error.Refused, hier_pex.spiceOf(a, &hier));
@@ -126,9 +133,10 @@ test "a device the parent changes at one placement refuses the hierarchical card
     }
 }
 
-/// Device `d`'s drawn width.
-fn widthOf(s: *const gpurify.@"export".subckt.Subckt, d: usize) !f64 {
+/// Device `d`'s width or length.
+fn sizeOf(s: *const gpurify.@"export".subckt.Subckt, d: usize, size: enum { width, length }) !f64 {
     const params = s.paramsOf(d);
-    for (params.names, params.values) |name, value| if (std.ascii.eqlIgnoreCase(name, "w")) return value.length;
+    const want = if (size == .width) "w" else "l";
+    for (params.names, params.values) |name, value| if (std.ascii.eqlIgnoreCase(name, want)) return value.length;
     return error.TestUnexpectedResult;
 }

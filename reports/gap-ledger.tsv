@@ -155,7 +155,7 @@ P13	partial	PEX-TECH	Device region	poly over the channel counted twice; CFET
 P14	closed		Stress and well-proximity parameters on the device cards	
 P15	closed		Non-Manhattan conductors	
 P16	open	PEX-TECH	Backside metal stack, nano-TSV and buried power rail	
-P17	partial	P-3D	3D-IC	inter-die coupling of a whole die: the joint region is one field solve, refused past the panel limit, and closed-form nets need joint_region all; the silicon's loss
+P17	partial	3D-REST	3D-IC	inter-die coupling of a whole die: the joint region is one field solve, refused past the panel limit, and closed-form nets need joint_region all; the silicon's loss
 P18	closed		Fill	the fringe of fill beside closed-form nets is P01's accuracy
 P19	closed		Per-corner temperature	
 P20	closed		Per-corner layout bias	
@@ -215,7 +215,7 @@ F05	open	SOC	3Dblox input for multi-die assemblies
 F06	open	LIB	SDF output	
 F07	external		OpenAccess, Milkyway and NDM databases	closed databases
 F08	open	LIB	Mask-data formats such as MEBES	low priority
-F09	partial	X-KL	Translators from KLayout DRC and LVS scripts and Magic technology files	run as shipped, the gf180mcu and IHP KLayout decks give no rule: gf180mcu loads its rules through Ruby into GF180_DRC_REGISTRY blocks over ctx layers; IHP takes layers from defs, values from JSON and guards from TABLES. With those wrappers removed by hand the reader expresses 136 of gf180mcu's 337 and 9 of IHP's 132 missing checks, and 32 of sky130's 55 from sky130A_mr.drc as shipped. Not read: universal DRC (.drc), with_angle, isolated, connect and antenna in DRC scripts. Known false violations: projection separation of overlapping shapes (needs space over edge layers with projection), Magic spacing across a gap other types fill. Not modelled: Magic corner reach, paint order, cif rules; 69 of sky130.tech's 121 rules differ from Magic's own DRC on a random layout, each by name in docs/src/reference/deck/magic.md
+F09	partial	X-KL	Translators from KLayout DRC and LVS scripts and Magic technology files	run as shipped, the gf180mcu and IHP KLayout decks give no rule: gf180mcu loads its rules through Ruby into GF180_DRC_REGISTRY blocks over ctx layers; IHP takes layers from defs, values from JSON and guards from TABLES. With those wrappers removed by hand the reader expresses 136 of gf180mcu's 337 and 9 of IHP's 132 missing checks, and 32 of sky130's 55 from sky130A_mr.drc as shipped. Not read: universal DRC (.drc), with_angle, isolated, connect and antenna in DRC scripts. Known false violations: projection separation of overlapping shapes (needs space over edge layers with projection), Magic spacing across a gap other types fill. Not modelled: Magic corner reach, paint order, cif rules; 69 of sky130.tech's 121 rules differ from Magic's own DRC on a random layout, each by name in docs/src/reference/deck/magic.md; a rule whose form allows fewer places than Magic is named when translated (E3824) and fails the translation without --partial
 F10	partial	X-SVRF	SVRF, PVL and PXL front end for unencrypted decks a user is licensed to hold	DENSITY, ACCUMULATE, non-MOS devices, property programs
 F11	open	DECK-QA	Deck quality tooling	
 F12	partial	SHIP-API	In-design DRC	a socket; OASIS edits; the KLayout macro has not been tried in its window

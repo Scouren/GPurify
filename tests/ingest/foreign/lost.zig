@@ -25,6 +25,10 @@ const second = "rule r2 width(m2) >= 0.03um\n";
 const grow = "m1 = input(1, 0)\ndef grow(layer, *dims)\n  ";
 const grown = "\nend\na, b, c = grow(m1, 0.1, 0.2)\na.width(0.3).output(\"a\")\nm1.width(0.3).output(\"b\")\n";
 
+const third = "m1 = input(1, 0)\ndef mix(p, q, r)\n  q.sized(1)\n  r.size(1)\nend\n";
+const kept = "m1 = input(1, 0)\nm2 = input(2, 0)\nx = m1\nif $x.foo(3)\n  x = 1\nend\nx = m2\nif $x.foo(3)\n  x = 2\nend\n";
+const held = "m1.width(0.3).output(\"a\")\nm2.width(0.3).output(\"b\")\n";
+
 const cases = [_]Case{
     // KLayout: a refused operator, a branch, a loop, a kept block, a method.
     .{ .dialect = .@"klayout-drc", .rules = "", .text = "m1 = input(1, 0)\nd = 0.1\nd += 0.05\nm1.width(d).output(\"a\")\n" },
@@ -39,6 +43,15 @@ const cases = [_]Case{
     .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "[layer]" ++ grown },
     .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "keep(layer)" ++ grown },
     .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "if dims\n    layer = layer.sized(1)\n  end\n  \"#{layer.size(1)}\"" ++ grown },
+    // Names assigned together in a branch not read, a splat among them.
+    .{ .dialect = .@"klayout-drc", .rules = "rule c width(m1) >= 0.3um\n", .text = "m1 = input(1, 0)\na = 0.1\nb = 0.2\nc = 0.3\nif $x.foo(3)\n  a, b = 0.4, 0.5\nend\nm1.width(a).output(\"a\")\nm1.width(b).output(\"b\")\nm1.width(c).output(\"c\")\n" },
+    .{ .dialect = .@"klayout-drc", .rules = "rule c width(m1) >= 0.3um\n", .text = "m1 = input(1, 0)\na = 0.1\nb = 0.2\nc = 0.3\nif $x.foo(3)\n  *a, b = two\nend\nm1.width(a).output(\"a\")\nm1.width(b).output(\"b\")\nm1.width(c).output(\"c\")\n" },
+    // The function changes its third argument; after a splat, which one m1 is is not known.
+    .{ .dialect = .@"klayout-drc", .rules = "rule b width(m1) >= 0.3um\n", .text = third ++ "x = mix(0, m1, 1)\nm1.width(0.3).output(\"b\")\n" },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = third ++ "x = mix(*two, m1)\nm1.width(0.3).output(\"b\")\n" },
+    // A name already refused may still hold either layer it held: changing it in place changes both.
+    .{ .dialect = .@"klayout-drc", .rules = "rule a width(m1) >= 0.3um\nrule b width(m2) >= 0.3um\n", .text = kept ++ held },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = kept ++ "x.size(0.1)\n" ++ held },
     // SVRF: a variable, a layer, a map, a unit, a rule check, twice or once refused.
     .{ .dialect = .svrf, .rules = "rule b width(m1) >= 0.2um\n", .text = svrf_head ++ "VARIABLE W 0.1\nVARIABLE W FOO(3)\na { INTERNAL M1 < W }\nb { INTERNAL M1 < 0.2 }\n" },
     .{ .dialect = .svrf, .rules = "", .text = svrf_head ++ "VARIABLE S 0.2\n#IFDEF $NOPE 3\nVARIABLE S 0.5\n#ENDIF\na { EXTERNAL M1 < S }\n" },
@@ -156,4 +169,64 @@ test "a PVL deck with text not read declares no layer from it, or says what it a
         try std.testing.expectEqual(1, foreign.refused(assumed.notes));
         try std.testing.expectEqual(foreign.Code.N3857, assumed.notes[1].code);
     }
+}
+
+test "each kind of statement after text not read is refused by name" {
+    // Oracle: hand-derived: one line per kind of statement a deck may hold,
+    // under an include that cannot be read; the include may set what the
+    // line reads, so the deck keeps its grid and nothing else, and each
+    // line is refused as itself. `assumed`: without the include's reach
+    // the line is translated, so the refusal is the include's.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const kinds = [_]struct { foreign.Dialect, []const u8, []const u8, []const u8 }{
+        .{ .svrf, "LAYER M3 4", "LAYER m3", "layer m3 = gds(4, 0)" },
+        .{ .pxl, "m3 = assign({{4, 0}});", "LAYER m3", "layer m3 = gds(4, 0)" },
+        .{ .svrf, "Y = M1 AND M2", "y = ...", "layer y = m1 and m2" },
+        .{ .svrf, "a { INTERNAL M1 < 0.2 }", "rule check a", "rule a width(m1) >= 0.2um" },
+        .{ .svrf, "a { M1 NOT M2 }", "rule check a", "rule a forbidden(m1 not m2)" },
+        .{ .svrf, "CONNECT M1 M2 BY V1", "CONNECT", "connect via v1 [m1, m2]" },
+        .{ .svrf, "TEXT LAYER M1", "TEXT LAYER or ATTACH", "connect label m1 names m1" },
+        .{ .svrf, "DEVICE MN(n) M1 M2 (G) V1 (S) V1 (D) M2 (B)", "DEVICE m1", "device mos m1 model \"n\" terminals [m2, v1, v1, m2]" },
+        .{ .svrf, "LVS POWER NAME VDD", "LVS option power", "lvs power \"VDD\"" },
+    };
+    var wrong: u32 = 0;
+    for (kinds) |k| {
+        const text = try std.fmt.allocPrint(a, "{s}{s}\n{s}\n", .{ if (k[0] == .svrf) svrf_head else pxl_head, if (k[0] == .svrf) "INCLUDE sub.rul" else "#include \"sub.rh\"", k[1] });
+        const line = std.mem.count(u8, text, "\n");
+        const strict = try read(a, k[0], text, false);
+        const assumed = try read(a, k[0], text, true);
+        const named = for (strict.notes) |n| {
+            if (n.line == line and n.code == .E3807 and std.mem.startsWith(u8, n.what, try std.fmt.allocPrint(a, "{s}: `", .{k[2]}))) break true;
+        } else false;
+        const written = std.mem.indexOf(u8, assumed.text.?, k[3]) != null;
+        if (named and written and std.mem.indexOf(u8, strict.text.?, k[3]) == null) continue;
+        wrong += 1;
+        std.debug.print("---- {s}\nnamed {}, written {}\n-- strict\n{s}-- assumed\n{s}", .{ k[1], named, written, strict.text.?, assumed.text.? });
+        for (strict.notes) |n| std.debug.print("{d} {t} {s}\n", .{ n.line, n.code, n.what });
+    }
+    try std.testing.expectEqual(0, wrong);
+}
+
+test "a rule check's parts and a group after text not read are refused with it" {
+    // Oracle: hand-derived: as above, for the antenna ratio, which needs
+    // nets of its own, and for the group, which needs a rule to name; the
+    // strict deck is its grid alone.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text = svrf_head ++ "INCLUDE sub.rul\nCONNECT M1 M2 BY V1\na {\nNET AREA RATIO M1 M2 > 100 [AREA(M1) / AREA(M2)]\n}\nb { INTERNAL M1 < 0.2 }\nGROUP g b\n";
+    const strict = try read(a, .svrf, text, false);
+    try std.testing.expectEqualStrings("grid 0.001um\n", strict.text.?);
+    const names = [_]struct { u32, []const u8 }{ .{ 7, "rule check a: `" }, .{ 10, "rule check b: `" }, .{ 11, "GROUP g: `" } };
+    for (names) |want| {
+        const named = for (strict.notes) |n| {
+            if (n.line == want[0] and n.code == .E3807 and std.mem.startsWith(u8, n.what, want[1])) break true;
+        } else false;
+        errdefer std.debug.print("line {d}, {s}\n", want);
+        try std.testing.expect(named);
+    }
+    const assumed = try read(a, .svrf, text, true);
+    for ([_][]const u8{ "rule b width(m1) >= 0.2um\n", "recipe g { b }\n" }) |l| try std.testing.expect(std.mem.indexOf(u8, assumed.text.?, l) != null);
 }

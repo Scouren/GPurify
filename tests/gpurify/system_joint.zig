@@ -19,6 +19,8 @@
 //!   higher over the gap's dielectric equal the assembly.
 //! - `joint_region: all` couples nets no `pex_field` line takes exactly as
 //!   it couples field-solved ones, and moves their grounds by as much.
+//! - On two coarse pads, one solve cheap enough for the default tier: an
+//!   `rc` deck's ground moves by the net's own change, across a pillar.
 //!
 //! Contents: the tests, and for fastcap_3d.zig `pub const Pair`,
 //! `pub fn bonded(arena: Allocator, w: i64) !Pair`.
@@ -94,6 +96,15 @@ const k = 4.0;
 /// How far the joint region's plate reaches past the plates: twice the
 /// joined height of 1500 nm.
 const plate_grow = 3_000;
+/// The bond key of a pillar 1001 nm tall in the pads' own dielectric.
+const tall_pillar = ", \"pillar\": { \"height_nm\": 1001, \"resistivity_ohm_um\": 1, \"dielectric_k\": 4 }";
+/// Either pad's `rc` ground across that pillar, fF: `beside(a, "rc",
+/// tall_pillar)` as this repository gave it on 22 Dec 2026. The slow test
+/// of the `rcc` pair holds it to its ground and coupling.
+const pillar_rc_ff = 0.101269989816020;
+/// The closed form of one of `beside`'s pads, fF: area, fringe and the
+/// facing 0.4 µm of its neighbour 0.15 µm away.
+const pad_ff = 10e-3 * 0.16 + 2e-3 * 1.6 + epsilon0_ff_per_um * k * 0.4 / 0.15;
 /// The host threads each solve runs on: the matrix does not depend on it.
 const device: geom.Device = .{ .backend = .cpu, .min_work = .always, .threads = 4 };
 
@@ -119,6 +130,38 @@ fn bondedBy(arena: Allocator, w: i64, deck: []const u8, keys: []const u8) !Pair 
     var a: gpurify.system.pex.Assembly = .{};
     try assembled(arena, &dies, keys, &a, &strings);
     return pairOf(&a, &strings, .{ "XA.a", "XB.b" }, null);
+}
+
+/// One closed-form layer 1 µm thick, `height` up. No length of the joined
+/// stack is under 1 µm, which is then the mesh. The extraction type
+/// follows.
+fn coarseHead(comptime height: []const u8) []const u8 {
+    return "grid 1nm\nlayer pad = gds(3, 0)\nlayer pad_label = gds(3, 5)\n" ++
+        "connect conductors [pad]\nconnect label pad_label names pad\n" ++
+        "pex pad thickness 1000nm height " ++ height ++ " sheet 0.1ohm dielectric 4 area_cap 10aF/um2 fringe_cap 2aF/um\n" ++
+        "lvs tolerance default relative 2%\n";
+}
+
+/// Two 0.4 µm pads 0.15 µm apart on die B over a die A of no shapes,
+/// every net taken to the joint region, on an `extraction` of `kind` with
+/// `keys` added to the bond. Die A's layer lies on its substrate: the
+/// lower the joined stack, the smaller the plate and the cheaper the solve.
+fn beside(arena: Allocator, comptime kind: []const u8, comptime keys: []const u8) !Pair {
+    const tail = "extraction " ++ kind ++ " coupling_halo 10\n";
+    var pads: Layout = .{};
+    for ([2][]const u8{ "a", "b" }, [2]i64{ 0, 550 }) |name, x| {
+        // Centred on y = 0, a face-down die lands where it is drawn.
+        try pads.rect(arena, "pad", x, -200, x + 400, 200);
+        try pads.label(arena, "pad_label", x + 200, 0, name);
+    }
+    const dies = [2]Die{
+        .{ .name = "XA", .deck = comptime coarseHead("0nm") ++ tail, .layout = .{}, .down = false },
+        .{ .name = "XB", .deck = comptime coarseHead("1001nm") ++ tail, .layout = pads, .down = true },
+    };
+    var strings: geom.StrTable = .empty;
+    var a: gpurify.system.pex.Assembly = .{};
+    try assembled(arena, &dies, ", \"joint_region\": \"all\"" ++ keys, &a, &strings);
+    return pairOf(&a, &strings, .{ "XB.a", "XB.b" }, null);
 }
 
 /// One die's plate alone on `deck`: its ground capacitance, fF.
@@ -330,4 +373,36 @@ test "joint_region all couples closed-form nets as the region solves them" {
     try testing.expect(@abs(alone + moved - field.ground[0]) > 1e-3);
     try testing.expectApproxEqRel(alone, apart.ground[0], 1e-12);
     try testing.expectApproxEqRel(alone + moved, closed.ground[0], 1e-9);
+}
+
+test "an rc deck's ground moves by the region's own-net change, across a pillar" {
+    // Oracle: a recorded value, which the slow test below holds to a law, and
+    // one law here: a grounded conductor brought near raises a net's total
+    // capacitance (its field energy at 1 V can only grow), so each total
+    // passes its closed form.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const rc = try beside(arena.allocator(), "rc", tall_pillar);
+    try testing.expectEqual(0.0, rc.coupling);
+    for (rc.ground) |got| {
+        try testing.expect(got > pad_ff);
+        try testing.expectApproxEqRel(pillar_rc_ff, got, 1e-6);
+    }
+}
+
+test "an rc pair's grounds are the rcc pair's grounds and coupling" {
+    // Oracle: two laws. An `rc` deck keeps no coupling and every net its
+    // total capacitance, so the recorded `rc` grounds are the `rcc` pair's
+    // ground and coupling together; and die A's substrate moved a pillar's
+    // height away takes less. Slow tier: two more joint solves.
+    if (!paths.slow_tests) return;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const apart = try beside(a, "rcc", tall_pillar);
+    const near = try beside(a, "rcc", "");
+    for (apart.ground, near.ground) |ground, close| {
+        try testing.expectApproxEqRel(pillar_rc_ff, ground + apart.coupling, 1e-6);
+        try testing.expect(pillar_rc_ff < close + near.coupling);
+    }
 }

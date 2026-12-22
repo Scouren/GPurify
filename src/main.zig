@@ -640,6 +640,7 @@ test {
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/magnified.zig");
     _ = @import("cli/tests/net_names.zig");
+    _ = @import("cli/tests/netlists.zig");
     _ = @import("cli/tests/select.zig");
     _ = @import("cli/tests/serve.zig");
     if (@import("paths").comparison_tests) _ = @import("cli/tests/klayout_live.zig");

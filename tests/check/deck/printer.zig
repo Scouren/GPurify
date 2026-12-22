@@ -274,7 +274,7 @@ test "a deck with netlist conventions and ignored pins survives printing" {
         \\layer diff = gds(65, 20)
         \\layer poly = gds(66, 20)
         \\device mos poly model "nfet" terminals [poly, diff, diff, diff]
-        \\device bjt diff model "npn" terminals [poly, diff, poly]
+        \\device bjt diff model "npn" terminals [poly, diff, poly] subckt
         \\lvs multiplier_name "mult"
         \\lvs reverse_wl
         \\lvs implied_mos_area 0.5um
@@ -293,6 +293,8 @@ test "a deck with netlist conventions and ignored pins survives printing" {
         "lvs ignore_pin \"nfet\" bulk",
         "lvs ignore_pin \"npn\" substrate",
         "netlist_positional_wl",
+        "device bjt diff model \"npn\" terminals [poly, diff, poly] subckt\n",
+        "terminals [poly, diff, diff, diff]\n",
     });
 }
 

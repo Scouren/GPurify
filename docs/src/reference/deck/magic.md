@@ -91,7 +91,7 @@ rule's comment. Distances are Magic units over the section's `scalefactor`; area
 | `spacing a b ...`, the lists sharing some types but neither within the other | Refused (E3804). |
 | `surround a b d absence_illegal` | `enclosure(a, a or b) >= d`: measured out from `a`'s edges, an `a` shape not inside `b` measuring 0. |
 | `surround a b d absence_ok` | `enclosure(a.interacting(b not a), a or b) >= d`: an `a` shape touching no `b` passes. |
-| `overhang a b d` | `enclosure(b.edges().inside_part(a or b), a or b) >= d`: each edge the two lists share, straight out through `a`. `a` and `b` on two planes: refused (E3804). |
+| `overhang a b d` | `enclosure((b.edges().inside_part(a or b)) or (b.edges() and plane.edges()), a or b) >= d`, `plane` all the types of their plane together: each edge the two lists share, straight out through `a`, and each edge of `b` beside no type at all, which measures 0. `a` and `b` on two planes: refused (E3804). |
 | `area types a halo` | `area(types) >= a` |
 | `rect_only types` | `forbidden(types.non_rectangles())` |
 
@@ -108,7 +108,26 @@ The codes are the rule-deck languages' ([SVRF, PVL and PXL](svrf.md#codes)) and 
 
 | Code | Meaning |
 |---|---|
+| E3824 | A rule that is written and can report fewer places than Magic (below). It counts as not fully translated: without `--partial` the command writes nothing and exits 1. |
 | N3856 | A rule over types no `cifinput` layer reads from GDS: it never fires. |
+
+### Rules that report fewer places than Magic
+
+A translated rule can find nothing where Magic finds an error. Each rule whose form allows it gets a
+note, E3824, and the same words in the comment above it in the deck. Three causes are read from
+the rule and its types:
+
+- **Corners.** `width`, `spacing`, `surround` and `overhang`: Magic reaches a corner with a square,
+  so it also marks a diagonal gap or step that is within the distance along x and along y but not
+  straight across. GPurify measures straight across.
+- **Covered types.** Magic keeps one type at each point of a plane. Where another type of the plane
+  is painted over a rule's types, Magic cuts them and checks the pieces; GPurify keeps the whole
+  shape. The note names the types that can, leaving out those whose `cifinput` layer takes the
+  rule's types away, or is taken away by them.
+- **Composed types.** Magic makes the first type of a `compose` line (a gate) wherever it paints the
+  other two over each other, also where the type's own `cifinput` layer says there is none. GPurify
+  reads the `cifinput` layer alone. A rule over such types alone, none with a `cifinput` layer, is
+  refused (E3804).
 
 ## What it was checked against
 
@@ -132,22 +151,19 @@ Seven differ on the six standard cells (li.1, li.3, li.c1, li.c2, licon.14, met1
 them only miss errors that Magic's square corner reach finds; li.c2 gives false violations, across a
 gap that another type fills (Limits). The others differ on the random layout alone.
 
-### Rules that are not equivalent
+Where GPurify leaves a place of Magic's out, the ledger test requires the rule's E3824 note. On the
+random layout that is 65 of the 69 rules; each place was traced by running the same rules on the
+types Magic itself painted, by KLayout, and by Magic on the cell it had saved. The ledger counts the
+causes per rule:
 
-On the random layout, GPurify leaves 65 of the 69 rules a place short of Magic's list or more. Each
-place was traced by running the same rules on the types Magic itself painted, and by KLayout. The
-ledger counts the causes per rule.
-
-| Rules of sky130.tech | What GPurify does not report |
+| Cause | Rules |
 |---|---|
-| li.1, li.3, li.6, li.7, li.c1, li.c2, licon.1b, licon.1c, met1.1, met1.6, met2.1, met2.6, met3.1, met3.4, met3.6, met4.1, met4.2, met4.4a, via.1a, via2.1a, via3.1, capm.3, capm.8, cap2m.8, poly.1a, poly.2, poly.7, poly.8, poly.11, diff_tap.1, diff_tap.3, diff_tap.9, nwell.1, nwell.2a, nsd.10b, rpm.3 (against rpm.7) | Errors on the pieces Magic's paint order leaves: a type painted over another on the same plane, or composed with it (poly over a diffusion pin is a transistor to Magic), is cut out of it. GPurify keeps the whole area. |
-| via.2, via2.2, via3.2, via4.2 | Errors between the pieces of one contact that a contact stacked on it, or paint over it, cuts apart. Some are not traced. |
-| poly.5 | All of it but the `touching_illegal` line: the other three are `spacing ... corner_ok`, refused (E3804). |
-| capm.5, cap2m.5 | Seven places, not traced: a capacitor and a via that overlap. |
-| diff_tap.8, diff_tap.11, poly.7, poly.8 | One place each, not traced. |
-| The other rules marked `differs` | No error of its own: a shape or pair GPurify already reports at another place, or a corner only a square reach finds. |
+| Covered or composed types | li.1, li.3, li.6, li.7, li.c1, li.c2, licon.1b, licon.1c, met1.1, met1.6, met2.1, met2.6, met3.1, met3.4, met3.6, met4.1, met4.2, met4.4a, via.1a, via2.1a, via3.1, capm.3, capm.8, cap2m.8, poly.1a, poly.2, poly.7, poly.8, poly.11, diff_tap.1, diff_tap.3, diff_tap.9, nwell.1, nwell.2a, nsd.10b, rpm.3 (against rpm.7) |
+| Magic's GDS reader leaves a contact cut where another is stacked on it; the errors go when Magic reads its own saved cell again, but for one of via2.2, inside a whole via2 shape | via.2, via2.2, via3.2, via4.2 |
+| Three of the rule's four lines are `spacing ... corner_ok`, refused (E3804) | poly.5 |
+| None missed: a shape or pair GPurify reports at another place (capm.5, cap2m.5, diff_tap.8, diff_tap.11 among them), or a corner | the other rules marked `differs` |
 
-Do not sign off a layout on these rules through the translation alone: run Magic for them.
+Run Magic itself to sign off on the rules with an E3824 note.
 
 SCN3ME_SUBM.30.tech maps every GDS layer with a `*` datatype, so no type reads a layer and every
 rule is refused; its list of left-out lines says which.

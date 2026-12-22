@@ -212,6 +212,7 @@ fn deviceLines(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         if (v.fin_width) |x| try out.print(a, " fin_width {s}", .{try p.dbu(x)});
         if (v.fin_pitch) |x| try out.print(a, " fin_pitch {s}", .{try p.dbu(x)});
         if (d.measure != .box) try out.print(a, " measure {t}", .{d.measure});
+        if (d.subckt) try out.appendSlice(a, " subckt");
         // ponytail: a property program (L11) prints once a round trip needs it.
         if (d.properties != null) return p.unprintable("device {s}: a property program", .{d.model});
         try out.append(a, '\n');

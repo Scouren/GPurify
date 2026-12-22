@@ -147,6 +147,10 @@ fn pushDerived(c: Ctx, doc: *const DeckSource, layers: *LayerTable, by_net: ?[]c
     }
 }
 
+fn lessId(_: void, a: StrId, b: StrId) bool {
+    return @backingInt(a) < @backingInt(b);
+}
+
 fn lessPair(_: void, a: [2]u16, b: [2]u16) bool {
     return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]);
 }
@@ -389,6 +393,7 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
     var value: std.ArrayList(tables.DeviceValue) = .empty;
     var fins: std.ArrayList(?LayerId) = .empty;
     var measure: std.ArrayList(tables.DeviceGeometry) = .empty;
+    var called: std.ArrayList(StrId) = .empty;
     try terminal_start.append(c.arena, 0);
     for (declared) |device| {
         const user = try std.fmt.allocPrint(c.arena, "device {s}", .{device.model});
@@ -401,8 +406,10 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
         try value.append(c.arena, device.value);
         try fins.append(c.arena, if (device.fins) |name| try devicePolygons(c, layers, name, user) else null);
         try measure.append(c.arena, device.measure);
+        if (device.subckt and std.mem.indexOfScalar(StrId, called.items, model.items[model.items.len - 1]) == null) try called.append(c.arena, model.items[model.items.len - 1]);
     }
-    return .{ .kind = kind.items, .marker = marker.items, .terminal_start = terminal_start.items, .terminal = terminal.items, .model = model.items, .value = value.items, .fins = fins.items, .measure = measure.items };
+    std.mem.sortUnstable(StrId, called.items, {}, lessId);
+    return .{ .kind = kind.items, .marker = marker.items, .terminal_start = terminal_start.items, .terminal = terminal.items, .model = model.items, .value = value.items, .fins = fins.items, .measure = measure.items, .called = called.items };
 }
 
 fn devicePolygons(c: Ctx, layers: *const LayerTable, name: []const u8, user: []const u8) Error!LayerId {

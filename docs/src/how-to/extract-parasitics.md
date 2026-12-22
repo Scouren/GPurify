@@ -89,6 +89,10 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
    deck's netlist unit, 1 µm for sky130, and the second line says so: the bench's `.option scale`
    must agree. A pin node keeps the net's bare name; every other node is `net#n`.
 
+   A PDK whose transistors are subcircuits (sky130's are) needs `X` cards. The reference's names
+   have the `X` already; for the layout's own names, the deck's `device` row says
+   [`subckt`](../reference/deck/devices.md#models-that-are-subcircuits).
+
 4. Without `--reference`, DSPF and SPICE still carry the devices, named by layout index, with the
    pins in label order. GPurify warns on standard error that such a netlist cannot be
    back-annotated:

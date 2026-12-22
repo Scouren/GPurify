@@ -106,10 +106,10 @@ pub const Keys = struct {
         if (k.named) return;
         k.named = true;
         const devices = &k.extracted.devices;
-        for (devices.marker.items, devices.kind.items, 0..) |m, kind, d| {
+        for (devices.marker.items, devices.kind.items, devices.model.items, 0..) |m, kind, model, d| {
             try k.marker_device.put(gpa, m, @intCast(d));
             const pins = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d)))).nets.len;
-            try k.device_name.append(gpa, try layoutName(gpa, kind, pins, d));
+            try k.device_name.append(gpa, try layoutName(gpa, kind, k.loaded.deck.deck.devices.calls(model), pins, d));
         }
         assert(k.device_name.items.len == devices.marker.items.len);
     }

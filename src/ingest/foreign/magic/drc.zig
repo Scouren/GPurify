@@ -5,7 +5,8 @@
 //! `cifinput` style's. `width`, `spacing`, `surround`, `overhang`, `area`
 //! and `rect_only` are lowered; every other rule is refused by name. A
 //! rule over types no `cifinput` layer reads can never fire on a layout
-//! read from GDS and is noted (N3856). In: the section's lines and the
+//! read from GDS and is noted (N3856); a rule whose form can report fewer
+//! places than Magic says so in its note (E3824) and its comment. In: the section's lines and the
 //! types `cif.zig` defined. Out: rows. Cites docs/src/reference/deck/magic.md.
 //!
 //! Contents:
@@ -24,6 +25,7 @@ const Line = tech_.Line;
 const Set = tech_.Set;
 const Fail = tech_.Fail;
 const Dec = @import("../../deck/units.zig").Dec;
+const fewer = @import("fewer.zig");
 const category = @import("../klayout/layer.zig").category;
 
 /// Magic rules GPurify has no exact counterpart for, refused by name.
@@ -112,34 +114,41 @@ fn rule(r: *Rules, l: Line) Fail!void {
     if (n != want) return t.refuse("{d} words, not {d}", .{ n, want }, .E3802);
     const why = l.words[n - 1];
     const a = try types(r, l.words[1]) orelse return none_(t, l.words[1]);
+    const sa = try t.typeSet(l.words[1]);
     if (eql(w, "rect_only")) {
-        try open(t, why);
+        try open(t, why, try fewer.causes(t, sa, false));
         try t.prog.stmt(t.arena, .output, t.where(), @backingInt(try t.prog.node(t.arena, .{ .tag = .non_rectangles, .a = @backingInt(a), .b = 0 })), 0);
         return t.prog.stmt(t.arena, .rule_end, t.where(), 0, 0);
     }
     if (eql(w, "width") or eql(w, "area")) {
         const area = eql(w, "area");
         const limit = try amount(r, l.words[2], area);
-        return emit(t, why, if (area) .area else .width, a, none, limit);
+        return emit(t, why, try fewer.causes(t, sa, !area), if (area) .area else .width, a, none, limit);
     }
     const limit = try amount(r, l.words[3], false);
     const b = try types(r, l.words[2]) orelse return none_(t, l.words[2]);
+    const sb = try t.typeSet(l.words[2]);
+    var all = try sa.clone(t.arena);
+    all.setUnion(sb);
+    const short = try fewer.causes(t, all, true);
     if (eql(w, "overhang")) {
-        var all = try t.typeSet(l.words[1]);
-        all.setUnion(try t.typeSet(l.words[2]));
-        if (!t.samePlane(all)) return t.refuse("overhang between types of two planes", .{}, .E3804);
-        // Magic starts at each edge the two lists share, out through `a`:
-        // the edges of `b` inside the union, to the union's edge.
+        const plane = t.samePlane(all) orelse return t.refuse("overhang between types of two planes", .{}, .E3804);
+        // Magic starts at each edge the two lists share, out through `a`,
+        // and at each edge of `b` beside no type at all: the edges of `b`
+        // inside the union, and those on the edge of all the plane holds.
         const both = try t.prog.node(t.arena, .{ .tag = .@"or", .a = @backingInt(a), .b = @backingInt(b) });
-        return emit(t, why, .enclosure, b, @backingInt(both), limit);
+        var from = try t.prog.node(t.arena, .{ .tag = .inside_part, .a = @backingInt(b), .b = @backingInt(both) });
+        if (try covered(t, plane)) |c| {
+            const bare = try t.prog.node(t.arena, .{ .tag = .coincident, .a = @backingInt(b), .b = @backingInt(c) });
+            from = try t.prog.node(t.arena, .{ .tag = .@"or", .a = @backingInt(from), .b = @backingInt(bare) });
+        } else try t.note("overhang: an edge beside no type at all, on a plane with a refused type", .E3807);
+        return emit(t, why, short, .overhang, from, @backingInt(both), limit);
     }
     const mode = l.words[4];
     if (eql(w, "spacing")) {
         if (!eql(mode, "touching_ok") and !eql(mode, "touching_illegal")) return t.refuse("spacing {s}", .{mode}, .E3804);
         const two: Check = if (eql(mode, "touching_ok")) .space2 else .space_touch;
-        var sa = try t.typeSet(l.words[1]);
-        const sb = try t.typeSet(l.words[2]);
-        if (sa.eql(sb)) return emit(t, why, .space, a, none, limit);
+        if (sa.eql(sb)) return emit(t, why, short, .space, a, none, limit);
         // The first list within the second: its own shapes apart (a notch
         // included), and apart from the second list's other types.
         var rest = try sb.clone(t.arena);
@@ -149,10 +158,11 @@ fn rule(r: *Rules, l: Line) Fail!void {
             if (!sb.isSet(k)) inside = false;
             rest.unset(k);
         }
-        sa.setIntersection(sb);
-        if (!inside and sa.count() > 0) return t.refuse("spacing between type lists that share some types", .{}, .E3804);
-        if (!inside) return emit(t, why, two, a, @backingInt(b), limit);
-        try open(t, why);
+        var common = try sa.clone(t.arena);
+        common.setIntersection(sb);
+        if (!inside and common.count() > 0) return t.refuse("spacing between type lists that share some types", .{}, .E3804);
+        if (!inside) return emit(t, why, short, two, a, @backingInt(b), limit);
+        try open(t, why, short);
         try check(t, .space, a, none, limit);
         if (try nodeOf(t, rest)) |o| try check(t, two, a, @backingInt(o), limit);
         return t.prog.stmt(t.arena, .rule_end, t.where(), 0, 0);
@@ -161,21 +171,24 @@ fn rule(r: *Rules, l: Line) Fail!void {
     // Magic measures out from the inner types' edges, so the host is both
     // lists; with `absence_ok` an inner shape touching no outer type passes.
     const outer = try t.prog.node(t.arena, .{ .tag = .@"or", .a = @backingInt(a), .b = @backingInt(b) });
-    if (eql(mode, "absence_illegal")) return emit(t, why, .enclosure_all, a, @backingInt(outer), limit);
+    if (eql(mode, "absence_illegal")) return emit(t, why, short, .enclosure_all, a, @backingInt(outer), limit);
     if (!eql(mode, "absence_ok")) return t.refuse("surround {s}", .{mode}, .E3804);
     const rest = try t.prog.node(t.arena, .{ .tag = .not, .a = @backingInt(b), .b = @backingInt(a) });
     const by = try t.prog.list(t.arena, &.{ @backingInt(program.Select.interact), 0, @backingInt(rest) });
     const inner = try t.prog.node(t.arena, .{ .tag = .select, .a = @backingInt(a), .b = by });
-    return emit(t, why, .enclosure_all, inner, @backingInt(outer), limit);
+    return emit(t, why, short, .enclosure_all, inner, @backingInt(outer), limit);
 }
 
 /// A rule whose types no `cifinput` layer reads.
 fn none_(t: *Tech, list: []const u8) Fail!void {
+    var it = (try t.typeSet(list)).iterator(.{});
+    while (it.next()) |k| if (t.composed.isSet(k)) return t.refuse("types {s}: Magic makes them only by painting others over each other", .{list}, .E3804);
     return t.note(try std.fmt.allocPrint(t.arena, "types {s}: no cifinput layer reads them, so the rule never fires", .{list}), .N3856);
 }
 
-fn emit(t: *Tech, why: []const u8, c: Check, a: NodeId, b: u32, limit: Dec) Fail!void {
-    try open(t, why);
+/// One rule of one check; `short` as `open` takes it.
+fn emit(t: *Tech, why: []const u8, short: ?[]const u8, c: Check, a: NodeId, b: u32, limit: Dec) Fail!void {
+    try open(t, why, short);
     try check(t, c, a, b, limit);
     try t.prog.stmt(t.arena, .rule_end, t.where(), 0, 0);
 }
@@ -185,8 +198,9 @@ fn check(t: *Tech, c: Check, a: NodeId, b: u32, limit: Dec) Fail!void {
     try t.prog.stmt(t.arena, .check, t.where(), @backingInt(c), try t.prog.list(t.arena, &.{ @backingInt(a), b, @backingInt(lim) }));
 }
 
-/// Opens a rule named from its reason: the last `(...)` in it, else its line.
-fn open(t: *Tech, why: []const u8) Fail!void {
+/// Opens a rule named from its reason: the last `(...)` in it, else its
+/// line. `short`: why it can report fewer places than Magic, or null.
+fn open(t: *Tech, why: []const u8, short: ?[]const u8) Fail!void {
     const close = std.mem.lastIndexOfScalar(u8, why, ')');
     const start = if (close) |c| std.mem.lastIndexOfScalar(u8, why[0..c], '(') else null;
     const base = if (start != null and close.? > start.? + 1)
@@ -197,7 +211,11 @@ fn open(t: *Tech, why: []const u8) Fail!void {
     const seen = t.rules.get(key) orelse 0;
     try t.rules.put(t.arena, key, seen + 1);
     const id = if (seen == 0) base else try std.fmt.allocPrint(t.arena, "{s}._{d}", .{ base, seen + 1 });
-    const comment = std.mem.replaceOwned(u8, t.arena, why, "\n", " ") catch return error.OutOfMemory;
+    var comment: []const u8 = std.mem.replaceOwned(u8, t.arena, why, "\n", " ") catch return error.OutOfMemory;
+    if (short) |cause| {
+        try t.note(try std.fmt.allocPrint(t.arena, "rule {s} reports fewer places than Magic: {s}", .{ id, cause }), .E3824);
+        comment = try std.fmt.allocPrint(t.arena, "{s}; reports fewer places than Magic: {s}", .{ comment, cause });
+    }
     try t.prog.stmt(t.arena, .rule_begin, t.where(), @backingInt(try t.prog.intern(t.arena, id)), @backingInt(try t.prog.intern(t.arena, comment)));
 }
 
@@ -213,6 +231,25 @@ fn amount(r: *const Rules, word: []const u8, area: bool) Fail!Dec {
 fn mul(t: *Tech, a: Dec, b: Dec) Fail!Dec {
     const m = std.math.mul(i128, a.m, b.m) catch return t.refuse("a distance too large", .{}, .E3804);
     return .{ .m = m, .e = a.e + b.e };
+}
+
+/// The layer every type of plane `p` covers together, declared once; null
+/// when a refused type leaves it unknown.
+fn covered(t: *Tech, p: u8) Fail!?NodeId {
+    if (t.covered.get(p)) |n| return n;
+    if (t.types_lost) return null;
+    var set = try Set.initEmpty(t.arena, t.type_names.items.len);
+    for (t.defs.items, 0..) |d, k| {
+        if (!t.onPlane(@intCast(k), p)) continue;
+        if (d == .refused) return null;
+        set.set(k);
+    }
+    const union_ = (try nodeOf(t, set)).?;
+    const name = try t.fresh(try std.fmt.allocPrint(t.arena, "plane_{d}", .{p}));
+    try t.prog.stmt(t.arena, .derived, t.where(), @backingInt(name), @backingInt(union_));
+    const n = try t.prog.node(t.arena, .{ .tag = .layer, .a = @backingInt(name), .b = 0 });
+    try t.covered.put(t.arena, p, n);
+    return n;
 }
 
 /// The union of the types `list` names, each declared as a layer once;

@@ -82,7 +82,8 @@ test "a Magic technology file translates to the GPurify deck written by hand" {
     // `scalefactor` in centimicrons (5 → 0.05 µm), `grow` is in
     // centimicrons, `*ndiff` is ndiff and every contact with ndiff as a
     // residue, an area is in square Magic units; and from
-    // docs/src/reference/deck/magic.md's rule table.
+    // docs/src/reference/deck/magic.md's rule table and its list of why a
+    // rule reports fewer places than Magic.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -97,20 +98,21 @@ test "a Magic technology file translates to the GPurify deck written by hand" {
         \\layer ndcontact = gds_66_44.sized(0.05um)
         \\layer metal1 = gds_68_20.sized(0um)
         \\layer poly = gds_66_20.sized(0um)
-        \\# Diffusion width < %d (diff.1)
+        \\layer plane_0 = (ndiff or poly) or ndcontact
+        \\# Diffusion width < %d (diff.1); reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where poly covers them, and checks the pieces
         \\rule diff.1 width(ndiff or ndcontact) >= 0.15um
-        \\# Metal1 spacing < %d (m1.2)
+        \\# Metal1 spacing < %d (m1.2); reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
         \\rule m1.2 space(ndcontact or metal1) >= 0.15um
         \\rule m1.2.notch notch(ndcontact or metal1) >= 0.15um
-        \\# Diff overlap of contact < %d (ct.4)
+        \\# Diff overlap of contact < %d (ct.4); reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where poly covers them, and checks the pieces
         \\rule ct.4 enclosure(ndcontact, ndcontact or (ndiff or ndcontact)) >= 0.05um
-        \\# Diffusion overhang of poly < %d (poly.7)
-        \\rule poly.7 enclosure(poly.edges().inside_part((ndiff or ndcontact) or poly), (ndiff or ndcontact) or poly) >= 0.25um
+        \\# Diffusion overhang of poly < %d (poly.7); reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+        \\rule poly.7 enclosure(poly.edges().inside_part((ndiff or ndcontact) or poly) or (poly.edges() and plane_0.edges()), (ndiff or ndcontact) or poly) >= 0.25um
         \\# Metal1 area < %a (m1.6)
         \\rule m1.6 area(ndcontact or metal1) >= 0.05um2
-        \\# No bends in poly (poly.11)
+        \\# No bends in poly (poly.11); reports fewer places than Magic: Magic cuts these types where ndcontact covers them, and checks the pieces
         \\rule poly.11 forbidden(poly.non_rectangles())
-        \\# Diffusion spacing < %d (diff.2)
+        \\# Diffusion spacing < %d (diff.2); reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where poly covers them, and checks the pieces
         \\rule diff.2 space(ndiff) >= 0.2um
         \\rule diff.2.notch notch(ndiff) >= 0.2um
         \\rule diff.2.2 space(ndiff.edges().outside_part(ndcontact), ndcontact.edges().outside_part(ndiff)) >= 0.2um
@@ -121,10 +123,40 @@ test "a Magic technology file translates to the GPurify deck written by hand" {
         \\26 N3851 labels DIFF: texts, no check
         \\28 N3854 the CIF layer NOFILL, which no calma line maps: empty, as Magic reads it
         \\36 N3851 cifinput style coarse: another reading of the GDS layers
+        \\40 E3824 rule diff.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where poly covers them, and checks the pieces
+        \\41 E3824 rule m1.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+        \\43 E3824 rule ct.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where poly covers them, and checks the pieces
+        \\44 E3824 rule poly.7 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+        \\46 E3824 rule poly.11 reports fewer places than Magic: Magic cuts these types where ndcontact covers them, and checks the pieces
+        \\47 E3824 rule diff.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where poly covers them, and checks the pieces
         \\49 E3803 section extract: device and parasitic extraction: a DRC deck holds none
         \\
     , try svrf.noteLines(a, t.notes));
     _ = try svrf.roundTrip(a, t.text.?, 1000);
+}
+
+test "a type Magic composes from two others is a cause of its own" {
+    // Oracle: spec example: Magic 8.3 made a pmos, and marked it under
+    // poly.8, where poly met pdiff outside the pmos layer's own GDS
+    // expression. A line naming a type not declared makes none, and nor
+    // does `decompose`, which only takes a type apart.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const head = "planes\n active\nend\ntypes\n active poly\n active ndiff\n active nfet\nend\ncompose\n {s}\nend\ncifinput\nstyle s\n scalefactor 10\n layer nfet P\n and D\n and N\n layer poly P\n and-not D\n layer ndiff D\n and-not P\n calma P 1 0\n calma D 2 0\n calma N 3 0\nend\ndrc\n rect_only nfet \"Bent (g.1)\"\nend\n";
+    const cause = "Magic makes nfet wherever it paints the types of a `compose` line over each other";
+    for ([_]struct { []const u8, bool }{ .{ "compose nfet poly ndiff", true }, .{ "decompose nfet poly ndiff", false }, .{ "compose nfet poly nsd", false } }) |c| {
+        const t = try tech(a, try std.mem.replaceOwned(u8, a, head, "{s}", c[0]), &.{});
+        const told = for (t.notes) |n| {
+            if (n.code == .E3824 and std.mem.eql(u8, n.what, "rule g.1 reports fewer places than Magic: " ++ cause)) break true;
+        } else false;
+        try std.testing.expectEqual(c[1], told);
+        try std.testing.expectEqual(c[1], std.mem.indexOf(u8, t.text.?, cause ++ "\nrule g.1 ") != null);
+    }
+    // Read from no GDS layer, it is still painted: the rule is refused.
+    const bare = try std.mem.replaceOwned(u8, a, try std.mem.replaceOwned(u8, a, head, "{s}", "compose nfet poly ndiff"), " layer nfet P\n and D\n and N\n", "");
+    const t = try tech(a, bare, &.{});
+    try std.testing.expectEqualStrings("9 N3851 section compose: paint rules for editing\n24 E3804 rect_only: types nfet: Magic makes them only by painting others over each other\n", try svrf.noteLines(a, t.notes));
 }
 
 test "--rd cifinput chooses the style whose Magic unit the rules are read in" {
@@ -151,11 +183,13 @@ test "every Magic form outside the reader's subset is refused by name with its c
     const src =
         \\planes
         \\ metal1,m1
+        \\ active
         \\end
         \\types
         \\ metal1 metal1,m1
         \\ metal1 rm1
         \\ metal1 mfill
+        \\ active poly
         \\end
         \\cifinput
         \\style a
@@ -164,6 +198,8 @@ test "every Magic form outside the reader's subset is refused by name with its c
         \\ layer rm1 RES
         \\ layer mfill FILL
         \\ bloat-or MET1 * 10
+        \\ layer poly POLY
+        \\ calma POLY 66 20
         \\ calma MET1 68 20
         \\ calma RES 68 *
         \\ calma FILL 68 28
@@ -176,24 +212,27 @@ test "every Magic form outside the reader's subset is refused by name with its c
         \\ widespacing m1 300 m1 280 touching_ok "Wide (m1.4)"
         \\ frobnicate m1 "Unknown"
         \\ width m1,nosuch 3 "Width (m1.0)"
+        \\ overhang poly m1 5 "Overhang (poly.8)"
         \\ width metal1 14 "Width (m1.1)"
         \\end
         \\
     ;
     const t = try tech(a, src, &.{});
     try std.testing.expectEqualStrings(
-        \\13 E3807 layer rm1: CIF layer RES, read from every datatype of GDS layer 68
-        \\15 E3804 layer mfill: bloat-or
-        \\17 E3804 calma: RES 68: every datatype, which a GPurify layer cannot name
-        \\21 E3804 edge4way: a rule GPurify's deck has no exact counterpart for
-        \\22 E3804 spacing: spacing surround_ok
-        \\23 E3807 width: rm1, whose cifinput layer was refused
-        \\24 E3807 width: mfill, whose cifinput layer was refused
-        \\25 E3804 widespacing: a rule GPurify's deck has no exact counterpart for
-        \\26 E3821 frobnicate: a rule the reader does not know
-        \\27 E3807 width: the type nosuch
+        \\15 E3807 layer rm1: CIF layer RES, read from every datatype of GDS layer 68
+        \\17 E3804 layer mfill: bloat-or
+        \\21 E3804 calma: RES 68: every datatype, which a GPurify layer cannot name
+        \\25 E3804 edge4way: a rule GPurify's deck has no exact counterpart for
+        \\26 E3804 spacing: spacing surround_ok
+        \\27 E3807 width: rm1, whose cifinput layer was refused
+        \\28 E3807 width: mfill, whose cifinput layer was refused
+        \\29 E3804 widespacing: a rule GPurify's deck has no exact counterpart for
+        \\30 E3821 frobnicate: a rule the reader does not know
+        \\31 E3807 width: the type nosuch
+        \\32 E3804 overhang: overhang between types of two planes
+        \\33 E3824 rule m1.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where rm1, mfill covers them, and checks the pieces
         \\
     , try svrf.noteLines(a, t.notes));
-    try std.testing.expectEqual(@as(usize, 10), foreign.refused(t.notes));
+    try std.testing.expectEqual(@as(usize, 12), foreign.refused(t.notes));
     try std.testing.expect(std.mem.indexOf(u8, t.text.?, "rule m1.1 width(metal1) >= 0.14um\n") != null);
 }

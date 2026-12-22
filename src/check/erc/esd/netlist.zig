@@ -19,7 +19,7 @@
 //! or with one a card cannot carry. Two nets of one name refuse the write.
 //!
 //! Contents:
-//! - `pub const Naming = struct { strings, ports, dbu_per_unit }`
+//! - `pub const Naming = struct { strings, ports, recognition, dbu_per_unit }`
 //! - `pub const Refusal = struct { rule, at, why }`, `pub const Why = enum`, `pub const Error`
 //! - `pub fn writeSubnets(gpa: Allocator, w: *std.Io.Writer, design: Design, intent: *const IntentMap, process: Process, t: *const EsdPathTable, naming: Naming, refusal: *Refusal) Error!u32`
 
@@ -37,6 +37,7 @@ const NetId = @import("../../topology/net.zig").NetId;
 const DeviceId = @import("../../topology/device.zig").DeviceId;
 const PortTable = @import("../../topology/port.zig").PortTable;
 const card = @import("../../topology/card.zig");
+const DeviceRecognition = @import("ingest").deck.DeviceRecognition;
 const head_ = @import("../head.zig");
 const Design = head_.Design;
 const IntentMap = @import("../facts.zig").IntentMap;
@@ -54,6 +55,8 @@ pub const Naming = struct {
     strings: *const StrTable,
     /// Each net's labels: its name.
     ports: *const PortTable,
+    /// Which models a card calls as a subcircuit.
+    recognition: *const DeviceRecognition,
     /// Database units per written length unit: the deck's `netlist_scale`,
     /// else the metre.
     dbu_per_unit: f64,
@@ -197,7 +200,7 @@ fn writeSubckt(gpa: Allocator, w: *Writer, design: Design, stress: *const Stress
         for (terms.nets, term_name[0..terms.nets.len]) |n, *name| {
             name.* = if (attachNode(stress, first_device, d, n)) |node| node_name[node] else try nameOf(arena, naming, n, &taken, refusal);
         }
-        try card.writeCard(w, devices.kind.items[@backingInt(d)], @backingInt(d), terms.roles, term_name[0..terms.nets.len], naming.strings.resolve(devices.model.items[@backingInt(d)]), devices.paramsOf(d), naming.dbu_per_unit, .all);
+        try card.writeCard(w, devices.kind.items[@backingInt(d)], naming.recognition.calls(devices.model.items[@backingInt(d)]), @backingInt(d), terms.roles, term_name[0..terms.nets.len], naming.strings.resolve(devices.model.items[@backingInt(d)]), devices.paramsOf(d), naming.dbu_per_unit, .all);
     }
     try w.print(".ends esd{d}\n", .{k});
 }

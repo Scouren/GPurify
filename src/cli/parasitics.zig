@@ -80,6 +80,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     // which layer's process table was read off its grid.
     const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes }) };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
+    if (r.format == .dspf or r.format == .spice) try warnTied(ran, err);
     var diag: ex.Diagnostic = .{};
     var s: ex.subckt.Subckt = .{};
     // SPEF's port nodes, shared by every corner (they share the nodes).
@@ -154,6 +155,20 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
 }
 
 // ---- private ----
+
+/// How many transistors' cards tie their bulk to the source because the
+/// deck recognises them without one (export/subckt.zig `Tied`): the
+/// netlist names their models.
+fn warnTied(ran: Ran, err: *Writer) Writer.Error!void {
+    const devices = &ran.extracted.devices;
+    var count: usize = 0;
+    for (devices.kind.items, 0..) |kind, d| {
+        const terminals = devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len;
+        count += @intFromBool(ex.subckt.cardNodes(kind, terminals) != terminals);
+    }
+    assert(count <= devices.len());
+    if (count > 0) try err.print("warning: bulk not in the deck's device line: tied to the source on {d} of {d} devices\n", .{ count, devices.len() });
+}
 
 /// The hierarchical netlist (export hier_spef.zig, hier_netlist.zig) of a
 /// `--hierarchy hierarchical` run to `w`. A device the cell masters cannot
