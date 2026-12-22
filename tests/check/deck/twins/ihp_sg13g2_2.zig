@@ -143,6 +143,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Angle.Via4", row(.angle, .{ .layer = l("via4") }, .{ .angle = &.{ 0, 90 } }));
     try b.rule("Angle.TopVia1", row(.angle, .{ .layer = l("topvia1") }, .{ .angle = &.{ 0, 90 } }));
     try b.rule("Angle.TopVia2", row(.angle, .{ .layer = l("topvia2") }, .{ .angle = &.{ 0, 90 } }));
+    try b.rule("Angle.Vmim", row(.angle, .{ .layer = l("vmim") }, .{ .angle = &.{ 0, 90 } }));
     try b.derived("ant_activ", l("nact").@"or"(l("pact")).group().not(l("gatpoly")));
     try b.derived("ant_diode", l("ant_activ").withArea(&.{.{ .at_least = 160_000 }}));
     try b.derived("ant_marked", l("ant_activ").@"and"(l("recog_diode")));
@@ -297,6 +298,14 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Pad.i", row(.must_be_inside, .{ .inner = l("dfpad"), .outer = l("topmetal2") }, .{}));
     try b.layer("metal1_pin", .{ 8, 2 });
     try b.rule("Pin.e", row(.must_be_inside, .{ .inner = l("metal1_pin"), .outer = l("metal1") }, .{}));
+    try b.rule("Pin.a", row(.must_be_inside, .{ .inner = l("activ_pin"), .outer = l("activ") }, .{}));
+    try b.rule("Pin.b", row(.must_be_inside, .{ .inner = l("gatpoly_pin"), .outer = l("gatpoly") }, .{}));
+    try b.rule("Pin.f_M2", row(.must_be_inside, .{ .inner = l("metal2_pin"), .outer = l("metal2") }, .{}));
+    try b.rule("Pin.f_M3", row(.must_be_inside, .{ .inner = l("metal3_pin"), .outer = l("metal3") }, .{}));
+    try b.rule("Pin.f_M4", row(.must_be_inside, .{ .inner = l("metal4_pin"), .outer = l("metal4") }, .{}));
+    try b.rule("Pin.f_M5", row(.must_be_inside, .{ .inner = l("metal5_pin"), .outer = l("metal5") }, .{}));
+    try b.rule("Pin.g", row(.must_be_inside, .{ .inner = l("topmetal1_pin"), .outer = l("topmetal1") }, .{}));
+    try b.rule("Pin.h", row(.must_be_inside, .{ .inner = l("topmetal2_pin"), .outer = l("topmetal2") }, .{}));
     try b.layer("text", .{ 63, 0 });
     try b.derived("nmoscl_2", l("recog_esd").withText(l("text"), "nmoscl_2"));
     try b.derived("nmoscl_4", l("recog_esd").withText(l("text"), "nmoscl_4"));
@@ -309,5 +318,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Gat.f", row(.forbidden, .{ .layer = l("gate").nonRectangles() }, .{}));
     b.doc.boundary = "prboundary";
     _ = b.doc.lvs.defaultTolerance(0.02);
+    for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = "ng" });
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try @import("ihp_sg13g2_unwritten.zig").build(b);
 }

@@ -60,6 +60,8 @@ fn cites(sources: []const u8, source: []const u8) bool {
 
 /// A foundry rule id the latch-up table covers.
 fn isLatchup(foundry: []const u8) bool {
+    // A row of several foundry checks is a grid or angle rule over every layer.
+    if (std.mem.indexOfScalar(u8, foundry, ' ') != null) return false;
     for ([_][]const u8{ "LU.", "IO.", "MDN.17", "MDP.17" }) |prefix| if (std.mem.startsWith(u8, foundry, prefix)) return true;
     return std.mem.indexOf(u8, foundry, "latchup") != null;
 }
