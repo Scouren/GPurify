@@ -276,6 +276,46 @@ test "a finding planted at the reach across a tile seam is found, and one past i
     try testing.expect(t.trace.stats.passed >= 3);
 }
 
+test "a ring larger than a tile, and one closed across two cells, have their hole under every run" {
+    // Oracle: hand-worked, and the differential against the flat run. A rule
+    // on a derived layer is never cut into tiles: a tiled run runs it per
+    // cell, so a tile cannot cut a ring open. The tiles are 1000 nm. A ring of four 100 nm bars 5000 nm across fills no
+    // one tile. A cell drawing half a ring placed twice, once turned by 180
+    // degrees, closes a 300 nm ring no cell holds; the same two halves 1 nm
+    // apart close none. So two shapes have a hole, 1900 nm apart, and the
+    // two open halves have none.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const cells = [_]gds.Structure{
+        .{ .name = "HALF", .rects = &.{ .{ 1, 0, .{ 0, 0, 100, 300 } }, .{ 1, 0, .{ 100, 0, 150, 100 } }, .{ 1, 0, .{ 100, 200, 150, 300 } } } },
+        .{
+            .name = "TOP",
+            .rects = &.{ .{ 1, 0, .{ 0, 0, 5000, 100 } }, .{ 1, 0, .{ 0, 4900, 5000, 5000 } }, .{ 1, 0, .{ 0, 100, 100, 4900 } }, .{ 1, 0, .{ 4900, 100, 5000, 4900 } } },
+            .refs = &.{ .{ .cell = "HALF", .at = .{ 6900, 0 } }, .{ .cell = "HALF", .at = .{ 7200, 300 }, .quarter_turns = 2 }, .{ .cell = "HALF", .at = .{ 8900, 0 } }, .{ .cell = "HALF", .at = .{ 9201, 300 }, .quarter_turns = 2 } },
+        },
+    };
+    const loaded = try common.loadCells(a, &cells,
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\layer holed = a.with_holes(>= 1)
+        \\layer solid = a.with_holes(< 1)
+        \\rule holed forbidden(holed)
+        \\rule solid forbidden(solid)
+        \\rule apart space(holed) >= 2000nm
+        \\
+    );
+    const both = try common.runBoth(a, &loaded, common.cpu(1));
+    try common.expectSame(&loaded.strings, &both);
+    for (both.paths) |p| try testing.expectEqual(gpurify.hier_drc.Path.hierarchical, p);
+    const t = try runTiled(a, &loaded, 1000, 1);
+    try testing.expectEqual(@as(u32, 0), try expectUntiled(a, &loaded, &t));
+    for ([_]u32{ 2, 2, 1 }, both.flat_runs, t.runs) |want, flat, tiled| {
+        try testing.expectEqual(want, flat.violations);
+        try testing.expectEqual(want, tiled.violations);
+    }
+}
+
 test "translating the layout by a non-multiple of the tile edge translates the findings" {
     // Oracle: metamorphic. The synthetic layout moved by (1234, -567) nm
     // under a new root, tiled at 3000 nm: every finding moved by the same,
