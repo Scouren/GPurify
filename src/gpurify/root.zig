@@ -31,6 +31,7 @@
 //! - `tile`: tiled DRC, `Options`, `run`, the tiling table `reach` (tile/root.zig)
 //! - `hier_lvs`: hierarchical LVS, the layout extracted cell by cell (hier_lvs/root.zig)
 //! - `hier_erc`: hierarchical ERC, its route table `kinds` (hier_erc/root.zig)
+//! - `hier_pex`: hierarchical PEX, its route table `routes` (hier_pex/root.zig)
 //! - `top_cell`: the checked cell's subtree, `Top`, `select` (top_cell.zig)
 //! - `lvs_result`: the structured LVS report and the cross-reference pairing (lvs_result/root.zig)
 //! - `xref`: the `.l2n` and `.lvsdb` writers, their reader and the `--xref` query (xref/root.zig)
@@ -54,6 +55,7 @@
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
 //!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
+//!   - `hier_spef`: `writeHierSpef`, `planInto`, the hierarchical SPEF; `hier_netlist`: `writeHierNetlist`, the hierarchical DSPF and SPICE
 //!   - `rnet`: `Reduced`, `Writing`, `reducedInto`, `writeBlock` (SPEF's `*R_NET`)
 //!   - `gpdb`: `magic`, `version`, `Entry`, `write` (the multi-corner parasitic database)
 //!   - `rail`: `writeSpice` (the supply grid as a SPICE deck)
@@ -101,6 +103,7 @@ pub const hier_drc = @import("hier_drc/root.zig");
 pub const tile = @import("tile/root.zig");
 pub const hier_lvs = @import("hier_lvs/root.zig");
 pub const hier_erc = @import("hier_erc/root.zig");
+pub const hier_pex = @import("hier_pex/root.zig");
 pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
@@ -173,6 +176,8 @@ pub const @"export" = struct {
     pub const network = @import("export/network.zig");
     pub const envelope = @import("export/envelope.zig");
     pub const spef = @import("export/spef.zig");
+    pub const hier_spef = @import("export/hier_spef.zig");
+    pub const hier_netlist = @import("export/hier_netlist.zig");
     pub const rnet = @import("export/rnet.zig");
     pub const dspf = @import("export/dspf.zig");
     pub const gpdb = @import("export/gpdb.zig");

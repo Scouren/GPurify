@@ -435,7 +435,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .erc => .{ .checks = .{ .erc = true }, .intent = true, .currents = true, .reference = true, .hierarchy = true },
         .lvs => .{ .checks = .{ .lvs = true }, .reference = true },
         // `pex`'s reference names its netlist (PEX-017), through LVS.
-        .pex => .{ .checks = .{ .pex = true }, .quasistatic = true, .reference = true },
+        .pex => .{ .checks = .{ .pex = true }, .quasistatic = true, .reference = true, .hierarchy = true },
         // `all` keeps LVS selected without a reference, so it reports Skipped.
         .all => .{ .checks = .all, .intent = true, .currents = true, .reference = true, .hierarchy = true },
         // `lib` cross-checks a reference against its spec's pins; `system`'s
@@ -483,6 +483,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (sub == .erc and hierarchy == .tiled) return usage(arena, message, "erc runs flat or hierarchical: --hierarchy tiled tiles DRC alone", .{});
+    if (sub == .pex and hierarchy == .tiled) return usage(arena, message, "pex runs flat or hierarchical: --hierarchy tiled tiles DRC alone", .{});
     if (netlist_only and hierarchy != null) return usage(arena, message, "--hierarchy reads a layout's cells, and erc on a netlist alone reads no layout", .{});
     if (tile_um != null and hierarchy != .tiled) return usage(arena, message, "--tile sizes the tiles of --hierarchy tiled, which was not given", .{});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
@@ -542,7 +543,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .noise_map = noise_map != null, .floorplan = floorplan },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .pex_hierarchical = checks.pex and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .noise_map = noise_map != null, .floorplan = floorplan },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -788,6 +789,11 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(.hierarchical, (try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.erc_mode.?);
     try testing.expectEqual(.tiled, (try parseLine(a, "all t --deck d --hierarchy tiled")).options.erc_mode.?);
     try testing.expectEqual(null, (try parseLine(a, "erc t --deck d")).options.erc_mode);
+    // PEX follows --hierarchy hierarchical alone, on pex and all.
+    try testing.expect((try parseLine(a, "pex t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
+    try testing.expect((try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
+    try testing.expect(!(try parseLine(a, "pex t --deck d --hierarchy flat")).options.pex_hierarchical);
+    try testing.expect(!(try parseLine(a, "erc t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
 }
 
 test "an edit writes its second file and reports drc" {
@@ -989,6 +995,7 @@ test "every malformed command line is refused with its message" {
         .{ "all t --deck d --resume c --checkpoint c", "--checkpoint and --resume were both given; a run starts a checkpoint directory or resumes one" },
         .{ "xor t u --deck d --resume c", "xor takes no --resume" },
         .{ "erc t --deck d --hierarchy tiled", "erc runs flat or hierarchical: --hierarchy tiled tiles DRC alone" },
+        .{ "pex t --deck d --hierarchy tiled", "pex runs flat or hierarchical: --hierarchy tiled tiles DRC alone" },
         .{ "erc --reference r.sp --deck d --hierarchy flat", "--hierarchy reads a layout's cells, and erc on a netlist alone reads no layout" },
         .{ "xor t u --deck d --hierarchy hierarchical", "xor takes no --hierarchy" },
     };
