@@ -30,7 +30,7 @@ test "layout duplicate_cells is refused twice, with an unknown policy, and an un
     // and duplicate_cells the only control.
     try fx.oneError("layout duplicate_cells first\nlayout duplicate_cells last\n", "duplicate_cells is already stated");
     try fx.oneError("layout duplicate_cells newest\n", "unknown duplicate_cells policy `newest`");
-    try fx.oneError("layout cells first\n", "unknown layout control `cells`; expected duplicate_cells, text_depth, text_cut, text_replace or text_numeric");
+    try fx.oneError("layout cells first\n", "unknown layout control `cells`; expected duplicate_cells, text_depth, select_text_depth, text_cut, text_replace or text_numeric");
 }
 
 test "layout text_depth lowers to its depth, top when unstated, and is refused twice or unknown" {
@@ -45,6 +45,21 @@ test "layout text_depth lowers to its depth, top when unstated, and is refused t
     try testing.expectEqual(.all, all.d().layout.text_depth);
     try fx.oneError("layout text_depth all\nlayout text_depth top\n", "text_depth is already stated");
     try fx.oneError("layout text_depth primary\n", "unknown text_depth `primary`");
+}
+
+test "layout select_text_depth lowers to its depth, all when unstated, apart from the labels' depth" {
+    // Oracle: the language spec (docs/src/reference/deck/layout.md,
+    // Selection text depth): `top` and `all`, every cell's texts when a
+    // deck states none, one per deck, and neither depth moves the other.
+    var none = try ok("");
+    defer none.deinit();
+    try testing.expectEqual(.all, none.d().layers.select_text_depth);
+    var top = try ok("layout select_text_depth top\nlayout text_depth all\n");
+    defer top.deinit();
+    try testing.expectEqual(.top, top.d().layers.select_text_depth);
+    try testing.expectEqual(.all, top.d().layout.text_depth);
+    try fx.oneError("layout select_text_depth all\nlayout select_text_depth top\n", "select_text_depth is already stated");
+    try fx.oneError("layout select_text_depth primary\n", "unknown select_text_depth `primary`");
 }
 
 test "layout text policy lowers as stated, plain when unstated, and refuses unsound characters" {

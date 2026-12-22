@@ -4,7 +4,9 @@
 //! checker reports, read through the condition functions the checks call
 //! (`tables.isWide`, `prlHolds`, `isEndOfLine`), so the two cannot disagree.
 //! Every length is in grid units of `CompiledDeck.grid`. Each query reads
-//! one kind's table (SoA) in deck order. Ported from
+//! one kind's table (SoA) in deck order. A limit, a spacing or an
+//! enclosure stated on a region of a layer alone, the layer less a marker,
+//! answers for the layer (region.zig). Ported from
 //! crates/check/src/deck/query.rs and drc/ruleset.rs
 //! (`Rule::required_spacing`, `SpacingQuery`), and the ERC queries
 //! (`antenna`, `em_limit`, `fet_limits`). A device model's mismatch
@@ -47,6 +49,7 @@ const Microamps = @import("../report.zig").Microamps;
 const ModelLimitTable = @import("../erc/domain/root.zig").tables.ModelLimitTable;
 const CompiledDeck = @import("compile.zig").CompiledDeck;
 const Matching = @import("ingest").deck.Matching;
+const Rows = @import("region.zig").Rows;
 const pairCoefficients = @import("../erc/matching/root.zig").pairCoefficients;
 
 /// The enclosure rules between one inner and one outer layer. A rule with
@@ -200,19 +203,25 @@ pub fn requiredSpacing(cd: *const CompiledDeck, layer: LayerId, q: SpacingQuery)
     const wider = @max(q.width_a, q.width_b);
     var best: ?Dbu = null;
     const ms = rs.table(.min_spacing);
-    for (ms.items(.layer), ms.items(.limit)) |on, limit| if (on == layer) bump(&best, limit);
+    const ms_rows: Rows = .of(cd, ms.items(.layer), null, layer);
+    for (ms.items(.limit), 0..) |limit, i| if (ms_rows.speaks(i)) bump(&best, limit);
     const wd = rs.table(.wide_dependent_spacing);
-    for (wd.items(.layer), wd.items(.width_threshold), wd.items(.limit)) |on, w, limit| if (on == layer and tables.isWide(wider, w)) bump(&best, limit);
+    const wd_rows: Rows = .of(cd, wd.items(.layer), null, layer);
+    for (wd.items(.width_threshold), wd.items(.limit), 0..) |w, limit, i| if (wd_rows.speaks(i) and tables.isWide(wider, w)) bump(&best, limit);
     const aw = rs.table(.attached_wide_spacing);
-    for (aw.items(.layer), aw.items(.width_threshold), aw.items(.limit)) |on, w, limit| if (on == layer and tables.isWide(wider, w)) bump(&best, limit);
+    const aw_rows: Rows = .of(cd, aw.items(.layer), null, layer);
+    for (aw.items(.width_threshold), aw.items(.limit), 0..) |w, limit, i| if (aw_rows.speaks(i) and tables.isWide(wider, w)) bump(&best, limit);
     const prl = rs.table(.prl_spacing);
-    for (prl.items(.layer), prl.items(.prl_threshold), prl.items(.limit)) |on, p, limit| if (on == layer and tables.prlHolds(q.run_length, p)) bump(&best, limit);
+    const prl_rows: Rows = .of(cd, prl.items(.layer), null, layer);
+    for (prl.items(.prl_threshold), prl.items(.limit), 0..) |p, limit, i| if (prl_rows.speaks(i) and tables.prlHolds(q.run_length, p)) bump(&best, limit);
     const eol = rs.table(.eol_spacing);
-    for (eol.items(.layer), eol.items(.eol_width), eol.items(.limit)) |on, w, limit| if (on == layer) {
+    const eol_rows: Rows = .of(cd, eol.items(.layer), null, layer);
+    for (eol.items(.eol_width), eol.items(.limit), 0..) |w, limit, i| if (eol_rows.speaks(i)) {
         if (q.end_of_line) |edge| if (tables.isEndOfLine(edge, w)) bump(&best, limit);
     };
     const st = rs.table(.spacing_table);
-    for (st.items(.layer), st.items(.table)) |on, i| if (on == layer) {
+    const st_rows: Rows = .of(cd, st.items(.layer), null, layer);
+    for (st.items(.table), 0..) |i, at| if (st_rows.speaks(at)) {
         const t = rs.spacingTable(i);
         const run: Run = .{ .length = q.run_length };
         for (0..t.width.len) |row| if (row == 0 or tables.isWide(wider, t.rowSquare(row))) bump(&best, t.at(row, t.column(row, run)));
@@ -220,13 +229,15 @@ pub fn requiredSpacing(cd: *const CompiledDeck, layer: LayerId, q: SpacingQuery)
     return best;
 }
 
-/// The enclosure rules holding `inner` inside `outer`.
+/// The enclosure rules holding `inner` inside `outer`, `inner` less a
+/// marker among them where no rule of a kind names it itself.
 pub fn enclosure(cd: *const CompiledDeck, inner: LayerId, outer: LayerId) Enclosure {
     const rs = &cd.drc;
     var found: Enclosure = .{};
     inline for (.{ .min_enclosure, .asymmetric_enclosure, .adjacent_enclosure, .noncoincident_enclosure, .max_enclosure }) |k| {
         const t = rs.table(k);
-        for (t.items(.outer), t.items(.inner), t.items(.limit)) |o, i, limit| if (o == outer and i == inner) switch (k) {
+        const on: Rows = .of(cd, t.items(.inner), .{ .column = t.items(.outer), .layer = outer }, inner);
+        for (t.items(.limit), 0..) |limit, i| if (on.speaks(i)) switch (k) {
             .min_enclosure => bump(&found.all_sides, limit),
             .asymmetric_enclosure, .adjacent_enclosure => bump(&found.opposite, limit),
             .noncoincident_enclosure => bump(&found.noncoincident, limit),
@@ -392,11 +403,12 @@ fn bump(best: *?Dbu, limit: Dbu) void {
     best.* = @max(best.* orelse limit, limit);
 }
 
-/// The least or most `limit` of kind `k`'s rows on `layer`.
+/// The least or most `limit` of kind `k`'s rows that speak for `layer`.
 fn extreme(cd: *const CompiledDeck, comptime k: Kind, layer: LayerId, comptime pick: enum { least, most }) ?@FieldType(rows.Row(k), "limit") {
     const t = cd.drc.table(k);
     var best: ?@FieldType(rows.Row(k), "limit") = null;
-    for (t.items(.layer), t.items(.limit)) |on, limit| if (on == layer) {
+    const on: Rows = .of(cd, t.items(.layer), null, layer);
+    for (t.items(.limit), 0..) |limit, i| if (on.speaks(i)) {
         best = if (best) |b| (if (pick == .least) @min(b, limit) else @max(b, limit)) else limit;
     };
     return best;

@@ -272,7 +272,7 @@ reduction law is written whether it is on or off.
 | `LVS ABORT ON SUPPLY ERROR YES` | | `lvs abort_on_supply_error` | `NO`: N3855. |
 | `PORT LAYER TEXT a ...` | `port -text_layer a ...` | `lvs port_text a ...` | Each layer must be a text layer (`TEXT LAYER` or `ATTACH`). Another `port` form: E3804. |
 | `LAYOUT CASE YES`, `SOURCE CASE YES` | | Nothing | N3855: GPurify compares names with their case. `NO` is the run's `--case insensitive`, which a deck line does not set: E3804. |
-| | `text_depth -primary` | Nothing | N3855: the top cell's texts alone, GPurify's default ([`layout text_depth top`](layout.md#text-depth)). Another depth: E3804. |
+| | `text_depth -primary` | Nothing | N3855: the top cell's texts alone, GPurify's default ([`layout text_depth top`](layout.md#text-depth)). It speaks of labels; selections by text (`with_text`, which no translated statement makes yet) read every cell unless a deck states [`layout select_text_depth top`](layout.md#selection-text-depth), the counterpart of `PRIMARY ONLY`. Another depth: E3804. |
 | | `lvs_device_type NMOS MN` (`PMOS MP`, element `M`) | Nothing | N3854: the element is a transistor, as `device` reads it. Another type or element: E3804. |
 | `LVS COMPONENT TYPE PROPERTY element` | | Nothing | N3855: a device's kind is its netlist element, as GPurify reads it. Any other property: E3804. |
 | `LVS COMPONENT SUBTYPE PROPERTY model` | | Nothing | N3855: a device's model is its netlist model name, as GPurify reads it. Any other property: E3804. |

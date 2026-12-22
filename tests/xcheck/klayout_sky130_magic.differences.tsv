@@ -51,7 +51,7 @@ random	poly.11	ours 1	theirs 3
 random	poly.1a	ours 10	theirs 58
 random	poly.2 poly.2.notch poly.2._2 poly.2._2.notch	ours 12	theirs 25
 random	poly.5	ours 0	theirs 10
-random	poly.7 poly.7._2 poly.7._3 poly.7._4	ours 2	theirs 17
+random	poly.7 poly.7._2 poly.7._3 poly.7._4	ours 2	theirs 16
 random	poly.8 poly.8._2	ours 0	theirs 7
 random	poly.9 poly.9._2 poly.9._3 poly.9._4 poly.9._5 poly.9._6	ours 46	theirs 2
 random	psd.10b	ours 1	theirs 0

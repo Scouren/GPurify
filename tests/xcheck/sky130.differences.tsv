@@ -11,7 +11,6 @@
 #            clean), foundry (must be flagged where the foundry deck flags)
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2, in the layout's database units
-m1.5	gpurify	flags	test_violators	foundry	-	-1577 -5317 1750 1501
 m1.6	foundry	flags	sky130_fd_sc_hd	cell	sky130_fd_sc_hd__tapvgnd2_1	113690 1138560 114530 1141760
 m1.6	foundry	flags	sky130_fd_sc_hd	cell	sky130_fd_sc_hd__tapvgnd_1	170630 1138560 171470 1141760
 m1.6	gpurify	flags	sky130_fd_sc_hd	cell	sky130_fd_sc_hd__tapvgnd2_1	113690 1138560 114530 1141760

@@ -23,7 +23,7 @@
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
 //!   `RuleTable.findParam(t: RuleTable, rule: RuleSpec, name: StrId) ?ParamValue`
 //! - `pub const Connectivity`, `pub const Waiver`
-//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
+//! - `pub const DeviceRecognition`, `DeviceRecognition.calls(d: *const DeviceRecognition, model: StrId) bool`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
 //! - `pub const LvsControls`, `LvsControls.boxesOn(c: *const LvsControls, row: usize, layout: bool) bool`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
@@ -45,7 +45,8 @@ const DbuArea = geom.DbuArea;
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
 const Qty = geom.Qty;
-const LayerTable = @import("layers.zig").LayerTable;
+const deck_layers = @import("layers.zig");
+const LayerTable = deck_layers.LayerTable;
 const Dim = @import("kinds.zig").Dim;
 const Measures = @import("measure.zig").Measures;
 const props = @import("props.zig");
@@ -58,7 +59,6 @@ const silicon = @import("silicon.zig");
 const cap_patterns = @import("cap_patterns.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const text_policy = @import("../text_policy.zig");
-const flatten = @import("../flatten.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
 /// `lower` from a `DeckSource`. Only meaningful with a layout on the grid it
@@ -180,8 +180,9 @@ pub const SoftCheck = enum(u1) { lower, upper };
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;
 
-/// Which cells' texts a run places as labels.
-pub const TextDepth = flatten.LabelDepth;
+/// Which cells' texts a run places as labels (`text_depth`), or its
+/// selections read (`select_text_depth`, `LayerTable.select_text_depth`).
+pub const TextDepth = deck_layers.TextDepth;
 
 /// The `report` statements: measurements printed after the findings, none
 /// a check. Shared with `DeckSource`, so its lists grow in the deck's arena.
@@ -663,6 +664,9 @@ pub const DeviceRecognition = struct {
     call: []const ?props.Call = &.{},
     /// Each row's property program, compiled (L11); empty with none.
     code: props.Code = .{},
+    /// The models whose rows say `subckt`: a simulator calls each as a
+    /// subcircuit, its card an `X`. Ascending, each once.
+    called: []const StrId = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
     /// The `netlist_positional_wl` statement: a transistor card's bare
@@ -670,6 +674,15 @@ pub const DeviceRecognition = struct {
     /// `nrs` in turn, HSPICE's order (report id L17); without it they are
     /// an error.
     netlist_positional_wl: bool = false,
+
+    /// Whether `model`'s cards are `X` calls (`called`).
+    pub fn calls(d: *const DeviceRecognition, model: StrId) bool {
+        return std.sort.binarySearch(StrId, d.called, model, orderId) != null;
+    }
+
+    fn orderId(want: StrId, at: StrId) std.math.Order {
+        return std.math.order(@backingInt(want), @backingInt(at));
+    }
 };
 
 /// The values a `device` statement may give; null is not computed, never zero.

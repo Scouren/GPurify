@@ -103,6 +103,8 @@ pub const DeckSource = struct {
     duplicate_cells: ?tables.DuplicateCells = null,
     /// `layout text_depth <top|all>`; null when the deck states none.
     text_depth: ?tables.TextDepth = null,
+    /// `layout select_text_depth <top|all>`; null when the deck states none.
+    select_text_depth: ?tables.TextDepth = null,
     /// `layout text_cut "<characters>"`, as written.
     text_cut: ?[]const u8 = null,
     /// `layout text_replace "<characters>" "<character>"`, as written.
@@ -213,6 +215,8 @@ pub const DeviceSource = struct {
     fins: ?[]const u8 = null,
     /// `measure edges`.
     measure: tables.DeviceGeometry = .box,
+    /// `subckt`: the model is a subcircuit, called by an `X` card.
+    subckt: bool = false,
     /// `properties ..`: the program computing its named properties (L11).
     properties: ?props.Call = null,
 };

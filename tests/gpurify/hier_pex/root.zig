@@ -15,7 +15,7 @@
 //! - conductors and cuts that are derived layers, on a deck written here
 //!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
-//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`: shared with placements.zig
+//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf`, `pub fn wordsOf`: shared
 
 const std = @import("std");
 const testing = std.testing;
@@ -82,6 +82,9 @@ const Node = [2]u32;
 const Sums = std.AutoArrayHashMapUnmanaged([5]u32, f64);
 const none = std.math.maxInt(u32);
 
+/// The top cell's labels.
+const Texts = @FieldType(gds.Structure, "texts");
+
 const Totals = struct { r: f64, c: f64, calls: usize };
 
 /// One PEX-only run, flat or hierarchical, on `threads` workers. A `text`
@@ -124,6 +127,33 @@ pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     return out.written();
 }
 
+/// The library at `tests/fixtures/pdk_cells/<path>` with a top that places
+/// its cell `name` 2 x 2 at `pitch`, under its own labels `texts`.
+pub fn arrayOf(a: Allocator, path: []const u8, name: []const u8, pitch: [2]i32, texts: Texts) ![]const u8 {
+    const full = try std.fmt.allocPrint(a, "{s}/tests/fixtures/pdk_cells/{s}", .{ paths.root, path });
+    const cell = try std.Io.Dir.cwd().readFileAlloc(io, full, a, .limited(1 << 22));
+    var ours: std.ArrayList(u8) = .empty;
+    const refs = [_]gds.Placement{.{ .cell = name, .array = .{ .cols = 2, .rows = 2, .col_step = .{ pitch[0], 0 }, .row_step = .{ 0, pitch[1] } } }};
+    try gds.writeLibrary(a, &.{.{ .name = "top", .refs = &refs, .texts = texts }}, &ours);
+    // Records are a big-endian length, a type and their data: the cell's
+    // file up to its ENDLIB, then our library from its first BGNSTR.
+    const end = try recordOf(cell, 0x0400);
+    const start = try recordOf(ours.items, 0x0502);
+    return std.mem.concat(a, u8, &.{ cell[0..end], ours.items[start..] });
+}
+
+/// `text`'s first line opening with `start`, its words after it.
+pub fn wordsOf(a: Allocator, text: []const u8, start: []const u8) ![]const []const u8 {
+    var lines = std.mem.tokenizeScalar(u8, text, '\n');
+    while (lines.next()) |line| if (std.mem.startsWith(u8, line, start)) {
+        var out: std.ArrayList([]const u8) = .empty;
+        var words = std.mem.tokenizeScalar(u8, line[start.len..], ' ');
+        while (words.next()) |word| try out.append(a, word);
+        return out.items;
+    };
+    return error.TestExpectedEqual;
+}
+
 // ---- private ----
 
 fn layout(a: Allocator, s: Shape) ![]const u8 {
@@ -146,21 +176,6 @@ fn layout(a: Allocator, s: Shape) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(a, &.{ s.cell, top }, &out);
     return out.items;
-}
-
-/// The library at `tests/fixtures/pdk_cells/<path>` with a top that places
-/// its cell `name` 2 x 2 at `pitch`.
-fn arrayOf(a: Allocator, path: []const u8, name: []const u8, pitch: [2]i32) ![]const u8 {
-    const full = try std.fmt.allocPrint(a, "{s}/tests/fixtures/pdk_cells/{s}", .{ paths.root, path });
-    const cell = try std.Io.Dir.cwd().readFileAlloc(io, full, a, .limited(1 << 22));
-    var ours: std.ArrayList(u8) = .empty;
-    const refs = [_]gds.Placement{.{ .cell = name, .array = .{ .cols = 2, .rows = 2, .col_step = .{ pitch[0], 0 }, .row_step = .{ 0, pitch[1] } } }};
-    try gds.writeLibrary(a, &.{.{ .name = "top", .refs = &refs }}, &ours);
-    // Records are a big-endian length, a type and their data: the cell's
-    // file up to its ENDLIB, then our library from its first BGNSTR.
-    const end = try recordOf(cell, 0x0400);
-    const start = try recordOf(ours.items, 0x0502);
-    return std.mem.concat(a, u8, &.{ cell[0..end], ours.items[start..] });
 }
 
 /// Where the first record of type `kind` starts.
@@ -287,18 +302,6 @@ fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     var diag: gpurify.@"export".Diagnostic = .{};
     try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
     return out.written();
-}
-
-/// `text`'s first line opening with `start`, its words after it.
-fn wordsOf(a: Allocator, text: []const u8, start: []const u8) ![]const []const u8 {
-    var lines = std.mem.tokenizeScalar(u8, text, '\n');
-    while (lines.next()) |line| if (std.mem.startsWith(u8, line, start)) {
-        var out: std.ArrayList([]const u8) = .empty;
-        var words = std.mem.tokenizeScalar(u8, line[start.len..], ' ');
-        while (words.next()) |word| try out.append(a, word);
-        return out.items;
-    };
-    return error.TestExpectedEqual;
 }
 
 // ---- tests ----
@@ -495,7 +498,7 @@ test "real PDK cells on their shipped decks give the flat network" {
         .{ "sky130", "sky130/" ++ flop ++ ".gds", flop, .{ 20000, 20000 } },
     };
     for (cases, 0..) |c, k| {
-        const bytes = try arrayOf(a, c[1], c[2], c[3]);
+        const bytes = try arrayOf(a, c[1], c[2], c[3], &.{});
         const flat = try runPex(a, bytes, c[0], false, 1);
         const hier = try runPex(a, bytes, c[0], true, 1);
         if (hier.outputs.pex_flat_because) |why| std.debug.print("{s}: flat because {s}\n", .{ c[0], why });

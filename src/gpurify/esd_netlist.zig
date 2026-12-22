@@ -49,6 +49,7 @@ pub fn write(gpa: Allocator, w: *Writer, loaded: *const Loaded, extracted: *cons
     const naming: erc.esd.netlist.Naming = .{
         .strings = &loaded.strings,
         .ports = &extracted.ports,
+        .recognition = &deck.devices,
         .dbu_per_unit = unit_nm * @as(f64, @floatFromInt(loaded.grid.dbu_per_um)) / 1000.0,
     };
     // Every network into memory first, so a refusal leaves `w` untouched.

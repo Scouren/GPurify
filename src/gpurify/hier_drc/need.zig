@@ -39,7 +39,7 @@
 //!   layers in turn) runs per cell
 //!   too, as does one reading a cell selection of a drawn layer
 //!   (`in_cells`, `not_in_cells`), which the evaluation holds as a layer
-//!   of its own (`select`), or figures holding a root's text (`with_text`). One that reads a derived polygon layer names its shapes by the
+//!   of its own (`select`), or figures holding a text (`with_text`). One that reads a derived polygon layer names its shapes by the
 //!   flat store's numbers, which hold the derived polygon layers' rings
 //!   after the drawn ones, layer by layer: they are counted cell by cell
 //!   when every derived polygon layer up to the one it reads is computed
@@ -317,9 +317,9 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// (`part`), or one direction (`oriented`); over drawn layers or layers
 /// computed so in turn. Or a cell selection of a drawn layer (`in_cells`,
 /// `not_in_cells`): its rings, each kept by its placement path, which the
-/// evaluation carries (`select`). Or the figures holding a root's text on
-/// a drawn layer (`with_text`): only the roots' frame holds texts, and
-/// each text isolates as a point (`cells.Eval.texting`). Each keeps only its operands' material or
+/// evaluation carries (`select`). Or the figures holding a text on a drawn
+/// layer (`with_text`): each text isolates as a point its cell draws
+/// (`cells.Eval.texting`). Each keeps only its operands' material or
 /// boundary, merged figures whole, so the drawn layers under it bound the
 /// result's halo. A polygon layer stores its figures by least vertex, so
 /// the flat store's number of one is found from its least vertex
@@ -461,8 +461,8 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         .sized => {},
         // A drawn layer's rings, each kept by its placement path (`select`).
         .in_cells => return @backingInt(table.operands(layer)[0]) < drawn,
-        // Whole figures kept by the roots' texts on a drawn layer, which
-        // only the roots' frame holds (`cells.Eval.texting`). A compiled
+        // Whole figures kept by the texts on a drawn layer, points of the
+        // cells that draw them (`cells.Eval.texting`). A compiled
         // deck's text layer is drawn (its parser and lowering refuse a
         // derived one); a table built otherwise keeps such a rule flat.
         .with_text => if (@backingInt(table.operands(layer)[1]) >= drawn) return false,

@@ -79,7 +79,10 @@ pub fn read(arena: Allocator, text: []const u8, prog: *Program, options: Options
     }
     var t: Tech = .{ .arena = arena, .prog = prog, .file = options.file, .precision = options.precision, .defines = options.defines };
     const order = [_][]const u8{ "planes", "types", "contact", "aliases", "cifinput", "drc" };
-    for (order) |want| for (sections.items) |s| if (eql(s.name, want)) try section(&t, s);
+    for (order) |want| for (sections.items) |s| if (eql(s.name, want)) {
+        if (eql(want, "drc")) try composed(&t, sections.items);
+        try section(&t, s);
+    };
     for (sections.items) |s| {
         t.line = s.line;
         if (for (order) |o| {
@@ -146,6 +149,19 @@ fn plane(t: *Tech, l: Line) Fail!void {
     if (k == std.math.maxInt(u8)) return t.refuse("more than 254 planes", .{}, .E3804);
     var it = std.mem.splitScalar(u8, l.words[0], ',');
     while (it.next()) |n| try t.planes.put(t.arena, n, k);
+}
+
+/// `compose type a b ...`, once each type's GDS layers are read: a line
+/// naming a type not declared makes none.
+fn composed(t: *Tech, sections: []const Section) Allocator.Error!void {
+    t.composed = try .initEmpty(t.arena, t.type_names.items.len);
+    for (sections) |s| if (eql(s.name, "compose")) for (s.body) |l| {
+        if (l.words.len < 4 or !eql(l.words[0], "compose")) continue;
+        for (l.words[1..], 0..) |w, i| {
+            const k = t.types.get(w) orelse break;
+            if (i > 0 and t.defs.items[k] == .empty) break;
+        } else t.composed.set(t.types.get(l.words[1]).?);
+    };
 }
 
 /// `plane name,alias...`: a type on a plane (`-plane`: one never painted

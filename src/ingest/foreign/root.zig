@@ -145,7 +145,8 @@ pub fn translate(arena: Allocator, gpa: Allocator, dialect: Dialect, files: []co
     return .{ .done = .{ .text = lowered.text, .notes = notes, .precision = lowered.precision } };
 }
 
-/// How many of `notes` refuse a statement (the rest note one).
+/// How many of `notes` say a statement is not fully translated: refused, or
+/// a rule written that can report fewer places (the rest note one).
 pub fn refused(notes: []const Note) usize {
     var k: usize = 0;
     for (notes) |n| k += @intFromBool(n.code.refuses());

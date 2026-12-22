@@ -63,7 +63,8 @@ Standard output holds the hierarchical netlist:
 | `--format dspf`, `--format spice` | A `.subckt` per master, its pins its ports, its cards its devices and its internal nets' elements; then the top's `.subckt` with an `X<i>` call per instance on the nodes its ports meet, the devices no master holds, and the context's elements. Nodes are spelled as the flat writers spell them; a top net with no label of its own is `n<number>`, the same name in every format and the number the flat file gives that net, and the top's SPEF header counts them. An internal net's `n<class>` is a number of its master, not of the flat file. |
 
 A device belongs to the instance that extracts one of its terminals' nets, and is written once, in
-the master, under the name of its place there (`M0`, `M1`): the hierarchy has no schematic names,
+the master, under the name of its place there (`M0`, `M1`; `XM0` for a model the deck calls a
+[`subckt`](../deck/devices.md#models-that-are-subcircuits)): the hierarchy has no schematic names,
 of nets either, so with a matched `--reference` the names of the two files can differ.
 A terminal on a net the master does not extract has a pin of its own, `t<device>_<terminal>`, which
 each call ties to the node that terminal sits on. When a device joins nets of two instances, or two

@@ -1,5 +1,5 @@
 //! Derived layers: a store holding drawn layers only, the deck's
-//! `LayerTable`, the placed labels and the rows' cell tags → every derived
+//! `LayerTable`, the texts selections read and the rows' cell tags → every derived
 //! layer computed through geom's derive operations and appended to the
 //! store, one forward pass in id order (operands only name lower ids); a
 //! `placements` layer copies the walk's boxes (`Provenance.placement_box`). The
@@ -14,6 +14,7 @@
 //! - `pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, picks: NetPicks) Allocator.Error!void`
 //! - `pub fn deriveLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId) Allocator.Error!void`
 //! - `pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void`, `pub const PlacedSlice`
+//! - `lessThan`: the sort context's hook
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -35,7 +36,7 @@ const layers_mod = @import("deck/layers.zig");
 const LayerTable = layers_mod.LayerTable;
 const DerivedOp = layers_mod.DerivedOp;
 const Provenance = @import("provenance.zig").Provenance;
-const glob = @import("glob.zig");
+const reads = @import("selection_texts.zig").reads;
 
 /// What each selection by net keeps, from the extracted nets: for the
 /// layer `netStart() + k`, `rows[start[k]..start[k + 1]]`, its receiver's
@@ -45,7 +46,8 @@ pub const NetPicks = struct {
     rows: []const PolyId,
 };
 
-/// Placed texts as `with_text` reads them: `Provenance.placed`'s rows.
+/// Placed texts as `with_text` reads them: `Provenance.selection_texts`'s
+/// rows.
 pub const PlacedSlice = std.MultiArrayList(@import("provenance.zig").PlacedLabel).Slice;
 
 const Fail = error{Uncomputed} || derive.Error;
@@ -57,6 +59,8 @@ const Pass = struct {
     layers: *const LayerTable,
     placed: std.MultiArrayList(@import("provenance.zig").PlacedLabel).Slice,
     strings: *const StrTable,
+    /// The derived layer being computed.
+    at: LayerId = @fromBackingInt(0),
     folded: ValidatedLayer = .empty,
     operand: ValidatedLayer = .empty,
     combined: ValidatedLayer = .empty,
@@ -88,6 +92,7 @@ const Pass = struct {
     /// the store and appended; marked when it cannot be computed.
     fn computedInto(d: *Pass, layer: LayerId) Allocator.Error!void {
         const op = d.layers.op(layer).?;
+        d.at = layer;
         const operands = d.layers.operands(layer);
         assert(op != .in_cells and op != .placements and !op.selectsByNet());
         d.clearRings();
@@ -229,8 +234,8 @@ const Pass = struct {
             .with_bbox => |r| try derive.withBboxInto(gpa, a, if (r.longer) .longer else .shorter, r.lo, r.hi, out),
             .with_holes => |r| try derive.withHolesInto(gpa, a, r.lo, r.hi, out),
             .with_rect => |r| try derive.withRectInto(gpa, a, r.w, r.h, r.keep, out),
-            .texts_outside => try d.textsOutside(operands[0], b),
-            .with_text => |t| try d.withText(operands[1], t.keep, d.layers.text(t.text), t.any_case),
+            .texts_outside => try d.textsOutside(b),
+            .with_text => |t| try d.withText(t.keep),
             .decompose => |m| switch (m) {
                 .lele => |x| try derive.leleMaskInto(gpa, a, x.space, x.mask, out),
                 .sadp => |x| try derive.sadpInto(gpa, a, x.part, x.different, x.same, x.spacer, x.overlay, out),
@@ -242,56 +247,79 @@ const Pass = struct {
         }
     }
 
-    /// Each text on `text_layer` lying on no polygon of `b`, as a one-unit box.
-    // ponytail: every text against every shape; index the points by x if a
-    // layer carries thousands of texts.
-    fn textsOutside(d: *Pass, text_layer: LayerId, b: *const ValidatedLayer) Fail!void {
+    /// Each text the `texts_outside` layer `at` reads lying on no polygon
+    /// of `b`, as a one-unit box.
+    fn textsOutside(d: *Pass, b: *const ValidatedLayer) Fail!void {
+        var points = try d.pointsOf();
+        defer points.deinit(d.gpa);
+        const row = points.items(.row);
+        const on_any = try d.gpa.alloc(bool, d.placed.len);
+        defer d.gpa.free(on_any);
+        @memset(on_any, false);
+        for (0..b.len()) |i| {
+            const poly = b.get(@intCast(i));
+            const near = spanOf(points.items(.x), poly.bbox());
+            for (near[0]..near[1]) |k| on_any[row[k]] = on_any[row[k]] or onMaterial(poly, .{ .x = points.items(.x)[k], .y = points.items(.y)[k] });
+        }
         var boxes: std.ArrayList(Bbox) = .empty;
         defer boxes.deinit(d.gpa);
-        for (d.placed.items(.x), d.placed.items(.y), d.placed.items(.layer)) |x, y, layer| {
-            if (layer != text_layer) continue;
-            const p: Point = .{ .x = x, .y = y };
-            const on_any = for (0..b.len()) |i| {
-                if (onMaterial(b.get(@intCast(i)), p)) break true;
-            } else false;
-            if (!on_any) try boxes.append(d.gpa, .{ .xlo = x, .ylo = y, .xhi = x + 1, .yhi = y + 1 });
+        std.mem.sortUnstable(u32, row, {}, std.sort.asc(u32));
+        for (row) |r| {
+            if (on_any[r]) continue;
+            const x = d.placed.items(.x)[r];
+            const y = d.placed.items(.y)[r];
+            try boxes.append(d.gpa, .{ .xlo = x, .ylo = y, .xhi = x + 1, .yhi = y + 1 });
         }
         try derive.boxesInto(d.gpa, boxes.items, &d.folded);
     }
 
-    /// The polygons of `operand` holding (`keep`) or not holding a text on
-    /// `text_layer` matching `pattern`, case-blind when `any_case`.
-    // ponytail: every matching text against every shape; index the points by
-    // x if a layer carries thousands of texts.
-    fn withText(d: *Pass, text_layer: LayerId, keep: bool, pattern: []const u8, any_case: bool) Fail!void {
-        var matching: std.ArrayList(Point) = .empty;
-        defer matching.deinit(d.gpa);
-        const p = d.placed;
-        for (p.items(.x), p.items(.y), p.items(.layer), p.items(.name)) |x, y, layer, name| {
-            if (layer != text_layer) continue;
-            const text = d.strings.resolve(name);
-            const hit = if (any_case) glob.globMatchesAnyCase(pattern, text) else glob.globMatches(pattern, text);
-            if (hit) try matching.append(d.gpa, .{ .x = x, .y = y });
-        }
+    /// The polygons of `operand` holding (`keep`) or not holding a text
+    /// the `with_text` layer `at` reads.
+    fn withText(d: *Pass, keep: bool) Fail!void {
+        var points = try d.pointsOf();
+        defer points.deinit(d.gpa);
+        const xs = points.items(.x);
         const a = &d.operand;
         const flags = try d.gpa.alloc(bool, a.len());
         defer d.gpa.free(flags);
         for (flags, 0..) |*f, i| {
             const poly = a.get(@intCast(i));
-            const holds = for (matching.items) |pt| {
-                if (onMaterial(poly, pt)) break true;
+            const near = spanOf(xs, poly.bbox());
+            const holds = for (near[0]..near[1]) |k| {
+                if (onMaterial(poly, .{ .x = xs[k], .y = points.items(.y)[k] })) break true;
             } else false;
             f.* = holds == keep;
         }
         try a.selectInto(d.gpa, flags, &d.folded);
     }
+
+    /// The texts derived layer `at` reads, ascending by `x`: each one's
+    /// place and its row of `placed`. The caller frees them.
+    fn pointsOf(d: *Pass) Allocator.Error!std.MultiArrayList(TextPoint).Slice {
+        var out: std.MultiArrayList(TextPoint) = .empty;
+        errdefer out.deinit(d.gpa);
+        const p = d.placed;
+        for (p.items(.x), p.items(.y), p.items(.layer), p.items(.name), 0..) |x, y, on, name, row| {
+            if (reads(d.layers, d.at, on, d.strings.resolve(name))) try out.append(d.gpa, .{ .x = x, .y = y, .row = @intCast(row) });
+        }
+        out.sortUnstable(struct {
+            xs: []const Dbu,
+            pub fn lessThan(c: @This(), i: usize, j: usize) bool {
+                return c.xs[i] < c.xs[j];
+            }
+        }{ .xs = out.items(.x) });
+        return out.slice();
+    }
 };
+
+/// A text's place and its row of `Pass.placed`.
+const TextPoint = struct { x: Dbu, y: Dbu, row: u32 };
 
 /// Computes every derived layer of `layers` into `store`, in id order, up
 /// to `layers.netStart()`; each layer from there on reads the nets, so it
 /// is left empty and marked until `deriveNetLayersInto` computes it after
 /// extraction. `store` was finished with `layers.len()` layers and holds
-/// shapes on drawn layers only. `provenance.placed` are the texts
+/// shapes on drawn layers only. `provenance.selection_texts` are the texts
 /// `with_text` and `texts_outside` read, named in `strings`.
 /// `cell_tags[row]` is a stored row's `in_cells` tag
 /// (`flatten.flattenInto`); a row past its end, as in a store built in
@@ -300,7 +328,7 @@ const Pass = struct {
 /// (`GeometryStore.markUncomputed`), never an error.
 pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void {
     assert(store.layerCount() == layers.len());
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.placed.slice(), .strings = strings };
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings };
     defer d.deinit();
     var selection: u6 = 0;
     var placement: u6 = 0;
@@ -351,7 +379,7 @@ pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const
     assert(store.layerCount() == layers.len());
     assert(picks.start.len == layers.len() - first + 1);
     assert(picks.start[picks.start.len - 1] == picks.rows.len);
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.placed.slice(), .strings = strings };
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings };
     defer d.deinit();
     for (first..layers.len(), picks.start[0 .. picks.start.len - 1], picks.start[1..]) |i, lo, hi| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
@@ -409,7 +437,7 @@ pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const
 /// texts `placed`.
 fn deriveOneInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void {
     const op = layers.op(layer).?;
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = placed, .strings = strings };
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = placed, .strings = strings, .at = layer };
     defer d.deinit();
     const edge_layer = layers.isEdges(layer);
     const computed = if (edge_layer) d.edgeLayer(op, layers.operands(layer)) else d.polygonLayer(op, layers.operands(layer));
@@ -439,6 +467,18 @@ fn onMaterial(poly: Polygon, p: Point) bool {
         if (geom.ops.pointInRing(hole.xs, hole.ys, p) and !onRing(hole, p)) return false;
     }
     return true;
+}
+
+/// The run `[first, past]` of ascending `xs` within `box`'s x extent.
+fn spanOf(xs: []const Dbu, box: Bbox) [2]usize {
+    const first = std.sort.lowerBound(Dbu, xs, box.xlo, orderDbu);
+    const past = std.sort.upperBound(Dbu, xs, box.xhi, orderDbu);
+    assert(first <= past and past <= xs.len);
+    return .{ first, past };
+}
+
+fn orderDbu(want: Dbu, x: Dbu) std.math.Order {
+    return std.math.order(want, x);
 }
 
 fn onRing(ring: geom.Ring, p: Point) bool {

@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const DerivedOp = union(enum)`, `DerivedOp.makesEdges(op: DerivedOp) ?bool`,
 //!   `DerivedOp.selectsByNet(op: DerivedOp) bool`, `pub const Range`
-//! - `pub const Patterns`, `pub const max_cell_selections`
+//! - `pub const Patterns`, `pub const max_cell_selections`, `pub const TextDepth = enum { top, all }`
 //! - `pub const LayerTable`, `LayerTable.derived_stream`,
 //!   `LayerTable.build(arena: Allocator, entries: []const Entry) Allocator.Error!LayerTable`, `pub const Entry`,
 //!   `LayerTable.pushDerived(t: *LayerTable, arena: Allocator, name: StrId, op: DerivedOp, operands: []const LayerId) Allocator.Error!void`,
@@ -166,6 +166,16 @@ pub const Patterns = struct { keep: bool, first: u32, count: u32 };
 /// holds the `placements` layers, one bit each of a placement box's tag.
 pub const max_cell_selections = 64;
 
+/// Which cells' `TEXT`s are read.
+pub const TextDepth = enum {
+    /// The root cells' alone: a sub-cell's text names a net of that
+    /// sub-cell, not of the design. Calibre's `TEXT DEPTH PRIMARY` default.
+    top,
+    /// Every cell's, transformed into the root frame; counted with the
+    /// polygons and held to the same cap.
+    all,
+};
+
 /// Layer names and stream pairs to ids. Drawn layers come first, ascending
 /// by name bytes; derived layers follow in declaration order, each computed
 /// only from lower ids. A nested expression's inner operations add hidden
@@ -193,6 +203,10 @@ pub const LayerTable = struct {
     /// The first layer derived after extraction: one selected by net, or
     /// made from one (`netStart`). Null when no layer is.
     net_start: ?u16 = null,
+    /// `layout select_text_depth`: the cells whose texts `with_text` and
+    /// `texts_outside` read; every cell's unless stated, since a device's
+    /// name lies in the device's own cell.
+    select_text_depth: TextDepth = .all,
 
     /// The placeholder stream pair of a derived layer.
     pub const derived_stream: [2]u16 = .{ std.math.maxInt(u16), std.math.maxInt(u16) };

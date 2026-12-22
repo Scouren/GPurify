@@ -70,7 +70,8 @@ rule x.27 forbidden(seal.not_interacting(chip_ok))
 ```
 
 **Status and limits.** Implemented. The part-number cell is found by its name, since no public
-deck marks it, so the pattern is the deck's. Rule x.27 is not in the shipped sky130 deck.
+deck marks it, so the pattern is the deck's. Rule x.27 is not in the shipped sky130 deck: its
+sources do not name the layer the exempting text is drawn on.
 
 **Sources.** IHP SG13G2 rules Seal.a to Seal.n
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); SkyWater SKY130 rules x.19 and x.27
@@ -199,7 +200,7 @@ parametrised cell takes `placements("pattern", ..)`, one box per placement of a 
 bounding box of what it holds. SkyWater SKY130 x.26, an `advSeal_6um` placement must overlap
 diffusion, is
 `forbidden(placements("advSeal_6um*").not_interacting(diff))`; x.27 is under
-[DRC-095](#drc-095-seal-ring). Rules x.26 and x.27 are not in the shipped sky130 deck.
+[DRC-095](#drc-095-seal-ring). Rule x.26 is in the shipped sky130 deck, x.27 is not.
 
 **Sources.** SkyWater SKY130 rules x.12 to x.29
 ([periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)); IHP SG13G2

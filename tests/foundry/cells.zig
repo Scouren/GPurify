@@ -9,13 +9,16 @@
 //! A line is `<pdk> <check> <what> <cells>`, tab-separated. `what` is
 //! `flags <rule>`, `refuses <rule>`, `skips <rule>`, `stage <why>`,
 //! `verdict <verdict>`, `no netlist` or `error <name>` (the run made no
-//! report); `cells` is the names, `*` for every cell of the PDK, or
+//! report); one line more per PDK is `<pdk> cells files <n>, cells <n>,
+//! compared <n>` with every cell's name: the layout files the cells came
+//! from, the cells, and those whose netlist LVS compared. Otherwise
+//! `cells` is the names, `*` for every cell of the PDK, or
 //! `* but <names>` when that is shorter. A rule skipped for want of design
 //! intent is not a line: a cell has none.
 //!
 //! Contents:
 //! - `pub const Cell = struct`
-//! - `pub fn linesInto(gpa: Allocator, arena: Allocator, pdk: []const u8, cells: []const Cell, out: *std.ArrayList([]const u8)) !void`
+//! - `pub fn linesInto(gpa: Allocator, arena: Allocator, pdk: []const u8, files: usize, cells: []const Cell, out: *std.ArrayList([]const u8)) !void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,18 +39,23 @@ pub const Cell = struct {
 const Seen = std.StringArrayHashMapUnmanaged(std.ArrayList([]const u8));
 
 /// Runs every cell under the deck GPurify ships as `pdk` and appends its
-/// lines, in no fixed order. Asserts the cells' names distinct.
-pub fn linesInto(gpa: Allocator, arena: Allocator, pdk: []const u8, cells: []const Cell, out: *std.ArrayList([]const u8)) !void {
-    assert(cells.len != 0);
+/// lines, in no fixed order; `files` is the layout files they came from.
+/// Asserts the cells' names distinct.
+pub fn linesInto(gpa: Allocator, arena: Allocator, pdk: []const u8, files: usize, cells: []const Cell, out: *std.ArrayList([]const u8)) !void {
+    assert(cells.len != 0 and files != 0);
     for (cells, 0..) |cell, k| for (cells[0..k]) |before| assert(!std.mem.eql(u8, before.name, cell.name));
     var seen: Seen = .empty;
+    var compared: usize = 0;
+    var names: std.ArrayList([]const u8) = .empty;
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     for (cells) |cell| {
         var run_arena: std.heap.ArenaAllocator = .init(gpa);
         defer run_arena.deinit();
-        try runInto(gpa, run_arena.allocator(), arena, tmp.dir, pdk, cell, &seen);
+        compared += @intFromBool(try runInto(gpa, run_arena.allocator(), arena, tmp.dir, pdk, cell, &seen));
+        try names.append(arena, cell.name);
     }
+    try out.append(arena, try std.fmt.allocPrint(arena, "{s}\tcells\tfiles {d}, cells {d}, compared {d}\t{s}", .{ pdk, files, cells.len, compared, try std.mem.join(arena, " ", names.items) }));
     for (seen.keys(), seen.values()) |what, shown| {
         assert(shown.items.len != 0 and shown.items.len <= cells.len);
         try out.append(arena, try std.fmt.allocPrint(arena, "{s}\t{s}\t{s}", .{ pdk, what, try namesOf(arena, cells, shown.items) }));
@@ -56,7 +64,8 @@ pub fn linesInto(gpa: Allocator, arena: Allocator, pdk: []const u8, cells: []con
 
 // ---- private ----
 
-fn runInto(gpa: Allocator, run_arena: Allocator, arena: Allocator, dir: std.Io.Dir, pdk: []const u8, cell: Cell, seen: *Seen) !void {
+/// Runs `cell` and notes what it showed; whether its netlist was compared.
+fn runInto(gpa: Allocator, run_arena: Allocator, arena: Allocator, dir: std.Io.Dir, pdk: []const u8, cell: Cell, seen: *Seen) !bool {
     assert(std.fs.path.isAbsolute(cell.layout));
     const reference = "reference.spice";
     if (cell.netlist) |text| try dir.writeFile(io, .{ .sub_path = reference, .data = try bareUnits(run_arena, text) });
@@ -86,7 +95,9 @@ fn runInto(gpa: Allocator, run_arena: Allocator, arena: Allocator, dir: std.Io.D
         .ran, .not_selected => {},
         .skipped, .refused => |why| try note(arena, seen, cell.name, stage ++ "\tstage {s}", .{why}),
     };
-    if (o.lvs) |compared| if (compared.verdict != .match) try note(arena, seen, cell.name, "lvs\tverdict {t}", .{compared.verdict});
+    const compared = o.lvs orelse return false;
+    if (compared.verdict != .match) try note(arena, seen, cell.name, "lvs\tverdict {t}", .{compared.verdict});
+    return true;
 }
 
 /// Records that `cell` showed `<check>\t<what>`, once.

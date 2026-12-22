@@ -59,7 +59,7 @@ pub const DeckBuilder = struct {
     strings: *StrTable,
     /// Everything but the rules and the text patterns, which `finish` fills.
     doc: DeckSource = .{},
-    /// Per derived layer, its `with_text` or `in_cells` patterns.
+    /// Per derived layer, its `with_text`, `in_cells` or `placements` patterns.
     patterns: std.ArrayList([]const []const u8) = .empty,
     slots: std.ArrayList(Slot) = .empty,
     /// Rules added over the base deck: `finish` writes them sorted by id.
@@ -106,7 +106,7 @@ pub const DeckBuilder = struct {
         b.doc = try source_.sourceOf(arena, base, &frozen);
         for (b.doc.derived.items) |row| try b.patterns.append(arena, switch (row.op) {
             .with_text => |t| b.doc.texts.items[t.text..][0..1],
-            .in_cells, .nets => |c| b.doc.texts.items[c.first..][0..c.count],
+            .in_cells, .nets, .placements => |c| b.doc.texts.items[c.first..][0..c.count],
             else => &.{},
         });
         for (b.doc.rules.items) |r| try b.slots.append(arena, .{ .kept = r });
@@ -299,7 +299,7 @@ pub const DeckBuilder = struct {
                 t.text = @intCast(b.doc.texts.items.len);
                 try b.doc.texts.append(arena, if (p.len > 0) p[0] else "");
             },
-            .in_cells, .nets => |*c| {
+            .in_cells, .nets, .placements => |*c| {
                 c.first = @intCast(b.doc.texts.items.len);
                 c.count = @intCast(p.len);
                 try b.doc.texts.appendSlice(arena, p);

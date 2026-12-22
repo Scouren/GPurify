@@ -1,7 +1,7 @@
 //! The KLayout reader against real Ruby: random scripts in the DSL's
 //! subset with statements the reader refuses mixed in (compound and
 //! multiple assignments, in-place methods, unread conditions, loops,
-//! blocks, methods, interpolated assignments), each run by KLayout itself
+//! blocks, methods, splats, interpolated assignments), each run by KLayout itself
 //! under values.drc, which records what every output Ruby reached
 //! checked. A rule the translation carries must be one Ruby ran once, with
 //! the same limit on the same layers; anything else it must refuse. Runs
@@ -34,9 +34,11 @@ const Writer = struct {
     depth: u32 = 0,
     rules: u32 = 0,
     names: u32 = 0,
-    /// Methods defined so far: `f<k>_<i>()` and, taking a layer, `g<k>_<i>(l)`.
+    /// Methods defined so far: `f<k>_<i>()` and, taking layers,
+    /// `g<k>_<i>(n, l)` and `s<k>_<i>(n, o, l)`.
     plain: u32 = 0,
     taking: u32 = 0,
+    wide: u32 = 0,
     kept: u32 = 0,
 
     fn line(w: *Writer, comptime fmt: []const u8, args: anytype) !void {
@@ -239,7 +241,7 @@ const Writer = struct {
     /// answers a layer.
     fn call(w: *Writer) !void {
         const g = w.rng.below(2);
-        switch (w.rng.below(6)) {
+        switch (w.rng.below(8)) {
             0 => {
                 try w.line("def f{d}_{d}", .{ w.k, w.plain });
                 try w.line("  w = 0.9", .{});
@@ -272,6 +274,16 @@ const Writer = struct {
             },
             3 => if (w.plain > 0) try w.line("f{d}_{d}", .{ w.k, w.rng.below(w.plain) }),
             4 => if (w.taking > 0) try w.hand(),
+            5 => {
+                // One of its two layers it changes, the other it only reads.
+                const first = w.rng.below(2) == 0;
+                try w.line("def s{d}_{d}(n, o, l)", .{ w.k, w.wide });
+                try w.line("  {s}", .{if (first) "l.sized(n); o.size(n)" else "o.sized(n); l.size(n)"});
+                try w.line("end", .{});
+                w.wide += 1;
+                try w.splat();
+            },
+            6 => if (w.wide > 0) try w.splat(),
             else => if (w.kept > 0) try w.line("h{d}.call", .{w.rng.below(w.kept)}),
         }
     }
@@ -282,6 +294,27 @@ const Writer = struct {
         try w.line("{s}g{d}_{d}({s}, {s})", .{ w.pick(&.{ "", "", "m1 = ", "gate = " }), w.k, w.rng.below(w.taking), try w.value(0), l });
         w.rules += 1;
         try w.line("{s}.width({s}).output(\"r{d}\")", .{ l, try w.literal(), w.rules });
+    }
+
+    /// Layers handed to a method behind a splat, which fills one argument or
+    /// two, then a rule on each.
+    fn splat(w: *Writer) !void {
+        const o = w.pick(&layers);
+        const l = w.pick(&layers);
+        const n = try w.literal();
+        const m = w.rng.below(w.wide);
+        switch (w.rng.below(3)) {
+            0 => try w.line("s{d}_{d}(*[{s}], {s}, {s})", .{ w.k, m, n, o, l }),
+            1 => try w.line("s{d}_{d}(*[{s}, {s}], {s})", .{ w.k, m, n, o, l }),
+            else => {
+                try w.line("two = [{s}, {s}]", .{ n, o });
+                try w.line("s{d}_{d}(*two, {s})", .{ w.k, m, l });
+            },
+        }
+        for ([_][]const u8{ o, l }) |of| {
+            w.rules += 1;
+            try w.line("{s}.width({s}).output(\"r{d}\")", .{ of, try w.literal(), w.rules });
+        }
     }
 
     fn any(w: *Writer) error{ OutOfMemory, WriteFailed }!void {

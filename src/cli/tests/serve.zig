@@ -390,6 +390,46 @@ const shipped = [_]Shipped{
 /// A check the cold run repeats: the layout it saw and how it checked.
 const Expect = struct { rects: []const Rect, how: enum { drc, window, erc } };
 
+test "serve: a device named by a text in its own cell checks as a cold drc does, before and after an edit" {
+    // Oracle: the cold `drc` of the same file, then of the file `save`
+    // wrote after the edit, byte for byte. `D` holds its marker and the
+    // text `DEV`; TOP places it twice, one turned, beside a bare marker:
+    // two findings, then three with a marker added over TOP's own `DEV`.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &.{
+        .{ .name = "D", .rects = &.{.{ 1, 0, .{ 0, 0, 100, 100 } }}, .texts = &.{.{ 9, 0, 50, 50, "DEV" }} },
+        .{ .name = "TOP", .rects = &.{.{ 1, 0, .{ 5000, 0, 5100, 100 } }}, .refs = &.{ .{ .cell = "D", .at = .{ 0, 0 } }, .{ .cell = "D", .at = .{ 1000, 0 }, .quarter_turns = 1 } }, .texts = &.{.{ 9, 0, 8050, 50, "DEV" }} },
+    }, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = "grid 1nm\nlayer m = gds(1, 0)\nlayer t = gds(9, 0)\nlayer dev = m.with_text(t, \"DEV\")\nrule dev.found forbidden(dev)\n" });
+
+    const out = try session(arena, tmp.dir, &.{ "--deck", "t.deck" },
+        \\{"op":"load","layout":"t.gds"}
+        \\{"op":"check"}
+        \\{"op":"edit","cell":"TOP","add":[{"layer":[1,0],"box":[8000,0,8100,100]}]}
+        \\{"op":"save","layout":"s.gds"}
+        \\{"op":"check"}
+        \\
+    );
+    var lines = std.mem.splitScalar(u8, std.mem.trimEnd(u8, out, "\n"), '\n');
+    var k: u32 = 0;
+    while (lines.next()) |line| {
+        try expectOk(line);
+        if (std.mem.indexOf(u8, line, "\"report\":") == null) continue;
+        if (k == 1) try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = try tmp.dir.readFileAlloc(testing.io, "s.gds", arena, .unlimited) });
+        const want = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "t.deck", "--format", "json" });
+        try testing.expectEqualStrings(want[1], reportOf(line));
+        k += 1;
+        try testing.expectEqual(k + 1, std.mem.count(u8, reportOf(line), "\"rule\":\"dev.found\",\"layer\""));
+    }
+    try testing.expectEqual(2, k);
+}
+
 /// A rectangle on one of `layers`: a via square, or a metal bar, on a
 /// 10 nm grid within 14 um.
 fn rect(rng: *testgen.Rng, layers: [3][2]u16) Rect {

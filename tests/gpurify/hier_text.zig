@@ -1,12 +1,14 @@
 //! Figures holding a text (`with_text`, `without_text`) per cell
-//! (`hier_drc.cells.Eval.texting`): the flat run places the roots' texts
-//! only, so a text in a child or a sibling selects nothing, and a text in
-//! a parent over a child's figure selects it, which the root frame sees
-//! by isolating each text as a point. Worked by hand, then random
-//! hierarchies with texts in every cell, compared with the flat run's
-//! rows and its report's bytes without the flat store.
+//! (`hier_drc.cells.Eval.texting`): a text selects the figure it lies on
+//! wherever each is drawn, in one cell, a child, a sibling or a parent,
+//! which a frame sees by isolating each text as a point of the cell that
+//! draws it; under `layout select_text_depth top` the roots' texts alone
+//! select. Worked by hand, then random hierarchies with texts in every
+//! cell, compared with the flat run's rows and its report's bytes without
+//! the flat store.
 //!
-//! Contents: tests only.
+//! Contents:
+//! - `pub const random_deck`, `pub pub fn texted(a: Allocator, seed: u64, spread: i32) ![]const gds.Structure`
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,27 +23,11 @@ const gds = testgen.gds;
 const common = @import("hier_common.zig");
 const gpa = testing.allocator;
 
-/// `L` draws `a` 100 x 40 nm at the origin: 40 wide, under the decks' 50.
-const leaf = gds.Structure{ .name = "L", .rects = &.{.{ 1, 0, .{ 0, 0, 100, 40 } }} };
-
-/// The hand-worked cases' deck: `a`'s figures holding a `VDD` text on `t`,
-/// and the others, each with a 50 nm width rule.
-const hand_deck =
-    \\grid 1nm
-    \\layer a = gds(1, 0)
-    \\layer t = gds(9, 0)
-    \\layer a_t = a.with_text(t, "VDD")
-    \\layer a_nt = a.without_text(t, "VDD")
-    \\rule a_t.width width(a_t) >= 50nm
-    \\rule a_nt.width width(a_nt) >= 50nm
-    \\
-;
-
 /// The random hierarchies' deck: texts selecting drawn and derived
 /// figures (a sized one, whose figures reach past their rings), a pattern
 /// in either case, a selection read under a boolean, and a derived layer
 /// stored before them (`ab`, whose figures their numbers count).
-const random_deck =
+pub const random_deck =
     \\grid 1nm
     \\layer a = gds(1, 0)
     \\layer b = gds(2, 0)
@@ -62,7 +48,49 @@ const random_deck =
     \\
 ;
 
+/// `L` draws `a` 100 x 40 nm at the origin: 40 wide, under the decks' 50.
+const leaf = gds.Structure{ .name = "L", .rects = &.{.{ 1, 0, .{ 0, 0, 100, 40 } }} };
+
+/// The hand-worked cases' deck: `a`'s figures holding a `VDD` text on `t`,
+/// and the others, each with a 50 nm width rule.
+const hand_deck =
+    \\grid 1nm
+    \\layer a = gds(1, 0)
+    \\layer t = gds(9, 0)
+    \\layer a_t = a.with_text(t, "VDD")
+    \\layer a_nt = a.without_text(t, "VDD")
+    \\rule a_t.width width(a_t) >= 50nm
+    \\rule a_nt.width width(a_nt) >= 50nm
+    \\
+;
+
+/// Texts below the top select nothing.
+const top_only = "layout select_text_depth top\n";
+
+/// `seed`'s random hierarchy with texts on `t` in every cell: names
+/// `VDD`, `vdd`, `GND` and `X`, at points spread over the placements, so
+/// some land on a figure of a cell placed below.
+pub fn texted(a: Allocator, seed: u64, spread: i32) ![]const gds.Structure {
+    const cells = try testgen.hier.generate(a, .{ .seed = seed, .cells = 7, .layers = &common.test_layers, .spread = spread });
+    const out = try a.dupe(gds.Structure, cells);
+    var prng: std.Random.DefaultPrng = .init(seed);
+    const random = prng.random();
+    const names = [_][]const u8{ "VDD", "vdd", "GND", "X" };
+    const reach = 60 * (spread + 3);
+    for (out) |*cell| {
+        const texts = try a.alloc(@typeInfo(@FieldType(gds.Structure, "texts")).pointer.child, 10);
+        for (texts) |*t| t.* = .{ 9, 0, random.intRangeAtMost(i32, -reach, reach), random.intRangeAtMost(i32, -reach, reach), names[random.uintLessThan(usize, names.len)] };
+        cell.texts = texts;
+    }
+    return out;
+}
+
 // ---- private ----
+
+/// `n` elements 1000 nm apart upwards, from the origin.
+fn column(n: u16) gds.Array {
+    return .{ .cols = 1, .rows = n, .col_step = .{ 1000, 0 }, .row_step = .{ 0, 1000 } };
+}
 
 /// `cells` under `deck`, both ways: checks the rows agree and every rule
 /// ran per cell, and returns each rule's flat finding count.
@@ -78,71 +106,58 @@ fn counts(a: Allocator, cells: []const gds.Structure, deck: []const u8) ![]const
     return out;
 }
 
-/// `seed`'s random hierarchy with texts on `t` in every cell: names
-/// `VDD`, `vdd`, `GND` and `X`, at points spread over the placements, so
-/// some land on a figure of a cell placed below.
-fn texted(a: Allocator, seed: u64, spread: i32) ![]const gds.Structure {
-    const cells = try testgen.hier.generate(a, .{ .seed = seed, .cells = 7, .layers = &common.test_layers, .spread = spread });
-    const out = try a.dupe(gds.Structure, cells);
-    var prng: std.Random.DefaultPrng = .init(seed);
-    const random = prng.random();
-    const names = [_][]const u8{ "VDD", "vdd", "GND", "X" };
-    const reach = 60 * (spread + 3);
-    for (out) |*cell| {
-        const texts = try a.alloc(@typeInfo(@FieldType(gds.Structure, "texts")).pointer.child, 10);
-        for (texts) |*t| t.* = .{ 9, 0, random.intRangeAtMost(i32, -reach, reach), random.intRangeAtMost(i32, -reach, reach), names[random.uintLessThan(usize, names.len)] };
-        cell.texts = texts;
-    }
-    return out;
-}
-
 // ---- tests ----
 
-test "a text in the child or in a sibling selects nothing; one in the parent selects the child's figure" {
-    // Oracle: spec, worked by hand, and the differential. The flat run
-    // places the roots' texts alone (`layout text_depth top`). `L` is 40
-    // wide, so each `L` in a layer gives one width finding.
-    // - In the child: `L` holds `VDD` itself; no root text, so `a_t` holds
-    //   nothing (0) and `a_nt` the `L` (1).
+test "a text selects the figure it lies on from the child, the parent, a sibling or a neighbour" {
+    // Oracle: spec, worked by hand, and the differential. `L` is 40 wide,
+    // so each `L` in a layer gives one width finding: `a_t` first, then
+    // `a_nt`, by every cell's texts and by the roots' alone.
+    // - In the child: `L` holds `VDD` itself: 1 and 0; the roots hold no
+    //   text: 0 and 1.
     // - In the parent: TOP places `L` at (0, 0) and (0, 1000) and holds
-    //   `VDD` at (50, 20), on the first: 1 and 1.
+    //   `VDD` at (50, 20), on the first: 1 and 1 either way.
     // - In a sibling: TOP places `L` and `S` at the origin, `S` holding
-    //   `VDD` at (50, 20) over `L`'s figure; `S` is no root: 0 and 1.
+    //   `VDD` at (50, 20) over `L`'s figure: 1 and 0, or 0 and 1.
+    // - In a sibling's array: `S` twice at a step of 1000 over an array of
+    //   three `L` at that step: 2 and 1, or 0 and 3.
     // - Over two abutting placements, `L` at (0, 0) and (100, 0), merged
     //   into one 200 x 40 figure, `VDD` in TOP at (150, 20) on the second:
-    //   the merged figure is selected whole, 1 and 0.
+    //   the merged figure is selected whole, 1 and 0 either way.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
     const vdd = [_]@typeInfo(@FieldType(gds.Structure, "texts")).pointer.child{.{ 9, 0, 50, 20, "VDD" }};
-    const in_child = [_]gds.Structure{
-        .{ .name = "L", .rects = leaf.rects, .texts = &vdd },
-        .{ .name = "TOP", .refs = &.{.{ .cell = "L", .at = .{ 0, 0 } }} },
-    };
-    try testing.expectEqualSlices(u32, &.{ 0, 1 }, try counts(a, &in_child, hand_deck));
+    const s: gds.Structure = .{ .name = "S", .texts = &vdd };
     const in_parent = [_]gds.Structure{ leaf, .{ .name = "TOP", .refs = &.{ .{ .cell = "L", .at = .{ 0, 0 } }, .{ .cell = "L", .at = .{ 0, 1000 } } }, .texts = &vdd } };
-    try testing.expectEqualSlices(u32, &.{ 1, 1 }, try counts(a, &in_parent, hand_deck));
-    const in_sibling = [_]gds.Structure{ leaf, .{ .name = "S", .texts = &vdd }, .{ .name = "TOP", .refs = &.{ .{ .cell = "L", .at = .{ 0, 0 } }, .{ .cell = "S", .at = .{ 0, 0 } } } } };
-    try testing.expectEqualSlices(u32, &.{ 0, 1 }, try counts(a, &in_sibling, hand_deck));
-    const over_two = [_]gds.Structure{ leaf, .{ .name = "TOP", .refs = &.{ .{ .cell = "L", .at = .{ 0, 0 } }, .{ .cell = "L", .at = .{ 100, 0 } } }, .texts = &.{.{ 9, 0, 150, 20, "VDD" }} } };
-    try testing.expectEqualSlices(u32, &.{ 1, 0 }, try counts(a, &over_two, hand_deck));
-    const flat = try common.runJson(a, &in_parent, hand_deck, .flat);
-    const hier = try common.runJson(a, &in_parent, hand_deck, .hierarchical);
-    try testing.expect(hier.flatless);
-    try testing.expectEqualStrings(flat.json, hier.json);
+    const cases = [_]struct { cells: []const gds.Structure, all: [2]u32, top: [2]u32 }{
+        .{ .cells = &.{ .{ .name = "L", .rects = leaf.rects, .texts = &vdd }, .{ .name = "TOP", .refs = &.{.{ .cell = "L", .at = .{ 0, 0 } }} } }, .all = .{ 1, 0 }, .top = .{ 0, 1 } },
+        .{ .cells = &in_parent, .all = .{ 1, 1 }, .top = .{ 1, 1 } },
+        .{ .cells = &.{ leaf, s, .{ .name = "TOP", .refs = &.{ .{ .cell = "L", .at = .{ 0, 0 } }, .{ .cell = "S", .at = .{ 0, 0 } } } } }, .all = .{ 1, 0 }, .top = .{ 0, 1 } },
+        .{ .cells = &.{ leaf, s, .{ .name = "TOP", .refs = &.{ .{ .cell = "L", .array = column(3) }, .{ .cell = "S", .array = column(2) } } } }, .all = .{ 2, 1 }, .top = .{ 0, 3 } },
+        .{ .cells = &.{ leaf, .{ .name = "TOP", .refs = &.{ .{ .cell = "L", .at = .{ 0, 0 } }, .{ .cell = "L", .at = .{ 100, 0 } } }, .texts = &.{.{ 9, 0, 150, 20, "VDD" }} } }, .all = .{ 1, 0 }, .top = .{ 1, 0 } },
+    };
+    for (cases) |c| {
+        try testing.expectEqualSlices(u32, &c.all, try counts(a, c.cells, hand_deck));
+        try testing.expectEqualSlices(u32, &c.top, try counts(a, c.cells, hand_deck ++ top_only));
+        const flat = try common.runJson(a, c.cells, hand_deck, .flat);
+        const hier = try common.runJson(a, c.cells, hand_deck, .hierarchical);
+        try testing.expect(hier.flatless);
+        try testing.expectEqualStrings(flat.json, hier.json);
+    }
 }
 
 test "texts at every level run per cell and report what flat DRC reports" {
     // Oracle: differential against the flat run, row by row, on 40 random
-    // hierarchies with texts in every cell (the roots' alone placed);
-    // every rule runs per cell, and the text rules find something.
+    // hierarchies with texts in every cell, every other one read with the
+    // roots' texts alone; every rule runs per cell, and the text rules find
+    // something.
     var selected: u64 = 0;
     for (0..40) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
         const cells = try texted(a, 9500 + seed, if (seed % 2 == 0) 4 else 20);
-        const got = counts(a, cells, random_deck) catch |err| {
+        const got = counts(a, cells, if (seed % 4 < 2) random_deck else random_deck ++ top_only) catch |err| {
             std.debug.print("seed {d}\n", .{9500 + seed});
             return err;
         };
@@ -170,22 +185,18 @@ test "texts build no flat store and report the flat run's bytes" {
     }
 }
 
-test "with every cell's text placed, text rules run flat and agree" {
+test "a label depth below the top changes no selection and no rule's path" {
     // Oracle: differential against the flat run, row by row, on 10 random
-    // hierarchies under `layout text_depth all`, whose texts the roots'
-    // frame does not hold: each rule reading one takes the flat path.
+    // hierarchies under `layout text_depth all`, which speaks of labels
+    // alone: each rule still runs per cell, and finds what it finds under
+    // the default.
     for (0..10) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
         const cells = try texted(a, 9700 + seed, 4);
-        const deck = try std.mem.concat(a, u8, &.{ random_deck, "layout text_depth all\n" });
-        const loaded = try common.loadCells(a, cells, deck);
-        const both = try common.runBoth(a, &loaded, .cpu);
-        try common.expectSame(&loaded.strings, &both);
-        // Rules 0 to 4 read a text layer; `ab.space` does not.
-        for (both.paths[0..5]) |p| try testing.expectEqual(hier_drc.Path.flat, p);
-        try testing.expectEqual(hier_drc.Path.hierarchical, both.paths[5]);
+        const want = try counts(a, cells, random_deck);
+        try testing.expectEqualSlices(u32, want, try counts(a, cells, random_deck ++ "layout text_depth all\n"));
     }
 }
 

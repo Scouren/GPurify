@@ -105,7 +105,6 @@ const extra_deck =
 /// and the test fails until it does.
 const vacuous = [_][]const u8{
     "eol_spacing",
-    "prl_spacing",
     "corner_to_corner",
     "min_enclosed_area",
     "cheesing",

@@ -144,7 +144,7 @@ fn translate(arena: Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8, di
     for (result.notes) |n| try err.print("{s}:{d}: {t}: {s}\n", .{ n.file, n.line, n.code, n.what });
     const text = result.text orelse return fail(err, "deck {s}: nothing translated", .{name});
     const left_out = foreign.refused(result.notes);
-    if (left_out > 0 and !how.partial) return fail(err, "deck {s}: {d} statements not translated; --partial writes the rest", .{ name, left_out });
+    if (left_out > 0 and !how.partial) return fail(err, "deck {s}: {d} statements not fully translated; --partial writes the rest", .{ name, left_out });
     try out.writeAll(text);
     return 0;
 }
