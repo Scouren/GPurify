@@ -97,7 +97,9 @@ test "deck --from svrf writes the translation, names what it leaves out, and drc
 
 test "deck refuses --precision and --partial without --from, and --from with --format" {
     // Oracle: spec example (docs/src/reference/cli.md, `deck`): the
-    // translation options go with --from alone, and --from writes no JSON.
+    // translation options go with --from alone, and --from writes no JSON;
+    // `--rd` goes with a KLayout or Magic reader, and a KLayout global
+    // wants `name=value` where a Magic `#ifdef` name may stand alone.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -110,6 +112,10 @@ test "deck refuses --precision and --partial without --from, and --from with --f
         &.{ "deck", "top.svrf", "--from", "svrf", "--format", "json" },
         &.{ "deck", "top.svrf", "--from", "calibre" },
         &.{ "deck", "top.svrf", "--from", "svrf", "--precision", "0" },
+        &.{ "deck", "top.svrf", "--rd", "a=1" },
+        &.{ "deck", "top.svrf", "--from", "svrf", "--rd", "a=1" },
+        &.{ "deck", "top.svrf", "--from", "klayout-drc", "--rd", "a" },
+        &.{ "deck", "top.svrf", "--from", "magic", "--rd", "=1" },
     }) |argv| {
         const got = try runIn(arena, tmp.dir, argv);
         try testing.expectEqual(1, got[0]);

@@ -353,6 +353,8 @@ fn check(r: *Reader, l: Layer, c: CheckKind, a: []const Value) Fail!Value {
     const kind = (if (projection) c.projection else c.euclidean) orelse return r.refuse(".{s} with the projection metric", .{c.name}, .E3804);
     if (!c.two) return .{ .pairs = .{ .check = kind, .a = l.node, .b = none, .limit = limit } };
     const other = a[0].layer.node;
+    // A layer against itself: the space between its shapes, a notch included.
+    if (other == l.node and kind == .space2) return .{ .pairs = .{ .check = .space, .a = l.node, .b = none, .limit = limit } };
     const inner = if (c.outer) other else l.node;
     const outer = if (c.outer) l.node else other;
     return .{ .pairs = .{ .check = kind, .a = inner, .b = @backingInt(outer), .limit = limit } };

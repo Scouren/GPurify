@@ -1,0 +1,408 @@
+00018	N3851	section tech: the technology's name
+00023	N3851	section version: the file's version
+00463	E3807	obstypes: the type obsmrdl
+00472	N3851	section styles: display styles
+00636	N3851	section compose: paint rules for editing
+00722	E3803	section connect: the connectivity Magic extracts with: a DRC deck holds none
+00759	N3851	section cifoutput: GDS output styles
+02478	N3851	gridlimit: how Magic snaps and names, no check
+02480	N3851	options: how Magic snaps and names, no check
+02490	N3854	ignore NPC: read into no type, as GPurify reads it
+02491	N3854	ignore SEALID: read into no type, as GPurify reads it
+02492	N3854	ignore CAPID: read into no type, as GPurify reads it
+02493	N3854	ignore LDNTM: read into no type, as GPurify reads it
+02494	N3854	ignore HVNTM: read into no type, as GPurify reads it
+02495	N3854	ignore POLYMOD: read into no type, as GPurify reads it
+02496	N3854	ignore LOWTAPDENSITY: read into no type, as GPurify reads it
+02497	N3854	ignore OUTLINE: read into no type, as GPurify reads it
+02498	N3854	ignore POLYCUT: read into no type, as GPurify reads it
+02499	N3854	ignore POLYGATE: read into no type, as GPurify reads it
+02500	N3854	ignore DIFFCUT: read into no type, as GPurify reads it
+02501	N3854	ignore HVNWELLID: read into no type, as GPurify reads it
+02502	N3854	ignore PADDIFFID: read into no type, as GPurify reads it
+02503	N3854	ignore PADMETALID: read into no type, as GPurify reads it
+02504	N3854	ignore PADCENTERID: read into no type, as GPurify reads it
+02508	N3851	labels NWELL: texts, no check
+02509	N3851	labels WELLPIN: texts, no check
+02510	N3851	labels WELLTXT: texts, no check
+02514	N3851	labels NWELL: texts, no check
+02515	N3851	labels WELLPIN: texts, no check
+02516	N3851	labels WELLTXT: texts, no check
+02520	N3854	copyup nwelcheck: to the parent cell, which reads the layout flat
+02524	N3854	copyup nwelcheck: to the parent cell, which reads the layout flat
+02527	N3854	copyup hvcheck: to the parent cell, which reads the layout flat
+02531	N3854	copyup hvcheck: to the parent cell, which reads the layout flat
+02541	N3851	labels SUBPIN: texts, no check
+02542	N3851	labels SUBTXT: texts, no check
+02545	N3851	labels DNWELL: texts, no check
+02548	N3851	labels SUBCUT: texts, no check
+02559	N3851	labels PWRES: texts, no check
+02569	E3807	templayer ndiffarea: the CIF layer CORELI, which no calma line maps
+02576	E3807	layer ndiff: ndiffarea, whose cifinput layer was refused
+02580	N3854	copyup ndifcheck: to the parent cell, which reads the layout flat
+02590	N3854	copyup ndifcheck: to the parent cell, which reads the layout flat
+02591	N3851	labels DIFF: texts, no check
+02592	N3851	labels DIFFPIN: texts, no check
+02593	N3851	labels DIFFTXT: texts, no check
+02599	N3854	copyup mvndifcheck: to the parent cell, which reads the layout flat
+02609	N3851	labels DIFF: texts, no check
+02619	N3851	labels DIFF: texts, no check
+02625	N3854	copyup DIODE,NSDM: to the parent cell, which reads the layout flat
+02630	N3851	labels DIFF: texts, no check
+02639	N3854	copyup pdifcheck: to the parent cell, which reads the layout flat
+02640	N3851	labels DIFF: texts, no check
+02641	N3851	labels DIFFPIN: texts, no check
+02642	N3851	labels DIFFTXT: texts, no check
+02653	N3851	labels DIFF: texts, no check
+02662	N3851	labels DIFF: texts, no check
+02668	N3854	copyup DIODE,NSDM: to the parent cell, which reads the layout flat
+02673	N3851	labels DIFF: texts, no check
+02683	N3854	copyup mvpdifcheck: to the parent cell, which reads the layout flat
+02684	N3851	labels DIFF: texts, no check
+02685	N3851	labels DIFFPIN: texts, no check
+02686	N3851	labels DIFFTXT: texts, no check
+02692	N3854	copyup pdifcheck: to the parent cell, which reads the layout flat
+02702	N3851	labels DIFF: texts, no check
+02712	N3851	labels DIFF: texts, no check
+02722	N3851	labels DIFF: texts, no check
+02727	N3854	copyup DIODE,PSDM: to the parent cell, which reads the layout flat
+02742	N3851	labels DIFF: texts, no check
+02749	N3851	labels DIFF: texts, no check
+02755	N3851	labels DIFF: texts, no check
+02764	N3851	labels DIFF: texts, no check
+02768	N3851	labels DIFF: texts, no check
+02772	N3851	labels DIFF: texts, no check
+02778	N3851	labels DIFF: texts, no check
+02787	N3854	copyup mvpdifcheck: to the parent cell, which reads the layout flat
+02795	N3851	labels DIFF: texts, no check
+02800	N3854	copyup DIODE,PSDM: to the parent cell, which reads the layout flat
+02814	N3851	labels DIFF: texts, no check
+02818	N3851	labels DIFF: texts, no check
+02826	N3851	labels DIFF: texts, no check
+02827	N3851	labels DIFFPIN: texts, no check
+02828	N3851	labels DIFFTXT: texts, no check
+02834	N3851	labels DIFF: texts, no check
+02846	N3851	labels DIFF: texts, no check
+02858	N3851	labels DIFF: texts, no check
+02870	N3851	labels DIFF: texts, no check
+02879	N3851	labels DIFF: texts, no check
+02891	N3851	labels DIFF: texts, no check
+02902	N3851	labels DIFF: texts, no check
+02913	N3851	labels DIFF: texts, no check
+02923	N3851	labels DIFF: texts, no check
+02931	E3807	templayer nsdarea: the CIF layer CORELI, which no calma line maps
+02934	E3807	layer nsd: nsdarea, whose cifinput layer was refused
+02941	N3851	labels TAP: texts, no check
+02942	N3851	labels TAPTXT: texts, no check
+02948	N3851	labels TAP: texts, no check
+02950	E3807	templayer nsdexpand: nsdarea, whose cifinput layer was refused
+02955	N3854	copyup nsubcheck: to the parent cell, which reads the layout flat
+02963	E3807	templayer psdarea: the CIF layer pfetexpand, which no calma line maps
+02966	E3807	layer psd: psdarea, whose cifinput layer was refused
+02973	N3851	labels TAP: texts, no check
+02974	N3851	labels TAPTXT: texts, no check
+02980	N3851	labels TAP: texts, no check
+02982	E3807	templayer psdexpand: psdarea, whose cifinput layer was refused
+02989	E3807	layer mvpdiff: the CIF layer mvpfetexpand, which no calma line maps
+02998	E3807	layer mvpdiffres: the CIF layer mvrdpioedge, which no calma line maps
+03027	N3851	labels DIFF: texts, no check
+03037	N3851	labels DIFF: texts, no check
+03041	N3851	labels DIFF: texts, no check
+03045	N3851	labels DIFF: texts, no check
+03053	N3854	copyup mvnsubcheck: to the parent cell, which reads the layout flat
+03056	N3851	labels TAP: texts, no check
+03061	N3851	labels TAP: texts, no check
+03062	N3851	labels TAPTXT: texts, no check
+03110	N3854	copyup mvnsubcheck: to the parent cell, which reads the layout flat
+03118	E3807	templayer mvpsdarea: the CIF layer mvpfetexpand, which no calma line maps
+03121	E3807	layer mvpsd: mvpsdarea, whose cifinput layer was refused
+03127	N3851	labels TAP: texts, no check
+03128	N3851	labels TAPTXT: texts, no check
+03130	E3807	templayer mvpsdexpand: mvpsdarea, whose cifinput layer was refused
+03135	N3854	copyup psubcheck: to the parent cell, which reads the layout flat
+03138	N3854	copyup mvpsubcheck: to the parent cell, which reads the layout flat
+03145	E3807	layer psd: the CIF layer pfetexpand, which no calma line maps
+03153	E3807	layer nsd: nsdexpand, whose cifinput layer was refused
+03160	E3807	layer mvpsd: the CIF layer mvpfetexpand, which no calma line maps
+03229	N3854	copyup polycheck: to the parent cell, which reads the layout flat
+03232	N3851	labels POLY: texts, no check
+03233	N3851	labels POLYPIN: texts, no check
+03234	N3851	labels POLYTXT: texts, no check
+03238	N3854	copyup polycheck: to the parent cell, which reads the layout flat
+03244	N3851	labels POLY: texts, no check
+03248	N3851	labels POLY: texts, no check
+03257	N3851	labels POLY: texts, no check
+03265	N3851	labels POLY: texts, no check
+03282	N3851	labels CONT: texts, no check
+03299	N3851	labels CONT: texts, no check
+03316	N3851	labels CONT: texts, no check
+03324	E3807	templayer pdcnowell: the CIF layer pfetexpand, which no calma line maps
+03327	E3807	layer pdc: pdcnowell, whose cifinput layer was refused
+03342	E3807	templayer pscbase: the CIF layer pfetexpand, which no calma line maps
+03345	E3807	layer psc: pscbase, whose cifinput layer was refused
+03367	N3851	labels CONT: texts, no check
+03388	N3851	labels CONT: texts, no check
+03409	N3851	labels CONT: texts, no check
+03430	N3851	labels CONT: texts, no check
+03451	N3851	labels CONT: texts, no check
+03472	N3851	labels CONT: texts, no check
+03489	N3851	labels CONT: texts, no check
+03506	N3851	labels CONT: texts, no check
+03524	N3851	labels CONT: texts, no check
+03532	E3807	templayer mvpdcnowell: the CIF layer mvpfetexpand, which no calma line maps
+03536	E3807	layer mvpdc: mvpdcnowell, whose cifinput layer was refused
+03552	E3807	templayer mvpscbase: the CIF layer mvpfetexpand, which no calma line maps
+03555	E3807	layer mvpsc: mvpscbase, whose cifinput layer was refused
+03581	N3851	labels CONT: texts, no check
+03601	N3851	labels CONT: texts, no check
+03620	N3851	labels CONT: texts, no check
+03624	N3851	labels FOMFILL,DIFFFILLALT: texts, no check
+03628	N3851	labels POLYFILL,POLYFILLALT: texts, no check
+03633	N3851	labels LI: texts, no check
+03634	N3851	labels LIPIN: texts, no check
+03635	N3851	labels LITXT: texts, no check
+03640	N3851	labels LI: texts, no check
+03641	N3851	labels LIPIN: texts, no check
+03642	N3851	labels LITXT: texts, no check
+03646	N3851	labels LIRES,LISHORT: texts, no check
+03650	N3851	labels LIFILL,LIFILLALT: texts, no check
+03658	N3851	labels MCON: texts, no check
+03662	N3851	labels MET1: texts, no check
+03663	N3851	labels MET1PIN: texts, no check
+03664	N3851	labels MET1TXT: texts, no check
+03668	N3851	labels MET1RES,MET1SHORT: texts, no check
+03672	N3851	labels MET1FILL,MET1FILLALT: texts, no check
+03676	E3807	layer mimcap: the CIF layer CAPM, which no calma line maps
+03680	E3807	layer mimcc: the CIF layer CAPM, which no calma line maps
+03687	E3807	layer mimcap2: the CIF layer CAPM2, which no calma line maps
+03691	E3807	layer mim2cc: the CIF layer CAPM2, which no calma line maps
+03731	N3851	labels MET2: texts, no check
+03732	N3851	labels MET2PIN: texts, no check
+03733	N3851	labels MET2TXT: texts, no check
+03737	N3851	labels MET2RES,MET2SHORT: texts, no check
+03741	N3851	labels MET2FILL,MET2FILLALT: texts, no check
+03755	N3851	labels MET3: texts, no check
+03756	N3851	labels MET3PIN: texts, no check
+03757	N3851	labels MET3TXT: texts, no check
+03761	N3851	labels MET3RES,MET3SHORT: texts, no check
+03765	N3851	labels MET3FILL,MET3FILLALT: texts, no check
+03839	N3854	copyup baretrans: to the parent cell, which reads the layout flat
+03846	N3854	copyup barediff: to the parent cell, which reads the layout flat
+03865	N3851	labels CONT: texts, no check
+03882	N3851	labels CONT: texts, no check
+03897	N3851	labels CONT: texts, no check
+03911	N3851	labels CONT: texts, no check
+03922	N3851	labels CONT: texts, no check
+03933	N3851	labels CONT: texts, no check
+03944	N3851	labels CONT: texts, no check
+03955	N3851	labels CONT: texts, no check
+03966	N3851	labels CONT: texts, no check
+03977	N3851	labels CONT: texts, no check
+03988	N3851	labels CONT: texts, no check
+03999	N3851	labels CONT: texts, no check
+04010	N3851	labels CONT: texts, no check
+04025	E3807	templayer barelicont: the CIF layer CORELI, which no calma line maps
+04034	E3807	templayer barecont: the CIF layer CORELI, which no calma line maps
+04038	N3851	labels GLASS: texts, no check
+04039	N3851	labels PADPIN: texts, no check
+04040	N3851	labels PADTXT: texts, no check
+04043	E3804	templayer boundary: boundary
+04046	N3851	labels LVSTEXT: texts, no check
+04048	E3807	layer comment: the CIF layer TTEXT, which no calma line maps
+04058	N3851	labels FILLOBSPOLY: texts, no check
+04063	N3851	labels FILLOBSFOM: texts, no check
+04067	N3851	labels LIBLOCK: texts, no check
+04071	N3851	labels FILLOBSM1,MET1BLOCK: texts, no check
+04075	N3851	labels FILLOBSM2,MET2BLOCK: texts, no check
+04079	N3851	labels FILLOBSM3,MET3BLOCK: texts, no check
+04083	N3851	labels FILLOBSM4,MET4BLOCK: texts, no check
+04087	N3851	labels FILLOBSM5,MET5BLOCK: texts, no check
+04099	N3851	labels POLY: texts, no check
+04107	N3851	labels POLY: texts, no check
+04114	N3851	labels POLY: texts, no check
+04323	N3851	cifinput style rdlimport: another reading of the GDS layers
+04343	N3851	section mzrouter: router settings
+04352	N3854	drc style drc(fast)
+04354	N3851	cifstyle: the output style Magic's own cif rules read
+04364	E3804	spacing: spacing surround_ok
+04407	E3807	width: ndiff, whose cifinput layer was refused
+04409	E3807	width: mvpdiff, whose cifinput layer was refused
+04412	E3807	width: mvpsd, whose cifinput layer was refused
+04413	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04414	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04415	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04416	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04417	E3807	width: mvpdiffres, whose cifinput layer was refused
+04418	E3807	spacing: ndiff, whose cifinput layer was refused
+04421	E3807	spacing: ndiff, whose cifinput layer was refused
+04423	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04425	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04427	E3807	spacing: mvpsd, whose cifinput layer was refused
+04430	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04433	E3807	spacing: ndiff, whose cifinput layer was refused
+04437	E3807	spacing: psd, whose cifinput layer was refused
+04439	E3807	spacing: mvpsd, whose cifinput layer was refused
+04441	E3807	surround: nsd, whose cifinput layer was refused
+04445	E3807	surround: pdc, whose cifinput layer was refused
+04447	E3807	surround: mvpdiff, whose cifinput layer was refused
+04465	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04467	E3807	spacing: ndiff, whose cifinput layer was refused
+04471	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04473	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04475	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04477	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04480	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04482	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04484	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04486	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04490	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04491	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04494	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04495	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04496	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04498	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04499	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04502	E3807	area: nsd, whose cifinput layer was refused
+04503	E3807	area: psd, whose cifinput layer was refused
+04505	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04527	E3802	spacing: 7 words, not 6
+04531	E3807	spacing: nsd, whose cifinput layer was refused
+04533	E3807	overhang: ndiff, whose cifinput layer was refused
+04536	E3807	overhang: pdc, whose cifinput layer was refused
+04537	E3807	overhang: mvpdiff, whose cifinput layer was refused
+04541	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04550	E3807	spacing: ndiff, whose cifinput layer was refused
+04571	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04597	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04635	E3807	width: pdc, whose cifinput layer was refused
+04636	E3807	width: psc, whose cifinput layer was refused
+04643	E3807	area: pdc, whose cifinput layer was refused
+04647	E3807	width: mvpdc, whose cifinput layer was refused
+04648	E3807	width: mvpsc, whose cifinput layer was refused
+04652	E3807	spacing: pdc, whose cifinput layer was refused
+04656	E3807	spacing: pdc, whose cifinput layer was refused
+04660	E3807	spacing: ndiff, whose cifinput layer was refused
+04662	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04665	E3807	spacing: pdc, whose cifinput layer was refused
+04667	E3807	spacing: pdc, whose cifinput layer was refused
+04669	E3807	spacing: pdc, whose cifinput layer was refused
+04671	E3807	spacing: pdc, whose cifinput layer was refused
+04673	E3807	spacing: mvpdc, whose cifinput layer was refused
+04680	E3807	surround: ndiff, whose cifinput layer was refused
+04682	E3807	surround: pdc, whose cifinput layer was refused
+04690	E3807	spacing: psc, whose cifinput layer was refused
+04692	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04695	E3807	surround: ndiff, whose cifinput layer was refused
+04697	E3807	surround: pdc, whose cifinput layer was refused
+04700	E3804	surround: surround directional
+04702	E3804	surround: surround directional
+04705	E3807	surround: nsd, whose cifinput layer was refused
+04707	E3807	surround: psc, whose cifinput layer was refused
+04712	E3807	surround: mvpdc, whose cifinput layer was refused
+04719	E3807	spacing: mvpsc, whose cifinput layer was refused
+04721	E3807	spacing: mvpdiff, whose cifinput layer was refused
+04724	E3804	surround: surround directional
+04726	E3807	surround: mvpdc, whose cifinput layer was refused
+04728	E3804	surround: surround directional
+04730	E3804	surround: surround directional
+04733	E3804	surround: surround directional
+04735	E3807	surround: mvpsc, whose cifinput layer was refused
+04740	E3804	surround: surround directional
+04743	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04751	E3807	width: pdc, whose cifinput layer was refused
+04754	E3807	spacing: pdc, whose cifinput layer was refused
+04760	E3807	width: pdc, whose cifinput layer was refused
+04763	E3807	spacing: pdc, whose cifinput layer was refused
+04766	E3807	surround: pdc, whose cifinput layer was refused
+04769	E3807	surround: pdc, whose cifinput layer was refused
+04773	E3807	area: pdc, whose cifinput layer was refused
+04775	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04776	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04786	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04798	E3804	surround: surround directional
+04801	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04804	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04806	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04823	E3804	surround: surround directional
+04825	E3804	surround: surround directional
+04828	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04854	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04857	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04859	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04878	E3804	surround: surround directional
+04882	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04892	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04895	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04897	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04911	N3856	types v3/m3: no cifinput layer reads them, so the rule never fires
+04912	N3856	types v3: no cifinput layer reads them, so the rule never fires
+04913	N3856	types v3/m3: no cifinput layer reads them, so the rule never fires
+04915	N3856	types v3/m4: no cifinput layer reads them, so the rule never fires
+04918	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04926	E3807	width: mimcc, whose cifinput layer was refused
+04927	E3807	spacing: mimcc, whose cifinput layer was refused
+04928	E3807	area: mimcc, whose cifinput layer was refused
+04930	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04933	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04935	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04946	N3856	types v4/m4: no cifinput layer reads them, so the rule never fires
+04947	N3856	types v4: no cifinput layer reads them, so the rule never fires
+04948	N3856	types v4/m5: no cifinput layer reads them, so the rule never fires
+04951	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04957	E3807	width: mim2cc, whose cifinput layer was refused
+04958	E3807	spacing: mim2cc, whose cifinput layer was refused
+04959	E3807	area: mim2cc, whose cifinput layer was refused
+04961	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04983	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04985	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04987	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04989	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04995	E3802	spacing: 7 words, not 6
+04997	E3802	spacing: 7 words, not 6
+04999	E3802	spacing: 7 words, not 6
+05001	E3807	spacing: mvpsd, whose cifinput layer was refused
+05004	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05006	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05008	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05010	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05014	E3807	spacing: pdc, whose cifinput layer was refused
+05017	E3807	spacing: ndiff, whose cifinput layer was refused
+05021	E3807	spacing: mvpdiff, whose cifinput layer was refused
+05024	E3807	spacing: ndiff, whose cifinput layer was refused
+05030	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05033	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05036	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05054	E3807	spacing: ndiff, whose cifinput layer was refused
+05066	E3807	spacing: ndiff, whose cifinput layer was refused
+05082	E3807	overhang: nsd, whose cifinput layer was refused
+05089	E3804	extend: a rule GPurify's deck has no exact counterpart for
+05104	E3807	width: mimcap, whose cifinput layer was refused
+05105	E3807	spacing: mimcap, whose cifinput layer was refused
+05106	E3807	spacing: mimcap, whose cifinput layer was refused
+05108	E3807	surround: mimcc, whose cifinput layer was refused
+05110	E3807	rect_only: mimcap, whose cifinput layer was refused
+05112	E3807	surround: mimcap, whose cifinput layer was refused
+05114	E3807	spacing: mimcap, whose cifinput layer was refused
+05116	E3807	spacing: mimcap, whose cifinput layer was refused
+05121	E3807	width: mimcc, whose cifinput layer was refused
+05122	E3807	spacing: mimcc, whose cifinput layer was refused
+05123	E3807	surround: mimcc, whose cifinput layer was refused
+05125	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+05127	E3807	width: mimcap2, whose cifinput layer was refused
+05128	E3807	spacing: mimcap2, whose cifinput layer was refused
+05129	E3807	spacing: mimcap2, whose cifinput layer was refused
+05131	E3807	surround: mim2cc, whose cifinput layer was refused
+05133	E3807	rect_only: mimcap2, whose cifinput layer was refused
+05135	E3807	surround: mimcap2, whose cifinput layer was refused
+05137	N3856	types via3: no cifinput layer reads them, so the rule never fires
+05139	E3807	spacing: mimcc, whose cifinput layer was refused
+05149	E3807	width: mim2cc, whose cifinput layer was refused
+05150	E3807	spacing: mim2cc, whose cifinput layer was refused
+05152	E3807	surround: mim2cc, whose cifinput layer was refused
+05154	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+05176	E3803	section lef: LEF layer names: a DRC deck holds none
+05232	E3803	section extract: device and parasitic extraction: a DRC deck holds none
+06850	N3851	section wiring: router settings
+06875	N3851	section router: router settings
+06882	N3851	section plowing: plowing settings
+06889	N3851	section plot: plot styles

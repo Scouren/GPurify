@@ -1,0 +1,299 @@
+00040	N3851	`require"time"`
+00041	N3851	`require"logger"`
+00043	E3820	`exec_start_time=Time.now`: the constant Time.now
+00045	N3851	`logger=Logger.new(STDOUT)`
+00047	E3820	`logger.formatter=proc do|severity,datetime ...` and its lines up to `end`
+00058	N3851	`report("SKY130 DRC runset",File.join(File ...`
+00128	N3851	`logger.info("Args:")`
+00129	N3851	`logger.info("\tsram_exclude: #{$sram_exclude}" ...`
+00130	N3851	`logger.info("\tfeol: #{$feol}")`
+00131	N3851	`logger.info("\tbeol: #{$beol}")`
+00132	N3851	`logger.info("\tfloating_met: #{$floating_met}" ...`
+00133	N3851	`logger.info("\toffgrid: #{$offgrid}")`
+00134	N3851	`logger.info("\tseal: #{$seal}")`
+00145	N3851	`deep`
+00147	N3851	`threads`
+00151	N3851	`verbose(true)`
+00282	E3820	`class DRC::DRCLayer` and its lines up to `end`
+00294	N3851	`log("DRC section")`
+00297	N3851	`log("FEOL section")`
+00299	N3851	`log("START: 64/18 (dnwell)")`
+00313	N3851	`log("END: 64/18 (dnwell)")`
+00315	E3821	`not_sram=layout(source.cell_obj).select( ...`: the method .cell_obj on nil
+00315	N3851	`source`
+00316	E3807	`not_sram_nsdm=not_sram.input(nsdm_wildcard ...`: not_sram, whose assignment is refused
+00317	E3807	`not_sram_psdm=not_sram.input(psdm_wildcard ...`: not_sram, whose assignment is refused
+00318	E3807	`not_sram_nwell=not_sram.input(nwell_wildcard ...`: not_sram, whose assignment is refused
+00322	E3821	`not_io=layout(source.cell_obj).select("-*sky130_fd_io__gpiov2_amux" ...`: the method .cell_obj on nil
+00322	N3851	`source`
+00327	E3807	`not_io_nwell=not_io.input(nwell_wildcard ...`: not_io, whose assignment is refused
+00330	N3851	`log("START: 64/20 (nwell)")`
+00339	E3807	`nwell_interact=not_sram_nwell.and(not_io_nwell ...`: not_io_nwell, whose assignment is refused
+00340	E3807	`dnwell.enclosing(nwell_interact.holes,1.03 ...`: nwell_interact, whose assignment is refused
+00349	N3851	`log("END: 64/20 (nwell)")`
+00352	N3851	`log("START: 78/44 (hvtp)")`
+00361	N3851	`log("END: 78/44 (hvtp)")`
+00364	N3851	`log("START: 124/20 (pwde)")`
+00373	N3851	`log("END: 124/20 (pwde)")`
+00376	N3851	`log("START: 18/20 (htvr)")`
+00386	N3851	`log("END: 18/20 (htvr)")`
+00389	N3851	`log("START: 25/44 (lvtn)")`
+00404	N3851	`log("END: 25/44 (lvtn)")`
+00407	N3851	`log("START: 92/44 (ncm)")`
+00413	N3851	`log("END: 92/44 (ncm)")`
+00416	N3851	`log("START: 65/20 (diff)")`
+00419	E3823	`diff_cross_areaid_ce=diff_width.edges.outside_part ...`: .edges on a check's edge pairs
+00424	E3807	`diff_cross_areaid_ce.output("difftap.1", ...`: diff_cross_areaid_ce, whose assignment is refused
+00442	N3851	`log("END: 65/20 (diff)")`
+00444	N3851	`log("START: 65/44 (tap)")`
+00446	E3823	`tap_cross_areaid_ce=tap_width.edges.outside_part ...`: .edges on a check's edge pairs
+00451	E3807	`tap_cross_areaid_ce.output("difftap.1_b" ...`: tap_cross_areaid_ce, whose assignment is refused
+00459	N3851	`log("END: 65/44 (tap)")`
+00467	N3851	`log("START: 80/20 (tunm)")`
+00480	N3851	`log("END: 80/20 (tunm)")`
+00483	N3851	`log("START: 80/20 (thkox)")`
+00509	E3823	`gap_violations.interacting(ptap_hv).output ...`: .interacting on a check's edge pairs
+00513	N3851	`log("END: 80/20 (thkox)")`
+00516	N3851	`log("START: 66/20 (poly)")`
+00525	E3821	`core_poly_gap=poly.inside(areaid_ce).drc ...`: the universal DRC, .drc(...)
+00526	E3807	`poly.interacting(core_poly_gap).isolated ...`: core_poly_gap, whose assignment is refused
+00533	E3821	`poly_rs.drc(bbox_max<0.66).output("MR_poly.LEN.2" ...`: the universal DRC, .drc(...)
+00544	N3851	`log("END: 66/20 (poly)")`
+00547	N3851	`log("START: 80/20 (ldntm)")`
+00557	N3851	`log("END: 80/20 (ldntm)")`
+00560	N3851	`log("START: 86/20 (rpm)")`
+00569	N3851	`log("END: 86/20 (rpm)")`
+00572	N3851	`log("START: 74/20 (rdl)")`
+00576	N3851	`log("END: 74/20 (rdl)")`
+00579	N3851	`log("START: 79/20 (urpm)")`
+00588	N3851	`log("END: 79/20 (urpm)")`
+00591	N3851	`log("START: 95/20 (npc)")`
+00597	N3851	`log("END: 95/20 (npc)")`
+00600	N3851	`log("START: 93/44 (nsdm)")`
+00651	E3823	`nsdm_width=nsdm.width(0.38,euclidian).polygons ...`: .interacting on a check's edge pairs
+00653	E3807	`nsdm_width.interacting(nsdm_width.edges. ...`: nsdm_width, whose assignment is refused
+00656	E3823	`nsdm_space=nsdm.space(0.38,euclidian).polygons ...`: .interacting on a check's edge pairs
+00658	E3807	`nsdm_space.interacting(nsdm_space.edges. ...`: nsdm_space, whose assignment is refused
+00669	E3823	`nsdm.inside(areaid_ce).space(0.38,projection ...`: .with_internal_angle on a check's edge pairs
+00679	N3851	`log("END: 93/44 (nsdm)")`
+00682	N3851	`log("START: 94/20 (psdm)")`
+00740	E3823	`psdm_width=psdm.width(0.38,euclidian).polygons ...`: .interacting on a check's edge pairs
+00742	E3807	`psdm_width.interacting(psdm_width.edges. ...`: psdm_width, whose assignment is refused
+00745	E3823	`psdm_space=psdm.space(0.38,euclidian).polygons ...`: .interacting on a check's edge pairs
+00747	E3807	`psdm_space.interacting(psdm_space.edges. ...`: psdm_space, whose assignment is refused
+00758	E3823	`psdm.inside(areaid_ce).space(0.38,projection ...`: .with_internal_angle on a check's edge pairs
+00775	N3851	`log("END: 94/20 (psdm)")`
+00778	N3851	`log("START: 66/44 (licon)")`
+00783	E3821	`licon_squares=licon.drc((squares)&(bbox_min ...`: the universal DRC, .drc(...)
+00784	E3807	`licon_not_squares=licon.not(licon_squares ...`: licon_squares, whose assignment is refused
+00785	E3821	`licon_bars=licon.drc((bbox_max==2.0)&(bbox_min ...`: the universal DRC, .drc(...)
+00795	E3821	`ringLICON=licon.drc(with_holes>0)`: the universal DRC, .drc(...)
+00796	E3807	`rectLICON=licon.not(ringLICON)`: ringLICON, whose assignment is refused
+00800	E3807	`rectLICON.non_rectangles.output("licon.1_c" ...`: rectLICON, whose assignment is refused
+00810	E3821	`licon_not_prec_resistor.drc(length!=0.17 ...`: the universal DRC, .drc(...)
+00852	E3821	`licon_outside_seal.with_angle(0..90).output ...`: the method .with_angle
+00858	E3807	`licon_bars_outside_prec_resistor=licon_bars ...`: licon_bars, whose assignment is refused
+00859	E3807	`licon_bars_outside_prec_resistor.output( ...`: licon_bars_outside_prec_resistor, whose assignment is refused
+00864	E3807	`licon_squares_rpm_urpm=licon_squares.interacting ...`: licon_squares, whose assignment is refused
+00865	E3807	`licon_squares_rpm_urpm.output("MR_licon.CON.xx" ...`: licon_squares_rpm_urpm, whose assignment is refused
+00871	E3807	`licon_bars.drc(width==2.00).space(0.35,euclidian ...`: width, which no earlier statement assigns
+00878	E3807	`licon_bars.drc(width==0.19).space(0.51,euclidian ...`: width, which no earlier statement assigns
+00884	E3807	`licon_bars.separation(licon_squares,0.51 ...`: licon_squares, whose assignment is refused
+00897	E3807	`licon_bars_close_spacing_violations=licon_bars ...`: licon_bars, whose assignment is refused
+00900	E3807	`licon_bars_close_regions=licon_bars_close_spacing_violations ...`: licon_bars_close_spacing_violations, whose assignment is refused
+00903	E3807	`licon_bars_in_close_spacing=licon_bars.interacting ...`: licon_bars_close_regions, whose assignment is refused
+00910	E3807	`licon_bars_not_close=licon_bars.not(licon_bars_in_close_spacing ...`: licon_bars_in_close_spacing, whose assignment is refused
+00913	E3807	`licon_bars_0p25_post_mg=licon_bars_not_close ...`: licon_bars_not_close, whose assignment is refused
+00917	E3807	`licon_bars_0p25_post_mg.space(0.58,euclidian ...`: licon_bars_0p25_post_mg, whose assignment is refused
+00925	E3807	`licon_bars_0p19_post_mg.space(0.51,projection ...`: licon_bars_in_close_spacing, whose assignment is refused
+00953	E3821	`licon_non_bar=licon.drc((length<=0.17).polygons ...`: the universal DRC, .drc(...)
+00954	E3807	`licon_non_bar.drc(width!=0.17).output("MR_licon.WID.1" ...`: width, which no earlier statement assigns
+00960	E3821	`licon_bars.drc(width(euclidian)!=0.19).output ...`: the function width
+00964	E3807	`licon_bars.drc(bbox_max!=2.0).output("MR_licon.WID.2" ...`: bbox_max, which no earlier statement assigns
+00969	N3851	`log("END: 66/44 (licon)")`
+00972	N3851	`log("START: 61/20 (nsm)")`
+00975	N3851	`log("END: 61/20 (nsm)")`
+00978	N3851	`log("START: 89/44 (capm)")`
+00988	E3823	`m3_bot_plate.isolated(1.2,euclidian).polygons ...`: .not on a check's edge pairs
+01018	N3851	`log("END: 89/44 (capm)")`
+01021	N3851	`log("START: 97/44 (cap2m)")`
+01058	N3851	`log("END: 97/44 (cap2m)")`
+01062	N3851	`log("BEOL section")`
+01065	N3851	`log("START: 67/20 (li)")`
+01079	E3823	`li_edges_with_less_enclosure=li.enclosing ...`: .second_edges on a check's edge pairs
+01081	E3807	`error_corners=li_edges_with_less_enclosure ...`: li_edges_with_less_enclosure, whose assignment is refused
+01082	E3807	`li_interact=licon_peri.interacting(error_corners ...`: error_corners, whose assignment is refused
+01083	E3807	`li_interact.output("li.5","li.5 : min. li enclosure of licon of 2 adjacent edges : 0.08um" ...`: li_interact, whose assignment is refused
+01101	N3851	`log("END: 67/20 (li)")`
+01104	N3851	`log("START: 67/13 (li_res)")`
+01109	N3851	`log("END: 67/13 (li_res)")`
+01112	N3851	`log("START: 67/44 (mcon)")`
+01115	E3821	`ringMCON=mcon.drc(with_holes>0)`: the universal DRC, .drc(...)
+01116	E3807	`rectMCON=mcon.not(ringMCON)`: ringMCON, whose assignment is refused
+01120	E3807	`rectMCON_peri=rectMCON.outside(areaid_ce ...`: rectMCON, whose assignment is refused
+01121	E3807	`rectMCON.non_rectangles.output("MR_mcon.ANG.1" ...`: rectMCON, whose assignment is refused
+01126	E3821	`rectMCON_peri.drc(width(euclidian)<0.17) ...`: the function width
+01130	E3807	`rectMCON_peri.drc(length>0.17).output("MR_mcon.LEN.1" ...`: length, which no earlier statement assigns
+01139	E3807	`ringMCON.width(0.17,euclidian).output("MR_mcon.WID.2" ...`: ringMCON, whose assignment is refused
+01143	E3821	`ringMCON.drc(width(euclidian)>=0.175).output ...`: the function width
+01147	E3807	`ringMCON.not(areaid_sl).output("MR_mcon.CON.1" ...`: ringMCON, whose assignment is refused
+01153	N3851	`log("END: 67/44 (mcon)")`
+01156	N3851	`log("START: 68/20 (m1)")`
+01158	E3821	`huge_m1=m1.sized(-1.5).sized(1.5).snap(0.005 ...`: the method .snap
+01159	E3807	`non_huge_m1=m1.edges-huge_m1`: huge_m1, whose assignment is refused
+01160	E3807	`huge_m1=huge_m1.edges.outside_part(m1.merged ...`: huge_m1, whose assignment is refused
+01162	E3807	`non_huge_m1.space(0.14,euclidian).output ...`: non_huge_m1, whose assignment is refused
+01167	E3807	`(huge_m1.separation(non_huge_m1,0.28,euclidian ...`: non_huge_m1, whose assignment is refused
+01173	E3821	`not_in_cell6=layout(source.cell_obj).select ...`: the method .cell_obj on nil
+01173	N3851	`source`
+01181	E3807	`not_in_cell6_m1=not_in_cell6.input(m1_wildcard ...`: not_in_cell6, whose assignment is refused
+01183	E3807	`not_in_cell6_m1.enclosing(mconnotace,0.03 ...`: not_in_cell6_m1, whose assignment is refused
+01191	E3821	`in_cell6=layout(source.cell_obj).select( ...`: the method .cell_obj on nil
+01191	N3851	`source`
+01201	E3807	`in_cell6_m1=in_cell6.input(m1_wildcard)`: in_cell6, whose assignment is refused
+01202	E3807	`in_cell6_m1.enclosing(mcon,0.005,euclidian ...`: in_cell6_m1, whose assignment is refused
+01207	E3807	`in_cell6_m1.not(m1).output("m1.4a_a","m1.4a_a : mcon periph must be enclosed by met1 for specific cells" ...`: in_cell6_m1, whose assignment is refused
+01227	E3823	`mconnotace_edges_with_less_enclosure_m1= ...`: .second_edges on a check's edge pairs
+01229	E3807	`error_corners_m1=mconnotace_edges_with_less_enclosure_m1 ...`: mconnotace_edges_with_less_enclosure_m1, whose assignment is refused
+01231	E3807	`mconnotace_interact_m1=mconnotace.interacting ...`: error_corners_m1, whose assignment is refused
+01233	E3807	`mconnotace_interact_m1.output("m1.5","m1.5 : min. m1 enclosure of mcon of 2 adjacent edges : 0.06um" ...`: mconnotace_interact_m1, whose assignment is refused
+01238	N3851	`log("END: 68/20 (m1)")`
+01241	N3851	`log("START: 68/44 (via)")`
+01244	E3821	`ringVIA=via.drc(with_holes>0)`: the universal DRC, .drc(...)
+01245	E3807	`rectVIA=via.not(ringVIA)`: ringVIA, whose assignment is refused
+01250	E3807	`via_not_mt=rectVIA.not(areaid_mt)`: rectVIA, whose assignment is refused
+01252	E3807	`via_not_mt.non_rectangles.output("via.1a" ...`: via_not_mt, whose assignment is refused
+01256	E3807	`via_not_mt.width(0.15,euclidian).output( ...`: via_not_mt, whose assignment is refused
+01261	E3807	`via_not_mt.drc(length>0.15).output("via.1a_b" ...`: length, which no earlier statement assigns
+01272	E3807	`ringVIA.width(0.2,euclidian).output("via.3" ...`: ringVIA, whose assignment is refused
+01276	E3821	`ringVIA.drc(width(euclidian)>=0.205).output ...`: the function width
+01280	E3807	`ringVIA.not(areaid_sl).output("via.3_b", ...`: ringVIA, whose assignment is refused
+01286	E3807	`m1.edges.enclosing(rectVIA.drc(width==0.15 ...`: width, which no earlier statement assigns
+01290	E3807	`rectVIA.squares.drc(width==0.15).not(m1) ...`: rectVIA, whose assignment is refused
+01296	E3807	`via1_edges_with_less_enclosure_m1=m1.edges ...`: width, which no earlier statement assigns
+01301	E3807	`error_corners_via1=via1_edges_with_less_enclosure_m1 ...`: via1_edges_with_less_enclosure_m1, whose assignment is refused
+01303	E3807	`via2_interact=via.interacting(error_corners_via1 ...`: error_corners_via1, whose assignment is refused
+01304	E3807	`via2_interact.output("via.5a","via.5a : min. m1 enclosure of 0.15um via of 2 adjacent edges : 0.085um" ...`: via2_interact, whose assignment is refused
+01309	N3851	`log("END: 68/44 (via)")`
+01312	N3851	`log("START: 69/20 (m2)")`
+01316	E3821	`huge_m2=m2.sized(-1.5).sized(1.5).snap(0.005 ...`: the method .snap
+01317	E3807	`non_huge_m2=m2.edges-huge_m2`: huge_m2, whose assignment is refused
+01318	E3807	`huge_m2=huge_m2.edges.outside_part(m2.merged ...`: huge_m2, whose assignment is refused
+01321	E3807	`non_huge_m2.space(0.14,euclidian).output ...`: non_huge_m2, whose assignment is refused
+01326	E3807	`(huge_m2.separation(non_huge_m2,0.28,euclidian ...`: non_huge_m2, whose assignment is refused
+01355	E3823	`via_edges_with_less_enclosure_m2=m2.enclosing ...`: .second_edges on a check's edge pairs
+01357	E3807	`error_corners=via_edges_with_less_enclosure_m2 ...`: via_edges_with_less_enclosure_m2, whose assignment is refused
+01359	E3807	`via_interact=via.interacting(error_corners ...`: error_corners, whose assignment is refused
+01360	E3807	`via_interact.output("m2.5","m2.5 : min. m2 enclosure of via of 2 adjacent edges : 0.085um" ...`: via_interact, whose assignment is refused
+01365	N3851	`log("END: 69/20 (m2)")`
+01368	N3851	`log("START: 69/44 (via2)")`
+01371	E3821	`ringVIA2=via2.drc(with_holes>0)`: the universal DRC, .drc(...)
+01372	E3807	`rectVIA2=via2.not(ringVIA2)`: ringVIA2, whose assignment is refused
+01377	E3807	`via2_not_mt=rectVIA2.not(areaid_mt)`: rectVIA2, whose assignment is refused
+01378	E3807	`via2_not_mt.non_rectangles.output("via2.1a" ...`: via2_not_mt, whose assignment is refused
+01382	E3807	`via2_not_mt.width(0.2,euclidian).output( ...`: via2_not_mt, whose assignment is refused
+01386	E3807	`via2_not_mt.edges.without_length(nil,0.2 ...`: via2_not_mt, whose assignment is refused
+01396	E3807	`ringVIA2.width(0.2,euclidian).output("via2.3" ...`: ringVIA2, whose assignment is refused
+01400	E3821	`ringVIA2.drc(width(euclidian)>=0.205).output ...`: the function width
+01404	E3807	`ringVIA2.not(areaid_sl).output("via2.3_b" ...`: ringVIA2, whose assignment is refused
+01416	E3823	`via2_edges_with_less_enclosure=m2.enclosing ...`: .second_edges on a check's edge pairs
+01418	E3807	`error_corners=via2_edges_with_less_enclosure ...`: via2_edges_with_less_enclosure, whose assignment is refused
+01420	E3807	`via2_interact=via2.interacting(error_corners ...`: error_corners, whose assignment is refused
+01421	E3807	`via2_interact.output("via2.5","via2.5 : min. m3 enclosure of via2 of 2 adjacent edges : 0.085um" ...`: via2_interact, whose assignment is refused
+01426	N3851	`log("END: 69/44 (via2)")`
+01429	N3851	`log("START: 70/20 (m3)")`
+01432	E3821	`huge_m3=m3.sized(-1.5).sized(1.5).snap(0.005 ...`: the method .snap
+01433	E3807	`non_huge_m3=m3.edges-huge_m3`: huge_m3, whose assignment is refused
+01434	E3807	`huge_m3=huge_m3.edges.outside_part(m3.merged ...`: huge_m3, whose assignment is refused
+01436	E3807	`non_huge_m3.space(0.3,euclidian).output( ...`: non_huge_m3, whose assignment is refused
+01441	E3807	`(huge_m3.separation(non_huge_m3,0.4,euclidian ...`: non_huge_m3, whose assignment is refused
+01463	N3851	`log("END: 70/20 (m3)")`
+01466	N3851	`log("START: 70/44 (via3)")`
+01469	E3821	`ringVIA3=via3.drc(with_holes>0)`: the universal DRC, .drc(...)
+01470	E3807	`rectVIA3=via3.not(ringVIA3)`: ringVIA3, whose assignment is refused
+01475	E3807	`via3_not_mt=rectVIA3.not(areaid_mt)`: rectVIA3, whose assignment is refused
+01476	E3807	`via3_not_mt.non_rectangles.output("via3.1" ...`: via3_not_mt, whose assignment is refused
+01480	E3807	`via3_not_mt.width(0.2,euclidian).output( ...`: via3_not_mt, whose assignment is refused
+01484	E3807	`via3_not_mt.edges.without_length(nil,0.2 ...`: via3_not_mt, whose assignment is refused
+01497	E3807	`rectVIA3.not(m3).output("via3.4_a","via3.4_a : non-ring via3 must be enclosed by met3" ...`: rectVIA3, whose assignment is refused
+01502	E3823	`via_edges_with_less_enclosure=m3.enclosing ...`: .second_edges on a check's edge pairs
+01504	E3807	`error_corners=via_edges_with_less_enclosure ...`: via_edges_with_less_enclosure, whose assignment is refused
+01506	E3807	`via3_interact=via3.interacting(error_corners ...`: error_corners, whose assignment is refused
+01507	E3807	`via3_interact.output("via3.5","via3.5 : min. m3 enclosure of via3 of 2 adjacent edges : 0.09um" ...`: via3_interact, whose assignment is refused
+01512	N3851	`log("END: 70/44 (via3)")`
+01515	N3851	`log("START: 71/20 (m4)")`
+01518	E3821	`huge_m4=m4.sized(-1.5).sized(1.5).snap(0.005 ...`: the method .snap
+01519	E3807	`non_huge_m4=m4.edges-huge_m4`: huge_m4, whose assignment is refused
+01520	E3807	`huge_m4=huge_m4.edges.outside_part(m4.merged ...`: huge_m4, whose assignment is refused
+01522	E3807	`non_huge_m4.space(0.3,euclidian).output( ...`: non_huge_m4, whose assignment is refused
+01529	E3807	`(huge_m4.separation(non_huge_m4,0.4,euclidian ...`: non_huge_m4, whose assignment is refused
+01550	N3851	`log("END: 71/20 (m4)")`
+01553	N3851	`log("START: 71/44 (via4)")`
+01555	E3821	`ringVIA4=via4.drc(with_holes>0)`: the universal DRC, .drc(...)
+01556	E3807	`rectVIA4=via4.not(ringVIA4)`: ringVIA4, whose assignment is refused
+01561	E3807	`via4_not_mt=rectVIA4.not(areaid_mt)`: rectVIA4, whose assignment is refused
+01562	E3807	`via4_not_mt.non_rectangles.output("via4.1" ...`: via4_not_mt, whose assignment is refused
+01566	E3807	`rectVIA4.width(0.8,euclidian).output("via4.1_a" ...`: rectVIA4, whose assignment is refused
+01570	E3807	`rectVIA4.drc(length>0.8).output("via4.1_b" ...`: length, which no earlier statement assigns
+01581	E3807	`ringVIA4.width(0.8,euclidian).output("via4.3" ...`: ringVIA4, whose assignment is refused
+01585	E3821	`ringVIA4.drc(width(euclidian)>=0.805).output ...`: the function width
+01589	E3807	`ringVIA4.not(areaid_sl).output("via4.3_b" ...`: ringVIA4, whose assignment is refused
+01599	E3807	`rectVIA4.not(m4).output("MR_via4.CON.1", ...`: rectVIA4, whose assignment is refused
+01600	N3851	`log("END: 71/44 (via4)")`
+01603	N3851	`log("START: 72/20 (m5)")`
+01624	N3851	`log("END: 72/20 (m5)")`
+01627	N3851	`log("START: 76/20 (pad)")`
+01632	N3851	`log("END: 76/20 (pad)")`
+01633	N3851	`log("START: 81/10 (moduleCut)")`
+01638	N3851	`log("END: 81/10 (moduleCut)")`
+01643	N3851	`log("FEOL section")`
+01646	N3851	`log("START: 75/20 (hvi)")`
+01656	N3851	`log("END: 75/20 (hvi)")`
+01659	N3851	`log("START: 125/20 (hvntm)")`
+01669	N3851	`log("END: 125/20 (hvntm)")`
+01673	N3851	`log("OFFGRID-ANGLES section")`
+01679	E3821	`dnwell.with_angle(0..45).output("dnwell_angle" ...`: the method .with_angle
+01684	E3821	`nwell.with_angle(0..45).output("nwell_angle" ...`: the method .with_angle
+01689	E3821	`pwbm.with_angle(0..45).output("pwbm_angle" ...`: the method .with_angle
+01691	E3821	`pwde.with_angle(0..45).output("pwde_angle" ...`: the method .with_angle
+01693	E3821	`hvtp.with_angle(0..45).output("hvtp_angle" ...`: the method .with_angle
+01695	E3821	`hvtr.with_angle(0..45).output("hvtr_angle" ...`: the method .with_angle
+01697	E3821	`lvtn.with_angle(0..45).output("lvtn_angle" ...`: the method .with_angle
+01699	E3821	`ncm.with_angle(0..45).output("ncm_angle" ...`: the method .with_angle
+01702	E3821	`diff.not(areaid_en.and(uhvi)).with_angle ...`: the method .with_angle
+01706	E3821	`diff.and(areaid_en.and(uhvi)).with_angle ...`: the method .with_angle
+01710	E3821	`tap.not(areaid_en.and(uhvi)).with_angle( ...`: the method .with_angle
+01714	E3821	`tap.and(areaid_en.and(uhvi)).with_angle( ...`: the method .with_angle
+01719	E3821	`tunm.with_angle(0..45).output("tunm_angle" ...`: the method .with_angle
+01721	E3821	`poly.with_angle(0..90).output("poly_angle" ...`: the method .with_angle
+01723	E3821	`rpm.with_angle(0..45).output("rpm_angle" ...`: the method .with_angle
+01725	E3821	`npc.with_angle(0..45).output("npc_angle" ...`: the method .with_angle
+01727	E3821	`nsdm.with_angle(0..45).output("nsdm_angle" ...`: the method .with_angle
+01729	E3821	`psdm.with_angle(0..45).output("psdm_angle" ...`: the method .with_angle
+01731	E3821	`licon.with_angle(0..90).output("licon_angle" ...`: the method .with_angle
+01736	E3821	`li.with_angle(0..45).output("li_angle","x.3a : non 45 degree angle li" ...`: the method .with_angle
+01738	E3821	`mcon.with_angle(0..90).output("ct_angle" ...`: the method .with_angle
+01740	E3821	`vpp.with_angle(0..45).output("vpp_angle" ...`: the method .with_angle
+01742	E3821	`m1.with_angle(0..45).output("m1_angle","x.3a : non 45 degree angle m1" ...`: the method .with_angle
+01744	E3821	`via.with_angle(0..90).output("via_angle" ...`: the method .with_angle
+01746	E3821	`m2.with_angle(0..45).output("m2_angle","x.3a : non 45 degree angle m2" ...`: the method .with_angle
+01748	E3821	`via2.with_angle(0..90).output("via2_angle" ...`: the method .with_angle
+01750	E3821	`m3.with_angle(0..45).output("m3_angle","x.3a : non 45 degree angle m3" ...`: the method .with_angle
+01752	E3821	`via3.with_angle(0..90).output("via3_angle" ...`: the method .with_angle
+01754	E3821	`nsm.with_angle(0..45).output("nsm_angle" ...`: the method .with_angle
+01756	E3821	`m4.with_angle(0..45).output("m4_angle","x.3a : non 45 degree angle m4" ...`: the method .with_angle
+01758	E3821	`via4.with_angle(0..90).output("via4_angle" ...`: the method .with_angle
+01760	E3821	`m5.with_angle(0..45).output("m5_angle","x.3a : non 45 degree angle m5" ...`: the method .with_angle
+01762	E3821	`pad.with_angle(0..45).output("pad_angle" ...`: the method .with_angle
+01764	E3821	`mf.with_angle(0..90).output("mf_angle","x.2 : non 90 degree angle mf" ...`: the method .with_angle
+01766	E3821	`hvi.with_angle(0..45).output("hvi_angle" ...`: the method .with_angle
+01768	E3821	`hvntm.with_angle(0..45).output("hvntm_angle" ...`: the method .with_angle
+01773	E3821	`vhvi.with_angle(0..45).output("vhvi_angle" ...`: the method .with_angle
+01775	E3821	`uhvi.with_angle(0..45).output("uhvi_angle" ...`: the method .with_angle
+01780	E3821	`pwell_rs.with_angle(0..45).output("pwell_rs_angle" ...`: the method .with_angle
+01789	N3851	`logger.info(" ")`
+01790	N3851	`logger.info("Cell exclusion list:")`
+01791	N3851	`logger.info("   rule    | cell")`
+01801	N3851	`logger.info("   nwell.6 | sky130_fd_io__gpiov2_amux, sky130_fd_io__simple_pad_and_busses" ...`
+01805	N3851	`logger.info(" ")`
+01806	N3851	`logger.info("release #{release}")`

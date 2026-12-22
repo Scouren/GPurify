@@ -1,13 +1,13 @@
 //! The foreign-deck front end (reports F09, F10): an unencrypted SVRF
-//! (Calibre), PVL (Pegasus) or PXL (IC Validator) rule deck, or a KLayout
-//! DRC or LVS script → GPurify deck text, every statement it does not
+//! (Calibre), PVL (Pegasus) or PXL (IC Validator) rule deck, a KLayout
+//! DRC or LVS script, or a Magic technology file → GPurify deck text, every statement it does not
 //! carry named with its file and line. The caller reads the files:
 //! `translate` answers the path it needs next until it has them all. In:
 //! the deck's files. Out: `Translation`. One spine: the dialect's reader
 //! (after lines.zig's preprocessor and includes for the three rule-deck
 //! languages) → rows → lower/root.zig → text the GPurify deck parser
-//! accepts. Cites docs/src/reference/deck/svrf.md and
-//! docs/src/reference/deck/klayout.md.
+//! accepts. Cites docs/src/reference/deck/svrf.md,
+//! docs/src/reference/deck/klayout.md and docs/src/reference/deck/magic.md.
 //!
 //! Contents:
 //! - `pub const Dialect`, `pub const File`, `pub const Code`, `pub const Dec`, `pub const max_files`, `pub const Options`, `pub const Note`,
@@ -25,18 +25,21 @@ const svrf = @import("svrf/root.zig");
 const pvl = @import("pvl.zig");
 const pxl = @import("pxl.zig");
 const klayout = @import("klayout/root.zig");
+const magic = @import("magic/root.zig");
 
 pub const Code = @import("code.zig").Code;
 /// An exact decimal, as `Options.precision` takes it.
 pub const Dec = @import("../deck/units.zig").Dec;
 /// The language of the deck: the three rule-deck languages, and KLayout's
-/// DRC and LVS scripts (Ruby, read as the DSL's call chains).
+/// DRC and LVS scripts (Ruby, read as the DSL's call chains), and Magic's
+/// technology file (its `cifinput` and `drc` sections).
 pub const Dialect = enum(u8) {
     svrf,
     pvl,
     pxl,
     @"klayout-drc",
     @"klayout-lvs",
+    magic,
 };
 pub const File = lines.File;
 /// The most files one deck may read, includes counted.
@@ -47,7 +50,8 @@ pub const Options = struct {
     /// Database units per micrometre, for a deck that states none.
     precision: ?Dec = null,
     /// Names defined before the first line, as `#define NAME` would; for a
-    /// KLayout script `name=value`, the global `$name` as `-rd` sets it.
+    /// KLayout script `name=value`, the global `$name` as `-rd` sets it;
+    /// for a Magic file `cifinput=<style>` and `variant=<drc variant>`.
     defines: []const []const u8 = &.{},
 };
 
@@ -101,6 +105,13 @@ pub fn translate(arena: Allocator, gpa: Allocator, dialect: Dialect, files: []co
             if (files[0].text == null) try prog.refuse(arena, .{ .file = 0, .line = 1 }, "the script cannot be read", .E3808);
             try klayout.read(arena, text, &prog, .{ .mode = if (dialect == .@"klayout-drc") .drc else .lvs, .precision = precision.?, .defines = options.defines });
         },
+        .magic => {
+            // The layouts Magic's own GDS output writes: a database unit of 1 nm.
+            precision = precision orelse Dec{ .m = 1000, .e = 0 };
+            const text = files[0].text orelse "";
+            if (files[0].text == null) try prog.refuse(arena, .{ .file = 0, .line = 1 }, "the technology file cannot be read", .E3808);
+            try magic.read(arena, text, &prog, .{ .precision = precision.?, .defines = options.defines });
+        },
     }
     const lowered = try lower.lower(arena, gpa, &prog, .{ .precision = precision });
     const notes = try arena.alloc(Note, lowered.notes.len);
@@ -145,4 +156,6 @@ test {
     _ = @import("klayout/state.zig");
     _ = @import("klayout/eval.zig");
     _ = @import("klayout/layer.zig");
+    _ = @import("klayout/lvs.zig");
+    _ = @import("magic/root.zig");
 }

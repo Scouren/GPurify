@@ -26,6 +26,7 @@ const Fail = state.Fail;
 const Dec = @import("../../deck/units.zig").Dec;
 const num = @import("../lower/num.zig");
 const layer = @import("layer.zig");
+const lvs = @import("lvs.zig");
 
 /// The most arguments one call reads.
 pub const max_args = 16;
@@ -290,6 +291,7 @@ pub const Eval = struct {
         const constructs = [_][]const u8{ "if", "unless", "case", "while", "until", "begin", "def", "class", "module", "lambda", "proc", "for", "yield", "self", "super", "return", "break", "next" };
         for (constructs) |c| if (eql(t, c)) return r.refuse("`{s}` inside an expression", .{t}, .E3820);
         if (!e.isAt(0, "(")) if (r.vars.get(t)) |v| return v;
+        if (r.mode == .lvs) if (try lvs.function(e, t)) |v| return v;
         if (!e.isAt(0, "(") and !e.dry and std.ascii.isLower(t[0]) and std.mem.indexOfAny(u8, t, "?!") == null and !isFunction(t)) {
             return r.refuse("{s}, which no earlier statement assigns", .{t}, .E3807);
         }

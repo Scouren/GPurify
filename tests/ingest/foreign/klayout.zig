@@ -168,3 +168,68 @@ test "every construct outside the reader's subset is refused by name with its co
         \\
     , t.text.?);
 }
+
+test "a KLayout LVS script's connections and MOS devices translate to connect and device lines" {
+    // Oracle: spec example. The expected deck is written by hand from
+    // docs/src/reference/deck/klayout.md's LVS table: KLayout's `connect`
+    // joins two layers where their shapes touch (GPurify's `connect via`
+    // through their overlap), a `labels` layer connected to a conductor
+    // names its nets, and `mos4`'s G, P, SD and W layers are the seed, the
+    // gate, the source and drain, and the bulk.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const src =
+        \\deep
+        \\poly = input(66, 20)
+        \\diff = input(65, 20)
+        \\nwell = input(64, 20)
+        \\licon = input(66, 44)
+        \\li = input(67, 20)
+        \\li_lbl = labels(67, 5)
+        \\gate = poly & diff
+        \\psd = (diff - poly) & nwell
+        \\extract_devices(mos4("pfet"), { "SD" => psd, "G" => gate, "P" => poly, "W" => nwell })
+        \\connect(poly, licon)
+        \\connect(licon, li)
+        \\connect(li, li_lbl)
+        \\connect_global(nwell, "VPW")
+        \\schematic("inv.cir")
+        \\compare
+        \\
+    ;
+    const files = [_]foreign.File{.{ .name = "deck.lvs", .text = src }};
+    const t = switch (try foreign.translate(a, std.testing.allocator, .@"klayout-lvs", &files, .{})) {
+        .need => return error.TestUnexpectedResult,
+        .done => |t| t,
+    };
+    try std.testing.expectEqualStrings(
+        \\grid 0.001um
+        \\layer poly = gds(66, 20)
+        \\layer diff = gds(65, 20)
+        \\layer nwell = gds(64, 20)
+        \\layer licon = gds(66, 44)
+        \\layer li = gds(67, 20)
+        \\layer li_lbl = gds(67, 5)
+        \\layer gate = poly and diff
+        \\layer psd = (diff not poly) and nwell
+        \\device mos gate model "pfet" terminals [poly, psd, psd, nwell]
+        \\connect conductors [poly, licon]
+        \\connect conductors [li]
+        \\connect touch_within_layer
+        \\layer poly_licon_overlap = poly and licon
+        \\connect via poly_licon_overlap [poly, licon]
+        \\layer licon_li_overlap = licon and li
+        \\connect via licon_li_overlap [licon, li]
+        \\connect label li_lbl names li
+        \\
+    , t.text.?);
+    try std.testing.expectEqualStrings(
+        \\1 N3851 `deep`
+        \\14 E3804 `connect_global(nwell,"VPW")`: connect_global, which GPurify's LVS has no control for
+        \\15 N3851 `schematic`: the run's own reference netlist and reports
+        \\16 N3851 `compare`: the run's own reference netlist and reports
+        \\
+    , try svrf.noteLines(a, t.notes));
+    _ = try svrf.roundTrip(a, t.text.?, 1000);
+}

@@ -1,0 +1,1029 @@
+00022	N3851	`require"time"`
+00023	N3851	`require"logger"`
+00025	E3820	`exec_start_time=Time.now`: the constant Time.now
+00028	E3820	`formatter=proc do|_severity,datetime,_progname ...` and its lines up to `end`
+00034	E3820	`file_logger=Logger.new($log)`: the constant Logger.new
+00035	E3820	`file_logger.formatter=formatter`: an assignment to `.formatter`
+00038	E3820	`stdout_logger=Logger.new($stdout)`: the constant Logger.new
+00039	E3820	`stdout_logger.formatter=formatter`: an assignment to `.formatter`
+00042	E3820	`class MultiLogger` and its lines up to `end`
+00061	N3851	`logger=MultiLogger.new(stdout_logger,file_logger ...`
+00067	N3851	`logger.info("Starting running IHP-SG13G2 Klayout DRC maximum runset on #{$input}" ...`
+00068	N3851	`logger.info("Ruby Version for klayout: #{RUBY_VERSION}" ...`
+00078	N3851	`logger.info("Loading database to memory is complete." ...`
+00084	E3820	`layout_dir=Pathname.new(RBA::CellView.active ...`: the constant Pathname.new.parent.realpath
+00085	E3807	`report_path=layout_dir.join("sg13g2_drc_maximal.lyrdb" ...`: layout_dir, whose assignment is refused
+00086	N3851	`logger.info("IHP-SG13G2 Klayout DRC maximum runset output at default location: #{report_path}" ...`
+00087	N3851	`report("Maximum DRC Run Report at",report_path ...`
+00094	N3851	`logger.info("Evaluate switches.")`
+00096	E3820	`def bool_check?(obj)` and its lines up to `end`
+00101	E3820	`def setup_run_mode(run_mode)` and its lines up to `end`
+00111	N3851	`threads($threads.to_i)`
+00112	N3851	`logger.info("Klayout will use #{$threads} thread(s)" ...`
+00115	E3821	`setup_run_mode($run_mode)`: the function setup_run_mode
+00116	N3851	`logger.info("#{$run_mode} mode is enabled for sg13g2_maximal runset." ...`
+00145	E3820	`class DRC::DRCLayer` and its lines up to `end`
+00158	E3820	`class AbuttingEdges<RBA::EdgePairToEdgeOperator` and its lines up to `end`
+00176	E3820	`class IntersectingEdgeErrorFilter<RBA::EdgePairOperator` and its lines up to `end`
+00208	E3820	`class IntersectingEdgeErrorAngleFilter<RBA ...` and its lines up to `end`
+00247	E3820	`class DRC::DRCEngine` and its lines up to `end`
+00350	E3820	`class DRC::DRCLayer` and its lines up to `end`
+01095	E3820	`def ext_space_at_intersecting_edges(value ...` and its lines up to `end`
+01143	E3820	`def ext_space(value,metric:@engine.euclidian ...` and its lines up to `end`
+01183	E3820	`def ext_width_at_intersecting_edges(value ...` and its lines up to `end`
+01231	E3820	`def ext_width(value,metric:@engine.euclidian ...` and its lines up to `end`
+01271	E3820	`def ext_enlarge_inside(other,distance,step ...` and its lines up to `end`
+01284	E3820	`def ext_touching(other,constraint=[[">", ...` and its lines up to `end`
+01303	E3820	`def ext_interacting_with_text(text_layer ...` and its lines up to `end`
+01314	E3820	`def _ext_with_density(inverse,range,*args ...` and its lines up to `end`
+01432	E3820	`def ext_with_density(*args,**kargs)` and its lines up to `end`
+01436	E3820	`def ext_without_density(*args,**kargs)` and its lines up to `end`
+01440	E3820	`def ext_outside(other)` and its lines up to `end`
+01445	E3802	an `end` with no block
+01447	E3820	`$start_time=Time.now`: the constant Time.now
+01449	E3821	`Activ=source.polygons("1/0")`: the method .polygons on nil
+01449	N3851	`source`
+01450	E3821	`Activ_pin=source.polygons("1/2")`: the method .polygons on nil
+01450	N3851	`source`
+01451	E3821	`Activ_mask=source.polygons("1/20")`: the method .polygons on nil
+01451	N3851	`source`
+01452	E3821	`Activ_filler=source.polygons("1/22")`: the method .polygons on nil
+01452	N3851	`source`
+01453	E3821	`Activ_nofill=source.polygons("1/23")`: the method .polygons on nil
+01453	N3851	`source`
+01454	E3821	`BiWind=source.polygons("3/0")`: the method .polygons on nil
+01454	N3851	`source`
+01455	E3821	`GatPoly=source.polygons("5/0")`: the method .polygons on nil
+01455	N3851	`source`
+01456	E3821	`GatPoly_pin=source.polygons("5/2")`: the method .polygons on nil
+01456	N3851	`source`
+01457	E3821	`GatPoly_filler=source.polygons("5/22")`: the method .polygons on nil
+01457	N3851	`source`
+01458	E3821	`GatPoly_nofill=source.polygons("5/23")`: the method .polygons on nil
+01458	N3851	`source`
+01459	E3821	`Cont=source.polygons("6/0")`: the method .polygons on nil
+01459	N3851	`source`
+01460	E3821	`nSD=source.polygons("7/0")`: the method .polygons on nil
+01460	N3851	`source`
+01461	E3821	`nSD_block=source.polygons("7/21")`: the method .polygons on nil
+01461	N3851	`source`
+01462	E3821	`Metal1=source.polygons("8/0")`: the method .polygons on nil
+01462	N3851	`source`
+01463	E3821	`Metal1_pin=source.polygons("8/2")`: the method .polygons on nil
+01463	N3851	`source`
+01464	E3821	`Metal1_filler=source.polygons("8/22")`: the method .polygons on nil
+01464	N3851	`source`
+01465	E3821	`Metal1_nofill=source.polygons("8/23")`: the method .polygons on nil
+01465	N3851	`source`
+01466	E3821	`Metal1_slit=source.polygons("8/24")`: the method .polygons on nil
+01466	N3851	`source`
+01467	E3821	`Passiv=source.polygons("9/0")`: the method .polygons on nil
+01467	N3851	`source`
+01468	E3821	`Metal2=source.polygons("10/0")`: the method .polygons on nil
+01468	N3851	`source`
+01469	E3821	`Metal2_pin=source.polygons("10/2")`: the method .polygons on nil
+01469	N3851	`source`
+01470	E3821	`Metal2_filler=source.polygons("10/22")`: the method .polygons on nil
+01470	N3851	`source`
+01471	E3821	`Metal2_nofill=source.polygons("10/23")`: the method .polygons on nil
+01471	N3851	`source`
+01472	E3821	`Metal2_slit=source.polygons("10/24")`: the method .polygons on nil
+01472	N3851	`source`
+01473	E3821	`BasPoly=source.polygons("13/0")`: the method .polygons on nil
+01473	N3851	`source`
+01474	E3821	`pSD=source.polygons("14/0")`: the method .polygons on nil
+01474	N3851	`source`
+01475	E3821	`DigiBnd=source.polygons("16/0")`: the method .polygons on nil
+01475	N3851	`source`
+01476	E3821	`Via1=source.polygons("19/0")`: the method .polygons on nil
+01476	N3851	`source`
+01477	E3821	`RES=source.polygons("24/0")`: the method .polygons on nil
+01477	N3851	`source`
+01478	E3821	`SRAM=source.polygons("25/0")`: the method .polygons on nil
+01478	N3851	`source`
+01479	E3821	`TRANS=source.polygons("26/0")`: the method .polygons on nil
+01479	N3851	`source`
+01480	E3821	`IND=source.polygons("27/0")`: the method .polygons on nil
+01480	N3851	`source`
+01481	E3821	`SalBlock=source.polygons("28/0")`: the method .polygons on nil
+01481	N3851	`source`
+01482	E3821	`Via2=source.polygons("29/0")`: the method .polygons on nil
+01482	N3851	`source`
+01483	E3821	`Metal3=source.polygons("30/0")`: the method .polygons on nil
+01483	N3851	`source`
+01484	E3821	`Metal3_pin=source.polygons("30/2")`: the method .polygons on nil
+01484	N3851	`source`
+01485	E3821	`Metal3_filler=source.polygons("30/22")`: the method .polygons on nil
+01485	N3851	`source`
+01486	E3821	`Metal3_nofill=source.polygons("30/23")`: the method .polygons on nil
+01486	N3851	`source`
+01487	E3821	`Metal3_slit=source.polygons("30/24")`: the method .polygons on nil
+01487	N3851	`source`
+01488	E3821	`NWell=source.polygons("31/0")`: the method .polygons on nil
+01488	N3851	`source`
+01489	E3821	`NWell_pin=source.polygons("31/2")`: the method .polygons on nil
+01489	N3851	`source`
+01490	E3821	`nBuLay=source.polygons("32/0")`: the method .polygons on nil
+01490	N3851	`source`
+01491	E3821	`nBuLay_block=source.polygons("32/21")`: the method .polygons on nil
+01491	N3851	`source`
+01492	E3821	`EmWind=source.polygons("33/0")`: the method .polygons on nil
+01492	N3851	`source`
+01493	E3821	`DeepCo=source.polygons("35/0")`: the method .polygons on nil
+01493	N3851	`source`
+01494	E3821	`MIM=source.polygons("36/0")`: the method .polygons on nil
+01494	N3851	`source`
+01495	E3821	`EdgeSeal=source.polygons("39/0")`: the method .polygons on nil
+01495	N3851	`source`
+01496	E3821	`dfpad=source.polygons("41/0")`: the method .polygons on nil
+01496	N3851	`source`
+01497	E3821	`dfpad_pillar=source.polygons("41/35")`: the method .polygons on nil
+01497	N3851	`source`
+01498	E3821	`dfpad_sbump=source.polygons("41/36")`: the method .polygons on nil
+01498	N3851	`source`
+01499	E3821	`ThickGateOx=source.polygons("44/0")`: the method .polygons on nil
+01499	N3851	`source`
+01500	E3821	`PWell=source.polygons("46/0")`: the method .polygons on nil
+01500	N3851	`source`
+01501	E3821	`PWell_block=source.polygons("46/21")`: the method .polygons on nil
+01501	N3851	`source`
+01502	E3821	`Via3=source.polygons("49/0")`: the method .polygons on nil
+01502	N3851	`source`
+01503	E3821	`Metal4=source.polygons("50/0")`: the method .polygons on nil
+01503	N3851	`source`
+01504	E3821	`Metal4_pin=source.polygons("50/2")`: the method .polygons on nil
+01504	N3851	`source`
+01505	E3821	`Metal4_filler=source.polygons("50/22")`: the method .polygons on nil
+01505	N3851	`source`
+01506	E3821	`Metal4_nofill=source.polygons("50/23")`: the method .polygons on nil
+01506	N3851	`source`
+01507	E3821	`Metal4_slit=source.polygons("50/24")`: the method .polygons on nil
+01507	N3851	`source`
+01508	E3821	`EmPoly=source.polygons("55/0")`: the method .polygons on nil
+01508	N3851	`source`
+01509	E3821	`DigiSub=source.polygons("60/0")`: the method .polygons on nil
+01509	N3851	`source`
+01510	E3821	`TEXT_0=source.labels("63/0")`: the method .labels on nil
+01510	N3851	`source`
+01511	E3821	`Via4=source.polygons("66/0")`: the method .polygons on nil
+01511	N3851	`source`
+01512	E3821	`Metal5=source.polygons("67/0")`: the method .polygons on nil
+01512	N3851	`source`
+01513	E3821	`Metal5_pin=source.polygons("67/2")`: the method .polygons on nil
+01513	N3851	`source`
+01514	E3821	`Metal5_filler=source.polygons("67/22")`: the method .polygons on nil
+01514	N3851	`source`
+01515	E3821	`Metal5_nofill=source.polygons("67/23")`: the method .polygons on nil
+01515	N3851	`source`
+01516	E3821	`Metal5_slit=source.polygons("67/24")`: the method .polygons on nil
+01516	N3851	`source`
+01517	E3821	`Polimide=source.polygons("98/0")`: the method .polygons on nil
+01517	N3851	`source`
+01518	E3821	`Recog=source.polygons("99/0")`: the method .polygons on nil
+01518	N3851	`source`
+01519	E3821	`Recog_esd=source.polygons("99/30")`: the method .polygons on nil
+01519	N3851	`source`
+01520	E3821	`Recog_diode=source.polygons("99/31")`: the method .polygons on nil
+01520	N3851	`source`
+01521	E3821	`Recog_tsv=source.polygons("99/32")`: the method .polygons on nil
+01521	N3851	`source`
+01522	E3821	`EXTBlock=source.polygons("111/0")`: the method .polygons on nil
+01522	N3851	`source`
+01523	E3821	`TopVia1=source.polygons("125/0")`: the method .polygons on nil
+01523	N3851	`source`
+01524	E3821	`TopMetal1=source.polygons("126/0")`: the method .polygons on nil
+01524	N3851	`source`
+01525	E3821	`TopMetal1_pin=source.polygons("126/2")`: the method .polygons on nil
+01525	N3851	`source`
+01526	E3821	`TopMetal1_filler=source.polygons("126/22" ...`: the method .polygons on nil
+01526	N3851	`source`
+01527	E3821	`TopMetal1_nofill=source.polygons("126/23" ...`: the method .polygons on nil
+01527	N3851	`source`
+01528	E3821	`TopMetal1_slit=source.polygons("126/24")`: the method .polygons on nil
+01528	N3851	`source`
+01529	E3821	`PolyRes=source.polygons("128/0")`: the method .polygons on nil
+01529	N3851	`source`
+01530	E3821	`Vmim=source.polygons("129/0")`: the method .polygons on nil
+01530	N3851	`source`
+01531	E3821	`TopVia2=source.polygons("133/0")`: the method .polygons on nil
+01531	N3851	`source`
+01532	E3821	`TopMetal2=source.polygons("134/0")`: the method .polygons on nil
+01532	N3851	`source`
+01533	E3821	`TopMetal2_pin=source.polygons("134/2")`: the method .polygons on nil
+01533	N3851	`source`
+01534	E3821	`TopMetal2_filler=source.polygons("134/22" ...`: the method .polygons on nil
+01534	N3851	`source`
+01535	E3821	`TopMetal2_nofill=source.polygons("134/23" ...`: the method .polygons on nil
+01535	N3851	`source`
+01536	E3821	`TopMetal2_slit=source.polygons("134/24")`: the method .polygons on nil
+01536	N3851	`source`
+01537	E3821	`ColWind=source.polygons("139/0")`: the method .polygons on nil
+01537	N3851	`source`
+01538	E3821	`RFMEM=source.polygons("147/0")`: the method .polygons on nil
+01538	N3851	`source`
+01539	E3821	`DeepVia=source.polygons("152/0")`: the method .polygons on nil
+01539	N3851	`source`
+01540	E3821	`LBE=source.polygons("157/0")`: the method .polygons on nil
+01540	N3851	`source`
+01541	E3821	`NoMetFiller=source.polygons("160/0")`: the method .polygons on nil
+01541	N3851	`source`
+01542	E3821	`PEmWind=source.polygons("11/0")`: the method .polygons on nil
+01542	N3851	`source`
+01543	E3821	`PEmPoly=source.polygons("53/0")`: the method .polygons on nil
+01543	N3851	`source`
+01544	E3821	`LDMOS=source.polygons("57/0")`: the method .polygons on nil
+01544	N3851	`source`
+01545	E3821	`PBiWind=source.polygons("58/0")`: the method .polygons on nil
+01545	N3851	`source`
+01546	E3821	`Flash=source.polygons("71/0")`: the method .polygons on nil
+01546	N3851	`source`
+01547	E3807	`Activ_Act_a=Activ.ext_width(0.15.um)`: Activ, whose assignment is refused
+01548	E3807	`Activ_Act_d=Activ.ext_with_area([["<",0.122 ...`: Activ, whose assignment is refused
+01549	E3807	`nmosi_relevant_activ=Activ.ext_or(Activ_mask ...`: Activ_mask, whose assignment is refused
+01550	E3807	`Act_density=Activ.ext_or(Activ_filler)`: Activ_filler, whose assignment is refused
+01551	E3807	`GP_or_Act=Activ.ext_or(GatPoly)`: GatPoly, whose assignment is refused
+01552	E3807	`Gate=Activ.ext_and(GatPoly)`: GatPoly, whose assignment is refused
+01553	E3807	`Act_connect=Activ.ext_not(GatPoly)`: GatPoly, whose assignment is refused
+01554	E3807	`GatPoly_Gat_e=GatPoly.ext_with_area([["<" ...`: GatPoly, whose assignment is refused
+01555	E3807	`Gat_density=GatPoly.ext_or(GatPoly_filler ...`: GatPoly_filler, whose assignment is refused
+01556	E3807	`Cont_SQ=Cont.ext_rectangles(true,false,[ ...`: Cont, whose assignment is refused
+01557	E3807	`ContBar=Cont.ext_not(Cont_SQ)`: Cont_SQ, whose assignment is refused
+01558	E3807	`Activ_and_nSD_block=Activ.ext_and(nSD_block ...`: nSD_block, whose assignment is refused
+01559	E3807	`selring_pass=Passiv.with_holes`: Passiv, whose assignment is refused
+01560	E3807	`Passiv_Pad_a1=Passiv.sized(-150.0.um/2.0 ...`: acute_limit, which no earlier statement assigns
+01561	E3807	`X2=nSD_block.ext_or(pSD)`: pSD, whose assignment is refused
+01562	E3807	`pSD_not_nSD=nSD.ext_not(pSD)`: pSD, whose assignment is refused
+01563	E3807	`subst_tie_hole=(pSD.holes-pSD.with_holes ...`: pSD, whose assignment is refused
+01564	E3807	`pSD_pSD_a=pSD.ext_width(0.31.um)`: pSD, whose assignment is refused
+01565	E3807	`pSD_pSD_k=pSD.ext_with_area([["<",0.25.um2 ...`: pSD, whose assignment is refused
+01566	E3807	`Act_Nsram=Activ.ext_not(SRAM)`: SRAM, whose assignment is refused
+01567	E3807	`pSD_Nsram=pSD.ext_not(SRAM)`: SRAM, whose assignment is refused
+01568	E3807	`GP_Nsram=GatPoly.ext_not(SRAM)`: SRAM, whose assignment is refused
+01569	E3807	`Cont_Nsram=Cont.ext_not(SRAM)`: SRAM, whose assignment is refused
+01570	E3807	`V1_Nsram=Via1.ext_not(SRAM)`: SRAM, whose assignment is refused
+01571	E3807	`M1_Nsram=Metal1.ext_not(SRAM)`: SRAM, whose assignment is refused
+01572	E3807	`M2_Nsram=Metal2.ext_not(SRAM)`: SRAM, whose assignment is refused
+01573	E3807	`V2_Nsram=Via2.ext_not(SRAM)`: SRAM, whose assignment is refused
+01574	E3807	`M3_Nsram=Metal3.ext_not(SRAM)`: SRAM, whose assignment is refused
+01575	E3807	`Act_NWell=Activ.ext_and(NWell)`: NWell, whose assignment is refused
+01576	E3807	`NWell_Nsram=NWell.ext_not(SRAM)`: SRAM, whose assignment is refused
+01577	E3807	`NWell_NW_a=NWell.ext_width(0.62.um)`: NWell, whose assignment is refused
+01578	E3807	`NWell_nBuLay=NWell.ext_and(nBuLay)`: nBuLay, whose assignment is refused
+01579	E3807	`isoPWell=nBuLay.ext_not(NWell)`: NWell, whose assignment is refused
+01580	E3807	`nBuLay_block_NBLB_a=nBuLay_block.ext_width ...`: nBuLay_block, whose assignment is refused
+01581	E3807	`nBuLay_nBuLay_block_enc_tmp=nBuLay_block ...`: nBuLay, whose assignment is refused
+01582	E3807	`nBuLay_nBuLay_block_enc_tmp2=nBuLay_block ...`: nBuLay, whose assignment is refused
+01583	E3820	`MIM_Mim_a=MIM.ext_width(1.14.um,consider_intersecting_edges ...`: a named argument `consider_intersecting_edges:`
+01584	E3807	`MIM_Mim_f=MIM.ext_with_area([["<",1.3.um2 ...`: MIM, whose assignment is refused
+01585	E3807	`sealring=EdgeSeal.with_holes`: EdgeSeal, whose assignment is refused
+01586	E3807	`Act_EdgeSeal=Activ.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01587	E3807	`Act_Not_EdgeSeal=Activ.ext_not(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01588	E3807	`pSD_edgA1_in=pSD.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01589	E3807	`Metal1_edgA1_in=Metal1.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01590	E3807	`Metal2_edgA1_in=Metal2.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01591	E3807	`Metal3_edgA1_in=Metal3.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01592	E3807	`Cont_edgC1_in=Cont.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01593	E3807	`Via1_edgC1_in=Via1.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01594	E3807	`Via1_edgC1_out=Via1.ext_not(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01595	E3807	`Via2_edgC1_in=Via2.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01596	E3807	`Via2_edgC1_out=Via2.ext_not(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01597	E3807	`Cont_outside_EdgeSeal=Cont.ext_outside(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01598	E3807	`Metal1_outside_EdgeSeal=Metal1.ext_outside ...`: EdgeSeal, whose assignment is refused
+01599	E3807	`Metal2_outside_EdgeSeal=Metal2.ext_outside ...`: EdgeSeal, whose assignment is refused
+01600	E3807	`Metal3_outside_EdgeSeal=Metal3.ext_outside ...`: EdgeSeal, whose assignment is refused
+01601	E3807	`Passiv_dfpad=Passiv.ext_and(dfpad)`: dfpad, whose assignment is refused
+01602	E3807	`pad=dfpad.not_outside(Passiv)`: Passiv, whose assignment is refused
+01603	E3807	`cupPad_candidat=Passiv.ext_and(dfpad_pillar ...`: dfpad_pillar, whose assignment is refused
+01604	E3807	`dfpad_all=dfpad.ext_or(dfpad_pillar,dfpad_sbump ...`: dfpad_pillar, whose assignment is refused
+01605	E3820	`ThickGateOx_TGO_e=ThickGateOx.ext_space( ...`: a named argument `consider_intersecting_edges:`
+01606	E3820	`ThickGateOx_TGO_f=ThickGateOx.ext_width( ...`: a named argument `consider_intersecting_edges:`
+01607	E3807	`X1=NWell.ext_or(PWell_block)`: PWell_block, whose assignment is refused
+01608	E3807	`PWell_block_PWB_a=PWell_block.ext_width( ...`: PWell_block, whose assignment is refused
+01609	E3820	`PWell_block_PWB_b=PWell_block.ext_space( ...`: a named argument `consider_intersecting_edges:`
+01610	E3807	`V3_Nsram=Via3.ext_not(SRAM)`: SRAM, whose assignment is refused
+01611	E3807	`Via3_edgC1_in=Via3.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01612	E3807	`Via3_edgC1_out=Via3.ext_not(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01613	E3807	`M4_Nsram=Metal4.ext_not(SRAM)`: SRAM, whose assignment is refused
+01614	E3807	`Metal4_edgA1_in=Metal4.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01615	E3807	`Metal4_outside_EdgeSeal=Metal4.ext_outside ...`: EdgeSeal, whose assignment is refused
+01616	E3807	`V4_Nsram=Via4.ext_not(SRAM)`: SRAM, whose assignment is refused
+01617	E3807	`Via4_edgC1_in=Via4.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01618	E3807	`Via4_edgC1_out=Via4.ext_not(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01619	E3807	`M5_Nsram=Metal5.ext_not(SRAM)`: SRAM, whose assignment is refused
+01620	E3807	`belowTopMetaln_dfpad=Metal5.ext_and(dfpad ...`: dfpad, whose assignment is refused
+01621	E3807	`Metal5_edgA1_in=Metal5.ext_and(EdgeSeal)`: EdgeSeal, whose assignment is refused
+01622	E3807	`Metal5_outside_EdgeSeal=Metal5.ext_outside ...`: EdgeSeal, whose assignment is refused
+01623	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp1=Metal5_slit ...`: MIM, whose assignment is refused
+01624	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp2=MIM.ext_coincident_edges ...`: Metal5_slit, whose assignment is refused
+01625	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp5=Metal5_slit ...`: MIM, whose assignment is refused
+01626	E3807	`scr1=Recog_esd.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01627	E3807	`nmoscl_2=Recog_esd.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01628	E3807	`nmoscl_4=Recog_esd.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01629	E3807	`Rhigh_recognition_0=EXTBlock.ext_and(pSD ...`: pSD, whose assignment is refused
+01630	E3807	`TopVia1_edgC1_in=TopVia1.ext_and(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01631	E3807	`TopVia1_edgC1_out=TopVia1.ext_not(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01632	E3807	`TopMetal1_edgA1_in=TopMetal1.ext_and(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01633	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp1=TopMetal1_slit ...`: MIM, whose assignment is refused
+01634	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp2=MIM ...`: TopMetal1_slit, whose assignment is refused
+01635	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp5=TopMetal1_slit ...`: MIM, whose assignment is refused
+01636	E3807	`GatPoly_res=GatPoly.ext_or(PolyRes)`: PolyRes, whose assignment is refused
+01637	E3807	`TopVia1_or_Vmim=TopVia1.ext_or(Vmim)`: Vmim, whose assignment is refused
+01638	E3807	`TopVia2_edgC1_in=TopVia2.ext_and(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01639	E3807	`TopVia2_edgC1_out=TopVia2.ext_not(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01640	E3807	`TopMetal2_edgA1_in=TopMetal2.ext_and(EdgeSeal ...`: EdgeSeal, whose assignment is refused
+01641	E3807	`holes_TopMetal2=TopMetal2.holes.merge`: TopMetal2, whose assignment is refused
+01642	E3807	`M1_density=Metal1.ext_or(Metal1_filler). ...`: Metal1_filler, whose assignment is refused
+01643	E3807	`M2_density=Metal2.ext_or(Metal2_filler). ...`: Metal2_filler, whose assignment is refused
+01644	E3807	`DigiBnd_ring=DigiBnd.sized(0.01.um,acute_limit ...`: acute_limit, which no earlier statement assigns
+01645	E3807	`emi2Pin=Metal2_pin.ext_and(TRANS).ext_interacting_with_text ...`: TRANS, whose assignment is refused
+01646	E3807	`M3_density=Metal3.ext_or(Metal3_filler). ...`: Metal3_filler, whose assignment is refused
+01647	E3807	`nBuLayGen_sized=NWell.sized((-(1+1.0/2)) ...`: acute_limit, which no earlier statement assigns
+01648	E3807	`Act_out_ThickGateOx=Activ.ext_not(Activ. ...`: ThickGateOx, whose assignment is refused
+01649	E3807	`PWellBlock_relatedNWell_0=NWell.not_inside ...`: PWell_block, whose assignment is refused
+01650	E3807	`M4_density=Metal4.ext_or(Metal4_filler). ...`: Metal4_filler, whose assignment is refused
+01651	E3807	`M5_density=Metal5.ext_or(Metal5_filler). ...`: Metal5_filler, whose assignment is refused
+01652	E3807	`SalBlock_not_nSDBlock_not_esd=SalBlock.ext_not ...`: nSD_block, whose assignment is refused
+01653	E3807	`TM1_density=TopMetal1.ext_or(TopMetal1_filler ...`: TopMetal1_filler, whose assignment is refused
+01654	E3807	`TM2_density=TopMetal2.ext_or(TopMetal2_filler ...`: TopMetal2_filler, whose assignment is refused
+01655	E3807	`GP_mosHV=Gate.not_outside(ThickGateOx)`: ThickGateOx, whose assignment is refused
+01656	E3807	`GP_out_ThickGateOx=Gate.ext_outside(ThickGateOx ...`: ThickGateOx, whose assignment is refused
+01657	E3807	`size_Cont=Cont.ext_enlarge_inside(Act_connect ...`: Act_connect, whose assignment is refused
+01658	E3807	`Cont_GP=Cont_SQ.ext_and(GatPoly)`: GatPoly, whose assignment is refused
+01659	E3807	`Cont_Act=Cont_SQ.ext_and(Activ)`: Activ, whose assignment is refused
+01660	E3807	`Cont_not_M1=Cont_SQ.ext_not(Metal1)`: Metal1, whose assignment is refused
+01661	E3807	`Cont_Act_GP=Cont_SQ.ext_and(Gate)`: Gate, whose assignment is refused
+01662	E3807	`CntB_a1_error=ContBar.ext_with_area([["<" ...`: ContBar, whose assignment is refused
+01663	E3807	`ContBar_GP=ContBar.ext_and(GatPoly)`: GatPoly, whose assignment is refused
+01664	E3807	`ContBar_Act=ContBar.ext_and(Activ)`: Activ, whose assignment is refused
+01665	E3807	`ContBar_not_M1=ContBar.ext_not(Metal1)`: Metal1, whose assignment is refused
+01666	E3807	`ContBar_Act_GP=ContBar.ext_and(Gate)`: Gate, whose assignment is refused
+01667	E3807	`ContBar_outside_TRANS=ContBar.ext_outside ...`: TRANS, whose assignment is refused
+01668	E3807	`dschottky_1=Activ_and_nSD_block.ext_and( ...`: nBuLay, whose assignment is refused
+01669	E3807	`dpin_0=BasPoly.ext_and(Activ).ext_and(BiWind ...`: Activ, whose assignment is refused
+01670	E3807	`nSD_not_pSD=pSD_not_nSD.dup`: pSD_not_nSD, whose assignment is refused
+01671	E3807	`subst_tie_hole_w_npn=subst_tie_hole.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01672	E3807	`pSDL_enc_area=subst_tie_hole.ext_not(pSD ...`: pSD, whose assignment is refused
+01673	E3807	`Act_Nsram_or_Activ_mask=Act_Nsram.ext_or ...`: Activ_mask, whose assignment is refused
+01674	E3807	`pSDHV_Nsram=pSD_Nsram.inside(ThickGateOx ...`: ThickGateOx, whose assignment is refused
+01675	E3820	`GP_Nsram_Gat_a=GP_Nsram.ext_width(0.13.um ...`: a named argument `consider_intersecting_edges:`
+01676	E3820	`GP_Nsram_Gat_b=GP_Nsram.ext_space(0.18.um ...`: a named argument `consider_intersecting_edges:`
+01677	E3807	`V1_Nsram_outside_EdgeSeal=V1_Nsram.ext_outside ...`: EdgeSeal, whose assignment is refused
+01678	E3807	`npnMPA_0=nBuLay.ext_and(Activ.ext_and(SalBlock ...`: nSD_block, whose assignment is refused
+01679	E3807	`V2_Nsram_outside_EdgeSeal=V2_Nsram.ext_outside ...`: EdgeSeal, whose assignment is refused
+01680	E3807	`nBuLay_nBuLay_block_enc_tmp3=nBuLay_nBuLay_block_enc_tmp ...`: nBuLay_nBuLay_block_enc_tmp, whose assignment is refused
+01681	E3807	`ring_passiv=selring_pass.ext_outside(sealring ...`: sealring, whose assignment is refused
+01682	E3807	`Act_EdgeSeal_not_HRACT=Act_EdgeSeal.ext_not ...`: Recog, whose assignment is refused
+01683	E3807	`Activ_edgA1_in=Act_EdgeSeal.dup`: Act_EdgeSeal, whose assignment is refused
+01684	E3807	`Act_EdgeSeal_Cont_edgC1_in_enc_tmp=Cont_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01685	E3807	`Act_EdgeSeal_Cont_edgC1_in_enc_tmp2=Cont_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01686	E3807	`Act_EdgeSeal_Via1_edgC1_in_enc_tmp=Via1_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01687	E3807	`Act_EdgeSeal_Via1_edgC1_in_enc_tmp2=Via1_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01688	E3807	`Act_EdgeSeal_Via2_edgC1_in_enc_tmp=Via2_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01689	E3807	`Act_EdgeSeal_Via2_edgC1_in_enc_tmp2=Via2_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01690	E3807	`Metal1_slit_not_pad=Metal1_slit.ext_not( ...`: pad, whose assignment is refused
+01691	E3807	`Metal2_slit_not_pad=Metal2_slit.ext_not( ...`: pad, whose assignment is refused
+01692	E3807	`Metal3_slit_not_pad=Metal3_slit.ext_not( ...`: pad, whose assignment is refused
+01693	E3807	`Metal4_slit_not_pad=Metal4_slit.ext_not( ...`: pad, whose assignment is refused
+01694	E3807	`Metal5_slit_not_pad=Metal5_slit.ext_not( ...`: pad, whose assignment is refused
+01695	E3807	`TopMetal1_slit_not_pad=TopMetal1_slit.ext_not ...`: pad, whose assignment is refused
+01696	E3807	`TopMetal2_slit_not_pad=TopMetal2_slit.ext_not ...`: pad, whose assignment is refused
+01697	E3807	`Recog_or_dfpad_all=Recog.ext_or(dfpad_all ...`: dfpad_all, whose assignment is refused
+01698	E3807	`Recog_or_MIM_or_dfpad_all=MIM.ext_or(Recog ...`: Recog, whose assignment is refused
+01699	E3807	`Iso_PWell_Act=Activ.ext_and(nBuLay).ext_not ...`: nBuLay, whose assignment is refused
+01700	E3807	`V3_Nsram_outside_EdgeSeal=V3_Nsram.ext_outside ...`: EdgeSeal, whose assignment is refused
+01701	E3807	`Act_EdgeSeal_Via3_edgC1_in_enc_tmp=Via3_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01702	E3807	`Act_EdgeSeal_Via3_edgC1_in_enc_tmp2=Via3_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01703	E3807	`V4_Nsram_outside_EdgeSeal=V4_Nsram.ext_outside ...`: EdgeSeal, whose assignment is refused
+01704	E3807	`Act_EdgeSeal_Via4_edgC1_in_enc_tmp=Via4_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01705	E3807	`Act_EdgeSeal_Via4_edgC1_in_enc_tmp2=Via4_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01706	E3807	`cmim_a=MIM.not_outside(Metal5).not_outside ...`: Metal5, whose assignment is refused
+01707	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp3=Metal5_slit ...`: Metal5_slit_MIM_Slt_g_M5_sep_tmp2, whose assignment is refused
+01708	E3807	`nmoscl=nmoscl_2.ext_or(nmoscl_4)`: nmoscl_4, whose assignment is refused
+01709	E3807	`Rhigh_recognition_1=Rhigh_recognition_0. ...`: nSD, whose assignment is refused
+01710	E3807	`Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp=TopVia1_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01711	E3807	`Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp2=TopVia1_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01712	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp3=TopMetal1_slit ...`: TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp2, whose assignment is refused
+01713	E3807	`temp_layer_1=MIM.ext_covering(TopVia1_or_Vmim ...`: TopVia1_or_Vmim, whose assignment is refused
+01714	E3807	`Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp=TopVia2_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01715	E3807	`Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp2=TopVia2_edgC1_in ...`: Act_EdgeSeal, whose assignment is refused
+01716	E3807	`temp_layer_6=TopMetal2.ext_or(holes_TopMetal2 ...`: holes_TopMetal2, whose assignment is refused
+01717	E3807	`Cont_not_Act_GP=Cont_SQ.ext_not(GP_or_Act ...`: GP_or_Act, whose assignment is refused
+01718	E3807	`ContBar_not_Act_GP=ContBar.ext_not(GP_or_Act ...`: GP_or_Act, whose assignment is refused
+01719	E3807	`nSD_drv=nSD.ext_or(Activ.ext_not(X2))`: X2, whose assignment is refused
+01720	E3807	`X2_Extent=X2.ext_extents.sized(0.001.um, ...`: X2, whose assignment is refused
+01721	E3807	`transG2=TRANS.ext_interacting_with_text( ...`: TEXT_0, whose assignment is refused
+01722	E3807	`transG2C=TRANS.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01723	E3807	`transG2L=TRANS.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01724	E3807	`transG2V=TRANS.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01725	E3807	`nBuLayGen=nBuLayGen_sized.ext_not(nBuLay_block ...`: nBuLay_block, whose assignment is refused
+01726	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp1 ...`: Act_out_ThickGateOx, whose assignment is refused
+01727	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp2 ...`: ThickGateOx, whose assignment is refused
+01728	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp5 ...`: Act_out_ThickGateOx, whose assignment is refused
+01729	E3807	`PWellBlock_relatedNWell=PWellBlock_relatedNWell_0 ...`: PWell_block, whose assignment is refused
+01730	E3807	`Rppd_0=GatPoly_res.ext_and(pSD).ext_and( ...`: pSD, whose assignment is refused
+01731	E3820	`GP_mosHV_Gat_b1=GP_mosHV.ext_space(0.25. ...`: a named argument `consider_intersecting_edges:`
+01732	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp1 ...`: GP_out_ThickGateOx, whose assignment is refused
+01733	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp2 ...`: ThickGateOx, whose assignment is refused
+01734	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp5 ...`: GP_out_ThickGateOx, whose assignment is refused
+01735	E3807	`dschottky_2=dschottky_1.sized(1.12.um,acute_limit ...`: acute_limit, which no earlier statement assigns
+01736	E3807	`dpin_1=dpin_0.sized(1.12.um,acute_limit)`: acute_limit, which no earlier statement assigns
+01737	E3807	`pSD_not_nSD_or_nSD_not_pSD=nSD_not_pSD.ext_or ...`: pSD_not_nSD, whose assignment is refused
+01738	E3807	`subst_tie_trans=TRANS.inside(subst_tie_hole_w_npn ...`: subst_tie_hole_w_npn, whose assignment is refused
+01739	E3807	`pSDL_enc_area_pSD_l=pSDL_enc_area.ext_with_area ...`: pSDL_enc_area, whose assignment is refused
+01740	E3807	`DigiBnd_hole=DigiBnd.ext_or(DigiBnd_ring ...`: DigiBnd_ring, whose assignment is refused
+01741	E3807	`npnMPA=npnMPA_0.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01742	E3807	`nBuLay_nBuLay_block_enc_tmp6=nBuLay_nBuLay_block_enc_tmp3 ...`: nBuLay_nBuLay_block_enc_tmp3, whose assignment is refused
+01743	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp1 ...`: pSD_edgA1_in, whose assignment is refused
+01744	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01745	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp5 ...`: pSD_edgA1_in, whose assignment is refused
+01746	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp1 ...`: Metal1_edgA1_in, whose assignment is refused
+01747	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01748	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp5 ...`: Metal1_edgA1_in, whose assignment is refused
+01749	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp1 ...`: Metal2_edgA1_in, whose assignment is refused
+01750	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01751	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp5 ...`: Metal2_edgA1_in, whose assignment is refused
+01752	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp1 ...`: Metal3_edgA1_in, whose assignment is refused
+01753	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01754	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp5 ...`: Metal3_edgA1_in, whose assignment is refused
+01755	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp1 ...`: Metal4_edgA1_in, whose assignment is refused
+01756	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01757	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp5 ...`: Metal4_edgA1_in, whose assignment is refused
+01758	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp1 ...`: Metal5_edgA1_in, whose assignment is refused
+01759	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01760	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp5 ...`: Metal5_edgA1_in, whose assignment is refused
+01761	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp1 ...`: TopMetal1_edgA1_in, whose assignment is refused
+01762	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01763	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp5 ...`: TopMetal1_edgA1_in, whose assignment is refused
+01764	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp1 ...`: TopMetal2_edgA1_in, whose assignment is refused
+01765	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01766	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp5 ...`: TopMetal2_edgA1_in, whose assignment is refused
+01767	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp1 ...`: Activ_edgA1_in, whose assignment is refused
+01768	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp2 ...`: ring_passiv, whose assignment is refused
+01769	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp5 ...`: Activ_edgA1_in, whose assignment is refused
+01770	E3807	`Act_EdgeSeal_Cont_edgC1_in_enc_tmp3=Act_EdgeSeal_Cont_edgC1_in_enc_tmp ...`: Act_EdgeSeal_Cont_edgC1_in_enc_tmp, whose assignment is refused
+01771	E3807	`Act_EdgeSeal_Via1_edgC1_in_enc_tmp3=Act_EdgeSeal_Via1_edgC1_in_enc_tmp ...`: Act_EdgeSeal_Via1_edgC1_in_enc_tmp, whose assignment is refused
+01772	E3807	`Act_EdgeSeal_Via2_edgC1_in_enc_tmp3=Act_EdgeSeal_Via2_edgC1_in_enc_tmp ...`: Act_EdgeSeal_Via2_edgC1_in_enc_tmp, whose assignment is refused
+01773	E3807	`sltc_M1=Metal1.ext_not(Recog_or_dfpad_all ...`: Recog_or_dfpad_all, whose assignment is refused
+01774	E3807	`sltc_M2=Metal2.ext_not(Recog_or_dfpad_all ...`: Recog_or_dfpad_all, whose assignment is refused
+01775	E3807	`sltc_M3=Metal3.ext_not(Recog_or_dfpad_all ...`: Recog_or_dfpad_all, whose assignment is refused
+01776	E3807	`sltc_M4=Metal4.ext_not(Recog_or_dfpad_all ...`: Recog_or_dfpad_all, whose assignment is refused
+01777	E3807	`sltc_TM2=TopMetal2.ext_not(Recog_or_dfpad_all ...`: Recog_or_dfpad_all, whose assignment is refused
+01778	E3807	`sltc_M5=Metal5.ext_not(Recog_or_MIM_or_dfpad_all ...`: Recog_or_MIM_or_dfpad_all, whose assignment is refused
+01779	E3807	`sltc_TM1=TopMetal1.ext_not(Recog_or_MIM_or_dfpad_all ...`: Recog_or_MIM_or_dfpad_all, whose assignment is refused
+01780	E3807	`nSDBlock_Iso_PWell_Act=nSD_block.not_outside ...`: Iso_PWell_Act, whose assignment is refused
+01781	E3807	`SalBlock_Iso_PWell_Act=SalBlock.not_outside ...`: Iso_PWell_Act, whose assignment is refused
+01782	E3807	`Act_EdgeSeal_Via3_edgC1_in_enc_tmp3=Act_EdgeSeal_Via3_edgC1_in_enc_tmp ...`: Act_EdgeSeal_Via3_edgC1_in_enc_tmp, whose assignment is refused
+01783	E3807	`Act_EdgeSeal_Via4_edgC1_in_enc_tmp3=Act_EdgeSeal_Via4_edgC1_in_enc_tmp ...`: Act_EdgeSeal_Via4_edgC1_in_enc_tmp, whose assignment is refused
+01784	E3807	`rfcmim_a=cmim_a.not_outside(PWell_block. ...`: TEXT_0, whose assignment is refused
+01785	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp4=Metal5_slit_MIM_Slt_g_M5_sep_tmp1 ...`: Metal5_slit_MIM_Slt_g_M5_sep_tmp1, whose assignment is refused
+01786	E3807	`Rhigh_recognition=Rhigh_recognition_1.ext_covering ...`: GatPoly, whose assignment is refused
+01787	E3807	`Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp3=Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp ...`: Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp, whose assignment is refused
+01788	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp4=TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp1 ...`: TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp1, whose assignment is refused
+01789	E3807	`Rsil_all=GatPoly_res.ext_and(RES).ext_and ...`: RES, whose assignment is refused
+01790	E3807	`Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp3=Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp ...`: Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp, whose assignment is refused
+01791	E3807	`NAct=Activ.ext_and(nSD_drv)`: nSD_drv, whose assignment is refused
+01792	E3807	`pSD_nSD=pSD.ext_and(nSD_drv)`: nSD_drv, whose assignment is refused
+01793	E3807	`Y2=X2_Extent.ext_not(X2)`: X2, whose assignment is refused
+01794	E3807	`subst_tie_npn=pSD.ext_touching(subst_tie_hole_w_npn ...`: subst_tie_hole_w_npn, whose assignment is refused
+01795	E3807	`emit_npn13G2=EmWind.inside(transG2)`: transG2, whose assignment is refused
+01796	E3807	`emit_npn13G2L=EmWind.inside(transG2L)`: transG2L, whose assignment is refused
+01797	E3807	`trans_bip=transG2.ext_or(transG2C,transG2L ...`: transG2C, whose assignment is refused
+01798	E3807	`emit_npn13G2V=EmWind.inside(transG2V)`: transG2V, whose assignment is refused
+01799	E3807	`nBuLayGen_nBuLay=nBuLay.ext_or(nBuLayGen ...`: nBuLayGen, whose assignment is refused
+01800	E3807	`schottky_nbl_rec=isoPWell.not_outside(SalBlock ...`: SalBlock, whose assignment is refused
+01801	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp3 ...`: ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp2, whose assignment is refused
+01802	E3807	`PWellBlock_unrelatedNWell=NWell.ext_not( ...`: PWellBlock_relatedNWell, whose assignment is refused
+01803	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp3 ...`: ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp2, whose assignment is refused
+01804	E3807	`dschottky_3=dschottky_2.ext_and(PWell_block ...`: PWell_block, whose assignment is refused
+01805	E3807	`dpin=dpin_1.ext_and(PWell_block)`: PWell_block, whose assignment is refused
+01806	E3807	`Rppd_all=Rppd_0.ext_interacting(Activ.ext_or ...`: nSD_drv, whose assignment is refused
+01807	E3807	`nBuLay_nBuLay_block_enc=nBuLay_nBuLay_block_enc_tmp6 ...`: nBuLay_nBuLay_block_enc_tmp6, whose assignment is refused
+01808	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp3 ...`: ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp2, whose assignment is refused
+01809	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp3 ...`: ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp2, whose assignment is refused
+01810	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp3 ...`: ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp2, whose assignment is refused
+01811	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp3 ...`: ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp2, whose assignment is refused
+01812	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp3 ...`: ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp2, whose assignment is refused
+01813	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp3 ...`: ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp2, whose assignment is refused
+01814	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp3 ...`: ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp2, whose assignment is refused
+01815	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp3 ...`: ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp2, whose assignment is refused
+01816	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp3 ...`: ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp2, whose assignment is refused
+01817	E3807	`Act_EdgeSeal_Cont_edgC1_in_enc_tmp6=Act_EdgeSeal_Cont_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_Cont_edgC1_in_enc_tmp3, whose assignment is refused
+01818	E3807	`Act_EdgeSeal_Via1_edgC1_in_enc_tmp6=Act_EdgeSeal_Via1_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_Via1_edgC1_in_enc_tmp3, whose assignment is refused
+01819	E3807	`Act_EdgeSeal_Via2_edgC1_in_enc_tmp6=Act_EdgeSeal_Via2_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_Via2_edgC1_in_enc_tmp3, whose assignment is refused
+01820	E3807	`Act_EdgeSeal_Via3_edgC1_in_enc_tmp6=Act_EdgeSeal_Via3_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_Via3_edgC1_in_enc_tmp3, whose assignment is refused
+01821	E3807	`Act_EdgeSeal_Via4_edgC1_in_enc_tmp6=Act_EdgeSeal_Via4_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_Via4_edgC1_in_enc_tmp3, whose assignment is refused
+01822	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp6=Metal5_slit_MIM_Slt_g_M5_sep_tmp4 ...`: Metal5_slit_MIM_Slt_g_M5_sep_tmp4, whose assignment is refused
+01823	E3807	`Rhigh_identical_nsd_psd_edge=pSD_not_nSD_or_nSD_not_pSD ...`: Rhigh_recognition, whose assignment is refused
+01824	E3807	`Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp6=Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp3, whose assignment is refused
+01825	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp6=TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp4 ...`: TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp4, whose assignment is refused
+01826	E3807	`rsil_gatpoly=GatPoly_res.not_outside(Rsil_all ...`: Rsil_all, whose assignment is refused
+01827	E3807	`Rsil_all_not_interact_NWell=Rsil_all.ext_interacting ...`: NWell, whose assignment is refused
+01828	E3807	`Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp6=Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp3 ...`: Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp3, whose assignment is refused
+01829	E3807	`NGate=Gate.not_outside(NAct)`: NAct, whose assignment is refused
+01830	E3807	`PAct=Activ.ext_not(NAct)`: NAct, whose assignment is refused
+01831	E3807	`PAct_connect=Act_connect.ext_not(NAct)`: NAct, whose assignment is refused
+01832	E3807	`NActLV=NAct.ext_not(ThickGateOx)`: ThickGateOx, whose assignment is refused
+01833	E3807	`NAct_NWell=NAct.ext_and(X1)`: X1, whose assignment is refused
+01834	E3807	`sal_nActiv=NAct.ext_not(SalBlock)`: SalBlock, whose assignment is refused
+01835	E3807	`Cont_NAct=Cont_SQ.ext_and(NAct)`: NAct, whose assignment is refused
+01836	E3807	`ContBar_NAct=ContBar.ext_and(NAct)`: NAct, whose assignment is refused
+01837	E3807	`Cont_not_outside_NAct=Cont.not_outside(NAct ...`: NAct, whose assignment is refused
+01838	E3807	`nBuLayGen_nBuLay_NBL_a=nBuLayGen_nBuLay. ...`: nBuLayGen_nBuLay, whose assignment is refused
+01839	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp4 ...`: ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp1, whose assignment is refused
+01840	E3807	`rfcmim=PWell_block.not_outside(rfcmim_a) ...`: rfcmim_a, whose assignment is refused
+01841	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp4 ...`: ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp1, whose assignment is refused
+01842	E3807	`dschottky=dschottky_3.ext_not(dpin)`: dpin, whose assignment is refused
+01843	E3807	`GP_Rppd_extended=GatPoly_res.ext_covering ...`: Rppd_all, whose assignment is refused
+01844	E3807	`SalBlock_Rppd=SalBlock.ext_and(Rppd_all)`: Rppd_all, whose assignment is refused
+01845	E3807	`Rppd_all_enclosure_pSD=Rppd_all.ext_enclosed ...`: pSD, whose assignment is refused
+01846	E3807	`Rhigh_a=GatPoly_res.ext_and(pSD_nSD).ext_and ...`: pSD_nSD, whose assignment is refused
+01847	E3807	`schottky_nbl1_nw=NWell.ext_interacting(NWell ...`: NWell, whose assignment is refused
+01848	E3807	`schottky_nw1_rect=NWell.not_outside(nSD_block ...`: nSD_block, whose assignment is refused
+01849	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp4 ...`: ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp1, whose assignment is refused
+01850	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp4 ...`: ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp1, whose assignment is refused
+01851	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp4 ...`: ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp1, whose assignment is refused
+01852	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp4 ...`: ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp1, whose assignment is refused
+01853	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp4 ...`: ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp1, whose assignment is refused
+01854	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp4 ...`: ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp1, whose assignment is refused
+01855	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp4 ...`: ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp1, whose assignment is refused
+01856	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp4 ...`: ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp1, whose assignment is refused
+01857	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp4 ...`: ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp1, whose assignment is refused
+01858	E3807	`Act_EdgeSeal_Cont_edgC1_in_enc=Act_EdgeSeal_Cont_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_Cont_edgC1_in_enc_tmp6, whose assignment is refused
+01859	E3807	`Act_EdgeSeal_Via1_edgC1_in_enc=Act_EdgeSeal_Via1_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_Via1_edgC1_in_enc_tmp6, whose assignment is refused
+01860	E3807	`Act_EdgeSeal_Via2_edgC1_in_enc=Act_EdgeSeal_Via2_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_Via2_edgC1_in_enc_tmp6, whose assignment is refused
+01861	E3807	`Act_EdgeSeal_Via3_edgC1_in_enc=Act_EdgeSeal_Via3_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_Via3_edgC1_in_enc_tmp6, whose assignment is refused
+01862	E3807	`Act_EdgeSeal_Via4_edgC1_in_enc=Act_EdgeSeal_Via4_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_Via4_edgC1_in_enc_tmp6, whose assignment is refused
+01863	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp9=Metal5_slit_MIM_Slt_g_M5_sep_tmp6 ...`: Metal5_slit_MIM_Slt_g_M5_sep_tmp6, whose assignment is refused
+01864	E3807	`Rhigh_identical_nsd_psd=pSD_not_nSD_or_nSD_not_pSD ...`: Rhigh_identical_nsd_psd_edge, whose assignment is refused
+01865	E3807	`Act_EdgeSeal_TopVia1_edgC1_in_enc=Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_TopVia1_edgC1_in_enc_tmp6, whose assignment is refused
+01866	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp9=TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp6 ...`: TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp6, whose assignment is refused
+01867	E3807	`Rsil=Rsil_all_not_interact_NWell.ext_interacting ...`: nBuLay, whose assignment is refused
+01868	E3807	`Act_EdgeSeal_TopVia2_edgC1_in_enc=Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp6 ...`: Act_EdgeSeal_TopVia2_edgC1_in_enc_tmp6, whose assignment is refused
+01869	E3807	`PGate=Gate.ext_outside(NGate)`: NGate, whose assignment is refused
+01870	E3807	`PActLV=PAct.ext_not(ThickGateOx)`: ThickGateOx, whose assignment is refused
+01871	E3807	`PAct_NWell=PAct.ext_and(X1)`: X1, whose assignment is refused
+01872	E3807	`Cont_PAct=Cont_SQ.ext_and(PAct)`: PAct, whose assignment is refused
+01873	E3807	`ContBar_PAct=ContBar.ext_and(PAct)`: PAct, whose assignment is refused
+01874	E3807	`npnPActRing=PAct.ext_interacting(TRANS.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01875	E3807	`Cont_not_outside_PAct=Cont.not_outside(PAct ...`: PAct, whose assignment is refused
+01876	E3807	`NActHV=NAct.ext_not(NActLV)`: NActLV, whose assignment is refused
+01877	E3807	`NAct_NWellLV=NAct_NWell.ext_not(ThickGateOx ...`: ThickGateOx, whose assignment is refused
+01878	E3807	`NAct_PWell=NAct.ext_not(NAct_NWell)`: NAct_NWell, whose assignment is refused
+01879	E3807	`WellContDev=NAct_NWell.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01880	E3807	`NAct_NWell_not_Gate=NAct_NWell.ext_not(Gate ...`: Gate, whose assignment is refused
+01881	E3807	`sal_nactive=sal_nActiv.dup`: sal_nActiv, whose assignment is refused
+01882	E3807	`Rppd_Cont=EXTBlock.ext_covering(Rppd_all ...`: Rppd_all, whose assignment is refused
+01883	E3807	`n_tie=NWell.ext_and(Activ.ext_and(Y2)).ext_not ...`: Y2, whose assignment is refused
+01884	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp6 ...`: ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp4, whose assignment is refused
+01885	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp6 ...`: ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp4, whose assignment is refused
+01886	E3807	`SVaricap_gate_0=NGate.not_outside(NWell) ...`: NWell, whose assignment is refused
+01887	E3807	`GP_Rhigh_extended=GatPoly_res.ext_covering ...`: Rhigh_a, whose assignment is refused
+01888	E3807	`SalBlock_Rhigh=SalBlock.ext_and(Rhigh_a)`: Rhigh_a, whose assignment is refused
+01889	E3807	`schottky_nbl1=schottky_nbl1_nw.sized(1.36 ...`: acute_limit, which no earlier statement assigns
+01890	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp6 ...`: ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp4, whose assignment is refused
+01891	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp6 ...`: ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp4, whose assignment is refused
+01892	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp6 ...`: ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp4, whose assignment is refused
+01893	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp6 ...`: ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp4, whose assignment is refused
+01894	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp6 ...`: ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp4, whose assignment is refused
+01895	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp6 ...`: ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp4, whose assignment is refused
+01896	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp6 ...`: ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp4, whose assignment is refused
+01897	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp6 ...`: ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp4, whose assignment is refused
+01898	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp6 ...`: ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp4, whose assignment is refused
+01899	E3807	`Metal5_slit_MIM_Slt_g_M5_sep_tmp11=Metal5_slit_MIM_Slt_g_M5_sep_tmp9 ...`: Metal5_slit_MIM_Slt_g_M5_sep_tmp9, whose assignment is refused
+01900	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp11=TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp9 ...`: TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp9, whose assignment is refused
+01901	E3807	`GP_Rsil_extended=GatPoly_res.ext_covering ...`: Rsil, whose assignment is refused
+01902	E3807	`PActHV=PAct.ext_not(PActLV)`: PActLV, whose assignment is refused
+01903	E3807	`PAct_PWell=PAct.ext_not(PAct_NWell)`: PAct_NWell, whose assignment is refused
+01904	E3807	`Abut_NWell_Tie_Edge=NAct_NWell.ext_coincident_part ...`: PAct_NWell, whose assignment is refused
+01905	E3807	`MVaricap=PWell_block.ext_and(NWell.sized ...`: acute_limit, which no earlier statement assigns
+01906	E3807	`NActHV_digi=NActHV.not_outside(DigiBnd_hole ...`: DigiBnd_hole, whose assignment is refused
+01907	E3807	`NAct_NWellHV=NAct_NWell.ext_not(NAct_NWellLV ...`: NAct_NWellLV, whose assignment is refused
+01908	E3807	`ntaparea=sal_nactive.ext_and(NWell)`: NWell, whose assignment is refused
+01909	E3807	`Rhigh_Cont=EXTBlock.ext_covering(Rhigh_a ...`: Rhigh_a, whose assignment is refused
+01910	E3807	`hard_n_tie=n_tie.ext_covering(Cont)`: Cont, whose assignment is refused
+01911	E3807	`schottky_nw1_sized=schottky_nw1_rect.sized ...`: acute_limit, which no earlier statement assigns
+01912	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp9 ...`: ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp6, whose assignment is refused
+01913	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp9 ...`: ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp6, whose assignment is refused
+01914	E3807	`SVaricap_poly=GatPoly.not_outside(SVaricap_gate_0 ...`: SVaricap_gate_0, whose assignment is refused
+01915	E3807	`NWell_Tie=NAct_NWell.ext_not(WellContDev ...`: TRANS, whose assignment is refused
+01916	E3807	`schottky_pwb=schottky_nbl1.ext_and(PWell_block ...`: PWell_block, whose assignment is refused
+01917	E3807	`schottky_nSDBlock=schottky_nbl1.ext_and( ...`: nSD_block, whose assignment is refused
+01918	E3807	`schottky_salblock=schottky_nbl1.ext_and( ...`: SalBlock, whose assignment is refused
+01919	E3807	`schottky_contbar=schottky_nbl1.ext_and(ContBar ...`: ContBar, whose assignment is refused
+01920	E3807	`scr1_or_schottky_nbl1=schottky_nbl1.ext_or ...`: scr1, whose assignment is refused
+01921	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp9 ...`: ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp6, whose assignment is refused
+01922	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp9 ...`: ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp6, whose assignment is refused
+01923	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp9 ...`: ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp6, whose assignment is refused
+01924	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp9 ...`: ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp6, whose assignment is refused
+01925	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp9 ...`: ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp6, whose assignment is refused
+01926	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp9 ...`: ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp6, whose assignment is refused
+01927	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp9 ...`: ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp6, whose assignment is refused
+01928	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp9 ...`: ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp6, whose assignment is refused
+01929	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp9 ...`: ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp6, whose assignment is refused
+01930	E3807	`Metal5_slit_MIM_Slt_g_M5_sep=Metal5_slit_MIM_Slt_g_M5_sep_tmp11 ...`: Metal5_slit_MIM_Slt_g_M5_sep_tmp11, whose assignment is refused
+01931	E3807	`TopMetal1_slit_MIM_Slt_g_TM1_sep=TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp11 ...`: TopMetal1_slit_MIM_Slt_g_TM1_sep_tmp11, whose assignment is refused
+01932	E3807	`GP_Rsil_extended_external_pSD=GP_Rsil_extended ...`: pSD, whose assignment is refused
+01933	E3807	`SVaricap_text=Activ.not_outside(SVaricap_gate_0 ...`: SVaricap_gate_0, whose assignment is refused
+01934	E3807	`PActHV_digi=PActHV.not_outside(DigiBnd_hole ...`: DigiBnd_hole, whose assignment is refused
+01935	E3807	`PAct_PWellLV=PAct_PWell.ext_not(ThickGateOx ...`: ThickGateOx, whose assignment is refused
+01936	E3807	`cmim_tie=PAct_PWell.not_outside(rfcmim)`: rfcmim, whose assignment is refused
+01937	E3807	`Abut_PWell_Tie_Edge=PAct_PWell.ext_coincident_part ...`: NAct_PWell, whose assignment is refused
+01938	E3807	`BJT_ring_a=PAct_PWell.with_holes`: PAct_PWell, whose assignment is refused
+01939	E3807	`PAct_PWell_not_Gate=PAct_PWell.ext_not(Gate ...`: Gate, whose assignment is refused
+01940	E3807	`Abut_NWell_Tie=NAct_NWell.ext_with_coincident_edges ...`: Abut_NWell_Tie_Edge, whose assignment is refused
+01941	E3807	`NActHV_ana=NActHV.ext_not(NActHV_digi)`: NActHV_digi, whose assignment is refused
+01942	E3807	`NAct_NWellHV_digi=NAct_NWellHV.not_outside ...`: DigiBnd_hole, whose assignment is refused
+01943	E3807	`soft_n_tie=n_tie.ext_not(hard_n_tie)`: hard_n_tie, whose assignment is refused
+01944	E3807	`schottky_nbl1_b=PAct_connect.not_outside ...`: schottky_nbl1, whose assignment is refused
+01945	E3807	`schottky_nw1=schottky_nw1_sized.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01946	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp11 ...`: ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp9, whose assignment is refused
+01947	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp11 ...`: ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp9, whose assignment is refused
+01948	E3807	`MOSvaricap=MVaricap.ext_or(SVaricap_poly ...`: SVaricap_poly, whose assignment is refused
+01949	E3807	`SubContDev_basic=PAct_PWell.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+01950	E3807	`NwellRing_innermost=NWell_Tie.holes.merge ...`: NWell_Tie, whose assignment is refused
+01951	E3807	`ntap=ntaparea.ext_covering(Cont.ext_and( ...`: ntaparea, whose assignment is refused
+01952	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp11 ...`: ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp9, whose assignment is refused
+01953	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp11 ...`: ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp9, whose assignment is refused
+01954	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp11 ...`: ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp9, whose assignment is refused
+01955	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp11 ...`: ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp9, whose assignment is refused
+01956	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp11 ...`: ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp9, whose assignment is refused
+01957	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp11 ...`: ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp9, whose assignment is refused
+01958	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp11 ...`: ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp9, whose assignment is refused
+01959	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp11 ...`: ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp9, whose assignment is refused
+01960	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp11 ...`: ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp9, whose assignment is refused
+01961	E3807	`SVaricap=NWell.not_outside(SVaricap_text ...`: SVaricap_text, whose assignment is refused
+01962	E3807	`PActHV_ana=PActHV.ext_not(PActHV_digi)`: PActHV_digi, whose assignment is refused
+01963	E3807	`PAct_PWellHV=PAct_PWell.ext_not(PAct_PWellLV ...`: PAct_PWellLV, whose assignment is refused
+01964	E3807	`Abut_PWell_Tie=PAct_PWell.ext_with_coincident_edges ...`: Abut_PWell_Tie_Edge, whose assignment is refused
+01965	E3807	`Abut_NWell_Tie_PAct=PAct.ext_interacting ...`: Abut_NWell_Tie, whose assignment is refused
+01966	E3807	`NAct_NWellHV_ana=NAct_NWellHV.ext_not(NAct_NWellHV_digi ...`: NAct_NWellHV_digi, whose assignment is refused
+01967	E3807	`nsdb_exlcDev=dschottky.ext_or(schottky_nbl1 ...`: schottky_nbl1, whose assignment is refused
+01968	E3807	`schottky_nbl1_or_schottky_nw1=schottky_nbl1 ...`: schottky_nw1, whose assignment is refused
+01969	E3807	`ThickGateOx_Act_out_ThickGateOx_TGO_b_sep ...`: ThickGateOx_Act_out_ThickGateOx_TGO_b_sep_tmp11, whose assignment is refused
+01970	E3807	`ThickGateOx_GP_out_ThickGateOx_TGO_d_sep ...`: ThickGateOx_GP_out_ThickGateOx_TGO_d_sep_tmp11, whose assignment is refused
+01971	E3807	`SubContDev=SubContDev_basic.ext_interacting ...`: nBuLay, whose assignment is refused
+01972	E3807	`SubContDev_iso=SubContDev_basic.not_outside ...`: nBuLay, whose assignment is refused
+01973	E3807	`PGate_inside_NwellRing=PGate.not_outside ...`: NwellRing_innermost, whose assignment is refused
+01974	E3807	`NwellRing_edge=NWell_Tie.ext_coincident_part ...`: NwellRing_innermost, whose assignment is refused
+01975	E3807	`all_ntie=ntap.ext_or(soft_n_tie)`: soft_n_tie, whose assignment is refused
+01976	E3807	`schottky_nw1_b=PAct_connect.not_outside( ...`: schottky_nw1, whose assignment is refused
+01977	E3807	`ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep= ...`: ring_passiv_pSD_edgA1_in_Seal_f_pSD_sep_tmp11, whose assignment is refused
+01978	E3807	`ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep ...`: ring_passiv_Metal1_edgA1_in_Seal_f_Metal1_sep_tmp11, whose assignment is refused
+01979	E3807	`ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep ...`: ring_passiv_Metal2_edgA1_in_Seal_f_Metal2_sep_tmp11, whose assignment is refused
+01980	E3807	`ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep ...`: ring_passiv_Metal3_edgA1_in_Seal_f_Metal3_sep_tmp11, whose assignment is refused
+01981	E3807	`ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep ...`: ring_passiv_Metal4_edgA1_in_Seal_f_Metal4_sep_tmp11, whose assignment is refused
+01982	E3807	`ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep ...`: ring_passiv_Metal5_edgA1_in_Seal_f_Metal5_sep_tmp11, whose assignment is refused
+01983	E3807	`ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep ...`: ring_passiv_TopMetal1_edgA1_in_Seal_f_TopMetal1_sep_tmp11, whose assignment is refused
+01984	E3807	`ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep ...`: ring_passiv_TopMetal2_edgA1_in_Seal_f_TopMetal2_sep_tmp11, whose assignment is refused
+01985	E3807	`ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep ...`: ring_passiv_Activ_edgA1_in_Seal_f_Activ_sep_tmp11, whose assignment is refused
+01986	E3807	`pSD_c_tmp1=pSD.ext_outside(SVaricap)`: SVaricap, whose assignment is refused
+01987	E3807	`devExclud=Recog_diode.ext_or(SVaricap,nmoscl_2 ...`: SVaricap, whose assignment is refused
+01988	E3807	`SVaricap_or_schottky_nbl1=SVaricap.ext_or ...`: schottky_nbl1, whose assignment is refused
+01989	E3807	`NGate_outside_SVaricap=NGate.ext_outside ...`: SVaricap, whose assignment is refused
+01990	E3807	`SVaricap_or_trans_bip=SVaricap.ext_or(trans_bip ...`: trans_bip, whose assignment is refused
+01991	E3807	`Cont_PAct_not_SVaricap=Cont_PAct.ext_not ...`: SVaricap, whose assignment is refused
+01992	E3807	`PAct_PWellHV_digi=PAct_PWellHV.not_outside ...`: DigiBnd_hole, whose assignment is refused
+01993	E3807	`Abut_PWell_Tie_NAct=NAct.ext_interacting ...`: Abut_PWell_Tie, whose assignment is refused
+01994	E3807	`Abut_NWell_Tie_Cont=Cont.inside(Abut_NWell_Tie_PAct ...`: Abut_NWell_Tie_PAct, whose assignment is refused
+01995	E3807	`SVaricap_Tie=PAct_PWell.not_outside(Activ ...`: SVaricap, whose assignment is refused
+01996	E3807	`lNw_c=PActLV.ext_not(PActLV.ext_interacting ...`: SVaricap, whose assignment is refused
+01997	E3807	`NwellRing=NWell_Tie.ext_with_coincident_edges ...`: NwellRing_edge, whose assignment is refused
+01998	E3807	`nw_outDev=NAct_NWellHV_ana.ext_outside(SVaricap ...`: schottky_nbl1_or_schottky_nw1, whose assignment is refused
+01999	E3807	`temp_layer_4=Cont_SQ.ext_not(SVaricap_or_trans_bip ...`: SVaricap_or_trans_bip, whose assignment is refused
+02000	E3807	`PAct_PWellHV_ana=PAct_PWellHV.ext_not(PAct_PWellHV_digi ...`: PAct_PWellHV_digi, whose assignment is refused
+02001	E3807	`Abut_PWell_Tie_Cont=Cont.inside(Abut_PWell_Tie_NAct ...`: Abut_PWell_Tie_NAct, whose assignment is refused
+02002	E3807	`PWell_Tie_w_rf=PAct_PWell.ext_not(Recog_esd ...`: SalBlock, whose assignment is refused
+02003	E3807	`Holes_NwellRing=NwellRing.holes.merge`: NwellRing, whose assignment is refused
+02004	E3807	`PwellRing_innermost=PWell_Tie_w_rf.holes ...`: PWell_Tie_w_rf, whose assignment is refused
+02005	E3807	`NoHoles_NwellRing=Holes_NwellRing.ext_or ...`: NwellRing, whose assignment is refused
+02006	E3807	`NGate_inside_PwellRing=NGate.not_outside ...`: PwellRing_innermost, whose assignment is refused
+02007	E3807	`PwellRing_edge=PWell_Tie_w_rf.ext_coincident_part ...`: PwellRing_innermost, whose assignment is refused
+02008	E3807	`rfNwellRing=NoHoles_NwellRing.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+02009	E3807	`PwellRing=PWell_Tie_w_rf.ext_with_coincident_edges ...`: PwellRing_edge, whose assignment is refused
+02010	E3807	`rfpmos_all=PGate_inside_NwellRing.not_outside ...`: rfNwellRing, whose assignment is refused
+02011	E3807	`Holes_PwellRing=PwellRing.holes.merge`: PwellRing, whose assignment is refused
+02012	E3807	`NoHoles_PwellRing=Holes_PwellRing.ext_or ...`: PwellRing, whose assignment is refused
+02013	E3807	`pmosHV=PGate.ext_or(rfpmos_all).ext_not( ...`: rfpmos_all, whose assignment is refused
+02014	E3807	`rfPwellRing=NoHoles_PwellRing.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+02015	E3807	`pnpMPARing=NoHoles_PwellRing.ext_interacting_with_text ...`: TEXT_0, whose assignment is refused
+02016	E3807	`rfnmos_all=NGate_inside_PwellRing.not_outside ...`: rfPwellRing, whose assignment is refused
+02017	E3807	`pnpMPA=PAct_NWell.not_outside(nBuLay).not_outside ...`: nBuLay, whose assignment is refused
+02018	E3807	`BJT_hole=(BJT_ring_a.holes-BJT_ring_a.with_holes ...`: BJT_ring_a, whose assignment is refused
+02019	E3807	`nmosHV=NGate.ext_or(rfnmos_all).ext_not( ...`: rfnmos_all, whose assignment is refused
+02020	E3807	`BJT_ring=BJT_ring_a.ext_interacting(BJT_hole ...`: BJT_hole, whose assignment is refused
+02021	E3807	`PWell_Tie_wo_varicap_abut=PAct_PWell.ext_interacting ...`: BJT_ring, whose assignment is refused
+02022	E3820	`->do` and its lines up to `end`
+02025	E3820	`->do` and its lines up to `end`
+02028	E3820	`->do` and its lines up to `end`
+02031	E3820	`->do` and its lines up to `end`
+02034	E3820	`->do` and its lines up to `end`
+02037	E3820	`->do` and its lines up to `end`
+02040	E3820	`->do` and its lines up to `end`
+02043	E3820	`->(`: a lambda
+02043	E3820	`x,y)do` and its lines up to `end`
+02048	E3820	`->do` and its lines up to `end`
+02051	E3820	`->do` and its lines up to `end`
+02054	E3820	`->do` and its lines up to `end`
+02057	E3820	`->do` and its lines up to `end`
+02060	E3820	`->do` and its lines up to `end`
+02063	E3820	`->do` and its lines up to `end`
+02066	E3820	`->do` and its lines up to `end`
+02069	E3820	`->do` and its lines up to `end`
+02072	E3820	`->do` and its lines up to `end`
+02075	E3820	`->do` and its lines up to `end`
+02078	E3820	`->do` and its lines up to `end`
+02083	E3820	`->do` and its lines up to `end`
+02086	E3820	`->do` and its lines up to `end`
+02089	E3820	`->do` and its lines up to `end`
+02092	E3820	`->do` and its lines up to `end`
+02097	E3820	`->do` and its lines up to `end`
+02100	E3820	`->do` and its lines up to `end`
+02103	E3820	`->(`: a lambda
+02103	E3820	`a)do` and its lines up to `end`
+02107	E3820	`->do` and its lines up to `end`
+02110	E3820	`->do` and its lines up to `end`
+02113	E3820	`->(`: a lambda
+02113	E3820	`a)do` and its lines up to `end`
+02117	E3820	`->(`: a lambda
+02117	E3820	`b)do` and its lines up to `end`
+02121	E3820	`->do` and its lines up to `end`
+02124	E3820	`->do` and its lines up to `end`
+02129	E3820	`->do` and its lines up to `end`
+02132	E3820	`->do` and its lines up to `end`
+02137	E3820	`->do` and its lines up to `end`
+02140	E3820	`->do` and its lines up to `end`
+02143	E3820	`->do` and its lines up to `end`
+02146	E3820	`->do` and its lines up to `end`
+02149	E3820	`->do` and its lines up to `end`
+02154	E3820	`->do` and its lines up to `end`
+02157	E3820	`->do` and its lines up to `end`
+02160	E3820	`->do` and its lines up to `end`
+02163	E3820	`->do` and its lines up to `end`
+02166	E3820	`->do` and its lines up to `end`
+02169	E3820	`->(`: a lambda
+02169	E3820	`layA,layB,layC,layD)do` and its lines up to `end`
+02176	E3820	`->(`: a lambda
+02176	E3820	`abuttedNTAP,bad_region,good_region)do` and its lines up to `end`
+02182	E3820	`->(`: a lambda
+02182	E3820	`x,y)do` and its lines up to `end`
+02189	E3820	`->do` and its lines up to `end`
+02192	E3820	`->do` and its lines up to `end`
+02195	E3820	`->do` and its lines up to `end`
+02198	E3820	`->do` and its lines up to `end`
+02201	E3820	`->do` and its lines up to `end`
+02204	E3820	`->do` and its lines up to `end`
+02207	E3820	`->do` and its lines up to `end`
+02210	E3820	`->do` and its lines up to `end`
+02213	E3820	`->do` and its lines up to `end`
+02216	E3820	`->do` and its lines up to `end`
+02219	E3820	`->do` and its lines up to `end`
+02222	E3820	`->do` and its lines up to `end`
+02225	E3820	`->do` and its lines up to `end`
+02228	E3820	`->do` and its lines up to `end`
+02231	E3820	`->do` and its lines up to `end`
+02234	E3820	`->do` and its lines up to `end`
+02237	E3820	`->do` and its lines up to `end`
+02240	E3820	`->do` and its lines up to `end`
+02245	E3820	`->do` and its lines up to `end`
+02250	E3820	`->do` and its lines up to `end`
+02253	E3820	`->(`: a lambda
+02253	E3820	`x1,viaLargeArray,viaInLargeArray,viaInLargeArray_error ...` and its lines up to `end`
+02261	E3820	`->do` and its lines up to `end`
+02264	E3820	`->do` and its lines up to `end`
+02267	E3820	`->do` and its lines up to `end`
+02270	E3820	`->do` and its lines up to `end`
+02273	E3820	`->do` and its lines up to `end`
+02278	E3820	`->do` and its lines up to `end`
+02281	E3820	`->do` and its lines up to `end`
+02284	E3820	`->do` and its lines up to `end`
+02287	E3820	`->do` and its lines up to `end`
+02290	E3820	`->do` and its lines up to `end`
+02293	E3820	`->do` and its lines up to `end`
+02296	E3820	`->do` and its lines up to `end`
+02299	E3820	`->do` and its lines up to `end`
+02302	E3820	`->do` and its lines up to `end`
+02305	E3820	`->do` and its lines up to `end`
+02308	E3820	`->do` and its lines up to `end`
+02311	E3820	`->do` and its lines up to `end`
+02314	E3820	`->do` and its lines up to `end`
+02317	E3820	`->do` and its lines up to `end`
+02323	E3820	`->do` and its lines up to `end`
+02327	E3820	`->do` and its lines up to `end`
+02330	E3820	`->do` and its lines up to `end`
+02336	E3820	`->do` and its lines up to `end`
+02340	E3820	`->do` and its lines up to `end`
+02343	E3820	`->do` and its lines up to `end`
+02349	E3820	`->do` and its lines up to `end`
+02353	E3820	`->do` and its lines up to `end`
+02356	E3820	`->do` and its lines up to `end`
+02362	E3820	`->do` and its lines up to `end`
+02366	E3820	`->do` and its lines up to `end`
+02369	E3820	`->do` and its lines up to `end`
+02375	E3820	`->do` and its lines up to `end`
+02381	E3820	`->do` and its lines up to `end`
+02384	E3820	`->do` and its lines up to `end`
+02387	E3820	`->do` and its lines up to `end`
+02394	E3820	`->do` and its lines up to `end`
+02397	E3820	`->do` and its lines up to `end`
+02400	E3820	`->do` and its lines up to `end`
+02406	E3820	`->do` and its lines up to `end`
+02409	E3820	`->do` and its lines up to `end`
+02412	E3820	`->do` and its lines up to `end`
+02418	E3820	`->do` and its lines up to `end`
+02421	E3820	`->do` and its lines up to `end`
+02424	E3820	`->do` and its lines up to `end`
+02430	E3820	`->do` and its lines up to `end`
+02433	E3820	`->do` and its lines up to `end`
+02436	E3820	`->do` and its lines up to `end`
+02441	E3820	`->(`: a lambda
+02441	E3820	`via1NoES,x1,via1Array,via1In,via1BigArray ...` and its lines up to `end`
+02451	E3820	`->(`: a lambda
+02451	E3820	`x)do` and its lines up to `end`
+02459	E3820	`->(`: a lambda
+02459	E3820	`via2NoES,x1,via2Array,via2In,via2BigArray ...` and its lines up to `end`
+02469	E3820	`->(`: a lambda
+02469	E3820	`x)do` and its lines up to `end`
+02477	E3820	`->(`: a lambda
+02477	E3820	`via3NoES,x1,via3Array,via3In,via3BigArray ...` and its lines up to `end`
+02487	E3820	`->(`: a lambda
+02487	E3820	`x)do` and its lines up to `end`
+02495	E3820	`->(`: a lambda
+02495	E3820	`via4NoES,x1,via4Array,via4In,via4BigArray ...` and its lines up to `end`
+02505	E3820	`->(`: a lambda
+02505	E3820	`x)do` and its lines up to `end`
+02515	E3820	`->do` and its lines up to `end`
+02518	E3820	`->do` and its lines up to `end`
+02521	E3820	`->do` and its lines up to `end`
+02527	E3820	`->do` and its lines up to `end`
+02530	E3820	`->do` and its lines up to `end`
+02533	E3820	`->do` and its lines up to `end`
+02538	E3820	`->do` and its lines up to `end`
+02541	E3820	`->do` and its lines up to `end`
+02544	E3820	`->do` and its lines up to `end`
+02547	E3820	`->do` and its lines up to `end`
+02550	E3820	`->do` and its lines up to `end`
+02553	E3820	`->do` and its lines up to `end`
+02556	E3820	`->do` and its lines up to `end`
+02559	E3820	`->do` and its lines up to `end`
+02562	E3820	`->do` and its lines up to `end`
+02565	E3820	`->do` and its lines up to `end`
+02568	E3820	`->do` and its lines up to `end`
+02571	E3820	`->do` and its lines up to `end`
+02574	E3820	`->do` and its lines up to `end`
+02577	E3820	`->do` and its lines up to `end`
+02580	E3820	`->do` and its lines up to `end`
+02583	E3820	`->do` and its lines up to `end`
+02586	E3820	`->do` and its lines up to `end`
+02589	E3820	`->(`: a lambda
+02589	E3820	`x)do` and its lines up to `end`
+02593	E3820	`->do` and its lines up to `end`
+02596	E3820	`->do` and its lines up to `end`
+02599	E3820	`->do` and its lines up to `end`
+02602	E3820	`->do` and its lines up to `end`
+02605	E3820	`->do` and its lines up to `end`
+02608	E3820	`->(`: a lambda
+02608	E3820	`x)do` and its lines up to `end`
+02614	E3820	`->do` and its lines up to `end`
+02617	E3820	`->do` and its lines up to `end`
+02620	E3820	`->do` and its lines up to `end`
+02623	E3820	`->do` and its lines up to `end`
+02626	E3820	`->do` and its lines up to `end`
+02629	E3820	`->(`: a lambda
+02629	E3820	`x)do` and its lines up to `end`
+02635	E3820	`->do` and its lines up to `end`
+02638	E3820	`->do` and its lines up to `end`
+02641	E3820	`->do` and its lines up to `end`
+02644	E3820	`->do` and its lines up to `end`
+02647	E3820	`->do` and its lines up to `end`
+02650	E3820	`->do` and its lines up to `end`
+02653	E3820	`->(`: a lambda
+02653	E3820	`tmp,x1)do` and its lines up to `end`
+02658	E3820	`->do` and its lines up to `end`
+02662	E3820	`->do` and its lines up to `end`
+02667	E3820	`->do` and its lines up to `end`
+02672	E3820	`->do` and its lines up to `end`
+02677	E3820	`->do` and its lines up to `end`
+02682	E3820	`->do` and its lines up to `end`
+02685	E3820	`->do` and its lines up to `end`
+02688	E3820	`->do` and its lines up to `end`
+02691	E3820	`->do` and its lines up to `end`
+02696	E3820	`->do` and its lines up to `end`
+02701	E3820	`->do` and its lines up to `end`
+02704	E3820	`->do` and its lines up to `end`
+02707	E3820	`->do` and its lines up to `end`
+02710	E3820	`->do` and its lines up to `end`
+02713	E3820	`->do` and its lines up to `end`
+02716	E3820	`->do` and its lines up to `end`
+02719	E3820	`->do` and its lines up to `end`
+02722	E3820	`->do` and its lines up to `end`
+02725	E3820	`->do` and its lines up to `end`
+02728	E3820	`->do` and its lines up to `end`
+02731	E3820	`->do` and its lines up to `end`
+02736	E3820	`->do` and its lines up to `end`
+02741	E3820	`->do` and its lines up to `end`
+02746	E3820	`->do` and its lines up to `end`
+02751	E3820	`->do` and its lines up to `end`
+02756	E3820	`->do` and its lines up to `end`
+02761	E3820	`->do` and its lines up to `end`
+02766	E3820	`->do` and its lines up to `end`
+02769	E3820	`->do` and its lines up to `end`
+02772	E3820	`->do` and its lines up to `end`
+02775	E3820	`->do` and its lines up to `end`
+02778	E3820	`->do` and its lines up to `end`
+02781	E3820	`->do` and its lines up to `end`
+02784	E3820	`->do` and its lines up to `end`
+02787	E3820	`->do` and its lines up to `end`
+02790	E3820	`->do` and its lines up to `end`
+02793	E3820	`->do` and its lines up to `end`
+02796	E3820	`->do` and its lines up to `end`
+02799	E3820	`->do` and its lines up to `end`
+02802	E3820	`->do` and its lines up to `end`
+02805	E3820	`->do` and its lines up to `end`
+02808	E3820	`->do` and its lines up to `end`
+02811	E3820	`->do` and its lines up to `end`
+02814	E3820	`->do` and its lines up to `end`
+02817	E3820	`->do` and its lines up to `end`
+02820	E3820	`->do` and its lines up to `end`
+02823	E3820	`->do` and its lines up to `end`
+02826	E3820	`->do` and its lines up to `end`
+02829	E3820	`->do` and its lines up to `end`
+02832	E3820	`->do` and its lines up to `end`
+02837	E3820	`->(`: a lambda
+02837	E3820	`x)do` and its lines up to `end`
+02841	E3820	`->(`: a lambda
+02841	E3820	`sizedA,drcErrA,drcErrA_Edge,drcErrA_Poly ...` and its lines up to `end`
+02848	E3820	`->(`: a lambda
+02848	E3820	`sizedA,drcErrA,drcErrA_Edge,drcErrA_Poly ...` and its lines up to `end`
+02855	E3820	`->(`: a lambda
+02855	E3820	`sizedA,tmp,drcErrA,drcErrA_Edge)do` and its lines up to `end`
+02862	E3820	`->(`: a lambda
+02862	E3820	`sizedA,drcErrA,drcErrA_Edge)do` and its lines up to `end`
+02870	E3820	`->do` and its lines up to `end`
+02873	E3820	`->(`: a lambda
+02873	E3820	`tmp)do` and its lines up to `end`
+02877	E3820	`->(`: a lambda
+02877	E3820	`m1mitSlots,m1_L1,m1_L2)do` and its lines up to `end`
+02883	E3820	`->do` and its lines up to `end`
+02886	E3820	`->do` and its lines up to `end`
+02889	E3820	`->do` and its lines up to `end`
+02894	E3820	`->do` and its lines up to `end`
+02897	E3820	`->(`: a lambda
+02897	E3820	`tmp)do` and its lines up to `end`
+02901	E3820	`->(`: a lambda
+02901	E3820	`m2mitSlots,m2_L1,m2_L2)do` and its lines up to `end`
+02907	E3820	`->do` and its lines up to `end`
+02910	E3820	`->do` and its lines up to `end`
+02913	E3820	`->do` and its lines up to `end`
+02918	E3820	`->do` and its lines up to `end`
+02921	E3820	`->(`: a lambda
+02921	E3820	`tmp)do` and its lines up to `end`
+02925	E3820	`->(`: a lambda
+02925	E3820	`m3mitSlots,m3_L1,m3_L2)do` and its lines up to `end`
+02931	E3820	`->do` and its lines up to `end`
+02934	E3820	`->do` and its lines up to `end`
+02937	E3820	`->do` and its lines up to `end`
+02942	E3820	`->do` and its lines up to `end`
+02945	E3820	`->(`: a lambda
+02945	E3820	`tmp)do` and its lines up to `end`
+02949	E3820	`->(`: a lambda
+02949	E3820	`m4mitSlots,m4_L1,m4_L2)do` and its lines up to `end`
+02955	E3820	`->do` and its lines up to `end`
+02958	E3820	`->do` and its lines up to `end`
+02961	E3820	`->do` and its lines up to `end`
+02966	E3820	`->do` and its lines up to `end`
+02969	E3820	`->(`: a lambda
+02969	E3820	`tmp)do` and its lines up to `end`
+02973	E3820	`->(`: a lambda
+02973	E3820	`m5mitSlots,m5_L1,m5_L2)do` and its lines up to `end`
+02979	E3820	`->do` and its lines up to `end`
+02982	E3820	`->do` and its lines up to `end`
+02985	E3820	`->do` and its lines up to `end`
+02988	E3820	`->do` and its lines up to `end`
+02993	E3820	`->do` and its lines up to `end`
+02996	E3820	`->(`: a lambda
+02996	E3820	`tmp)do` and its lines up to `end`
+03000	E3820	`->(`: a lambda
+03000	E3820	`tM1mitSlots,tM1_L1,tM1_L2)do` and its lines up to `end`
+03006	E3820	`->do` and its lines up to `end`
+03009	E3820	`->do` and its lines up to `end`
+03012	E3820	`->do` and its lines up to `end`
+03015	E3820	`->do` and its lines up to `end`
+03018	E3820	`->do` and its lines up to `end`
+03021	E3820	`->(`: a lambda
+03021	E3820	`tmp)do` and its lines up to `end`
+03025	E3820	`->(`: a lambda
+03025	E3820	`tM2mitSlots,tM2_L1,tM2_L2)do` and its lines up to `end`
+03031	E3820	`->do` and its lines up to `end`
+03034	E3820	`->do` and its lines up to `end`
+03037	E3820	`->do` and its lines up to `end`
+03040	E3820	`->do` and its lines up to `end`
+03043	E3820	`->do` and its lines up to `end`
+03046	E3820	`->do` and its lines up to `end`
+03049	E3820	`->do` and its lines up to `end`
+03052	E3820	`->do` and its lines up to `end`
+03055	E3820	`->do` and its lines up to `end`
+03058	E3820	`->do` and its lines up to `end`
+03062	N3851	`puts("Number of DRC errors for maximum rule set: #{$drc_error_count}" ...`
+03065	E3820	`exec_end_time=Time.now`: the constant Time.now
+03066	E3807	`run_time=exec_end_time-exec_start_time`: exec_end_time, whose assignment is refused
+03067	N3851	`logger.info("KLayout DRC run for maximum ruleSet completed in #{run_time.round(2)} seconds" ...`

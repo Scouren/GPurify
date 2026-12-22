@@ -1,0 +1,41 @@
+random	dnwell.2	ours 18	theirs 2
+random	dnwell.3 dnwell.3.notch	ours 156	theirs 17
+random	li.7	ours 10	theirs 10
+random	licon.1 licon.1._2 licon.1._3 licon.1._4 licon.1._5 licon.1._6 licon.1._7 licon.1._8 licon.1._9	ours 0	theirs 2
+random	licon.1b___2___li.5	ours 5	theirs 13
+random	licon.1c	ours 4	theirs 7
+random	mcon.1	ours 4	theirs 5
+random	mcon.2 mcon.2.notch	ours 1	theirs 2
+random	met1.1	ours 18	theirs 49
+random	met1.2 met1.2.notch met1.2.2	ours 117	theirs 100
+random	met1.4	ours 4	theirs 9
+random	met1.6	ours 3	theirs 4
+random	met2.1	ours 27	theirs 51
+random	met2.2 met2.2.notch met2.2.2	ours 145	theirs 87
+random	met2.6	ours 0	theirs 2
+random	met3.1	ours 40	theirs 78
+random	met3.2 met3.2.notch met3.2.2	ours 206	theirs 90
+random	met3.4	ours 2	theirs 11
+random	met3.6	ours 3	theirs 6
+random	nwell.1	ours 34	theirs 34
+random	nwell.2a nwell.2a.notch	ours 72	theirs 39
+random	photo.2	ours 4	theirs 3
+random	photo.3 photo.3.notch	ours 1	theirs 3
+random	photo.4	ours 39	theirs 12
+random	poly.11	ours 1	theirs 3
+random	poly.1a	ours 29	theirs 70
+random	poly.2 poly.2.notch poly.2._2 poly.2._2.notch	ours 33	theirs 41
+random	poly.3	ours 6	theirs 6
+random	poly.7	ours 0	theirs 22
+random	poly.8 poly.8._2	ours 1	theirs 6
+random	poly.9 poly.9._2 poly.9._3	ours 28	theirs 20
+random	rpm.3___rpm.7	ours 13	theirs 7
+random	rpm.7___rpm.3	ours 25	theirs 8
+random	via.1a___2___via.4a	ours 6	theirs 28
+random	via.2___2___via.4a via.2___2___via.4a.notch	ours 1	theirs 8
+random	via2.1a___2___via2.4	ours 5	theirs 23
+random	via2.2___2___via2.4 via2.2___2___via2.4.notch	ours 1	theirs 6
+sky130_fd_sc_hd__dfxtp_1	met1.2 met1.2.notch met1.2.2	ours 0	theirs 2
+sky130_fd_sc_hd__dfxtp_1	poly.2 poly.2.notch poly.2._2 poly.2._2.notch	ours 0	theirs 1
+sky130_fd_sc_hd__fa_1	poly.2 poly.2.notch poly.2._2 poly.2._2.notch	ours 0	theirs 2
+sky130_fd_sc_hd__sdlclkp_1	poly.2 poly.2.notch poly.2._2 poly.2._2.notch	ours 0	theirs 2

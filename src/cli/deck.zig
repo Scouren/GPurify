@@ -8,9 +8,9 @@
 //! unit is 1 nm, so every length in the dump is a whole nm; a deck whose
 //! own grid is finer than 1 nm is refused, as that layout's run refuses it.
 //!
-//! With `--from svrf|pvl|pxl|klayout-drc|klayout-lvs` the deck is a
+//! With `--from svrf|pvl|pxl|klayout-drc|klayout-lvs|magic` the deck is a
 //! foreign one (reports F09, F10), `--rd name=value` setting a KLayout
-//! script's globals: its
+//! script's globals and `--rd NAME` a Magic file's `#ifdef` names: its
 //! translation (ingest/foreign/root.zig) goes to stdout and each statement
 //! left out to stderr as `file:line: code: what`. Any statement refused
 //! exits 1 with stdout empty, unless `--partial`.
@@ -25,7 +25,7 @@ const gpurify = @import("gpurify");
 const errors = @import("errors.zig");
 const options = @import("options.zig");
 
-const usage_line = "deck <deck file | shipped deck name> [--format json | --from <svrf|pvl|pxl|klayout-drc|klayout-lvs> [--precision <units>] [--rd <name=value>]... [--partial]]";
+const usage_line = "deck <deck file | shipped deck name> [--format json | --from <svrf|pvl|pxl|klayout-drc|klayout-lvs|magic> [--precision <units>] [--rd <name=value>]... [--partial]]";
 
 /// The `--from` options.
 const Foreign = struct {
@@ -64,11 +64,11 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
             format_given = true;
         } else if (!ended and std.mem.eql(u8, arg, "--from")) {
             i += 1;
-            if (i == argv.len) return fail(err, "--from wants a value: svrf, pvl, pxl, klayout-drc or klayout-lvs", .{});
-            foreign.dialect = std.meta.stringToEnum(gpurify.foreign_deck.Dialect, argv[i]) orelse return fail(err, "unknown --from {s}; deck reads svrf, pvl, pxl, klayout-drc or klayout-lvs", .{argv[i]});
+            if (i == argv.len) return fail(err, "--from wants a value: svrf, pvl, pxl, klayout-drc, klayout-lvs or magic", .{});
+            foreign.dialect = std.meta.stringToEnum(gpurify.foreign_deck.Dialect, argv[i]) orelse return fail(err, "unknown --from {s}; deck reads svrf, pvl, pxl, klayout-drc, klayout-lvs or magic", .{argv[i]});
         } else if (!ended and std.mem.eql(u8, arg, "--rd")) {
             i += 1;
-            if (i == argv.len or std.mem.indexOfScalar(u8, argv[i], '=') == null or argv[i][0] == '=') return fail(err, "--rd wants name=value", .{});
+            if (i == argv.len or argv[i].len == 0 or argv[i][0] == '=') return fail(err, "--rd wants name=value, or a name for --from magic", .{});
             foreign.defines.append(arena, argv[i]) catch return fail(err, "out of memory", .{});
         } else if (!ended and std.mem.eql(u8, arg, "--precision")) {
             i += 1;
@@ -87,8 +87,10 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
     const name = deck orelse return fail(err, "deck takes one deck: " ++ usage_line, .{});
     if (foreign.dialect) |dialect| {
         if (format_given) return fail(err, "--from writes a GPurify deck; it takes no --format", .{});
-        const klayout = dialect == .@"klayout-drc" or dialect == .@"klayout-lvs";
-        if (foreign.defines.items.len > 0 and !klayout) return fail(err, "--rd goes with --from klayout-drc or klayout-lvs", .{});
+        const named = dialect == .@"klayout-drc" or dialect == .@"klayout-lvs" or dialect == .magic;
+        if (foreign.defines.items.len > 0 and !named) return fail(err, "--rd goes with --from klayout-drc, klayout-lvs or magic", .{});
+        // A KLayout global needs a value; a Magic `#ifdef` name stands alone.
+        if (dialect != .magic) for (foreign.defines.items) |d| if (std.mem.indexOfScalar(u8, d, '=') == null) return fail(err, "--rd {s}: --from {t} wants name=value", .{ d, dialect });
         return translate(arena, io, dir, name, dialect, foreign, out, err);
     }
     if (foreign.precision != null or foreign.partial or foreign.defines.items.len > 0) return fail(err, "--precision, --rd and --partial go with --from", .{});

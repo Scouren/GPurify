@@ -1,0 +1,399 @@
+00001	N3851	section tech: the technology's name
+00006	N3851	section version: the file's version
+00100	E3807	ndc: the type ndiff
+00101	E3807	pdc: the type pdiff
+00109	N3851	section styles: display styles
+00185	N3851	section compose: paint rules for editing
+00235	E3803	section connect: the connectivity Magic extracts with: a DRC deck holds none
+00260	N3851	section cifoutput: GDS output styles
+01498	N3851	labels BB: texts, no check
+01501	E3807	layer nwell: CIF layer CWN, read from every datatype of GDS layer 42
+01505	E3804	calma: CWN 42: every datatype, which a GPurify layer cannot name
+01507	E3807	layer rnw: CIF layer CWN, read from every datatype of GDS layer 42
+01514	E3804	calma: CWN 42: every datatype, which a GPurify layer cannot name
+01516	E3807	layer rnw: CIF layer CWN, read from every datatype of GDS layer 42
+01522	E3804	calma: CWN 42: every datatype, which a GPurify layer cannot name
+01524	E3807	layer pseudo_rnwell: CIF layer CRW, read from every datatype of GDS layer 65
+01526	E3804	calma: CRW 65: every datatype, which a GPurify layer cannot name
+01528	E3807	layer pwell: CIF layer CWP, read from every datatype of GDS layer 41
+01531	E3804	calma: CWP 41: every datatype, which a GPurify layer cannot name
+01533	E3807	layer diff: CIF layer CAA, read from every datatype of GDS layer 43
+01541	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01543	E3807	layer tran: no such type
+01551	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01553	E3804	calma: CSN 45: every datatype, which a GPurify layer cannot name
+01555	E3804	calma: CSP 44: every datatype, which a GPurify layer cannot name
+01557	E3807	layer ndiff: no such type
+01568	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01570	E3807	layer rnd: CIF layer CAA, read from every datatype of GDS layer 43
+01579	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01581	E3807	layer rnd: CIF layer CAA, read from every datatype of GDS layer 43
+01590	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01592	E3807	layer pseudo_rndiff: no such type
+01601	E3804	calma: CRD 66: every datatype, which a GPurify layer cannot name
+01603	E3807	layer pdiff: no such type
+01616	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01618	E3807	layer rpd: CIF layer CAA, read from every datatype of GDS layer 43
+01629	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01631	E3807	layer rpd: CIF layer CAA, read from every datatype of GDS layer 43
+01641	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01643	E3807	layer pseudo_rpdiff: no such type
+01653	E3804	calma: CRD 66: every datatype, which a GPurify layer cannot name
+01655	E3807	layer nfet: CIF layer CAA, read from every datatype of GDS layer 43
+01665	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01667	E3807	layer pfet: CIF layer CAA, read from every datatype of GDS layer 43
+01679	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01681	E3807	layer nsd: CIF layer CAA, read from every datatype of GDS layer 43
+01689	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01691	E3807	layer psd: CIF layer CAA, read from every datatype of GDS layer 43
+01701	E3804	calma: CAA 43: every datatype, which a GPurify layer cannot name
+01703	E3807	layer ndc: CIF layer CAA, read from every datatype of GDS layer 43
+01714	E3804	calma: CCA 48: every datatype, which a GPurify layer cannot name
+01716	E3807	layer ndc: CIF layer CAA, read from every datatype of GDS layer 43
+01727	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01729	E3807	layer nsc: CIF layer CAA, read from every datatype of GDS layer 43
+01740	E3804	calma: CCA 48: every datatype, which a GPurify layer cannot name
+01742	E3807	layer nsc: CIF layer CAA, read from every datatype of GDS layer 43
+01753	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01755	E3807	layer pdc: CIF layer CAA, read from every datatype of GDS layer 43
+01766	E3804	calma: CCA 48: every datatype, which a GPurify layer cannot name
+01768	E3807	layer pdc: CIF layer CAA, read from every datatype of GDS layer 43
+01779	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01781	E3807	layer psc: CIF layer CAA, read from every datatype of GDS layer 43
+01792	E3804	calma: CCA 48: every datatype, which a GPurify layer cannot name
+01794	E3807	layer psc: CIF layer CAA, read from every datatype of GDS layer 43
+01806	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01808	E3807	layer poly: CIF layer CPG, read from every datatype of GDS layer 46
+01811	E3804	calma: CPG 46: every datatype, which a GPurify layer cannot name
+01813	E3807	layer rp: CIF layer CPG, read from every datatype of GDS layer 46
+01816	E3804	calma: CPG 46: every datatype, which a GPurify layer cannot name
+01818	E3807	layer rp: CIF layer CPG, read from every datatype of GDS layer 46
+01820	E3804	calma: CPG 46: every datatype, which a GPurify layer cannot name
+01822	E3807	layer pseudo_rpoly: CIF layer CRG, read from every datatype of GDS layer 67
+01824	E3804	calma: CRG 67: every datatype, which a GPurify layer cannot name
+01826	E3807	layer pc: CIF layer CCP, read from every datatype of GDS layer 47
+01835	E3804	calma: CCP 47: every datatype, which a GPurify layer cannot name
+01837	E3807	layer pc: CIF layer CCC, read from every datatype of GDS layer 25
+01846	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01848	E3807	layer gc: CIF layer CCP, read from every datatype of GDS layer 47
+01851	E3804	calma: CCP 47: every datatype, which a GPurify layer cannot name
+01853	E3807	layer gc: CIF layer CCP, read from every datatype of GDS layer 47
+01855	E3804	calma: CCP 47: every datatype, which a GPurify layer cannot name
+01857	E3807	layer gc: CIF layer CCA, read from every datatype of GDS layer 48
+01861	E3804	calma: CCA 48: every datatype, which a GPurify layer cannot name
+01863	E3807	layer gc: CIF layer CCA, read from every datatype of GDS layer 48
+01866	E3804	calma: CCA 48: every datatype, which a GPurify layer cannot name
+01868	E3807	layer gc: CIF layer CCC, read from every datatype of GDS layer 25
+01875	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01877	E3807	layer gc: CIF layer CCC, read from every datatype of GDS layer 25
+01880	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+01882	E3807	layer gc2: CIF layer CCE, read from every datatype of GDS layer 55
+01885	E3804	calma: CCE 55: every datatype, which a GPurify layer cannot name
+01887	E3807	layer gc2: CIF layer CCE, read from every datatype of GDS layer 55
+01889	E3804	calma: CCE 55: every datatype, which a GPurify layer cannot name
+01891	E3807	layer gv1: CIF layer CV1, read from every datatype of GDS layer 50
+01894	E3804	calma: CV1 50: every datatype, which a GPurify layer cannot name
+01896	E3807	layer gv1: CIF layer CV1, read from every datatype of GDS layer 50
+01899	E3804	calma: CV1 50: every datatype, which a GPurify layer cannot name
+01901	E3807	layer gv2: CIF layer CV2, read from every datatype of GDS layer 61
+01904	E3804	calma: CV2 61: every datatype, which a GPurify layer cannot name
+01906	E3807	layer gv2: CIF layer CV2, read from every datatype of GDS layer 61
+01909	E3804	calma: CV2 61: every datatype, which a GPurify layer cannot name
+01911	E3807	layer m2c: CIF layer CV1, read from every datatype of GDS layer 50
+01918	E3804	calma: CV1 50: every datatype, which a GPurify layer cannot name
+01920	E3807	layer m1: CIF layer CM1, read from every datatype of GDS layer 49
+01925	E3804	calma: CM1 49: every datatype, which a GPurify layer cannot name
+01927	E3807	layer rm1: CIF layer CRM, read from every datatype of GDS layer 70
+01929	E3804	calma: CRM 70: every datatype, which a GPurify layer cannot name
+01931	E3807	layer rm1: CIF layer CRF, read from every datatype of GDS layer 71
+01933	E3804	calma: CRF 71: every datatype, which a GPurify layer cannot name
+01935	E3807	layer pseudo_rmetal1: CIF layer CRF, read from every datatype of GDS layer 71
+01937	E3804	calma: CRF 71: every datatype, which a GPurify layer cannot name
+01939	E3807	layer m1p: CIF layer CMFP, read from every datatype of GDS layer 81
+01941	E3804	calma: CMFP 81: every datatype, which a GPurify layer cannot name
+01943	E3807	layer m2: CIF layer CM2, read from every datatype of GDS layer 51
+01948	E3804	calma: CM2 51: every datatype, which a GPurify layer cannot name
+01950	E3807	layer rm2: CIF layer CRM, read from every datatype of GDS layer 70
+01952	E3804	calma: CRM 70: every datatype, which a GPurify layer cannot name
+01954	E3807	layer rm2: CIF layer CRS, read from every datatype of GDS layer 72
+01956	E3804	calma: CRS 72: every datatype, which a GPurify layer cannot name
+01958	E3807	layer pseudo_rmetal2: CIF layer CRS, read from every datatype of GDS layer 72
+01960	E3804	calma: CRS 72: every datatype, which a GPurify layer cannot name
+01962	E3807	layer m2p: CIF layer CMSP, read from every datatype of GDS layer 82
+01964	E3804	calma: CMSP 82: every datatype, which a GPurify layer cannot name
+01966	E3807	layer fp: CIF layer 100, read from every datatype of GDS layer 100
+01967	E3804	calma: 100 100: every datatype, which a GPurify layer cannot name
+01969	E3807	layer fm1: CIF layer 101, read from every datatype of GDS layer 101
+01970	E3804	calma: 101 101: every datatype, which a GPurify layer cannot name
+01972	E3807	layer fm2: CIF layer 102, read from every datatype of GDS layer 102
+01973	E3804	calma: 102 102: every datatype, which a GPurify layer cannot name
+01975	E3807	layer fm3: CIF layer 103, read from every datatype of GDS layer 103
+01976	E3804	calma: 103 103: every datatype, which a GPurify layer cannot name
+01978	E3807	layer fa: CIF layer 109, read from every datatype of GDS layer 109
+01979	E3804	calma: 109 109: every datatype, which a GPurify layer cannot name
+01981	E3807	layer fn: CIF layer 119, read from every datatype of GDS layer 119
+01982	E3804	calma: 119 119: every datatype, which a GPurify layer cannot name
+01984	E3807	layer fapm: CIF layer 110, read from every datatype of GDS layer 110
+01985	E3804	calma: 110 110: every datatype, which a GPurify layer cannot name
+01987	E3807	layer m3c: CIF layer CV2, read from every datatype of GDS layer 61
+01994	E3804	calma: CV2 61: every datatype, which a GPurify layer cannot name
+01996	E3807	layer m3: CIF layer CM3, read from every datatype of GDS layer 62
+02001	E3804	calma: CM3 62: every datatype, which a GPurify layer cannot name
+02003	E3807	layer rm3: CIF layer CRM, read from every datatype of GDS layer 70
+02005	E3804	calma: CRM 70: every datatype, which a GPurify layer cannot name
+02007	E3807	layer rm3: CIF layer CRT, read from every datatype of GDS layer 73
+02009	E3804	calma: CRT 73: every datatype, which a GPurify layer cannot name
+02011	E3807	layer pseudo_rmetal3: CIF layer CRT, read from every datatype of GDS layer 73
+02013	E3804	calma: CRT 73: every datatype, which a GPurify layer cannot name
+02015	E3807	layer m3p: CIF layer CMTP, read from every datatype of GDS layer 83
+02017	E3804	calma: CMTP 83: every datatype, which a GPurify layer cannot name
+02019	E3807	layer pad: CIF layer XP, read from every datatype of GDS layer 26
+02021	E3804	calma: XP 26: every datatype, which a GPurify layer cannot name
+02023	E3807	layer glass: CIF layer COG, read from every datatype of GDS layer 52
+02027	E3804	calma: COG 52: every datatype, which a GPurify layer cannot name
+02029	E3807	layer nfi: CIF layer CFI, read from every datatype of GDS layer 27
+02032	E3804	calma: CFI 27: every datatype, which a GPurify layer cannot name
+02034	E3807	layer pfi: CIF layer CFI, read from every datatype of GDS layer 27
+02037	E3804	calma: CFI 27: every datatype, which a GPurify layer cannot name
+02039	E3807	layer hr: CIF layer CHR, read from every datatype of GDS layer 34
+02041	E3804	calma: CHR 34: every datatype, which a GPurify layer cannot name
+02043	E3807	layer phr: CIF layer CEL, read from every datatype of GDS layer 56
+02045	E3804	calma: CEL 56: every datatype, which a GPurify layer cannot name
+02047	E3807	layer ecap: CIF layer CEL, read from every datatype of GDS layer 56
+02050	E3804	calma: CEL 56: every datatype, which a GPurify layer cannot name
+02052	E3807	layer poly2: CIF layer CEL, read from every datatype of GDS layer 56
+02055	E3804	calma: CEL 56: every datatype, which a GPurify layer cannot name
+02057	E3807	layer rp2: CIF layer CEL, read from every datatype of GDS layer 56
+02059	E3804	calma: CEL 56: every datatype, which a GPurify layer cannot name
+02061	E3807	layer pseudo_rpoly2: CIF layer CRG2, read from every datatype of GDS layer 68
+02063	E3804	calma: CRG2 68: every datatype, which a GPurify layer cannot name
+02065	E3807	layer elc: CIF layer CCE, read from every datatype of GDS layer 55
+02070	E3804	calma: CCE 55: every datatype, which a GPurify layer cannot name
+02072	E3807	layer elc: CIF layer CCC, read from every datatype of GDS layer 25
+02077	E3804	calma: CCC 25: every datatype, which a GPurify layer cannot name
+02079	E3807	layer comment: CIF layer CX, read from every datatype of GDS layer 63
+02081	E3804	calma: CX 63: every datatype, which a GPurify layer cannot name
+02083	E3804	calma: CTA 60: every datatype, which a GPurify layer cannot name
+02085	E3804	calma: CRW 65: every datatype, which a GPurify layer cannot name
+02086	E3804	calma: CRG 67: every datatype, which a GPurify layer cannot name
+02087	E3804	calma: CRD 66: every datatype, which a GPurify layer cannot name
+02088	E3804	calma: CRE 64: every datatype, which a GPurify layer cannot name
+02089	E3804	calma: CRF 71: every datatype, which a GPurify layer cannot name
+02090	E3804	calma: CRS 72: every datatype, which a GPurify layer cannot name
+02091	E3804	calma: CRT 73: every datatype, which a GPurify layer cannot name
+02092	E3804	calma: CRM 70: every datatype, which a GPurify layer cannot name
+02095	N3851	cifinput style lambda=0.30(s): another reading of the GDS layers
+02698	N3851	cifinput style lambda=0.30(ps): another reading of the GDS layers
+03302	N3851	cifinput style lambda=0.30(): another reading of the GDS layers
+03903	N3851	cifinput style lambda=0.30(c): another reading of the GDS layers
+04363	N3851	cifinput style lambda=0.30(cs): another reading of the GDS layers
+04825	N3851	cifinput style lambda=0.30(cps): another reading of the GDS layers
+05288	N3851	cifinput style lambda=0.30(cp): another reading of the GDS layers
+05748	N3851	cifinput style fill-only: another reading of the GDS layers
+05776	N3851	section mzrouter: router settings
+05796	E3807	width: nwell, whose cifinput layer was refused
+05799	E3807	width: rnw, whose cifinput layer was refused
+05802	E3807	width: pwell, whose cifinput layer was refused
+05805	E3807	width: the type ndiff
+05808	E3807	width: nfet, whose cifinput layer was refused
+05811	N3856	types nselect: no cifinput layer reads them, so the rule never fires
+05814	N3856	types pselect: no cifinput layer reads them, so the rule never fires
+05817	E3807	width: pc, whose cifinput layer was refused
+05820	E3807	width: gc, whose cifinput layer was refused
+05823	N3856	types ndc/m1: no cifinput layer reads them, so the rule never fires
+05826	E3807	width: nsc, whose cifinput layer was refused
+05829	N3856	types pdc/m1: no cifinput layer reads them, so the rule never fires
+05832	E3807	width: psc, whose cifinput layer was refused
+05835	E3807	width: elc, whose cifinput layer was refused
+05838	E3807	width: gv1, whose cifinput layer was refused
+05841	E3807	width: m2c, whose cifinput layer was refused
+05844	E3807	width: m2c, whose cifinput layer was refused
+05847	E3807	width: ecap, whose cifinput layer was refused
+05850	E3807	width: poly2, whose cifinput layer was refused
+05853	E3807	width: gc2, whose cifinput layer was refused
+05856	E3807	width: elc, whose cifinput layer was refused
+05859	E3807	width: gv2, whose cifinput layer was refused
+05862	E3807	width: m3c, whose cifinput layer was refused
+05865	E3807	width: m3c, whose cifinput layer was refused
+05868	E3807	width: hr, whose cifinput layer was refused
+05871	E3807	width: phr, whose cifinput layer was refused
+05874	E3807	width: nfi, whose cifinput layer was refused
+05877	E3807	spacing: nwell, whose cifinput layer was refused
+05880	E3807	spacing: pwell, whose cifinput layer was refused
+05883	E3807	spacing: rnw, whose cifinput layer was refused
+05886	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05889	E3807	spacing: the type ndiff
+05892	E3807	spacing: nwell, whose cifinput layer was refused
+05895	E3807	spacing: pwell, whose cifinput layer was refused
+05898	E3807	spacing: the type ndiff
+05901	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05904	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05907	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05910	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05913	E3807	spacing: the type ndiff
+05916	E3807	spacing: the type pdiff
+05919	E3807	spacing: nwell, whose cifinput layer was refused
+05922	E3807	spacing: pwell, whose cifinput layer was refused
+05925	E3807	spacing: psd, whose cifinput layer was refused
+05928	E3807	spacing: nsd, whose cifinput layer was refused
+05931	E3807	spacing: the type ndiff
+05934	E3807	spacing: the type pdiff
+05937	E3807	spacing: nfet, whose cifinput layer was refused
+05940	E3807	spacing: nfet, whose cifinput layer was refused
+05943	E3807	spacing: fp, whose cifinput layer was refused
+05946	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05949	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05952	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05955	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05958	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05961	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05964	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05973	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05976	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05979	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05982	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05985	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05988	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05991	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05994	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05997	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06000	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06003	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06006	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06009	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06012	E3807	width: psd, whose cifinput layer was refused
+06015	N3856	types nselect: no cifinput layer reads them, so the rule never fires
+06018	N3856	types pselect: no cifinput layer reads them, so the rule never fires
+06021	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06024	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06027	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06030	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06033	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06036	E3807	spacing: gc, whose cifinput layer was refused
+06039	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06042	E3807	spacing: gv1, whose cifinput layer was refused
+06045	E3807	spacing: poly, whose cifinput layer was refused
+06048	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06051	E3807	spacing: gc, whose cifinput layer was refused
+06054	E3807	spacing: nsc, whose cifinput layer was refused
+06057	E3807	spacing: psc, whose cifinput layer was refused
+06060	E3807	spacing: nfet, whose cifinput layer was refused
+06063	E3807	spacing: nfet, whose cifinput layer was refused
+06066	E3807	spacing: the type ndiff
+06069	E3807	spacing: the type ndiff
+06072	E3807	spacing: pc, whose cifinput layer was refused
+06075	E3807	spacing: elc, whose cifinput layer was refused
+06078	E3807	spacing: elc, whose cifinput layer was refused
+06081	E3807	spacing: fm1, whose cifinput layer was refused
+06084	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06087	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06090	E3807	spacing: gv1, whose cifinput layer was refused
+06093	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06096	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06099	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06102	E3807	spacing: gc, whose cifinput layer was refused
+06105	E3807	spacing: gc, whose cifinput layer was refused
+06108	E3807	spacing: gc, whose cifinput layer was refused
+06111	E3807	spacing: m2c, whose cifinput layer was refused
+06114	E3807	spacing: m2c, whose cifinput layer was refused
+06117	E3807	spacing: fm2, whose cifinput layer was refused
+06120	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06123	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06126	E3807	width: glass, whose cifinput layer was refused
+06129	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06132	E3807	spacing: ecap, whose cifinput layer was refused
+06135	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06138	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06141	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06144	E3807	spacing: ecap, whose cifinput layer was refused
+06147	E3807	spacing: ecap, whose cifinput layer was refused
+06150	E3807	spacing: poly2, whose cifinput layer was refused
+06153	E3807	spacing: poly2, whose cifinput layer was refused
+06156	E3807	spacing: poly2, whose cifinput layer was refused
+06159	E3807	spacing: gc2, whose cifinput layer was refused
+06162	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06165	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06168	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06171	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06174	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06177	E3807	spacing: gv2, whose cifinput layer was refused
+06180	E3807	spacing: gv2, whose cifinput layer was refused
+06183	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06186	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06189	E3807	spacing: gv1, whose cifinput layer was refused
+06192	E3807	spacing: gv1, whose cifinput layer was refused
+06195	E3807	spacing: m3c, whose cifinput layer was refused
+06198	E3807	spacing: m3c, whose cifinput layer was refused
+06201	E3807	spacing: fm3, whose cifinput layer was refused
+06204	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06207	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06210	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06213	E3807	spacing: hr, whose cifinput layer was refused
+06216	E3807	spacing: hr, whose cifinput layer was refused
+06219	E3807	spacing: hr, whose cifinput layer was refused
+06222	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06225	E3807	spacing: hr, whose cifinput layer was refused
+06228	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06231	E3807	spacing: nwell, whose cifinput layer was refused
+06234	E3807	spacing: phr, whose cifinput layer was refused
+06237	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06240	E3807	spacing: nfi, whose cifinput layer was refused
+06243	E3807	spacing: pfi, whose cifinput layer was refused
+06246	E3807	spacing: nfi, whose cifinput layer was refused
+06249	E3807	spacing: the type pdiff
+06252	E3807	spacing: the type ndiff
+06255	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06258	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06261	E3807	spacing: fa, whose cifinput layer was refused
+06264	E3807	width: fa, whose cifinput layer was refused
+06267	E3807	width: fapm, whose cifinput layer was refused
+06270	E3807	width: fp, whose cifinput layer was refused
+06273	E3807	width: fm1, whose cifinput layer was refused
+06276	E3807	width: fm2, whose cifinput layer was refused
+06279	E3807	width: fm3, whose cifinput layer was refused
+06282	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06285	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06288	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06291	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06294	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06297	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06300	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06303	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06306	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06309	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06312	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06315	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06318	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06321	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06324	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06327	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06330	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06333	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06336	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06339	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06342	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06345	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06348	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06351	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06354	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06357	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06359	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06361	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+06364	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06366	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06368	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06370	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06372	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+06375	E3807	width: m1p, whose cifinput layer was refused
+06378	E3807	spacing: m1p, whose cifinput layer was refused
+06381	E3807	width: m2p, whose cifinput layer was refused
+06384	E3807	spacing: m2p, whose cifinput layer was refused
+06387	E3807	width: m3p, whose cifinput layer was refused
+06390	E3807	spacing: m3p, whose cifinput layer was refused
+06411	E3804	stepsize: a rule GPurify's deck has no exact counterpart for
+06419	E3803	section lef: LEF layer names: a DRC deck holds none
+06433	E3803	section extract: device and parasitic extraction: a DRC deck holds none
+06649	N3851	section wiring: router settings
+06658	N3851	section router: router settings
+06666	N3851	section plowing: plowing settings
+06673	N3851	section plot: plot styles

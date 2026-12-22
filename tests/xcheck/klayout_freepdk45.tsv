@@ -1,0 +1,163 @@
+# Ledger F09: OpenRAM's FreePDK45 KLayout DRC script (technology/freepdk45/tech/freepdk45.lydrc,
+# pinned in tests/foundry/pdks.tsv), translated by `gpurify deck --from klayout-drc`, against the
+# script run in KLayout 0.30 on OpenRAM's ten FreePDK45 library cells and a seeded random layout
+# (tests/gpurify/klayout_ledger.zig). A differs row names its cause; ours_missing rows are the
+# script's outputs the translation refuses (the refused file names the statements).
+ours	foundry	check	status	note
+WELL.1	WELL.1	WELL.1	agrees	
+WELL.4 WELL.4.notch	WELL.4	WELL.4	agrees	
+VT.1 VT.1._2	VT.1	VT.1	agrees	
+POLY.1	POLY.1	POLY.1	agrees	
+POLY.3	POLY.3	POLY.3	agrees	
+POLY.4	POLY.4	POLY.4	agrees	
+POLY.5	POLY.5	POLY.5	differs	space(a, b, projection) reports shapes that overlap or abut at 0; KLayout's projection separation never reports overlapping shapes
+POLY.6 POLY.6.notch	POLY.6	POLY.6	agrees	
+ACTIVE.1	ACTIVE.1	ACTIVE.1	agrees	
+ACTIVE.2 ACTIVE.2.notch	ACTIVE.2	ACTIVE.2	agrees	
+ACTIVE.3	ACTIVE.3	ACTIVE.3	agrees	
+ACTIVE.4	ACTIVE.4	ACTIVE.4	agrees	
+IMPLANT.1	IMPLANT.1	IMPLANT.1	differs	space(a, b, projection) reports shapes that overlap or abut at 0; KLayout's projection separation never reports overlapping shapes
+IMPLANT.2	IMPLANT.2	IMPLANT.2	differs	space(a, b, projection) reports shapes that overlap or abut at 0; KLayout's projection separation never reports overlapping shapes
+IMPLANT.3	IMPLANT.3	IMPLANT.3	agrees	
+IMPLANT.4 IMPLANT.4.notch	IMPLANT.4	IMPLANT.4	agrees	
+IMPLANT.5	IMPLANT.5	IMPLANT.5	agrees	
+CONTACT.1	CONTACT.1	CONTACT.1	agrees	
+CONTACT.2 CONTACT.2.notch	CONTACT.2	CONTACT.2	agrees	
+CONTACT.3	CONTACT.3	CONTACT.3	agrees	
+CONTACT.4	CONTACT.4	CONTACT.4	agrees	
+CONTACT.5	CONTACT.5	CONTACT.5	agrees	
+CONTACT.6	CONTACT.6	CONTACT.6	differs	the outside-edge reading of a two-layer separation reports edge pieces beside an overlap (and drops abutting shapes) where KLayout's separation skips overlapping shapes and reports abutting ones at 0
+METAL1.1	METAL1.1	METAL1.1	agrees	
+METAL1.2 METAL1.2.notch	METAL1.2	METAL1.2	agrees	
+-	METAL1.3	METAL1.3	ours_missing	
+-	METAL1.4	METAL1.4	ours_missing	
+-	METAL1.5	METAL1.5	ours_missing	
+-	METAL1.6	METAL1.6	ours_missing	
+-	METAL1.7	METAL1.7	ours_missing	
+-	METAL1.8	METAL1.8	ours_missing	
+-	METAL1.9	METAL1.9	ours_missing	
+VIA1.1	VIA1.1	VIA1.1	agrees	
+VIA1.2 VIA1.2.notch	VIA1.2	VIA1.2	agrees	
+VIA1.3	VIA1.3	VIA1.3	agrees	
+VIA1.4	VIA1.4	VIA1.4	agrees	
+METAL2.1	METAL2.1	METAL2.1	agrees	
+METAL2.2 METAL2.2.notch	METAL2.2	METAL2.2	agrees	
+-	METAL2.3	METAL2.3	ours_missing	
+-	METAL2.4	METAL2.4	ours_missing	
+-	METAL2.5	METAL2.5	ours_missing	
+-	METAL2.6	METAL2.6	ours_missing	
+-	METAL2.7	METAL2.7	ours_missing	
+-	METAL2.8	METAL2.8	ours_missing	
+-	METAL2.9	METAL2.9	ours_missing	
+VIA2.1	VIA2.1	VIA2.1	agrees	
+VIA2.2 VIA2.2.notch	VIA2.2	VIA2.2	agrees	
+VIA2.3	VIA2.3	VIA2.3	agrees	
+VIA2.4	VIA2.4	VIA2.4	agrees	
+METAL3.1	METAL3.1	METAL3.1	agrees	
+METAL3.2 METAL3.2.notch	METAL3.2	METAL3.2	agrees	
+-	METAL3.3	METAL3.3	ours_missing	
+-	METAL3.4	METAL3.4	ours_missing	
+-	METAL3.5	METAL3.5	ours_missing	
+-	METAL3.6	METAL3.6	ours_missing	
+-	METAL3.7	METAL3.7	ours_missing	
+-	METAL3.8	METAL3.8	ours_missing	
+-	METAL3.9	METAL3.9	ours_missing	
+VIA3.1	VIA3.1	VIA3.1	agrees	
+VIA3.2 VIA3.2.notch	VIA3.2	VIA3.2	agrees	
+VIA3.3	VIA3.3	VIA3.3	agrees	
+VIA3.4	VIA3.4	VIA3.4	agrees	
+METAL4.1	METAL4.1	METAL4.1	agrees	
+METAL4.2 METAL4.2.notch	METAL4.2	METAL4.2	agrees	
+-	METAL4.6	METAL4.6	ours_missing	
+-	METAL4.7	METAL4.7	ours_missing	
+-	METAL4.8	METAL4.8	ours_missing	
+VIA4.1	VIA4.1	VIA4.1	agrees	
+VIA4.2 VIA4.2.notch	VIA4.2	VIA4.2	agrees	
+VIA4.3	VIA4.3	VIA4.3	agrees	
+VIA4.4	VIA4.4	VIA4.4	agrees	
+METAL5.1	METAL5.1	METAL5.1	agrees	
+METAL5.2 METAL5.2.notch	METAL5.2	METAL5.2	agrees	
+-	METAL5.6	METAL5.6	ours_missing	
+-	METAL5.7	METAL5.7	ours_missing	
+-	METAL5.8	METAL5.8	ours_missing	
+VIA5.1	VIA5.1	VIA5.1	agrees	
+VIA5.2 VIA5.2.notch	VIA5.2	VIA5.2	agrees	
+VIA5.3	VIA5.3	VIA5.3	agrees	
+VIA5.4	VIA5.4	VIA5.4	agrees	
+METAL6.1	METAL6.1	METAL6.1	agrees	
+METAL6.2 METAL6.2.notch	METAL6.2	METAL6.2	agrees	
+-	METAL6.6	METAL6.6	ours_missing	
+-	METAL6.7	METAL6.7	ours_missing	
+-	METAL6.8	METAL6.8	ours_missing	
+VIA6.1 VIA6.1._2	VIA6.1	VIA6.1	agrees	
+VIA6.2 VIA6.2.notch VIA6.2._2 VIA6.2._2.notch	VIA6.2	VIA6.2	agrees	
+VIA6.3	VIA6.3	VIA6.3	agrees	
+VIA6.4	VIA6.4	VIA6.4	agrees	
+METAL7.1	METAL7.1	METAL7.1	agrees	
+METAL7.2 METAL7.2.notch	METAL7.2	METAL7.2	agrees	
+-	METAL7.7	METAL7.7	ours_missing	
+-	METAL7.8	METAL7.8	ours_missing	
+-	METAL7.9	METAL7.9	ours_missing	
+VIA7.3	VIA7.3	VIA7.3	agrees	
+VIA7.4	VIA7.4	VIA7.4	agrees	
+METAL8.1	METAL8.1	METAL8.1	agrees	
+METAL8.2 METAL8.2.notch	METAL8.2	METAL8.2	agrees	
+-	METAL8.7	METAL8.7	ours_missing	
+-	METAL8.8	METAL8.8	ours_missing	
+-	METAL8.9	METAL8.9	ours_missing	
+VIA8.1	VIA8.1	VIA8.1	agrees	
+VIA8.2 VIA8.2.notch	VIA8.2	VIA8.2	agrees	
+VIA8.3	VIA8.3	VIA8.3	agrees	
+VIA8.4	VIA8.4	VIA8.4	agrees	
+METAL9.1	METAL9.1	METAL9.1	agrees	
+METAL9.2 METAL9.2.notch	METAL9.2	METAL9.2	differs	KLayout's space is shielded and skips a pair with a third shape of the layer between them; GPurify measures across it (random layout)
+-	METAL9.7	METAL9.7	ours_missing	
+-	METAL9.8	METAL9.8	ours_missing	
+-	METAL9.9	METAL9.9	ours_missing	
+VIA9.1	VIA9.1	VIA9.1	agrees	
+VIA9.2 VIA9.2.notch	VIA9.2	VIA9.2	agrees	
+VIA9.3	VIA9.3	VIA9.3	agrees	
+VIA9.4	VIA9.4	VIA9.4	agrees	
+METAL10.1	METAL10.1	METAL10.1	agrees	
+METAL10.2 METAL10.2.notch	METAL10.2	METAL10.2	agrees	
+-	METAL10.7	METAL10.7	ours_missing	
+-	METAL10.8	METAL10.8	ours_missing	
+-	METAL10.9	METAL10.9	ours_missing	
+-	GRID: vertexes on layer well not on grid of 0.0025	GRID: vertexes on layer well not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer active not on grid of 0.0025	GRID: vertexes on layer active not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer vtg not on grid of 0.0025	GRID: vertexes on layer vtg not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer vth not on grid of 0.0025	GRID: vertexes on layer vth not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer pplus not on grid of 0.0025	GRID: vertexes on layer pplus not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer nplus not on grid of 0.0025	GRID: vertexes on layer nplus not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer poly not on grid of 0.0025	GRID: vertexes on layer poly not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer thkox not on grid of 0.0025	GRID: vertexes on layer thkox not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer cont not on grid of 0.0025	GRID: vertexes on layer cont not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal1 not on grid of 0.0025	GRID: vertexes on layer metal1 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via1 not on grid of 0.0025	GRID: vertexes on layer via1 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal2 not on grid of 0.0025	GRID: vertexes on layer metal2 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via2 not on grid of 0.0025	GRID: vertexes on layer via2 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal3 not on grid of 0.0025	GRID: vertexes on layer metal3 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via3 not on grid of 0.0025	GRID: vertexes on layer via3 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal4 not on grid of 0.0025	GRID: vertexes on layer metal4 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via4 not on grid of 0.0025	GRID: vertexes on layer via4 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal5 not on grid of 0.0025	GRID: vertexes on layer metal5 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via5 not on grid of 0.0025	GRID: vertexes on layer via5 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal6 not on grid of 0.0025	GRID: vertexes on layer metal6 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via6 not on grid of 0.0025	GRID: vertexes on layer via6 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal7 not on grid of 0.0025	GRID: vertexes on layer metal7 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via7 not on grid of 0.0025	GRID: vertexes on layer via7 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal8 not on grid of 0.0025	GRID: vertexes on layer metal8 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via8 not on grid of 0.0025	GRID: vertexes on layer via8 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal9 not on grid of 0.0025	GRID: vertexes on layer metal9 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer via9 not on grid of 0.0025	GRID: vertexes on layer via9 not on grid of 0.0025	ours_missing	
+-	GRID: vertexes on layer metal10 not on grid of 0.0025	GRID: vertexes on layer metal10 not on grid of 0.0025	ours_missing	
+-	METAL1_ANTENNA	METAL1_ANTENNA	ours_missing	
+-	METAL2_ANTENNA	METAL2_ANTENNA	ours_missing	
+-	METAL3_ANTENNA	METAL3_ANTENNA	ours_missing	
+-	METAL4_ANTENNA	METAL4_ANTENNA	ours_missing	
+-	METAL5_ANTENNA	METAL5_ANTENNA	ours_missing	
+-	METAL6_ANTENNA	METAL6_ANTENNA	ours_missing	
+-	METAL7_ANTENNA	METAL7_ANTENNA	ours_missing	
+-	METAL8_ANTENNA	METAL8_ANTENNA	ours_missing	
+-	METAL9_ANTENNA	METAL9_ANTENNA	ours_missing	
+-	METAL10_ANTENNA	METAL10_ANTENNA	ours_missing	

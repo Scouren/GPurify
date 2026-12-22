@@ -3,7 +3,8 @@
 `gpurify deck --from` reads a rule deck written for another verifier and writes it as a GPurify
 deck. It reads Siemens Calibre SVRF, Cadence Pegasus PVL and Synopsys IC Validator PXL, as long as
 the deck is not encrypted. Each statement it does not carry over is named on standard error with
-its file, its line and a code. No statement is dropped without a line saying so.
+its file, its line and a code. No statement is dropped without a line saying so. KLayout DRC and LVS
+scripts have [their own page](klayout.md), and so do [Magic technology files](magic.md).
 
 ```sh
 gpurify deck <deck> --from <svrf|pvl|pxl> [--precision <units>] [--partial]

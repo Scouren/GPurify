@@ -1,0 +1,103 @@
+00022	N3851	`require"time"`
+00023	N3851	`require"logger"`
+00024	N3851	`require"json"`
+00025	N3851	`require"pathname"`
+00026	N3851	`require"etc"`
+00028	E3820	`exec_start_time=Time.now`: the constant Time.now
+00031	E3820	`formatter=proc do|_severity,datetime,_progname ...` and its lines up to `end`
+00037	E3820	`file_logger=Logger.new($log)`: the constant Logger.new
+00038	E3820	`file_logger.formatter=formatter`: an assignment to `.formatter`
+00041	E3820	`stdout_logger=Logger.new($stdout)`: the constant Logger.new
+00042	E3820	`stdout_logger.formatter=formatter`: an assignment to `.formatter`
+00045	E3820	`$stdout.sync=true`: an assignment to `.sync`
+00048	E3820	`class MultiLogger` and its lines up to `end`
+00067	N3851	`logger=MultiLogger.new(stdout_logger,file_logger ...`
+00073	N3851	`logger.info("Starting running IHP-SG13G2 KLayout DRC runset on #{$input}" ...`
+00074	N3851	`logger.info("Ruby Version for klayout: #{RUBY_VERSION}" ...`
+00084	N3851	`logger.info("Loading database to memory is complete." ...`
+00090	E3820	`layout_dir=Pathname.new(RBA::CellView.active ...`: the constant Pathname.new.parent.realpath
+00091	E3807	`report_path=layout_dir.join("sg13g2_drc_main.lyrdb" ...`: layout_dir, whose assignment is refused
+00092	N3851	`logger.info("IHP-SG13G2 KLayout DRC runset output at default location: #{report_path}" ...`
+00093	N3851	`report("Main DRC Run Report at",report_path ...`
+00100	N3851	`logger.info("Evaluate switches.")`
+00102	E3820	`def bool_check?(obj)` and its lines up to `end`
+00106	E3821	`TABLES=($tables||"main").split`: the method .split on string
+00107	N3851	`logger.info("tables selected: #{TABLES.join(' ')}" ...`
+00110	E3820	`def setup_run_mode(run_mode)` and its lines up to `end`
+00123	E3820	`$threads=($threads||Etc.nprocessors).to_i`: the constant Etc.nprocessors.to_i
+00124	N3851	`threads($threads)`
+00125	N3851	`logger.info("KLayout will use #{$threads} thread(s) in tiling mode." ...`
+00129	E3821	`setup_run_mode($run_mode)`: the function setup_run_mode
+00130	N3851	`logger.info("#{$run_mode} mode is enabled." ...`
+00133	E3821	`FEOL=!bool_check?($no_feol)`: the function bool_check?
+00134	N3851	`logger.info("FEOL enabled: #{FEOL}")`
+00137	E3821	`BEOL=!bool_check?($no_beol)`: the function bool_check?
+00138	N3851	`logger.info("BEOL enabled: #{BEOL}")`
+00141	E3821	`OFFGRID=!bool_check?($no_offgrid)`: the function bool_check?
+00142	N3851	`logger.info("OFFGRID enabled: #{OFFGRID}" ...`
+00145	E3821	`ANGLE=!bool_check?($no_angle)`: the function bool_check?
+00146	N3851	`logger.info("ANGLE enabled: #{ANGLE}")`
+00149	E3821	`PIN=!bool_check?($no_pin)`: the function bool_check?
+00150	N3851	`logger.info("PIN enabled: #{PIN}")`
+00153	E3821	`FORBIDDEN=!bool_check?($no_forbidden)`: the function bool_check?
+00154	N3851	`logger.info("FORBIDDEN enabled: #{FORBIDDEN}" ...`
+00157	E3821	`RECOMMENDED=!bool_check?($no_recommended ...`: the function bool_check?
+00158	N3851	`logger.info("RECOMMENDED enabled: #{RECOMMENDED}" ...`
+00161	E3821	`PRECHECK_DRC=bool_check?($precheck_drc)`: the function bool_check?
+00162	N3851	`logger.info("PreCheck DRC enabled: #{PRECHECK_DRC}" ...`
+00166	E3801	`conn_tables=%w[nwell nbulay]`: `%`
+00167	E3807	`CONNECTIVITY_RULES=FEOL||TABLES.any?{|x| ...`: a condition on FEOL, whose assignment is refused
+00168	N3851	`logger.info("CONNECTIVITY_RULES enabled: #{CONNECTIVITY_RULES}." ...`
+00181	E3820	`def get_drc_values(logger)` and its lines up to `end`
+00223	E3821	`drc_rules=get_drc_values(logger)`: the function get_drc_values
+00223	N3851	`logger`
+00226	E3820	`def glob_to_case_insensitive_glob(glob)` and its lines up to `end`
+00248	E3821	`chip_area=CHIP.area`: the method .area
+00249	E3821	`chip_bbox=CHIP.bbox`: the method .bbox
+00250	E3807	`chip_w=chip_bbox.width`: chip_bbox, whose assignment is refused
+00251	E3807	`chip_l=chip_bbox.height`: chip_bbox, whose assignment is refused
+00253	N3851	`logger.info("Total area of the design is #{chip_area} um^2." ...`
+00254	N3851	`logger.info("The design dimensions are #{chip_w} µm * #{chip_l} µm." ...`
+00257	E3821	`en_tiles=chip_area>1_000_000.um2`: the method .um2 on number
+00260	N3851	`logger.info("Starting general IHP-SG13G2 derivations." ...`
+00263	N3851	`logger.info("Starting Pwell derivations" ...`
+00264	E3807	`pwell_allowed=CHIP.not(pwell_block)`: pwell_block, which no earlier statement assigns
+00265	E3807	`digisub_gap=digisub_drw.not(digisub_drw. ...`: digisub_drw, which no earlier statement assigns
+00266	E3807	`pwell=pwell_allowed.not(nwell_drw).not(digisub_gap ...`: nwell_drw, which no earlier statement assigns
+00269	E3801	`nbulay_tables=%w[main nbulay nwell activfiller ...`: `%`
+00270	E3822	the condition `TABLES.any?{|x|nbulay_tables.include?(x) ...`: TABLES, whose assignment is refused
+00277	E3801	`nact_pact_tables=%w[main pwellblock gatpoly ...`: `%`
+00278	E3822	the condition `TABLES.any?{|x|nact_pact_tables.include? ...`: TABLES, whose assignment is refused
+00284	E3801	`pact_pact_tables=%w[main pwellblock gatpoly ...`: `%`
+00285	E3822	the condition `TABLES.any?{|x|pact_pact_tables.include? ...`: TABLES, whose assignment is refused
+00291	E3801	`ptap_tables=%w[main pwellblock npnsubstratetie ...`: `%`
+00292	E3822	the condition `TABLES.any?{|x|ptap_tables.include?(x)}`: TABLES, whose assignment is refused
+00298	E3801	`ntap_tables=%w[main nwell nbulay]`: `%`
+00299	E3822	the condition `TABLES.any?{|x|ntap_tables.include?(x)}`: TABLES, whose assignment is refused
+00305	E3801	`pact_fet_tables=%w[main gatpoly nwell nbulay ...`: `%`
+00306	E3822	the condition `TABLES.any?{|x|pact_fet_tables.include?( ...`: TABLES, whose assignment is refused
+00311	E3801	`nact_fet_tables=%w[main pwellblock gatpoly ...`: `%`
+00312	E3822	the condition `TABLES.any?{|x|nact_fet_tables.include?( ...`: TABLES, whose assignment is refused
+00318	E3801	`gate_tables=%w[main gatpoly nwell nbulay ...`: `%`
+00319	E3822	the condition `TABLES.any?{|x|gate_tables.include?(x)}`: TABLES, whose assignment is refused
+00327	E3801	`cont_tables=%w[main cont contbar schottkydiode ...`: `%`
+00328	E3822	the condition `TABLES.any?{|x|cont_tables.include?(x)}`: TABLES, whose assignment is refused
+00337	E3801	`pad_tables=%w[main pad solderbump copperpillar ...`: `%`
+00338	E3822	the condition `TABLES.any?{|x|pad_tables.include?(x)}`: TABLES, whose assignment is refused
+00346	E3801	`schottky_tables=%w[main schottkydiode pwellblock ...`: `%`
+00347	E3822	the condition `TABLES.any?{|x|schottky_tables.include?( ...`: TABLES, whose assignment is refused
+00364	E3801	`svaricap_tables=%w[main cont nbulay nwell ...`: `%`
+00365	E3822	the condition `TABLES.any?{|x|svaricap_tables.include?( ...`: TABLES, whose assignment is refused
+00375	E3801	`npn_tables=%w[main npnsubstratetie contbar ...`: `%`
+00376	E3822	the condition `TABLES.any?{|x|npn_tables.include?(x)}`: TABLES, whose assignment is refused
+00394	E3822	the condition `CONNECTIVITY_RULES`: a condition on CONNECTIVITY_RULES, whose assignment is refused
+00453	E3820	`def get_circle(polygon_check)` and its lines up to `end`
+00461	E3820	`def get_octagon(polygon_check)` and its lines up to `end`
+00476	N3851	`logger.info("Starting IHP-SG13G2 DRC rules." ...`
+00479	E3822	the condition `FEOL`: a condition on FEOL, whose assignment is refused
+00481	E3822	the condition `BEOL`: a condition on BEOL, whose assignment is refused
+00483	E3822	the condition `PIN`: a condition on PIN, whose assignment is refused
+00485	E3822	the condition `FORBIDDEN`: a condition on FORBIDDEN, whose assignment is refused
+00536	E3820	`exec_end_time=Time.now`: the constant Time.now
+00537	E3807	`run_time=exec_end_time-exec_start_time`: exec_end_time, whose assignment is refused
+00538	N3851	`logger.info("KLayout DRC run for tables '#{TABLES.join(' ')}' completed in #{run_time.round(2)} seconds" ...`

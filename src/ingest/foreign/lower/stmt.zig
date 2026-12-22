@@ -435,6 +435,9 @@ pub const Pass = struct {
                 .enclosing_euclidean => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, euclidean_outer) >= {s}", .{ a.items, b.items, v }),
                 .overlap => try std.fmt.allocPrint(s.arena, "overlap({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .space_projection => try std.fmt.allocPrint(s.arena, "space({s}, {s}, projection) >= {s}", .{ a.items, b.items, v }),
+                .enclosure_all => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .extension => try std.fmt.allocPrint(s.arena, "extension({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .space_touch => try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .facing_space, .edge_width => blk: {
                     var e: std.ArrayList(u8) = .empty;
                     if (try expr.operand(s, @fromBackingInt(@intCast(items[0])), &e) == .polygon) try e.appendSlice(s.arena, ".edges()");
