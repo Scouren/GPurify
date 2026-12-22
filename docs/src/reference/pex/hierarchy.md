@@ -85,7 +85,19 @@ refusal is the flat run's own.
 shapes on two metals and a via, under the closed forms. It checks the hierarchical run's flat
 network against the flat run's, byte for byte, and its SPEF for `n` x `n` instances of one master.
 
-SCALE_TABLE
+On one thread, ReleaseFast, CPU (`tools/pex_hier_scale.py <gpurify> <dir> 316`); every row
+passed both checks:
+
+| Leaves | Flat shapes | Flat, total | Flat peak | Hierarchical, total | Hierarchical peak | Flat gpdb | Hierarchical SPEF |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 600 | 0.02 s | 10 MB | 0.01 s | 11 MB | 35,943 B | 3,222 B |
+| 1,024 | 6,144 | 0.03 s | 26 MB | 0.05 s | 35 MB | 367,659 B | 21,726 B |
+| 10,000 | 60,000 | 0.26 s | 183 MB | 0.34 s | 258 MB | 3,590,043 B | 210,224 B |
+| 99,856 | 599,136 | 2.57 s | 1,796 MB | 3.21 s | 2,523 MB | 35,848,347 B | 2,187,056 B |
+
+The hierarchical netlist is about a sixteenth of the flat one. The run itself is not faster yet:
+it still loads and traces the flat layout, then builds the flat network from the masters, so it
+takes about 1.25 times the flat run's time and 1.4 times its memory.
 
 **Tested by** `tests/gpurify/hier_pex.zig`:
 
