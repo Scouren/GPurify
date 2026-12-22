@@ -38,8 +38,8 @@ pub const Error = error{ Refused, OutOfMemory };
 /// at `max_abs_dbu`.
 const grid_slack = .{ .absolute = 1e-6, .relative = 1e-14 };
 
-/// The deck rules the run does not select, ascending: with `--rule`, every
-/// rule of the deck not named; and every `--skip-rule`. Empty when neither
+/// The deck rules and `unwritten` lines the run does not select, ascending:
+/// with `--rule`, every one of the deck's not named; and every `--skip-rule`. Empty when neither
 /// is given. A name no rule of the deck has, or a rule of a domain
 /// `checks` does not run (an ERC rule under `drc`), is refused.
 pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpurify.Checks, selection: args.Selection, why: *[]const u8) Error![]const StrId {
@@ -50,6 +50,15 @@ pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpu
     for ([_][]const []const u8{ selection.rules, selection.skip_rules }, [_]*std.ArrayList(StrId){ &named, &skipped }, [_][]const u8{ "--rule", "--skip-rule" }) |names, ids, flag| {
         for (names) |name| {
             const id = loaded.strings.get(name) orelse return refuse(arena, why, "{s} {s}: the deck has no rule of that name", .{ flag, name });
+            if (unwrittenOf(deck, id)) |what| {
+                const runs = switch (what) {
+                    .rules => checks.drc,
+                    .devices => checks.erc or checks.lvs or checks.pex,
+                };
+                if (!runs) return refuse(arena, why, "{s} {s}: names {t} the deck leaves unwritten, and this command reads none", .{ flag, name, what });
+                try ids.append(arena, id);
+                continue;
+            }
             const known = for (deck.provenance.items) |p| (if (p.id == id) break true) else false;
             if (!known) return refuse(arena, why, "{s} {s}: the deck has no rule of that name", .{ flag, name });
             const drc = isDrc(deck, id);
@@ -63,8 +72,12 @@ pub fn deselectedOf(arena: Allocator, loaded: *const gpurify.Loaded, checks: gpu
         const unasked = named.items.len > 0 and std.mem.findScalar(StrId, named.items, p.id) == null;
         if (unasked or std.mem.findScalar(StrId, skipped.items, p.id) != null) try out.append(arena, p.id);
     }
+    for (deck.deck.unwritten) |u| {
+        const unasked = named.items.len > 0 and std.mem.findScalar(StrId, named.items, u.id) == null;
+        if (unasked or std.mem.findScalar(StrId, skipped.items, u.id) != null) try out.append(arena, u.id);
+    }
     std.mem.sortUnstable(StrId, out.items, {}, idLess);
-    assert(out.items.len <= deck.provenance.items.len);
+    assert(out.items.len <= deck.provenance.items.len + deck.deck.unwritten.len);
     return out.items;
 }
 
@@ -136,6 +149,12 @@ fn isDrc(deck: anytype, id: StrId) bool {
     for (deck.custom.items) |rule| if (rule.id == id) return true;
     for (deck.measures.items) |rule| if (rule.id == id) return true;
     return false;
+}
+
+/// What the deck's `unwritten` line of id `id` leaves out, if it has one.
+fn unwrittenOf(deck: anytype, id: StrId) ?@FieldType(std.meta.Elem(@TypeOf(deck.deck.unwritten)), "what") {
+    for (deck.deck.unwritten) |u| if (u.id == id) return u.what;
+    return null;
 }
 
 fn idLess(_: void, a: StrId, b: StrId) bool {

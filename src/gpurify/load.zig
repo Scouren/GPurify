@@ -27,6 +27,7 @@
 //! - `pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_file: []const u8, strings: *StrTable, diag: *Diagnostic) Error!Die`
 //! - `pub fn loadDeck(load_arena: Allocator, io: std.Io, dir: std.Io.Dir, deck: []const u8, grid: Grid, decks: []const NamedDeck, strings: *StrTable, diag: *Diagnostic) Error!CompiledDeck`
 //! - `pub fn isDef(layout: []const u8) bool`
+//! - `pub fn withUnknown(arena: Allocator, err: ingest.gds.Error, lib: *const ingest.gds.Library, deck: *const ingest.deck.Deck, strings: *const StrTable, diag: *Diagnostic) ingest.gds.Error`
 //! - `pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, diag: *ingest.gds.Diagnostic) Error!ingest.gds.Library`
 //! - `pub fn internReportIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
 //! - `pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: hier_drc.need.Request, out: *Loaded) Allocator.Error!void`
@@ -216,6 +217,9 @@ pub const Diagnostic = struct {
     intent: ingest.intent.Diagnostic = .{},
     currents: ingest.currents.Diagnostic = .{},
     lefdef: lefdef.Diagnostic = .{},
+    /// Every stream pair the layout draws and the deck does not know, with
+    /// the cells drawing them (`UnknownLayer`).
+    unknown: []const ingest.layout.UnknownLayer = &.{},
     /// The cell selection's refusal (`SeveralRoots`, `UnknownCell`, `NotARoot`).
     top: top_cell.Diagnostic = .{},
     /// The label that landed on no shape (`Unplaced`).
@@ -280,7 +284,7 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.gds.duplicate_cells.settle(load_arena, &parsed, out.deck.deck.layout.duplicate_cells, &settled, &diag.gds);
     const lib = try top_cell.select(load_arena, &parsed, strings, .only, &diag.top);
     var tags: std.ArrayList(u64) = .empty;
-    try ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &tags, &diag.gds);
+    ingest.layout.flattenInto(load_arena, &lib, &out.deck.deck.layers, strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &tags, &diag.gds) catch |e| return withUnknown(load_arena, e, &lib, &out.deck.deck, strings, diag);
     try ingest.layout.deriveLayersInto(load_arena, &out.store, &out.deck.deck.layers, &out.provenance, strings, tags.items);
     diag.stage = .labels;
     // Label texts follow the deck's text policy before anything reads them (catalog LVS-001).
@@ -397,6 +401,17 @@ pub fn loadHierarchy(arena: Allocator, lib: *const ingest.gds.Library, request: 
         out.hierarchy = hs;
     } else if (read) out.read_hierarchy = hs else hs.deinit(arena);
     assert((out.hierarchy == null) != (out.flat_need == null));
+}
+
+/// `err`, a flattener's refusal of `lib`; for `UnknownLayer`, with every
+/// pair it would refuse in `diag.unknown`, not the first alone.
+pub fn withUnknown(arena: Allocator, err: ingest.gds.Error, lib: *const ingest.gds.Library, deck: *const ingest.deck.Deck, strings: *const StrTable, diag: *Diagnostic) ingest.gds.Error {
+    if (err != error.UnknownLayer) return err;
+    var rows: std.ArrayList(ingest.layout.UnknownLayer) = .empty;
+    try ingest.layout.unknownInto(arena, lib, &deck.layers, strings, deck.layout.text_depth, &rows);
+    assert(rows.items.len > 0);
+    diag.unknown = rows.items;
+    return err;
 }
 
 /// A layout held whole, read as `ingest.gds.Library.parse` reads it
@@ -538,7 +553,7 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         const layers = &out.deck.deck.layers;
         // The boxes first: flattening records the rows each one draws.
         try ingest.layout.blackBoxesInto(arena, &lib, try boxPatterns(arena, &out.deck.deck.lvs, true), layers, &out.strings, &out.provenance, &diag.gds);
-        try ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds);
+        ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds) catch |e| return withUnknown(arena, e, &lib, &out.deck.deck, &out.strings, diag);
         diag.stage = .labels;
         // Label texts follow the deck's text policy (catalog LVS-001); colon
         // labels lose their colon before they bind (catalog LVS-002).

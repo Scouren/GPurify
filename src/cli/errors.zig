@@ -20,6 +20,7 @@ const max_named_roots = 8;
 pub fn writeLoad(w: *Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) Writer.Error!void {
     if (err == error.OutOfMemory) return w.writeAll("error: out of memory\n");
     if (inSet(gpurify.top_cell.Error, err)) return writeTop(w, err, d);
+    if (err == error.UnknownLayer and d.unknown.len > 0) return writeUnknown(w, d);
     try w.print("error: {t} {s}: {t}\n", .{ d.stage, d.path, err });
     if (err == error.Unreadable) return;
     switch (d.stage) {
@@ -81,6 +82,20 @@ pub fn writeSystem(w: *Writer, err: anyerror, d: *const gpurify.system.Diagnosti
 }
 
 // ---- private ----
+
+/// A layout drawing on layers its deck does not know: each pair, what is on
+/// it and where, then the deck lines that would accept them.
+fn writeUnknown(w: *Writer, d: *const gpurify.LoadDiagnostic) Writer.Error!void {
+    const n = d.unknown.len;
+    try w.print("error: layout {s} draws on {d} GDS layer{s} the deck neither declares nor ignores\n", .{ d.path, n, if (n == 1) "" else "s" });
+    for (d.unknown) |row| {
+        try w.print("  gds({d}, {d}): {d} shapes and {d} texts, in cell {s}", .{ row.stream[0], row.stream[1], row.shapes, row.texts, row.cell });
+        if (row.cells > 1) try w.print(" and {d} more", .{row.cells - 1});
+        try w.writeAll("\n");
+    }
+    try w.writeAll("No rule of the deck reads them. Declare each layer that carries a rule or a device; to drop one that carries neither, add to the deck:\n");
+    for (d.unknown) |row| try w.print("  ignore gds({d}, {d})\n", .{ row.stream[0], row.stream[1] });
+}
 
 /// A layout whose checked cell is not one cell: the roots it has (at most
 /// `max_named_roots` named), or the name that is no cell or no root.

@@ -28,6 +28,7 @@ const measure = @import("../measure.zig");
 const hierarchy = @import("../hierarchy.zig");
 const recipe = @import("../recipe.zig");
 const patterns = @import("../pattern.zig");
+const unwritten = @import("../unwritten.zig");
 
 /// The most `pex_doping` and `pex_trench` lines a deck states: the
 /// substrate solve keeps a cell's rows as one 64-bit set
@@ -92,6 +93,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     if (try patterns.problem(&doc.patterns, c.arena)) |why| return c.malformed("{s}", .{why});
     return .{
         .layers = layers,
+        .unwritten = try unwritten.lower(c, doc, &layers),
         .rules = rules,
         .connectivity = connectivity,
         .devices = devices,

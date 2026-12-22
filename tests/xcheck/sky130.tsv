@@ -132,22 +132,22 @@ hvntm.1	hvntm.1	hvntm.1	agrees
 hvntm.2 hvntm.2.notch	hvntm.2	hvntm.2	agrees	
 x.1b	x.1b	dnwell_OFFGRID nwell_OFFGRID pwbm_OFFGRID pwde_OFFGRID hvtp_OFFGRID hvtr_OFFGRID lvtn_OFFGRID ncm_OFFGRID diff_OFFGRID tap_OFFGRID tunm_OFFGRID poly_OFFGRID rpm_OFFGRID npc_OFFGRID nsdm_OFFGRID psdm_OFFGRID licon_OFFGRID li_OFFGRID ct_OFFGRID vpp_OFFGRID m1_OFFGRID via_OFFGRID m2_OFFGRID via2_OFFGRID m3_OFFGRID via3_OFFGRID nsm_OFFGRID m4_OFFGRID via4_OFFGRID m5_OFFGRID pad_OFFGRID mf_OFFGRID hvi_OFFGRID hvntm_OFFGRID vhvi_OFFGRID uhvi_OFFGRID pwell_rs_OFFGRID areaid_re_OFFGRID	agrees	
 x.3a	x.3a	dnwell_angle nwell_angle pwbm_angle pwde_angle hvtp_angle hvtr_angle lvtn_angle ncm_angle diff_angle tap_angle tunm_angle poly_angle rpm_angle npc_angle nsdm_angle psdm_angle licon_angle li_angle ct_angle vpp_angle m1_angle via_angle m2_angle via2_angle m3_angle via3_angle nsm_angle m4_angle via4_angle m5_angle pad_angle mf_angle hvi_angle hvntm_angle vhvi_angle uhvi_angle pwell_rs_angle	agrees	
--	pwde.1	pwde.1	ours_missing	pwde (p-well drain extension, 20 V devices) is not declared
--	pwde.2	MR_pwde.SP.1	ours_missing	pwde is not declared
+-	pwde.1	pwde.1	ours_missing	the 20 V devices' p-well drain extension: no rule is written (deck: v20.unwritten)
+-	pwde.2	MR_pwde.SP.1	ours_missing	as pwde.1: the spacing holds inside v20 alone (deck: v20.unwritten)
 -	hvtr.4	MR_hvtr.CON.1	ours_missing	hvtr overlapping hvtp: no forbidden row yet
 -	lvtn.10	MR_lvtn.OVL.2	ours_missing	lvtn straddling nwell: no forbidden row yet
 -	difftap.2	difftap.2	ours_missing	diff width inside areaid.ce (0.14): the deck holds the core to the periphery 0.15
 -	tunm.1	tunm.1	ours_missing	the tunm (SONOS) rules are left out
 -	tunm.2	tunm.2	ours_missing	the tunm (SONOS) rules are left out
 -	tunm	MR_tunm.CON.1	ours_missing	the foundry prohibits tunm outright; the deck checks only hvi.4
--	thkox.1	thkox.1	ours_missing	thkox (75/21) is not declared
--	thkox.2	thkox.2	ours_missing	thkox (75/21) is not declared
--	thkox	MR_thkox.CON.1	ours_missing	thkox (75/21) is not declared
+-	thkox.1	thkox.1	ours_missing	thkox (75/21) width, space and prohibition: no rule is written (deck: thkox.unwritten)
+-	thkox.2	thkox.2	ours_missing	thkox (75/21) width, space and prohibition: no rule is written (deck: thkox.unwritten)
+-	thkox	MR_thkox.CON.1	ours_missing	thkox (75/21) width, space and prohibition: no rule is written (deck: thkox.unwritten)
 -	hv.*	MR_hv.SP.10	ours_missing	high-voltage net rules need voltage propagation
 -	poly.2	MR_poly.SP.4	ours_missing	core: the deck holds areaid.core to the periphery 0.21, stricter than 0.16
 -	poly.res	MR_poly.LEN.2	ours_missing	poly:res length of rpoly_hp: a resistor length is not a width
--	ldntm.1	ldntm.1	ours_missing	ldntm is not declared
--	ldntm.2	ldntm.2	ours_missing	ldntm is not declared
+-	ldntm.1	ldntm.1	ours_missing	no ldntm rule is written (deck: ldntm.unwritten)
+-	ldntm.2	ldntm.2	ours_missing	no ldntm rule is written (deck: ldntm.unwritten)
 -	rdl.1	MR_rdl.WID.1	ours_missing	the redistribution layer is left out
 -	rdl.2	MR_rdl.SP.1	ours_missing	the redistribution layer is left out
 -	rdl	MR_rdl.CON.1	ours_missing	the redistribution layer is left out
@@ -188,7 +188,7 @@ m1.4a	m1.4a	m1.4a m1.4a_a	agrees	both decks scope it to the six cells m1.4a name
 -	via4.3	via4.3_a	ours_missing	ring-shaped via4 (seal ring): left out
 -	via4.3	via4.3_b	ours_missing	ring-shaped via4 (seal ring): left out
 -	m5.7	MR_met5.AR.2	ours_missing	met5 hole area: not in the deck
--	moduleCut	moduleCut.1	ours_missing	SkyWater-only layer, not declared
+-	moduleCut	moduleCut.1	ours_missing	a SkyWater-only layer the foundry prohibits: no rule is written (deck: frame.unwritten)
 nwell.5	nwell.5	-	theirs_missing	sky130A_mr.drc has no check for it
 hvtp.3	hvtp.3	-	theirs_missing	sky130A_mr.drc has no check for it
 hvtp.4	hvtp.4	-	theirs_missing	sky130A_mr.drc has no check for it
