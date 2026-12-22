@@ -684,4 +684,17 @@ warning: no --reference, so devices are named by layout index and pins come in l
 A layout name is the family letter and the index, `M3`, or `XM3` when the deck says a simulator
 calls the model as a subcircuit ([`subckt`](../deck/devices.md#models-that-are-subcircuits)).
 
+A transistor's card has four nodes. When the deck's `device` line names no bulk, the fourth is the
+source's node, so the simulated threshold has no body effect, which is wrong for the upper
+transistor of a stack. The netlist says so in a comment, SPICE, DSPF and hierarchical alike, and
+the run warns with the number of devices:
+
+```text
+* bulk not in the deck's device line: tied to the source on 1 card of nfet_01v8, 1 card of pfet_01v8
+```
+
+```text
+warning: bulk not in the deck's device line: tied to the source on 2 of 2 devices
+```
+
 **Sources.** Magic's `ext2spice`, and the DSPF instance section of Siemens Calibre xRC.

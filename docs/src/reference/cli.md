@@ -250,7 +250,8 @@ the window. Waived findings are filtered the same way.
 [Report format](report.md) describes `text` and `json`. With `--format dspf` or `spice` and a
 `--reference`, the run also does LVS, so that the netlist is named in the reference's terms.
 Without a reference, GPurify writes the netlist with layout names and warns on standard error that
-it cannot be back-annotated.
+it cannot be back-annotated. It also warns with the number of transistors whose bulk the deck does
+not name, which the netlist ties to the source.
 
 `compare` takes only `--spec`. Without it the tolerance is 5%.
 

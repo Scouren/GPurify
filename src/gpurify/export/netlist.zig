@@ -61,6 +61,10 @@ pub fn writeSpice(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, 
     try w.writeAll("* sizes in units of ");
     try float.debug(w, s.unit_nm / 1e9);
     try w.writeAll(" m: a bench's .option scale must say the same\n");
+    var tied: subckt.Tied = .{};
+    defer tied.cards.deinit(gpa);
+    for (0..s.deviceCount()) |d| try tied.add(gpa, s, d);
+    try tied.write(w);
     try w.print(".subckt {s}", .{s.name});
     for (s.pin_net.items) |pin| {
         try w.writeByte(' ');

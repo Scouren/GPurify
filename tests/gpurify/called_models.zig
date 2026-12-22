@@ -26,6 +26,9 @@ const ex = gpurify.@"export";
 /// The corpus inverter's run, its netlist's circuit and its text.
 const Written = struct { run: gpurify.Run, subckt: ex.subckt.Subckt, spice: []const u8, dspf: []const u8 };
 
+/// How a netlist opens the line that counts its tied bulks.
+const tied = "* bulk not in the deck's device line: tied to the source on ";
+
 /// `text` with ` subckt` ending every `device <kind>` line that has none.
 pub fn calling(a: Allocator, text: []const u8, kind: []const u8) ![]const u8 {
     const start = try std.fmt.allocPrint(a, "device {s} ", .{kind});
@@ -173,6 +176,51 @@ test "a transistor the deck recognises without a bulk has its source on the card
             try testing.expectEqualStrings(card[3], card[4]);
             try testing.expect(std.mem.endsWith(u8, card[5], "fet_01v8"));
         };
+    }
+}
+
+test "SPICE and DSPF say which transistors' bulk they tie to the source" {
+    // Oracle: by hand: params.deck's two `device` lines name three
+    // terminals, and the inverter is one transistor of each model.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const written = try inverter(a, try paramsDeck(a), null);
+    for ([_][]const u8{ written.spice, written.dspf }) |file| {
+        errdefer std.debug.print("{s}\n", .{file[0..@min(file.len, 800)]});
+        const models = try std.mem.join(a, " ", try hier.wordsOf(a, file, tied));
+        try testing.expect(std.mem.eql(u8, models, "1 card of nfet_01v8, 1 card of pfet_01v8") or std.mem.eql(u8, models, "1 card of pfet_01v8, 1 card of nfet_01v8"));
+    }
+}
+
+test "a netlist, flat or hierarchical, counts the cards tied to the source, and is silent where the deck names each bulk" {
+    // Oracle: by hand, the deck's `device` lines: sky130's name the bulk
+    // fourth, so its NAND2 has no such card, until the bulk is taken off
+    // the n-type lines: then every NFET card, the flat file's eight and
+    // the hierarchical file's two, a cell's cards written once.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const cell = "sky130_fd_sc_hd__nand2_1";
+    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, &.{});
+    const bare = try std.mem.replaceOwned(u8, a, try std.mem.replaceOwned(u8, a, gpurify.pdks.sky130, "nsd, nsd, psub]", "nsd, nsd]"), "nsd, nsd, pwell_iso]", "nsd, nsd]");
+    for ([_][]const u8{ gpurify.pdks.sky130, bare }, [_]?[2][]const u8{ null, .{ "8 cards of sky130_fd_pr__nfet_01v8", "2 cards of sky130_fd_pr__nfet_01v8" } }) |deck, want| {
+        const run = try hier.runPex(a, bytes, deck, true, 1);
+        var s: ex.subckt.Subckt = .{};
+        var why: []const u8 = "";
+        try gpurify.subckt_build.buildAnywayInto(a, &run.loaded, &run.extracted, &run.outputs, false, "t.gds", &run.outputs.parasitics.?, &s, &why);
+        const head: ex.Header = .{ .tool_version = "test", .deck_path = "t.deck", .layout_path = "t.gds" };
+        var diag: ex.Diagnostic = .{};
+        var flat: std.Io.Writer.Allocating = .init(a);
+        try ex.netlist.writeSpice(&flat.writer, a, &run.outputs.parasitics.?, &s, "nominal", &head, &diag);
+        for ([_][]const u8{ flat.written(), try hier.spiceOf(a, &run) }, 0..) |file, k| {
+            errdefer std.debug.print("{s}\n", .{file[0..@min(file.len, 800)]});
+            const w = want orelse {
+                try testing.expectEqual(null, std.mem.find(u8, file, "* bulk not in"));
+                continue;
+            };
+            try testing.expectEqualStrings(w[k], try std.mem.join(a, " ", try hier.wordsOf(a, file, tied)));
+        }
     }
 }
 

@@ -25,7 +25,7 @@ does not take is an error at its line.
 
 | Kind | Terminals, in order |
 |---|---|
-| `mos` | gate, source, drain, and optionally bulk |
+| `mos` | gate, source, drain, and optionally bulk (without one, a written netlist ties it to the source, and [says so](../pex/output.md)) |
 | `bjt` | base, emitter, collector, and optionally substrate |
 | `diode` | anode, cathode |
 | `capacitor` | top plate, bottom plate, and optionally body |
