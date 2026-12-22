@@ -75,6 +75,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("metal2_res", .{ 110, 12 });
     try b.layer("metal3_res", .{ 110, 13 });
     try b.layer("metal6_res", .{ 110, 16 });
+    try @import("gf180mcu_layers.zig").build(b);
     try b.derived("ncomp", l("comp").@"and"(l("nplus")));
     try b.derived("pcomp", l("comp").@"and"(l("pplus")));
     try b.derived("gate", l("poly2").@"and"(l("comp")));

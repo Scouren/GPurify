@@ -87,6 +87,11 @@ examined 0 points at a layer the layout draws on a different GDS number than the
 GPurify refuses a layout that draws on a GDS layer the deck neither declares nor ignores, so a
 misnumbered layer is caught when the layout is loaded rather than read as empty.
 
+A deck may also declare a layer whose rules it does not hold yet. An
+[`unwritten` line](../reference/deck/layers.md#layers-with-rules-the-deck-lacks) names those rules,
+and a layout that draws the layer gets a `refused` row naming them: a drawn eFuse, SRAM or
+high-voltage transistor the deck cannot check does not pass.
+
 ## Warnings
 
 A rule the deck writes as `warning` reports its violations as warnings. They are listed and

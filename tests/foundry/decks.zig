@@ -23,6 +23,8 @@ const Layout = klayout.Layout;
 const Run = klayout.Run;
 const compare = @import("compare.zig");
 const Problems = @import("ledger.zig").Problems;
+const cells = @import("cells.zig");
+const record = @import("record.zig");
 const pins = @import("pins.zig");
 const checkout = pins.checkout;
 const need = pins.need;
@@ -61,6 +63,37 @@ fn gfRun(a: Allocator, script: []const u8, tables: []const u8) ![]const Run {
     // The shipped deck's stack: 6 metals, 9 kA MetalTop, MIM option B.
     const switches = try a.dupe([2][]const u8, &.{ .{ "variant", "E" }, .{ "run_mode", "flat" }, .{ "decks", tables } });
     return a.dupe(Run, &.{.{ .script = script, .switches = switches }});
+}
+
+/// The cells of `gds`, one per file by its stem, each once, with the
+/// netlist beside it whose extension is `ext`; null without one.
+fn perFile(a: Allocator, gds: []const []const u8, ext: []const u8) ![]const cells.Cell {
+    var out: std.ArrayList(cells.Cell) = .empty;
+    for (gds) |path| {
+        const name = std.fs.path.stem(path);
+        const twice = for (out.items) |c| (if (std.mem.eql(u8, c.name, name)) break true) else false;
+        if (twice) continue;
+        const beside = try std.fmt.allocPrint(a, "{s}.{s}", .{ path[0 .. path.len - ".gds".len], ext });
+        const text = std.Io.Dir.cwd().readFileAlloc(io, beside, a, .unlimited) catch |err| if (err == error.FileNotFound) null else return err;
+        try out.append(a, .{ .name = name, .layout = path, .netlist = text });
+    }
+    return out.items;
+}
+
+/// `<library>`'s cells named by the `.SUBCKT` lines of `netlist`, each
+/// with its own subcircuit's lines.
+fn perSubckt(a: Allocator, library: []const u8, netlist: []const u8) ![]const cells.Cell {
+    var out: std.ArrayList(cells.Cell) = .empty;
+    var rest = netlist;
+    while (std.mem.find(u8, rest, ".SUBCKT ")) |at| {
+        rest = rest[at..];
+        const end = (std.mem.find(u8, rest, "\n.ENDS") orelse return error.TestNoEnds) + "\n.ENDS\n".len;
+        var words = std.mem.tokenizeAny(u8, rest, " \n");
+        _ = words.next();
+        try out.append(a, .{ .name = words.next().?, .layout = library, .netlist = rest[0..@min(end, rest.len)] });
+        rest = rest[@min(end, rest.len)..];
+    }
+    return out.items;
 }
 
 fn isIn(list: []const []const u8, name: []const u8) bool {
@@ -162,4 +195,35 @@ test "foundry ledger: sky130 against sky130_klayout_pdk's sky130A_mr.drc" {
         .{ .name = "test_violators", .gds = violators, .style = .whole, .runs = runs },
         .{ .name = "sky130_fd_sc_hd", .gds = "", .style = .cells, .cells = hd, .runs = runs },
     });
+}
+
+test "every PDK standard cell runs with the decks as shipped, and what is not clean is on record" {
+    // Oracle: as the pinned sample's (root.zig), on every cell: the
+    // libraries are signed off, so each line of tests/xcheck/cells.tsv is a
+    // rule a cell cannot meet alone, or a gap its header names. The foundry
+    // decks' own verdicts on the same cells are the ledgers' `cells` layout.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var lines: std.ArrayList([]const u8) = .empty;
+    const sky = try a.dupe(cells.Cell, try perFile(a, try gdsUnder(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells")), "spice"));
+    // The one cell that places others: its netlist calls theirs.
+    for (sky) |*cell| if (std.mem.eql(u8, cell.name, "sky130_fd_sc_hd__macro_sparecell")) {
+        var text: std.ArrayList(u8) = .empty;
+        try text.appendSlice(a, cell.netlist.?);
+        for (sky) |c| if (isIn(&.{ "sky130_fd_sc_hd__conb_1", "sky130_fd_sc_hd__inv_2", "sky130_fd_sc_hd__nor2_2", "sky130_fd_sc_hd__nand2_2" }, c.name)) try text.appendSlice(a, c.netlist.?);
+        cell.netlist = text.items;
+    };
+    try cells.linesInto(gpa, a, "sky130", sky, &lines);
+    const gf = try perFile(a, try gdsUnder(a, try need(a, try checkout(a, "gf180mcu_fd_sc_mcu7t5v0"), "cells")), "cdl");
+    try cells.linesInto(gpa, a, "gf180mcu", gf, &lines);
+    const pdk = try checkout(a, "ihp_open_pdk");
+    const cdl = try std.Io.Dir.cwd().readFileAlloc(io, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl"), a, .unlimited);
+    const ihp = try perSubckt(a, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"), cdl);
+    try cells.linesInto(gpa, a, "ihp_sg13g2", ihp, &lines);
+    std.debug.print("cells run as shipped: sky130 {d}, gf180mcu {d}, ihp_sg13g2 {d}\n", .{ sky.len, gf.len, ihp.len });
+    var problems: Problems = .empty;
+    try record.heldInto(a, "tests/xcheck/cells.tsv", "finding", lines.items, &problems);
+    for (problems.items) |p| std.debug.print("{s}\n", .{p});
+    try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
 }
