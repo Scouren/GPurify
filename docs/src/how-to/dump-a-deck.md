@@ -56,7 +56,7 @@
    {"layer":0,"min_width_nm":140,"min_area_nm2":null,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":140,"strictest":140},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[],"antenna":[],"em":[]},
    ```
 
-   `spacing_nm` gives two values: the spacing between two wires of minimum width, and the strictest spacing any rule on the layer asks for, such as a wide-metal rule. `null` means the deck states no such rule, never zero. `answers.enclosures` holds one entry per pair of layers an enclosure rule names.
+   `spacing_nm` gives two values: the spacing between two wires of minimum width, and the strictest spacing any rule on the layer asks for, such as a wide-metal rule. On a cut layer whose bars have rules of their own, such as `cont` of `ihp_sg13g2`, `min_width_nm` and `spacing_nm` hold for a square cut only: a bar's rules are larger and stand under the derived layer they name in `rules`. `null` means the deck states no such rule, never zero. `answers.enclosures` holds one entry per pair of layers an enclosure rule names.
 
    A foundry may give a marked area its own numbers, as SKY130 does for its SRAM core, so that the deck states the layer's general rule on the layer less that area (`nsdm not areaid_ce`). The entry of the layer itself (`nsdm`) then carries that general value, or the marked area's where it is the larger, so a shape drawn at it is legal in both. The marked area's own value is in the entry of its derived layer (`nsdm_core`).
 
