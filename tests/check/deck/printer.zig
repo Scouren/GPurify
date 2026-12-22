@@ -401,6 +401,86 @@ test "a deck with pex models survives printing" {
     try expectRefusals(text, &swaps);
 }
 
+test "a deck with substrate statements survives printing" {
+    // Oracle: round trip, each value back in its unit (0.5 fF/µm² is 500
+    // aF/µm², 0.8 V is 800 mV); and the refusals
+    // docs/src/reference/deck/extraction.md (Substrate network) states (no
+    // `pex_substrate` line, a junction or contact stated twice, a junction
+    // on a port layer or a contact on none, a grading outside 0 to 1, a
+    // negative bias, a value that is not positive, a key missing).
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer nwell = gds(64, 20)
+        \\layer pplus = gds(94, 20)
+        \\layer dti = gds(60, 20)
+        \\connect conductors [diff, nwell]
+        \\pex_substrate ports [diff] backside grounded profile [(3um, 10), (300um, 0.01)]
+        \\pex_junction nwell depth 2um area 500aF/um2 sidewall 200aF/um grading 0.5 potential 800mV bias 1600mV
+        \\pex_contact diff resistivity 300
+        \\pex_doping pplus depth 500nm resistivity 0.02
+        \\pex_trench dti depth 6um
+        \\
+    ;
+    var c = try roundTripText("substrate", text);
+    defer c.deinit();
+    const m = &c.cd.deck.pex_models;
+    try testing.expectEqual(1, m.junctions.items.len);
+    try testing.expectEqual(2000.0, m.junctions.items[0].depth_nm);
+    try testing.expectEqual(500.0, m.junctions.items[0].area_af_um2);
+    try testing.expectEqual(200.0, m.junctions.items[0].sidewall_af_um);
+    try testing.expectEqual(0.5, m.junctions.items[0].grading);
+    try testing.expectEqual(800.0, m.junctions.items[0].potential_mv);
+    try testing.expectEqual(1600.0, m.junctions.items[0].bias_mv);
+    try testing.expectEqual(300.0, m.contacts.items[0].ohm_um2);
+    try testing.expectEqual(2, m.regions.items.len);
+    try testing.expectEqual(0.02, m.regions.items[0].ohm_cm);
+    try testing.expect(std.math.isInf(m.regions.items[1].ohm_cm));
+    try testing.expectEqual(6000.0, m.regions.items[1].depth_nm);
+    const swaps = [_][2][]const u8{
+        .{ "pex_substrate ports [diff] backside grounded profile [(3um, 10), (300um, 0.01)]\n", "" },
+        .{ "pex_contact diff resistivity 300\n", "pex_contact diff resistivity 300\npex_contact diff resistivity 30\n" },
+        .{ "pex_trench dti depth 6um\n", "pex_trench dti depth 6um\npex_junction nwell depth 1um area 1aF/um2 sidewall 1aF/um grading 0.5 potential 1mV bias 0mV\n" },
+        .{ "pex_junction nwell", "pex_junction diff" },
+        .{ "pex_contact diff", "pex_contact nwell" },
+        .{ "grading 0.5", "grading 1" },
+        .{ "bias 1600mV", "bias -1mV" },
+        .{ "potential 800mV", "potential 0mV" },
+        .{ "resistivity 300", "resistivity 0" },
+        .{ "resistivity 0.02", "resistivity -1" },
+        .{ "depth 6um", "depth 0um" },
+        .{ " sidewall 200aF/um", "" },
+        .{ "pex_doping pplus depth 500nm", "pex_doping pplus" },
+        .{ "pex_contact diff resistivity 300", "pex_contact diff" },
+        .{ "pex_trench dti depth 6um", "pex_trench nolayer depth 6um" },
+    };
+    try expectRefusals(text, &swaps);
+}
+
+test "a tsv layer is no substrate port or junction" {
+    // Oracle: docs/src/reference/deck/extraction.md (Substrate network): a
+    // TSV's depletion is its `pex_tsv` line's (extract/tsv.zig), so the deck
+    // that names its cut layer a substrate port or a junction as well is
+    // refused, and the same deck without that is accepted.
+    const text =
+        \\grid 1nm
+        \\layer diff = gds(65, 20)
+        \\layer met1 = gds(68, 20)
+        \\layer via1 = gds(68, 44)
+        \\connect conductors [diff, met1, via1]
+        \\connect via via1 [diff, met1]
+        \\pex_tsv via1 length 50um liner 200nm liner_k 3.9
+        \\pex_substrate ports [diff] backside grounded profile [(3um, 10), (300um, 0.01)]
+        \\
+    ;
+    try testing.expect(!common.refused(text));
+    const swaps = [_][2][]const u8{
+        .{ "ports [diff]", "ports [diff, via1]" },
+        .{ "(300um, 0.01)]\n", "(300um, 0.01)]\npex_junction via1 depth 1um area 1aF/um2 sidewall 1aF/um grading 0.5 potential 800mV bias 0mV\n" },
+    };
+    try expectRefusals(text, &swaps);
+}
+
 test "a deck with matching statements survives printing" {
     // Oracle: round trip, each value written in its key's unit (3.9e-9 V·m is
     // 3.9e0mV·um, 5e-9 m is 5e-1%·um, by hand); and the refusals

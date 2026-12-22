@@ -81,6 +81,7 @@ pub fn validateRow(rs: *const RuleSet, kind: Kind, r: u32, diag: *Diagnostic) Er
             if (a.gate_factor.items[r]) |v| try c.positive("gate_factor", v);
         },
         .lde_limit => try c.length("min", t.lde_limit.min.items[r]),
+        .substrate_noise => try @import("../substrate_noise.zig").validateRow(c, &t.substrate_noise, r),
         .density_cmp => {
             const d = &t.density_cmp;
             try c.length("window_x", d.window.items[r][0]);

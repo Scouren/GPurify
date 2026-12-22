@@ -50,6 +50,7 @@ const reference_ = @import("reference.zig");
 const integration = @import("integration.zig");
 const short_labels = @import("short_labels.zig");
 const hier_drc = @import("hier_drc/root.zig");
+const hier_erc = @import("hier_erc/root.zig");
 const top_cell = @import("top_cell.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
 
@@ -166,6 +167,12 @@ pub const Loaded = struct {
     /// the flat store all the same, so a hierarchical DRC reads it instead
     /// of reading it again (`hier_drc.agrees` asserts it counts to `store`).
     read_hierarchy: ?geom.hier.HierStore = null,
+    /// ERC's rules checked cell by cell, when load left out the flat store
+    /// with ERC selected (`hier_erc.checkCells`): the ERC stage reports them.
+    erc_cells: ?hier_erc.Done = null,
+    /// Why ERC's rules could not be checked cell by cell without the flat
+    /// store, which load then built (`flat_need` is `.erc_cells`).
+    erc_cells_because: ?[]const u8 = null,
     /// No layout was read (`Inputs.layout` empty): ERC checks `reference`
     /// alone, and `store` and `provenance` are empty.
     netlist_only: bool = false,
@@ -404,6 +411,23 @@ pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, dia
 
 // ---- private ----
 
+/// ERC's rules checked cell by cell into `out.erc_cells`, on a run that
+/// left out the flat store; when they cannot be (`hier_erc.checkCells`
+/// says why, into `out.erc_cells_because`), the store is built after all
+/// and the hierarchy kept for DRC (`flat_need` `.erc_cells`).
+fn ercCellsInto(arena: Allocator, out: *Loaded) Allocator.Error!void {
+    assert(out.hierarchy != null and out.library != null);
+    var done: hier_erc.Done = .{};
+    if (try hier_erc.checkCells(arena, arena, .{ .rs = &out.deck.erc, .loaded = out }, &done.violations, &done.runs, &done.trace)) |why| {
+        out.erc_cells_because = why;
+        out.flat_need = .{ .why = .erc_cells };
+        out.read_hierarchy = out.hierarchy;
+        out.hierarchy = null;
+        return;
+    }
+    out.erc_cells = done;
+}
+
 /// Under `lvs port_text`, the names its layers' labels give, within the
 /// shapes of the `lvs port_polygon` layers when it states any, into the
 /// deck's `port_names` (catalog LVS-022); nothing otherwise.
@@ -503,9 +527,11 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         // Temporary labels bind to the flat store's shapes.
         var asked = request;
         asked.short_labels = inputs.short_labels != null;
+        asked.erc_inputs = inputs.intent != null or inputs.currents != null or inputs.power != null or inputs.vcd != null or inputs.windows != null;
         try loadHierarchy(arena, &lib, asked, out);
     }
     out.library = lib;
+    if (out.hierarchy != null and inputs.request != null and inputs.request.?.erc) try ercCellsInto(arena, out);
     if (out.hierarchy == null) {
         // Flatten, derive, black boxes, labels.
         diag.* = .{ .stage = .layout, .path = inputs.layout };

@@ -13,9 +13,12 @@
 //! assembly, die by die within a net, and every bonded bump pair is the
 //! bond's `resistance_ohm` between the first nodes of its two die nets,
 //! with half its `capacitance_ff` to ground on each: one micro-bump or
-//! hybrid-bond interface, a π. Not modelled: the coupling between the
-//! facing top layers of two dies across the bond (each die's field ends
-//! at its own top), and nodes inside devices (`pex_device gate_sheet`,
+//! hybrid-bond interface, a π. Across a face-to-face bond (neither face a
+//! die's TSV back), the nets the two dies' `pex_field` policies solved are
+//! solved again in one region spanning both stacks (joint.zig), and the
+//! change it makes is laid over the dies' own values, couplings between
+//! the dies' nets included: the lower-listed die is the bottom of that
+//! region. Not modelled: nodes inside devices (`pex_device gate_sheet`,
 //! refused).
 //!
 //! Contents:
@@ -28,6 +31,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
 const Device = geom.Device;
+const Grid = geom.Grid;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const ingest = @import("ingest");
@@ -45,7 +49,9 @@ const Extracted = @import("../extracted.zig").Extracted;
 const run_ = @import("../run.zig");
 const checks_pex = @import("../checks_pex.zig");
 const subckt_build = @import("../subckt_build.zig");
-const Bump = @import("bonds.zig").Bump;
+const bonds = @import("bonds.zig");
+const Bump = bonds.Bump;
+const joint = @import("joint.zig");
 
 /// The assembly's network, its nets named, and each net's port node
 /// (`.ground`: none), as `export.spef.writeSpef` takes them. A name's
@@ -60,9 +66,12 @@ pub const Assembly = struct {
 /// deck it was extracted with (its system `tsv` joined) and its extraction
 /// (`dies[i]`, `decks[i]`, `extracted[i]` are `spec.dies[i]`), each bond's
 /// faces' bumps and bonded pairs, and per die net (`offset[die] + net`) its
-/// assembled net, whose name is `net_name[class]`.
+/// assembled net, whose name is `net_name[class]`; the assembly's grid
+/// and each die's placement on it.
 pub const Inputs = struct {
     spec: *const System,
+    grid: Grid,
+    placement: []const bonds.Placement,
     dies: []const Die,
     decks: []const ingest.deck.Deck,
     extracted: []const *const Extracted,
@@ -89,7 +98,8 @@ pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly,
     // Each die's network and port nodes, as `gpurify pex` extracts it.
     const networks = try arena.alloc(ParasiticNetwork, in.dies.len);
     const pins = try arena.alloc([]NodeId, in.dies.len);
-    for (in.dies, in.decks, in.extracted, in.spec.dies, networks, pins) |*die, deck, extracted, spec, *network, *pin| {
+    const solved = try arena.alloc([]const u32, in.dies.len);
+    for (in.dies, in.decks, in.extracted, in.spec.dies, networks, pins, solved) |*die, deck, extracted, spec, *network, *pin, *field| {
         var compiled = die.deck;
         compiled.deck = deck;
         const loaded: Loaded = .{ .strings = in.strings.*, .grid = die.grid, .deck = compiled, .store = die.store, .provenance = die.provenance, .reference = null, .intent = null, .design = null };
@@ -102,6 +112,7 @@ pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly,
             } });
             return false;
         };
+        field.* = outputs.field_solved;
         if (network.inner_node.items.len != 0) {
             why.* = try std.fmt.allocPrint(arena, "die {s}: its network has nodes inside devices (pex_device gate_sheet or trench_contact), which the assembly does not join", .{spec.name});
             return false;
@@ -125,6 +136,7 @@ pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly,
             try pushOrdered(arena, &out.network, ids[@backingInt(from)], ids[@backingInt(to)], kind, value);
         }
     }
+    if (!try acrossBonds(arena, device, in, networks, solved, new_id, &out.network, why)) return false;
     // Every bonded pair: its interface, a π.
     for (in.spec.bonds, in.faces, in.pairs, 0..) |bond, faces, pairs, b| {
         const values = in.spec.bond_interface[b] orelse continue;
@@ -177,6 +189,90 @@ fn renumber(arena: Allocator, in: Inputs, networks: []const ParasiticNetwork, ou
         try out.node_layer.append(arena, networks[k.die].node_layer.items[k.node]);
     }
     return ids;
+}
+
+/// Every face-to-face bond's joint region laid over `out`: each change
+/// added to the element it changes, or a new one; false with `why` set.
+fn acrossBonds(arena: Allocator, device: Device, in: Inputs, networks: []const ParasiticNetwork, solved: []const []const u32, new_id: []const []const NodeId, out: *ParasiticNetwork, why: *[]const u8) Allocator.Error!bool {
+    const Key = struct { from: NodeId, to: NodeId, kind: extract.network.Kind };
+    var element: std.AutoHashMapUnmanaged(Key, u32) = .empty;
+    var indexed = false;
+    for (in.spec.bonds) |bond| {
+        const lower: u1 = @intFromBool(bond[1].die < bond[0].die);
+        const order = [2]ingest.system.Face{ bond[lower], bond[1 - lower] };
+        if (solved[order[0].die].len + solved[order[1].die].len == 0) continue;
+        if (backFace(in.spec, order[0]) or backFace(in.spec, order[1])) continue;
+        var dies: [2]joint.Die = undefined;
+        for (&dies, order) |*d, face| d.* = try jointDie(arena, in, face, solved[face.die], why) orelse return false;
+        var correction: joint.Correction = .{};
+        if (!try joint.solveInto(arena, device, in.grid, dies, &correction, why)) return false;
+        if (!indexed) {
+            for (out.from.items, out.to.items, out.kind.items, 0..) |from, to, kind, i| {
+                if (kind == .ground_cap or kind == .coupling_cap) try element.put(arena, .{ .from = from, .to = to, .kind = kind }, @intCast(i));
+            }
+            indexed = true;
+        }
+        const k = correction.net.len;
+        const node = try arena.alloc(NodeId, k);
+        for (node, correction.die, correction.net) |*n, side, net| {
+            const die = order[side].die;
+            n.* = if (networks[die].firstNode(net)) |first| new_id[die][@backingInt(first)] else .ground;
+        }
+        for (0..k) |i| {
+            if (node[i] == .ground) continue;
+            var ground: f64 = 0.0;
+            for (correction.delta_ff[i * k ..][0..k]) |d| ground += d;
+            try addTo(arena, out, &element, node[i], .ground, .ground_cap, ground);
+            for (i + 1..k) |j| {
+                if (node[j] == .ground) continue;
+                const lo = if (@backingInt(node[i]) < @backingInt(node[j])) node[i] else node[j];
+                const hi = if (lo == node[i]) node[j] else node[i];
+                try addTo(arena, out, &element, lo, hi, .coupling_cap, 0.0 - correction.delta_ff[i * k + j]);
+            }
+        }
+    }
+    return true;
+}
+
+/// `value` added to `out`'s element `from`–`to` of `kind`, or pushed as one.
+fn addTo(arena: Allocator, out: *ParasiticNetwork, element: anytype, from: NodeId, to: NodeId, kind: extract.network.Kind, value: f64) Allocator.Error!void {
+    const got = try element.getOrPut(arena, .{ .from = from, .to = to, .kind = kind });
+    if (got.found_existing) {
+        out.value.items[got.value_ptr.*] += value;
+        return;
+    }
+    got.value_ptr.* = @intCast(out.elementCount());
+    try out.push(arena, from, to, kind, value);
+}
+
+/// Whether `face` is its die's TSV back: a face-to-back bond.
+fn backFace(spec: *const System, face: ingest.system.Face) bool {
+    const tsv = spec.dies[face.die].tsv orelse return false;
+    return std.mem.eql(u8, tsv.back, face.layer);
+}
+
+/// The die of `face` as the joint region reads it; null with `why` set
+/// when its face layer states no height and thickness.
+fn jointDie(arena: Allocator, in: Inputs, face: ingest.system.Face, selected: []const u32, why: *[]const u8) Allocator.Error!?joint.Die {
+    const die = &in.dies[face.die];
+    const deck = &in.decks[face.die];
+    const extracted = in.extracted[face.die];
+    const stack = checks_pex.stackOf(&deck.stack);
+    const name = in.spec.dies[face.die].name;
+    const layer = deck.layers.id(in.strings, face.layer) orelse {
+        why.* = try std.fmt.allocPrint(arena, "die {s}: its face {s} is not a layer of its deck", .{ name, face.layer });
+        return null;
+    };
+    const row = @backingInt(layer);
+    const stated = row < @min(stack.height_nm.len, stack.thickness_nm.len);
+    const thickness = if (stated) stack.thickness_nm[row] else 0.0;
+    const top = if (stated) stack.height_nm[row] + thickness else 0.0;
+    if (!(thickness > 0.0) or !(top > 0.0) or !std.math.isFinite(top)) {
+        why.* = try std.fmt.allocPrint(arena, "die {s}: its face {s} states no height and thickness in its pex rows, so the face-to-face bond's joint region has no bond plane", .{ name, face.layer });
+        return null;
+    }
+    const rows = @max(die.store.layerCount(), stack.height_nm.len, stack.thickness_nm.len, stack.dielectric_k.len);
+    return .{ .store = &die.store, .poly_net = extracted.nets.netColumn(), .net_count = extracted.nets.netCount(), .stack = stack, .rows = @intCast(rows), .global = deck.connectivity.global, .grid = die.grid, .placement = in.placement[face.die], .selected = selected, .face_nm = top };
 }
 
 /// A two-node element, its lower node first as every extraction writes

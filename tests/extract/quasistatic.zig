@@ -124,7 +124,7 @@ test "a field solve obeys reciprocity and its network reads the matrix" {
                 read[i * 2 + i] += value;
                 read[j * 2 + j] += value;
             },
-            .resistance, .inductance, .mutual_inductance, .substrate_resistance => return error.UnexpectedElement,
+            .resistance, .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => return error.UnexpectedElement,
         }
     }
     for (read, v) |got, farads| try testing.expectApproxEqRel(farads * 1e15, got, 1e-8);

@@ -40,7 +40,7 @@ pub fn scale(n: *ParasiticNetwork, f: Factors, nets: ?[]const bool) void {
         }
         value.* *= switch (kind) {
             .resistance, .substrate_resistance => f.resistance,
-            .ground_cap => f.capacitance,
+            .ground_cap, .junction_cap => f.capacitance,
             .coupling_cap => f.capacitance * f.coupling,
             .inductance, .mutual_inductance => f.inductance,
         };

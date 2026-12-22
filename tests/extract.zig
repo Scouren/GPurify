@@ -2,8 +2,8 @@
 //! solver's parts of tests/exhaustive/pex.rs. `-Dgpu-tests=true` adds the
 //! CPU-vs-GPU differentials, which fail without a driver;
 //! `-Dcomparison-tests=true` the field solvers against FastCap and
-//! FastHenry, and an extracted resistance network in ngspice, which fail
-//! without the tools.
+//! FastHenry, and an extracted resistance network and the substrate
+//! network in ngspice, which fail without the tools.
 const paths = @import("paths");
 
 test {
@@ -42,5 +42,6 @@ test {
         _ = @import("extract/gate_ngspice.zig");
         _ = @import("extract/reduce/ngspice.zig");
         _ = @import("extract/resist/ngspice.zig");
+        _ = @import("extract/substrate/ngspice.zig");
     }
 }

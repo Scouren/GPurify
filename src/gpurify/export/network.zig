@@ -77,7 +77,7 @@ pub const Names = struct {
 pub fn card(kind: Kind) Card {
     return switch (kind) {
         .resistance, .substrate_resistance => .{ .letter = 'R', .slot = 0, .suffix = "" },
-        .ground_cap, .coupling_cap => .{ .letter = 'C', .slot = 1, .suffix = "f" },
+        .ground_cap, .coupling_cap, .junction_cap => .{ .letter = 'C', .slot = 1, .suffix = "f" },
         .inductance => .{ .letter = 'L', .slot = 2, .suffix = "p" },
         .mutual_inductance => .{ .letter = 'K', .slot = 3, .suffix = "" },
     };
@@ -113,7 +113,7 @@ pub fn checkCanonical(network: *const ParasiticNetwork, diag: *Diagnostic) Error
     for (network.to.items, network.kind.items) |to, kind| {
         const may_ground = switch (kind) {
             .ground_cap, .coupling_cap, .substrate_resistance => true,
-            .resistance, .inductance, .mutual_inductance => false,
+            .resistance, .inductance, .mutual_inductance, .junction_cap => false,
         };
         if (to == .ground and !may_ground) return refuse(diag, "a resistance or inductance with no far node");
     }

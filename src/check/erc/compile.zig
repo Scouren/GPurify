@@ -36,6 +36,7 @@ const simulated = @import("build_sim.zig");
 const build_matching = @import("build_matching.zig");
 const thermal = @import("thermal/root.zig");
 const lde = @import("lde.zig");
+const substrate_noise = @import("substrate_noise.zig");
 const deck_rules = @import("deck_rules/root.zig");
 
 /// What a kind builder reads and writes.
@@ -191,6 +192,7 @@ fn build(c: Ctx, kind: Kind) Error!void {
         .matching_mismatch => build_matching.mismatch(c),
         .thermal_map => thermal.build.thermalMap(c),
         .lde_limit => lde.build(c),
+        .substrate_noise => substrate_noise.build(c),
     };
 }
 

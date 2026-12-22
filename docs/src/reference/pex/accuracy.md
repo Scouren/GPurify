@@ -606,12 +606,17 @@ solver's capacitance matrix is reduced over them by the Schur complement
 the matrix and a solved net's charge on them is capacitance to ground. A cluster that also touches
 a net priced by closed forms stays with the closed forms, so a piece is never priced twice.
 
+With `virtual` after the treatment, the fill is drawn inside the run instead of read from the
+layout: the deck's `fill` line for that layer places its squares as `gpurify fill` would place them,
+each square is a fill net of its own with the row's treatment, and no shape is written. Extracting
+the unfilled layout with `virtual` gives what extracting the layout `gpurify fill` writes gives.
+
 ![Bars a and b on met1 with three met1_fill squares between them; one square couples 28.7 aF to each bar and 188 aF to ground, reduced to 0.0818 fF a to b](../../diagrams/pex-012.svg)
 
 **In the deck.**
 
 ```text
-pex_fill <layer> floating|grounded|ignored
+pex_fill <layer> floating|grounded|ignored [virtual]
 ```
 
 ```text
@@ -656,10 +661,11 @@ each bar's 980.9 aF to ground. With `grounded`, each bar's ground capacitance is
 | `floating` | keyword | Fill floats: its couplings are in series. |
 | `grounded` | keyword | Fill is at ground: couplings to it are capacitance to ground. |
 | `ignored` | keyword | Fill is left out. |
+| `virtual` | keyword | Optional. The layer's `fill` line draws the fill inside the run; the deck must state one. |
 
 **Status and limits.** Partial. The treatment is the deck's; no open deck states one, and which a
-foundry signs off with is its own. Not done: virtual fill (the fill a fill tool would insert, before
-it is drawn); the fill must be drawn. A fill cluster that couples to a closed-form net is priced by
+foundry signs off with is its own. Virtual fill is the deck's own `fill` line, not a foundry fill
+tool's pattern. A fill cluster that couples to a closed-form net is priced by
 the closed forms even beside a field-solved net. A fill piece's resistance plays no part.
 
 **Sources.** The Synopsys StarRC and Cadence Quantus datasheets, for the floating and grounded
@@ -772,9 +778,22 @@ ground on each side. A bond in the system file states both values, or neither:
 A bond whose bumps meet and that states neither is refused rather than priced at zero, as is a die
 whose own extraction refuses or whose network has nodes inside devices.
 
-**Status and limits.** Partial. The values are the deck's; no open PDK has a TSV. Not modelled: the
-coupling between two dies' facing layers across a face-to-face bond (each die's field ends at its
-own top), the loss in the silicon (its conductance), a third TSV's shielding of two others, and a
+Across a face-to-face bond (neither face is its die's TSV back), the nets each die's `pex_field`
+lines send to the field solver are solved again in one region spanning both stacks. The die listed
+first keeps its frame; the other is turned over above it, the two faces' tops meeting at the bond
+plane, so a layer of the upper die at height \( h \) and thickness \( t \) lies at
+\( Z - h - t \), where \( Z \) is the two faces' heights summed. The dielectric is each die's
+own on its side of the bond plane. The upper die's substrate is a plate held at ground at
+\( Z \), over the solved nets' footprint grown by \( 2Z \): between two grounds a field falls as
+\( e^{-\pi x / Z} \), so under 0.2 % of it reaches past the plate. The change this region makes
+to each die's own solve is added to the assembly, couplings between the two dies' nets included, so
+a solved net's values are the region's. A face whose layer states no height and thickness is refused
+when the bond has such nets.
+
+**Status and limits.** Partial. The values are the deck's; no open PDK has a TSV. Across a bond,
+only field-solved nets couple to the other die, the region is solved without fill that a die's own
+solve took into the field (that fill's effect stays as the die solved it), and a die in two
+face-to-face bonds takes each bond's change in turn. Not modelled: the loss in the silicon (its conductance), a third TSV's shielding of two others, and a
 bump's geometry: its resistance and capacitance are the system file's per pair.
 
 **Sources.** Katti, Stucchi, De Meyer and Dehaene, "Electrical modeling and characterization of

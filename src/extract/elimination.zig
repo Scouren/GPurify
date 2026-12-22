@@ -254,12 +254,13 @@ fn loadInto(gpa: Allocator, network: *const ParasiticNetwork, keep: []const bool
 }
 
 /// Whether an element is an edge of the graph: a positive, finite
-/// resistance or any capacitance.
+/// resistance or any capacitance but a junction's, whose silicon node
+/// the substrate network holds.
 fn inGraph(kind: Kind, value: f64) bool {
     return switch (kind) {
         .resistance => value > 0.0 and std.math.isFinite(value),
         .ground_cap, .coupling_cap => true,
-        .inductance, .mutual_inductance, .substrate_resistance => false,
+        .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => false,
     };
 }
 
