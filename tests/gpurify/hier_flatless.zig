@@ -307,7 +307,7 @@ test "a DRC-only hierarchical run of local rules builds no flat store and report
         const a = arena_state.allocator();
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = if (paths.slow_tests) 20_000 else 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.localDeckText(&deck.writer);
         try writeCase(a, tmp.dir, s.cells, deck.written());

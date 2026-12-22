@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Deck`, `pub const DerivedSupply`
-//! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `WidenSpec`
+//! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `FillKeep`, `FillCritical`, `FillMask`, `FillGround`, `tieOf`, `WidenSpec`
 //! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
 //!   `TsvModel`, `TsvDepletion`, `DeviceParasitics`; re-exported from silicon.zig: `SubstrateModel` (its `JunctionModel`, `ContactModel`, `RegionModel` rows by `silicon.`)
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
@@ -52,6 +52,7 @@ const props = @import("props.zig");
 const Hierarchy = @import("hierarchy.zig").Hierarchy;
 const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
+const edit_rows = @import("edits.zig");
 const compare_controls = @import("compare_controls.zig");
 const silicon = @import("silicon.zig");
 const cap_patterns = @import("cap_patterns.zig");
@@ -207,35 +208,15 @@ pub const P2p = struct { net: []const u8, points: []const [2]Dbu, transfer: bool
 /// Two nets whose total coupling capacitance a PEX run reports.
 pub const Coupling = struct { a: []const u8, b: []const u8 };
 
-/// What `gpurify fill` and `gpurify enhance` draw (catalog FLOW-007, FLOW-009).
-pub const Edits = struct {
-    fill: std.ArrayList(FillSpec) = .empty,
-    widen: std.ArrayList(WidenSpec) = .empty,
-};
-
-/// `fill <layer> for <density layer> size <len> space <len> keep <len> avoid [..]`.
-pub const FillSpec = struct {
-    /// The drawn layer the fill goes on.
-    layer: []const u8,
-    /// The layer whose density rules the fill meets.
-    density: []const u8,
-    /// A fill square's side; positive.
-    size: Dbu,
-    /// The gap between neighbouring fill squares; positive.
-    space: Dbu,
-    /// The least distance from a fill square to a shape of `avoid`.
-    keep: Dbu,
-    avoid: []const []const u8,
-};
-
-/// `widen <layer> net "<pattern>" by <len>`.
-pub const WidenSpec = struct {
-    layer: []const u8,
-    /// A glob over net names: `*` any run, `?` one character.
-    net: []const u8,
-    /// How far each long side moves out; positive.
-    by: Dbu,
-};
+/// What `gpurify fill` and `gpurify enhance` draw (edits.zig).
+pub const Edits = edit_rows.Edits;
+pub const FillSpec = edit_rows.FillSpec;
+pub const FillKeep = edit_rows.FillKeep;
+pub const FillCritical = edit_rows.FillCritical;
+pub const FillMask = edit_rows.FillMask;
+pub const FillGround = edit_rows.FillGround;
+pub const tieOf = edit_rows.tieOf;
+pub const WidenSpec = edit_rows.WidenSpec;
 
 /// The parasitic models beyond the `pex` stack, by layer name as written.
 pub const PexModels = struct {

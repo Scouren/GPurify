@@ -1,6 +1,6 @@
 //! Virtual fill (catalog PEX-012): `pex_fill <layer> <treatment> virtual`
 //! draws the layer's `fill` line inside the PEX run, as `gpurify fill`
-//! would draw it (fill.zig), and writes no shape. In: the loaded design
+//! would draw it (fill/root.zig), and writes no shape. In: the loaded design
 //! and the shapes PEX extracts. Out: those shapes with every square added
 //! on its layer, each square a net of its own numbered after the design's
 //! nets, and each such net with its row's treatment, as `extract.fill`
@@ -21,7 +21,7 @@ const LayerId = geom.LayerId;
 const extract = @import("extract");
 const Loaded = @import("load.zig").Loaded;
 const Shapes = @import("pex_corners.zig").Shapes;
-const fill_ = @import("fill.zig");
+const fill_ = @import("fill/root.zig");
 
 /// The shapes with the virtual fill, and its nets, ascending.
 pub const Filled = struct { shapes: *const Shapes, fills: []const extract.fill.Fill };
@@ -57,11 +57,16 @@ pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     if (layers.items.len == 0) return .none;
     var drawn: std.ArrayList(fill_.Filled) = .empty;
     var diag: fill_.Diagnostic = .{};
-    fill_.fillInto(scratch, run_arena, loaded, &drawn, &diag) catch |err| return .{ .refused = switch (err) {
-        error.NotRectilinear => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: the fill reads layer {s}, which is not rectilinear", .{ diag.fill, diag.layer }),
-        error.NoDensityRule => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: no density rule measures its fill's density layer {s}", .{ diag.fill, diag.layer }),
-        error.OutOfMemory => return error.OutOfMemory,
-    } };
+    fill_.fillInto(scratch, run_arena, loaded, .{}, &drawn, &diag) catch |err| return .{
+        .refused = switch (err) {
+            error.NotRectilinear => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: the fill reads layer {s}, which is not rectilinear", .{ diag.fill, diag.layer }),
+            error.NoDensityRule => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: no density rule measures its fill's density layer {s}", .{ diag.fill, diag.layer }),
+            error.TooManySites => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: its fill has more sites than one fill size may block", .{diag.fill}),
+            error.OutOfMemory => return error.OutOfMemory,
+            // A `critical` key extracts the design's nets to find them.
+            else => |e| try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: its fill's critical nets cannot be extracted: {t}", .{ diag.fill, e }),
+        },
+    };
     var builder: geom.GeometryStoreBuilder = .empty;
     for (0..store.polyCount()) |row| {
         const poly: geom.PolyId = @fromBackingInt(@as(u32, @intCast(row)));

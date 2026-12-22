@@ -1,0 +1,283 @@
+//! A MOS's `w` and `l` read off its gate's box when a diffusion bends round
+//! the gate (catalog LVS-060): the current's axis is the one whose two sides
+//! the source and drain lie against, wherever the diffusion's bulk sits.
+//! Each transistor is a straight gate drawn at the origin, current along x,
+//! its source and drain leaving it straight, in an L (one arm past a gate's
+//! end), or in a U (that arm turned back over the gate's end), then moved by
+//! one of the eight grid symmetries to its place in a row of them. The same
+//! GDS is read by GPurify (the deck below) and by KLayout's
+//! `DeviceExtractorMOS4Transistor`, transistors paired by their place in the
+//! row.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
+const testing = std.testing;
+const geom = @import("geom");
+const gpurify = @import("gpurify");
+const testgen = @import("testgen");
+const oracle = testgen.oracle;
+const gpa = testing.allocator;
+const io = testing.io;
+
+const deck =
+    \\grid 1nm
+    \\layer diff = gds(1, 0)
+    \\layer poly = gds(2, 0)
+    \\layer well = gds(3, 0)
+    \\layer gate = diff and poly
+    \\layer sd = diff not poly
+    \\connect conductors [sd, poly, well]
+    \\connect touch_within_layer
+    \\device mos gate model "nfet" terminals [poly, sd, sd, well]{s}
+    \\
+;
+
+const klayout_script =
+    \\import pya
+    \\ly = pya.Layout()
+    \\ly.read("bent.gds")
+    \\top = ly.top_cell()
+    \\l2n = pya.LayoutToNetlist(pya.RecursiveShapeIterator(ly, top, []))
+    \\rdiff = l2n.make_layer(ly.layer(1, 0), "diff")
+    \\rpoly = l2n.make_layer(ly.layer(2, 0), "poly")
+    \\rwell = l2n.make_layer(ly.layer(3, 0), "well")
+    \\rgate = rdiff & rpoly
+    \\rsd = rdiff - rgate
+    \\ex = pya.DeviceExtractorMOS4Transistor("NMOS")
+    \\l2n.extract_devices(ex, {"SD": rsd, "G": rgate, "P": rpoly, "W": rwell})
+    \\for r in (rsd, rpoly, rwell):
+    \\    l2n.connect(r)
+    \\l2n.extract_netlist()
+    \\for c in l2n.netlist().each_circuit():
+    \\    for d in c.each_device():
+    \\        print("DEV %d %.17g %.17g" % (round(d.trans.disp.x * 2000), d.parameter("W") * 1000, d.parameter("L") * 1000))
+    \\
+;
+
+const Box = [4]i32;
+/// A grid symmetry: `x' = a x + b y`, `y' = c x + d y`.
+const Sym = [4]i32;
+
+const symmetries = [8]Sym{
+    .{ 1, 0, 0, 1 },  .{ 0, -1, 1, 0 }, .{ -1, 0, 0, -1 }, .{ 0, 1, -1, 0 },
+    .{ -1, 0, 0, 1 }, .{ 1, 0, 0, -1 }, .{ 0, 1, 1, 0 },   .{ 0, -1, -1, 0 },
+};
+
+/// One side's diffusion: it runs `reach` out from the gate at the gate's
+/// full width, and past the gate's upper (`up`) or lower end by `past`, an
+/// arm kept `clear` of the gate's line; `hook` turns that arm back over the
+/// gate's end so far beyond the line, 0 for none.
+const Side = struct { reach: i32, up: bool = true, past: i32 = 0, clear: i32 = 0, hook: i32 = 0 };
+
+/// A transistor drawn `w` by `l`, its source on the left.
+const Fet = struct { w: i32, l: i32, source: Side, drain: Side, sym: Sym };
+
+/// The gate line's run past the diffusion, and an arm's thickness.
+const overhang = 60;
+const thick = 100;
+/// No transistor leaves the square of this half side about its origin, so
+/// the row's places never meet.
+const half = 9000;
+
+/// A drawing's rectangles, `(layer, datatype, box)`.
+const Drawing = std.ArrayList(std.meta.Child(@FieldType(testgen.gds.Structure, "rects")));
+
+/// `w`, `l` in nm by the transistor's place in the row.
+const Sized = std.AutoArrayHashMapUnmanaged(i64, [2]f64);
+
+// ---- private ----
+
+/// Draws `f` at place `k` of the row and notes its gate and size in `want`.
+fn draw(a: Allocator, f: Fet, k: usize, out: *Drawing, want: *Sized) !void {
+    const at: i32 = @intCast(k * 2 * half);
+    try push(a, out, f.sym, at, 1, .{ -f.source.reach, 0, f.l + f.drain.reach, f.w });
+    try push(a, out, f.sym, at, 2, .{ 0, -overhang, f.l, f.w + overhang });
+    for ([2]Side{ f.source, f.drain }, [2]bool{ true, false }) |s, left| {
+        if (s.past == 0) continue;
+        assert(s.past > overhang + thick and s.clear < s.reach);
+        // Drawn for a source and an upper arm, then mirrored in place.
+        for ([2]Box{
+            .{ -s.reach, 0, -s.clear, f.w + s.past },
+            .{ -s.reach, f.w + s.past - thick, s.hook, f.w + s.past },
+        }, 0..) |b, i| {
+            if (i == 1 and s.hook == 0) continue;
+            const m: Box = if (left) b else .{ f.l - b[2], b[1], f.l - b[0], b[3] };
+            const placed: Box = if (s.up) m else .{ m[0], f.w - m[3], m[2], f.w - m[1] };
+            try push(a, out, f.sym, at, 1, placed);
+        }
+    }
+    try push(a, out, symmetries[0], at, 3, .{ 10 - half, 10 - half, half - 10, half - 10 });
+    const g = moved(f.sym, at, .{ 0, 0, f.l, f.w });
+    try want.putNoClobber(a, placeOf(@as(i64, g[0]) + g[2]), .{ @floatFromInt(f.w), @floatFromInt(f.l) });
+}
+
+fn push(a: Allocator, out: *Drawing, sym: Sym, at: i32, layer: u16, b: Box) !void {
+    const m = moved(sym, at, b);
+    assert(m[0] > at - half and m[2] < at + half and m[1] > -half and m[3] < half);
+    try out.append(a, .{ layer, 0, m });
+}
+
+fn moved(s: Sym, at: i32, b: Box) Box {
+    const xs = [2]i32{ s[0] * b[0] + s[1] * b[1] + at, s[0] * b[2] + s[1] * b[3] + at };
+    const ys = [2]i32{ s[2] * b[0] + s[3] * b[1], s[2] * b[2] + s[3] * b[3] };
+    return .{ @min(xs[0], xs[1]), @min(ys[0], ys[1]), @max(xs[0], xs[1]), @max(ys[0], ys[1]) };
+}
+
+/// The place in the row of the gate centred at `x2 / 2`.
+fn placeOf(x2: i64) i64 {
+    return @divFloor(x2 + 2 * half, 4 * half);
+}
+
+/// GPurify's sizes of `bent.gds` in `dir`, `how` the device line's `measure`.
+fn ours(a: Allocator, dir: std.Io.Dir, comptime how: []const u8) !Sized {
+    try dir.writeFile(io, .{ .sub_path = "bent.deck", .data = std.fmt.comptimePrint(deck, .{how}) });
+    var strings: geom.StrTable = .empty;
+    var ldiag: gpurify.LoadDiagnostic = .{};
+    const die = try gpurify.loadDie(gpa, a, io, dir, "bent.gds", "bent.deck", &strings, &ldiag);
+    var ediag: gpurify.ExtractDiagnostic = .none;
+    const extracted = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &ediag);
+    const d = &extracted.devices;
+    var out: Sized = .empty;
+    for (0..d.len()) |k| {
+        var size: [2]f64 = @splat(std.math.nan(f64));
+        const p = d.paramsOf(@fromBackingInt(@intCast(k)));
+        for (p.names, p.measures) |name, m| {
+            const v: *f64 = switch (name) {
+                .width => &size[0],
+                .length => &size[1],
+                else => continue,
+            };
+            v.* = switch (m) {
+                .length => |x| @floatFromInt(x),
+                .length_ratio => |r| @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)),
+                .area, .count, .area_share, .length_share => return error.TestMeasureKind,
+            };
+        }
+        const b = die.store.polyBbox(d.marker.items[k]);
+        try out.putNoClobber(a, placeOf(@as(i64, b.xlo) + b.xhi), size);
+    }
+    return out;
+}
+
+fn klayout(a: Allocator, dir: std.Io.Dir) !Sized {
+    try dir.writeFile(io, .{ .sub_path = "bent.py", .data = klayout_script });
+    var diag: oracle.Diagnostic = .{};
+    const text = try oracle.run(a, io, dir, &.{ "klayout", "-b", "-r", "bent.py" }, 120, &diag);
+    var out: Sized = .empty;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        if (!std.mem.startsWith(u8, line, "DEV ")) continue;
+        var f = std.mem.tokenizeScalar(u8, line[4..], ' ');
+        const x = try std.fmt.parseInt(i64, f.next().?, 10);
+        try out.putNoClobber(a, placeOf(x), .{ try std.fmt.parseFloat(f64, f.next().?), try std.fmt.parseFloat(f64, f.next().?) });
+    }
+    return out;
+}
+
+/// Fails unless `got` sizes exactly the gates of `want`, each within 1 pm
+/// (KLayout's values went through µm in floating point).
+fn expectSizes(want: Sized, got: Sized) !void {
+    var wrong: u32 = 0;
+    for (want.keys(), want.values()) |at, w| {
+        const g = got.get(at) orelse [2]f64{ std.math.nan(f64), std.math.nan(f64) };
+        if (@abs(g[0] - w[0]) < 1e-3 and @abs(g[1] - w[1]) < 1e-3) continue;
+        wrong += 1;
+        if (wrong <= 5) std.debug.print("place {d}: want w {d} l {d}, got w {d} l {d}\n", .{ at, w[0], w[1], g[0], g[1] });
+    }
+    if (wrong != 0) std.debug.print("{d} of {d} wrong\n", .{ wrong, want.count() });
+    try testing.expectEqual(@as(u32, 0), wrong);
+    try testing.expectEqual(want.count(), got.count());
+}
+
+/// Writes the row of `fets` as `bent.gds` and returns the sizes drawn.
+fn write(a: Allocator, dir: std.Io.Dir, fets: []const Fet) !Sized {
+    var rects: Drawing = .empty;
+    var want: Sized = .empty;
+    for (fets, 0..) |f, k| try draw(a, f, k, &rects, &want);
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = rects.items }}, &bytes);
+    try dir.writeFile(io, .{ .sub_path = "bent.gds", .data = bytes.items });
+    return want;
+}
+
+/// An L and a U, past a wide and past a long gate, on the source's side and
+/// on the drain's, in every orientation.
+fn byHand(a: Allocator) ![]Fet {
+    var fets: std.ArrayList(Fet) = .empty;
+    const straight: Side = .{ .reach = 300 };
+    for ([2][2]i32{ .{ 650, 150 }, .{ 420, 1000 } }) |size| {
+        for ([2]Side{ .{ .reach = 300, .past = 900 }, .{ .reach = 300, .past = 900, .hook = size[1] + 200 } }) |bent| for ([2]bool{ true, false }) |left| for (symmetries) |sym| {
+            try fets.append(a, .{ .w = size[0], .l = size[1], .source = if (left) bent else straight, .drain = if (left) straight else bent, .sym = sym });
+        };
+    }
+    return fets.items;
+}
+
+/// Random straight gates, longer than wide as often as not, each side
+/// straight, an L or a U.
+fn random(a: Allocator, seed: u64, n: usize) ![]Fet {
+    var prng = std.Random.DefaultPrng.init(seed);
+    const r = prng.random();
+    const fets = try a.alloc(Fet, n);
+    for (fets) |*f| {
+        f.* = .{ .w = r.intRangeAtMost(i32, 100, 2000), .l = r.intRangeAtMost(i32, 100, 2000), .source = undefined, .drain = undefined, .sym = symmetries[r.uintLessThan(usize, 8)] };
+        for ([2]*Side{ &f.source, &f.drain }) |s| {
+            s.* = .{ .reach = r.intRangeAtMost(i32, 120, 1500), .up = r.boolean() };
+            if (r.uintLessThan(u32, 4) == 0) continue;
+            s.past = r.intRangeAtMost(i32, overhang + thick + 1, 4000);
+            s.clear = r.intRangeAtMost(i32, 0, s.reach - 100);
+            if (r.boolean()) s.hook = r.intRangeAtMost(i32, 1, f.l + 1500);
+        }
+        // Two arms past one end would join over it: the drain's goes past
+        // the other, clear of the source's.
+        f.drain.up = !f.source.up;
+    }
+    return fets;
+}
+
+test "w and l of a gate whose diffusion is an L or a U on either side, in the eight orientations" {
+    // Oracle: by hand, the gate is drawn 650 wide and 150 long (and 420 by
+    // 1000, longer than wide); its diffusions' arms carry no current across
+    // it. KLayout agrees (the comparison below draws these too).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const want = try write(a, tmp.dir, try byHand(a));
+    try testing.expectEqual(@as(usize, 2 * 4 * 8), want.count());
+    try expectSizes(want, try ours(a, tmp.dir, ""));
+    try expectSizes(want, try ours(a, tmp.dir, " measure edges"));
+}
+
+test "w and l of random gates between random bent diffusions are the drawn ones" {
+    // Oracle: by construction, each gate's drawn w and l (random above).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const want = try write(a, tmp.dir, try random(a, 0x62656e74, 300));
+    try expectSizes(want, try ours(a, tmp.dir, ""));
+    try expectSizes(want, try ours(a, tmp.dir, " measure edges"));
+}
+
+test "w and l of bent diffusions agree with KLayout's MOS4 extractor" {
+    // Oracle: KLayout's DeviceExtractorMOS4Transistor on the same GDS.
+    if (!@import("paths").comparison_tests) return;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    for ([2][]const Fet{ try byHand(a), try random(a, 0x6b6c61796f7574, 2000) }) |fets| {
+        _ = try write(a, tmp.dir, fets);
+        const theirs = try klayout(a, tmp.dir);
+        try testing.expectEqual(fets.len, theirs.count());
+        try expectSizes(theirs, try ours(a, tmp.dir, ""));
+        try expectSizes(theirs, try ours(a, tmp.dir, " measure edges"));
+    }
+}

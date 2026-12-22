@@ -15,6 +15,7 @@ const geom = @import("geom");
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
 const tables = @import("../tables.zig");
+const edits_ = @import("../edits.zig");
 const Deck = tables.Deck;
 const LayerTable = @import("../layers.zig").LayerTable;
 const source = @import("../source.zig");
@@ -65,7 +66,7 @@ pub fn finish(c: Ctx, doc: *const DeckSource, layers: LayerTable, rules: tables.
     } else null;
     try checkPexModels(c, &doc.pex_models, &layers, connectivity, &doc.edits);
     try checkReduction(c, doc.pex_models.reduction, (doc.extraction orelse tables.Extraction{}).kind, corners.len + sensitivities.len != 0);
-    try checkEdits(c, &doc.edits, &layers);
+    try checkEdits(c, &doc.edits, &layers, connectivity, &stack, doc.extraction orelse .{});
     for (doc.pex_models.device.items, 0..) |device, at| {
         const mos = for (doc.devices.items) |d| {
             if (std.mem.eql(u8, d.model, device.model) and d.kind == .mos) break true;
@@ -247,6 +248,10 @@ fn checkPexModels(c: Ctx, models: *const tables.PexModels, layers: *const LayerT
         for (models.fill.items[0..at]) |e| if (std.mem.eql(u8, e.layer, fill.layer)) return c.malformed("pex_fill {s}: stated twice", .{fill.layer});
         const drawn = for (edits.fill.items) |f| (if (std.mem.eql(u8, f.layer, fill.layer)) break true) else false;
         if (fill.virtual and !drawn) return c.malformed("pex_fill {s} virtual: no `fill {s}` line draws it", .{ fill.layer, fill.layer });
+        // A virtual square is a net of its own on one layer, drawn without
+        // its ties and beside no second mask's fill.
+        if (fill.virtual) for (edits.fill.items) |f| if (std.mem.eql(u8, f.layer, fill.layer) and (f.ground != null or f.masks.len > 0))
+            return c.malformed("pex_fill {s} virtual: its `fill` line states {s}, which virtual fill does not draw; run `gpurify fill` and extract its output", .{ fill.layer, if (f.ground != null) "ground" else "masks" });
     }
 }
 
@@ -343,13 +348,47 @@ fn checkReduction(c: Ctx, r: tables.Reduction, kind: tables.ExtractionKind, vari
         return c.malformed("pex_reduce pi: the deck states process corners or sensitivities, and a reduced net's pi model and delays are written for the nominal stack only", .{});
 }
 
-fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable) Error!void {
+/// Every layer an edit names is declared and draws where it must. A
+/// timing-aware `fill` line estimates the coupling it adds as the
+/// analytical extraction does (E3006): the deck states a `coupling_halo`,
+/// an `avoid` layer is a conductor, and each conductor it avoids has a
+/// stack row with a thickness and a dielectric.
+fn checkEdits(c: Ctx, edits: *const tables.Edits, layers: *const LayerTable, connectivity: tables.Connectivity, stack: *const tables.ProcessStack, extraction: tables.Extraction) Error!void {
     for (edits.fill.items) |fill| {
         try drawnLayer(c, layers, fill.layer, "fill");
         _ = try c.layerOf(layers, fill.density, "fill");
         for (fill.avoid) |layer| _ = try c.layerOf(layers, layer, "fill");
+        for (fill.masks) |m| {
+            _ = try c.layerOf(layers, m.layer, "fill masks");
+            try drawnLayer(c, layers, m.fill, "fill masks");
+        }
+        if (fill.ground) |g| {
+            try drawnLayer(c, layers, g.tie, "fill tie");
+            if (fill.masks.len == 0) try tiedBy(c, layers, connectivity, g.tie, fill.layer);
+            for (fill.masks) |m| try tiedBy(c, layers, connectivity, g.tie, m.fill);
+        }
+        if (fill.critical == null) continue;
+        if (extraction.coupling_halo == null) return c.malformed("E3006: fill {s} critical: the deck states no `coupling_halo` on its `extraction` line, so no coupling reach is the deck's", .{fill.layer});
+        var conductors: usize = 0;
+        for (fill.avoid) |name| {
+            const id = layers.id(c.strings, name).?;
+            if (std.mem.indexOfScalar(LayerId, connectivity.conductors, id) == null) continue;
+            conductors += 1;
+            const row = @backingInt(id);
+            const t = if (row < stack.thickness_nm.len) stack.thickness_nm[row] else 0;
+            const k = if (row < stack.dielectric_k.len) stack.dielectric_k[row] else 0;
+            if (!(t > 0 and k > 0)) return c.malformed("E3006: fill {s} critical: conductor {s} has no `pex` thickness and dielectric, so its coupling to fill cannot be estimated", .{ fill.layer, name });
+        }
+        if (conductors == 0) return c.malformed("E3006: fill {s} critical: no avoid layer is a `connect conductors` layer, so no net is near the fill", .{fill.layer});
     }
     for (edits.widen.items) |widen| try drawnLayer(c, layers, widen.layer, "widen");
+}
+
+/// Refuses a grounded `fill` whose cut layer joins its fill layer `on` to
+/// no conductor (E3009).
+fn tiedBy(c: Ctx, layers: *const LayerTable, connectivity: tables.Connectivity, tie: []const u8, on: []const u8) Error!void {
+    if (edits_.tieOf(layers, connectivity, layers.id(c.strings, tie).?, layers.id(c.strings, on).?) != null) return;
+    return c.malformed("E3009: fill {s} ground: no `connect via {s} [..]` joins {s}, or a conductor it is part of, to another conductor, so no cut ties a square to the net", .{ on, tie, on });
 }
 
 fn drawnLayer(c: Ctx, layers: *const LayerTable, name: []const u8, what: []const u8) Error!void {
