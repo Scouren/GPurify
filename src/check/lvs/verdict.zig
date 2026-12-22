@@ -58,8 +58,10 @@ pub const Discrepancy = union(enum) {
     parameter_mismatch: struct { layout_device: u32, ref_device: u32, param: StrId, layout_value: f64, ref_value: f64 },
     /// `lvs.undeclared_param`: a parameter the paired device's reference card
     /// states and the layout does not measure; `side` is always `reference`
-    /// (catalog LVS-020).
-    undeclared_param: struct { side: Side, layout_device: u32, ref_device: u32, param: StrId },
+    /// (catalog LVS-020). `bent_gate`: it is `w` or `l`, and the layout's
+    /// gate is no rectangle between its source and drain, so its box gives
+    /// neither (catalog LVS-060; `records.markBentGates` sets it).
+    undeclared_param: struct { side: Side, layout_device: u32, ref_device: u32, param: StrId, bent_gate: bool = false },
     /// `lvs.model_mismatch`: two devices of one kind refinement pairs once
     /// models are set aside, and whose models differ (catalog LVS-013).
     model_mismatch: struct { layout_device: u32, ref_device: u32, layout_model: StrId, ref_model: StrId },

@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub const rule_ids: [28][]const u8`, `pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
 //! - `pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: *const StrTable, out: *Violations) Allocator.Error!void`
+//! - `pub fn markBentGates(traced: *Traced, names: ParamNames, drawn: anytype) void`, `pub fn isBent(devices: *const DeviceTable, device: DeviceId) bool`
 //! - `pub const UnpairedInstance = struct { placement: u32, devices: u32 }`
 //! - `pub fn unpairedInstancesInto(gpa: Allocator, found: []const Discrepancy, row_start: []const u32, rows_of: []const u32, placements: []const Placement, out: *std.ArrayList(UnpairedInstance)) Allocator.Error!void`
 //! - `pub fn recordUnpairedInstances(gpa: Allocator, instances: []const UnpairedInstance, strings: *const StrTable, out: *Violations) Allocator.Error!void`
@@ -39,10 +40,14 @@ const Measurement = report.Measurement;
 const RuleRun = report.RuleRun;
 const device_mod = @import("../topology/device.zig");
 const DeviceParam = device_mod.DeviceParam;
+const DeviceTable = device_mod.DeviceTable;
+const DeviceId = device_mod.DeviceId;
 const DeviceMeasure = device_mod.DeviceMeasure;
 const project = @import("project.zig");
 const Design = project.Design;
 const Discrepancy = @import("verdict.zig").Discrepancy;
+const Traced = @import("compare.zig").Traced;
+const ParamNames = @import("reduce/root.zig").ParamNames;
 
 /// Every rule id LVS reports under, in interning order. The first six and
 /// `lvs.model_mismatch` are `Discrepancy` variants', the next five
@@ -102,6 +107,31 @@ pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: 
         }
         try out.push(gpa, row);
     }
+}
+
+/// Sets `bent_gate` on every undeclared `w` or `l` of a layout device one of
+/// whose rows `drawn.bent(row: u32) bool` (a row of the compared layout
+/// graph) says has a gate its box does not measure.
+pub fn markBentGates(traced: *Traced, names: ParamNames, drawn: anytype) void {
+    for (traced.found.items) |*d| switch (d.*) {
+        .undeclared_param => |*u| {
+            if (u.param != names.width and u.param != names.length) continue;
+            u.bent_gate = for (traced.layoutRowsOf(u.layout_device)) |row| {
+                if (drawn.bent(row)) break true;
+            } else false;
+        },
+        else => {},
+    };
+}
+
+/// Whether `device` is one of `devices.bent`.
+pub fn isBent(devices: *const DeviceTable, device: DeviceId) bool {
+    const at = std.sort.lowerBound(DeviceId, devices.bent.items, device, struct {
+        fn order(want: DeviceId, item: DeviceId) std.math.Order {
+            return std.math.order(@backingInt(want), @backingInt(item));
+        }
+    }.order);
+    return at < devices.bent.items.len and devices.bent.items[at] == device;
 }
 
 /// The reference instances whose every kept device is unpaired, each the

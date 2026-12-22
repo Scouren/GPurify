@@ -14,7 +14,7 @@
 //! - `pub const StageStatus = union(enum) { ran, not_selected, skipped: []const u8, refused: []const u8 }`
 //! - `pub const Domain = enum { drc, erc, lvs, pex }`
 //! - `pub const Summary = struct`, `Summary.passed(s: Summary) bool`
-//! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`
+//! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`, `pub const bent_gate`
 //! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) std.Io.Writer.Error!void`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
@@ -95,6 +95,10 @@ pub const Summary = struct {
         return s.errors == 0 and s.rules_skipped == 0;
     }
 };
+
+/// Why a layout transistor has no `w` and `l`, and the way out
+/// (`Discrepancy.undeclared_param.bent_gate`).
+pub const bent_gate = "its gate is not a rectangle between its source and drain, so its box gives no w or l; put `measure edges` on its `device` line";
 
 /// The rule records, even when clean: they tell "ran, found nothing" from
 /// "never ran". A refused rule with a `refusals` row says why.
@@ -313,6 +317,7 @@ fn writeDiscrepancy(w: *Writer, strings: *const StrTable, d: Discrepancy) Writer
             // Only the reference states a parameter the layout lacks (verdict.zig).
             assert(u.side == .reference);
             try w.print("reference device {d} states {s}, which layout device {d} does not measure", .{ u.ref_device, strings.resolve(u.param), u.layout_device });
+            if (u.bent_gate) try w.writeAll(": " ++ bent_gate);
         },
         .model_mismatch => |m| try w.print("layout device {d} and reference device {d} differ in model: {s} against {s}", .{ m.layout_device, m.ref_device, strings.resolve(m.layout_model), strings.resolve(m.ref_model) }),
         .class_imbalance => |c| try w.print("a class holds {d} layout nodes against {d} reference nodes", .{ c.layout_nodes, c.ref_nodes }),
@@ -438,6 +443,7 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
         .{ .terminal_mismatch = .{ .layout_device = 1, .ref_device = 2, .role = .drain } },
         .{ .parameter_mismatch = .{ .layout_device = 0, .ref_device = 1, .param = w_param, .layout_value = 1e-6, .ref_value = 1.5 } },
         .{ .undeclared_param = .{ .side = .reference, .layout_device = 0, .ref_device = 1, .param = l_param } },
+        .{ .undeclared_param = .{ .side = .reference, .layout_device = 2, .ref_device = 0, .param = w_param, .bent_gate = true } },
         .{ .model_mismatch = .{ .layout_device = 4, .ref_device = 5, .layout_model = nch, .ref_model = pch } },
         .{ .class_imbalance = .{ .layout_nodes = 2, .ref_nodes = 3 } },
     };
@@ -453,7 +459,7 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
         \\lvs merges:
         \\  layout parallel: 3 devices of nch (0, 4, 7) are one
         \\  reference series: 2 devices of nch (1, 2) are one
-        \\lvs: mismatch, 9 discrepancies:
+        \\lvs: mismatch, 10 discrepancies:
         \\  layout device 3 (nch) has no partner
         \\  reference net 2 (unnamed) has no partner
         \\  layout net 0 (VDD) has no partner
@@ -461,6 +467,7 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
         \\  layout device 1 and reference device 2 disagree on the net at drain
         \\  layout device 0 and reference device 1 differ in w: 0.000001 against 1.5
         \\  reference device 1 states l, which layout device 0 does not measure
+        \\  reference device 0 states w, which layout device 2 does not measure: its gate is not a rectangle between its source and drain, so its box gives no w or l; put `measure edges` on its `device` line
         \\  layout device 4 and reference device 5 differ in model: nch against pch
         \\  a class holds 2 layout nodes against 3 reference nodes
         \\lvs: inconclusive, refinement kept splitting a class past its round limit

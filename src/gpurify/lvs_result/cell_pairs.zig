@@ -26,6 +26,7 @@ const CellGraph = hier_lvs.cellgraph.CellGraph;
 const settings = @import("settings.zig");
 const counts = @import("counts.zig");
 const Report = @import("root.zig").Report;
+const bent_gate = @import("../export/text.zig").bent_gate;
 
 /// One row per compared pair (module doc); `found` CSR by row, one line
 /// per discrepancy.
@@ -103,7 +104,7 @@ fn describe(arena: Allocator, netlist: *const Netlist, rg: *const CellGraph, t: 
         .unpaired_net => |u| std.fmt.allocPrint(arena, "lvs.unpaired_net: {t} {s}", .{ u.side, if (u.name) |n| strings.resolve(n) else "unnamed" }),
         .terminal_mismatch => |m| std.fmt.allocPrint(arena, "lvs.terminal_mismatch: reference {s}, {t}", .{ deviceName(netlist, rg, t, m.ref_device, strings), m.role }),
         .parameter_mismatch => |m| std.fmt.allocPrint(arena, "lvs.parameter_mismatch: reference {s}, {s}: layout {e}, reference {e}", .{ deviceName(netlist, rg, t, m.ref_device, strings), strings.resolve(m.param), m.layout_value, m.ref_value }),
-        .undeclared_param => |m| std.fmt.allocPrint(arena, "lvs.undeclared_param: reference {s}, {s}", .{ deviceName(netlist, rg, t, m.ref_device, strings), strings.resolve(m.param) }),
+        .undeclared_param => |m| std.fmt.allocPrint(arena, "lvs.undeclared_param: reference {s}, {s}{s}", .{ deviceName(netlist, rg, t, m.ref_device, strings), strings.resolve(m.param), if (m.bent_gate) ": " ++ bent_gate else "" }),
         .model_mismatch => |m| std.fmt.allocPrint(arena, "lvs.model_mismatch: reference {s}: layout {s}, reference {s}", .{ deviceName(netlist, rg, t, m.ref_device, strings), strings.resolve(m.layout_model), strings.resolve(m.ref_model) }),
         .class_imbalance => |c| std.fmt.allocPrint(arena, "lvs.class_imbalance: {d} layout nodes, {d} reference", .{ c.layout_nodes, c.ref_nodes }),
     };
