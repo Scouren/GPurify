@@ -62,29 +62,7 @@ pub const Report = struct {
 /// `gds_bytes` checked by `deck`'s ERC rows, flat or hierarchical, on
 /// `threads` workers; everything in `a`.
 pub fn runErc(a: Allocator, gds_bytes: []const u8, deck: []const u8, hierarchical: bool, threads: u16) !Report {
-    var tmp = testing.tmpDir(.{});
-    defer tmp.cleanup();
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds_bytes });
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
-    var diag: gpurify.RunDiagnostic = .{};
-    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true }, .erc_mode = if (hierarchical) .hierarchical else .flat, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
-    const r = try gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, options, &.{}, &diag);
-    if (r.loaded.hierarchy != null) try testing.expectEqual(0, r.loaded.store.polyCount());
-    const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-    var out: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
-    var found: std.ArrayList(struct { []const u8, u32 }) = .empty;
-    for (r.outputs.runs.items) |run| try found.append(a, .{ r.loaded.strings.resolve(run.rule), run.violations });
-    return .{
-        .json = out.written(),
-        .flat_because = r.outputs.erc_flat_because,
-        .trace = r.outputs.erc_trace,
-        .flatless = r.loaded.hierarchy != null,
-        .need = if (r.loaded.flat_need) |n| n.why else null,
-        .cells_because = r.loaded.erc_cells_because,
-        .extent = gpurify.designExtent(&r.loaded),
-        .found = found.items,
-    };
+    return runWith(a, gds_bytes, deck, hierarchical, threads, null);
 }
 
 // ---- tests ----
@@ -363,6 +341,64 @@ test "without the flat layout, a channel that conducts in a cell fails the run a
     const hier = try runErc(a, bytes.items, derived, true, 1);
     try testing.expect(hier.flatless);
     try testing.expectEqualStrings(flat.json, hier.json);
+}
+
+test "a design-intent file makes hierarchical ERC build the flat layout, with the flat findings" {
+    // Oracle: hier_drc/need.zig's condition: intent binds to the flat
+    // layout's nets (its supplies, a short between labelled nets), so a
+    // hierarchical run given one builds the flat layout for `erc_inputs`,
+    // where the same run without it leaves it out; both report the flat
+    // run's bytes.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const unlabelled = try std.mem.replaceOwned(u8, a, gen.deck, "connect label met2_label names met2\n", "");
+    const deck = try std.mem.concat(a, u8, &.{ unlabelled, cell_rows });
+    const design = try gen.generate(a, .{ .seed = 1, .overlaps = false });
+    const bytes = try gen.layout(a, &design);
+    const intent =
+        \\{"domains":{"d":{"voltage_mv":1800}},
+        \\ "supplies":[{"net":"VDD","domain":"d","role":"power"},{"net":"VSS","domain":"d","role":"ground"}]}
+    ;
+    const without = try runWith(a, bytes, deck, true, 1, null);
+    try testing.expect(without.flatless);
+    const flat = try runWith(a, bytes, deck, false, 1, intent);
+    const hier = try runWith(a, bytes, deck, true, 1, intent);
+    try testing.expect(!hier.flatless);
+    try testing.expectEqual(Why.erc_inputs, hier.need.?);
+    try testing.expectEqualStrings(flat.json, hier.json);
+}
+
+/// `runErc`, with a design-intent file's text when given (`i.json`).
+fn runWith(a: Allocator, gds_bytes: []const u8, deck: []const u8, hierarchical: bool, threads: u16, intent: ?[]const u8) !Report {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds_bytes });
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
+    var inputs: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck" };
+    if (intent) |text| {
+        try tmp.dir.writeFile(io, .{ .sub_path = "i.json", .data = text });
+        inputs.intent = "i.json";
+    }
+    var diag: gpurify.RunDiagnostic = .{};
+    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true }, .erc_mode = if (hierarchical) .hierarchical else .flat, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
+    const r = try gpurify.run(gpa, a, io, tmp.dir, inputs, options, &.{}, &diag);
+    if (r.loaded.hierarchy != null) try testing.expectEqual(0, r.loaded.store.polyCount());
+    const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
+    var found: std.ArrayList(struct { []const u8, u32 }) = .empty;
+    for (r.outputs.runs.items) |run| try found.append(a, .{ r.loaded.strings.resolve(run.rule), run.violations });
+    return .{
+        .json = out.written(),
+        .flat_because = r.outputs.erc_flat_because,
+        .trace = r.outputs.erc_trace,
+        .flatless = r.loaded.hierarchy != null,
+        .need = if (r.loaded.flat_need) |n| n.why else null,
+        .cells_because = r.loaded.erc_cells_because,
+        .extent = gpurify.designExtent(&r.loaded),
+        .found = found.items,
+    };
 }
 
 /// `gds` (one top cell) with a parent placing that cell three times (as
