@@ -1465,6 +1465,54 @@ rule PP.5dii enclosure(pp_sub_tap.inside_part(nwell_far).with_length(>= 5nm), pp
 rule PP.11 forbidden(pp_butt.inside_part(nwell_rim or (lvpwell_far not lvpwell_dn.sized(-5nm))))
 rule PP.12 forbidden((ngate.sized(320nm) and poly2).interacting(ngate) and pplus)
 
+# --- SAB [KL sab.rb] ---
+layer sab_npoly = sab and poly2 and nplus
+layer sab_ppoly = sab and poly2 and pplus
+layer sab_near_np = implant.interacting(poly2.interacting(sab_main))
+rule SB.14a forbidden(sab_npoly and sab_ppoly.not_interacting(sab_npoly).sized(560nm))
+rule SB.14a.butt forbidden(sab_npoly.not_interacting(sab_ppoly) and sab_ppoly.sized(560nm))
+rule SB.14b forbidden(sab_npoly and pgate.not_interacting(sab_npoly).sized(560nm))
+rule SB.14b.butt forbidden(sab_npoly.not_interacting(pgate) and pgate.sized(560nm))
+rule SB.15a space(sab and poly2, implant.outside(sab and poly2)) >= 180nm
+rule SB.15b space(poly2.overlapping(sab_near_np) and sab_main, sab_near_np.outside(sab_main and poly2)) >= 320nm
+rule SB.16 forbidden(sab_main.outside(lvs_io or esd_mk).interacting(tgate))
+# --- Resistors [KL hres.rb, lres.rb, pres.rb] ---
+layer hres_sab = sab.interacting(pplus).interacting(res_mk).interacting(resistor)
+layer hres_strip = (pplus and sab).interacting(hres_poly)
+layer res_big = res_mk.with_area(> 15000um2).with_bbox_min(> 80um)
+rule HRES.9 enclosure(hres_poly.edges().inside_part(hres_sab), hres_sab, euclidean) >= 280nm
+rule HRES.9.on forbidden(hres_poly.edges() and hres_sab.edges())
+rule HRES.9.hole forbidden(hres_sab.holes() and hres_poly)
+rule HRES.9.end forbidden(hres_sab.edges().inside_part(hres_poly).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm).interacting(hres_sab not hres_poly, 1, 1))
+rule HRES.10 forbidden(hres_strip not hres_strip.with_bbox_min(== 100nm))
+rule HRES.10.out forbidden(pplus.outside(sab).interacting(hres_poly))
+rule HRES.12a forbidden((res_mk.interacting(resistor).edges() not ((poly2 not pplus) and sab).edges()).inside_part(poly2))
+rule HRES.12b space(res_big, res_mk not res_big) >= 20um
+rule HRES.12b.big space(res_big) >= 20um
+rule LRES.9a forbidden((res_mk.interacting(lres_poly).edges() not (poly2 and nplus and sab).edges()).inside_part(poly2))
+rule LRES.9b space(res_big, res_mk not res_big) >= 20um
+rule LRES.9b.big space(res_big) >= 20um
+rule PRES.9a forbidden((res_mk.interacting(pres_poly).edges() not (poly2 and pplus and sab).edges()).inside_part(poly2))
+rule PRES.9b space(res_big, res_mk not res_big) >= 20um
+rule PRES.9b.big space(res_big) >= 20um
+# --- Native Vt [KL nat.rb] ---
+rule NAT.8 forbidden(nat.overlapping(dualgate) not dualgate)
+rule NAT.9 forbidden((poly2 and nat not ncomp).interacting(ngate and nat, 2))
+rule NAT.9.space space(poly2 not nat, nat) >= 300nm
+# NAT.6, two COMPs of one NAT on different nets. [KL] reads the source and
+# drain of one NAT within 10 um with field between. COMPs of two NATs are at
+# least 2 + 0.74 + 2 um apart (NAT.1, NAT.7), so the whole 10 um holds only in
+# a NAT with no other such NAT within 6 um; the others are held to 4.74 um.
+layer nat_multi = nat.interacting(comp, 2)
+layer nat_alone = nat_multi.inside(nat_multi.sized(3um).not_interacting(nat_multi, 2))
+rule NAT.6 space(sd and nat_multi; nets: different) >= 4740nm
+rule NAT.6.alone space(sd and nat_alone; nets: different) >= 10um
+# The substrate tap in that NAT, a ring round the transistor say, is a COMP too;
+# one that abuts a source is the same COMP.
+layer nat_tap = ptap.not_interacting(sd)
+rule NAT.6.tap space(sd and nat_multi, nat_tap and nat_multi; nets: different) >= 4740nm
+rule NAT.6.tap_alone space(sd and nat_alone, nat_tap and nat_alone; nets: different) >= 10um
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:

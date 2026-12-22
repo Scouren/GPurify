@@ -382,16 +382,16 @@ GR.2	GR.2	GR.2	agrees
 GR.3	GR.3	GR.3	agrees	
 GR.4_M1 GR.4_M2 GR.4_M3 GR.4_M4 GR.4_M5 GR.4_M6	GR.4	GR.4	agrees	
 GR.6	GR.6	GR.6	agrees	
--	HRES.10	HRES.10	ours_missing	RES_MK marking rules: left out
--	HRES.12a	HRES.12a	ours_missing	RES_MK marking rules: left out
--	HRES.12b	HRES.12b	ours_missing	RES_MK marking rules: left out
--	HRES.9	HRES.9	ours_missing	SAB overlap in the resistor's width direction: needs edge checks (deck: waiting)
+HRES.10 HRES.10.out	HRES.10	HRES.10	agrees	
+HRES.12a	HRES.12a	HRES.12a	agrees	
+HRES.12b HRES.12b.big	HRES.12b	HRES.12b	agrees	
+HRES.9 HRES.9.on HRES.9.hole HRES.9.end	HRES.9	HRES.9	agrees	
 LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 -	LPW.5	LPW.5	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
 LRES.6	LRES.6	LRES.6	agrees	
--	LRES.9a	LRES.9a	ours_missing	RES_MK marking rules: left out
--	LRES.9b	LRES.9b	ours_missing	RES_MK marking rules: left out
+LRES.9a	LRES.9a	LRES.9a	agrees	
+LRES.9b LRES.9b.big	LRES.9b	LRES.9b	agrees	
 LVS_BJT.1	LVS_BJT.1	LVS_BJT.1	agrees	
 MC.1	MC.1	MC.1	agrees	
 MC.2 MC.2.notch MC.2.corner	MC.2	MC.2	agrees	
@@ -529,9 +529,9 @@ MSLOT6.8	MSLOT6.8	MSLOT6.8	agrees
 MSLOT6.9	MSLOT6.9	MSLOT6.9	agrees	
 NAT.4	NAT.4	NAT.4	agrees	
 NAT.5	NAT.5	NAT.5	agrees	
--	NAT.6	NAT.6	ours_missing	left out (deck note)
--	NAT.8	NAT.8	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
--	NAT.9	NAT.9	ours_missing	left out (deck note)
+NAT.6 NAT.6.alone NAT.6.tap NAT.6.tap_alone	NAT.6	NAT.6	agrees	
+NAT.8	NAT.8	NAT.8	agrees	
+NAT.9 NAT.9.space	NAT.9	NAT.9	agrees	
 NP.11	NP.11	NP.11	agrees	
 NP.12	NP.12	NP.12	agrees	
 NP.3a	NP.3a	NP.3a	agrees	
@@ -590,8 +590,8 @@ PP.5di	PP.5di	PP.5di	agrees
 PP.5dii	PP.5dii	PP.5dii	agrees	
 PP.6	PP.6	PP.6	agrees	
 PRES.6	PRES.6	PRES.6	agrees	
--	PRES.9a	PRES.9a	ours_missing	RES_MK marking rules: left out
--	PRES.9b	PRES.9b	ours_missing	RES_MK marking rules: left out
+PRES.9a	PRES.9a	PRES.9a	agrees	
+PRES.9b PRES.9b.big	PRES.9b	PRES.9b	agrees	
 S.CO.3_LV	S.CO.3_LV	S.CO.3_LV	agrees	
 S.CO.4_LV	S.CO.4_LV	S.CO.4_LV	agrees	
 S.CO.4_MV	S.CO.4_MV	S.CO.4_MV	agrees	
@@ -606,11 +606,11 @@ S.DF.8_MV	S.DF.8_MV	S.DF.8_MV	agrees
 S.M1.1_LV	S.M1.1_LV	S.M1.1_LV	agrees	
 S.PL.5a_MV	S.PL.5a_MV	S.PL.5a_MV	agrees	
 S.PL.5b_MV	S.PL.5b_MV	S.PL.5b_MV	agrees	
--	SB.14a	SB.14a	ours_missing	left out (deck note)
--	SB.14b	SB.14b	ours_missing	left out (deck note)
--	SB.15a	SB.15a	ours_missing	left out (deck note)
--	SB.15b	SB.15b	ours_missing	left out (deck note)
--	SB.16	SB.16	ours_missing	left out (deck note)
+SB.14a SB.14a.butt	SB.14a	SB.14a	agrees	
+SB.14b SB.14b.butt	SB.14b	SB.14b	agrees	
+SB.15a	SB.15a	SB.15a	agrees	
+SB.15b	SB.15b	SB.15b	agrees	
+SB.16	SB.16	SB.16	agrees	
 V1.3c	V1.3c	V1.3c	agrees	
 -	V1.3d	V1.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
 V1.4b	V1.4b	V1.4b	agrees	
