@@ -13,7 +13,7 @@
 //! - a planted shape within the reach of one instance's net sends that
 //!   net to the context
 //! - conductors and cuts that are derived layers, on a deck written here
-//!   and on the shipped sky130 deck
+//!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
 
 const std = @import("std");
@@ -21,6 +21,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const gpurify = @import("gpurify");
 const testgen = @import("testgen");
+const paths = @import("paths");
 const gds = testgen.gds;
 const extract = @import("extract");
 const ParasiticNetwork = extract.network.ParasiticNetwork;
@@ -105,13 +106,38 @@ fn layout(a: Allocator, s: Shape) ![]const u8 {
     return out.items;
 }
 
+/// The library at `tests/fixtures/pdk_cells/<path>` with a top that places
+/// its cell `name` 2 x 2 at `pitch`.
+fn arrayOf(a: Allocator, path: []const u8, name: []const u8, pitch: [2]i32) ![]const u8 {
+    const full = try std.fmt.allocPrint(a, "{s}/tests/fixtures/pdk_cells/{s}", .{ paths.root, path });
+    const cell = try std.Io.Dir.cwd().readFileAlloc(io, full, a, .limited(1 << 22));
+    var ours: std.ArrayList(u8) = .empty;
+    const refs = [_]gds.Placement{.{ .cell = name, .array = .{ .cols = 2, .rows = 2, .col_step = .{ pitch[0], 0 }, .row_step = .{ 0, pitch[1] } } }};
+    try gds.writeLibrary(a, &.{.{ .name = "top", .refs = &refs }}, &ours);
+    // Records are a big-endian length, a type and their data: the cell's
+    // file up to its ENDLIB, then our library from its first BGNSTR.
+    const end = try recordOf(cell, 0x0400);
+    const start = try recordOf(ours.items, 0x0502);
+    return std.mem.concat(a, u8, &.{ cell[0..end], ours.items[start..] });
+}
+
+/// Where the first record of type `kind` starts.
+fn recordOf(bytes: []const u8, kind: u16) !usize {
+    var at: usize = 0;
+    while (at + 4 <= bytes.len) {
+        if (std.mem.readInt(u16, bytes[at + 2 ..][0..2], .big) == kind) return at;
+        at += @max(4, std.mem.readInt(u16, bytes[at..][0..2], .big));
+    }
+    return error.TestUnexpectedResult;
+}
+
 /// One PEX-only run, flat or hierarchical, on `threads` workers. A `text`
-/// of `sky130` is the shipped deck.
+/// that names a shipped deck is that deck.
 fn runPex(a: Allocator, bytes: []const u8, text: []const u8, hierarchical: bool, threads: u16) !gpurify.Run {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes });
-    const shipped = std.mem.eql(u8, text, "sky130");
+    const shipped = std.mem.findScalar(u8, text, '\n') == null;
     if (!shipped) try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
     var diag: gpurify.RunDiagnostic = .{};
     const options: gpurify.RunOptions = .{ .checks = .{ .pex = true }, .pex_hierarchical = hierarchical, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
@@ -446,6 +472,35 @@ test "the shipped sky130 deck extracts a placed transistor once" {
     const call = try wordsOf(a, text, "X0 ");
     for ([_][]const u8{ "X1 ", "X2 ", "X3 " }) |x| try testing.expectEqualDeep(call, try wordsOf(a, text, x));
     try testing.expectEqual(pins.len + 1, call.len);
+}
+
+test "real PDK cells on their shipped decks give the flat network" {
+    // Oracle: the flat run, node by node, on cells and decks no code here
+    // drew: a flip-flop abutted, whose rails and wells merge across the
+    // cells, then cells far apart, where the hierarchical SPICE holds each
+    // of their transistors once. (An abutted NAND keeps no net internal,
+    // so it would test the context alone.)
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const flop = "sky130_fd_sc_hd__dfxtp_1";
+    const cases = [_]struct { []const u8, []const u8, []const u8, [2]i32 }{
+        .{ "sky130", "sky130/" ++ flop ++ ".gds", flop, .{ 7360, 5440 } },
+        .{ "ihp_sg13g2", "ihp_sg13g2/sg13g2_nand2_1.gds", "sg13g2_nand2_1", .{ 20000, 20000 } },
+        .{ "gf180mcu", "gf180mcu/gf180mcu_fd_sc_mcu7t5v0__nand2_1.gds", "gf180mcu_fd_sc_mcu7t5v0__nand2_1", .{ 20000, 20000 } },
+        .{ "sky130", "sky130/" ++ flop ++ ".gds", flop, .{ 20000, 20000 } },
+    };
+    for (cases, 0..) |c, k| {
+        const bytes = try arrayOf(a, c[1], c[2], c[3]);
+        const flat = try runPex(a, bytes, c[0], false, 1);
+        const hier = try runPex(a, bytes, c[0], true, 1);
+        if (hier.outputs.pex_flat_because) |why| std.debug.print("{s}: flat because {s}\n", .{ c[0], why });
+        try expectFlatEqual(a, &flat, &hier);
+        try testing.expect(hier.outputs.pex_trace.internal_nets > 0);
+        if (k == 0) continue;
+        const cards = std.mem.count(u8, try spiceOf(a, &hier), "\nM");
+        try testing.expectEqual(flat.extracted.devices.len(), 4 * cards);
+    }
 }
 
 test "N placements of a context-free cell add N times its elements and change nothing else" {

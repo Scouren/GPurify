@@ -123,6 +123,9 @@ internal. The run still loads and traces the flat layout.
 - A deck whose conductors and cuts are all derived layers, and the shipped sky130 deck on a placed
   transistor, give the flat network with the counted internal nets; the transistor is one card, with
   the flat card's model and sizes.
+- 2 x 2 arrays of the PDKs' own cells on the shipped decks (a sky130 flip-flop abutted and 20 µm
+  apart, gf180mcu and ihp_sg13g2 NANDs 20 µm apart) give the flat network, node by node, and each
+  spaced cell's transistors once.
 - A top wire planted within the reach of one instance's nets sends those nets to the context at
   every instance.
 - 1 and 4 threads write the same bytes; a deck line from the list above runs flat and says why.
@@ -136,5 +139,7 @@ gpurify pex chip.gds --deck d.deck --hierarchy hierarchical --format spef -o chi
 **Status and limits.** Partial. Only the top cell's placements are instances: a cell's own
 subtree is extracted inside its master, so a hierarchy several levels deep gives one level of
 subcircuits. A cell whose nets lie closer to its neighbours' than the reach, as abutted standard
-cells' do, keeps few of them internal and gains little. The flat layout is still loaded and its
+cells' do, keeps few or none of them internal: in 4 x 4 abutted arrays a sky130 NAND, an a21bo, a
+gf180mcu NAND and an ihp_sg13g2 NAND and latch keep none, and a sky130 flip-flop's master holds 67
+of the netlist's 19,946 cards. Such a block gains nothing over a flat run. The flat layout is still loaded and its
 nets still traced.
