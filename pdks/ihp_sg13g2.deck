@@ -440,20 +440,6 @@ layer ntap      = (nact not gatpoly) and nwell
 layer psd_c     = (pact not gatpoly) and nwell
 layer ptap      = (pact not gatpoly) not nwell
 layer gatpoly_c = gatpoly not res_mk
-# A transistor's source or drain butting its well's tie is one net with it
-# through the salicide over both, contact or none ([LVS]
-# general_derivations.lvs:112-122, general_connections.lvs:49-53): not where
-# SalBlock covers either, nor a tie of a `recog_diode` or of a ptap1 or ntap1
-# device (its marker labelled "sub!" or "well", general_derivations.lvs:95-108).
-layer text        = gds(63, 0)
-layer nact_gate   = nact and (gate not res_mk)
-layer pact_gate   = pact and (gate not res_mk)
-layer nsd_fet     = ((nact not nwell).interacting(nact_gate) not nact_gate).not_interacting(res_mk) not salblock
-layer psd_fet     = ((pact and nwell).interacting(pact_gate and nwell) not pact_gate).not_interacting(res_mk) not salblock
-layer ptap_sal    = ((ptap not recog_diode) not ((substrate not nwell) not pwell_block).with_text(text, "sub!", any_case)) not salblock
-layer ntap_sal    = ((ntap not recog_diode) not nwell.with_text(text, "well", any_case)) not salblock
-layer nsd_ptap_abutt = (nsd_fet.edges() and ptap_sal.edges()).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
-layer psd_ntap_abutt = (psd_fet.edges() and ntap_sal.edges()).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
 layer pact_nw   = pact and nwell
 layer pact_pw   = (pact not nwell) not pwell_block
 layer nact_pw   = (nact not nwell) not pwell_block
@@ -1094,8 +1080,6 @@ rule unconnected_conductor unconnected_pin(gatpoly_c, metal1, metal2, metal3, me
 # Bottom-up: the antenna rows cut the stack at each etch step in this order.
 connect conductors [nsd_c, psd_c, ntap, ptap, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
 connect touch_within_layer
-connect via nsd_ptap_abutt [nsd_c, ptap]
-connect via psd_ntap_abutt [psd_c, ntap]
 connect via cont [nsd_c, metal1]
 connect via cont [psd_c, metal1]
 connect via cont [ntap, metal1]
@@ -1169,10 +1153,6 @@ pex nsd_c      thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0a
 pex psd_c      thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ntap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ptap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
-# The salicide across an abutted tie: 10 nm of Activ at [ITF]'s 1 ohm/sq, on
-# the least Activ width, 0.15 um ([LR] Act.a), so at most 0.067 ohm a joint.
-pex nsd_ptap_abutt thickness 400nm height 0nm sheet 0.067ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
-pex psd_ntap_abutt thickness 400nm height 0nm sheet 0.067ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex gatpoly_c  thickness 160nm height 400nm sheet 7ohm dielectric 4.1 area_cap 87.43aF/um2 fringe_cap 0aF/um
 pex cont       thickness 640nm height 400nm sheet 17ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
 pex metal1     thickness 420nm height 1040nm sheet 0.11ohm dielectric 4.1 area_cap 37aF/um2 fringe_cap 0aF/um
@@ -1244,6 +1224,7 @@ for (id, pin, m) in [(a, activ_pin, activ), (b, gatpoly_pin, gatpoly), (f_M2, me
 }
 
 # ESD clamps recognised by their text [LVS].
+layer text = gds(63, 0)
 layer nmoscl_2 = recog_esd.with_text(text, "nmoscl_2")
 layer nmoscl_4 = recog_esd.with_text(text, "nmoscl_4")
 device diode nmoscl_2 model "nmoscl_2" terminals [ntap, ptap]

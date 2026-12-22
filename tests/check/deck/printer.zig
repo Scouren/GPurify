@@ -247,7 +247,6 @@ test "a deck with netlist conventions and ignored pins survives printing" {
         \\lvs ignore_pin "nfet" bulk
         \\lvs ignore_pin "npn" substrate
         \\netlist_positional_wl
-        \\netlist_scale 1um all
         \\
     ;
     var c = try roundTripText("conventions", text);
@@ -260,7 +259,6 @@ test "a deck with netlist conventions and ignored pins survives printing" {
         "lvs ignore_pin \"nfet\" bulk",
         "lvs ignore_pin \"npn\" substrate",
         "netlist_positional_wl",
-        "netlist_scale 1e3nm all",
     });
 }
 

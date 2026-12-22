@@ -16,7 +16,8 @@
 //! - `pub const TemperatureLaw`, `TemperatureRow`
 //! - `pub const Stages`, `StageOf`, `Stages.of(s: Stages, rule: StrId) ?u16`
 //! - `pub const ProcessCorner`, `CornerStated`, `CornerEdit`, `CornerValues`, `SensitivityParameter`, `Sensitivity`
-//! - re-exported from extraction.zig: `Extraction`, `ExtractionKind`, `Resistance`, `ResistanceModel`
+//! - `pub const Extraction`, `ExtractionKind`, `ExtractionKind.keepsCoupling(k: ExtractionKind) bool`
+//! - `pub const Resistance`, `ResistanceModel`
 //! - `pub const RuleSpec`, `ParamValue`, `NamedValue`, `RuleTable`,
 //!   `RuleTable.layersOf(t: RuleTable, rule: RuleSpec) []const LayerId`,
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
@@ -54,7 +55,6 @@ const Patterns = @import("pattern.zig").Patterns;
 const edit_rows = @import("edits.zig");
 const compare_controls = @import("compare_controls.zig");
 const silicon = @import("silicon.zig");
-const extraction = @import("extraction.zig");
 const cap_patterns = @import("cap_patterns.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const text_policy = @import("../text_policy.zig");
@@ -490,10 +490,54 @@ pub const SensitivityParameter = enum { width, thickness, height, dielectric };
 /// so each moves `step / 2`) or, for `dielectric`, in relative permittivity.
 pub const Sensitivity = struct { layer: LayerId, parameter: SensitivityParameter, step: f64 };
 
-pub const Extraction = extraction.Extraction;
-pub const ExtractionKind = extraction.ExtractionKind;
-pub const Resistance = extraction.Resistance;
-pub const ResistanceModel = extraction.ResistanceModel;
+/// The `extraction` statement. Without one, every element is kept (`rcc`).
+pub const Extraction = struct {
+    kind: ExtractionKind = .rcc,
+    /// A coupling below this many aF is grounded; zero grounds none.
+    coupling_threshold_af: f64 = 0,
+    /// `coupling_halo n`; null: no reach stated, so no capacitance extracted.
+    coupling_halo: ?f64 = null,
+};
+
+/// The `resistance` statement (catalog PEX-001, PEX-016): how a PEX run
+/// reads each conductor region's resistance. Without one, `region`.
+pub const Resistance = struct {
+    model: ResistanceModel = .region,
+    /// `cell <len>`: the mesh's pitch, and the side of the square a pin or
+    /// a point-to-point point contacts; zero with no statement.
+    cell: Dbu = 0,
+    /// `plate <r>`: under `path`, a region whose width over length (of the
+    /// rectangle with its area and perimeter) reaches `r` is meshed.
+    plate_ratio: ?f64 = null,
+    /// `nets ["..", ..]`: under `path`, these nets are meshed.
+    mesh_nets: []const []const u8 = &.{},
+};
+
+/// How a region's resistance is read.
+pub const ResistanceModel = enum {
+    /// `Rs L / W` of the rectangle with the region's area and perimeter,
+    /// one resistor per region, the regions chained.
+    region,
+    /// The current's path between the region's terminals (pins and via
+    /// landings), by a field solve at the region's own scale.
+    path,
+    /// The same at the deck's `cell` pitch, every region.
+    mesh,
+};
+
+/// An extraction type, as Calibre names them.
+pub const ExtractionKind = enum {
+    r,
+    c,
+    cc,
+    rc,
+    rcc,
+
+    /// Whether the type keeps coupling capacitance between nets.
+    pub fn keepsCoupling(k: ExtractionKind) bool {
+        return k == .cc or k == .rcc;
+    }
+};
 
 /// One rule, layers resolved and lengths already `Dbu`. Its layers are
 /// `RuleTable.layer_ref[layer_start..][0..layer_len]`, its parameters likewise.
@@ -621,10 +665,6 @@ pub const DeviceRecognition = struct {
     code: props.Code = .{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
-    /// The word `all` after it: every length on every card is in that
-    /// unit, a suffixed one too, as SPICE's `.option scale` reads it;
-    /// without it, an `X` card's bare values only.
-    netlist_scale_all: bool = false,
     /// The `netlist_positional_wl` statement: a transistor card's bare
     /// numbers after its model are `l`, `w`, `ad`, `as`, `pd`, `ps`, `nrd`,
     /// `nrs` in turn, HSPICE's order (report id L17); without it they are

@@ -80,11 +80,9 @@ pub const Build = struct {
     cards: ?*const lexer.Cards = null,
     /// SPICE's suffix table: `*.MEGA` makes `m` mega.
     suffixes: expr.Suffixes = .spice,
-    /// `.option scale`, else the deck's `netlist_scale … all`: metres per
-    /// unit of every length parameter.
+    /// `.option scale`: metres per unit of every length parameter.
     option_scale: ?f64 = null,
-    /// The deck's `netlist_scale` without `all`, metres, for an `X` card's
-    /// bare sizes; null when `option_scale` is set.
+    /// The deck's `netlist_scale`, metres, for an `X` card's bare sizes.
     scale: ?f64 = null,
     /// CDL `*.RESI`: a resistor below this many ohms is a short.
     short_below: ?f64 = null,
@@ -338,7 +336,6 @@ pub const Build = struct {
             if (std.mem.eql(u8, name, "a")) name = "area" else if (std.mem.eql(u8, name, "p") or std.mem.eql(u8, name, "pj")) name = "perim";
         }
         if (kind == .inductor and std.ascii.eqlIgnoreCase(name, "l")) name = "ind";
-        assert(scale == null or b.option_scale == null); // one unit, never both
         if (tables.absoluteUnit(name)) |u| {
             const length = std.mem.eql(u8, u.unit, "nm");
             const area = std.mem.eql(u8, u.unit, "nm2");

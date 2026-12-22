@@ -91,15 +91,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("psd_c", l("pact").not(l("gatpoly")).group().@"and"(l("nwell")));
     try b.derived("ptap", l("pact").not(l("gatpoly")).group().not(l("nwell")));
     try b.derived("gatpoly_c", l("gatpoly").not(l("res_mk")));
-    try b.layer("text", .{ 63, 0 });
-    try b.derived("nact_gate", l("nact").@"and"(l("gate").not(l("res_mk")).group()));
-    try b.derived("pact_gate", l("pact").@"and"(l("gate").not(l("res_mk")).group()));
-    try b.derived("nsd_fet", l("nact").not(l("nwell")).group().interacting(l("nact_gate")).not(l("nact_gate")).group().notInteracting(l("res_mk")).not(l("salblock")));
-    try b.derived("psd_fet", l("pact").@"and"(l("nwell")).group().interacting(l("pact_gate").@"and"(l("nwell"))).not(l("pact_gate")).group().notInteracting(l("res_mk")).not(l("salblock")));
-    try b.derived("ptap_sal", l("ptap").not(l("recog_diode")).group().not(l("substrate").not(l("nwell")).group().not(l("pwell_block")).group().withTextAnyCase(l("text"), "sub!")).group().not(l("salblock")));
-    try b.derived("ntap_sal", l("ntap").not(l("recog_diode")).group().not(l("nwell").withTextAnyCase(l("text"), "well")).group().not(l("salblock")));
-    try b.derived("nsd_ptap_abutt", l("nsd_fet").edges().@"and"(l("ptap_sal").edges()).group().extended(0, 0, 5, 5));
-    try b.derived("psd_ntap_abutt", l("psd_fet").edges().@"and"(l("ntap_sal").edges()).group().extended(0, 0, 5, 5));
     try b.derived("pact_nw", l("pact").@"and"(l("nwell")));
     try b.derived("pact_pw", l("pact").not(l("nwell")).group().not(l("pwell_block")));
     try b.derived("nact_pw", l("nact").not(l("nwell")).group().not(l("pwell_block")));

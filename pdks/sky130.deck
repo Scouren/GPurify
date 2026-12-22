@@ -140,9 +140,8 @@ layer pwell_label = gds(64, 59)
 # The pwell pin purpose [S2] makes no mask, so x.1b's grid does not bind it:
 # sky130_fd_sc_hd draws its pwell pins off the 5 nm grid (y = -0.067 um),
 # and the foundry's sky130A_mr.drc (release 2025.11.17_01.10, ledger
-# tests/xcheck/sky130.tsv) checks no grid on it. No rule reads it;
-# the substrate below does, so a cell with no diffusion still has its pwell net.
-layer pwell_pin = gds(122, 16)
+# tests/xcheck/sky130.tsv) checks no grid on it. No rule reads it.
+ignore gds(122, 16)
 layer pwell_drawing = gds(64, 44)
 # The cell outline, which a macro's area is read from, and the die every
 # density divides by.
@@ -553,7 +552,8 @@ ignore gds(72, 10)  # met5.blockage
 ignore gds(72, 23)  # met5.net
 ignore gds(72, 25)  # met5.probe
 ignore gds(84, 23)  # nwell.net
-# Texts. `label` purposes name a net no `connect label` row reads; text.drawing (83/44) holds the cell's and its
+# Texts. `label` purposes name a net no `connect label` row reads (the well and
+# the substrate among them); text.drawing (83/44) holds the cell's and its
 # internal nets' names.
 ignore gds(44, 5)   # pwelliso.label
 ignore gds(65, 5)   # tap.label
@@ -583,11 +583,10 @@ layer licon_pd = licon and psd
 layer licon_nt = licon and ntap
 layer licon_pt = licon and ptap
 layer licon_po = licon and poly_c
-# The p-substrate [S9]: every diffusion footprint and pwell pin outside the
-# wells, one net
+# The p-substrate [S9]: every diffusion footprint outside the wells, one net
 # (`connect global`), tied to each p-tap outside deep n-well. A p-tap inside
 # dnwell sits in an isolated p-well, not the substrate, and stays off it.
-layer psub = (((diff or tap) or pwell_pin) not nwell) not dnwell
+layer psub = ((diff or tap) not nwell) not dnwell
 layer psub_tie = ptap not dnwell
 # The n-well is a net of its own per well, tied through its n-taps. Inside
 # dnwell, the region the n-well ring leaves is an isolated p-well, one net per
@@ -1106,10 +1105,6 @@ connect via via2 [met2, met3]
 connect via via3_m3 [met3, met4]
 connect via via4_m4 [met4, met5]
 connect label nwell_label names nwell
-# The pwell text [S2] names the isolated p-well under it, else the substrate:
-# sky130_fd_sc_hd labels its cells' substrate VNB on it.
-connect label pwell_label names pwell_iso
-connect label pwell_label names psub
 connect label poly names poly_c
 connect label poly_label names poly_c
 connect label li names li_c
@@ -1136,13 +1131,10 @@ connect label met5_pin names met5
 lvs tolerance default relative 2%
 
 # --- Devices [S5], [S7]. MOS terminals: gate, source, drain, bulk ---
-# sky130_fd_pr's models set `.option scale=1.0u`, which "forces all netlists to
-# provide distance units in microns (e.g., 1 micron width is W=1, not W=1u)"
-# (combined_models/corners/all.spice:24-29), so every length is times 1 um
-# whatever its suffix: `W=0.42` is 0.42 um, and the standard cells' own
-# `w=650000u` (sky130_fd_sc_hd, cells/inv/sky130_fd_sc_hd__inv_1.spice) is
-# 0.65 um.
-netlist_scale 1um all
+# A reference netlist's X card calling an sky130_fd_pr model writes a bare
+# W and L in um, `XM1 d g s b sky130_fd_pr__nfet_01v8 W=0.42 L=0.15`, as the
+# models take them ([S7]'s device sizes are in um): a bare area is in um2.
+netlist_scale 1um
 # An nfet's bulk is the substrate, or the isolated p-well inside dnwell: two
 # rows per model, and the one whose bulk the gate sits on binds.
 device mos nfet_01v8 model "sky130_fd_pr__nfet_01v8" terminals [poly_c, nsd, nsd, psub]

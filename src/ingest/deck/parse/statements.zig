@@ -424,14 +424,13 @@ pub fn derivedSupply(p: *Parser) PErr!void {
     try p.out.derived_supplies.append(p.arena, row);
 }
 
-/// `netlist_scale <length> [all]`, at most once.
+/// `netlist_scale <length>`, at most once.
 pub fn netlistScale(p: *Parser, span: Span) PErr!void {
     const v = try p.value();
     const nm = (try convert.quantity(p, v, .length, "netlist_scale")).toF64();
     if (!(nm > 0.0)) return p.fail(v.span(), "netlist_scale must be positive", .{});
     const was = p.out.netlist_scale_nm;
     p.out.netlist_scale_nm = nm;
-    p.out.netlist_scale_all = p.eat("all");
     if (was != null) return p.fail(span, "the netlist scale is already stated", .{});
 }
 

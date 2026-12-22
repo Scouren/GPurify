@@ -24,7 +24,6 @@ const Run = klayout.Run;
 const compare = @import("compare.zig");
 const Problems = @import("ledger.zig").Problems;
 const cells = @import("cells.zig");
-const wrong = @import("wrong.zig");
 const record = @import("record.zig");
 const pins = @import("pins.zig");
 const checkout = pins.checkout;
@@ -100,27 +99,6 @@ fn perSubckt(a: Allocator, library: []const u8, netlist: []const u8) ![]const ce
 fn isIn(list: []const []const u8, name: []const u8) bool {
     for (list) |x| if (std.mem.eql(u8, x, name)) return true;
     return false;
-}
-
-/// The three PDKs' standard cells, each with its own netlist.
-const Library = struct { sky130: []const cells.Cell, gf180mcu: []const cells.Cell, ihp_sg13g2: []const cells.Cell };
-
-fn library(a: Allocator) !Library {
-    const sky = try a.dupe(cells.Cell, try perFile(a, try gdsUnder(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells")), "spice"));
-    // The one cell that places others: its netlist calls theirs.
-    for (sky) |*cell| if (std.mem.eql(u8, cell.name, "sky130_fd_sc_hd__macro_sparecell")) {
-        var text: std.ArrayList(u8) = .empty;
-        try text.appendSlice(a, cell.netlist.?);
-        for (sky) |c| if (isIn(&.{ "sky130_fd_sc_hd__conb_1", "sky130_fd_sc_hd__inv_2", "sky130_fd_sc_hd__nor2_2", "sky130_fd_sc_hd__nand2_2" }, c.name)) try text.appendSlice(a, c.netlist.?);
-        cell.netlist = text.items;
-    };
-    const pdk = try checkout(a, "ihp_open_pdk");
-    const cdl = try std.Io.Dir.cwd().readFileAlloc(io, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl"), a, .unlimited);
-    return .{
-        .sky130 = sky,
-        .gf180mcu = try perFile(a, try gdsUnder(a, try need(a, try checkout(a, "gf180mcu_fd_sc_mcu7t5v0"), "cells")), "cdl"),
-        .ihp_sg13g2 = try perSubckt(a, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"), cdl),
-    };
 }
 
 test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
@@ -228,30 +206,24 @@ test "every PDK standard cell runs with the decks as shipped, and what is not cl
     defer arena.deinit();
     const a = arena.allocator();
     var lines: std.ArrayList([]const u8) = .empty;
-    const lib = try library(a);
-    inline for (.{ "sky130", "gf180mcu", "ihp_sg13g2" }) |pdk| try cells.linesInto(gpa, a, pdk, @field(lib, pdk), &lines);
-    std.debug.print("cells run as shipped: sky130 {d}, gf180mcu {d}, ihp_sg13g2 {d}\n", .{ lib.sky130.len, lib.gf180mcu.len, lib.ihp_sg13g2.len });
+    const sky = try a.dupe(cells.Cell, try perFile(a, try gdsUnder(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells")), "spice"));
+    // The one cell that places others: its netlist calls theirs.
+    for (sky) |*cell| if (std.mem.eql(u8, cell.name, "sky130_fd_sc_hd__macro_sparecell")) {
+        var text: std.ArrayList(u8) = .empty;
+        try text.appendSlice(a, cell.netlist.?);
+        for (sky) |c| if (isIn(&.{ "sky130_fd_sc_hd__conb_1", "sky130_fd_sc_hd__inv_2", "sky130_fd_sc_hd__nor2_2", "sky130_fd_sc_hd__nand2_2" }, c.name)) try text.appendSlice(a, c.netlist.?);
+        cell.netlist = text.items;
+    };
+    try cells.linesInto(gpa, a, "sky130", sky, &lines);
+    const gf = try perFile(a, try gdsUnder(a, try need(a, try checkout(a, "gf180mcu_fd_sc_mcu7t5v0"), "cells")), "cdl");
+    try cells.linesInto(gpa, a, "gf180mcu", gf, &lines);
+    const pdk = try checkout(a, "ihp_open_pdk");
+    const cdl = try std.Io.Dir.cwd().readFileAlloc(io, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl"), a, .unlimited);
+    const ihp = try perSubckt(a, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"), cdl);
+    try cells.linesInto(gpa, a, "ihp_sg13g2", ihp, &lines);
+    std.debug.print("cells run as shipped: sky130 {d}, gf180mcu {d}, ihp_sg13g2 {d}\n", .{ sky.len, gf.len, ihp.len });
     var problems: Problems = .empty;
     try record.heldInto(a, "tests/xcheck/cells.tsv", "finding", lines.items, &problems);
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
-}
-
-test "20 standard cells of each PDK stop matching when one transistor of their netlist is changed" {
-    // Oracle: construct-from-answer: the layout matches the PDK's own
-    // netlist, so it cannot match one with a transistor half as wide again,
-    // its drain and gate traded, gone, or of another model (wrong.zig).
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const lib = try library(a);
-    var missed: std.ArrayList([]const u8) = .empty;
-    var clean: [3]usize = undefined;
-    inline for (.{ "sky130", "gf180mcu", "ihp_sg13g2" }, &clean) |pdk, *n| n.* = try wrong.missedInto(gpa, a, pdk, @field(lib, pdk), 20, &missed);
-    for (missed.items) |line| std.debug.print("{s}\n", .{line});
-    try testing.expectEqualDeep(@as([]const []const u8, &.{}), missed.items);
-    // Known failure: gf180mcu's deck calls the cells' 5 V transistors 6 V
-    // ones and has no well nets, so none of its cells with a transistor
-    // matches yet (tests/xcheck/cells.tsv); 20 once it does.
-    try testing.expectEqual([3]usize{ 20, 0, 20 }, clean);
 }

@@ -604,24 +604,16 @@ or the well is an edge like any other. Every value here is the deck's to state; 
 ## Netlist scale
 
 ```text
-netlist_scale <length> [all]
+netlist_scale <length>
 ```
 
-`netlist_scale`, at most once, says what unit the reference netlist's sizes are in when the netlist
-does not say it with SPICE's `.option scale`. A netlist that does is read by its own scale, and the
-deck's is not used.
-
-- `netlist_scale 1um` scales bare sizes on an `X` card that calls a deck model: `XM1 d g s b nfet
-  W=0.42` is 0.42 µm wide. A bare length (`w`, `l`, `ps`, `pd`, `pe`, `perim`) is multiplied by the
-  scale and a bare area (`area`, `as`, `ad`, `ae`) by its square. A value with a suffix (`w=0.42u`)
-  is absolute, and `M`, `R`, `C` and the other primitive cards are never scaled.
-- `netlist_scale 1um all` scales every length and area on every card, whatever its suffix, exactly as
-  a `.option scale=1u` line in the netlist does: `w=0.42` is 0.42 µm, `w=650000u` is 0.65 µm, and
-  `w=0.42u` is 0.42 pm.
-
-Without the statement a bare value is in metres, as SPICE reads it. GPurify never guesses a unit from
-the size of a number. The `sky130` deck states `netlist_scale 1um all`, because the PDK's models set
-`.option scale=1.0u` for every netlist that uses them and its standard cells write `w=650000u`.
+`netlist_scale`, at most once, says what unit the reference netlist's bare sizes are in, as SPICE's
+`.option scale` does. With `netlist_scale 1um`, `XM1 d g s b nfet W=0.42` is 0.42 µm wide. A bare
+length (`w`, `l`, `ps`, `pd`, `pe`, `perim`) is multiplied by the scale and a bare area (`area`,
+`as`, `ad`, `ae`) by its square. A value with a suffix (`w=0.42u`) is absolute, and `M`, `R`, `C`
+and the other primitive cards are never scaled. Without the statement a bare value is in metres,
+as SPICE reads it. The `sky130` deck states `netlist_scale 1um`, since its netlists write sizes in
+µm.
 
 ## Netlist conventions
 

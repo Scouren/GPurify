@@ -27,9 +27,8 @@ const Connectivity = @import("deck/tables.zig").Connectivity;
 
 /// `Unplaced`: a `TEXT` on a deck label layer, or a black-box pin on one,
 /// lies on no shape of any conductor its label rows name, holes counting as
-/// no shape, and no row of its names a global layer that has a shape;
-/// `unplaced` is that label. A dropped label would leave its net without
-/// its name.
+/// no shape; `unplaced` is that label. A dropped label would leave its net
+/// without its name.
 pub const Error = error{Unplaced} || Allocator.Error;
 
 /// The label columns binding reads.
@@ -39,10 +38,8 @@ const Points = struct { xs: []const Dbu, ys: []const Dbu, layers: []const LayerI
 /// on. Run after the store is finished and its derived layers appended.
 /// Rebinds from scratch: what an earlier call bound is replaced, what
 /// `Provenance.label` attached is kept. The boundary counts as inside; the
-/// first pairing row, then the lowest `PolyId`, wins. A global layer is one
-/// net everywhere (`connect global`), whether or not a shape is drawn under
-/// the text: a text no row finds a shape for binds that layer's lowest
-/// shape. A text on a layer no pairing row names binds nothing.
+/// first pairing row, then the lowest `PolyId`, wins. A text on a layer no
+/// pairing row names binds nothing.
 pub fn resolveLabels(gpa: Allocator, p: *Provenance, store: *const GeometryStore, connectivity: *const Connectivity, unplaced: *PlacedLabel) Error!void {
     assert(connectivity.label_layer.len == connectivity.label_names.len);
     const placed = p.placed.slice();
@@ -94,18 +91,6 @@ fn bindAll(gpa: Allocator, store: *const GeometryStore, connectivity: *const Con
             if (b == null and layer == text) try pending.append(gpa, @intCast(i));
         }
         try bindOnLayer(gpa, store, conductor, labels, pending.items, bound);
-    }
-    // After every row looked for a shape under the text.
-    for (connectivity.label_layer, connectivity.label_names) |text, names| {
-        if (std.mem.indexOfScalar(LayerId, connectivity.global, names) == null) continue;
-        const shapes = store.polysOnLayer(names);
-        const lowest: PolyId = for (shapes.start..shapes.end) |row| {
-            const r = store.polyVerts(@fromBackingInt(@as(u32, @intCast(row))));
-            if (ops.windingOf(r.xs, r.ys) == .ccw) break @fromBackingInt(@as(u32, @intCast(row)));
-        } else continue;
-        for (bound, labels.layers) |*b, layer| {
-            if (b.* == null and layer == text) b.* = lowest;
-        }
     }
 }
 

@@ -78,7 +78,7 @@ const Word = enum { subckt, ends, param, global, model, option, cdl, other };
 /// Reads a SPICE or CDL netlist, interning its names into `strings`.
 /// `devices`: the deck's recognisers, whose models an `X` card may call as
 /// a device; on such a card a bare `W`/`L` is in the deck's
-/// `netlist_scale`, unless the netlist states an `.option scale` itself. The first error found, with its line; nothing partial.
+/// `netlist_scale`. The first error found, with its line; nothing partial.
 pub fn readSpice(gpa: Allocator, text: []const u8, strings: *StrTable, devices: *const DeviceRecognition, diag: *Diagnostic) Error!Netlist {
     return readFiles(gpa, gpa, &.{.{ .path = "", .text = text }}, .spice, strings, devices, .{}, diag);
 }
@@ -190,18 +190,13 @@ fn read(b: *Build, files: []const File, dialect: Dialect, devices: *const Device
     for (devices.model, devices.kind) |m, k| try b.deck.append(b.arena, .{ .key = try b.key(b.strings.resolve(m)), .name = m, .kind = k });
     std.mem.sort(build.Named, b.deck.items, {}, build.lessNamed);
     dedup(&b.deck);
+    b.scale = if (devices.netlist_scale_nm) |nm| nm / 1e9 else null;
     b.positional_wl = devices.netlist_positional_wl;
     var cards = try source.expand(b.arena, files, dialect, source.max_expanded_tokens, null, b.diag);
     b.cards = &cards;
     var globals: std.ArrayList(Decl) = .empty;
     var global_nets: std.ArrayList(StrId) = .empty;
     try scan(b, &cards, &globals, &global_nets);
-    // The netlist's own `.option scale` is the unit; the deck's
-    // `netlist_scale` stands in for one the netlist does not carry.
-    if (b.option_scale == null) if (devices.netlist_scale_nm) |nm| {
-        assert(nm > 0.0);
-        if (devices.netlist_scale_all) b.option_scale = nm / 1e9 else b.scale = nm / 1e9;
-    };
     var scope: Scope = .{};
     try evalAll(b, globals.items, &scope, 0);
     try b.global_names.appendSlice(b.arena, scope.names.items);

@@ -59,7 +59,7 @@ pub fn linesInto(gpa: Allocator, arena: Allocator, pdk: []const u8, cells: []con
 fn runInto(gpa: Allocator, run_arena: Allocator, arena: Allocator, dir: std.Io.Dir, pdk: []const u8, cell: Cell, seen: *Seen) !void {
     assert(std.fs.path.isAbsolute(cell.layout));
     const reference = "reference.spice";
-    if (cell.netlist) |text| try dir.writeFile(io, .{ .sub_path = reference, .data = text });
+    if (cell.netlist) |text| try dir.writeFile(io, .{ .sub_path = reference, .data = try bareUnits(run_arena, text) });
     var inputs: gpurify.Inputs = .{ .layout = cell.layout, .deck = pdk, .top = .{ .cell = cell.name } };
     if (cell.netlist != null) inputs.reference = &.{reference} else try note(arena, seen, cell.name, "lvs\tno netlist", .{});
     var diag: gpurify.RunDiagnostic = .{};
@@ -115,7 +115,37 @@ fn namesOf(arena: Allocator, cells: []const Cell, shown: []const []const u8) ![]
     return text.items;
 }
 
+/// A netlist with each `=<number>u` value written as the bare number it is
+/// to a simulator: sky130_fd_sc_hd's netlists state a width of 0.65 um as
+/// `w=650000u`, which is 0.65, the number its models scale by 1 um.
+/// GPurify reads a value with a suffix as absolute, 0.65 m
+/// (docs/src/reference/deck/lvs-controls.md, `netlist_scale`).
+fn bareUnits(arena: Allocator, text: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var rest = text;
+    while (std.mem.findScalar(u8, rest, '=')) |eq| {
+        try out.appendSlice(arena, rest[0 .. eq + 1]);
+        rest = rest[eq + 1 ..];
+        const end = std.mem.indexOfAny(u8, rest, " \t\r\n") orelse rest.len;
+        const value = rest[0..end];
+        const number = if (value.len > 1 and value[value.len - 1] == 'u') std.fmt.parseFloat(f64, value[0 .. value.len - 1]) catch null else null;
+        // A thousand and more: no drawn size is a millimetre.
+        if (number != null and number.? >= 1000) try out.print(arena, "{d}", .{number.? / 1e6}) else try out.appendSlice(arena, value);
+        rest = rest[end..];
+    }
+    try out.appendSlice(arena, rest);
+    return out.items;
+}
+
 // ---- tests ----
+
+test "a huge micro value is written bare, and a drawn size is left alone" {
+    // Oracle: hand-worked: 650000 / 1e6 is 0.65 and 1e+06 / 1e6 is 1;
+    // 0.13u is a drawn size, `nfet` no number.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    try testing.expectEqualStrings("X0 a b m w=0.65 l=1\nM1 w=0.13u x=nfet\n", try bareUnits(arena.allocator(), "X0 a b m w=650000u l=1e+06u\nM1 w=0.13u x=nfet\n"));
+}
 
 test "cells are named by the shorter of the two lists" {
     // Oracle: hand-worked over the cells a, b, c, d.

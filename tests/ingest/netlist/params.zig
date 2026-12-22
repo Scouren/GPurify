@@ -85,19 +85,6 @@ fn lessText(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.order(u8, a, b) == .lt;
 }
 
-/// `text` read against a deck whose one device is the transistor `nch`,
-/// its `netlist_scale` `scale_nm`, over `all` cards or `X` cards' bare sizes.
-fn scaled(text: []const u8, scale_nm: ?f64, all: bool) !Flat {
-    var strings: StrTable = .empty;
-    defer strings.deinit(gpa);
-    const model = try strings.intern(gpa, "nch");
-    const devices: DeviceRecognition = .{ .kind = &.{.mos}, .model = &.{model}, .netlist_scale_nm = scale_nm, .netlist_scale_all = all };
-    var diag: nl.Diagnostic = .{};
-    var n = try nl.readFiles(gpa, gpa, &.{.{ .path = "top.sp", .text = text }}, .spice, &strings, &devices, .{}, &diag);
-    defer n.deinit(gpa);
-    return flatText(&n, &strings, &diag);
-}
-
 /// The one device of `text` (flattened) as its line.
 fn oneDevice(text: []const u8) ![]const u8 {
     var f = try spice(text);
@@ -334,41 +321,6 @@ test ".option scale multiplies every length, an area by its square" {
     const got = try oneDevice(".option scale=1u\n.subckt top d g s b\nM1 d g s b nch w=2 l=0.5 as=4 nf=2\n.ends\n");
     defer gpa.free(got);
     try testing.expectEqualStrings("nch mos d g s b w=2.00000e-6 l=5.00000e-7 as=4.00000e-12 nf=2.00000e0", got);
-}
-
-test "a deck's scale over all cards is the netlist's own .option scale" {
-    // Oracle: metamorphic relation, the netlist with the line `.option
-    // scale=1u` read without a deck scale; and sky130_fd_sc_hd's inv_1, whose
-    // `w=650000u l=150000u` is drawn 0.65 by 0.15 um (650000e-6 times 1e-6 m).
-    const body = ".subckt top d g s b\n" ++
-        "X1 d g s b nch w=650000u l=150000u ad=1.69e+11p nf=2\n" ++
-        "M1 d g s b nch W=0.42 L=0.15 PD=1.4\n" ++
-        "D1 s d dnw area=4 pj=8e6u\n.ends\n";
-    var stated = try scaled(".option scale=1u\n" ++ body, null, false);
-    defer stated.deinit();
-    var deck = try scaled(body, 1000.0, true);
-    defer deck.deinit();
-    try stated.expectSame(&deck);
-    try expectLines(&.{
-        "dnw diode s d area=4.00000e-12 perim=8.00000e-6",
-        "nch mos d g s b w=4.20000e-7 l=1.50000e-7 pd=1.40000e-6",
-        "nch mos d g s b w=6.50000e-7 l=1.50000e-7 ad=1.69000e-13 nf=2.00000e0",
-    }, deck.devices);
-}
-
-test "a netlist's own .option scale takes the place of the deck's" {
-    // Oracle: SPICE's one unit per netlist: `W=0.42` under `.option
-    // scale=1u` is 0.42 um whatever the deck says, never scaled twice; at
-    // `scale=2u` it is 0.84 um.
-    const card = ".subckt top d g s b\nX1 d g s b nch W=0.42 L=0.15\n.ends\n";
-    for ([_]bool{ false, true }) |all| {
-        var once = try scaled(".option scale=1u\n" ++ card, 1000.0, all);
-        defer once.deinit();
-        try expectLines(&.{"nch mos d g s b w=4.20000e-7 l=1.50000e-7"}, once.devices);
-        var other = try scaled(".option scale=2u\n" ++ card, 1000.0, all);
-        defer other.deinit();
-        try expectLines(&.{"nch mos d g s b w=8.40000e-7 l=3.00000e-7"}, other.devices);
-    }
 }
 
 test "case-insensitive reading of a case-shuffled netlist equals the original" {
