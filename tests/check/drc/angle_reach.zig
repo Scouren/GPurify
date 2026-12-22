@@ -59,6 +59,7 @@ const cases = [_]Case{
     .{ .kind = .edge_enclosure, .rule = "enclosure(e, met2) >= 5nm" },
     .{ .kind = .edge_enclosure_euclidean, .rule = "enclosure(e, met2, euclidean) >= 5nm" },
     .{ .kind = .enclosure_euclidean, .rule = "enclosure(met1, met2, euclidean) >= 5nm" },
+    .{ .kind = .separation_euclidean, .rule = "space(met1, met2, euclidean) >= 5nm" },
     .{ .kind = .edge_width, .rule = "width(e) >= 5nm" },
     .{ .kind = .edge_facing_space, .rule = "facing_space(e) >= 5nm" },
     .{ .kind = .max_width, .rule = "width(met1) <= 50nm" },

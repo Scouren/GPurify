@@ -40,6 +40,8 @@
 #   encro met2.enclosing_check(met1, 41, ...) the same way: the pairs taken
 #         shape by shape of met2, so met2's edges shield and met1's other
 #         shapes' do not
+#   sepe  met1.separation_check(met2, 41, ...) the same way, across the
+#         space between the layers
 #   ov    width_check(40, euclidian) of each figure of met1 & met2, a corner
 #         sharper than 90 degrees a pair at 0
 #   cs    each cut figure that is not a 100 x 100 box
@@ -223,6 +225,7 @@ def check(index, layers)
   end
   m1.merged.enclosed_check(m2.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['encr', floor_len(seg_d2(ep.first, ep.second))] }
   m2.merged.enclosing_check(m1.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['encro', floor_len(seg_d2(ep.first, ep.second))] }
+  m1.merged.separation_check(m2.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['sepe', floor_len(seg_d2(ep.first, ep.second))] }
   (m1 & m2).merged.each do |fig|
     fe = RBA::Region.new(fig).edges.each.to_a
     vals = figure_values(RBA::Region.new(fig).width_check(Lim[:ov], false, m::Euclidian, 90, nil, nil), fe)

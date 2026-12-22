@@ -44,6 +44,7 @@ const rules =
     \\rule ence enclosure(e1, met2, euclidean) >= 41nm
     \\rule encr enclosure(met1, met2, euclidean) >= 41nm
     \\rule encro enclosure(met1, met2, euclidean_outer) >= 41nm
+    \\rule sepe space(met1, met2, euclidean) >= 41nm
     \\rule ov overlap(met1, met2) >= 40nm
     \\rule cs size(cut) == 100nm x 100nm
     \\rule bd bend(met1, met2)
@@ -55,7 +56,7 @@ const rules =
     \\rule adj enclosure(met1, met2, adjacent) >= 41nm
     \\
 ;
-const rule_ids = [_][]const u8{ "len", "sp", "w", "fs", "fsp", "enc", "ence", "encr", "encro", "ov", "cs", "bd", "wsz", "wch", "opp", "adj" };
+const rule_ids = [_][]const u8{ "len", "sp", "w", "fs", "fsp", "enc", "ence", "encr", "encro", "sepe", "ov", "cs", "bd", "wsz", "wch", "opp", "adj" };
 /// Rules whose findings are compared by count, not value.
 const counted = [_][]const u8{ "enc", "bd" };
 

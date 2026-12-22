@@ -72,6 +72,7 @@ pub fn reach(k: Kind) Reach {
         .edge_enclosure,
         .edge_enclosure_euclidean,
         .enclosure_euclidean,
+        .separation_euclidean,
         .edge_width,
         .edge_facing_space,
         => .octilinear,
@@ -151,5 +152,5 @@ test "the any-angle kinds include the families D02 names first" {
     }
     var counts: [4]u32 = @splat(0);
     for (std.enums.values(Kind)) |k| counts[@backingInt(reach(k))] += 1;
-    try std.testing.expectEqualSlices(u32, &.{ 60, 12, 3, 25 }, &counts);
+    try std.testing.expectEqualSlices(u32, &.{ 60, 13, 3, 25 }, &counts);
 }

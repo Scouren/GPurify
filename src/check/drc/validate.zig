@@ -73,7 +73,7 @@ pub fn validate(id: StrId, rule: Rule, rs: *const RuleSet, diag: *Diagnostic) Er
     const v: Check = .{ .id = id, .diag = diag };
     switch (rule) {
         .min_width, .max_width, .min_edge_length, .notch, .min_spacing, .corner_to_corner, .edge_min_length, .edge_width => |r| try v.length(r.limit),
-        .min_spacing_diff, .projection_spacing, .overlap => |r| try v.length(r.limit),
+        .min_spacing_diff, .projection_spacing, .overlap, .separation_euclidean => |r| try v.length(r.limit),
         .noncoincident_enclosure, .max_enclosure, .adjacent_enclosure => |r| try v.length(r.limit),
         .min_extension => |r| try v.length(r.limit),
         .max_distance_to_tap => |r| try v.length(r.limit),
