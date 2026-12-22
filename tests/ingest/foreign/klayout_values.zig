@@ -235,7 +235,8 @@ const Writer = struct {
         }
     }
 
-    /// A method or a kept block, or a call of one from before.
+    /// A method or a kept block, or a call of one from before. A method
+    /// answers a layer.
     fn call(w: *Writer) !void {
         const g = w.rng.below(2);
         switch (w.rng.below(6)) {
@@ -251,27 +252,36 @@ const Writer = struct {
                 try w.line("def g{d}_{d}(n, l)", .{ w.k, w.taking });
                 try w.line("  {s}", .{w.pick(&.{
                     "l.size(n)",
-                    "[l].each { |q| q.size(n) }",
+                    "[l].each { |q| q.size(n) }; l",
                     "p = l; p.size(n)",
                     "$g0 = 0.3; l",
                     "n > 0.2 ? l : l.sized(n)",
                     "l = l.sized(n)",
                     "l = l.sized(n); l.size(0.1); l",
-                    "[0.1, 0.2].collect { |d| l = l.sized(d) }",
+                    "[0.1, 0.2].collect { |d| l = l.sized(d) }; l",
                     "l.sized(n).and(l)",
                     "input(1, 0).join(l).size(n)",
                 })});
                 try w.line("end", .{});
                 w.taking += 1;
+                try w.hand();
             },
             2 => {
                 try w.line("h{d} = {s} {{ {s} = {s} }}", .{ w.kept, w.pick(&.{ "lambda", "proc", "->" }), try w.num(), try w.literal() });
                 w.kept += 1;
             },
             3 => if (w.plain > 0) try w.line("f{d}_{d}", .{ w.k, w.rng.below(w.plain) }),
-            4 => if (w.taking > 0) try w.line("{s}g{d}_{d}({s}, {s})", .{ w.pick(&.{ "", "", "m1 = ", "gate = " }), w.k, w.rng.below(w.taking), try w.value(0), w.pick(&layers) }),
+            4 => if (w.taking > 0) try w.hand(),
             else => if (w.kept > 0) try w.line("h{d}.call", .{w.rng.below(w.kept)}),
         }
+    }
+
+    /// A layer handed to a method, then a rule on that layer.
+    fn hand(w: *Writer) !void {
+        const l = w.pick(&layers);
+        try w.line("{s}g{d}_{d}({s}, {s})", .{ w.pick(&.{ "", "", "m1 = ", "gate = " }), w.k, w.rng.below(w.taking), try w.value(0), l });
+        w.rules += 1;
+        try w.line("{s}.width({s}).output(\"r{d}\")", .{ l, try w.literal(), w.rules });
     }
 
     fn any(w: *Writer) error{ OutOfMemory, WriteFailed }!void {
