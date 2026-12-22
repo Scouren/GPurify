@@ -154,7 +154,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("NAT.11", row(.forbidden, .{ .layer = l("ncomp").@"and"(l("nat")).group().outside(l("poly2")) }, .{}));
     try b.rule("NAT.12", row(.forbidden, .{ .layer = l("poly2").@"and"(l("nat")).group().notInteracting(l("comp")).@"or"(l("poly2").@"and"(l("nat")).@"and"(l("res_mk"))) }, .{}));
     try b.rule("V1.3a", row(.must_be_inside, .{ .inner = l("via1"), .outer = l("metal1") }, .{}));
-    try b.rule("DF.11", row(.edge_min_length, .{ .edges = l("ncomp").edges().@"and"(l("pcomp").edges()) }, .{ .limit = 300 }));
     try b.rule("NP.3d", row(.forbidden, .{ .layer = l("ncomp").@"and"(l("pcomp")) }, .{}));
     try b.rule("NP.3e", row(.forbidden, .{ .layer = l("nplus").@"and"(l("pcomp")) }, .{}));
     try b.rule("PP.3d", row(.forbidden, .{ .layer = l("pcomp").@"and"(l("ncomp")) }, .{}));
@@ -165,7 +164,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("pcomp_butted", l("pcomp").interacting(l("ncomp")).outside(l("ncomp")));
     try b.rule("CO.5a", row(.min_enclosure, .{ .inner = l("contact").interacting(l("ncomp_butted")), .outer = l("ncomp_butted") }, .{ .limit = 100 }));
     try b.rule("CO.5b", row(.min_enclosure, .{ .inner = l("contact").interacting(l("pcomp_butted")), .outer = l("pcomp_butted") }, .{ .limit = 100 }));
-    try b.rule("CO.6a", row(.asymmetric_enclosure, .{ .inner = l("contact"), .outer = l("metal1") }, .{ .min_one_side = 60, .wire_below = 340 }));
     try b.rule("V1.3c", row(.asymmetric_enclosure, .{ .inner = l("via1"), .outer = l("metal1") }, .{ .min_one_side = 60, .wire_below = 340 }));
     try b.rule("V1.4b", row(.asymmetric_enclosure, .{ .inner = l("via1"), .outer = l("metal2") }, .{ .min_one_side = 60, .wire_below = 340 }));
     try b.rule("V2.3c", row(.asymmetric_enclosure, .{ .inner = l("via2"), .outer = l("metal2") }, .{ .min_one_side = 60, .wire_below = 340 }));
@@ -183,10 +181,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("NAT.5", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).group().overlapping(l("dualgate")).edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
     try b.rule("PRES.6", row(.edge_enclosure, .{ .edges = l("pres_poly").edges().insidePart(l("sab")), .outer = l("sab") }, .{ .limit = 280 }));
     try b.rule("LRES.6", row(.edge_enclosure, .{ .edges = l("lres_poly").edges().insidePart(l("sab")), .outer = l("sab") }, .{ .limit = 280 }));
-    try b.rule("PL.6", row(.gate_corner, .{ .layer = l("poly2"), .reference = l("comp") }, .{ .of_reference = false }));
     try b.rule("MIMTM.8b", row(.forbidden, .{ .layer = l("fusetop").withArea(&.{.{ .above = 10_000_000_000 }}) }, .{}));
     try b.derived("dn3_ring", l("pcomp").holes().not(l("pcomp")));
-    try b.rule("DN.3", row(.forbidden, .{ .layer = l("dnwell").not(l("dn3_ring")).group().@"or"(l("dnwell").inside(l("dn3_ring").covering(l("nat").@"or"(l("ncomp")).@"or"(l("nwell")).group().notInteracting(l("dnwell"))))) }, .{}));
     try b.rule("LU.1", row(.conditional_tie, .{ .region = l("pcomp_dn_nolvp"), .tap = l("ntap_dn"), .well = l("lvpwell_in_dn"), .other = l("pcomp_dn_nolvp") }, .{ .within = 50000, .spacing = &.{ 1000, 2000 }, .max_distance = &.{ 15000, 30000, 50000 } }));
     try b.rule("LU.2", row(.conditional_tie, .{ .region = l("ncomp_lvp"), .tap = l("pcomp_lvp"), .well = l("lvpwell_in_dn"), .other = l("pcomp_dn_nolvp") }, .{ .within = 50000, .spacing = &.{ 1000, 2000 }, .max_distance = &.{ 15000, 30000, 50000 } }));
     try b.rule("LU.3", row(.conditional_tie, .{ .region = l("ncomp_psub"), .tap = l("ptap"), .well = l("nwell_out_dn"), .other = l("ncomp_psub") }, .{ .within = 50000, .spacing = &.{ 1000, 2000 }, .max_distance = &.{ 15000, 30000, 50000 } }));

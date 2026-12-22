@@ -30,7 +30,7 @@ LPW.2b LPW.2b.notch	LPW.2b_LV LPW.2b_MV	LPW.2b_LV LPW.2b_MV	differs	The fd_pv Si
 NW.1a	NW.1a_LV NW.1a_MV	NW.1a_LV NW.1a_MV	agrees	
 NW.1b	NW.1b_LV NW.1b_MV	NW.1b_LV NW.1b_MV	agrees	
 NW.5	NW.5_LV NW.5_MV	NW.5_LV NW.5_MV	agrees	
-PL.2_5V_n PL.2_5V_p	PL.2_MV	PL.2_MV	differs	The deck reads L from the gate's edges on COMP's edges; bent gates (SideEdge90) and a poly narrowed inside the channel are missed. Needs channel length (H).
+PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	differs	The deck reads L from the gate's edges on COMP's edges; bent gates (SideEdge90) and a poly narrowed inside the channel are missed. Needs channel length (H).
 PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	agrees	
 OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	agrees	
 ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	agrees	
@@ -287,8 +287,8 @@ BJT.3	BJT.3	BJT.3	agrees
 CO.5a	CO.5a	CO.5a	agrees	
 CO.5b	CO.5b	CO.5b	agrees	
 CO.6a	CO.6a	CO.6a	differs	GPurify holds a contact on Metal1 narrower than 0.34 um to 0.06 um on both ends of one axis (enclosure opposite, below 0.34 um); the foundry reads only an end of line, an edge shorter than 0.34 um between two edges at least 0.24 um long. The contact at the narrow L-shaped Metal1 corner of gf180mcu_fd_sc_mcu7t5v0__oai33_2 (0.05 and 0.055 um on its short sides) is flagged by GPurify only.
--	CO.6b	CO.6b	ours_missing	contact implant overlap on butted COMP / end-of-line overlap: needs edge checks (deck: waiting)
--	CO.9	CO.9	ours_missing	contact straddling a butting edge: no forbidden row yet
+CO.6b CO.6b.v	CO.6b	CO.6b	agrees	
+CO.9	CO.9	CO.9	agrees	
 CUP.2_M1 CUP.2_M2 CUP.2_M3 CUP.2_M4 CUP.2_M5 CUP.2_M6	CUP.2	CUP.2	agrees	
 CUP.3_M1 CUP.3_M2 CUP.3_M3 CUP.3_M4 CUP.3_M5 CUP.3_M6	CUP.3	CUP.3	agrees	
 DCF.11a	DCF.11a	DCF.11a	agrees	
@@ -307,9 +307,9 @@ DCF.8a	DCF.8a	DCF.8a	agrees
 DE.2	DE.2	DE.2	agrees	
 DE.3	DE.3	DE.3	agrees	
 DE.4 DE.4.notch DE.4.corner	DE.4	DE.4	agrees	
--	DF.12	DF.12	ours_missing	COMP outside both implants, but under the schottky marker: the rule is not written
--	DF.3b	DF.3b	ours_missing	butted COMP space: needs edge checks
--	DF.3c_MV	DF.3c_MV	ours_missing	the deck states DF.3c at 3.3 V only
+DF.12	DF.12	DF.12	agrees	
+DF.3b	DF.3b	DF.3b	agrees	
+DF.3c_5V	DF.3c_MV	DF.3c_MV	agrees	
 DM1.2b DM1.2b.notch DM1.2b.corner	DM1.2b	DM1.2b	agrees	
 DM1.3	DM1.3	DM1.3	agrees	
 DM1.8	DM1.8	DM1.8	agrees	
@@ -344,7 +344,7 @@ DPF.6c	DPF.6c	DPF.6c	agrees
 DPF.6d	DPF.6d	DPF.6d	agrees	
 DPF.8	DPF.8	DPF.8	agrees	
 DPF.9	DPF.9	DPF.9	agrees	
--	DV.9	DV.9	ours_missing	3.3 V and 5 V PMOS in one NWELL: left out (deck note)
+DV.9	DV.9	DV.9	agrees	
 EF.01	EF.01	EF.01	agrees	
 EF.02 EF.02.max	EF.02	EF.02	agrees	
 EF.03	EF.03	EF.03	agrees	
@@ -372,7 +372,7 @@ EF.20	EF.20	EF.20	agrees
 EF.21	EF.21	EF.21	agrees	
 EF.22a	EF.22a	EF.22a	agrees	
 EF.22b	EF.22b	EF.22b	agrees	
--	ESD.10	ESD.10	ours_missing	LVS_IO coverage of the I/O MOS active area: the rule is not written (deck: lvs_io.unwritten)
+ESD.10	ESD.10	ESD.10	agrees	
 ESD.4a	ESD.4a	ESD.4a	agrees	
 ESD.6	ESD.6	ESD.6	agrees	
 ESD.pl	ESD.pl	ESD.pl	agrees	
@@ -388,7 +388,7 @@ HRES.12b HRES.12b.big	HRES.12b	HRES.12b	agrees
 HRES.9 HRES.9.on HRES.9.hole HRES.9.end	HRES.9	HRES.9	agrees	
 LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
--	LPW.5	LPW.5	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
+LPW.5	LPW.5	LPW.5	agrees	
 LRES.6	LRES.6	LRES.6	agrees	
 LRES.9a	LRES.9a	LRES.9a	agrees	
 LRES.9b LRES.9b.big	LRES.9b	LRES.9b	agrees	
@@ -471,7 +471,7 @@ MDP.9ei	MDP.9ei	MDP.9ei	agrees
 MDP.9eii	MDP.9eii	MDP.9eii	agrees	
 MDP.9f	MDP.9f	MDP.9f	agrees	
 -	MIMTM.11	MIMTM.11	ours_missing	left out (deck note)
--	MIMTM.7	MIMTM.7	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
+MIMTM.7	MIMTM.7	MIMTM.7	agrees	
 MIMTM.8b	MIMTM.8b	MIMTM.8b	agrees	
 MSLOT1.0	MSLOT1.0	MSLOT1.0	agrees	
 MSLOT1.1	MSLOT1.1	MSLOT1.1	agrees	
@@ -567,11 +567,11 @@ O.SB.3	O.SB.3	O.SB.3	agrees
 O.SB.4	O.SB.4	O.SB.4	agrees	
 O.SB.5b_LV	O.SB.5b_LV	O.SB.5b_LV	agrees	
 O.SB.9	O.SB.9	O.SB.9	agrees	
--	PL.5b_LV	PL.5b_LV	ours_missing	field poly to its related COMP: the deck holds poly with no gate only (PL.5a)
--	PL.5b_MV	PL.5b_MV	ours_missing	field poly to its related COMP: the deck holds poly with no gate only (PL.5a)
+PL.5b_3.3V	PL.5b_LV	PL.5b_LV	agrees	
+PL.5b_5V	PL.5b_MV	PL.5b_MV	agrees	
 PL.6	PL.6	PL.6	differs	GPurify's bend reads a turn of Poly2 inside COMP (a concave corner); the foundry flags every Poly2 corner inside COMP, so a straight Poly2 ending inside COMP is flagged there only (GPurify leaves it to PL.4's endcap).
--	PL.7_LV	PL.7_LV	ours_missing	bends on COMP and 45-degree gates: needs a shape class (H)
--	PL.7_MV	PL.7_MV	ours_missing	bends on COMP and 45-degree gates: needs a shape class (H)
+PL.7_3.3V	PL.7_LV	PL.7_LV	agrees	
+PL.7_5V	PL.7_MV	PL.7_MV	agrees	
 PP.11	PP.11	PP.11	agrees	
 PP.12	PP.12	PP.12	agrees	
 PP.3a	PP.3a	PP.3a	agrees	
@@ -612,25 +612,25 @@ SB.15a	SB.15a	SB.15a	agrees
 SB.15b	SB.15b	SB.15b	agrees	
 SB.16	SB.16	SB.16	agrees	
 V1.3c	V1.3c	V1.3c	agrees	
--	V1.3d	V1.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V1.3d V1.3d.v	V1.3d	V1.3d	agrees	
 V1.4b	V1.4b	V1.4b	agrees	
--	V1.4c	V1.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V1.4c V1.4c.v	V1.4c	V1.4c	agrees	
 V2.3c	V2.3c	V2.3c	agrees	
--	V2.3d	V2.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V2.3d V2.3d.v	V2.3d	V2.3d	agrees	
 V2.4b	V2.4b	V2.4b	agrees	
--	V2.4c	V2.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V2.4c V2.4c.v	V2.4c	V2.4c	agrees	
 V3.3c	V3.3c	V3.3c	agrees	
--	V3.3d	V3.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V3.3d V3.3d.v	V3.3d	V3.3d	agrees	
 V3.4b	V3.4b	V3.4b	agrees	
--	V3.4c	V3.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V3.4c V3.4c.v	V3.4c	V3.4c	agrees	
 V4.3c	V4.3c	V4.3c	agrees	
--	V4.3d	V4.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V4.3d V4.3d.v	V4.3d	V4.3d	agrees	
 V4.4b	V4.4b	V4.4b	agrees	
--	V4.4c	V4.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V4.4c V4.4c.v	V4.4c	V4.4c	agrees	
 V5.3c	V5.3c	V5.3c	agrees	
--	V5.3d	V5.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V5.3d V5.3d.v	V5.3d	V5.3d	agrees	
 V5.4b	V5.4b	V5.4b	agrees	
--	V5.4c	V5.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
+V5.4c V5.4c.v	V5.4c	V5.4c	agrees	
 Y.DF.16_LV	Y.DF.16_LV	Y.DF.16_LV	agrees	
 Y.DF.16_MV	Y.DF.16_MV	Y.DF.16_MV	agrees	
 Y.DF.6_MV	Y.DF.6_MV	Y.DF.6_MV	agrees	

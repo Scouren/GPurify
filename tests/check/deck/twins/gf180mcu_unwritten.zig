@@ -13,7 +13,6 @@ const DeckBuilder = check.deck.DeckBuilder;
 
 /// The deck's statements named above.
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
-    try b.doc.unwritten.append(b.arena, .{ .id = "lvs_io.unwritten", .layers = &.{"lvs_io"}, .what = .rules, .names = &.{"ESD.10"} });
     try b.doc.unwritten.append(b.arena, .{ .id = "fuse.unwritten", .layers = &.{ "polyfuse", "fusewindow_d" }, .what = .rules, .names = &.{"the fuse and fuse-window rules"} });
     try b.doc.unwritten.append(b.arena, .{ .id = "memory.unwritten", .layers = &.{ "mtpmark", "neo_ee_mk" }, .what = .rules, .names = &.{"the MTP and EEPROM rules"} });
     try b.doc.unwritten.append(b.arena, .{ .id = "memory.unrecognised", .layers = &.{ "efuse_mk", "otp_mk", "mtpmark", "ymtp_mk", "neo_ee_mk", "mcell_feol_mk", "polyfuse" }, .what = .devices, .names = &.{ "efuse", "the OTP, MTP, EEPROM and memory cells", "the poly fuse" } });
