@@ -146,8 +146,6 @@ pub const Check = enum(u8) {
     /// How far layer 2 encloses each shape of layer 1, a shape it does not
     /// cover measuring 0 (Magic `surround`).
     enclosure_all,
-    /// How far layer 1 extends past layer 2 (Magic `overhang`).
-    extension,
     /// The space between two layers, shapes that touch or overlap at 0
     /// (Magic `spacing ... touching_illegal`).
     space_touch,

@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const Line`, `pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8) Allocator.Error![]Line`
 //! - `pub const Set`, `pub const Def`, `pub const Fail`, `pub const max_types`
-//! - `pub const Tech = struct`, `Tech.refuse`, `Tech.note`, `Tech.where`, `Tech.fresh`, `Tech.lose`, `Tech.typeSet`
+//! - `pub const Tech = struct`, `Tech.refuse`, `Tech.note`, `Tech.where`, `Tech.fresh`, `Tech.lose`, `Tech.typeSet`, `Tech.samePlane`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -123,6 +123,18 @@ pub const Tech = struct {
         return out;
     }
 
+    /// Whether some plane holds an image of every type of `set`.
+    pub fn samePlane(t: *const Tech, set: Set) bool {
+        assert(set.bit_length == t.type_names.items.len);
+        for (0..t.planes.count()) |p| {
+            var it = set.iterator(.{});
+            while (it.next()) |k| {
+                if (!t.onPlane(@intCast(k), @intCast(p))) break;
+            } else return true;
+        }
+        return false;
+    }
+
     // ---- private ----
 
     fn item(t: *Tech, text: []const u8, out: *Set) Fail!void {
@@ -185,13 +197,15 @@ pub const Tech = struct {
 /// The deepest `#ifdef` nesting read.
 const max_if_depth = 64;
 
-/// `other`: one the reader does not evaluate.
-const Directive = struct { kind: enum { ifdef, ifndef, @"else", endif, define, undef, other }, name: []const u8 };
+/// One the reader does not evaluate: `open` starts a block, `elseif` is
+/// another branch of one, `other` stands alone.
+const Directive = struct { kind: enum { ifdef, ifndef, @"else", endif, define, undef, open, elseif, other }, name: []const u8 };
 
 /// The statements of `text`: `#` comment lines dropped, `\\` continuations
 /// joined, words split at blanks, a `"..."` string one word. The
 /// preprocessor lines open_pdks writes its sources with (`#ifdef NAME`,
-/// `#ifndef`, `#else`, `#endif`, `#define NAME`, `#undef`) are obeyed,
+/// `#ifndef`, `#else`, `#endif`, `#define NAME`, `#undef`, a name in
+/// brackets the name itself) are obeyed as its `preproc.py` obeys them,
 /// `defines` (`NAME` or `NAME=value`) defined before the first line. At
 /// one it does not evaluate (`#if`, `#include`, a `#define` with a value)
 /// no line of the file can be trusted: its number goes to `stop`.
@@ -211,13 +225,27 @@ pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8, st
         n += 1;
         const on = depth == 0 or stack[depth - 1].on;
         if (directive(raw)) |d| {
-            const nested = (d.kind == .ifdef or d.kind == .ifndef) and depth == max_if_depth;
-            if (nested or (d.kind == .other and on)) {
+            const opens = d.kind == .ifdef or d.kind == .ifndef or d.kind == .open;
+            const unread = switch (d.kind) {
+                .open, .other => on,
+                // Its condition counts where no branch before it was read.
+                .elseif => depth == 0 or ((depth == 1 or stack[depth - 2].on) and !stack[depth - 1].taken),
+                else => false,
+            };
+            if (unread or (opens and depth == max_if_depth)) {
                 stop.* = n;
                 return &.{};
             }
             switch (d.kind) {
                 .other => {},
+                // Inside a branch not read: a block of its own, none of it read.
+                .open => if (depth < max_if_depth) {
+                    stack[depth] = .{ .on = false, .taken = true };
+                    depth += 1;
+                },
+                .elseif => if (depth > 0) {
+                    stack[depth - 1].on = false;
+                },
                 .ifdef, .ifndef => if (depth < max_if_depth) {
                     const has = defined.contains(d.name);
                     const take = on and (has == (d.kind == .ifdef));
@@ -259,14 +287,29 @@ fn directive(raw: []const u8) ?Directive {
     if (l.len < 2 or l[0] != '#' or l[1] == ' ' or l[1] == '\t') return null;
     var f = std.mem.tokenizeAny(u8, l[1..], " \t\r");
     const word = f.next() orelse return null;
-    for ([_][]const u8{ "if", "elif", "elseif", "include" }) |o| if (std.mem.eql(u8, word, o)) return .{ .kind = .other, .name = "" };
-    const kind = std.meta.stringToEnum(@FieldType(Directive, "kind"), word) orelse return null;
-    if (kind == .other) return null;
-    const name = f.next() orelse "";
-    // A second word: a condition over names, or a value every later line
-    // reads in the name's place. `#endif (NAME)` is only a remark.
-    const more = f.next() != null and kind != .@"else" and kind != .endif;
-    return .{ .kind = if (more or (name.len == 0 and kind != .@"else" and kind != .endif)) .other else kind, .name = name };
+    if (std.mem.eql(u8, word, "if")) return .{ .kind = .open, .name = "" };
+    if (std.mem.eql(u8, word, "elif") or std.mem.eql(u8, word, "elseif")) return .{ .kind = .elseif, .name = "" };
+    if (std.mem.eql(u8, word, "include")) return .{ .kind = .other, .name = "" };
+    const kind = std.meta.stringToEnum(enum { ifdef, ifndef, @"else", endif, define, undef }, word) orelse return null;
+    // `#endif (NAME)` is only a remark.
+    if (kind == .@"else" or kind == .endif) return .{ .kind = if (kind == .endif) .endif else .@"else", .name = "" };
+    var name = f.next() orelse "";
+    // Any other word, or a sign in this one: a condition over names, or a
+    // value every later line reads in the name's place.
+    var one = f.next() == null;
+    const block = kind == .ifdef or kind == .ifndef;
+    if (block) while (name.len > 2 and name[0] == '(' and name[name.len - 1] == ')') {
+        name = name[1 .. name.len - 1];
+    };
+    for (name) |c| one = one and (std.ascii.isAlphanumeric(c) or c == '_');
+    if (!one or name.len == 0) return .{ .kind = if (block) .open else .other, .name = "" };
+    return .{ .kind = switch (kind) {
+        .ifdef => .ifdef,
+        .ifndef => .ifndef,
+        .define => .define,
+        .undef => .undef,
+        .@"else", .endif => unreachable,
+    }, .name = name };
 }
 
 fn split(arena: Allocator, body: []const u8, words: *std.ArrayList([]const u8)) Allocator.Error!void {
@@ -315,10 +358,28 @@ test "an #ifdef reads its branch only when the name is defined, #else the other"
     try std.testing.expectEqualStrings("a1b2b4", got.items);
     // One it does not evaluate where lines are read ends the reading; `# if`
     // is a remark.
-    for ([_][]const u8{ "a\n # if it\n #if A == 1\nb\n", "a\n\n#ifdef A || B\n", "a\n\n#define W 3\n", "a\n\n#include x\n" }) |t| {
+    for ([_][]const u8{ "a\n # if it\n #if A == 1\nb\n", "a\n\n#ifdef A || B\n", "a\n\n#define W 3\n", "a\n\n#include x\n", "#ifdef A\na\n#elseif B\nb\n#endif\n", "a\n\n#ifndef !A\n", "a\n\n#ifdef A||B\n" }) |t| {
         try std.testing.expectEqual(@as(usize, 0), (try lines(arena.allocator(), t, &.{}, &stop)).len);
         try std.testing.expectEqual(@as(?u32, 3), stop);
     }
-    _ = try lines(arena.allocator(), "#ifdef C\n#if A == 1\nb\n#endif\n", &.{}, &stop);
+    // In a branch not read it is a block of its own: `c` is still in `C`'s.
+    const kept = try lines(arena.allocator(), "#ifdef C\n#if A == 1\nb\n#endif\nc\n#endif\nd\n", &.{}, &stop);
     try std.testing.expectEqual(null, stop);
+    try std.testing.expectEqual(@as(usize, 1), kept.len);
+    try std.testing.expectEqualStrings("d", kept[0].words[0]);
+}
+
+test "a condition in brackets is the name in them, as preproc.py solves it" {
+    // Oracle: open_pdks' preproc.py (`solve_statement` replaces `(X)` by X)
+    // on sky130.tech's own line `#ifdef (METAL5)`, which holds every
+    // `cifinput` layer of metal4, via4 and metal5.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "#ifdef (METAL5)\nm4\n#endif (METAL5)\n#ifndef (MIM)\nplain\n#endif\n#ifdef METAL5 \nm5\n#elseif X\nx\n#endif\n";
+    var stop: ?u32 = null;
+    const ls = try lines(arena.allocator(), text, &.{ "METAL5", "MIM" }, &stop);
+    try std.testing.expectEqual(null, stop);
+    try std.testing.expectEqual(@as(usize, 2), ls.len);
+    try std.testing.expectEqualStrings("m4", ls[0].words[0]);
+    try std.testing.expectEqualStrings("m5", ls[1].words[0]);
 }

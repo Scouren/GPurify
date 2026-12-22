@@ -178,13 +178,9 @@
 03664	N3851	labels MET1TXT: texts, no check
 03668	N3851	labels MET1RES,MET1SHORT: texts, no check
 03672	N3851	labels MET1FILL,MET1FILLALT: texts, no check
-03676	N3854	the CIF layer CAPM, which no calma line maps: empty, as Magic reads it
 03677	N3851	labels CAPM: texts, no check
-03680	N3854	the CIF layer CAPM, which no calma line maps: empty, as Magic reads it
 03684	N3851	labels CAPM: texts, no check
-03687	N3854	the CIF layer CAPM2, which no calma line maps: empty, as Magic reads it
 03688	N3851	labels CAPM2: texts, no check
-03691	N3854	the CIF layer CAPM2, which no calma line maps: empty, as Magic reads it
 03695	N3851	labels CAPM2: texts, no check
 03731	N3851	labels MET2: texts, no check
 03732	N3851	labels MET2PIN: texts, no check
@@ -196,6 +192,16 @@
 03757	N3851	labels MET3TXT: texts, no check
 03761	N3851	labels MET3RES,MET3SHORT: texts, no check
 03765	N3851	labels MET3FILL,MET3FILLALT: texts, no check
+03784	N3851	labels MET4: texts, no check
+03785	N3851	labels MET4PIN: texts, no check
+03786	N3851	labels MET4TXT: texts, no check
+03790	N3851	labels MET4RES,MET4SHORT: texts, no check
+03794	N3851	labels MET4FILL,MET4FILLALT: texts, no check
+03798	N3851	labels MET5: texts, no check
+03799	N3851	labels MET5PIN: texts, no check
+03800	N3851	labels MET5TXT: texts, no check
+03804	N3851	labels MET5RES,MET5SHORT: texts, no check
+03808	N3851	labels MET5FILL,MET5FILLALT: texts, no check
 03839	N3854	copyup baretrans: to the parent cell, which reads the layout flat
 03846	N3854	copyup barediff: to the parent cell, which reads the layout flat
 03865	N3851	labels CONT: texts, no check
@@ -297,22 +303,12 @@
 04892	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04895	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
 04897	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
-04911	N3856	types v3/m3: no cifinput layer reads them, so the rule never fires
-04912	N3856	types v3: no cifinput layer reads them, so the rule never fires
-04913	N3856	types v3/m3: no cifinput layer reads them, so the rule never fires
-04915	N3856	types v3/m4: no cifinput layer reads them, so the rule never fires
+04913	E3804	surround: surround directional
 04918	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
-04926	N3856	types allm4,m4fill: no cifinput layer reads them, so the rule never fires
-04927	N3856	types allm4: no cifinput layer reads them, so the rule never fires
 04930	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04933	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
 04935	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
-04946	N3856	types v4/m4: no cifinput layer reads them, so the rule never fires
-04947	N3856	types v4: no cifinput layer reads them, so the rule never fires
-04948	N3856	types v4/m5: no cifinput layer reads them, so the rule never fires
 04951	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
-04957	N3856	types allm5,m5fill: no cifinput layer reads them, so the rule never fires
-04958	N3856	types allm5: no cifinput layer reads them, so the rule never fires
 04961	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04983	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04985	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -329,29 +325,10 @@
 05033	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05036	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05089	E3804	extend: a rule GPurify's deck has no exact counterpart for
-05104	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05105	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05106	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05108	N3856	types *mimcc: no cifinput layer reads them, so the rule never fires
-05110	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05112	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05114	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05116	N3856	types *mimcap: no cifinput layer reads them, so the rule never fires
-05121	N3856	types mimcc/c1: no cifinput layer reads them, so the rule never fires
-05122	N3856	types mimcc: no cifinput layer reads them, so the rule never fires
-05123	N3856	types mimcc/m4: no cifinput layer reads them, so the rule never fires
+05116	E3804	spacing: spacing surround_ok
+05123	E3804	surround: surround directional
 05125	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
-05127	N3856	types *mimcap2: no cifinput layer reads them, so the rule never fires
-05128	N3856	types *mimcap2: no cifinput layer reads them, so the rule never fires
-05129	N3856	types *mimcap2: no cifinput layer reads them, so the rule never fires
-05131	N3856	types *mim2cc: no cifinput layer reads them, so the rule never fires
-05133	N3856	types *mimcap2: no cifinput layer reads them, so the rule never fires
-05135	N3856	types *mimcap2: no cifinput layer reads them, so the rule never fires
-05137	N3856	types via3: no cifinput layer reads them, so the rule never fires
-05139	N3856	types *metal4: no cifinput layer reads them, so the rule never fires
-05149	N3856	types mim2cc/c2: no cifinput layer reads them, so the rule never fires
-05150	N3856	types mim2cc: no cifinput layer reads them, so the rule never fires
-05152	N3856	types mim2cc/m5: no cifinput layer reads them, so the rule never fires
+05139	E3804	spacing: spacing surround_ok
 05154	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
 05176	E3803	section lef: LEF layer names: a DRC deck holds none
 05232	E3803	section extract: device and parasitic extraction: a DRC deck holds none

@@ -124,7 +124,15 @@ fn rule(r: *Rules, l: Line) Fail!void {
     }
     const limit = try amount(r, l.words[3], false);
     const b = try types(r, l.words[2]) orelse return none_(t, l.words[2]);
-    if (eql(w, "overhang")) return emit(t, why, .extension, a, @backingInt(b), limit);
+    if (eql(w, "overhang")) {
+        var all = try t.typeSet(l.words[1]);
+        all.setUnion(try t.typeSet(l.words[2]));
+        if (!t.samePlane(all)) return t.refuse("overhang between types of two planes", .{}, .E3804);
+        // Magic starts at each edge the two lists share, out through `a`:
+        // the edges of `b` inside the union, to the union's edge.
+        const both = try t.prog.node(t.arena, .{ .tag = .@"or", .a = @backingInt(a), .b = @backingInt(b) });
+        return emit(t, why, .enclosure, b, @backingInt(both), limit);
+    }
     const mode = l.words[4];
     if (eql(w, "spacing")) {
         if (!eql(mode, "touching_ok") and !eql(mode, "touching_illegal")) return t.refuse("spacing {s}", .{mode}, .E3804);

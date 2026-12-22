@@ -107,7 +107,7 @@ const State = struct {
                         // The rest of the file is not read.
                         return s.unreadable(at, "#if nested too deep", .E3812);
                     }
-                    const evaluable = !std.ascii.eqlIgnoreCase(word, "if") and words.next() == null and arg.len > 0;
+                    const evaluable = !std.ascii.eqlIgnoreCase(word, "if") and words.next() == null and arg.len > 0 and std.mem.indexOfAny(u8, arg, "()!|&") == null;
                     const holds = if (evaluable) s.isDefined(arg) else null;
                     if (holds == null and reading == .yes) try s.prog.refuse(s.arena, at, try std.fmt.allocPrint(s.arena, "#{s} {s}", .{ word, std.mem.trim(u8, line[1 + word.len ..], " \t") }), .E3809);
                     const taken = if (holds) |h| h == std.ascii.eqlIgnoreCase(word, "ifdef") else false;

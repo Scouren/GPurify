@@ -15,8 +15,9 @@
 //! cluster holding no point is one of theirs. Magic draws a distance
 //! error where the missing distance lies: a line 100 wide under a 140
 //! rule is a box from 100 to 140, past the shape, so a point (the middle
-//! of the measured span) also matches a Magic box within half its own
-//! measured distance (`Mark.reach`). Per `agrees` or `differs`
+//! of the measured span, or the edge an edge rule measures from) also
+//! matches a Magic box within that part of its own measured distance
+//! (`Mark.reach`). Per `agrees` or `differs`
 //! row and layout, a row with either is a difference, `<layout> <ids>
 //! ours <n> theirs <m>`. An `agrees` row has none; a `differs` row has
 //! some, each line `tests/xcheck/klayout_<deck>.differences.tsv` records,
@@ -45,6 +46,7 @@ const Problems = ledger_.Problems;
 const klayout = @import("../foundry/klayout.zig");
 const magic = @import("../foundry/magic.zig");
 const Rect = klayout.Rect;
+const pins = @import("../foundry/pins.zig");
 const record = @import("../foundry/record.zig");
 const sources = @import("../ingest/foreign/klayout_sources.zig");
 const io = testing.io;
@@ -67,7 +69,8 @@ const max_text_pairs = 64;
 const Case = struct { name: []const u8, gds: []const u8 };
 
 /// One flagged point, and how far from it a box may lie and still be the
-/// same finding: half the measured distance for Magic, else 0.
+/// same finding: for Magic the measured distance, halved where the point is
+/// the middle of the span; else 0.
 const Mark = struct { at: [2]i64, reach: i64 = 0 };
 
 /// One rule on one layout: whether it ran, and every point it flagged.
@@ -175,10 +178,25 @@ fn ours(gpa: Allocator, a: Allocator, tool: Tool, deck: []const u8, dbu: u32, gd
     for (r.outputs.runs.items) |run| try found.put(a, try a.dupe(u8, r.loaded.strings.resolve(run.rule)), .{ .ran = run.outcome == .ran });
     const v = &r.outputs.violations;
     for (v.rule.items, v.at.items, v.kind.items, v.measured.items) |rule, at, kind, measured| {
-        const reach: i64 = if (tool == .magic and kind == .length) @intCast(@divFloor(measured + 1, 2)) else 0;
-        try found.getPtr(r.loaded.strings.resolve(rule)).?.at.append(a, .{ .at = .{ at.x, at.y }, .reach = reach });
+        const id = r.loaded.strings.resolve(rule);
+        const part: i32 = if (fromEdge(deck, id)) 1 else 2;
+        const reach: i64 = if (tool == .magic and kind == .length) @intCast(@divFloor(measured + part - 1, part)) else 0;
+        try found.getPtr(id).?.at.append(a, .{ .at = .{ at.x, at.y }, .reach = reach });
     }
     return found;
+}
+
+/// Whether rule `id` of `deck` measures an enclosure from edges alone: its
+/// points lie on the edge, not in the middle of the span.
+fn fromEdge(deck: []const u8, id: []const u8) bool {
+    var lines = std.mem.tokenizeScalar(u8, deck, '\n');
+    while (lines.next()) |line| {
+        if (!std.mem.startsWith(u8, line, "rule ")) continue;
+        const rest = line["rule ".len..];
+        if (!std.mem.startsWith(u8, rest, id) or !std.mem.startsWith(u8, rest[id.len..], " ")) continue;
+        return std.mem.startsWith(u8, rest[id.len..], " enclosure(") and std.mem.indexOf(u8, rest, ".edges().inside_part(") != null;
+    }
+    return false;
 }
 
 /// `r` grown by `slack` and `reach` on every side.
@@ -417,7 +435,7 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
         const layout: klayout.Layout = .{ .name = c.name, .gds = c.gds, .style = .whole, .runs = &.{.{ .script = script, .switches = switches.items }} };
         var kl = switch (plan.tool) {
             .klayout => try klayout.foundry(a, &layout, sub),
-            .magic => try magic.drc(a, .{ .tech = script, .defines = d.defines, .gds = c.gds, .cell = if (std.mem.eql(u8, c.name, "random")) "TOP" else c.name, .dbu = dbu }, sub),
+            .magic => try magic.drc(a, .{ .tech = script, .preproc = try pins.need(a, try pins.checkout(a, "open_pdks_magic"), "common/preproc.py"), .defines = d.defines, .gds = c.gds, .cell = if (std.mem.eql(u8, c.name, "random")) "TOP" else c.name, .dbu = dbu }, sub),
         };
         const pairs = switch (plan.tool) {
             .klayout => (try klayout.prepare(a, &layout, sub)).pairs,
@@ -502,6 +520,12 @@ test "a Magic box past the edge matches the point of the same finding and no oth
     const gap = [_]Rect{ .{ 10960, 0, 11000, 1000 }, .{ 11100, 0, 11140, 1000 } };
     try testing.expectEqual(0, (try unmatched(a, &.{.{ .at = .{ 50, 1000 }, .reach = 50 }}, &width)).ours);
     try testing.expectEqual(0, (try unmatched(a, &.{.{ .at = .{ 11050, 500 }, .reach = 50 }}, &gap)).theirs);
+    // sky130's poly.7, a gate edge at y = 11480 with 160 of diffusion past
+    // it under 250: Magic's box is 11640..11730, GPurify's point the edge.
+    try testing.expectEqual(0, (try unmatched(a, &.{.{ .at = .{ 8440, 11480 }, .reach = 160 }}, &.{.{ 8145, 11640, 8485, 11730 }})).ours);
+    try testing.expectEqual(1, (try unmatched(a, &.{.{ .at = .{ 8440, 11480 }, .reach = 80 }}, &.{.{ 8145, 11640, 8485, 11730 }})).ours);
+    const edge = "rule a.1 enclosure(g.edges().inside_part(d or g), d or g) >= 1um\nrule a enclosure(g, d) >= 1um\n";
+    try testing.expect(fromEdge(edge, "a.1") and !fromEdge(edge, "a") and !fromEdge(edge, "b"));
     // Without the reach neither side matches; beyond it, neither.
     const missed = try unmatched(a, &.{.{ .at = .{ 50, 1000 } }}, &width);
     try testing.expectEqual(1, missed.ours);

@@ -105,7 +105,7 @@ test "a Magic technology file translates to the GPurify deck written by hand" {
         \\# Diff overlap of contact < %d (ct.4)
         \\rule ct.4 enclosure(ndcontact, ndcontact or (ndiff or ndcontact)) >= 0.05um
         \\# Diffusion overhang of poly < %d (poly.7)
-        \\rule poly.7 extension(ndiff or ndcontact, poly) >= 0.25um
+        \\rule poly.7 enclosure(poly.edges().inside_part((ndiff or ndcontact) or poly), (ndiff or ndcontact) or poly) >= 0.25um
         \\# Metal1 area < %a (m1.6)
         \\rule m1.6 area(ndcontact or metal1) >= 0.05um2
         \\# No bends in poly (poly.11)

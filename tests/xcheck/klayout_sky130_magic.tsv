@@ -14,81 +14,106 @@
 #     not_comparable  not used
 #   note     the cause of a difference
 ours	foundry	check	status	note
-li.3 li.3.notch li.3.2	li.3	li.3	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 22 GPurify points alone, 9 in a gap an obstruction or fill type fills, the rest not traced; 7 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 2 not traced
-li.1	li.1	li.1	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 4 GPurify points alone, not traced; 30 Magic places alone: 14 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 16 not traced
-met1.2 met1.2.notch met1.2.2	met1.2	met1.2	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 31 GPurify points alone, 17 in a gap an obstruction or fill type fills, the rest not traced; 22 Magic places alone: 20 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 at a corner only a square reach flags
-li.c1	li.c1	li.c1	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 1 GPurify points alone, not traced; 21 Magic places alone: 8 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 13 not traced
+li.3 li.3.notch li.3.2	li.3	li.3	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 21 GPurify points alone: 10 in a gap an obstruction or fill type fills, 3 gone on Magic's own types (paint order), 8 not traced; 9 Magic places alone: 7 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 gone on Magic's own types (paint order)
+li.1	li.1	li.1	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 4 GPurify points alone: 3 gone on Magic's own types (paint order), 1 not traced; 28 Magic places alone: 15 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 13 gone on Magic's own types (paint order)
+met1.2 met1.2.notch met1.2.2	met1.2	met1.2	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 35 GPurify points alone: 11 in a gap an obstruction or fill type fills, 24 not traced; 24 Magic places alone: 22 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 at a corner only a square reach flags
+li.c1	li.c1	li.c1	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 21 Magic places alone: 8 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 13 gone on Magic's own types (paint order)
 licon.14	licon.14	licon.14	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean
-poly.2 poly.2.notch poly.2._2 poly.2._2.notch	poly.2	poly.2	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 14 GPurify points alone, not traced; 17 Magic places alone: 10 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 6 not traced
-poly.9 poly.9._2 poly.9._3 poly.9._4 poly.9._5 poly.9._6	poly.9	poly.9	differs	random layout: 47 GPurify points alone, 39 in a gap an obstruction or fill type fills, the rest not traced; 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
-via.2___2___via.4a via.2___2___via.4a.notch	via.2___2___via.4a	via.2___2___via.4a	differs	random layout: 10 Magic places alone: 10 not traced
-mcon.2 mcon.2.notch	mcon.2	mcon.2	differs	random layout: 4 Magic places alone: 4 not traced
-diff_tap.1 diff_tap.1._2	diff_tap.1	diff_tap.1	differs	random layout: 13 GPurify points alone, not traced; 76 Magic places alone: 16 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 59 not traced
-psd.10b	psd.10b	psd.10b	agrees	
-nwell.2a nwell.2a.notch	nwell.2a	nwell.2a	differs	random layout: 14 GPurify points alone, not traced; 6 Magic places alone: 5 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 not traced
-rpm.3___rpm.6___nsd.5a	rpm.3___rpm.6___nsd.5a	rpm.3___rpm.6___nsd.5a	differs	random layout: 4 GPurify points alone, 3 in a gap an obstruction or fill type fills, the rest not traced; 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
-li.7	li.7	li.7	differs	random layout: 2 GPurify points alone, not traced; 3 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 not traced
-diff_tap.9	diff_tap.9	diff_tap.9	differs	random layout: 11 GPurify points alone, 4 in a gap an obstruction or fill type fills, the rest not traced; 4 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 3 not traced
-photo.2	photo.2	photo.2	differs	random layout: 1 GPurify points alone, not traced; 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
-diff_tap.8	diff_tap.8	diff_tap.8	differs	random layout: not traced
-met2.2 met2.2.notch met2.2.2	met2.2	met2.2	differs	random layout: 62 GPurify points alone, 34 in a gap an obstruction or fill type fills, the rest not traced; 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
-met1.6	met1.6	met1.6	differs	random layout: not traced
-diff_tap.23___diff_tap.22 diff_tap.23___diff_tap.22._2 diff_tap.23___diff_tap.22._3 diff_tap.23___diff_tap.22._4	diff_tap.23___diff_tap.22	diff_tap.23___diff_tap.22	differs	random layout: 6 GPurify points alone, 5 in a gap an obstruction or fill type fills, the rest not traced; 2 Magic places alone: 2 at a corner only a square reach flags
-nwell.1	nwell.1	nwell.1	differs	random layout: 6 GPurify points alone, not traced; 10 Magic places alone: 9 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 not traced
+poly.2 poly.2.notch poly.2._2 poly.2._2.notch	poly.2	poly.2	differs	cells: Magic flags a gap whose dx and dy are each under the distance, though the diagonal is not; GPurify is Euclidean; random layout: 12 GPurify points alone: 10 gone on Magic's own types (paint order), 2 not traced; 25 Magic places alone: 13 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 11 gone on Magic's own types (paint order)
+poly.9 poly.9._2 poly.9._3 poly.9._4 poly.9._5 poly.9._6	poly.9	poly.9	differs	random layout: 46 GPurify points alone: 24 in a gap an obstruction or fill type fills, 7 gone on Magic's own types (paint order), 15 not traced; 2 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+via3.2___2___via3.4 via3.2___2___via3.4.notch via3.2___2___via3.4._2 via3.2___2___via3.4._2.notch	via3.2___2___via3.4	via3.2___2___via3.4	differs	random layout: 7 Magic places alone: 2 gone on Magic's own types (paint order), 5 not traced
+via.2___2___via.4a via.2___2___via.4a.notch	via.2___2___via.4a	via.2___2___via.4a	differs	random layout: 6 Magic places alone: 1 gone on Magic's own types (paint order), 5 not traced
+diff_tap.1 diff_tap.1._2	diff_tap.1	diff_tap.1	differs	random layout: 8 GPurify points alone: 3 gone on Magic's own types (paint order), 5 not traced; 67 Magic places alone: 14 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 53 gone on Magic's own types (paint order)
+psd.10b	psd.10b	psd.10b	differs	random layout: 1 GPurify points alone: 1 not traced
+capm.5___via3.4	capm.5___via3.4	capm.5___via3.4	differs	random layout: 1 GPurify points alone: 1 not traced; 1 Magic places alone: 1 not traced
+nwell.2a nwell.2a.notch	nwell.2a	nwell.2a	differs	random layout: 14 GPurify points alone: 14 gone on Magic's own types (paint order); 5 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 gone on Magic's own types (paint order)
+rpm.3___rpm.6___nsd.5a	rpm.3___rpm.6___nsd.5a	rpm.3___rpm.6___nsd.5a	differs	random layout: 4 GPurify points alone: 3 gone on Magic's own types (paint order), 1 not traced; 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+met5.1	met5.1	met5.1	differs	random layout: 9 Magic places alone: 9 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+li.7	li.7	li.7	differs	random layout: 2 GPurify points alone: 2 gone on Magic's own types (paint order); 3 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 gone on Magic's own types (paint order)
+diff_tap.9	diff_tap.9	diff_tap.9	differs	random layout: 10 GPurify points alone: 10 gone on Magic's own types (paint order); 5 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 4 gone on Magic's own types (paint order)
+met4.3___via3.4	met4.3___via3.4	met4.3___via3.4	differs	random layout: 9 GPurify points alone: 9 not traced; 23 Magic places alone: 23 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+photo.2	photo.2	photo.2	differs	random layout: 1 GPurify points alone: 1 not traced; 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+capm.2a capm.2a.notch	capm.2a	capm.2a	agrees	
+diff_tap.8	diff_tap.8	diff_tap.8	differs	random layout: 26 GPurify points alone: 26 not traced; 30 Magic places alone: 29 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 not traced
+met2.2 met2.2.notch met2.2.2	met2.2	met2.2	differs	random layout: 38 GPurify points alone: 18 in a gap an obstruction or fill type fills, 20 not traced; 4 Magic places alone: 3 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags
+met1.6	met1.6	met1.6	differs	random layout: 2 GPurify points alone: 2 not traced; 1 Magic places alone: 1 gone on Magic's own types (paint order)
+diff_tap.23___diff_tap.22 diff_tap.23___diff_tap.22._2 diff_tap.23___diff_tap.22._3 diff_tap.23___diff_tap.22._4	diff_tap.23___diff_tap.22	diff_tap.23___diff_tap.22	differs	random layout: 6 GPurify points alone: 5 gone on Magic's own types (paint order), 1 not traced; 2 Magic places alone: 2 at a corner only a square reach flags
+nwell.1	nwell.1	nwell.1	differs	random layout: 6 GPurify points alone: 6 gone on Magic's own types (paint order); 10 Magic places alone: 9 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 gone on Magic's own types (paint order)
 dnwell.2	dnwell.2	dnwell.2	differs	random layout: 1 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
 diff_tap.20___diff_tap.17_19	diff_tap.20___diff_tap.17_19	diff_tap.20___diff_tap.17_19	agrees	
 -	poly.6	poly.6	ours_missing	
+via4.2___2___via4.4 via4.2___2___via4.4.notch via4.2___2___via4.4._2 via4.2___2___via4.4._2.notch	via4.2___2___via4.4	via4.2___2___via4.4	differs	random layout: 25 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 12 gone on Magic's own types (paint order), 11 not traced
+-	cap2m.11	cap2m.11	ours_missing	
 photo.4	photo.4	photo.4	agrees	
-poly.7 poly.7._2 poly.7._3 poly.7._4	poly.7	poly.7	differs	random layout: not traced
+poly.7 poly.7._2 poly.7._3 poly.7._4	poly.7	poly.7	differs	random layout: 2 GPurify points alone: 1 gone on Magic's own types (paint order), 1 not traced; 17 Magic places alone: 1 at a corner only a square reach flags, 15 gone on Magic's own types (paint order), 1 not traced
+cap2m.2a cap2m.2a.notch	cap2m.2a	cap2m.2a	agrees	
 -	nsd.5b	nsd.5b	ours_missing	
+via4.1___2___via4.4 via4.1___2___via4.4._2	via4.1___2___via4.4	via4.1___2___via4.4	differs	random layout: 1 GPurify points alone: 1 gone on Magic's own types (paint order); 2 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+cap2m.8___via3.4	cap2m.8___via3.4	cap2m.8___via3.4	differs	random layout: 2 GPurify points alone: 2 gone on Magic's own types (paint order); 1 Magic places alone: 1 gone on Magic's own types (paint order)
 -	nsd.5a	nsd.5a	ours_missing	
-met1.4	met1.4	met1.4	differs	random layout: not traced
-via2.1a___2___via2.4	via2.1a___2___via2.4	via2.1a___2___via2.4	differs	random layout: 2 GPurify points alone, not traced; 20 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 19 not traced
+met1.4	met1.4	met1.4	differs	random layout: 5 GPurify points alone: 5 not traced; 9 Magic places alone: 9 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+met4.1	met4.1	met4.1	differs	random layout: 5 GPurify points alone: 5 not traced; 25 Magic places alone: 14 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 11 gone on Magic's own types (paint order)
+via2.1a___2___via2.4	via2.1a___2___via2.4	via2.1a___2___via2.4	differs	random layout: 22 Magic places alone: 22 gone on Magic's own types (paint order)
 -	diff_tap.4	diff_tap.4	ours_missing	
+capm.8___via2.4	capm.8___via2.4	capm.8___via2.4	differs	random layout: 1 GPurify points alone: 1 gone on Magic's own types (paint order); 2 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 gone on Magic's own types (paint order)
 -	met2.5___met2.4	met2.5___met2.4	ours_missing	
 photo.3 photo.3.notch	photo.3	photo.3	agrees	
 -	licon.7	licon.7	ours_missing	
+capm.1	capm.1	capm.1	agrees	
 dnwell.3 dnwell.3.notch	dnwell.3	dnwell.3	agrees	
-poly.1a	poly.1a	poly.1a	differs	random layout: 6 GPurify points alone, not traced; 51 Magic places alone: 14 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 36 not traced
-diff_tap.11 diff_tap.11._2	diff_tap.11	diff_tap.11	differs	random layout: 11 GPurify points alone, 8 in a gap an obstruction or fill type fills, the rest not traced; 1 Magic places alone: 1 not traced
-diff_tap.3 diff_tap.3.notch diff_tap.3._2 diff_tap.3._3 diff_tap.3._4	diff_tap.3	diff_tap.3	differs	random layout: 24 GPurify points alone, 4 in a gap an obstruction or fill type fills, the rest not traced; 39 Magic places alone: 21 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 17 not traced
+poly.1a	poly.1a	poly.1a	differs	random layout: 10 GPurify points alone: 7 gone on Magic's own types (paint order), 3 not traced; 58 Magic places alone: 18 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 40 gone on Magic's own types (paint order)
+diff_tap.11 diff_tap.11._2	diff_tap.11	diff_tap.11	differs	random layout: 11 GPurify points alone: 10 gone on Magic's own types (paint order), 1 not traced; 1 Magic places alone: 1 not traced
+diff_tap.3 diff_tap.3.notch diff_tap.3._2 diff_tap.3._3 diff_tap.3._4	diff_tap.3	diff_tap.3	differs	random layout: 17 GPurify points alone: 12 gone on Magic's own types (paint order), 5 not traced; 36 Magic places alone: 15 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 20 gone on Magic's own types (paint order)
 poly.3	poly.3	poly.3	agrees	
-met3.2 met3.2.notch met3.2.2	met3.2	met3.2	differs	random layout: 51 GPurify points alone, 26 in a gap an obstruction or fill type fills, the rest not traced; 13 Magic places alone: 9 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 4 at a corner only a square reach flags
-nsd.10b	nsd.10b	nsd.10b	differs	random layout: not traced
-met3.1	met3.1	met3.1	differs	random layout: 3 GPurify points alone, not traced; 43 Magic places alone: 24 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 18 not traced
-poly.5	poly.5	poly.5	differs	random layout: 6 Magic places alone: 6 not traced
-met4.4a	met4.4a	met4.4a	agrees	
-licon.1c	licon.1c	licon.1c	differs	random layout: not traced
+met5.3___via4.4 met5.3___via4.4._2	met5.3___via4.4	met5.3___via4.4	differs	random layout: 6 GPurify points alone: 6 not traced; 15 Magic places alone: 15 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+met3.2 met3.2.notch met3.2.2	met3.2	met3.2	differs	random layout: 66 GPurify points alone: 45 in a gap an obstruction or fill type fills, 21 not traced; 3 Magic places alone: 3 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+met5.2 met5.2.notch met5.2.2	met5.2	met5.2	agrees	
+nsd.10b	nsd.10b	nsd.10b	differs	random layout: 2 GPurify points alone: 2 gone on Magic's own types (paint order); 2 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 gone on Magic's own types (paint order)
+met4.2 met4.2.notch met4.2.2	met4.2	met4.2	differs	random layout: 76 GPurify points alone: 39 in a gap an obstruction or fill type fills, 37 not traced; 14 Magic places alone: 10 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 3 at a corner only a square reach flags, 1 gone on Magic's own types (paint order)
+met3.1	met3.1	met3.1	differs	random layout: 1 GPurify points alone: 1 not traced; 52 Magic places alone: 29 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 22 gone on Magic's own types (paint order)
+poly.5	poly.5	poly.5	differs	random layout: 10 Magic places alone, where Magic runs the rule's three `spacing ... corner_ok` lines, refused here (E3804)
+met4.4a	met4.4a	met4.4a	differs	random layout: 6 GPurify points alone: 2 gone on Magic's own types (paint order), 4 not traced; 7 Magic places alone: 5 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 gone on Magic's own types (paint order)
+licon.1c	licon.1c	licon.1c	differs	random layout: 5 GPurify points alone: 5 gone on Magic's own types (paint order); 6 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 gone on Magic's own types (paint order)
 -	nwell.7	nwell.7	ours_missing	
-met1.1	met1.1	met1.1	differs	random layout: 4 GPurify points alone, not traced; 29 Magic places alone: 3 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 25 not traced
-licon.1b___2___li.5	licon.1b___2___li.5	licon.1b___2___li.5	differs	random layout: 2 GPurify points alone, not traced; 9 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 8 not traced
+-	capm.11	capm.11	ours_missing	
+met1.1	met1.1	met1.1	differs	random layout: 8 GPurify points alone: 8 not traced; 29 Magic places alone: 11 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 18 gone on Magic's own types (paint order)
+licon.1b___2___li.5	licon.1b___2___li.5	licon.1b___2___li.5	differs	random layout: 1 GPurify points alone: 1 gone on Magic's own types (paint order); 8 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 7 gone on Magic's own types (paint order)
 -	diff_tap.2	diff_tap.2	ours_missing	
-via.1a___2___via.4a	via.1a___2___via.4a	via.1a___2___via.4a	differs	random layout: 1 GPurify points alone, not traced; 26 Magic places alone: 3 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 23 not traced
-met5.4	met5.4	met5.4	agrees	
+cap2m.5___via4.4	cap2m.5___via4.4	cap2m.5___via4.4	differs	random layout: 4 GPurify points alone: 4 not traced; 7 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 6 not traced
+via.1a___2___via.4a	via.1a___2___via.4a	via.1a___2___via.4a	differs	random layout: 1 GPurify points alone: 1 not traced; 20 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 18 gone on Magic's own types (paint order)
+cap2m.7	cap2m.7	cap2m.7	differs	random layout: 3 GPurify points alone: 3 not traced; 4 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+met5.4	met5.4	met5.4	differs	random layout: 11 GPurify points alone: 4 gone on Magic's own types (paint order), 7 not traced; 23 Magic places alone: 23 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
 -	poly.4	poly.4	ours_missing	
-via2.2___2___via2.4 via2.2___2___via2.4.notch	via2.2___2___via2.4	via2.2___2___via2.4	differs	random layout: 1 GPurify points alone, not traced; 6 Magic places alone: 6 not traced
-met2.1	met2.1	met2.1	differs	random layout: 3 GPurify points alone, not traced; 28 Magic places alone: 12 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 16 not traced
+via2.2___2___via2.4 via2.2___2___via2.4.notch	via2.2___2___via2.4	via2.2___2___via2.4	differs	random layout: 15 Magic places alone: 9 gone on Magic's own types (paint order), 6 not traced
 -	via2.4a___via2.4	via2.4a___via2.4	ours_missing	
-met3.6	met3.6	met3.6	differs	random layout: not traced
-met2.6	met2.6	met2.6	differs	random layout: not traced
-li.c2 li.c2.notch li.c2.2	li.c2	li.c2	differs	cells: a licon and an mcon closer than the distance with li1 between them; Magic takes a gap the second type list fills as no gap; random layout: 29 GPurify points alone, 13 in a gap an obstruction or fill type fills, the rest not traced; 2 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
-diff_tap.14	diff_tap.14	diff_tap.14	differs	random layout: 2 GPurify points alone, not traced
-poly.11	poly.11	poly.11	differs	random layout: not traced
+met2.1	met2.1	met2.1	differs	random layout: 2 GPurify points alone: 2 not traced; 26 Magic places alone: 9 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 16 gone on Magic's own types (paint order)
+met3.6	met3.6	met3.6	differs	random layout: 3 GPurify points alone: 3 not traced; 5 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 3 gone on Magic's own types (paint order)
+cap2m.3	cap2m.3	cap2m.3	differs	random layout: 4 GPurify points alone: 4 not traced; 7 Magic places alone: 7 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+-	via3.5___via3.4	via3.5___via3.4	ours_missing	
+met2.6	met2.6	met2.6	differs	random layout: 3 Magic places alone: 3 gone on Magic's own types (paint order)
+li.c2 li.c2.notch li.c2.2	li.c2	li.c2	differs	cells: a licon and an mcon closer than the distance with li1 between them; Magic takes a gap the second type list fills as no gap; random layout: 34 GPurify points alone: 21 in a gap an obstruction or fill type fills, 10 gone on Magic's own types (paint order), 3 not traced; 3 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 2 gone on Magic's own types (paint order)
+diff_tap.24	diff_tap.24	diff_tap.24	agrees	random layout: 2 GPurify points alone, not traced
+diff_tap.14	diff_tap.14	diff_tap.14	differs	random layout: 1 GPurify points alone: 1 gone on Magic's own types (paint order)
+poly.11	poly.11	poly.11	differs	random layout: 1 GPurify points alone: 1 not traced; 3 Magic places alone: 3 gone on Magic's own types (paint order)
 -	via.5a___via.4a	via.5a___via.4a	ours_missing	
 diff_tap.17	diff_tap.17	diff_tap.17	agrees	
-mcon.1	mcon.1	mcon.1	differs	random layout: 7 GPurify points alone, not traced; 8 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 4 not traced
-poly.8 poly.8._2	poly.8	poly.8	differs	random layout: not traced
-rpm.3___rpm.7	rpm.3___rpm.7	rpm.3___rpm.7	differs	random layout: 10 GPurify points alone, 5 in a gap an obstruction or fill type fills, the rest not traced; 3 Magic places alone: 1 at a corner only a square reach flags, 2 not traced
+mcon.1	mcon.1	mcon.1	differs	random layout: 8 GPurify points alone: 8 not traced; 5 Magic places alone: 5 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+poly.8 poly.8._2	poly.8	poly.8	differs	random layout: 7 Magic places alone: 6 gone on Magic's own types (paint order), 1 not traced
+cap2m.1	cap2m.1	cap2m.1	agrees	
+capm.7	capm.7	capm.7	differs	random layout: 1 GPurify points alone: 1 not traced; 2 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+capm.3	capm.3	capm.3	differs	random layout: 2 GPurify points alone: 1 gone on Magic's own types (paint order), 1 not traced; 4 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 at a corner only a square reach flags, 1 gone on Magic's own types (paint order)
+rpm.3___rpm.7	rpm.3___rpm.7	rpm.3___rpm.7	differs	random layout: 11 GPurify points alone: 6 gone on Magic's own types (paint order), 5 not traced; 3 Magic places alone: 1 at a corner only a square reach flags, 2 gone on Magic's own types (paint order)
 -	denmos_depmos.2	denmos_depmos.2	ours_missing	
 licon.1 licon.1._2 licon.1._3 licon.1._4 licon.1._5 licon.1._6 licon.1._7 licon.1._8 licon.1._9 licon.1._10 licon.1._11 licon.1._12 licon.1._13	licon.1	licon.1	agrees	
-met3.4	met3.4	met3.4	differs	random layout: not traced
-li.6 li.6._2	li.6	li.6	differs	random layout: not traced
-rpm.7___rpm.3	rpm.7___rpm.3	rpm.7___rpm.3	differs	random layout: 21 GPurify points alone, 14 in a gap an obstruction or fill type fills, the rest not traced; 2 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
-diff_tap.10	diff_tap.10	diff_tap.10	differs	random layout: not traced
+met3.4	met3.4	met3.4	differs	random layout: 8 GPurify points alone: 8 not traced; 15 Magic places alone: 14 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 1 gone on Magic's own types (paint order)
+li.6 li.6._2	li.6	li.6	differs	random layout: 2 GPurify points alone: 2 not traced; 5 Magic places alone: 1 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 4 gone on Magic's own types (paint order)
+rpm.7___rpm.3	rpm.7___rpm.3	rpm.7___rpm.3	differs	random layout: 21 GPurify points alone: 9 gone on Magic's own types (paint order), 12 not traced; 3 Magic places alone: 3 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+diff_tap.10	diff_tap.10	diff_tap.10	agrees	random layout: not traced
+cap2m.4___via4.4	cap2m.4___via4.4	cap2m.4___via4.4	differs	random layout: 3 GPurify points alone: 2 gone on Magic's own types (paint order), 1 not traced; 4 Magic places alone: 4 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once
+via3.1___2___via3.4 via3.1___2___via3.4._2	via3.1___2___via3.4	via3.1___2___via3.4	differs	random layout: 1 GPurify points alone: 1 not traced; 17 Magic places alone: 2 where KLayout, run on the translated layers, marks the rule too and GPurify reports the shape or pair once, 15 gone on Magic's own types (paint order)
 diff_tap.14a	diff_tap.14a	diff_tap.14a	agrees	
 diff_tap.15a diff_tap.15a.notch	diff_tap.15a	diff_tap.15a	agrees	
 diff_tap.15b	diff_tap.15b	diff_tap.15b	agrees	
-diff_tap.24	diff_tap.24	diff_tap.24	differs	random layout: 2 GPurify points alone, not traced
 diff_tap.19	diff_tap.19	diff_tap.19	agrees	
 lvtn.10___lvtn.4b	lvtn.10___lvtn.4b	lvtn.10___lvtn.4b	agrees	
 hvntm.2___2___hvntm.3 hvntm.2___2___hvntm.3.notch	hvntm.2___2___hvntm.3	hvntm.2___2___hvntm.3	agrees	
@@ -104,7 +129,9 @@ licon.10 licon.10._2	licon.10	licon.10	agrees
 licon.5a licon.5a._2 licon.5a._3 licon.5a._4 licon.5a._5 licon.5a._6 licon.5a._7 licon.5a._8	licon.5a	licon.5a	agrees	
 licon.5b licon.5b._2 licon.5b._3 licon.5b._4	licon.5b	licon.5b	agrees	
 licon.8	licon.8	licon.8	agrees	
+mcon.2 mcon.2.notch	mcon.2	mcon.2	agrees	random layout: 4 Magic places alone: 4 not traced
 poly.1b	poly.1b	poly.1b	agrees	
 P__poly.1a P__poly.1a._2	P__poly.1a	P__poly.1a	agrees	
 var.4 var.4._2	var.4	var.4	agrees	
 var.1	var.1	var.1	agrees	
+capm.4___via3.4	capm.4___via3.4	capm.4___via3.4	differs	random layout: 1 GPurify points alone: 1 gone on Magic's own types (paint order)

@@ -129,6 +129,63 @@ test "deck leaves out what a missing include may set, and says so when told to a
     , assumed[2]);
 }
 
+test "a translated Magic overhang finds the short side of a gate, and only it" {
+    // Oracle: hand-derived geometry. Magic composes diffusion under poly
+    // into the one type nmos, so its types never overlap. Gate one leaves
+    // 100 nm of diffusion on its left, under the 250 nm overhang, and
+    // 300 nm on its right; gate two leaves 100 nm of poly below it, under
+    // the 150 nm overhang, and 200 nm above. Each rule fires once.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.tech", .data =
+        \\tech
+        \\ gate
+        \\end
+        \\planes
+        \\ active
+        \\end
+        \\types
+        \\ active ndiff
+        \\ active poly
+        \\ active nmos
+        \\end
+        \\cifinput
+        \\style s
+        \\ scalefactor 5
+        \\ layer ndiff DIFF
+        \\ and-not POLY
+        \\ layer poly POLY
+        \\ and-not DIFF
+        \\ layer nmos DIFF
+        \\ and POLY
+        \\ calma DIFF 1 0
+        \\ calma POLY 2 0
+        \\end
+        \\drc
+        \\ overhang ndiff nmos 5 "Diffusion overhang of gate < %d (poly.7)"
+        \\ overhang poly nmos 3 "Poly overhang of gate < %d (poly.8)"
+        \\end
+        \\
+    });
+    const deck = try runIn(arena, tmp.dir, &.{ "deck", "g.tech", "--from", "magic", "--partial" });
+    try testing.expectEqual(0, deck[0]);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.deck", .data = deck[1] });
+    const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{
+        .{ 1, 0, .{ 0, 0, 600, 400 } },     .{ 2, 0, .{ 100, -200, 300, 600 } },
+        .{ 1, 0, .{ 2000, 0, 3000, 400 } }, .{ 2, 0, .{ 2400, -100, 2600, 600 } },
+    } }};
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &cells, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.gds", .data = bytes.items });
+    const drc = try runIn(arena, tmp.dir, &.{ "drc", "g.gds", "--deck", "g.deck" });
+    try testing.expectEqual(1, drc[0]);
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.7").?, "found 1 violations"));
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.8").?, "found 1 violations"));
+}
+
 test "deck refuses --precision and --partial without --from, and --from with --format" {
     // Oracle: spec example (docs/src/reference/cli.md, `deck`): the
     // translation options go with --from alone, and --from writes no JSON;

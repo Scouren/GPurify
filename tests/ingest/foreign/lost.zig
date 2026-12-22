@@ -44,6 +44,7 @@ const cases = [_]Case{
     .{ .dialect = .svrf, .rules = "", .text = svrf_head ++ "VARIABLE S 0.2\n#IFDEF $NOPE 3\nVARIABLE S 0.5\n#ENDIF\na { EXTERNAL M1 < S }\n" },
     .{ .dialect = .svrf, .rules = "rule b width(m1) >= 0.3um\n", .text = svrf_head ++ "Y = M1 NOT M2\nY = M1 FOOBAR M2\na { INTERNAL Y < 0.3 }\nb { INTERNAL M1 < 0.3 }\n" },
     .{ .dialect = .svrf, .rules = "", .text = svrf_head ++ "Y = M1 NOT M2\na {\nY = M1 FOOBAR M2\nINTERNAL Y < 0.3\n}\n" },
+    .{ .dialect = .svrf, .rules = "", .text = svrf_head ++ "VARIABLE S 0.2\n#DEFINE A\n#IFDEF (A)\nVARIABLE S 0.5\n#ENDIF\na { EXTERNAL M1 < S }\n" },
     .{ .dialect = .svrf, .rules = "rule b width(m2) >= 0.3um\n", .text = svrf_head ++ "#IFDEF $NOPE 3\nLAYER MAP 9 DATATYPE 4 1\n#ENDIF\na { INTERNAL M1 < 0.3 }\nb { INTERNAL M2 < 0.3 }\n" },
     .{ .dialect = .svrf, .rules = "", .text = svrf_head ++ "UNIT LENGTH NM\na { INTERNAL M1 < 0.3 }\n" },
     .{ .dialect = .svrf, .rules = "rule b width(m1) >= 0.3um\n", .text = svrf_head ++ "a { INTERNAL M1 < 0.3 }\n#IFDEF $NOPE 3\na { INTERNAL M1 < 0.4 }\n#ENDIF\nb { INTERNAL M1 < 0.3 }\n" },

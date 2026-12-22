@@ -29,9 +29,10 @@ gpurify drc layout.gds --deck sky130-magic.deck
 
 A statement is a line; a line ending in `\` continues on the next. A line starting with `#` is a
 comment, but for the preprocessor lines (`#ifdef`, `#ifndef`, `#else`, `#endif`, `#define`,
-`#undef`). A preprocessor line the reader does not evaluate (`#if`, `#elseif`, `#include`, an
-`#ifdef` over more than one name, a `#define` with a value) refuses the file (E3809): run
-open_pdks' `preproc.py` on it first. Sections are read in the order Magic needs them, wherever they stand.
+`#undef`); `#ifdef (NAME)` is `#ifdef NAME`. A preprocessor line the reader does not evaluate
+(`#if`, `#elseif`, `#include`, an `#ifdef` over more than one name, a `#define` with a value)
+refuses the file (E3809) when the branch it stands in is read: run open_pdks' `preproc.py` on it
+first. Sections are read in the order Magic needs them, wherever they stand.
 
 | Section | Read as |
 |---|---|
@@ -90,7 +91,7 @@ rule's comment. Distances are Magic units over the section's `scalefactor`; area
 | `spacing a b ...`, the lists sharing some types but neither within the other | Refused (E3804). |
 | `surround a b d absence_illegal` | `enclosure(a, a or b) >= d`: measured out from `a`'s edges, an `a` shape not inside `b` measuring 0. |
 | `surround a b d absence_ok` | `enclosure(a.interacting(b not a), a or b) >= d`: an `a` shape touching no `b` passes. |
-| `overhang a b d` | `extension(a, b) >= d` |
+| `overhang a b d` | `enclosure(b.edges().inside_part(a or b), a or b) >= d`: each edge the two lists share, straight out through `a`. `a` and `b` on two planes: refused (E3804). |
 | `area types a halo` | `area(types) >= a` |
 | `rect_only types` | `forbidden(types.non_rectangles())` |
 
@@ -125,14 +126,28 @@ Magic's own DRC (`magic -dnull`, style `drc(fast)`) of the same file, on standar
 sky130_fd_sc_hd and on a seeded random layout of rectangles on every GDS layer the translation
 reads (`tests/xcheck/klayout_sky130_magic.tsv`), markers compared by place as for KLayout.
 
-Measured on 22 Dec 2026: of sky130.tech's 94 rule names, 32 agree, 50 differ and 12 are not
-translated. Of the 32, 10 have markers; on the other 22 both tools find nothing on these layouts.
+Measured on 22 Dec 2026: of sky130.tech's 121 rule names, 37 agree, 69 differ and 15 are not
+translated. Of the 37, 14 have markers; on the other 23 both tools find nothing on these layouts.
 Seven differ on the six standard cells (li.1, li.3, li.c1, li.c2, licon.14, met1.2, poly.2). Six of
 them only miss errors that Magic's square corner reach finds; li.c2 gives false violations, across a
-gap that another type fills (Limits). The others differ on the random layout alone: there GPurify
-reports one place per shape where Magic marks every place, and reads filled gaps as empty. Each row
-counts how many of its differences these explain and how many are not traced; 19 rows, most on
-enclosure, area and extension, have no traced cause.
+gap that another type fills (Limits). The others differ on the random layout alone.
+
+### Rules that are not equivalent
+
+On the random layout, GPurify leaves 65 of the 69 rules a place short of Magic's list or more. Each
+place was traced by running the same rules on the types Magic itself painted, and by KLayout. The
+ledger counts the causes per rule.
+
+| Rules of sky130.tech | What GPurify does not report |
+|---|---|
+| li.1, li.3, li.6, li.7, li.c1, li.c2, licon.1b, licon.1c, met1.1, met1.6, met2.1, met2.6, met3.1, met3.4, met3.6, met4.1, met4.2, met4.4a, via.1a, via2.1a, via3.1, capm.3, capm.8, cap2m.8, poly.1a, poly.2, poly.7, poly.8, poly.11, diff_tap.1, diff_tap.3, diff_tap.9, nwell.1, nwell.2a, nsd.10b, rpm.3 (against rpm.7) | Errors on the pieces Magic's paint order leaves: a type painted over another on the same plane, or composed with it (poly over a diffusion pin is a transistor to Magic), is cut out of it. GPurify keeps the whole area. |
+| via.2, via2.2, via3.2, via4.2 | Errors between the pieces of one contact that a contact stacked on it, or paint over it, cuts apart. Some are not traced. |
+| poly.5 | All of it but the `touching_illegal` line: the other three are `spacing ... corner_ok`, refused (E3804). |
+| capm.5, cap2m.5 | Seven places, not traced: a capacitor and a via that overlap. |
+| diff_tap.8, diff_tap.11, poly.7, poly.8 | One place each, not traced. |
+| The other rules marked `differs` | No error of its own: a shape or pair GPurify already reports at another place, or a corner only a square reach finds. |
+
+Do not sign off a layout on these rules through the translation alone: run Magic for them.
 
 SCN3ME_SUBM.30.tech maps every GDS layer with a `*` datatype, so no type reads a layer and every
 rule is refused; its list of left-out lines says which.

@@ -445,7 +445,6 @@ pub const Pass = struct {
                 .overlap => try std.fmt.allocPrint(s.arena, "overlap({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .space_projection => try std.fmt.allocPrint(s.arena, "space({s}, {s}, projection) >= {s}", .{ a.items, b.items, v }),
                 .enclosure_all => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}) >= {s}", .{ a.items, b.items, v }),
-                .extension => try std.fmt.allocPrint(s.arena, "extension({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .space_touch => try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .facing_space, .edge_width => blk: {
                     var e: std.ArrayList(u8) = .empty;

@@ -1,11 +1,12 @@
-//! Magic's own DRC as an oracle: a technology file, preprocessed here for
-//! the names it is given, loaded by `magic -dnull`, which reads a GDS
-//! layout through the file's `cifinput` style and lists every error box
-//! by its rule's reason (`drc listall why`). The boxes come back in the
-//! layout's database units, under the rule's name as the category (the
-//! last `(...)` of the reason, each character a rule id cannot hold
-//! written `_`), in the shape the KLayout oracle gives (`klayout.Foundry`). A missing, failed
-//! or overlong run is an error, never a skip.
+//! Magic's own DRC as an oracle: a technology file, preprocessed for the
+//! names it is given by open_pdks' own `preproc.py`, loaded by `magic
+//! -dnull`, which reads a GDS layout through the file's `cifinput` style
+//! and lists every error box by its rule's reason (`drc listall why`). The
+//! boxes come back in the layout's database units, under the rule's name as
+//! the category (the last `(...)` of the reason, each character a rule id
+//! cannot hold written `_`), in the shape the KLayout oracle gives
+//! (`klayout.Foundry`). A missing, failed or overlong run is an error,
+//! never a skip.
 //!
 //! Contents:
 //! - `pub const Run = struct`: one technology file and one layout.
@@ -21,9 +22,10 @@ const Rect = klayout.Rect;
 const oracle = @import("testgen").oracle;
 const io = testing.io;
 
-/// One run: the technology file, the names its `#ifdef`s test, the layout
-/// and its top cell, and the layout's database units per micrometre.
-pub const Run = struct { tech: []const u8, defines: []const []const u8, gds: []const u8, cell: []const u8, dbu: u32 };
+/// One run: the technology file, the `preproc.py` it is written for, the
+/// names its `#ifdef`s test, the layout and its top cell, and the layout's
+/// database units per micrometre. Every path is absolute.
+pub const Run = struct { tech: []const u8, preproc: []const u8, defines: []const []const u8, gds: []const u8, cell: []const u8, dbu: u32 };
 
 /// The longest one Magic run may take, in seconds.
 const limit_s = 1800;
@@ -34,9 +36,15 @@ const max_boxes = 1 << 20;
 /// Magic's DRC of `run.gds` under `run.tech`, in `dir`: every error box
 /// in database units, under its rule's name.
 pub fn drc(arena: Allocator, run: Run, dir: []const u8) !klayout.Foundry {
-    const raw = try std.Io.Dir.cwd().readFileAlloc(io, run.tech, arena, .limited(64 << 20));
+    var cwd = try std.Io.Dir.cwd().openDir(io, dir, .{});
+    defer cwd.close(io);
     const tech = try std.fmt.allocPrint(arena, "{s}/magic.tech", .{dir});
-    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = tech, .data = try preprocess(arena, raw, run.defines) });
+    var pre: std.ArrayList([]const u8) = .empty;
+    try pre.appendSlice(arena, &.{ "python3", run.preproc });
+    for (run.defines) |d| try pre.append(arena, try std.fmt.allocPrint(arena, "-D{s}", .{d}));
+    try pre.appendSlice(arena, &.{ run.tech, tech });
+    var pre_diag: oracle.Diagnostic = .{};
+    _ = try oracle.run(arena, io, cwd, pre.items, limit_s, &pre_diag);
     const out = try std.fmt.allocPrint(arena, "{s}/magic.tsv", .{dir});
     // The reader's default DRC style is the first variant of the first style.
     const script = try std.fmt.allocPrint(arena,
@@ -57,8 +65,6 @@ pub fn drc(arena: Allocator, run: Run, dir: []const u8) !klayout.Foundry {
     , .{ run.gds, run.cell, out });
     const tcl = try std.fmt.allocPrint(arena, "{s}/drc.tcl", .{dir});
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = tcl, .data = script });
-    var cwd = try std.Io.Dir.cwd().openDir(io, dir, .{});
-    defer cwd.close(io);
     var diag: oracle.Diagnostic = .{};
     _ = try oracle.run(arena, io, cwd, &.{ "magic", "-dnull", "-noconsole", "-T", tech, tcl }, limit_s, &diag);
     const text = std.Io.Dir.cwd().readFileAlloc(io, out, arena, .unlimited) catch |err| {
@@ -106,45 +112,6 @@ fn category(arena: Allocator, name: []const u8) ![]const u8 {
         c.* = '_';
     };
     return out;
-}
-
-/// `text` with its `#ifdef`/`#ifndef`/`#else`/`#endif` branches chosen
-/// for `defines` and `#define`/`#undef` obeyed, as open_pdks' preproc.py
-/// does; every other line kept.
-fn preprocess(arena: Allocator, text: []const u8, defines: []const []const u8) ![]const u8 {
-    var names: std.StringHashMapUnmanaged(void) = .empty;
-    for (defines) |d| try names.put(arena, std.mem.sliceTo(d, '='), {});
-    var keep: std.ArrayList(bool) = .empty;
-    var done: std.ArrayList(bool) = .empty;
-    var out: std.ArrayList(u8) = .empty;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        const live = std.mem.allEqual(bool, keep.items, true);
-        var f = std.mem.tokenizeAny(u8, line, " \t\r");
-        const w = f.next() orelse "";
-        const arg = f.next() orelse "";
-        if (std.mem.eql(u8, w, "#ifdef") or std.mem.eql(u8, w, "#ifndef")) {
-            const on = names.contains(arg) == std.mem.eql(u8, w, "#ifdef");
-            try keep.append(arena, on);
-            try done.append(arena, on);
-        } else if (std.mem.eql(u8, w, "#else")) {
-            if (keep.items.len == 0) return error.TestUnbalancedIf;
-            keep.items[keep.items.len - 1] = !done.items[done.items.len - 1];
-        } else if (std.mem.eql(u8, w, "#endif")) {
-            if (keep.items.len == 0) return error.TestUnbalancedIf;
-            _ = keep.pop();
-            _ = done.pop();
-        } else if (std.mem.eql(u8, w, "#define")) {
-            if (live) try names.put(arena, arg, {});
-        } else if (std.mem.eql(u8, w, "#undef")) {
-            if (live) _ = names.remove(arg);
-        } else if (live) {
-            try out.appendSlice(arena, line);
-            try out.append(arena, '\n');
-        }
-    }
-    if (keep.items.len != 0) return error.TestUnbalancedIf;
-    return out.items;
 }
 
 // ---- tests ----
