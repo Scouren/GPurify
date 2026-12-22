@@ -6,6 +6,7 @@ stated once.
 ```text
 layout duplicate_cells <refuse|first|last|merge>
 layout text_depth <top|all>
+layout select_text_depth <top|all>
 layout text_cut "<characters>"
 layout text_replace "<characters>" "<character>"
 layout text_numeric <keep|ignore>
@@ -42,7 +43,8 @@ The check entry is [LVS-008](../lvs/extraction.md#lvs-008-duplicate-cell-definit
 ## Text depth
 
 A text names the net of the shape it lies on when its layer is a label layer
-([`connect label`](connectivity.md)). `layout text_depth` says which cells' texts are read:
+([`connect label`](connectivity.md)). `layout text_depth` says which cells' texts are read as labels (a selection by text has [its
+own depth](#selection-text-depth)):
 
 | Depth | The texts a run reads |
 |---|---|
@@ -59,6 +61,25 @@ count with the shapes against the same cap. A hierarchical DRC run reads the fla
 `all`, and says so in its `note: hierarchy` line.
 
 The check entry is [LVS-009](../lvs/extraction.md#lvs-009-text-depth).
+
+## Selection text depth
+
+A derived layer may select shapes by the texts on them ([`with_text`, `without_text`,
+`texts_outside`](layers.md)): a device whose kind a text states, a shape a text exempts.
+`layout select_text_depth` says which cells' texts those operations read:
+
+| Depth | The texts a selection reads |
+|---|---|
+| `all` | Every cell's, each placed where the cell's placements put it. What a deck without the line does: a device's text lies in the device's own cell, and a selection that missed it would leave the device unchecked |
+| `top` | The top cell's alone, as SVRF's `PRIMARY ONLY` and KLayout scripts that read one level do |
+
+```text
+layout select_text_depth top
+```
+
+A text read this way never names a net: labels are `text_depth`'s alone, `top` unless the deck says
+otherwise, and one text layer may serve both. The texts selections read count against the cap on
+flat shapes.
 
 ## Text policy
 
@@ -100,6 +121,8 @@ The check entry is [LVS-001](../lvs/extraction.md#lvs-001-port-and-label-consist
 | ``unknown duplicate_cells policy `<word>` `` | A policy other than `refuse`, `first`, `last` or `merge` |
 | `text_depth is already stated` | A second `layout text_depth` line |
 | ``unknown text_depth `<word>` `` | A depth other than `top` or `all` |
+| `select_text_depth is already stated` | A second `layout select_text_depth` line |
+| ``unknown select_text_depth `<word>` `` | A depth other than `top` or `all` |
 | `text_cut is already stated`, `text_replace is already stated`, `text_numeric is already stated` | A second line of the control |
 | ``unknown text_numeric `<word>` `` | A word other than `keep` or `ignore` |
 | `layout text_cut: no character given` (and `text_replace`) | An empty character string |
@@ -107,4 +130,4 @@ The check entry is [LVS-001](../lvs/extraction.md#lvs-001-port-and-label-consist
 | `layout text_replace: "<s>" is not one printable character` | A replacement other than one character |
 | ``layout text_replace: `<c>` replaces itself`` | The replacing character among those it replaces |
 | `layout text_cut cuts texts at a colon, and lvs virtual_connect colon reads the colon` | A colon cut with colon virtual connects |
-| ``unknown layout control `<word>` `` | A `layout` control other than `duplicate_cells`, `text_depth`, `text_cut`, `text_replace` or `text_numeric` |
+| ``unknown layout control `<word>` `` | A `layout` control other than `duplicate_cells`, `text_depth`, `select_text_depth`, `text_cut`, `text_replace` or `text_numeric` |

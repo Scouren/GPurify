@@ -58,7 +58,6 @@ const silicon = @import("silicon.zig");
 const cap_patterns = @import("cap_patterns.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const text_policy = @import("../text_policy.zig");
-const flatten = @import("../flatten.zig");
 
 /// A parsed, validated, grid-resolved deck, built by `parseDeck` or by
 /// `lower` from a `DeckSource`. Only meaningful with a layout on the grid it
@@ -180,8 +179,9 @@ pub const SoftCheck = enum(u1) { lower, upper };
 /// Which definition of a cell name defined more than once is read.
 pub const DuplicateCells = duplicate_cells.Policy;
 
-/// Which cells' texts a run places as labels.
-pub const TextDepth = flatten.LabelDepth;
+/// Which cells' texts a run places as labels (`text_depth`), or its
+/// selections read (`select_text_depth`, `LayerTable.select_text_depth`).
+pub const TextDepth = @import("layers.zig").TextDepth;
 
 /// The `report` statements: measurements printed after the findings, none
 /// a check. Shared with `DeckSource`, so its lists grow in the deck's arena.

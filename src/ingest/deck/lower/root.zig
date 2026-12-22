@@ -79,6 +79,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
         try pushDerived(c, doc, &layers, by_net, true);
     } else try pushDerived(c, doc, &layers, null, false);
     try layers.texts.appendSlice(arena, doc.texts.items);
+    layers.select_text_depth = doc.select_text_depth orelse .all;
     const texts = std.math.lossyCast(u32, doc.texts.items.len);
     for (doc.derived.items) |row| switch (row.op) {
         .with_text => |w| if (w.text >= texts) return c.malformed("layer {s}: its text pattern is missing", .{row.name}),

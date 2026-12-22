@@ -13,8 +13,9 @@ const PErr = parser.PErr;
 const tables = @import("../tables.zig");
 
 /// One `layout` control: `duplicate_cells refuse|first|last|merge`,
-/// `text_depth top|all`, `text_cut "<characters>"`, `text_replace
-/// "<characters>" "<character>"` or `text_numeric keep|ignore`.
+/// `text_depth top|all`, `select_text_depth top|all`, `text_cut
+/// "<characters>"`, `text_replace "<characters>" "<character>"` or
+/// `text_numeric keep|ignore`.
 pub fn layout(p: *Parser) PErr!void {
     const control = try p.ident("a layout control");
     if (std.mem.eql(u8, control.name, "text_cut")) {
@@ -37,14 +38,15 @@ pub fn layout(p: *Parser) PErr!void {
         p.out.text_numeric = numeric;
         return;
     }
-    if (std.mem.eql(u8, control.name, "text_depth")) {
+    inline for (.{ "text_depth", "select_text_depth" }) |name| if (std.mem.eql(u8, control.name, name)) {
         const word = try p.ident("top or all");
-        const depth = std.meta.stringToEnum(tables.TextDepth, word.name) orelse return p.fail(word.span, "unknown text_depth `{s}`; expected top or all", .{word.name});
-        if (p.out.text_depth != null) return p.fail(control.span, "text_depth is already stated", .{});
-        p.out.text_depth = depth;
+        const depth = std.meta.stringToEnum(tables.TextDepth, word.name) orelse return p.fail(word.span, "unknown " ++ name ++ " `{s}`; expected top or all", .{word.name});
+        const stated = &@field(p.out, name);
+        if (stated.* != null) return p.fail(control.span, name ++ " is already stated", .{});
+        stated.* = depth;
         return;
-    }
-    if (!std.mem.eql(u8, control.name, "duplicate_cells")) return p.fail(control.span, "unknown layout control `{s}`; expected duplicate_cells, text_depth, text_cut, text_replace or text_numeric", .{control.name});
+    };
+    if (!std.mem.eql(u8, control.name, "duplicate_cells")) return p.fail(control.span, "unknown layout control `{s}`; expected duplicate_cells, text_depth, select_text_depth, text_cut, text_replace or text_numeric", .{control.name});
     const word = try p.ident("refuse, first, last or merge");
     const policy = std.meta.stringToEnum(tables.DuplicateCells, word.name) orelse return p.fail(word.span, "unknown duplicate_cells policy `{s}`; expected refuse, first, last or merge", .{word.name});
     if (p.out.duplicate_cells != null) return p.fail(control.span, "duplicate_cells is already stated", .{});
