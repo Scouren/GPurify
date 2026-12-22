@@ -7,8 +7,9 @@
 //! and the pass goes on. Cites docs/src/reference/deck/svrf.md (Lowering).
 //!
 //! Contents:
-//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`, `pub const Option`, `pub const Ratio`
+//! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`, `pub const Option`, `pub const Ratio`, `pub const Lost`
 //! - `pub const Pass`, `Pass.statement`, `Pass.attempt`, `Pass.note`
+//! - `pub fn label(a: Allocator, p: *const Program, row: program.Stmt, rule: ?StrId, why: []const u8) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -53,6 +54,19 @@ pub const Ratio = struct {
     connects: ?u32,
 };
 
+/// What refused and unread statements leave unknown, but for the layer
+/// names (`State.names`). Rule check and group names in lower case.
+pub const Lost = struct {
+    numbers: std.AutoHashMapUnmanaged(u32, void) = .empty,
+    all_numbers: bool = false,
+    unit: bool = false,
+    precision: bool = false,
+    /// A `CONNECT` was refused or not read: no net area is known.
+    connect: bool = false,
+    rules: std.StringHashMapUnmanaged(u32) = .empty,
+    groups: std.StringHashMapUnmanaged(u32) = .empty,
+};
+
 /// The state of one pass, beyond the text.
 pub const Pass = struct {
     s: State,
@@ -60,6 +74,9 @@ pub const Pass = struct {
     forced: *const std.AutoHashMapUnmanaged(u32, state.Why),
     /// Number → (GDS layer, datatype) pairs, from `LAYER MAP`.
     maps: *const std.AutoHashMapUnmanaged(u32, []const [2]u32),
+    /// Layer numbers whose map a refused statement may change; `all_numbers`:
+    /// any of them.
+    lost: *const Lost,
     /// (GDS layer << 16 | datatype) → the GPurify layer declaring it.
     pairs: std.AutoHashMapUnmanaged(u32, []const u8) = .empty,
     /// GPurify rule ids taken.
@@ -78,6 +95,8 @@ pub const Pass = struct {
     comment: u32 = none,
     outputs: u32 = 0,
     rule_refused: bool = false,
+    /// A `CONNECT` was refused, by the reader or here.
+    connect_lost: bool = false,
 
     /// Appends a note for statement `i`.
     pub fn note(pass: *Pass, i: u32, what: []const u8, code: Code) Allocator.Error!void {
@@ -109,14 +128,17 @@ pub const Pass = struct {
             try pass.note(i, p.name(@fromBackingInt(@intCast(row.a))), @fromBackingInt(@intCast(row.b)));
             return true;
         }
+        if (row.tag == .lost) return true;
         if (row.tag == .rule_end) {
             pass.rule = null;
+            pass.s.scope = 0;
             pass.s.local.clearRetainingCapacity();
             return true;
         }
         if (pass.rule != null and pass.rule_refused) return true;
         if (pass.forced.get(i)) |why| {
-            if (row.tag == .rule_begin) pass.open(row.a, row.b, true);
+            if (row.tag == .rule_begin) pass.open(i, row, true);
+            if (row.tag == .connect) pass.connect_lost = true;
             // The k-th check of a rule check keeps its id whichever are refused.
             if (row.tag == .check or row.tag == .output or row.tag == .ratio) pass.outputs += 1;
             try pass.note(i, why.what, why.code);
@@ -127,36 +149,20 @@ pub const Pass = struct {
             error.Refused => {
                 if (!final and pass.s.why.code == .E3807) return false;
                 if (row.tag == .rule_begin) {
-                    if (pass.rule == null) pass.open(row.a, row.b, true) else pass.rule_refused = true;
+                    if (pass.rule == null) pass.open(i, row, true) else pass.rule_refused = true;
                 }
-                try pass.note(i, try pass.label(row), pass.s.why.code);
+                if (row.tag == .connect) pass.connect_lost = true;
+                try pass.note(i, try label(pass.s.arena, p, row, pass.rule, pass.s.why.what), pass.s.why.code);
             },
         };
         return true;
     }
 
-    fn label(pass: *Pass, row: program.Stmt) Allocator.Error![]const u8 {
-        const p = pass.s.prog;
-        const a = pass.s.arena;
-        const why = pass.s.why.what;
-        return switch (row.tag) {
-            .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .check, .output, .ratio => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
-            .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
-            .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
-            .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .device => std.fmt.allocPrint(a, "DEVICE {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .control => std.fmt.allocPrint(a, "LVS option {s}: {s}", .{ @tagName(@as(program.Control, @fromBackingInt(@intCast(row.a)))), why }),
-            .layer_map, .precision, .rule_end, .not_lowered => why,
-        };
-    }
-
-    fn open(pass: *Pass, name: u32, comment: u32, refused: bool) void {
+    fn open(pass: *Pass, i: u32, row: program.Stmt, refused: bool) void {
         assert(pass.rule == null);
-        pass.rule = @fromBackingInt(@intCast(name));
-        pass.comment = comment;
+        pass.rule = @fromBackingInt(@intCast(row.a));
+        pass.s.scope = i + 1;
+        pass.comment = row.b;
         pass.outputs = 0;
         pass.rule_refused = refused;
     }
@@ -165,10 +171,11 @@ pub const Pass = struct {
         const s = &pass.s;
         const p = s.prog;
         switch (row.tag) {
-            .precision, .layer_map, .rule_end, .not_lowered => {},
+            .precision, .layer_map, .rule_end, .lost, .not_lowered => {},
             .layer => {
                 var list: std.ArrayList([2]u32) = .empty;
                 for (p.items(row.b)) |n| {
+                    if (pass.lost.all_numbers or pass.lost.numbers.contains(n)) return s.refuse(try std.fmt.allocPrint(s.arena, "layer number {d}, a map of it refused", .{n}), .E3807);
                     if (pass.maps.get(n)) |mapped| {
                         try list.appendSlice(s.arena, mapped);
                     } else {
@@ -176,22 +183,22 @@ pub const Pass = struct {
                         try list.append(s.arena, .{ n, 0 });
                     }
                 }
-                return pass.drawn(i, p.name(@fromBackingInt(@intCast(row.a))), list.items);
+                return pass.drawn(i, @fromBackingInt(@intCast(row.a)), list.items);
             },
             .assign => {
                 const flat = p.items(row.b);
                 var list: std.ArrayList([2]u32) = .empty;
                 var k: usize = 0;
                 while (k + 1 < flat.len) : (k += 2) try list.append(s.arena, .{ flat[k], flat[k + 1] });
-                return pass.drawn(i, p.name(@fromBackingInt(@intCast(row.a))), list.items);
+                return pass.drawn(i, @fromBackingInt(@intCast(row.a)), list.items);
             },
-            .derived => return pass.derived(i, p.name(@fromBackingInt(@intCast(row.a))), @fromBackingInt(@intCast(row.b))),
+            .derived => return pass.derived(i, @fromBackingInt(@intCast(row.a)), @fromBackingInt(@intCast(row.b))),
             .rule_begin => {
                 const name = p.name(@fromBackingInt(@intCast(row.a)));
-                pass.open(row.a, row.b, false);
+                pass.open(i, row, false);
                 if (!State.spellable(name, true)) return s.refuse("its name is no GPurify rule id", .E3805);
                 const key = try std.ascii.allocLowerString(s.arena, name);
-                if (pass.blocks.contains(key)) return s.refuse("declared twice", .E3811);
+                if (pass.lost.rules.get(key).? > 1 or pass.blocks.contains(key)) return s.refuse("declared twice", .E3811);
                 try pass.blocks.put(s.arena, key, .empty);
             },
             .check, .output => return pass.ruleLine(i, row),
@@ -322,11 +329,12 @@ pub const Pass = struct {
 
     /// A drawn layer over (GDS layer, datatype) pairs: one pair new is the
     /// layer itself; more, or one declared before, are OR'ed.
-    fn drawn(pass: *Pass, i: u32, name: []const u8, list: []const [2]u32) Fail!void {
+    fn drawn(pass: *Pass, i: u32, id: StrId, list: []const [2]u32) Fail!void {
         const s = &pass.s;
+        const name = s.prog.name(id);
         assert(list.len > 0);
         if (!State.spellable(name, false)) return s.refuse("its name is no GPurify layer name", .E3805);
-        if (s.global.contains(name)) return s.refuse("declared twice", .E3811);
+        if (s.names.get(.{ .scope = 0, .name = id }).? > 1) return s.refuse("declared twice", .E3811);
         for (list) |pair| if (pair[0] > std.math.maxInt(u16) or pair[1] > std.math.maxInt(u16)) return s.refuse("a GDS number above 65535", .E3804);
         const key = struct {
             fn of(pair: [2]u32) u32 {
@@ -357,11 +365,12 @@ pub const Pass = struct {
     }
 
     /// `name = expression`; inside a rule check the layer is the check's own.
-    fn derived(pass: *Pass, i: u32, name: []const u8, n: program.NodeId) Fail!void {
+    fn derived(pass: *Pass, i: u32, id: StrId, n: program.NodeId) Fail!void {
         const s = &pass.s;
+        const name = s.prog.name(id);
         const local = pass.rule != null;
         if (!State.spellable(name, false)) return s.refuse("its name is no GPurify layer name", .E3805);
-        if ((if (local) &s.local else &s.global).contains(name)) return s.refuse("declared twice", .E3811);
+        if (s.names.get(.{ .scope = s.scope, .name = id }).? > 1) return s.refuse("declared twice", .E3811);
         var text: std.ArrayList(u8) = .empty;
         const kind = try expr.print(s, n, &text);
         // A bare copy: GPurify needs an operation, which changes nothing here.
@@ -408,7 +417,7 @@ pub const Pass = struct {
                 },
                 else => try s.length(limit),
             };
-            if (check != .space and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
+            if (check != .space and check != .facing_space and check != .edge_width and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
             lines[0] = switch (check) {
                 .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
                 .space => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
@@ -429,6 +438,19 @@ pub const Pass = struct {
                 .enclosure_opposite => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, opposite) >= {s}", .{ a.items, b.items, v }),
                 .area => try std.fmt.allocPrint(s.arena, "area({s}) >= {s}", .{ a.items, v }),
                 .off_grid => try std.fmt.allocPrint(s.arena, "off_grid({s}; pitch: {s})", .{ a.items, v }),
+                .notch => try std.fmt.allocPrint(s.arena, "notch({s}) >= {s}", .{ a.items, v }),
+                .isolated => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
+                .enclosed_euclidean => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, euclidean) >= {s}", .{ a.items, b.items, v }),
+                .enclosing_euclidean => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, euclidean_outer) >= {s}", .{ a.items, b.items, v }),
+                .overlap => try std.fmt.allocPrint(s.arena, "overlap({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .space_projection => try std.fmt.allocPrint(s.arena, "space({s}, {s}, projection) >= {s}", .{ a.items, b.items, v }),
+                .enclosure_all => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .space_touch => try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .facing_space, .edge_width => blk: {
+                    var e: std.ArrayList(u8) = .empty;
+                    if (try expr.operand(s, @fromBackingInt(@intCast(items[0])), &e) == .polygon) try e.appendSlice(s.arena, ".edges()");
+                    break :blk try std.fmt.allocPrint(s.arena, "{s}({s}) >= {s}", .{ if (check == .facing_space) "facing_space" else "width", e.items, v });
+                },
             };
             if (check == .space and ka == .polygon) lines[1] = try std.fmt.allocPrint(s.arena, "notch({s}) >= {s}", .{ a.items, v });
         }
@@ -443,6 +465,23 @@ pub const Pass = struct {
         };
     }
 };
+
+/// What a note says of the refused statement `row`, inside rule check
+/// `rule`: its kind, its name and `why`.
+pub fn label(a: Allocator, p: *const Program, row: program.Stmt, rule: ?StrId, why: []const u8) Allocator.Error![]const u8 {
+    return switch (row.tag) {
+        .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .check, .output, .ratio => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (rule) |r| p.name(r) else "?", why }),
+        .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
+        .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
+        .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .device => std.fmt.allocPrint(a, "DEVICE {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .control => std.fmt.allocPrint(a, "LVS option {s}: {s}", .{ @tagName(@as(program.Control, @fromBackingInt(@intCast(row.a)))), why }),
+        .layer_map, .precision, .rule_end, .lost, .not_lowered => why,
+    };
+}
 
 // ---- private ----
 

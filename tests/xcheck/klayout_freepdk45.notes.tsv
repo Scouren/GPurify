@@ -1,0 +1,98 @@
+00023	E3820	`tstart=Time.now`: the constant Time.now
+00037	N3851	`report("FreePDK45 DRC runset","FreePDK45_DRC.lyrdb" ...`
+00055	N3851	`deep`
+00058	N3851	`threads(4)`
+00059	N3851	`verbose(true)`
+00102	N3851	`info("DRC section")`
+00105	E3820	`def classify_by_width(layer,*dimensions)` and its lines up to `end`
+00122	E3822	the condition `poly_sep_active.polygons?`: .polygons? on a check's edge pairs
+00156	E3823	`cont_edges_with_less_enclosure=metal1.enclosing ...`: .second_edges on a check's edge pairs
+00157	E3807	`error_corners=cont_edges_with_less_enclosure ...`: cont_edges_with_less_enclosure, whose assignment is refused
+00158	E3807	`cont_edges_with_less_enclosure.forget`: cont_edges_with_less_enclosure, whose assignment is refused
+00159	E3807	`cont.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
+00160	E3807	`error_corners.forget`: error_corners, whose assignment is refused
+00161	E3823	`via1_edges_with_less_enclosure=metal1.enclosing ...`: .second_edges on a check's edge pairs
+00162	E3807	`error_corners=via1_edges_with_less_enclosure ...`: via1_edges_with_less_enclosure, whose assignment is refused
+00163	E3807	`via1_edges_with_less_enclosure.forget`: via1_edges_with_less_enclosure, whose assignment is refused
+00164	E3807	`via1.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
+00165	E3807	`error_corners.forget`: error_corners, whose assignment is refused
+00166	E3820	`metal1_gt90,metal1_gt270,metal1_gt500,metal1_gt900 ...`: a multiple assignment
+00167	E3807	`metal1_gt90.edges.with_length(300.nm,nil ...`: metal1_gt90, whose assignment is refused
+00168	E3807	`metal1_gt270.edges.with_length(900.nm,nil ...`: metal1_gt270, whose assignment is refused
+00169	E3807	`metal1_gt500.edges.with_length(1.8.um,nil ...`: metal1_gt500, whose assignment is refused
+00170	E3807	`metal1_gt900.edges.with_length(2.7.um,nil ...`: metal1_gt900, whose assignment is refused
+00171	E3807	`metal1_gt1500.edges.with_length(4.um,nil ...`: metal1_gt1500, whose assignment is refused
+00172	E3820	`[metal1_gt90,metal1_gt270,metal1_gt500,metal1_gt900 ...`: a block passed to .each
+00183	E3823	`via1_edges_with_less_enclosure=metal2.enclosing ...`: .second_edges on a check's edge pairs
+00184	E3807	`error_corners=via1_edges_with_less_enclosure ...`: via1_edges_with_less_enclosure, whose assignment is refused
+00185	E3807	`via1_edges_with_less_enclosure.forget`: via1_edges_with_less_enclosure, whose assignment is refused
+00186	E3807	`via1.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
+00187	E3807	`error_corners.forget`: error_corners, whose assignment is refused
+00188	E3823	`via2_edges_with_less_enclosure=metal2.enclosing ...`: .second_edges on a check's edge pairs
+00189	E3807	`error_corners=via2_edges_with_less_enclosure ...`: via2_edges_with_less_enclosure, whose assignment is refused
+00190	E3807	`via2_edges_with_less_enclosure.forget`: via2_edges_with_less_enclosure, whose assignment is refused
+00191	E3807	`via2.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
+00192	E3807	`error_corners.forget`: error_corners, whose assignment is refused
+00193	E3820	`metal2_gt90,metal2_gt270,metal2_gt500,metal2_gt900 ...`: a multiple assignment
+00194	E3807	`metal2_gt90.edges.with_length(300.nm,nil ...`: metal2_gt90, whose assignment is refused
+00195	E3807	`metal2_gt270.edges.with_length(900.nm,nil ...`: metal2_gt270, whose assignment is refused
+00196	E3807	`metal2_gt500.edges.with_length(1.8.um,nil ...`: metal2_gt500, whose assignment is refused
+00197	E3807	`metal2_gt900.edges.with_length(2.7.um,nil ...`: metal2_gt900, whose assignment is refused
+00198	E3807	`metal2_gt1500.edges.with_length(4.um,nil ...`: metal2_gt1500, whose assignment is refused
+00199	E3820	`[metal2_gt90,metal2_gt270,metal2_gt500,metal2_gt900 ...`: a block passed to .each
+00211	E3823	`via2_edges_with_less_enclosure=metal3.enclosing ...`: .second_edges on a check's edge pairs
+00212	E3807	`error_corners=via2_edges_with_less_enclosure ...`: via2_edges_with_less_enclosure, whose assignment is refused
+00213	E3807	`via2_edges_with_less_enclosure.forget`: via2_edges_with_less_enclosure, whose assignment is refused
+00214	E3807	`via2.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
+00215	E3807	`error_corners.forget`: error_corners, whose assignment is refused
+00216	E3823	`via3_edges_with_less_enclosure=metal3.enclosing ...`: .second_edges on a check's edge pairs
+00217	E3807	`error_corners=via3_edges_with_less_enclosure ...`: via3_edges_with_less_enclosure, whose assignment is refused
+00218	E3807	`via3_edges_with_less_enclosure.forget`: via3_edges_with_less_enclosure, whose assignment is refused
+00219	E3807	`via3.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
+00220	E3807	`error_corners.forget`: error_corners, whose assignment is refused
+00221	E3820	`metal3_gt90,metal3_gt270,metal3_gt500,metal3_gt900 ...`: a multiple assignment
+00222	E3807	`metal3_gt90.edges.with_length(300.nm,nil ...`: metal3_gt90, whose assignment is refused
+00223	E3807	`metal3_gt270.edges.with_length(900.nm,nil ...`: metal3_gt270, whose assignment is refused
+00224	E3807	`metal3_gt500.edges.with_length(1.8.um,nil ...`: metal3_gt500, whose assignment is refused
+00225	E3807	`metal3_gt900.edges.with_length(2.7.um,nil ...`: metal3_gt900, whose assignment is refused
+00226	E3807	`metal3_gt1500.edges.with_length(4.um,nil ...`: metal3_gt1500, whose assignment is refused
+00227	E3820	`[metal3_gt90,metal3_gt270,metal3_gt500,metal3_gt900 ...`: a block passed to .each
+00238	E3820	`metal4_gt270,metal4_gt500,metal4_gt900=classify_by_width ...`: a multiple assignment
+00239	E3807	`metal4_gt270.edges.with_length(900.nm,nil ...`: metal4_gt270, whose assignment is refused
+00240	E3807	`metal4_gt500.edges.with_length(1.8.um,nil ...`: metal4_gt500, whose assignment is refused
+00241	E3807	`metal4_gt900.edges.with_length(2.7.um,nil ...`: metal4_gt900, whose assignment is refused
+00242	E3820	`[metal4_gt270,metal4_gt500,metal4_gt900] ...`: a block passed to .each
+00253	E3820	`metal5_gt270,metal5_gt500,metal5_gt900=classify_by_width ...`: a multiple assignment
+00254	E3807	`metal5_gt270.edges.with_length(900.nm,nil ...`: metal5_gt270, whose assignment is refused
+00255	E3807	`metal5_gt500.edges.with_length(1.8.um,nil ...`: metal5_gt500, whose assignment is refused
+00256	E3807	`metal5_gt900.edges.with_length(2.7.um,nil ...`: metal5_gt900, whose assignment is refused
+00257	E3820	`[metal5_gt270,metal5_gt500,metal5_gt900] ...`: a block passed to .each
+00268	E3820	`metal6_gt270,metal6_gt500,metal6_gt900=classify_by_width ...`: a multiple assignment
+00269	E3807	`metal6_gt270.edges.with_length(900.nm,nil ...`: metal6_gt270, whose assignment is refused
+00270	E3807	`metal6_gt500.edges.with_length(1.8.um,nil ...`: metal6_gt500, whose assignment is refused
+00271	E3807	`metal6_gt900.edges.with_length(2.7.um,nil ...`: metal6_gt900, whose assignment is refused
+00272	E3820	`[metal6_gt270,metal6_gt500,metal6_gt900] ...`: a block passed to .each
+00283	E3820	`metal7_gt500,metal7_gt900,metal7_gt1500= ...`: a multiple assignment
+00284	E3807	`metal7_gt500.edges.with_length(1.8.um,nil ...`: metal7_gt500, whose assignment is refused
+00285	E3807	`metal7_gt900.edges.with_length(2.7.um,nil ...`: metal7_gt900, whose assignment is refused
+00286	E3807	`metal7_gt1500.edges.with_length(4.um,nil ...`: metal7_gt1500, whose assignment is refused
+00287	E3820	`[metal7_gt500,metal7_gt900,metal7_gt1500 ...`: a block passed to .each
+00298	E3820	`metal8_gt500,metal8_gt900,metal8_gt1500= ...`: a multiple assignment
+00299	E3807	`metal8_gt500.edges.with_length(1.8.um,nil ...`: metal8_gt500, whose assignment is refused
+00300	E3807	`metal8_gt900.edges.with_length(2.7.um,nil ...`: metal8_gt900, whose assignment is refused
+00301	E3807	`metal8_gt1500.edges.with_length(4.um,nil ...`: metal8_gt1500, whose assignment is refused
+00302	E3820	`[metal8_gt500,metal8_gt900,metal8_gt1500 ...`: a block passed to .each
+00313	E3820	`metal9_gt500,metal9_gt900,metal9_gt1500= ...`: a multiple assignment
+00314	E3807	`metal9_gt500.edges.with_length(1.8.um,nil ...`: metal9_gt500, whose assignment is refused
+00315	E3807	`metal9_gt900.edges.with_length(2.7.um,nil ...`: metal9_gt900, whose assignment is refused
+00316	E3807	`metal9_gt1500.edges.with_length(4.um,nil ...`: metal9_gt1500, whose assignment is refused
+00317	E3820	`[metal9_gt500,metal9_gt900,metal9_gt1500 ...`: a block passed to .each
+00328	E3820	`metal10_gt500,metal10_gt900,metal10_gt1500 ...`: a multiple assignment
+00329	E3807	`metal10_gt500.edges.with_length(1.8.um,nil ...`: metal10_gt500, whose assignment is refused
+00330	E3807	`metal10_gt900.edges.with_length(2.7.um,nil ...`: metal10_gt900, whose assignment is refused
+00331	E3807	`metal10_gt1500.edges.with_length(4.um,nil ...`: metal10_gt1500, whose assignment is refused
+00332	E3820	`[metal10_gt500,metal10_gt900,metal10_gt1500 ...`: a block passed to .each
+00341	N3851	`info("GRID section")`
+00344	E3820	`all_drawing=[:well,:active,:vtg,:vth,:pplus ...`: an array
+00345	E3820	`all_drawing.each do|dwg|` and its lines up to `end`
+00347	E3820	`binding`: it may change any variable, function or method, so no line after it is read

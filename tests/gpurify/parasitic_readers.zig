@@ -49,6 +49,8 @@ const gpurify = @import("gpurify");
 const oracle = @import("testgen").oracle;
 const harness = @import("harness.zig");
 const pex_rnet = @import("pex_rnet.zig");
+const openroad_cells = @import("openroad_cells.zig");
+const hier_pex = @import("hier_pex/root.zig");
 const values = @import("../foundry/values.zig");
 const Problems = @import("../foundry/ledger.zig").Problems;
 const gpa = testing.allocator;
@@ -192,43 +194,7 @@ fn rnetInto(a: Allocator, measured: *std.ArrayList(values.Measured), report: *st
     const s = &w.subckt;
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    var v: std.Io.Writer.Allocating = .init(a);
-    var cell_lef: std.Io.Writer.Allocating = .init(a);
-    var cell_lib: std.Io.Writer.Allocating = .init(a);
-    try v.writer.writeAll("module LVS_INV (");
-    for (w.table.net.items, 0..) |id, k| try v.writer.print("{s}{s}", .{ if (k > 0) ", " else "", s.net_name.items[id].? });
-    try v.writer.writeAll(");\n");
-    for (w.table.net.items) |id| try v.writer.print("  input {s};\n", .{s.net_name.items[id].?});
-    try cell_lef.writer.writeAll("VERSION 5.8 ;\nUNITS\n  DATABASE MICRONS 1000 ;\nEND UNITS\nLAYER met1\n  TYPE ROUTING ;\n  DIRECTION HORIZONTAL ;\n  PITCH 0.34 ;\n  WIDTH 0.14 ;\nEND met1\n");
-    try cell_lib.writer.writeAll("library (cells) {\n  delay_model : table_lookup;\n  time_unit : \"1ns\";\n  voltage_unit : \"1V\";\n  current_unit : \"1mA\";\n  pulling_resistance_unit : \"1kohm\";\n  leakage_power_unit : \"1nW\";\n  capacitive_load_unit (1,ff);\n");
-    for (0..s.deviceCount()) |d| {
-        const model = s.device_model.items[d];
-        try v.writer.print("  {s} {s} (", .{ model, s.device_name.items[d] });
-        for (s.terminalsOf(d).nets, 0..) |n, position| {
-            var pin: std.Io.Writer.Allocating = .init(a);
-            try ex.subckt.writePin(&pin.writer, s.device_kind.items[d], @intCast(position));
-            try v.writer.print("{s}.{s}({s})", .{ if (position > 0) ", " else "", pin.written(), s.net_name.items[n].? });
-        }
-        try v.writer.writeAll(");\n");
-        // One cell per model, its first device's pins.
-        const seen = for (0..d) |e| {
-            if (std.mem.eql(u8, s.device_model.items[e], model)) break true;
-        } else false;
-        if (seen) continue;
-        try cell_lef.writer.print("MACRO {s}\n  CLASS CORE ;\n  SIZE 1 BY 1 ;\n", .{model});
-        try cell_lib.writer.print("  cell ({s}) {{\n    area : 1;\n", .{model});
-        for (0..s.terminalsOf(d).nets.len) |position| {
-            var pin: std.Io.Writer.Allocating = .init(a);
-            try ex.subckt.writePin(&pin.writer, s.device_kind.items[d], @intCast(position));
-            try cell_lef.writer.print("  PIN {s}\n    DIRECTION INOUT ;\n    PORT\n      LAYER met1 ;\n        RECT 0 0 0.1 0.1 ;\n    END\n  END {s}\n", .{ pin.written(), pin.written() });
-            try cell_lib.writer.print("    pin ({s}) {{ direction : input; capacitance : 0; }}\n", .{pin.written()});
-        }
-        try cell_lef.writer.print("END {s}\n", .{model});
-        try cell_lib.writer.writeAll("  }\n");
-    }
-    try v.writer.writeAll("endmodule\n");
-    try cell_lef.writer.writeAll("END LIBRARY\n");
-    try cell_lib.writer.writeAll("}\n");
+    const cells = try openroad_cells.filesOf(a, s, "LVS_INV", w.table.net.items, "input", .every_net);
     var script: std.Io.Writer.Allocating = .init(a);
     try script.writer.writeAll("read_lef cells.lef\nread_liberty cells.lib\nread_verilog LVS_INV.v\nlink_design LVS_INV\nread_spef rnet.spef\n");
     for (w.table.net.items, 0..) |id, row| {
@@ -242,7 +208,7 @@ fn rnetInto(a: Allocator, measured: *std.ArrayList(values.Measured), report: *st
         }
     }
     try script.writer.writeAll("exit\n");
-    for ([_][2][]const u8{ .{ "rnet.spef", w.spef }, .{ "LVS_INV.v", v.written() }, .{ "cells.lef", cell_lef.written() }, .{ "cells.lib", cell_lib.written() }, .{ "run.tcl", script.written() } }) |f|
+    for ([_][2][]const u8{ .{ "rnet.spef", w.spef }, .{ "LVS_INV.v", cells.verilog }, .{ "cells.lef", cells.lef }, .{ "cells.lib", cells.lib }, .{ "run.tcl", script.written() } }) |f|
         try tmp.dir.writeFile(io, .{ .sub_path = f[0], .data = f[1] });
     var diag: oracle.Diagnostic = .{};
     const out = oracle.run(a, io, tmp.dir, &.{ "openroad", "-no_splash", "-exit", "run.tcl" }, 600, &diag) catch |err| {
@@ -271,7 +237,7 @@ fn rnetInto(a: Allocator, measured: *std.ArrayList(values.Measured), report: *st
     }
 }
 
-/// The `count` numbers after `prefix` on its line of `out`.
+/// The `count` numbers after `prefix` on the first line of `out` it opens.
 fn numbersAfter(out: []const u8, prefix: []const u8, comptime count: usize) ![count]f64 {
     var lines = std.mem.splitScalar(u8, out, '\n');
     while (lines.next()) |line| if (std.mem.startsWith(u8, line, prefix)) {
@@ -369,20 +335,20 @@ test "openroad: read_spef reads every per-corner file, each net's wire capacitan
         var state = head;
         state.corner = if (i == 0) null else s[0];
         var bytes: std.Io.Writer.Allocating = .init(a);
-        try ex.spef.writeSpef(&bytes.writer, a, s[1], ports, strings, pins, &state, &diag);
+        try ex.spef.writeSpef(&bytes.writer, a, s[1], .{ .ports = ports, .strings = strings, .pin_node = pins }, &state, &diag);
         try cases.append(a, .{ .name = s[0], .text = bytes.written(), .want = s[1] });
     }
     var triplet: std.Io.Writer.Allocating = .init(a);
-    try ex.spef.writeSpefTriplet(&triplet.writer, a, .{ &corners[1].network, nominal, &corners[0].network }, .{ "wide", "nominal", "hot" }, ports, strings, pins, &head, &diag);
+    try ex.spef.writeSpefTriplet(&triplet.writer, a, .{ &corners[1].network, nominal, &corners[0].network }, .{ "wide", "nominal", "hot" }, .{ .ports = ports, .strings = strings, .pin_node = pins }, &head, &diag);
     try cases.append(a, .{ .name = "triplet", .text = triplet.written(), .want = &corners[1].network });
     var envelope: std.Io.Writer.Allocating = .init(a);
-    try ex.spef.writeSpefCorners(&envelope.writer, a, nominal, &.{ &corners[0].network, &corners[1].network }, ports, strings, pins, &head, &diag);
+    try ex.spef.writeSpefCorners(&envelope.writer, a, nominal, &.{ &corners[0].network, &corners[1].network }, .{ .ports = ports, .strings = strings, .pin_node = pins }, &head, &diag);
     var three: [3]ParasiticNetwork = @splat(.empty);
     try ex.envelope.envelopeInto(a, nominal, &.{ &corners[0].network, &corners[1].network }, &three, &diag);
     try cases.append(a, .{ .name = "envelope", .text = envelope.written(), .want = &three[0] });
     var sensitivity: std.Io.Writer.Allocating = .init(a);
     const v = &r.outputs.variations.items[0];
-    try ex.spef.writeSpefSensitivity(&sensitivity.writer, a, nominal, &.{.{ .name = "met1_width", .step = v.sensitivity.step }}, &.{.{ &v.plus, &v.minus }}, ports, strings, pins, &head, &diag);
+    try ex.spef.writeSpefSensitivity(&sensitivity.writer, a, nominal, &.{.{ .name = "met1_width", .step = v.sensitivity.step }}, &.{.{ &v.plus, &v.minus }}, .{ .ports = ports, .strings = strings, .pin_node = pins }, &head, &diag);
     try cases.append(a, .{ .name = "sensitivity", .text = sensitivity.written(), .want = null });
 
     var measured: std.ArrayList(values.Measured) = .empty;
@@ -406,6 +372,73 @@ test "openroad: read_spef reads every per-corner file, each net's wire capacitan
     if (problems.items.len != 0) std.debug.print("{s}", .{report.written()});
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
+}
+
+test "openroad: a net no label names is read from its device pins" {
+    // Oracle: OpenROAD's reduction of the SPEF of PDK cells whose inner
+    // nets and wells have no label: from a port or any device pin of a
+    // net, its wire capacitance is GPurify's total for the net, within the
+    // file's six decimals and OpenSTA's single precision. A net whose
+    // pins the file does not tie to its nodes reads 0, which is what the
+    // device pins of a net with a port do: the file lists the port alone,
+    // so the design leaves them open.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_][2][]const u8{
+        .{ "gf180mcu", "gf180mcu/gf180mcu_fd_sc_mcu7t5v0__nand2_1.gds" },
+        .{ "ihp_sg13g2", "ihp_sg13g2/sg13g2_nand2_1.gds" },
+        .{ "sky130", "sky130/sky130_fd_sc_hd__nand2_1.gds" },
+    }) |c| {
+        errdefer std.debug.print("{s}\n", .{c[1]});
+        const bytes = try std.Io.Dir.cwd().readFileAlloc(io, try a.print("{s}/tests/fixtures/pdk_cells/{s}", .{ paths.root, c[1] }), a, .unlimited);
+        const r = try hier_pex.runPex(a, bytes, c[0], false, 1);
+        const n = &r.outputs.parasitics.?;
+        var s: ex.subckt.Subckt = .{};
+        var why: []const u8 = "";
+        try gpurify.subckt_build.buildAnywayInto(a, &r.loaded, &r.extracted, &r.outputs, true, "cell", n, &s, &why);
+        var spef: std.Io.Writer.Allocating = .init(a);
+        var diag: ex.Diagnostic = .{};
+        const head: ex.Header = .{ .tool_version = "test", .deck_path = c[0], .layout_path = "cell" };
+        try ex.spef.writeSpef(&spef.writer, a, n, .{ .ports = &r.extracted.ports, .strings = &r.loaded.strings, .pin_node = s.pin_node.items, .subckt = &s }, &head, &diag);
+        const files = try openroad_cells.filesOf(a, &s, "cell", s.pin_net.items, "inout", .portless_nets);
+        var on: std.ArrayList(ex.subckt.Terminal) = .empty;
+        try ex.subckt.terminalsByNetInto(a, &s, &on);
+        var script: std.Io.Writer.Allocating = .init(a);
+        try script.writer.writeAll("read_lef cells.lef\nread_liberty cells.lib\nread_verilog cell.v\nlink_design cell\nread_spef cell.spef\n");
+        var asked: std.ArrayList(u32) = .empty;
+        var inner: usize = 0;
+        for (0..s.net_name.items.len) |id| {
+            if (n.firstNode(@intCast(id)) == null) continue;
+            const pins = ex.subckt.terminalsOn(on.items, @intCast(id)).len;
+            if (s.pin_node.items[id] == .ground and pins == 0) continue; // no pin to read it from
+            inner += @intFromBool(s.net_generated.items[id]);
+            try asked.append(a, @intCast(id));
+            try script.writer.print("report_net -digits 9 {s}\n", .{s.net_name.items[id].?});
+        }
+        try script.writer.writeAll("exit\n");
+        try testing.expect(inner > 0 and asked.items.len > inner);
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        for ([_][2][]const u8{ .{ "cell.spef", spef.written() }, .{ "cell.v", files.verilog }, .{ "cells.lef", files.lef }, .{ "cells.lib", files.lib }, .{ "run.tcl", script.written() } }) |f|
+            try tmp.dir.writeFile(io, .{ .sub_path = f[0], .data = f[1] });
+        var tool: oracle.Diagnostic = .{};
+        const out = oracle.run(a, io, tmp.dir, &.{ "openroad", "-no_splash", "-exit", "run.tcl" }, 600, &tool) catch |err| {
+            std.debug.print("{t}\n{s}\n{s}\n", .{ err, tool.stdout, tool.stderr });
+            return err;
+        };
+        var totals: std.ArrayList(f64) = .empty;
+        try n.capacitancePerNetInto(a, &totals);
+        var rest = out;
+        for (asked.items) |id| {
+            const name = s.net_name.items[id].?;
+            errdefer std.debug.print("net {s}: OpenROAD's report\n{s}\n", .{ name, rest[0..@min(rest.len, 400)] });
+            rest = rest[std.mem.find(u8, rest, try a.print("Net {s}\n", .{name})) orelse return missing(c[1], name, out) ..];
+            const cap = try numbersAfter(rest, " Wire capacitance:", 1);
+            const elements: f64 = @floatFromInt(n.elementCount());
+            try testing.expectApproxEqAbs(totals.items[id], cap[0], elements * 0.5e-6 + 1e-6 * totals.items[id]);
+        }
+    }
 }
 
 test "ngspice: each net's capacitance from its port in the spice and dspf netlists" {

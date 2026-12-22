@@ -78,7 +78,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     const reference: ?[]const u8 = if (r.inputs.reference.len > 0) r.inputs.reference[0] else null;
     // The nominal file says which engine gave each net's capacitance, and
     // which layer's process table was read off its grid.
-    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = if (r.format == .spef) null else reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes }) };
+    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes }) };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
     var diag: ex.Diagnostic = .{};
     var s: ex.subckt.Subckt = .{};
@@ -88,6 +88,20 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
         error.Refused => return fail(err, "--format {t}: a label's layer is not valid geometry, so no port node can be placed on it", .{r.format}),
         error.OutOfMemory => return error.OutOfMemory,
     };
+    // SPEF names the nets as DSPF and SPICE do, but needs no match.
+    var nets: ex.spef.Nets = .{ .ports = &ran.extracted.ports, .strings = strings, .pin_node = pins };
+    if (r.format == .spef) {
+        var why: []const u8 = "";
+        gpurify.subckt_build.buildAnywayInto(arena, ran.loaded, ran.extracted, o, true, r.inputs.layout, network, &s, &why) catch |e| switch (e) {
+            error.Refused => return fail(err, "--format spef: {s}", .{why}),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        nets.subckt = &s;
+        // A reference's pin may be paired with a net no label is on.
+        for (pins, s.pin_node.items) |*pin, port| if (pin.* == .ground) {
+            pin.* = port;
+        };
+    }
     if (o.pex_hier) |*hp| {
         if (r.triplet != null) return fail(err, "--triplet writes the flat SPEF's slots, and --hierarchy hierarchical writes a hierarchical one; drop one of them", .{});
         try writeHier(arena, r, ran, hp, &head, text, err);
@@ -96,7 +110,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             var bytes: Writer.Allocating = .init(arena);
             var state = head;
             state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
-            try writeOne(arena, r, ran, network, "nominal", &state, &s, pins, &bytes.writer, err);
+            try writeOne(arena, r, ran, network, "nominal", &state, &s, &nets, &bytes.writer, err);
             const path = try std.fmt.allocPrint(arena, "{s}.flat", .{file});
             r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
             try err.print("wrote {s}: the flat network\n", .{path});
@@ -106,20 +120,20 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             var slots: [3]*const ParasiticNetwork = undefined;
             for (names, &slots) |name, *slot| slot.* = networkNamed(ran, name) orelse
                 return fail(err, "--triplet names corner {s}, and the deck states no corner of that name; nominal names the nominal stack", .{name});
-            try refusal(err, r.format, ex.spef.writeSpefTriplet(text, arena, slots, names, &ran.extracted.ports, strings, pins, &head, &diag), &diag);
+            try refusal(err, r.format, ex.spef.writeSpefTriplet(text, arena, slots, names, nets, &head, &diag), &diag);
         } else if (ran.loaded.deck.deck.pex_models.reduction.pi) {
             // The deck refuses `pi` beside corners and sensitivities.
             assert(o.corners.items.len == 0 and o.variations.items.len == 0);
-            try writeReduced(arena, r, ran, network, &s, pins, &head, text, err);
+            try writeReduced(arena, r, ran, network, &s, &nets, &head, text, err);
         } else {
             const corners = try arena.alloc(*const ParasiticNetwork, o.corners.items.len);
             for (o.corners.items, corners) |*c, *p| p.* = &c.network;
-            try refusal(err, r.format, ex.spef.writeSpefCorners(text, arena, network, corners, &ran.extracted.ports, strings, pins, &head, &diag), &diag);
+            try refusal(err, r.format, ex.spef.writeSpefCorners(text, arena, network, corners, nets, &head, &diag), &diag);
         },
         .dspf, .spice => {
             var state = head;
             state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
-            try writeOne(arena, r, ran, network, "nominal", &state, &s, pins, text, err);
+            try writeOne(arena, r, ran, network, "nominal", &state, &s, &nets, text, err);
         },
         .text, .json, .gpdb, .rail => unreachable, // asserted above; gpdb returned
     }
@@ -131,12 +145,12 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
         state.temperature_k = c.temperature_k;
         state.notes = c.notes;
         var bytes: Writer.Allocating = .init(arena);
-        try writeOne(arena, r, ran, &c.network, corner, &state, &s, pins, &bytes.writer, err);
+        try writeOne(arena, r, ran, &c.network, corner, &state, &s, &nets, &bytes.writer, err);
         const path = try std.fmt.allocPrint(arena, "{s}.{s}", .{ file, corner });
         r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
         try err.print("wrote {s}: corner {s}\n", .{ path, corner });
     }
-    if (o.variations.items.len > 0) try writeSensitivities(arena, r, ran, network, &head, pins, file, err);
+    if (o.variations.items.len > 0) try writeSensitivities(arena, r, ran, network, &head, &nets, file, err);
 }
 
 // ---- private ----
@@ -177,7 +191,7 @@ fn networkNamed(ran: Ran, name: []const u8) ?*const ParasiticNetwork {
 
 /// The deck's sensitivities to `file.sensitivity.spef` and
 /// `file.sensitivity.tsv`, each parameter named `<layer>_<parameter>`.
-fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const ParasiticNetwork, head: *const ex.Header, pins: []const NodeId, file: []const u8, err: *Writer) Failure!void {
+fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const ParasiticNetwork, head: *const ex.Header, nets: *const ex.spef.Nets, file: []const u8, err: *Writer) Failure!void {
     const variations = ran.outputs.variations.items;
     assert(variations.len > 0);
     const deck = &ran.loaded.deck.deck;
@@ -193,9 +207,9 @@ fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const Pa
     for (files) |f| {
         var bytes: Writer.Allocating = .init(arena);
         const written = if (f[0][0] == 's')
-            ex.spef.writeSpefSensitivity(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag)
+            ex.spef.writeSpefSensitivity(&bytes.writer, arena, nominal, parameters, ends, nets.*, head, &diag)
         else
-            ex.variation.writeTable(&bytes.writer, arena, nominal, parameters, ends, &ran.extracted.ports, &ran.loaded.strings, pins, &diag);
+            ex.variation.writeTable(&bytes.writer, arena, nominal, parameters, ends, nets.*, &diag);
         try refusal(err, .spef, written, &diag);
         const path = try std.fmt.allocPrint(arena, "{s}.sensitivity.{s}", .{ file, f[0] });
         r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
@@ -203,12 +217,12 @@ fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const Pa
     }
 }
 
-/// One network in `r.format`, single-valued: SPEF over the labels, DSPF
-/// and SPICE named in the reference's terms (PEX-017) through `s`, which
-/// is rebuilt for this network; SPEF's port nodes `pins`.
-fn writeOne(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, corner: []const u8, head: *const ex.Header, s: *ex.subckt.Subckt, pins: []const NodeId, w: *Writer, err: *Writer) Failure!void {
+/// One network in `r.format`, single-valued: SPEF over `nets`, whose nodes
+/// every corner shares; DSPF and SPICE in the reference's terms (PEX-017)
+/// through `s`, rebuilt for this network.
+fn writeOne(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, corner: []const u8, head: *const ex.Header, s: *ex.subckt.Subckt, nets: *const ex.spef.Nets, w: *Writer, err: *Writer) Failure!void {
     var diag: ex.Diagnostic = .{};
-    if (r.format == .spef) return refusal(err, .spef, ex.spef.writeSpef(w, arena, network, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag), &diag);
+    if (r.format == .spef) return refusal(err, .spef, ex.spef.writeSpef(w, arena, network, nets.*, head, &diag), &diag);
     var why: []const u8 = "";
     gpurify.subckt_build.buildInto(arena, ran.loaded, ran.extracted, ran.outputs, r.inputs.layout, network, s, &why) catch |e| switch (e) {
         error.Refused => return fail(err, "--format {t}: {s}", .{ r.format, why }),
@@ -220,16 +234,16 @@ fn writeOne(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNet
 
 /// SPEF with the nets that reduce as `*R_NET`, their loads named through
 /// `s`, built here for `network`.
-fn writeReduced(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, s: *ex.subckt.Subckt, pins: []const NodeId, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
+fn writeReduced(arena: Allocator, r: Request, ran: Ran, network: *const ParasiticNetwork, s: *ex.subckt.Subckt, nets: *const ex.spef.Nets, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
     var why: []const u8 = "";
     gpurify.subckt_build.buildInto(arena, ran.loaded, ran.extracted, ran.outputs, r.inputs.layout, network, s, &why) catch |e| switch (e) {
         error.Refused => return fail(err, "--format spef with pex_reduce pi names each load by its device: {s}", .{why}),
         error.OutOfMemory => return error.OutOfMemory,
     };
     var table: ex.rnet.Reduced = .{};
-    try ex.rnet.reducedInto(arena, network, pins, s, &table);
+    try ex.rnet.reducedInto(arena, network, nets.pin_node, s, &table);
     var diag: ex.Diagnostic = .{};
-    try refusal(err, .spef, ex.spef.writeSpefReduced(w, arena, network, .{ .table = &table, .subckt = s }, &ran.extracted.ports, &ran.loaded.strings, pins, head, &diag), &diag);
+    try refusal(err, .spef, ex.spef.writeSpefReduced(w, arena, network, .{ .table = &table, .subckt = s }, nets.*, head, &diag), &diag);
 }
 
 /// The nominal network and every corner's as one GPDB file (P40), each

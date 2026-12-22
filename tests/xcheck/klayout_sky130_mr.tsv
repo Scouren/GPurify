@@ -1,0 +1,284 @@
+# Ledger F09: sky130_klayout_pdk's sky130A_mr.drc (pinned in tests/foundry/pdks.tsv) with
+# -rd feol=true beol=true offgrid=true thr=1, translated by `gpurify deck --from klayout-drc`,
+# against the script run in KLayout 0.30 on open_pdks' test_violators.gds and a seeded random
+# layout (tests/gpurify/klayout_ledger.zig). A differs row names its cause; ours_missing rows are
+# the script's outputs the translation refuses.
+#   ours     the translation's rule ids (several: one category, more than one rule)
+#   foundry  the script's category; check is the same, spaces written _
+#   status   one of (tests/foundry/ledger.zig `Status`):
+#     agrees          both flag the same places on every layout compared
+#     differs         on some layout one flags a place the other does not;
+#                     klayout_<deck>.differences.tsv names each
+#     ours_missing    the translation refuses the output, named in
+#                     klayout_<deck>.notes.tsv
+#     theirs_missing  not used: every translated rule comes from the script
+#     not_comparable  not used
+#   note     the cause of a difference
+ours	foundry	check	status	note
+MRW_dnwell.WID.1	MRW_dnwell.WID.1	MRW_dnwell.WID.1	agrees	
+MRW_dnwell.SP.1 MRW_dnwell.SP.1.notch	MRW_dnwell.SP.1	MRW_dnwell.SP.1	agrees	
+MR_nwell.WID.1	MR_nwell.WID.1	MR_nwell.WID.1	agrees	
+MR_nwell.SP.1 MR_nwell.SP.1.notch	MR_nwell.SP.1	MR_nwell.SP.1	agrees	
+-	MR_nwell.ENC.1	MR_nwell.ENC.1	ours_missing	
+MR_nwell.CON.1	MR_nwell.CON.1	MR_nwell.CON.1	agrees	
+MR_hvtp.WID.1	MR_hvtp.WID.1	MR_hvtp.WID.1	agrees	
+MR_hvtp.SP.1 MR_hvtp.SP.1.notch	MR_hvtp.SP.1	MR_hvtp.SP.1	agrees	
+pwde.1	pwde.1	pwde.1	agrees	
+MR_pwde.SP.1 MR_pwde.SP.1.notch	MR_pwde.SP.1	MR_pwde.SP.1	agrees	
+hvtr.1	hvtr.1	hvtr.1	agrees	
+hvtr.2	hvtr.2	hvtr.2	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks 7 of the 8 points)
+MR_hvtr.CON.1	MR_hvtr.CON.1	MR_hvtr.CON.1	agrees	
+lvtn.1a	lvtn.1a	lvtn.1a	agrees	
+lvtn.2 lvtn.2.notch	lvtn.2	lvtn.2	differs	GPurify measures each drawn shape: one point lies between a drawn rectangle and its neighbour, across a third rectangle that merges with the first (random layout)
+MR_lvtn.OVL.2	MR_lvtn.OVL.2	MR_lvtn.OVL.2	agrees	
+MR_ncm.WID.1	MR_ncm.WID.1	MR_ncm.WID.1	agrees	
+ncm.2a ncm.2a.notch	ncm.2a	ncm.2a	agrees	
+-	difftap.1	difftap.1	ours_missing	
+difftap.1_a	difftap.1_a	difftap.1_a	agrees	
+difftap.2	difftap.2	difftap.2	agrees	
+-	difftap.1_b	difftap.1_b	ours_missing	
+MR_diff.WID.2	MR_diff.WID.2	MR_diff.WID.2	agrees	
+difftap.3 difftap.3.notch	difftap.3	difftap.3	differs	two shapes come within the space at two places: KLayout marks both, GPurify reports the pair once at its narrowest (random layout)
+tunm.1	tunm.1	tunm.1	agrees	
+tunm.2 tunm.2.notch	tunm.2	tunm.2	agrees	
+MR_tunm.CON.1	MR_tunm.CON.1	MR_tunm.CON.1	agrees	
+thkox.1	thkox.1	thkox.1	agrees	
+thkox.2 thkox.2.notch	thkox.2	thkox.2	agrees	
+MR_thkox.CON.1	MR_thkox.CON.1	MR_thkox.CON.1	agrees	
+-	MR_hv.SP.10	MR_hv.SP.10	ours_missing	
+MR_poly.WID.2	MR_poly.WID.2	MR_poly.WID.2	agrees	
+MR_poly.SP.1 MR_poly.SP.1.notch	MR_poly.SP.1	MR_poly.SP.1	agrees	
+-	MR_poly.SP.4	MR_poly.SP.4	ours_missing	
+-	MR_poly.LEN.2	MR_poly.LEN.2	ours_missing	
+MR_poly.WID.3	MR_poly.WID.3	MR_poly.WID.3	agrees	
+ldntm.1	ldntm.1	ldntm.1	agrees	
+ldntm.2 ldntm.2.notch	ldntm.2	ldntm.2	agrees	
+MR_rpm.WID.1	MR_rpm.WID.1	MR_rpm.WID.1	agrees	
+MR_rpm.SP.1 MR_rpm.SP.1.notch	MR_rpm.SP.1	MR_rpm.SP.1	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
+MR_rdl.WID.1	MR_rdl.WID.1	MR_rdl.WID.1	agrees	
+MR_rdl.SP.1 MR_rdl.SP.1.notch	MR_rdl.SP.1	MR_rdl.SP.1	agrees	
+MR_rdl.CON.1	MR_rdl.CON.1	MR_rdl.CON.1	agrees	
+MR_urpm.WID.1	MR_urpm.WID.1	MR_urpm.WID.1	agrees	
+MR_urpm.SP.1 MR_urpm.SP.1.notch	MR_urpm.SP.1	MR_urpm.SP.1	agrees	
+MR_npc.WID.1	MR_npc.WID.1	MR_npc.WID.1	agrees	
+npc.2 npc.2.notch	npc.2	npc.2	agrees	
+MR_nsdm.SP.1 MR_nsdm.SP.1.notch	MR_nsdm.SP.1	MR_nsdm.SP.1	agrees	
+MR_nsdm.WID.2	MR_nsdm.WID.2	MR_nsdm.WID.2	agrees	
+-	MR_nsdm.WID.1	MR_nsdm.WID.1	ours_missing	
+-	MR_nsdm.SP.2	MR_nsdm.SP.2	ours_missing	
+MR_nsdm.WID.3	MR_nsdm.WID.3	MR_nsdm.WID.3	agrees	
+MR_nsdm.SP.3 MR_nsdm.SP.3.notch	MR_nsdm.SP.3	MR_nsdm.SP.3	agrees	
+-	nsdm.6a	nsdm.6a	ours_missing	
+MR_psdm.SP.1 MR_psdm.SP.1.notch	MR_psdm.SP.1	MR_psdm.SP.1	agrees	
+MR_psdm.WID.2	MR_psdm.WID.2	MR_psdm.WID.2	agrees	
+-	MR_psdm.WID.1	MR_psdm.WID.1	ours_missing	
+-	MR_psdm.SP.2	MR_psdm.SP.2	ours_missing	
+MR_psdm.WID.3	MR_psdm.WID.3	MR_psdm.WID.3	agrees	
+MR_psdm.SP.3 MR_psdm.SP.3.notch	MR_psdm.SP.3	MR_psdm.SP.3	agrees	
+-	psdm.6a	psdm.6a	ours_missing	
+nsdm_psdm_overlap	nsdm_psdm_overlap	nsdm_psdm_overlap	agrees	
+-	licon.1_c	licon.1_c	ours_missing	
+MR_licon.SP.1 MR_licon.SP.1.notch	MR_licon.SP.1	MR_licon.SP.1	agrees	
+-	licon.1	licon.1	ours_missing	
+licon.13	licon.13	licon.13	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks both points)
+licon.13_a	licon.13_a	licon.13_a	agrees	
+licon.17	licon.17	licon.17	agrees	
+licon.6 licon.6._2	licon.6	licon.6	agrees	
+-	MR_licon.ANG.1	MR_licon.ANG.1	ours_missing	
+-	MR_licon.CON.13	MR_licon.CON.13	ours_missing	
+-	MR_licon.CON.xx	MR_licon.CON.xx	ours_missing	
+-	MR_licon.SP.2	MR_licon.SP.2	ours_missing	
+-	MR_licon.SP.3	MR_licon.SP.3	ours_missing	
+-	MR_licon.SP.4	MR_licon.SP.4	ours_missing	
+-	MRW_licon.SP.15	MRW_licon.SP.15	ours_missing	
+-	MRW_licon.SP.16	MRW_licon.SP.16	ours_missing	
+MR_licon.SP.5	MR_licon.SP.5	MR_licon.SP.5	agrees	
+MR_licon.SP.6	MR_licon.SP.6	MR_licon.SP.6	agrees	
+MR_licon.SP.8	MR_licon.SP.8	MR_licon.SP.8	agrees	
+-	MR_licon.WID.1	MR_licon.WID.1	ours_missing	
+-	MR_licon.WID.2	MR_licon.WID.2	ours_missing	
+MR_nsm.SP.1 MR_nsm.SP.1.notch	MR_nsm.SP.1	MR_nsm.SP.1	agrees	
+MR_nsm.WID.1	MR_nsm.WID.1	MR_nsm.WID.1	agrees	
+MR_capm.WID.1	MR_capm.WID.1	MR_capm.WID.1	agrees	
+MR_capm.SP.1 MR_capm.SP.1.notch	MR_capm.SP.1	MR_capm.SP.1	agrees	
+MR_capm.SP.2 MR_capm.SP.2._2	MR_capm.SP.2	MR_capm.SP.2	differs	GPurify also reports the far edge of a shape whose near edge already fails (random layout, one point)
+MR_capm.ENC.1	MR_capm.ENC.1	MR_capm.ENC.1	agrees	
+MR_capm.ENC.2	MR_capm.ENC.2	MR_capm.ENC.2	agrees	
+MR_capm.SP.3	MR_capm.SP.3	MR_capm.SP.3	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks 5 of the 7 points)
+MR_cap2m.WID.1	MR_cap2m.WID.1	MR_cap2m.WID.1	agrees	
+MR_cap2m.SP.1 MR_cap2m.SP.1.notch	MR_cap2m.SP.1	MR_cap2m.SP.1	agrees	
+MR_cap2m.SP.2 MR_cap2m.SP.2._2 MR_cap2m.SP.2._3	MR_cap2m.SP.2	MR_cap2m.SP.2	agrees	
+MR_cap2m.ENC.1 MR_cap2m.ENC.1._2	MR_cap2m.ENC.1	MR_cap2m.ENC.1	agrees	
+MR_cap2m.ENC.2	MR_cap2m.ENC.2	MR_cap2m.ENC.2	agrees	
+MR_cap2m.SP.3	MR_cap2m.SP.3	MR_cap2m.SP.3	differs	KLayout's separation skips a pair of edges at 90 degrees or more to each other (its default angle_limit); GPurify reports the pair beside a crossing of the two outlines (random layout; with angle_limit(90.5) KLayout marks all 14 points)
+li.1	li.1	li.1	agrees	
+li.3 li.3.notch	li.3	li.3	agrees	
+-	li.5	li.5	ours_missing	
+li.6	li.6	li.6	agrees	
+li.7 li.7.notch	li.7	li.7	agrees	
+li.8	li.8	li.8	agrees	
+MR_li.WID.4	MR_li.WID.4	MR_li.WID.4	agrees	
+-	MR_mcon.ANG.1	MR_mcon.ANG.1	ours_missing	
+-	MR_mcon.WID.1	MR_mcon.WID.1	ours_missing	
+-	MR_mcon.LEN.1	MR_mcon.LEN.1	ours_missing	
+MR_mcon.SP.1 MR_mcon.SP.1.notch	MR_mcon.SP.1	MR_mcon.SP.1	agrees	
+-	MR_mcon.WID.2	MR_mcon.WID.2	ours_missing	
+-	MR_mcon.WID.3	MR_mcon.WID.3	ours_missing	
+-	MR_mcon.CON.1	MR_mcon.CON.1	ours_missing	
+MR_mcon.CON.10	MR_mcon.CON.10	MR_mcon.CON.10	agrees	
+MR_met1.WID.1	MR_met1.WID.1	MR_met1.WID.1	agrees	
+-	MR_met1.SP.1	MR_met1.SP.1	ours_missing	
+-	MRW_met1.SP.2	MRW_met1.SP.2	ours_missing	
+-	MR_met1.ENC.1	MR_met1.ENC.1	ours_missing	
+MR_met1.CON.1	MR_met1.CON.1	MR_met1.CON.1	agrees	
+-	m1.4a	m1.4a	ours_missing	
+-	m1.4a_a	m1.4a_a	ours_missing	
+MR_met1.AR.1	MR_met1.AR.1	MR_met1.AR.1	agrees	
+MR_met1.AR.2	MR_met1.AR.2	MR_met1.AR.2	agrees	
+-	m1.5	m1.5	ours_missing	
+-	via.1a	via.1a	ours_missing	
+-	via.1a_a	via.1a_a	ours_missing	
+-	via.1a_b	via.1a_b	ours_missing	
+via.2 via.2.notch	via.2	via.2	agrees	
+-	via.3	via.3	ours_missing	
+-	via.3_a	via.3_a	ours_missing	
+-	via.3_b	via.3_b	ours_missing	
+-	MR_via1.ENC.1	MR_via1.ENC.1	ours_missing	
+-	MR_via1.CON.1	MR_via1.CON.1	ours_missing	
+-	via.5a	via.5a	ours_missing	
+MR_met2.WID.1	MR_met2.WID.1	MR_met2.WID.1	agrees	
+-	m2.2	m2.2	ours_missing	
+-	MRW_met2.SP.2	MRW_met2.SP.2	ours_missing	
+MR_met2.AR.1	MR_met2.AR.1	MR_met2.AR.1	agrees	
+MR_met2.AR.2	MR_met2.AR.2	MR_met2.AR.2	agrees	
+m2.4	m2.4	m2.4	agrees	
+m2.4_a	m2.4_a	m2.4_a	agrees	
+m2.4_b	m2.4_b	m2.4_b	agrees	
+-	m2.5	m2.5	ours_missing	
+-	via2.1a	via2.1a	ours_missing	
+-	via2.1a_a	via2.1a_a	ours_missing	
+-	MR_via2.LEN.1	MR_via2.LEN.1	ours_missing	
+via2.2 via2.2.notch	via2.2	via2.2	agrees	
+-	via2.3	via2.3	ours_missing	
+-	via2.3_a	via2.3_a	ours_missing	
+-	via2.3_b	via2.3_b	ours_missing	
+via2.4	via2.4	via2.4	agrees	
+MR_via2.CON.1	MR_via2.CON.1	MR_via2.CON.1	agrees	
+-	via2.5	via2.5	ours_missing	
+MR_met3.WID.1	MR_met3.WID.1	MR_met3.WID.1	agrees	
+-	m3.2	m3.2	ours_missing	
+-	MRW_met3.SP.2	MRW_met3.SP.2	ours_missing	
+m3.4	m3.4	m3.4	agrees	
+MR_met3.CON.1	MR_met3.CON.1	MR_met3.CON.1	agrees	
+MR_met3.AR.1	MR_met3.AR.1	MR_met3.AR.1	agrees	
+MR_met3.AR.2	MR_met3.AR.2	MR_met3.AR.2	agrees	
+-	via3.1	via3.1	ours_missing	
+-	via3.1_a	via3.1_a	ours_missing	
+-	MR_via3.LEN.1	MR_via3.LEN.1	ours_missing	
+via3.2 via3.2.notch	via3.2	via3.2	agrees	
+via3.4	via3.4	via3.4	agrees	
+-	via3.4_a	via3.4_a	ours_missing	
+-	via3.5	via3.5	ours_missing	
+MR_met4.WID.1	MR_met4.WID.1	MR_met4.WID.1	agrees	
+-	m4.2	m4.2	ours_missing	
+MR_met4.AR.1	MR_met4.AR.1	MR_met4.AR.1	agrees	
+-	MRW_met4.SP.2	MRW_met4.SP.2	ours_missing	
+m4.3	m4.3	m4.3	agrees	
+MR_met4.CON.1	MR_met4.CON.1	MR_met4.CON.1	agrees	
+MR_met4.AR.2	MR_met4.AR.2	MR_met4.AR.2	agrees	
+-	via4.1	via4.1	ours_missing	
+-	via4.1_a	via4.1_a	ours_missing	
+-	via4.1_b	via4.1_b	ours_missing	
+MR_via4.SP.1 MR_via4.SP.1.notch	MR_via4.SP.1	MR_via4.SP.1	agrees	
+-	via4.3	via4.3	ours_missing	
+-	via4.3_a	via4.3_a	ours_missing	
+-	via4.3_b	via4.3_b	ours_missing	
+via4.4	via4.4	via4.4	agrees	
+-	MR_via4.CON.1	MR_via4.CON.1	ours_missing	
+MR_met5.WID.1	MR_met5.WID.1	MR_met5.WID.1	agrees	
+MR_met5.SP.1 MR_met5.SP.1.notch	MR_met5.SP.1	MR_met5.SP.1	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
+m5.3	m5.3	m5.3	agrees	
+MR_met5.CON.1	MR_met5.CON.1	MR_met5.CON.1	agrees	
+MR_met5.AR.1	MR_met5.AR.1	MR_met5.AR.1	agrees	
+MR_met5.AR.2	MR_met5.AR.2	MR_met5.AR.2	agrees	
+pad.2 pad.2.notch	pad.2	pad.2	differs	KLayout's space is shielded and skips a pair with a third edge between them; GPurify measures across it (random layout; KLayout with `transparent` marks the point)
+moduleCut.1	moduleCut.1	moduleCut.1	agrees	
+hvi.1	hvi.1	hvi.1	differs	one shape is narrow at two places: KLayout marks both, GPurify reports the shape once at its narrowest (random layout)
+hvi.2a hvi.2a.notch	hvi.2a	hvi.2a	agrees	
+hvntm.1	hvntm.1	hvntm.1	agrees	
+hvntm.2 hvntm.2.notch	hvntm.2	hvntm.2	agrees	
+dnwell_OFFGRID	dnwell_OFFGRID	dnwell_OFFGRID	agrees	
+-	dnwell_angle	dnwell_angle	ours_missing	
+nwell_OFFGRID	nwell_OFFGRID	nwell_OFFGRID	agrees	
+-	nwell_angle	nwell_angle	ours_missing	
+pwbm_OFFGRID	pwbm_OFFGRID	pwbm_OFFGRID	agrees	
+-	pwbm_angle	pwbm_angle	ours_missing	
+pwde_OFFGRID	pwde_OFFGRID	pwde_OFFGRID	agrees	
+-	pwde_angle	pwde_angle	ours_missing	
+hvtp_OFFGRID	hvtp_OFFGRID	hvtp_OFFGRID	agrees	
+-	hvtp_angle	hvtp_angle	ours_missing	
+hvtr_OFFGRID	hvtr_OFFGRID	hvtr_OFFGRID	agrees	
+-	hvtr_angle	hvtr_angle	ours_missing	
+lvtn_OFFGRID	lvtn_OFFGRID	lvtn_OFFGRID	agrees	
+-	lvtn_angle	lvtn_angle	ours_missing	
+ncm_OFFGRID	ncm_OFFGRID	ncm_OFFGRID	agrees	
+-	ncm_angle	ncm_angle	ours_missing	
+diff_OFFGRID	diff_OFFGRID	diff_OFFGRID	agrees	
+tap_OFFGRID	tap_OFFGRID	tap_OFFGRID	agrees	
+-	diff_angle	diff_angle	ours_missing	
+-	tap_angle	tap_angle	ours_missing	
+tunm_OFFGRID	tunm_OFFGRID	tunm_OFFGRID	agrees	
+-	tunm_angle	tunm_angle	ours_missing	
+poly_OFFGRID	poly_OFFGRID	poly_OFFGRID	agrees	
+-	poly_angle	poly_angle	ours_missing	
+rpm_OFFGRID	rpm_OFFGRID	rpm_OFFGRID	agrees	
+-	rpm_angle	rpm_angle	ours_missing	
+npc_OFFGRID	npc_OFFGRID	npc_OFFGRID	agrees	
+-	npc_angle	npc_angle	ours_missing	
+nsdm_OFFGRID	nsdm_OFFGRID	nsdm_OFFGRID	agrees	
+-	nsdm_angle	nsdm_angle	ours_missing	
+psdm_OFFGRID	psdm_OFFGRID	psdm_OFFGRID	agrees	
+-	psdm_angle	psdm_angle	ours_missing	
+licon_OFFGRID	licon_OFFGRID	licon_OFFGRID	agrees	
+-	licon_angle	licon_angle	ours_missing	
+li_OFFGRID	li_OFFGRID	li_OFFGRID	agrees	
+-	li_angle	li_angle	ours_missing	
+ct_OFFGRID	ct_OFFGRID	ct_OFFGRID	agrees	
+-	ct_angle	ct_angle	ours_missing	
+vpp_OFFGRID	vpp_OFFGRID	vpp_OFFGRID	agrees	
+-	vpp_angle	vpp_angle	ours_missing	
+m1_OFFGRID	m1_OFFGRID	m1_OFFGRID	agrees	
+-	m1_angle	m1_angle	ours_missing	
+via_OFFGRID	via_OFFGRID	via_OFFGRID	agrees	
+-	via_angle	via_angle	ours_missing	
+m2_OFFGRID	m2_OFFGRID	m2_OFFGRID	agrees	
+-	m2_angle	m2_angle	ours_missing	
+via2_OFFGRID	via2_OFFGRID	via2_OFFGRID	agrees	
+-	via2_angle	via2_angle	ours_missing	
+m3_OFFGRID	m3_OFFGRID	m3_OFFGRID	agrees	
+-	m3_angle	m3_angle	ours_missing	
+via3_OFFGRID	via3_OFFGRID	via3_OFFGRID	agrees	
+-	via3_angle	via3_angle	ours_missing	
+nsm_OFFGRID	nsm_OFFGRID	nsm_OFFGRID	agrees	
+-	nsm_angle	nsm_angle	ours_missing	
+m4_OFFGRID	m4_OFFGRID	m4_OFFGRID	agrees	
+-	m4_angle	m4_angle	ours_missing	
+via4_OFFGRID	via4_OFFGRID	via4_OFFGRID	agrees	
+-	via4_angle	via4_angle	ours_missing	
+m5_OFFGRID	m5_OFFGRID	m5_OFFGRID	agrees	
+-	m5_angle	m5_angle	ours_missing	
+pad_OFFGRID	pad_OFFGRID	pad_OFFGRID	agrees	
+-	pad_angle	pad_angle	ours_missing	
+mf_OFFGRID	mf_OFFGRID	mf_OFFGRID	agrees	
+-	mf_angle	mf_angle	ours_missing	
+hvi_OFFGRID	hvi_OFFGRID	hvi_OFFGRID	agrees	
+-	hvi_angle	hvi_angle	ours_missing	
+hvntm_OFFGRID	hvntm_OFFGRID	hvntm_OFFGRID	agrees	
+-	hvntm_angle	hvntm_angle	ours_missing	
+vhvi_OFFGRID	vhvi_OFFGRID	vhvi_OFFGRID	agrees	
+-	vhvi_angle	vhvi_angle	ours_missing	
+uhvi_OFFGRID	uhvi_OFFGRID	uhvi_OFFGRID	agrees	
+-	uhvi_angle	uhvi_angle	ours_missing	
+pwell_rs_OFFGRID	pwell_rs_OFFGRID	pwell_rs_OFFGRID	agrees	
+-	pwell_rs_angle	pwell_rs_angle	ours_missing	
+areaid_re_OFFGRID	areaid_re_OFFGRID	areaid_re_OFFGRID	agrees	

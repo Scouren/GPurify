@@ -1,0 +1,26 @@
+00022	N3851	`require"time"`
+00023	N3851	`require"logger"`
+00025	E3820	`exec_start_time=Time.now`: the constant Time.now
+00028	E3820	`formatter=proc do|_severity,datetime,_progname ...` and its lines up to `end`
+00034	E3820	`file_logger=Logger.new($log)`: the constant Logger.new
+00035	E3820	`file_logger.formatter=formatter`: an assignment to `.formatter`
+00038	E3820	`stdout_logger=Logger.new($stdout)`: the constant Logger.new
+00039	E3820	`stdout_logger.formatter=formatter`: an assignment to `.formatter`
+00042	E3820	`class MultiLogger` and its lines up to `end`
+00061	E3807	`logger=MultiLogger.new(stdout_logger,file_logger ...`: stdout_logger, whose assignment is refused
+00067	E3807	`logger.info("Starting running IHP-SG13G2 Klayout DRC maximum runset on #{$input}" ...`: logger, whose assignment is refused
+00068	E3807	`logger.info("Ruby Version for klayout: #{RUBY_VERSION}" ...`: logger, whose assignment is refused
+00078	E3807	`logger.info("Loading database to memory is complete." ...`: logger, whose assignment is refused
+00084	E3820	`layout_dir=Pathname.new(RBA::CellView.active ...`: the constant Pathname.new.parent.realpath
+00085	E3807	`report_path=layout_dir.join("sg13g2_drc_maximal.lyrdb" ...`: layout_dir, whose assignment is refused
+00086	E3807	`logger.info("IHP-SG13G2 Klayout DRC maximum runset output at default location: #{report_path}" ...`: logger, whose assignment is refused
+00087	N3851	`report("Maximum DRC Run Report at",report_path ...`
+00094	E3807	`logger.info("Evaluate switches.")`: logger, whose assignment is refused
+00096	E3820	`def bool_check?(obj)` and its lines up to `end`
+00101	E3820	`def setup_run_mode(run_mode)` and its lines up to `end`
+00111	N3851	`threads($threads.to_i)`
+00112	E3807	`logger.info("Klayout will use #{$threads} thread(s)" ...`: logger, whose assignment is refused
+00115	E3820	`setup_run_mode($run_mode)`: setup_run_mode, which the script defines itself
+00116	E3807	`logger.info("#{$run_mode} mode is enabled for sg13g2_maximal runset." ...`: logger, whose assignment is refused
+00145	E3820	`class DRC::DRCLayer` and its lines up to `end`
+00147	E3820	`alias_method`: it may change any variable, function or method, so no line after it is read

@@ -144,6 +144,21 @@ files are not compared.
 
 ![Net a in two files: 0.542 fF to ground and 1.543 fF to b in the reference, 0.859 fF and 1.025 fF in the candidate, with the percentage differences](../../diagrams/pex-009.svg)
 
+In a file GPurify wrote, a name `n<number>` on a net with no port of that name is a number, not a
+name, and the report has a line for each. When both files list the net's device terminals (`*I` in
+SPEF, `*|I` in DSPF), the two nets are compared only if the terminals are the same; if not, each is
+listed as in one file only, with the first terminal that differs, and the comparison fails. When a
+file lists none, the pair is compared and marked as not checked:
+
+```text
+  only in the reference: n1 (another net of that number: device terminal M0:d is on it in the reference only)
+  paired by number: n4, the same device terminals in both
+  paired by number: n5, not checked: no device terminals to compare
+```
+
+Without `--reference`, a device's name is a number of the layout too, so equal terminals do not
+prove that two layouts mean the same net. To compare two layouts, label the nets.
+
 **In the deck.** Nothing to write in the deck. Give the reference first, then the candidate, and
 optionally a JSON spec with the tolerance in percent (5% without one):
 
@@ -206,7 +221,25 @@ analysis with SPEF sees each net's wire delay and crosstalk, which a schematic-l
 **How GPurify measures it.** GPurify writes IEEE 1481 SPEF: a header, then one `*D_NET` per net
 with its total capacitance, coupling included. Each net has one bidirectional `*P` port, named by
 its label. The node the label sits on is the port itself, written with the bare net name; every
-other node is `<net>:<index>`. A coupling capacitance is listed under both nets, each with its own
+other node is `<net>:<index>`. A net with no label, as the inner nets of a real cell, is
+`n<number>`, and with a matched `--reference` every net has the reference's name: the names DSPF
+and SPICE use. When a label already reads `n12`, in any case, net 12 is `n12_`. The
+number is the net's place in the layout, so it names one net only within one layout and one deck:
+the corner, triplet, sensitivity and reduced files of one run agree on it, an edited layout or
+another deck can give it to another net. A header comment
+counts the nets GPurify named:
+
+```text
+// gpurify named 2 nets that carry no name of their own: n<number>
+```
+
+When the names come from a matched reference, a `// reference` line gives its path (`* reference` in
+DSPF); without one the names are the layout's.
+
+Such a net is no port, so its `*CONN` lists the device terminals on it, `*I M3:d B`, and a zero
+ohm `*RES` line ties each to the node it sits on. A net with a port lists the port alone: a timer
+whose netlist holds the transistors sees no parasitics from their pins on it. A net with neither
+has no `*CONN`. A coupling capacitance is listed under both nets, each with its own
 node first. Resistances are in ohms, capacitances in femtofarads, and inductances in `0.000001 UH`
 units, which are picohenries.
 
@@ -401,16 +434,15 @@ net's name. SPEF has no element for mutual inductance
 or for a resistance between two nets, so these are comments: `// mutual a b 6.409104` and
 `// substrate t1 t2 1775788.233788`.
 
-SPEF names each net by its label, so GPurify refuses a file it cannot name honestly: a net with no
-label, a net with two labels (a short), or one label on two separate nets. The refusal names the
-net and its labels:
+GPurify refuses a file it cannot name honestly: a net with two labels (a short), or one label on
+two separate nets. The refusal names the net and its labels:
 
 ```text
 error: --format spef: net 0 carries 2 labels (a first), a short no pin can name
 ```
 
-DSPF and SPICE refuse the same shorts and split labels, but name a net with no label `n<number>`.
-Under the deck's `pex_partial` they name them instead (see PEX-017).
+DSPF and SPICE refuse the same shorts and split labels. Under the deck's `pex_partial` they name
+them instead (see PEX-017); SPEF refuses them there too.
 
 **Sources.** IEEE 1481-1999, *Standard for Integrated Circuit (IC) Delay and Power Calculation
 System*, the SPEF clause (9), which the plain files follow and their header names; IEEE 1481-2009,
