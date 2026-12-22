@@ -2,8 +2,11 @@
 //! `.cell` kinds (kinds.zig) checked once per cell master on the nets no
 //! placement joins outward, and once on the nets traced across cell
 //! boundaries, with the report the flat run gives: each finding at every
-//! placement of its cell, named by the flat store's polygon. Every other
-//! kind runs on the flat extraction, as without this path.
+//! placement of its cell, named by its polygon's flat id. Every other
+//! kind runs on the flat extraction, as without this path. The flat ids
+//! come from the hierarchy (path_ids.zig) when hierarchical LVS expanded
+//! no placement, so no flat store is read; else from the flat store's
+//! boxes (flat_ids.zig), when there is one.
 //!
 //! The spine, one transform per line:
 //! 1. `layoutCells`: the layout's hierarchy, or why the run is flat;
@@ -11,7 +14,7 @@
 //!    to its children's at each placement (L-HIER's connectivity);
 //! 3. `part.classify` per cell: closed, open and phantom nets;
 //! 4. `trace.traceInto`: the open nets joined through every placement
-//!    into one design over the flat store, and the placement counts;
+//!    into one design over their own placed polygons, and the counts;
 //! 5. per cell, the `.cell` rows on its closed nets (`part.closedInto`),
 //!    each finding checked to sit on its net's lowest polygon; then the
 //!    same rows on the traced design;
@@ -19,16 +22,16 @@
 //!    cell's times its placements), the traced findings copied and each
 //!    cell's findings placed at every instance.
 //!
-//! A step that cannot hold the flat answer (a polygon the flat store
-//! names twice or never, a device on a child's net its cell never joins,
+//! A step that cannot hold the flat answer (a polygon with no single flat
+//! id, a device on a child's net its cell never joins,
 //! parts whose outcomes differ but by a refusal) leaves nothing appended
 //! and returns why: the caller then runs every row flat.
 //!
 //! Contents:
-//! - `pub const Trace = struct`, `pub const Request = struct`
+//! - `pub const Trace = struct`, `pub const Done = struct`, `pub const Request = struct`
 //! - `pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: *Trace) Allocator.Error!?[]const u8`
 //! - `pub fn flatView(arena: Allocator, rs: *const RuleSet) Allocator.Error!RuleSet`
-//! - `kinds`: the route table; `part`, `trace`, `flat_ids`: the steps
+//! - `kinds`: the route table; `part`, `trace`, `ids`, `path_ids`, `flat_ids`: the steps
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -56,7 +59,11 @@ pub const kinds = @import("kinds.zig");
 pub const part = @import("part.zig");
 pub const trace = @import("trace.zig");
 pub const flat_ids = @import("flat_ids.zig");
+pub const path_ids = @import("path_ids.zig");
+pub const ids = @import("ids.zig");
 const FlatIds = flat_ids.FlatIds;
+const PathIds = path_ids.PathIds;
+const Ids = ids.Ids;
 const Part = part.Part;
 const Classes = part.Classes;
 
@@ -70,6 +77,15 @@ pub const Trace = struct {
     /// Findings of the cells' closed nets as placed, and of traced nets.
     cell_findings: u64 = 0,
     traced_findings: u64 = 0,
+};
+
+/// `checkCells`'s findings and runs, and its trace: what load keeps when
+/// it checked ERC's rules ahead of a run without the flat layout
+/// (`Loaded.erc_cells`).
+pub const Done = struct {
+    violations: Violations = .{},
+    runs: std.ArrayList(RuleRun) = .empty,
+    trace: Trace = .{},
 };
 
 /// What `checkCells` reads.
@@ -92,7 +108,7 @@ const Hier = struct {
     rs: *const RuleSet,
     loaded: *const Loaded,
     ext: *const hier_lvs.Extraction,
-    flat: FlatIds,
+    ids: Ids,
     /// Per cell, its classes, closed part and rows' result.
     classes: []?Classes = &.{},
     parts: []Part = &.{},
@@ -111,7 +127,7 @@ const Hier = struct {
         }
         for (ext.order) |cell| h.classes[@backingInt(cell)] = try part.classify(h.scratch, &ext.circuits[@backingInt(cell)], h.loaded.deck.deck.layers.derived_start);
         var traced: trace.Traced = .{};
-        try trace.traceInto(h.scratch, .{ .ext = ext, .classes = h.classes, .flat = &h.flat, .flat_rows = h.loaded.store.polyCount() }, &traced);
+        try trace.traceInto(h.scratch, .{ .ext = ext, .classes = h.classes, .ids = h.ids, .layer_count = @intCast(h.loaded.deck.deck.layers.len()) }, &traced);
         for (ext.order) |cell| {
             const k = @backingInt(cell);
             const c = &ext.circuits[k];
@@ -120,7 +136,7 @@ const Hier = struct {
             try checkAnchors(&c.store, &h.parts[k], &h.ran[k]);
         }
         var top: Ran = .{};
-        try h.runRows(.{ .store = &h.loaded.store, .nets = &traced.part.nets, .devices = &traced.part.devices }, &traced.part.ports, &top);
+        try h.runRows(.{ .store = &traced.store, .nets = &traced.part.nets, .devices = &traced.part.devices }, &traced.part.ports, &top);
         // Placed into tables of its own first: a placement that fails
         // leaves `out` and `runs` as they were.
         var found: Violations = .{};
@@ -163,7 +179,14 @@ const Hier = struct {
             const before = out.len();
             if (outcome == .ran) {
                 const from = firstOf(top, i);
-                for (from..from + top.runs.items[i].violations) |row| try out.push(h.scratch, top.found.get(@intCast(row)));
+                for (from..from + top.runs.items[i].violations) |row| {
+                    // A traced finding names its net's row in the traced
+                    // store; the flat id is that row's.
+                    var v = top.found.get(@intCast(row));
+                    if (v.shape_a == report.no_shape or v.shape_b != report.no_shape) return error.Unproven;
+                    v.shape_a = @fromBackingInt(traced.flat[@backingInt(v.shape_a)]);
+                    try out.push(h.scratch, v);
+                }
                 tr.traced_findings += top.runs.items[i].violations;
                 try h.placeRow(i, out);
                 tr.cell_findings += out.len() - before - top.runs.items[i].violations;
@@ -177,10 +200,14 @@ const Hier = struct {
         var any = false;
         for (h.ran) |*r| any = any or (r.runs.items.len > i and r.runs.items[i].violations > 0);
         if (!any) return;
-        try h.placeAt(i, h.ext.top, .identity, 0, out);
+        const frame = try h.ids.root(h.ext.top);
+        defer h.ids.leave(frame);
+        try h.placeAt(i, h.ext.top, .identity, 0, frame, out);
     }
 
-    fn placeAt(h: *Hier, i: usize, cell: CellId, place: Place, depth: u32, out: *Violations) Error!void {
+    /// The instance of `cell` at `place` (its ids' `frame`): row `i`'s
+    /// findings, each at its net's least flat polygon there, placed.
+    fn placeAt(h: *Hier, i: usize, cell: CellId, place: Place, depth: u32, frame: u32, out: *Violations) Error!void {
         assert(depth <= h.ext.circuits.len);
         const k = @backingInt(cell);
         const ran = &h.ran[k];
@@ -189,21 +216,24 @@ const Hier = struct {
         for (from..from + ran.runs.items[i].violations) |row| {
             var v = ran.found.get(@intCast(row));
             const net = h.parts[k].nets.netOf(v.shape_a);
-            var least: ?PolyId = null;
+            var least: ?struct { flat: u32, poly: PolyId } = null;
             for (h.parts[k].nets.polysOf(net)) |poly| {
-                const box = place.applyBox(c.store.polyBbox(poly)) orelse return error.Overflow;
-                const flat = try h.flat.of(c.store.polyLayer(poly), box);
-                if (least == null or @backingInt(flat) < @backingInt(least.?)) least = flat;
+                const flat = try h.ids.of(frame, cell, &c.store, @backingInt(poly), place) orelse continue;
+                if (least == null or flat < least.?.flat) least = .{ .flat = flat, .poly = poly };
             }
             const at = least orelse return error.Unproven;
-            v.shape_a = at;
-            v.layer = h.loaded.store.polyLayer(at);
-            v.at = h.loaded.store.firstVertex(at);
+            const first = c.store.firstVertex(at.poly);
+            const q = place.apply(first.x, first.y) orelse return error.Overflow;
+            v.shape_a = @fromBackingInt(at.flat);
+            v.layer = c.store.polyLayer(at.poly);
+            v.at = .{ .x = q[0], .y = q[1] };
             try out.push(h.scratch, v);
         }
-        for (h.ext.work.cells[k].refs.items) |ref| for (0..ref.count()) |e| {
+        for (h.ext.work.cells[k].refs.items, 0..) |ref, r| for (0..ref.count()) |e| {
             const child = place.compose(ref.element(@intCast(e))) orelse return error.Overflow;
-            try h.placeAt(i, ref.child, child, depth + 1, out);
+            const child_frame = try h.ids.enter(frame, cell, @intCast(r), @intCast(e));
+            defer h.ids.leave(child_frame);
+            try h.placeAt(i, ref.child, child, depth + 1, child_frame, out);
         };
     }
 };
@@ -224,7 +254,22 @@ pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *
         error.OutOfMemory => return error.OutOfMemory,
         else => return try std.fmt.allocPrint(run_arena, "the extraction of cell {s} alone could not be made ({t})", .{ loaded.strings.resolve(lib.cells.items(.name)[@backingInt(hdiag.cell)]), err }),
     };
-    var h: Hier = .{ .scratch = scratch, .rs = req.rs, .loaded = loaded, .ext = ext, .flat = try .init(scratch, &loaded.store) };
+    // Flat ids from the hierarchy when hierarchical LVS expanded nothing;
+    // else from the flat store's boxes, when load built one.
+    const path = try scratch.create(PathIds);
+    const flat = try scratch.create(FlatIds);
+    const named: Ids = if (PathIds.init(scratch, hs, &ext.work, deck.layers.derived_start)) |p| path: {
+        path.* = p;
+        break :path .{ .path = path };
+    } else |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.TooLarge => return reasonOf(error.TooLarge),
+        error.Expanded => if (loaded.hierarchy != null) return reasonOf(error.Expanded) else by_box: {
+            flat.* = try .init(scratch, &loaded.store);
+            break :by_box .{ .flat = flat };
+        },
+    };
+    var h: Hier = .{ .scratch = scratch, .rs = req.rs, .loaded = loaded, .ext = ext, .ids = named };
     h.run(out, runs, tr) catch |err| return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         else => reasonOf(err),
@@ -310,7 +355,8 @@ fn reasonOf(err: Error) []const u8 {
         error.Derived => "a cell that brings in a child's shapes has a net drawn only on derived layers, which may be the child's",
         error.Overflow => "a placement leaves the coordinate domain",
         error.Inconsistent => "the cell-by-cell extraction and the flat layout disagree",
-        error.TooLarge => "the traced nets need 2^32 or more nodes",
+        error.TooLarge => "the traced nets need 2^32 or more nodes, or a flat id passes 2^32",
+        error.Expanded => "hierarchical LVS expanded overlapping placements into their parents, and without the flat layout their shapes have no flat ids",
         error.Unproven => "a cell's finding is not on its net's lowest polygon, or its parts disagree",
     };
 }
@@ -322,4 +368,6 @@ test {
     _ = part;
     _ = trace;
     _ = flat_ids;
+    _ = ids;
+    _ = path_ids;
 }

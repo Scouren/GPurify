@@ -129,13 +129,13 @@ pub fn temperature(p: *Parser, span: Span) PErr!void {
     if (was != null) return p.fail(span, "the temperature is already stated", .{});
 }
 
-/// `pex_fill <layer> floating|grounded|ignored`.
+/// `pex_fill <layer> floating|grounded|ignored [virtual]`.
 pub fn pexFill(p: *Parser) PErr!void {
     const layer = try p.layerWord();
     const word = try p.ident("floating, grounded or ignored");
     const treatment = std.meta.stringToEnum(tables.FillTreatment, word.name) orelse
         return p.fail(word.span, "unknown fill treatment `{s}`; expected floating, grounded or ignored", .{word.name});
-    try p.out.pex_models.fill.append(p.arena, .{ .layer = layer, .treatment = treatment });
+    try p.out.pex_models.fill.append(p.arena, .{ .layer = layer, .treatment = treatment, .virtual = p.eat("virtual") });
 }
 
 /// `pex_device "<model>" [gate_contact_cap <c> gate_diffusion_cap <c>]

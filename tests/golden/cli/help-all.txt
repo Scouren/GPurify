@@ -19,6 +19,7 @@ options:
   --vcd <file>                         A value change dump (VCD text; FSDB is refused): each simulated instance switches at its signals' toggles in dynamic_ir_drop. Needs --currents.
   --windows <file>                     Timing windows, a table of instance (or glob), start and width: each instance switches once in its window in dynamic_ir_drop. Needs --currents.
   --dynamic-waves <file>               Also writes the RLC dynamic_ir_drop walk's drop at each supply net's worst node, step by step, as a plain table.
+  --noise-map <file>                   Also writes the substrate_noise rows' transfer impedances, victim noise and the die's noise map, as CSV.
   --sim-models <file>                  A device model file the simulated rules' ngspice benches include. Repeat for more.
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   -o <file>                            With --format spef, dspf or spice, also writes each process corner, alone, to <file>.<corner>.
@@ -37,7 +38,7 @@ options:
   --short-labels <file>                Temporary labels, NAME LAYER X Y in um, that seed short isolation alone.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
-  --hierarchy <flat|hierarchical|tiled> How DRC and ERC run the deck. Default: the deck's hierarchy line for DRC, else flat; flat for ERC, whose hierarchical run checks its per-cell kinds once per cell. The report is the same.
+  --hierarchy <flat|hierarchical|tiled> How DRC and ERC run the deck. Default: the deck's hierarchy line, else flat. ERC's hierarchical run checks its per-cell kinds once per cell; tiled is DRC's alone. The report is the same.
   --tile <um>                          Under --hierarchy tiled, the tile edge in um. Default chosen per rule from its shape count. The report is the same.
   --checkpoint <dir>                   Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none.
   --resume <dir>                       Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same.

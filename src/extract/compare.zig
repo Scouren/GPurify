@@ -124,7 +124,8 @@ const Summary = struct {
         const net_of = n.node_net.items;
         for (n.from.items, n.to.items, n.kind.items, n.value.items) |near, far, kind, v| {
             switch (kind) {
-                .ground_cap => {
+                // A junction is its net's capacitance to the silicon.
+                .ground_cap, .junction_cap => {
                     node_cap[@backingInt(near)] += v;
                     s.ground[net_of[@backingInt(near)]] += v;
                 },

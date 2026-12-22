@@ -49,6 +49,7 @@
 //! - `foreign`: `Read`, `Error`, `Diagnostic` (foreign.zig); `spef.readInto`, `spef.rnet` (spef/), `dspf.readInto`
 //! - `fill`: `Treatment`, `Fill`, `treat`, `max_dense`, `inFieldInto`, `dropBetween`, `reduceMatrix` (fill/root.zig)
 //! - `tsv`: `Tsv`, `Depletion`, `linerCapacitanceFf`, `depletionRadiusUm`, `capacitanceFf`, `cylindersFf`, `cutLawsInto`, `addInto` (tsv.zig)
+//! - `bond_stack`: `Side`, `Joined`, `joinInto`, two dies' stacks joined at a face-to-face bond (bond_stack.zig)
 //! - `process`: `Effects`, `Layer`, `Via`, `Profile`, `Colour`, `Density`, `Clamps`, the tables (process/root.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
@@ -104,6 +105,8 @@ pub const spef = @import("spef/root.zig");
 pub const dspf = @import("dspf.zig");
 pub const fill = @import("fill/root.zig");
 pub const tsv = @import("tsv.zig");
+/// Two dies' stacks joined face to face (PEX-015).
+pub const bond_stack = @import("bond_stack.zig");
 pub const process = @import("process/root.zig");
 pub const device_region = @import("device_region.zig");
 pub const substrate = @import("substrate/root.zig");
@@ -158,6 +161,7 @@ test {
     _ = dspf;
     _ = fill;
     _ = tsv;
+    _ = bond_stack;
     _ = process;
     _ = device_region;
     _ = substrate;

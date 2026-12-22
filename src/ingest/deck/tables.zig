@@ -9,7 +9,7 @@
 //! - `pub const Deck`, `pub const DerivedSupply`
 //! - `pub const Reports`, `P2p`, `Coupling`, `PathReport`, `KeyedWaiver`, `WaiverKey`, `Edits`, `FillSpec`, `FillKeep`, `FillCritical`, `WidenSpec`
 //! - `pub const PexModels`, `EffectRow`, `EffectRow.Effect.word(e) []const u8`, `WidthSpacing`, `ViaEffectRow`, `FillRow`, `FillTreatment`, `FillTreatment.word(t: FillTreatment) []const u8`,
-//!   `SubstrateModel`, `TsvModel`, `TsvDepletion`, `DeviceParasitics`
+//!   `TsvModel`, `TsvDepletion`, `DeviceParasitics`; re-exported from silicon.zig: `SubstrateModel` (its `JunctionModel`, `ContactModel`, `RegionModel` rows by `silicon.`)
 //! - `pub const Reduction`, `Reduction.changesNetwork(r: Reduction) bool`
 //! - `pub const Selection`, `Selection.any(s: Selection) bool`
 //! - `pub const ScaleRow`, `ScaleRow.keys`
@@ -54,6 +54,7 @@ const Recipes = @import("recipe.zig").Recipes;
 const Patterns = @import("pattern.zig").Patterns;
 const edit_rows = @import("edits.zig");
 const compare_controls = @import("compare_controls.zig");
+const silicon = @import("silicon.zig");
 const cap_patterns = @import("cap_patterns.zig");
 const duplicate_cells = @import("../gds/duplicate_cells.zig");
 const text_policy = @import("../text_policy.zig");
@@ -213,7 +214,8 @@ pub const WidenSpec = edit_rows.WidenSpec;
 
 /// The parasitic models beyond the `pex` stack, by layer name as written.
 pub const PexModels = struct {
-    /// `pex_fill <layer> floating|grounded|ignored` (catalog PEX-012).
+    /// `pex_fill <layer> floating|grounded|ignored [virtual]` (catalog
+    /// PEX-012); `virtual`: drawn by the layer's `fill` line in the run.
     fill: std.ArrayList(FillRow) = .empty,
     /// `pex_device "<model>" gate_contact_cap <c> gate_diffusion_cap <c>` (PEX-011).
     device: std.ArrayList(DeviceParasitics) = .empty,
@@ -221,6 +223,14 @@ pub const PexModels = struct {
     tsv: std.ArrayList(TsvModel) = .empty,
     /// `pex_substrate ...`, at most one (PEX-013).
     substrate: ?SubstrateModel = null,
+    /// The `pex_junction` lines (P30): wells and diffusions as doped
+    /// volumes behind a junction capacitance, in deck order.
+    junctions: std.ArrayList(silicon.JunctionModel) = .empty,
+    /// The `pex_contact` lines (P30): a substrate port layer's specific
+    /// contact resistivity.
+    contacts: std.ArrayList(silicon.ContactModel) = .empty,
+    /// The `pex_doping` and `pex_trench` lines (P30), in deck order.
+    regions: std.ArrayList(silicon.RegionModel) = .empty,
     /// The `pex_reduce` lines (PEX-008, P32, P33).
     reduction: Reduction = .{},
     /// The `pex_select` lines (P34).
@@ -355,7 +365,7 @@ pub const Reduction = struct {
     }
 };
 
-pub const FillRow = struct { layer: []const u8, treatment: FillTreatment };
+pub const FillRow = struct { layer: []const u8, treatment: FillTreatment, virtual: bool = false };
 
 /// How PEX treats metal fill, as StarRC and Quantus offer it.
 pub const FillTreatment = enum {
@@ -367,16 +377,6 @@ pub const FillTreatment = enum {
     pub fn word(t: FillTreatment) []const u8 {
         return @tagName(t);
     }
-};
-
-/// The `pex_substrate` line.
-pub const SubstrateModel = struct {
-    /// The port layers (taps, wells), as written.
-    ports: []const []const u8,
-    /// Whether the backside is a grounded contact.
-    grounded: bool,
-    /// Each layer's `(thickness nm, resistivity Ω·cm)`, top-down.
-    layers: []const [2]f64,
 };
 
 /// One `pex_tsv` line; each optional part null when the line states none:
@@ -914,6 +914,7 @@ pub const LvsControls = struct {
     }
 };
 
+pub const SubstrateModel = silicon.SubstrateModel;
 pub const LvsTarget = compare_controls.LvsTarget;
 pub const ReduceMode = compare_controls.ReduceMode;
 pub const LvsReduce = compare_controls.LvsReduce;

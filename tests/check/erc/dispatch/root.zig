@@ -25,6 +25,7 @@ const topology = check.topology;
 const erc = check.erc;
 const RunInputs = erc.run_.RunInputs;
 const Power = erc.power_grid.Power;
+const Answer = erc.substrate_noise.Answer;
 const common = @import("../common.zig");
 const gpa = common.gpa;
 
@@ -149,6 +150,7 @@ const every_kind_deck =
     \\rule latchup_margin latchup_margin(a, b, a; within: 15um, injection: 1uA/um, decay: 10um, sheet: 1kohm, trigger: 600mV)
     \\rule pocket_spacing pocket_spacing(a; space: 10um)
     \\rule lde_limit lde_limit(; models: ["nfet"], measure: sa, min: 100nm)
+    \\rule substrate_noise substrate_noise(; aggressors: ["a"], currents: [1uA], victims: ["b"], max: 1mV)
     \\
 ;
 
@@ -192,6 +194,8 @@ const Cell = struct {
             .temperature = common.operating_temperature,
             // No transistor is drawn: nothing to measure, but measured.
             .lde = .{ .rows = c.cd.deck.lvs.lde, .measured = &.{} },
+            // No victim drawn: nothing to read, but solved.
+            .substrate_noise = .{ .answers = &.{Answer{ .net = &.{}, .worst_mv = &.{} }} },
         };
     }
 

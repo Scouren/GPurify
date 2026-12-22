@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Hierarchical ERC against flat ERC on n x n arrays of one leaf cell.
 
-Usage: erc_hier_scale.py <gpurify binary> <scratch dir> [max side]
+Usage: erc_hier_scale.py <gpurify binary> <scratch dir> [max side] [max flat side]
 
 Writes, for each side n (10, 32, 100, 316, 1000, up to the max side), a
 GDSII layout whose top places an n x n array of a leaf with four NMOS
 transistors (17 shapes), and a deck with the two `.cell` ERC kinds (floating_gate,
 fanout) and nothing else. Runs `gpurify erc --format json` on it flat and
 with `--hierarchy hierarchical`, on one thread, and prints one markdown
-row per side: wall time and peak resident memory of each run.
+row per side: wall time and peak resident memory of each run, and whether
+the hierarchical run left out the flat layout (no `the flat layout is
+built` note). Sides above the max flat side (default: the max side) run
+hierarchical alone, the flat run's memory being out of reach.
 
 Oracle: the construction. Each leaf has two floating poly nets, one of
 them over two gates (fanout 2 against a limit of 1), so each report must
@@ -108,16 +111,17 @@ def layout(n):
     return head + cells + rec(0x0400)
 
 
-def measured(cmd):
-    """Runs cmd under wait4 to read its own peak RSS."""
+def measured(cmd, errors):
+    """Runs cmd under wait4 to read its own peak RSS; its stderr to the
+    file `errors`."""
     start = time.monotonic()
     r, w = os.pipe()
     pid = os.fork()
     if pid == 0:
         os.close(r)
         os.dup2(w, 1)
-        devnull = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(devnull, 2)
+        err = os.open(errors, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        os.dup2(err, 2)
         os.execv(cmd[0], cmd)
     os.close(w)
     chunks = []
@@ -138,12 +142,13 @@ def main():
         return 2
     binary, scratch = os.path.abspath(sys.argv[1]), sys.argv[2]
     max_side = int(sys.argv[3]) if len(sys.argv) > 3 else 316
+    max_flat = int(sys.argv[4]) if len(sys.argv) > 4 else max_side
     os.makedirs(scratch, exist_ok=True)
     deck = os.path.join(scratch, "erc.deck")
     with open(deck, "w") as f:
         f.write(DECK)
-    print("| Leaves | Flat shapes | Flat, total | Flat peak | Hierarchical, total | Hierarchical peak |")
-    print("|---:|---:|---:|---:|---:|---:|")
+    print("| Leaves | Flat shapes | Flat, total | Flat peak | Hierarchical, total | Hierarchical peak | Flat layout |")
+    print("|---:|---:|---:|---:|---:|---:|---|")
     ok = True
     for n in (10, 32, 100, 316, 1000):
         if n > max_side:
@@ -152,19 +157,25 @@ def main():
         with open(gds, "wb") as f:
             f.write(layout(n))
         base = [binary, "erc", gds, "--deck", deck, "--format", "json", "--threads", "1", "--backend", "cpu"]
-        flat = measured(base)
-        hier = measured(base + ["--hierarchy", "hierarchical"])
+        errors = os.path.join(scratch, f"array{n}.err")
+        flat = measured(base, errors) if n <= max_flat else None
+        hier = measured(base + ["--hierarchy", "hierarchical"], errors)
+        with open(errors) as f:
+            built = "the flat layout is built" in f.read()
         want = {"fg": 2 * n * n, "fo": n * n}
         for label, r in (("flat", flat), ("hierarchical", hier)):
+            if r is None:
+                continue
             got = {k: r[2].count(b'"rule":"%s","layer"' % k.encode()) for k in want}
             if got != want or r[3] not in (0, 1):
                 print(f"n={n} {label}: exit {r[3]}, findings {got}, want {want}", file=sys.stderr)
                 ok = False
-        if flat[2] != hier[2]:
+        if flat is not None and flat[2] != hier[2]:
             print(f"n={n}: the hierarchical report differs from the flat one", file=sys.stderr)
             ok = False
         shapes = 17 * n * n
-        print(f"| {n * n:,} | {shapes:,} | {flat[0]:.2f} s | {flat[1]:,.0f} MB | {hier[0]:.2f} s | {hier[1]:,.0f} MB |")
+        flat_cols = f"{flat[0]:.2f} s | {flat[1]:,.0f} MB" if flat is not None else "not run | not run"
+        print(f"| {n * n:,} | {shapes:,} | {flat_cols} | {hier[0]:.2f} s | {hier[1]:,.0f} MB | {'built' if built else 'left out'} |")
         sys.stdout.flush()
     return 0 if ok else 1
 
