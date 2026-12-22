@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - `pub const deck`, `pub const models`, `pub const Part = struct`, `pub fn layoutOf(arena, nets, parts) !Layout`
-//! - `pub fn runOf(arena, rules, intent: ?[]const u8, nets, parts, program: ?[]const u8) !gpurify.Run`
+//! - `pub fn runOf(arena, rules, intent: ?[]const u8, nets, parts, program: ?[]const u8) !gpurify.Run`, `pub fn runWith(arena, head, library, rules, intent, nets, parts, program) !gpurify.Run`
 //! - `pub fn findingsOf(arena, ran: *const gpurify.Run, parts: []const Part) ![]const []const u8`
 //! - `pub fn outcomeOf(ran: *const gpurify.Run, rule: []const u8) ?check.report.Outcome`
 
@@ -133,9 +133,14 @@ pub fn layoutOf(arena: Allocator, nets: []const []const u8, parts: []const Part)
 /// One ERC run of `rules` on `deck` over `layoutOf(nets, parts)`, with
 /// `models` beside it; `program` the simulator, none when null.
 pub fn runOf(arena: Allocator, rules: []const u8, intent: ?[]const u8, nets: []const []const u8, parts: []const Part, program: ?[]const u8) !gpurify.Run {
-    var f: Fixture = .init("erc/simulated", &.{"ERC-H5"}, try std.mem.concat(arena, u8, &.{ deck, rules }), .{ .erc = true });
+    return runWith(arena, deck, models, rules, intent, nets, parts, program);
+}
+
+/// `runOf` on `head` in place of `deck` and `library` of `models`.
+pub fn runWith(arena: Allocator, head: []const u8, library: []const u8, rules: []const u8, intent: ?[]const u8, nets: []const []const u8, parts: []const Part, program: ?[]const u8) !gpurify.Run {
+    var f: Fixture = .init("erc/simulated", &.{"ERC-H5"}, try std.mem.concat(arena, u8, &.{ head, rules }), .{ .erc = true });
     f.layout = try layoutOf(arena, nets, parts);
-    f.files = &.{.{ .path = "models.sp", .text = models }};
+    f.files = &.{.{ .path = "models.sp", .text = library }};
     f.intent = intent;
     if (program) |p| f.simulator = .{ .program = p, .models = &.{"models.sp"} };
     return harness.run(arena, &f);

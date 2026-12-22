@@ -40,6 +40,7 @@ const StrTable = geom.StrTable;
 const NetId = @import("../../topology/net.zig").NetId;
 const DeviceId = @import("../../topology/device.zig").DeviceId;
 const card = @import("../../topology/card.zig");
+const DeviceRecognition = @import("ingest").deck.DeviceRecognition;
 const head_ = @import("../head.zig");
 const Design = head_.Design;
 const terminalNet = head_.terminalNet;
@@ -68,6 +69,8 @@ pub const Setup = struct {
     strings: *const StrTable,
     /// The files each bench `.include`s, in order: the device models.
     includes: []const []const u8 = &.{},
+    /// Which models a card calls as a subcircuit.
+    recognition: *const DeviceRecognition,
     /// Database units per written length unit (topology/card.zig).
     dbu_per_unit: f64,
     /// The deck's `netlist_scale` in metres, written as `.option scale`;
@@ -329,7 +332,9 @@ fn writeCircuit(w: *Writer, design: Design, setup: Setup) Writer.Error!void {
         const terms = devices.terminalsOf(id);
         assert(terms.nets.len <= card.max_terminals);
         for (terms.nets, 0..) |n, k| nodes[k] = std.fmt.bufPrint(&names[k], "n{d}", .{@backingInt(n)}) catch unreachable;
-        try card.writeCard(w, devices.kind.items[d], @intCast(d), terms.roles, nodes[0..terms.nets.len], setup.strings.resolve(devices.model.items[d]), devices.paramsOf(id), setup.dbu_per_unit, .primitive);
+        // A subcircuit takes every size its parameters name.
+        const called = setup.recognition.calls(devices.model.items[d]);
+        try card.writeCard(w, devices.kind.items[d], called, @intCast(d), terms.roles, nodes[0..terms.nets.len], setup.strings.resolve(devices.model.items[d]), devices.paramsOf(id), setup.dbu_per_unit, if (called) .all else .primitive);
     }
 }
 

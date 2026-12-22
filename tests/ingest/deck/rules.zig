@@ -315,6 +315,40 @@ test "device values lower per recogniser and belong to their kind" {
     for (wrong) |w| try oneError(w[0], w[1]);
 }
 
+test "a device row says its model is called as a subcircuit" {
+    // Oracle: docs/src/reference/deck/devices.md (`subckt`): the word
+    // stands on any kind's row, once; a model with several rows has it on
+    // all of them or on none, a model's name being case-blind as SPICE's
+    // is; the printed deck reads back to the same models.
+    const text =
+        \\device mos diff model "nch" terminals [poly, diff, diff] subckt on_gate_min 1V
+        \\device mos poly model "nch" terminals [poly, diff, diff] subckt
+        \\device diode met2 model "dnw" terminals [met2, met1]
+        \\device resistor li model "rpoly" terminals [li, li] sheet 1ohm subckt
+        \\
+    ;
+    var o = try ok(text);
+    defer o.deinit();
+    const rec = &o.d().devices;
+    try testing.expectEqual(2, rec.called.len);
+    for (rec.model, [_]bool{ true, true, false, true }) |model, want| try testing.expectEqual(want, rec.calls(model));
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var diag: ingest.deck.Diag = .{};
+    const src = try ingest.deck.parseSource(a, testing.allocator, fx.head ++ text, try .init(1000), &diag);
+    var why: []const u8 = "";
+    const printed = try ingest.deck.print(a, &src, try .init(1000), &why);
+    const again = try ingest.deck.parseSource(a, testing.allocator, printed, try .init(1000), &diag);
+    for (again.devices.items, [_]bool{ true, true, false, true }) |d, want| try testing.expectEqual(want, d.subckt);
+    const wrong = [_][2][]const u8{
+        .{ "device diode met2 model \"d\" terminals [met2, met1] subckt subckt\n", "`subckt` is given twice" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff] subckt\ndevice mos poly model \"N\" terminals [poly, diff, diff]\n", "is a `subckt` on one `device` line and not on another" },
+        .{ "device mos diff model \"n\" terminals [poly, diff, diff]\ndevice mos poly model \"n\" terminals [poly, diff, diff] subckt\n", "is a `subckt` on one `device` line and not on another" },
+    };
+    for (wrong) |w| try oneError(w[0], w[1]);
+}
+
 test "an inductor states its inductance" {
     // Oracle: the language spec (docs/src/reference/deck/devices.md, Values a
     // device states): an `inductor` states its inductance in pH, nH or uH, kept

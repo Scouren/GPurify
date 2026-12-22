@@ -74,9 +74,11 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
         try w.writeByte('\n');
         for (devices, 0..) |d, j| {
             try cardName(w, gpa, cards, d, j);
-            for (terminalsOf(cards, d), 0..) |t, k| {
+            const terminals = terminalsOf(cards, d);
+            for (0..nodesOf(cards, d)) |at| {
+                const k = @min(at, terminals.len - 1);
                 try w.writeByte(' ');
-                switch (t) {
+                switch (terminals[k]) {
                     .pin => try w.print("t{d}_{d}", .{ j, k }),
                     .inner => |in| if (in.node == .ground) try net.writeNameAs(w, in.class, names, diag) else try net.writeNodeAs(w, &m.networks[0], in.node, names, diag),
                 }
@@ -118,9 +120,11 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
     }
     for (cards.top, 0..) |d, j| {
         try cardName(w, gpa, cards, d, j);
-        for (cards.flat.terminal_start.items[d]..cards.flat.terminal_start.items[d + 1]) |row| {
+        const from = cards.flat.terminal_start.items[d];
+        const last = cards.flat.terminal_start.items[d + 1] - 1;
+        for (0..nodesOf(cards, d)) |k| {
             try w.writeByte(' ');
-            try topNode(w, network, cards, row, top, diag);
+            try topNode(w, network, cards, @min(from + k, last), top, diag);
         }
         try cardEnd(w, cards, d);
     }
@@ -135,6 +139,11 @@ fn terminalsOf(cards: *const Cards, d: u32) []const cards_.Terminal {
     return cards.terminal[starts[d]..starts[d + 1]];
 }
 
+/// How many nodes flat device `d`'s card has.
+fn nodesOf(cards: *const Cards, d: u32) usize {
+    return subckt.cardNodes(cards.flat.device_kind.items[d], terminalsOf(cards, d).len);
+}
+
 /// Flat terminal `row`'s node in the top's network, or its net's name
 /// where the network has none.
 fn topNode(w: *Writer, network: *const ParasiticNetwork, cards: *const Cards, row: usize, names: Names, diag: *Diagnostic) Error!void {
@@ -144,7 +153,7 @@ fn topNode(w: *Writer, network: *const ParasiticNetwork, cards: *const Cards, ro
 }
 
 fn cardName(w: *Writer, gpa: Allocator, cards: *const Cards, d: u32, j: usize) Error!void {
-    const name = try layoutName(gpa, cards.flat.device_kind.items[d], terminalsOf(cards, d).len, j);
+    const name = try layoutName(gpa, cards.flat.device_kind.items[d], cards.flat.device_called.items[d], terminalsOf(cards, d).len, j);
     defer gpa.free(name);
     try w.writeAll(name);
 }

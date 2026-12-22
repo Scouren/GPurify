@@ -681,4 +681,7 @@ netlist cannot replace the schematic, and GPurify warns:
 warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated
 ```
 
+A layout name is the family letter and the index, `M3`, or `XM3` when the deck says a simulator
+calls the model as a subcircuit ([`subckt`](../deck/devices.md#models-that-are-subcircuits)).
+
 **Sources.** Magic's `ext2spice`, and the DSPF instance section of Siemens Calibre xRC.

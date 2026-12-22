@@ -213,6 +213,8 @@ pub const DeviceSource = struct {
     fins: ?[]const u8 = null,
     /// `measure edges`.
     measure: tables.DeviceGeometry = .box,
+    /// `subckt`: the model is a subcircuit, called by an `X` card.
+    subckt: bool = false,
     /// `properties ..`: the program computing its named properties (L11).
     properties: ?props.Call = null,
 };

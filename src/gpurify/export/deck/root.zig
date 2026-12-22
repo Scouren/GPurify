@@ -402,7 +402,7 @@ fn devices(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!
         try w.writeAll(",\"fins\":");
         const fins: ?LayerId = if (i < t.fins.len) t.fins[i] else null;
         try optInt(w, if (fins) |f| @backingInt(f) else null);
-        try w.print(",\"measure\":\"{t}\"", .{if (i < t.measure.len) t.measure[i] else .box});
+        try w.print(",\"measure\":\"{t}\",\"subckt\":{}", .{ if (i < t.measure.len) t.measure[i] else .box, t.calls(model) });
         const v: ingest_deck.DeviceValue = if (i < t.value.len) t.value[i] else .{};
         try w.writeAll(",\"sheet_ohm_sq\":");
         try optNumber(w, v.sheet_ohm_sq);
@@ -703,7 +703,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\],
         \\"connectivity":{"conductors":[1,0],"vias":[{"cut":2,"connects":[1,0]}],"touch_within_layer":false,"global":[],"labels":[]},
         \\"devices":[
-        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null,"vth_mv":null,"body_gamma":null,"body_phi_mv":null,"fin_width":null,"fin_pitch":null}
+        \\{"kind":"mos","model":"nfet","marker":3,"terminals":[1,0,0],"fins":null,"measure":"box","subckt":false,"sheet_ohm_sq":null,"area_cap_af_um2":null,"fringe_cap_af_um":null,"inductance_nh":null,"on_gate_min_mv":null,"on_gate_max_mv":null,"corner_squares":null,"vth_mv":null,"body_gamma":null,"body_phi_mv":null,"fin_width":null,"fin_pitch":null}
         \\],
         \\"matching":[
         \\{"model":"nfet","basis":"pair","coefficients":{"avt_v_m":0.000000005,"abeta_m":null,"ar_m":null,"svt_v_per_m":null,"ka_m":null}}

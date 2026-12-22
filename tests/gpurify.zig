@@ -23,6 +23,7 @@ test {
     _ = @import("gpurify/pex_effects.zig");
     _ = @import("gpurify/pex_gpdb.zig");
     _ = @import("gpurify/pex_partial.zig");
+    _ = @import("gpurify/called_models.zig");
     _ = @import("gpurify/rail_export.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
@@ -132,6 +133,7 @@ test {
     _ = @import("gpurify/whatif.zig");
     _ = @import("gpurify/erc_dynamic.zig");
     _ = @import("gpurify/esd_netlist.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/called_models.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");
     _ = @import("gpurify/erc_simulated.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/erc_simulated.zig");

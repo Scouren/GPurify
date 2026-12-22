@@ -23,7 +23,7 @@
 //!   `RuleTable.paramsOf(t: RuleTable, rule: RuleSpec) []const NamedValue`,
 //!   `RuleTable.findParam(t: RuleTable, rule: RuleSpec, name: StrId) ?ParamValue`
 //! - `pub const Connectivity`, `pub const Waiver`
-//! - `pub const DeviceRecognition`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
+//! - `pub const DeviceRecognition`, `DeviceRecognition.calls(d: *const DeviceRecognition, model: StrId) bool`, `DeviceValue`, `DeviceKind`, `DeviceGeometry`
 //! - `pub const Matching`, `MatchingBasis`, `MatchingRow`, `matching_keys`
 //! - `pub const LvsControls`, `LvsControls.boxesOn(c: *const LvsControls, row: usize, layout: bool) bool`, `ModelParam`, `IgnoredPin`, `Permute`, `SameNets`, `Swappable`, `SameCells`, `UnusedFilter`,
 //!   `UnusedFilter.all`, `UnusedFilter.name(f: UnusedFilter) []const u8`,
@@ -663,6 +663,9 @@ pub const DeviceRecognition = struct {
     call: []const ?props.Call = &.{},
     /// Each row's property program, compiled (L11); empty with none.
     code: props.Code = .{},
+    /// The models whose rows say `subckt`: a simulator calls each as a
+    /// subcircuit, its card an `X`. Ascending, each once.
+    called: []const StrId = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
     /// The `netlist_positional_wl` statement: a transistor card's bare
@@ -670,6 +673,15 @@ pub const DeviceRecognition = struct {
     /// `nrs` in turn, HSPICE's order (report id L17); without it they are
     /// an error.
     netlist_positional_wl: bool = false,
+
+    /// Whether `model`'s cards are `X` calls (`called`).
+    pub fn calls(d: *const DeviceRecognition, model: StrId) bool {
+        return std.sort.binarySearch(StrId, d.called, model, orderId) != null;
+    }
+
+    fn orderId(want: StrId, at: StrId) std.math.Order {
+        return std.math.order(@backingInt(want), @backingInt(at));
+    }
 };
 
 /// The values a `device` statement may give; null is not computed, never zero.

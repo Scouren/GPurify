@@ -7,8 +7,9 @@
 //!
 //! Contents:
 //! - `pub fn cardRank(role: TerminalRole) u8`, `pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8`
+//! - `pub fn namePrefix(kind: DeviceKind, called: bool, terminals: usize) []const u8`
 //! - `pub const max_terminals: usize`, `pub const Sizes = enum { all, primitive }`
-//! - `pub fn writeCard(w: *std.Io.Writer, kind: DeviceKind, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) std.Io.Writer.Error!void`
+//! - `pub fn writeCard(w: *std.Io.Writer, kind: DeviceKind, called: bool, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -69,29 +70,37 @@ pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8 {
     };
 }
 
-/// One device's instance card and a newline: its name (the family letter
-/// and `index`, `M3`; `X` before a resistor or capacitor with a body,
-/// whose third token would otherwise read as its value), each terminal's
+/// What a card's name starts with, before its index: the family letter
+/// (`M`, `Q`, `R`, `C`, `D`, `L`), after an `X` when the model is `called`
+/// as a subcircuit (the deck's `subckt`) or when a resistor or capacitor
+/// has a body, whose third token would otherwise read as its value. A
+/// cell is an `X`.
+pub fn namePrefix(kind: DeviceKind, called: bool, terminals: usize) []const u8 {
+    const spelled: []const u8 = switch (kind) {
+        .mos => "XM",
+        .bjt => "XQ",
+        .resistor => "XR",
+        .capacitor => "XC",
+        .diode => "XD",
+        .inductor => "XL",
+        .cell => return "X",
+    };
+    const bodied = (kind == .resistor or kind == .capacitor) and terminals > 2;
+    return if (called or bodied) spelled else spelled[1..];
+}
+
+/// One device's instance card and a newline: its name (`namePrefix` and
+/// `index`, `M3`), each terminal's
 /// node in card order (`nodes` parallel to `roles`, in the recogniser's
 /// order; a MOS with no bulk terminal takes its source's node, since a
 /// SPICE `M` card has four), the model, and each size a card takes:
 /// lengths divided by `dbu_per_unit`, areas by its square, in the
 /// shortest digits that read back, as `sizes` says. Asserts one node per
 /// role, at most `max_terminals`.
-pub fn writeCard(w: *Writer, kind: DeviceKind, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) Writer.Error!void {
+pub fn writeCard(w: *Writer, kind: DeviceKind, called: bool, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) Writer.Error!void {
     assert(roles.len == nodes.len and roles.len <= max_terminals);
     assert(dbu_per_unit > 0);
-    const letter: u8 = switch (kind) {
-        .mos => 'M',
-        .bjt => 'Q',
-        .resistor => 'R',
-        .capacitor => 'C',
-        .diode => 'D',
-        .inductor => 'L',
-        .cell => 'X',
-    };
-    const call = (kind == .resistor or kind == .capacitor) and roles.len > 2;
-    try w.print("{s}{c}{d}", .{ if (call) "X" else "", letter, index });
+    try w.print("{s}{d}", .{ namePrefix(kind, called, roles.len), index });
     var order: [max_terminals]u8 = undefined;
     for (order[0..roles.len], 0..) |*o, i| o.* = @intCast(i);
     std.sort.insertion(u8, order[0..roles.len], roles, rankLess);
@@ -145,13 +154,29 @@ test "a card lists its terminals in card order, a three-terminal MOS takes its s
     const nodes = [_][]const u8{ "g", "s", "d" };
     const names = [_]DeviceParam{ .width, .length, .area };
     const measures = [_]device.DeviceMeasure{ .{ .length = 400 }, .{ .length = 200 }, .{ .area = 80_000 } };
-    try writeCard(&w, .mos, 3, &mos_roles, &nodes, "nfet", .{ .names = &names, .measures = &measures }, 1000, .all);
-    try writeCard(&w, .resistor, 7, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000, .all);
-    try writeCard(&w, .resistor, 8, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000, .primitive);
+    try writeCard(&w, .mos, false, 3, &mos_roles, &nodes, "nfet", .{ .names = &names, .measures = &measures }, 1000, .all);
+    try writeCard(&w, .resistor, false, 7, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000, .all);
+    try writeCard(&w, .resistor, false, 8, &.{ .{ .pin = 0 }, .{ .pin = 1 } }, &.{ "a", "b" }, "rs", .{ .names = &names, .measures = &measures }, 1000, .primitive);
     const fingers = [_]DeviceParam{ .width, .fingers };
     const one = [_]device.DeviceMeasure{ .{ .length = 400 }, .{ .count = 1 } };
     const two = [_]device.DeviceMeasure{ .{ .length = 400 }, .{ .count = 2 } };
-    try writeCard(&w, .mos, 4, &mos_roles, &nodes, "nfet", .{ .names = &fingers, .measures = &one }, 1000, .primitive);
-    try writeCard(&w, .mos, 5, &mos_roles, &nodes, "nfet", .{ .names = &fingers, .measures = &two }, 1000, .primitive);
+    try writeCard(&w, .mos, false, 4, &mos_roles, &nodes, "nfet", .{ .names = &fingers, .measures = &one }, 1000, .primitive);
+    try writeCard(&w, .mos, false, 5, &mos_roles, &nodes, "nfet", .{ .names = &fingers, .measures = &two }, 1000, .primitive);
     try std.testing.expectEqualStrings("M3 d g s s nfet w=0.4 l=0.2\nR7 a b rs w=0.4 l=0.2 area=0.08\nR8 a b rs w=0.4 l=0.2\nM4 d g s s nfet w=0.4\nM5 d g s s nfet w=0.4 nf=2\n", w.buffered());
+}
+
+test "a called model's card is an X before its family letter" {
+    // Oracle: the ngspice manual: a subcircuit is called by an `X` card
+    // and by no other; docs/src/reference/deck/devices.md (`subckt`).
+    const want = [_]struct { DeviceKind, []const u8, []const u8 }{
+        .{ .mos, "M", "XM" },       .{ .bjt, "Q", "XQ" },   .{ .resistor, "R", "XR" },
+        .{ .capacitor, "C", "XC" }, .{ .diode, "D", "XD" }, .{ .inductor, "L", "XL" },
+        .{ .cell, "X", "X" },
+    };
+    for (want) |t| {
+        try std.testing.expectEqualStrings(t[1], namePrefix(t[0], false, 2));
+        try std.testing.expectEqualStrings(t[2], namePrefix(t[0], true, 2));
+    }
+    try std.testing.expectEqualStrings("XR", namePrefix(.resistor, false, 3));
+    try std.testing.expectEqualStrings("Q", namePrefix(.bjt, false, 3));
 }
