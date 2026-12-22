@@ -21,9 +21,7 @@
 #   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
 #     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
 #     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).
-#   sky130: diode_2 calls sky130_fd_pr__diode_pw2nd, defined nowhere; conb_1 and the
-#     fill cells leave VNB and VPB on nothing, and the layout's VNB label names no net;
-#     macro_sparecell's netlist orders its cells' pins as no other file does.
+#   sky130 diode_2: calls sky130_fd_pr__diode_pw2nd, defined nowhere.
 gf180mcu	cells	files 4, cells 4, compared 3	gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__nand2_1 gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.13_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
@@ -91,4 +89,3 @@ sky130	erc	flags nwell.4	* but sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	erc	flags x.22	sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	erc	refuses metal_short.unrecognised	sky130_fd_sc_hd__probe_p_8
 sky130	lvs	error UndefinedSubckt	sky130_fd_sc_hd__diode_2
-sky130	lvs	verdict mismatch	sky130_fd_sc_hd__conb_1

@@ -111,6 +111,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.vias.append(a, .{ .layer = "via3_m3", .connects = .{ "met3", "met4" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via4_m4", .connects = .{ "met4", "met5" } });
     try b.doc.connectivity.labels.append(a, .{ .layer = "nwell_label", .names = "nwell" });
+    try b.doc.connectivity.labels.append(a, .{ .layer = "pwell_label", .names = "pwell_iso" });
+    try b.doc.connectivity.labels.append(a, .{ .layer = "pwell_label", .names = "psub" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "poly", .names = "poly_c" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "poly_label", .names = "poly_c" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "li", .names = "li_c" });

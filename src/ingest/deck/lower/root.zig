@@ -360,7 +360,8 @@ fn buildConnectivity(c: Ctx, declared: *const source.ConnectivitySource, layers:
         const names = try connectLayer(c, layers, label.names);
         // Fail closed here rather than at run time, where nothing can say
         // which deck row was wrong.
-        if (std.mem.indexOfScalar(LayerId, conductors, names) == null) return c.malformed("connect label {s} names {s}, which is not a conductor", .{ label.layer, label.names });
+        const netted = std.mem.indexOfScalar(LayerId, conductors, names) != null or std.mem.indexOfScalar(LayerId, global, names) != null;
+        if (!netted) return c.malformed("connect label {s} names {s}, which is neither a conductor nor a global layer", .{ label.layer, label.names });
         const text = try connectLayer(c, layers, label.layer);
         // A `TEXT` record carries a stream pair and a derived layer has none.
         if (layers.isDerived(text)) return c.malformed("connect label {s}: a derived layer carries no text records", .{label.layer});

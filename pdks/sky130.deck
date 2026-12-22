@@ -563,9 +563,8 @@ ignore gds(72, 10)  # met5.blockage
 ignore gds(72, 23)  # met5.net
 ignore gds(72, 25)  # met5.probe
 ignore gds(84, 23)  # nwell.net
-# Texts. `label` purposes name a net no `connect label` row reads (the well and
-# the substrate among them); text.drawing (83/44) holds the cell's and its
-# internal nets' names.
+# Texts. `label` purposes name a net no `connect label` row reads;
+# text.drawing (83/44) holds the cell's and its internal nets' names.
 ignore gds(44, 5)   # pwelliso.label
 ignore gds(65, 5)   # tap.label
 ignore gds(65, 6)   # diff.label
@@ -594,10 +593,11 @@ layer licon_pd = licon and psd
 layer licon_nt = licon and ntap
 layer licon_pt = licon and ptap
 layer licon_po = licon and poly_c
-# The p-substrate [S9]: every diffusion footprint outside the wells, one net
-# (`connect global`), tied to each p-tap outside deep n-well. A p-tap inside
-# dnwell sits in an isolated p-well, not the substrate, and stays off it.
-layer psub = ((diff or tap) not nwell) not dnwell
+# The p-substrate [S9]: every diffusion footprint and implant outside the wells
+# (a fill cell draws the implants alone), one net (`connect global`), tied to
+# each p-tap outside deep n-well. A p-tap inside dnwell sits in an isolated
+# p-well, not the substrate, and stays off it.
+layer psub = (((diff or tap) or (nsdm or psdm)) not nwell) not dnwell
 layer psub_tie = ptap not dnwell
 # The n-well is a net of its own per well, tied through its n-taps. Inside
 # dnwell, the region the n-well ring leaves is an isolated p-well, one net per
@@ -1285,6 +1285,10 @@ connect via via2 [met2, met3]
 connect via via3_m3 [met3, met4]
 connect via via4_m4 [met4, met5]
 connect label nwell_label names nwell
+# The pwell text [S2] names the isolated p-well under it, else the substrate:
+# sky130_fd_sc_hd labels its cells' substrate VNB on it.
+connect label pwell_label names pwell_iso
+connect label pwell_label names psub
 connect label poly names poly_c
 connect label poly_label names poly_c
 connect label li names li_c
