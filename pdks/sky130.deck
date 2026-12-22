@@ -1328,26 +1328,35 @@ netlist_scale 1um all
 # gives neither.
 # An nfet's bulk is the substrate, or the isolated p-well inside dnwell: two
 # rows per model, and the one whose bulk the gate sits on binds.
-device mos nfet_01v8 model "sky130_fd_pr__nfet_01v8" terminals [poly_c, nsd, nsd, psub] measure edges
-device mos nfet_01v8 model "sky130_fd_pr__nfet_01v8" terminals [poly_c, nsd, nsd, pwell_iso] measure edges
-device mos nfet_01v8_lvt model "sky130_fd_pr__nfet_01v8_lvt" terminals [poly_c, nsd, nsd, psub] measure edges
-device mos nfet_01v8_lvt model "sky130_fd_pr__nfet_01v8_lvt" terminals [poly_c, nsd, nsd, pwell_iso] measure edges
-device mos nfet_g5v0d10v5 model "sky130_fd_pr__nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, psub] measure edges
-device mos nfet_g5v0d10v5 model "sky130_fd_pr__nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, pwell_iso] measure edges
-device mos esd_nfet_g5v0d10v5 model "sky130_fd_pr__esd_nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, psub] measure edges
-device mos esd_nfet_g5v0d10v5 model "sky130_fd_pr__esd_nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, pwell_iso] measure edges
-device mos pfet_01v8 model "sky130_fd_pr__pfet_01v8" terminals [poly_c, psd, psd, nwell] measure edges
-device mos pfet_01v8_lvt model "sky130_fd_pr__pfet_01v8_lvt" terminals [poly_c, psd, psd, nwell] measure edges
-device mos pfet_01v8_hvt model "sky130_fd_pr__pfet_01v8_hvt" terminals [poly_c, psd, psd, nwell] measure edges
-device mos pfet_g5v0d10v5 model "sky130_fd_pr__pfet_g5v0d10v5" terminals [poly_c, psd, psd, nwell] measure edges
-device mos esd_pfet_g5v0d10v5 model "sky130_fd_pr__esd_pfet_g5v0d10v5" terminals [poly_c, psd, psd, nwell] measure edges
-device resistor rbody_po model "sky130_fd_pr__res_generic_po" terminals [poly_c, poly_c]
-device resistor rbody_high_po model "sky130_fd_pr__res_high_po" terminals [poly_c, poly_c]
-device resistor rbody_xhigh_po model "sky130_fd_pr__res_xhigh_po" terminals [poly_c, poly_c]
-device resistor rbody_nd model "sky130_fd_pr__res_generic_nd" terminals [nsd, nsd]
-device resistor rbody_pd model "sky130_fd_pr__res_generic_pd" terminals [psd, psd]
-device resistor rbody_nd_hv model "sky130_fd_pr__res_generic_nd__hv" terminals [nsd, nsd]
-device resistor rbody_pd_hv model "sky130_fd_pr__res_generic_pd__hv" terminals [psd, psd]
+# `subckt`: a simulator calls the model by an X card. A row says it when the
+# PDK's library has the model as a subcircuit that takes the sizes our card
+# writes: a size a subcircuit does not declare is dropped without a word and
+# its default is simulated, so a row that would lose one is left a plain card,
+# which no simulator resolves.
+# [sky130_fd_pr combined_models/]: all but res_generic_l1, a `.model`; `short`,
+# which the cells' netlists write on an R card (sky130_fd_sc_hd__conb_1.spice);
+# the MiM capacitors and varactors, which take `w` and `l` for our `area` and
+# `perim`; and the diodes, which take `perim` for our `pj`.
+device mos nfet_01v8 model "sky130_fd_pr__nfet_01v8" terminals [poly_c, nsd, nsd, psub] measure edges subckt
+device mos nfet_01v8 model "sky130_fd_pr__nfet_01v8" terminals [poly_c, nsd, nsd, pwell_iso] measure edges subckt
+device mos nfet_01v8_lvt model "sky130_fd_pr__nfet_01v8_lvt" terminals [poly_c, nsd, nsd, psub] measure edges subckt
+device mos nfet_01v8_lvt model "sky130_fd_pr__nfet_01v8_lvt" terminals [poly_c, nsd, nsd, pwell_iso] measure edges subckt
+device mos nfet_g5v0d10v5 model "sky130_fd_pr__nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, psub] measure edges subckt
+device mos nfet_g5v0d10v5 model "sky130_fd_pr__nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, pwell_iso] measure edges subckt
+device mos esd_nfet_g5v0d10v5 model "sky130_fd_pr__esd_nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, psub] measure edges subckt
+device mos esd_nfet_g5v0d10v5 model "sky130_fd_pr__esd_nfet_g5v0d10v5" terminals [poly_c, nsd, nsd, pwell_iso] measure edges subckt
+device mos pfet_01v8 model "sky130_fd_pr__pfet_01v8" terminals [poly_c, psd, psd, nwell] measure edges subckt
+device mos pfet_01v8_lvt model "sky130_fd_pr__pfet_01v8_lvt" terminals [poly_c, psd, psd, nwell] measure edges subckt
+device mos pfet_01v8_hvt model "sky130_fd_pr__pfet_01v8_hvt" terminals [poly_c, psd, psd, nwell] measure edges subckt
+device mos pfet_g5v0d10v5 model "sky130_fd_pr__pfet_g5v0d10v5" terminals [poly_c, psd, psd, nwell] measure edges subckt
+device mos esd_pfet_g5v0d10v5 model "sky130_fd_pr__esd_pfet_g5v0d10v5" terminals [poly_c, psd, psd, nwell] measure edges subckt
+device resistor rbody_po model "sky130_fd_pr__res_generic_po" terminals [poly_c, poly_c] subckt
+device resistor rbody_high_po model "sky130_fd_pr__res_high_po" terminals [poly_c, poly_c] subckt
+device resistor rbody_xhigh_po model "sky130_fd_pr__res_xhigh_po" terminals [poly_c, poly_c] subckt
+device resistor rbody_nd model "sky130_fd_pr__res_generic_nd" terminals [nsd, nsd] subckt
+device resistor rbody_pd model "sky130_fd_pr__res_generic_pd" terminals [psd, psd] subckt
+device resistor rbody_nd_hv model "sky130_fd_pr__res_generic_nd__hv" terminals [nsd, nsd] subckt
+device resistor rbody_pd_hv model "sky130_fd_pr__res_generic_pd__hv" terminals [psd, psd] subckt
 device resistor li_res model "sky130_fd_pr__res_generic_l1" terminals [li_c, li_c]
 # A `short` marker's body: the PDK's netlists join its two nets with a
 # resistor of model `short` (sky130_fd_sc_hd__conb_1).

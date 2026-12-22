@@ -1108,19 +1108,28 @@ lvs tolerance default relative 2%
 # `measure edges` sizes a gate as [LVS] mos_extraction.lvs does (`mos4`): W is
 # the mean of its edge lengths on the source and on the drain, L its area over
 # W. A bent gate's box gives neither.
-device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c] measure edges
-device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c] measure edges
-device mos pgate_lv model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c] measure edges
-device mos pgate_hv model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c] measure edges
+# `subckt`: a simulator calls the model by an X card. A row says it when the
+# PDK's library has the model as a subcircuit that takes the sizes our card
+# writes: a size a subcircuit does not declare is dropped without a word and
+# its default is simulated, so a row that would lose one is left a plain card,
+# which no simulator resolves.
+# [libs.tech/ngspice/models/]: all but cap_cmim and the
+# nmoscl clamps, which take `w` and `l` for our `area` and `perim` or `pj`, and
+# diodevdd_2kv and diodevss_2kv, whose ports are VDD, PAD, VSS and not a bipolar
+# card's collector, base, emitter.
+device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c] measure edges subckt
+device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c] measure edges subckt
+device mos pgate_lv model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c] measure edges subckt
+device mos pgate_hv model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c] measure edges subckt
 # The PDK's netlists state `ng`, the gate fingers, beside the whole width W
 # (sg13g2_stdcell.cdl): the recogniser measures W over every finger and no ng.
 lvs ignore_parameter "sg13_lv_nmos" ng
 lvs ignore_parameter "sg13_hv_nmos" ng
 lvs ignore_parameter "sg13_lv_pmos" ng
 lvs ignore_parameter "sg13_hv_pmos" ng
-device resistor rsil_body  model "rsil"  terminals [gatpoly_c, gatpoly_c]
-device resistor rppd_body  model "rppd"  terminals [gatpoly_c, gatpoly_c]
-device resistor rhigh_body model "rhigh" terminals [gatpoly_c, gatpoly_c]
+device resistor rsil_body  model "rsil"  terminals [gatpoly_c, gatpoly_c] subckt
+device resistor rppd_body  model "rppd"  terminals [gatpoly_c, gatpoly_c] subckt
+device resistor rhigh_body model "rhigh" terminals [gatpoly_c, gatpoly_c] subckt
 # Top plate reaches TopMetal1 through TopVia1 on the MIM; bottom plate is Metal5.
 device capacitor mim model "cap_cmim" terminals [topmetal1, metal5]
 # ESD diodes as the LVS extracts them (bjt3: base, emitter, collector).

@@ -469,8 +469,8 @@ test "the shipped sky130 deck extracts a placed transistor once" {
     try testing.expectEqual(@as(usize, 4), s.deviceCount());
     var sizes: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".subckt.writeParams(&sizes.writer, &s, 0);
-    const card = try wordsOf(a, text, "M0 ");
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, text, "\nM"));
+    const card = try wordsOf(a, text, "XM0 ");
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, text, "\nXM"));
     try testing.expectEqualStrings(s.device_model.items[0], card[4]);
     try testing.expectEqualStrings(std.mem.trimStart(u8, sizes.written(), " "), try std.mem.join(a, " ", card[5..]));
     for (card[0..3]) |node| try testing.expect(std.mem.count(u8, text, try std.fmt.allocPrint(a, " {s} ", .{node})) >= 2);
@@ -505,7 +505,7 @@ test "real PDK cells on their shipped decks give the flat network" {
         try expectFlatEqual(a, &flat, &hier);
         try testing.expect(hier.outputs.pex_trace.internal_nets > 0);
         if (k == 0) continue;
-        const cards = std.mem.count(u8, try spiceOf(a, &hier), "\nM");
+        const cards = std.mem.count(u8, try spiceOf(a, &hier), "\nXM");
         try testing.expectEqual(flat.extracted.devices.len(), 4 * cards);
     }
 }
