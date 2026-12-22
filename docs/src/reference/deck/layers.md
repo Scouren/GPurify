@@ -71,8 +71,14 @@ rules:
 
 A `rules` line is reported by a DRC run. A `devices` line is reported once, by the first of ERC,
 LVS and PEX the run selects. A layout that draws none of the layers gets no row. The id is shared
-with no rule and no other line, the layers are drawn ones, and the names are free text, usually
-the foundry's rule ids or model names.
+with no rule and no other line, and the names are free text, usually the foundry's rule ids or model
+names. A `rules` line names drawn layers. A `devices` line may also name a part of one, by `and`,
+`not` or a shape selection, when the deck recognises some devices under a marker and not others:
+
+```text
+layer diode_other = diode_mk.not_interacting(antenna_diode)
+unwritten diode.unrecognised diode_other devices ["schottky"]
+```
 
 A refused line fails the run, as a refused rule does. To accept the region as it is, leave the
 line out with `--skip-rule <id>`: the report then says `not selected`. A `--recipe` and
