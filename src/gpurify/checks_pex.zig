@@ -138,7 +138,7 @@ const Pex = struct {
         try extract.tsv.cutLawsInto(scratch, tsvs.items, &cut_laws);
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded) }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };

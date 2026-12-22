@@ -190,6 +190,9 @@ const slanted_bit: u32 = 1 << 31;
 /// `ε₀εr·t·L/S`) and interlayer coupling (overlapping plates on two
 /// conductor layers, `ε₀εr·A/d`, `εr` the dielectric above the lower plate)
 /// between rectangles of different nets, each pair once, lower net first.
+/// A `pex_fill` layer (`Problem.fill`) at another conductor layer's height
+/// and thickness couples sideways to it as if the two were one layer: the
+/// other layer's dielectric, reach and process effects.
 /// A non-positive or non-finite value is left out. A layer's process
 /// effects (process/root.zig) move a mask-2 row by the mask shift before a
 /// pair of two masks is measured, and read the pair's coupling by the
@@ -218,35 +221,20 @@ pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out
         if (coefficient > 0.0 and halo > 0 and !pattern.covers(problem.patterns, layer)) {
             try index_a.build(gpa, store, layer);
             try index.candidatePairsInto(gpa, store, &index_a, halo, &pairs);
-            neighbours.clearRetainingCapacity();
-            for (pairs.items) |p| {
-                if (sameNet(rects, p)) continue;
-                if (rects.slant.items[@backingInt(p.a)] != none or rects.slant.items[@backingInt(p.b)] != none) {
-                    try neighbours.append(gpa, neighbourOf(rects, p));
-                    continue;
-                }
-                const effect = problem.effects.layerOf(layer);
-                const boxes = shifted(rects, effect, store.polyBbox(p.a), store.polyBbox(p.b), p, problem.grid) orelse {
-                    refusal.layer = layer;
-                    return error.Shorted;
-                };
-                const f = facing(boxes[0], boxes[1]) orelse continue;
-                const plain = closed_form.couplingCapacitance(coefficient, f.run, f.gap, problem.grid);
-                const k = stack_mod.value(stack.dielectric_k, row);
-                const per_um_run = if (effect) |e| process.lateralAfPerUm(e.profile, k, thickness_nm / closed_form.nm_per_um, closed_form.micrometres(f.gap, problem.grid)) else null;
-                if (per_um_run) |v| if (std.math.isInf(v)) {
-                    refusal.layer = layer;
-                    return error.Shorted;
-                };
-                const ff = if (per_um_run) |v| v * closed_form.micrometres(f.run, problem.grid) / 1000.0 else plain;
-                try pushCoupling(gpa, rects, p, ff, out);
-            }
-            try slantedLateral(gpa, rects, neighbours.items, coefficient, halo, problem.grid, out);
+            try lateralInto(gpa, rects, problem, layer, pairs.items, &neighbours, out, refusal);
         }
         // Each layer pair once; lower and upper come from the stack heights.
         for (problem.conductors[position + 1 ..]) |above| {
             if (pattern.covers(problem.patterns, layer) or pattern.covers(problem.patterns, above)) continue;
             const other = stackRow(stack, above) orelse continue;
+            if (coplanarFill(problem, .{ layer, above }, .{ row, other })) |metal| {
+                if (halo > 0) {
+                    try index_b.build(gpa, store, above);
+                    try index.crossLayerPairsInto(gpa, store, layer, &index_b, halo, &pairs);
+                    try lateralInto(gpa, rects, problem, metal, pairs.items, &neighbours, out, refusal);
+                }
+                continue;
+            }
             const low_first = stack_mod.value(stack.height_nm, row) <= stack_mod.value(stack.height_nm, other);
             const lower = if (low_first) row else other;
             const upper = if (low_first) other else row;
@@ -415,6 +403,57 @@ fn shifted(rects: *const RectStore, effect: ?*const process.Layer, a: Bbox, b: B
     const run_y = @min(out[0].yhi, out[1].yhi) - @max(out[0].ylo, out[1].ylo);
     if (run_x >= 0 and run_y >= 0 and run_x + run_y > 0) return null;
     return out;
+}
+
+/// Lateral coupling over `pairs` (same layer, or a `pex_fill` layer and
+/// the coplanar `layer`), read as `layer`'s: its dielectric, thickness,
+/// reach and process effects; none when it has no positive coefficient or
+/// reach. `Shorted` when a shift closes a gap.
+fn lateralInto(gpa: Allocator, rects: *const RectStore, problem: Problem, layer: LayerId, pairs: []const index.Pair, neighbours: *std.ArrayList([2]u32), out: *ParasiticNetwork, refusal: *Refusal) Error!void {
+    const store = &rects.store;
+    const row = stackRow(problem.stack, layer).?;
+    const thickness_nm = stack_mod.value(problem.stack.thickness_nm, row);
+    const k = stack_mod.value(problem.stack.dielectric_k, row);
+    const coefficient = closed_form.epsilon0_af_per_um * k * thickness_nm / closed_form.nm_per_um;
+    const reach = @min(thickness_nm * @as(f64, @floatFromInt(problem.grid.dbu_per_um)) / closed_form.nm_per_um * problem.halo, @as(f64, @floatFromInt(geom.max_abs_dbu)));
+    if (!(coefficient > 0.0) or !(reach >= 1.0)) return;
+    const halo: Dbu = @intFromFloat(reach);
+    const effect = problem.effects.layerOf(layer);
+    neighbours.clearRetainingCapacity();
+    for (pairs) |p| {
+        if (sameNet(rects, p)) continue;
+        if (rects.slant.items[@backingInt(p.a)] != none or rects.slant.items[@backingInt(p.b)] != none) {
+            try neighbours.append(gpa, neighbourOf(rects, p));
+            continue;
+        }
+        const boxes = shifted(rects, effect, store.polyBbox(p.a), store.polyBbox(p.b), p, problem.grid) orelse {
+            refusal.layer = layer;
+            return error.Shorted;
+        };
+        const f = facing(boxes[0], boxes[1]) orelse continue;
+        const plain = closed_form.couplingCapacitance(coefficient, f.run, f.gap, problem.grid);
+        const per_um_run = if (effect) |e| process.lateralAfPerUm(e.profile, k, thickness_nm / closed_form.nm_per_um, closed_form.micrometres(f.gap, problem.grid)) else null;
+        if (per_um_run) |v| if (std.math.isInf(v)) {
+            refusal.layer = layer;
+            return error.Shorted;
+        };
+        const ff = if (per_um_run) |v| v * closed_form.micrometres(f.run, problem.grid) / 1000.0 else plain;
+        try pushCoupling(gpa, rects, p, ff, out);
+    }
+    try slantedLateral(gpa, rects, neighbours.items, coefficient, halo, problem.grid, out);
+}
+
+/// The layer whose cross-section two coplanar layers couple by when one
+/// is a `pex_fill` layer at the other's height and thickness (the other,
+/// or the first when both are fill); null otherwise.
+fn coplanarFill(problem: Problem, layers: [2]LayerId, rows: [2]usize) ?LayerId {
+    const fill = [2]bool{ std.mem.findScalar(LayerId, problem.fill, layers[0]) != null, std.mem.findScalar(LayerId, problem.fill, layers[1]) != null };
+    if (!fill[0] and !fill[1]) return null;
+    const stack = problem.stack;
+    const h = [2]f64{ stack_mod.value(stack.height_nm, rows[0]), stack_mod.value(stack.height_nm, rows[1]) };
+    const t = [2]f64{ stack_mod.value(stack.thickness_nm, rows[0]), stack_mod.value(stack.thickness_nm, rows[1]) };
+    if (!(t[0] > 0.0) or !std.math.isFinite(h[0]) or h[0] != h[1] or t[0] != t[1]) return null;
+    return if (fill[0] and !fill[1]) layers[1] else layers[0];
 }
 
 /// A layer's stack row, or null past the stack.

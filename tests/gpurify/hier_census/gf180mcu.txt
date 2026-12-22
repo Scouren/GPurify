@@ -1,4 +1,4 @@
-rules 280, per cell 258 (by the flat store's derived ids 0); flat: 22 (flat kind on drawn layers 11, flat kind on a derived layer 11, local kind on a derived layer 0)
+rules 285, per cell 258 (by the flat store's derived ids 0); flat: 27 (flat kind on drawn layers 12, flat kind on a derived layer 15, local kind on a derived layer 0)
 deck level: none
 angle flat drawn ACUTE
 gate_corner flat drawn PL.6
@@ -15,6 +15,11 @@ max_distance_to_tap flat derived DF.14_3.3V
 max_distance_to_tap flat derived DF.14_5V
 must_be_inside flat drawn ESD.9
 must_be_inside flat drawn V1.3a
+net_spacing flat derived LPW.2a_3.3V
+net_spacing flat derived LPW.2a_5V
+net_spacing flat derived NW.2b_3.3V
+net_spacing flat derived NW.2b_5V
+net_spacing flat drawn DN.2b
 off_grid flat drawn OFFGRID
 via_array_spacing flat drawn CO.2b
 via_array_spacing flat drawn V1.2b

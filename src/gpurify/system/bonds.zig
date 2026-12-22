@@ -24,6 +24,7 @@
 //! - `pub fn bondedPairsInto(gpa: Allocator, a: []const Bump, b: []const Bump, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 //! - `pub fn checkBonds(gpa: Allocator, faces: []const []const Bump, bonds: []const [2]u32, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun), pairs: [][]const [2]u32) Allocator.Error!void`
 //! - `pub fn checkAlignment(gpa: Allocator, bonds: []const [2][]const Bump, pairs: []const []const [2]u32, limits: []const [2]?Dbu, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn twiceShared(scratch: Allocator, a: Bump, b: Bump) Allocator.Error!overlap.TwiceArea`
 //! - `pub fn checkOverlap(gpa: Allocator, bonds: []const [2][]const Bump, pairs: []const []const [2]u32, min_area: []const ?DbuArea, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
@@ -286,6 +287,13 @@ pub fn checkAlignment(gpa: Allocator, bonds: []const [2][]const Bump, pairs: []c
     try report.recordRun(gpa, runs, out, before, rule, .ran, examined);
 }
 
+/// Twice the area two bumps whose boxes meet share, exactly.
+pub fn twiceShared(scratch: Allocator, a: Bump, b: Bump) Allocator.Error!overlap.TwiceArea {
+    if (a.ring.xs.len == 0 and b.ring.xs.len == 0) return .{ .floor = 2 * (a.at.intersection(b.at) orelse unreachable).area(), .inexact = false };
+    var corners: [2][2][4]Dbu = undefined;
+    return overlap.twiceSharedArea(scratch, ringOf(a, &corners[0]), ringOf(b, &corners[1]));
+}
+
 /// Holds each bond's bonded pairs to its least shared area (square grid
 /// units, null where unstated): `system.bump_overlap` for a pair sharing
 /// less, at the floored middle of their box centres, measuring the shared
@@ -306,11 +314,7 @@ pub fn checkOverlap(gpa: Allocator, bonds: []const [2][]const Bump, pairs: []con
             examined += 1;
             const a = faces[0][pr[0]];
             const b = faces[1][pr[1]];
-            var corners: [2][2][4]Dbu = undefined;
-            const shared: overlap.TwiceArea = if (a.ring.xs.len == 0 and b.ring.xs.len == 0)
-                .{ .floor = 2 * (a.at.intersection(b.at) orelse unreachable).area(), .inexact = false }
-            else
-                try overlap.twiceSharedArea(gpa, ringOf(a, &corners[0]), ringOf(b, &corners[1]));
+            const shared = try twiceShared(gpa, a, b);
             // Bonded pairs share area; under a whole bound the floor decides.
             assert(shared.floor > 0 or shared.inexact);
             if (shared.floor < 2 * min) try out.push(gpa, .{ .rule = rule, .layer = report.no_layer, .severity = .@"error", .at = middle(twice(a.at), twice(b.at)), .measured = .area(@divFloor(shared.floor, 2)), .limit = .area(min), .shape_a = a.poly, .shape_b = b.poly });

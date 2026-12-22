@@ -247,7 +247,7 @@ test "two parallel cylinders are the charge simulation's" {
     // matched at points on both surfaces, total charge zero) in 2D,
     // against the closed form `2π ε L / acosh((p² − a² − b²)/2ab)`.
     for ([_][3]f64{ .{ 3, 2, 9 }, .{ 2.5, 2.5, 7 }, .{ 1, 4, 12 } }) |c| {
-        try testing.expectApproxEqRel(chargeSimulationFf(c[0], c[1], c[2]) * 10.0, extract.tsv.cylindersFf(10.0, c[0], c[1], c[2]), 1e-8);
+        try testing.expectApproxEqRel(chargeSimulationFf(c[0], c[1], c[2]) * 10.0, extract.tsv.cylindersFf(extract.tsv.silicon_k, 10.0, c[0], c[1], c[2]), 1e-8);
     }
 }
 
@@ -264,7 +264,7 @@ test "two tsvs of different nets couple through the silicon in series" {
     defer n.deinit(gpa);
     const one = extract.tsv.capacitanceFf(tsv, 25.0);
     const radius = extract.tsv.depletionRadiusUm(tsv, 25.0);
-    const silicon = extract.tsv.cylindersFf(50.0, radius, radius, 15.0);
+    const silicon = extract.tsv.cylindersFf(extract.tsv.silicon_k, 50.0, radius, radius, 15.0);
     try testing.expectApproxEqRel(1.0 / (2.0 / one + 1.0 / silicon), coupling(&n), 1e-12);
     tsv.coupling_reach_nm = 14_000;
     var far = try layout(&.{ .{ 10_000, 0 }, .{ 25_000, 1 } }, 5_000, tsv, .{});
