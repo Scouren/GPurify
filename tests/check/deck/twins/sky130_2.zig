@@ -249,6 +249,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     _ = try b.doc.lvs.addBlackbox(a, "sky130_fd_pr__cap_vpp_*", .both);
     b.doc.boundary = "prBoundary";
     b.doc.netlist_scale_nm = 1_000.0;
+    b.doc.netlist_scale_all = true;
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
     try @import("sky130_unwritten.zig").build(b);

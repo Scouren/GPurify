@@ -118,6 +118,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
     try checkNetted(c, doc, &layers, connectivity);
     var devices = try buildDevices(c, doc.devices.items, &layers);
     devices.netlist_scale_nm = doc.netlist_scale_nm;
+    devices.netlist_scale_all = doc.netlist_scale_all;
     devices.netlist_positional_wl = doc.netlist_positional_wl;
     try lower_props.compile(c, doc, &layers, &devices);
     return lower_tables.finish(c, doc, layers, rules, connectivity, devices);

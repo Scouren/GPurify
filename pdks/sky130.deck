@@ -1311,10 +1311,13 @@ connect label met5_pin names met5
 lvs tolerance default relative 2%
 
 # --- Devices [S5], [S7]. MOS terminals: gate, source, drain, bulk ---
-# A reference netlist's X card calling an sky130_fd_pr model writes a bare
-# W and L in um, `XM1 d g s b sky130_fd_pr__nfet_01v8 W=0.42 L=0.15`, as the
-# models take them ([S7]'s device sizes are in um): a bare area is in um2.
-netlist_scale 1um
+# sky130_fd_pr's models set `.option scale=1.0u`, which "forces all netlists to
+# provide distance units in microns (e.g., 1 micron width is W=1, not W=1u)"
+# (combined_models/corners/all.spice:24-29), so every length is times 1 um
+# whatever its suffix: `W=0.42` is 0.42 um, and the standard cells' own
+# `w=650000u` (sky130_fd_sc_hd, cells/inv/sky130_fd_sc_hd__inv_1.spice) is
+# 0.65 um.
+netlist_scale 1um all
 # `measure edges` sizes a gate as the PDK's KLayout LVS deck does (`mos4`,
 # [S13]'s tech/sky130/lvs/sky130.lvs:2047-2085): W is the mean of its edge
 # lengths on the source and on the drain, L its area over W. A bent gate's box

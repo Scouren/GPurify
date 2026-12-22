@@ -29,7 +29,7 @@ CDL's `*.CONNECT a b` and `*.EQUIV a=b` make two nets of a subcircuit one, and `
 **In the deck.** Nothing to write in the deck beyond its `device` lines for most netlists. When the netlist writes bare sizes, as PDK netlists do on their `X` cards, say what unit they are in:
 
 ```text
-netlist_scale <length>
+netlist_scale <length> [all]
 ```
 
 ```text
