@@ -14,7 +14,9 @@ and the matching of a pair. The diffusion areas and perimeters set the junction 
 post-layout simulation reads.
 
 **How GPurify measures it.** Each shape on the gate marker is one transistor. `w` is the marker's
-extent across the current and `l` its extent along it, read from the marker's bounding box. `nf` is
+extent across the current and `l` its extent along it, read from the marker's bounding box. The
+current runs between the two opposite sides of that box that the source and the drain lie against,
+so a diffusion that bends round the end of its gate, an L or a U, does not turn it. `nf` is
 1 for each drawn channel, and fingers merged in parallel add up. `as`, `ad`, `ps` and `pd` are the
 area and perimeter of the source and drain shapes on their terminal layer, the edge along the gate
 included, as BSIM4 counts them with `perMod=1`. A diffusion shared by two fingers is split evenly
