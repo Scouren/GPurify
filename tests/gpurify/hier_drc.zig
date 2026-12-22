@@ -203,7 +203,7 @@ test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layo
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
+        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = if (paths.slow_tests) 20_000 else 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try testgen.synth.scripts.deckText(&deck.writer, s.window);
         const loaded = try common.loadCells(a, s.cells, deck.written());

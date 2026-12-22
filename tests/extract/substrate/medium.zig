@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const paths = @import("paths");
 const extract = @import("extract");
 const substrate = extract.substrate;
 const gpa = testing.allocator;
@@ -43,6 +44,10 @@ const epi_layers = [_][2]f64{ .{ 3.0, 10.0 * ohm_cm }, .{ 30.0, 0.01 * ohm_cm } 
 /// Three contacts of unequal size at unequal spacing (one each of
 /// root.zig's `threePorts`).
 const three = [_]Volume{ .{ .rect = .{ 0.0, 0.0, 2.0, 1.0 } }, .{ .rect = .{ 5.0, 0.0, 6.0, 3.0 } }, .{ .rect = .{ -6.0, 4.0, -5.0, 5.0 } } };
+
+/// The grid level of the two laws that hold at any level: the coarsest by
+/// default.
+const exact_level: u32 = if (paths.slow_tests) 1 else 0;
 
 // ---- private ----
 
@@ -190,8 +195,8 @@ test "a region at the profile's own resistivity changes nothing" {
         defer b.deinit(gpa);
         const region = [_]Region{.{ .rect = .{ -1.0, -1.0, 7.0, 4.0 }, .stack = one(3.0, 10.0 * ohm_cm) }};
         // The same grid: the region's lines on both.
-        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .regions = &.{.{ .rect = region[0].rect, .stack = one(3.0, 10.0 * ohm_cm) }}, .ports = 3 }, 0, &b);
-        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .lines = &.{region[0].rect}, .depths = &.{3.0}, .ports = 3 }, 0, &a);
+        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .regions = &.{.{ .rect = region[0].rect, .stack = one(3.0, 10.0 * ohm_cm) }}, .ports = 3 }, exact_level, &b);
+        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .lines = &.{region[0].rect}, .depths = &.{3.0}, .ports = 3 }, exact_level, &a);
         const scale = a.at(0, 0);
         for (a.y.items, b.y.items) |p, q| try testing.expect(@abs(p - q) < 1e-9 * scale);
     }
@@ -222,7 +227,7 @@ test "a trench through the whole slab disconnects exactly" {
     var y: substrate.Admittance = .empty;
     defer y.deinit(gpa);
     const die: Rect = .{ -10.0, -4.0, 12.0, 9.0 };
-    try solveCase(.{ .profile = profile, .domain = die, .held = &.{ three[0], three[1] }, .regions = &.{.{ .rect = .{ 3.0, -4.0, 3.5, 9.0 }, .stack = one(33.0, std.math.inf(f64)) }}, .ports = 2 }, 0, &y);
+    try solveCase(.{ .profile = profile, .domain = die, .held = &.{ three[0], three[1] }, .regions = &.{.{ .rect = .{ 3.0, -4.0, 3.5, 9.0 }, .stack = one(33.0, std.math.inf(f64)) }}, .ports = 2 }, exact_level, &y);
     try testing.expectEqual(0.0, y.at(0, 1));
     try testing.expectEqual(0.0, y.at(1, 0));
     try testing.expect(y.toBackside(0) > 0.0 and y.toBackside(1) > 0.0);
@@ -236,15 +241,17 @@ test "a partial wall adds the conformal map's resistance" {
     // wall across a channel `2D`, Smythe's `(2ρ/πW) ln csc(πa/2b)`). Checked
     // first against a 2D finite-volume solve converging to it at first
     // order (0.441 ρ/W at d = D/2: 4.0, 2.0, 1.0 % high at 40, 80, 160
-    // cells a depth). The wall here is D/1000 thick, which adds about
-    // `ρ·w / ((D − d) W)`, 0.5 %; the tip's singularity converges slowly.
+    // cells a depth). The wall here is D/100 thick, which with the grid it
+    // draws reads 2.6 and 2.3 % high at the two depths; the slow tier's is
+    // D/1000, twenty minutes of conjugate gradients in Debug.
     const deep = 20.0;
     const width = 1.0;
     const rho = ohm_cm;
     const profile: substrate.Profile = .{ .layers = &.{.{ deep, rho }}, .backside = .floating };
     const domain: Rect = .{ -60.0, 0.0, 60.0, width };
     const ends = [_]Volume{ .{ .rect = .{ -60.0, 0.0, -58.0, width } }, .{ .rect = .{ 58.0, 0.0, 60.0, width } } };
-    const wall: Rect = .{ -0.01, 0.0, 0.01, width };
+    const half: f64 = if (paths.slow_tests) 0.01 else 0.1;
+    const wall: Rect = .{ -half, 0.0, half, width };
     inline for ([_]f64{ 10.0, 15.0 }) |d| {
         const exact = 4.0 * rho / (std.math.pi * width) * @log(1.0 / @sin(std.math.pi * (deep - d) / (2.0 * deep)));
         var open: substrate.Admittance = .empty;
