@@ -669,6 +669,9 @@ foundry signs off with is its own. Virtual fill is the deck's own `fill` line, n
 tool's pattern. A fill cluster that couples to a closed-form net is priced by
 the closed forms even beside a field-solved net. A coplanar fill piece's sideways coupling to a
 metal is the closed form's facing-sidewall term, with no fringe; field-solved, it is the field's.
+The fringe is most of a small square's coupling: a 1 µm square 0.5 µm from a 0.36 µm thick bar
+couples by 0.029 fF in the closed form and 0.108 fF in the field solver, so put the nets fill
+matters to on a `pex_field` line.
 A fill piece's resistance plays no part.
 
 **Sources.** The Synopsys StarRC and Cadence Quantus datasheets, for the floating and grounded
@@ -771,12 +774,29 @@ writes one file for the whole assembly. Each die is extracted alone with its own
 redistribution layer is a die whose deck states its own stack. The dies' nets are joined as system
 LVS joins them, each named `<die>.<label>` by its lowest named member. Every bonded bump pair is a
 π: the bond's `resistance_ohm` between the two dies' nets, and half its `capacitance_ff` to
-ground on each side. A bond in the system file states both values, or neither:
+ground on each side. A bond in the system file states both values, or the pillar's geometry in
+their place:
 
 ```json
 "bonds": [{ "a": { "die": "Xint", "layer": "ubump" }, "b": { "die": "Xcpu", "layer": "bump" },
             "resistance_ohm": 0.025, "capacitance_ff": 12.5 }]
 ```
+
+```json
+"bonds": [{ "a": { "die": "Xint", "layer": "ubump" }, "b": { "die": "Xcpu", "layer": "bump" },
+            "pillar": { "height_nm": 20000, "resistivity_ohm_um": 0.13, "contact_ohm_um2": 2,
+                        "dielectric_k": 3.5, "reach_nm": 60000 } }]
+```
+
+A pillar stands on the area \\( A \\) its two bumps share, so its resistance is
+\\( (\rho h + \rho_c)/A \\): the column's, from `resistivity_ohm_um` and `height_nm`, and the
+contact's, from `contact_ohm_um2`. Two bumps sharing 3 µm² under the values above give
+\\( (0.13 \times 20 + 2)/3 = 1.533 \\) Ω. Two pillars of different nets whose centres are within
+`reach_nm` couple through the underfill as two parallel cylinders of their areas' radii, half at each
+end: at a 10 µm pitch those two couple by 0.841 fF. A third pillar between two does not shield them,
+and two that meet are refused. `height_nm` 0 is a hybrid bond: its contact alone, and no coupling.
+Where a die's deck keeps no coupling (`extraction c` or `rc`), a bond's couplings are ground; where
+one keeps no capacitance (`r`), they are left out.
 
 A bond whose bumps meet and that states neither is refused rather than priced at zero, as is a die
 whose own extraction refuses or whose network has nodes inside devices.
@@ -786,12 +806,19 @@ lines send to the field solver are solved again in one region spanning both stac
 first keeps its frame; the other is turned over above it, the two faces' tops meeting at the bond
 plane, so a layer of the upper die at height \( h \) and thickness \( t \) lies at
 \( Z - h - t \), where \( Z \) is the two faces' heights summed. The dielectric is each die's
-own on its side of the bond plane. The upper die's substrate is a plate held at ground at
+own on its side of the bond plane; a `pillar` with a height holds the faces that far apart, in
+its `dielectric_k`. The upper die's substrate is a plate held at ground at
 \( Z \), over the solved nets' footprint grown by \( 2Z \): between two grounds a field falls as
 \( e^{-\pi x / Z} \), so under 0.2 % of it reaches past the plate. The change this region makes
 to each die's own solve is added to the assembly, couplings between the two dies' nets included, so
 a solved net's values are the region's. A face whose layer states no height and thickness is refused
 when the bond has such nets.
+
+`"joint_region": "all"` on the bond solves every net of both dies in that region, not only the
+`pex_field` ones. The change it makes is then added to the closed-form values too, so every net
+couples across the bond as the field solver finds. The region is one solve over both dies, so it is
+for small dies or cut-out blocks: one past the field solver's panel limit is refused by name. The
+pillars are not conductors of the region, and a face-to-back bond with this key is refused.
 
 Against FastCap 2.0, held by `tests/xcheck/fastcap_3d.tsv` (the comparison suite): the liner of a
 1 µm radius TSV in 0.5 µm of oxide reads 2.14042 fF over 4 µm of length where FastCap's three

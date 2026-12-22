@@ -307,6 +307,7 @@ violations: 22
 | `max_offset_nm` | nanometres | On a bond: the largest centre-to-centre offset of two bonded bumps, reported as `system.bump_offset`. |
 | `min_space_nm` | nanometres | On a bond: the least gap to a facing bump it does not bond, reported as `system.bump_space`. |
 | `min_overlap_nm2` | square nanometres | On a bond: the least area two bonded bumps share, reported as `system.bump_overlap`. |
+| `resistance_ohm`, `capacitance_ff`, `pillar`, `joint_region` | numbers, an object, `field` or `all` | On a bond: its parasitics, described with [3D-IC extraction](../pex/accuracy.md#pex-015-3d-ic-extraction). |
 | `package` | a face | The face that meets the package. Its bumps carry the top's ports, which are then held as pins too. |
 | `esd` | object | The package and system-level ESD checks, described with the ERC checks. |
 

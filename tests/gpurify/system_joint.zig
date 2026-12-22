@@ -15,6 +15,10 @@
 //! - The same pair drawn as one flat stack, die B's substrate drawn as a
 //!   plate held at ground, extracted by `gpurify pex` (a system of that
 //!   one die), equals the assembly.
+//! - With a pillar holding the faces apart, die B's rows drawn that much
+//!   higher over the gap's dielectric equal the assembly.
+//! - `joint_region: all` couples nets no `pex_field` line takes exactly as
+//!   it couples field-solved ones, and moves their grounds by as much.
 //!
 //! Contents: the tests, and for fastcap_3d.zig `pub const Pair`,
 //! `pub fn bonded(arena: Allocator, w: i64) !Pair`.
@@ -47,6 +51,13 @@ const die_deck =
     \\lvs tolerance default relative 2%
     \\
 ;
+
+/// The same deck with every net left to the closed forms.
+const closed_deck = blk: {
+    const line = "pex_field layers [met1]\n";
+    const at = std.mem.indexOf(u8, die_deck, line).?;
+    break :blk die_deck[0..at] ++ die_deck[at + line.len ..];
+};
 
 /// The flat stack: die A's rows, die B's turned over above them, and die
 /// B's substrate as a plate `sub` at 1500 nm, as thick as the thickest row.
@@ -92,18 +103,50 @@ const Die = struct { name: []const u8, deck: []const u8, layout: Layout, down: b
 /// The bonded pair of `w` nm plates, assembled: each plate's ground
 /// capacitance and their coupling, fF.
 pub fn bonded(arena: Allocator, w: i64) !Pair {
+    return bondedBy(arena, w, die_deck, "");
+}
+
+// ---- private ----
+
+/// `bonded` with each die on `deck` and `keys` added to the bond.
+fn bondedBy(arena: Allocator, w: i64, deck: []const u8, keys: []const u8) !Pair {
     var la: Layout = .{};
     try plate(arena, &la, "met1", "met1_label", w, "a");
     var lb: Layout = .{};
     try plate(arena, &lb, "met1", "met1_label", w, "b");
-    const dies = [2]Die{ .{ .name = "XA", .deck = die_deck, .layout = la, .down = false }, .{ .name = "XB", .deck = die_deck, .layout = lb, .down = true } };
+    const dies = [2]Die{ .{ .name = "XA", .deck = deck, .layout = la, .down = false }, .{ .name = "XB", .deck = deck, .layout = lb, .down = true } };
     var strings: geom.StrTable = .empty;
     var a: gpurify.system.pex.Assembly = .{};
-    try assembled(arena, &dies, &a, &strings);
+    try assembled(arena, &dies, keys, &a, &strings);
     return pairOf(&a, &strings, .{ "XA.a", "XB.b" }, null);
 }
 
-// ---- private ----
+/// One die's plate alone on `deck`: its ground capacitance, fF.
+fn aloneFf(arena: Allocator, w: i64, deck: []const u8) !f64 {
+    var l: Layout = .{};
+    try plate(arena, &l, "met1", "met1_label", w, "a");
+    var strings: geom.StrTable = .empty;
+    var a: gpurify.system.pex.Assembly = .{};
+    try assembled(arena, &.{.{ .name = "XA", .deck = deck, .layout = l, .down = false }}, "", &a, &strings);
+    var ground: f64 = 0.0;
+    for (a.network.kind.items, a.network.value.items) |kind, value| {
+        if (kind == .ground_cap) ground += value;
+    }
+    return ground;
+}
+
+/// The pair drawn as one die on `deck` (`flat_deck`'s layers): its plates
+/// and die B's substrate, `reach` nm past them.
+fn flatPair(arena: Allocator, w: i64, deck: []const u8, reach: i64) !Pair {
+    var l: Layout = .{};
+    try plate(arena, &l, "am1", "am1_label", w, "a");
+    try plate(arena, &l, "bm1", "bm1_label", w, "b");
+    try plate(arena, &l, "sub", "sub_label", w + 2 * reach, "s");
+    var strings: geom.StrTable = .empty;
+    var flat: gpurify.system.pex.Assembly = .{};
+    try assembled(arena, &.{.{ .name = "XF", .deck = deck, .layout = l, .down = false }}, "", &flat, &strings);
+    return pairOf(&flat, &strings, .{ "XF.a", "XF.b" }, "XF.s");
+}
 
 /// A square plate of side `w` nm centred on the origin, labelled.
 fn plate(arena: Allocator, l: *Layout, layer: []const u8, label_layer: []const u8, w: i64, label: []const u8) !void {
@@ -112,19 +155,19 @@ fn plate(arena: Allocator, l: *Layout, layer: []const u8, label_layer: []const u
 }
 
 /// The system file: the dies at the origin, die B face down, and the
-/// pads bonded when there are two.
-fn systemJson(arena: Allocator, dies: []const Die) ![]const u8 {
+/// pads bonded, with `keys`, when there are two.
+fn systemJson(arena: Allocator, dies: []const Die, keys: []const u8) ![]const u8 {
     var text: std.Io.Writer.Allocating = .init(arena);
     try text.writer.writeAll("{ \"dies\": [");
     for (dies, 0..) |d, i| try text.writer.print("{s}{{ \"name\": \"{s}\", \"layout\": \"{s}.gds\", \"deck\": \"d.deck\", \"face\": \"{s}\" }}", .{ if (i == 0) "" else ", ", d.name, d.name, if (d.down) "down" else "up" });
     try text.writer.writeAll("]");
-    if (dies.len == 2) try text.writer.print(", \"bonds\": [{{ \"a\": {{ \"die\": \"{s}\", \"layer\": \"pad\" }}, \"b\": {{ \"die\": \"{s}\", \"layer\": \"pad\" }} }}]", .{ dies[0].name, dies[1].name });
+    if (dies.len == 2) try text.writer.print(", \"bonds\": [{{ \"a\": {{ \"die\": \"{s}\", \"layer\": \"pad\" }}, \"b\": {{ \"die\": \"{s}\", \"layer\": \"pad\" }}{s} }}]", .{ dies[0].name, dies[1].name, keys });
     try text.writer.writeAll(" }");
     return text.written();
 }
 
 /// The assembly's parasitics of `dies`.
-fn assembled(arena: Allocator, dies: []const Die, out: *gpurify.system.pex.Assembly, strings: *geom.StrTable) !void {
+fn assembled(arena: Allocator, dies: []const Die, keys: []const u8, out: *gpurify.system.pex.Assembly, strings: *geom.StrTable) !void {
     const read = try arena.alloc(gpurify.Die, dies.len);
     var netlist: std.Io.Writer.Allocating = .init(arena);
     for (dies, read) |d, *r| {
@@ -138,7 +181,7 @@ fn assembled(arena: Allocator, dies: []const Die, out: *gpurify.system.pex.Assem
     const intents = try arena.alloc(?ingest.intent.DesignIntent, dies.len);
     @memset(intents, null);
     var system_diag: ingest.system.Diagnostic = .{};
-    const spec = try ingest.system.parseSystem(arena, try systemJson(arena, dies), "", &system_diag);
+    const spec = try ingest.system.parseSystem(arena, try systemJson(arena, dies, keys), "", &system_diag);
     const models = try gpurify.system.allModels(arena, read);
     var netlist_diag: ingest.netlist.Diagnostic = .{};
     const reference = try gpurify.reference.readReferenceText(arena, netlist.written(), false, &models, strings, &netlist_diag);
@@ -232,18 +275,53 @@ test "a face-to-face pair as one flat stack equals the assembly" {
     const a = arena.allocator();
     const w = 1_000;
     const want = try bonded(a, w);
-    var l: Layout = .{};
-    try plate(a, &l, "am1", "am1_label", w, "a");
-    try plate(a, &l, "bm1", "bm1_label", w, "b");
-    try plate(a, &l, "sub", "sub_label", w + 2 * plate_grow, "s");
-    const dies = [1]Die{.{ .name = "XF", .deck = flat_deck, .layout = l, .down = false }};
-    var strings: geom.StrTable = .empty;
-    var flat: gpurify.system.pex.Assembly = .{};
-    try assembled(a, &dies, &flat, &strings);
-    const got = try pairOf(&flat, &strings, .{ "XF.a", "XF.b" }, "XF.s");
+    const got = try flatPair(a, w, flat_deck, plate_grow);
     try testing.expect(want.coupling > 0.0);
     for ([3]f64{ want.ground[0], want.ground[1], want.coupling }, [3]f64{ got.ground[0], got.ground[1], got.coupling }) |x, y| {
         if (relative(x, y) > 1e-6) std.debug.print("assembly {any} flat {any}\n", .{ want, got });
         try testing.expect(relative(x, y) <= 1e-6);
     }
+}
+
+test "a pillar holds the faces apart in the joint region" {
+    // Oracle: a reference composition, as above, with a 250 nm pillar in a
+    // dielectric of 4: the flat stack draws die B's rows 250 nm higher and
+    // its substrate at 1750 nm, grown by twice that. The gap's own
+    // permittivity is `extract.bond_stack`'s test, on the profile.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const want = try bondedBy(a, 1_000, die_deck, ", \"pillar\": { \"height_nm\": 250, \"resistivity_ohm_um\": 1, \"dielectric_k\": 4 }");
+    var deck: []const u8 = flat_deck;
+    for ([_][2][]const u8{ .{ "pex sub thickness 250nm height 1500nm", "pex sub thickness 250nm height 1750nm" }, .{ "pex bm1 thickness 250nm height 1000nm", "pex bm1 thickness 250nm height 1250nm" }, .{ "pex bpad thickness 250nm height 750nm", "pex bpad thickness 250nm height 1000nm" } }) |edit| {
+        try testing.expectEqual(1, std.mem.count(u8, deck, edit[0]));
+        deck = try std.mem.replaceOwned(u8, a, deck, edit[0], edit[1]);
+    }
+    const got = try flatPair(a, 1_000, deck, 3_500);
+    for ([3]f64{ want.ground[0], want.ground[1], want.coupling }, [3]f64{ got.ground[0], got.ground[1], got.coupling }) |x, y| {
+        if (relative(x, y) > 1e-6) std.debug.print("assembly {any} flat {any}\n", .{ want, got });
+        try testing.expect(relative(x, y) <= 1e-6);
+    }
+}
+
+test "joint_region all couples closed-form nets as the region solves them" {
+    // Oracle: a metamorphic relation. The region's solve does not depend on
+    // who priced the nets inside a die, so on decks with no `pex_field`
+    // line the plates couple exactly as the field-solved pair's, and each
+    // ground moves from its closed-form value by what the region moved the
+    // field-solved pair's from its own; without the key nothing couples.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const w = 1_000;
+    const field = try bonded(a, w);
+    const closed = try bondedBy(a, w, closed_deck, ", \"joint_region\": \"all\"");
+    const apart = try bondedBy(a, w, closed_deck, "");
+    try testing.expectEqual(0.0, apart.coupling);
+    try testing.expectApproxEqRel(field.coupling, closed.coupling, 1e-12);
+    const moved = field.ground[0] - try aloneFf(a, w, die_deck);
+    const alone = try aloneFf(a, w, closed_deck);
+    try testing.expect(@abs(alone + moved - field.ground[0]) > 1e-3);
+    try testing.expectApproxEqRel(alone, apart.ground[0], 1e-12);
+    try testing.expectApproxEqRel(alone + moved, closed.ground[0], 1e-9);
 }
