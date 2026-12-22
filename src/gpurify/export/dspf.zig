@@ -1,7 +1,8 @@
 //! DSPF 1.4, the parasitic network as a flat SPICE-like file for a
 //! simulator. In: a canonical `ParasiticNetwork`, the names of its nets
 //! (the labels, or a `Subckt`'s), the header, and with a `Subckt` its
-//! devices. Out: the DSPF text; an unnamed net is refused. Ported from
+//! devices. Out: the DSPF text; a net nothing names is `n<number>`
+//! (network.zig). Ported from
 //! src/export/parasitic.rs (`write_dspf`); the instance section is new.
 //!
 //! Ground net `0`. The header carries `*|DESIGN` (the layout path),
@@ -51,22 +52,23 @@ const Names = net.Names;
 const subckt = @import("subckt.zig");
 const Subckt = subckt.Subckt;
 
-/// Writes `network`, each net named by its label, its port node
+/// Writes `network`, each net named by its label, else
+/// `n<number>`, its port node
 /// `pin_node[net]` (`.ground`: none) a `*|P` under that name. Refused before the first
 /// byte: what `writeSpef` refuses there, and a mutual inductance on a node
 /// no inductance starts at or larger than its two inductances allow.
-/// Refused while writing: an element on a node outside the network, an
-/// unnamed net. `gpa` holds the names, totals, card numbers and couplings
+/// Refused while writing: an element on a node outside the network.
+/// `gpa` holds the names, totals, card numbers and couplings
 /// until the write returns.
 pub fn writeDspf(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     const nets = network.node_net.items;
     try net.checkCanonical(network, diag);
     var start: usize = 0;
     while (start < nets.len) : (start = net.netRunEnd(nets, start)) try net.checkLabels(ports, @fromBackingInt(nets[start]), diag);
-    const names = try gpa.alloc(?[]const u8, if (nets.len == 0) 0 else @as(usize, nets[nets.len - 1]) + 1);
-    defer gpa.free(names);
-    for (names, 0..) |*n, i| n.* = if (ports.nameOf(@fromBackingInt(@intCast(i)))) |id| strings.resolve(id) else null;
-    return writeNamed(w, gpa, network, names, pin_node, null, head, diag);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const given = try net.labelNames(arena.allocator(), network, ports, strings);
+    return writeNamed(w, gpa, network, given.name, pin_node, null, head, diag);
 }
 
 /// Writes `network` named as `s` names it, its devices DSPF's instances

@@ -111,6 +111,28 @@ test "a spef reads in ff and ohms with its names mapped" {
     try testing.expectApproxEqAbs(75.0, both.resistance.reference.items[0], 1e-9);
 }
 
+test "several couplings between one pair of nodes, listed under both nets, count once each" {
+    // Oracle: hand-summed: three capacitors a:1 to b:1 of 0.0008, 0.0002
+    // and 0.0001 PF, each listed under both nets as an extractor writes
+    // them, are three of 1.1 fF together, so `a[0]` totals 1.2 + 0.5 + 1.1
+    // = 2.8 fF and `b` 0.3 + 1.1 = 1.4 fF.
+    const one = try replaced("3 *1:2 *2:1 0.0008\n", "3 *1:2 *2:1 0.0008\n4 *1:2 *2:1 0.0002\n5 *1:2 *2:1 0.0001\n");
+    defer gpa.free(one);
+    const text = try std.mem.replaceOwned(u8, gpa, one, "2 *2:1 *1:2 0.0008\n", "2 *2:1 *1:2 0.0008\n3 *2:1 *1:2 0.0002\n4 *2:1 *1:2 0.0001\n");
+    defer gpa.free(text);
+    var read: foreign.Read = .empty;
+    defer read.deinit(gpa);
+    var diag: foreign.Diagnostic = .{};
+    try readSpef(text, &read, &diag);
+    var got: std.ArrayList(f64) = .empty;
+    defer got.deinit(gpa);
+    try values(&read.network, .coupling_cap, &got);
+    try testing.expectEqual(3, got.items.len);
+    try totals(&read.network, &got);
+    try testing.expectApproxEqAbs(2.8, got.items[0], 1e-9);
+    try testing.expectApproxEqAbs(1.4, got.items[1], 1e-9);
+}
+
 test "a reduced net and an orphan node are refused" {
     // Oracle: the module's refusal list: a section before any `*D_NET` is
     // refused at its line (the fuzz crasher
