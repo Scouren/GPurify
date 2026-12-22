@@ -136,6 +136,7 @@ test {
     _ = @import("masks.zig");
     _ = @import("ground.zig");
     _ = @import("eco.zig");
+    _ = @import("pack.zig");
     if (@import("paths").comparison_tests) {
         _ = @import("klayout.zig");
         _ = @import("openroad.zig");

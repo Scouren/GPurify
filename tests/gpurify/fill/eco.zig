@@ -1,6 +1,10 @@
 //! ECO `gpurify fill` (report F22, `--eco`): over an edited filled layout,
 //! the fill the edit blocks is taken out, what then falls short is filled,
 //! and every other byte of the file stays.
+//!
+//! Contents:
+//! - `pub const head`, `pub const lines`, `pub const frame`, `pub const labels`, `pub const clock`, `pub const timed_form`: the
+//!   forms and layout pack.zig runs too
 
 const std = @import("std");
 const testing = std.testing;
@@ -15,7 +19,8 @@ const io = testing.io;
 const Placed = ingest.layout.Placed;
 const StreamBox = ingest.layout.StreamBox;
 
-const head =
+/// The layers and rules every form reads.
+pub const head =
     \\grid 1nm
     \\layer met1 = gds(1, 0)
     \\layer fill1 = gds(1, 1)
@@ -38,6 +43,24 @@ const head =
     \\rule pd.max density(m1all, die; window: 5um, step: 5um) <= 0.6
     \\
 ;
+
+/// The fill lines each law runs over: every form, and what shapes them.
+pub const lines = [_][]const u8{
+    plain,
+    plain ++ " density_balance 0.05 cover_density 0.25",
+    timed ++ plain ++ " density_cmp 0.1 critical \"CLK\" critical_keep 400nm max_coupling 20aF",
+    "rule f.a space(mask_a) >= 300nm\nrule f.b space(mask_b) >= 300nm\n" ++ plain ++ " masks [(met1_a, fill1), (met1_b, fill2)] mask_space 300nm",
+    tied ++ plain ++ " ground \"VSS\" tie via1 tie_size 200nm tie_enclosure 100nm tie_space 200nm link 200nm",
+};
+
+/// The die, met2 straps, one of VSS under or beside every column of
+/// windows so that its fill can be tied, and their nets.
+pub const frame = [_]Rect{ .{ "die", 0, 0, 20_000, 20_000 }, .{ "met2", 0, 0, 600, 20_000 }, .{ "met2", 10_000, 0, 10_600, 20_000 }, .{ "met2", 15_000, 0, 15_600, 20_000 }, .{ "met2", 18_000, 0, 18_600, 20_000 } };
+pub const labels = [_]Label{ .{ "m2lbl", "VSS", 50, 50 }, .{ "m2lbl", "VSS", 10_050, 50 }, .{ "m2lbl", "VDD", 15_050, 50 }, .{ "m2lbl", "VSS", 18_050, 50 }, .{ "m1lbl", "CLK", 16_050, 2_050 } };
+
+/// The timed form's critical wire, drawn last so that no edit drops it.
+pub const clock: Rect = .{ "met1", 16_000, 2_000, 16_400, 18_000 };
+pub const timed_form = 2;
 
 /// The timed form reads met1's nets and the stack between them.
 const timed =
@@ -62,24 +85,6 @@ const tied =
 ;
 
 const plain = "fill fill1 for m1all size [900nm, 400nm] space 300nm keep 300nm avoid [met1] stagger 200nm";
-
-/// The fill lines each law runs over: every form, and what shapes them.
-const lines = [_][]const u8{
-    plain,
-    plain ++ " density_balance 0.05 cover_density 0.25",
-    timed ++ plain ++ " density_cmp 0.1 critical \"CLK\" critical_keep 400nm max_coupling 20aF",
-    "rule f.a space(mask_a) >= 300nm\nrule f.b space(mask_b) >= 300nm\n" ++ plain ++ " masks [(met1_a, fill1), (met1_b, fill2)] mask_space 300nm",
-    tied ++ plain ++ " ground \"VSS\" tie via1 tie_size 200nm tie_enclosure 100nm tie_space 200nm link 200nm",
-};
-
-/// The die, met2 straps, one of VSS under or beside every column of
-/// windows so that its fill can be tied, and their nets.
-const frame = [_]Rect{ .{ "die", 0, 0, 20_000, 20_000 }, .{ "met2", 0, 0, 600, 20_000 }, .{ "met2", 10_000, 0, 10_600, 20_000 }, .{ "met2", 15_000, 0, 15_600, 20_000 }, .{ "met2", 18_000, 0, 18_600, 20_000 } };
-const labels = [_]Label{ .{ "m2lbl", "VSS", 50, 50 }, .{ "m2lbl", "VSS", 10_050, 50 }, .{ "m2lbl", "VDD", 15_050, 50 }, .{ "m2lbl", "VSS", 18_050, 50 }, .{ "m1lbl", "CLK", 16_050, 2_050 } };
-
-/// The timed form's critical wire, drawn last so that no edit drops it.
-const clock: Rect = .{ "met1", 16_000, 2_000, 16_400, 18_000 };
-const timed_form = 2;
 
 /// Every stream pair the fill lines draw on.
 const fill_streams = [_][2]u16{ .{ 1, 1 }, .{ 1, 2 }, .{ 5, 0 } };
@@ -160,8 +165,8 @@ test "an edit changes only the fill it affects, and the result is drc clean" {
     // deck's DRC finds nothing on the output, every window at its minimum
     // among it (but beside a bounded critical net), though it does on the edited file for some. For the first
     // form, whose windows are disjoint and alone decide: a square taken
-    // out was within the keep of the new wire, or in a window over its
-    // maximum, and one added lies in a window the edit changed.
+    // out was within the keep of the new wire, or in a window it reaches
+    // into, and one added lies in a window the edit changed.
     var dirty: usize = 0;
     var changed: usize = 0;
     for (lines, 0..) |line, form| for (0..8) |seed| {
@@ -196,7 +201,9 @@ test "an edit changes only the fill it affects, and the result is drc clean" {
         for (before) |p| if (!holds(after, p.drawn)) {
             const b = p.drawn.box;
             const kept_off = b.xhi + 300 <= add[1] or add[3] + 300 <= b.xlo or b.yhi + 300 <= add[2] or add[4] + 300 <= b.ylo;
-            try testing.expect(!kept_off);
+            // Or moved, in a window the new wire left short.
+            const near_add = windowsMeet(b.xlo, b.xhi, add[1] - 300, add[3] + 300) and windowsMeet(b.ylo, b.yhi, add[2] - 300, add[4] + 300);
+            try testing.expect(!kept_off or near_add);
         };
         for (after) |p| if (!holds(before, p.drawn)) {
             const b = p.drawn.box;
@@ -253,6 +260,39 @@ test "a wire through one window moves the fill there and nowhere else" {
         try testing.expectEqual(c.added, f.squares.len - f.kept);
         for (f.squares[f.kept..], 0..) |b, i| try testing.expectEqual([2]i64{ 10_000 + 2_000 * @as(i64, @intCast(i)), 4_000 }, [2]i64{ b.xlo, b.ylo });
         try testing.expectEqual(0, (try w.drc("eco.gds")).len);
+    }
+}
+
+test "metal drawn by hand on the fill layer survives a re-fill byte for byte" {
+    // Oracle: byte identity. Rectangles the line could not have drawn go
+    // into a filled layout by hand: a strap 100 nm over a row of squares, a bar a
+    // `link` long but too wide, and a cut of another size inside a square.
+    // The file less the squares taken out is the output less those added,
+    // the count is of the two on the fill layer, and fill keeps its space
+    // from both. A square within the strap's space goes, the strap stays.
+    for ([_][]const u8{ plain, lines[lines.len - 1] }) |line| {
+        var w: Work = try .init(try std.mem.concat(testing.allocator, u8, &.{ head, line, "\n" }), &frame, &labels);
+        defer w.deinit();
+        const a = w.arena();
+        const first = (try w.fill(.{}))[1];
+        const square = (try boxesOn(a, first, &.{.{ 1, 1 }}))[0].drawn.box;
+        const by_hand = [_]StreamBox{
+            .{ .stream = .{ 1, 1 }, .box = .{ .xlo = 0, .ylo = square.yhi + 100, .xhi = 20_000, .yhi = square.yhi + 350 } },
+            .{ .stream = .{ 1, 1 }, .box = .{ .xlo = 0, .ylo = 19_000, .xhi = 300, .yhi = 19_950 } },
+            .{ .stream = .{ 5, 0 }, .box = .{ .xlo = square.xlo + 100, .ylo = square.ylo + 50, .xhi = square.xlo + 200, .yhi = square.ylo + 150 } },
+        };
+        var diag: ingest.gds.Diagnostic = .{};
+        const edit = try ingest.layout.withBoxesIn(a, first, null, &by_hand, &diag);
+        const got = try w.eco(edit, .{});
+        try testing.expectEqual(2, got[0][0].foreign);
+        const before = try boxesOn(a, edit, &fill_streams);
+        const after = try boxesOn(a, got[1], &fill_streams);
+        for (by_hand) |b| try testing.expect(holds(after, b));
+        try testing.expect(got[0][0].removed > 0);
+        try testing.expectEqualSlices(u8, try common(a, edit, before, after), try common(a, got[1], after, before));
+        for (try w.drc("eco.gds")) |rule| try testing.expect(!std.mem.eql(u8, rule, "f.s"));
+        // The next re-fill leaves them too.
+        try testing.expectEqualSlices(u8, got[1], (try w.eco(got[1], .{}))[1]);
     }
 }
 

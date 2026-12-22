@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - `pub fn selection(..) Error!Selection`
+//! - `pub fn obstaclesInto(scratch: Allocator, keeps: []const sites.Keep, out: *Near) Allocator.Error!void`
 //! - `pub fn read(scratch: Allocator, loaded: *const Loaded, layer: LayerId, diag: *Diagnostic) Error![]const Bbox`
 //! - `pub fn idOf(loaded: *const Loaded, name: []const u8) LayerId`
 
@@ -67,7 +68,7 @@ pub fn selection(scratch: Allocator, loaded: *const Loaded, extracted: ?*const E
     const side = 2 * (spec.sizes[0] + spec.space);
     const links = if (spec.ground) |g| g.link != null else false;
     var obstacles: Near = .of(die, side);
-    if (links or old.len > 0) for (keeps.items) |k| for (k.rects) |r| try obstacles.add(scratch, near.grow(r, k.clear), 0);
+    if (links or old.len > 0) try obstaclesInto(scratch, keeps.items, &obstacles);
     var critical_near: Near = .of(die, side);
     for (critical.rects, critical.reach) |r, reach| try critical_near.add(scratch, near.grow(r, reach + 1), 0);
     var mask_shapes: Near = .of(die, side);
@@ -81,8 +82,6 @@ pub fn selection(scratch: Allocator, loaded: *const Loaded, extracted: ?*const E
     }
     var old_links: Near = .of(die, side);
     for (old) |o| if (!o.cut and std.mem.indexOfScalar(LayerId, layers, o.layer) != null) try old_links.add(scratch, o.box, 0);
-    const drawn = try scratch.alloc(select.Drawn, layers.len);
-    @memset(drawn, .{});
     return .{
         .gpa = scratch,
         .piece = piece,
@@ -90,8 +89,6 @@ pub fn selection(scratch: Allocator, loaded: *const Loaded, extracted: ?*const E
         .grid = loaded.grid,
         .rules = rules,
         .layers = layers,
-        .drawn = drawn,
-        .kept = try zeroed(usize, scratch, layers.len),
         .mask_windows = mask_windows,
         .mask_shapes = mask_shapes,
         .placed = .of(die, side),
@@ -110,6 +107,11 @@ pub fn selection(scratch: Allocator, loaded: *const Loaded, extracted: ?*const E
         .load = try zeroed(f64, scratch, critical.count()),
         .delta = try zeroed(f64, scratch, critical.count()),
     };
+}
+
+/// Every rectangle of `keeps`, grown by its clearance, into `out`.
+pub fn obstaclesInto(scratch: Allocator, keeps: []const sites.Keep, out: *Near) Allocator.Error!void {
+    for (keeps) |k| for (k.rects) |r| try out.add(scratch, near.grow(r, k.clear), 0);
 }
 
 /// `layer` merged and cut into disjoint rectangles; `NotRectilinear`,

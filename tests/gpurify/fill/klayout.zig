@@ -1,6 +1,7 @@
 //! `gpurify fill` beside KLayout's `Cell#fill_region` (report F22): on
 //! random layouts, maximal fill and staggered maximal fill draw the same
-//! squares. Built only with `-Dcomparison-tests=true`, inside
+//! squares. `fill_region` has one lattice, so the pass off the lattice for
+//! windows still short is off here (`Options.off_lattice`). Built only with `-Dcomparison-tests=true`, inside
 //! `nix develop .#comparison`; it fails, never skips, when `klayout` is
 //! not on `PATH`.
 //!
@@ -102,7 +103,7 @@ fn differential(stagger: i64) !void {
         rects[8] = .{ "nofill", nx, ny, nx + 3_000, ny + 3_000 };
         var w: Work = try .init(try deck(testing.allocator, stagger), &rects, &.{});
         defer w.deinit();
-        _ = try w.fill(.{});
+        _ = try w.fill(.{ .off_lattice = false });
         const ours = try w.boxes("out.gds", "fill1");
         try testing.expect(ours.len > 0);
         try testing.expectEqualDeep(try theirs(&w, stagger), ours);

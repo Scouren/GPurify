@@ -85,7 +85,7 @@
 
    The exit code is the DRC run's, so exit 0 means the filled layout passes the deck. The input file is not changed. The output keeps every record of the input and adds the fill squares to its top cell.
 
-5. If a window still reports below its minimum, it had no room left. Lower `keep` or `space`, or draw the fill yourself in that area. Fill never draws a square that would push a window past a maximum.
+5. If a window still reports below its minimum, fill found no room for it, on its grid or off it. Lower `keep` or `space`, or draw the fill yourself in that area. Fill never draws a square that would push a window past a maximum.
 
 6. To fill past the minimum, or to even out windows, add a target to the `fill` line: `cover_density 0.4` fills every window to 40%, `density_balance 0.1` keeps neighbouring windows within 10% of each other, and `density_cmp 0.2` keeps every window within 20% of the densest. To fill narrow gaps, give several sizes, largest first: `size [2um, 1um]`. To offset rows, add `stagger 1um`. To keep a different distance from one avoided layer, add `keep_by [(nofill, 0um)]`.
 
@@ -103,7 +103,7 @@
    gpurify fill routing_edited.gds routing_refilled.gds --deck fill.deck --eco
    ```
 
-   Only the squares the edit blocks are taken out, and only windows left short are filled. Standard error counts them, as in `wrote routing_refilled.gds: 20 fill squares, 18 kept, 2 removed, 2 added`.
+   Only the squares the edit blocks are taken out, and only windows left short are filled. Metal on the fill layer that the `fill` line could not have drawn stays, and a note counts it. The `wrote` line on standard error counts the squares, as in `wrote routing_refilled.gds: 20 fill squares, 18 kept, 2 removed, 2 added`.
 
 ## What GPurify does not cover
 

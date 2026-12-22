@@ -297,27 +297,27 @@ test "fill stops at a maximum even below the minimum" {
 
 test "fill avoids no-fill regions and fills window by window" {
     // Oracle: hand-derived. A no-fill box over x = 7 to 10 um blocks the
-    // columns at 6 and 8 um, leaving x = 4 um: five squares, short of the
-    // minimum, none on the box. With 5 um windows only the right two want
-    // fill, from x = 6 and 8 um: ten squares, both windows still short.
+    // columns at 6 and 8 um, leaving the grid x = 4 um. That is short of
+    // 0.3, and packed off the grid the free 3 um hold two columns, at 3 and 5 um: ten squares and met1's 0.2 make it. With 5 um
+    // windows only the right two want fill, eight squares each: the grid's
+    // columns at 6 and 8 um leave both short. The lower, packed from x =
+    // 5 um, takes three a row and stops at its eighth. The upper starts in
+    // the corner that leaves free, x = 9 and y = 5 um: that column steps
+    // up by itself, seven squares in all, and the window stays short.
     {
         var w: Work = try .init(try fillDeck(testing.allocator, "10um", "0.6", ""), &.{ die, met1, .{ "nofill", 7000, 0, 10000, 10000 } }, &.{});
         defer w.deinit();
-        try testing.expectEqualSlices(u32, &.{5}, try w.fill());
-        try testing.expectEqualDeep(try squares(w.arena(), &.{ .{ 4, 0 }, .{ 4, 2 }, .{ 4, 4 }, .{ 4, 6 }, .{ 4, 8 } }), try w.boxes("out.gds", "fill1"));
+        try testing.expectEqualSlices(u32, &.{10}, try w.fill());
+        try testing.expectEqualDeep(try squares(w.arena(), &.{ .{ 3, 0 }, .{ 5, 0 }, .{ 3, 2 }, .{ 5, 2 }, .{ 3, 4 }, .{ 5, 4 }, .{ 3, 6 }, .{ 5, 6 }, .{ 3, 8 }, .{ 5, 8 } }), try w.boxes("out.gds", "fill1"));
         const d = try w.drc("out.gds");
-        try testing.expectEqual(1, d.count("pd.min"));
-        try testing.expectEqual(0, d.count("f.x"));
+        try testing.expectEqual(0, d.count("pd.min") + d.count("f.x"));
     }
     var w: Work = try .init(try fillDeck(testing.allocator, "5um", "0.6", ""), &.{ die, met1 }, &.{});
     defer w.deinit();
-    try testing.expectEqualSlices(u32, &.{10}, try w.fill());
-    var right: [10][2]i64 = undefined;
-    for (0..5) |y| for (0..2) |x| {
-        right[y * 2 + x] = .{ 6 + 2 * @as(i64, @intCast(x)), 2 * @as(i64, @intCast(y)) };
-    };
+    try testing.expectEqualSlices(u32, &.{15}, try w.fill());
+    const right = [_][2]i64{ .{ 5, 0 }, .{ 7, 0 }, .{ 9, 0 }, .{ 5, 2 }, .{ 7, 2 }, .{ 9, 2 }, .{ 5, 4 }, .{ 7, 4 }, .{ 9, 5 }, .{ 5, 6 }, .{ 7, 6 }, .{ 9, 7 }, .{ 5, 8 }, .{ 7, 8 }, .{ 9, 9 } };
     try testing.expectEqualDeep(try squares(w.arena(), &right), try w.boxes("out.gds", "fill1"));
-    try testing.expectEqual(2, (try w.drc("out.gds")).count("pd.min"));
+    try testing.expectEqual(1, (try w.drc("out.gds")).count("pd.min"));
 }
 
 test "fill without a density rule is refused" {

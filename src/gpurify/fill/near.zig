@@ -6,7 +6,7 @@
 //! A hash grid: each rectangle listed in every cell it overlaps.
 //!
 //! Contents:
-//! - `pub const Near = struct`, `Near.of(die: Bbox, side: Dbu) Near`, `Near.add`, `Near.within`
+//! - `pub const Near = struct`, `Near.of(die: Bbox, side: Dbu) Near`, `Near.add`, `Near.remove`, `Near.within`
 //! - `pub fn overlaps(a: Bbox, b: Bbox) bool`, `pub fn grow(r: Bbox, by: Dbu) Bbox`
 //! - `pub fn apart(a: Bbox, b: Bbox, space: Dbu) bool`
 
@@ -46,6 +46,13 @@ pub const Near = struct {
                 try slot.value_ptr.append(gpa, at);
             }
         }
+    }
+
+    /// Takes out rectangle `at`: `within` finds it no more, and its box is
+    /// `Bbox.empty` until `boxes` gets it back.
+    pub fn remove(n: *Near, at: u32) void {
+        assert(!n.boxes.items[at].isEmpty());
+        n.boxes.items[at] = .empty;
     }
 
     /// The indices of the rectangles sharing area with `b`, ascending,
@@ -97,7 +104,7 @@ pub fn apart(a: Bbox, b: Bbox, space: Dbu) bool {
 
 test "the grid finds what a scan of every rectangle finds" {
     // Oracle: reference implementation, a scan over all of them, on random
-    // rectangles from slivers to plates across many cells.
+    // rectangles from slivers to plates across many cells, some taken out.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -109,6 +116,7 @@ test "the grid finds what a scan of every rectangle finds" {
         const y = r.intRangeAtMost(Dbu, -500, 480);
         const most: Dbu = if (i % 10 == 0) 400 else 30;
         try n.add(a, .{ .xlo = x, .ylo = y, .xhi = x + r.intRangeAtMost(Dbu, 1, most), .yhi = y + r.intRangeAtMost(Dbu, 1, most) }, 0);
+        if (i % 7 == 6) n.remove(@intCast(i - 3));
         const qx = r.intRangeAtMost(Dbu, -520, 500);
         const qy = r.intRangeAtMost(Dbu, -520, 500);
         const q: Bbox = .{ .xlo = qx, .ylo = qy, .xhi = qx + r.intRangeAtMost(Dbu, 1, 60), .yhi = qy + r.intRangeAtMost(Dbu, 1, 60) };

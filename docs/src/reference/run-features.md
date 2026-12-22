@@ -358,7 +358,8 @@ the density layer. It stays `keep` from every shape of the `avoid` layers, diago
 corners, and `space` from fill already drawn. GPurify takes squares in rows from the bottom,
 left to right. It takes one only while a window that holds it is below a `density` or
 `global_density` minimum, and only if no window that holds it would then pass a maximum. A window
-with no room left stays short, and its rule reports it.
+the grid leaves short is packed again off the grid, from its bottom-left corner up. One that is
+still short stays so, and its rule reports it.
 
 The line can raise the targets: `cover_density` fills every window to a fraction, `density_balance`
 keeps neighbouring windows within a step of each other, and `density_cmp` keeps every window within

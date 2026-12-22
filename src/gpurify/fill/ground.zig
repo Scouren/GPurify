@@ -69,9 +69,10 @@ pub const Ground = struct {
         }
     }
 
-    /// Records a cut drawn.
-    pub fn draw(g: *Ground, gpa: Allocator, cut: Bbox) Allocator.Error!void {
+    /// Records a cut drawn; its index in `cuts`.
+    pub fn draw(g: *Ground, gpa: Allocator, cut: Bbox) Allocator.Error!u32 {
         try g.cuts.add(gpa, cut, 0);
+        return @intCast(g.cuts.boxes.items.len - 1);
     }
 
     // ---- private ----

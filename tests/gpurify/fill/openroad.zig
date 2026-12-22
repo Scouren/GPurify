@@ -1,7 +1,8 @@
 //! `gpurify fill` beside OpenROAD's `density_fill` (report F22). OpenROAD's
 //! fill has no density target: it puts a square wherever one fits. So each
-//! case is filled twice by GPurify, to the end (`cover_density 1`) against
-//! OpenROAD's squares, and to a target against the windows OpenROAD's reach.
+//! case is filled twice by GPurify: to the end (`cover_density 1`) on its
+//! lattice alone (`Options.off_lattice`) against OpenROAD's squares, and to
+//! a target, as `gpurify fill` runs, against the windows OpenROAD's reach.
 //!
 //! Both put squares on a lattice of the same pitch, but OpenROAD starts one
 //! at the lower-left corner of every separate piece of free area where
@@ -218,7 +219,7 @@ fn compare(a: Allocator, c: Case) !?[]const u8 {
     try rects.appendSlice(a, c.metal);
     var full: Work = try .init(try deck(testing.allocator, c, "cover_density 1"), rects.items, &.{});
     defer full.deinit();
-    _ = try full.fill(.{});
+    _ = try full.fill(.{ .off_lattice = false });
     const o = try full.boxes("out.gds", "fill1");
     const pieces = (try full.boxes("in.gds", "free")).len;
     try testing.expect(o.len > 0 and t.len > 0);

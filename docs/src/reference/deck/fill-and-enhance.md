@@ -27,8 +27,13 @@ measure `<density layer>`, usually the metal and its fill together:
 - **Amount.** Squares are taken in rows from the bottom, left to right. Each is drawn only while a
   window it lies in is below a minimum, and only if no window it lies in then passes a maximum.
   Fill brings each window up to its minimum and never past a maximum.
+- **Off the grid.** A window the grid leaves short is packed again off it. First squares go into what
+  is free of the window, from the bottom up, each as far left as it may be. If it is still short, its
+  own squares are taken out and it is packed from bare; that is kept only if some window ends denser
+  and none that is short ends lower. Squares a critical net couples to stay where they are, and so do
+  all squares of a line with `link`. A window the grid fills keeps its grid.
 
-A window with no room left stays short, and its rule reports it. `size`, `space`, `keep` and
+A window neither way brings up stays short, and its rule reports it. `size`, `space`, `keep` and
 `avoid` are required: `size` and `space` are positive, `keep` is zero or more. A `fill` line whose
 density layer no `density` or `global_density` rule measures is refused when fill runs, since
 nothing says how much to draw. Two `fill` lines for one density layer each fill as if the other
@@ -120,14 +125,19 @@ fill met1_fill for met1_all size 1um space 500nm keep 500nm avoid [met1] ground 
 ### ECO fill
 
 `gpurify fill --eco` reads a layout that already holds the fill of an earlier run and has been
-edited since. The earlier fill is every rectangle the top cell draws on a `fill` line's fill layers,
-and every rectangle on the `tie` layer inside one. The windows, their targets, the obstacles and the
+edited since. The earlier fill is every rectangle of the top cell that the `fill` line could have
+drawn: on its fill layers a square of one of its sizes or a bar `link` wide and `space` long, and on
+the `tie` layer a square of `tie_size` inside one of those. Any other shape on those layers is the
+design's: it is kept, and fill keeps `space` from it. If a fill layer holds such rectangles, a note
+on standard error counts them, since a deck whose sizes changed since the earlier run takes its old
+fill for the design's. A shape drawn by hand at exactly a fill size cannot be told from fill. The windows, their targets, the obstacles and the
 nets are read from the layout without it, as the first run read them. Each earlier square is then
 kept if it still may be drawn: clear of every obstacle, on its mask, tied, in no window past its
 maximum, within `max_coupling`. Windows that are then short are filled as usual.
 
 Squares kept, and everything else in the file, stay byte for byte as they were. A layout not edited
-gives its own bytes. An earlier square is not taken out because its window no longer needs it.
+gives its own bytes. An earlier square is not taken out because its window no longer needs it. One may move in a window
+the edit left short that the grid alone cannot fill.
 
 An OASIS layout is refused, since its records lean on the ones before them, and so is a deck with
 two `fill` lines on one fill layer, since their squares cannot be told apart.
@@ -179,18 +189,17 @@ gpurify fill fill.gds filled.gds --deck fill.deck
 
 ```text
 rules:
-  M1.PD.MIN: ran, examined 9 shapes, found 1 violations
+  M1.PD.MIN: ran, examined 9 shapes, found 0 violations
   M1.PD.MAX: ran, examined 9 shapes, found 0 violations
   M1.FILL.S: ran, examined 0 shapes, found 0 violations
-violations: 1
-  M1.PD.MIN error layer met1_all at (6000 nm, 6000 nm) measured 0.25 against limit 0.3 on shape 112
+violations: 0
 ...
-wrote filled.gds: 68 fill squares
+wrote filled.gds: 73 fill squares
 ```
 
-Fill draws 68 squares and brings eight windows to 30% or more. The window centred at
-(6000 nm, 6000 nm) holds the no-fill marker, has no room left, and stays at 25%. The last line goes
-to standard error.
+Fill draws 73 squares and brings all nine windows to 30% or more. The window centred at
+(6000 nm, 6000 nm) holds the no-fill marker: the grid alone leaves it at 25%, and packed again off
+the grid it reaches 30%. The last line goes to standard error.
 
 ## Widened straps
 

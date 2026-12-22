@@ -82,16 +82,17 @@ test "keep_by keeps its own distance from one avoided layer" {
     // 1um` for both layers, the columns at 4 um and left of met1's 1 um are
     // shut only by met1 (x < 3 um) and the box (x > 5 um), so x = 4 um is
     // free; `keep_by [(nofill, 500nm)]` lets no other column in (x = 6 um
-    // is on the box), but `keep_by [(nofill, 2um)]` shuts x = 4 um too. Each
+    // is on the box). `keep_by [(nofill, 2um)]` shuts x = 4 um too, and off
+    // the grid leaves x = 3 to 4 um: a column there. Each
     // output keeps at least its own distance (f.x, 500 nm).
     const met1: Rect = .{ "met1", 0, 0, 2_000, 10_000 };
     const nofill: Rect = .{ "nofill", 6_000, 0, 10_000, 10_000 };
-    inline for (.{ .{ "", 5 }, .{ " keep_by [(nofill, 500nm)]", 5 }, .{ " keep_by [(nofill, 2um)]", 0 } }) |c| {
+    inline for (.{ .{ "", 4000 }, .{ " keep_by [(nofill, 500nm)]", 4000 }, .{ " keep_by [(nofill, 2um)]", 3000 } }) |c| {
         var w: Work = try .init(try deck(testing.allocator, "0.6", "size 1um space 1um keep 1um avoid [met1, nofill]" ++ c[0]), &.{ die, met1, nofill }, &.{});
         defer w.deinit();
         const squares = (try w.fill(.{}))[0][0].squares;
-        try testing.expectEqual(c[1], squares.len);
-        for (squares) |s| try testing.expectEqual(@as(i64, 4000), s.xlo);
+        try testing.expectEqual(5, squares.len);
+        for (squares) |s| try testing.expectEqual(@as(i64, c[1]), s.xlo);
         try testing.expectEqual(0, std.mem.count(u8, try std.mem.join(w.arena(), " ", try w.drc("out.gds")), "f."));
     }
 }

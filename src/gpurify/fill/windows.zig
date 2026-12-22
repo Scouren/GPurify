@@ -16,7 +16,7 @@
 //! lowered; a maximum caps every target, since fill never passes one.
 //!
 //! Contents:
-//! - `pub const Windows = struct`, `Windows.wants`, `Windows.allows`, `Windows.densest`, `Windows.add`, `Windows.remove`, `Windows.fraction`
+//! - `pub const Windows = struct`, `Windows.wants`, `Windows.short`, `Windows.windowOf`, `Windows.levelsInto`, `Windows.allows`, `Windows.densest`, `Windows.add`, `Windows.remove`, `Windows.fraction`
 //! - `pub const Targets = struct { cover, balance, cmp }`
 //! - `pub fn rulesInto(scratch: Allocator, loaded: *const Loaded, density: LayerId, covered: []const Bbox, out: *std.ArrayList(Windows)) Allocator.Error!Bbox`
 //! - `pub fn targetsInto(w: *Windows, scratch: Allocator, t: Targets) Allocator.Error!void`
@@ -63,10 +63,35 @@ pub const Windows = struct {
             var ix = u[1][0];
             while (ix < u[1][1]) : (ix += 1) {
                 const s = w.slot(ix, iy);
-                if (w.fraction(w.covered[s]) < w.target[s]) return true;
+                if (w.short(s)) return true;
             }
         }
         return false;
+    }
+
+    /// Whether window `s` (an index of `covered`) is below its target.
+    pub fn short(w: *const Windows, s: usize) bool {
+        return w.fraction(w.covered[s]) < w.target[s];
+    }
+
+    /// Window `s`'s box, which may hang past the die.
+    pub fn windowOf(w: *const Windows, s: usize) Bbox {
+        const at: i64 = @intCast(s);
+        return w.window(@mod(at, w.cols), @divFloor(at, w.cols));
+    }
+
+    /// The density of each window `b` overlaps, no more than its target,
+    /// appended to `out`.
+    pub fn levelsInto(w: *const Windows, gpa: Allocator, b: Bbox, out: *std.ArrayList(f64)) Allocator.Error!void {
+        const u = w.under(b);
+        var iy = u[0][0];
+        while (iy < u[0][1]) : (iy += 1) {
+            var ix = u[1][0];
+            while (ix < u[1][1]) : (ix += 1) {
+                const s = w.slot(ix, iy);
+                try out.append(gpa, @min(w.fraction(w.covered[s]), w.target[s]));
+            }
+        }
     }
 
     /// Whether adding `b` keeps every window it overlaps within this maximum.

@@ -17,8 +17,10 @@
 //! tile on `Options.threads` workers), taken in rows from the bottom, left
 //! to right, each only while a window it lies in is below its target and
 //! only if it may be (select.zig: the maxima, its mask, its tie to the
-//! ground net, `max_coupling`). A window it cannot bring up stays short,
-//! and the deck's own rule reports it.
+//! ground net, `max_coupling`). A window the one lattice leaves short is
+//! then packed off it (pack.zig), and the two take turns until neither
+//! changes a square. A window still short is so, and the deck's own rule
+//! reports it.
 //!
 //! The choice runs once over the die in row order, whatever the tiles: the
 //! squares do not depend on `Options.tile_sites` or `Options.threads`.
@@ -34,7 +36,7 @@
 //! and what those tied.
 //!
 //! Contents:
-//! - `pub const Options = struct { tile_sites, threads, eco }`, `pub const Filled = struct`,
+//! - `pub const Options = struct { tile_sites, threads, off_lattice, eco }`, `pub const Filled = struct`,
 //!   `pub const NetCoupling = struct { net, added_ff }`, `pub const Error`, `pub const EditError`, `pub const Diagnostic`
 //! - `pub fn fillInto(scratch: Allocator, arena: Allocator, loaded: *const Loaded, options: Options, out: *std.ArrayList(Filled), diag: *Diagnostic) Error!void`
 //! - `pub fn fillGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, decks: []const NamedDeck, options: Options, filled: *std.ArrayList(Filled), diag: *Diagnostic) EditError![]u8`
@@ -59,18 +61,22 @@ const Windows = windows.Windows;
 const sites = @import("sites.zig");
 const near = @import("near.zig");
 const eco = @import("eco.zig");
+const pack = @import("pack.zig");
 const Selection = @import("select.zig").Selection;
 const setup = @import("setup.zig");
 const read = setup.read;
 const idOf = setup.idOf;
 
-/// How the site work is cut and run, which changes no square, and what
-/// the fill starts from.
+/// How the site work is cut and run, which changes no square, where
+/// squares may go, and what the fill starts from.
 pub const Options = struct {
     /// Sites per tile side, a multiple of 8 and at least 8.
     tile_sites: u32 = 256,
     /// Workers for the tiles, at least 1.
     threads: u16 = 1,
+    /// Whether a window the line's lattice leaves short is packed off it.
+    /// Off, fill is the lattice alone, as KLayout's `fill_region` lays it.
+    off_lattice: bool = true,
     /// `fillGds`: the layout holds an earlier `gpurify fill`'s fill; keep
     /// what of it may stay and fill what is short.
     eco: bool = false,
@@ -79,12 +85,17 @@ pub const Options = struct {
 /// What one `fill` line draws on one fill layer: its own, or one mask's.
 pub const Filled = struct {
     layer: LayerId,
+    /// `layer`'s name.
+    name: []const u8 = "",
     /// The squares: first the `kept` earlier ones (none but for ECO fill),
     /// then the new, each size's in row order, the largest size first.
     squares: []const Bbox,
     kept: usize = 0,
     /// How many earlier squares are gone.
     removed: usize = 0,
+    /// ECO fill: how many rectangles the top cell draws on `layer` that the
+    /// line could not have drawn, so the design's.
+    foreign: usize = 0,
     /// Grounded fill's bars between squares on `layer`, and its cuts on `tie`.
     links: []const Bbox = &.{},
     tie: ?LayerId = null,
@@ -132,7 +143,7 @@ pub fn fillGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     defer scratch_state.deinit();
     const scratch = scratch_state.allocator();
     const top = inputs.top.name();
-    var found: eco.Found = .{ .old = &.{}, .spans = &.{}, .base = bytes };
+    var found: eco.Found = .{ .old = &.{}, .spans = &.{}, .foreign = &.{}, .base = bytes };
     if (options.eco) {
         // The deck names the fill's layers; the design is what is left.
         const edited = try load_.loadBytes(gpa, scratch, io, dir, inputs, bytes, decks, &diag.load);
@@ -141,6 +152,10 @@ pub fn fillGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     }
     const loaded = try load_.loadBytes(gpa, arena, io, dir, inputs, found.base, decks, &diag.load);
     try refillInto(scratch, arena, &loaded, options, found.old, filled, diag);
+    // Both run along the fill lines and their masks.
+    if (options.eco) for (filled.items, found.foreign) |*f, n| {
+        f.foreign = n;
+    };
     const layers = &loaded.deck.deck.layers;
     var boxes: std.ArrayList(ingest.layout.StreamBox) = .empty;
     for (filled.items) |f| {
@@ -183,7 +198,13 @@ fn fillOne(scratch: Allocator, arena: Allocator, loaded: *const Loaded, extracte
     var state = try setup.selection(scratch, loaded, extracted, spec, rules.items, covered, die, old, &piece, &keeps, diag);
     if (!die.isEmpty()) {
         try takeBack(&state, old, die);
-        for (spec.sizes) |size| try takeSites(&state, scratch, .of(die, size, spec.space, spec.stagger), &keeps, options);
+        // Each turn lifts a window and lowers none, so the turns end.
+        while (true) {
+            for (spec.sizes) |size| try takeSites(&state, scratch, .of(die, size, spec.space, spec.stagger), &keeps, options);
+            if (!options.off_lattice or !state.isShort()) break;
+            if (state.obstacles.boxes.items.len == 0) try setup.obstaclesInto(scratch, keeps.items, &state.obstacles);
+            if (!try pack.shortInto(&state, die)) break;
+        }
     }
     try report(arena, &state, loaded, old, out);
 }
@@ -203,7 +224,7 @@ fn takeBack(state: *Selection, old: []const eco.Old, die: Bbox) Allocator.Error!
                 const on = std.mem.indexOfScalar(LayerId, state.layers, o.layer) orelse continue;
                 if (b.* or o.cut or !within(die, o.box)) continue;
                 // A bar of the earlier fill is drawn again by what it ties.
-                if (state.ground != null and !isSquare(state.spec, o.box)) continue;
+                if (state.ground != null and !eco.isSquare(state.spec, o.box)) continue;
                 if (!try state.clear(o.box)) continue;
                 if ((try state.placed.within(state.gpa, near.grow(o.box, state.spec.space))).len > 0) continue;
                 if (!try state.take(o.box, @intCast(on), as_tied)) continue;
@@ -214,7 +235,7 @@ fn takeBack(state: *Selection, old: []const eco.Old, die: Bbox) Allocator.Error!
         }
         if (state.ground == null) break;
     }
-    for (state.drawn, 0..) |*d, i| state.kept[i] = d.squares.items.len;
+    state.kept_end = state.placed.boxes.items.len;
 }
 
 /// One size's sites the obstacles and the squares drawn so far leave free,
@@ -223,7 +244,9 @@ fn takeSites(state: *Selection, scratch: Allocator, lattice: sites.Lattice, keep
     var tiling: sites.Tiling = undefined;
     try sites.tilingInto(scratch, lattice, options.tile_sites, &tiling);
     // The larger squares and links; the obstacles stay the first of `keeps`.
-    try keeps.append(scratch, .{ .rects = try scratch.dupe(Bbox, state.placed.boxes.items), .clear = state.spec.space });
+    var placed: std.ArrayList(Bbox) = .empty;
+    for (state.placed.boxes.items) |b| if (!b.isEmpty()) try placed.append(scratch, b);
+    try keeps.append(scratch, .{ .rects = placed.items, .clear = state.spec.space });
     defer _ = keeps.pop();
     var buckets: sites.Buckets = .{};
     try sites.bucketsInto(scratch, &tiling, keeps.items, &buckets);
@@ -250,25 +273,37 @@ fn takeSites(state: *Selection, scratch: Allocator, lattice: sites.Lattice, keep
 fn report(arena: Allocator, state: *const Selection, loaded: *const Loaded, old: []const eco.Old, out: *std.ArrayList(Filled)) Allocator.Error!void {
     const coupled = try arena.alloc(NetCoupling, state.critical.count());
     for (coupled, state.critical.names, state.added) |*o, name, a| o.* = .{ .net = try arena.dupe(u8, name), .added_ff = a };
-    for (state.layers, state.drawn, state.kept, 0..) |layer, *d, kept, i| {
+    for (state.layers, 0..) |layer, i| {
         var before: usize = 0;
-        for (old) |o| before += @intFromBool(o.layer == layer and !o.cut and (state.ground == null or isSquare(state.spec, o.box)));
+        for (old) |o| before += @intFromBool(o.layer == layer and !o.cut and (state.ground == null or eco.isSquare(state.spec, o.box)));
+        var kept: usize = 0;
+        var squares: std.ArrayList(Bbox) = .empty;
+        var links: std.ArrayList(Bbox) = .empty;
+        var cuts: std.ArrayList(Bbox) = .empty;
+        for (state.placed.boxes.items, state.placed.tags.items, state.kinds.items, 0..) |b, on, kind, at| {
+            if (on != i or b.isEmpty()) continue;
+            switch (kind) {
+                .link => try links.append(arena, b),
+                .square => |cut| {
+                    try squares.append(arena, b);
+                    kept += @intFromBool(at < state.kept_end);
+                    if (cut) |c| try cuts.append(arena, state.ground.?.cuts.boxes.items[c]);
+                },
+            }
+        }
         assert(kept <= before);
         try out.append(arena, .{
             .layer = layer,
-            .squares = try arena.dupe(Bbox, d.squares.items),
+            .name = try arena.dupe(u8, loaded.strings.resolve(loaded.deck.deck.layers.name(layer))),
+            .squares = squares.items,
             .kept = kept,
             .removed = before - kept,
-            .links = try arena.dupe(Bbox, d.links.items),
+            .links = links.items,
             .tie = if (state.spec.ground) |g| idOf(loaded, g.tie) else null,
-            .cuts = try arena.dupe(Bbox, d.cuts.items),
+            .cuts = cuts.items,
             .coupling = if (i == 0) coupled else &.{},
         });
     }
-}
-
-fn isSquare(spec: *const FillSpec, b: Bbox) bool {
-    return b.width() == b.height() and std.mem.indexOfScalar(Dbu, spec.sizes, b.width()) != null;
 }
 
 fn within(outer: Bbox, b: Bbox) bool {

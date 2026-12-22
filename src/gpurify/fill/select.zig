@@ -11,10 +11,11 @@
 //!
 //! Each of these only ever turns against a square as more are taken, but
 //! for the tie, which a taken neighbour can give. So once a pass takes
-//! nothing no later pass would.
+//! nothing no later pass would, until squares are taken out (pack.zig).
 //!
 //! Contents:
-//! - `pub const Selection = struct`, `Selection.wants`, `Selection.take`, `Selection.clear`, `pub const Drawn = struct { squares, links, cuts }`
+//! - `pub const Selection = struct`, `Selection.wants`, `Selection.isShort`, `Selection.clear`, `Selection.take`, `Selection.takeOut`, `Selection.putBack`
+//! - `pub const Kind = union(enum) { square, link }`, `pub const Undo = struct`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -35,8 +36,13 @@ const ground = @import("ground.zig");
 const Ground = ground.Ground;
 const Tie = ground.Tie;
 
-/// What one fill layer gets, each list in the order taken.
-pub const Drawn = struct { squares: std.ArrayList(Bbox) = .empty, links: std.ArrayList(Bbox) = .empty, cuts: std.ArrayList(Bbox) = .empty };
+/// What a rectangle taken is: a square, with the index in `Ground.cuts` of
+/// the cut that ties it, or a link.
+pub const Kind = union(enum) { square: ?u32, link };
+
+/// What `takeOut` took: where `placed` ended, each square's box and its
+/// cut's (empty without one) in turn, and the coupling sums.
+pub const Undo = struct { mark: usize, boxes: []Bbox, whole: []const f64, added: []const f64 };
 
 pub const Selection = struct {
     /// An arena: nothing here is freed one by one.
@@ -46,20 +52,22 @@ pub const Selection = struct {
     spec: *const FillSpec,
     grid: geom.Grid,
     rules: []Windows,
-    /// The fill layers: the line's, or each mask's; `drawn` runs along it.
+    /// The fill layers: the line's, or each mask's.
     layers: []const LayerId,
-    drawn: []Drawn,
-    /// How many of each layer's squares are the earlier fill's.
-    kept: []usize,
+    /// Where the earlier fill's squares end in `placed`.
+    kept_end: usize = 0,
     /// Per mask, the line's rules' windows over that mask's shapes alone;
     /// empty without `masks`.
     mask_windows: []const []Windows,
     /// Each mask's drawn shapes, tagged with the mask.
     mask_shapes: Near,
-    /// Every square and link taken, tagged with its fill layer's index.
+    /// Every square and link taken, in the order taken, tagged with its
+    /// fill layer's index; one taken out has an empty box. `kinds` runs
+    /// along it.
     placed: Near,
-    /// What no square may overlap, grown by its clearance; filled only for
-    /// a line that links or a re-fill (`clear`).
+    kinds: std.ArrayList(Kind) = .empty,
+    /// What no square may overlap, grown by its clearance; filled for a
+    /// line that links or a re-fill, else once a window stays short.
     obstacles: Near,
     ground: ?Ground,
     /// The links of the fill a re-fill starts from.
@@ -83,6 +91,12 @@ pub const Selection = struct {
         return for (s.rules) |*w| (if (w.wants(b)) break true) else false;
     }
 
+    /// Whether any window is below its target.
+    pub fn isShort(s: *const Selection) bool {
+        for (s.rules) |*w| for (0..w.covered.len) |k| if (w.short(k)) return true;
+        return false;
+    }
+
     /// Whether `b` overlaps no obstacle, for a box off the lattice.
     pub fn clear(s: *Selection, b: Bbox) Allocator.Error!bool {
         return (try s.obstacles.within(s.gpa, b)).len == 0;
@@ -104,7 +118,42 @@ pub const Selection = struct {
         return false;
     }
 
+    /// Takes out squares `at` (indices of `placed`), none linked and none a
+    /// critical net couples to.
+    pub fn takeOut(s: *Selection, at: []const u32) Allocator.Error!Undo {
+        const boxes = try s.gpa.alloc(Bbox, 2 * at.len);
+        for (at, 0..) |i, k| {
+            boxes[2 * k] = s.placed.boxes.items[i];
+            boxes[2 * k + 1] = if (s.kinds.items[i].square) |c| s.ground.?.cuts.boxes.items[c] else .empty;
+            s.drop(i);
+        }
+        return .{ .mark = s.placed.boxes.items.len, .boxes = boxes, .whole = try s.gpa.dupe(f64, s.whole), .added = try s.gpa.dupe(f64, s.added) };
+    }
+
+    /// Undoes `takeOut` of `at` and every `take` since.
+    pub fn putBack(s: *Selection, at: []const u32, undo: Undo) Allocator.Error!void {
+        for (undo.mark..s.placed.boxes.items.len) |i| s.drop(@intCast(i));
+        for (at, 0..) |i, k| {
+            const b = undo.boxes[2 * k];
+            s.placed.boxes.items[i] = b;
+            if (s.kinds.items[i].square) |c| s.ground.?.cuts.boxes.items[c] = undo.boxes[2 * k + 1];
+            for (s.rules) |*w| w.add(b);
+            if (s.mask_windows.len > 0) for (s.mask_windows[s.placed.tags.items[i]]) |*w| w.add(b);
+        }
+        @memcpy(s.whole, undo.whole);
+        @memcpy(s.added, undo.added);
+    }
+
     // ---- private ----
+
+    /// Takes square `i` of `placed` out of everything but the coupling.
+    fn drop(s: *Selection, i: u32) void {
+        const b = s.placed.boxes.items[i];
+        for (s.rules) |*w| w.remove(b);
+        if (s.mask_windows.len > 0) for (s.mask_windows[s.placed.tags.items[i]]) |*w| w.remove(b);
+        if (s.kinds.items[i].square) |c| s.ground.?.cuts.remove(c);
+        s.placed.remove(i);
+    }
 
     fn allows(s: *const Selection, b: Bbox) bool {
         return for (s.rules) |*w| (if (!w.allows(b)) break false) else true;
@@ -188,25 +237,16 @@ pub const Selection = struct {
         }
         for (s.whole, s.delta) |*w, d| w.* += d;
         for (s.added, s.load) |*a, l| a.* += l;
-        const out = &s.drawn[on];
-        try s.put(square, on);
-        try out.squares.append(s.gpa, square);
-        if (tie) |t| switch (t) {
-            .cut => |c| {
-                try s.ground.?.draw(s.gpa, c);
-                try out.cuts.append(s.gpa, c);
-            },
-            .link => |b| {
-                try s.put(b, on);
-                try out.links.append(s.gpa, b);
-            },
-        };
+        const cut: ?u32 = if (tie) |t| (if (t == .cut) try s.ground.?.draw(s.gpa, t.cut) else null) else null;
+        try s.put(square, on, .{ .square = cut });
+        if (link) |b| try s.put(b, on, .link);
         return true;
     }
 
     /// `piece` into the placed fill and its mask's windows.
-    fn put(s: *Selection, piece: Bbox, on: u32) Allocator.Error!void {
+    fn put(s: *Selection, piece: Bbox, on: u32, kind: Kind) Allocator.Error!void {
         try s.placed.add(s.gpa, piece, on);
+        try s.kinds.append(s.gpa, kind);
         if (s.mask_windows.len > 0) for (s.mask_windows[on]) |*w| w.add(piece);
     }
 

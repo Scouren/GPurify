@@ -55,6 +55,9 @@ pub fn write(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, inpu
             note = try std.fmt.allocPrint(arena, "{d} fill squares", .{total});
             if (options.eco) note = try std.fmt.allocPrint(arena, "{s}, {d} kept, {d} removed, {d} added", .{ note, kept, removed, total - kept });
             if (ties[0] + ties[1] > 0) note = try std.fmt.allocPrint(arena, "{s}, tied by {d} cuts and {d} links", .{ note, ties[0], ties[1] });
+            for (filled.items) |f| if (f.foreign > 0) {
+                try err.print("note: --eco: {d} rectangles on {s} are none its fill line draws: kept as the design's (did its size, link or space change since the earlier fill?)\n", .{ f.foreign, f.name });
+            };
             for (filled.items) |f| for (f.coupling) |c| {
                 note = try std.fmt.allocPrint(arena, "{s}; {s}: {d:.6} fF coupling added", .{ note, c.net, c.added_ff });
             };
