@@ -51,7 +51,12 @@ fn held(a: Allocator, kind: []const u8, keys: []const u8) !Held {
 /// `held` with the bumps' left edges at `at` and `tall` nm bumps; `error.Touching` when two
 /// pillars meet.
 fn heldAt(a: Allocator, at: [3]i64, tall: i64, kind: []const u8, keys: []const u8) !Held {
-    const deck = try std.fmt.allocPrint(a, "{s}extraction {s}\n", .{ deck_head, kind });
+    return heldOn(a, try std.fmt.allocPrint(a, "{s}extraction {s}\n", .{ deck_head, kind }), "", at, tall, keys);
+}
+
+/// `heldAt` with each die on `deck` and die A stated with `die_keys`;
+/// `error.BackFace` when a joint region is asked of a face-to-back bond.
+fn heldOn(a: Allocator, deck: []const u8, die_keys: []const u8, at: [3]i64, tall: i64, keys: []const u8) !Held {
     var strings: geom.StrTable = .empty;
     var read: [2]gpurify.Die = undefined;
     for (&read, [2]i64{ 0, 500 }) |*r, shift| {
@@ -64,9 +69,9 @@ fn heldAt(a: Allocator, at: [3]i64, tall: i64, kind: []const u8, keys: []const u
         r.* = try gpurify.readDie(a, try harness.written(a, deck, &l), deck, "d.deck", &strings, &load_diag);
     }
     const json = try std.fmt.allocPrint(a,
-        \\{{ "dies": [ {{ "name": "XA", "layout": "a.gds", "deck": "d" }}, {{ "name": "XB", "layout": "b.gds", "deck": "d" }} ],
+        \\{{ "dies": [ {{ "name": "XA", "layout": "a.gds", "deck": "d"{s} }}, {{ "name": "XB", "layout": "b.gds", "deck": "d" }} ],
         \\   "bonds": [ {{ "a": {{ "die": "XA", "layer": "bump" }}, "b": {{ "die": "XB", "layer": "bump" }}, {s} }} ] }}
-    , .{keys});
+    , .{ die_keys, keys });
     var system_diag: ingest.system.Diagnostic = .{};
     const spec = try ingest.system.parseSystem(a, json, "", &system_diag);
     const models = try gpurify.system.allModels(a, &read);
@@ -77,6 +82,7 @@ fn heldAt(a: Allocator, at: [3]i64, tall: i64, kind: []const u8, keys: []const u
     var assembly: gpurify.system.pex.Assembly = .{};
     _ = gpurify.system.checkSystem(testing.allocator, a, &spec, &read, &.{ null, null }, &reference, &strings, .{ .device = .cpu, .out = &assembly }, &outputs, &diag) catch |err| {
         if (std.mem.indexOf(u8, diag.why, "meets its neighbour") != null) return error.Touching;
+        if (std.mem.indexOf(u8, diag.why, "joint_region all needs a face-to-face bond") != null) return error.BackFace;
         std.debug.print("system refused: {s}\n", .{diag.why});
         return err;
     };
@@ -173,4 +179,20 @@ test "a hybrid bond is its contact over the shared area, and has no column to co
     }
     try testing.expectEqual(stated.coupling, hybrid.coupling);
     try testing.expectEqual(stated.ground, hybrid.ground);
+}
+
+test "joint_region all asks for a joint region where no net is field solved" {
+    // Oracle: spec example. A joint region needs two front faces: with die
+    // A's bumps its TSV back, the pair extracts under `field`, where these
+    // closed-form nets ask for no region, and is refused under `all`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const one = "connect conductors [bump]\n";
+    try testing.expectEqual(1, std.mem.count(u8, deck_head, one));
+    const deck = try std.mem.concat(a, u8, &.{ try std.mem.replaceOwned(u8, a, deck_head, one, "layer met1 = gds(1, 0)\nlayer tsv = gds(2, 0)\nconnect conductors [met1, bump]\n"), "extraction rcc coupling_halo 10\n" });
+    const tsv = ", \"tsv\": { \"layer\": \"tsv\", \"front\": \"met1\", \"back\": \"bump\" }";
+    const column = "\"pillar\": { \"height_nm\": 0, \"contact_ohm_um2\": 0.6 }, \"joint_region\": ";
+    _ = try heldOn(a, deck, tsv, lefts, 2_000, column ++ "\"field\"");
+    try testing.expectError(error.BackFace, heldOn(a, deck, tsv, lefts, 2_000, column ++ "\"all\""));
 }

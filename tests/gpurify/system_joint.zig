@@ -288,7 +288,9 @@ test "a pillar holds the faces apart in the joint region" {
     // Oracle: a reference composition, as above, with a 250 nm pillar in a
     // dielectric of 4: the flat stack draws die B's rows 250 nm higher and
     // its substrate at 1750 nm, grown by twice that. The gap's own
-    // permittivity is `extract.bond_stack`'s test, on the profile.
+    // permittivity is `extract.bond_stack`'s test, on the profile. Slow
+    // tier: two joint solves.
+    if (!paths.slow_tests) return;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -311,6 +313,9 @@ test "joint_region all couples closed-form nets as the region solves them" {
     // line the plates couple exactly as the field-solved pair's, and each
     // ground moves from its closed-form value by what the region moved the
     // field-solved pair's from its own; without the key nothing couples.
+    // Slow tier: two joint solves; system_pillar.zig holds that the key
+    // reaches the region.
+    if (!paths.slow_tests) return;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
