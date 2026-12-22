@@ -11,7 +11,10 @@
 //!   params.deck), flat against hierarchical, alone and placed in a parent
 //!   at every reflection, a quarter turn and an array
 //! - determinism over worker counts, the fallback to flat with its reason
+//! - without the flat layout (every row `.cell`): the same differentials,
+//!   the run leaving out the flat store, or building it with its reason
 //! - `pub const rows`: the ERC rows the suites add to the generator's deck
+//! - `pub const cell_rows`: the `.cell` kinds' rows alone
 //! - `pub const Report = struct`, `pub fn runErc(a: Allocator, gds_bytes: []const u8, deck: []const u8, hierarchical: bool, threads: u16) !Report`
 
 const std = @import("std");
@@ -25,16 +28,19 @@ const paths = @import("paths");
 const gen = @import("hier_lvs_gen.zig");
 const gpa = testing.allocator;
 const io = testing.io;
+const Why = gpurify.hier_drc.need.Why;
 
 /// Every `.cell` kind's rows, each measure of `fanout`, and one row the
 /// table sends flat (`unconnected_pin`), after the generator's deck.
-pub const rows =
+pub const rows = cell_rows ++ "rule pin unconnected_pin(met1)\n";
+
+/// Every `.cell` kind's rows alone: a deck of them reads no flat layout.
+pub const cell_rows =
     \\rule fg floating_gate(; labels_are_ports: false)
     \\rule fg.labels floating_gate(; labels_are_ports: true)
     \\rule fo.count fanout(; max: 1)
-    \\rule fo.area fanout(; max_area: 0.4um2)
+    \\rule fo.area fanout(; max_area: 0.2um2)
     \\rule fo.load fanout(; max_load: 1.5, weight_models: ["pmos"], weights: [2])
-    \\rule pin unconnected_pin(met1)
     \\
 ;
 
@@ -43,6 +49,12 @@ pub const Report = struct {
     json: []const u8,
     flat_because: ?[]const u8,
     trace: gpurify.hier_erc.Trace,
+    /// Load left out the flat store; else why it built it, and why ERC's
+    /// rules could not be checked without it.
+    flatless: bool,
+    need: ?gpurify.hier_drc.need.Why,
+    cells_because: ?[]const u8,
+    extent: geom.Bbox,
     /// Findings per rule id, in the report's rule order.
     found: []const struct { []const u8, u32 },
 };
@@ -55,14 +67,24 @@ pub fn runErc(a: Allocator, gds_bytes: []const u8, deck: []const u8, hierarchica
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds_bytes });
     try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
     var diag: gpurify.RunDiagnostic = .{};
-    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true }, .erc_hierarchical = hierarchical, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
+    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true }, .erc_mode = if (hierarchical) .hierarchical else .flat, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
     const r = try gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, options, &.{}, &diag);
+    if (r.loaded.hierarchy != null) try testing.expectEqual(0, r.loaded.store.polyCount());
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
     var out: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
     var found: std.ArrayList(struct { []const u8, u32 }) = .empty;
     for (r.outputs.runs.items) |run| try found.append(a, .{ r.loaded.strings.resolve(run.rule), run.violations });
-    return .{ .json = out.written(), .flat_because = r.outputs.erc_flat_because, .trace = r.outputs.erc_trace, .found = found.items };
+    return .{
+        .json = out.written(),
+        .flat_because = r.outputs.erc_flat_because,
+        .trace = r.outputs.erc_trace,
+        .flatless = r.loaded.hierarchy != null,
+        .need = if (r.loaded.flat_need) |n| n.why else null,
+        .cells_because = r.loaded.erc_cells_because,
+        .extent = gpurify.designExtent(&r.loaded),
+        .found = found.items,
+    };
 }
 
 // ---- tests ----
@@ -214,6 +236,133 @@ test "every ERC fixture gives the flat report hierarchically under its deck" {
     // three single placements and a 2 x 2 array), all from the cell.
     try testing.expectEqual(1, float_gate_alone);
     try testing.expectEqual(7, float_gate_placed);
+}
+
+test "without the flat layout, hierarchical ERC gives the flat report on seeded random hierarchies" {
+    // Oracle: the flat run of the same layout, as above, byte for byte. A
+    // deck of `.cell` rows alone, its top labels bound to no net: load
+    // leaves out the flat store, or builds it saying why where the cells
+    // cannot give flat ids without it (placements the extraction expands).
+    // Not vacuous: both happen over the seeds, each rule finds something
+    // without the flat store, and the hierarchy's die is the flat store's.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const unlabelled = try std.mem.replaceOwned(u8, a, gen.deck, "connect label met2_label names met2\n", "");
+    const deck = try std.mem.concat(a, u8, &.{ unlabelled, cell_rows });
+    var flatless: u32 = 0;
+    var built: u32 = 0;
+    var any: [5]bool = @splat(false);
+    for (0..12) |seed| {
+        // A third of the seeds overlap placements, which the extraction
+        // expands: those build the store.
+        const design = try gen.generate(a, .{ .seed = seed, .overlaps = seed % 3 == 0 });
+        const bytes = try gen.layout(a, &design);
+        const flat = try runErc(a, bytes, deck, false, 1);
+        const hier = try runErc(a, bytes, deck, true, 1);
+        try testing.expect(!flat.flatless);
+        try testing.expectEqualStrings(flat.json, hier.json);
+        try testing.expectEqual(null, hier.flat_because);
+        if (hier.flatless) {
+            flatless += 1;
+            try testing.expectEqual(flat.extent, hier.extent);
+            for (hier.found) |f| for ([_][]const u8{ "fg", "fg.labels", "fo.count", "fo.area", "fo.load" }, &any) |name, *seen| {
+                if (std.mem.eql(u8, f[0], name) and f[1] > 0) seen.* = true;
+            };
+        } else {
+            built += 1;
+            if (hier.need.? != .erc_cells) std.debug.print("seed {d}: flat store built: {any}\n", .{ seed, hier.need });
+            try testing.expectEqual(Why.erc_cells, hier.need.?);
+            try testing.expect(hier.cells_because != null);
+        }
+    }
+    try testing.expect(flatless > 0);
+    try testing.expect(built > 0);
+    for (any) |seen| try testing.expect(seen);
+}
+
+test "without the flat layout, every ERC fixture gives the flat report under its deck's cell rows" {
+    // Oracle: the flat run of each fixture of tests/fixtures/erc under
+    // tests/fixtures/params.deck's layers and connectivity with its
+    // `floating_gate` row and a `fanout` row, byte for byte, alone and
+    // placed four ways. Not vacuous: the placed fixtures leave out the flat
+    // store (their labels sit below the top), the floating gate is found
+    // at each of its seven placements, and the die is the flat store's.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
+    defer root.close(io);
+    const params = try root.readFileAlloc(io, "tests/fixtures/params.deck", a, .limited(1 << 20));
+    var deck: std.ArrayList(u8) = .empty;
+    var lines = std.mem.splitScalar(u8, params, '\n');
+    while (lines.next()) |line| if (!std.mem.startsWith(u8, line, "rule ") or std.mem.indexOf(u8, line, "floating_gate(") != null) {
+        try deck.appendSlice(a, line);
+        try deck.append(a, '\n');
+    };
+    try deck.appendSlice(a, "rule fo.count fanout(; max: 1)\n");
+    var dir = try root.openDir(io, "tests/fixtures/erc", .{ .iterate = true });
+    defer dir.close(io);
+    var names: std.ArrayList([]const u8) = .empty;
+    var it = dir.iterate();
+    while (try it.next(io)) |entry| if (std.mem.endsWith(u8, entry.name, ".gds")) try names.append(a, try a.dupe(u8, entry.name));
+    std.mem.sort([]const u8, names.items, {}, lessName);
+    try testing.expect(names.items.len >= 30);
+    var placed_flatless: u32 = 0;
+    var float_gate_placed: u64 = 0;
+    for (names.items) |name| {
+        const alone = try dir.readFileAlloc(io, name, a, .limited(1 << 24));
+        for ([_][]const u8{ alone, try placedFour(a, alone) }, 0..) |bytes, wrapped| {
+            const flat = try runErc(a, bytes, deck.items, false, 1);
+            const hier = try runErc(a, bytes, deck.items, true, 1);
+            testing.expectEqualStrings(flat.json, hier.json) catch |err| {
+                std.debug.print("fixture {s} (placed: {d})\n", .{ name, wrapped });
+                return err;
+            };
+            if (hier.flatless) try testing.expectEqual(flat.extent, hier.extent);
+            if (wrapped == 1 and hier.flatless) placed_flatless += 1;
+            if (wrapped == 1 and !hier.flatless) std.debug.print("{s} placed: flat store built: {any} {?s}\n", .{ name, hier.need, hier.cells_because });
+            if (wrapped == 1 and std.mem.eql(u8, name, "ERC_FLOAT_GATE.gds")) {
+                try testing.expect(hier.flatless);
+                float_gate_placed = hier.trace.cell_findings;
+            }
+        }
+    }
+    try testing.expectEqual(names.items.len, placed_flatless);
+    try testing.expectEqual(7, float_gate_placed);
+}
+
+test "without the flat layout, a channel that conducts in a cell fails the run as the flat run does" {
+    // Oracle: the flat extraction's guard (check/topology/channel.zig): a
+    // MOS marker over its source/drain conductor refuses the flat run. The
+    // hierarchical run, which would leave out the flat store, must refuse
+    // it the same way, and both refuse nothing once the conductor is
+    // derived with the channel taken out.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(a, &.{
+        .{ .name = "LEAF", .rects = &.{ .{ 1, 0, .{ 0, 0, 300, 100 } }, .{ 2, 0, .{ 100, -50, 200, 150 } } } },
+        .{ .name = "TOP", .refs = &.{ .{ .cell = "LEAF" }, .{ .cell = "LEAF", .at = .{ 1000, 0 } } } },
+    }, &bytes);
+    const head =
+        \\grid 1nm
+        \\layer diff = gds(1, 0)
+        \\layer poly = gds(2, 0)
+        \\layer gate = poly and diff
+        \\layer sd = diff not poly
+        \\
+    ;
+    const rules = "rule fg floating_gate(; labels_are_ports: false)\nrule fo fanout(; max: 1)\n";
+    const conducts = head ++ "connect conductors [diff, poly]\ndevice mos gate model \"n\" terminals [poly, diff, diff]\n" ++ rules;
+    try testing.expectError(error.ConductingChannel, runErc(a, bytes.items, conducts, false, 1));
+    try testing.expectError(error.ConductingChannel, runErc(a, bytes.items, conducts, true, 1));
+    const derived = head ++ "connect conductors [sd, poly]\ndevice mos gate model \"n\" terminals [poly, sd, sd]\n" ++ rules;
+    const flat = try runErc(a, bytes.items, derived, false, 1);
+    const hier = try runErc(a, bytes.items, derived, true, 1);
+    try testing.expect(hier.flatless);
+    try testing.expectEqualStrings(flat.json, hier.json);
 }
 
 /// `gds` (one top cell) with a parent placing that cell three times (as

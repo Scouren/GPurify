@@ -30,6 +30,7 @@ const Setup = struct {
     plan: gpurify.schedule.Plan = .{},
     checks: gpurify.Checks = .all,
     mode: ?gpurify.hier_drc.Mode = null,
+    erc_mode: ?gpurify.hier_drc.Mode = null,
     markers: bool = false,
     deselect: []const []const u8 = &.{},
     tool: []const u8 = "test",
@@ -49,7 +50,7 @@ const changed_options = .{
     .{ "random_walk", 0.5 },
     .{ "loops", @as(@FieldType(gpurify.RunOptions, "loops"), .{ .ladder = true }) },
     .{ "drc_mode", .flat },
-    .{ "erc_hierarchical", true },
+    .{ "erc_mode", .hierarchical },
     .{ "pex_hierarchical", true },
     .{ "tile_um", 2.0 },
     .{ "shorts", @as(@FieldType(gpurify.RunOptions, "shorts"), .{ .supplies_first = true }) },
@@ -79,6 +80,9 @@ const Ran = struct {
     notes: []const []const u8 = &.{},
     refusal: ?checkpoint.Refusal = null,
     failed: ?[]const u8 = null,
+    /// What a hierarchical ERC did: why it ran flat, or its cells.
+    erc_flat_because: ?[]const u8 = null,
+    erc_cells: u32 = 0,
 };
 
 /// The layout and deck of a run, and its reference.
@@ -102,6 +106,7 @@ fn runCase(a: Allocator, dir: std.Io.Dir, case: Case, decks: []const gpurify.Nam
         .device = .{ .backend = .cpu, .min_work = .never, .threads = setup.threads },
         .schedule = setup.plan,
         .drc_mode = setup.mode,
+        .erc_mode = setup.erc_mode,
         .markers = setup.markers,
     };
     var inputs: gpurify.Inputs = .{ .layout = case.layout, .deck = case.deck, .reference = case.reference };
@@ -144,6 +149,8 @@ fn runCase(a: Allocator, dir: std.Io.Dir, case: Case, decks: []const gpurify.Nam
     var json: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".json.writeReport(&json.writer, &header, &loaded.strings, &loaded.deck.deck.layers, loaded.grid, &out.violations, &out.waived, out.runs.items, out.run_domain.items, out.refusals.items, summary);
     ran.report = json.written();
+    if (out.erc_flat_because) |why| ran.erc_flat_because = try a.dupe(u8, why);
+    ran.erc_cells = out.erc_trace.cells;
     const both: struct { gpurify.Outputs, gpurify.Summary } = .{ out, summary };
     ran.digest = try checkpoint.codec.digest(gpa, @TypeOf(both), &both);
     if (session) |*s| {
@@ -173,6 +180,8 @@ fn expectSame(want: Ran, got: Ran) !void {
     try testing.expectEqual(null, got.refusal);
     try testing.expectEqualStrings(want.report, got.report);
     try testing.expectEqualSlices(u8, &want.digest, &got.digest);
+    try testing.expectEqualDeep(want.erc_flat_because, got.erc_flat_because);
+    try testing.expectEqual(want.erc_cells, got.erc_cells);
 }
 
 /// For every k from 0 to the unit count (or, given a `seed`, for 0, the
@@ -302,7 +311,8 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
     // k = 0, every unit, and three k drawn from a fixed seed: asap7 over a
     // standard cell flat (1 and 4 threads), hierarchical and tiled (the
     // rule-at-a-time path), and a two-stage deck that stops at its dirty
-    // first stage.
+    // first stage; ERC hierarchical with it, its cells' trace and any
+    // reason it ran flat restored with the stage.
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -325,6 +335,7 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
         .{ .{ .layout = cell, .deck = "asap7" }, .{ .threads = 4 } },
         .{ .{ .layout = cell, .deck = "asap7" }, .{ .mode = .hierarchical, .checks = .{ .drc = true } } },
         .{ .{ .layout = cell, .deck = "asap7" }, .{ .mode = .tiled, .checks = .{ .drc = true } } },
+        .{ .{ .layout = cell, .deck = "asap7" }, .{ .mode = .hierarchical, .erc_mode = .hierarchical, .checks = .{ .drc = true, .erc = true } } },
         .{ .{ .layout = fail, .deck = "staged.deck" }, .{ .threads = 2 } },
     };
     for (runs, 0..) |r, n| {
@@ -332,6 +343,7 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
         defer sub.close(io);
         try sub.writeFile(io, .{ .sub_path = "staged.deck", .data = staged.items });
         const reference = try runCase(a, sub, r[0], &gpurify.pdks.decks, r[1], null);
+        if (r[1].erc_mode != null) try testing.expect(reference.erc_cells != 0 or reference.erc_flat_because != null);
         const units = try expectEveryStop(a, sub, r[0], &gpurify.pdks.decks, r[1], reference, 0xC4EC_0014 + n);
         try testing.expect(units >= 3);
     }

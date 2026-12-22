@@ -536,7 +536,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_hierarchical = checks.erc and hierarchy == .hierarchical, .pex_hierarchical = checks.pex and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .floorplan = floorplan },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .pex_hierarchical = checks.pex and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .floorplan = floorplan },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -774,11 +774,13 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(Backend.cuda, picked.backend);
     try testing.expectEqual(8, picked.threads.?);
     try testing.expectEqual(gpurify.hier_drc.Mode.hierarchical, picked.options.drc_mode.?);
-    try testing.expect(!cli.options.erc_hierarchical and !picked.options.erc_hierarchical);
-    // ERC follows --hierarchy hierarchical alone; tiled leaves it flat.
-    try testing.expect((try parseLine(a, "erc t --deck d --hierarchy hierarchical")).options.erc_hierarchical);
-    try testing.expect((try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.erc_hierarchical);
-    try testing.expect(!(try parseLine(a, "all t --deck d --hierarchy tiled")).options.erc_hierarchical);
+    try testing.expectEqual(null, cli.options.erc_mode);
+    try testing.expectEqual(null, picked.options.erc_mode);
+    // ERC takes --hierarchy as DRC does (tiled runs it flat), else the deck's.
+    try testing.expectEqual(.hierarchical, (try parseLine(a, "erc t --deck d --hierarchy hierarchical")).options.erc_mode.?);
+    try testing.expectEqual(.hierarchical, (try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.erc_mode.?);
+    try testing.expectEqual(.tiled, (try parseLine(a, "all t --deck d --hierarchy tiled")).options.erc_mode.?);
+    try testing.expectEqual(null, (try parseLine(a, "erc t --deck d")).options.erc_mode);
     // PEX follows --hierarchy hierarchical alone, on pex and all.
     try testing.expect((try parseLine(a, "pex t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
     try testing.expect((try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.pex_hierarchical);

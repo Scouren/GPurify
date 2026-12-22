@@ -37,7 +37,7 @@ options:
   --short-labels <file>                Temporary labels, NAME LAYER X Y in um, that seed short isolation alone.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
-  --hierarchy <flat|hierarchical|tiled> How DRC, ERC and PEX run the deck. Default: the deck's hierarchy line for DRC, else flat; flat for ERC, whose hierarchical run checks its per-cell kinds once per cell; flat for PEX, whose hierarchical run extracts each cell master once and writes a hierarchical netlist. The report and the flat network are the same.
+  --hierarchy <flat|hierarchical|tiled> How DRC, ERC and PEX run the deck. Default: the deck's hierarchy line for DRC and ERC, else flat; flat for PEX. ERC's hierarchical run checks its per-cell kinds once per cell; PEX's extracts each cell master once and writes a hierarchical netlist; tiled is DRC's alone. The report and the flat network are the same.
   --tile <um>                          Under --hierarchy tiled, the tile edge in um. Default chosen per rule from its shape count. The report is the same.
   --checkpoint <dir>                   Writes each rule and stage to this directory as it finishes, for --resume after a kill. The directory must hold none.
   --resume <dir>                       Continues a --checkpoint run: its finished rules and stages are read, not run again. The report is the same.

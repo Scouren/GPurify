@@ -31,11 +31,13 @@ may come before its rule.
 
 ## What a run does with them
 
-The whole-run mode is honoured. `hierarchy hierarchical` runs DRC as `--hierarchy hierarchical`
-does, and `hierarchy flat` as `--hierarchy flat`. When the command line and the deck disagree, the
-command line wins: `--hierarchy` given on the command line sets the mode, and the deck's line sets
-it only when the option is left out. With neither, DRC runs flat. Either way the report is the
-flat report, byte for byte; see [DRC-123](../drc/infrastructure.md#drc-123-hierarchical-processing).
+The whole-run mode is honoured, for DRC and ERC alike. `hierarchy hierarchical` runs them as
+`--hierarchy hierarchical` does, and `hierarchy flat` as `--hierarchy flat`. When the command line
+and the deck disagree, the command line wins: `--hierarchy` given on the command line sets the mode,
+and the deck's line sets it only when the option is left out. With neither, both run flat. Either
+way the report is the flat report, byte for byte; see
+[DRC-123](../drc/infrastructure.md#drc-123-hierarchical-processing) and
+[ERC-I1](../erc/hierarchy.md#erc-i1-hierarchical-erc).
 
 The per-rule and per-cell controls are not yet joined to the engine. A deck with a `hierarchy rule
 ... hierarchical` line, or a `hierarchy cell` line that is not `flat`, loads, but a run refuses every
