@@ -8,8 +8,12 @@
 //!
 //! The flat store is skipped only when every one of these holds, each
 //! read from the code that would otherwise read the flat store:
-//! - the run is hierarchical (`root.modeOf`) and checks DRC alone: ERC, LVS
-//!   and PEX read the flat store;
+//! - the run is hierarchical (`root.modeOf`) and checks no LVS or PEX,
+//!   which read the flat store; ERC, when selected, runs hierarchical too
+//!   (its own mode, `Request.erc_mode`), reads no side input (intent,
+//!   currents, power, switching activity bind to flat nets), and every
+//!   rule of its deck routes per cell (`hier_erc.kinds.allCell`); load then
+//!   checks those rules cell by cell before it settles (`erc_cells`);
 //! - the caller reads no flat layout after the run: a heat map takes the
 //!   die from it (`designExtent`), a derived-layer dump copies it;
 //! - no temporary short labels are given: they bind to the flat layout's
@@ -23,9 +27,10 @@
 //!   and source/drain conductor may overlap (both layers drawn and empty,
 //!   or the conductor not a conductor), and no root label on a label
 //!   layer (labels bind to nets, and a short between labelled nets fails
-//!   every run, whatever is selected);
+//!   every run, whatever is selected); with ERC selected, its cell-by-cell
+//!   extraction refuses a cell's conducting channel in place of the first;
 //! - the hierarchical reader accepts the layout;
-//! - every DRC rule runs per cell (`ruleNeed`): a local kind
+//! - every DRC rule runs per cell (`ruleNeed`), when DRC is selected: a local kind
 //!   (`kinds.route`), reading only drawn layers, free of slanted edges
 //!   unless the kind measures any angle alike (`kinds.anyAngle`). A rule
 //!   on a derived layer computed cell by cell (`localDerived`: booleans,
@@ -48,7 +53,7 @@
 //!
 //! Contents:
 //! - `pub const max_derived`
-//! - `pub const Request = struct { others, mode, layout_out, short_labels }`, `pub const Why = enum`, `pub const Need = struct`,
+//! - `pub const Request = struct { others, mode, layout_out, short_labels, drc, erc, erc_mode, erc_inputs }`, `pub const Why = enum`, `pub const Need = struct`,
 //!   `Need.write(n: Need, w: *Writer, rs: *const RuleSet, strings: *const StrTable) Writer.Error!void`
 //! - `pub const RuleLayers = struct`, `RuleLayers.slice(l: *const RuleLayers) []const LayerId`, `RuleLayers.derivedSlice(l: *const RuleLayers) []const LayerId`
 //! - `pub fn flatNeed(request: Request, deck: *const CompiledDeck, def: bool, hs: ?*const HierStore, root_labelled: bool) ?Need`
@@ -75,6 +80,7 @@ const kinds = @import("kinds.zig");
 const max_layers = @import("cells.zig").max_layers;
 const root = @import("root.zig");
 const Mode = root.Mode;
+const erc_kinds = @import("../hier_erc/kinds.zig");
 
 /// The derived layers one rule computes per frame, those it reads and
 /// those they are made from: asap7's two-sided gate edges take eight,
@@ -85,9 +91,10 @@ pub const max_derived = 20;
 /// What a run will do, as far as the flat store is concerned: what a
 /// caller asks load for before the deck is read.
 pub const Request = struct {
-    /// ERC, LVS or PEX is selected.
+    /// LVS or PEX is selected.
     others: bool,
-    /// The command line's DRC mode; null leaves it to the deck (`root.modeOf`).
+    /// The command line's mode for DRC, or for ERC when DRC is not
+    /// selected; null leaves it to the deck (`root.modeOf`).
     mode: ?Mode,
     /// The caller reads the flat layout after the run (a heat map's die,
     /// a derived-layer dump).
@@ -95,6 +102,14 @@ pub const Request = struct {
     /// Temporary short labels are given (`Inputs.short_labels`); load
     /// sets it from its inputs.
     short_labels: bool = false,
+    /// DRC is selected: its rules decide too (`ruleNeed`).
+    drc: bool = true,
+    /// ERC is selected, in `erc_mode` (null: the deck's).
+    erc: bool = false,
+    erc_mode: ?Mode = null,
+    /// ERC reads design intent, currents, power or switching activity;
+    /// load sets it from its inputs.
+    erc_inputs: bool = false,
 };
 
 /// Why a run builds the flat store; each names what reads it.
@@ -116,12 +131,15 @@ pub const Why = enum(u8) {
     derived_ids,
     slanted_layer,
     all_level_text,
+    erc_rule,
+    erc_inputs,
+    erc_cells,
 
     /// The reason, as the run prints it after "flattening: ".
     fn text(why: Why) []const u8 {
         return switch (why) {
             .flat_mode => "the run is flat",
-            .other_checks => "ERC, LVS or PEX is selected, and each reads the flat layout",
+            .other_checks => "ERC runs flat, or LVS or PEX is selected, and each reads the flat layout",
             .layout_output => "a heat map or a derived-layer dump is asked for, and each reads the flat layout",
             .short_labels => "temporary short labels are given, and they bind to the flat layout's shapes",
             .def_layout => "the layout is a DEF, which its reader flattens",
@@ -137,6 +155,9 @@ pub const Why = enum(u8) {
             .derived_ids => "it reads a derived layer, whose shape numbers come from the flat layout",
             .slanted_layer => "it reads a layer with a slanted edge",
             .all_level_text => "the deck places every cell's text as a label (`layout text_depth all`), and labels bind to nets",
+            .erc_rule => "an ERC rule's kind, or a `measure` rule, runs on the flat extraction",
+            .erc_inputs => "ERC reads design intent, currents, power or switching activity, which bind to the flat layout's nets",
+            .erc_cells => "ERC's rules could not be checked cell by cell without it",
         };
     }
 };
@@ -194,11 +215,14 @@ pub fn flatNeed(request: Request, deck: *const CompiledDeck, def: bool, hs: ?*co
     if (deckNeed(request, deck, def)) |n| return n;
     if (root_labelled) return .{ .why = .root_label };
     const h = hs orelse return .{ .why = .hierarchy_refused };
-    if (mayConduct(deck, h)) return .{ .why = .conducting_channel };
+    // With ERC, load extracts each cell as it checks ERC's rules
+    // (`hier_erc.checkCells`); that extraction refuses a conducting channel
+    // as the flat one does, and load then builds the store.
+    if (!request.erc and mayConduct(deck, h)) return .{ .why = .conducting_channel };
     var layers: RuleLayers = .{};
-    for (0..deck.drc.len()) |at| {
+    if (request.drc) for (0..deck.drc.len()) |at| {
         if (ruleNeed(&deck.drc, &deck.deck.layers, @intCast(at), h, &layers)) |why| return .{ .why = why, .rule = @intCast(at) };
-    }
+    };
     return null;
 }
 
@@ -208,6 +232,11 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
     const d = &deck.deck;
     if (root.modeOf(request.mode, &d.hierarchy) == .flat) return .{ .why = .flat_mode };
     if (request.others) return .{ .why = .other_checks };
+    if (request.erc) {
+        if (root.modeOf(request.erc_mode, &d.hierarchy) != .hierarchical) return .{ .why = .other_checks };
+        if (request.erc_inputs) return .{ .why = .erc_inputs };
+        if (!erc_kinds.allCell(&deck.erc)) return .{ .why = .erc_rule };
+    }
     if (request.layout_out) return .{ .why = .layout_output };
     if (request.short_labels) return .{ .why = .short_labels };
     if (def) return .{ .why = .def_layout };

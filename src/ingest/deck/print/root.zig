@@ -403,8 +403,8 @@ fn expression(p: *const Printer, out: *std.ArrayList(u8), program: []const sourc
     }
 }
 
-/// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate`, the
-/// process effects, `fill`, `widen`, `report`, `pex_device`, `extraction`,
+/// The cold models and edits: `pex_fill`, `pex_tsv`, `pex_substrate` and
+/// its junction, contact, doping and trench lines, the process effects, `fill`, `widen`, `report`, `pex_device`, `extraction`,
 /// in Rust's order.
 fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
     const d = p.source;
@@ -421,6 +421,13 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         const layers = try a.alloc([]const u8, s.layers.len);
         for (s.layers, layers) |l, *text| text.* = try std.fmt.allocPrint(a, "({s}nm, {s})", .{ try p.number(l[0]), try p.number(l[1]) });
         try out.print(a, "pex_substrate ports [{s}] backside {s} profile [{s}]\n", .{ try std.mem.join(a, ", ", s.ports), if (s.grounded) "grounded" else "floating", try std.mem.join(a, ", ", layers) });
+    }
+    for (d.pex_models.junctions.items) |j| try out.print(a, "pex_junction {s} depth {s}nm area {s}aF/um2 sidewall {s}aF/um grading {s} potential {s}mV bias {s}mV\n", .{ j.layer, try p.number(j.depth_nm), try p.number(j.area_af_um2), try p.number(j.sidewall_af_um), try p.number(j.grading), try p.number(j.potential_mv), try p.number(j.bias_mv) });
+    for (d.pex_models.contacts.items) |k| try out.print(a, "pex_contact {s} resistivity {s}\n", .{ k.layer, try p.number(k.ohm_um2) });
+    for (d.pex_models.regions.items) |r| {
+        if (std.math.isInf(r.ohm_cm)) {
+            try out.print(a, "pex_trench {s} depth {s}nm\n", .{ r.layer, try p.number(r.depth_nm) });
+        } else try out.print(a, "pex_doping {s} depth {s}nm resistivity {s}\n", .{ r.layer, try p.number(r.depth_nm), try p.number(r.ohm_cm) });
     }
     try print_process.effects(p, &d.pex_models, out);
     for (d.edits.fill.items) |f| try out.print(a, "fill {s} for {s} size {s} space {s} keep {s} avoid [{s}]\n", .{ f.layer, f.density, try p.dbu(f.size), try p.dbu(f.space), try p.dbu(f.keep), try std.mem.join(a, ", ", f.avoid) });

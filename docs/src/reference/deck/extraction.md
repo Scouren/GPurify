@@ -537,6 +537,45 @@ nets. The port layers are conductors. Every key is required, every value positiv
 stated once. No open PDK states its substrate profile, so it is the deck's. See
 [issue 12](https://github.com/OpenFAT/GPurify/issues/12).
 
+```text
+pex_junction <layer> depth <len> area <cap/area> sidewall <cap/len> grading <m> potential <volt> bias <volt>
+pex_contact <port layer> resistivity <ohm·um2>
+pex_doping <layer> depth <len> resistivity <ohm·cm>
+pex_trench <layer> depth <len>
+```
+
+```text
+pex_junction nwell depth 2um area 500aF/um2 sidewall 200aF/um grading 0.5 potential 800mV bias 1600mV
+pex_contact ptap resistivity 300
+pex_doping pplus depth 500nm resistivity 0.02
+pex_trench dti depth 6um
+```
+
+These lines say more about the silicon; each needs the `pex_substrate` line.
+
+- `pex_junction`: each net's connected shapes on the layer are a well or diffusion, a doped volume
+  `depth` deep whose boundary is one node in the silicon. PEX joins it to the net through the
+  junction's capacitance at its reverse bias, `C = (A · area + P · sidewall) / (1 + bias /
+  potential)^grading` over the volume's area `A` and perimeter `P` (the die's edge counts), the SPICE
+  diode's depletion law: `grading` 0.5 is an abrupt junction, 1/3 a linearly graded one. The new node
+  is the net's, after its other nodes; the capacitance is a DSPF `C` card and, in SPEF, a
+  `// junction <node> <node> <fF>` comment (the node is not one of the net's routing nodes). The
+  layer is a conductor and not a port layer. `grading` is between 0 and 1, `bias` at least 0, the
+  rest positive; one line per layer.
+- `pex_contact`: the port layer's shapes contact the silicon through a specific contact resistivity
+  in Ω·µm², a film over each shape's area. Positive; one line per port layer.
+- `pex_doping`: under the layer's shapes, down to `depth`, the silicon has `resistivity` (Ω·cm, a
+  bare number), an implant in the top of the profile. Positive.
+- `pex_trench`: under the layer's shapes, down to `depth`, the silicon is an insulator: a shallow or
+  deep trench. A trench through the slab cuts the silicon in two, and no resistor joins the halves.
+
+Where a cell lies under several `pex_doping` and `pex_trench` shapes, a trench wins, then the lines in
+deck order. A deck states at most 64 of them.
+
+A `pex_tsv` cut layer is neither a substrate port nor a `pex_junction` layer: its liner insulates it
+from the silicon, and its depletion is the `pex_tsv` line's (Through-silicon vias), so a deck that
+names it in both is refused rather than counting that depletion twice.
+
 ## Process effects
 
 ```text

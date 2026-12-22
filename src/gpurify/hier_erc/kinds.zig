@@ -22,11 +22,14 @@
 //!
 //! Contents:
 //! - `pub const Route = enum { cell, flat }`, `pub fn route(kind: Kind) Route`
+//! - `pub fn allCell(rs: *const RuleSet) bool`
 //! - `pub fn writeTable(w: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
-const Kind = @import("check").erc.Kind;
+const erc = @import("check").erc;
+const Kind = erc.Kind;
+const RuleSet = erc.RuleSet;
 
 /// How a kind is checked under a hierarchical ERC run.
 pub const Route = enum {
@@ -68,7 +71,7 @@ pub fn route(kind: Kind) Route {
         .power_switch, .retention_supply, .isolation_supply, .always_on_supply, .domain_supply => .flat,
         // Whole-net sums, network solves, simulations and die-wide maps.
         .density_cmp, .electromigration, .em_current_density, .em_rms, .em_peak, .em_thermal, .ir_drop, .dynamic_ir_drop => .flat,
-        .p2p_resistance, .sim_dc_path, .sim_floating_gate, .sim_operating, .thermal_map => .flat,
+        .p2p_resistance, .sim_dc_path, .sim_floating_gate, .sim_operating, .thermal_map, .substrate_noise => .flat,
         // ESD and latch-up read pads, clamps and paths across the die.
         .esd_cross_domain, .esd_exposed, .esd_ground_coupling, .esd_latchup, .esd_parasitic, .esd_path, .esd_pin_pair => .flat,
         .esd_clamp_resistance, .esd_topological, .esd_window, .esd_bump_p2p, .esd_transient, .esd_stage, .rail_clamp => .flat,
@@ -77,6 +80,14 @@ pub fn route(kind: Kind) Route {
         .matching, .matching_current, .matching_dummies, .matching_surroundings, .matching_well, .matching_symmetry => .flat,
         .matching_alignment, .matching_cluster, .matching_mismatch, .lde_limit => .flat,
     };
+}
+
+/// Whether every rule of `rs` routes `.cell` and it has no `measure`
+/// rule (those read the flat extraction): a hierarchical ERC run of `rs`
+/// then reads no flat layout. True for no rule.
+pub fn allCell(rs: *const RuleSet) bool {
+    for (rs.order.items) |slot| if (route(slot.kind) == .flat) return false;
+    return rs.measures.rule.items.len == 0;
 }
 
 /// The table, one line per kind in kind order: `name route`.

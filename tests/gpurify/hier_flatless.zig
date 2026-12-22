@@ -121,6 +121,10 @@ const Setup = struct {
     decks: []const gpurify.NamedDeck = &gpurify.pdks.decks,
     /// Temporary short labels' text, written as `l.txt`.
     short_labels: ?[]const u8 = null,
+    /// ERC's mode on the second run (the first is flat).
+    erc_mode: ?hier_drc.Mode = null,
+    /// A power table's text, written as `p.txt`.
+    power: ?[]const u8 = null,
 };
 
 // ---- private ----
@@ -154,7 +158,11 @@ fn runCase(a: Allocator, dir: std.Io.Dir, setup: Setup, mode: ?hier_drc.Mode) !R
         try dir.writeFile(io, .{ .sub_path = "l.txt", .data = text });
         inputs.short_labels = "l.txt";
     }
-    const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = setup.checks, .drc_mode = mode, .reads_layout = setup.reads_layout }, setup.decks, &diag);
+    if (setup.power) |text| {
+        try dir.writeFile(io, .{ .sub_path = "p.txt", .data = text });
+        inputs.power = "p.txt";
+    }
+    const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = setup.checks, .drc_mode = mode, .erc_mode = if (mode == .flat) .flat else setup.erc_mode, .reads_layout = setup.reads_layout }, setup.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".json.writeReport(&out.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived, r.outputs.runs.items, r.outputs.run_domain.items, r.outputs.refusals.items, r.summary);
@@ -213,7 +221,8 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
 fn keepsRead(why: Why) bool {
     return switch (why) {
         .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .all_level_text, .hierarchy_refused => false,
-        .conducting_channel, .root_label, .flat_kind, .derived_layer, .derived_ids, .slanted_layer => true,
+        .erc_rule, .erc_inputs => false,
+        .conducting_channel, .root_label, .flat_kind, .derived_layer, .derived_ids, .slanted_layer, .erc_cells => true,
     };
 }
 
@@ -329,11 +338,19 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         text: []const u8 = "",
     };
     const def_setup: Setup = .{ .layout = "top.def", .lef = &.{"tech.lef"} };
+    const erc_hier: Setup = .{ .checks = .{ .drc = true, .erc = true }, .erc_mode = .hierarchical };
     const cases = [_]Case{
         .{ .why = null },
         // The deck's own `hierarchy flat`, no mode on the command line.
         .{ .extra = "hierarchy flat\n", .mode = null, .why = .flat_mode },
         .{ .setup = .{ .checks = .{ .drc = true, .erc = true } }, .why = .other_checks },
+        // ERC hierarchical too, every row of it per cell: load checks them
+        // cell by cell and leaves the store out.
+        .{ .extra = "rule fg floating_gate(; labels_are_ports: false)\n", .setup = erc_hier, .why = null },
+        .{ .extra = "connect conductors [a]\nrule pin unconnected_pin(a)\n", .setup = erc_hier, .why = .erc_rule },
+        .{ .setup = .{ .checks = .{ .drc = true, .erc = true }, .erc_mode = .hierarchical, .power = "# none\n" }, .why = .erc_inputs },
+        // A global layer is one net across every cell: no cell is closed.
+        .{ .extra = "connect conductors [a]\nconnect global v\n", .setup = erc_hier, .why = .erc_cells },
         // A heat map or a layer dump (`--heatmap`, `--dump-layers`): the
         // die and the layers come from the flat layout, the flat run's.
         .{ .setup = .{ .reads_layout = true }, .why = .layout_output },

@@ -1,0 +1,242 @@
+id	state	package	gap	left
+D01	partial	DRC-ANGLE	45-degree edges in every remaining kind	isotropic octilinear sizing for max_width; wire-band enclosure, wide_dependent_spacing and min_extension on 45-degree layers
+D02	partial	DRC-ANGLE	Arbitrary angles on an exact rational or integer grid in every kind	the kinds that still refuse an any-angle layer; an angle tolerance
+D03	partial	DRC-ANGLE	DIAGWIDTH, DIAGSPACING and DIAGMINEDGELENGTH as rule kinds	a diagonal edge against an axis edge; a KLayout comparison
+D04	partial	DRC-ANGLE	Edge enclosure that sees diagonal gaps	edge enclosure off 45 degrees
+D05	partial	DRC-REST	Deck-chosen severity	severity chosen by the deck per input exception; a note for spikes
+D06	undefined		LEF58_WIDTHTABLE fracture into rectangles, WRONGDIRECTION, ORTHOGONAL	ORTHOGONAL has no public definition
+D07	undefined		LENGTH qualifier and negative parallel run length on wrong-direction width and spacing	LENGTH and negative run length have no public definition; OpenROAD drops them
+D08	undefined		LEF58_MINSTEP CONVEXCORNER, CONCAVECORNER with a second length	the corner and between-length forms have no public definition; OpenROAD parses and never checks them
+D09	undefined		Path length of a bent feature	path length of a bent feature has no public definition
+D10	closed		PROTRUSIONWIDTH with a positive LENGTH	no second checker exists to compare with
+D11	partial	DRC-MASK	Two-widths table	SAMEMASK; the other qualifiers are undefined in public
+D12	partial	DRC-REST	Stub-width RANGE and SPACINGTABLE INFLUENCE	the over-hold near a wide corner (fails closed)
+D13	partial	DRC-MASK	End-of-line qualifiers	SAMEMASK; OTHERENDWIDTH and EQUALRECTWIDTH are ambiguous in public text
+D14	undefined		LEF58_EOLKEEPOUT CLASS	LEF58_EOLKEEPOUT CLASS has no public definition
+D15	closed		ASAP7 M4.S.4 tip-to-tip by width class	
+D16	partial	DRC-MASK	Corner spacing	SAMEMASK; sky130 poly.4 over-reports; the other qualifiers are undefined
+D17	undefined		Forbidden spacing	WIDTH/WITHIN/TWOEDGES have no public definition
+D18	closed		Maximum spacing between wires on a routing layer	no public value to ship
+D19	partial	DRC-REST	Track grids	a DEF's TRACKS read into the row; FIRSTLASTPITCH; SAMEMASK
+D20	undefined		Span-length table ORTHOGONAL	ORTHOGONAL is not defined well enough to measure
+D21	partial	DECKS-SKY	Selectable reading of direction-dependent spacing	the switch in the shipped sky130 deck
+D22	partial	DRC-MASK	Limits inside implemented rows	LEF58_AREA MASK and trim-layer forms
+D23	undefined		LEF58_ENCLOSURE EOL	no public definition of a violation
+D24	undefined		"Meet one of several rows" enclosure semantics	LEF58_ENCLOSURETABLE is absent from public text; one-of-several is done
+D25	undefined		LEF58_SPACING EXACTALIGNED	the LEF form has no public definition
+D26	partial	DRC-REST	Cut-class tables	spacing-table qualifiers with no deck spelling (DEFAULT, SAMEVIA, NOPRL and others)
+D27	partial	DRC-REST	LEF58_MINIMUMCUT AREA, SAMEMETALOVERLAP, FULLYENCLOSED	min_cuts AREA, SAMEMETALOVERLAP and FULLYENCLOSED are refused
+D28	partial	DRC-REST	Keep-out zone	zones that grow differently along and across
+D29	undefined		Slotting rules GF180 MSLOT.4b and MSLOT.6	MSLOT.4b and MSLOT.6 conditions are refused by name
+D30	partial	DECKS-SKY	Wells as nets and text tags for cross-layer net spacing	hv.nwell.1's text tags; vhvi.8's text is not public
+D31	partial	DECKS-SKY	sky130 x.22 exemption labels and areaid.stdcell exclusion	the areaid.stdcell exclusion in the shipped deck
+D32	partial	DECKS-SKY	Conditional seal-ring rule	x.27 in the shipped deck
+D33	closed		Pad, bump, pillar and circuit-under-pad check kinds	the kinds exist; the shipped rows belong to F30
+D34	partial	DECKS-SKY	Per-placement pcell rules	x.26 and x.27 in the shipped deck
+D35	closed		Cell edge-type spacing	
+D36	partial	DECKS-GF	Own kinds or shipped deck rows for checks that are only expressible	gf180 DCF, DPF and DM fill and no-fill rows
+D37	undefined		PARALLELSAMEMASK pre-coloured spacing	PARALLELSAMEMASK has no public definition
+D38	undefined		Line-end, corner and via stitch bans	values not public
+D39	undefined		Further TRIMMETAL rules	values not public
+D40	partial	DRC-MASK	SADP	bent lines
+D41	undefined		SAQP and SALELE decomposition	SAOP and SALELE values not public
+D42	partial	DRC-MASK	Cut-mask rule kinds	a KLayout comparison
+D43	partial	DRC-MASK	Decomposition as an output	a KLayout comparison; conflict repair
+D44	external		EUV-specific rules	EUV rule definitions are not public
+D45	external		Gate-all-around and nanosheet device rules	gate-all-around rule definitions are not public
+D46	partial	DRC-DFM	DFM scoring beyond space, width and enclosure	scores for other checks and per cell
+D47	closed		Critical area for opens	
+D48	partial	DRC-DFM	CMP topography simulation and lithography process-window hotspots	pattern classes and an aerial proxy; calibrated models are a foundry's
+D49	partial	DRC-DFM	Pattern matching with ranged	ranges on distances between shapes; patterns that are not rectangles
+D50	partial	LANG	Equations over measured values written in the text deck	sources for widths, facing pairs, corners, two-layer relations and nets
+D51	closed		Via doubling driven by the redundancy score	
+D52	closed		Layout-dependent-effect and stress limits as DRC kinds	values are the deck's
+D53	closed		Layer selection by net after extraction	
+D54	partial	LANG	User-defined properties carried on shapes and results	properties in the text report and the results database
+D55	partial	LANG	Custom rules written in the deck language or a scripting language	the same missing sources as D50
+D56	closed		Rule selection at run time and named check recipes on the command line	
+D57	partial	HIER-REST	A deck `include` statement	hierarchy controls per rule and per cell
+D58	partial	HIER-REST	Hierarchical rule evaluation per cell with context-dependent interactions	kinds and derived layers that still build the flat layout for shipped decks
+D59	open	SOC	Gray-boxing of unfinished blocks	
+L01	partial	LVS-REST	Read LEF58_MUSTJOINALLPORTS	a regression test for must-join; a colon-suffix report switch
+L02	closed		Isolate opens	
+L03	partial	LVS-REST	Targeted short isolation	extract only the connectivity a selection needs
+L04	closed		One cut joining an ordered list of lower layers, with upper layers shielding lower ones	
+L05	closed		One-way soft connect with a rule for which net wins	
+L06	partial	LVS-REST	Text policy	names, illegal characters, merging of same-named open nets
+L07	partial	LVS-REST	Port objects on separate port text and polygon layers	ignoring trivial ports
+L08	partial	LVS-REST	Power and ground name lists used by extraction and compare	supply handling per cell
+L09	closed		Policy for duplicate layout cell definitions at read time	
+L10	partial	3D-REST	3D connectivity	rotated or scaled dies; another top cell; a TSV landing on nothing
+L11	partial	LVS-REST	Programmable property computation in the deck	printing a program back; new names in r and c
+L12	partial	LVS-DEV	MOS W and L from seed-to-pin shared-edge lengths instead of the marker bounding box	junction terms summed over merges
+L13	partial	LVS-DEV	Bent-resistor path length	branched resistor bodies; a FastHenry check of the spiral forms
+L14	partial	LVS-DEV	FinFET junction terms	parallel merges do not sum the FinFET junction terms
+L15	partial	LVS-DEV	Device families	high-voltage and extended-drain MOS, resistor families, MIM and varactor sizes
+L16	partial	LVS-DEV	Subcircuit-modelled devices	parameters of a cell recognised by name; recognition by drawn topology
+L17	closed		Optional pins and a per-pin compare switch	
+L18	partial	LVS-DEV	Layout-dependent-effect parameters	diagonal and U-shaped gates; sd carried into merged devices
+L19	open	DECKS-*	Recognisers in the shipped decks	recognisers per shipped deck
+L20	undefined		Semi-series MOS reduction	Calibre's semi-series definition is not public; ours is stated
+L21	open	LVS-DEV	Device extraction by pattern matching	
+L22	partial	LVS-REST	Hierarchical comparison	statements that still send the run flat; the load path without flattening
+L23	closed		Equivalence points	
+L24	undefined		Gate recognition for AOI and OAI groups in any order and for mixed sizes	Calibre's recognition levels are not defined in public; ours is stated
+L25	closed		Reduction gated by a tolerance on named properties per element and model	
+L26	closed		Swappable pins on cells	
+L27	undefined		Filter options K, P and Q and the unlisted ones	Calibre's K, P and Q are not defined in public; ours are stated
+L28	closed		Tracing of differently named properties per element and model with absolute or ...	
+L29	partial	LVS-REST	Black boxes declared per side	unlabelled pins that could pair more ways are refused
+L30	closed		Netlist reading	
+L31	closed		Structured report	
+L32	partial	LVS-REST	Persistent cross-reference database for the extractor and a viewer	hierarchical circuits and exact terminal shapes in the databases
+L33	closed		Reduced early-design compare mode	
+L34	closed		OASIS layout input	
+L35	external		Layout and schematic read straight from OpenAccess or DFII	OpenAccess and DFII are closed databases
+L36	open	V-REAL	Parallel and GPU use in extraction and comparison, with a published LVS benchmark	parallel comparison and a published LVS benchmark; the GPU part is in GPU
+E01	partial	ERC-REST	Custom ERC rules through a deck-level or scripting interface	paths through a chosen device kind
+E02	partial	ERC-REST	Netlist-only	netlists with several subcircuits; card parameters
+E03	closed		Clamp recognition by circuit pattern	
+E04	closed		Derived internal supplies	
+E05	partial	ERC-REST	UPF and CPF reader	a retention register's supply pin; isolation clamp values
+E06	partial	ERC-REST	Path checks through other device types and pins, device property constraints, per-cell ...	per-cell types and checks; device checks
+E07	partial	ERC-REST	Analog constraints	units other than MOS; dummies across the channel
+E08	partial	ERC-REST	Simulator-coupled dynamic checks	interconnect resistance, corners and transient stimuli
+E09	closed		Export of the ESD sub-network as a SPICE netlist	
+E10	partial	ERC-REST	HCI static stress condition	a safe operating area over voltage and current
+E11	external		Device aging	device aging needs a foundry's models
+E12	closed		ESD design window	values are the deck's
+E13	partial	3D-REST	CDM	a distributed body charge
+E14	partial	3D-REST	TLP and snapback device models, transient HBM and CDM simulation with competitive ...	asymmetric clamps; tester parasitics
+E15	partial	3D-REST	Multi-bump and bump-to-bump point-to-point resistance and current density	results reused per cell
+E16	closed		Finger-count, total-finger-width and ballast rules	
+E17	open	3D-REST	Package, 2.5D and 3D ESD with resistance, current, clamp size and CDM level	
+E18	open	3D-REST	System-level	system simulation beyond path existence
+E19	partial	ERC-REST	Latch-up	the ESDA checks the package left out
+E20	open	DECKS-*	Shipped-deck repairs	
+E21	closed		Multiple pads or bumps feeding one supply net	
+E22	closed		Dynamic IR with phased loads, vector-driven activity	FSDB is a closed format
+E23	partial	ERC-EM	Package, bump and wire inductance	via and mutual inductance; larger package models
+E24	partial	ERC-EM	Simulation-driven EM and IR	loads on terminal shapes; black-box pin currents; a SPICE .print reader
+E25	open	ERC-EM	Signal-net EM without simulated currents	
+E26	partial	ERC-EM	Device self-heating	electromigration that reads the thermal map; heat from neighbours
+E27	closed		Context-aware statistical EM budgeting and failure-rate accounting	
+E28	partial	ERC-EM	Chip thermal map and electro-thermal co-simulation	a thermal resistance per device; heat from signal nets
+E29	open	ERC-EM	IR-aware timing and IR-driven ECO	
+E30	closed		Substrate noise analysis	the size limit is P30's
+E31	open	ERC-EM	Reader for foundry EM rule files	a synthetic format; foundry formats are not public
+E32	undefined		Stress-voiding limits on vias landing on wide metal	no public rule limits vias landing on wide metal
+E33	open	ERC-EM	Backside power network in EM, IR and ESD	
+E34	closed		DEF top-down ANTENNAPIN values	
+E35	closed		Fix hints where the ratio moves with the diode or the router places the diode	
+E36	closed		Path-based plasma-damage checks	
+E37	closed		SOI- and FinFET-specific plasma-damage rules	values are the deck's
+E38	partial	ENH	Automatic antenna repair	the command, and a full DRC re-check of the edits
+E39	partial	DECKS-GF	Own kinds or shipped rows for expressible checks	the remaining LVESD rows
+E40	partial	ERC-REST	Least-resistive-path highlight, per-layer resistance breakdown, P2P heat map, ...	esd_pin_pair and esd_path are refused
+E41	closed		Net-, device- and path-keyed waivers for ERC results	
+E42	closed		What-if and floorplan-stage analysis	
+E43	closed		Hierarchical or distributed ERC with a published capacity and runtime	
+E44	open	INCR-REST	Incremental ERC	
+E45	external		Foundry-qualified ESD, latch-up, P2P/CD and EM decks with their limit values	foundry-qualified decks and limits
+P01	partial	PEX-ACC	Context-aware capacitance on every net	single couplings are off by up to 128 % at crossings
+P02	closed		Pattern pre-characterisation from the stack, generating the area, fringe and coupling ...	accuracy is P01's
+P03	closed		Floating-random-walk solver with user-set accuracy and per-net error bounds	
+P04	partial	PEX-ACC	Automatic engine choice	the choice is per net, not per region; crossings and dense buses are never flagged
+P05	partial	PEX-ACC	Full-chip field accuracy by tiling	the refined solve on the command line; full-chip tiling
+P06	partial	PEX-ACC	Validation against FastCap or FasterCap, FastHenry, an open random-walk solver and ...	CapBench; published error statistics per pattern class
+P07	open	P-ML	Machine-learned capacitance models	optional
+P08	partial	PEX-TECH	Conformal dielectrics and a per-layer dielectric beside a wire in the field solve	conformal dielectrics in the field solve
+P09	partial	PEX-TECH	Readers for text ITF and ICT stacks	technology files lowered into a deck's pex rows
+P10	partial	PEX-TECH	Low-k damage and micro-loading	the effects inside the field solve
+P11	partial	PEX-TECH	Width- and spacing-dependent etch bias and sheet-resistance tables	the effects inside the field solve; density-dependent coupling
+P12	partial	PEX-TECH	Multi-patterning colour and mask-shift effects	the effects inside the field solve
+P13	partial	PEX-TECH	Device region	poly over the channel counted twice; CFET
+P14	closed		Stress and well-proximity parameters on the device cards	
+P15	closed		Non-Manhattan conductors	
+P16	open	PEX-TECH	Backside metal stack, nano-TSV and buried power rail	
+P17	partial	P-3D	3D-IC	coupling of nets that are not field solved; bump geometry
+P18	partial	P-3D	Fill	sideways coupling from fill to closed-form nets
+P19	closed		Per-corner temperature	
+P20	closed		Per-corner layout bias	
+P21	closed		Per-corner SPEF and DSPF as physical corners	
+P22	closed		Density corners and mask-shift corners	
+P23	closed		Sensitivity or statistical SPEF	
+P24	open	DECKS-*	Corner sets in the shipped decks	only where the PDK publishes corners
+P25	closed		Distributed resistance that follows the current path through bends, tees, width steps ...	
+P26	closed		Meshed resistance of wide plates and power devices	
+P27	closed		Loop inductance with a return-path search	loop resistance over a wide plane reads 1.9 % high
+P28	closed		Frequency-dependent R and L with skin and proximity effect, beyond the single 1 MHz point	
+P29	closed		S-parameter and broadband passive models	
+P30	partial	PEX-TECH	Substrate	more than 1500 grid lines per axis
+P31	closed		Substrate noise analysis and noise maps	
+P32	closed		SPEF reduced-net	
+P33	closed		Reduction	
+P34	closed		Selected-net and active-net extraction	
+P35	open	P-HIER	Hierarchical extraction and netlisting	in progress
+P36	closed		Extraction of LVS-dirty or partial layouts, black boxes, must-connect joins and ...	
+P37	open	INCR-REST	Incremental extraction	
+P38	closed		What-if and RC-scaling debug	
+P39	closed		Export of power-grid parasitics to third-party rail-analysis tools	
+P40	closed		Binary multi-corner parasitic database	
+P41	external		OpenAccess extracted view	OpenAccess is a closed database
+P42	open	DIST	Multi-machine extraction	
+P43	open	GPU	GPU random-walk extraction	
+P44	external		Foundry-qualified accuracy and foundry technology files per node and corner	foundry-qualified accuracy and technology files
+S01	partial	HIER-REST	Hierarchical DRC	the same as D58
+S02	partial	P-HIER	Hierarchical LVS, extraction and ERC	extraction (LVS and ERC are done)
+S03	partial	HIER-REST	Array- and repetition-aware processing	interacting arrays in kinds other than spacing
+S04	partial	HIER-REST	Per-rule choice of hierarchical, pseudo-hierarchical or flat-tiled evaluation, since ...	the choice per rule
+S05	closed		Streaming GDS reader	
+S06	closed		OASIS reader	
+S07	partial	HIER-REST	Out-of-core, tiled processing with halos sized by rule reach	derived and slanted layers; LVS, ERC and PEX stay untiled
+S08	partial	V-REAL	Rule-level and region-level parallelism on a thread pool	no measured wall-clock speed-up
+S09	open	DIST	Multi-host distributed execution, elastic scheduling, scheduler and cloud integration	
+S10	closed		Fault tolerance, checkpoint and restart	
+S11	partial	INCR-REST	On-disk result cache and persistent incremental state	ERC, LVS and PEX state
+S12	closed		Selective runs by rule, area or cell from the command line	
+S13	partial	INCR-REST	Automatic early-stage rule subset	ERC, LVS and PEX; measured gain is 1.35 to 1.56 times
+S14	closed		Long-lived resident process for interactive checking	
+S15	partial	INCR-REST	Streaming report output	findings held whole; databases rendered whole
+S16	open	GPU	GPU candidate-pair generation	
+S17	open	GPU	GPU booleans and derived layers, with derived data kept on the device	
+S18	open	GPU	GPU connectivity, LVS, antenna and pattern-based extraction	
+S19	open	GPU	GPU power-grid solve in place of the sequential CPU preconditioner	
+S20	open	GPU	A density kernel that keeps its data on the device	
+S21	open	GPU	Multi-GPU operation	
+S22	open	GPU	Measurements on data-centre GPUs	needs a data-centre card
+S23	partial	V-REAL	End-to-end benchmarks on named public designs against KLayout flat, tiled and deep ...	named public designs; LVS and PEX end to end
+S24	partial	SHIP-CI	Nightly CI that runs the comparison and GPU differentials	the jobs have never run on a hosted runner
+F01	closed		OASIS read and write	
+F02	closed		KLayout report-database and Calibre ASCII results writers with marker geometry	
+F03	closed		GDS layer-map import	
+F04	closed		UPF and CPF input	
+F05	open	SOC	3Dblox input for multi-die assemblies	
+F06	open	LIB	SDF output	
+F07	external		OpenAccess, Milkyway and NDM databases	closed databases
+F08	open	LIB	Mask-data formats such as MEBES	low priority
+F09	open	X-KL	Translators from KLayout DRC and LVS scripts and Magic technology files	in progress
+F10	partial	X-SVRF	SVRF, PVL and PXL front end for unencrypted decks a user is licensed to hold	DENSITY, ACCUMULATE, non-MOS devices, property programs
+F11	open	DECK-QA	Deck quality tooling	
+F12	partial	SHIP-API	In-design DRC	a socket; OASIS edits; the KLayout macro has not been tried in its window
+F13	partial	SHIP-API	KLayout macro or plug-in	the same macro, packaged
+F14	open	SHIP-FLOW	LibreLane step, OpenROAD-flow-scripts hook, shuttle precheck integration	
+F15	open	SHIP-FLOW	Signoff DRC inside place and route, with automatic repair through a router	
+F16	open	SHIP-API	Scripting interface	
+F17	partial	SHIP-REL	`--help` and conventional option syntax	binaries, packages, Windows, tagged releases
+F18	partial	TRIAGE	Waiver management	pattern waivers, history and text, IP waivers
+F19	closed		Heat maps of violation density	
+F20	partial	TRIAGE	Clustering by shape, context, cell and root cause	clusters by shape and context; shared state
+F21	closed		Intermediate-layer dump for deck debugging	
+F22	open	FILL	Fill	in progress
+F23	partial	INCR-REST	Incremental recheck for ERC, LVS and PEX, net_spacing, changed-nets-only scope, ...	ERC, LVS, PEX and the remaining net rules
+F24	open	ENH	Enhancement	
+F25	open	ENH	Filler and decap insertion	
+F26	open	SOC	SoC integration	
+F27	open	SOC	Inter-die DRC beyond bump alignment	
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done; the ledgers are not closed
+F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
+F30	open	DECKS-*	Shipped-deck coverage	862 foundry checks without a row
+F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
+F32	open	TRIAGE	Importer for a licensed tool's results, so a user can difference a private signoff run ...	
+F33	external		A silicon tape-out reference and independent validation	a tape-out record

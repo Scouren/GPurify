@@ -1202,3 +1202,87 @@ point is reported at the network node that taps it, on the shape's centre line.
 
 **Sources.** Siemens Calibre PERC P2P and Cadence Voltus resistance debug (least resistive path,
 per-layer contribution, resistance maps); GPurify's laws as above.
+
+### ERC-E17: Substrate noise analysis and noise maps
+
+**What it catches.** A sensitive net that picks up too much noise through the silicon. A switching
+block, a clock driver or an I/O injects current into the substrate at its taps and wells; the current
+spreads through the silicon and lifts the potential under another block's taps, wells and
+reference nets. A mixed-signal or RF design checks that a victim such as a reference or an LNA input
+stays under its noise budget.
+
+**How GPurify measures it.** The rule drives the substrate network PEX extracts
+([PEX-013](../pex/capacitance.md#pex-013-substrate-network-extraction)): its ports are the nets on
+the `pex_substrate` port layers and the junctions' silicon sides, its elements the resistors through
+the silicon and each junction's capacitance. Each aggressor's current is injected at its net, all at
+once, with the `quiet` nets held at 0 V. At each frequency GPurify solves the circuit, the
+resistors plus `jωC` across each junction, and reads each victim's voltage. A victim whose worst
+voltage over the frequencies passes `max` is flagged on its net. `--noise-map <file>` also writes
+the transfer impedance from each aggressor to each victim, the victims' noise, and the noise over
+the die's top face at the row's worst frequency, as CSV.
+
+**In the deck.**
+
+```text
+rule <id> substrate_noise(; aggressors: ["<net>", ..], currents: [<current>, ..], victims: ["<net>", ..], quiet: ["<net>", ..], frequencies: [<frequency>, ..], max: <voltage>)
+```
+
+```text
+grid 1nm
+extraction rcc coupling_halo 10
+layer tap = gds(1, 0)
+connect conductors [tap]
+connect touch_within_layer
+connect label tap names tap
+pex tap thickness 100nm height 0nm sheet 1ohm dielectric 3.9 area_cap 0aF/um2 fringe_cap 0aF/um
+pex_substrate ports [tap] backside grounded profile [(2um, 1), (5um, 10)]
+rule SN.b substrate_noise(; aggressors: ["a"], currents: [100uA], victims: ["b"], max: 1mV)
+```
+
+**Example violation.** The layout `taps.def` (with `tech.lef`) is a 200 µm die with two 2 µm
+square taps on the deck above, `a` at the origin and `b` 8 µm to its right. 100 µA into `a` at DC,
+`gpurify erc taps.def --lef tech.lef --deck noise.deck --noise-map noise.csv`:
+
+```text
+rules:
+  SN.b: ran, examined 1 shapes, found 1 violations
+violations: 1
+  SN.b error layer tap at (8000 nm, 0 nm) measured 2253.5846393721386 mV against limit 1 mV on shape 1
+...
+wrote noise.csv
+```
+
+The 2 µm of 1 Ω·cm spreads the current far before it crosses the 10 Ω·cm layer to the grounded
+backside, so `b` sees most of `a`'s own 3.13 V: a transfer impedance of 22.5 kΩ. `noise.csv` opens
+with
+
+```text
+noise,SN.b,0,b,2.2535846393721386e3
+transfer,SN.b,0,a,b,2.2535846393721386e4,0.000
+map,SN.b,0,0,0,3.1323415141405317e3
+```
+
+and goes on with a `map` line for each top-face grid node, x and y in µm.
+
+**Options.**
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `aggressors` | list of net names | The nets the currents are injected at, by label. |
+| `currents` | list of currents | One per aggressor, in order, injected together. |
+| `victims` | list of net names | The nets whose noise is held to `max`. |
+| `quiet` | list of net names | Nets held at 0 V, such as the supplies the noise is measured against. Optional. |
+| `frequencies` | list of frequencies | Each solved on its own, `0MHz` for DC; the worst counts. Optional: DC alone. |
+| `max` | voltage | The most noise a victim may see. |
+
+**Status and limits.** Partial. The silicon is quasi-static: its own capacitance (dielectric
+relaxation) is left out, and a junction is its small-signal capacitance at the deck's bias. A row is
+refused, with its reason, when the deck has no `pex_substrate`, the substrate solve is refused (a
+grid of more than 1500 lines on an axis), a name labels no one net, an aggressor or victim net
+touches no substrate port, or a node has no path to a quiet net or a grounded backside at a
+frequency (a well's net at DC, unless it is quiet). See
+[issue 12](https://github.com/OpenFAT/GPurify/issues/12).
+
+**Sources.** GPurify-specific; substrate noise analysis is offered by Ansys Totem and Cadence Quantus
+(substrate noise analysis), whose models are not public. Checked against a hand-worked two-port,
+reciprocity, superposition and ngspice's AC analysis of the written network.

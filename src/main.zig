@@ -345,6 +345,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     if (cli_.command == .check) try lvs_report.writeLvsReport(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     if (cli_.command == .check) try markers.writeEsdNetlist(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, &header, err);
     if (cli_.command == .check) try markers.writeThermalMap(env.io, env.dir, arena, cli_, ran.outputs, err);
+    if (cli_.command == .check) try markers.writeNoiseMap(env.io, env.dir, cli_, ran.outputs, err);
     if (cli_.command == .check) try markers.writeDynamicWaves(env.io, env.dir, arena, cli_, ran.loaded, ran.outputs, err);
     try debug_cli.writeWaivers(env.io, env.dir, arena, cli_, ran.loaded, ran.extracted, ran.outputs, err);
     // The loop lines join the held report lines; its files refuse here,
@@ -410,6 +411,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     if (out.loaded.flat_need) |need| if (need.why != .flat_mode) {
         try err.writeAll("note: hierarchy: the flat layout is built: ");
         try need.write(err, &out.loaded.deck.drc, &out.loaded.strings);
+        if (out.loaded.erc_cells_because) |because| try err.print(": {s}", .{because});
         try err.writeAll("\n");
     };
     var why: []const u8 = "";

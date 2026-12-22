@@ -37,6 +37,7 @@ const esd_bumps = @import("esd/bumps.zig");
 const esd_transient = @import("esd/transient/root.zig");
 const thermal = @import("thermal/root.zig").tables;
 const lde = @import("lde.zig");
+const substrate_noise = @import("substrate_noise.zig");
 const deck_rules = @import("deck_rules/root.zig");
 
 /// One table per kind, each field named for its kind.
@@ -207,6 +208,7 @@ pub fn TableOf(comptime k: Kind) type {
         .matching_mismatch => matching.MismatchTable,
         .thermal_map => thermal.ThermalMapTable,
         .lde_limit => lde.LdeLimitTable,
+        .substrate_noise => substrate_noise.SubstrateNoiseTable,
     };
 }
 
