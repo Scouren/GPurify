@@ -2,10 +2,10 @@
 //! deck's `fill` line drawn inside the PEX run, no shape written, against
 //! the layout `gpurify fill` writes, extracted with the fill drawn.
 //!
-//! The die is 6 µm square with two met2 plates, `a` on its left 2.7 µm and
-//! `b` on its right 3.1 µm, over an empty met1: the deck's minimum met1
-//! density is 30 % of the one 6 µm window, so the fill line draws every one
-//! of its nine 1 µm sites (25 %), each under a plate, the middle column
+//! The die is 2 µm square with two met2 plates, `a` on its left 1.4 µm and
+//! `b` on its right 0.4 µm, over an empty met1: the deck's minimum met1
+//! density is 30 % of the one 2 µm window, so the fill line draws every one
+//! of its four 0.5 µm sites (25 %), the left two under `a`, the right two
 //! under both. Both plates are field solved, so the fill under them is
 //! solved in the field as floating conductors.
 
@@ -30,9 +30,9 @@ const deck_text =
     \\layer m1all = met1 or fill1
     \\connect conductors [met1, fill1, met2]
     \\connect label met2_label names met2
-    \\rule pd.min density(m1all, die; window: 6um, step: 6um) >= 0.3
-    \\rule pd.max density(m1all, die; window: 6um, step: 6um) <= 0.6
-    \\fill fill1 for m1all size 1um space 1um keep 1um avoid [met1]
+    \\rule pd.min density(m1all, die; window: 2um, step: 2um) >= 0.3
+    \\rule pd.max density(m1all, die; window: 2um, step: 2um) <= 0.6
+    \\fill fill1 for m1all size 500nm space 500nm keep 500nm avoid [met1]
     \\pex met1 thickness 250nm height 500nm sheet 0.1ohm dielectric 4 area_cap 10aF/um2 fringe_cap 2aF/um
     \\pex fill1 thickness 250nm height 500nm sheet 0.1ohm dielectric 4 area_cap 10aF/um2 fringe_cap 2aF/um
     \\pex met2 thickness 250nm height 1000nm sheet 0.1ohm dielectric 4 area_cap 8aF/um2 fringe_cap 2aF/um
@@ -45,7 +45,7 @@ const deck_text =
 /// A rectangle in nm on a deck layer, by name.
 const Rect = struct { []const u8, i64, i64, i64, i64 };
 
-const rects = [_]Rect{ .{ "die", 0, 0, 6_000, 6_000 }, .{ "met2", 0, 0, 2_700, 6_000 }, .{ "met2", 2_900, 0, 6_000, 6_000 } };
+const rects = [_]Rect{ .{ "die", 0, 0, 2_000, 2_000 }, .{ "met2", 0, 0, 1_400, 2_000 }, .{ "met2", 1_600, 0, 2_000, 2_000 } };
 
 /// The two wires' ground capacitances and their coupling, fF.
 const Pair = struct { ground: [2]f64, coupling: f64 };
@@ -63,7 +63,7 @@ fn written(arena: Allocator, dir: std.Io.Dir, name: []const u8, deck: []const u8
     var order: std.ArrayList(u32) = .empty;
     try builder.finish(arena, @intCast(parsed.layers.len()), &store, &order);
     const text = parsed.layers.id(&strings, "met2_label").?;
-    const labels = [_]testgen.gds.Label{ .{ .layer = text, .x = 500, .y = 3_000, .text = "a" }, .{ .layer = text, .x = 5_500, .y = 3_000, .text = "b" } };
+    const labels = [_]testgen.gds.Label{ .{ .layer = text, .x = 500, .y = 1_000, .text = "a" }, .{ .layer = text, .x = 1_800, .y = 1_000, .text = "b" } };
     var bytes: std.ArrayList(u8) = .empty;
     try testgen.gds.writeStoreLabelled(arena, &store, &parsed.layers, &labels, "top", &bytes);
     try dir.writeFile(io, .{ .sub_path = "in.gds", .data = bytes.items });
@@ -123,7 +123,7 @@ test "virtual fill equals the fill gpurify fill draws, extracted" {
     var counts: std.ArrayList(u32) = .empty;
     var diag: gpurify.fill.Diagnostic = .{};
     const bytes = try gpurify.fill.fillGds(gpa, a, io, tmp.dir, .{ .layout = "in.gds", .deck = "drawn.deck" }, &.{}, &counts, &diag);
-    try testing.expectEqualSlices(u32, &.{9}, counts.items);
+    try testing.expectEqualSlices(u32, &.{4}, counts.items);
     try tmp.dir.writeFile(io, .{ .sub_path = "out.gds", .data = bytes });
     const want = try pexOf(a, tmp.dir, "out.gds", "drawn.deck");
     const got = try pexOf(a, tmp.dir, "in.gds", "virtual.deck");

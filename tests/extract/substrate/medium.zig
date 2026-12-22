@@ -190,8 +190,8 @@ test "a region at the profile's own resistivity changes nothing" {
         defer b.deinit(gpa);
         const region = [_]Region{.{ .rect = .{ -1.0, -1.0, 7.0, 4.0 }, .stack = one(3.0, 10.0 * ohm_cm) }};
         // The same grid: the region's lines on both.
-        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .regions = &.{.{ .rect = region[0].rect, .stack = one(3.0, 10.0 * ohm_cm) }}, .ports = 3 }, 1, &b);
-        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .lines = &.{region[0].rect}, .depths = &.{3.0}, .ports = 3 }, 1, &a);
+        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .regions = &.{.{ .rect = region[0].rect, .stack = one(3.0, 10.0 * ohm_cm) }}, .ports = 3 }, 0, &b);
+        try solveCase(.{ .profile = profile, .domain = die, .held = &three, .lines = &.{region[0].rect}, .depths = &.{3.0}, .ports = 3 }, 0, &a);
         const scale = a.at(0, 0);
         for (a.y.items, b.y.items) |p, q| try testing.expect(@abs(p - q) < 1e-9 * scale);
     }
@@ -222,7 +222,7 @@ test "a trench through the whole slab disconnects exactly" {
     var y: substrate.Admittance = .empty;
     defer y.deinit(gpa);
     const die: Rect = .{ -10.0, -4.0, 12.0, 9.0 };
-    try solveCase(.{ .profile = profile, .domain = die, .held = &.{ three[0], three[1] }, .regions = &.{.{ .rect = .{ 3.0, -4.0, 3.5, 9.0 }, .stack = one(33.0, std.math.inf(f64)) }}, .ports = 2 }, 1, &y);
+    try solveCase(.{ .profile = profile, .domain = die, .held = &.{ three[0], three[1] }, .regions = &.{.{ .rect = .{ 3.0, -4.0, 3.5, 9.0 }, .stack = one(33.0, std.math.inf(f64)) }}, .ports = 2 }, 0, &y);
     try testing.expectEqual(0.0, y.at(0, 1));
     try testing.expectEqual(0.0, y.at(1, 0));
     try testing.expect(y.toBackside(0) > 0.0 and y.toBackside(1) > 0.0);

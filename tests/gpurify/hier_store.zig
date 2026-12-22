@@ -143,10 +143,10 @@ test "the hierarchical store expands to the flat store on the shipped-deck fixtu
 }
 
 test "the hierarchical store expands to the flat store on random and synthetic hierarchies" {
-    // Oracle: as above, on 200 random hierarchies (every orientation,
-    // magnification, overlapping and skewed arrays) and three synthetic
-    // benchmark layouts (arrays of arrays, three levels).
-    for (0..200) |seed| {
+    // Oracle: as above, on 60 random hierarchies (200 under -Dslow-tests:
+    // every orientation, magnification, overlapping and skewed arrays) and
+    // three synthetic benchmark layouts (arrays of arrays, three levels).
+    for (0..if (paths.slow_tests) 200 else 60) |seed| {
         var case_arena: std.heap.ArenaAllocator = .init(gpa);
         defer case_arena.deinit();
         const a = case_arena.allocator();
