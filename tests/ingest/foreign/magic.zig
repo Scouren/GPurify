@@ -151,11 +151,13 @@ test "every Magic form outside the reader's subset is refused by name with its c
     const src =
         \\planes
         \\ metal1,m1
+        \\ active
         \\end
         \\types
         \\ metal1 metal1,m1
         \\ metal1 rm1
         \\ metal1 mfill
+        \\ active poly
         \\end
         \\cifinput
         \\style a
@@ -164,6 +166,8 @@ test "every Magic form outside the reader's subset is refused by name with its c
         \\ layer rm1 RES
         \\ layer mfill FILL
         \\ bloat-or MET1 * 10
+        \\ layer poly POLY
+        \\ calma POLY 66 20
         \\ calma MET1 68 20
         \\ calma RES 68 *
         \\ calma FILL 68 28
@@ -176,24 +180,26 @@ test "every Magic form outside the reader's subset is refused by name with its c
         \\ widespacing m1 300 m1 280 touching_ok "Wide (m1.4)"
         \\ frobnicate m1 "Unknown"
         \\ width m1,nosuch 3 "Width (m1.0)"
+        \\ overhang poly m1 5 "Overhang (poly.8)"
         \\ width metal1 14 "Width (m1.1)"
         \\end
         \\
     ;
     const t = try tech(a, src, &.{});
     try std.testing.expectEqualStrings(
-        \\13 E3807 layer rm1: CIF layer RES, read from every datatype of GDS layer 68
-        \\15 E3804 layer mfill: bloat-or
-        \\17 E3804 calma: RES 68: every datatype, which a GPurify layer cannot name
-        \\21 E3804 edge4way: a rule GPurify's deck has no exact counterpart for
-        \\22 E3804 spacing: spacing surround_ok
-        \\23 E3807 width: rm1, whose cifinput layer was refused
-        \\24 E3807 width: mfill, whose cifinput layer was refused
-        \\25 E3804 widespacing: a rule GPurify's deck has no exact counterpart for
-        \\26 E3821 frobnicate: a rule the reader does not know
-        \\27 E3807 width: the type nosuch
+        \\15 E3807 layer rm1: CIF layer RES, read from every datatype of GDS layer 68
+        \\17 E3804 layer mfill: bloat-or
+        \\21 E3804 calma: RES 68: every datatype, which a GPurify layer cannot name
+        \\25 E3804 edge4way: a rule GPurify's deck has no exact counterpart for
+        \\26 E3804 spacing: spacing surround_ok
+        \\27 E3807 width: rm1, whose cifinput layer was refused
+        \\28 E3807 width: mfill, whose cifinput layer was refused
+        \\29 E3804 widespacing: a rule GPurify's deck has no exact counterpart for
+        \\30 E3821 frobnicate: a rule the reader does not know
+        \\31 E3807 width: the type nosuch
+        \\32 E3804 overhang: overhang between types of two planes
         \\
     , try svrf.noteLines(a, t.notes));
-    try std.testing.expectEqual(@as(usize, 10), foreign.refused(t.notes));
+    try std.testing.expectEqual(@as(usize, 11), foreign.refused(t.notes));
     try std.testing.expect(std.mem.indexOf(u8, t.text.?, "rule m1.1 width(metal1) >= 0.14um\n") != null);
 }
