@@ -371,11 +371,11 @@ placed and sorted, one key per figure. That runs 110 more rules without the flat
 one of asap7's 36, 70 of gf180mcu's 126 and 4 of sky130's 88. The rest have a lower layer made by
 an operation a residue did not compute, which was all of ihp_sg13g2's.
 
-`holes`, `with_area`, `with_width`, `rectangles` (and `squares`, `non_rectangles`, `non_squares`)
-and `with_bbox_min`/`with_bbox_max` are computed in each residue too: each reads one merged figure
-alone and keeps its result within that figure's box, and figures in different frames have boxes
-that neither overlap nor touch (an island in a hole overlaps the box around it, so it shares the
-frame). `with_width` picks its measure by the whole layer's angles, which agree because a chain's
+`holes`, `with_area`, `with_width`, `rectangles` (and `squares`, `non_rectangles`, `non_squares`),
+`with_bbox_min`/`with_bbox_max` and `with_holes` are computed in each residue too: each reads one
+merged figure alone and keeps its result within that figure's box, and figures in different frames
+have boxes that neither overlap nor touch (an island in a hole overlaps the box around it, so it
+shares the frame). `with_width` picks its measure by the whole layer's angles, which agree because a chain's
 drawn layers are free of slanted edges. That moves 28 rules: asap7's 12 (FIN.AUX.1, GATE.AUX.1,
 M4.AUX.3 to M7.AUX.3, M8.W.2 to M8.W.4 and M9.W.2 to M9.W.4), 6 of gf180mcu's, 7 of
 ihp_sg13g2's and 3 of sky130's. The flat numbers are no longer needed by 65 of sky130's rules,

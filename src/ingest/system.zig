@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Error`, `pub const Diagnostic`, `Diagnostic.text(d: *const Diagnostic) []const u8`
-//! - `pub const System`, `pub const DieSpec`, `pub const Tsv`, `pub const Face`, `pub const BondLimits`, `pub const BondInterface`, `pub const EsdSpec`
+//! - `pub const System`, `pub const DieSpec`, `pub const Tsv`, `pub const Face`, `pub const BondLimits`, `pub const BondInterface`, `pub const Pillar`, `pub const JointRegion`, `pub const EsdSpec`
 //! - `pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag: *Diagnostic) Error!System`
 //! - `pub fn readSystem(arena: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, diag: *Diagnostic) Error!System`
 
@@ -24,9 +24,10 @@ pub const Error = error{
     /// number, a `face` other than `up` or `down` or stated beside
     /// `mirror`, a `tsv` joining a layer to itself, a face naming an
     /// unlisted die, a bond between a die and itself, a bond limit below
-    /// 0, a bond interface value below 0 or given without its pair, or an
-    /// `esd` section naming no clamp,
-    /// with no package face, or naming system pins without system clamps
+    /// 0, a bond interface value below 0 or given without its pair, a
+    /// `pillar` beside them, of no resistance, or with a height and no
+    /// dielectric or a reach and no height, or an `esd` section naming no
+    /// clamp, with no package face, or naming system pins without system clamps
     /// (or the reverse).
     Malformed,
     /// The file could not be read.
@@ -59,6 +60,11 @@ pub const System = struct {
     /// Each bond's interface, one bonded bump pair's resistance and
     /// capacitance; null when the file states none.
     bond_interface: []const ?BondInterface,
+    /// Each bond's interface as geometry instead; null when the file
+    /// states none. Never beside `bond_interface`.
+    bond_pillar: []const ?Pillar,
+    /// Which nets each bond's joint field region solves.
+    bond_region: []const JointRegion,
     /// The face that meets the package substrate: its bumps are the
     /// component's external pins.
     package: ?Face,
@@ -105,6 +111,17 @@ pub const BondLimits = struct { max_offset_nm: ?f64 = null, min_space_nm: ?f64 =
 /// and its whole capacitance to ground, femtofarads, both 0 or more.
 pub const BondInterface = struct { resistance_ohm: f64, capacitance_ff: f64 };
 
+/// One bonded bump pair as a column on the area its two bumps share: its
+/// height, nm, 0 for a hybrid bond; its metal's resistivity, Ω·µm; its
+/// contact's specific resistivity, Ω·µm²; the relative permittivity of
+/// what fills the gap around it; and the farthest centre-to-centre pitch,
+/// nm, at which two columns couple, null for none.
+pub const Pillar = struct { height_nm: f64, resistivity_ohm_um: f64 = 0, contact_ohm_um2: f64 = 0, dielectric_k: f64 = 0, reach_nm: ?f64 = null };
+
+/// The nets a face-to-face bond's joint field region solves: those the
+/// dies' decks send to the field solver, or every net.
+pub const JointRegion = enum { field, all };
+
 /// The ESD checks: which device models protect a pin.
 pub const EsdSpec = struct {
     /// ESD protection devices and rail clamps; at least one.
@@ -137,6 +154,8 @@ const SystemWire = struct {
         min_overlap_nm2: ?f64 = null,
         resistance_ohm: ?f64 = null,
         capacitance_ff: ?f64 = null,
+        pillar: ?Pillar = null,
+        joint_region: JointRegion = .field,
     } = &.{},
     package: ?FaceWire = null,
     esd: ?struct {
@@ -154,8 +173,10 @@ const FaceWire = struct { die: []const u8, layer: []const u8 };
 /// `origin_nm` ([0, 0]), `rotate` (0, 90, 180 or 270), `mirror` (false) or
 /// `face` (`up`, or `down`: mirrored), `tsv` (`layer`, `front`, `back`);
 /// optional `bonds` (`a`, `b` faces, `max_offset_nm`, `min_space_nm`,
-/// `min_overlap_nm2`, and `resistance_ohm` with `capacitance_ff`, both or
-/// neither), `package` face, `esd` (`clamps`, `system_clamps`,
+/// `min_overlap_nm2`, `resistance_ohm` with `capacitance_ff`, both or
+/// neither, or in their place `pillar` (`height_nm`, `resistivity_ohm_um`,
+/// `contact_ohm_um2`, `dielectric_k`, `reach_nm`), and `joint_region`,
+/// `field` or `all`), `package` face, `esd` (`clamps`, `system_clamps`,
 /// `system_pins`).
 pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag: *Diagnostic) Error!System {
     const wire = blk: {
@@ -194,7 +215,9 @@ pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag:
     const bonds = try arena.alloc([2]Face, wire.bonds.len);
     const bond_limits = try arena.alloc(BondLimits, wire.bonds.len);
     const bond_interface = try arena.alloc(?BondInterface, wire.bonds.len);
-    for (wire.bonds, bonds, bond_limits, bond_interface) |bond, *pair, *limits, *interface| {
+    const bond_pillar = try arena.alloc(?Pillar, wire.bonds.len);
+    const bond_region = try arena.alloc(JointRegion, wire.bonds.len);
+    for (wire.bonds, bonds, bond_limits, bond_interface, bond_pillar, bond_region) |bond, *pair, *limits, *interface, *pillar, *region| {
         for ([_]?f64{ bond.max_offset_nm, bond.min_space_nm, bond.min_overlap_nm2, bond.resistance_ohm, bond.capacitance_ff }, [_][]const u8{ "max_offset_nm", "min_space_nm", "min_overlap_nm2", "resistance_ohm", "capacitance_ff" }) |value, name| {
             const v = value orelse continue;
             if (!(std.math.isFinite(v) and v >= 0)) return malformed(diag, "a bond's {s} is not a number of 0 or more", .{name});
@@ -202,6 +225,9 @@ pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag:
         limits.* = .{ .max_offset_nm = bond.max_offset_nm, .min_space_nm = bond.min_space_nm, .min_overlap_nm2 = bond.min_overlap_nm2 };
         if ((bond.resistance_ohm == null) != (bond.capacitance_ff == null)) return malformed(diag, "a bond states one of resistance_ohm and capacitance_ff: its interface needs both", .{});
         interface.* = if (bond.resistance_ohm) |r| .{ .resistance_ohm = r, .capacitance_ff = bond.capacitance_ff.? } else null;
+        if (bond.pillar) |p| try checkPillar(p, bond.resistance_ohm != null, diag);
+        pillar.* = bond.pillar;
+        region.* = bond.joint_region;
         pair.* = .{ try face(dies, bond.a, diag), try face(dies, bond.b, diag) };
         if (pair[0].die == pair[1].die) return malformed(diag, "a bond joins die {s} to itself", .{dies[pair[0].die].name});
     }
@@ -212,7 +238,7 @@ pub fn parseSystem(arena: Allocator, source: []const u8, base: []const u8, diag:
         if ((e.system_pins.len == 0) != (e.system_clamps.len == 0)) return malformed(diag, "esd: system pins need system clamps, and system clamps need system pins", .{});
         break :esd .{ .clamps = e.clamps, .system_clamps = e.system_clamps, .system_pins = e.system_pins };
     } else null;
-    return .{ .dies = dies, .bonds = bonds, .bond_limits = bond_limits, .bond_interface = bond_interface, .package = package, .esd = esd };
+    return .{ .dies = dies, .bonds = bonds, .bond_limits = bond_limits, .bond_interface = bond_interface, .bond_pillar = bond_pillar, .bond_region = bond_region, .package = package, .esd = esd };
 }
 
 /// Reads `sub_path` under `dir`; paths in it are relative to its directory.
@@ -237,6 +263,17 @@ fn malformed(diag: *Diagnostic, comptime fmt: []const u8, args: anytype) Error {
 fn join(arena: Allocator, base: []const u8, path: []const u8) Allocator.Error![]const u8 {
     if (std.fs.path.isAbsolute(path) or base.len == 0) return path;
     return std.fs.path.join(arena, &.{ base, path });
+}
+
+/// Refuses a pillar with no value to extract.
+fn checkPillar(p: Pillar, stated: bool, diag: *Diagnostic) Error!void {
+    if (stated) return malformed(diag, "a bond states both a pillar and resistance_ohm: its interface is one or the other", .{});
+    for ([_]f64{ p.height_nm, p.resistivity_ohm_um, p.contact_ohm_um2, p.dielectric_k, p.reach_nm orelse 0 }, [_][]const u8{ "height_nm", "resistivity_ohm_um", "contact_ohm_um2", "dielectric_k", "reach_nm" }) |v, name| {
+        if (!(std.math.isFinite(v) and v >= 0)) return malformed(diag, "a pillar's {s} is not a number of 0 or more", .{name});
+    }
+    if (p.height_nm * p.resistivity_ohm_um + p.contact_ohm_um2 == 0) return malformed(diag, "a pillar has no resistance: it needs height_nm with resistivity_ohm_um, or contact_ohm_um2", .{});
+    if (p.height_nm > 0 and p.dielectric_k == 0) return malformed(diag, "a pillar with a height needs dielectric_k, the permittivity around it", .{});
+    if (p.reach_nm != null and p.height_nm == 0) return malformed(diag, "a pillar's reach_nm needs a height_nm: a column of no height couples to none", .{});
 }
 
 fn face(dies: []const DieSpec, wire: FaceWire, diag: *Diagnostic) Error!Face {
@@ -319,6 +356,12 @@ test "every malformed description is refused with its reason" {
         .{ try std.fmt.allocPrint(a, interface, .{ two, "\"resistance_ohm\": 0.1" }), "needs both" },
         .{ try std.fmt.allocPrint(a, interface, .{ two, "\"capacitance_ff\": 3" }), "needs both" },
         .{ try std.fmt.allocPrint(a, interface, .{ two, "\"resistance_ohm\": -0.1, \"capacitance_ff\": 3" }), "resistance_ohm is not a number of 0 or more" },
+        .{ try std.fmt.allocPrint(a, interface, .{ two, "\"resistance_ohm\": 1, \"capacitance_ff\": 3, \"pillar\": { \"height_nm\": 0, \"contact_ohm_um2\": 1 }" }), "both a pillar and resistance_ohm" },
+        .{ try std.fmt.allocPrint(a, interface, .{ two, "\"pillar\": { \"height_nm\": -5, \"contact_ohm_um2\": 1 }" }), "height_nm is not a number of 0 or more" },
+        .{ try std.fmt.allocPrint(a, interface, .{ two, "\"pillar\": { \"height_nm\": 5, \"dielectric_k\": 3 }" }), "no resistance" },
+        .{ try std.fmt.allocPrint(a, interface, .{ two, "\"pillar\": { \"height_nm\": 5, \"resistivity_ohm_um\": 1 }" }), "needs dielectric_k" },
+        .{ try std.fmt.allocPrint(a, interface, .{ two, "\"pillar\": { \"height_nm\": 0, \"contact_ohm_um2\": 1, \"reach_nm\": 9 }" }), "reach_nm needs a height_nm" },
+        .{ try std.fmt.allocPrint(a, interface, .{ two, "\"joint_region\": \"some\"" }), "InvalidEnumTag" },
         .{ try std.fmt.allocPrint(a, "{{ \"dies\": [{s}], \"esd\": {{ \"clamps\": [\"d\"] }} }}", .{two}), "needs a package face" },
         .{ try std.fmt.allocPrint(a, "{{ \"dies\": [{s}], \"package\": {{ \"die\": \"A\", \"layer\": \"c4\" }}, \"esd\": {{ \"clamps\": [] }} }}", .{two}), "no clamp model" },
         .{ try std.fmt.allocPrint(a, "{{ \"dies\": [{s}], \"package\": {{ \"die\": \"A\", \"layer\": \"c4\" }}, \"esd\": {{ \"clamps\": [\"d\"], \"system_pins\": [\"p\"] }} }}", .{two}), "system pins need system clamps" },
@@ -349,7 +392,8 @@ test "face, tsv and an overlap limit read back, and their refusals" {
         \\      "tsv": { "layer": "tsv", "front": "met1", "back": "bm1" } },
         \\    { "name": "B", "layout": "b.gds", "deck": "d", "face": "up" } ],
         \\  "bonds": [{ "a": { "die": "A", "layer": "bm1" }, "b": { "die": "B", "layer": "bump" },
-        \\              "min_overlap_nm2": 2500 }] }
+        \\              "min_overlap_nm2": 2500, "joint_region": "all",
+        \\              "pillar": { "height_nm": 1000, "resistivity_ohm_um": 0.13, "dielectric_k": 3.5, "reach_nm": 90000 } }] }
     , "", &diag);
     try std.testing.expect(system.dies[0].mirror);
     try std.testing.expect(!system.dies[1].mirror);
@@ -358,6 +402,8 @@ test "face, tsv and an overlap limit read back, and their refusals" {
     try std.testing.expectEqualStrings("bm1", system.dies[0].tsv.?.back);
     try std.testing.expectEqual(null, system.dies[1].tsv);
     try std.testing.expectEqual(BondLimits{ .min_overlap_nm2 = 2500 }, system.bond_limits[0]);
+    try std.testing.expectEqual(Pillar{ .height_nm = 1000, .resistivity_ohm_um = 0.13, .dielectric_k = 3.5, .reach_nm = 90000 }, system.bond_pillar[0].?);
+    try std.testing.expectEqual(JointRegion.all, system.bond_region[0]);
     const one = "{{ \"dies\": [{{ \"name\": \"A\", \"layout\": \"a.gds\", \"deck\": \"d\"{s} }}]{s} }}";
     const cases = [_][3][]const u8{
         .{ ", \"face\": \"sideways\"", "", "not up or down" },

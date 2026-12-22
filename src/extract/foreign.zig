@@ -223,10 +223,11 @@ pub const Collect = struct {
     }
 
     /// Every element onto its nodes. A coupling between two nodes of two
-    /// nets, by unordered pair, remembers the net whose section listed it,
-    /// so the other net's listing is not counted again.
+    /// nets, by unordered pair, remembers the net whose section listed it
+    /// and how many times, so as many of the other net's listings are not
+    /// counted again.
     fn pushElements(c: *Collect, gpa: Allocator, node_id: *const std.StringHashMapUnmanaged(NodeId), n: *ParasiticNetwork, diag: *Diagnostic) Error!void {
-        var couplings: std.AutoHashMapUnmanaged([2]u32, u32) = .empty;
+        var couplings: std.AutoHashMapUnmanaged([2]u32, struct { net: u32, unpaired: u32 }) = .empty;
         for (c.element_net.items, c.element_a.items, c.element_b.items, c.element_kind.items, c.element_value.items, c.element_line.items) |own, a_name, b_name, kind, value, line| {
             const a = node_id.get(a_name).?;
             const b: NodeId = if (b_name) |name| node_id.get(name).? else .ground;
@@ -247,13 +248,14 @@ pub const Collect = struct {
                     // out of every net total; read as written.
                     if (n.node_net.items[@backingInt(a)] != n.node_net.items[@backingInt(b)]) {
                         const key = [2]u32{ @min(@backingInt(a), @backingInt(b)), @max(@backingInt(a), @backingInt(b)) };
-                        if (couplings.get(key)) |listed| {
-                            if (listed != own) {
-                                _ = couplings.remove(key);
-                                continue;
-                            }
+                        const listed = try couplings.getOrPutValue(c.arena, key, .{ .net = own, .unpaired = 0 });
+                        if (listed.value_ptr.net != own and listed.value_ptr.unpaired > 0) {
+                            listed.value_ptr.unpaired -= 1;
+                            continue;
                         }
-                        try couplings.put(c.arena, key, own);
+                        // The other net's listings are all paired: these are new.
+                        listed.value_ptr.net = own;
+                        listed.value_ptr.unpaired += 1;
                     }
                     try n.push(gpa, a, b, .coupling_cap, value);
                 },

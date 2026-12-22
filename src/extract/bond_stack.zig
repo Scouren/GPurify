@@ -7,22 +7,24 @@
 //! band of the joined dielectric that states it and nothing else.
 //!
 //! The bond plane is where the two faces' tops meet, `zb = a.face_nm`;
-//! `b`'s substrate lies at `Z = a.face_nm + b.face_nm`, and a row of `b`
+//! or, with a `Gap` of height `g` (the pillars between them), `b`'s face
+//! lies `g` above it and the gap holds the gap's dielectric. `b`'s
+//! substrate lies at `Z = a.face_nm + g + b.face_nm`, and a row of `b`
 //! at height `h`, thickness `t`, lies at `Z − h − t`. A row is kept when it
-//! is meshable and lies on its own side of the bond plane (its top at or
+//! is meshable and lies on its own side of the bond (its top at or
 //! under its face); `b`'s rows on its substrate (height 0, junctions in
 //! `b`'s plane) are left to `b`'s own extraction. A row not kept has no
 //! height (NaN) and no thickness, so the solve neither meshes nor measures
 //! it. The dielectric is `a`'s up to the bond plane and `b`'s, turned
-//! over, above it; every kept row states the permittivity just above its
+//! over, above it or the gap; every kept row states the permittivity just above its
 //! height in that profile, so no row contradicts another. The plate row is
 //! as thick as the thickest kept row, so it sets no new mesh length.
 //!
 //! Contents:
-//! - `pub const Side = struct { stack: Stack, rows: u16, face_nm: f64 }`
+//! - `pub const Side = struct { stack: Stack, rows: u16, face_nm: f64 }`, `pub const Gap = struct { height_nm: f64, k: f64 }`
 //! - `pub const Joined = struct { stack: Stack, plate: LayerId, top_nm: f64 }`, `Joined.kept(j, layer: LayerId) bool`
 //! - `pub const Error = error{ DielectricConflict, NoDielectric, TooManyRows } || Allocator.Error`
-//! - `pub fn joinInto(arena: Allocator, a: Side, b: Side, out: *Joined) Error!void`
+//! - `pub fn joinInto(arena: Allocator, a: Side, b: Side, gap: ?Gap, out: *Joined) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,6 +38,10 @@ const Profile = @import("field/profile.zig").Profile;
 /// One die of the pair: its stack, how many layer ids it has (its rows,
 /// stated or not), and its face layer's top above its substrate, nm.
 pub const Side = struct { stack: Stack, rows: u16, face_nm: f64 };
+
+/// What lies between the two faces: its height, nm, and permittivity, both
+/// positive.
+pub const Gap = struct { height_nm: f64, k: f64 };
 
 /// The joined stack, its plate's row, and the plate's bottom (`Z`), nm.
 pub const Joined = struct {
@@ -58,13 +64,16 @@ pub const Error = error{ DielectricConflict, NoDielectric, TooManyRows } || Allo
 /// `Profile`'s one-height tolerance, 1e-12 m, in nanometres.
 const same_nm: f64 = 1e-3;
 
-/// `a` and `b` joined into `out`, every column in `arena`. Asserts both
-/// faces are positive and finite.
-pub fn joinInto(arena: Allocator, a: Side, b: Side, out: *Joined) Error!void {
+/// `a` and `b` joined into `out`, `gap` between their faces (null: they
+/// meet), every column in `arena`. Asserts the faces and the gap positive
+/// and finite.
+pub fn joinInto(arena: Allocator, a: Side, b: Side, gap: ?Gap, out: *Joined) Error!void {
     assert(a.face_nm > 0.0 and std.math.isFinite(a.face_nm));
     assert(b.face_nm > 0.0 and std.math.isFinite(b.face_nm));
     const zb = a.face_nm;
-    const top = a.face_nm + b.face_nm;
+    if (gap) |g| assert(g.height_nm > 0.0 and std.math.isFinite(g.height_nm) and g.k > 0.0 and std.math.isFinite(g.k));
+    const gap_nm = if (gap) |g| g.height_nm else 0.0;
+    const top = a.face_nm + gap_nm + b.face_nm;
     var pa: Profile = .empty;
     defer pa.deinit(arena);
     var pb: Profile = .empty;
@@ -79,7 +88,8 @@ pub fn joinInto(arena: Allocator, a: Side, b: Side, out: *Joined) Error!void {
         const i = pa.interface(@intCast(k));
         if (i.z * 1e9 < zb) try band(arena, &start, &eps, i.z * 1e9, i.above);
     }
-    try band(arena, &start, &eps, zb, pb.below(b.face_nm * 1e-9));
+    if (gap) |g| try band(arena, &start, &eps, zb, g.k);
+    try band(arena, &start, &eps, zb + gap_nm, pb.below(b.face_nm * 1e-9));
     var k = pb.interfaceCount();
     while (k > 0) {
         k -= 1;
@@ -181,7 +191,7 @@ test "a joined stack turns b over above the bond plane and keeps each die's diel
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var j: Joined = undefined;
-    try joinInto(arena, .{ .stack = a_stack, .rows = 4, .face_nm = 1_300 }, .{ .stack = b_stack, .rows = 3, .face_nm = 1_300 }, &j);
+    try joinInto(arena, .{ .stack = a_stack, .rows = 4, .face_nm = 1_300 }, .{ .stack = b_stack, .rows = 3, .face_nm = 1_300 }, null, &j);
     try std.testing.expectEqual(2_600.0, j.top_nm);
     // a's row 3 sits over its face; b's row 0 is its junction.
     for ([_]u16{ 0, 1, 2, 5, 6 }) |l| try std.testing.expect(j.kept(@fromBackingInt(l)));
@@ -205,6 +215,35 @@ test "a joined stack turns b over above the bond plane and keeps each die's diel
     }
 }
 
+test "a gap lifts b by its height and holds its own dielectric" {
+    // Oracle: model. With a gap of 400 nm and permittivity 3.3 between the
+    // faces, the profile read back is `a`'s under 1300 nm, the gap's up to
+    // 1700 nm and `b`'s at `Z − z` above, `Z = 1300 + 400 + 1300`; a row of
+    // `b` lies 400 nm above where it lies with no gap.
+    const a_stack: Stack = .{ .thickness_nm = &.{ 200, 300 }, .height_nm = &.{ 500, 1_000 }, .sheet_res_ohm_sq = &.{}, .area_cap_af_um2 = &.{}, .fringe_cap_af_um = &.{}, .dielectric_k = &.{ 3.9, 2.7 } };
+    const b_stack: Stack = .{ .thickness_nm = &.{ 250, 400 }, .height_nm = &.{ 300, 900 }, .sheet_res_ohm_sq = &.{}, .area_cap_af_um2 = &.{}, .fringe_cap_af_um = &.{}, .dielectric_k = &.{ 4.2, 2.5 } };
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var j: Joined = undefined;
+    try joinInto(arena, .{ .stack = a_stack, .rows = 2, .face_nm = 1_300 }, .{ .stack = b_stack, .rows = 2, .face_nm = 1_300 }, .{ .height_nm = 400, .k = 3.3 }, &j);
+    try std.testing.expectEqual(3_000.0, j.top_nm);
+    try std.testing.expectEqual(3_000.0 - 300.0 - 250.0, j.stack.height_nm[2]);
+    try std.testing.expectEqual(3_000.0 - 900.0 - 400.0, j.stack.height_nm[3]);
+    var pj: Profile = .empty;
+    var pa: Profile = .empty;
+    var pb: Profile = .empty;
+    var conflict: u16 = 0;
+    try pj.ofInto(arena, j.stack, &conflict);
+    try pa.ofInto(arena, a_stack, &conflict);
+    try pb.ofInto(arena, b_stack, &conflict);
+    var z: f64 = 5.0;
+    while (z < 3_000.0) : (z += 10.0) {
+        const want = if (z < 1_300.0) pa.above(z * 1e-9) else if (z < 1_700.0) 3.3 else pb.above((3_000.0 - z) * 1e-9);
+        try std.testing.expectEqual(want, pj.above(z * 1e-9));
+    }
+}
+
 test "a joined stack refuses a die with no dielectric" {
     // Oracle: spec example: a stack stating no permittivity has no field.
     const none: Stack = .{ .thickness_nm = &.{100}, .height_nm = &.{500}, .sheet_res_ohm_sq = &.{}, .area_cap_af_um2 = &.{}, .fringe_cap_af_um = &.{}, .dielectric_k = &.{0} };
@@ -212,5 +251,5 @@ test "a joined stack refuses a die with no dielectric" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     var j: Joined = undefined;
-    try std.testing.expectError(error.NoDielectric, joinInto(arena_state.allocator(), .{ .stack = some, .rows = 1, .face_nm = 600 }, .{ .stack = none, .rows = 1, .face_nm = 600 }, &j));
+    try std.testing.expectError(error.NoDielectric, joinInto(arena_state.allocator(), .{ .stack = some, .rows = 1, .face_nm = 600 }, .{ .stack = none, .rows = 1, .face_nm = 600 }, null, &j));
 }

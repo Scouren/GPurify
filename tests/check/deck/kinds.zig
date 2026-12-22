@@ -24,6 +24,7 @@ const text =
     \\layer squares = m.squares()
     \\layer odd = m.non_rectangles()
     \\layer long = m.with_bbox_max(> 1000nm)
+    \\layer ringed = m.with_holes(>= 1, < 4)
     \\layer thin = v.non_squares().with_bbox_min(>= 100nm, < 200nm)
     \\layer roomy = m.with_rect(300nm x 100nm)
     \\layer cramped = m.without_rect(200nm x 200nm)
@@ -156,6 +157,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.derived("squares", l("m").squares());
     try b.derived("odd", l("m").nonRectangles());
     try b.derived("long", l("m").withBboxMax(&.{.{ .above = 1000 }}));
+    try b.derived("ringed", l("m").withHoles(&.{ .{ .at_least = 1 }, .{ .below = 4 } }));
     try b.derived("thin", l("v").nonSquares().withBboxMin(&.{ .{ .at_least = 100 }, .{ .below = 200 } }));
     try b.derived("roomy", l("m").withRect(300, 100));
     try b.derived("cramped", l("m").withoutRect(200, 200));

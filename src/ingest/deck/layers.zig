@@ -85,6 +85,8 @@ pub const DerivedOp = union(enum) {
     with_width: Range,
     /// `with_bbox_max` (`longer`) or `with_bbox_min`.
     with_bbox: struct { longer: bool, lo: i128, hi: i128 },
+    /// The shapes whose number of holes lies in the range.
+    with_holes: Range,
     /// `with_rect` (`keep`) or `without_rect`: shapes that can hold a `w` x `h` box.
     with_rect: struct { keep: bool, w: Dbu, h: Dbu },
     /// `rectangles`, `squares`, `non_rectangles`, `non_squares`.
@@ -135,7 +137,7 @@ pub const DerivedOp = union(enum) {
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
+            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -145,7 +147,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
+            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
         };
     }
 };

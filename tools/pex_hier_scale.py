@@ -75,7 +75,7 @@ def name(tag, s):
 
 
 def leaf():
-    """The leaf of tests/gpurify/hier_pex.zig."""
+    """The leaf of tests/gpurify/hier_pex/root.zig."""
     out = boundary(1, (0, 0, 2000, 200))
     out += boundary(1, (0, 500, 2000, 700))
     out += boundary(1, (0, 1000, 400, 1200))

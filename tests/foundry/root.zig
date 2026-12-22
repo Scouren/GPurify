@@ -56,6 +56,7 @@ const value_ledgers = [_][]const u8{
     "tests/xcheck/esd_transient.tsv",
     "tests/xcheck/esd_window.tsv",
     "tests/xcheck/fastcap.tsv",
+    "tests/xcheck/fastcap_3d.tsv",
     "tests/xcheck/fasthenry.tsv",
     "tests/xcheck/mos_measure.tsv",
     "tests/xcheck/netgen.tsv",
@@ -73,6 +74,7 @@ test {
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
+        _ = @import("magic_stack.zig");
     }
 }
 

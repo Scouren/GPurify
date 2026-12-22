@@ -30,6 +30,7 @@
 //! Contents:
 //! - `pub const Error = error{Refused} || Allocator.Error`
 //! - `pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void`
+//! - `pub fn buildAnywayInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, reference: bool, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void`
 //! - `pub fn pinNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
 //!   each labelled net's port node, SPEF's `*P` (export/spef.zig)
 //! - `pub fn anchorsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, network: *const ParasiticNetwork, keep: []bool) Error!void`:
@@ -56,6 +57,7 @@ const Extracted = @import("extracted.zig").Extracted;
 const Outputs = @import("run.zig").Outputs;
 const subckt = @import("export/subckt.zig");
 const Subckt = subckt.Subckt;
+const naming = @import("export/network.zig");
 
 /// `Refused`: no netlist can be written; `why` says why, naming what.
 pub const Error = error{Refused} || Allocator.Error;
@@ -117,7 +119,7 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
             } else return error.Refused,
         };
     } else try labelNames(arena, loaded, extracted, layout_path, partial, out, device_name, why);
-    try fallbackNetNames(arena, out);
+    try naming.nameRestInto(arena, out.net_name.items, try out.net_generated.addManyAsSlice(arena, net_count));
 
     // Every terminal's and pin's site, then the node each lands on.
     const terminals = devices.terminal_net.items.len;
@@ -175,6 +177,19 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
         try out.param_start.append(arena, @intCast(out.param_name.items.len));
     }
     try refuseDuplicateDevices(arena, out.device_name.items, why);
+}
+
+/// `buildInto` for a file that is written whether or not the circuit can be
+/// named strictly: the reference's names when `reference` and its pairing
+/// holds, else the layout's, each net its first label no lower net took,
+/// as under `pex_partial`. Refused: an unplaceable layer, two devices of
+/// one name.
+pub fn buildAnywayInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, reference: bool, layout_path: []const u8, network: *const ParasiticNetwork, out: *Subckt, why: *[]const u8) Error!void {
+    var partial = loaded.*;
+    if (!reference) partial.reference = null;
+    partial.deck.deck.pex_models.partial = true;
+    try buildInto(arena, &partial, extracted, outputs, layout_path, network, out, why);
+    assert(out.net_name.items.len == extracted.nets.netCount());
 }
 
 /// Each net's port node in `network` (one of `outputs`' networks, or a
@@ -420,20 +435,6 @@ fn labelNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
     for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
 }
 
-/// `n<id>` for every net still unnamed, lengthened with `_` until no other
-/// net has that name in any case, so a schematic net literally `n7` or `N7`
-/// keeps its own: SPICE reads node names case-blind.
-fn fallbackNetNames(arena: Allocator, out: *Subckt) Allocator.Error!void {
-    var taken: std.StringHashMapUnmanaged(void) = .empty;
-    for (out.net_name.items) |name| if (name) |text| try taken.put(arena, try std.ascii.allocLowerString(arena, text), {});
-    for (out.net_name.items, 0..) |*name, n| if (name.* == null) {
-        var text = try std.fmt.allocPrint(arena, "n{d}", .{n});
-        while (taken.contains(text)) text = try std.fmt.allocPrint(arena, "{s}_", .{text});
-        try taken.put(arena, text, {});
-        name.* = text;
-    };
-}
-
 /// One site per device terminal (in the device table's order), then one
 /// per pin: a terminal's box is its device's marker and its layers every
 /// terminal layer the deck's statements for that model name; a pin's box
@@ -531,21 +532,4 @@ fn cardValue(measure: topology.DeviceMeasure) subckt.Value {
         .area_share => |s| .{ .area = @as(f64, @floatFromInt(s.area)) / @as(f64, @floatFromInt(s.ways)) },
         .length_ratio => |r| .{ .length = @as(f64, @floatFromInt(r.num)) / @as(f64, @floatFromInt(r.den)) },
     };
-}
-
-// ---- tests ----
-
-test "a fallback name steps past a label that differs only in case" {
-    // Oracle: SPICE node names are case-blind (ngspice folds them to lower
-    // case), so net 1's fallback cannot be `n1` beside a net labelled `N1`;
-    // net 2's `n2` collides with nothing.
-    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    var out: Subckt = .{};
-    try out.net_name.appendSlice(arena, &.{ "N1", null, null });
-    try fallbackNetNames(arena, &out);
-    try std.testing.expectEqualStrings("N1", out.net_name.items[0].?);
-    try std.testing.expectEqualStrings("n1_", out.net_name.items[1].?);
-    try std.testing.expectEqualStrings("n2", out.net_name.items[2].?);
 }

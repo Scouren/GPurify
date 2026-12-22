@@ -206,7 +206,19 @@ analysis with SPEF sees each net's wire delay and crosstalk, which a schematic-l
 **How GPurify measures it.** GPurify writes IEEE 1481 SPEF: a header, then one `*D_NET` per net
 with its total capacitance, coupling included. Each net has one bidirectional `*P` port, named by
 its label. The node the label sits on is the port itself, written with the bare net name; every
-other node is `<net>:<index>`. A coupling capacitance is listed under both nets, each with its own
+other node is `<net>:<index>`. A net with no label, as the inner nets of a real cell, is
+`n<number>`, and with a matched `--reference` every net has the reference's name: the names DSPF
+and SPICE use. When a label already reads `n12`, in any case, net 12 is `n12_`. A header comment
+counts the nets GPurify named:
+
+```text
+// gpurify named 2 nets that carry no name of their own: n<number>
+```
+
+Such a net is no port, so its `*CONN` lists the device terminals on it, `*I M3:d B`, and a zero
+ohm `*RES` line ties each to the node it sits on. A net with a port lists the port alone: a timer
+whose netlist holds the transistors sees no parasitics from their pins on it. A net with neither
+has no `*CONN`. A coupling capacitance is listed under both nets, each with its own
 node first. Resistances are in ohms, capacitances in femtofarads, and inductances in `0.000001 UH`
 units, which are picohenries.
 
@@ -401,16 +413,15 @@ net's name. SPEF has no element for mutual inductance
 or for a resistance between two nets, so these are comments: `// mutual a b 6.409104` and
 `// substrate t1 t2 1775788.233788`.
 
-SPEF names each net by its label, so GPurify refuses a file it cannot name honestly: a net with no
-label, a net with two labels (a short), or one label on two separate nets. The refusal names the
-net and its labels:
+GPurify refuses a file it cannot name honestly: a net with two labels (a short), or one label on
+two separate nets. The refusal names the net and its labels:
 
 ```text
 error: --format spef: net 0 carries 2 labels (a first), a short no pin can name
 ```
 
-DSPF and SPICE refuse the same shorts and split labels, but name a net with no label `n<number>`.
-Under the deck's `pex_partial` they name them instead (see PEX-017).
+DSPF and SPICE refuse the same shorts and split labels. Under the deck's `pex_partial` they name
+them instead (see PEX-017); SPEF refuses them there too.
 
 **Sources.** IEEE 1481-1999, *Standard for Integrated Circuit (IC) Delay and Power Calculation
 System*, the SPEF clause (9), which the plain files follow and their header names; IEEE 1481-2009,

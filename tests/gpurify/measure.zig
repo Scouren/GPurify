@@ -224,6 +224,35 @@ test "every DRC kind is either expressed or names the primitive it lacks" {
     for (all.items, names.items) |x, y| try testing.expectEqualStrings(x, y);
 }
 
+test "the holes column counts the holes .with_holes selects by" {
+    // Oracle: a differential between two readings of one merged figure's
+    // rings: on every DRC fixture `holes == n` fails as many figures as
+    // `.with_holes` keeps on the bound's other side, for n = 0 and 1. The
+    // fixtures hold rings, or nothing is compared.
+    var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
+    defer root.close(io);
+    var names_arena: std.heap.ArenaAllocator = .init(gpa);
+    defer names_arena.deinit();
+    const decks = [_]gpurify.NamedDeck{
+        .{ .name = "class", .build = Deck(layers ++ "rule r forbidden(met1.with_holes(>= 1))\nrule s forbidden(met1.with_holes(> 1))\n").build },
+        .{ .name = "column", .build = Deck(layers ++ "rule r measure(figures(met1), require: holes == 0)\nrule s measure(figures(met1), require: holes <= 1)\n").build },
+    };
+    var rings: usize = 0;
+    for (try fixtureNames(names_arena.allocator(), root)) |name| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const layout = try std.fmt.allocPrint(a, "tests/fixtures/drc/{s}", .{name});
+        const kept = try reportOf(a, root, &decks, "class", layout);
+        const failed = try reportOf(a, root, &decks, "column", layout);
+        const n = std.mem.count(u8, kept, "\"measured\"");
+        if (n != std.mem.count(u8, failed, "\"measured\"")) std.debug.print("{s}:\n--- class\n{s}\n--- column\n{s}\n", .{ name, kept, failed });
+        try testing.expectEqual(n, std.mem.count(u8, failed, "\"measured\""));
+        rings += n;
+    }
+    try testing.expect(rings > 0);
+}
+
 test "a measure rule's properties reach the JSON report as the test recomputes them" {
     // Oracle: hand-placed, isolated met1 rectangles under 1 um2: each is
     // one finding, and its properties recomputed here from the rectangle

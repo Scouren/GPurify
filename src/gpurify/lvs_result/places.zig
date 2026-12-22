@@ -27,6 +27,7 @@ const StrTable = geom.StrTable;
 const lvs = @import("check").lvs;
 const Placement = @import("ingest").netlist.Placement;
 const Discrepancy = lvs.Discrepancy;
+const bent_gate = @import("../export/text.zig").bent_gate;
 
 /// No placement: an entry at the top.
 pub const none: u32 = std.math.maxInt(u32);
@@ -165,7 +166,7 @@ const Grouper = struct {
             },
             .terminal_mismatch => |t| try g.refDevice(arena, traced, .terminal_mismatch, t.ref_device, try roleText(arena, t.role)),
             .parameter_mismatch => |p| try g.refDevice(arena, traced, .parameter_mismatch, p.ref_device, try paramText(arena, n.strings.resolve(p.param), p.layout_value, p.ref_value)),
-            .undeclared_param => |p| try g.refDevice(arena, traced, .undeclared_param, p.ref_device, try std.fmt.allocPrint(arena, "{s} stated, not measured", .{n.strings.resolve(p.param)})),
+            .undeclared_param => |p| try g.refDevice(arena, traced, .undeclared_param, p.ref_device, try std.fmt.allocPrint(arena, "{s} stated, not measured{s}", .{ n.strings.resolve(p.param), if (p.bent_gate) ": " ++ bent_gate else "" })),
             .model_mismatch => |m| try g.refDevice(arena, traced, .model_mismatch, m.ref_device, try std.fmt.allocPrint(arena, "layout {s}, reference {s}", .{ n.strings.resolve(m.layout_model), n.strings.resolve(m.ref_model) })),
             .class_imbalance => |c| .{ .class = .class_imbalance, .place = none, .name = "", .detail = try std.fmt.allocPrint(arena, "layout {d} nodes, reference {d}", .{ c.layout_nodes, c.ref_nodes }), .cell = null },
         };

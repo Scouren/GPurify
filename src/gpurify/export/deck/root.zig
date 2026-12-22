@@ -31,7 +31,8 @@
 //!   ...), `operands` the ids it reads (receiver first), and its
 //!   parameters: `sized` `dx_nm`, `dy_nm`; `with_area` `min_nm2`,
 //!   `max_nm2`; `with_length`, `with_bbox_max|min` `min_nm`, `max_nm`
-//!   (inclusive, `null` open); `with_width` `min_2w2_nm2`, `max_2w2_nm2`
+//!   (inclusive, `null` open); `with_holes` `min_holes`, `max_holes`
+//!   (likewise); `with_width` `min_2w2_nm2`, `max_2w2_nm2`
 //!   (inclusive bounds on 2·w·|w|, as stored); `with_rect|without_rect`
 //!   `w_nm`, `h_nm`; `extended` `begin_nm`, `end_nm`, `out_nm`, `in_nm`;
 //!   `with_text|without_text` `text`; `in_cells|not_in_cells` `cells`;
@@ -221,6 +222,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
             .with_width => |r| try range(w, "2w2_nm2", r.lo, r.hi),
             .with_length => |r| try range(w, "nm", r.lo, r.hi),
             .with_bbox => |b| try range(w, "nm", b.lo, b.hi),
+            .with_holes => |r| try range(w, "holes", r.lo, r.hi),
             .with_rect => |r| try w.print(",\"w_nm\":{d},\"h_nm\":{d}", .{ r.w, r.h }),
             .extended => |e| try w.print(",\"begin_nm\":{d},\"end_nm\":{d},\"out_nm\":{d},\"in_nm\":{d}", .{ e.begin, e.end, e.outside, e.inside }),
             .with_text => |x| {
@@ -259,7 +261,7 @@ fn opWord(op: ingest_deck.DerivedOp) []const u8 {
         .nets_touching => |keep| if (keep) "nets_touching" else "nets_not_touching",
         .supply_nets => |keep| if (keep) "supply_nets" else "signal_nets",
         .decompose => |m| m.word(),
-        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .extent, .placements, .with_area, .with_width, .edges, .with_length, .texts_outside, .extended => @tagName(op),
+        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .extent, .placements, .with_area, .with_width, .edges, .with_holes, .with_length, .texts_outside, .extended => @tagName(op),
     };
 }
 

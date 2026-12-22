@@ -67,6 +67,7 @@ pub const test_deck =
     \\layer a_rect = a.rectangles()
     \\layer a_nonrect = a.non_rectangles()
     \\layer a_long = a.with_bbox_max(>= 200nm)
+    \\layer a_ring = a_or_v.with_holes(>= 1)
     \\layer a_box = a.extents()
     \\layer a_grow = a.sized(20nm)
     \\layer a_shrink = a.sized(-8nm)
@@ -130,6 +131,8 @@ pub const test_deck =
     \\rule arect.space space(a_rect) >= 55nm
     \\rule anr.width width(a_nonrect) >= 45nm
     \\rule along.space space(a_long, b) >= 25nm
+    \\rule aring.space space(a_ring) >= 40nm
+    \\rule aring.forbidden forbidden(a_ring)
     \\rule eabig.length length(a_big.edges() and b.edges()) >= 30nm
     \\rule abox.space space(a_box, b) >= 20nm
     \\rule agrow.space space(a_grow) >= 45nm

@@ -77,6 +77,10 @@ A derived layer may select shapes by the texts on them ([`with_text`, `without_t
 layout select_text_depth top
 ```
 
+Selections used to read the texts `text_depth` places, so only the top cell's without that line. A
+deck that relied on this gets it back with `layout select_text_depth top`; one that states
+`text_depth all` reads what it always read.
+
 A text read this way never names a net: labels are `text_depth`'s alone, `top` unless the deck says
 otherwise, and one text layer may serve both. The texts selections read count against the cap on
 flat shapes.

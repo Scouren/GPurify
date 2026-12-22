@@ -59,8 +59,8 @@ Standard output holds the hierarchical netlist:
 
 | Format | Holds |
 |---|---|
-| `--format spef` | One SPEF document per master, then the top's, in one stream; each opens with `*SPEF`. A master's internal net is `n<class>` (its nodes `n<class>:<index>`) and a port `p<class>`, listed under `*PORTS`. The top's document has a `*DEFINE X<i> "<master>"` per instance, then the nets extracted in context, named by their labels as the flat SPEF names them, each `*CONN` listing an `*I X<i>:p<class>` per instance port on it, and a zero ohm `*RES` line tying that pin to the node it meets. With corners every value is the `min:typ:max` envelope of each document's own networks. |
-| `--format dspf`, `--format spice` | A `.subckt` per master, its pins its ports, its cards its devices and its internal nets' elements; then the top's `.subckt` with an `X<i>` call per instance on the nodes its ports meet, the devices no master holds, and the context's elements. Nodes are spelled as the flat writers spell them; a top net with no label of its own is `n<id>`. |
+| `--format spef` | One SPEF document per master, then the top's, in one stream; each opens with `*SPEF`. A master's internal net is `n<class>` (its nodes `n<class>:<index>`) and a port `p<class>`, listed under `*PORTS`. The top's document has a `*DEFINE X<i> "<master>"` per instance, then the nets extracted in context, named by their labels, each `*CONN` listing an `*I X<i>:p<class>` per instance port on it, and a zero ohm `*RES` line tying that pin to the node it meets. With corners every value is the `min:typ:max` envelope of each document's own networks. |
+| `--format dspf`, `--format spice` | A `.subckt` per master, its pins its ports, its cards its devices and its internal nets' elements; then the top's `.subckt` with an `X<i>` call per instance on the nodes its ports meet, the devices no master holds, and the context's elements. Nodes are spelled as the flat writers spell them; a top net with no label of its own is `n<number>`, the same name in every format, and the top's SPEF header counts them. |
 
 A device belongs to the instance that extracts one of its terminals' nets, and is written once, in
 the master, under the name of its place there (`M0`, `M1`): the hierarchy has no schematic names.
@@ -73,9 +73,8 @@ With `-o FILE`, the flat netlist of the same run goes to `FILE.flat` in the same
 is named after its cell; a cell placed under several orientations gives masters named
 `<cell>_R<degrees>`, with `_MX` for a reflection and `_X<mag>` for a magnification.
 
-A top net with no label is refused in SPEF, as in a flat run. An internal net needs no label: a
-label drawn inside a cell names that cell's net at every placement, which the flat file cannot
-write (one label on several nets is an open).
+An internal net needs no label: a label drawn inside a cell names that cell's net at every
+placement, which the flat file cannot write (one label on several nets is an open).
 
 When a hierarchical run cannot show its result equal to the flat one, PEX runs flat and the run
 prints why on the error stream, for example:
@@ -110,7 +109,7 @@ The largest array takes a third of the flat run's time and a sixth of its memory
 is a sixteenth of the flat one. The gain is the array's: its cells touch nothing, so every net is
 internal. The run still loads and traces the flat layout.
 
-**Tested by** `tests/gpurify/hier_pex.zig`:
+**Tested by** `tests/gpurify/hier_pex/root.zig`:
 
 - The hierarchical netlist, flattened by a reference flattener written in the test, gives the flat
   run's elements per pair of nodes to 1e-9 relative, at the nominal stack, at two corners, under `pex_select` and under `extraction cc`; so does the run's own flat network.
@@ -129,6 +128,13 @@ internal. The run still loads and traces the flat layout.
 - A top wire planted within the reach of one instance's nets sends those nets to the context at
   every instance.
 - 1 and 4 threads write the same bytes; a deck line from the list above runs flat and says why.
+
+`tests/gpurify/hier_pex/placements.zig`, on two placements the parent draws over differently:
+
+- A derived shape with the same box and corner count but a wider or a shallower notch at one
+  placement is extracted in context, and the network is the flat run's.
+- A transistor with another width or another model at one placement refuses the hierarchical
+  netlist, naming both placements.
 
 **In the deck.** Nothing changes in the deck.
 

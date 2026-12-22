@@ -307,7 +307,7 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// `not_interacting`, `inside`, `outside`, `overlapping`, `covering`,
 /// `not_covering`: each relates a merged figure only to figures touching
 /// it), or of one merged figure alone (`holes`, `extents`, `with_area`,
-/// `with_width`, `rectangles`, `with_bbox`: its filled holes, its box, or
+/// `with_width`, `rectangles`, `with_bbox`, `with_holes`: its filled holes, its box, or
 /// the whole figure kept by its own measure, within its box; figures of
 /// different frames have disjoint boxes), or a sizing (`sized`, whose
 /// frames isolate boxes grown by the sizing: `cells.Eval.reach`) of
@@ -456,7 +456,7 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
     } else switch (op) {
         .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering => {},
         // Of one merged figure alone, kept within its box.
-        .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox => {},
+        .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_holes => {},
         // Past its box by at most the sizing, which frames isolate.
         .sized => {},
         // A drawn layer's rings, each kept by its placement path (`select`).
