@@ -1484,6 +1484,7 @@ DF.3c_3.3V	gpurify	misses	comp	fail	DF.3c_LV	-485590 1397110 -479150 1403550
 DF.3c_3.3V	gpurify	misses	comp	fail	DF.3c_LV	-544016 1397135 -537466 1403795
 DN.2a	gpurify	misses	dnwell	fail	DN.2a	-222104 105078 -213304 115818
 DN.2a	gpurify	misses	dnwell	fail	DN.2a	-328652 105103 -319852 114143
+DN.2b	gpurify	misses	dnwell	fail	DN.2b	-905572 212601 -898367 219806
 DN.3	gpurify	misses	dnwell	fail	DN.3	-1195020 284215 -1170900 306335
 DN.3	gpurify	misses	dnwell	fail	DN.3	-1195020 344225 -1170900 366345
 DN.3	gpurify	misses	dnwell	fail	DN.3	-1195020 404235 -1170900 426355
@@ -1496,6 +1497,9 @@ HRES.1	gpurify	misses	hres	fail	HRES.1	-181729 20980 -177729 24980
 HRES.1	gpurify	misses	hres	fail	HRES.1	-236022 21005 -230022 26005
 HRES.3	gpurify	misses	hres	fail	HRES.3	-191575 142293 -187575 146293
 HRES.3	gpurify	misses	hres	fail	HRES.3	-245868 142318 -239868 147318
+LPW.2a_3.3V	gpurify	misses	lvpwell	fail	LPW.2a_LV	-2069199 445158 -2061361 452996
+LPW.2a_5V	gpurify	misses	lvpwell	fail	LPW.2a_MV	-2065635 224711 -2057368 232978
+LPW.2a_5V	gpurify	misses	lvpwell	fail	LPW.2a_MV	-2065635 334721 -2057368 342988
 LPW.2b	gpurify	misses	lvpwell	fail	LPW.2b_LV	-1365261 775736 -1356861 784976
 LPW.2b	gpurify	misses	lvpwell	fail	LPW.2b_LV	-1461584 775761 -1453184 784401
 LPW.2b	gpurify	misses	lvpwell	fail	LPW.2b_MV	-1363200 555488 -1354240 565428
@@ -1541,6 +1545,9 @@ NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501
 NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511
 NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786
 NW.2a_5V	gpurify	misses	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796
+NW.2b_3.3V	gpurify	misses	nwell	fail	NW.2b_LV	-940395 1436850 -935761 1441484
+NW.2b_5V	gpurify	misses	nwell	fail	NW.2b_MV	-938559 1216618 -933925 1221252
+NW.2b_5V	gpurify	misses	nwell	fail	NW.2b_MV	-938559 1326628 -933925 1331262
 PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2684603 283062 -2680289 286028
 PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2684603 335072 -2680289 338038
 PL.2_3.3V	gpurify	misses	poly2	fail	PL.2_LV	-2689417 283062 -2685103 286028

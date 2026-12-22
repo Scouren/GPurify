@@ -327,7 +327,7 @@ CO.6a	CO.6a	CO.6a	differs	GPurify holds a contact on Metal1 narrower than 0.34 u
 -	DM6.2b	DM6.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
 -	DM6.3	DM6.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
 -	DM6.8	DM6.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DN.2b	DN.2b	ours_missing	different-net well spacing: wells are not nets in the deck (waiting on net spacing)
+DN.2b	DN.2b	DN.2b	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 DN.3	DN.3	DN.3	differs	The foundry counts a PCOMP ring only when its hole meets exactly one DNWELL (interacting(dnwell, 1..1)); GPurify reads any ring whose hole holds the DNWELL, so a DNWELL with no ring of its own inside a larger ring holding several (the unit structures' frame) passes here.
 -	DPF.1	DPF.1	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
 -	DPF.11	DPF.11	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
@@ -385,8 +385,8 @@ ESD.pl	ESD.pl	ESD.pl	agrees
 -	HRES.12a	HRES.12a	ours_missing	RES_MK marking rules: left out
 -	HRES.12b	HRES.12b	ours_missing	RES_MK marking rules: left out
 -	HRES.9	HRES.9	ours_missing	SAB overlap in the resistor's width direction: needs edge checks (deck: waiting)
--	LPW.2a_LV	LPW.2a_LV	ours_missing	different-net well spacing: wells are not nets in the deck (waiting on net spacing)
--	LPW.2a_MV	LPW.2a_MV	ours_missing	different-net well spacing: wells are not nets in the deck (waiting on net spacing)
+LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 -	LPW.5	LPW.5	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
 LRES.6	LRES.6	LRES.6	agrees	
 -	LRES.9a	LRES.9a	ours_missing	RES_MK marking rules: left out
@@ -548,8 +548,8 @@ NP.3e	NP.3e	NP.3e	agrees
 -	NP.5di	NP.5di	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
 -	NP.5dii	NP.5dii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
 NP.6	NP.6	NP.6	agrees	
--	NW.2b_LV	NW.2b_LV	ours_missing	different-net well spacing: wells are not nets in the deck (waiting on net spacing)
--	NW.2b_MV	NW.2b_MV	ours_missing	different-net well spacing: wells are not nets in the deck (waiting on net spacing)
+NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 -	O.CO.7	O.CO.7	ours_missing	OTP section: left out
 -	O.DF.3a	O.DF.3a	ours_missing	OTP section: left out
 -	O.DF.6	O.DF.6	ours_missing	OTP section: left out

@@ -22,7 +22,7 @@
 #         tables 3 (conductor thickness), 4 (dielectric k), 5 (sheet resistance);
 #         docs/analog/model_parameters/LV tables 03, 06, 07 (model names).
 #   [MAG] open_pdks Magic tech file gf180mcu.tech,
-#         RTimothyEdwards/open_pdks @ 931e0cf509908b1fa8d222bbd8e24e4a36526157 (file last changed 2026-06-15)
+#         RTimothyEdwards/open_pdks @ 0ec4fa67eade28cd0a4352c04df981840809427b (tests/foundry/pdks.tsv)
 #         https://github.com/RTimothyEdwards/open_pdks/blob/master/gf180mcu/magic/gf180mcu.tech
 #         (layer heights, contact resistance, substrate area and fringe caps, typical corner).
 #
@@ -196,7 +196,23 @@ layer comp_bjt = comp.inside(drc_bjt)
 # Well taps (LVS ntap / ptap), and the rest of COMP as source/drain [KL gf180mcu.lvs]
 layer ntap = ncomp.inside(nwell) not res_mk
 layer ptap = pcomp.outside(nwell).outside(dnwell) not res_mk
-layer sd = comp not poly2 not res_mk not ntap not ptap
+# A tap inside DNWELL: NCOMP outside LVPWELL ties the DNWELL, PCOMP inside
+# LVPWELL ties the LVPWELL [PV connectivity.rb]. Poly2 cuts neither from the
+# other side of a gate, so none lies under it.
+layer dntap = ncomp.outside(lvpwell).inside(dnwell) not res_mk not poly2 not ntap
+layer pwtap = pcomp.inside(lvpwell).interacting(dnwell) not res_mk not poly2
+layer sd = comp not poly2 not res_mk not ntap not ptap not dntap not pwtap
+# The wells as nets [PV connectivity.rb: dnwell, lvpwell and nwell each on the
+# taps in it]. An Nwell resistor's body is cut out, so its two heads are two
+# nets. Nwell on DNWELL is one n-type well. The p-substrate is one net
+# everywhere, as is LVPWELL outside DNWELL, which is not isolated from it.
+layer nwell_con = nwell not nw_res_mk
+layer lvpwell_con = lvpwell.interacting(dnwell) not res_mk
+layer nwell_tie = ntap and nwell_con
+layer dnwell_tie = (dntap or nwell) and dnwell
+layer lvpwell_tie = pwtap and lvpwell_con
+layer psub = comp not nwell not dnwell
+layer psub_tie = ptap and psub
 layer poly2_con = poly2 not res_mk not plfuse
 layer metal1_con = metal1 not metal1_res
 layer metal2_con = metal2 not metal2_res
@@ -348,12 +364,17 @@ layer tm9k_r = metaltop and metal6_res
 rule DN.1 width(dnwell) >= 1.7um
 rule DN.2a space(dnwell) >= 2.5um
 rule DN.2a.notch notch(dnwell) >= 2.5um
+# "Different potential" is two nets: wells no tap and no metal joins
+# [PV helper.rb conn_space, props_ne].
+rule DN.2b space(dnwell; nets: different) >= 5.42um
 
 # --- LVPWELL [DRM 12, KL] ---
 rule LPW.1_3.3V width(lvpwell) >= 600nm
 rule LPW.1_5V width(lvpwell_hv) >= 740nm
 rule LPW.2b space(lvpwell) >= 860nm
 rule LPW.2b.notch notch(lvpwell) >= 860nm
+rule LPW.2a_3.3V space(lvpwell_con; nets: different) >= 1.4um
+rule LPW.2a_5V space(lvpwell_con.interacting(dualgate); nets: different) >= 1.7um
 rule LPW.3 enclosure(lvpwell_dn, dnwell) >= 2.5um
 rule LPW.11 space(lvpwell_out_dn, dnwell) >= 1.5um
 
@@ -364,6 +385,8 @@ rule NW.2a_3.3V space(nwell) >= 600nm
 rule NW.2a_3.3V.notch notch(nwell) >= 600nm
 rule NW.2a_5V space(nwell_hv) >= 740nm
 rule NW.2a_5V.notch notch(nwell_hv) >= 740nm
+rule NW.2b_3.3V space(nwell_con; nets: different) >= 1.4um
+rule NW.2b_5V space(nwell_con.interacting(dualgate); nets: different) >= 1.7um
 rule NW.3 space(nwell_out_dn, dnwell) >= 3.1um
 rule NW.5 enclosure(nwell_in_dn, dnwell) >= 500nm
 
@@ -667,11 +690,19 @@ rule DS.3v3 drain_source(; models: lv, max: 3.3V)
 rule DS.6v0 drain_source(; models: hv, max: 6V)
 
 # --- Connectivity [KL gf180mcu.lvs connect statements] ---
-connect conductors [sd, ntap, ptap, poly2_con, metal1_con, metal2_con, metal3_con, metal4, metal5, metaltop_con]
+connect conductors [sd, ntap, ptap, dntap, pwtap, nwell_con, dnwell, lvpwell_con, poly2_con, metal1_con, metal2_con, metal3_con, metal4, metal5, metaltop_con]
 connect touch_within_layer
 connect via contact [sd, metal1_con]
 connect via contact [ntap, metal1_con]
 connect via contact [ptap, metal1_con]
+connect via contact [dntap, metal1_con]
+connect via contact [pwtap, metal1_con]
+connect global psub
+connect via psub_tie [ptap, psub]
+connect via nwell_tie [ntap, nwell_con]
+connect via dnwell_tie [dntap, dnwell]
+connect via dnwell_tie [nwell_con, dnwell]
+connect via lvpwell_tie [pwtap, lvpwell_con]
 connect via contact [poly2_con, metal1_con]
 connect via via1 [metal1_con, metal2_con]
 connect via via2 [metal2_con, metal3_con]
@@ -692,16 +723,28 @@ connect label metaltop_label names metaltop_con
 lvs tolerance default relative 2%
 
 # --- Devices [KL gf180mcu.lvs; model names DRM 69, SPEC LV 03/06/07] ---
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd]
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd]
+# An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
+# its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
+# sits on binds.
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub]
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con]
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con]
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell]
 # The 5 V devices (V5_XTOR) use the 6 V models [DRM 69].
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd]
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd]
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd]
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd]
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd]
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd]
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd]
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub]
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con]
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con]
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell]
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub]
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con]
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub]
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con]
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con]
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell]
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub]
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con]
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con]
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell]
 device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
 device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
 device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
@@ -749,7 +792,20 @@ device resistor tm9k_r model "tm9k" terminals [metaltop_con, metaltop_con]
 pex sd thickness 300nm height 14.5nm sheet 7ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ntap thickness 300nm height 14.5nm sheet 6.3ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ptap thickness 300nm height 14.5nm sheet 7ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex dntap thickness 300nm height 14.5nm sheet 6.3ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex pwtap thickness 300nm height 14.5nm sheet 7ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex poly2_con thickness 200nm height 320nm sheet 7.3ohm dielectric 4 area_cap 110.67aF/um2 fringe_cap 50.72aF/um
+# Wells: [MAG] `resist (nwell,dnwell)/well 1000000` and `(pwell,isosub)/well
+# 3250000`, "in milliohms per square", so 1000 and 3250 ohm/sq; nwell's 120
+# aF/um2 is its `defaultareacap`, which it states for no other well. Its DNWELL
+# has no thickness, so the DNWELL is drawn where the Nwell is. It states no
+# contact from a tap to its well: each tie stands in with its tap's sheet.
+pex nwell_con thickness 14.5nm height 0nm sheet 1000ohm dielectric 4 area_cap 120aF/um2 fringe_cap 0aF/um
+pex dnwell thickness 14.5nm height 0nm sheet 1000ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex lvpwell_con thickness 14.5nm height 0nm sheet 3250ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex nwell_tie thickness 300nm height 14.5nm sheet 6.3ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex dnwell_tie thickness 300nm height 14.5nm sheet 6.3ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex lvpwell_tie thickness 300nm height 14.5nm sheet 7ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex contact thickness 915.5nm height 314.5nm sheet 8ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex metal1_con thickness 550nm height 1230nm sheet 0.09ohm dielectric 4 area_cap 29.304aF/um2 fringe_cap 39.431aF/um
 pex via1 thickness 600nm height 1780nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
@@ -935,13 +991,6 @@ rule LVESD.8b space(lvesd_dcont, lvesd_gate) >= 1um
 rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 
 # --- Rules not written yet ---
-# needs: same/diff-net spacing. Net spacing takes a conductor, and the wells
-# are not conductors in this deck (no well-tap connection):
-#   rule DN.2b space(dnwell; nets: different) >= 5.42um
-#   rule LPW.2a_3.3V space(lvpwell; nets: different) >= 1.4um
-#   rule LPW.2a_5V space(lvpwell_hv; nets: different) >= 1.7um
-#   rule NW.2b_3.3V space(nwell; nets: different) >= 1.4um
-#   rule NW.2b_5V space(nwell_hv; nets: different) >= 1.7um
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
 #   rule DF.12 forbidden(comp.not_interacting(schottky_diode) not (nplus or pplus))
@@ -971,12 +1020,11 @@ rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 #   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, MDP.17a and MDP.17c, OTP, eFuse,
 #   SRAM and scribe-line sections.
 # Devices not recognised: every diode (np/pn/nwp/dnwpw/dnwps/sc_diode), the
-#   nwell and pwell resistors and the vertical BJTs take a terminal on a well
-#   or the substrate, which is not a net here (the inversion-mode MOS
-#   capacitors do not: [KL] moscap_extraction.lvs joins them on Poly2 and
-#   the S/D COMP, and they are recognised above); MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
+#   nwell and pwell resistors and the vertical BJTs have no recogniser yet
+#   (the inversion-mode MOS capacitors do: [KL] moscap_extraction.lvs joins
+#   them on Poly2 and the S/D COMP); MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
 #   does not show; LDMOS source and drain are asymmetric layers.
-# well_bias needs a bulk terminal, which needs wells as nets (as above).
+# well_bias has no row yet: every MOS row has its bulk now, and no foundry check asks for it.
 # No number in the open manual: absolute maximum device voltages (the
 #   voltage rows use the nominal 3.3 V and 6 V), electromigration Blech
 #   length and activation energy (electromigration rows are left out; the
