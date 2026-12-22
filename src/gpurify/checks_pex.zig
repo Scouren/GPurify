@@ -49,6 +49,7 @@ const ParasiticNetwork = extract.network.ParasiticNetwork;
 const Accuracy = extract.capacitance.Accuracy;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
+const bent_gate = @import("export/text.zig").bent_gate;
 const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
@@ -152,7 +153,7 @@ const Pex = struct {
             why.* = try std.fmt.allocPrint(p.run_arena, "pex_device: MOS devices {d} and {d} overlap in plan, a stacked pair (a CFET): the parasitics inside stacked transistors are not modelled", .{ pair[0], pair[1] });
             return null;
         }
-        try extract.device_region.addInto(scratch, &net, try p.mosColumns(), deck.pex_models.device.items, grid);
+        try extract.device_region.addInto(scratch, &net, try p.mosColumns(why) orelse return null, deck.pex_models.device.items, grid);
         var tsv_refusal: extract.tsv.Refusal = .{};
         extract.tsv.addInto(scratch, &net, p.store, poly_net, vias, tsvs.items, grid, &tsv_refusal) catch |err| {
             why.* = switch (err) {
@@ -307,8 +308,10 @@ const Pex = struct {
     }
 
     /// The MOS devices whose model a `pex_device` line names and whose
-    /// width is measured, as extract's plain columns.
-    fn mosColumns(p: Pex) Allocator.Error!extract.device_region.Mos {
+    /// width is measured, as extract's plain columns; one sized by its fins
+    /// has none and is left out. Null with `why` set for a gate that is no
+    /// box and so has no width (topology/device.zig).
+    fn mosColumns(p: Pex, why: *[]const u8) Allocator.Error!?extract.device_region.Mos {
         const scratch = p.scratch;
         const devices = &p.extracted.devices;
         const models = p.loaded.deck.deck.pex_models.device.items;
@@ -329,7 +332,11 @@ const Pex = struct {
                     .length => |l| break l,
                     else => {},
                 };
-            } else continue;
+            } else {
+                if (std.mem.findScalar(topology.device.DeviceParam, params.names, .fins) != null) continue;
+                why.* = try std.fmt.allocPrint(p.run_arena, "pex_device: MOS device {d} ({s}) {s}, so its gate's parasitics are unknown", .{ d, name, if (check.lvs.records.isBent(devices, id)) "has no width: " ++ bent_gate else "has no whole measured width" });
+                return null;
+            };
             const terms = devices.terminalsOf(id);
             try model.append(scratch, @intCast(row));
             try width.append(scratch, w);

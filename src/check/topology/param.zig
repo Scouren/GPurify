@@ -15,7 +15,8 @@ pub const DeviceParam = enum(u8) {
     /// `w`: the marker box's extent across the channel or body.
     width,
     /// `l`: the extent along it, the axis whose two sides the source and
-    /// drain (a resistor's ends) lie against (axis.zig).
+    /// drain (a resistor's ends) lie against (axis.zig). A gate that is not
+    /// a rectangle between those two sides has neither from its box.
     length,
     /// `area`: the marker polygon's, holes out.
     area,

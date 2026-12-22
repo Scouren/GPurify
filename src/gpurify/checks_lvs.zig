@@ -17,6 +17,7 @@
 //! - `pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *lvs.Graph) Allocator.Error!void`
 //! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced, box_owner: *[]const u32) Allocator.Error!?[]const u8`
 //! - `pub fn paramNames(strings: *const StrTable) ParamNames`
+//! - `Drawn.bent(d: Drawn, row: u32) bool`, for `markBentGates`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -26,6 +27,8 @@ const StrTable = geom.StrTable;
 const check = @import("check");
 const report = check.report;
 const lvs = check.lvs;
+const topology = check.topology;
+const no_box = @import("ingest").provenance.no_box;
 const CompareOptions = lvs.CompareOptions;
 const ParamNames = lvs.ParamNames;
 const Loaded = @import("load.zig").Loaded;
@@ -37,6 +40,17 @@ const shorts = @import("shorts.zig");
 const must_join = @import("must_join.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
+
+/// The devices behind the compared layout graph's rows, black boxes after
+/// the last (`lvs.records.markBentGates`).
+const Drawn = struct {
+    devices: *const topology.DeviceTable,
+    of_row: []const topology.DeviceId,
+
+    pub fn bent(d: Drawn, row: u32) bool {
+        return row < d.of_row.len and lvs.records.isBent(d.devices, d.of_row[row]);
+    }
+};
 
 /// Runs the layout checks and the comparison, in `how.mode`, into `out`;
 /// with `how.report`, also fills `out.lvs_report` from a comparison that
@@ -215,6 +229,12 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
         try lvs_result.early.strip(scratch, ref_graph);
     }
     try lvs.compareTraced(run_arena, layout, ref_graph, compare, &deck.lvs, traced);
+    if (extracted.devices.bent.items.len != 0) {
+        // Layout row `k` is the `k`-th device no black box drew.
+        var kept: std.ArrayList(topology.DeviceId) = try .initCapacity(scratch, owner.len);
+        for (owner, 0..) |box, d| if (box == no_box) kept.appendAssumeCapacity(@fromBackingInt(@intCast(d)));
+        lvs.records.markBentGates(traced, compare.params, Drawn{ .devices = &extracted.devices, .of_row = kept.items });
+    }
     return null;
 }
 

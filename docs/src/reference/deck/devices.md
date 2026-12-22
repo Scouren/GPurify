@@ -138,7 +138,7 @@ under the card's name for it, within the [`lvs tolerance`](lvs-controls.md#toler
 
 | Name | Devices | Measured |
 |---|---|---|
-| `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs between the two opposite sides of the marker's box that the source and the drain lie against, however either bends past the gate (a resistor's runs toward its first end). Exact for a straight rectangle; a bent resistor body reads its bounding box. A `mos` with `measure edges` reads `w` as the mean of the edges its gate shares with source and drain, and `l` as the gate's area over `w`. |
+| `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs between the two opposite sides of the marker's box that the source and the drain lie against, however either bends past the gate (a resistor's runs toward its first end). Exact for a straight rectangle. A `mos` whose marker is not a rectangle, or whose diffusion lies against its end too, has no `w` and `l` from its box and needs `measure edges`; a bent resistor body reads its bounding box. A `mos` with `measure edges` reads `w` as the mean of the edges its gate shares with source and drain, and `l` as the gate's area over `w`. |
 | `nf` | `mos` | 1: a marker is one channel, and fingers in parallel add up. |
 | `nfin` | `mos` with `fins` | The fin shapes under the marker, touching pieces counted once. Fingers in parallel add up, `m` multiplies it, and it is compared exactly. |
 | `area`, `perim` | every kind | The marker's area, less any hole in it, and its perimeter, a hole's edge included. A resistor, capacitor or diode card may also write them `A` and `P`, or the perimeter `pj`. |
