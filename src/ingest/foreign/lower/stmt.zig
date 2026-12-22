@@ -417,7 +417,7 @@ pub const Pass = struct {
                 },
                 else => try s.length(limit),
             };
-            if (check != .space and check != .facing_space and check != .edge_width and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
+            if (check == .overhang) assert(ka == .edge and kb.? == .polygon) else if (check != .space and check != .facing_space and check != .edge_width and (ka != .polygon or (kb != null and kb.? != .polygon))) return s.refuse(try std.fmt.allocPrint(s.arena, "{s} on an edge layer", .{@tagName(check)}), .E3804);
             lines[0] = switch (check) {
                 .width => try std.fmt.allocPrint(s.arena, "width({s}) >= {s}", .{ a.items, v }),
                 .space => try std.fmt.allocPrint(s.arena, "space({s}) >= {s}", .{ a.items, v }),
@@ -444,7 +444,7 @@ pub const Pass = struct {
                 .enclosing_euclidean => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}, euclidean_outer) >= {s}", .{ a.items, b.items, v }),
                 .overlap => try std.fmt.allocPrint(s.arena, "overlap({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .space_projection => try std.fmt.allocPrint(s.arena, "space({s}, {s}, projection) >= {s}", .{ a.items, b.items, v }),
-                .enclosure_all => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}) >= {s}", .{ a.items, b.items, v }),
+                .enclosure_all, .overhang => try std.fmt.allocPrint(s.arena, "enclosure({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .space_touch => try std.fmt.allocPrint(s.arena, "space({s}, {s}) >= {s}", .{ a.items, b.items, v }),
                 .facing_space, .edge_width => blk: {
                     var e: std.ArrayList(u8) = .empty;
