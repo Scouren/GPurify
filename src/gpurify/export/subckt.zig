@@ -8,8 +8,10 @@
 //! - `pub const Value = union(enum) { length, area, count, number }`
 //! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `referenceOf`, `paramsOf`
 //! - `pub const Terminal = struct { net, device, position }`
+//! - `pub const Tied = struct`, `add(t: *Tied, arena: Allocator, s: *const Subckt, device: usize) Allocator.Error!void`, `write(t: *const Tied, w: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(Terminal)) Allocator.Error!void`
 //! - `pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal`
+//! - `pub fn cardNodes(kind: DeviceKind, terminals: usize) usize`
 //! - `pub fn writeCard(w: *std.Io.Writer, network: *const ParasiticNetwork, s: *const Subckt, device: usize, names: Names, diag: *Diagnostic) Error!void`
 //! - `pub fn writeParams(w: *std.Io.Writer, s: *const Subckt, device: usize) std.Io.Writer.Error!void`
 //! - `pub fn writePin(w: *std.Io.Writer, kind: DeviceKind, position: u32) std.Io.Writer.Error!void`
@@ -60,6 +62,8 @@ pub const Subckt = struct {
     device_name: std.ArrayList([]const u8) = .empty,
     device_model: std.ArrayList([]const u8) = .empty,
     device_kind: std.ArrayList(DeviceKind) = .empty,
+    /// Whether the device's model is called as a subcircuit.
+    device_called: std.ArrayList(bool) = .empty,
     /// Terminals in card order: MOS drain, gate, source, bulk; BJT
     /// collector, base, emitter; a passive's pins in turn.
     terminal_start: std.ArrayList(u32) = .empty,
@@ -120,6 +124,33 @@ pub const Subckt = struct {
 /// device `device`'s card.
 pub const Terminal = struct { net: u32, device: u32, position: u32 };
 
+/// The cards of one netlist whose bulk `cardNodes` ties to the source, by
+/// model: an assumption the simulated threshold follows, so the netlist
+/// states it.
+pub const Tied = struct {
+    cards: std.StringArrayHashMapUnmanaged(u32) = .empty,
+
+    /// Counts `device`'s card if it is one.
+    pub fn add(t: *Tied, arena: Allocator, s: *const Subckt, device: usize) Allocator.Error!void {
+        const terminals = s.terminalsOf(device).nets.len;
+        if (cardNodes(s.device_kind.items[device], terminals) == terminals) return;
+        const count = try t.cards.getOrPutValue(arena, s.device_model.items[device], 0);
+        assert(count.value_ptr.* < s.deviceCount());
+        count.value_ptr.* += 1;
+    }
+
+    /// The netlist's comment line; nothing when no card is tied.
+    pub fn write(t: *const Tied, w: *Writer) Writer.Error!void {
+        if (t.cards.count() == 0) return;
+        try w.writeAll("* bulk not in the deck's device line: tied to the source on");
+        for (t.cards.keys(), t.cards.values(), 0..) |model, n, k| {
+            assert(n > 0);
+            try w.print("{s} {d} card{s} of {s}", .{ if (k == 0) "" else ",", n, if (n == 1) "" else "s", model });
+        }
+        try w.writeByte('\n');
+    }
+};
+
 /// Every terminal of `s` on a node into `out` (cleared), by net, then
 /// device, then card position.
 pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(Terminal)) Allocator.Error!void {
@@ -140,15 +171,23 @@ pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal {
     return sorted[range[0]..range[1]];
 }
 
+/// The nodes on the card of a device with `terminals`: one each, and a
+/// fourth for a MOS the deck recognises without a bulk, its last
+/// terminal's, the source's, once more.
+pub fn cardNodes(kind: DeviceKind, terminals: usize) usize {
+    return if (kind == .mos and terminals == 3) 4 else terminals;
+}
+
 /// `device`'s card and a newline: its name, each terminal's node as
-/// `names` spells it (its net's bare name where the net has no node), its
-/// model and its parameters.
+/// `names` spells it (its net's bare name where the net has no node;
+/// `cardNodes` of them), its model and its parameters.
 pub fn writeCard(w: *Writer, network: *const ParasiticNetwork, s: *const Subckt, device: usize, names: Names, diag: *Diagnostic) Error!void {
     try w.writeAll(s.device_name.items[device]);
     const t = s.terminalsOf(device);
-    for (t.nets, t.nodes) |n, node| {
+    for (0..cardNodes(s.device_kind.items[device], t.nets.len)) |k| {
+        const at = @min(k, t.nets.len - 1);
         try w.writeByte(' ');
-        if (node == .ground) try net.writeNameAs(w, n, names, diag) else try net.writeNodeAs(w, network, node, names, diag);
+        if (t.nodes[at] == .ground) try net.writeNameAs(w, t.nets[at], names, diag) else try net.writeNodeAs(w, network, t.nodes[at], names, diag);
     }
     try w.print(" {s}", .{s.device_model.items[device]});
     try writeParams(w, s, device);

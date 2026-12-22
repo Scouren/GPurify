@@ -115,6 +115,19 @@ fn pairAnswers(cd: *const CompiledDeck, rules: []const Value, answers: std.json.
         } else false;
         try testing.expect(found);
     }
+    // A rule on a region of a layer also names the layer (region.zig).
+    for (rules) |rule| {
+        const layers = rule.object.get("layers").?.array.items;
+        const kind = rule.object.get("kind").?.string;
+        const is_enclosure = for (enclosure_kinds) |k| (if (std.mem.eql(u8, k, kind)) break true) else false;
+        if (!is_enclosure) continue;
+        const whole = check.deck.region.wholeOf(cd, layerOf(layers[1])) orelse continue;
+        named += 1;
+        const found = for (enclosures) |p| {
+            if (p.object.get("outer").?.integer == layers[0].integer and p.object.get("inner").?.integer == @backingInt(whole)) break true;
+        } else false;
+        try testing.expect(found);
+    }
     try testing.expect(enclosures.len <= named);
     for (enclosures) |p| {
         const o = p.object;

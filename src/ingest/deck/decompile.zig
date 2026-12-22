@@ -72,6 +72,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
             .value = if (row < devices.value.len) devices.value[row] else .{},
             .fins = if (row < devices.fins.len) if (devices.fins[row]) |f| name(layers, f, strings) else null else null,
             .measure = if (row < devices.measure.len) devices.measure[row] else .box,
+            .subckt = devices.calls(devices.model[row]),
             .properties = if (row < devices.call.len) devices.call[row] else null,
         });
     }

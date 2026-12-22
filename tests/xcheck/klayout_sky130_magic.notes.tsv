@@ -243,12 +243,40 @@
 04343	N3851	section mzrouter: router settings
 04352	N3854	drc style drc(fast)
 04354	N3851	cifstyle: the output style Magic's own cif rules read
+04362	E3824	rule dnwell.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where isosubstrate, photodiode covers them, and checks the pieces
+04363	E3824	rule dnwell.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where isosubstrate, photodiode covers them, and checks the pieces
 04364	E3804	spacing: spacing surround_ok
+04377	E3824	rule photo.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where dnwell, isosubstrate covers them, and checks the pieces
+04378	E3824	rule photo.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where dnwell, isosubstrate covers them, and checks the pieces
+04379	E3824	rule photo.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where isosubstrate covers them, and checks the pieces
+04386	E3824	rule nwell.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase covers them, and checks the pieces
+04387	E3824	rule nwell.2a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase covers them, and checks the pieces
+04407	E3824	rule diff_tap.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nnmos, mvnmos, mvpmos and 45 more covers them, and checks the pieces; Magic makes nmos, pmos wherever it paints the types of a `compose` line over each other
+04409	E3824	rule diff_tap.14 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 51 more covers them, and checks the pieces; Magic makes mvnmos, mvpmos wherever it paints the types of a `compose` line over each other
+04412	E3824	rule diff_tap.1._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 65 more covers them, and checks the pieces
 04413	E3804	extend: a rule GPurify's deck has no exact counterpart for
 04414	E3804	extend: a rule GPurify's deck has no exact counterpart for
 04415	E3804	extend: a rule GPurify's deck has no exact counterpart for
 04416	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04417	E3824	rule diff_tap.14a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where npd, scpmos, mvnmos and 37 more covers them, and checks the pieces
+04418	E3824	rule diff_tap.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nnmos, mvnmos, mvpmos and 36 more covers them, and checks the pieces; Magic makes nmos, pmos, varactor wherever it paints the types of a `compose` line over each other
+04421	E3824	rule diff_tap.3._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where sramnvar, srampvar, fomfill and 16 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
+04423	E3824	rule diff_tap.15a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 50 more covers them, and checks the pieces; Magic makes mvnmos, mvpmos, mvvaractor wherever it paints the types of a `compose` line over each other
 04425	E3804	spacing: spacing between type lists that share some types
+04427	E3824	rule diff_tap.15b reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 55 more covers them, and checks the pieces; Magic makes mvnmos, mvvaractor wherever it paints the types of a `compose` line over each other
+04430	E3824	rule diff_tap.20___diff_tap.17_19 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 56 more covers them, and checks the pieces; Magic makes mvpmos, mvvaractor wherever it paints the types of a `compose` line over each other
+04433	E3824	rule diff_tap.9 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 67 more covers them, and checks the pieces; Magic makes nmos wherever it paints the types of a `compose` line over each other
+04435	E3824	rule diff_tap.24 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 65 more covers them, and checks the pieces; Magic makes mvnmos wherever it paints the types of a `compose` line over each other
+04437	E3824	rule diff_tap.11 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 70 more covers them, and checks the pieces
+04439	E3824	rule diff_tap.11._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 70 more covers them, and checks the pieces
+04441	E3824	rule diff_tap.10 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 70 more covers them, and checks the pieces
+04443	E3824	rule diff_tap.19 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 70 more covers them, and checks the pieces
+04445	E3824	rule diff_tap.8 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 65 more covers them, and checks the pieces; Magic makes pmos wherever it paints the types of a `compose` line over each other
+04447	E3824	rule diff_tap.17 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 66 more covers them, and checks the pieces; Magic makes mvpmos wherever it paints the types of a `compose` line over each other
+04449	E3824	rule lvtn.10___lvtn.4b reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pwell, rpw, pbase and 35 more covers them, and checks the pieces; Magic makes mvvaractor wherever it paints the types of a `compose` line over each other
+04451	E3824	rule hvntm.2___2___hvntm.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 67 more covers them, and checks the pieces
+04465	E3824	rule diff_tap.3._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pmos, scpmos, ppu and 42 more covers them, and checks the pieces; Magic makes nmos, mvnmos wherever it paints the types of a `compose` line over each other
+04467	E3824	rule diff_tap.3._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 44 more covers them, and checks the pieces; Magic makes pmos, mvpmos wherever it paints the types of a `compose` line over each other
 04471	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04473	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04475	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -264,71 +292,203 @@
 04496	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04498	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04499	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04502	E3824	rule nsd.10b reports fewer places than Magic: Magic cuts these types where nmos, scnmos, npd and 65 more covers them, and checks the pieces
+04503	E3824	rule psd.10b reports fewer places than Magic: Magic cuts these types where nmos, scnmos, npd and 65 more covers them, and checks the pieces
 04505	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04524	E3824	rule poly.1a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where fomfill, ndiff, pdiff and 36 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
+04525	E3824	rule poly.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where fomfill, ndiff, pdiff and 36 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
 04527	E3804	spacing: spacing corner_ok
+04531	E3824	rule poly.9 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 66 more covers them, and checks the pieces
+04533	E3824	rule poly.7 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pmos, scpmos, ppu and 60 more covers them, and checks the pieces; Magic makes nmos wherever it paints the types of a `compose` line over each other
+04534	E3824	rule poly.7._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 63 more covers them, and checks the pieces; Magic makes mvnmos wherever it paints the types of a `compose` line over each other
+04536	E3824	rule poly.7._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 63 more covers them, and checks the pieces; Magic makes pmos wherever it paints the types of a `compose` line over each other
+04537	E3824	rule poly.7._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 64 more covers them, and checks the pieces; Magic makes mvpmos wherever it paints the types of a `compose` line over each other
+04538	E3824	rule poly.8 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where npd, npass, ppu and 51 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 1 more wherever it paints the types of a `compose` line over each other
+04539	E3824	rule poly.8._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, pmos and 61 more covers them, and checks the pieces
+04540	E3824	rule poly.11 reports fewer places than Magic: Magic cuts these types where fomfill, ndiff, pdiff and 44 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
 04541	E3804	extend: a rule GPurify's deck has no exact counterpart for
+04543	E3824	rule poly.2._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 51 more covers them, and checks the pieces
+04545	E3824	rule rpm.7___rpm.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where fomfill, ndiff, pdiff and 37 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
+04550	E3824	rule rpm.3___rpm.6___nsd.5a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pmos, scpmos, ppu and 39 more covers them, and checks the pieces; Magic makes nmos, mvnmos wherever it paints the types of a `compose` line over each other
+04552	E3824	rule rpm.3___rpm.7 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 64 more covers them, and checks the pieces
+04554	E3824	rule rpm.3___rpm.9___hvntm.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 55 more covers them, and checks the pieces; Magic makes mvnmos wherever it paints the types of a `compose` line over each other
 04571	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04577	E3824	rule hvtp.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, npd, nnmos and 41 more covers them, and checks the pieces; Magic makes pmos, mvpmos wherever it paints the types of a `compose` line over each other
+04581	E3824	rule hvtp.4___varac.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, npd, pmos and 37 more covers them, and checks the pieces; Magic makes varactor wherever it paints the types of a `compose` line over each other
+04588	E3824	rule lvtn.3a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where scnmoslvt, srampvar, fomfill and 44 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
+04592	E3824	rule lvtn.9 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, npd, npass and 43 more covers them, and checks the pieces
 04597	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04633	E3824	rule licon.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04634	E3824	rule licon.1._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04635	E3824	rule licon.1._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04636	E3824	rule licon.1._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04637	E3824	rule licon.1._5 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04638	E3824	rule licon.1._6 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04639	E3824	rule licon.1._7 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04641	E3824	rule licon.1b___2___li.5 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 52 more covers them, and checks the pieces
+04642	E3824	rule licon.1c reports fewer places than Magic: Magic cuts these types where nmos, scnmos, npd and 52 more covers them, and checks the pieces
+04643	E3824	rule li.6 reports fewer places than Magic: Magic cuts these types where lifill covers them, and checks the pieces
+04645	E3824	rule licon.1._8 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04646	E3824	rule licon.1._9 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04647	E3824	rule licon.1._10 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04648	E3824	rule licon.1._11 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04649	E3824	rule licon.1._12 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04650	E3824	rule licon.1._13 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04652	E3824	rule licon.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 54 more covers them, and checks the pieces
+04654	E3824	rule licon.2._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 62 more covers them, and checks the pieces
+04656	E3824	rule licon.2._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 62 more covers them, and checks the pieces
+04658	E3824	rule licon.2._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 69 more covers them, and checks the pieces
+04660	E3824	rule licon.14 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where varactor, mvvaractor, varactorhvt and 17 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 1 more wherever it paints the types of a `compose` line over each other
+04662	E3824	rule licon.9___psdm.5a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 45 more covers them, and checks the pieces; Magic makes pmos, mvpmos wherever it paints the types of a `compose` line over each other
+04665	E3824	rule licon.11 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where scnmos, npd, npass and 61 more covers them, and checks the pieces; Magic makes nmos, pmos wherever it paints the types of a `compose` line over each other
+04667	E3824	rule licon.11._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, npd, npass and 63 more covers them, and checks the pieces
+04669	E3824	rule licon.11._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, pmos and 64 more covers them, and checks the pieces
+04671	E3824	rule licon.11._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 66 more covers them, and checks the pieces
+04673	E3824	rule licon.11._5 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 61 more covers them, and checks the pieces; Magic makes mvnmos, mvpmos wherever it paints the types of a `compose` line over each other
+04675	E3824	rule licon.10 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 66 more covers them, and checks the pieces; Magic makes varactor wherever it paints the types of a `compose` line over each other
+04677	E3824	rule licon.10._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 67 more covers them, and checks the pieces; Magic makes mvvaractor wherever it paints the types of a `compose` line over each other
+04680	E3824	rule licon.5a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pmos, scpmos, ppu and 60 more covers them, and checks the pieces; Magic makes nmos wherever it paints the types of a `compose` line over each other
+04682	E3824	rule licon.5a._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 59 more covers them, and checks the pieces; Magic makes pmos wherever it paints the types of a `compose` line over each other
+04685	E3824	rule licon.5a._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 67 more covers them, and checks the pieces
+04687	E3824	rule licon.5a._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 67 more covers them, and checks the pieces
+04690	E3824	rule licon.5b reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pmos, scpmos, ppu and 45 more covers them, and checks the pieces; Magic makes nmos, mvnmos wherever it paints the types of a `compose` line over each other
+04692	E3824	rule licon.5b._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 47 more covers them, and checks the pieces; Magic makes pmos, mvpmos wherever it paints the types of a `compose` line over each other
 04695	E3804	surround: surround directional
 04697	E3804	surround: surround directional
 04700	E3804	surround: surround directional
 04702	E3804	surround: surround directional
 04705	E3804	surround: surround directional
 04707	E3804	surround: surround directional
+04710	E3824	rule licon.5a._5 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 64 more covers them, and checks the pieces; Magic makes mvnmos wherever it paints the types of a `compose` line over each other
+04712	E3824	rule licon.5a._6 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 64 more covers them, and checks the pieces; Magic makes mvpmos wherever it paints the types of a `compose` line over each other
+04714	E3824	rule licon.5a._7 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 67 more covers them, and checks the pieces
+04716	E3824	rule licon.5a._8 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 67 more covers them, and checks the pieces
+04719	E3824	rule licon.5b._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 57 more covers them, and checks the pieces; Magic makes mvnmos wherever it paints the types of a `compose` line over each other
+04721	E3824	rule licon.5b._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 61 more covers them, and checks the pieces; Magic makes mvpmos wherever it paints the types of a `compose` line over each other
 04724	E3804	surround: surround directional
 04726	E3804	surround: surround directional
 04728	E3804	surround: surround directional
 04730	E3804	surround: surround directional
 04733	E3804	surround: surround directional
 04735	E3804	surround: surround directional
+04738	E3824	rule licon.8 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 64 more covers them, and checks the pieces
 04740	E3804	surround: surround directional
 04743	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04751	E3824	rule li.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where corelocali, rlocali, obsli1 and 1 more covers them, and checks the pieces
+04752	E3824	rule li.7 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where ndiffc, pdiffc, mvndiffc and 17 more covers them, and checks the pieces
+04754	E3824	rule li.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where corelocali, lifill covers them, and checks the pieces
+04760	E3824	rule li.c1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where lifill covers them, and checks the pieces
+04763	E3824	rule li.c2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where lifill covers them, and checks the pieces
 04766	E3804	surround: surround directional
 04769	E3804	surround: surround directional
+04773	E3824	rule li.6._2 reports fewer places than Magic: Magic cuts these types where lifill covers them, and checks the pieces
 04775	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04776	E3804	angles: a rule GPurify's deck has no exact counterpart for
+04783	E3824	rule mcon.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where ndiffc, pdiffc, mvndiffc and 21 more covers them, and checks the pieces
+04784	E3824	rule mcon.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where ndiffc, pdiffc, mvndiffc and 21 more covers them, and checks the pieces
 04786	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04792	E3824	rule met1.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm1, m1fill covers them, and checks the pieces
+04793	E3824	rule met1.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+04794	E3824	rule met1.6 reports fewer places than Magic: Magic cuts these types where m1fill covers them, and checks the pieces
+04796	E3824	rule met1.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where rmetal1, obsm1, m1fill covers them, and checks the pieces
 04798	E3804	surround: surround directional
 04801	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04804	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
 04806	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04821	E3824	rule via.1a___2___via.4a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where viali, metal1, rmetal1 and 3 more covers them, and checks the pieces
+04822	E3824	rule via.2___2___via.4a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where viali, metal1, rmetal1 and 3 more covers them, and checks the pieces
 04823	E3804	surround: surround directional
 04825	E3804	surround: surround directional
 04828	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04850	E3824	rule met2.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm2 covers them, and checks the pieces
+04851	E3824	rule met2.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+04852	E3824	rule met2.6 reports fewer places than Magic: Magic cuts these types where m2fill covers them, and checks the pieces
 04854	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04857	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
 04859	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04874	E3824	rule via2.1a___2___via2.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via1, metal2, rmetal2 and 3 more covers them, and checks the pieces
+04876	E3824	rule via2.2___2___via2.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via1, metal2, rmetal2 and 3 more covers them, and checks the pieces
 04878	E3804	surround: surround directional
+04880	E3824	rule met3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm3, m3fill covers them, and checks the pieces
 04882	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04888	E3824	rule met3.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm3 covers them, and checks the pieces
+04889	E3824	rule met3.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+04890	E3824	rule met3.6 reports fewer places than Magic: Magic cuts these types where m3fill covers them, and checks the pieces
 04892	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04895	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
 04897	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04911	E3824	rule via3.1___2___via3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via2, metal3, rmetal3 and 4 more covers them, and checks the pieces
+04912	E3824	rule via3.2___2___via3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via2, metal3, rmetal3 and 4 more covers them, and checks the pieces
 04913	E3804	surround: surround directional
+04915	E3824	rule met4.3___via3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm4, m4fill covers them, and checks the pieces
 04918	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04926	E3824	rule met4.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm4 covers them, and checks the pieces
+04927	E3824	rule met4.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+04928	E3824	rule met4.4a reports fewer places than Magic: Magic cuts these types where m4fill covers them, and checks the pieces
 04930	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04933	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
 04935	E3804	widespacing: a rule GPurify's deck has no exact counterpart for
+04946	E3824	rule via4.1___2___via4.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via3, mimcapcontact, metal4 and 4 more covers them, and checks the pieces
+04947	E3824	rule via4.2___2___via4.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via3, mimcapcontact, metal4 and 4 more covers them, and checks the pieces
+04948	E3824	rule met5.3___via4.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm5, m5fill covers them, and checks the pieces
 04951	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+04957	E3824	rule met5.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where obsm5 covers them, and checks the pieces
+04958	E3824	rule met5.2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+04959	E3824	rule met5.4 reports fewer places than Magic: Magic cuts these types where m5fill covers them, and checks the pieces
 04961	E3804	angles: a rule GPurify's deck has no exact counterpart for
 04983	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04985	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04987	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 04989	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+04993	E3824	rule poly.1b reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where npd, pmos, scpmos and 31 more covers them, and checks the pieces
 04995	E3804	spacing: spacing corner_ok
 04997	E3804	spacing: spacing corner_ok
 04999	E3804	spacing: spacing corner_ok
+05001	E3824	rule poly.5 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 59 more covers them, and checks the pieces
 05004	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05006	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05008	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05010	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05014	E3824	rule diff_tap.23___diff_tap.22 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 58 more covers them, and checks the pieces; Magic makes pmos wherever it paints the types of a `compose` line over each other
+05017	E3824	rule diff_tap.23___diff_tap.22._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where pmos, scpmos, ppu and 57 more covers them, and checks the pieces; Magic makes nmos, varactor wherever it paints the types of a `compose` line over each other
+05021	E3824	rule diff_tap.23___diff_tap.22._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 63 more covers them, and checks the pieces; Magic makes mvpmos wherever it paints the types of a `compose` line over each other
+05024	E3824	rule diff_tap.23___diff_tap.22._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 62 more covers them, and checks the pieces; Magic makes mvnmos, mvvaractor wherever it paints the types of a `compose` line over each other
 05030	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05033	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05036	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
+05043	E3824	rule poly.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 50 more covers them, and checks the pieces
+05051	E3824	rule P__poly.1a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where npd, pmos, scpmos and 40 more covers them, and checks the pieces
+05052	E3824	rule P__poly.1a._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 49 more covers them, and checks the pieces
+05054	E3824	rule poly.9._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where varactor, mvvaractor, varactorhvt and 15 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 1 more wherever it paints the types of a `compose` line over each other
+05057	E3824	rule poly.9._3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where fomfill, ndiff, pdiff and 40 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 3 more wherever it paints the types of a `compose` line over each other
+05060	E3824	rule poly.9._4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 64 more covers them, and checks the pieces
+05063	E3824	rule poly.9._5 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 66 more covers them, and checks the pieces
+05066	E3824	rule poly.9._6 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where varactor, mvvaractor, varactorhvt and 14 more covers them, and checks the pieces; Magic makes nmos, pmos, mvnmos and 1 more wherever it paints the types of a `compose` line over each other
+05082	E3824	rule var.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 65 more covers them, and checks the pieces; Magic makes varactor wherever it paints the types of a `compose` line over each other
+05085	E3824	rule var.4._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, scnmos, npd and 66 more covers them, and checks the pieces; Magic makes mvvaractor wherever it paints the types of a `compose` line over each other
+05088	E3824	rule var.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where nmos, npd, nnmos and 37 more covers them, and checks the pieces; Magic makes varactor, mvvaractor wherever it paints the types of a `compose` line over each other
 05089	E3804	extend: a rule GPurify's deck has no exact counterpart for
+05104	E3824	rule capm.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+05105	E3824	rule capm.2a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+05106	E3824	rule capm.5___via3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via2, metal3, rmetal3 and 2 more covers them, and checks the pieces
+05108	E3824	rule capm.4___via3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+05112	E3824	rule capm.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via1, metal2, rmetal2 and 5 more covers them, and checks the pieces
+05114	E3824	rule capm.8___via2.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via1, metal2, rmetal2 and 2 more covers them, and checks the pieces
 05116	E3804	spacing: spacing surround_ok
+05121	E3824	rule via3.1___2___via3.4._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via3, mimcap, via4 covers them, and checks the pieces
+05122	E3824	rule via3.2___2___via3.4._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via3, mimcap, via4 covers them, and checks the pieces
 05123	E3804	surround: surround directional
 05125	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
+05127	E3824	rule cap2m.1 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+05128	E3824	rule cap2m.2a reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+05129	E3824	rule cap2m.5___via4.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via3, mimcapcontact, metal4 and 3 more covers them, and checks the pieces
+05131	E3824	rule cap2m.4___via4.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across
+05135	E3824	rule cap2m.3 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via2, metal3, rmetal3 and 6 more covers them, and checks the pieces
+05137	E3824	rule cap2m.8___via3.4 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via2, metal3, rmetal3 and 2 more covers them, and checks the pieces
 05139	E3804	spacing: spacing surround_ok
+05149	E3824	rule via4.1___2___via4.4._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via4, mimcap2 covers them, and checks the pieces
+05150	E3824	rule via4.2___2___via4.4._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where via4, mimcap2 covers them, and checks the pieces
+05152	E3824	rule met5.3___via4.4._2 reports fewer places than Magic: Magic also marks a corner within the distance along x and y but not straight across; Magic cuts these types where rm5, obsm5, m5fill covers them, and checks the pieces
 05154	E3804	exact_overlap: a rule GPurify's deck has no exact counterpart for
 05176	E3803	section lef: LEF layer names: a DRC deck holds none
 05232	E3803	section extract: device and parasitic extraction: a DRC deck holds none

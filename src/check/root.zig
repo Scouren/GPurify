@@ -293,6 +293,7 @@ pub const deck = struct {
     pub const source = @import("deck/source.zig");
     pub const builder = @import("deck/builder.zig");
     pub const query = @import("deck/query.zig");
+    pub const region = @import("deck/region.zig");
     pub const custom = @import("deck/custom.zig");
     pub const rules = @import("deck/rules.zig");
     pub const expr = @import("deck/expr.zig");
@@ -381,6 +382,7 @@ test {
     _ = deck.source;
     _ = deck.builder;
     _ = deck.query;
+    _ = deck.region;
     _ = deck.custom;
     _ = deck.rules;
     _ = deck.expr;

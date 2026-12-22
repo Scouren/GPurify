@@ -10,6 +10,7 @@ const testing = std.testing;
 const gpurify = @import("gpurify");
 const sim = @import("../erc_simulated.zig");
 const Part = sim.Part;
+const calling = @import("../called_models.zig").calling;
 
 // ---- private ----
 
@@ -101,6 +102,33 @@ test "ngspice: a transistor's gate and drain voltages at the operating point aga
     ;
     const ran = try sim.runOf(arena, rules, intent, &nets, &parts, "ngspice");
     try expectFindings(arena, &ran, &parts, &.{ "op N0 on 1200.0", "op2 N0 on 1800.0", "op2 P0 on 1800.0" });
+
+    // The same circuit where each model is a subcircuit, as a PDK's is,
+    // which only an `X` card calls: the same findings.
+    var head: []const u8 = sim.deck;
+    for ([_][]const u8{ "mos", "resistor", "capacitor" }) |kind| head = try calling(arena, head, kind);
+    const wrapped = sim.models ++
+        \\.subckt rsx a b w=1 l=1
+        \\R1 a b rs w={w} l={l}
+        \\.ends
+        \\.subckt rbx a b w=1 l=1
+        \\R1 a b rb w={w} l={l}
+        \\.ends
+        \\.subckt nfetx d g s b w=1 l=1
+        \\M1 d g s b nfet w={w} l={l}
+        \\.ends
+        \\.subckt pfetx d g s b w=1 l=1
+        \\M1 d g s b pfet w={w} l={l}
+        \\.ends
+        \\
+    ;
+    for ([_][]const u8{ "rs", "rb", "nfet", "pfet" }) |model| {
+        const quoted = try arena.print("model \"{s}\"", .{model});
+        head = try std.mem.replaceOwned(u8, arena, head, quoted, try arena.print("model \"{s}x\"", .{model}));
+    }
+    const named = try std.mem.replaceOwned(u8, arena, try std.mem.replaceOwned(u8, arena, rules, "\"nfet\"", "\"nfetx\""), "\"pfet\"", "\"pfetx\"");
+    const called = try sim.runWith(arena, head, wrapped, named, intent, &nets, &parts, "ngspice");
+    try expectFindings(arena, &called, &parts, &.{ "op N0 on 1200.0", "op2 N0 on 1800.0", "op2 P0 on 1800.0" });
 }
 
 test "ngspice: a floating gate's drift under leakage over the stated time" {

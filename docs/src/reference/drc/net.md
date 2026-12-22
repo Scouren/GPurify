@@ -118,7 +118,7 @@ has (`layer dnwell_tie = dnwell and nwell`, `connect conductors [nwell, dnwell]`
 `connect via dnwell_tie [nwell, dnwell]`, then `space(nwell, dnwell; nets: different) >= 4.5um`).
 The shipped sky130 deck does not, since that would change its extraction and LVS goldens. vhvi.8
 needs the vhvi-tagged well, whose rule text no pinned source states. sky130's text tags
-(`shv_nwell`) are not read. The shipped sky130 deck does not carry hvnwell.8 yet.
+(`shv_nwell`) are not read. The shipped sky130 deck carries hvnwell.8.
 
 **Sources.** [SkyWater SKY130](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)
 rules nwell.7, hvnwell.8, hv.nwell.1 and vhvi.8; IHP SG13G2 rules NW.b1 and NBL.c.

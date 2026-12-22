@@ -25,7 +25,10 @@
 //! GPurify refused one of its rules there is a line of
 //! `tests/xcheck/klayout_<deck>.refused.tsv`. Every translated rule has one
 //! row, and so has every category the tool reports, its spaces written `_`.
-//! Magic reports only what fires: a rule it never fired has a row too.
+//! Magic reports only what fires: a rule it never fired has a row too. A
+//! rule that leaves out a place of Magic's must be one the translation
+//! says can (E3824), but for a forbidden shape, which Magic marks in
+//! pieces and GPurify once.
 //! Built only with `-Dcomparison-tests=true`; a missing `klayout` fails,
 //! never skips.
 //!
@@ -196,6 +199,14 @@ fn fromEdge(deck: []const u8, id: []const u8) bool {
         if (!std.mem.startsWith(u8, rest, id) or !std.mem.startsWith(u8, rest[id.len..], " ")) continue;
         return std.mem.startsWith(u8, rest[id.len..], " enclosure(") and std.mem.indexOf(u8, rest, ".edges().inside_part(") != null;
     }
+    return false;
+}
+
+/// Whether the translation's notes say one of `ids` reports fewer places.
+fn toldShort(notes: []const ingest.foreign.Note, ids: []const []const u8) bool {
+    for (notes) |n| if (n.code == .E3824) for (ids) |id| {
+        if (std.mem.startsWith(u8, n.what, "rule ") and std.mem.startsWith(u8, n.what["rule ".len..], id) and std.mem.startsWith(u8, n.what["rule ".len + id.len ..], " reports fewer")) return true;
+    };
     return false;
 }
 
@@ -468,6 +479,8 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
         tally.flagged += @intFromBool(boxes.items.len + points.items.len > 0);
         const u = try unmatched(a, points.items, boxes.items);
         if (u.ours == 0 and u.theirs == 0) continue;
+        const once = u.ours > 0 and ids.len == 1 and std.mem.indexOf(u8, deck, try std.fmt.allocPrint(a, "\nrule {s} forbidden(", .{ids[0]})) != null;
+        if (plan.tool == .magic and u.theirs > 0 and !once and !toldShort(t.notes, ids)) try problems.append(a, try std.fmt.allocPrint(a, "{s}: {s} leaves {d} of Magic's places, and no note of the translation says it can", .{ m.name, ids[0], u.theirs }));
         try tally.differences.append(a, try std.fmt.allocPrint(a, "{s}\t{s}\tours {d}\ttheirs {d}", .{ m.name, try std.mem.join(a, " ", ids), u.ours, u.theirs }));
     };
     if (paths.update_goldens) {

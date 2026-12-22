@@ -484,6 +484,42 @@ test "a fill layer at a metal's height and thickness couples sideways as that me
     for (got[2].items) |e| try testing.expect(e[1] != 2 or e[0] == 2);
 }
 
+test "coplanar fill reads the metal's dielectric and profile, whichever layer is first" {
+    // Oracle: metamorphic relation. The fill's own row states another
+    // dielectric and no process effect, the metal's a damaged film on each
+    // sidewall; the square on the fill layer still couples to each bar as
+    // the square drawn on the metal does, with the metal the first
+    // conductor or the second.
+    const plain: fixture.Row = .{ .thickness = 360, .height = 1_376, .sheet = 0.125, .k = 4.5, .area = 25.78, .fringe = 40.57 };
+    var other = plain;
+    other.k = 2.0;
+    for ([_]u16{ 0, 1 }) |metal| {
+        const rows: Rows = if (metal == 0) .of(plain, other, plain) else .of(other, plain, plain);
+        const fill: u16 = 1 - metal;
+        const effects: extract.process.Effects = .{ .layers = &.{.{ .layer = @fromBackingInt(metal), .profile = .{ .damage_nm = 30.0, .damage_k = 9.0 } }} };
+        var got: [2]std.ArrayList([3]f64) = .{ .empty, .empty };
+        defer for (&got) |*g| g.deinit(gpa);
+        for ([_]u16{ fill, metal }, &got) |square, *out| {
+            var c = try Case.init(&.{
+                .{ .layer = metal, .net = 0, .r = .{ 0, 0, 10_000, 500 } },
+                .{ .layer = metal, .net = 1, .r = .{ 0, 2_500, 10_000, 3_000 } },
+                .{ .layer = square, .net = 2, .r = .{ 4_500, 1_000, 5_500, 2_000 } },
+            }, &.{}, 3);
+            defer c.deinit();
+            var n: ParasiticNetwork = .empty;
+            defer n.deinit(gpa);
+            var refusal: analytical.Refusal = .{};
+            try analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = &.{ @fromBackingInt(0), @fromBackingInt(1) }, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = rows.stack(), .halo = halo, .grid = fixture.grid, .effects = effects, .fill = &.{@fromBackingInt(fill)} }, &n, &refusal);
+            var all: std.ArrayList([3]f64) = .empty;
+            defer all.deinit(gpa);
+            try capacitancesInto(&n, &all);
+            for (all.items) |e| if (e[0] != e[1] and e[1] == 2) try out.append(gpa, e);
+        }
+        try testing.expectEqual(2, got[1].items.len);
+        try testing.expectEqualSlices([3]f64, got[1].items, got[0].items);
+    }
+}
+
 test "coplanar fill coupled by the closed form is under the field and nearer it than none" {
     // Oracle: the field solve on the same geometry, which sees shapes and
     // heights and no layer names. The square's coupling to a bar is the

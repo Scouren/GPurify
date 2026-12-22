@@ -22,7 +22,24 @@
 # A structure not compared because GPurify refused a rule there is a line
 # of tests/xcheck/sky130.refused.tsv.
 # Compared on open_pdks' test_violators.gds (held to the foundry deck's own
-# findings) and on every sky130_fd_sc_hd cell (held clean).
+# findings), on tests/foundry/sky130_rules.txt's structures (a pass at each
+# limit, a fail one grid step past it) and on every sky130_fd_sc_hd cell (held
+# clean).
+# What the 177 rules of the theirs_missing rows rest on, sources as
+# pdks/sky130.deck's header names them:
+#   123  the periphery manual [S1], a rule of the same id each: wells, implants,
+#        diffusion, poly, resistors, varactors, contacts, high voltage, presence
+#        and butting edges (sky130A_mr.drc states the current required rules, a
+#        shorter list). `.cross` is a P rule's number on a gap half in the core
+#    13  ar.*: the antenna table Ig [S4]
+#    15  *.oldfill.*: Cadence's SKY130 manual [S11], warnings
+#    16  x.22 and nwell.4 [S1], vgs.*, vds.* the operating voltages [S7], EM.* and
+#        the metal densities the technology LEF [S8]
+#     8  no written rule of the foundry: supply_short, soft_connection,
+#        floating_gate, tie_high_low, ir_drop, multiple_drivers, esd.pad, well_bias,
+#        as a signoff check states them
+#     2  capm.7: the older sky130A_mr.drc [S3]; MR_thkox.CON.1: the current one's
+#        words [S14], on the layer they name
 ours	foundry	check	status	note
 dnwell.2	dnwell.2	MRW_dnwell.WID.1	agrees	
 dnwell.3 dnwell.3.notch	dnwell.3	MRW_dnwell.SP.1	agrees	
@@ -49,9 +66,9 @@ rpm.2 rpm.2.notch	rpm.2	MR_rpm.SP.1	agrees
 npc.1	npc.1	MR_npc.WID.1	agrees	
 npc.2 npc.2.notch	npc.2	npc.2	agrees	
 nsd.1	nsd.1	MR_nsdm.WID.1 MR_nsdm.WID.2	agrees	
-nsd.2 nsd.2.notch	nsd.2	MR_nsdm.SP.1 MR_nsdm.SP.2	agrees	
+nsd.2 nsd.2.notch nsd.2.cross nsd.2.cross.in nsd.2.cross.side	nsd.2	MR_nsdm.SP.1 MR_nsdm.SP.2	agrees	
 psd.1	psd.1	MR_psdm.WID.1 MR_psdm.WID.2	agrees	
-psd.2 psd.2.notch	psd.2	MR_psdm.SP.1 MR_psdm.SP.2	agrees	
+psd.2 psd.2.notch psd.2.cross psd.2.cross.in psd.2.cross.side	psd.2	MR_psdm.SP.1 MR_psdm.SP.2	agrees	
 nsd.8	nsd.8	nsdm_psdm_overlap	agrees	
 licon.1	licon.1	licon.1 licon.1_c MR_licon.WID.1	agrees	
 licon.1b	licon.1b	MR_licon.WID.2	agrees	
@@ -67,15 +84,15 @@ li.3 li.3.notch	li.3	li.3	agrees
 li.5	li.5	li.5	agrees	
 li.6	li.6	li.6	agrees	
 li.7	li.7	MR_li.WID.4	agrees	
-ct.1	ct.1	MR_mcon.WID.1 MR_mcon.LEN.1	agrees	
+ct.1	ct.1	MR_mcon.WID.1 MR_mcon.LEN.1 MR_mcon.ANG.1	agrees	
 ct.2	ct.2	MR_mcon.SP.1	agrees	
 ct.4	ct.4	MR_mcon.CON.10	agrees	
 m1.1	m1.1	MR_met1.WID.1	agrees	
 m1.2 m1.2.notch	m1.2	MR_met1.SP.1	agrees	
 m1.3a m1.3b	m1.3a m1.3b	MRW_met1.SP.2	agrees	
 m1.4	m1.4	MR_met1.ENC.1 MR_met1.CON.1	agrees	
-m1.5	m1.5	m1.5	differs	Documented implementation difference: an mcon outside met1 (test_violators' 6 x 11 nm mcon) has no enclosure, and GPurify flags it under m1.5 as well as m1.4; the foundry deck flags it only under MR_met1.CON.1 (row m1.4, which agrees). The manual's m1.5 ('Mcon must be enclosed by Met1 on one of two adjacent sides by at least 0.060') does not say whether an unenclosed mcon also breaks it.
-m1.6	m1.6	MR_met1.AR.1	differs	Not a GPurify difference: both decks flag the 0.29 x 0.23 um met1 pad of tapvgnd_1 and tapvgnd2_1, 0.067 um2 against the manual's m1.6 'Min metal 1 area 0.083 um2'; the cell is legal only abutting the VGND rail in a row, so the harness's clean-cell oracle does not hold for it.
+m1.5	m1.5	m1.5 MR_met1.CON.1	agrees	the manual's 'mcon must be enclosed by met1 on one of two adjacent sides by at least 0.060' is broken by an mcon off met1 too; the foundry reports that half under MR_met1.CON.1
+m1.6	m1.6	MR_met1.AR.1	differs	both decks flag the 0.29 x 0.23 um met1 pad of tapvgnd_1 and tapvgnd2_1, 0.067 um2 against m1.6 'Min metal 1 area 0.083 um2'. Neither deck is wrong: the pad alone breaks the rule, and is legal once a neighbour's VGND rail abuts it. The cells are held alone, so the row stays
 m1.7	m1.7	MR_met1.AR.2	agrees	
 via.1a	via.1a	via.1a via.1a_a via.1a_b	agrees	
 via.2	via.2	via.2	agrees	
@@ -132,63 +149,62 @@ hvntm.1	hvntm.1	hvntm.1	agrees
 hvntm.2 hvntm.2.notch	hvntm.2	hvntm.2	agrees	
 x.1b	x.1b	dnwell_OFFGRID nwell_OFFGRID pwbm_OFFGRID pwde_OFFGRID hvtp_OFFGRID hvtr_OFFGRID lvtn_OFFGRID ncm_OFFGRID diff_OFFGRID tap_OFFGRID tunm_OFFGRID poly_OFFGRID rpm_OFFGRID npc_OFFGRID nsdm_OFFGRID psdm_OFFGRID licon_OFFGRID li_OFFGRID ct_OFFGRID vpp_OFFGRID m1_OFFGRID via_OFFGRID m2_OFFGRID via2_OFFGRID m3_OFFGRID via3_OFFGRID nsm_OFFGRID m4_OFFGRID via4_OFFGRID m5_OFFGRID pad_OFFGRID mf_OFFGRID hvi_OFFGRID hvntm_OFFGRID vhvi_OFFGRID uhvi_OFFGRID pwell_rs_OFFGRID areaid_re_OFFGRID	agrees	
 x.3a	x.3a	dnwell_angle nwell_angle pwbm_angle pwde_angle hvtp_angle hvtr_angle lvtn_angle ncm_angle diff_angle tap_angle tunm_angle poly_angle rpm_angle npc_angle nsdm_angle psdm_angle licon_angle li_angle ct_angle vpp_angle m1_angle via_angle m2_angle via2_angle m3_angle via3_angle nsm_angle m4_angle via4_angle m5_angle pad_angle mf_angle hvi_angle hvntm_angle vhvi_angle uhvi_angle pwell_rs_angle	agrees	
--	pwde.1	pwde.1	ours_missing	the 20 V devices' p-well drain extension: no rule is written (deck: v20.unwritten)
--	pwde.2	MR_pwde.SP.1	ours_missing	as pwde.1: the spacing holds inside v20 alone (deck: v20.unwritten)
--	hvtr.4	MR_hvtr.CON.1	ours_missing	hvtr overlapping hvtp: no forbidden row yet
--	lvtn.10	MR_lvtn.OVL.2	ours_missing	lvtn straddling nwell: no forbidden row yet
--	difftap.2	difftap.2	ours_missing	diff width inside areaid.ce (0.14): the deck holds the core to the periphery 0.15
--	tunm.1	tunm.1	ours_missing	the tunm (SONOS) rules are left out
--	tunm.2	tunm.2	ours_missing	the tunm (SONOS) rules are left out
--	tunm	MR_tunm.CON.1	ours_missing	the foundry prohibits tunm outright; the deck checks only hvi.4
--	thkox.1	thkox.1	ours_missing	thkox (75/21) width, space and prohibition: no rule is written (deck: thkox.unwritten)
--	thkox.2	thkox.2	ours_missing	thkox (75/21) width, space and prohibition: no rule is written (deck: thkox.unwritten)
--	thkox	MR_thkox.CON.1	ours_missing	thkox (75/21) width, space and prohibition: no rule is written (deck: thkox.unwritten)
--	hv.*	MR_hv.SP.10	ours_missing	high-voltage net rules need voltage propagation
--	poly.2	MR_poly.SP.4	ours_missing	core: the deck holds areaid.core to the periphery 0.21, stricter than 0.16
--	poly.res	MR_poly.LEN.2	ours_missing	poly:res length of rpoly_hp: a resistor length is not a width
--	ldntm.1	ldntm.1	ours_missing	no ldntm rule is written (deck: ldntm.unwritten)
--	ldntm.2	ldntm.2	ours_missing	no ldntm rule is written (deck: ldntm.unwritten)
--	rdl.1	MR_rdl.WID.1	ours_missing	the redistribution layer is left out
--	rdl.2	MR_rdl.SP.1	ours_missing	the redistribution layer is left out
--	rdl	MR_rdl.CON.1	ours_missing	the redistribution layer is left out
--	urpm.1	MR_urpm.WID.1	ours_missing	urpm width is not stated in the deck
--	urpm.2	MR_urpm.SP.1	ours_missing	urpm spacing is not stated in the deck
--	nsd.1	MR_nsdm.WID.3	ours_missing	core: the deck holds areaid.ce to the periphery 0.38
--	nsd.2	MR_nsdm.SP.3	ours_missing	core: the deck holds areaid.ce to the periphery 0.38
--	nsd.2	nsdm.6a	ours_missing	core parallel-edge spacing in areaid.ce
--	psd.1	MR_psdm.WID.3	ours_missing	core: the deck holds areaid.ce to the periphery 0.38
--	psd.2	MR_psdm.SP.3	ours_missing	core: the deck holds areaid.ce to the periphery 0.38
--	psd.2	psdm.6a	ours_missing	core parallel-edge spacing in areaid.ce
--	licon.6(core)	licon.6	ours_missing	npc enclosure of poly licon inside areaid.core; the deck's licon.6 is the periphery's tap straddle
--	licon	MR_licon.ANG.1	ours_missing	angle: x.3a allows 45 degrees on every layer
--	licon.1b-c	MR_licon.CON.13	ours_missing	licon bars: needs a shape class (H item)
--	licon.1b-c	MR_licon.CON.xx	ours_missing	licon squares on rpm/urpm: needs a shape class (H item)
+pwde.1	pwde.1	pwde.1	agrees	
+pwde.2 pwde.2.notch	pwde.2	MR_pwde.SP.1	agrees	
+hvtr.4	hvtr.4	MR_hvtr.CON.1	agrees	
+MR_lvtn.OVL.2	lvtn.OVL.2	MR_lvtn.OVL.2	agrees	an lvtn edge along the well's own is no straddle to ours; the foundry marks one where another edge of the same lvtn lies outside the well
+difftap.1.core	difftap.2(core)	difftap.2	agrees	
+tunm.1	tunm.1	tunm.1	agrees	
+tunm.2 tunm.2.notch	tunm.2	tunm.2	agrees	
+MR_tunm.CON.1	tunm	MR_tunm.CON.1	agrees	
+thkox.1	thkox.1	thkox.1	agrees	
+thkox.2 thkox.2.notch	thkox.2	thkox.2	agrees	
+difftap.21	difftap.21	MR_thkox.CON.1	agrees	the foundry's words are 'thkox must not straddle diff', its check reads hvi (75/20): the manual's difftap.21. The words on thkox (75/21) itself are our MR_thkox.CON.1
+-	hv.*	MR_hv.SP.10	ours_missing	ndiff to ndiff inside hvi, 1.07: only where a p-tap lies in the gap, else difftap.14's 0.3. Lacks a spacing that counts only where a third layer lies in the gap
+poly.2.core	poly.2(core)	MR_poly.SP.4	agrees	
+MR_poly.LEN.2	poly.res	MR_poly.LEN.2	agrees	both rules say rpoly_hp and rpoly_hp2K; the foundry's check reads every poly:res, ours those rpm or urpm mark
+ldntm.1	ldntm.1	ldntm.1	agrees	
+ldntm.2 ldntm.2.notch	ldntm.2	ldntm.2	agrees	
+rdl.1	rdl.1	MR_rdl.WID.1	agrees	
+rdl.2 rdl.2.notch	rdl.2	MR_rdl.SP.1	agrees	
+MR_rdl.CON.1	rdl	MR_rdl.CON.1	agrees	
+urpm.1	urpm.1	MR_urpm.WID.1	agrees	
+urpm.2 urpm.2.notch	urpm.2	MR_urpm.SP.1	agrees	
+nsd.1.core	nsd.1(core)	MR_nsdm.WID.3	agrees	
+nsd.2.core nsd.2.core.notch	nsd.2(core)	MR_nsdm.SP.3	agrees	
+nsdm.6a	nsdm.6a	nsdm.6a	agrees	
+psd.1.core	psd.1(core)	MR_psdm.WID.3	agrees	
+psd.2.core psd.2.core.notch	psd.2(core)	MR_psdm.SP.3	agrees	
+psdm.6a	psdm.6a	psdm.6a	agrees	
+licon.15.core	licon.6(core)	licon.6	agrees	
+MR_licon.ANG.1	licon.ANG.1	MR_licon.ANG.1	agrees	the foundry marks corners under 90 degrees, ours edges off the axes: a 135-degree corner alone is ours only
+MR_licon.CON.13	licon.CON.13	MR_licon.CON.13	agrees	
+MR_licon.CON.xx	licon.CON.xx	MR_licon.CON.xx	agrees	
 licon.2b	licon.2b licon.2c licon.2d	MR_licon.SP.2 MR_licon.SP.3 MR_licon.SP.4	agrees	One cut-class table in the deck (slotted licons 0.35 end to end, 0.51 otherwise and from a square licon); the foundry writes three checks. Neither test_violators nor sky130_fd_sc_hd draws a slotted licon.
--	licon.SP.15	MRW_licon.SP.15	ours_missing	post-maskgen bar spacing: needs a shape class (H item)
--	licon.SP.16	MRW_licon.SP.16	ours_missing	post-maskgen bar spacing: needs a shape class (H item)
--	capm.5	MR_capm.SP.3	ours_missing	capm to via3 spacing conflicts with capm.4 over the plate (deck note)
--	cap2m.5	MR_cap2m.SP.3	ours_missing	cap2m to via4 spacing, as capm.5
--	li.7(core)	li.7	ours_missing	li spacing in areaid.ce (0.14): the deck holds the core to 0.17; the deck's li.7 is li:res width
--	li.8	li.8	ours_missing	li width in areaid.ce (0.14): the deck holds the core to 0.17
--	ct	MR_mcon.ANG.1	ours_missing	angle: x.3a allows 45 degrees on every layer
--	ct.ring	MR_mcon.WID.2	ours_missing	ring-shaped mcon (seal ring): left out
--	ct.ring	MR_mcon.WID.3	ours_missing	ring-shaped mcon (seal ring): left out
--	ct.ring	MR_mcon.CON.1	ours_missing	ring-shaped mcon (seal ring): left out
+-	licon.SP.15	MRW_licon.SP.15	ours_missing	bars grown 0.03 and with no neighbour within 0.64, 0.58 apart. Lacks a selection of shapes by their distance to the next (a spacing's survivors as a layer)
+MRW_licon.SP.16	licon.SP.16	MRW_licon.SP.16	agrees	'space of side-to-side licon': ours reads the 2um sides; the foundry's projection check marks bars end to end as well, against its own 0.35 (MR_licon.SP.2)
+capm.5	capm.5	MR_capm.SP.3	agrees	
+cap2m.5	cap2m.5	MR_cap2m.SP.3	agrees	
+li.3.core li.3.core.notch	li.7(core)	li.7	agrees	
+li.1.core	li.8	li.8	agrees	ours reads the li wholly in the core (li.1 one crossing its edge); the foundry cuts li at the edge, so a corner of a wide li reaching in by under 0.14 is flagged there alone
+MR_mcon.WID.2	ct.ring.min	MR_mcon.WID.2	agrees	
+MR_mcon.WID.3	ct.ring.max	MR_mcon.WID.3	agrees	
+MR_mcon.CON.1	ct.ring.seal	MR_mcon.CON.1	agrees	
 m1.4a	m1.4a	m1.4a m1.4a_a	agrees	both decks scope it to the six cells m1.4a names, sky130A_mr.drc with `select`; m1.4a_a (an mcon not enclosed at all) is caught by our 5nm minimum
--	via.3	via.3	ours_missing	ring-shaped via (seal ring): left out
--	via.3	via.3_a	ours_missing	ring-shaped via (seal ring): left out
--	via.3	via.3_b	ours_missing	ring-shaped via (seal ring): left out
--	m2.4(core)	m2.4_b	ours_missing	core enclosure (0.045): the deck holds the core to 0.055
--	via2.3	via2.3	ours_missing	ring-shaped via2 (seal ring): left out
--	via2.3	via2.3_a	ours_missing	ring-shaped via2 (seal ring): left out
--	via2.3	via2.3_b	ours_missing	ring-shaped via2 (seal ring): left out
--	m3.7	MR_met3.AR.2	ours_missing	met3 hole area: not in the deck
--	m4.7	MR_met4.AR.2	ours_missing	met4 hole area: not in the deck
--	via4.3	via4.3	ours_missing	ring-shaped via4 (seal ring): left out
--	via4.3	via4.3_a	ours_missing	ring-shaped via4 (seal ring): left out
--	via4.3	via4.3_b	ours_missing	ring-shaped via4 (seal ring): left out
--	m5.7	MR_met5.AR.2	ours_missing	met5 hole area: not in the deck
--	moduleCut	moduleCut.1	ours_missing	a SkyWater-only layer the foundry prohibits: no rule is written (deck: frame.unwritten)
+via.3	via.ring.min	via.3	agrees	
+via.3.max	via.ring.max	via.3_a	agrees	
+via.3.seal	via.ring.seal	via.3_b	agrees	
+m2.4.core	m2.4(core)	m2.4_b	agrees	
+via2.3	via2.ring.min	via2.3	agrees	
+via2.3.max	via2.ring.max	via2.3_a	agrees	
+via2.3.seal	via2.ring.seal	via2.3_b	agrees	
+m3.7	m3.7	MR_met3.AR.2	agrees	
+m4.7	m4.7	MR_met4.AR.2	agrees	
+via4.3	via4.ring.min	via4.3	agrees	
+via4.3.max	via4.ring.max	via4.3_a	agrees	
+via4.3.seal	via4.ring.seal	via4.3_b	agrees	
+m5.7	m5.7	MR_met5.AR.2	agrees	
+moduleCut.1	moduleCut	moduleCut.1	agrees	
 nwell.5	nwell.5	-	theirs_missing	sky130A_mr.drc has no check for it
 hvtp.3	hvtp.3	-	theirs_missing	sky130A_mr.drc has no check for it
 hvtp.4	hvtp.4	-	theirs_missing	sky130A_mr.drc has no check for it
@@ -198,7 +214,7 @@ hvtr.3	hvtr.3	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.3a	lvtn.3a	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.4b	lvtn.4b	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.9	lvtn.9	-	theirs_missing	sky130A_mr.drc has no check for it
-lvtn.10	lvtn.10	-	theirs_missing	sky130A_mr.drc has no enclosure check for it; its MR_lvtn.OVL.2 (lvtn straddling nwell) is another check and stays ours_missing
+lvtn.10	lvtn.10	-	theirs_missing	sky130A_mr.drc has no enclosure check for it; its MR_lvtn.OVL.2 (lvtn straddling nwell) is another check, with a row of its own
 lvtn.12	lvtn.12	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.13	lvtn.13	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.14	lvtn.14	-	theirs_missing	sky130A_mr.drc has no check for it
@@ -325,7 +341,6 @@ poly.15	poly.15	-	theirs_missing	sky130A_mr.drc has no check for it
 nsd.9	nsd.9	-	theirs_missing	sky130A_mr.drc has no check for it
 rpm.8	rpm.8	-	theirs_missing	sky130A_mr.drc has no check for it
 varac.7	varac.7	-	theirs_missing	sky130A_mr.drc has no check for it
-difftap.21	difftap.21	-	theirs_missing	sky130A_mr.drc has no check for it
 hvi.4	hvi.4	-	theirs_missing	sky130A_mr.drc has no check for it
 hvntm.9	hvntm.9	-	theirs_missing	sky130A_mr.drc has no check for it
 hvntm.10	hvntm.10	-	theirs_missing	sky130A_mr.drc has no check for it
@@ -355,5 +370,13 @@ psd.5b.butted	psd.5b.butted	-	theirs_missing	sky130A_mr.drc has no check for it
 nsd.6	nsd.6	-	theirs_missing	sky130A_mr.drc has no check for it
 poly.6	poly.6	-	theirs_missing	sky130A_mr.drc has no check for it
 hvntm.6b	hvntm.6b	-	theirs_missing	sky130A_mr.drc has no check for it
-difftap.2 difftap.2b	difftap.2	-	theirs_missing	channel width (the gate's sides on the diffusion's edge); sky130A_mr.drc has no such check (its difftap.2 is the areaid.ce diff width, row ours_missing)
+difftap.2 difftap.2b	difftap.2	-	theirs_missing	channel width (the gate's sides on the diffusion's edge); sky130A_mr.drc has no such check (its difftap.2 is the areaid.ce diff width, our difftap.1.core)
 capm.7	capm.7	-	theirs_missing	sky130A_mr.drc has no check for it
+hvnwell.8	hvnwell.8	-	theirs_missing	sky130A_mr.drc has no check for it
+x.26	x.26	-	theirs_missing	sky130A_mr.drc has no check for it
+MR_thkox.CON.1	MR_thkox.CON.1	-	theirs_missing	the words of the foundry's MR_thkox.CON.1 on the layer they name (75/21); its check reads hvi (row difftap.21)
+poly.2.cross	poly.2.cross	-	theirs_missing	a gap with one side in the core and one out: the foundry checks each side of its edge apart
+poly.2.cross.in	poly.2.cross	-	theirs_missing	a gap with one side in the core and one out: the foundry checks each side of its edge apart
+poly.2.cross.side	poly.2.cross	-	theirs_missing	a gap with one side in the core and one out: the foundry checks each side of its edge apart
+li.3.cross	li.3.cross	-	theirs_missing	li wholly in the core against the li past its edge: the foundry reads neither pair at 0.17
+li.3.cross.side	li.3.cross	-	theirs_missing	li wholly in the core against the li past its edge: the foundry reads neither pair at 0.17

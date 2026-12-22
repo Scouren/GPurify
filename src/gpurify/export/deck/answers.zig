@@ -27,6 +27,7 @@ const StrTable = geom.StrTable;
 const float = geom.float;
 const check = @import("check");
 const query = check.deck.query;
+const wholeOf = check.deck.region.wholeOf;
 const SpacingQuery = query.SpacingQuery;
 const CompiledDeck = check.deck.CompiledDeck;
 const Matching = @import("ingest").deck.Matching;
@@ -236,8 +237,8 @@ fn viaArrays(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, cut: Layer
     }
 }
 
-/// The layer-pair queries, each over the pairs its rules name, first
-/// mention first: `enclosures`, `projection_spacing`, `contains`,
+/// The layer-pair queries, each over the pairs its rules name, and for an
+/// enclosure the layer its inner is a region of, first mention first: `enclosures`, `projection_spacing`, `contains`,
 /// `minimum_cuts`.
 fn pairs(w: *Writer, scratch: Allocator, cd: *const CompiledDeck) Error!void {
     const rs = &cd.drc;
@@ -247,6 +248,7 @@ fn pairs(w: *Writer, scratch: Allocator, cd: *const CompiledDeck) Error!void {
         inline .min_enclosure, .asymmetric_enclosure, .adjacent_enclosure, .noncoincident_enclosure, .max_enclosure, .full_width => |k| {
             const r = rs.table(k).get(slot.row);
             try addPair(scratch, &seen, .{ r.inner, r.outer });
+            if (wholeOf(cd, r.inner)) |whole| try addPair(scratch, &seen, .{ whole, r.outer });
         },
         else => {}, // else: only the enclosure kinds name an enclosure pair
     };

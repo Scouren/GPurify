@@ -149,6 +149,9 @@ pub const Check = enum(u8) {
     /// The space between two layers, shapes that touch or overlap at 0
     /// (Magic `spacing ... touching_illegal`).
     space_touch,
+    /// How far layer 2 reaches out from each edge of layer 1, an edge
+    /// layer, an edge on its boundary at 0 (Magic `overhang`).
+    overhang,
 };
 
 /// The devices a `device` row describes.

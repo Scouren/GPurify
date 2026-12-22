@@ -15,7 +15,8 @@
 //! series merge consumed, or a floating piece) is `n<id>`. Without one, the
 //! cell is the layout's file stem, the nets their labels, the pins the
 //! labelled nets in ascending net order and each device its family's letter
-//! and layout index (`M3`). A model a `pex_device ... lde` line names also
+//! and layout index (`M3`, or `XM3` when the deck calls the model a
+//! `subckt`). A model a `pex_device ... lde` line names also
 //! carries BSIM4's layout-dependent effects, `sa`, `sb`, `sd` and with a
 //! well `sca`, `scb`, `scc`, `sc` (report P14). A terminal the network
 //! gives a node inside its device (`ParasiticNetwork.innerNode`, report
@@ -37,7 +38,7 @@
 //!   every node a writer names, which a reduction keeps (pex_reduce.zig)
 //! - `pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, store: *const geom.GeometryStore, nets: *const extract.NetPolys, field_solved: []const u32, network: *const ParasiticNetwork, out: []NodeId) Error!void`:
 //!   each device terminal's region node, before any node inside a device
-//! - `pub fn layoutName(arena: Allocator, kind: DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8`
+//! - `pub fn layoutName(arena: Allocator, kind: DeviceKind, called: bool, terminals: usize, d: usize) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -151,6 +152,7 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
         try out.device_name.append(arena, device_name[d].?);
         try out.device_model.append(arena, loaded.strings.resolve(devices.model.items[d]));
         try out.device_kind.append(arena, kind);
+        try out.device_called.append(arena, loaded.deck.deck.devices.calls(devices.model.items[d]));
         const t = devices.terminalsOf(id);
         const first = devices.terminal_start.items[d];
         order.clearRetainingCapacity();
@@ -242,24 +244,21 @@ pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *co
     for (sites.net, local, out) |n, l, *o| o.* = place.nodeOf(n, l);
 }
 
-/// A device's name by family letter and layout index: `M3`, `Q0`; a
-/// resistor or capacitor with a body (`terminals` 3) is a call of its PDK
-/// model, `XR3`, since a primitive card's third token is its value.
-pub fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, terminals: usize, d: usize) Allocator.Error![]const u8 {
-    const letter: u8 = switch (kind) {
-        .mos => 'M',
-        .bjt => 'Q',
-        .resistor => 'R',
-        .capacitor => 'C',
-        .diode => 'D',
-        .inductor => 'L',
-        .cell => 'X',
-    };
-    const call = (kind == .resistor or kind == .capacitor) and terminals > 2;
-    return std.fmt.allocPrint(arena, "{s}{c}{d}", .{ if (call) "X" else "", letter, d });
+/// A device's name by its card's prefix and layout index: `M3`, `Q0`, and
+/// `XM3` for a model the deck says is `called` as a subcircuit
+/// (topology/card.zig `namePrefix`).
+pub fn layoutName(arena: Allocator, kind: @import("ingest").deck.DeviceKind, called: bool, terminals: usize, d: usize) Allocator.Error![]const u8 {
+    return std.fmt.allocPrint(arena, "{s}{d}", .{ topology.card.namePrefix(kind, called, terminals), d });
 }
 
 // ---- private ----
+
+/// Device `d`'s `layoutName` in `extracted`.
+fn ownName(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, d: usize) Allocator.Error![]const u8 {
+    const devices = &extracted.devices;
+    const called = loaded.deck.deck.devices.calls(devices.model.items[d]);
+    return layoutName(arena, devices.kind.items[d], called, devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
+}
 
 /// Each device's layout-dependent effects (report P14) when a
 /// `pex_device` line names its model with `lde`, measured as its `lvs lde`
@@ -408,7 +407,7 @@ fn pairedNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
     // A device the deck's `lvs ignore` or `filter_unused` left out of the
     // comparison is still drawn: it keeps its layout name.
     for (device_name, 0..) |*name, d| if (name.* == null) {
-        name.* = try layoutName(arena, extracted.devices.kind.items[d], extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
+        name.* = try ownName(arena, loaded, extracted, d);
     };
 }
 
@@ -434,7 +433,7 @@ fn labelNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
         name.* = loaded.strings.resolve(label);
         try out.pin_net.append(arena, @intCast(n));
     }
-    for (device_name, extracted.devices.kind.items, 0..) |*name, kind, d| name.* = try layoutName(arena, kind, extracted.devices.terminalsOf(@fromBackingInt(@intCast(d))).nets.len, d);
+    for (device_name, 0..) |*name, d| name.* = try ownName(arena, loaded, extracted, d);
 }
 
 /// One site per device terminal (in the device table's order), then one

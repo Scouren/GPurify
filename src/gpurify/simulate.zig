@@ -85,6 +85,7 @@ pub fn simulateInto(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded,
     try sim.bench.planInto(gpa, design, &intent, states.items, tabs, .{
         .strings = &loaded.strings,
         .includes = s.models,
+        .recognition = &deck.devices,
         .dbu_per_unit = unit_nm * @as(f64, @floatFromInt(loaded.grid.dbu_per_um)) / 1000.0,
         .scale_m = if (deck.devices.netlist_scale_nm) |nm| nm * 1e-9 else null,
     }, &out.plan);
