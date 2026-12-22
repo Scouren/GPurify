@@ -13,7 +13,6 @@ const DeckBuilder = check.deck.DeckBuilder;
 
 /// The deck's statements named above.
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
-    try b.doc.unwritten.append(b.arena, .{ .id = "ldmos.unwritten", .layers = &.{ "ldmos_xtor", "mvsd", "mvpsd" }, .what = .rules, .names = &.{ "MDP.1", "MDP.10", "MDP.10a", "MDP.10b", "MDP.11", "MDP.12", "MDP.13a", "MDP.13b", "MDP.13c", "MDP.15", "MDP.16a", "MDP.16b", "MDP.1a", "MDP.2", "MDP.3", "MDP.3ai", "MDP.3aii", "MDP.3b", "MDP.3c", "MDP.3d", "MDP.4", "MDP.4a", "MDP.4b", "MDP.5", "MDP.5a", "MDP.6", "MDP.6a", "MDP.7", "MDP.8", "MDP.9a", "MDP.9b", "MDP.9c", "MDP.9d", "MDP.9ei", "MDP.9eii", "MDP.9f" } });
     try b.doc.unwritten.append(b.arena, .{ .id = "lvs_io.unwritten", .layers = &.{"lvs_io"}, .what = .rules, .names = &.{"ESD.10"} });
     try b.doc.unwritten.append(b.arena, .{ .id = "fuse.unwritten", .layers = &.{ "polyfuse", "fusewindow_d" }, .what = .rules, .names = &.{"the fuse and fuse-window rules"} });
     try b.doc.unwritten.append(b.arena, .{ .id = "memory.unwritten", .layers = &.{ "mtpmark", "neo_ee_mk" }, .what = .rules, .names = &.{"the MTP and EEPROM rules"} });

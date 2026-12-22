@@ -208,7 +208,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("mdp17_ncomp_out", l("ncomp").outside(l("dnwell")).outside(l("nwell")));
     try b.derived("mdp17_ring", l("ncomp").@"and"(l("dnwell")));
     try b.rule("MDP.17a", row(.guard_ring, .{ .target = l("mdp17_ldpmos"), .ring = l("mdp17_ring") }, .{ .near = "mdp17_ncomp_out", .within = 40000 }));
-    try b.rule("MDP.17c", row(.forbidden, .{ .layer = l("dnwell").interacting(l("dnwell").holes().sized(5)).notCovering(l("ncomp")) }, .{}));
     try b.derived("lvesd_gate", l("gate").@"and"(l("esd_mk")).group().not(l("dualgate")));
     try b.derived("lvesd_dcont", l("contact").inside(l("comp").interacting(l("lvesd_gate"))).not(l("lvs_source")));
     try b.rule("LVESD.3a", row(.min_width, .{ .layer = l("lvesd_gate") }, .{ .limit = 300 }).warned());

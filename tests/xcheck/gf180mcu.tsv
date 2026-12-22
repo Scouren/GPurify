@@ -432,44 +432,44 @@ MDN.7a	MDN.7a	MDN.7a	agrees
 MDN.8a	MDN.8a	MDN.8a	agrees	
 MDN.8b MDN.8b.own	MDN.8b	MDN.8b	agrees	
 MDN.9	MDN.9	MDN.9	agrees	
--	MDP.1	MDP.1	ours_missing	LDMOS section: left out
--	MDP.10	MDP.10	ours_missing	LDMOS section: left out
--	MDP.10a	MDP.10a	ours_missing	LDMOS section: left out
--	MDP.10b	MDP.10b	ours_missing	LDMOS section: left out
--	MDP.11	MDP.11	ours_missing	LDMOS section: left out
--	MDP.12	MDP.12	ours_missing	LDMOS section: left out
--	MDP.13a	MDP.13a	ours_missing	LDMOS section: left out
--	MDP.13b	MDP.13b	ours_missing	LDMOS section: left out
--	MDP.13c	MDP.13c	ours_missing	LDMOS section: left out
--	MDP.15	MDP.15	ours_missing	LDMOS section: left out
--	MDP.16a	MDP.16a	ours_missing	LDMOS section: left out
--	MDP.16b	MDP.16b	ours_missing	LDMOS section: left out
+MDP.1	MDP.1	MDP.1	agrees	
+MDP.10 MDP.10.max MDP.10.out	MDP.10	MDP.10	agrees	
+MDP.10a MDP.10a.own MDP.10a.owns MDP.10a.corner	MDP.10a	MDP.10a	agrees	
+MDP.10b MDP.10b.notch	MDP.10b	MDP.10b	agrees	
+MDP.11 MDP.11.on	MDP.11	MDP.11	agrees	
+MDP.12	MDP.12	MDP.12	agrees	
+MDP.13a	MDP.13a	MDP.13a	agrees	
+MDP.13b	MDP.13b	MDP.13b	agrees	
+MDP.13c	MDP.13c	MDP.13c	agrees	
+MDP.15	MDP.15	MDP.15	agrees	
+MDP.16a	MDP.16a	MDP.16a	agrees	
+MDP.16b	MDP.16b	MDP.16b	agrees	
 MDP.17a	MDP.17a	MDP.17a	not_comparable	an ERC guard_ring row: the cross-check runs GPurify's DRC only, and does not run the ldpmos unit cells
 MDP.17c	MDP.17c	MDP.17c	not_comparable	the cross-check does not run the ldpmos unit cells (their other rows are ours_missing)
--	MDP.1a	MDP.1a	ours_missing	LDMOS section: left out
--	MDP.2	MDP.2	ours_missing	LDMOS section: left out
--	MDP.3	MDP.3	ours_missing	LDMOS section: left out
--	MDP.3ai	MDP.3ai	ours_missing	LDMOS section: left out
--	MDP.3aii	MDP.3aii	ours_missing	LDMOS section: left out
--	MDP.3b	MDP.3b	ours_missing	LDMOS section: left out
--	MDP.3c	MDP.3c	ours_missing	LDMOS section: left out
--	MDP.3d	MDP.3d	ours_missing	LDMOS section: left out
--	MDP.4	MDP.4	ours_missing	LDMOS section: left out
--	MDP.4a	MDP.4a	ours_missing	LDMOS section: left out
--	MDP.4b	MDP.4b	ours_missing	LDMOS section: left out
--	MDP.5	MDP.5	ours_missing	LDMOS section: left out
--	MDP.5a	MDP.5a	ours_missing	LDMOS section: left out
--	MDP.6	MDP.6	ours_missing	LDMOS section: left out
--	MDP.6a	MDP.6a	ours_missing	LDMOS section: left out
--	MDP.7	MDP.7	ours_missing	LDMOS section: left out
--	MDP.8	MDP.8	ours_missing	LDMOS section: left out
--	MDP.9a	MDP.9a	ours_missing	LDMOS section: left out
--	MDP.9b	MDP.9b	ours_missing	LDMOS section: left out
--	MDP.9c	MDP.9c	ours_missing	LDMOS section: left out
--	MDP.9d	MDP.9d	ours_missing	LDMOS section: left out
--	MDP.9ei	MDP.9ei	ours_missing	LDMOS section: left out
--	MDP.9eii	MDP.9eii	ours_missing	LDMOS section: left out
--	MDP.9f	MDP.9f	ours_missing	LDMOS section: left out
+MDP.1a	MDP.1a	MDP.1a	agrees	
+MDP.2	MDP.2	MDP.2	agrees	
+MDP.3 MDP.3.one	MDP.3	MDP.3	agrees	
+MDP.3ai	MDP.3ai	MDP.3ai	agrees	
+MDP.3aii	MDP.3aii	MDP.3aii	agrees	
+MDP.3b	MDP.3b	MDP.3b	agrees	
+MDP.3c MDP.3c.v	MDP.3c	MDP.3c	agrees	
+MDP.3d	MDP.3d	MDP.3d	agrees	
+MDP.4 MDP.4.metal	MDP.4	MDP.4	agrees	
+MDP.4a	MDP.4a	MDP.4a	agrees	
+MDP.4b MDP.4b.v	MDP.4b	MDP.4b	agrees	
+MDP.5	MDP.5	MDP.5	agrees	
+MDP.5a	MDP.5a	MDP.5a	agrees	
+MDP.6	MDP.6	MDP.6	agrees	
+MDP.6a	MDP.6a	MDP.6a	agrees	
+MDP.7	MDP.7	MDP.7	agrees	
+MDP.8	MDP.8	MDP.8	agrees	
+MDP.9a	MDP.9a	MDP.9a	agrees	
+MDP.9b MDP.9b.on	MDP.9b	MDP.9b	agrees	
+MDP.9c MDP.9c.max	MDP.9c	MDP.9c	agrees	
+MDP.9d MDP.9d.min	MDP.9d	MDP.9d	agrees	
+MDP.9ei	MDP.9ei	MDP.9ei	agrees	
+MDP.9eii	MDP.9eii	MDP.9eii	agrees	
+MDP.9f	MDP.9f	MDP.9f	agrees	
 -	MIMTM.11	MIMTM.11	ours_missing	left out (deck note)
 -	MIMTM.7	MIMTM.7	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
 MIMTM.8b	MIMTM.8b	MIMTM.8b	agrees	

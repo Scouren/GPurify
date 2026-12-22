@@ -954,8 +954,8 @@ rule IO.4 warning guard_ring(pcomp_nw, pcomp_psub; max_space: none, min_width: 2
 # under Dualgate and its MVSD, all under LDMOS_XTOR) sits in the hole of an
 # unbroken PCOMP substrate ring, as [KL] rule_decks/ldnmos.rb writes it
 # (mdn17_l1: the LDNMOS not inside pcomp.holes). The rest of the LDMOS
-# section stays out (below); the outer N+ ring of a double ring is in no
-# rule the foundry deck states.
+# section is below; the outer N+ ring of a double ring is in no rule the
+# foundry deck states.
 layer mdn17_ldnmos = (ncomp or ((poly2 or mvsd) and dualgate)) and ldmos_xtor
 rule MDN.17 warning guard_ring(mdn17_ldnmos, pcomp; max_space: none, min_width: none, pad: none, near: none, within: none, clear: none)
 # MDN.17's second clause (mdn17_l2): an LDNMOS region (LDMOS_XTOR under
@@ -964,14 +964,13 @@ rule MDN.17.pcomp warning forbidden(((ldmos_xtor and dualgate).interacting(mvsd)
 # The n-ring half, round the LDPMOS ([KL] rule_decks/ldpmos.rb): MDP.17a, the
 # LDPMOS's MVPSD (inside DNWELL, under LDMOS_XTOR) within 40 um of an NCOMP
 # outside DNWELL and Nwell sits in the hole of an NCOMP ring in DNWELL
-# (mdp17a_l1: the separation not interacting ncomp.and(dnwell).holes);
-# MDP.17c, a DNWELL ring (a DNWELL with a hole) holds an NCOMP tap. [DRM]
+# (mdp17a_l1: the separation not interacting ncomp.and(dnwell).holes).
+# MDP.17c is below, with its section. [DRM]
 # 14.3.4 asks the double ring as a guideline with no rule or value.
 layer mdp17_ldpmos = mvpsd.inside(dnwell).inside(ldmos_xtor)
 layer mdp17_ncomp_out = ncomp.outside(dnwell).outside(nwell)
 layer mdp17_ring = ncomp and dnwell
 rule MDP.17a guard_ring(mdp17_ldpmos, mdp17_ring; max_space: none, min_width: none, pad: none, near: mdp17_ncomp_out, within: 40um, clear: none)
-rule MDP.17c forbidden(dnwell.interacting(dnwell.holes().sized(5nm)).not_covering(ncomp))
 # ESD_MK 3.3 V MOSFETs ([DRM] 14.4.1, table "3.3V LV SAB MOSFET Device
 # Rules"; the foundry KLayout deck states none of them). A finger is one
 # gate (Poly2 over COMP) under ESD_MK and not Dualgate: its narrowest width
@@ -1341,6 +1340,85 @@ rule MDN.14 space(mvsd, dnwell) >= 6um
 rule MDN.15a width(comp and mdn_mvsd) >= 220nm
 rule MDN.15b forbidden(contact.interacting(ncomp and mdn_mvsd) not (ncomp and mvsd))
 
+# --- LDPMOS [KL ldpmos.rb] ---
+# As the LDNMOS above, with MVPSD as the drain well and every device in a DNWELL.
+layer mdp_mk = ldmos_xtor and dualgate
+layer mdp_gate = (poly2 and pcomp).inside(mdp_mk)
+layer mdp_ch = mdp_gate not mvpsd
+layer mdp_source = pcomp.interacting(mdp_gate and mvpsd) not poly2
+layer mdp_drain = (pcomp and mvpsd and mdp_mk) not poly2
+layer mdp_poly = poly2.inside(dnwell and mdp_mk)
+layer mdp_ntap = ncomp and mdp_mk
+layer mdp_dnwell = dnwell.interacting(mvpsd)
+layer mdp_ring = pcomp.inside(ldmos_xtor.interacting(mvpsd)).inside(dualgate).not_interacting(mvpsd)
+layer mvpsd_sd = sd and pplus and mvpsd
+# As the MVSD: with no PCOMP, or two apart, on a net of its own.
+layer mvpsd_one = mvpsd.interacting(mvpsd_sd, 1, 1)
+layer mvpsd_net = mvpsd_one or (mvpsd_sd and mvpsd_one)
+layer mdp_comp = pcomp.interacting(mdp_gate)
+layer mdp_far = mdp_comp.edges().interacting(mvpsd).not_interacting(mdp_comp not mvpsd)
+layer mdp_end = mdp_comp.edges().not_interacting(poly2).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
+layer mdp_src_side = mdp_ch.edges().inside_part(pcomp).not_interacting(mvpsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20um)
+layer mdp_long = mdp_comp.edges().interacting(mdp_end).interacting(poly2)
+layer mdp_field = poly2.edges().interacting(mdp_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm)).extended(begin: 0nm, end: 0nm, out: 160nm, in: 0nm)
+layer mdp_group = (pcomp and mdp_mk).interacting(mvpsd).sized(360nm).sized(-360nm).extents()
+layer mdp_tap = ncomp.inside(dnwell).inside(mdp_mk)
+layer mdp_ldpoly = poly2.interacting((pgate and dualgate) not mvpsd)
+rule MDP.1 enclosure(mvpsd, mdp_gate, euclidean) >= 600nm
+rule MDP.1a forbidden(mdp_ch.interacting(mdp_src_side) not mdp_src_side)
+rule MDP.2 width(mdp_ch.edges() and pcomp.edges()) >= 4um
+rule MDP.3 forbidden((mdp_ch or ((mvpsd or mdp_source) and mdp_mk)).not_interacting(nplus.holes()))
+rule MDP.3.one forbidden((nplus.holes() and mdp_mk).not_interacting(ncomp.interacting(mdp_source)).not_interacting(mvpsd, 1, 1))
+rule MDP.3ai space(mdp_ntap.not_interacting(pcomp), mvpsd) >= 1um
+rule MDP.3aii space(mdp_ntap.interacting(pcomp), mvpsd) >= 920nm
+rule MDP.3b space(mdp_ntap not poly2 not mvpsd, (pcomp and dnwell and mdp_mk) not poly2 not mvpsd, euclidean) >= 400nm
+rule MDP.3c forbidden(mdp_group.interacting(mdp_tap.holes()).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(mdp_tap))
+rule MDP.3c.v forbidden(mdp_group.interacting(mdp_tap.holes()).edges().vertical().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(mdp_tap))
+rule MDP.3d forbidden((ncomp.interacting(ldmos_xtor.interacting(mvpsd)).interacting(dualgate) not metal1).edges().outside_part(metal1).with_length(> 10um))
+rule MDP.4 forbidden((pcomp.interacting(metal1).not_interacting(pcomp.holes())) and mdp_mk)
+rule MDP.4.metal forbidden((pcomp.not_interacting(mvpsd).interacting(ldmos_xtor.interacting(mvpsd)).interacting(dualgate) not metal1).edges().outside_part(metal1).with_length(> 10um))
+rule MDP.4a space(pcomp and mdp_mk, dnwell and mdp_mk, euclidean) >= 2.5um
+rule MDP.4b forbidden(dnwell.inside(mdp_mk).inside(pcomp.holes()).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(mdp_ring))
+rule MDP.4b.v forbidden(dnwell.inside(mdp_mk).inside(pcomp.holes()).edges().vertical().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(mdp_ring))
+rule MDP.5 forbidden((((pcomp or pgate) not poly2 not mvpsd) or (pgate not mvpsd) or (pcomp and mvpsd)) and ldmos_xtor not dualgate)
+rule MDP.5a enclosure(pcomp.inside(ldmos_xtor), dualgate and ldmos_xtor) >= 500nm
+rule MDP.6 forbidden(mvpsd not ldmos_xtor)
+rule MDP.6a forbidden(ldmos_xtor.not_covering(dualgate))
+rule MDP.7 space(ldmos_xtor, nwell.outside(ldmos_xtor)) >= 2um
+rule MDP.8 space(ldmos_xtor, ncomp.outside(ldmos_xtor)) >= 1.5um
+rule MDP.9a width(mdp_poly) >= 1.2um
+rule MDP.9b enclosure(mdp_long.inside_part(poly2), poly2) >= 400nm
+rule MDP.9b.on forbidden(mdp_long and poly2.edges())
+rule MDP.9c enclosure(mdp_far, poly2) >= 200nm
+rule MDP.9c.max forbidden((mdp_far.extended(begin: 0nm, end: 0nm, out: 300nm, in: 0nm) and poly2) not mdp_far.extended(begin: 0nm, end: 0nm, out: 200nm, in: 0nm))
+rule MDP.9d forbidden((mdp_group not pcomp not poly2 not (mdp_field and mdp_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))).inside(mvpsd))
+rule MDP.9d.min space(mdp_drain, poly2 and mdp_mk) >= 160nm
+rule MDP.9ei space(mdp_ldpoly.inside(mdp_mk), (ncomp not pplus).not_interacting(pcomp not nplus) or ncomp.overlapping(pcomp)) >= 400nm
+rule MDP.9eii space(mdp_ldpoly and mdp_mk, ncomp.interacting(pcomp)) >= 320nm
+rule MDP.9f forbidden(((poly2 and mdp_mk) not pplus).interacting(poly2 and mdp_mk and pplus, 2))
+rule MDP.10 width(ldmos_xtor and pcomp and poly2 and mvpsd) >= 400nm
+rule MDP.10.max forbidden((ldmos_xtor and pcomp and poly2 and mvpsd).sized(-200nm))
+rule MDP.10.out forbidden((mvpsd and mdp_mk).not_interacting(ldmos_xtor and pcomp and poly2 and mvpsd))
+rule MDP.10a space(mvpsd_net; nets: different) >= 2um
+rule MDP.10a.own space(mvpsd not mvpsd_net, mvpsd_net) >= 2um
+rule MDP.10a.owns space(mvpsd not mvpsd_net) >= 2um
+rule MDP.10a.corner width(mvpsd.interacting((mvpsd.sized(5nm) not mvpsd).with_width(< 5nm)).sized(10nm) not mvpsd) >= 5nm
+rule MDP.10b space(mvpsd_net; nets: same) >= 1um
+rule MDP.10b.notch notch(mvpsd) >= 1um
+layer mdp_drain_well = mvpsd or mvpsd.edges().interacting(pcomp).extended(begin: 0nm, end: 0nm, out: 800nm, in: 0nm)
+rule MDP.11 enclosure(pcomp and mvpsd, mdp_drain_well) >= 800nm
+rule MDP.11.on forbidden(mvpsd.edges() and pcomp.edges())
+rule MDP.12 enclosure(ncomp.inside(mdp_mk).overlapping(dnwell and mdp_mk), dnwell and mdp_mk) >= 660nm
+rule MDP.13a forbidden(((poly2 and pcomp) not mvpsd).inside(mdp_mk).edges().with_length(> 50um))
+rule MDP.13b forbidden(mdp_ch.not_interacting(mdp_source, 1, 1) or mdp_ch.not_interacting(mvpsd, 1, 1) or mdp_source.interacting(mvpsd))
+layer mdp_shared = mdp_source.interacting(mdp_ch, 2, 2) or mdp_source.interacting(ncomp.interacting(mdp_source, 2, 2))
+rule MDP.13c forbidden(mvpsd.covering(pcomp.not_interacting(poly2)).interacting(pcomp, 2, 2).interacting(mdp_ch.interacting(mdp_shared)))
+rule MDP.15 space(dnwell, dnwell.covering(mvpsd).inside(mdp_mk), euclidean) >= 6um
+rule MDP.16a width(comp.inside(mvpsd).inside(mdp_mk)) >= 220nm
+rule MDP.16b forbidden(contact.interacting(pcomp.inside(mvpsd) and mdp_mk) not pcomp.inside(mvpsd))
+# MDP.17c, a DNWELL ring holds an NCOMP tap; a DNWELL inside the ring's hole is no ring.
+rule MDP.17c forbidden(dnwell.interacting(dnwell.holes().sized(5nm) not dnwell.holes()).not_covering(ncomp))
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
@@ -1386,12 +1464,6 @@ rule MDN.15b forbidden(contact.interacting(ncomp and mdn_mvsd) not (ncomp and mv
 # on a layout drawing one reports the line refused, by these names ([PV]'s ids,
 # [KL]'s models), so no such region reads as clean. A line goes when its rules
 # are written.
-unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
-    "MDP.1", "MDP.10", "MDP.10a", "MDP.10b", "MDP.11", "MDP.12", "MDP.13a", "MDP.13b",
-    "MDP.13c", "MDP.15", "MDP.16a", "MDP.16b", "MDP.1a", "MDP.2", "MDP.3", "MDP.3ai",
-    "MDP.3aii", "MDP.3b", "MDP.3c", "MDP.3d", "MDP.4", "MDP.4a", "MDP.4b", "MDP.5", "MDP.5a",
-    "MDP.6", "MDP.6a", "MDP.7", "MDP.8", "MDP.9a", "MDP.9b", "MDP.9c", "MDP.9d", "MDP.9ei",
-    "MDP.9eii", "MDP.9f"]
 unwritten lvs_io.unwritten lvs_io rules ["ESD.10"]
 unwritten fuse.unwritten [polyfuse, fusewindow_d] rules ["the fuse and fuse-window rules"]
 unwritten memory.unwritten [mtpmark, neo_ee_mk] rules ["the MTP and EEPROM rules"]
