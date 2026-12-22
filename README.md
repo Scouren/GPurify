@@ -47,7 +47,7 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  264 rules clean
+  338 rules clean
   1 violations: 1 errors, 0 warnings
 ```
 
@@ -110,7 +110,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 100 design-rule kinds and 87 electrical-rule kinds.
+There are 101 design-rule kinds and 87 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
@@ -120,8 +120,8 @@ Four decks ship in `pdks/`:
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 268 | 477 | 12 |
-| `gf180mcu` | 105 | 343 | 40 |
-| `sky130` | 390 | 302 | 32 |
+| `gf180mcu` | 105 | 343 | 44 |
+| `sky130` | 390 | 376 | 32 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the
@@ -154,9 +154,9 @@ Against other tools:
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
 | KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 197 paired rules, two that differ |
-| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 107 rules agree and 2 differ, gf180mcu 195 and 53, ihp_sg13g2 338 and 10 |
+| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 160 rules agree and 1 differs, gf180mcu 195 and 53, ihp_sg13g2 338 and 10 |
 | KLayout, translated scripts | `gpurify deck --from klayout-drc` translations of sky130A_mr.drc, OpenRAM's freepdk45.lydrc and asap7.lydrc, run by GPurify against the script in KLayout on the PDK's cells and a random layout, rule by rule against [tests/xcheck](tests/xcheck) `klayout_<deck>.tsv`: 147 agree and 11 differ, 72 and 5, 103 and 6; every difference named, those of projection separations being false violations of ours |
-| Magic, translated tech file | `gpurify deck --from magic` of open_pdks' sky130.tech against Magic's own DRC on six sky130_fd_sc_hd cells and a random layout ([tests/xcheck/klayout_sky130_magic.tsv](tests/xcheck/klayout_sky130_magic.tsv)): 37 rules agree, 23 of them finding nothing on either side, and 69 differ; on the cells, by Magic's square corner reach and by gaps other types fill, on the random layout mostly by its paint order, each row saying how much |
+| Magic, translated tech file | `gpurify deck --from magic` of open_pdks' sky130.tech against Magic's own DRC on six sky130_fd_sc_hd cells and a random layout ([tests/xcheck/klayout_sky130_magic.tsv](tests/xcheck/klayout_sky130_magic.tsv)): 37 rules agree, 23 of them finding nothing on either side, and 69 differ; on the cells, by Magic's square corner reach and by gaps other types fill, on the random layout mostly by its paint order, each row saying how much; a rule that can report fewer places than Magic says so when the deck is translated |
 | JKU PEX bench | The shipped decks' PEX against the hand-computed values of iic-jku's PEX bench (ground, overlap and sidewall C, sheet R, n cuts in parallel) at the bench's 0.05 %, row by row against [tests/xcheck/pex_bench.tsv](tests/xcheck/pex_bench.tsv): sky130 27 rows agree and 12 differ, gf180mcu 26 and 12, ihp_sg13g2 13 and 33; every difference is a closed form without fringe or a stack the bench reads otherwise, with our value recorded |
 | Magic | A sky130 differential pair extracted by both, simulated in the same ngspice bench on sky130_fd_pr's tt models (Magic's tech file and the models from pinned checkouts, `tests/foundry/fetch.sh`): equal gain, bandwidth within 5.1 % (Magic extracts no wire resistance) |
 | FastCap | The field solve's Maxwell matrices against FastCap 2.0 on plates, a wire, coupled wires, crossing buses and combs at three sizes, held to FastCap's own discretisation error (Richardson over three panel sizes) against [tests/xcheck/fastcap.tsv](tests/xcheck/fastcap.tsv): 4 of 58 entries agree; ours is 1.0 % to 3.6 % smaller in magnitude, mean 1.1 % (plates) to 2.2 % (combs), worst the size-1 comb's coupling. See [How GPurify compares with other tools](docs/src/explanation/against-other-tools.md); a TSV's liner and a face-to-face bonded plate pair the same way against [tests/xcheck/fastcap_3d.tsv](tests/xcheck/fastcap_3d.tsv): 4 of 4 agree |

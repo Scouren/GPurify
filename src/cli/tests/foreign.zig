@@ -67,7 +67,7 @@ test "deck --from svrf writes the translation, names what it leaves out, and drc
     const strict = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf" });
     try testing.expectEqual(1, strict[0]);
     try testing.expectEqualStrings("", strict[1]);
-    try testing.expectEqualStrings(notes ++ "error: deck top.svrf: 1 statements not translated; --partial writes the rest\n", strict[2]);
+    try testing.expectEqualStrings(notes ++ "error: deck top.svrf: 1 statements not fully translated; --partial writes the rest\n", strict[2]);
     const partial = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf", "--partial" });
     try testing.expectEqual(0, partial[0]);
     try testing.expectEqualStrings(notes, partial[2]);
@@ -134,7 +134,9 @@ test "a translated Magic overhang finds the short side of a gate, and only it" {
     // into the one type nmos, so its types never overlap. Gate one leaves
     // 100 nm of diffusion on its left, under the 250 nm overhang, and
     // 300 nm on its right; gate two leaves 100 nm of poly below it, under
-    // the 150 nm overhang, and 200 nm above. Each rule fires once.
+    // the 150 nm overhang, and 200 nm above; gate three ends flush with the
+    // diffusion, nothing on its right, which Magic 8.3 marks under both
+    // rules (`drc listall why` on this gate). Each rule fires twice.
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -176,14 +178,15 @@ test "a translated Magic overhang finds the short side of a gate, and only it" {
     const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{
         .{ 1, 0, .{ 0, 0, 600, 400 } },     .{ 2, 0, .{ 100, -200, 300, 600 } },
         .{ 1, 0, .{ 2000, 0, 3000, 400 } }, .{ 2, 0, .{ 2400, -100, 2600, 600 } },
+        .{ 1, 0, .{ 4000, 0, 4500, 400 } }, .{ 2, 0, .{ 4300, -200, 4500, 600 } },
     } }};
     var bytes: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(arena, &cells, &bytes);
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "g.gds", .data = bytes.items });
     const drc = try runIn(arena, tmp.dir, &.{ "drc", "g.gds", "--deck", "g.deck" });
     try testing.expectEqual(1, drc[0]);
-    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.7").?, "found 1 violations"));
-    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.8").?, "found 1 violations"));
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.7").?, "found 2 violations"));
+    try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "poly.8").?, "found 2 violations"));
 }
 
 test "deck refuses --precision and --partial without --from, and --from with --format" {

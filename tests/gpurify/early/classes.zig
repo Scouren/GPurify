@@ -89,6 +89,7 @@ const extra_deck =
     \\rule de diag_edge_length(p) >= 500nm
     \\rule er enclosure(pe, m2, round) >= 200nm
     \\rule psh pad_shape(p; circle: true, octagon: true)
+    \\rule sepe space(m1, m2, euclidean) >= 200nm
     \\rule aw width(m2; allowed: [100nm, 200nm])
     \\rule fig measure(figures(m1), require: area >= 0.5um2)
     \\rule hole measure(holes(m1), require: area >= 0.01um2)
@@ -104,7 +105,6 @@ const extra_deck =
 /// and the test fails until it does.
 const vacuous = [_][]const u8{
     "eol_spacing",
-    "prl_spacing",
     "corner_to_corner",
     "min_enclosed_area",
     "cheesing",

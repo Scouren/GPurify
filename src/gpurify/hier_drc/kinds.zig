@@ -160,7 +160,7 @@ pub fn route(kind: Kind) Route {
         // layer against the other's; shielding edges lie within the limit
         // of the pair's; `examined` counts edge pairs within reach
         // (check/drc/edge/euclidean.zig).
-        .enclosure_euclidean => .reach,
+        .enclosure_euclidean, .separation_euclidean => .reach,
         // Each merged figure's maximal rectangles, held one by one;
         // `examined` counts the rectangles held, a sum over figures
         // (check/drc/width widthTable).
@@ -189,6 +189,7 @@ pub fn haloOf(rule: Rule) ?Dbu {
             .attached_wide_spacing => |r| r.limit,
             .corner_to_corner => |r| r.limit,
             .enclosure_euclidean => |r| r.limit,
+            .separation_euclidean => |r| r.limit,
             // Edge pairs within the limit (`nearPairsInto`), an edge's strip
             // or the outer figures within the limit of it.
             .edge_spacing => |r| r.limit,
@@ -224,7 +225,7 @@ pub fn haloOf(rule: Rule) ?Dbu {
 pub fn anyAngle(kind: Kind) bool {
     assert(route(kind) == .figure or route(kind) == .reach);
     return switch (kind) {
-        .min_spacing, .min_spacing_diff, .forbidden, .angle, .enclosure_euclidean => true,
+        .min_spacing, .min_spacing_diff, .forbidden, .angle, .enclosure_euclidean, .separation_euclidean => true,
         else => false,
     };
 }

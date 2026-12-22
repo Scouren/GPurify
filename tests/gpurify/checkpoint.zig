@@ -19,6 +19,7 @@ const geom = @import("geom");
 const check = @import("check");
 const gpurify = @import("gpurify");
 const testgen = @import("testgen");
+const hier_text = @import("hier_text.zig");
 const checkpoint = gpurify.checkpoint;
 const gpa = testing.allocator;
 const io = testing.io;
@@ -312,7 +313,8 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
     // k = 0, every unit, and three k drawn from a fixed seed: asap7 over a
     // standard cell flat (1 and 4 threads), hierarchical and tiled (the
     // rule-at-a-time path), and a two-stage deck that stops at its dirty
-    // first stage; ERC hierarchical with it, its cells' trace and any
+    // first stage; a deck selecting by texts below the top, flat and
+    // hierarchical; ERC hierarchical with it, its cells' trace and any
     // reason it ran flat restored with the stage.
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
@@ -331,7 +333,12 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
         try staged.append(a, '\n');
     };
     try staged.appendSlice(a, "stage gross\nrule w width(met1) >= 400nm\nrule n width(met1) >= 5nm\nstage fine\nrule s space(met1) >= 500nm\n");
+    // Shapes named by the texts of the cells drawing them.
+    var bytes: std.ArrayList(u8) = .empty;
+    try testgen.gds.writeLibrary(a, try hier_text.texted(a, 9400, 4), &bytes);
     const runs = [_]struct { Case, Setup }{
+        .{ .{ .layout = "texted.gds", .deck = "texted.deck" }, .{ .checks = .{ .drc = true } } },
+        .{ .{ .layout = "texted.gds", .deck = "texted.deck" }, .{ .mode = .hierarchical, .checks = .{ .drc = true } } },
         .{ .{ .layout = cell, .deck = "asap7" }, .{ .threads = 1 } },
         .{ .{ .layout = cell, .deck = "asap7" }, .{ .threads = 4 } },
         .{ .{ .layout = cell, .deck = "asap7" }, .{ .mode = .hierarchical, .checks = .{ .drc = true } } },
@@ -343,6 +350,8 @@ test "a shipped deck, hierarchical and tiled runs, and a staged deck resume to t
         var sub = try tmp.dir.createDirPathOpen(io, try std.fmt.allocPrint(a, "run{d}", .{n}), .{});
         defer sub.close(io);
         try sub.writeFile(io, .{ .sub_path = "staged.deck", .data = staged.items });
+        try sub.writeFile(io, .{ .sub_path = "texted.gds", .data = bytes.items });
+        try sub.writeFile(io, .{ .sub_path = "texted.deck", .data = hier_text.random_deck });
         const reference = try runCase(a, sub, r[0], &gpurify.pdks.decks, r[1], null);
         if (r[1].erc_mode != null) try testing.expect(reference.erc_cells != 0 or reference.erc_flat_because != null);
         const units = try expectEveryStop(a, sub, r[0], &gpurify.pdks.decks, r[1], reference, 0xC4EC_0014 + n);

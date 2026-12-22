@@ -136,3 +136,4 @@ minutes at a peak of 336 MB and reported its generator's violations:
 | `edge_enclosure_round` | unproven |
 | `pad_shape` | unproven |
 | `slot_pattern` | unproven |
+| `separation_euclidean` | tiled |

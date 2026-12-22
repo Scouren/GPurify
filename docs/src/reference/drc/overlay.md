@@ -466,12 +466,18 @@ is a violation, edge to edge and Euclidean at corners. Shapes that touch, overla
 0 and are reported. To measure only the shapes that stay apart, select them first, as the example
 does with `not_interacting`.
 
+`space(A, B, euclidean)` is KLayout's `separation(euclidian)`: an edge of `A` and an edge of `B` whose
+outsides face each other, Euclidean over the parts within the limit, one shape of `A` at a time, unless
+another edge crosses the whole gap. Shapes that cross are measured where their edges face and are not
+at 0, so it holds a poly to the diffusion it crosses; shapes that abut still measure 0.
+
 ![A field poly line 50 nm from a diff box, against a 75 nm minimum separation](../../diagrams/drc-047.svg)
 
 **In the deck.**
 
 ```text
 rule <id> space(<A>, <B>) >= <length>
+rule <id> space(<A>, <B>, euclidean) >= <length>
 ```
 
 ```text
@@ -496,7 +502,7 @@ The field poly at x = 1050 nm is 50 nm from the diff's right edge, under the 75 
 poly line that crosses the diff is a gate and is not on `poly_field`.
 
 **Status and limits.** Implemented. No known limits. Shapes with 45° edges and edges at any other
-angle are measured too. For the space measured only across facing edges, see
+angle are measured too; the `euclidean` form refuses an edge at any other angle. For the space measured only across facing edges, see
 [DRC-055](#drc-055-direction-dependent-spacing).
 
 **Sources.** SkyWater SKY130 rules poly.4 and licon.11

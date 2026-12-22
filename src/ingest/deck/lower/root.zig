@@ -79,6 +79,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
         try pushDerived(c, doc, &layers, by_net, true);
     } else try pushDerived(c, doc, &layers, null, false);
     try layers.texts.appendSlice(arena, doc.texts.items);
+    layers.select_text_depth = doc.select_text_depth orelse .all;
     const texts = std.math.lossyCast(u32, doc.texts.items.len);
     for (doc.derived.items) |row| switch (row.op) {
         .with_text => |w| if (w.text >= texts) return c.malformed("layer {s}: its text pattern is missing", .{row.name}),
@@ -207,7 +208,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
             if (layers.isEdges(o) != edges) return c.malformed("layer {s}: cannot combine an edge layer with a polygon layer", .{row.name});
         },
         .part, .with_length, .oriented, .extended => if (!edges) return c.malformed("layer {s}: the operation needs an edge layer, not polygons", .{row.name}),
-        .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .placements, .rectangles, .with_bbox, .with_holes, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
+        .sized, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .placements, .rectangles, .with_bbox, .with_holes, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
         .interacting, .in_cells => {},
     }
     const takes_argument = switch (row.op) {

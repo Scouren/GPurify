@@ -371,16 +371,17 @@ pub fn netPairSpacing(gpa: Allocator, store: *const GeometryStore, poly_net: []c
 
 /// Spacing between shapes that their two nets decide. On one layer (`b`
 /// null) the pairs are shapes in different merged figures; across two, every
-/// pair, overlap included, reported on `a`. `net_a[k]` is the net of `a`'s
+/// pair, overlap included, reported on `a`; edges at any angle, as
+/// `min_spacing` measures them. `net_a[k]` is the net of `a`'s
 /// row `k` (offset from its first row), `net_b` the same of `b`'s layer
 /// (`net_a` again on one layer), every row with one; `need.needOf(net_a:
 /// u32, net_b: u32) Need` gives the limit, at most `widest`. One violation
 /// per pair closer than its limit; `examined` counts judged pairs.
 pub fn pairSpacingByNet(gpa: Allocator, store: *const GeometryStore, rule: StrId, a: LayerId, b: ?LayerId, net_a: []const u32, net_b: []const u32, widest: Dbu, s: *Scratch, out: *Violations, need: anytype) Error!Verdict {
     if (b) |other| {
-        if (try s.validated.get(gpa, store, a) == null or try s.validated.get(gpa, store, other) == null) return report.refused;
+        if (try s.validated.getAny(gpa, store, a) == null or try s.validated.getAny(gpa, store, other) == null) return report.refused;
         try crossPairs(gpa, store, a, other, widest, s);
-    } else if (!try prepare(gpa, store, a, widest, s)) return report.refused;
+    } else if (!try prepareAny(gpa, store, a, widest, s)) return report.refused;
     const one_layer = b == null;
     const first_row = store.polysOnLayer(a).start;
     const first_b = if (b) |other| store.polysOnLayer(other).start else first_row;

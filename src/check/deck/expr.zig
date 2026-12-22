@@ -18,8 +18,9 @@
 //! Contents:
 //! - `pub const Expr = struct`, `pub const Node = union(enum)`, `pub const Bound = union(enum)`
 //! - `pub inline fn layer(comptime name: []const u8) Expr`
+//! - `pub inline fn placements(comptime patterns: []const []const u8) Expr`
 //! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `overlapping`, `covering`,
-//!   `notCovering`, `extended`, `interacting`, `notInteracting`, `inside`, `outside`, `insidePart`,
+//!   `notCovering`, `extended`, `interacting`, `notInteracting`, `interactingCount`, `notInteractingCount`, `inside`, `outside`, `insidePart`,
 //!   `outsidePart`, `holes`, `extents`, `edges`, `rectangles`, `nonRectangles`, `squares`,
 //!   `nonSquares`, `horizontal`, `vertical`, `withBboxMax`, `withBboxMin`, `withHoles`, `withRect`, `withoutRect`,
 //!   `withText`, `withTextAnyCase`, `withoutText`, `textsOutside`, `inCells`, `notInCells`,
@@ -106,6 +107,17 @@ pub const Expr = struct {
 
     pub inline fn notInteracting(comptime e: Expr, comptime other: Expr) Expr {
         return comptime e.call(.{ .interacting = false }, other, &.{});
+    }
+
+    /// `.interacting(other, lo, hi)`; `hi` null is `.interacting(other, lo)`.
+    /// A `lo` of 0 or an empty range is refused.
+    pub inline fn interactingCount(comptime e: Expr, comptime other: Expr, comptime lo: u32, comptime hi: ?u32) Expr {
+        return comptime e.touching(other, true, lo, hi);
+    }
+
+    /// `.not_interacting(other, lo, hi)`: the shapes `interactingCount` drops.
+    pub inline fn notInteractingCount(comptime e: Expr, comptime other: Expr, comptime lo: u32, comptime hi: ?u32) Expr {
+        return comptime e.touching(other, false, lo, hi);
     }
 
     pub inline fn inside(comptime e: Expr, comptime other: Expr) Expr {
@@ -232,6 +244,14 @@ pub const Expr = struct {
 
     // ---- private ----
 
+    /// `interacting` or `not_interacting` with a count.
+    fn touching(e: Expr, other: Expr, keep: bool, lo: u32, hi: ?u32) Expr {
+        const top = hi orelse std.math.maxInt(u32);
+        const word = if (keep) "interacting" else "not_interacting";
+        const fault: ?[]const u8 = if (lo == 0) "`." ++ word ++ "` counts from 1 shape" else if (top < lo) "the range is empty" else null;
+        return e.call(.{ .touching = .{ .keep = keep, .lo = lo, .hi = top } }, other, &.{}).withFault(fault);
+    }
+
     /// Extends `e` when it is an open fold of `op`.
     fn fold(e: Expr, op: DerivedOp, other: Expr) Expr {
         const node: Node = switch (e.node) {
@@ -266,7 +286,7 @@ pub const Node = union(enum) {
         operands: []const Node,
         /// An unparenthesised fold, which a further operation of its kind extends.
         chain: bool,
-        /// `with_text`'s pattern, or `in_cells`' patterns.
+        /// `with_text`'s pattern, or `in_cells`' or `placements`' patterns.
         patterns: []const []const u8 = &.{},
     },
 };
@@ -292,6 +312,11 @@ const Range = struct { lo: i128, hi: i128, fault: ?[]const u8 };
 /// The plain layer `name`.
 pub inline fn layer(comptime name: []const u8) Expr {
     return .{ .node = .{ .layer = name } };
+}
+
+/// `placements("pattern", ..)`: one box per placement of a matching cell.
+pub inline fn placements(comptime patterns: []const []const u8) Expr {
+    return .{ .node = .{ .op = .{ .op = .{ .placements = .{ .keep = true, .first = 0, .count = 0 } }, .operands = &.{}, .chain = false, .patterns = patterns } } };
 }
 
 /// Appends the derived rows of `layer name = node`: its inner operations as

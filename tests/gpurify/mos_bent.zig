@@ -60,6 +60,8 @@ const klayout_script =
 ;
 
 const Box = [4]i32;
+/// A box on a GDS layer.
+const Placed = struct { u16, Box };
 /// A grid symmetry: `x' = a x + b y`, `y' = c x + d y`.
 const Sym = [4]i32;
 
@@ -337,6 +339,72 @@ test "LVS of an L gate says the gate is no rectangle and `measure edges` is the 
         for ([2][]const u8{ "not a rectangle", "put `measure edges`" }) |part| try testing.expectEqual(2, std.mem.count(u8, boxed[2], part));
         const edges = try compared(a, tmp.dir, " measure edges", lines);
         try testing.expect(edges[0]);
+    }
+}
+
+test "a bent gate drawn in a child cell compared inside its parent is named, and the plain gate beside it is not" {
+    // Oracle: by hand. The parent holds a plain gate, its child a finned
+    // one, then the L gate, so no gate of the child has the same place in
+    // the parent's graph as in the child, and reading the parent's place in
+    // the child takes one for the other. The L's `w` and `l` are undeclared
+    // for its bend; the finned gate's `w` for its fins, a straight gate that
+    // must not read as bent. The child reaches its parent's graph either
+    // way: flattened into it by the deck, or cut out of the reference.
+    const l_gate = bent_gates[0];
+    const child_shapes = [_]Placed{ .{ 1, .{ -400, 0, 550, 600 } }, .{ 5, .{ -400, 0, 550, 600 } }, .{ 2, .{ 0, -overhang, 150, 600 + overhang } }, .{ 6, .{ -400, 100, 550, 120 } }, .{ 6, .{ -400, 300, 550, 320 } } };
+    const cards = [2][]const u8{
+        ".subckt CELL d g s b e h f\nMF e h f b ffet w=600n l=150n\nML d g s b nfet w=1450n l=150n\n.ends\n.subckt TOP\nMS d1 g1 s1 b1 nfet w=600n l=150n\nXC d g s b e h f CELL\n.ends\n",
+        ".subckt TOP\nMS d1 g1 s1 b1 nfet w=600n l=150n\nMF e h f b ffet w=600n l=150n\nML d g s b nfet w=1450n l=150n\n.ends\n",
+    };
+    for (cards, [2][]const u8{ "lvs flatten_inside \"TOP\"\n", "" }) |reference, how| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        var child: Drawing = .empty;
+        for (child_shapes) |c| try push(a, &child, symmetries[0], 0, c[0], c[1]);
+        for ([2]u16{ 1, 2 }, [2][]const Box{ l_gate.diffusion, l_gate.poly }) |layer, boxes| for (boxes) |b| try push(a, &child, symmetries[0], 2 * half, layer, b);
+        var top: Drawing = .empty;
+        // Each cell its own well, apart: a terminal's layer touching across
+        // the two cells has the child extracted in the parent, where a gate
+        // has one place only.
+        try child.append(a, .{ 3, 0, .{ -half, -half, 3 * half, half } });
+        try push(a, &top, symmetries[0], -2 * half, 1, .{ -400, 0, 550, 600 });
+        try push(a, &top, symmetries[0], -2 * half, 2, .{ 0, -overhang, 150, 600 + overhang });
+        try top.append(a, .{ 3, 0, .{ -3 * half, -half, -half - 1000, half } });
+        var bytes: std.ArrayList(u8) = .empty;
+        try testgen.gds.writeLibrary(a, &.{ .{ .name = "TOP", .rects = top.items, .refs = &.{.{ .cell = "CELL" }} }, .{ .name = "CELL", .rects = child.items } }, &bytes);
+        const dir = tmp.dir;
+        try dir.writeFile(io, .{ .sub_path = "bent.gds", .data = bytes.items });
+        // The finned model's line first: its devices come before the L.
+        const plain = "device mos gate model \"nfet\"";
+        const base = try std.mem.replaceOwned(u8, a, deck, "{s}", "");
+        const finned = "layer finned = gds(5, 0)\nlayer fin = gds(6, 0)\nlayer fgate = gate and finned\nlayer ngate = gate not finned\ndevice mos fgate model \"ffet\" terminals [poly, sd, sd, well] fins fin\ndevice mos ngate model \"nfet\"";
+        const text = try std.mem.replaceOwned(u8, a, base, plain, finned);
+        try testing.expect(text.len > base.len);
+        try dir.writeFile(io, .{ .sub_path = "bent.deck", .data = try std.mem.concat(a, u8, &.{ text, "lvs tolerance default relative 1%\nlvs hierarchical\n", how }) });
+        try dir.writeFile(io, .{ .sub_path = "bent.spice", .data = reference });
+        var diag: gpurify.RunDiagnostic = .{};
+        const r = try gpurify.run(gpa, a, io, dir, .{ .layout = "bent.gds", .deck = "bent.deck", .reference = &.{"bent.spice"} }, .{ .checks = .{ .lvs = true } }, &.{}, &diag);
+        const cells = r.outputs.lvs_cells.?;
+        try testing.expectEqual(1, cells.traced.len);
+        const traced = &cells.traced[0];
+        const from = &cells.layout[0];
+        try testing.expect(from.origin_cell.items[0] != from.origin_cell.items[1]);
+        try testing.expect(from.origin_row.items[1] != 1);
+        // `[bent, blamed]` counts of `nfet` and `ffet`, by the reference.
+        var nfet: [2]u32 = @splat(0);
+        var ffet: [2]u32 = @splat(0);
+        for (traced.found.items) |d| {
+            if (d != .undeclared_param) return error.TestUnexpectedResult;
+            const u = d.undeclared_param;
+            const model = r.loaded.strings.resolve(cells.reference[0].g.device_model.items[traced.referenceRowsOf(u.ref_device)[0]]);
+            const of = if (std.mem.eql(u8, model, "ffet")) &ffet else &nfet;
+            of[@intFromBool(!u.bent_gate)] += 1;
+        }
+        try testing.expectEqual([2]u32{ 2, 0 }, nfet);
+        try testing.expectEqual([2]u32{ 0, 1 }, ffet);
     }
 }
 

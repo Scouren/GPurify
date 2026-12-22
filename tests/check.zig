@@ -48,6 +48,7 @@ test {
     _ = @import("check/drc/forbidden_span.zig");
     _ = @import("check/drc/track.zig");
     _ = @import("check/drc/max_wire.zig");
+    _ = @import("check/drc/net_octilinear.zig");
     _ = @import("check/drc/lvtn_reading.zig");
     _ = @import("check/drc/same_mask.zig");
     _ = @import("check/drc/cut_mask.zig");
@@ -85,6 +86,7 @@ test {
     _ = @import("check/deck/printer.zig");
     _ = @import("check/deck/process.zig");
     _ = @import("check/deck/query.zig");
+    _ = @import("check/deck/regions.zig");
     _ = @import("check/deck/custom.zig");
     _ = @import("check/deck/measure.zig");
     _ = @import("check/deck/sources.zig");

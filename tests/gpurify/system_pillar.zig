@@ -26,8 +26,8 @@ const deck_head =
     \\
 ;
 
-/// The bumps' left edges, nm: pitches of 10 and 40 µm.
-const lefts = [3]i64{ 0, 10_000, 50_000 };
+/// The bumps' lower left corners, nm: pitches of 10 and 40 µm.
+const corners = [3][2]i64{ .{ 0, 0 }, .{ 10_000, 0 }, .{ 50_000, 0 } };
 /// The pillar's height, µm, resistivity, Ω·µm, contact, Ω·µm², and
 /// underfill; and ε₀ in fF/µm (CODATA 2018).
 const height = 20.0;
@@ -45,25 +45,26 @@ const Held = struct { coupling: [3]f64 = .{ 0, 0, 0 }, ground: f64 = 0, coupling
 
 /// The pair with the bond's `keys`, on the `extraction` line `kind`.
 fn held(a: Allocator, kind: []const u8, keys: []const u8) !Held {
-    return heldAt(a, lefts, 2_000, kind, keys);
+    return heldAt(a, corners, 2_000, kind, keys);
 }
 
-/// `held` with the bumps' left edges at `at` and `tall` nm bumps; `error.Touching` when two
+/// `held` with the bumps' lower left corners at `at` and `tall` nm bumps; `error.Touching` when two
 /// pillars meet.
-fn heldAt(a: Allocator, at: [3]i64, tall: i64, kind: []const u8, keys: []const u8) !Held {
+fn heldAt(a: Allocator, at: [3][2]i64, tall: i64, kind: []const u8, keys: []const u8) !Held {
     return heldOn(a, try std.fmt.allocPrint(a, "{s}extraction {s}\n", .{ deck_head, kind }), "", at, tall, keys);
 }
 
 /// `heldAt` with each die on `deck` and die A stated with `die_keys`;
 /// `error.BackFace` when a joint region is asked of a face-to-back bond.
-fn heldOn(a: Allocator, deck: []const u8, die_keys: []const u8, at: [3]i64, tall: i64, keys: []const u8) !Held {
+fn heldOn(a: Allocator, deck: []const u8, die_keys: []const u8, at: [3][2]i64, tall: i64, keys: []const u8) !Held {
     var strings: geom.StrTable = .empty;
     var read: [2]gpurify.Die = undefined;
     for (&read, [2]i64{ 0, 500 }) |*r, shift| {
         var l: Layout = .{};
-        for (at, [3][]const u8{ "x", "y", "z" }) |x, name| {
-            try l.rect(a, "bump", x + shift, 0, x + shift + 2_000, tall);
-            try l.label(a, "bump_label", x + shift + 1_000, 1_000, name);
+        for (at, [3][]const u8{ "x", "y", "z" }) |corner, name| {
+            const x, const y = corner;
+            try l.rect(a, "bump", x + shift, y, x + shift + 2_000, y + tall);
+            try l.label(a, "bump_label", x + shift + 1_000, y + 1_000, name);
         }
         var load_diag: gpurify.LoadDiagnostic = .{};
         r.* = try gpurify.readDie(a, try harness.written(a, deck, &l), deck, "d.deck", &strings, &load_diag);
@@ -150,6 +151,22 @@ test "a pillar's resistance and coupling follow from its shared area and height"
     try testing.expectEqual(3, r_only.resistance.len);
 }
 
+test "a pillar's reach is a distance, not a step in x" {
+    // Oracle: spec example, `reach_nm` is centre to centre. `z` is 5 µm in
+    // x and 14.5 µm in y from `x` and from `y`: 15.34 µm, past the 15 µm
+    // reach its step in x is well inside.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const column = "\"pillar\": { \"height_nm\": 20000, \"resistivity_ohm_um\": 0.13, \"dielectric_k\": 3.5";
+    const at = [3][2]i64{ .{ 0, 0 }, .{ 10_000, 0 }, .{ 5_000, 14_500 } };
+    const without = try heldAt(a, at, 2_000, "rcc coupling_halo 10", column ++ " }");
+    const with = try heldAt(a, at, 2_000, "rcc coupling_halo 10", column ++ ", \"reach_nm\": 15000 }");
+    try testing.expect(with.coupling[0] > without.coupling[0]);
+    try testing.expectEqual(without.coupling[1], with.coupling[1]);
+    try testing.expectEqual(without.coupling[2], with.coupling[2]);
+}
+
 test "two pillars that meet are refused" {
     // Oracle: spec example. Bumps 6 µm tall share 1.5 × 6 = 9 µm², a circle
     // of radius 1.693 µm: at a pitch of 3 µm two such cylinders meet, where
@@ -158,7 +175,7 @@ test "two pillars that meet are refused" {
     defer arena.deinit();
     const a = arena.allocator();
     const column = "\"pillar\": { \"height_nm\": 20000, \"resistivity_ohm_um\": 0.13, \"dielectric_k\": 3.5";
-    const near = [3]i64{ 0, 3_000, 50_000 };
+    const near = [3][2]i64{ .{ 0, 0 }, .{ 3_000, 0 }, .{ 50_000, 0 } };
     try testing.expectError(error.Touching, heldAt(a, near, 6_000, "rcc coupling_halo 10", column ++ ", \"reach_nm\": 15000 }"));
     _ = try heldAt(a, near, 6_000, "rcc coupling_halo 10", column ++ " }");
 }
@@ -193,6 +210,6 @@ test "joint_region all asks for a joint region where no net is field solved" {
     const deck = try std.mem.concat(a, u8, &.{ try std.mem.replaceOwned(u8, a, deck_head, one, "layer met1 = gds(1, 0)\nlayer tsv = gds(2, 0)\nconnect conductors [met1, bump]\n"), "extraction rcc coupling_halo 10\n" });
     const tsv = ", \"tsv\": { \"layer\": \"tsv\", \"front\": \"met1\", \"back\": \"bump\" }";
     const column = "\"pillar\": { \"height_nm\": 0, \"contact_ohm_um2\": 0.6 }, \"joint_region\": ";
-    _ = try heldOn(a, deck, tsv, lefts, 2_000, column ++ "\"field\"");
-    try testing.expectError(error.BackFace, heldOn(a, deck, tsv, lefts, 2_000, column ++ "\"all\""));
+    _ = try heldOn(a, deck, tsv, corners, 2_000, column ++ "\"field\"");
+    try testing.expectError(error.BackFace, heldOn(a, deck, tsv, corners, 2_000, column ++ "\"all\""));
 }

@@ -514,6 +514,28 @@ test "layer operations chain and a rule can name the result" {
     try testing.expectEqualSlices(@TypeOf(huge), &.{huge}, o.d().rules.layersOf(o.d().rules.spec[0]));
 }
 
+test "a counted interacting takes whole counts from 1 and prints back" {
+    // Oracle: the Derived layers section of docs/src/reference/deck/layers.md
+    // (`lo` is 1 or more, no edge layer), and law (round trip): the printed
+    // text of each form is the text.
+    const lines = [_][]const u8{ "poly.interacting(licon, 2, 3)", "poly.not_interacting(licon, 1, 1)", "poly.interacting(licon, 4)" };
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for (lines) |line| {
+        const text = try std.fmt.allocPrint(a, "layer poly = gds(1, 0)\nlayer licon = gds(2, 0)\nlayer two = {s}\n", .{line});
+        var diag: ingest.deck.Diag = .{};
+        const src = try ingest.deck.parseSource(a, testing.allocator, text, try .init(1000), &diag);
+        var why: []const u8 = "";
+        const printed = try ingest.deck.print(a, &src, try .init(1000), &why);
+        try testing.expect(std.mem.indexOf(u8, printed, line) != null);
+    }
+    try oneError("layer x = poly.interacting(licon, 0, 2)\n", "`.interacting` counts from 1 shape");
+    try oneError("layer x = poly.not_interacting(licon, 3, 2)\n", "the range is empty");
+    try oneError("layer x = poly.interacting(licon, 2nm)\n", "a count (a whole number, no unit)");
+    try oneError("layer e = poly.edges()\nlayer x = e.interacting(licon, 2)\n", "`.interacting` needs a polygon layer, not edges");
+}
+
 test "edge layers are typed and only edge operations take them" {
     // Oracle: the Edge layers section of docs/src/reference/deck/layers.md:
     // edge layers come from `.edges()` and edge operations, and only a check or

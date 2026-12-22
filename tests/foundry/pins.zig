@@ -8,6 +8,7 @@
 //! - `pub fn checkout(a: Allocator, name: []const u8) ![]const u8`: `<foundry_root>/<name>-<commit>`, checked.
 //! - `pub fn need(a: Allocator, dir: []const u8, rel: []const u8) ![]const u8`: `<dir>/<rel>`, which must exist.
 //! - `pub fn gdsUnder(a: Allocator, dir: []const u8) ![]const []const u8`: every `.gds` layout under `dir`, links followed.
+//! - `pub fn filesUnder(a: Allocator, dir: []const u8, comptime ext: []const u8) ![]const []const u8`: the same of any extension.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -16,7 +17,7 @@ const testing = std.testing;
 const paths = @import("paths");
 const io = testing.io;
 
-/// The most directory entries `gdsUnder` walks.
+/// The most directory entries `filesUnder` walks.
 const max_entries = 1 << 20;
 
 /// The checkout of pinned repository `name`: `<foundry_root>/<name>-<commit>`
@@ -56,12 +57,18 @@ pub fn need(a: Allocator, dir: []const u8, rel: []const u8) ![]const u8 {
     return path;
 }
 
-/// Every `.gds` file under `dir`, `<dir>/<path>`, sorted. A symbolic link
-/// is followed to the file it names; a `.gds` link that names no file, a
-/// `.gds` entry of another kind but a directory, or no layout at all is an
-/// error naming it (a skipped layout would be a structure never compared).
+/// `filesUnder` for the layouts.
 pub fn gdsUnder(a: Allocator, dir: []const u8) ![]const []const u8 {
-    assert(dir.len != 0);
+    return filesUnder(a, dir, ".gds");
+}
+
+/// Every file under `dir` whose name ends in `ext`, `<dir>/<path>`, sorted.
+/// A symbolic link is followed to the file it names; an `ext` link that
+/// names no file, an `ext` entry of another kind but a directory, or no
+/// such file at all is an error naming it (a skipped layout would be a
+/// structure never compared).
+pub fn filesUnder(a: Allocator, dir: []const u8, comptime ext: []const u8) ![]const []const u8 {
+    assert(dir.len != 0 and ext[0] == '.');
     var root = try std.Io.Dir.cwd().openDir(io, dir, .{ .iterate = true });
     defer root.close(io);
     var walker = try root.walk(a);
@@ -70,21 +77,21 @@ pub fn gdsUnder(a: Allocator, dir: []const u8) ![]const []const u8 {
     var walked: usize = 0;
     while (try walker.next(io)) |e| : (walked += 1) {
         assert(walked < max_entries);
-        if (!std.mem.endsWith(u8, e.basename, ".gds")) continue;
+        if (!std.mem.endsWith(u8, e.basename, ext)) continue;
         const kind = switch (e.kind) {
             .sym_link => if (root.statFile(io, e.path, .{})) |target| target.kind else |_| .unknown,
             else => e.kind,
         };
         if (kind == .directory) continue;
         if (kind != .file) {
-            std.debug.print("{s}/{s} is a .gds entry but no file (a {t}{s})\n", .{ dir, e.path, e.kind, if (e.kind == .sym_link) " naming no file" else "" });
+            std.debug.print("{s}/{s} is a " ++ ext ++ " entry but no file (a {t}{s})\n", .{ dir, e.path, e.kind, if (e.kind == .sym_link) " naming no file" else "" });
             return error.TestNotALayout;
         }
         try out.append(a, try std.fmt.allocPrint(a, "{s}/{s}", .{ dir, e.path }));
     }
     std.mem.sort([]const u8, out.items, {}, lessText);
     if (out.items.len == 0) {
-        std.debug.print("no .gds file under {s}\n", .{dir});
+        std.debug.print("no " ++ ext ++ " file under {s}\n", .{dir});
         return error.TestNoLayouts;
     }
     assert(out.items.len <= walked);

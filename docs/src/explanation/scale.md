@@ -421,17 +421,18 @@ with no flat layout (`tests/gpurify/hier_select.zig`). That moves all 25 of sky1
 li.1a, m1.4, m1.4a, poly.12 and x.25 per cell, and the 19 that waited on flat numbers run with no
 flat layout.
 
-`with_text` and `without_text` run cell by cell too. The flat run places the roots' texts alone
-(`layout text_depth top`), each at its own point, so a text in a child or in a sibling selects
-nothing and a text in a parent over a child's figure selects it. The hierarchical run reads the
-roots' texts straight from the library (`ingest.layout.rootTextsInto`), and only the roots' frame
-holds them: each text on a layer a rule's `with_text` reads isolates there as a point, so a
-placement whose figure holds one joins the residue, which derives the layer with the texts
-(`ingest.layout.deriveTextLayerInto`); every other frame derives it with none, which no text comes
-near. Under `text_depth all` such a rule stays flat. The child, parent and sibling cases, and a
-text over a figure merged from two placements, are worked by hand, and random hierarchies with texts
-in every cell give the flat run's rows and its report's bytes with no flat layout
-(`tests/gpurify/hier_text.zig`). ihp_sg13g2's Ant.h reads 20 derived layers under its `with_text`,
+`with_text` and `without_text` run cell by cell too. The flat run places every cell's texts
+(`layout select_text_depth all`), so a text selects the figure it lies on whether the two are drawn
+in one cell, a parent and a child, or two siblings. The hierarchical run keeps each cell's own texts
+as the library has them (`ingest.layout.cellTextsInto`), those a rule's patterns match: each is a
+point its cell draws, counted in the cell's box and isolated in a frame as the cell's rings are. A
+text over another cell's figure so brings that cell into the residue, which derives the layer with
+the texts of the cells it holds (`ingest.layout.deriveTextLayerInto`), and a device cell holding its
+own name is evaluated once however often it is placed. Under `select_text_depth top` only the roots
+have texts. The child, parent and sibling cases, and a text over a figure merged from two
+placements, are worked by hand, and random hierarchies with texts in every cell give the flat run's
+rows and its report's bytes with no flat layout (`tests/gpurify/hier_text.zig`), and keep the shapes
+KLayout keeps (`tests/gpurify/klayout_texts.zig`). ihp_sg13g2's Ant.h reads 20 derived layers under its `with_text`,
 past the 16 a chain held, so a chain now holds 20 (`need.max_derived`; a derived layer costs an
 evaluation nothing per cell) and drawn layers stay at 16 (`cells.max_layers`, one mask bit each).
 That moves Ant.h per cell and Ant.i and Gat.f off the flat layout's numbers.
@@ -442,6 +443,12 @@ That moves Ant.h per cell and Ant.i and Gat.f off the flat layout's numbers.
 | gf180mcu | 280 | 104 (37%) | 110 (39%) | 233 (83%) | 244 (87%) | 247 (88%) | 253 (90%) | 258 (92%) | 258 (92%) | 258 (92%) | 258 (92%) | 126 | 0 | 11 | 11 | 0 |
 | ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 365 (87%) | 366 (88%) | 114 | 0 | 21 | 31 | 0 |
 | sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 249 (94%) | 249 (94%) | 88 | 0 | 7 | 9 | 0 |
+
+sky130 has since grown to 339 rules: 315 (93%) run cell by cell, 71 of them by flat numbers, and 24
+run flat (7 flat kinds on drawn layers, 11 on a derived layer, and six local kinds on a derived
+layer not computed per cell, four by boxes on edges, one by an edge's length and one by cell
+placements). The table and the
+counts below are from before.
 
 One flat rule is enough to build the flat layout, so every shipped deck still builds it. Most of
 what is left reads a derived layer: 55 rules, all of flat kinds, across the four

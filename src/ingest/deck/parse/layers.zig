@@ -191,6 +191,18 @@ fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
+/// `lo` or `lo, hi` of a counted `interacting`, past its layer's comma.
+fn countBounds(p: *Parser, op: []const u8) PErr![2]u32 {
+    const first = try p.value();
+    const lo = try convert.count(p, first, op);
+    if (lo == 0) return p.fail(first.span(), "`.{s}` counts from 1 shape", .{op});
+    if (!p.eat(",")) return .{ lo, std.math.maxInt(u32) };
+    const second = try p.value();
+    const hi = try convert.count(p, second, op);
+    if (hi < lo) return p.fail(second.span(), "the range is empty", .{});
+    return .{ lo, hi };
+}
+
 fn oneOf(op: []const u8, words: []const []const u8) bool {
     for (words) |w| if (eql(op, w)) return true;
     return false;
@@ -219,6 +231,7 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
         _ = try p.expect("(");
         const at = p.peek();
         const other = try layerExpr(p);
+        const counted = if (oneOf(op, &.{ "interacting", "not_interacting" }) and p.eat(",")) try countBounds(p, op) else null;
         _ = try p.expect(")");
         if (edgesOf(p, other)) return p.failTok(at, "`.{s}` takes a polygon layer", .{op});
         const picks = [_]struct { []const u8, DerivedOp, ?bool }{
@@ -237,6 +250,11 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
             derived = pick[1];
             takes = pick[2];
         };
+        if (counted) |n| {
+            const keep = derived.interacting;
+            derived = .{ .touching = .{ .keep = keep, .lo = n[0], .hi = n[1] } };
+            takes = false;
+        }
         argument = other;
     } else if (eql(op, "extended")) {
         derived = try extended(p);

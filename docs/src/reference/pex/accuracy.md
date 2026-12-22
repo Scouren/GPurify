@@ -522,7 +522,8 @@ drain to gate. Without it, a simulation of the extracted netlist runs fast.
 `(gate_contact_cap + gate_diffusion_cap) × W` from the gate's net to the source's, and the same
 again to the drain's. `W` is the extracted gate width. A finger has one source side and one drain
 side of its width, so the total is the same however the width is split into fingers. A side on the
-gate's own net gets nothing.
+gate's own net gets nothing. A transistor sized by its fins (`fins` with no `fin_pitch`) has no
+width and is left out, with a note naming the model and how many in every parasitic file's header.
 
 ![An nfet 2 µm wide, poly gate inp across a diffusion with source tail and drain outp, beside two 1 aF capacitors from inp to tail and from inp to outp](../../diagrams/pex-011.svg)
 

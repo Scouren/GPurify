@@ -115,6 +115,10 @@ pub const Printer = struct {
             .covering => |keep| p.call(r, if (keep) "covering" else "not_covering", try p.operand(try arg(p, r, 1))),
             .extended => |e| p.call(r, "extended", try std.fmt.allocPrint(p.arena, "begin: {s}, end: {s}, out: {s}, in: {s}", .{ try p.dbu(e.begin), try p.dbu(e.end), try p.dbu(e.outside), try p.dbu(e.inside) })),
             .interacting => |keep| p.call(r, if (keep) "interacting" else "not_interacting", try p.operand(try arg(p, r, 1))),
+            .touching => |t| p.call(r, if (t.keep) "interacting" else "not_interacting", if (t.hi == std.math.maxInt(u32))
+                try std.fmt.allocPrint(p.arena, "{s}, {d}", .{ try p.operand(try arg(p, r, 1)), t.lo })
+            else
+                try std.fmt.allocPrint(p.arena, "{s}, {d}, {d}", .{ try p.operand(try arg(p, r, 1)), t.lo, t.hi })),
             .inside => p.call(r, "inside", try p.operand(try arg(p, r, 1))),
             .outside => p.call(r, "outside", try p.operand(try arg(p, r, 1))),
             .part => |inside| p.call(r, if (inside) "inside_part" else "outside_part", try p.operand(try arg(p, r, 1))),

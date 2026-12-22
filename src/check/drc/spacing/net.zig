@@ -43,7 +43,8 @@ const Need = struct {
 /// Same-net or different-net spacing (gf180 NW.2a/2b), on one layer or
 /// between two; a derived layer's shape on no net takes the one net of the
 /// source shapes it overlaps (`RuleSet.netSources`). Refused without nets, or
-/// when a shape is left on no net. `examined` counts pairs of the relation.
+/// when a shape is left on no net. Edges at any angle. `examined` counts
+/// pairs of the relation.
 pub fn netSpacing(c: *const Ctx, r: rows.NetSpacing) Error!Verdict {
     const poly_net = c.poly_net orelse return report.refused;
     var of_a: std.ArrayList(u32) = .empty;
@@ -122,9 +123,15 @@ pub fn rowNetsFromInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, sou
     @memcpy(out.items, poly_net[rows_on.start..rows_on.end]);
     if (std.mem.indexOfScalar(u32, out.items, no_net) == null) return true;
     const s = &c.s.p;
+    const drawn = try s.validated.getAny(gpa, c.store, layer) orelse return false;
+    const straight = for (sources) |source| {
+        const under = try s.validated.getAny(gpa, c.store, source) orelse return false;
+        if (!under.isRectilinear()) break false;
+    } else drawn.isRectilinear();
+    if (!straight) return anyAngleRowNets(c, poly_net, rows_on.start, drawn, sources, out.items);
     var own: LayerRects = .{};
     defer own.deinit(gpa);
-    try own.build(gpa, c.store, layer, try s.validated.get(gpa, c.store, layer) orelse return false);
+    try own.build(gpa, c.store, layer, drawn);
     var under: std.ArrayList(SortedRects) = .empty;
     defer {
         for (under.items) |*u| u.deinit(gpa);
@@ -159,6 +166,39 @@ pub fn rowNetsFromInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, sou
 }
 
 // ---- private ----
+
+/// `rowNetsFromInto`'s second half where a layer has an edge off the axes:
+/// the same one-net rule, the area shared decided polygon by polygon.
+/// `row_nets` holds each row's own net, `first_row` the layer's first row.
+fn anyAngleRowNets(c: *const Ctx, poly_net: []const u32, first_row: u32, drawn: *const geom.ValidatedLayer, sources: []const LayerId, row_nets: []u32) Error!bool {
+    const gpa = c.gpa;
+    // The least and the greatest net under a polygon: one net when equal.
+    const Span = struct { lo: u32 = no_net, hi: u32 = 0 };
+    const spans = try gpa.alloc(Span, drawn.len());
+    defer gpa.free(spans);
+    @memset(spans, .{});
+    var pairs: std.ArrayList([2]u32) = .empty;
+    defer pairs.deinit(gpa);
+    for (sources) |source| {
+        const under = (try c.s.p.validated.getAny(gpa, c.store, source)).?;
+        try geom.derive.sharingAreaPairs(gpa, drawn, under, &pairs);
+        for (pairs.items) |ij| {
+            const net = poly_net[@backingInt(under.get(ij[1]).provenance())];
+            if (net == no_net) continue;
+            const span = &spans[ij[0]];
+            span.* = .{ .lo = @min(span.lo, net), .hi = @max(span.hi, net) };
+        }
+    }
+    for (spans, 0..) |span, poly| {
+        if (span.lo != span.hi) continue;
+        const p = drawn.get(@intCast(poly));
+        for (0..p.ringCount()) |k| {
+            const net = &row_nets[@backingInt(p.row(@intCast(k))) - first_row];
+            if (net.* == no_net) net.* = span.lo;
+        }
+    }
+    return std.mem.indexOfScalar(u32, row_nets, no_net) == null;
+}
 
 /// The lowest net of the metal rectangles a cut's box overlaps, `no_net`
 /// for none.
