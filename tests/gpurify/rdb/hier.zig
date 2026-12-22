@@ -137,6 +137,6 @@ test "hierarchical DRC marks every finding as flat DRC does, and writes the same
         marked += got[1];
     }
     try testing.expect(per_cell >= seeds * 15 / 2);
-    try testing.expect(marked >= 300);
+    try testing.expect(marked >= if (paths.slow_tests) 1000 else 300);
     try testing.expect(measured > 0);
 }
