@@ -152,6 +152,24 @@ test "positional transistor sizes read in HSPICE's order only under the deck's s
     }) |text| try testing.expectError(error.Unexpected, read(text, .spice, .{ .models = &models, .positional_wl = true }, &diag));
 }
 
+test "a diode card's bare numbers are its area and its junction perimeter" {
+    // Oracle: metamorphic, HSPICE's diode element order (`Dxxx n+ n- mname
+    // area pj`): the card gf180mcu_fd_sc_mcu7t5v0__antenna.cdl writes is the
+    // card naming both; a third number, or a word after the area, is refused.
+    const models = [_]Model{.{ "dnw", .diode }};
+    const named = ".subckt top a k\nD0 a k dnw area=0.2052p pj=1.86u m=1\n.ends\n";
+    try same(".subckt top a k\nd0 a k dnw 0.2052p 1.86u $m=1\n.ends\n", .spice, named, .spice, .{ .models = &models });
+    try gives(".subckt top a k\nD0 a k dnw 4p\n.ends\n", .spice, .{ .models = &models }, &.{"dnw diode a k area=4.00000e-12"});
+    var diag: nl.Diagnostic = .{};
+    for ([_][]const u8{ "D0 a k dnw 4p 8u 1", "D0 a k dnw 4p off" }) |card| {
+        const text = try std.fmt.allocPrint(gpa, ".subckt top a k\n{s}\n.ends\n", .{card});
+        defer gpa.free(text);
+        try testing.expectError(error.Unexpected, read(text, .spice, .{ .models = &models }, &diag));
+    }
+    // Four nets and no number is still a card with a terminal too many.
+    try testing.expectError(error.TerminalCount, read(".subckt top a k b\nD0 a k b dnw\n.ends\n", .spice, .{ .models = &models }, &diag));
+}
+
 test "a call of a PDK resistor or capacitor model may name its body" {
     // Oracle: the PDK models' pin lists (sky130 `res_high_po_0p35 r0 r1 b`,
     // `cap_var_lvt c0 c1 b`; report id L15): the third net of a call is the

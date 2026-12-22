@@ -12,11 +12,30 @@
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2, in the layout's database units
 Ant.g	gpurify	flags	antenna	pass	Ant.g	-47550 -272750 14805 -243325
-LBE.b	gpurify	misses	lbe	fail	LBE.b	2202 -334288 1696585 -100043
+CntB.g1	foundry	misses	contbar	fail	CntB.g/CntB.g1/CntB.g2	0 -74863 27455 -59993
+CntB.g1	foundry	misses	small	fail	CntB.g1	162196 -2999 169394 3899
 LBE.b2	foundry	flags	lbe	pass	LBE.b2	-1550015 -952255 2202 -666228
 MIM.g	gpurify	misses	mim	fail	Mim.g	0 -253655 104550 -178602
 NBL.e	gpurify	flags	nbulay	pass	NBL.e	-44370 -60078 0 -45025
 NBL.f	gpurify	flags	nbulay	pass	NBL.f	-44370 -69470 0 -60078
+Rsil.c	foundry	misses	devices	fail	Rsil.c	227401 -3999 236799 9399
+Sdiod.a	foundry	misses	devices	fail	Sdiod.a	71201 14001 85599 28799
+Seal.m	foundry	flags	sealring	pass	Seal.l/Seal.m	-255060 -1177818 -236 -772655
+Seal.m	gpurify	misses	sealring	fail	Seal.l/Seal.m	-236 -1177818 314485 -772655
+Slt.b.M1	foundry	misses	slit_sizes	fail	Slt.b.M1	105001 -4999 144999 14999
+Slt.b.M2	foundry	misses	slit_sizes	fail	Slt.b.M2	405001 -4999 444999 14999
+Slt.b.M3	foundry	misses	slit_sizes	fail	Slt.b.M3	705001 -4999 744999 14999
+Slt.b.M4	foundry	misses	slit_sizes	fail	Slt.b.M4	-4999 35001 34999 54999
+Slt.b.M5	foundry	misses	slit_sizes	fail	Slt.b.M5	295001 35001 334999 54999
+Slt.b.TM1	foundry	misses	slit_sizes	fail	Slt.b.TM1	595001 35001 634999 54999
+Slt.b.TM2	foundry	misses	slit_sizes	fail	Slt.b.TM2	895001 35001 934999 54999
+Slt.h3.TopVia1	foundry	misses	slit_sizes	fail	Slt.h3	479646 75001 496539 94999
+npn13G2.a	foundry	misses	hbt	fail	npn13G2.a	58196 14801 72994 33599
+npn13G2.a	foundry	misses	hbt	fail	npn13G2.a	87796 14801 102594 33599
+npn13G2L.a	foundry	misses	hbt	fail	npn13G2L.a	117396 14801 132194 33599
+npn13G2L.b	foundry	misses	hbt	fail	npn13G2L.b	146996 14801 161794 33599
+npn13G2V.a	foundry	misses	hbt	fail	npn13G2V.a	176596 14801 191394 33599
+npn13G2V.b	foundry	misses	hbt	fail	npn13G2V.b	206196 14801 220994 33599
 pSD.c	gpurify	misses	psd	fail	pSD.c	0 -29908 22200 -15020
 pSD.k	foundry	flags	sg13g2_stdcell	cell	sg13g2_fill_1	477200 178820 478160 183210
 pSD.k	gpurify	flags	sg13g2_stdcell	cell	sg13g2_fill_1	477200 178820 478160 183210

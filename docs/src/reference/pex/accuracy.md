@@ -342,7 +342,6 @@ gpurify pex cross.gds --deck corners.deck --format spef > cross.spef
 3 a c 0.005469:0.006198:0.007151
 *RES
 1 a a:1 7.857143:8.928571:10.000000
-*INDUC
 *END
 ...
 ```

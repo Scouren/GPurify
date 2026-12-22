@@ -244,8 +244,8 @@ test "the spef and dspf files are exactly these bytes" {
         "*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n*T_UNIT 1 NS\n" ++
         "*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n" ++
         "*D_NET VDD 0.375000\n*CONN\n*P VDD B\n*CAP\n1 VDD 0.250000\n2 VDD:1 VSS 0.125000\n" ++
-        "*RES\n1 VDD VDD:1 12.500000\n*INDUC\n*END\n\n" ++
-        "*D_NET VSS 0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS VDD:1 0.125000\n*RES\n*INDUC\n*END\n\n", try w.spef());
+        "*RES\n1 VDD VDD:1 12.500000\n*END\n\n" ++
+        "*D_NET VSS 0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS VDD:1 0.125000\n*END\n\n", try w.spef());
     try testing.expectEqualStrings("*|DSPF \"1.4\"\n*|DESIGN \"layouts/test.gds\"\n*|DATE \"2020-01-01T00:00:00Z\"\n" ++
         "*|VENDOR \"gpurify\"\n*|PROGRAM \"gpurify\"\n*|VERSION \"gpurify-test\"\n* deck decks/test.json\n" ++
         "*|DIVIDER /\n*|DELIMITER :\n*|GROUND_NET 0\n\n" ++
@@ -416,9 +416,9 @@ test "inductances, a mutual one and a substrate resistance go out as comments an
     try p.push(gpa, .at(2), .ground, .ground_cap, 0.5);
     try p.push(gpa, .at(2), .at(3), .inductance, 1.0);
     const spef = try w.spef();
-    try testing.expectEqualStrings("*D_NET VDD 0.000000\n*CONN\n*P VDD B\n*CAP\n*RES\n1 VDD VDD:1 2.000000\n" ++
+    try testing.expectEqualStrings("*D_NET VDD 0.000000\n*CONN\n*P VDD B\n*RES\n1 VDD VDD:1 2.000000\n" ++
         "*INDUC\n1 VDD VDD:1 4.000000\n// mutual VDD VSS 1.000000\n// substrate VDD:1 0 100.000000\n*END\n\n" ++
-        "*D_NET VSS 0.500000\n*CONN\n*P VSS B\n*CAP\n1 VSS 0.500000\n*RES\n*INDUC\n1 VSS VSS:1 1.000000\n*END\n\n", spef[std.mem.indexOf(u8, spef, "*D_NET").?..]);
+        "*D_NET VSS 0.500000\n*CONN\n*P VSS B\n*CAP\n1 VSS 0.500000\n*INDUC\n1 VSS VSS:1 1.000000\n*END\n\n", spef[std.mem.indexOf(u8, spef, "*D_NET").?..]);
     const dspf = try w.dspf();
     try testing.expectEqualStrings("*|NET VDD 0.000000f\n*|P (VDD B 0 L0)\n*|S (VDD:1 L0)\n\n*|NET VSS 0.500000f\n*|P (VSS B 0 L0)\n*|S (VSS:1 L0)\n\n" ++
         "R1 VDD VDD:1 2.000000\nL1 VDD VDD:1 4.000000p\nK1 L1 L2 0.500000\nR2 VDD:1 0 100.000000\n" ++
@@ -455,8 +455,8 @@ test "process corners write min:typ:max triplets" {
     try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, .{ .ports = &w.ports, .strings = &w.strings, .pin_node = &w.pins }, &w.header, &w.diag);
     const text = w.out.written();
     try testing.expectEqualStrings("*D_NET VDD 0.250000:0.375000:0.625000\n*CONN\n*P VDD B\n*CAP\n1 VDD 0.250000:0.250000:0.500000\n" ++
-        "2 VDD:1 VSS 0.000000:0.125000:0.125000\n*RES\n1 VDD VDD:1 12.500000:12.500000:12.500000\n*INDUC\n*END\n\n" ++
-        "*D_NET VSS 0.000000:0.125000:0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS VDD:1 0.000000:0.125000:0.125000\n*RES\n*INDUC\n*END\n\n", text[std.mem.indexOf(u8, text, "*D_NET").?..]);
+        "2 VDD:1 VSS 0.000000:0.125000:0.125000\n*RES\n1 VDD VDD:1 12.500000:12.500000:12.500000\n*END\n\n" ++
+        "*D_NET VSS 0.000000:0.125000:0.125000\n*CONN\n*P VSS B\n*CAP\n1 VSS VDD:1 0.000000:0.125000:0.125000\n*END\n\n", text[std.mem.indexOf(u8, text, "*D_NET").?..]);
 
     // A resistance at one corner and not another is refused.
     corner.clear();

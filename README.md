@@ -119,8 +119,8 @@ Four decks ship in `pdks/`:
 
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
-| `ihp_sg13g2` | 268 | 477 | 12 |
-| `gf180mcu` | 105 | 343 | 44 |
+| `ihp_sg13g2` | 268 | 618 | 12 |
+| `gf180mcu` | 105 | 343 | 50 |
 | `sky130` | 390 | 378 | 32 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
@@ -154,7 +154,7 @@ Against other tools:
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
 | KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 197 paired rules, two that differ |
-| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 162 rules agree and 1 differs, gf180mcu 195 and 53, ihp_sg13g2 338 and 10 |
+| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`): sky130 162 rules agree and 1 differs, gf180mcu 195 and 53, ihp_sg13g2 451 and 26 |
 | KLayout, translated scripts | `gpurify deck --from klayout-drc` translations of sky130A_mr.drc, OpenRAM's freepdk45.lydrc and asap7.lydrc, run by GPurify against the script in KLayout on the PDK's cells and a random layout, rule by rule against [tests/xcheck](tests/xcheck) `klayout_<deck>.tsv`: 147 agree and 11 differ, 72 and 5, 103 and 6; every difference named, those of projection separations being false violations of ours |
 | Magic, translated tech file | `gpurify deck --from magic` of open_pdks' sky130.tech against Magic's own DRC on six sky130_fd_sc_hd cells and a random layout ([tests/xcheck/klayout_sky130_magic.tsv](tests/xcheck/klayout_sky130_magic.tsv)): 37 rules agree, 23 of them finding nothing on either side, and 69 differ; on the cells, by Magic's square corner reach and by gaps other types fill, on the random layout mostly by its paint order, each row saying how much; a rule that can report fewer places than Magic says so when the deck is translated |
 | JKU PEX bench | The shipped decks' PEX against the hand-computed values of iic-jku's PEX bench (ground, overlap and sidewall C, sheet R, n cuts in parallel) at the bench's 0.05 %, row by row against [tests/xcheck/pex_bench.tsv](tests/xcheck/pex_bench.tsv): sky130 27 rows agree and 12 differ, gf180mcu 26 and 12, ihp_sg13g2 13 and 33; every difference is a closed form without fringe or a stack the bench reads otherwise, with our value recorded |

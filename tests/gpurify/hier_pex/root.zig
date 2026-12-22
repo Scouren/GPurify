@@ -15,7 +15,7 @@
 //! - conductors and cuts that are derived layers, on a deck written here
 //!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
-//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf`, `pub fn wordsOf`: shared
+//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf`, `pub fn wordsOf`, `pub fn spefOf`: shared
 
 const std = @import("std");
 const testing = std.testing;
@@ -124,6 +124,17 @@ pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(a);
     var diag: gpurify.@"export".Diagnostic = .{};
     try gpurify.@"export".hier_netlist.writeHierNetlist(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &cards, .spice, &head, &diag);
+    return out.written();
+}
+
+/// A hierarchical run's SPEF.
+pub fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
+    var plan: gpurify.@"export".hier_spef.Plan = .{};
+    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
+    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    var diag: gpurify.@"export".Diagnostic = .{};
+    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
     return out.written();
 }
 
@@ -293,17 +304,6 @@ fn spiceTotals(a: Allocator, text: []const u8) !Totals {
     return .{ .r = top[0], .c = top[1], .calls = calls.items.len };
 }
 
-/// A hierarchical run's SPEF.
-fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
-    var plan: gpurify.@"export".hier_spef.Plan = .{};
-    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
-    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-    var out: std.Io.Writer.Allocating = .init(a);
-    var diag: gpurify.@"export".Diagnostic = .{};
-    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
-    return out.written();
-}
-
 // ---- tests ----
 
 test "the hierarchical netlist flattened gives the flat run's R per net and C per net pair" {
@@ -469,8 +469,8 @@ test "the shipped sky130 deck extracts a placed transistor once" {
     try testing.expectEqual(@as(usize, 4), s.deviceCount());
     var sizes: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".subckt.writeParams(&sizes.writer, &s, 0);
-    const card = try wordsOf(a, text, "M0 ");
-    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, text, "\nM"));
+    const card = try wordsOf(a, text, "XM0 ");
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, text, "\nXM"));
     try testing.expectEqualStrings(s.device_model.items[0], card[4]);
     try testing.expectEqualStrings(std.mem.trimStart(u8, sizes.written(), " "), try std.mem.join(a, " ", card[5..]));
     for (card[0..3]) |node| try testing.expect(std.mem.count(u8, text, try std.fmt.allocPrint(a, " {s} ", .{node})) >= 2);
@@ -505,7 +505,7 @@ test "real PDK cells on their shipped decks give the flat network" {
         try expectFlatEqual(a, &flat, &hier);
         try testing.expect(hier.outputs.pex_trace.internal_nets > 0);
         if (k == 0) continue;
-        const cards = std.mem.count(u8, try spiceOf(a, &hier), "\nM");
+        const cards = std.mem.count(u8, try spiceOf(a, &hier), "\nXM");
         try testing.expectEqual(flat.extracted.devices.len(), 4 * cards);
     }
 }

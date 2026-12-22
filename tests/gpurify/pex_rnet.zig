@@ -60,6 +60,7 @@ pub fn writtenOf(arena: Allocator) !Written {
     var spef: std.Io.Writer.Allocating = .init(arena);
     try ex.spef.writeSpefReduced(&spef.writer, arena, network, .{ .table = &out.table, .subckt = &out.subckt }, .{ .ports = &out.run.extracted.ports, .strings = &out.run.loaded.strings, .pin_node = out.pins, .subckt = &out.subckt }, &header, &wdiag);
     out.spef = spef.written();
+    _ = try @import("spef_sections.zig").expectSections(out.spef);
     var dspf: std.Io.Writer.Allocating = .init(arena);
     try ex.dspf.writeDspfSubckt(&dspf.writer, arena, network, &out.subckt, &header, &wdiag);
     out.dspf = dspf.written();

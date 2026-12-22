@@ -115,6 +115,26 @@ test "a lower cell's text on an unknown layer is named only where its texts are 
     try has(all[2], "\n  gds(70, 0): 0 shapes and 1 texts, in cell LEAF\n");
 }
 
+test "an unwritten line of devices on a part of a marker refuses the run only for that part" {
+    // Oracle: the line's words: the fuses that touch met1 are known, so a
+    // layout whose one fuse does so has none the deck leaves out, and one
+    // apart from met1 has.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const apart = .{ 2, 0, .{ 500, 0, 550, 50 } };
+    try write(arena, tmp.dir, "known.gds", &.{.{ .name = "TOP", .rects = &.{ wire, fuse } }});
+    try write(arena, tmp.dir, "other.gds", &.{.{ .name = "TOP", .rects = &.{ wire, fuse, apart } }});
+    const part = deck ++ "layer fuse_other = fuse_mk.not_interacting(met1)\nunwritten fuse.devices fuse_other devices [\"efuse\"]\n";
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = part });
+    const known = try runIn(arena, tmp.dir, &.{ "erc", "known.gds", "--deck", "t.deck" });
+    try testing.expect(std.mem.find(u8, known[1], "fuse.devices") == null);
+    const other = try runIn(arena, tmp.dir, &.{ "erc", "other.gds", "--deck", "t.deck" });
+    try has(other[1], "  fuse.devices: refused (the layout draws fuse_other, and the deck recognises none of efuse)");
+}
+
 test "a drawn layer of an unwritten line refuses the run by the names it lists, and an empty one adds nothing" {
     // Oracle: docs/src/reference/deck/layers.md. A deck with the lines and
     // one without them report the same bytes on a layout drawing neither
