@@ -106,7 +106,7 @@ SCALE_TABLE
 gpurify pex chip.gds --deck d.deck --hierarchy hierarchical --format spef -o chip.spef > chip_hier.spef
 ```
 
-**Status and limits.** Partial. Only the top cell's placements are instances: a cell's own subtree is extracted inside
-its master, so a hierarchy several levels deep gives one level of subcircuits. The hierarchical
-DSPF and SPICE carry no devices. The flat layout is still loaded and its nets still traced, so
-the run's memory is the flat run's.
+**Status and limits.** Partial. Only the top cell's placements are instances: a cell's own
+subtree is extracted inside its master, so a hierarchy several levels deep gives one level of
+subcircuits. The hierarchical DSPF and SPICE carry no devices. The flat layout is still loaded
+and its nets still traced, so the run's memory is the flat run's.

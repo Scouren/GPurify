@@ -100,7 +100,7 @@ which says what a `partial` or `missing` row lacks.
 | DRC | 61 | 4 | 41 | 0 |
 | LVS | 36 | 1 | 24 | 0 |
 | ERC | 71 | 3 | 17 | 0 |
-| PEX | 8 | 0 | 10 | 0 |
+| PEX | 8 | 0 | 11 | 0 |
 | Flow | 2 | 0 | 14 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
