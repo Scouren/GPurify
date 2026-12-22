@@ -244,8 +244,8 @@ pub const RuleSet = struct {
         return rs.defect_weight.push(gpa, d.weight);
     }
 
-    /// The drawn layers derived `layer` is computed from, for `net_spacing`;
-    /// empty for a drawn layer.
+    /// The conductors and drawn layers derived `layer` is computed from, for
+    /// `net_spacing`; empty for a drawn layer and for a conductor.
     pub fn netSources(rs: *const RuleSet, layer: LayerId) []const LayerId {
         for (rs.net_source_layer.items, 0..) |l, i| if (l == layer) return rs.net_source_drawn.get(@intCast(i));
         return &.{};

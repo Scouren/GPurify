@@ -25,8 +25,7 @@
 #   gf180mcu and ihp_sg13g2 diode.unrecognised: the antenna cells' diodes.
 # LVS, what stands between a cell and its netlist:
 #   gf180mcu: the netlists call the 5 V transistors nfet_05v0 and pfet_05v0, which the
-#     deck recognises as the 6 V ones, and give each a bulk (VNW, VPW), while the
-#     deck's wells are no nets. antenna: a two-pin `d` card is read as wanting more.
+#     deck recognises as the 6 V ones. antenna: a two-pin `d` card is read as wanting more.
 #   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
 #     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
 #     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).
@@ -58,6 +57,7 @@ gf180mcu	erc	flags floating_gate	* but gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu
 gf180mcu	erc	flags floating_nwell	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	erc	refuses diode.unrecognised	gf180mcu_fd_sc_mcu7t5v0__antenna
 gf180mcu	lvs	error TerminalCount	gf180mcu_fd_sc_mcu7t5v0__antenna
+gf180mcu	lvs	flags lvs.floating_net	gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8
 gf180mcu	lvs	no netlist	gf180mcu_fd_sc_mcu7t5v0__sdffq_1 gf180mcu_fd_sc_mcu7t5v0__sdffq_2 gf180mcu_fd_sc_mcu7t5v0__sdffq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4
 gf180mcu	lvs	verdict mismatch	* but gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__sdffq_1 gf180mcu_fd_sc_mcu7t5v0__sdffq_2 gf180mcu_fd_sc_mcu7t5v0__sdffq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2 gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4 gf180mcu_fd_sc_mcu7t5v0__filltie
 ihp_sg13g2	drc	flags pSD.k	sg13g2_fill_1

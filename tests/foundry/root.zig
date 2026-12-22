@@ -73,6 +73,7 @@ test {
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
+        _ = @import("magic_stack.zig");
     }
 }
 
