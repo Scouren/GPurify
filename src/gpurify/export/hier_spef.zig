@@ -193,7 +193,7 @@ const Doc = struct {
                 .ground_cap, .coupling_cap => which == .cap,
                 .resistance => which == .res,
                 .inductance => which == .induc,
-                .mutual_inductance, .substrate_resistance => false,
+                .mutual_inductance, .substrate_resistance, .junction_cap => false,
             };
             if (!in) continue;
             try w.print("{d} ", .{index});
