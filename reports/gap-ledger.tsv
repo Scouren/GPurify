@@ -228,7 +228,7 @@ F18	partial	TRIAGE	Waiver management	pattern waivers, history and text, IP waive
 F19	closed		Heat maps of violation density	
 F20	partial	TRIAGE	Clustering by shape, context, cell and root cause	clusters by shape and context; shared state
 F21	closed		Intermediate-layer dump for deck debugging	
-F22	open	FILL	Fill	in progress
+F22	partial	FILL	Fill	an OpenROAD density_fill differential (no OpenROAD in this environment); a run of the KLayout fill_region differential (tests/gpurify/fill/klayout.zig, -Dcomparison-tests; no klayout in this environment); drawing grounded fill's tie to a ground net (the estimate reads pex_fill grounded, no strap or via is drawn); interlayer and fill-to-fill coupling in the timing estimate; fill over the hierarchy without the flat store
 F23	partial	INCR-REST	Incremental recheck for ERC, LVS and PEX, net_spacing, changed-nets-only scope, ...	ERC, LVS, PEX and the remaining net rules
 F24	open	ENH	Enhancement	
 F25	open	ENH	Filler and decap insertion	
