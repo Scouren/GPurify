@@ -228,7 +228,7 @@ F18	partial	TRIAGE	Waiver management	pattern waivers, history and text, IP waive
 F19	closed		Heat maps of violation density	
 F20	partial	TRIAGE	Clustering by shape, context, cell and root cause	clusters by shape and context; shared state
 F21	closed		Intermediate-layer dump for deck debugging	
-F22	open	FILL	Fill	in progress
+F22	closed	FILL	Fill	fill over the hierarchy without the flat store belongs to HIER-REST; the reported coupling leaves out interlayer and fill-to-fill coupling (max_coupling bounds them from above but on decks with pex_patterns or pex_field); a chain of links stops at a window that is full
 F23	partial	INCR-REST	Incremental recheck for ERC, LVS and PEX, net_spacing, changed-nets-only scope, ...	ERC, LVS, PEX and the remaining net rules
 F24	open	ENH	Enhancement	
 F25	open	ENH	Filler and decap insertion	

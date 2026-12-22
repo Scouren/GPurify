@@ -47,6 +47,7 @@ const parse_pattern = @import("pattern.zig");
 const parse_cap_patterns = @import("cap_patterns.zig");
 const parse_layout = @import("layout.zig");
 const parse_layers = @import("layers.zig");
+const parse_fill = @import("fill.zig");
 const parse_unwritten = @import("unwritten.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
@@ -209,7 +210,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "ignore")) return statements_mod.ignore(p);
     if (eql(w, "unwritten")) return parse_unwritten.unwritten(p);
     if (eql(w, "lvs")) return lvs.lvs(p);
-    if (eql(w, "fill")) return statements_mod.fill(p);
+    if (eql(w, "fill")) return parse_fill.fill(p);
     if (eql(w, "widen")) return statements_mod.widen(p);
     if (eql(w, "report")) return statements_mod.report(p);
     if (eql(w, "hierarchy")) return parse_hierarchy.hierarchy(p, span);

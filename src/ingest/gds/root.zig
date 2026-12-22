@@ -27,7 +27,7 @@
 //! - `pub fn readFile(scratch: Allocator, gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8, duplicates: Duplicates, strings: *StrTable, diag: *Diagnostic) Error!Library`
 //! - `pub fn readGdsBytes(gpa: Allocator, io: std.Io, dir: std.Io.Dir, sub_path: []const u8) Error![]u8`
 //! - `pub const fixture` (fixture.zig): GDSII bytes for tests, never for a run
-//! - `pub const edit` (edit.zig): `withBoxes`, `withBoxesIn`, `StreamBox`
+//! - `pub const edit` (edit.zig): `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans`
 //! - `pub const records` (records.zig), `pub const elements` (elements.zig): the record
 //!   decoders and element builders, shared with the OASIS reader and writer
 //! - `pub const stream` (stream.zig): the record loop over a window, `Layout` (gzip), `Buffers`

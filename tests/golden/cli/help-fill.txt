@@ -8,6 +8,7 @@ options:
   --format <text|json|spef|dspf|spice> What standard output carries. Default text; spef, dspf and spice for pex and all, spef and dspf for system; deck writes json only.
   --top <cell>                         The top cell to check, one no other cell places. Needed when the layout has several.
   --backend <auto|cpu|cuda|hip>        Where kernels run. Default auto: the first GPU that loads, else the CPU.
+  --eco                                The layout holds the fill of an earlier run: keeps every square that may stay, takes out the rest and fills what is short.
   --threads <count>                    CPU worker threads, 1 to 65535. Default one per CPU.
   --help                               Prints this help and exits. Also -h.
 

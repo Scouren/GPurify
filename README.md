@@ -100,7 +100,7 @@ which says what a `partial` or `missing` row lacks.
 | LVS | 36 | 1 | 24 | 0 |
 | ERC | 71 | 3 | 18 | 0 |
 | PEX | 8 | 0 | 10 | 0 |
-| Flow | 2 | 0 | 14 | 0 |
+| Flow | 3 | 0 | 13 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
 with general deck operations. Open work is tracked in

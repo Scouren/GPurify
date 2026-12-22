@@ -26,6 +26,7 @@ const PrintError = print_layers.PrintError;
 const print_rules = @import("rules.zig");
 const print_pattern = @import("pattern.zig");
 const print_process = @import("process.zig");
+const print_fill = @import("fill.zig");
 const devices = @import("../parse/root.zig").statements_mod.devices;
 
 /// Writes `doc`, read for the layout grid `grid`, as deck text in `arena`:
@@ -435,7 +436,7 @@ fn models(p: *const Printer, out: *std.ArrayList(u8)) PrintError!void {
         } else try out.print(a, "pex_doping {s} depth {s}nm resistivity {s}\n", .{ r.layer, try p.number(r.depth_nm), try p.number(r.ohm_cm) });
     }
     try print_process.effects(p, &d.pex_models, out);
-    for (d.edits.fill.items) |f| try out.print(a, "fill {s} for {s} size {s} space {s} keep {s} avoid [{s}]\n", .{ f.layer, f.density, try p.dbu(f.size), try p.dbu(f.space), try p.dbu(f.keep), try std.mem.join(a, ", ", f.avoid) });
+    for (d.edits.fill.items) |f| try print_fill.fill(p, f, out);
     for (d.edits.widen.items) |w| try out.print(a, "widen {s} net {s} by {s}\n", .{ w.layer, try p.quoted(w.net), try p.dbu(w.by) });
     for (d.reports.p2p.items) |r| {
         const points = try a.alloc([]const u8, r.points.len);

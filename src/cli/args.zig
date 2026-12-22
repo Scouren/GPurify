@@ -67,8 +67,9 @@ pub const Command = union(enum) {
     /// `xor`: compare `inputs.layout` with this layout instead of checking.
     xor: []const u8,
     /// `fill` or `enhance`: the edit and the GDSII file it writes; the
-    /// report is DRC's on that file.
-    edit: struct { edit: Edit, output: []const u8 },
+    /// report is DRC's on that file. `eco`: `fill --eco`, over the fill of
+    /// an earlier run.
+    edit: struct { edit: Edit, output: []const u8, eco: bool = false },
     /// `lib`: a macro's Liberty files instead of a check.
     lib: Lib,
     /// `system`: the system description, its netlist `inputs.reference[0]`;
@@ -251,6 +252,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var l2n: ?[]const u8 = null;
     var lvsdb: ?[]const u8 = null;
     var early = false;
+    var eco = false;
     var early_rules = false;
     var floorplan = false;
     var debug_files: debug.Files = .{};
@@ -281,10 +283,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         const row = options.rows.get(f);
         if (row.value == null) {
             if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
-            if (f == .early or f == .@"early-rules" or f == .floorplan) {
+            if (f == .early or f == .@"early-rules" or f == .floorplan or f == .eco) {
                 if (seen.contains(f)) return usage(arena, message, "{s} was given twice", .{name});
                 seen.insert(f);
-                if (f == .early) early = true else if (f == .floorplan) floorplan = true else early_rules = true;
+                if (f == .early) early = true else if (f == .eco) eco = true else if (f == .floorplan) floorplan = true else early_rules = true;
                 continue;
             }
             // `deck`'s own switch: the takes check below refuses it here.
@@ -418,7 +420,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             // `deck`'s own: the takes check below refuses them here.
             .from, .precision => {},
             // A switch was answered above: it takes no value.
-            .help, .version, .early, .@"early-rules", .floorplan, .partial => unreachable,
+            .help, .version, .early, .@"early-rules", .floorplan, .eco, .partial => unreachable,
         }
     }
 
@@ -576,7 +578,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     cli.command = if (is_lib)
         .{ .lib = .{ .spec = spec.?, .output_dir = output_dir.?, .lef = if (lef.items.len > 0) lef.items[0] else null } }
     else if (edit) |e|
-        .{ .edit = .{ .edit = e, .output = layouts.items[1] } }
+        .{ .edit = .{ .edit = e, .output = layouts.items[1], .eco = eco } }
     else if (sub == .xor)
         .{ .xor = layouts.items[1] }
     else
@@ -800,12 +802,24 @@ test "an edit writes its second file and reports drc" {
         const cli = try parseLine(a, try std.fmt.allocPrint(a, "{s} a.gds b.gds --deck d --format json", .{word}));
         try testing.expectEqual(edit, cli.command.edit.edit);
         try testing.expectEqualStrings("b.gds", cli.command.edit.output);
+        try testing.expect(!cli.command.edit.eco);
         try testing.expectEqual(gpurify.Checks{ .drc = true }, cli.options.checks);
         try testing.expectEqual(Format.json, cli.format);
         inline for (.{ "{s} a.gds --deck d", "{s} a.def b.gds --deck d", "{s} a.gds b.gds --deck d --quasistatic n" }) |bad| {
             _ = try refusal(a, try std.fmt.allocPrint(a, bad, .{word}));
         }
     }
+}
+
+test "--eco is fill's alone" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options): a switch `fill` takes and `enhance` and `drc` refuse.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expect((try parseLine(a, "fill a.gds b.gds --deck d --eco")).command.edit.eco);
+    _ = try refusal(a, "enhance a.gds b.gds --deck d --eco");
+    _ = try refusal(a, "drc a.gds --deck d --eco");
 }
 
 test "the marker outputs read back as given" {

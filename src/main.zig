@@ -36,6 +36,7 @@ const markers = @import("cli/markers.zig");
 const debug_cli = @import("cli/debug.zig");
 const lvs_report = @import("cli/lvs_report.zig");
 const xref_cli = @import("cli/xref.zig");
+const edit_cli = @import("cli/edit.zig");
 const options = @import("cli/options.zig");
 const parasitics = @import("cli/parasitics.zig");
 const select = @import("cli/select.zig");
@@ -129,7 +130,7 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         .system => |path| return system(env, arena, &parsed, path, out, err),
         // An edit writes its layout, then reports DRC on what it wrote.
         .edit => |edit| {
-            try writeEdit(env, arena, parsed.inputs, edit.edit, edit.output, err);
+            try edit_cli.write(env.gpa, env.io, env.dir, arena, parsed.inputs, edit.edit, edit.output, .{ .threads = parsed.options.device.threads, .eco = edit.eco }, err);
             parsed.inputs.layout = edit.output;
         },
         .check, .xor => {},
@@ -171,59 +172,6 @@ fn minWork(gpa: Allocator, io: std.Io, choice: args.Backend, backend: gpurify.De
 
 fn cpuThreads() u16 {
     return @intCast(@min(std.Thread.getCpuCount() catch 1, std.math.maxInt(u16)));
-}
-
-/// `fill` or `enhance`: the edited layout written to `output`, and what was
-/// added, on stderr (stdout carries the report).
-fn writeEdit(env: Env, arena: Allocator, inputs: gpurify.Inputs, edit: args.Edit, output: []const u8, err: *Writer) Failure!void {
-    const decks = &gpurify.pdks.decks;
-    var note: []const u8 = undefined;
-    const bytes = switch (edit) {
-        .fill => blk: {
-            var counts: std.ArrayList(u32) = .empty;
-            var diag: gpurify.fill.Diagnostic = .{};
-            const bytes = gpurify.fill.fillGds(env.gpa, arena, env.io, env.dir, inputs, decks, &counts, &diag) catch |e| {
-                if (e == error.OutOfMemory) return error.OutOfMemory;
-                if (e == error.NotRectilinear or e == error.NoDensityRule) {
-                    _ = fail(err, "fill {s}: layer {s}: {t}", .{ diag.fill, diag.layer, e });
-                } else try errors.writeLoad(err, e, &diag.load);
-                return error.Reported;
-            };
-            var total: u64 = 0;
-            for (counts.items) |c| total += c;
-            note = try std.fmt.allocPrint(arena, "{d} fill squares", .{total});
-            break :blk bytes;
-        },
-        .enhance => blk: {
-            var kept: gpurify.enhance.Enhanced = .{};
-            var diag: gpurify.enhance.Diagnostic = .{};
-            const bytes = gpurify.enhance.enhanceGds(env.gpa, arena, env.io, env.dir, inputs, decks, &kept, &diag) catch |e| {
-                try errors.writeRun(err, e, &diag);
-                return error.Reported;
-            };
-            note = try std.fmt.allocPrint(arena, "{d} redundant cuts, {d} strap sides widened", .{ kept.cuts, kept.sides });
-            for (kept.redundancy) |v| note = try std.fmt.allocPrint(arena, "{s}; {s}: {d} of {d} vias with two cuts or more, rate {d:.4} before, {d} of {d}, rate {d:.4} after", .{ note, v.rule, v.before.multi, v.before.vias, v.before.rate(), v.after.multi, v.after.vias, v.after.rate() });
-            break :blk bytes;
-        },
-    };
-    // The output's name picks GDSII or OASIS; the edit is in its input's.
-    var diag: gpurify.LoadDiagnostic = .{ .stage = .layout, .path = output };
-    const data = gpurify.layout_file.encode(arena, bytes, output, &diag.gds) catch |e| switch (e) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.OasisAsGds => {
-            _ = fail(err, "{s}: the layout is OASIS, so the edit is written as OASIS: name the output *.oas", .{output});
-            return error.Reported;
-        },
-        else => {
-            try errors.writeLoad(err, e, &diag);
-            return error.Reported;
-        },
-    };
-    env.dir.writeFile(env.io, .{ .sub_path = output, .data = data }) catch |e| {
-        _ = fail(err, "{s}: {t}", .{ output, e });
-        return error.Reported;
-    };
-    try err.print("wrote {s}: {s}\n", .{ output, note });
 }
 
 /// `system`: several dies and their netlist, checked as one assembly. A
