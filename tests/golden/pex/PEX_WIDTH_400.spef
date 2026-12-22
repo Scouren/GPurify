@@ -23,7 +23,6 @@ exit 0
 1 PEX_W400_n0 0.212000
 *RES
 1 PEX_W400_n0 PEX_W400_n0:1 0.500000
-*INDUC
 *END
 
 --- stderr

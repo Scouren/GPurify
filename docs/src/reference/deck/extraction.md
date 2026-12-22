@@ -220,8 +220,6 @@ gpurify pex two_metal.gds --deck pexcc.deck --format spef
 *CAP
 1 A 0.302630
 2 A B 0.086073
-*RES
-*INDUC
 *END
 ...
 ```

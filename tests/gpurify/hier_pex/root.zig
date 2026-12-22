@@ -15,7 +15,7 @@
 //! - conductors and cuts that are derived layers, on a deck written here
 //!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
-//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf`, `pub fn wordsOf`: shared
+//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf`, `pub fn wordsOf`, `pub fn spefOf`: shared
 
 const std = @import("std");
 const testing = std.testing;
@@ -124,6 +124,17 @@ pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(a);
     var diag: gpurify.@"export".Diagnostic = .{};
     try gpurify.@"export".hier_netlist.writeHierNetlist(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &cards, .spice, &head, &diag);
+    return out.written();
+}
+
+/// A hierarchical run's SPEF.
+pub fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
+    var plan: gpurify.@"export".hier_spef.Plan = .{};
+    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
+    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    var diag: gpurify.@"export".Diagnostic = .{};
+    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
     return out.written();
 }
 
@@ -291,17 +302,6 @@ fn spiceTotals(a: Allocator, text: []const u8) !Totals {
         top[1] += s[1];
     }
     return .{ .r = top[0], .c = top[1], .calls = calls.items.len };
-}
-
-/// A hierarchical run's SPEF.
-fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
-    var plan: gpurify.@"export".hier_spef.Plan = .{};
-    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
-    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-    var out: std.Io.Writer.Allocating = .init(a);
-    var diag: gpurify.@"export".Diagnostic = .{};
-    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
-    return out.written();
 }
 
 // ---- tests ----

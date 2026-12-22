@@ -23,7 +23,6 @@ exit 0
 1 PEX_M2C_n0 0.135000
 *RES
 1 PEX_M2C_n0 PEX_M2C_n0:1 0.080000
-*INDUC
 *END
 
 --- stderr

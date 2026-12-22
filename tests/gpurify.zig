@@ -3,6 +3,7 @@
 test {
     _ = @import("gpurify");
     _ = @import("gpurify/export.zig");
+    _ = @import("gpurify/spef_sections.zig");
     _ = @import("gpurify/corners.zig");
     _ = @import("gpurify/rdb.zig");
     _ = @import("gpurify/decompose_masks.zig");
