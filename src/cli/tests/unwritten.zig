@@ -78,6 +78,43 @@ test "a layout on unknown layers is refused naming every layer, a cell, and the 
     try testing.expectEqual(0, accepted[0]);
 }
 
+test "a lower cell's text on an unknown layer is named only where its texts are read" {
+    // Oracle: docs/src/reference/deck/layout.md, `layout text_depth`: under
+    // `top` a lower cell's text is not placed, so it refuses nothing, and
+    // the message leaves its layer out; `all` places it, and names it. The
+    // `ignore` lines the `top` message prints are enough for the run.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(arena, tmp.dir, "t.gds", &.{
+        .{ .name = "LEAF", .rects = &.{ wire, .{ 63, 63, .{ 0, 0, 10, 10 } } }, .texts = &.{.{ 70, 0, 5, 5, "low" }} },
+        .{ .name = "TOP", .refs = &.{.{ .cell = "LEAF", .at = .{ 0, 0 } }}, .texts = &.{.{ 64, 0, 5, 5, "high" }} },
+    });
+    const top = deck ++ "layout text_depth top\n";
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "top.deck", .data = top });
+    const got = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "top.deck" });
+    try testing.expectEqual(1, got[0]);
+    try testing.expectEqualStrings(
+        \\error: layout t.gds draws on 2 GDS layers the deck neither declares nor ignores
+        \\  gds(63, 63): 1 shapes and 0 texts, in cell LEAF
+        \\  gds(64, 0): 0 shapes and 1 texts, in cell TOP
+        \\No rule of the deck reads them. Declare each layer that carries a rule or a device; to drop one that carries neither, add to the deck:
+        \\  ignore gds(63, 63)
+        \\  ignore gds(64, 0)
+        \\
+    , got[2]);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "top.deck", .data = top ++ "ignore gds(63, 63)\nignore gds(64, 0)\n" });
+    try testing.expectEqual(0, (try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "top.deck" }))[0]);
+
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "all.deck", .data = deck ++ "layout text_depth all\n" });
+    const all = try runIn(arena, tmp.dir, &.{ "drc", "t.gds", "--deck", "all.deck" });
+    try testing.expectEqual(1, all[0]);
+    try has(all[2], "draws on 3 GDS layers");
+    try has(all[2], "\n  gds(70, 0): 0 shapes and 1 texts, in cell LEAF\n");
+}
+
 test "a drawn layer of an unwritten line refuses the run by the names it lists, and an empty one adds nothing" {
     // Oracle: docs/src/reference/deck/layers.md. A deck with the lines and
     // one without them report the same bytes on a layout drawing neither
