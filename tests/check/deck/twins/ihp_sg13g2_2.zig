@@ -203,6 +203,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("unconnected_conductor", row(.unconnected_pin, .{ .layers = &.{ "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" } }, .{}));
     try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" });
     b.doc.connectivity.intra_layer_touch = true;
+    try b.doc.connectivity.vias.append(a, .{ .layer = "nsd_ptap_abutt", .connects = .{ "nsd_c", "ptap" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "psd_ntap_abutt", .connects = .{ "psd_c", "ntap" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "nsd_c", "metal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "psd_c", "metal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "ntap", "metal1" } });
@@ -242,6 +244,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "psd_c", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "ntap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "ptap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
+    try b.doc.pex.append(a, .{ .layer = "nsd_ptap_abutt", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 0.067, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
+    try b.doc.pex.append(a, .{ .layer = "psd_ntap_abutt", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 0.067, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "gatpoly_c", .row = .{ .thickness_nm = 160.0, .height_nm = 400.0, .sheet_res_ohm_sq = 7.0, .area_cap_af_um2 = 87.43, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
     try b.doc.pex.append(a, .{ .layer = "cont", .row = .{ .thickness_nm = 640.0, .height_nm = 400.0, .sheet_res_ohm_sq = 17.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
     try b.doc.pex.append(a, .{ .layer = "metal1", .row = .{ .thickness_nm = 420.0, .height_nm = 1040.0, .sheet_res_ohm_sq = 0.11, .area_cap_af_um2 = 37.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
@@ -306,7 +310,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Pin.f_M5", row(.must_be_inside, .{ .inner = l("metal5_pin"), .outer = l("metal5") }, .{}));
     try b.rule("Pin.g", row(.must_be_inside, .{ .inner = l("topmetal1_pin"), .outer = l("topmetal1") }, .{}));
     try b.rule("Pin.h", row(.must_be_inside, .{ .inner = l("topmetal2_pin"), .outer = l("topmetal2") }, .{}));
-    try b.layer("text", .{ 63, 0 });
     try b.derived("nmoscl_2", l("recog_esd").withText(l("text"), "nmoscl_2"));
     try b.derived("nmoscl_4", l("recog_esd").withText(l("text"), "nmoscl_4"));
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "nmoscl_2", .model = "nmoscl_2", .terminals = &.{ "ntap", "ptap" } });
