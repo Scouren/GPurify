@@ -432,3 +432,69 @@ test "a site lands on the region of its net it touches most, on its own layers" 
     const none = analytical.no_site;
     try testing.expectEqualSlices(u32, &.{ 0, 1, none, 2, none, 0 }, &out);
 }
+
+test "a net's many sites, found together, are each where the definition puts them" {
+    // Oracle: the definition over `nodeRectsInto`'s rectangles, which the
+    // sweep never reads: of the site's net and layer, the node whose
+    // rectangles its box touches or covers most, the lower on a tie. 40
+    // random bars per net on two layers (many merge), 300 random sites.
+    var prng: std.Random.DefaultPrng = .init(7);
+    const random = prng.random();
+    var boxes: [80]Box = undefined;
+    for (&boxes, 0..) |*b, i| {
+        const x = random.uintLessThan(u16, 60);
+        const y = random.uintLessThan(u16, 60);
+        b.* = .{ .layer = @intCast(i % 2), .net = @intCast(i / 40), .r = .{ x, y, x + 1 + random.uintLessThan(u16, 12), y + 1 + random.uintLessThan(u16, 4) } };
+    }
+    var c = try Case.init(&boxes, &.{}, 2);
+    defer c.deinit();
+    var node: std.ArrayList(NodeId) = .empty;
+    defer node.deinit(gpa);
+    var rect: std.ArrayList(geom.Bbox) = .empty;
+    defer rect.deinit(gpa);
+    var refusal: analytical.Refusal = .{};
+    var rows = oneRow(1.0, 1.0);
+    rows.thickness = @splat(1.0);
+    rows.height = @splat(1.0);
+    rows.k = @splat(0.0);
+    rows.sheet = @splat(1.0);
+    const problem: analytical.Problem = .{ .store = &c.store, .nets = &c.nets, .conductors = &.{}, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = rows.stack(), .halo = halo, .grid = fixture.grid };
+    try analytical.nodeRectsInto(gpa, problem, &node, &rect, &refusal);
+    var n: ParasiticNetwork = .empty;
+    defer n.deinit(gpa);
+    try analytical.extractInto(gpa, problem, &n, &refusal);
+    var net: [300]u32 = undefined;
+    var box: [300]geom.Bbox = undefined;
+    var starts: [301]u32 = undefined;
+    var layer: [300]geom.LayerId = undefined;
+    for (&net, &box, &layer) |*m, *b, *l| {
+        const x = random.uintLessThan(u16, 70);
+        const y = random.uintLessThan(u16, 60);
+        m.* = random.uintLessThan(u32, 2);
+        l.* = @fromBackingInt(random.uintLessThan(u16, 2));
+        b.* = .{ .xlo = x, .ylo = y, .xhi = x + random.uintLessThan(u16, 9), .yhi = y + 1 };
+    }
+    for (&starts, 0..) |*s, i| s.* = @intCast(i);
+    var out: [300]u32 = undefined;
+    try analytical.siteNodesInto(gpa, &c.store, &c.nets, &.{}, .{ .net = &net, .box = &box, .layer_start = &starts, .layer = &layer }, &out, &refusal);
+    var found: usize = 0;
+    for (net, box, layer, out) |m, b, l, got| {
+        var want: u32 = analytical.no_site;
+        var best: i128 = 0;
+        const first = @backingInt(n.firstNode(m).?);
+        for (first..n.nodeCount()) |k| {
+            if (n.node_net.items[k] != m or n.node_layer.items[k] != l) continue;
+            var touch: i128 = 0;
+            for (node.items, rect.items) |of, r| if (@backingInt(of) == k) {
+                touch += r.contact(b);
+            };
+            if (touch > best) {
+                best = touch;
+                want = @intCast(k - first);
+            }
+        }
+        try testing.expectEqual(want, got);
+        found += @intFromBool(got != analytical.no_site);
+    }
+    try testing.expect(found > 50);
+}

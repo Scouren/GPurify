@@ -85,11 +85,30 @@
 
    The exit code is the DRC run's, so exit 0 means the filled layout passes the deck. The input file is not changed. The output keeps every record of the input and adds the fill squares to its top cell.
 
-5. If a window still reports below its minimum, it had no room left. Lower `keep` or `space`, or draw the fill yourself in that area. Fill never draws a square that would push a window past a maximum.
+5. If a window still reports below its minimum, fill found no room for it, on its grid or off it. Lower `keep` or `space`, or draw the fill yourself in that area. Fill never draws a square that would push a window past a maximum.
+
+6. To fill past the minimum, or to even out windows, add a target to the `fill` line: `cover_density 0.4` fills every window to 40%, `density_balance 0.1` keeps neighbouring windows within 10% of each other, and `density_cmp 0.2` keeps every window within 20% of the densest. To fill narrow gaps, give several sizes, largest first: `size [2um, 1um]`. To offset rows, add `stagger 1um`. To keep a different distance from one avoided layer, add `keep_by [(nofill, 0um)]`.
+
+7. To keep fill off timing-critical nets, name them and give them a larger keep-out: `critical "CLK*" critical_keep 2um`. The deck needs a `connect` stack, a `pex` line with thickness and dielectric for each avoided conductor, and `extraction rcc coupling_halo <n>`. Add `max_coupling 50aF` to bound the coupling fill may add to each net. Standard error reports it per net. On a 10 µm die with a 1 µm clock wire up one edge, 100 nm thick metal with k = 3.9, 1 µm squares 1 µm apart, five floating squares face the wire across 1 µm. Each couples to it by ε₀ · 3.9 · 0.1 µm · 1 µm / 1 µm = 3.453 aF, in series with its own 190 aF to ground (30 aF/µm² area, 40 aF/µm fringe), and adds 3.391 aF:
+
+   ```text
+   wrote filled.gds: 20 fill squares; CLK: 0.016957 fF coupling added
+   ```
+
+8. To fill a double-patterned layer, give each mask its own fill layer: `masks [(met1_a, fill_a), (met1_b, fill_b)] mask_space 80nm`. To ground the fill, name the net and the cut to tie it with: `ground "VSS" tie via1 tie_size 200nm tie_enclosure 100nm tie_space 200nm link 300nm`.
+
+9. After a late edit to a filled layout, fill it again with `--eco`:
+
+   ```sh
+   gpurify fill routing_edited.gds routing_refilled.gds --deck fill.deck --eco
+   ```
+
+   Only the squares the edit blocks are taken out, and only windows left short are filled. Metal on the fill layer that the `fill` line could not have drawn stays, and a note counts it. The `wrote` line on standard error counts the squares, as in `wrote routing_refilled.gds: 20 fill squares, 18 kept, 2 removed, 2 added`.
 
 ## What GPurify does not cover
 
-- `fill` reads `density` and `global_density` rules only. It does not balance two masks, and it ignores cover-density and CMP density rules.
+- `fill` reads `density` and `global_density` rules, and the targets its own line names. It does not read `density_balance` rules between masks: `masks` fills them evenly, and the rule checks the result.
+- The coupling estimate is lateral only, and squares do not couple to each other in it. `max_coupling` is held to an upper bound instead, so it is not affected.
 - Two `fill` lines for one density layer each fill as if the other drew nothing.
 - A deck with no `fill` line writes the layout unchanged and reports `0 fill squares`.
 

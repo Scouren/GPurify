@@ -59,6 +59,7 @@ test {
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
     _ = @import("gpurify/hier_erc.zig");
+    _ = @import("gpurify/hier_pex.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
@@ -79,6 +80,7 @@ test {
     _ = @import("gpurify/test_all.zig");
     _ = @import("gpurify/triage.zig");
     _ = @import("gpurify/edits.zig");
+    _ = @import("gpurify/fill/root.zig");
     _ = @import("gpurify/oasis/root.zig");
     _ = @import("gpurify/serve.zig");
     _ = @import("gpurify/incremental/root.zig");

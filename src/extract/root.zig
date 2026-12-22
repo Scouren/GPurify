@@ -59,6 +59,7 @@
 //! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
 //! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
 //! - `select`: `keepNetsInto`, a network kept to some nets (select.zig)
+//! - `closed_form`: the Weste & Harris closed forms, `couplingCapacitance`, ... (closed_form.zig)
 //! - `scale`: `Factors`, `scale`, what-if RC scaling (scale.zig)
 //! - `gpdb`: `Database`, `readInto`, the multi-corner parasitic database read back (gpdb.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
@@ -84,6 +85,8 @@ pub const frw = @import("field/frw/root.zig");
 pub const network = @import("network.zig");
 pub const quasistatic = @import("quasistatic.zig");
 pub const analytical = @import("analytical.zig");
+/// The closed forms the analytical extraction prices R and C by.
+pub const closed_form = @import("closed_form.zig");
 /// Pattern capacitance tables (P01, P02).
 pub const pattern = @import("pattern/root.zig");
 pub const reduce = @import("reduce.zig");

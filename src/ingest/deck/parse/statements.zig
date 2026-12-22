@@ -1,6 +1,6 @@
 //! The deck's one-line statements other than rules, `lvs` and the parasitic
 //! stack: `grid`, `let`, `layer`, `ignore`, `connect`, `device`, `matching`,
-//! `fill`, `widen`, `report`, `waive`, `boundary`, `derived_supply`, `netlist_scale`, `netlist_positional_wl` → rows of
+//! `widen`, `report`, `waive`, `boundary`, `derived_supply`, `netlist_scale`, `netlist_positional_wl` → rows of
 //! the `DeckSource`. Grammar: docs/src/reference/deck/README.md (Statements).
 //! Ported from crates/ingest/src/deck/parse.rs (the statement methods of those
 //! names, `bind`, `unbound`, `check_ignored`, `gds_pair`, `net_name`);
@@ -12,7 +12,7 @@
 //! - `pub fn layer(p: *Parser) PErr!void`, `pub fn ignore(p: *Parser) PErr!void`,
 //!   `pub fn checkIgnored(p: *Parser) Allocator.Error!void`
 //! - `pub fn connect(p: *Parser) PErr!void`, `pub fn device(p: *Parser) PErr!void`, `pub fn matching(p: *Parser) PErr!void`
-//! - `pub fn fill(p: *Parser) PErr!void`, `pub fn widen(p: *Parser) PErr!void`, `pub fn report(p: *Parser) PErr!void`
+//! - `pub fn widen(p: *Parser) PErr!void`, `pub fn report(p: *Parser) PErr!void`
 //! - `pub fn waive(p: *Parser) PErr!void`, `pub fn boundary(p: *Parser, span: Span) PErr!void`,
 //!   `pub fn derivedSupply(p: *Parser) PErr!void`,
 //!   `pub fn netlistScale(p: *Parser, span: Span) PErr!void`, `pub fn netlistPositionalWl(p: *Parser, span: Span) PErr!void`
@@ -310,39 +310,6 @@ pub fn matching(p: *Parser) PErr!void {
     inline for (tables.matching_keys, r.values) |k, v| @field(stated, k.name) = v;
     try p.matching_at.append(p.scratch, at.start);
     try p.out.matching.append(p.arena, .{ .model = model, .basis = basis, .stated = stated });
-}
-
-/// `fill <layer> for <layer> size <l> space <l> keep <l> avoid [..]`, every
-/// key required once, in any order.
-pub fn fill(p: *Parser) PErr!void {
-    const on = try p.layerWord();
-    _ = try p.expect("for");
-    const density = try p.layerWord();
-    const Reader = struct {
-        lengths: [3]?Dbu = .{ null, null, null },
-        avoid: ?[]const []const u8 = null,
-        pub fn read(r: *@This(), q: *Parser, at: usize, key: []const u8) PErr!bool {
-            if (at == 3) {
-                const was = r.avoid;
-                r.avoid = try q.layerList();
-                return was == null;
-            }
-            const v = try q.value();
-            const len = try convert.length(q, v, key);
-            // `keep` may be zero (fill may touch what it avoids); the rest draw.
-            if (len < 0 or (at < 2 and len == 0)) return q.fail(v.span(), "{s} must be positive", .{key});
-            const was = r.lengths[at];
-            r.lengths[at] = len;
-            return was == null;
-        }
-    };
-    var r: Reader = .{};
-    const keys = "size, space, keep or avoid";
-    try p.keyed("fill", &.{ "size", "space", "keep", "avoid" }, keys, keys, &r);
-    if (r.lengths[0] == null or r.lengths[1] == null or r.lengths[2] == null or r.avoid == null) {
-        return p.failTok(p.peek(), "fill states size, space, keep and avoid", .{});
-    }
-    try p.out.edits.fill.append(p.arena, .{ .layer = on, .density = density, .size = r.lengths[0].?, .space = r.lengths[1].?, .keep = r.lengths[2].?, .avoid = r.avoid.? });
 }
 
 /// `widen <layer> net "<pattern>" by <len>`.
