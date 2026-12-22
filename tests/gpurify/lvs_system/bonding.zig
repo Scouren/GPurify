@@ -244,7 +244,7 @@ test "the assembly's grid is every die's least common multiple, or refused" {
             s.* = .{ .name = try std.fmt.allocPrint(a, "D{d}", .{i}), .layout = "", .deck = "", .intent = null, .origin_nm = .{ 0, 0 }, .quarter_turns = 0, .mirror = false, .tsv = null };
             d.* = .{ .grid = try geom.Grid.init(g), .deck = undefined, .store = .empty, .provenance = .{} };
         }
-        const spec: ingest.system.System = .{ .dies = specs, .bonds = &.{}, .bond_limits = &.{}, .bond_interface = &.{}, .package = null, .esd = null };
+        const spec: ingest.system.System = .{ .dies = specs, .bonds = &.{}, .bond_limits = &.{}, .bond_interface = &.{}, .bond_pillar = &.{}, .bond_region = &.{}, .package = null, .esd = null };
         var diag: gpurify.system.Diagnostic = .{};
         const got = gpurify.system.assemblyGrid(a, &spec, dies, &diag);
         if (c.want) |w| {

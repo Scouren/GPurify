@@ -42,7 +42,7 @@ const Need = struct {
 
 /// Same-net or different-net spacing (gf180 NW.2a/2b), on one layer or
 /// between two; a derived layer's shape on no net takes the one net of the
-/// drawn shapes it overlaps (`RuleSet.netSources`). Refused without nets, or
+/// source shapes it overlaps (`RuleSet.netSources`). Refused without nets, or
 /// when a shape is left on no net. `examined` counts pairs of the relation.
 pub fn netSpacing(c: *const Ctx, r: rows.NetSpacing) Error!Verdict {
     const poly_net = c.poly_net orelse return report.refused;

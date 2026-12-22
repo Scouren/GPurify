@@ -67,9 +67,9 @@ pub fn cutMask(c: Ctx) Error!Rule {
     return .{ .cut_mask = .{ .layer = layer, .vertical = try r.flag("vertical"), .measure = held, .limit = try r.length("limit"), .maximum = maximum } };
 }
 
-/// Files, per derived layer read, the drawn layers it is computed from: a
-/// shape of it on no net of its own takes the net of the drawn shapes it
-/// overlaps (`fileNetSources`).
+/// Files, per derived layer read, its net sources: a shape of it on no net
+/// of its own takes the net of the source shapes it overlaps
+/// (`fileNetSources`).
 pub fn netSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const l = try r.bounded();
@@ -260,17 +260,19 @@ pub fn onTrack(c: Ctx) Error!Rule {
     return .{ .on_track = .{ .layer = layer, .vertical = try r.flag("vertical"), .pitch = try r.length("pitch"), .offset = try r.length("offset"), .count = count } };
 }
 
-/// Files a derived layer `read`'s drawn sources (`RuleSet.netSources`),
-/// once per layer: a shape of it on no net of its own takes the net of the
-/// drawn shapes it overlaps. A drawn layer needs none.
+/// Files a derived layer `read`'s net sources (`RuleSet.netSources`), once
+/// per layer: the conductors it is computed from and, down every other
+/// operand, the drawn layers. A shape of it on no net of its own takes the
+/// net of the source shapes it overlaps. A drawn layer or a conductor needs
+/// none.
 pub fn fileNetSources(c: Ctx, read: LayerId) Error!void {
-    if (!c.layers.isDerived(read)) return;
+    if (!c.layers.isDerived(read) or isConductor(c, read)) return;
     if (std.mem.indexOfScalar(LayerId, c.rs.net_source_layer.items, read) != null) return;
     var drawn: std.ArrayList(LayerId) = .empty;
     var todo: std.ArrayList(LayerId) = .empty;
     try todo.append(c.r.scratch, read);
     while (todo.pop()) |next| {
-        if (c.layers.isDerived(next)) {
+        if (c.layers.isDerived(next) and !isConductor(c, next)) {
             try todo.appendSlice(c.r.scratch, c.layers.operands(next));
         } else if (std.mem.indexOfScalar(LayerId, drawn.items, next) == null) {
             try drawn.append(c.r.scratch, next);
@@ -305,6 +307,10 @@ pub fn optLengths(r: Reader, param: []const u8) Error![]?Dbu {
 fn refuseMasks(r: Reader, param: []const u8) Error!void {
     std.debug.assert(param.len > 0);
     if (try r.optFlag(param)) return r.fail(error.NeedsMasks, param);
+}
+
+fn isConductor(c: Ctx, layer: LayerId) bool {
+    return std.mem.indexOfScalar(LayerId, c.conductors, layer) != null;
 }
 
 fn lessLayer(_: void, a: LayerId, b: LayerId) bool {

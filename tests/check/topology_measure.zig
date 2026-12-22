@@ -91,6 +91,58 @@ const notched = [_]Shape{
     .{ .layer = .sd, .xs = &.{ 150, 650, 650, 150, 150, 100, 100, 150 }, .ys = &.{ 0, 0, 1000, 1000, 600, 600, 400, 400 } },
 };
 
+/// A gate 150 thick across a diffusion 1000 wide, stepped 300 up its
+/// middle: its source below it, its drain above.
+const stepped = [_]Shape{
+    .{ .layer = .gate, .xs = &.{ 0, 500, 500, 1000, 1000, 350, 350, 0 }, .ys = &.{ 0, 0, 300, 300, 450, 450, 150, 150 } },
+    .{ .layer = .poly, .xs = &.{ 0, 500, 500, 1000, 1000, 350, 350, 0 }, .ys = &.{ 0, 0, 300, 300, 450, 450, 150, 150 } },
+    .{ .layer = .sd, .xs = &.{ 0, 1000, 1000, 500, 500, 0 }, .ys = &.{ -400, -400, 300, 300, 0, 0 } },
+    .{ .layer = .sd, .xs = &.{ 0, 350, 350, 1000, 1000, 0 }, .ys = &.{ 150, 150, 450, 450, 850, 850 } },
+};
+
+/// The straight gate, its source wrapped round its lower end and 100 along
+/// it, short of the drain.
+const wrapped = [_]Shape{
+    rect(.gate, 0, 0, 150, 1000),
+    rect(.poly, 0, 0, 150, 1200),
+    .{ .layer = .sd, .xs = &.{ -500, 100, 100, 0, 0, -500 }, .ys = &.{ -300, -300, 0, 0, 1000, 1000 } },
+    rect(.sd, 150, 0, 650, 1000),
+};
+
+/// `wrapped` with its drain drawn first.
+const wrapped_last = [_]Shape{ wrapped[0], wrapped[1], wrapped[3], wrapped[2] };
+
+/// The straight gate, its drain a ring round it and its source, against
+/// the gate on the drain's side alone.
+const enclosed = [_]Shape{
+    rect(.gate, 0, 0, 150, 1000),
+    rect(.poly, 0, -200, 150, 1200),
+    rect(.sd, -500, 0, 0, 1000),
+    rect(.sd, -1500, -800, 1200, 1800),
+    hole(.sd, -700, -300, 150, 1300),
+};
+
+/// Resistor bodies 1000 along x and 200 across. Both ends inside the
+/// body's box, against none of its sides.
+const ends_inside = [_]Shape{ rect(.gate, 0, 0, 1000, 200), rect(.sd, 0, 50, 100, 150), rect(.sd, 900, 50, 1000, 150) };
+
+/// One end abutting; the other turning back along 700 of the body's side,
+/// drawn first.
+const end_along_side = [_]Shape{
+    rect(.gate, 0, 0, 1000, 200),
+    .{ .layer = .sd, .xs = &.{ 1000, 1300, 1300, 300, 300, 1000 }, .ys = &.{ 0, 0, 600, 600, 200, 200 } },
+    rect(.sd, -300, 0, 0, 200),
+};
+
+/// One end abutting; the other a frame 50 thick the body passes through,
+/// against 100 of each long side and open between.
+const end_frame = [_]Shape{
+    rect(.gate, 0, 0, 1000, 200),
+    rect(.sd, -500, -500, 700, 700),
+    hole(.sd, 50, -300, 650, 500),
+    rect(.sd, 1000, 0, 1300, 200),
+};
+
 /// The straight gate, its source drawn as three abutting rectangles (one
 /// of which does not touch the gate) and its drain as two overlapping ones.
 const pieced = [_]Shape{
@@ -200,6 +252,11 @@ const Run = struct {
 
 fn rect(layer: Layer, xlo: i64, ylo: i64, xhi: i64, yhi: i64) Shape {
     return .{ .layer = layer, .xs = &.{ xlo, xhi, xhi, xlo }, .ys = &.{ ylo, ylo, yhi, yhi } };
+}
+
+/// A rectangular hole in the polygon of `layer` round it.
+fn hole(layer: Layer, xlo: i64, ylo: i64, xhi: i64, yhi: i64) Shape {
+    return .{ .layer = layer, .xs = &.{ xlo, xlo, xhi, xhi }, .ys = &.{ ylo, yhi, yhi, ylo } };
 }
 
 /// A measure as the exact rational it stands for.
@@ -477,18 +534,52 @@ test "the eight grid symmetries and the drawing order leave every measure unchan
     }
 }
 
-test "without measure edges a bent gate still reads its box" {
-    // Oracle: the deck's default, unchanged (catalog LVS-060's box rule):
-    // the L gate's box is 1000 by 1000, and its source and drain, each one
-    // polygon no other touches, keep their own area and perimeter.
-    const order = try identity(bent.len);
-    defer gpa.free(order);
+test "without measure edges a gate that is no box between its diffusions has no w or l" {
+    // Oracle: spec example (catalog LVS-060's box rule): the box of an L,
+    // a notched or a stepped gate, or of one whose source wraps its end, is
+    // not its channel, so its extents are no w and l; the straight gate's
+    // is, a drain closed round it or not. The source and drain, one polygon
+    // each, keep area and perimeter.
     const text = try std.mem.replaceOwned(u8, gpa, deck_text, " measure edges", "");
     defer gpa.free(text);
-    var r: Run = undefined;
-    try r.of(text, &bent, order, symmetries[0]);
-    defer r.deinit();
-    const g = r.got(0);
-    try testing.expect(same(g.w, .{ 1000, 1 }));
-    try testing.expect(same(g.l, .{ 1000, 1 }));
+    const cases = [_]struct { []const Shape, bool }{ .{ &straight, true }, .{ &bent, false }, .{ &notched, false }, .{ &stepped, false }, .{ &wrapped, false }, .{ &wrapped_last, false }, .{ &enclosed, true } };
+    for (cases) |case| {
+        const order = try identity(case[0].len);
+        defer gpa.free(order);
+        for (symmetries) |sym| {
+            var r: Run = undefined;
+            try r.of(text, case[0], order, sym);
+            defer r.deinit();
+            try testing.expectEqual(@as(u32, 1), r.devices.len());
+            const g = r.got(0);
+            if (case[1]) {
+                try testing.expect(same(g.w, .{ 1000, 1 }));
+                try testing.expect(same(g.l, .{ 150, 1 }));
+            } else {
+                try testing.expectEqual(@as(?[2]i128, null), g.w);
+                try testing.expectEqual(@as(?[2]i128, null), g.l);
+            }
+            try testing.expect(g.sides[0] != null and g.sides[1] != null);
+        }
+    }
+}
+
+test "a resistor's length runs between its ends, however they lie against its body" {
+    // Oracle: by construction: the body is drawn 1000 from end to end and
+    // 200 across, in each of the eight grid symmetries.
+    const text = try std.mem.replaceOwned(u8, gpa, deck_text, "device mos gate model \"nmos\" terminals [poly, sd, sd] measure edges", "device resistor gate model \"res\" terminals [sd, sd]");
+    defer gpa.free(text);
+    for ([_][]const Shape{ &ends_inside, &end_along_side, &end_frame }) |shapes| {
+        const order = try identity(shapes.len);
+        defer gpa.free(order);
+        for (symmetries) |sym| {
+            var r: Run = undefined;
+            try r.of(text, shapes, order, sym);
+            defer r.deinit();
+            try testing.expectEqual(@as(u32, 1), r.devices.len());
+            const g = r.got(0);
+            try testing.expect(same(g.w, .{ 200, 1 }));
+            try testing.expect(same(g.l, .{ 1000, 1 }));
+        }
+    }
 }

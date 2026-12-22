@@ -137,8 +137,8 @@ connect label met1_pin   names met1
 A text on a label layer that lies on no shape of the layer it names refuses the layout, with the
 text and its position: a dropped label would leave its net without its name.
 
-LVS, SPEF and the intent file all refer to nets by these names. A net with no label gets a name
-from GPurify.
+LVS, SPEF and the intent file all refer to nets by these names. A net with no label is
+`n<number>` in every netlist `pex` writes.
 
 **One name on two nets** that the layout does not join is an open. LVS reports it as
 `lvs.label_conflict`, as a warning when the name is a must-connect name (see

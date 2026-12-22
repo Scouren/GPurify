@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const testgen = @import("testgen");
 const work = @import("work.zig");
 const Work = work.Work;
 const Rect = work.Rect;
@@ -110,4 +111,62 @@ test "a critical net keeps its larger keep-out, other nets the line's keep" {
     try testing.expectEqual(10, filled.squares.len);
     try testing.expectEqual(@as(f64, 0), filled.coupling[0].added_ff);
     try testing.expectEqual(0, (try w.drc("out.gds")).len);
+}
+
+test "the reported coupling is that of the squares written, wherever short windows are packed again" {
+    // Oracle: the coupling summed afresh over the squares in the written
+    // layout, hand-worked parallel plates (grounded fill: the lateral
+    // coupling whole) to the one rectangle the clock is, on 10 random
+    // layouts. No window reaches its minimum, so the ones along the clock,
+    // which hold the squares that couple to it, are all packed again.
+    const text =
+        \\grid 1nm
+        \\layer met1 = gds(1, 0)
+        \\layer fill1 = gds(1, 1)
+        \\layer m1lbl = gds(1, 5)
+        \\layer die = gds(3, 0)
+        \\layer m1all = met1 or fill1
+        \\connect conductors [met1, fill1]
+        \\connect label m1lbl names met1
+        \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um
+        \\pex fill1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um
+        \\pex_fill fill1 grounded
+        \\extraction rcc coupling_halo 10
+        \\rule pd.min density(m1all, die; window: 5um, step: 5um) >= 0.8
+        \\fill fill1 for m1all size 700nm space 300nm keep 300nm avoid [met1] critical "CLK" critical_keep 300nm
+        \\
+    ;
+    var moved: usize = 0;
+    for (0..10) |seed| {
+        var rng: testgen.Rng = .init(seed);
+        const x = rng.range(60, 130) * 100;
+        const clock: Rect = .{ "met1", x, 1_000, x + 400, 19_000 };
+        var rects: std.ArrayList(Rect) = .empty;
+        defer rects.deinit(testing.allocator);
+        try rects.appendSlice(testing.allocator, &.{ .{ "die", 0, 0, 20_000, 20_000 }, clock });
+        for (0..@intCast(rng.range(2, 8))) |_| {
+            const wx = rng.range(0, 180) * 100;
+            const wy = rng.range(0, 180) * 100;
+            if (wx <= x + 400 and x <= wx + 1_500) continue; // it would be the clock's
+            try rects.append(testing.allocator, .{ "met1", wx, wy, wx + 1_500, wy + rng.range(4, 20) * 100 });
+        }
+        var w: Work = try .init(try testing.allocator.dupe(u8, text), rects.items, &.{.{ "m1lbl", "CLK", x + 200, 10_000 }});
+        defer w.deinit();
+        const alone = (try w.fill(.{ .off_lattice = false }))[1];
+        const got = try w.fill(.{});
+        moved += @intFromBool(!std.mem.eql(u8, alone, got[1]));
+        var want: f64 = 0;
+        for (try w.boxes("out.gds", "fill1")) |b| {
+            // Beside the clock, or past one of its ends.
+            const across = @min(b[2], clock[3]) - @max(b[0], clock[1]);
+            const up = @min(b[3], clock[4]) - @max(b[1], clock[2]);
+            const run: f64 = @floatFromInt(@max(across, up));
+            const gap: f64 = @floatFromInt(-@min(across, up));
+            if (run > 0 and gap > 0 and gap <= 1_000) want += lateral_ff * run / gap;
+        }
+        errdefer std.debug.print("seed {d}: {d} fF reported, {d} fF written\n", .{ seed, got[0][0].coupling[0].added_ff, want });
+        try testing.expect(want > 0);
+        try testing.expectApproxEqRel(want, got[0][0].coupling[0].added_ff, 1e-9);
+    }
+    try testing.expect(moved > 5);
 }

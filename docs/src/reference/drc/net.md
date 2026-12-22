@@ -60,7 +60,9 @@ is midway across the gap.
 | `nets` | `same` or `different` | Which pairs the rule holds. |
 
 **Status and limits.** Implemented. A derived shape over no net, or over two nets, refuses the rule.
-The shipped gf180mcu deck does not carry NW.2b, because its wells are not conductors there.
+The shipped gf180mcu deck carries NW.2b, DN.2b and LPW.2a this way: its wells are conductors, each on the
+net of the taps in it. A net is known only for a shape on a conductor, so a well with no tap is on a net of
+its own and is held to the different-net limit.
 
 **Sources.** GlobalFoundries GF180MCU rules NW.2a, NW.2b and DN.2a; IHP SG13G2 rule NW.b; LEF/DEF 5.8
 `SPACING SAMENET`; KLayout `nets` with `props_eq` and `props_ne`; OpenROAD TritonRoute.
