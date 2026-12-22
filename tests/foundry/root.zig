@@ -126,7 +126,7 @@ test "foundry ledger: a deck's unwritten lines name no check the deck has" {
     }
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
-    try testing.expect(missing > 200);
+    try testing.expect(missing > 0);
 }
 
 test "foundry ledger: a ledger row whose sides contradict its status is a named problem" {

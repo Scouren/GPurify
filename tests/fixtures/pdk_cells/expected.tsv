@@ -6,7 +6,7 @@
 # Met only among neighbours, so no cell passes them alone:
 #   gf180mcu DF.13, DF.14, LU.3, LU.4 and floating_nwell, sky130 nwell.4: the
 #     tap is in another cell (filltie, tapvpwrvgnd_1).
-#   gf180mcu Mn.4, MT.3, PL.8, ihp_sg13g2 *.g to *.k, TMn.c, TMn.d and LBE.i:
+#   gf180mcu DCF.1b, Mn.4, MT.3, PL.8, ihp_sg13g2 *.g to *.k, TMn.c, TMn.d and LBE.i:
 #     densities, of a die. The ihp_sg13g2 ones skip: a cell draws no prBoundary.
 #   sky130 nsd.10a, psd.10b and m1.6, ihp_sg13g2 pSD.k: areas of implant or metal
 #     that abutted cells join (each foundry's own deck flags its cell too).
@@ -25,6 +25,7 @@
 #   sky130: diode_2 calls sky130_fd_pr__diode_pw2nd, defined nowhere; conb_1 and the
 #     fill cells leave VNB and VPB on nothing, and the layout's VNB label names no net;
 #     macro_sparecell's netlist orders its cells' pins as no other file does.
+gf180mcu	drc	flags DCF.1b	* but gf180mcu_fd_sc_mcu7t5v0__nand2_1
 gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.13_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.14_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie

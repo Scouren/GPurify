@@ -1110,6 +1110,156 @@ rule O.SB.13_MV area(sab_otp and v5_xtor) >= 2um2
 rule O.CO.7 space(contact.interacting(comp_otp), tgate_otp) >= 130nm
 rule O.PL.ORT forbidden(((comp_otp not poly_otp).edges() and tgate.edges()).vertical().not_interacting(v5_xtor))
 
+# --- Dummy COMP [KL dummy_comp.rb, density.rb] ---
+# DCF.1a: a gap in COMP and its fill that holds a 20 um square, 10 um or more
+# inside the die and off every layer fill keeps clear of. A square of exactly
+# 20 um is allowed, as [KL] sizes it.
+layer dcf_keepout = ndmy or res_mk or pad or ind_mk or (nwell.sized(1um) not nwell.sized(-1um)) or (dnwell.sized(2um) not dnwell.sized(-2um)) or (lvpwell.sized(1um) not lvpwell.sized(-1um)) or (dualgate.sized(1um) not dualgate.sized(-1um))
+rule DCF.1a forbidden((extent().sized(-10um) not comp not comp_dummy not dcf_keepout).sized(-10um).sized(10um))
+rule DCF.1b global_density(comp or comp_dummy) >= 25%
+rule DCF.1d global_density(comp or comp_dummy) <= 70%
+rule DCF.2b space(comp_dummy) >= 1.9um
+rule DCF.2b.notch notch(comp_dummy) >= 1.9um
+rule DCF.2b.corner width(comp_dummy.interacting((comp_dummy.sized(5nm) not comp_dummy).with_width(< 5nm)).sized(10nm) not comp_dummy) >= 5nm
+rule DCF.4 space(comp_dummy, comp) >= 3.5um
+rule DCF.5 space(comp_dummy, poly2) >= 1.5um
+rule DCF.6a space(comp_dummy, nwell) >= 1.3um
+rule DCF.6b space(comp_dummy, dnwell) >= 4um
+rule DCF.6c space(comp_dummy, lvpwell) >= 1.3um
+rule DCF.6d space(comp_dummy, dualgate) >= 1.3um
+rule DCF.8a space(comp_dummy, res_mk) >= 3.5um
+rule DCF.11a space(comp_dummy, ndmy) >= 3.5um
+rule DCF.12 space(comp_dummy, ind_mk) >= 3um
+
+# --- Dummy Poly2 [KL dummy_poly2.rb] ---
+rule DPF.1 forbidden(poly2_dummy.not_covering(comp_dummy))
+rule DPF.2b space(poly2_dummy) >= 1.1um
+rule DPF.2b.notch notch(poly2_dummy) >= 1.1um
+rule DPF.2b.corner width(poly2_dummy.interacting((poly2_dummy.sized(5nm) not poly2_dummy).with_width(< 5nm)).sized(10nm) not poly2_dummy) >= 5nm
+rule DPF.4 space(poly2_dummy, comp) >= 3.2um
+rule DPF.5 space(poly2_dummy, poly2) >= 5um
+rule DPF.6a space(poly2_dummy, nwell) >= 1um
+rule DPF.6b space(poly2_dummy, dnwell) >= 2um
+rule DPF.6c space(poly2_dummy, lvpwell) >= 1um
+rule DPF.6d space(poly2_dummy, dualgate) >= 1um
+rule DPF.8 space(poly2_dummy, res_mk) >= 19.7um
+rule DPF.9 space(poly2_dummy, pad) >= 6.7um
+rule DPF.11 space(poly2_dummy, ndmy) >= 29.7um
+rule DPF.14 space(poly2_dummy, ind_mk) >= 3um
+rule DPF.16 space(poly2_dummy, mtpmark) >= 3um
+rule DPF.19 space(poly2_dummy, pmndmy) >= 8um
+
+# --- Dummy Metal, n = 1..5 and top [KL dummy_metal.rb] ---
+let dummies = [(DM1, metal1_dummy, metal1), (DM2, metal2_dummy, metal2), (DM3, metal3_dummy, metal3),
+               (DM4, metal4_dummy, metal4), (DM5, metal5_dummy, metal5), (DM6, metaltop_dummy, metaltop)]
+layer dm_keepout = fusetop or polyfuse or fusewindow_d or pmndmy or mtpmark or otp_mk
+for (id, d, m) in dummies {
+    rule {id}.2b space(d) >= 980nm
+    rule {id}.2b.notch notch(d) >= 980nm
+    rule {id}.2b.corner width(d.interacting((d.sized(5nm) not d).with_width(< 5nm)).sized(10nm) not d) >= 5nm
+    rule {id}.3 space(d, m) >= 2um
+    rule {id}.8 space(d, dm_keepout) >= 6um
+}
+
+# --- Metal slots [KL mslot.rb] ---
+# No slot under a pad, a MIM, a fuse window or a bump: the metal there grown
+# 5 um. [KL] measures MSLOTn.9 from the grown shape, so 10 um from the metal;
+# the rule's own text says 5 um to "these layers", and the stricter reading is
+# the one the foundry runs.
+layer dont_slot = (metaltop and (pad or fusewindow_d or ubmpperi or ubmparray or ubmeplate)).sized(5um) or (metal4 and fusetop).sized(5um)
+# The vias above and below stand in one list each; MetalTop has none above.
+let slots = [(MSLOT1, metal1, metal1_slot, contact), (MSLOT2, metal2, metal2_slot, via1),
+             (MSLOT3, metal3, metal3_slot, via2), (MSLOT4, metal4, metal4_slot, via3),
+             (MSLOT5, metal5, metal5_slot, via4), (MSLOT6, metaltop, metaltop_slot, via5)]
+for (id, m, s, below) in slots {
+    rule {id}.0 forbidden(s.non_rectangles())
+    rule {id}.2 forbidden(s.rectangles().with_bbox_min(< 2um))
+    rule {id}.3 forbidden(s.rectangles() not s.rectangles().with_bbox_max(>= 10um, <= 250um))
+    rule {id}.4 space(s.rectangles()) >= 10um
+    rule {id}.5 enclosure(s.rectangles(), m) >= 10um
+    rule {id}.8 space(s.rectangles(), below) >= 200nm
+    rule {id}.9 space(s.rectangles(), dont_slot) >= 5um
+}
+let slots_up = [(MSLOT1, metal1, metal1_slot, contact, via1), (MSLOT2, metal2, metal2_slot, via1, via2),
+                (MSLOT3, metal3, metal3_slot, via2, via3), (MSLOT4, metal4, metal4_slot, via3, via4),
+                (MSLOT5, metal5, metal5_slot, via4, via5)]
+for (id, m, s, below, above) in slots_up {
+    rule {id}.1 forbidden((m.sized(-15um).sized(15um) not s not dont_slot not below.sized(200nm)
+        not above.sized(200nm)).sized(-15um).sized(15um))
+    rule {id}.7 space(s.rectangles(), above) >= 200nm
+}
+rule MSLOT6.1 forbidden((metaltop.sized(-15um).sized(15um) not metaltop_slot not dont_slot
+    not via5.sized(200nm)).sized(-15um).sized(15um))
+
+# --- Circuit under pad [KL cup.rb] ---
+let cup_metals = [(M1, metal1, metal1_fill), (M2, metal2, metal2_fill), (M3, metal3, metal3_fill),
+                  (M4, metal4, metal4_fill), (M5, metal5, metal5_fill), (M6, metaltop, metaltop_fill)]
+for (id, m, fill) in cup_metals {
+    rule CUP.2_{id} width(m.interacting(pad).not_interacting(guard_ring_mk).edges().interacting(pad)) >= 1um
+    rule CUP.3_{id} facing_space(m.interacting(pad).not_interacting(guard_ring_mk).edges().interacting(pad)) >= 1um
+}
+
+# --- Guard ring [KL guard_ring.rb] ---
+layer gr_comp = comp.overlapping(guard_ring_mk)
+layer gr_die = comp or nwell or poly2_fill or metal1_fill or metal2_fill or metal3_fill or metal4_fill or metal5_fill or metaltop_fill
+# "Min/Max overlap: 0": the marker is the guard ring's COMP exactly.
+rule GR.1 forbidden(guard_ring_mk not comp)
+rule GR.1.out forbidden(gr_comp not guard_ring_mk)
+rule GR.2 space(gr_die.outside(guard_ring_mk), guard_ring_mk) >= 10um
+rule GR.3 forbidden(gr_comp not pplus)
+rule GR.6 width(gr_comp) >= 16um
+rule GR.11 forbidden(guard_ring_mk.not_interacting(pad))
+for (id, m, fill) in cup_metals {
+    rule GR.4_{id} width(fill.overlapping(guard_ring_mk)) >= 12um
+}
+
+# --- eFuse [KL efuse.rb] ---
+layer ef_poly = poly2 and efuse_mk
+layer ef_cathode = ef_poly not lvs_source not plfuse
+layer ef_anode = ef_poly and lvs_source
+layer ef_cat_end = ef_cathode.edges().interacting(plfuse)
+layer ef_an_end = ef_anode.edges().interacting(plfuse)
+layer ef_cat_side = ef_cathode.edges().interacting(ef_cat_end.extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)).not_interacting(plfuse)
+layer ef_an_side = ef_anode.edges().interacting(ef_an_end.extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)).not_interacting(plfuse)
+layer ef_fuse = poly2.interacting(plfuse).inside(efuse_mk and pplus).extents()
+layer ef_keepout = comp or nplus or esd or sab or resistor
+rule EF.01 forbidden((poly2 or plfuse).interacting(efuse_mk) not (efuse_mk and pplus))
+rule EF.02 width(plfuse) >= 180nm
+rule EF.02.max forbidden(plfuse.with_bbox_min(> 180nm))
+rule EF.03 forbidden(plfuse.interacting(poly2) not plfuse.with_bbox_max(== 1.26um))
+rule EF.04a forbidden(plfuse.inside(efuse_mk).not_interacting(poly2 not plfuse, 2, 2))
+rule EF.04a.out forbidden(plfuse.inside(efuse_mk) not poly2)
+rule EF.04b forbidden(plfuse.non_rectangles())
+rule EF.04c forbidden(ef_cathode.non_rectangles())
+rule EF.04d forbidden(ef_anode.non_rectangles())
+rule EF.05 forbidden((ef_poly not plfuse).interacting(lvs_source) not lvs_source)
+rule EF.05.out forbidden((lvs_source not poly2) and efuse_mk)
+rule EF.06 forbidden(ef_cat_end not ef_cat_end.with_length(== 2.26um))
+rule EF.07 forbidden(ef_cat_side not ef_cat_side.with_length(== 1.84um))
+rule EF.08 forbidden(ef_an_end not ef_an_end.with_length(== 1.06um))
+rule EF.09 forbidden(ef_an_side not ef_an_side.with_length(== 2.43um))
+rule EF.10 space(ef_cathode) >= 260nm
+rule EF.10.notch notch(ef_cathode) >= 260nm
+rule EF.10.corner width(ef_cathode.interacting((ef_cathode.sized(5nm) not ef_cathode).with_width(< 5nm)).sized(10nm) not ef_cathode) >= 5nm
+rule EF.11 space(ef_anode) >= 260nm
+rule EF.11.notch notch(ef_anode) >= 260nm
+rule EF.11.corner width(ef_anode.interacting((ef_anode.sized(5nm) not ef_anode).with_width(< 5nm)).sized(10nm) not ef_anode) >= 5nm
+rule EF.12 space(plfuse and efuse_mk, contact and ef_cathode) >= 155nm
+rule EF.13 space(plfuse and efuse_mk, contact and ef_anode) >= 140nm
+rule EF.14 forbidden(lvs_source.overlapping(efuse_mk) not efuse_mk)
+rule EF.15 forbidden(plfuse.interacting(contact))
+rule EF.16a contains(ef_cathode, contact) == 4
+rule EF.16b contains(ef_anode, contact) == 4
+rule EF.17 space(efuse_mk) >= 260nm
+rule EF.17.notch notch(efuse_mk) >= 260nm
+rule EF.17.corner width(efuse_mk.interacting((efuse_mk.sized(5nm) not efuse_mk).with_width(< 5nm)).sized(10nm) not efuse_mk) >= 5nm
+rule EF.18 forbidden(plfuse.overlapping(ef_keepout or metal1_fill or metal2_fill))
+rule EF.19 forbidden(plfuse.overlapping(metal1_fill or metal2_fill))
+rule EF.20 space(plfuse, ef_keepout) >= 2.73um
+rule EF.21 forbidden(ef_fuse not ef_fuse.with_bbox_max(== 5.53um))
+rule EF.22a forbidden((ef_cat_end not plfuse.edges()) not (ef_cat_end not plfuse.edges()).with_length(== 1.04um))
+rule EF.22b forbidden((ef_an_end not plfuse.edges()) not (ef_an_end not plfuse.edges()).with_length(== 440nm))
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
@@ -1155,10 +1305,6 @@ rule O.PL.ORT forbidden(((comp_otp not poly_otp).edges() and tgate.edges()).vert
 # on a layout drawing one reports the line refused, by these names ([PV]'s ids,
 # [KL]'s models), so no such region reads as clean. A line goes when its rules
 # are written.
-unwritten efuse.unwritten efuse_mk rules [
-    "EF.01", "EF.02", "EF.03", "EF.04a", "EF.04b", "EF.04c", "EF.04d", "EF.05", "EF.06",
-    "EF.07", "EF.08", "EF.09", "EF.10", "EF.11", "EF.12", "EF.13", "EF.14", "EF.15", "EF.16a",
-    "EF.16b", "EF.17", "EF.18", "EF.19", "EF.20", "EF.21", "EF.22a", "EF.22b"]
 unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
     "MDN.1", "MDN.10a", "MDN.10b", "MDN.10c", "MDN.10d", "MDN.10ei", "MDN.10eii", "MDN.10f",
     "MDN.11", "MDN.12", "MDN.13a", "MDN.13b", "MDN.13c", "MDN.13d", "MDN.14", "MDN.15a",
@@ -1169,26 +1315,6 @@ unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
     "MDP.3aii", "MDP.3b", "MDP.3c", "MDP.3d", "MDP.4", "MDP.4a", "MDP.4b", "MDP.5", "MDP.5a",
     "MDP.6", "MDP.6a", "MDP.7", "MDP.8", "MDP.9a", "MDP.9b", "MDP.9c", "MDP.9d", "MDP.9ei",
     "MDP.9eii", "MDP.9f"]
-unwritten guard_ring.unwritten guard_ring_mk rules ["GR.1", "GR.11", "GR.2", "GR.3", "GR.4", "GR.6"]
-unwritten slot.unwritten [ metal1_slot, metal2_slot, metal3_slot, metal4_slot, metal5_slot, metaltop_slot] rules [
-    "MSLOT1.0", "MSLOT1.1", "MSLOT1.2", "MSLOT1.3", "MSLOT1.4", "MSLOT1.5", "MSLOT1.7",
-    "MSLOT1.8", "MSLOT1.9", "MSLOT2.0", "MSLOT2.1", "MSLOT2.2", "MSLOT2.3", "MSLOT2.4",
-    "MSLOT2.5", "MSLOT2.7", "MSLOT2.8", "MSLOT2.9", "MSLOT3.0", "MSLOT3.1", "MSLOT3.2",
-    "MSLOT3.3", "MSLOT3.4", "MSLOT3.5", "MSLOT3.7", "MSLOT3.8", "MSLOT3.9", "MSLOT4.0",
-    "MSLOT4.1", "MSLOT4.2", "MSLOT4.3", "MSLOT4.4", "MSLOT4.5", "MSLOT4.7", "MSLOT4.8",
-    "MSLOT4.9", "MSLOT5.0", "MSLOT5.1", "MSLOT5.2", "MSLOT5.3", "MSLOT5.4", "MSLOT5.5",
-    "MSLOT5.7", "MSLOT5.8", "MSLOT5.9", "MSLOT6.0", "MSLOT6.1", "MSLOT6.2", "MSLOT6.3",
-    "MSLOT6.4", "MSLOT6.5", "MSLOT6.8", "MSLOT6.9"]
-unwritten dummy_comp.unwritten comp_dummy rules [
-    "DCF.11a", "DCF.12", "DCF.1a", "DCF.1b", "DCF.2b", "DCF.4", "DCF.5", "DCF.6a", "DCF.6b",
-    "DCF.6c", "DCF.6d", "DCF.8a"]
-unwritten dummy_poly2.unwritten poly2_dummy rules [
-    "DPF.1", "DPF.11", "DPF.14", "DPF.16", "DPF.19", "DPF.2b", "DPF.4", "DPF.5", "DPF.6a",
-    "DPF.6b", "DPF.6c", "DPF.6d", "DPF.8", "DPF.9"]
-unwritten dummy_metal.unwritten [
-    metal1_dummy, metal2_dummy, metal3_dummy, metal4_dummy, metal5_dummy, metaltop_dummy] rules [
-    "DM1.2b", "DM1.3", "DM1.8", "DM2.2b", "DM2.3", "DM2.8", "DM3.2b", "DM3.3", "DM3.8",
-    "DM4.2b", "DM4.3", "DM4.8", "DM5.2b", "DM5.3", "DM5.8", "DM6.2b", "DM6.3", "DM6.8"]
 unwritten lvs_io.unwritten lvs_io rules ["ESD.10"]
 unwritten fuse.unwritten [polyfuse, fusewindow_d] rules ["the fuse and fuse-window rules"]
 unwritten memory.unwritten [mtpmark, neo_ee_mk] rules ["the MTP and EEPROM rules"]
