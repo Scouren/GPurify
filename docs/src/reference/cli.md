@@ -11,7 +11,7 @@ gpurify xor <layout> <other> --deck <deck> [options]
 gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck> [options]
 gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
-gpurify deck <deck> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]
+gpurify deck <deck> [--format json | --from <svrf|pvl|pxl|klayout-drc|klayout-lvs|magic> [--precision <units>] [--rd <name=value>]... [--assume-unread-unrelated] [--partial]]
 gpurify characterise <deck> [--threads <count>]
 gpurify serve --deck <deck> [--threads <count>]
 gpurify --help | gpurify <command> --help | gpurify --version
@@ -35,7 +35,7 @@ syntax](#option-syntax) says how an option takes its value.
 | `enhance` | `<layout> <output.gds\|output.oas>` | Writes the layout with redundant vias and widened straps, then runs DRC on the file it wrote. |
 | `system` | `<system.json>` | Checks several dies, placed and bonded as the system file says, against one system netlist. |
 | `compare` | `<reference> <candidate>` | Compares two parasitic netlists (SPEF or DSPF) net by net. |
-| `deck` | `<deck>` | Compiles a deck without a layout and writes it as JSON: layers, rules, connectivity, devices, LVS and PEX settings, and each layer's worked-out limits. [Dump a deck as JSON](../how-to/dump-a-deck.md) reads one. With `--from`, translates a Calibre SVRF, Pegasus PVL or IC Validator PXL deck into a GPurify deck instead ([Foreign decks](deck/svrf.md)). |
+| `deck` | `<deck>` | Compiles a deck without a layout and writes it as JSON: layers, rules, connectivity, devices, LVS and PEX settings, and each layer's worked-out limits. [Dump a deck as JSON](../how-to/dump-a-deck.md) reads one. With `--from`, translates a Calibre SVRF, Pegasus PVL or IC Validator PXL deck, a KLayout DRC or LVS script or a Magic technology file into a GPurify deck instead ([Foreign decks](deck/svrf.md), [KLayout scripts](deck/klayout.md), [Magic technology files](deck/magic.md)). |
 | `characterise` | `<deck>` | Solves the deck's process stack with the boundary-element field solver over canonical patterns (isolated line, line beside line, line over and under a plane, crossing lines) and writes the area, fringe and coupling tables as deck lines with their provenance, to include from the deck. The deck's layers, widths and spacings choose the patterns. See [Pattern capacitance](deck/extraction.md#pattern-capacitance). |
 | `serve` | none | Holds the deck and one layout in memory and answers one JSON request per line on standard input (load, edit, check, results, net, save, shutdown) with one JSON line on standard output. Each check answers what `drc` or `erc --format json` answers for the same layout state, re-checking only the regions an edit reaches. Takes only `--deck` and `--threads`. See [Resident process](serve.md). |
 
@@ -74,8 +74,10 @@ OASIS, so its output must be named `*.oas`.
 | `--ladder` | file | None | `pex` with `--loop` | Writes each signal's R(f) and L(f) as a passive SPICE subcircuit named after the net, pins `a` and `b`. A fit past 1 % at a listed frequency is refused. Each process corner's goes to the same name with the corner before the extension. |
 | `--touchstone` | file | None | `pex` with `--loop` | Writes the loops' S-parameters (Touchstone 1.1, 50 ohm), one port per signal net, each named in the file's comments. Each process corner's goes to the same name with the corner before the extension (`t.s2p`, `t.cworst.s2p`). |
 | `--format` | `text`, `json`, `spef`, `dspf`, `spice`, `gpdb`, `rail` | `text` | see below | What standard output carries. |
-| `--from` | `svrf`, `pvl`, `pxl` | None | `deck` | Reads the deck as Calibre SVRF, Pegasus PVL or IC Validator PXL and writes it as a GPurify deck on standard output. Standard error names each statement left out, `file:line: code: what`. See [Foreign decks](deck/svrf.md). |
+| `--from` | `svrf`, `pvl`, `pxl`, `klayout-drc`, `klayout-lvs`, `magic` | None | `deck` | Reads the deck as Calibre SVRF, Pegasus PVL, IC Validator PXL, a KLayout DRC or LVS script or a Magic technology file and writes it as a GPurify deck on standard output. Standard error names each statement left out, `file:line: code: what`. See [Foreign decks](deck/svrf.md), [KLayout scripts](deck/klayout.md) and [Magic technology files](deck/magic.md). |
 | `--precision` | whole number, 1 or more | the deck's own `PRECISION` or `input_scale` | `deck` with `--from` | Database units per um, for a deck that states none. The translated deck's grid is one such unit. |
+| `--rd` | `name=value`, or a name for `magic`; repeatable | None | `deck` with `--from klayout-drc`, `klayout-lvs` or `magic` | For a KLayout script, sets the global `$name` to the string `value`, as KLayout's `-rd` does. For a Magic file, defines a name its `#ifdef` lines test, or chooses `cifinput=<style>` or `variant=<drc variant>`. |
+| `--assume-unread-unrelated` | none | | `deck` with `--from svrf`, `pvl` or `pxl` | Takes an include or an encrypted block that cannot be read to set nothing the rest of the deck reads, and says so in the deck's first lines and on standard error (N3857). Without it, every statement such text may reach is left out (E3807). See [Text not read](deck/svrf.md#text-not-read). |
 | `--partial` | none | | `deck` with `--from` | Writes the GPurify deck even when statements were left out, and exits 0. Without it, a statement refused exits 1 with standard output empty. |
 | `-o` | file | None | `pex` and `all` with `--format spef`, `dspf` or `spice` | Also writes each process corner, alone, to `<file>.<corner>`: one physical state per file. |
 | `--triplet` | `<min>,<typ>,<max>` | None | `pex` and `all` with `--format spef` | Writes these three corners' own values as each `min:typ:max` triplet (`nominal` names the nominal stack). Without it, a triplet is the envelope over every corner. |
@@ -255,7 +257,7 @@ it cannot be back-annotated.
 `serve` takes only `--deck` and `--threads`. It writes one JSON line per request, and each check's
 answer carries the JSON report ([Resident process](serve.md)).
 
-`deck` takes `--format json`, which is also its default, or `--from` with `--precision` and `--partial`. It names the deck as `--deck` does, by path or shipped name, and refuses a deck with the message `drc` gives for it. With `--from` it reads a foreign deck file and the files it includes instead, and writes no JSON.
+`deck` takes `--format json`, which is also its default, or `--from` with `--precision`, `--rd`, `--assume-unread-unrelated` and `--partial`. It names the deck as `--deck` does, by path or shipped name, and refuses a deck with the message `drc` gives for it. With `--from` it reads a foreign deck file and the files it includes instead, and writes no JSON.
 
 ### Refused options
 

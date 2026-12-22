@@ -32,7 +32,8 @@ pub const Header = struct {
     /// `*DATE` as `""` and leaves DSPF's and SPICE's date line out.
     timestamp: ?[]const u8 = null,
     /// The reference netlist's path, as the caller spelled it; null without
-    /// one. SPICE's header names it.
+    /// one. SPICE's header names it, SPEF's and DSPF's when the names are
+    /// its own (subckt.zig `referenceOf`).
     reference_path: ?[]const u8 = null,
     /// The process corner a parasitic file holds (P21); null for the
     /// nominal stack, whose file says nothing of it.

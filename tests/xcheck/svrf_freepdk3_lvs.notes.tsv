@@ -3,6 +3,11 @@
 # statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 FreePDK3_main.lvs.rs	00011	E3808	include <icv.rh>
+FreePDK3_main.lvs.rs	00011	N3857	include <icv.rh>: not read, assumed to set nothing the rest of the deck reads
+FreePDK3_main.lvs.rs	00013	E3809	#ifdef VERSION_LT
+FreePDK3_main.lvs.rs	00019	E3809	#ifdef OVERRIDE_FILE
+FreePDK3_main.lvs.rs	00020	E3808	include "override_file.rs"
+FreePDK3_main.lvs.rs	00020	N3857	include "override_file.rs": not read, assumed to set nothing the rest of the deck reads
 FreePDK3_main.lvs.rs	00023	E3803	layout_case_sensitive : boolean
 FreePDK3_main.lvs.rs	00024	E3803	layout_preserve_case : boolean
 FreePDK3_main.lvs.rs	00025	E3803	run_options_uppercase : boolean

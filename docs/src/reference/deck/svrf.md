@@ -3,10 +3,11 @@
 `gpurify deck --from` reads a rule deck written for another verifier and writes it as a GPurify
 deck. It reads Siemens Calibre SVRF, Cadence Pegasus PVL and Synopsys IC Validator PXL, as long as
 the deck is not encrypted. Each statement it does not carry over is named on standard error with
-its file, its line and a code. No statement is dropped without a line saying so.
+its file, its line and a code. No statement is dropped without a line saying so. KLayout DRC and LVS
+scripts have [their own page](klayout.md), and so do [Magic technology files](magic.md).
 
 ```sh
-gpurify deck <deck> --from <svrf|pvl|pxl> [--precision <units>] [--partial]
+gpurify deck <deck> --from <svrf|pvl|pxl> [--precision <units>] [--assume-unread-unrelated] [--partial]
 ```
 
 ```sh
@@ -46,10 +47,53 @@ grid, and refuses a deck length the layout's grid cannot hold.
 |---|---|---|
 | `#DEFINE name`, `#UNDEFINE name` (any case; `#undef` too) | Defines the name for the conditions below it. `gpurify deck` defines nothing beforehand. | |
 | `#IFDEF name`, `#IFNDEF name`, `#ELSE`, `#ENDIF` | The branch the name picks is read, the other is not. | E3802 for an `#ELSE` or `#ENDIF` with no open condition, or an `#IFDEF` with no `#ENDIF` |
-| `#IF <expression>` | Neither branch is read. | E3809 |
+| `#IF <expression>`, `#IFDEF name value`, `#ELIF`, and `#IFDEF name` of a name such a branch or a file not read may define | Neither branch is read. | E3809 |
 | `#DECRYPT` or `#ENCRYPT` up to `#ENDCRYPT` | The block is refused on its first line and not read. | E3810 |
 | `INCLUDE path` (SVRF, PVL), `#include "path"` (all three) | The file's lines stand where the include stands. The path is read relative to the directory the command runs in. | E3808 for a file that cannot be read, a path with `$VARIABLE` in it, a `<system>` include, an include of a file already being read, includes more than 16 deep, or more than 256 files |
 | Any other `#` directive | | E3803 |
+
+### Statements not read
+
+A statement that is refused, or stands in a branch that is not read, may set something a later
+statement reads. No rule takes such a value: the name is refused everywhere (E3807), before the
+statement as after it.
+
+| Not read | Refused with it |
+|---|---|
+| `VARIABLE w ...`, or two `VARIABLE w` | Every statement that reads `w`. |
+| `x = ...`, `LAYER x ...`, `POLYGON ... x`, or two of them | Every use of the layer `x`; inside a rule check, that check's own `x`, never an `x` outside it. |
+| `CMACRO m a b` | The arguments the macro's body assigns; all of them when the body is not in the deck. |
+| `LAYER MAP ... n` | The layer number `n`; every number when `n` cannot be read. |
+| `UNIT LENGTH` other than `U`, `LAYOUT MAGNIFY` | Every length and area. |
+| `PRECISION` | The deck's grid: give `--precision`. |
+| `CONNECT`, `SCONNECT`, `DISCONNECT`, `DRC INCREMENTAL CONNECT` | Every `NET AREA RATIO`. |
+| A rule check or `GROUP`, or two of one name | The rule check or group. |
+| PVL: any command that writes a layer | The last layer name on it, its output. |
+| PXL: a name set twice, in an `if`, or in a function | The name; the arguments of a call of a function the deck defines; a word `#define` replaces. |
+
+### Text not read
+
+A file that cannot be read (E3808), an encrypted block (E3810), and the rest of a file whose
+conditions nest too deep (E3812) may hold any statement: another `LAYER MAP`, a second `VARIABLE`,
+a `CONNECT`, a word `#define` replaces. GPurify can know neither the text nor the names in it.
+
+- **SVRF and PVL.** A deck's layers and settings apply wherever they stand, so every layer, rule
+  check, connection, device and option of the deck is refused, before the line as after it (E3807).
+- **PXL.** A runset runs in order, so every one of them after the line is refused, with a statement
+  or rule block the line stands in.
+
+Each refusal names the first such line. Give GPurify the file, or decrypt the block, and translate
+again.
+
+```text
+top.svrf:5: E3807: rule check M1.W: `include sub.rul at top.svrf:3`, not read, may set what it reads
+```
+
+When you know that the text sets nothing the rest reads (a tool's own header, say), pass
+`--assume-unread-unrelated`. The rest is then translated as it stands. The assumption is written
+down twice: the deck's first lines name every line not read, and standard error has a note for
+each (N3857). The line itself is still left out, so `--partial` is still needed. Conditions on
+names the text may define are not evaluated either way (E3809).
 
 Comments are removed first: `//` to the end of the line and `/* ... */`, in all three languages.
 
@@ -228,7 +272,7 @@ reduction law is written whether it is on or off.
 | `LVS ABORT ON SUPPLY ERROR YES` | | `lvs abort_on_supply_error` | `NO`: N3855. |
 | `PORT LAYER TEXT a ...` | `port -text_layer a ...` | `lvs port_text a ...` | Each layer must be a text layer (`TEXT LAYER` or `ATTACH`). Another `port` form: E3804. |
 | `LAYOUT CASE YES`, `SOURCE CASE YES` | | Nothing | N3855: GPurify compares names with their case. `NO` is the run's `--case insensitive`, which a deck line does not set: E3804. |
-| | `text_depth -primary` | Nothing | N3855: the top cell's texts alone, GPurify's default ([`layout text_depth top`](layout.md#text-depth)). Another depth: E3804. |
+| | `text_depth -primary` | Nothing | N3855: the top cell's texts alone, GPurify's default ([`layout text_depth top`](layout.md#text-depth)). It speaks of labels; selections by text (`with_text`, which no translated statement makes yet) read every cell unless a deck states [`layout select_text_depth top`](layout.md#selection-text-depth), the counterpart of `PRIMARY ONLY`. Another depth: E3804. |
 | | `lvs_device_type NMOS MN` (`PMOS MP`, element `M`) | Nothing | N3854: the element is a transistor, as `device` reads it. Another type or element: E3804. |
 | `LVS COMPONENT TYPE PROPERTY element` | | Nothing | N3855: a device's kind is its netlist element, as GPurify reads it. Any other property: E3804. |
 | `LVS COMPONENT SUBTYPE PROPERTY model` | | Nothing | N3855: a device's model is its netlist model name, as GPurify reads it. Any other property: E3804. |
@@ -298,7 +342,7 @@ an SVRF rule check does. A function definition is refused as a whole. Names keep
 | E3804 | An option or form the lowering cannot state exactly. |
 | E3805 | A layer or rule name GPurify's deck language cannot spell. |
 | E3806 | A length off the database grid, or no precision. |
-| E3807 | A layer no statement declares (or one whose own statement was refused). |
+| E3807 | A layer no statement declares, or a name a statement not read may set (above). |
 | E3808 | An include that cannot be read, a cycle, or includes too deep. |
 | E3809 | A preprocessor condition that cannot be evaluated; neither branch is read. |
 | E3810 | An encrypted block: refused by name, never read. |
@@ -310,6 +354,7 @@ an SVRF rule check does. A function definition is refused as a whole. Names keep
 | N3853 | `LAYOUT USE DATABASE PRECISION`: GPurify always reads on the layout's grid. |
 | N3854 | A statement that states the reading the translation already makes. |
 | N3855 | An option set to what GPurify does without it. |
+| N3857 | Text not read, taken to set nothing the rest of the deck reads (`--assume-unread-unrelated`). |
 
 ## What it was checked against
 

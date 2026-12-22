@@ -89,6 +89,7 @@ const extra_deck =
     \\rule de diag_edge_length(p) >= 500nm
     \\rule er enclosure(pe, m2, round) >= 200nm
     \\rule psh pad_shape(p; circle: true, octagon: true)
+    \\rule sepe space(m1, m2, euclidean) >= 200nm
     \\rule aw width(m2; allowed: [100nm, 200nm])
     \\rule fig measure(figures(m1), require: area >= 0.5um2)
     \\rule hole measure(holes(m1), require: area >= 0.01um2)

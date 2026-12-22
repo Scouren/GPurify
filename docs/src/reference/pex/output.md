@@ -144,6 +144,21 @@ files are not compared.
 
 ![Net a in two files: 0.542 fF to ground and 1.543 fF to b in the reference, 0.859 fF and 1.025 fF in the candidate, with the percentage differences](../../diagrams/pex-009.svg)
 
+In a file GPurify wrote, a name `n<number>` on a net with no port of that name is a number, not a
+name, and the report has a line for each. When both files list the net's device terminals (`*I` in
+SPEF, `*|I` in DSPF), the two nets are compared only if the terminals are the same; if not, each is
+listed as in one file only, with the first terminal that differs, and the comparison fails. When a
+file lists none, the pair is compared and marked as not checked:
+
+```text
+  only in the reference: n1 (another net of that number: device terminal M0:d is on it in the reference only)
+  paired by number: n4, the same device terminals in both
+  paired by number: n5, not checked: no device terminals to compare
+```
+
+Without `--reference`, a device's name is a number of the layout too, so equal terminals do not
+prove that two layouts mean the same net. To compare two layouts, label the nets.
+
 **In the deck.** Nothing to write in the deck. Give the reference first, then the candidate, and
 optionally a JSON spec with the tolerance in percent (5% without one):
 
@@ -208,12 +223,18 @@ with its total capacitance, coupling included. Each net has one bidirectional `*
 its label. The node the label sits on is the port itself, written with the bare net name; every
 other node is `<net>:<index>`. A net with no label, as the inner nets of a real cell, is
 `n<number>`, and with a matched `--reference` every net has the reference's name: the names DSPF
-and SPICE use. When a label already reads `n12`, in any case, net 12 is `n12_`. A header comment
+and SPICE use. When a label already reads `n12`, in any case, net 12 is `n12_`. The
+number is the net's place in the layout, so it names one net only within one layout and one deck:
+the corner, triplet, sensitivity and reduced files of one run agree on it, an edited layout or
+another deck can give it to another net. A header comment
 counts the nets GPurify named:
 
 ```text
 // gpurify named 2 nets that carry no name of their own: n<number>
 ```
+
+When the names come from a matched reference, a `// reference` line gives its path (`* reference` in
+DSPF); without one the names are the layout's.
 
 Such a net is no port, so its `*CONN` lists the device terminals on it, `*I M3:d B`, and a zero
 ohm `*RES` line ties each to the node it sits on. A net with a port lists the port alone: a timer

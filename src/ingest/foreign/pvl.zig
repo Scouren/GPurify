@@ -25,8 +25,10 @@ const none = program.none;
 const lex = @import("lex.zig");
 const Tokens = lex.Tokens;
 const Line = @import("lines.zig").Line;
-const Cursor = @import("cursor.zig").Cursor;
-const Dec = @import("../deck/units.zig").Dec;
+const cursor = @import("cursor.zig");
+const Cursor = cursor.Cursor;
+const Vars = cursor.Vars;
+const Code = @import("code.zig").Code;
 const layerName = @import("svrf/expr.zig").layerName;
 const lvs = @import("svrf/lvs.zig");
 const device = @import("device.zig");
@@ -35,11 +37,19 @@ const compare = @import("compare.zig");
 /// Commands that set how a run reports: they change no check.
 const run_control = [_][]const u8{ "mask_svdb_dir", "lvs_report_file", "lvs_report_max", "lvs_report_option" };
 
+/// Commands that name layers and set none: refused, they lose no layer.
+/// The first four connect; `lvs_` and `erc_` commands are the same.
+const setless = [_][]const u8{ "connect", "sconnect", "soft_connect", "disconnect", "attach", "text_layer", "text_depth", "port", "device", "virtual_connect" };
+
 /// Reads every statement of `lines` into `prog`.
 pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void {
     var toks: Tokens = .{};
     try lex.lex(arena, .pvl, lines, &toks);
-    const vars: std.StringHashMapUnmanaged(Dec) = .empty;
+    // A variable's value is never read: what names one is refused.
+    var vars: Vars = .{};
+    for (0..toks.len()) |i| if (i + 1 < toks.len() and std.ascii.eqlIgnoreCase(toks.text(@intCast(i)), "variable")) {
+        try vars.map.put(arena, try std.ascii.allocLowerString(arena, toks.text(@intCast(i + 1))), null);
+    };
     var start: u32 = 0;
     var steps: u32 = 0;
     while (start < toks.len()) : (steps += 1) {
@@ -49,7 +59,7 @@ pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Err
         var last = end;
         if (isPunct(&toks, last - 1, ";")) last -= 1;
         var c: Cursor = .{ .toks = &toks, .lines = lines, .at = start, .end = last, .fold = true, .vars = &vars };
-        if (last > start) try statement(arena, &c, prog);
+        if (last > start) try next(arena, &c, prog);
         start = end;
     }
 }
@@ -70,6 +80,61 @@ fn statementEnd(toks: *const Tokens, start: u32) u32 {
 
 fn isPunct(toks: *const Tokens, i: u32, p: []const u8) bool {
     return toks.tags.items[i] == .punct and std.mem.eql(u8, toks.text(i), p);
+}
+
+/// Reads one statement; what it could set is lost when it is refused or
+/// not every line of it is read.
+fn next(arena: Allocator, c: *Cursor, p: *Program) Allocator.Error!void {
+    const start = c.*;
+    const at = c.where(c.at);
+    var seen: u32 = 0;
+    for (c.toks.lines.items[c.at..c.end]) |l| seen += @intFromBool(c.lines[l].read);
+    if (seen < c.end - c.at) {
+        if (seen > 0) try p.refuse(arena, at, try std.fmt.allocPrint(arena, "`{s}`: part of it in a branch not read", .{try c.rest(arena)}), .E3809);
+        return spoil(arena, start, p, at);
+    }
+    const before = p.stmts.len;
+    try statement(arena, c, p);
+    if (std.ascii.startsWithIgnoreCase(start.peek(), "lvs_")) for (start.at..start.end) |i| {
+        const w = c.toks.text(@intCast(i));
+        if (c.toks.tags.items[i] != .word or !c.vars.map.contains(try std.ascii.allocLowerString(arena, w))) continue;
+        p.stmts.shrinkRetainingCapacity(before);
+        try p.refuse(arena, at, try std.fmt.allocPrint(arena, "`{s}`: the variable {s}, whose value is not read", .{ try start.rest(arena), w }), .E3807);
+        break;
+    };
+    for (p.stmts.items(.tag)[before..], p.stmts.items(.b)[before..]) |tag, b| {
+        if (tag == .not_lowered and @as(Code, @fromBackingInt(@intCast(b))).refuses()) return spoil(arena, start, p, at);
+    }
+}
+
+/// Appends a `lost` row for whatever a statement not read could set: its
+/// output, which a command writes after its inputs, an option before or
+/// after it; the layer of a `layer_def`; the units; what is connected.
+fn spoil(arena: Allocator, c: Cursor, p: *Program, at: Where) Allocator.Error!void {
+    assert(!c.done());
+    const cmd = try std.ascii.allocLowerString(arena, c.peek());
+    if (std.mem.eql(u8, cmd, "layer_map")) {
+        const last = c.end - 1;
+        const n = if (c.toks.tags.items[last] == .number) std.fmt.parseInt(u32, c.toks.text(last), 10) catch null else null;
+        return p.stmt(arena, .lost, at, n orelse 0, @backingInt(if (n == null) program.Lost.numbers else .number));
+    }
+    if (std.mem.eql(u8, cmd, "input_scale")) return p.lose(arena, at, .precision, "");
+    if (std.mem.eql(u8, cmd, "unit")) return p.lose(arena, at, .unit, "");
+    for (setless, 0..) |s, k| if (std.mem.eql(u8, cmd, s)) return if (k < 4) p.lose(arena, at, .connect, "") else {};
+    for ([_][]const u8{ "lvs_", "erc_" }) |s| if (std.mem.startsWith(u8, cmd, s)) return;
+    // The last bare word, and the last of the run after the command.
+    var run: ?u32 = null;
+    var last: ?u32 = null;
+    var in_run = true;
+    for (c.at + 1..c.end) |i| {
+        const bare = c.toks.tags.items[i] == .word and c.toks.text(@intCast(i))[0] != '-';
+        if (bare) last = @intCast(i);
+        if (bare and in_run) run = @intCast(i);
+        if (!bare and run != null) in_run = false;
+    }
+    for ([_]?u32{ run, if (last != null and run != null and last.? == run.?) null else last }) |k| if (k) |i| {
+        try p.lose(arena, at, .layer, p.name(try layerName(arena, p, c.toks.text(i))));
+    };
 }
 
 fn statement(arena: Allocator, c: *Cursor, p: *Program) Allocator.Error!void {

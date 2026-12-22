@@ -110,6 +110,7 @@ pub fn buildRule(c: Ctx, kind: Kind) Error!Rule {
         .notch => .{ .notch = try layerLimit(r) },
         .min_spacing => .{ .min_spacing = try layerLimit(r) },
         .min_spacing_diff => .{ .min_spacing_diff = try twoLayers(r) },
+        .separation_euclidean => .{ .separation_euclidean = try twoLayers(r) },
         .projection_spacing => .{ .projection_spacing = try twoLayers(r) },
         .eol_spacing => .{ .eol_spacing = .{ .layer = try r.one(), .eol_width = try r.length("eol_width"), .limit = try r.length("limit") } },
         .prl_spacing => .{ .prl_spacing = .{ .layer = try r.one(), .prl_threshold = try r.length("prl_threshold"), .limit = try r.length("limit") } },

@@ -71,6 +71,9 @@ pub const Provenance = struct {
     attached: std.ArrayList(Label) = .empty,
     /// Every `TEXT` as placed, in arrival order, bound or not.
     placed: std.MultiArrayList(PlacedLabel) = .empty,
+    /// The texts selections read (`with_text`, `texts_outside`), as placed
+    /// and as written: no text policy rewrites them, and none names a net.
+    selection_texts: std.MultiArrayList(PlacedLabel) = .empty,
     /// The black boxes as CSR: box `i`'s pins are
     /// `box_pins_placed[box_pin_start[i]..box_pin_start[i + 1]]`.
     box_cell: std.ArrayList(StrId) = .empty,
@@ -102,6 +105,7 @@ pub const Provenance = struct {
         p.labelled.deinit(gpa);
         p.attached.deinit(gpa);
         p.placed.deinit(gpa);
+        p.selection_texts.deinit(gpa);
         p.box_cell.deinit(gpa);
         p.box_extent.deinit(gpa);
         p.box_pin_start.deinit(gpa);

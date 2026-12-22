@@ -121,7 +121,8 @@ test "a built deck survives printing and a custom rule refuses it" {
 
 test "the h4 layer operations build as their text" {
     // Oracle: construct-from-answer, the parser's reading of the text twin:
-    // `.covering()`, `.not_covering()`, `.overlapping()`, per-axis `.sized(dx,
+    // `.covering()`, `.not_covering()`, counted `.interacting()` and
+    // `.not_interacting()`, `.overlapping()`, per-axis `.sized(dx,
     // dy)` and an edge layer's `.extended(..)`, each as a derived layer and
     // inline in a rule.
     const h4 =
@@ -130,6 +131,9 @@ test "the h4 layer operations build as their text" {
         \\layer n = gds(2, 0)
         \\layer holders = m.covering(n)
         \\layer empty = m.not_covering(n)
+        \\layer two = m.interacting(n, 2, 3)
+        \\layer many = m.interacting(n, 2)
+        \\layer not_two = m.not_interacting(n, 2, 2)
         \\layer crossing = m.overlapping(n)
         \\layer wide = m.sized(20nm, 0nm)
         \\layer thin = m.sized(-10nm, -5nm)
@@ -145,6 +149,9 @@ test "the h4 layer operations build as their text" {
             try b.layer("n", .{ 2, 0 });
             try b.derived("holders", l("m").covering(l("n")));
             try b.derived("empty", l("m").notCovering(l("n")));
+            try b.derived("two", l("m").interactingCount(l("n"), 2, 3));
+            try b.derived("many", l("m").interactingCount(l("n"), 2, null));
+            try b.derived("not_two", l("m").notInteractingCount(l("n"), 2, 2));
             try b.derived("crossing", l("m").overlapping(l("n")));
             try b.derived("wide", l("m").sizedXy(20, 0));
             try b.derived("thin", l("m").sizedXy(-10, -5));
@@ -159,7 +166,8 @@ test "the h4 layer operations build as their text" {
 test "every builder refusal has the parser's words" {
     // Oracle: differential, the parser's message for the text twin of each
     // refusal: a rule id used twice, a layer name bound twice, bounds nothing
-    // satisfies, a derived layer that is only a layer, and the h4 operations'
+    // satisfies, a derived layer that is only a layer, a count of 0 and an
+    // empty count range, and the h4 operations'
     // `sized` growing one axis and shrinking the other, `extended` below 0
     // and `extended` with no width.
     const header = "grid 1nm\nlayer m = gds(1, 0)\nlayer n = gds(2, 0)\n";
@@ -179,6 +187,16 @@ test "every builder refusal has the parser's words" {
         .{ "layer x = m.with_area(>= 2nm2, <= 1nm2)\n", struct {
             fn f(b: *DeckBuilder) anyerror!void {
                 try b.derived("x", l("m").withArea(&.{ .{ .at_least = 2 }, .{ .at_most = 1 } }));
+            }
+        }.f },
+        .{ "layer x = m.interacting(n, 0)\n", struct {
+            fn f(b: *DeckBuilder) anyerror!void {
+                try b.derived("x", l("m").interactingCount(l("n"), 0, null));
+            }
+        }.f },
+        .{ "layer x = m.not_interacting(n, 3, 2)\n", struct {
+            fn f(b: *DeckBuilder) anyerror!void {
+                try b.derived("x", l("m").notInteractingCount(l("n"), 3, 2));
             }
         }.f },
         .{ "layer x = m\n", struct {

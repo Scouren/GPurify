@@ -69,6 +69,8 @@ test {
     _ = @import("gpurify/hier_wide.zig");
     _ = @import("gpurify/hier_select.zig");
     _ = @import("gpurify/hier_text.zig");
+    _ = @import("gpurify/select_text.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/klayout_texts.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
@@ -77,6 +79,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/net_select/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/svrf_ledger.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/klayout_ledger.zig");
     _ = @import("gpurify/fixtures.zig");
     _ = @import("gpurify/golden.zig");
     _ = @import("gpurify/test_all.zig");

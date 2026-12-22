@@ -5,7 +5,7 @@
 //! statement, E3802). No clause cited: the readers cite theirs.
 //!
 //! Contents:
-//! - `pub const Cursor`, `Cursor.done`, `Cursor.peek`, `Cursor.is`, `Cursor.isAt`, `Cursor.eat`, `Cursor.eatPunct`,
+//! - `pub const Vars`, `pub const Cursor`, `Cursor.done`, `Cursor.peek`, `Cursor.is`, `Cursor.isAt`, `Cursor.eat`, `Cursor.eatPunct`,
 //!   `Cursor.word`, `Cursor.number`, `Cursor.cmp`, `Cursor.bounds`, `Cursor.where`, `Cursor.rest`, `Cursor.bad`, `pub const max_rest`, `pub fn firstBound`
 
 const std = @import("std");
@@ -25,6 +25,15 @@ const Dec = @import("../deck/units.zig").Dec;
 /// How long a refusal's quoted statement may grow before it is cut.
 pub const max_rest = 80;
 
+/// The deck's named numbers. A null value: more than one statement, or one
+/// refused, may set the name, so nothing may read it.
+pub const Vars = struct {
+    map: std.StringHashMapUnmanaged(?Dec) = .empty,
+    /// The last such name a number was asked for; the reader then refuses
+    /// the whole statement.
+    lost: ?[]const u8 = null,
+};
+
 /// The tokens `at..end` of one statement; keywords compare in any case
 /// when `fold`.
 pub const Cursor = struct {
@@ -34,7 +43,7 @@ pub const Cursor = struct {
     end: u32,
     fold: bool,
     /// Named numbers (`VARIABLE`), looked up by a word where a number goes.
-    vars: *const std.StringHashMapUnmanaged(Dec),
+    vars: *Vars,
 
     pub fn done(c: *const Cursor) bool {
         assert(c.at <= c.end);
@@ -93,7 +102,11 @@ pub const Cursor = struct {
                 c.at = save;
                 return null;
             },
-            .word => if (c.vars.get(if (c.fold) try std.ascii.allocLowerString(arena, t) else t)) |v| (if (neg) Dec{ .m = -v.m, .e = v.e } else v) else {
+            .word => blk: {
+                const known = c.vars.map.get(if (c.fold) try std.ascii.allocLowerString(arena, t) else t);
+                if (known) |value| if (value) |v| break :blk if (neg) Dec{ .m = -v.m, .e = v.e } else v else {
+                    c.vars.lost = t;
+                };
                 c.at = save;
                 return null;
             },
@@ -181,8 +194,8 @@ test "a range reads one or two comparisons, a named number and a sign" {
     var toks: Tokens = .{};
     const lines = [_]Line{.{ .file = 0, .line = 1, .text = "> 0.1 <= W < -2" }};
     try lex.lex(a, .svrf, &lines, &toks);
-    var vars: std.StringHashMapUnmanaged(Dec) = .empty;
-    try vars.put(a, "w", .{ .m = 5, .e = -1 });
+    var vars: Vars = .{};
+    try vars.map.put(a, "w", .{ .m = 5, .e = -1 });
     var p: Program = .{};
     var c: Cursor = .{ .toks = &toks, .lines = &lines, .at = 0, .end = toks.len(), .fold = true, .vars = &vars };
     const two = (try c.bounds(a, &p)).?;

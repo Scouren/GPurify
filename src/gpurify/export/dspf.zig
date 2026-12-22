@@ -52,14 +52,13 @@ const Names = net.Names;
 const subckt = @import("subckt.zig");
 const Subckt = subckt.Subckt;
 
-/// Writes `network`, each net named by its label, else
-/// `n<number>`, its port node
-/// `pin_node[net]` (`.ground`: none) a `*|P` under that name. Refused before the first
-/// byte: what `writeSpef` refuses there, and a mutual inductance on a node
-/// no inductance starts at or larger than its two inductances allow.
-/// Refused while writing: an element on a node outside the network.
-/// `gpa` holds the names, totals, card numbers and couplings
-/// until the write returns.
+/// Writes `network`, each net named by its label, else `n<number>`, its
+/// port node `pin_node[net]` (`.ground`: none) a `*|P` under that name.
+/// Refused before the first byte: what `writeSpef` refuses there, and a
+/// mutual inductance on a node no inductance starts at or larger than its
+/// two inductances allow. Refused while writing: an element on a node
+/// outside the network. `gpa` holds the names, totals, card numbers and
+/// couplings until the write returns.
 pub fn writeDspf(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, head: *const Header, diag: *Diagnostic) Error!void {
     const nets = network.node_net.items;
     try net.checkCanonical(network, diag);
@@ -105,6 +104,7 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
     try w.print("*|DSPF \"1.4\"\n*|DESIGN \"{s}\"\n", .{head.layout_path});
     if (head.timestamp) |stamp| try w.print("*|DATE \"{s}\"\n", .{stamp});
     try w.print("*|VENDOR \"gpurify\"\n*|PROGRAM \"gpurify\"\n*|VERSION \"{s}\"\n* deck {s}\n", .{ head.tool_version, head.deck_path });
+    if (s) |c| if (c.referenceOf(head)) |path| try w.print("* reference {s}\n", .{path});
     try header.writeState(w, "*", head);
     try w.writeAll("*|DIVIDER /\n*|DELIMITER :\n*|GROUND_NET 0\n\n");
 

@@ -89,7 +89,7 @@ const cases = [_]Case{
 /// The options read on a line of their own, never a run's: the `--xref`
 /// query's (cli/xref.zig, its syntax tested in cli/tests/xref.zig) and
 /// `deck --from`'s (cli/deck.zig, tested in cli/tests/foreign.zig).
-const own_line = [_]Flag{ .xref, .@"xref-net", .@"xref-device", .@"xref-shapes", .from, .precision };
+const own_line = [_]Flag{ .xref, .@"xref-net", .@"xref-device", .@"xref-shapes", .from, .precision, .rd };
 
 fn parsed(arena: Allocator, line: []const []const u8, extra: []const []const u8) !args.Cli {
     var argv: std.ArrayList([]const u8) = .empty;

@@ -467,6 +467,7 @@ pub const Rule = union(Kind) {
     edge_enclosure_round: EdgeEnclosure,
     pad_shape: PadShape,
     slot_pattern: SlotPattern,
+    separation_euclidean: TwoLayers,
 };
 
 /// The row type of kind `k`.

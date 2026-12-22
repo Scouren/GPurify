@@ -1,0 +1,110 @@
+# What KLayout's own Ruby computes for the scripts values.zig
+# writes: `-rd scripts=<dir> -rd count=<n> -rd out=<file>`, the scripts
+# `<dir>/<k>.drc`. Each script runs as KLayout runs one, on real layers. A
+# layer carries the expression that made it, and a method that changed its
+# shapes in place gives it a new one, found by comparing the shapes before
+# and after, so this file states nowhere which methods those are. For each
+# script: `script <k>`, then one line per output it ran, in order: the
+# category, the check, the limit in database units (the engine's own
+# rounding) and the layers' expressions; `raise <why>` if it stopped.
+
+$made = 0
+
+module Sym
+  def self.of(l)
+    l.data.instance_variable_get(:@sym) || "?"
+  end
+  def self.set(l, s)
+    l.data.instance_variable_set(:@sym, s)
+    l
+  end
+end
+
+# A check's result: written where the script outputs it.
+class Pending
+  def initialize(kind, limit, layers)
+    @text = [kind, limit, *layers].join("\t")
+  end
+  def output(category, *rest)
+    $lines << "#{category}\t#{@text}"
+  end
+end
+
+module Watch
+  EXPRESSION = {
+    "sized" => "S", "size" => "S", "&" => "A", "and" => "A", "|" => "O", "+" => "O", "or" => "O", "join" => "O",
+    "-" => "N", "not" => "N", "merged" => "", "merge" => "", "dup" => ""
+  }
+  LAST = %w(sized size)
+  OTHER = %w(insert select_interacting select_not_interacting select_inside select_outside snap move transform)
+  (EXPRESSION.keys + OTHER).each do |name|
+    define_method(name) do |*args|
+      mine = Sym.of(self)
+      before = self.data.merged.to_s(1000)
+      result = super(*args)
+      op = EXPRESSION[name]
+      made = if op.nil?
+        "?#{$made += 1}"
+      elsif op == ""
+        mine
+      elsif LAST.include?(name)
+        by = @engine._prep_value(args[0])
+        by == 0 ? mine : "S(#{mine},#{by})"
+      else
+        "#{op}(#{mine},#{Sym.of(args[0])})"
+      end
+      changed = self.data.merged.to_s(1000) != before
+      Sym.set(self, changed ? made : mine)
+      Sym.set(result, made) unless result.data.equal?(self.data)
+      result
+    end
+  end
+  %w(width space notch isolated).each do |name|
+    define_method(name) { |limit, *rest| Pending.new(name, @engine._prep_value(limit), [Sym.of(self)]) }
+  end
+  %w(overlap enclosed).each do |name|
+    define_method(name) { |other, limit, *rest| Pending.new(name, @engine._prep_value(limit), [Sym.of(self), Sym.of(other)]) }
+  end
+  def output(category, *rest)
+    $lines << "#{category}\tforbidden\t0\t#{Sym.of(self)}"
+  end
+end
+
+DRC::DRCLayer.prepend(Watch)
+
+layout = RBA::Layout::new
+layout.dbu = 0.001
+top = layout.create_cell("TOP")
+4.times do |k|
+  l = layout.layer(k + 1, 0)
+  # Boxes of each layer over, beside and inside the others', at sizes that
+  # make every sizing and every boolean change the shapes.
+  7.times { |j| x = 20000 * j + 1700 * k; top.shapes(l).insert(RBA::Box::new(x, 300 * k, x + 6000 - 900 * k, 9000 + 700 * j)) }
+end
+source(layout, top)
+
+module Drawn
+  def input(*args)
+    l = super(*args)
+    Sym.set(l, "g#{args[0]}")
+  end
+end
+singleton_class.prepend(Drawn)
+
+def fresh
+  binding
+end
+
+File.open($out, "w") do |f|
+  $count.to_i.times do |k|
+    $lines = []
+    begin
+      eval(File.read("#{$scripts}/#{k}.drc"), fresh, "#{k}.drc")
+    rescue SystemExit
+    rescue Exception => e
+      $lines << "raise\t#{e.class}: #{e.message.gsub(/\s+/, ' ')}"
+    end
+    f.puts("script\t#{k}")
+    $lines.each { |l| f.puts(l) }
+  end
+end

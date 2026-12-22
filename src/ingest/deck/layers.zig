@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const DerivedOp = union(enum)`, `DerivedOp.makesEdges(op: DerivedOp) ?bool`,
 //!   `DerivedOp.selectsByNet(op: DerivedOp) bool`, `pub const Range`
-//! - `pub const Patterns`, `pub const max_cell_selections`
+//! - `pub const Patterns`, `pub const max_cell_selections`, `pub const TextDepth = enum { top, all }`
 //! - `pub const LayerTable`, `LayerTable.derived_stream`,
 //!   `LayerTable.build(arena: Allocator, entries: []const Entry) Allocator.Error!LayerTable`, `pub const Entry`,
 //!   `LayerTable.pushDerived(t: *LayerTable, arena: Allocator, name: StrId, op: DerivedOp, operands: []const LayerId) Allocator.Error!void`,
@@ -61,6 +61,11 @@ pub const DerivedOp = union(enum) {
     /// `interacting` (`true`): the shapes or edges of operand 0 touching or
     /// overlapping operand 1, a shared corner counting; `false` the rest.
     interacting: bool,
+    /// `interacting(L, lo, hi)` (`keep`) or `not_interacting(L, lo, hi)`: the
+    /// shapes of operand 0 touching `lo` to `hi` shapes of operand 1, a
+    /// shared corner counting, or the others. `1 <= lo <= hi`; no upper
+    /// bound is the `u32` extreme.
+    touching: struct { keep: bool, lo: u32, hi: u32 },
     /// The shapes of operand 0 entirely covered by operand 1.
     inside,
     /// The shapes of operand 0 sharing no area with operand 1.
@@ -137,7 +142,7 @@ pub const DerivedOp = union(enum) {
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
+            .sized, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -147,7 +152,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
+            .@"and", .@"or", .not, .sized, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
         };
     }
 };
@@ -160,6 +165,16 @@ pub const Patterns = struct { keep: bool, first: u32, count: u32 };
 /// is one bit of the 64-bit tag a flattened shape carries. The same bound
 /// holds the `placements` layers, one bit each of a placement box's tag.
 pub const max_cell_selections = 64;
+
+/// Which cells' `TEXT`s are read.
+pub const TextDepth = enum {
+    /// The root cells' alone: a sub-cell's text names a net of that
+    /// sub-cell, not of the design. Calibre's `TEXT DEPTH PRIMARY` default.
+    top,
+    /// Every cell's, transformed into the root frame; counted with the
+    /// polygons and held to the same cap.
+    all,
+};
 
 /// Layer names and stream pairs to ids. Drawn layers come first, ascending
 /// by name bytes; derived layers follow in declaration order, each computed
@@ -188,6 +203,10 @@ pub const LayerTable = struct {
     /// The first layer derived after extraction: one selected by net, or
     /// made from one (`netStart`). Null when no layer is.
     net_start: ?u16 = null,
+    /// `layout select_text_depth`: the cells whose texts `with_text` and
+    /// `texts_outside` read; every cell's unless stated, since a device's
+    /// name lies in the device's own cell.
+    select_text_depth: TextDepth = .all,
 
     /// The placeholder stream pair of a derived layer.
     pub const derived_stream: [2]u16 = .{ std.math.maxInt(u16), std.math.maxInt(u16) };

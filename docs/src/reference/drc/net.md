@@ -59,7 +59,8 @@ is midway across the gap.
 |---|---|---|
 | `nets` | `same` or `different` | Which pairs the rule holds. |
 
-**Status and limits.** Implemented. A derived shape over no net, or over two nets, refuses the rule.
+**Status and limits.** Implemented, for shapes with edges at any angle. A derived shape over no net, or over
+two nets, refuses the rule.
 The shipped gf180mcu deck carries NW.2b, DN.2b and LPW.2a this way: its wells are conductors, each on the
 net of the taps in it. A net is known only for a shape on a conductor, so a well with no tap is on a net of
 its own and is held to the different-net limit.

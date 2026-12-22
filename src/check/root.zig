@@ -28,6 +28,7 @@
 //! | `notch(L) >= len` | `notch` | `drc.Rule.notch` | a gap inside one shape narrower than the limit | DRC-024, DRC-038, DRC-116 |
 //! | `space(L) >= len` | `min_spacing` | `drc.Rule.min_spacing` | two shapes on one layer closer than the limit | DRC-023, DRC-037, DRC-038, DRC-060, DRC-064, DRC-116 |
 //! | `space(A, B) >= len` | `min_spacing_diff` | `drc.Rule.min_spacing_diff` | a shape on A closer than the limit to one on B | DRC-038, DRC-047, DRC-064, DRC-065, DRC-073, DRC-090, DRC-116, ERC-C11 |
+//! | `space(A, B, euclidean) >= len` | `separation_euclidean` | `drc.Rule.separation_euclidean` | an edge of A and an edge of B whose outsides face each other closer than the limit, Euclidean, taken shape by shape of A and shielded (KLayout `separation(euclidian)`); shapes that cross are not at 0 | DRC-047 |
 //! | `space(A, B, projection) >= len` | `projection_spacing` | `drc.Rule.projection_spacing` | facing edges of A and B too close | DRC-055 |
 //! | `eol_space(L; eol_width: len) >= len` | `eol_spacing` | `drc.Rule.eol_spacing` | too little space at an end of line | DRC-029, DRC-031 |
 //! | `prl_space(L; prl: len) >= len` | `prl_spacing` | `drc.Rule.prl_spacing` | shapes running side by side for `prl`, too close | DRC-026, DRC-064 |

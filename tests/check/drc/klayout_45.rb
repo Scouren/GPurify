@@ -40,6 +40,8 @@
 #   encro met2.enclosing_check(met1, 41, ...) the same way: the pairs taken
 #         shape by shape of met2, so met2's edges shield and met1's other
 #         shapes' do not
+#   sepe  met1.separation_check(met2, 41, ...) the same way, across the
+#         space between the layers
 #   ov    width_check(40, euclidian) of each figure of met1 & met2, a corner
 #         sharper than 90 degrees a pair at 0
 #   cs    each cut figure that is not a 100 x 100 box
@@ -51,6 +53,11 @@
 #         axis (KLayout moves every non-horizontal edge `dx` along x, every
 #         non-vertical one `dy` along y: a Minkowski sum with a segment)
 #   wch   the same chain `& met1`, as that deck takes it
+#   two   the area of each polygon of met1.interacting(met2, 2, 2), both merged
+#   notone  the same of the met1 polygons interacting(met2, 1, 1) leaves out.
+#         Not not_interacting(met2, 1, 1): KLayout 0.30 returns nothing from it
+#         where no polygon touches met2 at all, though not_interacting(met2, 1)
+#         returns every polygon there
 #   opp, adj  for each drawn polygon of met1: 0 when no one figure of met2
 #         covers it (GPurify's unhosted reading); else the largest whole
 #         limit L up to 41 at which the polygon's enclosed_check(figure, L,
@@ -223,6 +230,7 @@ def check(index, layers)
   end
   m1.merged.enclosed_check(m2.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['encr', floor_len(seg_d2(ep.first, ep.second))] }
   m2.merged.enclosing_check(m1.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['encro', floor_len(seg_d2(ep.first, ep.second))] }
+  m1.merged.separation_check(m2.merged, Lim[:enc], false, m::Euclidian, 90, nil, nil, true).each { |ep| out << ['sepe', floor_len(seg_d2(ep.first, ep.second))] }
   (m1 & m2).merged.each do |fig|
     fe = RBA::Region.new(fig).edges.each.to_a
     vals = figure_values(RBA::Region.new(fig).width_check(Lim[:ov], false, m::Euclidian, 90, nil, nil), fe)
@@ -246,6 +254,9 @@ def check(index, layers)
   wide = m1.merged.sized(-h, 0, 2).sized(0, -h, 2).sized(h, 0, 2).sized(0, h, 2)
   wide.merged.each { |p| out << ['wsz', p.area2 / 2] }
   (wide & m1).merged.each { |p| out << ['wch', p.area2 / 2] }
+  m1.merged.interacting(m2.merged, 2, 2).each { |p| out << ['two', p.area2 / 2] }
+  one = m1.merged.interacting(m2.merged, 1, 1).each.to_a
+  m1.merged.each { |p| out << ['notone', p.area2 / 2] unless one.include?(p) }
   shared = corners90((m1 & m2).merged)
   own = corners90(m1.merged)
   (shared & own).each { out << ['bd', 1] }

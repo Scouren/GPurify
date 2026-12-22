@@ -73,6 +73,7 @@ const value_ledgers = [_][]const u8{
 test {
     _ = @import("pins.zig");
     _ = @import("sky130_rules.zig");
+    _ = @import("library.zig");
     _ = cells;
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
@@ -293,7 +294,7 @@ test "pinned PDK cells: the decks as shipped run every sample, and what is not c
             } else return error.TestMissingFile;
             try sample.append(a, .{ .name = std.fs.path.basename(stem), .layout = try std.fmt.allocPrint(a, "{s}.gds", .{stem}), .netlist = netlist });
         }
-        try cells.linesInto(gpa, a, deck, sample.items, &lines);
+        try cells.linesInto(gpa, a, deck, sample.items.len, sample.items, &lines);
     }
     try testing.expectEqual(34, listed);
     try record.heldInto(a, "tests/fixtures/pdk_cells/expected.tsv", "finding", lines.items, &problems);

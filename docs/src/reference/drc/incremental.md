@@ -138,3 +138,4 @@ says why).
 | `edge_enclosure_round` | unproven |
 | `pad_shape` | unproven |
 | `slot_pattern` | unproven |
+| `separation_euclidean` | regions |

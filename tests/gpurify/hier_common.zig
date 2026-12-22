@@ -61,6 +61,7 @@ pub const test_deck =
     \\layer a_over_b = a.overlapping(b)
     \\layer b_cov_v = b.covering(v)
     \\layer b_uncov_v = b.not_covering(v)
+    \\layer b_two_a = b.interacting(a, 2, 3)
     \\layer ab_holes = a_or_v.holes()
     \\layer a_big = a.with_area(>= 0.005um2)
     \\layer a_wide = a.with_width(> 60nm)
@@ -124,6 +125,7 @@ pub const test_deck =
     \\rule aob.space space(a_over_b) >= 50nm
     \\rule bcv.width width(b_cov_v) >= 40nm
     \\rule bucv.notch notch(b_uncov_v) >= 35nm
+    \\rule b2a.width width(b_two_a) >= 40nm
     \\rule eaob.width width(a_over_b.edges() and b.edges()) >= 40nm
     \\rule abh.area area(ab_holes) >= 3000nm2
     \\rule abig.space space(a_big) >= 60nm

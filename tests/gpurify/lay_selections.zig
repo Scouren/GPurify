@@ -57,6 +57,15 @@ fn interactionsInto(arena: Allocator, cases: *std.ArrayList(Fixture)) !void {
         .{ "a.not_interacting(b)", try c.areas(arena, &.{ 10_000, 10_000 }) },
         .{ "a.interacting(b) not a.inside(b) not a.outside(b)", try c.areas(arena, &.{60_000}) },
     }, contact));
+    // One `b` shape touches three shapes of `a`, once two abutting ones merge.
+    try cases.append(arena, try derived(arena, "derived/interacting_count", cat, ab, &.{
+        .{ "b.interacting(a, 3, 3)", try c.areas(arena, &.{1_000_000}) },
+        .{ "b.interacting(a, 3)", try c.areas(arena, &.{1_000_000}) },
+        .{ "b.not_interacting(a, 1, 2)", try c.areas(arena, &.{1_000_000}) },
+        .{ "b.interacting(a, 4)", try c.areas(arena, &.{}) },
+        .{ "b.interacting(a, 1, 2)", try c.areas(arena, &.{}) },
+        .{ "b.not_interacting(a, 3)", try c.areas(arena, &.{}) },
+    }, contact));
     var ringed = try boxes(arena, "a", &.{ .{ 100, 100, 200, 200 }, .{ 400, 450, 600, 550 }, .{ 250, 450, 350, 550 } });
     try c.ring(arena, &ringed, "b", .{ 0, 0, 1000, 1000 }, .{ 300, 300, 700, 700 });
     try cases.append(arena, try derived(arena, "derived/inside_outside_ring", cat, ab, &.{

@@ -1,0 +1,5 @@
+00031	N3851	`require"logger"`
+00032	N3851	`require"etc"`
+00033	N3851	`require"set"`
+00036	E3807	`require_relative"rule_framework"`: require_relative, which no earlier statement assigns
+00036	E3820	`require_relative`: it may change any variable, function or method, so no line after it is read

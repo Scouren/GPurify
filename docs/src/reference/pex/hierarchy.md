@@ -60,10 +60,11 @@ Standard output holds the hierarchical netlist:
 | Format | Holds |
 |---|---|
 | `--format spef` | One SPEF document per master, then the top's, in one stream; each opens with `*SPEF`. A master's internal net is `n<class>` (its nodes `n<class>:<index>`) and a port `p<class>`, listed under `*PORTS`. The top's document has a `*DEFINE X<i> "<master>"` per instance, then the nets extracted in context, named by their labels, each `*CONN` listing an `*I X<i>:p<class>` per instance port on it, and a zero ohm `*RES` line tying that pin to the node it meets. With corners every value is the `min:typ:max` envelope of each document's own networks. |
-| `--format dspf`, `--format spice` | A `.subckt` per master, its pins its ports, its cards its devices and its internal nets' elements; then the top's `.subckt` with an `X<i>` call per instance on the nodes its ports meet, the devices no master holds, and the context's elements. Nodes are spelled as the flat writers spell them; a top net with no label of its own is `n<number>`, the same name in every format, and the top's SPEF header counts them. |
+| `--format dspf`, `--format spice` | A `.subckt` per master, its pins its ports, its cards its devices and its internal nets' elements; then the top's `.subckt` with an `X<i>` call per instance on the nodes its ports meet, the devices no master holds, and the context's elements. Nodes are spelled as the flat writers spell them; a top net with no label of its own is `n<number>`, the same name in every format and the number the flat file gives that net, and the top's SPEF header counts them. An internal net's `n<class>` is a number of its master, not of the flat file. |
 
 A device belongs to the instance that extracts one of its terminals' nets, and is written once, in
-the master, under the name of its place there (`M0`, `M1`): the hierarchy has no schematic names.
+the master, under the name of its place there (`M0`, `M1`): the hierarchy has no schematic names,
+of nets either, so with a matched `--reference` the names of the two files can differ.
 A terminal on a net the master does not extract has a pin of its own, `t<device>_<terminal>`, which
 each call ties to the node that terminal sits on. When a device joins nets of two instances, or two
 instances of a cell do not have the same devices with the same sizes, no one subcircuit can hold

@@ -31,7 +31,7 @@
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto`, `deriveLayerInto`, `deriveTextLayerInto`, `PlacedSlice`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn`, `rootTextsInto` (hierarchy.zig): the same library kept as cells,
+//!   `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig), `CellTexts`, `cellTextsInto`, `selectionReads` (selection_texts.zig): the same library kept as cells,
 //!   `UnknownLayer`, `unknownInto` (unknown_layers.zig)
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
@@ -93,7 +93,9 @@ pub const layout = struct {
     pub const unknownInto = @import("unknown_layers.zig").unknownInto;
     pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
     pub const rootLabelsOn = @import("hierarchy.zig").rootLabelsOn;
-    pub const rootTextsInto = @import("hierarchy.zig").rootTextsInto;
+    pub const CellTexts = @import("selection_texts.zig").CellTexts;
+    pub const cellTextsInto = @import("selection_texts.zig").cellTextsInto;
+    pub const selectionReads = @import("selection_texts.zig").reads;
     pub const deriveTextLayerInto = @import("derive_layers.zig").deriveTextLayerInto;
     pub const PlacedSlice = @import("derive_layers.zig").PlacedSlice;
 };
@@ -136,6 +138,7 @@ test {
     _ = @import("flat_count.zig");
     _ = @import("flatten.zig");
     _ = @import("hierarchy.zig");
+    _ = @import("selection_texts.zig");
     _ = @import("derive_layers.zig");
     _ = @import("label_bind.zig");
     _ = @import("virtual_colon.zig");
