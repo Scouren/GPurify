@@ -55,9 +55,10 @@ test "every tree row is within its stated bound of the dense row" {
     // `|tree − dense| ≤ Σ_accepted |x|·(b/r)³/(r − b)` (`boundRow`), plus
     // the round-off of summing the row (1e-12 of its absolute far field);
     // and the bound under `θ³(1 + θ)/(1 − θ)` times that absolute field
-    // (a panel is at most `b` farther than its cell's centre), at three `θ`. Fails if a moment is shifted wrong, an image moment is not
-    // mirrored, a near pair is summed twice, or a cell is accepted that
-    // holds one.
+    // (a panel is at most `b` farther than its cell's centre), at three
+    // `θ`. Fails if a near pair is summed twice or a cell is accepted that
+    // holds one. The bound is a hundred times the error seen here, so a
+    // wrong second moment passes under it: the next test holds the moments.
     var m: extract.mesh.Mesh = .empty;
     defer m.deinit(gpa);
     try meshOf(&m);
@@ -115,6 +116,57 @@ test "every tree row is within its stated bound of the dense row" {
         }
         // The bound is a worst case; the error itself is far under it.
         try testing.expect(worst < ceiling);
+    }
+}
+
+test "the tree's error falls as the fourth power of the distance" {
+    // Oracle: the order of the truncation, against the charges summed one by
+    // one. An expansion cut after the quadrupole errs as r^-4, so twice the
+    // distance divides the largest error over eight directions by about 16;
+    // a wrong second moment errs as r^-3 (8), a wrong dipole as r^-2 (4).
+    // 128 charges of one sign in a cube of side 2, one cell to rows 20 and
+    // 40 away and split along all three axes, so every second moment is
+    // shifted: on the plane, where the image's own moments count, and 100
+    // above it, where the image no longer cancels an error in the moments
+    // along the plane.
+    const charges = 128;
+    const directions = 8;
+    const small: [charges + 2 * directions]f64 = @splat(0.01);
+    var rng: testgen.Rng = .init(0x7f1);
+    for ([2]f64{ 0.0, 100.0 }) |height| {
+        var at: [3][charges + 2 * directions]f64 = undefined;
+        for (0..charges) |j| {
+            at[0][j] = 2.0 * rng.unit() - 1.0;
+            at[1][j] = 2.0 * rng.unit() - 1.0;
+            at[2][j] = height + 2.0 * rng.unit();
+        }
+        for ([2]f64{ 20.0, 40.0 }, 0..) |r, ring| for (0..directions) |k| {
+            const i = charges + ring * directions + k;
+            const steep = k % 2 == 0;
+            at[0][i] = r * @as(f64, if (steep) 0.6 else 0.8) * @as(f64, if (k & 2 == 0) 1.0 else -1.0);
+            at[1][i] = r * @as(f64, if (steep) 0.48 else 0.36) * @as(f64, if (k & 4 == 0) 1.0 else -1.0);
+            at[2][i] = height + r * @as(f64, if (steep) 0.64 else 0.48);
+        };
+        var x: [charges]f64 = undefined;
+        for (&x) |*v| v.* = rng.unit();
+        var t: tree.Tree = .empty;
+        defer t.deinit(gpa);
+        try t.buildInto(gpa, at[0][0..charges], at[1][0..charges], at[2][0..charges], small[0..charges], tree.default_theta);
+        try testing.expect(t.cellCount() > 1);
+        t.momentsOf(at[0][0..charges], at[1][0..charges], at[2][0..charges], &x);
+        const c = .{ .cx = &at[0], .cy = &at[1], .cz = &at[2], .half_diagonal = &small, .factor = @as(f64, 1.0) };
+        var worst: [2]f64 = @splat(0.0);
+        for (&worst, 0..) |*w, ring| for (0..directions) |k| {
+            const i = charges + ring * directions + k;
+            var exact: f64 = 0.0;
+            for (x, 0..) |q, j| {
+                const plane = (at[0][i] - at[0][j]) * (at[0][i] - at[0][j]) + (at[1][i] - at[1][j]) * (at[1][i] - at[1][j]);
+                exact += q / @sqrt(plane + (at[2][i] - at[2][j]) * (at[2][i] - at[2][j]));
+                exact -= q / @sqrt(plane + (at[2][i] + at[2][j]) * (at[2][i] + at[2][j]));
+            }
+            w.* = @max(w.*, @abs(tree.farRow(&t, c, i, &x) - exact));
+        };
+        try testing.expect(worst[0] > 12.5 * worst[1]);
     }
 }
 
