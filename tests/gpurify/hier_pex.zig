@@ -15,6 +15,7 @@
 //! - conductors and cuts that are derived layers, on a deck written here
 //!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
+//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`: shared with hier_pex_placements.zig
 
 const std = @import("std");
 const testing = std.testing;
@@ -28,7 +29,8 @@ const ParasiticNetwork = extract.network.ParasiticNetwork;
 const gpa = testing.allocator;
 const io = testing.io;
 
-const deck =
+/// The closed-form deck of this file's layouts, every layer drawn.
+pub const deck =
     \\grid 1nm
     \\extraction rcc coupling_halo 10
     \\layer met1 = gds(1, 0)
@@ -133,7 +135,7 @@ fn recordOf(bytes: []const u8, kind: u16) !usize {
 
 /// One PEX-only run, flat or hierarchical, on `threads` workers. A `text`
 /// that names a shipped deck is that deck.
-fn runPex(a: Allocator, bytes: []const u8, text: []const u8, hierarchical: bool, threads: u16) !gpurify.Run {
+pub fn runPex(a: Allocator, bytes: []const u8, text: []const u8, hierarchical: bool, threads: u16) !gpurify.Run {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes });
@@ -206,7 +208,9 @@ fn expectSums(want: *const Sums, got: *const Sums, rel: f64) !void {
     try testing.expectEqual(want.count(), got.count());
 }
 
-fn expectFlatEqual(a: Allocator, flat: *const gpurify.Run, hier: *const gpurify.Run) !void {
+/// The hierarchical run's netlist, flattened by `reference`, and its own
+/// flat network equal the flat run's, at every stack.
+pub fn expectFlatEqual(a: Allocator, flat: *const gpurify.Run, hier: *const gpurify.Run) !void {
     const hp = &(hier.outputs.pex_hier orelse return error.TestUnexpectedFlat);
     try testing.expectEqual(flat.outputs.corners.items.len + 1, hp.top.len);
     for (0..hp.top.len) |s| {
@@ -261,7 +265,7 @@ fn spiceTotals(a: Allocator, text: []const u8) !Totals {
 }
 
 /// A hierarchical run's SPICE netlist.
-fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
+pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     var plan: gpurify.@"export".hier_spef.Plan = .{};
     try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
     var cards: gpurify.hier_pex.cards.Cards = .{};
