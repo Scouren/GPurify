@@ -32,11 +32,20 @@ pub const Diag = struct {
 /// The stable code of a deck error in the measure language, `include` or
 /// `hierarchy` (docs/src/reference/deck/measure.md, include.md): never
 /// renumbered or reused; tests pin the code, not the message. The thousands
-/// digit is the deck reader (3), the hundreds the statement family: 1 the
-/// measure language, 2 `include`, 3 `hierarchy`. `none`: a diagnostic from
-/// before the codes, rendered as it always was.
+/// digit is the deck reader (3), the hundreds the statement family: 0
+/// `fill`, 1 the measure language, 2 `include`, 3 `hierarchy`. `none`: a
+/// diagnostic from before the codes, rendered as it always was.
 pub const Code = enum(u16) {
     none = 0,
+    E3001 = 3001,
+    E3002 = 3002,
+    E3003 = 3003,
+    E3004 = 3004,
+    E3005 = 3005,
+    E3006 = 3006,
+    E3007 = 3007,
+    E3008 = 3008,
+    E3009 = 3009,
     E3101 = 3101,
     E3102 = 3102,
     E3103 = 3103,
@@ -83,6 +92,15 @@ pub const Code = enum(u16) {
     pub fn title(c: Code) []const u8 {
         return switch (c) {
             .none => "",
+            .E3001 => "a `fill` length out of its range",
+            .E3002 => "a `fill` density target out of its range",
+            .E3003 => "`fill` sizes that do not strictly decrease",
+            .E3004 => "a `keep_by` layer not on the line's `avoid` list, or given twice",
+            .E3005 => "a timing-aware `fill` key without the key it needs",
+            .E3006 => "timing-aware `fill` in a deck without the stack its coupling estimate reads",
+            .E3007 => "a malformed `masks` list, or a mask key without the other",
+            .E3008 => "a grounded `fill` key without the keys it needs, or a tie its squares cannot hold",
+            .E3009 => "grounded `fill` in a deck with no via that joins the fill to another conductor",
             .E3101 => "unknown name in an expression",
             .E3102 => "the two sides have different dimensions",
             .E3103 => "a number where a condition is needed",

@@ -67,8 +67,9 @@ pub const Command = union(enum) {
     /// `xor`: compare `inputs.layout` with this layout instead of checking.
     xor: []const u8,
     /// `fill` or `enhance`: the edit and the GDSII file it writes; the
-    /// report is DRC's on that file.
-    edit: struct { edit: Edit, output: []const u8 },
+    /// report is DRC's on that file. `eco`: `fill --eco`, over the fill of
+    /// an earlier run.
+    edit: struct { edit: Edit, output: []const u8, eco: bool = false },
     /// `lib`: a macro's Liberty files instead of a check.
     lib: Lib,
     /// `system`: the system description, its netlist `inputs.reference[0]`;
@@ -251,6 +252,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var l2n: ?[]const u8 = null;
     var lvsdb: ?[]const u8 = null;
     var early = false;
+    var eco = false;
     var early_rules = false;
     var floorplan = false;
     var debug_files: debug.Files = .{};
@@ -281,10 +283,10 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         const row = options.rows.get(f);
         if (row.value == null) {
             if (eq != null) return usage(arena, message, "{s} takes no value", .{name});
-            if (f == .early or f == .@"early-rules" or f == .floorplan) {
+            if (f == .early or f == .@"early-rules" or f == .floorplan or f == .eco) {
                 if (seen.contains(f)) return usage(arena, message, "{s} was given twice", .{name});
                 seen.insert(f);
-                if (f == .early) early = true else if (f == .floorplan) floorplan = true else early_rules = true;
+                if (f == .early) early = true else if (f == .eco) eco = true else if (f == .floorplan) floorplan = true else early_rules = true;
                 continue;
             }
             // `deck`'s own switch: the takes check below refuses it here.
@@ -418,7 +420,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             // `deck`'s own: the takes check below refuses them here.
             .from, .precision, .rd => {},
             // A switch was answered above: it takes no value.
-            .help, .version, .early, .@"early-rules", .floorplan, .partial => unreachable,
+            .help, .version, .early, .@"early-rules", .floorplan, .eco, .partial => unreachable,
         }
     }
 
@@ -433,7 +435,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .erc => .{ .checks = .{ .erc = true }, .intent = true, .currents = true, .reference = true, .hierarchy = true },
         .lvs => .{ .checks = .{ .lvs = true }, .reference = true },
         // `pex`'s reference names its netlist (PEX-017), through LVS.
-        .pex => .{ .checks = .{ .pex = true }, .quasistatic = true, .reference = true },
+        .pex => .{ .checks = .{ .pex = true }, .quasistatic = true, .reference = true, .hierarchy = true },
         // `all` keeps LVS selected without a reference, so it reports Skipped.
         .all => .{ .checks = .all, .intent = true, .currents = true, .reference = true, .hierarchy = true },
         // `lib` cross-checks a reference against its spec's pins; `system`'s
@@ -481,6 +483,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     if (quasistatic.items.len > 0 and !takes.quasistatic) return usage(arena, message, "{s} takes no --quasistatic", .{word});
     if (hierarchy != null and !takes.hierarchy) return usage(arena, message, "{s} takes no --hierarchy", .{word});
     if (sub == .erc and hierarchy == .tiled) return usage(arena, message, "erc runs flat or hierarchical: --hierarchy tiled tiles DRC alone", .{});
+    if (sub == .pex and hierarchy == .tiled) return usage(arena, message, "pex runs flat or hierarchical: --hierarchy tiled tiles DRC alone", .{});
     if (netlist_only and hierarchy != null) return usage(arena, message, "--hierarchy reads a layout's cells, and erc on a netlist alone reads no layout", .{});
     if (tile_um != null and hierarchy != .tiled) return usage(arena, message, "--tile sizes the tiles of --hierarchy tiled, which was not given", .{});
     if (random_walk != null and !takes.quasistatic) return usage(arena, message, "{s} takes no --random-walk", .{word});
@@ -540,7 +543,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .noise_map = noise_map != null, .floorplan = floorplan },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .pex_hierarchical = checks.pex and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .noise_map = noise_map != null, .floorplan = floorplan },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -576,7 +579,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     cli.command = if (is_lib)
         .{ .lib = .{ .spec = spec.?, .output_dir = output_dir.?, .lef = if (lef.items.len > 0) lef.items[0] else null } }
     else if (edit) |e|
-        .{ .edit = .{ .edit = e, .output = layouts.items[1] } }
+        .{ .edit = .{ .edit = e, .output = layouts.items[1], .eco = eco } }
     else if (sub == .xor)
         .{ .xor = layouts.items[1] }
     else
@@ -786,6 +789,11 @@ test "the defaults are text, auto and one thread per cpu" {
     try testing.expectEqual(.hierarchical, (try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.erc_mode.?);
     try testing.expectEqual(.tiled, (try parseLine(a, "all t --deck d --hierarchy tiled")).options.erc_mode.?);
     try testing.expectEqual(null, (try parseLine(a, "erc t --deck d")).options.erc_mode);
+    // PEX follows --hierarchy hierarchical alone, on pex and all.
+    try testing.expect((try parseLine(a, "pex t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
+    try testing.expect((try parseLine(a, "all t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
+    try testing.expect(!(try parseLine(a, "pex t --deck d --hierarchy flat")).options.pex_hierarchical);
+    try testing.expect(!(try parseLine(a, "erc t --deck d --hierarchy hierarchical")).options.pex_hierarchical);
 }
 
 test "an edit writes its second file and reports drc" {
@@ -800,12 +808,24 @@ test "an edit writes its second file and reports drc" {
         const cli = try parseLine(a, try std.fmt.allocPrint(a, "{s} a.gds b.gds --deck d --format json", .{word}));
         try testing.expectEqual(edit, cli.command.edit.edit);
         try testing.expectEqualStrings("b.gds", cli.command.edit.output);
+        try testing.expect(!cli.command.edit.eco);
         try testing.expectEqual(gpurify.Checks{ .drc = true }, cli.options.checks);
         try testing.expectEqual(Format.json, cli.format);
         inline for (.{ "{s} a.gds --deck d", "{s} a.def b.gds --deck d", "{s} a.gds b.gds --deck d --quasistatic n" }) |bad| {
             _ = try refusal(a, try std.fmt.allocPrint(a, bad, .{word}));
         }
     }
+}
+
+test "--eco is fill's alone" {
+    // Oracle: construct-from-answer, against docs/src/reference/cli.md
+    // (Options): a switch `fill` takes and `enhance` and `drc` refuse.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expect((try parseLine(a, "fill a.gds b.gds --deck d --eco")).command.edit.eco);
+    _ = try refusal(a, "enhance a.gds b.gds --deck d --eco");
+    _ = try refusal(a, "drc a.gds --deck d --eco");
 }
 
 test "the marker outputs read back as given" {
@@ -975,6 +995,7 @@ test "every malformed command line is refused with its message" {
         .{ "all t --deck d --resume c --checkpoint c", "--checkpoint and --resume were both given; a run starts a checkpoint directory or resumes one" },
         .{ "xor t u --deck d --resume c", "xor takes no --resume" },
         .{ "erc t --deck d --hierarchy tiled", "erc runs flat or hierarchical: --hierarchy tiled tiles DRC alone" },
+        .{ "pex t --deck d --hierarchy tiled", "pex runs flat or hierarchical: --hierarchy tiled tiles DRC alone" },
         .{ "erc --reference r.sp --deck d --hierarchy flat", "--hierarchy reads a layout's cells, and erc on a netlist alone reads no layout" },
         .{ "xor t u --deck d --hierarchy hierarchical", "xor takes no --hierarchy" },
     };

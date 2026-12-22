@@ -22,6 +22,9 @@
 //!
 //! Contents:
 //! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn namedNets(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, out: *std.ArrayList(u32)) Allocator.Error!?[]const u8`
+//! - `pub fn fieldOverlay(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, shapes: FieldShapes, stack: *const ProcessStack, random_walk: ?f64, net: *ParasiticNetwork, why: *[]const u8) Allocator.Error!?void`,
+//!   `pub const FieldShapes = struct { store, poly_net, nets, selected }`, `pub const soft_via`
 //! - `pub fn reciprocityRefusal(arena: Allocator, accuracy: Accuracy) Allocator.Error!?[]const u8`
 //! - `pub const walk_reciprocity: f64`, `pub fn walkAccuracyRefusal(arena: Allocator, report: extract.frw.Report, target: f64) Allocator.Error!?[]const u8`
 //! - `pub const no_halo`, `pub fn couplingHalo(extraction: ingest.deck.Extraction) ?f64`
@@ -31,6 +34,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Device = geom.Device;
 const LayerId = geom.LayerId;
@@ -64,6 +68,18 @@ const substrate = @import("substrate/root.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
+
+/// The shapes `fieldOverlay` solves over: a store, its per-polygon net
+/// column and nets, and the nets solved, ascending.
+pub const FieldShapes = struct {
+    store: *const geom.GeometryStore,
+    poly_net: []const u32,
+    nets: *const extract.NetPolys,
+    selected: []const u32,
+};
+
+/// The refusal of a deck with a `connect soft_via`.
+pub const soft_via = "`connect soft_via` joins one way, and the resistor network joins each via both ways";
 
 /// How far apart, in their own standard errors, a random-walk solve's two
 /// estimates of one coupling may be: a correct solve's pair exceeds 6 once
@@ -355,22 +371,11 @@ const Pex = struct {
 };
 
 pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus {
-    if (loaded.deck.deck.connectivity.soft_cut.len > 0) return .{ .refused = "`connect soft_via` joins one way, and the resistor network joins each via both ways" };
+    if (loaded.deck.deck.connectivity.soft_cut.len > 0) return .{ .refused = soft_via };
     // The names are the user's input, refused before any extraction.
     var selected: std.ArrayList(u32) = .empty;
-    for (names) |name| {
-        // `get`, never `intern`: a name the run never saw is not a net.
-        const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
-        switch (pieces.len) {
-            1 => try selected.append(scratch, @backingInt(pieces[0])),
-            0 => return .{ .refused = try std.fmt.allocPrint(run_arena, "no extracted net is named {s}, so it cannot be field solved", .{name}) },
-            else => return .{ .refused = try std.fmt.allocPrint(run_arena, "{s} labels {d} disconnected nets, an open, so no one net of that name can be field solved", .{ name, pieces.len }) },
-        }
-    }
-    // A net named twice is one conductor: solved twice, it is a singular
-    // system that never converges.
-    std.mem.sort(u32, selected.items, {}, std.sort.asc(u32));
-    const unique = dedup(selected.items);
+    if (try namedNets(scratch, run_arena, loaded, extracted, names, &selected)) |why| return .{ .refused = why };
+    const unique = selected.items;
 
     var nets: extract.NetPolys = .empty;
     try nets.buildInto(scratch, extracted.nets.netColumn(), extracted.nets.netCount());
@@ -449,6 +454,43 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     if (try pex_select.selectOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     if (try pex_reduce.reduceOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     return .ran;
+}
+
+/// The nets `names` label, the `--quasistatic` nets, ascending and each
+/// once (a net named twice is one conductor: solved twice, it is a
+/// singular system that never converges), appended to `out` in
+/// `scratch`; null when done. A name on no net, or on several (an open),
+/// returns the refusal, in `run_arena`, before any extraction.
+pub fn namedNets(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, out: *std.ArrayList(u32)) Allocator.Error!?[]const u8 {
+    assert(out.items.len == 0);
+    for (names) |name| {
+        // `get`, never `intern`: a name the run never saw is not a net.
+        const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
+        switch (pieces.len) {
+            1 => try out.append(scratch, @backingInt(pieces[0])),
+            0 => return try std.fmt.allocPrint(run_arena, "no extracted net is named {s}, so it cannot be field solved", .{name}),
+            else => return try std.fmt.allocPrint(run_arena, "{s} labels {d} disconnected nets, an open, so no one net of that name can be field solved", .{ name, pieces.len }),
+        }
+    }
+    std.mem.sort(u32, out.items, {}, std.sort.asc(u32));
+    out.shrinkRetainingCapacity(dedup(out.items).len);
+    assert(std.sort.isSorted(u32, out.items, {}, std.sort.asc(u32)));
+    return null;
+}
+
+/// `net`, the closed forms over `store`'s nets (`nets`, on `poly_net`)
+/// on `stack`, with the `selected` nets (ascending) solved by boundary
+/// elements, or by random walk to `random_walk`, and laid over it as
+/// the nominal extraction lays them: the hierarchical route's context
+/// (hier_pex/networks.zig), which holds every solved net whole. Null
+/// with `why` set, in `run_arena`, when the solve refuses. The deck must
+/// state no fill and no process effects (the route sends those flat).
+pub fn fieldOverlay(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, shapes: FieldShapes, stack: *const ProcessStack, random_walk: ?f64, net: *ParasiticNetwork, why: *[]const u8) Allocator.Error!?void {
+    assert(shapes.selected.len != 0 and shapes.poly_net.len == shapes.store.polyCount());
+    assert(loaded.deck.deck.pex_models.fill.items.len == 0);
+    const conn = &loaded.deck.deck.connectivity;
+    const p: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = shapes.store, .poly_net = shapes.poly_net, .nets = shapes.nets, .selected = shapes.selected, .random_walk = random_walk };
+    return p.fieldSolve(stackOf(stack), .{ .cut = conn.via_cut, .connects = conn.via_connects }, net, why);
 }
 
 /// The refusal when the matrix is not reciprocal within what its solve

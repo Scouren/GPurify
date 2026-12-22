@@ -234,7 +234,7 @@ test "a tiled run on one worker and on four gives the same rows and runs" {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = if (paths.slow_tests) 20_000 else 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.deckText(&deck.writer, s.window);
         const loaded = try common.loadCells(a, s.cells, deck.written());
@@ -283,7 +283,7 @@ test "translating the layout by a non-multiple of the tile edge translates the f
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const s = try synth.generate(a, .{ .seed = 2, .shapes = 5_000 });
+    const s = try synth.generate(a, .{ .seed = 2, .shapes = if (paths.slow_tests) 20_000 else 5_000 });
     const moved = try synth.transformed(a, &s, .{ .offset = .{ 1234, -567 } });
     var deck: std.Io.Writer.Allocating = .init(a);
     try synth.scripts.localDeckText(&deck.writer);
@@ -308,7 +308,7 @@ test "a DRC-only tiled run builds no flat store and gives the flat run's JSON by
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = if (paths.slow_tests) 20_000 else 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.localDeckText(&deck.writer);
         var tmp = testing.tmpDir(.{});

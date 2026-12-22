@@ -97,6 +97,7 @@
   - [PEX output formats](reference/pex/output.md)
   - [Parasitic database (GPDB)](reference/pex/database.md)
   - [Supply grid export](reference/pex/rail.md)
+  - [Hierarchical extraction](reference/pex/hierarchy.md)
 - [Run features](reference/run-features.md)
 - [Glossary](reference/glossary.md)
 

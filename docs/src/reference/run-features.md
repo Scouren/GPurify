@@ -358,7 +358,22 @@ the density layer. It stays `keep` from every shape of the `avoid` layers, diago
 corners, and `space` from fill already drawn. GPurify takes squares in rows from the bottom,
 left to right. It takes one only while a window that holds it is below a `density` or
 `global_density` minimum, and only if no window that holds it would then pass a maximum. A window
-with no room left stays short, and its rule reports it.
+the grid leaves short is packed again off the grid, from its bottom-left corner up. One that is
+still short stays so, and its rule reports it.
+
+The line can raise the targets: `cover_density` fills every window to a fraction, `density_balance`
+keeps neighbouring windows within a step of each other, and `density_cmp` keeps every window within
+a range of the densest. It can give several sizes, largest first, a row `stagger`, and a keep per
+avoided layer (`keep_by`). With `critical "<pattern>"` it keeps `critical_keep` from the matching
+nets, estimates the lateral coupling each square adds to them with the analytical extraction's
+parallel-plate term, folds each square in as PEX's `pex_fill` treatment does (floating by
+default), and reports the added capacitance per net; `max_coupling` is held to an upper bound of
+it. With `masks` each square goes on the mask with less metal around it, `mask_space` from its own
+mask's shapes. With `ground` each square is tied to a net by a cut, or by a bar to a tied
+neighbour, and one that cannot be is not drawn. `--eco` re-fills an edited filled layout: it takes
+out the squares the edit blocks, fills what is then short and leaves every other byte alone.
+Site blocking runs tile by tile on `--threads` threads; the output is the same bytes for any tile
+size and thread count.
 
 ![A 40 µm die with met1 bars along the bottom and top and a nofill box in the middle; 80 fill squares bring each of four 20 µm windows to 0.3 density](../diagrams/flow-007.svg)
 
@@ -417,10 +432,12 @@ to standard error; the report goes to standard output.
 | `keep` | length | The least distance from every shape of the `avoid` layers. Zero or more. |
 | `avoid` | list of layers | The layers fill keeps away from: the drawn metal and any no-fill layer. |
 
-**Status and limits.** Partial. Fill is square, single-size and on one grid: no staggered or
-multi-size fill. It reads no `density_balance`, `cover_density` or `density_cmp` rules, and it is
-not timing-aware. Two `fill` lines for one density layer each fill as if the other drew nothing.
-Every layer a line reads must be rectilinear. Open issue:
+**Status and limits.** Implemented. Fill is square. The reported coupling is lateral: coupling to
+the layers above and below, and between squares, is not in it, and `max_coupling` is held to an
+upper bound instead. With `link`, a window with no
+ground shape of its own can stay short beside one that is full. Fill reads the flat layout, not the hierarchy. Two `fill` lines for one
+density layer each fill as if the other drew nothing. Every layer a line reads must be rectilinear.
+The optional keys are on the [fill and enhance](deck/fill-and-enhance.md) page. Open issue:
 [FLOW-007: Fill insertion](https://github.com/OpenFAT/GPurify/issues/15).
 
 **Sources.** KLayout `Cell#fill_region`; OpenROAD `density_fill`; Siemens Calibre SmartFill;
