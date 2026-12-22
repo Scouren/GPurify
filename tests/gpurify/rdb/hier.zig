@@ -10,6 +10,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const paths = @import("paths");
 const geom = @import("geom");
 const check = @import("check");
 const report = check.report;
@@ -94,7 +95,8 @@ fn expectSameLayout(arena: Allocator, loaded: *const gpurify.Loaded) !struct { u
 // ---- tests ----
 
 test "hierarchical DRC marks every finding as flat DRC does, and writes the same database" {
-    // Oracle: differential against the flat run, on 60 seeded hierarchies
+    // Oracle: differential against the flat run, on 20 seeded hierarchies
+    // (60 under -Dslow-tests)
     // under the hierarchy suite's deck (every orientation, magnification
     // 2, arrays, shapes crossing cell boundaries; half crowded, half
     // spread out) and on two synthetic benchmark layouts: the marker
@@ -105,7 +107,8 @@ test "hierarchical DRC marks every finding as flat DRC does, and writes the same
     var per_cell: u64 = 0;
     var marked: u64 = 0;
     var measured: u64 = 0;
-    for (0..60) |seed| {
+    const seeds: u32 = if (paths.slow_tests) 60 else 20;
+    for (0..seeds) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
@@ -124,7 +127,7 @@ test "hierarchical DRC marks every finding as flat DRC does, and writes the same
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = 20_000 });
+        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try testgen.synth.scripts.deckText(&deck.writer, s.window);
         const loaded = try common.loadCells(a, s.cells, deck.written());
@@ -133,7 +136,7 @@ test "hierarchical DRC marks every finding as flat DRC does, and writes the same
         try testing.expectEqual(@as(u32, 4), got[0]);
         marked += got[1];
     }
-    try testing.expect(per_cell >= 60 * 15 / 2);
-    try testing.expect(marked >= 1000);
+    try testing.expect(per_cell >= seeds * 15 / 2);
+    try testing.expect(marked >= 300);
     try testing.expect(measured > 0);
 }

@@ -1,4 +1,15 @@
 //! geom suite, ported from crates/geom/tests (units and core).
+const std = @import("std");
+
+test "the testing allocator records no stack traces unless asked" {
+    // Oracle: std.heap.SafeAllocator's own setting, against the edit
+    // build.zig makes to Zig's test runner. If a new Zig words its runner
+    // differently the edit misses, every suite pays a stack unwind per
+    // allocation again (three to ten times the run time), and this fails.
+    const recorded = std.testing.allocator_instance.stack_trace_size != 0;
+    try std.testing.expect(@import("paths").alloc_traces or !recorded);
+}
+
 test {
     _ = @import("geom/units.zig");
     _ = @import("geom/bbox_laws.zig");
