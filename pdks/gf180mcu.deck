@@ -1419,6 +1419,52 @@ rule MDP.16b forbidden(contact.interacting(pcomp.inside(mvpsd) and mdp_mk) not p
 # MDP.17c, a DNWELL ring holds an NCOMP tap; a DNWELL inside the ring's hole is no ring.
 rule MDP.17c forbidden(dnwell.interacting(dnwell.holes().sized(5nm) not dnwell.holes()).not_covering(ncomp))
 
+# --- Implants round the other COMP ---
+layer nwell_far = nwell_n_dn.sized(430nm)
+layer nwell_deep = nwell_n_dn.sized(-430nm)
+layer nwell_rim = nwell_n_dn not nwell_deep
+layer lvpwell_far = lvpwell_dn.sized(430nm)
+layer lvpwell_deep = lvpwell_dn.sized(-430nm)
+layer lvpwell_rim = lvpwell_dn not lvpwell_deep
+layer np_free = nplus.not_interacting(ncomp.interacting(pcomp))
+layer np_butt = nplus.edges() and pcomp.edges()
+layer np_ends = ncomp.edges() not pplus.edges()
+rule NP.3a space(np_free, (pcomp and nwell) or (pcomp and dnwell not lvpwell)) >= 160nm
+rule NP.3bi space(np_free and lvpwell_dn, pcomp and lvpwell_rim) >= 160nm
+rule NP.3bii space(np_free and lvpwell_dn, pcomp and lvpwell_deep) >= 80nm
+rule NP.3ci space(np_free not dnwell, pcomp and nwell_far not dnwell) >= 160nm
+rule NP.3cii space(np_free not dnwell, pcomp not dnwell not nwell_far) >= 80nm
+rule NP.4a forbidden(np_butt.extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm) and pgate)
+rule NP.4b forbidden(poly2.edges().interacting(pgate).inside_part(pgate.sized(320nm)).extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm) and nplus)
+rule NP.5b enclosure(np_ends.outside_part((nwell or dnwell) not lvpwell), nplus) >= 160nm
+layer np_dn_tap = (ncomp.inside(dnwell) not ncomp.inside(lvpwell)).edges() not pplus.edges()
+rule NP.5ci enclosure(np_dn_tap.inside_part(lvpwell_far).with_length(>= 5nm), nplus) >= 160nm
+rule NP.5cii enclosure(np_dn_tap not np_dn_tap.inside_part(lvpwell_far), nplus or pplus, euclidean) >= 20nm
+layer np_nw_tap = ncomp.interacting(nwell).outside(dnwell).edges() not pplus.edges()
+rule NP.5di enclosure(np_nw_tap.inside_part(nwell_rim).with_length(>= 5nm), nplus) >= 160nm
+rule NP.5dii enclosure(np_nw_tap.inside_part(nwell_n_dn) not np_nw_tap.inside_part(nwell_rim), nplus or pplus, euclidean) >= 20nm
+rule NP.11 forbidden(np_butt.inside_part((nwell_far not nwell_n_dn.sized(-5nm)) or lvpwell_rim))
+rule NP.12 forbidden((pgate.sized(320nm) and poly2).interacting(pgate) and nplus)
+layer pp_free = pplus.not_interacting(pcomp.interacting(ncomp))
+layer pp_butt = pplus.edges() and ncomp.edges()
+layer pp_ends = pcomp.edges() not nplus.edges()
+rule PP.3a space(pp_free, (ncomp and lvpwell) or (ncomp not nwell_n_dn)) >= 160nm
+rule PP.3bi space(pp_free and dnwell, ncomp not lvpwell_far) >= 80nm
+rule PP.3bii space(pp_free and dnwell, ncomp and lvpwell_far) >= 160nm
+rule PP.3ci space(pp_free and nwell_n_dn, ncomp and nwell_deep) >= 80nm
+rule PP.3cii space(pp_free and nwell_n_dn, ncomp and nwell_rim) >= 160nm
+rule PP.4a forbidden(pp_butt.extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm) and ngate)
+rule PP.4b forbidden(poly2.edges().interacting(ngate).inside_part(ngate.sized(320nm)).extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm) and pplus)
+rule PP.5b enclosure(pp_ends.inside_part(nwell or (dnwell not lvpwell)), pplus) >= 160nm
+layer pp_lv_tap = pcomp.interacting(lvpwell).inside(dnwell).edges() not nplus.edges()
+rule PP.5ci enclosure(pp_lv_tap.inside_part(lvpwell_dn) not pp_lv_tap.inside_part(lvpwell_rim), nplus or pplus, euclidean) >= 20nm
+rule PP.5cii enclosure(pp_lv_tap.inside_part(lvpwell_rim).with_length(>= 5nm), pplus) >= 160nm
+layer pp_sub_tap = pcomp.outside(dnwell).not_interacting(guard_ring_mk).edges() not nplus.edges()
+rule PP.5di enclosure(pp_sub_tap not pp_sub_tap.inside_part(nwell_far), nplus or pplus, euclidean) >= 20nm
+rule PP.5dii enclosure(pp_sub_tap.inside_part(nwell_far).with_length(>= 5nm), pplus) >= 160nm
+rule PP.11 forbidden(pp_butt.inside_part(nwell_rim or (lvpwell_far not lvpwell_dn.sized(-5nm))))
+rule PP.12 forbidden((ngate.sized(320nm) and poly2).interacting(ngate) and pplus)
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:

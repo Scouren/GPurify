@@ -532,22 +532,22 @@ NAT.5	NAT.5	NAT.5	agrees
 -	NAT.6	NAT.6	ours_missing	left out (deck note)
 -	NAT.8	NAT.8	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
 -	NAT.9	NAT.9	ours_missing	left out (deck note)
--	NP.11	NP.11	ours_missing	butting implant near well edge / gate extension: left out
--	NP.12	NP.12	ours_missing	butting implant near well edge / gate extension: left out
--	NP.3a	NP.3a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3bi	NP.3bi	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3bii	NP.3bii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3ci	NP.3ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3cii	NP.3cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+NP.11	NP.11	NP.11	agrees	
+NP.12	NP.12	NP.12	agrees	
+NP.3a	NP.3a	NP.3a	agrees	
+NP.3bi	NP.3bi	NP.3bi	agrees	
+NP.3bii	NP.3bii	NP.3bii	agrees	
+NP.3ci	NP.3ci	NP.3ci	agrees	
+NP.3cii	NP.3cii	NP.3cii	agrees	
 NP.3d	NP.3d	NP.3d	agrees	
 NP.3e	NP.3e	NP.3e	agrees	
--	NP.4a	NP.4a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.4b	NP.4b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5b	NP.5b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5ci	NP.5ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5cii	NP.5cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5di	NP.5di	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5dii	NP.5dii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+NP.4a	NP.4a	NP.4a	agrees	
+NP.4b	NP.4b	NP.4b	agrees	
+NP.5b	NP.5b	NP.5b	agrees	
+NP.5ci	NP.5ci	NP.5ci	agrees	
+NP.5cii	NP.5cii	NP.5cii	agrees	
+NP.5di	NP.5di	NP.5di	agrees	
+NP.5dii	NP.5dii	NP.5dii	agrees	
 NP.6	NP.6	NP.6	agrees	
 NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
@@ -572,22 +572,22 @@ O.SB.9	O.SB.9	O.SB.9	agrees
 PL.6	PL.6	PL.6	differs	GPurify's bend reads a turn of Poly2 inside COMP (a concave corner); the foundry flags every Poly2 corner inside COMP, so a straight Poly2 ending inside COMP is flagged there only (GPurify leaves it to PL.4's endcap).
 -	PL.7_LV	PL.7_LV	ours_missing	bends on COMP and 45-degree gates: needs a shape class (H)
 -	PL.7_MV	PL.7_MV	ours_missing	bends on COMP and 45-degree gates: needs a shape class (H)
--	PP.11	PP.11	ours_missing	butting implant near well edge / gate extension: left out
--	PP.12	PP.12	ours_missing	butting implant near well edge / gate extension: left out
--	PP.3a	PP.3a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3bi	PP.3bi	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3bii	PP.3bii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3ci	PP.3ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3cii	PP.3cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+PP.11	PP.11	PP.11	agrees	
+PP.12	PP.12	PP.12	agrees	
+PP.3a	PP.3a	PP.3a	agrees	
+PP.3bi	PP.3bi	PP.3bi	agrees	
+PP.3bii	PP.3bii	PP.3bii	agrees	
+PP.3ci	PP.3ci	PP.3ci	agrees	
+PP.3cii	PP.3cii	PP.3cii	agrees	
 PP.3d	PP.3d	PP.3d	agrees	
 PP.3e	PP.3e	PP.3e	agrees	
--	PP.4a	PP.4a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.4b	PP.4b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5b	PP.5b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5ci	PP.5ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5cii	PP.5cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5di	PP.5di	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5dii	PP.5dii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+PP.4a	PP.4a	PP.4a	agrees	
+PP.4b	PP.4b	PP.4b	agrees	
+PP.5b	PP.5b	PP.5b	agrees	
+PP.5ci	PP.5ci	PP.5ci	agrees	
+PP.5cii	PP.5cii	PP.5cii	agrees	
+PP.5di	PP.5di	PP.5di	agrees	
+PP.5dii	PP.5dii	PP.5dii	agrees	
 PP.6	PP.6	PP.6	agrees	
 PRES.6	PRES.6	PRES.6	agrees	
 -	PRES.9a	PRES.9a	ours_missing	RES_MK marking rules: left out
