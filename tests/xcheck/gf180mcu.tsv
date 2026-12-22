@@ -397,41 +397,41 @@ MC.1	MC.1	MC.1	agrees
 MC.2 MC.2.notch MC.2.corner	MC.2	MC.2	agrees	
 MC.3	MC.3	MC.3	agrees	
 MC.4	MC.4	MC.4	agrees	
--	MDN.1	MDN.1	ours_missing	LDMOS section: left out
--	MDN.10a	MDN.10a	ours_missing	LDMOS section: left out
--	MDN.10b	MDN.10b	ours_missing	LDMOS section: left out
--	MDN.10c	MDN.10c	ours_missing	LDMOS section: left out
--	MDN.10d	MDN.10d	ours_missing	LDMOS section: left out
--	MDN.10ei	MDN.10ei	ours_missing	LDMOS section: left out
--	MDN.10eii	MDN.10eii	ours_missing	LDMOS section: left out
--	MDN.10f	MDN.10f	ours_missing	LDMOS section: left out
--	MDN.11	MDN.11	ours_missing	LDMOS section: left out
--	MDN.12	MDN.12	ours_missing	LDMOS section: left out
--	MDN.13a	MDN.13a	ours_missing	LDMOS section: left out
--	MDN.13b	MDN.13b	ours_missing	LDMOS section: left out
--	MDN.13c	MDN.13c	ours_missing	LDMOS section: left out
--	MDN.13d	MDN.13d	ours_missing	LDMOS section: left out
--	MDN.14	MDN.14	ours_missing	LDMOS section: left out
--	MDN.15a	MDN.15a	ours_missing	LDMOS section: left out
--	MDN.15b	MDN.15b	ours_missing	LDMOS section: left out
+MDN.1	MDN.1	MDN.1	agrees	
+MDN.10a	MDN.10a	MDN.10a	agrees	
+MDN.10b MDN.10b.on	MDN.10b	MDN.10b	agrees	
+MDN.10c MDN.10c.max	MDN.10c	MDN.10c	agrees	
+MDN.10d MDN.10d.max	MDN.10d	MDN.10d	agrees	
+MDN.10ei	MDN.10ei	MDN.10ei	agrees	
+MDN.10eii	MDN.10eii	MDN.10eii	agrees	
+MDN.10f MDN.10f.out	MDN.10f	MDN.10f	agrees	
+MDN.11 MDN.11.max MDN.11.drain MDN.11.out	MDN.11	MDN.11	agrees	
+MDN.12 MDN.12.out	MDN.12	MDN.12	agrees	
+MDN.13a	MDN.13a	MDN.13a	agrees	
+MDN.13b	MDN.13b	MDN.13b	agrees	
+MDN.13c	MDN.13c	MDN.13c	agrees	
+MDN.13d MDN.13d.multi MDN.13d.butt	MDN.13d	MDN.13d	agrees	
+MDN.14	MDN.14	MDN.14	agrees	
+MDN.15a	MDN.15a	MDN.15a	agrees	
+MDN.15b	MDN.15b	MDN.15b	agrees	
 MDN.17 MDN.17.pcomp	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning) and its second clause, a forbidden row: the cross-check runs GPurify's DRC only, and does not run the ldnmos unit cells (their other rows are ours_missing)
--	MDN.2a	MDN.2a	ours_missing	LDMOS section: left out
--	MDN.2b	MDN.2b	ours_missing	LDMOS section: left out
--	MDN.3a	MDN.3a	ours_missing	LDMOS section: left out
--	MDN.3b	MDN.3b	ours_missing	LDMOS section: left out
--	MDN.4a	MDN.4a	ours_missing	LDMOS section: left out
--	MDN.4b	MDN.4b	ours_missing	LDMOS section: left out
--	MDN.5ai	MDN.5ai	ours_missing	LDMOS section: left out
--	MDN.5aii	MDN.5aii	ours_missing	LDMOS section: left out
--	MDN.5b	MDN.5b	ours_missing	LDMOS section: left out
--	MDN.5c	MDN.5c	ours_missing	LDMOS section: left out
--	MDN.6	MDN.6	ours_missing	LDMOS section: left out
--	MDN.6a	MDN.6a	ours_missing	LDMOS section: left out
--	MDN.7	MDN.7	ours_missing	LDMOS section: left out
--	MDN.7a	MDN.7a	ours_missing	LDMOS section: left out
--	MDN.8a	MDN.8a	ours_missing	LDMOS section: left out
--	MDN.8b	MDN.8b	ours_missing	LDMOS section: left out
--	MDN.9	MDN.9	ours_missing	LDMOS section: left out
+MDN.2a MDN.2a.notch	MDN.2a	MDN.2a	agrees	
+MDN.2b MDN.2b.own MDN.2b.owns MDN.2b.corner	MDN.2b	MDN.2b	agrees	
+MDN.3a	MDN.3a	MDN.3a	agrees	
+MDN.3b	MDN.3b	MDN.3b	agrees	
+MDN.4a	MDN.4a	MDN.4a	agrees	
+MDN.4b	MDN.4b	MDN.4b	agrees	
+MDN.5ai	MDN.5ai	MDN.5ai	agrees	
+MDN.5aii	MDN.5aii	MDN.5aii	agrees	
+MDN.5b MDN.5b.on MDN.5b.butt	MDN.5b	MDN.5b	agrees	
+MDN.5c MDN.5c.v	MDN.5c	MDN.5c	agrees	
+MDN.6	MDN.6	MDN.6	agrees	
+MDN.6a	MDN.6a	MDN.6a	agrees	
+MDN.7	MDN.7	MDN.7	agrees	
+MDN.7a	MDN.7a	MDN.7a	agrees	
+MDN.8a	MDN.8a	MDN.8a	agrees	
+MDN.8b MDN.8b.own	MDN.8b	MDN.8b	agrees	
+MDN.9	MDN.9	MDN.9	agrees	
 -	MDP.1	MDP.1	ours_missing	LDMOS section: left out
 -	MDP.10	MDP.10	ours_missing	LDMOS section: left out
 -	MDP.10a	MDP.10a	ours_missing	LDMOS section: left out

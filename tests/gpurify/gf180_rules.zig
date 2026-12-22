@@ -136,7 +136,7 @@ test "each gf180mcu rule flags the foundry's failing structure and passes the pa
     var cases: std.ArrayList(Case) = .empty;
     var bytes: std.ArrayList(u8) = .empty;
     try writeSheet(a, &cases, &bytes, false);
-    try testing.expect(cases.items.len == 485);
+    try testing.expect(cases.items.len == 553);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "top.gds", .data = bytes.items });

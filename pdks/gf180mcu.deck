@@ -1260,6 +1260,87 @@ rule EF.21 forbidden(ef_fuse not ef_fuse.with_bbox_max(== 5.53um))
 rule EF.22a forbidden((ef_cat_end not plfuse.edges()) not (ef_cat_end not plfuse.edges()).with_length(== 1.04um))
 rule EF.22b forbidden((ef_an_end not plfuse.edges()) not (ef_an_end not plfuse.edges()).with_length(== 440nm))
 
+# --- LDNMOS [KL ldnmos.rb] ---
+# mdn_mk: where the 10 V devices are; mdn_ch: the channel, gate over NCOMP and
+# not over the drain's MVSD; mdn_drain: the drain NCOMP, inside the MVSD.
+layer mdn_mk = ldmos_xtor and dualgate
+layer mdn_poly = poly2 and dualgate and ldmos_xtor.interacting(mvsd)
+layer mdn_gate = poly2 and mdn_mk and ncomp
+layer mdn_ch = mdn_gate not mvsd
+layer mdn_source = ncomp.interacting(poly2 and mdn_mk and mvsd) not poly2
+layer mdn_drain = (ncomp and mdn_mk).inside(mvsd)
+layer mdn_mvsd = mvsd and mdn_mk
+layer mdn_ptap = pcomp and mdn_mk
+layer mdn_group = (ncomp and mdn_mk).interacting(mvsd).sized(360nm).sized(-360nm).extents()
+layer mdn_single = mdn_mvsd.covering(ncomp.not_interacting(poly2)).interacting(ncomp, 2, 2)
+# An MVSD's net is its drain NCOMP's. One with no NCOMP, or with two apart (which
+# no conductor here joins: no pinned source gives the MVSD a sheet resistance),
+# is on a net of its own.
+layer mvsd_sd = sd and nplus and mvsd
+layer mvsd_one = mvsd.interacting(mvsd_sd, 1, 1)
+layer mvsd_net = mvsd_one or (mvsd_sd and mvsd_one)
+# The channel NCOMP's edges: the source end, off the Poly2; mdn_far, its edge
+# under the Poly2 towards the drain; mdn_long, the two between them.
+layer mdn_comp = ncomp.interacting(mdn_poly)
+layer mdn_end = mdn_comp.edges().not_interacting(poly2).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
+layer mdn_long = mdn_comp.edges().interacting(mdn_end).interacting(mdn_poly)
+layer mdn_far = mdn_comp.edges().interacting(mvsd).not_interacting(mdn_comp not mvsd)
+layer mdn_field = mdn_poly.edges().interacting(mdn_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))
+layer mdn_src_side = mdn_ch.edges().inside_part(ncomp).not_interacting(mvsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20um)
+rule MDN.1 width(mvsd) >= 1um
+rule MDN.2a space(mvsd_net; nets: same) >= 1um
+rule MDN.2a.notch notch(mvsd) >= 1um
+rule MDN.2b space(mvsd_net; nets: different) >= 2um
+rule MDN.2b.own space(mvsd not mvsd_net, mvsd_net) >= 2um
+rule MDN.2b.owns space(mvsd not mvsd_net) >= 2um
+rule MDN.2b.corner width(mvsd.interacting((mvsd.sized(5nm) not mvsd).with_width(< 5nm)).sized(10nm) not mvsd) >= 5nm
+rule MDN.3a enclosure(mvsd, mdn_gate, euclidean) >= 600nm
+rule MDN.3b forbidden(mdn_ch.interacting(mdn_src_side) not mdn_src_side)
+rule MDN.4a width(mdn_ch.edges() and ncomp.edges()) >= 4um
+rule MDN.4b forbidden((mdn_ch.edges() and ncomp.edges()).extended(begin: 0nm, end: 0nm, out: 0nm, in: 50.005um).inside(mdn_ch))
+rule MDN.5ai space(mdn_ptap.not_interacting(ncomp), mvsd) >= 1um
+rule MDN.5aii space(mdn_ptap.interacting(ncomp), mvsd) >= 920nm
+rule MDN.5b space(mdn_source, mdn_ptap.not_interacting(mdn_source)) >= 400nm
+rule MDN.5b.on forbidden(mdn_source and mdn_ptap)
+rule MDN.5b.butt notch((mdn_source or mdn_ptap).interacting(mdn_source)) >= 400nm
+rule MDN.5c forbidden(mdn_group.interacting(pcomp.holes()).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(pcomp))
+rule MDN.5c.v forbidden(mdn_group.interacting(pcomp.holes()).edges().vertical().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(pcomp))
+rule MDN.6 forbidden((ncomp or poly2 or mvsd) and ldmos_xtor not dualgate)
+rule MDN.6a enclosure(ncomp and ldmos_xtor, dualgate) >= 500nm
+rule MDN.7 forbidden(((ncomp.interacting(mvsd) not poly2 not mvsd) or (ngate.interacting(mvsd) not mvsd) or (ncomp and mvsd)) and dualgate not ldmos_xtor)
+rule MDN.7a forbidden((dualgate.overlapping(ldmos_xtor) or (dualgate and mvsd)) not ldmos_xtor)
+rule MDN.8a space(mvsd, nwell) >= 1um
+rule MDN.8b space(mvsd_net, nwell_con; nets: different) >= 2um
+rule MDN.8b.own space(mvsd not mvsd_net, nwell) >= 2um
+rule MDN.9 space(mdn_mvsd, ncomp.not_interacting(mvsd)) >= 4um
+rule MDN.10a width(mdn_poly) >= 1.2um
+rule MDN.10b enclosure(mdn_long.inside_part(mdn_poly), mdn_poly) >= 400nm
+rule MDN.10b.on forbidden(mdn_long and mdn_poly.edges())
+rule MDN.10c enclosure(mdn_far, mdn_poly) >= 200nm
+rule MDN.10c.max forbidden((mdn_far.extended(begin: 0nm, end: 0nm, out: 300nm, in: 0nm) and mdn_poly) not mdn_far.extended(begin: 0nm, end: 0nm, out: 200nm, in: 0nm))
+rule MDN.10d space(mdn_drain, mdn_poly) >= 160nm
+rule MDN.10d.max forbidden((mdn_group not ncomp not poly2 not (mdn_field.extended(begin: 0nm, end: 0nm, out: 160nm, in: 0nm) and mdn_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))).inside(mvsd))
+rule MDN.10ei space(mdn_poly, pcomp.not_interacting(ncomp)) >= 400nm
+rule MDN.10eii space(mdn_poly, pcomp.interacting(ncomp)) >= 320nm
+rule MDN.10f forbidden((mdn_poly not nplus).interacting(mdn_poly and nplus, 2))
+rule MDN.10f.out forbidden((poly2 and ldmos_xtor).interacting(poly2 not ldmos_xtor))
+rule MDN.11 width(mdn_gate and mvsd) >= 400nm
+rule MDN.11.max forbidden((mdn_gate and mvsd).sized(-200nm))
+rule MDN.11.drain forbidden(mdn_mvsd.not_covering(ncomp.not_interacting(poly2)))
+rule MDN.11.out forbidden(mvsd.covering(ncomp).outside(tgate) and mdn_mk)
+rule MDN.12 enclosure(mdn_drain.not_interacting(poly2), mdn_mvsd) >= 500nm
+rule MDN.12.out forbidden(mdn_mvsd.not_covering(ncomp.not_interacting(poly2)))
+rule MDN.13a forbidden(mdn_ch.edges().with_length(> 50um))
+rule MDN.13b forbidden(mdn_ch.not_interacting(mdn_source, 1, 1) or mdn_ch.not_interacting(mvsd, 1, 1) or mdn_source.interacting(mvsd))
+layer mdn_shared = mdn_source.interacting(mdn_ch, 2, 2) or mdn_source.interacting(pcomp.interacting(mdn_source, 2, 2))
+rule MDN.13c forbidden(mvsd.covering(ncomp.not_interacting(poly2)).interacting(ncomp, 2, 2).interacting(mdn_ch.interacting(mdn_shared)))
+rule MDN.13d forbidden(pcomp.holes().interacting(mdn_single.inside(pcomp.holes()), 2))
+rule MDN.13d.multi forbidden(pcomp.holes().covering(mdn_single).covering(mdn_mvsd.covering(ncomp.not_interacting(poly2)).interacting(ncomp, 3, 3)))
+rule MDN.13d.butt forbidden((mdn_source.sized(1um).sized(-1um).extents() not pcomp).interacting(mdn_ch, 2, 2))
+rule MDN.14 space(mvsd, dnwell) >= 6um
+rule MDN.15a width(comp and mdn_mvsd) >= 220nm
+rule MDN.15b forbidden(contact.interacting(ncomp and mdn_mvsd) not (ncomp and mvsd))
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
@@ -1306,11 +1387,7 @@ rule EF.22b forbidden((ef_an_end not plfuse.edges()) not (ef_an_end not plfuse.e
 # [KL]'s models), so no such region reads as clean. A line goes when its rules
 # are written.
 unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
-    "MDN.1", "MDN.10a", "MDN.10b", "MDN.10c", "MDN.10d", "MDN.10ei", "MDN.10eii", "MDN.10f",
-    "MDN.11", "MDN.12", "MDN.13a", "MDN.13b", "MDN.13c", "MDN.13d", "MDN.14", "MDN.15a",
-    "MDN.15b", "MDN.2a", "MDN.2b", "MDN.3a", "MDN.3b", "MDN.4a", "MDN.4b", "MDN.5ai",
-    "MDN.5aii", "MDN.5b", "MDN.5c", "MDN.6", "MDN.6a", "MDN.7", "MDN.7a", "MDN.8a", "MDN.8b",
-    "MDN.9", "MDP.1", "MDP.10", "MDP.10a", "MDP.10b", "MDP.11", "MDP.12", "MDP.13a", "MDP.13b",
+    "MDP.1", "MDP.10", "MDP.10a", "MDP.10b", "MDP.11", "MDP.12", "MDP.13a", "MDP.13b",
     "MDP.13c", "MDP.15", "MDP.16a", "MDP.16b", "MDP.1a", "MDP.2", "MDP.3", "MDP.3ai",
     "MDP.3aii", "MDP.3b", "MDP.3c", "MDP.3d", "MDP.4", "MDP.4a", "MDP.4b", "MDP.5", "MDP.5a",
     "MDP.6", "MDP.6a", "MDP.7", "MDP.8", "MDP.9a", "MDP.9b", "MDP.9c", "MDP.9d", "MDP.9ei",
