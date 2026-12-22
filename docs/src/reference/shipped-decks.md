@@ -6,9 +6,9 @@ with the sources of every number in its header.
 
 | Name | Process | Grid | Design rules | Electrical rules | Device models |
 |---|---|---|---:|---:|---:|
-| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 265 | 37 | 26 |
-| `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 272 | 56 | 27 |
-| `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 416 | 49 | 12 |
+| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 265 | 37 | 27 |
+| `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 280 | 58 | 27 |
+| `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 428 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |
 
 The rule counts are the rule lines a `drc` run and an `erc` run report with the deck. `asap7` is
@@ -16,6 +16,14 @@ also accepted under its old name, `generic_finfet`.
 
 A shipped name always means the shipped deck, even when a file of that name is in the working
 directory. To read the file instead, give a path: `--deck ./sky130`.
+
+The `sky130`, `gf180mcu` and `ihp_sg13g2` decks declare or ignore every layer of the foundry's own
+layer list, so a layout drawn with the kit's layers always loads. Where a layer belongs to rules
+or devices the deck lacks, an [`unwritten`](deck/layers.md#layers-with-rules-the-deck-lacks) line
+names them, and a run on a layout that draws the layer is refused by that name instead of reading
+as clean. The standard cells of `sky130_fd_sc_hd`, `gf180mcu_fd_sc_mcu7t5v0` and `sg13g2_stdcell`
+all run with the decks as shipped. A cell checked alone still fails the rules it meets only among
+its neighbours, such as the distance to a tap and the metal density.
 
 Every shipped deck takes its rule ids from the foundry's manual, so a violation of `m1.1` is rule
 m1.1 in that manual. Where one manual rule needs two checks, the second carries a suffix that says
@@ -39,24 +47,27 @@ rules the periphery table leaves unclear.
 - Antenna ratios (table Ig), electromigration limits per metal and via, and the operating voltage
   of each transistor family.
 - Connectivity from the wells to `met5`, with the substrate as a net.
-- 26 device models in 30 `device` statements (each n-channel transistor model is recognised
+- 27 device models in 32 `device` statements (each n-channel transistor model is recognised
   twice, over the substrate and over an isolated p-well): the 1.8 V and 5 V transistors and their
   low- and high-threshold variants, the ESD transistors, poly, diffusion and local-interconnect
-  resistors, varactors, MiM capacitors and the p-well diodes.
+  resistors, the `short` resistor, varactors, MiM capacitors and the p-well diodes.
 - A parasitic stack for every conductor and contact, from diffusion to `met5`.
 - Resistor mismatch coefficients for the precision poly resistors.
 
 **Does not cover.**
 
-- The SRAM core: the deck applies the periphery numbers everywhere, `areaid.ce` included.
+- The SRAM core: the deck applies the periphery numbers everywhere, `areaid.ce` included, and a
+  layout that draws `areaid.ce` is refused by `core.unwritten`.
 - The copper back end and its rules (`ct.irdrop` and `via.irdrop` among them).
 - Recommended density rules (`m1.pd.1` to `m4.pd.1`, `x.18`) and the waffle-drop window rules.
 - `difftap.6`, `difftap.16`, the `hv.*` and `vhvi.*` voltage-tag rules, `pwres.*`, `photo.*`,
   `tunm.*`, `denmos.*`, `depmos.*`, `extd.*`, `uhvi.*`, `vpp.*`, `mf.*`, `rdl.*`, `indm.*`, and the
   frame, die and seal-ring rules `x.12` to `x.29`.
 - `nwell.7`, `nwell.8`, `hv.nwell.1` and `vhvi.8`, which space wells by net.
-- The `pd2nw` diode, the bipolar transistors, the 20 V devices and the native transistors have no
-  recogniser. VPP capacitors are fixed cells with no marker layer.
+- The `pd2nw` diode, the bipolar transistors, the 20 V devices, the native transistors and the
+  metal resistors have no recogniser. VPP capacitors are fixed cells with no marker layer.
+- A `short` marker on poly or local interconnect splits the net, as in `sky130_fd_sc_hd__conb_1`,
+  and the split is a resistor of model `short`. On `met1` to `met5` the split is not recognised.
 - Latch-up guard rings: the periphery rules give no guard-ring width or tap distance.
 
 ## gf180mcu
@@ -116,6 +127,8 @@ ngspice MOS mismatch models.
 - Metal-to-metal area capacitance beyond Metal1 to substrate, and electromigration lifetime:
   the process specification gives neither in a form the deck states.
 - `well_bias`: the MOS recognisers carry no bulk terminal.
+- The number of gate fingers `ng` of a transistor, which the kit's netlists state: LVS compares the
+  whole width.
 - `diodevdd_4kv`, `diodevss_4kv`, the isolated ESD diodes, `scr1`, `isolbox`, `rfmos`, `moscap`,
   `SVaricap`, the Schottky and antenna diodes, the npn13G2 bipolar transistors and the metal
   resistors have no recogniser. A pad protected only by an unrecognised device is reported

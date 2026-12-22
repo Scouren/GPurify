@@ -1,4 +1,4 @@
-rules 419, per cell 367 (by the flat store's derived ids 0); flat: 52 (flat kind on drawn layers 21, flat kind on a derived layer 31, local kind on a derived layer 0)
+rules 428, per cell 368 (by the flat store's derived ids 0); flat: 60 (flat kind on drawn layers 29, flat kind on a derived layer 31, local kind on a derived layer 0)
 deck level: none
 angle flat drawn Angle
 density flat derived AFil.g2
@@ -35,7 +35,15 @@ max_enclosure flat derived LU.d
 max_enclosure flat derived LU.d1
 must_be_inside flat drawn Cnt.h
 must_be_inside flat drawn Pad.i
+must_be_inside flat drawn Pin.a
+must_be_inside flat drawn Pin.b
 must_be_inside flat drawn Pin.e
+must_be_inside flat drawn Pin.f_M2
+must_be_inside flat drawn Pin.f_M3
+must_be_inside flat drawn Pin.f_M4
+must_be_inside flat drawn Pin.f_M5
+must_be_inside flat drawn Pin.g
+must_be_inside flat drawn Pin.h
 must_contain flat drawn MIM.h.via
 off_grid flat drawn OffGrid
 spacing_table flat drawn M1.e

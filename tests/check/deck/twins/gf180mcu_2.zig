@@ -194,4 +194,5 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("LVESD.8c", row(.forbidden, .{ .layer = l("lvesd_gate").notInteracting(l("lvesd_dcont").sized(4000)) }, .{}));
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try @import("gf180mcu_unwritten.zig").build(b);
 }
