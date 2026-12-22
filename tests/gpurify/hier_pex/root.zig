@@ -15,7 +15,7 @@
 //! - conductors and cuts that are derived layers, on a deck written here
 //!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
-//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`: shared with hier_pex_placements.zig
+//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`: shared with placements.zig
 
 const std = @import("std");
 const testing = std.testing;
@@ -84,6 +84,46 @@ const none = std.math.maxInt(u32);
 
 const Totals = struct { r: f64, c: f64, calls: usize };
 
+/// One PEX-only run, flat or hierarchical, on `threads` workers. A `text`
+/// that names a shipped deck is that deck.
+pub fn runPex(a: Allocator, bytes: []const u8, text: []const u8, hierarchical: bool, threads: u16) !gpurify.Run {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes });
+    const shipped = std.mem.findScalar(u8, text, '\n') == null;
+    if (!shipped) try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
+    var diag: gpurify.RunDiagnostic = .{};
+    const options: gpurify.RunOptions = .{ .checks = .{ .pex = true }, .pex_hierarchical = hierarchical, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
+    return gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = if (shipped) text else "t.deck" }, options, &gpurify.pdks.decks, &diag);
+}
+
+/// The hierarchical run's netlist, flattened by `reference`, and its own
+/// flat network equal the flat run's, at every stack.
+pub fn expectFlatEqual(a: Allocator, flat: *const gpurify.Run, hier: *const gpurify.Run) !void {
+    const hp = &(hier.outputs.pex_hier orelse return error.TestUnexpectedFlat);
+    try testing.expectEqual(flat.outputs.corners.items.len + 1, hp.top.len);
+    for (0..hp.top.len) |s| {
+        const want = try sumsOf(a, if (s == 0) &flat.outputs.parasitics.? else &flat.outputs.corners.items[s - 1].network);
+        try expectSums(&want, &try reference(a, hp, s), 1e-9);
+        const own = if (s == 0) &hier.outputs.parasitics.? else &hier.outputs.corners.items[s - 1].network;
+        try expectSums(&want, &try sumsOf(a, own), 1e-9);
+    }
+}
+
+/// A hierarchical run's SPICE netlist.
+pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
+    var plan: gpurify.@"export".hier_spef.Plan = .{};
+    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
+    var cards: gpurify.hier_pex.cards.Cards = .{};
+    var why: []const u8 = "";
+    try gpurify.hier_pex.cards.cardsInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &cards, &why);
+    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    var diag: gpurify.@"export".Diagnostic = .{};
+    try gpurify.@"export".hier_netlist.writeHierNetlist(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &cards, .spice, &head, &diag);
+    return out.written();
+}
+
 // ---- private ----
 
 fn layout(a: Allocator, s: Shape) ![]const u8 {
@@ -131,19 +171,6 @@ fn recordOf(bytes: []const u8, kind: u16) !usize {
         at += @max(4, std.mem.readInt(u16, bytes[at..][0..2], .big));
     }
     return error.TestUnexpectedResult;
-}
-
-/// One PEX-only run, flat or hierarchical, on `threads` workers. A `text`
-/// that names a shipped deck is that deck.
-pub fn runPex(a: Allocator, bytes: []const u8, text: []const u8, hierarchical: bool, threads: u16) !gpurify.Run {
-    var tmp = testing.tmpDir(.{});
-    defer tmp.cleanup();
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes });
-    const shipped = std.mem.findScalar(u8, text, '\n') == null;
-    if (!shipped) try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
-    var diag: gpurify.RunDiagnostic = .{};
-    const options: gpurify.RunOptions = .{ .checks = .{ .pex = true }, .pex_hierarchical = hierarchical, .device = .{ .backend = .cpu, .min_work = .never, .threads = threads } };
-    return gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = if (shipped) text else "t.deck" }, options, &gpurify.pdks.decks, &diag);
 }
 
 fn add(a: Allocator, sums: *Sums, kind: extract.network.Kind, x: Node, y: Node, value: f64) !void {
@@ -208,19 +235,6 @@ fn expectSums(want: *const Sums, got: *const Sums, rel: f64) !void {
     try testing.expectEqual(want.count(), got.count());
 }
 
-/// The hierarchical run's netlist, flattened by `reference`, and its own
-/// flat network equal the flat run's, at every stack.
-pub fn expectFlatEqual(a: Allocator, flat: *const gpurify.Run, hier: *const gpurify.Run) !void {
-    const hp = &(hier.outputs.pex_hier orelse return error.TestUnexpectedFlat);
-    try testing.expectEqual(flat.outputs.corners.items.len + 1, hp.top.len);
-    for (0..hp.top.len) |s| {
-        const want = try sumsOf(a, if (s == 0) &flat.outputs.parasitics.? else &flat.outputs.corners.items[s - 1].network);
-        try expectSums(&want, &try reference(a, hp, s), 1e-9);
-        const own = if (s == 0) &hier.outputs.parasitics.? else &hier.outputs.corners.items[s - 1].network;
-        try expectSums(&want, &try sumsOf(a, own), 1e-9);
-    }
-}
-
 /// The SPICE text's R and C cards summed over the top subcircuit with
 /// every `X` call expanded once into its master's cards.
 fn spiceTotals(a: Allocator, text: []const u8) !Totals {
@@ -262,20 +276,6 @@ fn spiceTotals(a: Allocator, text: []const u8) !Totals {
         top[1] += s[1];
     }
     return .{ .r = top[0], .c = top[1], .calls = calls.items.len };
-}
-
-/// A hierarchical run's SPICE netlist.
-pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
-    var plan: gpurify.@"export".hier_spef.Plan = .{};
-    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
-    var cards: gpurify.hier_pex.cards.Cards = .{};
-    var why: []const u8 = "";
-    try gpurify.hier_pex.cards.cardsInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &cards, &why);
-    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-    var out: std.Io.Writer.Allocating = .init(a);
-    var diag: gpurify.@"export".Diagnostic = .{};
-    try gpurify.@"export".hier_netlist.writeHierNetlist(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &cards, .spice, &head, &diag);
-    return out.written();
 }
 
 /// A hierarchical run's SPEF.
