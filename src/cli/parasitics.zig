@@ -142,9 +142,8 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
 // ---- private ----
 
 /// The hierarchical netlist (export hier_spef.zig, hier_netlist.zig) of a
-/// `--hierarchy hierarchical` run to `w`. DSPF and SPICE carry no devices
-/// yet: a design with any is refused, its flat netlist written without
-/// the flag.
+/// `--hierarchy hierarchical` run to `w`. A device the cell masters cannot
+/// hold once (hier_pex/cards.zig) refuses DSPF and SPICE.
 fn writeHier(arena: Allocator, r: Request, ran: Ran, hp: *const gpurify.hier_pex.HierPex, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
     var plan: ex.hier_spef.Plan = .{};
     gpurify.hier_pex.planInto(arena, ran.loaded, ran.extracted, ran.outputs, &plan) catch |e| switch (e) {
@@ -155,9 +154,14 @@ fn writeHier(arena: Allocator, r: Request, ran: Ran, hp: *const gpurify.hier_pex
     switch (r.format) {
         .spef => try refusal(err, .spef, ex.hier_spef.writeHierSpef(w, arena, hp, &plan, &ran.extracted.ports, head, &diag), &diag),
         .dspf, .spice => {
-            if (ran.extracted.devices.len() > 0) return fail(err, "--format {t} --hierarchy hierarchical: the hierarchical netlist carries no devices yet, and this design has {d}; write it flat", .{ r.format, ran.extracted.devices.len() });
+            var cards: gpurify.hier_pex.cards.Cards = .{};
+            var why: []const u8 = "";
+            gpurify.hier_pex.cards.cardsInto(arena, ran.loaded, ran.extracted, ran.outputs, &cards, &why) catch |e| switch (e) {
+                error.Refused => return fail(err, "--format {t} --hierarchy hierarchical: {s}; write it flat", .{ r.format, why }),
+                error.OutOfMemory => return error.OutOfMemory,
+            };
             const spelling: ex.network.Spelling = if (r.format == .dspf) .dspf else .spice;
-            try refusal(err, r.format, ex.hier_netlist.writeHierNetlist(w, arena, hp, &plan, spelling, head, &diag), &diag);
+            try refusal(err, r.format, ex.hier_netlist.writeHierNetlist(w, arena, hp, &plan, &cards, spelling, head, &diag), &diag);
         },
         .text, .json, .gpdb, .rail => unreachable, // the caller's format
     }

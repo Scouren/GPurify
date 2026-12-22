@@ -10,12 +10,12 @@
 //! extracts it as the flat layout does (routes.zig, the context rule).
 //! Otherwise, and for a net kept at the top (a labelled net, a field
 //! solved one, one within the reach of a field-solved one), it is the
-//! top. The pairs are boxes within the reach (`geom.index`), a superset
-//! of the pairs any engine reads, on every pair of read layers, so a
-//! plate over another layer counts as near.
+//! top. The pairs are rectangles (pieces.zig) within the reach
+//! (`geom.index`), a superset of the pairs any engine reads, on every
+//! pair of read layers, so a plate over another layer counts as near.
 //!
 //! Contents:
-//! - `pub const Request = struct { store, owners, poly_net, forced, spreads, reach }`
+//! - `pub const Request = struct { store, pieces, owners, poly_net, forced, spreads, reach }`, `reach` a `routes.Reaches`
 //! - `pub fn homesInto(scratch: Allocator, req: Request, out: []u32) Allocator.Error!void`
 //! - `pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbours: bool, nets: []bool, polys: []bool) Allocator.Error!void`
 
@@ -23,17 +23,20 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const geom = @import("geom");
-const Dbu = geom.Dbu;
 const LayerId = geom.LayerId;
 const GeometryStore = geom.GeometryStore;
 const index = geom.index;
 const owners_ = @import("owners.zig");
 const Owners = owners_.Owners;
 const top = owners_.top;
+const routes = @import("routes.zig");
+const Pieces = @import("pieces.zig").Pieces;
 
 /// What a net's home is decided from.
 pub const Request = struct {
     store: *const GeometryStore,
+    /// The store's read layers as rectangles.
+    pieces: *const Pieces,
     owners: *const Owners,
     /// The flat store's per-polygon net, `maxInt(u32)` for none.
     poly_net: []const u32,
@@ -41,7 +44,7 @@ pub const Request = struct {
     forced: []const bool,
     /// Per net: every net within the reach of it is kept at the top too.
     spreads: []const bool,
-    reach: Dbu,
+    reach: routes.Reaches,
 };
 
 /// No polygon of the net seen yet.
@@ -65,7 +68,7 @@ const Walk = struct {
         const indexes = try gpa.alloc(index.SpatialIndex, layers.len);
         for (indexes) |*ix| ix.* = .empty;
         errdefer gpa.free(indexes);
-        for (indexes, layers) |*ix, layer| try ix.build(gpa, req.store, layer);
+        for (indexes, layers) |*ix, layer| try ix.build(gpa, req.pieces.store, layer);
         return .{ .gpa = gpa, .req = req, .indexes = indexes };
     }
 
@@ -75,7 +78,8 @@ const Walk = struct {
         w.pairs.deinit(w.gpa);
     }
 
-    /// The next layer pair's pairs; null after the last.
+    /// The next layer pair's pairs; null after the last. A pair of layers
+    /// no element reads together has none.
     fn next(w: *Walk) Allocator.Error!?[]const index.Pair {
         const n = w.indexes.len;
         if (n == 0) return null;
@@ -88,18 +92,19 @@ const Walk = struct {
             w.kb = w.ka;
         } else return null;
         assert(w.ka <= w.kb and w.kb < n);
-        const store = w.req.store;
+        const reach = w.req.reach.of(w.ka, w.kb) orelse return &.{};
+        const store = w.req.pieces.store;
         if (w.ka == w.kb) {
-            try index.candidatePairsInto(w.gpa, store, &w.indexes[w.ka], w.req.reach, &w.pairs);
+            try index.candidatePairsInto(w.gpa, store, &w.indexes[w.ka], reach, &w.pairs);
         } else {
-            try index.crossLayerPairsInto(w.gpa, store, w.req.owners.layers[w.ka], &w.indexes[w.kb], w.req.reach, &w.pairs);
+            try index.crossLayerPairsInto(w.gpa, store, w.req.owners.layers[w.ka], &w.indexes[w.kb], reach, &w.pairs);
         }
         return w.pairs.items;
     }
 };
 
 /// Every net's home into `out` (one per net): an instance, or `owners.top`.
-/// `O(p + pairs)` for `p` read polygons.
+/// `O(p + pairs)` for `p` read polygons and the pairs of their pieces.
 pub fn homesInto(scratch: Allocator, req: Request, out: []u32) Allocator.Error!void {
     assert(req.forced.len == out.len and req.spreads.len == out.len);
     assert(req.poly_net.len == req.store.polyCount());
@@ -115,8 +120,8 @@ pub fn homesInto(scratch: Allocator, req: Request, out: []u32) Allocator.Error!v
     var walk: Walk = try .init(scratch, req);
     defer walk.deinit();
     while (try walk.next()) |pairs| for (pairs) |pair| {
-        const p = @backingInt(pair.a);
-        const q = @backingInt(pair.b);
+        const p = req.pieces.rowOf(pair.a);
+        const q = req.pieces.rowOf(pair.b);
         const np = req.poly_net[p];
         const nq = req.poly_net[q];
         // A polygon on no net (a cut) counts as a shape of its owner.
@@ -142,8 +147,8 @@ pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbo
     var walk: Walk = try .init(scratch, req);
     defer walk.deinit();
     while (try walk.next()) |pairs| for (pairs) |pair| {
-        const p = @backingInt(pair.a);
-        const q = @backingInt(pair.b);
+        const p = req.pieces.rowOf(pair.a);
+        const q = req.pieces.rowOf(pair.b);
         const np = req.poly_net[p];
         const nq = req.poly_net[q];
         if (np == nq) continue;
@@ -195,20 +200,20 @@ test "a net's home is its owner until a shape of another owner comes within the 
     const poly_net = [_]u32{ 2, 0, 1 };
     const none = [_]bool{ false, false, false };
     var homes: [3]u32 = undefined;
-    try homesInto(gpa, .{ .store = &store, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = 10 }, &homes);
+    try homesInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{10}, .cross = 10 } }, &homes);
     try std.testing.expectEqualSlices(u32, &.{ 0, 1, top }, &homes);
-    try homesInto(gpa, .{ .store = &store, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = 20 }, &homes);
+    try homesInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{20}, .cross = 20 } }, &homes);
     try std.testing.expectEqualSlices(u32, &.{ 0, top, top }, &homes);
     var near: [3]bool = undefined;
     var cut = [_]bool{ true, true, true };
-    try contextInto(gpa, .{ .store = &store, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = 20 }, &homes, true, &near, &cut);
+    try contextInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{20}, .cross = 20 } }, &homes, true, &near, &cut);
     try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &near);
     try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &cut);
     // Forced and spreading: net 2 spreads to whatever is within its reach.
     const spreads = [_]bool{ false, false, true };
-    try homesInto(gpa, .{ .store = &store, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &spreads, .reach = 30 }, &homes);
+    try homesInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &spreads, .reach = .{ .same = &.{30}, .cross = 30 } }, &homes);
     try std.testing.expectEqualSlices(u32, &.{ 0, top, top }, &homes);
     const forced = [_]bool{ true, false, false };
-    try homesInto(gpa, .{ .store = &store, .owners = &o, .poly_net = &poly_net, .forced = &forced, .spreads = &none, .reach = 10 }, &homes);
+    try homesInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &forced, .spreads = &none, .reach = .{ .same = &.{10}, .cross = 10 } }, &homes);
     try std.testing.expectEqualSlices(u32, &.{ top, 1, top }, &homes);
 }

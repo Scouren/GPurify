@@ -10,7 +10,7 @@
 //!    instances, their masters (cell and orientation), each flat
 //!    polygon's instance; every instance checked to be its master moved;
 //! 3. `routes`: the engines the run uses and how far their values read;
-//! 4. `homes.homesInto`: each net's home, an instance or the top (a net
+//! 4. `pieces.piecesInto`, `homes.homesInto`: each net's home, an instance or the top (a net
 //!    its own label names, field-solved and field-adjacent nets stay);
 //! 5. `classes.classesInto`: each master's nets, internal or boundary;
 //!    a net no master holds whole at every placement joins the context;
@@ -29,7 +29,7 @@
 //! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn planInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *const Outputs, plan: *hier_spef.Plan) error{ Refused, OutOfMemory }!void`
 //! - `pub fn flatReason(loaded: *const Loaded, loops: run_.LoopOptions) ?[]const u8`
-//! - `routes`, `owners`, `homes`, `classes`, `networks`, `flatten`: the steps
+//! - `routes`, `owners`, `derived`, `pieces`, `homes`, `classes`, `networks`, `flatten`: the steps; `cards`: the netlist's devices
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -54,10 +54,13 @@ const subckt_build = @import("../subckt_build.zig");
 const hier_spef = @import("../export/hier_spef.zig");
 pub const routes = @import("routes.zig");
 pub const owners = @import("owners.zig");
+pub const pieces = @import("pieces.zig");
 pub const homes = @import("homes.zig");
 pub const classes = @import("classes.zig");
 pub const networks = @import("networks.zig");
 pub const flatten = @import("flatten.zig");
+pub const derived = @import("derived.zig");
+pub const cards = @import("cards.zig");
 const Role = networks.Role;
 
 /// One master: a cell under one orientation, extracted once.
@@ -97,7 +100,7 @@ pub const Trace = struct {
     /// Flat nets extracted in context, and inside some master.
     top_nets: u32 = 0,
     internal_nets: u32 = 0,
-    /// The reach the homes were decided at, in database units.
+    /// The widest reach the homes were decided at, in database units.
     reach: geom.Dbu = 0,
 };
 
@@ -120,7 +123,8 @@ const Extraction = struct {
     class_keep: []const bool,
     field: []const u32,
     random_walk: ?f64,
-    reach: geom.Dbu,
+    reach: routes.Reaches,
+    pieces: *const pieces.Pieces,
     root: hier.CellId,
 
     /// Every master's and the context's networks on every stack into
@@ -147,7 +151,7 @@ const Extraction = struct {
         var polys: std.ArrayList(u32) = .empty;
         for (0..o.layers.len) |k| {
             const rows = o.rowsOf(o.master_rep[m], k);
-            for (rows.start..rows.end) |p| try polys.append(x.scratch, @intCast(p));
+            for (0..rows.len) |j| try polys.append(x.scratch, rows.at(j));
         }
         var sub: networks.Sub = .{};
         try networks.subInto(x.scratch, &x.loaded.store, polys.items, cls.polyClasses(m), n, &sub);
@@ -184,7 +188,7 @@ const Extraction = struct {
         const net_count: u32 = @intCast(x.home.len);
         const near = try x.scratch.alloc(bool, net_count);
         const cuts = try x.scratch.alloc(bool, x.loaded.store.polyCount());
-        const req: homes.Request = .{ .store = &x.loaded.store, .owners = x.o, .poly_net = x.extracted.nets.netColumn(), .forced = &.{}, .spreads = &.{}, .reach = x.reach };
+        const req: homes.Request = .{ .store = &x.loaded.store, .pieces = x.pieces, .owners = x.o, .poly_net = x.extracted.nets.netColumn(), .forced = &.{}, .spreads = &.{}, .reach = x.reach };
         try homes.contextInto(x.scratch, req, x.home, patterns, near, cuts);
         const role = try x.scratch.alloc(Role, net_count);
         for (role, x.home) |*r, h| r.* = if (h == owners.top) .keep else .drop;
@@ -296,7 +300,7 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     owners.ownersInto(scratch, hs, &loaded.store, layers, &o) catch |err| return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         error.Overflow => "a placement leaves the coordinate domain",
-        error.Mismatch => "the flat layout is not the hierarchy's placements drawn as they are (a derived layer read, or a placement drawn differently)",
+        error.Mismatch => "a placement is drawn differently in the flat layout than in its cell",
     };
     if (o.instanceCount() == 0) return "the top cell places nothing";
     // The engines, then the nets the field solver takes (P04).
@@ -327,7 +331,8 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     if (engine.nets.len > 0) try engines.append(scratch, if (random_walk != null) .random_walk else .field);
     const per_um: f64 = @floatFromInt(loaded.grid.dbu_per_um);
     const table_reach = if (tables) |t| routes.tableReach(t.table, per_um) else 0;
-    const reach = routes.reachOf(engines.items, routes.couplingReach(stacks, conn.conductors, halo, per_um), table_reach);
+    const widest = routes.reachOf(engines.items, routes.couplingReach(stacks, conn.conductors, halo, per_um), table_reach);
+    const reach = routes.reachesInto(engines.items, stacks, layers, try globalAlone(scratch, conn), halo, per_um, widest, try scratch.alloc(?geom.Dbu, layers.len));
     // Homes: labelled nets and the field's stay at the top.
     const poly_net = extracted.nets.netColumn();
     const forced = try scratch.alloc(bool, net_count);
@@ -343,7 +348,9 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
         forced[n] = true;
         spreads[n] = true;
     }
-    const req: homes.Request = .{ .store = &loaded.store, .owners = &o, .poly_net = poly_net, .forced = forced, .spreads = spreads, .reach = reach };
+    var pieces_: pieces.Pieces = undefined;
+    try pieces.piecesInto(scratch, &loaded.store, layers, &pieces_);
+    const req: homes.Request = .{ .store = &loaded.store, .pieces = &pieces_, .owners = &o, .poly_net = poly_net, .forced = forced, .spreads = spreads, .reach = reach };
     const home = try scratch.alloc(u32, net_count);
     try homes.homesInto(scratch, req, home);
     var cls: classes.Classes = .{};
@@ -369,11 +376,11 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     if (try pex_select.keptNetsInto(run_arena, loaded, extracted, keep) != null) return refused;
     const class_keep = try classKeep(scratch, &o, &cls, keep) orelse return "`pex_select` keeps a net at one placement of a cell and drops it at another";
     // Each stack's networks, then the flat one.
-    const x: Extraction = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .problem = problem, .o = &o, .cls = &cls, .home = home, .keep = keep, .class_keep = class_keep, .field = engine.nets, .random_walk = random_walk, .reach = reach, .root = hs.roots.items[0] };
+    const x: Extraction = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .problem = problem, .o = &o, .cls = &cls, .home = home, .keep = keep, .class_keep = class_keep, .field = engine.nets, .random_walk = random_walk, .reach = reach, .pieces = &pieces_, .root = hs.roots.items[0] };
     var hp: HierPex = .{};
     if (try x.run(stacks, tables, lib, &hp)) |stop| return stop;
     try commit(scratch, run_arena, loaded, &hp, net_count, engine, out);
-    out.pex_trace = .{ .masters = o.masterCount(), .instances = o.instanceCount(), .top_nets = countTop(home, &nets), .internal_nets = countInternal(&o, &cls), .reach = reach };
+    out.pex_trace = .{ .masters = o.masterCount(), .instances = o.instanceCount(), .top_nets = countTop(home, &nets), .internal_nets = countInternal(&o, &cls), .reach = widest };
     return null;
 }
 
@@ -411,6 +418,17 @@ fn readLayers(scratch: Allocator, conn: *const ingest.deck.Connectivity) Allocat
         n += 1;
     }
     return all.items[0..n];
+}
+
+/// The `connect global` layers that are neither conductor nor cut.
+fn globalAlone(scratch: Allocator, conn: *const ingest.deck.Connectivity) Allocator.Error![]const LayerId {
+    var out: std.ArrayList(LayerId) = .empty;
+    for (conn.global) |l| {
+        if (std.mem.findScalar(LayerId, conn.conductors, l) != null) continue;
+        if (std.mem.findScalar(LayerId, conn.via_cut, l) == null) try out.append(scratch, l);
+    }
+    assert(out.items.len <= conn.global.len);
+    return out.items;
 }
 
 fn layerLess(_: void, a: LayerId, b: LayerId) bool {

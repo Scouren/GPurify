@@ -24,6 +24,8 @@
 //! - `pub fn couplingReach(stacks: []const *const ingest.deck.ProcessStack, conductors: []const LayerId, halo: f64, dbu_per_um: f64) Dbu`
 //! - `pub fn tableReach(t: extract.pattern.Table, dbu_per_um: f64) Dbu`
 //! - `pub fn reachOf(engines: []const Engine, coupling: Dbu, table: Dbu) Dbu`
+//! - `pub const Reaches = struct { same, cross }`, `Reaches.of(r: Reaches, a: usize, b: usize) ?Dbu`,
+//!   `pub fn reachesInto(engines: []const Engine, stacks: []const *const ingest.deck.ProcessStack, layers: []const LayerId, unread: []const LayerId, halo: f64, dbu_per_um: f64, widest: Dbu, same: []?Dbu) Reaches`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -59,6 +61,21 @@ pub const Route = struct {
     /// Whether a net this engine prices may be extracted per master.
     per_cell: bool,
     reach: Reach,
+};
+
+/// How far around a net a run looks, by the pair of layers: shapes on one
+/// read layer (`same`, one per read layer, null for a layer no element
+/// reads) and on two (`cross`).
+pub const Reaches = struct {
+    same: []const ?Dbu,
+    cross: Dbu,
+
+    /// The reach on read layers `a` and `b`; null: no element reads both.
+    pub fn of(r: Reaches, a: usize, b: usize) ?Dbu {
+        assert(a < r.same.len and b < r.same.len);
+        if (r.same[a] == null or r.same[b] == null) return null;
+        return if (a == b) r.same[a] else r.cross;
+    }
 };
 
 /// The route of every engine, one line each (module doc's table).
@@ -118,6 +135,24 @@ pub fn reachOf(engines: []const Engine, coupling: Dbu, table: Dbu) Dbu {
     return reach;
 }
 
+/// The reach on each pair of read `layers`, into `same` and the result.
+/// The closed forms alone couple laterally on one layer, within its own
+/// thicknesses, and across layers only plates that overlap (joins.zig
+/// `coupleInto`), so a thin layer does not look as far as a thick one.
+/// With any other engine every pair looks `widest` (`reachOf`). No
+/// element reads an `unread` layer (`connect global` alone: it joins nets
+/// and is not a conductor the engines price).
+pub fn reachesInto(engines: []const Engine, stacks: []const *const ingest.deck.ProcessStack, layers: []const LayerId, unread: []const LayerId, halo: f64, dbu_per_um: f64, widest: Dbu, same: []?Dbu) Reaches {
+    assert(same.len == layers.len);
+    const closed = for (engines) |e| {
+        if (e != .analytical) break false;
+    } else true;
+    for (same, layers) |*r, layer| {
+        r.* = if (std.mem.findScalar(LayerId, unread, layer) != null) null else if (closed) couplingReach(stacks, &.{layer}, halo, dbu_per_um) else widest;
+    }
+    return .{ .same = same, .cross = if (closed) toDbu(0.0) else widest };
+}
+
 // ---- private ----
 
 /// `v` rounded up, plus one unit: the spatial index measures box gaps,
@@ -154,4 +189,14 @@ test "the reach is the thickest conductor's halo, and twice the tables' for patt
     try std.testing.expectEqual(@as(Dbu, 1201), reachOf(&.{ .analytical, .pattern }, c, 501));
     try std.testing.expectEqual(@as(Dbu, 2002), reachOf(&.{.pattern}, c, 1001));
     try std.testing.expectEqual(@as(Dbu, 0), reachOf(&.{}, c, 1001));
+    // The closed forms alone: each layer its own halo, across layers a
+    // touch. With the tables, the widest reach, but none on a layer no
+    // element reads.
+    var same: [2]?Dbu = undefined;
+    const own = reachesInto(&.{.analytical}, &.{&s}, &layers, &.{}, 4.0, 1000.0, c, &same);
+    try std.testing.expectEqualSlices(?Dbu, &.{ 401, 1201 }, own.same);
+    try std.testing.expectEqual(@as(?Dbu, 1), own.of(0, 1));
+    const wide = reachesInto(&.{ .analytical, .pattern }, &.{&s}, &layers, layers[1..], 4.0, 1000.0, 2002, &same);
+    try std.testing.expectEqual(@as(?Dbu, 2002), wide.of(0, 0));
+    try std.testing.expectEqual(@as(?Dbu, null), wide.of(0, 1));
 }

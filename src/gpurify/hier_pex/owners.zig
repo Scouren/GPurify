@@ -13,10 +13,11 @@
 //! instances of one master are the same shapes moved, so a net extracted
 //! in one is extracted in every other.
 //!
-//! Nothing is trusted: each layer's rows must be exactly the hierarchy's
-//! count, and every instance's rings on every read layer the
-//! representative's moved by the difference of their translations, box
-//! for box; otherwise `Mismatch`, and the run goes flat.
+//! Nothing is trusted: a layer whose rows are not the hierarchy's count
+//! (a derived layer) has its owners found by shape (derived.zig), and on
+//! every other every instance's rings must be the representative's moved
+//! by the difference of their translations, box for box; otherwise
+//! `Mismatch`, and the run goes flat.
 //!
 //! Six questions:
 //! 1. In/out: hierarchy, flat store, read layers → per placement and layer
@@ -34,8 +35,9 @@
 //!
 //! Contents:
 //! - `pub const top: u32`, `pub const Error = error{ Overflow, Mismatch } || Allocator.Error`
+//! - `pub const Span = struct`, `Span.at(s: Span, j: usize) u32`
 //! - `pub const Owners = struct`, `Owners.instanceCount`, `Owners.masterCount`,
-//!   `Owners.ownerOf(o: *const Owners, k: usize, poly: u32) u32`, `Owners.rowsOf(o: *const Owners, instance: u32, k: usize) geom.store.Rows`
+//!   `Owners.ownerOf(o: *const Owners, k: usize, poly: u32) u32`, `Owners.rowsOf(o: *const Owners, instance: u32, k: usize) Span`
 //! - `pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const GeometryStore, layers: []const LayerId, out: *Owners) Error!void`
 
 const std = @import("std");
@@ -49,6 +51,7 @@ const hier = geom.hier;
 const HierStore = hier.HierStore;
 const CellId = hier.CellId;
 const Place = hier.Place;
+const derived = @import("derived.zig");
 
 /// The owner of a polygon the top cell draws itself.
 pub const top: u32 = std.math.maxInt(u32);
@@ -58,11 +61,28 @@ pub const top: u32 = std.math.maxInt(u32);
 /// as the module doc says.
 pub const Error = error{ Overflow, Mismatch } || Allocator.Error;
 
+/// One instance's rows on one read layer: `len` from `start`, or `list`'s
+/// on a layer whose owners were found by shape.
+pub const Span = struct {
+    start: u32,
+    len: u32,
+    list: ?[]const u32 = null,
+
+    /// Row `j` of the span, in the order every instance of the master has.
+    pub fn at(s: Span, j: usize) u32 {
+        assert(j < s.len);
+        return if (s.list) |l| l[j] else s.start + @as(u32, @intCast(j));
+    }
+};
+
 /// The instances and masters of one layout (module doc). Every slice is
 /// in the arena `ownersInto` was given.
 pub const Owners = struct {
     /// The layers PEX reads, ascending; `k` below is a position in it.
     layers: []const LayerId = &.{},
+    /// Per read layer, its owners found by shape; null: by arithmetic from
+    /// the columns below. Empty: every layer by arithmetic.
+    found: []?derived.Found = &.{},
     /// Per read layer, the first row past the top's own rings.
     own_end: []u32 = &.{},
     /// Per placement row `r` and read layer `k`, at `r * layers.len + k`:
@@ -95,6 +115,7 @@ pub const Owners = struct {
     pub fn ownerOf(o: *const Owners, k: usize, poly: u32) u32 {
         const n = o.layers.len;
         assert(k < n);
+        if (o.foundOn(k)) |f| return f.owner[poly - f.base];
         if (poly < o.own_end[k]) return top;
         const refs = o.ref_first.len - 1;
         // The last placement starting at or before `poly`: later ones with
@@ -115,16 +136,26 @@ pub const Owners = struct {
     }
 
     /// Instance `instance`'s rows on read layer `k`.
-    pub fn rowsOf(o: *const Owners, instance: u32, k: usize) geom.store.Rows {
+    pub fn rowsOf(o: *const Owners, instance: u32, k: usize) Span {
         const n = o.layers.len;
         assert(k < n and instance < o.instanceCount());
+        if (o.foundOn(k)) |f| {
+            const rows = f.rows[f.at[instance]..f.at[instance + 1]];
+            return .{ .start = 0, .len = @intCast(rows.len), .list = rows };
+        }
         const r = refOf(o, instance);
         const each = o.ref_each[r * n + k];
         const start = o.ref_start[r * n + k] + (instance - o.ref_first[r]) * each;
-        return .{ .start = start, .end = start + each };
+        return .{ .start = start, .len = each };
     }
 
     // ---- private ----
+
+    fn foundOn(o: *const Owners, k: usize) ?*const derived.Found {
+        if (o.found.len == 0) return null;
+        assert(o.found.len == o.layers.len);
+        return if (o.found[k]) |*f| f else null;
+    }
 
     fn refOf(o: *const Owners, instance: u32) usize {
         const at = std.sort.upperBound(u32, o.ref_first, instance, orderU32);
@@ -137,7 +168,7 @@ pub const Owners = struct {
 const Key = struct { cell: CellId, mag: i64, flip: bool, quadrant: u2 };
 
 /// The instances of `hs`'s one root, their masters and the rows they own
-/// on `layers` (ascending, every one drawn) into `out`, then every
+/// on `layers` (ascending) into `out`, then every
 /// instance checked against its representative (module doc). Asserts
 /// `hs` has one root.
 pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const GeometryStore, layers: []const LayerId, out: *Owners) Error!void {
@@ -153,11 +184,20 @@ pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const Geometry
     out.ref_each = try arena.alloc(u32, ref_count * n);
     // Each layer's rows: the top's own rings, then each placement's
     // elements, as the flat store numbers them.
+    try instancesInto(arena, hs, refs, out);
+    out.found = try arena.alloc(?derived.Found, n);
+    @memset(out.found, null);
+    var placed: derived.Placed = .{ .master = out.inst_master, .dx = out.inst_dx, .dy = out.inst_dy, .rep = out.master_rep, .rep_box = &.{} };
     for (layers, 0..) |layer, k| {
         const rows = store.polysOnLayer(layer);
         const row = hs.layerRow(root, layer);
         const total: u32 = if (row) |r| hs.layer_flat.items[r] else 0;
-        if (rows.start != hs.firstId(layer) or rows.len() != total) return error.Mismatch;
+        if (rows.len() != total or (total > 0 and rows.start != hs.firstId(layer))) {
+            if (placed.rep_box.len == 0) placed.rep_box = try repBoxes(arena, hs, out);
+            out.found[k] = .{};
+            try derived.foundInto(arena, store, layer, placed, &out.found[k].?);
+            continue;
+        }
         var next = rows.start + if (row) |r| (hs.layer_own.items[r].end - hs.layer_own.items[r].start) else 0;
         out.own_end[k] = next;
         for (0..ref_count) |r| {
@@ -169,7 +209,6 @@ pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const Geometry
         }
         if (next != rows.end) return error.Mismatch;
     }
-    try instancesInto(arena, hs, refs, out);
     try checkMoved(store, out);
 }
 
@@ -224,7 +263,23 @@ fn instancesInto(arena: Allocator, hs: *const HierStore, refs: geom.hier.Rows, o
     out.master_count = per.items;
 }
 
-/// `Mismatch` unless every instance's rows on every read layer are its
+/// The box each master's representative fills on every drawn layer.
+fn repBoxes(arena: Allocator, hs: *const HierStore, o: *const Owners) Error![]const ?Bbox {
+    const out = try arena.alloc(?Bbox, o.master_cell.len);
+    for (out, o.master_cell, o.master_orient, o.master_rep) |*box, cell, orient, rep| {
+        const rows = hs.layerRows(cell);
+        var whole: ?Bbox = null;
+        for (hs.layer_box.items[rows.start..rows.end]) |b| whole = if (whole) |w| w.merge(b) else b;
+        var place = orient;
+        place.dx = o.inst_dx[rep];
+        place.dy = o.inst_dy[rep];
+        box.* = if (whole) |w| place.applyBox(w) orelse return error.Overflow else null;
+    }
+    assert(out.len == o.master_rep.len);
+    return out;
+}
+
+/// `Mismatch` unless every instance's rows on every drawn read layer are its
 /// representative's boxes moved by the difference of their translations.
 fn checkMoved(store: *const GeometryStore, o: *const Owners) Error!void {
     for (0..o.instanceCount()) |i_| {
@@ -234,12 +289,14 @@ fn checkMoved(store: *const GeometryStore, o: *const Owners) Error!void {
         const dx = std.math.sub(i64, o.inst_dx[i], o.inst_dx[rep]) catch return error.Overflow;
         const dy = std.math.sub(i64, o.inst_dy[i], o.inst_dy[rep]) catch return error.Overflow;
         for (0..o.layers.len) |k| {
+            // Found by shape: moved rings already.
+            if (o.foundOn(k) != null) continue;
             const mine = o.rowsOf(i, k);
             const theirs = o.rowsOf(rep, k);
-            if (mine.len() != theirs.len()) return error.Mismatch;
-            for (mine.start..mine.end, theirs.start..theirs.end) |a, b| {
-                const want = store.polyBbox(@fromBackingInt(@intCast(b)));
-                const got = store.polyBbox(@fromBackingInt(@intCast(a)));
+            if (mine.len != theirs.len) return error.Mismatch;
+            for (0..mine.len) |j| {
+                const want = store.polyBbox(@fromBackingInt(theirs.at(j)));
+                const got = store.polyBbox(@fromBackingInt(mine.at(j)));
                 if (!std.meta.eql(got, moved(want, dx, dy) orelse return error.Overflow)) return error.Mismatch;
             }
         }

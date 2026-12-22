@@ -93,7 +93,7 @@ pub fn classesInto(arena: Allocator, scratch: Allocator, store: *const GeometryS
     for (0..masters) |m| {
         out.poly_first[m] = total;
         const rep = o.master_rep[m];
-        for (0..o.layers.len) |k| total += o.rowsOf(rep, k).len();
+        for (0..o.layers.len) |k| total += o.rowsOf(rep, k).len;
     }
     out.poly_first[masters] = total;
     out.poly_class = try arena.alloc(u32, total);
@@ -132,7 +132,8 @@ fn refine(scratch: Allocator, map: *std.AutoHashMapUnmanaged(u64, u32), store: *
     var j: usize = 0;
     for (0..o.layers.len) |k| {
         const rows = o.rowsOf(i, k);
-        for (rows.start..rows.end) |p| {
+        for (0..rows.len) |row| {
+            const p = rows.at(row);
             const net = poly_net[p];
             const was: u32 = if (prev) |c| c[j] else if (net == no_net) no_class else 0;
             // A cut is on no net at every placement, or the run goes flat.
@@ -173,7 +174,8 @@ fn netsInto(arena: Allocator, o: *const Owners, poly_net: []const u32, out: *Cla
         var j: usize = 0;
         for (0..o.layers.len) |k| {
             const rows = o.rowsOf(i, k);
-            for (rows.start..rows.end) |p| {
+            for (0..rows.len) |row| {
+                const p = rows.at(row);
                 if (cls[j] != no_class) nets[cls[j]] = poly_net[p];
                 j += 1;
             }
