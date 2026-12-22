@@ -100,7 +100,7 @@ const Case = struct {
         var spef: std.Io.Writer.Allocating = .init(c.arena());
         const pins = try c.arena().alloc(gpurify.foreign.NodeId, r.extracted.nets.netCount());
         try gpurify.subckt_build.pinNodesInto(c.arena(), &r.loaded, &r.extracted, &r.outputs, network, pins);
-        try gpurify.@"export".spef.writeSpef(&spef.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, pins, &header, &wdiag);
+        try gpurify.@"export".spef.writeSpef(&spef.writer, c.arena(), network, .{ .ports = &r.extracted.ports, .strings = &r.loaded.strings, .pin_node = pins }, &header, &wdiag);
         var dspf: std.Io.Writer.Allocating = .init(c.arena());
         try gpurify.@"export".dspf.writeDspf(&dspf.writer, c.arena(), network, &r.extracted.ports, &r.loaded.strings, pins, &header, &wdiag);
         var out: std.ArrayList(struct { u1, f64 }) = .empty;

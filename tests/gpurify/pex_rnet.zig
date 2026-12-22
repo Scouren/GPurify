@@ -58,7 +58,7 @@ pub fn writtenOf(arena: Allocator) !Written {
     try ex.rnet.reducedInto(arena, network, out.pins, &out.subckt, &out.table);
     var wdiag: ex.Diagnostic = .{};
     var spef: std.Io.Writer.Allocating = .init(arena);
-    try ex.spef.writeSpefReduced(&spef.writer, arena, network, .{ .table = &out.table, .subckt = &out.subckt }, &out.run.extracted.ports, &out.run.loaded.strings, out.pins, &header, &wdiag);
+    try ex.spef.writeSpefReduced(&spef.writer, arena, network, .{ .table = &out.table, .subckt = &out.subckt }, .{ .ports = &out.run.extracted.ports, .strings = &out.run.loaded.strings, .pin_node = out.pins, .subckt = &out.subckt }, &header, &wdiag);
     out.spef = spef.written();
     var dspf: std.Io.Writer.Allocating = .init(arena);
     try ex.dspf.writeDspfSubckt(&dspf.writer, arena, network, &out.subckt, &header, &wdiag);

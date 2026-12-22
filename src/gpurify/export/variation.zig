@@ -12,16 +12,14 @@
 //! order in the moves; a statistical corner is one such combination.
 //!
 //! Contents:
-//! - `pub fn writeTable(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, diag: *Diagnostic) Error!void`
+//! - `pub fn writeTable(w: *std.Io.Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, nets: Nets, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
-const StrTable = geom.StrTable;
 const float = geom.float;
-const PortTable = @import("check").topology.PortTable;
 const network_mod = @import("extract").network;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const NodeId = network_mod.NodeId;
@@ -30,12 +28,14 @@ const Error = header.Error;
 const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
 const envelope = @import("envelope.zig");
-const Parameter = @import("spef.zig").Parameter;
+const spef = @import("spef.zig");
+const Parameter = spef.Parameter;
+const Nets = spef.Nets;
 
 /// Writes the table over `nominal` and `ends` (`+step`, `−step` per
-/// parameter), each node named as SPEF names it (`pin_node`). Refused as
+/// parameter), each node named as SPEF names it over the same `nets`. Refused as
 /// spef.zig's `writeSpefSensitivity` refuses.
-pub fn writeTable(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, diag: *Diagnostic) Error!void {
+pub fn writeTable(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, parameters: []const Parameter, ends: []const [2]*const ParasiticNetwork, nets: Nets, diag: *Diagnostic) Error!void {
     assert(parameters.len == ends.len);
     try net.checkCanonical(nominal, diag);
     for (ends) |pair| for (pair) |n| {
@@ -54,6 +54,9 @@ pub fn writeTable(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, 
     defer for (out) |*n| n.deinit(gpa);
     try envelope.derivativesInto(gpa, nominal, ends, steps, out, diag);
     const base = &out[0];
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const names: net.Names = .{ .net_name = (try nets.given(arena.allocator(), nominal)).name, .spelling = .dspf, .pin_node = nets.pin_node };
     try w.writeAll("parameter\tstep\tkind\tnode\tfar\tnominal\tderivative\n");
     for (parameters, out[1..]) |p, *d| {
         assert(d.elementCount() == base.elementCount());
@@ -66,9 +69,9 @@ pub fn writeTable(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, 
             try w.print("{s}\t", .{p.name});
             try float.display(w, p.step);
             try w.print("\t{c}\t", .{letter});
-            try net.writeNodeName(w, base, from, ports, strings, pin_node, diag);
+            try net.writeNodeAs(w, base, from, names, diag);
             try w.writeByte('\t');
-            if (to == .ground) try w.writeByte('0') else try net.writeNodeName(w, base, to, ports, strings, pin_node, diag);
+            if (to == .ground) try w.writeByte('0') else try net.writeNodeAs(w, base, to, names, diag);
             try w.writeByte('\t');
             try float.display(w, base.value.items[row]);
             try w.writeByte('\t');

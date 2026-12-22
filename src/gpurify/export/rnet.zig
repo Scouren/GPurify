@@ -34,7 +34,8 @@
 //! - `pub const Reduced = struct`, `deinit`, `find`, `loadsOf`
 //! - `pub const Writing = struct { table, subckt }`
 //! - `pub fn reducedInto(gpa: Allocator, network: *const ParasiticNetwork, pin_node: []const NodeId, s: *const Subckt, out: *Reduced) Allocator.Error!void`
-//! - `pub fn writeBlock(w: *std.Io.Writer, r: Writing, row: usize, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void`
+//! - `pub fn writeBlock(w: *std.Io.Writer, r: Writing, row: usize, names: net.Names, diag: *Diagnostic) Error!void`
+//! - `pub fn writePin(w: *std.Io.Writer, s: *const Subckt, t: Terminal, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -42,8 +43,6 @@ const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const float = geom.float;
-const StrTable = geom.StrTable;
-const PortTable = @import("check").topology.PortTable;
 const extract = @import("extract");
 const NodeId = extract.network.NodeId;
 const ParasiticNetwork = extract.network.ParasiticNetwork;
@@ -54,6 +53,7 @@ const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
 const subckt = @import("subckt.zig");
 const Subckt = subckt.Subckt;
+const Terminal = subckt.Terminal;
 
 /// The nets written as `*R_NET`, ascending, each with its pi model and its
 /// loads (CSR `load_start`, one longer than `net`).
@@ -98,17 +98,9 @@ pub fn reducedInto(gpa: Allocator, network: *const ParasiticNetwork, pin_node: [
     inline for (@typeInfo(Reduced).@"struct".field_names) |f| @field(out, f).clearRetainingCapacity();
     try out.load_start.append(gpa, 0);
     const nets = network.node_net.items;
-    // Every terminal on a node, as `net << 40 | device << 8 | position`.
-    var terminals: std.ArrayList(u64) = .empty;
+    var terminals: std.ArrayList(Terminal) = .empty;
     defer terminals.deinit(gpa);
-    for (0..s.deviceCount()) |d| {
-        const t = s.terminalsOf(d);
-        assert(t.nodes.len < 256 and d < 1 << 32);
-        for (t.nodes, 0..) |node, position| if (node != .ground) {
-            try terminals.append(gpa, @as(u64, nets[@backingInt(node)]) << 40 | @as(u64, d) << 8 | position);
-        };
-    }
-    std.mem.sortUnstable(u64, terminals.items, {}, std.sort.asc(u64));
+    try subckt.terminalsByNetInto(gpa, s, &terminals);
     const coupled = try gpa.alloc(bool, pin_node.len);
     defer gpa.free(coupled);
     @memset(coupled, false);
@@ -119,9 +111,9 @@ pub fn reducedInto(gpa: Allocator, network: *const ParasiticNetwork, pin_node: [
     };
     var start: usize = 0;
     while (start < terminals.items.len) {
-        const id: u32 = @intCast(terminals.items[start] >> 40);
+        const id = terminals.items[start].net;
         var end = start + 1;
-        while (end < terminals.items.len and terminals.items[end] >> 40 == id) end += 1;
+        while (end < terminals.items.len and terminals.items[end].net == id) end += 1;
         defer start = end;
         if (id >= pin_node.len or pin_node[id] == .ground or coupled[id]) continue;
         const port = pin_node[id];
@@ -130,16 +122,15 @@ pub fn reducedInto(gpa: Allocator, network: *const ParasiticNetwork, pin_node: [
             error.Inductive, error.DcPath, error.Floating, error.Unrealizable => continue,
         };
         const mark = out.load_device.items.len;
-        const kept = for (terminals.items[start..end]) |key| {
-            const d: u32 = @intCast(key >> 8 & 0xffff_ffff);
-            const position: u32 = @intCast(key & 0xff);
-            const node = s.terminalsOf(d).nodes[position];
+        const kept = for (terminals.items[start..end]) |t| {
+            const node = s.terminalsOf(t.device).nodes[t.position];
+            assert(nets[@backingInt(node)] == id);
             const delay = pi_model.elmoreFs(gpa, network, port, node) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.Inductive, error.DcPath, error.Floating, error.Unrealizable => break false,
             };
-            try out.load_device.append(gpa, d);
-            try out.load_position.append(gpa, position);
+            try out.load_device.append(gpa, t.device);
+            try out.load_position.append(gpa, t.position);
             try out.load_elmore_fs.append(gpa, delay);
         } else true;
         if (!kept) {
@@ -157,15 +148,15 @@ pub fn reducedInto(gpa: Allocator, network: *const ParasiticNetwork, pin_node: [
 
 /// Row `row`'s `*R_NET` block through its `*END` and a blank line.
 /// `Unrepresentable`: a device name a SPEF pin name cannot hold.
-pub fn writeBlock(w: *Writer, r: Writing, row: usize, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void {
+pub fn writeBlock(w: *Writer, r: Writing, row: usize, names: net.Names, diag: *Diagnostic) Error!void {
     const id = r.table.net.items[row];
     const pi = r.table.pi.items[row];
     try w.writeAll("*R_NET ");
-    try net.writeNetName(w, id, ports, strings, diag);
+    try net.writeNameAs(w, id, names, diag);
     try w.writeByte(' ');
     try float.fixed6(w, pi.total_ff);
     try w.writeAll("\n*DRIVER ");
-    try net.writeNetName(w, id, ports, strings, diag);
+    try net.writeNameAs(w, id, names, diag);
     try w.writeAll("\n*CELL PORT\n*C2_R1_C1 ");
     for ([3]f64{ pi.near_ff, pi.res_ohm, pi.far_ff }, 0..) |v, k| {
         if (k > 0) try w.writeByte(' ');
@@ -174,17 +165,24 @@ pub fn writeBlock(w: *Writer, r: Writing, row: usize, ports: *const PortTable, s
     try w.writeAll("\n*LOADS\n");
     const loads = r.table.loadsOf(row);
     for (loads.device, loads.position, loads.elmore_fs) |d, position, fs| {
-        const name = r.subckt.device_name.items[d];
-        if (name.len == 0 or std.mem.findAny(u8, name, " \t\n:*\\") != null) {
-            diag.net = id;
-            diag.what = "a device whose name a SPEF pin name cannot hold";
-            return error.Unrepresentable;
-        }
-        try w.print("*RC {s}:", .{name});
-        try subckt.writePin(w, r.subckt.device_kind.items[d], position);
+        try w.writeAll("*RC ");
+        try writePin(w, r.subckt, .{ .net = id, .device = d, .position = position }, diag);
         try w.writeByte(' ');
         try float.display(w, fs * 1e-6);
         try w.writeByte('\n');
     }
     try w.writeAll("*END\n\n");
+}
+
+/// Terminal `t` as a SPEF pin, `<device>:<pin>` (subckt.writePin).
+/// `Unrepresentable`: a device name a pin name cannot hold.
+pub fn writePin(w: *Writer, s: *const Subckt, t: Terminal, diag: *Diagnostic) Error!void {
+    const name = s.device_name.items[t.device];
+    if (name.len == 0 or std.mem.findAny(u8, name, " \t\n:*\\") != null) {
+        diag.net = t.net;
+        diag.what = "a device whose name a SPEF pin name cannot hold";
+        return error.Unrepresentable;
+    }
+    try w.print("{s}:", .{name});
+    try subckt.writePin(w, s.device_kind.items[t.device], t.position);
 }

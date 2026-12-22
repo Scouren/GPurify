@@ -19,6 +19,7 @@
 //! Contents:
 //! - `pub const Terminal = union(enum) { inner, pin }`, `pub const Cards = struct`
 //! - `pub fn cardsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, out: *Cards, why: *[]const u8) Error!void`
+//! - `pub fn topNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!Given`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -31,6 +32,7 @@ const Extracted = @import("../extracted.zig").Extracted;
 const Outputs = @import("../run.zig").Outputs;
 const Subckt = @import("../export/subckt.zig").Subckt;
 const subckt_build = @import("../subckt_build.zig");
+const naming = @import("../export/network.zig");
 const HierPex = @import("root.zig").HierPex;
 
 /// A device terminal inside a master: on class `class`'s node `node` of
@@ -54,8 +56,6 @@ pub const Cards = struct {
     /// Per instance its devices, in the order every instance of its
     /// master has them.
     inst: []const std.ArrayList(u32) = &.{},
-    /// Per flat net, the name the top gives it.
-    net_name: []?[]const u8 = &.{},
 };
 
 const none: u32 = std.math.maxInt(u32);
@@ -69,10 +69,7 @@ pub fn cardsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     out.* = .{};
     // The flat cards under the layout's own names: neither the schematic
     // nor a label split over placements names anything here.
-    var unnamed = loaded.*;
-    unnamed.reference = null;
-    unnamed.deck.deck.pex_models.partial = true;
-    try subckt_build.buildInto(arena, &unnamed, extracted, outputs, "", network, &out.flat, why);
+    try subckt_build.buildAnywayInto(arena, loaded, extracted, outputs, false, "", network, &out.flat, why);
     const net_count = extracted.nets.netCount();
     const net_owner = try arena.alloc(u32, net_count);
     const net_class = try arena.alloc(u32, net_count);
@@ -94,7 +91,27 @@ pub fn cardsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
         if (i != none) t.* = .{ .inner = .{ .class = net_class[n], .node = sameNode(network, n, node, &hp.masters[hp.inst_master[i]].networks[0], net_class[n]) } };
     }
     try placeInto(arena, hp, net_owner, out, why);
-    try namesInto(arena, loaded, extracted, out);
+}
+
+/// Each flat net's name in the top (module doc); no two alike whatever
+/// their case, as SPICE reads them.
+pub fn topNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!naming.Given {
+    const name = try arena.alloc(?[]const u8, extracted.nets.netCount());
+    const generated = try arena.alloc(bool, name.len);
+    var taken: std.StringHashMapUnmanaged(void) = .empty;
+    for (name, 0..) |*out, n| {
+        out.* = null;
+        for (extracted.ports.namesOf(@fromBackingInt(@intCast(n)))) |label| {
+            if (extracted.ports.netOf(label) == null) continue;
+            const text = loaded.strings.resolve(label);
+            if ((try taken.getOrPut(arena, try std.ascii.allocLowerString(arena, text))).found_existing) continue;
+            out.* = text;
+            break;
+        }
+    }
+    assert(taken.count() <= name.len);
+    try naming.nameRestInto(arena, name, generated);
+    return .{ .name = name, .generated = generated };
 }
 
 // ---- private ----
@@ -164,30 +181,6 @@ fn keyOf(arena: Allocator, out: *const Cards, d: usize) Allocator.Error![]const 
         .count => |n| try key.print(arena, " {s}={d}", .{ name, n }),
     };
     return key.items;
-}
-
-/// Each flat net's name in the top (module doc); no two alike whatever
-/// their case, as SPICE reads them.
-fn namesInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Cards) Allocator.Error!void {
-    out.net_name = try arena.alloc(?[]const u8, extracted.nets.netCount());
-    var taken: std.StringHashMapUnmanaged(void) = .empty;
-    for (out.net_name, 0..) |*name, n| {
-        name.* = null;
-        for (extracted.ports.namesOf(@fromBackingInt(@intCast(n)))) |label| {
-            if (extracted.ports.netOf(label) == null) continue;
-            const text = loaded.strings.resolve(label);
-            if ((try taken.getOrPut(arena, try std.ascii.allocLowerString(arena, text))).found_existing) continue;
-            name.* = text;
-            break;
-        }
-    }
-    for (out.net_name, 0..) |*name, n| if (name.* == null) {
-        var text = try std.fmt.allocPrint(arena, "n{d}", .{n});
-        while (taken.contains(text)) text = try std.fmt.allocPrint(arena, "{s}_", .{text});
-        try taken.put(arena, text, {});
-        name.* = text;
-    };
-    assert(taken.count() == out.net_name.len);
 }
 
 fn lessKey(keys: []const []const u8, a: u32, b: u32) bool {

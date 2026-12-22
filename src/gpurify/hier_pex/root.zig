@@ -284,7 +284,7 @@ pub fn planInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extra
     try subckt_build.pinNodesInto(arena, loaded, extracted, out, flat, pins);
     const top_pin = try arena.alloc(extract.network.NodeId, pins.len);
     flatten.topPinsInto(hp, flat, pins, top_pin);
-    try hier_spef.planInto(arena, hp, &extracted.ports, &loaded.strings, top_pin, hp.top_name, plan);
+    try hier_spef.planInto(arena, hp, try cards.topNames(arena, loaded, extracted), top_pin, hp.top_name, plan);
 }
 
 /// Why the deck keeps PEX flat: a line whose values read more than a
