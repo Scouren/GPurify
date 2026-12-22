@@ -16,10 +16,10 @@ Rewritten 22 Dec 2026. It replaces the wave plan, which stays readable with
 | DRC (D) | 10 | 15 | 31 | 1 | 2 | 59 |
 | LVS (L) | 13 | 3 | 16 | 3 | 1 | 36 |
 | ERC (E) | 16 | 1 | 18 | 8 | 2 | 45 |
-| PEX (P) | 22 | 0 | 13 | 7 | 2 | 44 |
+| PEX (P) | 22 | 0 | 14 | 6 | 2 | 44 |
 | Scale (S) | 5 | 0 | 11 | 8 | 0 | 24 |
-| Flow (F) | 6 | 0 | 9 | 16 | 2 | 33 |
-| Total | 72 | 19 | 98 | 43 | 9 | 241 |
+| Flow (F) | 7 | 0 | 10 | 14 | 2 | 33 |
+| Total | 73 | 19 | 100 | 40 | 9 | 241 |
 
 "Public part done" means that what remains has no public definition or value,
 and the deck refuses it by name. The states come from the check catalog's
@@ -46,6 +46,13 @@ Measured on 22 Dec 2026:
 5. **Nothing has left the branch.** It is over 600 commits ahead of `main`,
    its CI has never run on a hosted runner, and there is no release.
 
+Since then: the decks load every pinned standard cell (1 done), the suite runs
+in 17 to 19 minutes on the same shared machine (4 done), and 524 foundry checks
+are still without a rule of ours: 337 in gf180mcu, 132 in ihp_sg13g2, 55 in
+sky130 (2). The cells showed a new one: as shipped, LVS is clean on 1 of 229
+gf180mcu cells and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes
+are misread. LVS-CELLS is for that.
+
 ## Rules from here
 
 - **Count gaps, not packages.** A merge updates the ledger rows it changes, in
@@ -66,16 +73,17 @@ Measured on 22 Dec 2026:
 
 | Package | Closes | Done when |
 |---|---|---|
-| TEST-FAST | the suite budget | the default suite runs in under 15 minutes on 4 idle cores; slow cases move to a named tier that the nightly runs; the list of test names loses none |
-| LAYERS | the layer refusals (part of F30) | every layer in each PDK's own layer map is declared, or ignored with a reason; every standard cell of sky130, gf180mcu and ihp_sg13g2 runs with the deck as shipped, and a default-suite test holds a pinned sample of them |
+| TEST-FAST | the suite budget | merged: 17 to 19 minutes on the shared machine, slow cases in the nightly tier, no test name lost; under 15 minutes on 4 idle cores is not measured |
+| LAYERS | the layer refusals (part of F30) | merged: every layer in each PDK's own layer map is declared, ignored with a reason, or refused with the names of the rules not written; a default-suite test holds a pinned sample of the cells |
+| LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
 | DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | each `ours_missing` row of the gf180mcu ledger has a rule that agrees, or a named reason it cannot |
 | DECKS-IHP | its part of L19 E20 P24 F28 F30 | the same for ihp_sg13g2 |
 | DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | the same for sky130; asap7's recognisers |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured |
-| X-KL | F09 | in progress: KLayout and Magic decks translated, rule by rule against the original tool |
-| P-HIER | P35 S02 | in progress: hierarchical extraction equals flat extraction |
+| X-KL | F09 | in progress: KLayout and Magic decks translated, rule by rule against the original tool; round 1 held back, a name keeps its old value after a refused statement (the merged SVRF reader does the same) |
+| P-HIER | P35 S02 | round 1 merged: equals the flat run, no gain on abutted cells; left: a simulator and a timer read the netlists, one extraction per abutment context, nested levels |
 | P-3D | P17 P18 | in progress: FastCap on a TSV and a bond; fill beside closed-form nets |
-| FILL | F22 (#15) | in progress: density after fill meets the target; KLayout and OpenROAD fill compared |
+| FILL | F22 (#15) | merged; left: near-linear time off the lattice (about n^1.5 now) and three regression tests |
 
 ## Stage 2: right answers everywhere
 
