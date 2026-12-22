@@ -80,6 +80,8 @@ const reach: i32 = 5_000;
 
 const Rects = std.ArrayList(std.meta.Elem(@FieldType(testgen.gds.Structure, "rects")));
 
+// ---- private ----
+
 /// Draws structure `i` of the layout: the core and two to five boxes near
 /// its right edge → the box all of them lie in.
 fn structure(a: Allocator, rng: *testgen.Rng, c: *const Checked, i: u32, rects: *Rects) !klayout.Rect {
@@ -112,6 +114,8 @@ fn flagged(found: *const ours.Ours, ids: []const []const u8, at: klayout.Rect) !
     }
     return any;
 }
+
+// ---- tests ----
 
 test "foundry differential: sky130's gaps over the core's edge, 400 random structures a layer" {
     // Oracle: a differential against the foundry's sky130A_mr.drc run by

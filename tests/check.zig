@@ -85,6 +85,7 @@ test {
     _ = @import("check/deck/printer.zig");
     _ = @import("check/deck/process.zig");
     _ = @import("check/deck/query.zig");
+    _ = @import("check/deck/query_regions.zig");
     _ = @import("check/deck/custom.zig");
     _ = @import("check/deck/measure.zig");
     _ = @import("check/deck/sources.zig");

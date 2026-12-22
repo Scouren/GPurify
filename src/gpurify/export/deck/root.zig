@@ -94,7 +94,8 @@
 //!   (`rule`, `gate`, `max_ratio`, `sidewall_nm`, `null` for area,
 //!   `diode`), `em` (`rule`, `max_density_a_per_m`,
 //!   `max_current_per_cut_ua`). `enclosures`, one per (inner, outer) pair an
-//!   enclosure rule names: `all_sides_nm`, `opposite_nm`,
+//!   enclosure rule names, and per (layer, outer) where its inner is that
+//!   layer less a marker: `all_sides_nm`, `opposite_nm`,
 //!   `noncoincident_nm`, `at_most_nm`, `full_width`. `projection_spacing`
 //!   (`a`, `b`, `spacing_nm`), `contains` (`outer`, `inner`, `min`, `max`),
 //!   `minimum_cuts` (`cut`, `wide`, `wire_width_nm` one past the rule's
