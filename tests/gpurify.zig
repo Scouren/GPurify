@@ -66,6 +66,7 @@ test {
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
     _ = @import("gpurify/hier_sized.zig");
+    _ = @import("gpurify/hier_gaps.zig");
     _ = @import("gpurify/hier_wide.zig");
     _ = @import("gpurify/hier_select.zig");
     _ = @import("gpurify/hier_text.zig");

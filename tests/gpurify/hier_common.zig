@@ -38,7 +38,8 @@ const io = testing.io;
 /// then layers made from those, two and three deep, then edge layers and
 /// a rule of each edge kind on them, the Euclidean one also with a limit
 /// that reaches across neighbouring placements, then a sized layer of a
-/// sized layer, whose frames grow by both sizings),
+/// sized layer, whose frames grow by both sizings, and the gaps of one
+/// layer and of two),
 /// then rules the table sends flat: a density, an end of line and an
 /// angle over every layer. `ab_counted` is read by no rule: without the
 /// flat store its figures are only counted, to number those above it.
@@ -83,6 +84,8 @@ pub const test_deck =
     \\layer eab_by_v = ab.edges().interacting(v)
     \\layer ea_in_b = ea_v.inside_part(b)
     \\layer grow_grow = a.sized(10nm).sized(12nm)
+    \\layer a_gap = a.gaps(< 45nm)
+    \\layer ab_gap = a.gaps(b, < 30nm)
     \\rule a.width width(a) >= 40nm
     \\rule a.max_width width(a) <= 300nm
     \\rule v.size size(v) == 30nm x 30nm
@@ -152,6 +155,8 @@ pub const test_deck =
     \\rule e.euclid.far enclosure(ea_v, b, euclidean) >= 90nm
     \\rule e.forbidden forbidden(ea_in_b or (ea_h and b.edges()))
     \\rule ggrow.space space(grow_grow) >= 30nm
+    \\rule agap.forbidden forbidden(a_gap)
+    \\rule abgap.forbidden forbidden(ab_gap.interacting(v))
     \\rule a.density density(a; window: 1000nm, step: 1000nm) >= 0.01
     \\rule a.eol eol_space(a; eol_width: 45nm) >= 40nm
     \\rule all.angle angle(; allowed: [0deg, 90deg])

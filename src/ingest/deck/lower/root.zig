@@ -204,7 +204,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
             if (layers.isEdges(o) != edges) return c.malformed("layer {s}: cannot combine an edge layer with a polygon layer", .{row.name});
         },
         .part, .with_length, .oriented, .extended => if (!edges) return c.malformed("layer {s}: the operation needs an edge layer, not polygons", .{row.name}),
-        .sized, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .placements, .rectangles, .with_bbox, .with_holes, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
+        .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .placements, .rectangles, .with_bbox, .with_holes, .with_rect, .edges, .with_area, .with_width, .with_text, .texts_outside, .nets, .nets_touching, .supply_nets, .decompose => if (edges) return c.malformed("layer {s}: the operation needs a polygon layer, not edges", .{row.name}),
         .interacting, .in_cells => {},
     }
     const takes_argument = switch (row.op) {
@@ -217,6 +217,7 @@ fn checkOperands(c: Ctx, layers: *const LayerTable, row: source.DerivedSource, o
         if (row.op == .with_text and layers.isDerived(argument)) return c.malformed("layer {s}: text is drawn on a GDS layer, not a derived one", .{row.name});
     }
     if (row.op == .with_rect and (row.op.with_rect.w <= 0 or row.op.with_rect.h <= 0)) return c.malformed("layer {s}: a box has positive sides", .{row.name});
+    if (row.op == .gaps and row.op.gaps <= 0) return c.malformed("layer {s}: a gap is under a length above 0", .{row.name});
     // Texts are drawn on a GDS layer.
     if (row.op == .texts_outside and layers.isDerived(operands[0])) return c.malformed("layer {s}: text is drawn on a GDS layer, not a derived one", .{row.name});
     // A cell tag belongs to a drawn ring; a derived layer has none.

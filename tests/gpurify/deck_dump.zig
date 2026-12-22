@@ -246,3 +246,41 @@ test "a dump is the same bytes every time" {
     }
     try testing.expectEqualStrings(dumps[0], dumps[1]);
 }
+
+test "a derived layer's operation and lengths are in the dump" {
+    // Oracle: the dump's documented form (src/gpurify/export/deck/root.zig),
+    // each layer's entry written out by hand from the deck's own text: a
+    // gap of one layer reads one operand, one between two reads both, and
+    // the strict bound is the length the deck states.
+    const text =
+        \\grid 1nm
+        \\layer m = gds(1, 0)
+        \\layer v = gds(2, 0)
+        \\layer near = m.gaps(< 40nm)
+        \\layer near_v = m.gaps(v, < 45nm)
+        \\layer grown = m.sized(3nm, 4nm)
+        \\layer ringed = m.with_holes(>= 1, < 4)
+        \\
+    ;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: geom.StrTable = .empty;
+    var diag: check.deck.compile.Diag = .{};
+    const cd = try check.deck.compile.compile(arena, arena, text, .{ .dbu_per_um = 1000 }, &strings, &diag);
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try gpurify.@"export".deck.writeDeck(&out.writer, arena, &cd, &strings, "ops");
+    for ([_][]const u8{
+        \\{"id":2,"name":"near","derived":{"op":"gaps","operands":[0],"below_nm":40}}
+        ,
+        \\{"id":3,"name":"near_v","derived":{"op":"gaps","operands":[0,1],"below_nm":45}}
+        ,
+        \\{"id":4,"name":"grown","derived":{"op":"sized","operands":[0],"dx_nm":3,"dy_nm":4}}
+        ,
+        \\{"id":5,"name":"ringed","derived":{"op":"with_holes","operands":[0],"min_holes":1,"max_holes":3}}
+        ,
+    }) |want| if (std.mem.indexOf(u8, out.written(), want) == null) {
+        std.debug.print("the dump misses {s}\n{s}\n", .{ want, out.written() });
+        return error.TestUnexpectedResult;
+    };
+}

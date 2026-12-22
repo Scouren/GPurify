@@ -150,6 +150,8 @@ E holds the whole of a second, small `sel` shape.
 |---|---|
 | `.sized(len)` | Every shape grown by `len` on all sides, square at the corners. A negative `len` shrinks, and a part no wider than twice the shrink disappears, so `.sized(-a).sized(a)` keeps the parts wider than `2a`. |
 | `.sized(dx, dy)` | Every shape grown by `dx` left and right and by `dy` above and below. Both negative shrinks. One growing and one shrinking is an error; chain two `.sized` for that. |
+| `.gaps(< len)` | The gaps narrower than `len` between the layer's shapes, and across a notch in one shape, as shapes. See [Gaps](#gaps). |
+| `.gaps(L, < len)` | The gaps narrower than `len` between a shape of the layer and one of `L`. |
 | `.interacting(L)` | The shapes that touch or overlap a shape on `L`. Sharing only a corner counts. |
 | `.not_interacting(L)` | The shapes that do not. |
 | `.interacting(L, lo, hi)` | The shapes that touch or overlap `lo` to `hi` shapes of `L`, counted after `L` merges. `.interacting(L, lo)` has no upper bound. `lo` is 1 or more. It takes no edge layer. |
@@ -203,6 +205,33 @@ and `.not_in_cells` operations, and at most 64 `placements` operations.
 
 `.with_rect` and `.without_rect` refuse a layer with an edge that is neither horizontal nor
 vertical: the rules reading such a layer report `refused`.
+
+### Gaps
+
+`.gaps(< len)` draws what `space` and `notch` measure: two boundary parts that face each other
+across empty space, closer than `len` in a straight line. A gap of exactly `len` is not drawn.
+
+- Between two sides that face each other, the gap is the box between the stretches that face.
+- Between two corners it is the box the corners span. Two corners level with each other span no
+  box, and give the line between them, one grid unit wide to each side.
+- Where a side is slanted, it is the quadrilateral of the parts of the two sides that are nearer
+  than `len` to the other, its corners rounded to the grid.
+- Shapes that touch, overlap or meet at a corner have no gap there, where `space(a, b)` reports
+  them at 0. The one exception is a wedge: two sides that meet or cross with less than 90° of empty
+  space between them have that space, as far out as they are nearer than `len`.
+
+What else lies between the two shapes makes no difference, and gaps that touch or overlap are one
+shape. A corner of a shape that faces another corner of the same shape is a gap too, which `notch`
+does not read.
+
+```text
+layer near   = met1.gaps(< 200nm)
+rule marked forbidden(near.interacting(marker))
+rule crowd  forbidden(met1.interacting(near))
+```
+
+`marked` finds every gap under 200 nm that reaches a marker, and `crowd` every shape with a
+neighbour, or a notch, that close.
 
 ### Selection by net
 

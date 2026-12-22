@@ -58,6 +58,11 @@ pub const DerivedOp = union(enum) {
     /// Grown by `dx` left and right and `dy` above and below, corners square
     /// (KLayout `sized(dx, dy)`); shrunk when both are negative. Never mixed sign.
     sized: struct { dx: Dbu, dy: Dbu },
+    /// `gaps(< d)`, one operand: the empty stretches between boundary parts
+    /// facing each other closer than this length, within one shape or between
+    /// two; `gaps(b, < d)`: those between a shape of operand 0 and one of
+    /// operand 1 (KLayout `space(d).polygons`, `sep(b, d).polygons`).
+    gaps: Dbu,
     /// `interacting` (`true`): the shapes or edges of operand 0 touching or
     /// overlapping operand 1, a shared corner counting; `false` the rest.
     interacting: bool,
@@ -142,7 +147,7 @@ pub const DerivedOp = union(enum) {
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
+            .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -152,7 +157,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
+            .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
         };
     }
 };
